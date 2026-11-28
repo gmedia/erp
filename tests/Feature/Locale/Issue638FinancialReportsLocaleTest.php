@@ -58,7 +58,7 @@ test('issue 638 financial report labels are translated in locale id', function (
         ->and(issue638LocaleLookup('id.json', 'reports.financial.exporting'))
         ->toBe('Mengekspor...')
         ->and(issue638LocaleLookup('id.json', 'reports.financial.fiscal_status.open'))
-        ->toBe('Buka')
+        ->toBe('Terbuka')
         ->and(issue638LocaleLookup('id.json', 'reports.financial.fiscal_status.closed'))
         ->toBe('Ditutup')
         ->and(issue638LocaleLookup('id.json', 'reports.financial.fiscal_status.locked'))
