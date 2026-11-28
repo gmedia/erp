@@ -2,9 +2,9 @@
 
 ## Gambaran Umum
 
-Report Configurations adalah modul untuk mendefinisikan template dan layout laporan yang dapat digunakan ulang. Setiap konfigurasi memiliki Code (kode unik), Name (nama konfigurasi), dan pengaturan layout laporan seperti pemilihan akun, pengelompokan, subtotal, dan format tampilan.
+Konfigurasi Laporan adalah modul untuk mendefinisikan templat dan tata letak laporan yang dapat digunakan ulang. Setiap konfigurasi memiliki Kode (kode unik), Nama (nama konfigurasi), dan pengaturan tata letak laporan seperti pemilihan akun, pengelompokan, subtotal, dan format tampilan.
 
-Modul ini memungkinkan akuntan membuat struktur laporan kustom tanpa perubahan kode program. Laporan seperti Balance Sheet, Income Statement, dan Trial Balance dapat mereferensikan konfigurasi ini untuk menampilkan data sesuai kebutuhan bisnis.
+Modul ini memungkinkan akuntan membuat struktur laporan kustom tanpa perubahan kode program. Laporan seperti Neraca, Laba Rugi, dan Neraca Saldo dapat mereferensikan konfigurasi ini untuk menampilkan data sesuai kebutuhan bisnis.
 
 ---
 
@@ -12,58 +12,58 @@ Modul ini memungkinkan akuntan membuat struktur laporan kustom tanpa perubahan k
 
 | Menu | URL | Fungsi |
 |------|-----|--------|
-| Report Configurations | `/report-configurations` | Kelola template dan layout laporan (tambah, edit, hapus, lihat detail) |
+| Konfigurasi Laporan | `/report-configurations` | Kelola templat dan tata letak laporan (tambah, ubah, hapus, lihat rincian) |
 
-Untuk mengakses modul ini, pengguna memerlukan permission `report_configuration`. Modul ini berada di bawah grup menu Akuntansi.
+Untuk mengakses modul ini, pengguna memerlukan izin akses `report_configuration`. Modul ini berada di bawah grup menu Akuntansi.
 
 ---
 
-## 1. Melihat Daftar Report Configurations
+## 1. Melihat Daftar Konfigurasi Laporan
 
-Halaman Report Configurations menampilkan tabel semua konfigurasi dengan kolom:
+Halaman Konfigurasi Laporan menampilkan tabel semua konfigurasi dengan kolom:
 
-| Kolom | Penjelasan | Sortable |
-|-------|------------|----------|
+| Kolom | Penjelasan | Dapat Diurutkan |
+|-------|------------|-----------------|
 | Code | Kode unik konfigurasi | Ya |
 | Name | Nama konfigurasi | Ya |
-| Actions | Tombol View, Edit, Delete | Tidak |
+| Actions | Tombol Lihat, Ubah, Hapus | Tidak |
 
 ### Fitur pada Tabel
 
 | Fitur | Deskripsi |
 |-------|-----------|
-| Search | Filter berdasarkan code atau name |
-| Sort | Klik header kolom Code atau Name untuk sorting |
-| Pagination | Navigasi halaman untuk data yang banyak |
-| Export | Download data ke file Excel |
+| Pencarian | Filter berdasarkan kode atau nama |
+| Pengurutan | Klik judul kolom Code atau Name untuk pengurutan |
+| Penomoran Halaman | Navigasi halaman untuk data yang banyak |
+| Ekspor | Unduh data ke file Excel |
 
 ---
 
 ## 2. Menambah Konfigurasi Baru
 
-1. Buka halaman **Report Configurations** (`/report-configurations`)
-2. Klik tombol **Add New** di bagian atas tabel
-3. Isi form dengan data konfigurasi:
+1. Buka halaman **Konfigurasi Laporan** (`/report-configurations`)
+2. Klik tombol **Tambah** di bagian atas tabel
+3. Isi formulir dengan data konfigurasi:
 
-| Field | Keterangan | Wajib |
+| Kolom | Keterangan | Wajib |
 |-------|------------|-------|
 | Code | Kode unik untuk konfigurasi (contoh: `BS-STD`, `PL-DETAIL`) | Ya |
 | Name | Nama deskriptif konfigurasi (contoh: "Balance Sheet Standard", "P&L Detailed") | Ya |
 
-4. Klik **Save** untuk menyimpan
+4. Klik **Simpan** untuk menyimpan
 
-### Validasi Form
+### Validasi Formulir
 
-- Code tidak boleh kosong dan harus unique
+- Code tidak boleh kosong dan harus unik
 - Name tidak boleh kosong
-- Code hanya boleh berisi huruf, angka, dan tanda hubung/underscore
+- Code hanya boleh berisi huruf, angka, dan tanda hubung/garis bawah
 
 ---
 
-## 3. Melihat Detail Konfigurasi
+## 3. Melihat Rincian Konfigurasi
 
-1. Klik tombol **View** (ikon mata) pada baris konfigurasi
-2. Modal detail akan muncul menampilkan informasi:
+1. Klik tombol **Lihat** (ikon mata) pada baris konfigurasi
+2. Dialog rincian akan muncul menampilkan informasi:
 
 Informasi yang ditampilkan:
 - Code
@@ -73,40 +73,40 @@ Informasi yang ditampilkan:
 
 ---
 
-## 4. Mengedit Konfigurasi
+## 4. Mengubah Konfigurasi
 
-1. Klik tombol **Edit** (ikon pensil) pada baris konfigurasi
-2. Form edit akan muncul dengan data yang sudah terisi
-3. Ubah field yang diperlukan
-4. Klik **Save** untuk menyimpan perubahan
+1. Klik tombol **Ubah** (ikon pensil) pada baris konfigurasi
+2. Formulir ubah akan muncul dengan data yang sudah terisi
+3. Ubah kolom yang diperlukan
+4. Klik **Simpan** untuk menyimpan perubahan
 
-### Catatan Edit
+### Catatan Ubah
 
-- Code dapat diubah selama masih unique
+- Code dapat diubah selama masih unik
 - Perubahan konfigurasi akan mempengaruhi laporan yang menggunakan konfigurasi tersebut
 
 ---
 
 ## 5. Menghapus Konfigurasi
 
-1. Klik tombol **Delete** (ikon trash) pada baris konfigurasi
+1. Klik tombol **Hapus** (ikon tempat sampah) pada baris konfigurasi
 2. Konfirmasi penghapusan pada dialog yang muncul
-3. Klik **Delete** untuk menghapus permanen
+3. Klik **Hapus** untuk menghapus permanen
 
 ### Peringatan Penghapusan
 
 Konfigurasi **tidak bisa dihapus** jika:
 - Sudah direferensikan oleh laporan keuangan aktif
-- Memiliki riwayat penggunaan dalam periode yang sudah di-close
+- Memiliki riwayat penggunaan dalam periode yang sudah ditutup
 
 ---
 
-## 6. Export Data Konfigurasi
+## 6. Ekspor Data Konfigurasi
 
-1. Klik tombol **Export** di bagian atas tabel
+1. Klik tombol **Ekspor** di bagian atas tabel
 2. File Excel akan diunduh dengan semua data konfigurasi
 
-### Kolom dalam Export
+### Kolom dalam Ekspor
 
 File Excel berisi kolom:
 - ID
@@ -115,49 +115,49 @@ File Excel berisi kolom:
 - Created At
 - Updated At
 
-Export menggunakan endpoint `/api/report-configurations/export` dan mengikuti filter yang aktif di tabel.
+Ekspor menggunakan endpoint `/api/report-configurations/export` dan mengikuti filter yang aktif di tabel.
 
 ---
 
 ## 7. Penggunaan Konfigurasi dalam Laporan
 
-Konfigurasi report dapat direferensikan oleh berbagai laporan keuangan:
+Konfigurasi laporan dapat direferensikan oleh berbagai laporan keuangan:
 
-### Balance Sheet
+### Neraca
 
 Laporan neraca dapat menggunakan konfigurasi untuk:
-- Menentukan akun-akun yang termasuk dalam Assets, Liabilities, dan Equity
-- Mengatur pengelompokan akun (Current Assets, Fixed Assets, dll)
+- Menentukan akun-akun yang termasuk dalam Aset, Liabilitas, dan Ekuitas
+- Mengatur pengelompokan akun (Aset Lancar, Aset Tetap, dll)
 - Menentukan posisi subtotal dan total
 
-### Income Statement
+### Laba Rugi
 
 Laporan laba rugi dapat menggunakan konfigurasi untuk:
-- Menentukan akun-akun Revenue dan Expense
-- Mengatur pengelompokan (Operating Revenue, Other Income, dll)
-- Menghitung Gross Profit, Operating Income, Net Income
+- Menentukan akun-akun Pendapatan dan Beban
+- Mengatur pengelompokan (Pendapatan Operasional, Pendapatan Lain, dll)
+- Menghitung Laba Kotor, Laba Operasi, Laba Bersih
 
-### Trial Balance
+### Neraca Saldo
 
-Laporan daftar saldo dapat menggunakan konfigurasi untuk:
+Laporan neraca saldo dapat menggunakan konfigurasi untuk:
 - Memilih akun-akun yang ditampilkan
 - Mengatur format tampilan (dengan atau tanpa saldo awal)
 
 ---
 
-## 8. Best Practice Penamaan Konfigurasi
+## 8. Praktik Terbaik Penamaan Konfigurasi
 
-### Penamaan Code
+### Penamaan Kode
 
 Gunakan format yang konsisten dan mudah dipahami:
 
-| Tipe Laporan | Contoh Code | Penjelasan |
+| Tipe Laporan | Contoh Kode | Penjelasan |
 |--------------|-------------|------------|
-| Balance Sheet | `BS-STD`, `BS-DETAIL` | Standard vs detailed version |
-| Income Statement | `IS-STD`, `IS-MONTHLY` | Standard vs monthly comparison |
-| Trial Balance | `TB-STD`, `TB-WITH-OPENING` | Standard vs with opening balance |
+| Neraca | `BS-STD`, `BS-DETAIL` | Versi standar vs rinci |
+| Laba Rugi | `IS-STD`, `IS-MONTHLY` | Versi standar vs perbandingan bulanan |
+| Neraca Saldo | `TB-STD`, `TB-WITH-OPENING` | Versi standar vs dengan saldo awal |
 
-### Penamaan Name
+### Penamaan Nama
 
 Gunakan nama yang deskriptif:
 
@@ -187,47 +187,47 @@ Tidak ada batasan teknis. Namun, disarankan untuk membuat konfigurasi yang benar
 
 **Q: Bagaimana jika konfigurasi yang digunakan sudah diubah?**
 
-Perubahan pada konfigurasi akan langsung berlaku untuk laporan yang menggunakannya. Jika laporan historical memerlukan format lama, buat konfigurasi baru dengan versi berbeda daripada mengubah konfigurasi yang ada.
+Perubahan pada konfigurasi akan langsung berlaku untuk laporan yang menggunakannya. Jika laporan historis memerlukan format lama, buat konfigurasi baru dengan versi berbeda daripada mengubah konfigurasi yang ada.
 
-**Q: Bisakah konfigurasi dicopy atau diduplikasi?**
+**Q: Bisakah konfigurasi disalin atau diduplikasi?**
 
-Saat ini belum ada fitur duplicate. Untuk membuat variasi konfigurasi, buat konfigurasi baru dengan code dan name yang berbeda, lalu sesuaikan pengaturannya.
+Saat ini belum ada fitur duplikat. Untuk membuat variasi konfigurasi, buat konfigurasi baru dengan kode dan nama yang berbeda, lalu sesuaikan pengaturannya.
 
-**Q: Apakah konfigurasi yang digunakan di laporan bisa diedit?**
+**Q: Apakah konfigurasi yang digunakan di laporan bisa diubah?**
 
 Ya, tapi hati-hati. Perubahan akan langsung berdampak pada tampilan laporan. Disarankan untuk membuat konfigurasi baru daripada mengubah konfigurasi yang sudah digunakan di laporan aktif.
 
 **Q: Bagaimana cara memilih konfigurasi yang tepat untuk laporan saya?**
 
-1. Tentukan tipe laporan (Balance Sheet, Income Statement, Trial Balance).
+1. Tentukan tipe laporan (Neraca, Laba Rugi, Neraca Saldo).
 2. Pilih konfigurasi yang sesuai dengan standar akuntansi yang digunakan.
-3. Lihat preview layout di detail konfigurasi.
+3. Lihat pratinjau tata letak di rincian konfigurasi.
 4. Jika tidak ada yang cocok, buat konfigurasi baru dengan pengaturan kustom.
 
-**Q: Apakah format grouping bisa diubah setelah konfigurasi dibuat?**
+**Q: Apakah format pengelompokan bisa diubah setelah konfigurasi dibuat?**
 
-Ya. Edit konfigurasi dan ubah pengaturan grouping (kode akun, sub-total, header section). Simpan perubahan dan format baru langsung berlaku di laporan.
+Ya. Ubah konfigurasi dan ubah pengaturan pengelompokan (kode akun, subtotal, judul bagian). Simpan perubahan dan format baru langsung berlaku di laporan.
 
-**Q: Bisakah menggunakan COA version berbeda untuk konfigurasi yang sama?**
+**Q: Bisakah menggunakan versi COA berbeda untuk konfigurasi yang sama?**
 
-Konfigurasi tidak terikat ke COA version tertentu. Konfigurasi menggunakan kode akun — pastikan kode akun yang direferensikan ada di COA version yang digunakan laporan.
+Konfigurasi tidak terikat ke versi COA tertentu. Konfigurasi menggunakan kode akun — pastikan kode akun yang direferensikan ada di versi COA yang digunakan laporan.
 
 ---
 
-## Troubleshooting
+## Pemecahan Masalah
 
-### Konfigurasi tidak muncul di dropdown laporan
+### Konfigurasi tidak muncul di daftar pilihan laporan
 
-Pastikan konfigurasi sudah tersimpan dengan benar. Refresh halaman laporan dan periksa kembali dropdown pemilihan konfigurasi.
+Pastikan konfigurasi sudah tersimpan dengan benar. Muat ulang halaman laporan dan periksa kembali daftar pilihan konfigurasi.
 
-### Error "Code already exists" saat save
+### Galat "Code already exists" saat menyimpan
 
-Code yang dimasukkan sudah digunakan oleh konfigurasi lain. Gunakan code yang berbeda atau edit konfigurasi yang ada.
+Code yang dimasukkan sudah digunakan oleh konfigurasi lain. Gunakan code yang berbeda atau ubah konfigurasi yang ada.
 
 ### Laporan tidak sesuai dengan konfigurasi
 
-Periksa apakah laporan menggunakan konfigurasi yang benar. Buka detail konfigurasi untuk memverifikasi pengaturan layout.
+Periksa apakah laporan menggunakan konfigurasi yang benar. Buka rincian konfigurasi untuk memverifikasi pengaturan tata letak.
 
-### Export tidak menghasilkan file
+### Ekspor tidak menghasilkan file
 
-Periksa koneksi internet dan pastikan browser tidak memblokir download. Coba gunakan browser lain atau clear cache browser.
+Periksa koneksi internet dan pastikan browser tidak memblokir unduhan. Coba gunakan browser lain atau hapus cache browser.

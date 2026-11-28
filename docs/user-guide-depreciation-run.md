@@ -2,330 +2,330 @@
 
 ## Gambaran Umum
 
-Depreciation Run adalah fitur non-CRUD untuk menghitung dan memposting depresiasi aset ke general ledger. Fitur ini memastikan nilai aset berkurang secara akurat sepanjang useful life sesuai dengan metode depresiasi yang ditetapkan (default: straight-line method). Depreciation Run merupakan bagian kritikal dari proses month-end closing karena mengupdate nilai buku aset dan menghasilkan journal entries otomatis.
+Penyusutan Aset adalah fitur non-CRUD untuk menghitung dan memposting penyusutan aset ke buku besar. Fitur ini memastikan nilai aset berkurang secara akurat sepanjang useful life sesuai dengan metode penyusutan yang ditetapkan (default: straight-line method). Penyusutan Aset merupakan bagian kritikal dari proses penutupan akhir bulan karena memperbarui nilai buku aset dan menghasilkan entri jurnal otomatis.
 
-Untuk mengakses Depreciation Run, pengguna memerlukan permission `asset_depreciation_run`. Proses di-backing oleh action classes `CalculateDepreciationAction` dan `PostDepreciationToJournalAction`. Depreciation Run biasanya dijalankan setiap bulan setelah semua transaksi aset (acquisition, disposal, maintenance, movement) sudah direcord.
+Untuk mengakses Penyusutan Aset, pengguna memerlukan izin akses `asset_depreciation_run`. Proses di-backing oleh action classes `CalculateDepreciationAction` dan `PostDepreciationToJournalAction`. Penyusutan Aset biasanya dijalankan setiap bulan setelah semua transaksi aset (perolehan, pelepasan, pemeliharaan, mutasi) sudah dicatat.
 
 ## Menu & Navigasi
 
 | Menu | URL | Fungsi |
 |------|-----|--------|
-| Depreciation Runs | /asset-depreciation-runs | Halaman utama untuk menghitung, review, dan memposting depresiasi aset |
+| Penyusutan Aset | /asset-depreciation-runs | Halaman utama untuk menghitung, meninjau, dan memposting penyusutan aset |
 
-## 1. Mengakses Halaman Depreciation Runs
+## 1. Mengakses Halaman Penyusutan Aset
 
 ### Langkah-langkah:
 
-1. Login ke aplikasi dengan akun yang memiliki permission `asset_depreciation_run`.
-2. Klik menu **Aset** di sidebar, kemudian pilih submenu **Penyusutan Aset** atau akses langsung melalui URL `/asset-depreciation-runs`.
-3. Halaman akan menampilkan daftar depreciation run yang sudah dilakukan.
+1. Masuk ke aplikasi dengan akun yang memiliki izin akses `asset_depreciation_run`.
+2. Klik menu **Aset** di bilah samping, kemudian pilih submenu **Penyusutan Aset** atau akses langsung melalui URL `/asset-depreciation-runs`.
+3. Halaman akan menampilkan daftar proses penyusutan yang sudah dilakukan.
 
 ### Komponen Halaman:
 
-- **Header**: Judul "Depreciation Runs" dengan breadcrumb navigasi
-- **Tombol Run Calculation**: Untuk memulai kalkulasi depresiasi baru
-- **Tabel History**: Daftar run yang sudah dilakukan dengan kolom:
-  - Fiscal Year
-  - Period (Period Start to Period End)
-  - Lines (jumlah aset yang didepresiasi)
-  - Status (calculated, posted, void)
-  - Journal (nomor journal entry jika sudah diposting)
-  - Created By
-  - Actions (View Lines, Post)
+- **Judul**: Judul "Penyusutan Aset" dengan breadcrumb navigasi
+- **Tombol Hitung Penyusutan**: Untuk memulai kalkulasi penyusutan baru
+- **Tabel Riwayat**: Daftar proses yang sudah dilakukan dengan kolom:
+  - Tahun Fiskal
+  - Periode (Awal Periode sampai Akhir Periode)
+  - Baris (jumlah aset yang disusutkan)
+  - Status (dihitung, diposting, batal)
+  - Jurnal (nomor entri jurnal jika sudah diposting)
+  - Dibuat Oleh
+  - Aksi (Lihat Baris, Posting)
 
-## 2. Memahami Status Depreciation Run
+## 2. Memahami Status Penyusutan Aset
 
-Setiap depreciation run memiliki status yang menunjukkan tahapan proses:
+Setiap proses penyusutan memiliki status yang menunjukkan tahapan proses:
 
-| Status | Warna Badge | Deskripsi | Action Available |
-|--------|-------------|-----------|------------------|
-| calculated | Default (biru) | Kalkulasi sudah selesai, menunggu review dan posting | View Lines, Post |
-| posted | Secondary (abu-abu) | Sudah diposting ke journal, nilai buku aset sudah diupdate | View Lines |
-| void | Destructive (merah) | Run sudah dibatalkan (tidak digunakan dalam proses normal) | View Lines |
+| Status | Warna Lencana | Deskripsi | Aksi Tersedia |
+|--------|---------------|-----------|----------------|
+| dihitung | Default (biru) | Kalkulasi sudah selesai, menunggu tinjauan dan posting | Lihat Baris, Posting |
+| diposting | Sekunder (abu-abu) | Sudah diposting ke jurnal, nilai buku aset sudah diperbarui | Lihat Baris |
+| batal | Destruktif (merah) | Proses sudah dibatalkan (tidak digunakan dalam proses normal) | Lihat Baris |
 
 ### Interpretasi Status:
 
-- **Dihitung**: Run baru selesai dihitung. Tinjau baris detail sebelum posting. Pastikan nilai depresiasi sudah sesuai perkiraan.
-- **Diposting**: Run sudah diposting ke buku besar. Entri jurnal sudah dibuat dan nilai buku aset sudah diperbarui. Status ini final dan tidak dapat dibalik tanpa proses khusus.
-- **Batal**: Run dibatalkan karena kesalahan atau perhitungan ganda. Tidak mempengaruhi nilai aset atau journal.
+- **Dihitung**: Proses baru selesai dihitung. Tinjau baris rincian sebelum posting. Pastikan nilai penyusutan sudah sesuai perkiraan.
+- **Diposting**: Proses sudah diposting ke buku besar. Entri jurnal sudah dibuat dan nilai buku aset sudah diperbarui. Status ini final dan tidak dapat dibalik tanpa proses khusus.
+- **Batal**: Proses dibatalkan karena kesalahan atau perhitungan ganda. Tidak mempengaruhi nilai aset atau jurnal.
 
-## 3. Menjalankan Kalkulasi Depresiasi Baru
+## 3. Menjalankan Kalkulasi Penyusutan Baru
 
 ### Langkah-langkah:
 
-1. Klik tombol **Run Calculation** di bagian atas halaman.
-2. Dialog "Calculate Depreciation" akan muncul dengan form input.
-3. Isi field yang diperlukan:
-   - **Fiscal Year**: Pilih fiscal year dari dropdown (auto-select preferred fiscal year)
-   - **Period Start**: Pilih tanggal mulai periode (picker date)
-   - **Period End**: Pilih tanggal akhir periode (picker date)
-4. Klik tombol **Calculate** untuk memulai proses.
+1. Klik tombol **Hitung Penyusutan** di bagian atas halaman.
+2. Dialog "Hitung Penyusutan" akan muncul dengan formulir isian.
+3. Isi kolom yang diperlukan:
+   - **Tahun Fiskal**: Pilih tahun fiskal dari daftar pilihan (pilih otomatis tahun fiskal yang disarankan)
+   - **Awal Periode**: Pilih tanggal mulai periode (pemilih tanggal)
+   - **Akhir Periode**: Pilih tanggal akhir periode (pemilih tanggal)
+4. Klik tombol **Hitung** untuk memulai proses.
 
-### Validasi Input:
+### Validasi Isian:
 
-- Fiscal Year harus dipilih sebelum calculate.
-- Period Start dan Period End harus diisi.
-- Period End harus setelah Period Start.
-- Sistem memvalidasi tidak ada run yang sudah ada untuk periode yang sama dengan status draft, calculated, atau posted.
+- Tahun Fiskal harus dipilih sebelum menghitung.
+- Awal Periode dan Akhir Periode harus diisi.
+- Akhir Periode harus setelah Awal Periode.
+- Sistem memvalidasi tidak ada proses yang sudah ada untuk periode yang sama dengan status draf, dihitung, atau diposting.
 
 ### Proses yang Terjadi di Backend:
 
-1. Sistem mencari aset eligible untuk depresiasi dengan kriteria:
-   - Status = active atau maintenance
-   - Depreciation method sudah diset
-   - Depreciation start date <= period end
-   - Purchase cost > salvage value
-   - Useful life months > 0
-   - Book value masih > salvage value (belum fully depreciated)
+1. Sistem mencari aset yang memenuhi syarat untuk penyusutan dengan kriteria:
+   - Status = aktif atau perawatan
+   - Metode penyusutan sudah diset
+   - Tanggal mulai penyusutan <= akhir periode
+   - Harga perolehan > nilai residu
+   - Useful life bulan > 0
+   - Nilai buku masih > nilai residu (belum sepenuhnya disusutkan)
 
-2. Untuk setiap aset eligible, sistem menghitung:
+2. Untuk setiap aset yang memenuhi syarat, sistem menghitung:
    - Monthly depreciation amount = (Purchase Cost - Salvage Value) / Useful Life Months
-   - Accumulated depreciation before dan after
-   - Book value after depreciation
+   - Akumulasi penyusutan sebelum dan sesudah
+   - Nilai buku setelah penyusutan
 
-3. Sistem membuat AssetDepreciationRun record dengan status `calculated`.
-4. Sistem membuat AssetDepreciationLine records untuk setiap aset yang didepresiasi.
+3. Sistem membuat catatan AssetDepreciationRun dengan status `calculated`.
+4. Sistem membuat catatan AssetDepreciationLine untuk setiap aset yang disusutkan.
 
 ### Catatan Penting:
 
-- Kalkulasi menggunakan straight-line depreciation method (default).
-- Jika monthly amount melebihi remaining depreciable value, sistem akan adjust ke nilai maksimum yang tersisa.
-- Aset yang sudah fully depreciated (book value <= salvage value) akan di-skip dari kalkulasi.
+- Perhitungan menggunakan straight-line depreciation method (default).
+- Jika monthly amount melebihi nilai yang masih dapat disusutkan, sistem akan menyesuaikan ke nilai maksimum yang tersisa.
+- Aset yang sudah sepenuhnya disusutkan (nilai buku <= nilai residu) akan dilewati dari perhitungan.
 
-## 4. Review Detail Depreciation Lines
+## 4. Meninjau Rincian Baris Penyusutan
 
 ### Langkah-langkah:
 
-1. Dari tabel history, klik icon **Eye** (View Lines) pada baris run yang ingin di-review.
-2. Dialog "Depreciation Run Lines" akan muncul dengan tabel detail.
-3. Review setiap line item untuk memastikan kalkulasi sudah benar.
+1. Dari tabel riwayat, klik ikon **Mata** (Lihat Baris) pada baris proses yang ingin ditinjau.
+2. Dialog "Baris Penyusutan Aset" akan muncul dengan tabel rincian.
+3. Tinjau setiap baris untuk memastikan perhitungan sudah benar.
 
-### Informasi per Line:
+### Informasi per Baris:
 
 | Kolom | Deskripsi |
 |-------|-----------|
-| Asset | Nama dan kode aset yang didepresiasi |
-| Amount | Nilai depresiasi untuk periode ini |
-| Accumulated Before | Akumulasi depresiasi sebelum run ini |
-| Accumulated After | Akumulasi depresiasi setelah run ini |
-| Book Value After | Nilai buku aset setelah depresiasi |
+| Aset | Nama dan kode aset yang disusutkan |
+| Jumlah | Nilai penyusutan untuk periode ini |
+| Akumulasi Sebelum | Akumulasi penyusutan sebelum proses ini |
+| Akumulasi Sesudah | Akumulasi penyusutan setelah proses ini |
+| Nilai Buku Sesudah | Nilai buku aset setelah penyusutan |
 
-### Checklist Review:
+### Daftar Periksa Tinjauan:
 
-- Periksa jumlah aset yang didepresiasi (Lines count) sesuai expected.
-- Periksa amount per aset reasonable berdasarkan purchase cost dan useful life.
-- Periksa accumulated after tidak melebihi purchase cost minus salvage value.
-- Periksa book value after tidak negatif atau di bawah salvage value.
-- Identifikasi aset yang tidak muncul jika expected butuh investigasi (possible: status inactive, already fully depreciated, atau missing depreciation method).
+- Periksa jumlah aset yang disusutkan (jumlah baris) sesuai perkiraan.
+- Periksa jumlah per aset wajar berdasarkan harga perolehan dan useful life.
+- Periksa akumulasi sesudah tidak melebihi harga perolehan dikurangi nilai residu.
+- Periksa nilai buku sesudah tidak negatif atau di bawah nilai residu.
+- Identifikasi aset yang tidak muncul jika perkiraan butuh investigasi (kemungkinan: status tidak aktif, sudah sepenuhnya disusutkan, atau metode penyusutan tidak ada).
 
 ### Tips:
 
-- Jika ada anomali dalam lines, jangan post. Investigasi cause terlebih dahulu.
-- Bandingkan dengan run sebelumnya untuk trending validation.
-- Aset baru yang recently acquired harus muncul jika depreciation start date <= period end.
+- Jika ada anomali dalam baris, jangan posting. Investigasi penyebab terlebih dahulu.
+- Bandingkan dengan proses sebelumnya untuk validasi tren.
+- Aset baru yang baru diperoleh harus muncul jika tanggal mulai penyusutan <= akhir periode.
 
-## 5. Memposting Depresiasi ke Journal
+## 5. Memposting Penyusutan ke Jurnal
 
 ### Langkah-langkah:
 
-1. Pastikan run status = `calculated` dan sudah direview.
-2. Klik tombol **Post** pada baris run di tabel.
-3. Sistem akan memproses posting dan mengupdate status ke `posted`.
-4. Journal entry number akan muncul di kolom Journal setelah posting berhasil.
+1. Pastikan status proses = `calculated` dan sudah ditinjau.
+2. Klik tombol **Posting** pada baris proses di tabel.
+3. Sistem akan memproses posting dan memperbarui status ke `posted`.
+4. Nomor entri jurnal akan muncul di kolom Jurnal setelah posting berhasil.
 
 ### Proses yang Terjadi di Backend:
 
-1. Sistem memvalidasi status run = calculated dan lines tidak kosong.
-2. Untuk setiap line, sistem mengumpulkan:
-   - Depreciation Expense Account (debit)
-   - Accumulated Depreciation Account (credit)
-3. Sistem meng-aggregate lines per account dan branch untuk journal entry.
-4. Sistem membuat Journal Entry dengan:
-   - Entry Date = Period End
-   - Reference = DEPR-{YYYYMM} (format period start)
-   - Description = "Depreciation Run for {Month Year}"
-   - Lines: Debit ke expense account, Credit ke accumulated account
+1. Sistem memvalidasi status proses = dihitung dan baris tidak kosong.
+2. Untuk setiap baris, sistem mengumpulkan:
+   - Akun Beban Penyusutan (debit)
+   - Akun Akumulasi Penyusutan (kredit)
+3. Sistem mengagregasi baris per akun dan cabang untuk entri jurnal.
+4. Sistem membuat Entri Jurnal dengan:
+   - Tanggal Entri = Akhir Periode
+   - Referensi = DEPR-{YYYYMM} (format awal periode)
+   - Deskripsi = "Penyusutan Aset untuk {Bulan Tahun}"
+   - Baris: Debit ke akun beban, Kredit ke akun akumulasi
 
-5. Sistem mengupdate nilai aset:
-   - Accumulated Depreciation = Accumulated After
-   - Book Value = Book Value After
+5. Sistem memperbarui nilai aset:
+   - Akumulasi Penyusutan = Akumulasi Sesudah
+   - Nilai Buku = Nilai Buku Sesudah
 
-6. Sistem mengupdate run status ke `posted` dengan timestamp dan posted_by user.
+6. Sistem memperbarui status proses ke `posted` dengan stempel waktu dan posted_by pengguna.
 
-### Journal Entry Structure:
+### Struktur Entri Jurnal:
 
-| Account | Branch | Debit | Credit | Memo |
-|---------|--------|-------|--------|------|
-| Depreciation Expense Account (per asset category) | Asset Branch | Amount | - | Depreciation Expense |
-| Accumulated Depreciation Account (per asset category) | Asset Branch | - | Amount | Accumulated Depreciation |
+| Akun | Cabang | Debit | Kredit | Memo |
+|------|--------|-------|--------|------|
+| Akun Beban Penyusutan (per kategori aset) | Cabang Aset | Jumlah | - | Beban Penyusutan |
+| Akun Akumulasi Penyusutan (per kategori aset) | Cabang Aset | - | Jumlah | Akumulasi Penyusutan |
 
 ### Prasyarat Posting:
 
-- Setiap aset harus memiliki depreciation expense account dan accumulated depreciation account yang sudah diset di Asset Category atau Asset Profile.
-- Jika ada aset yang missing account configuration, posting akan gagal dengan error message.
-- COA Version untuk fiscal year harus active dan memiliki account mapping yang valid.
+- Setiap aset harus memiliki akun beban penyusutan dan akun akumulasi penyusutan yang sudah diset di Kategori Aset atau Profil Aset.
+- Jika ada aset yang konfigurasi akunnya tidak ada, posting akan gagal dengan pesan galat.
+- Versi COA untuk tahun fiskal harus aktif dan memiliki pemetaan akun yang valid.
 
 ### Catatan Penting:
 
-- Posting adalah proses irreversible. Setelah posted, tidak bisa di-unpost tanpa manual journal reversal.
-- Journal entry yang dibuat status default = draft (harus di-post journal entry untuk affect GL).
-- Nilai buku aset akan terupdate langsung di database setelah posting depreciation run.
+- Posting adalah proses tidak dapat dibalik. Setelah diposting, tidak bisa dibatalkan postingnya tanpa jurnal pembalik manual.
+- Entri jurnal yang dibuat status default = draf (entri jurnal harus diposting agar mempengaruhi buku besar).
+- Nilai buku aset akan diperbarui langsung di database setelah posting proses penyusutan.
 
-## 6. Workflow Depreciation Run
+## 6. Alur Kerja Penyusutan Aset
 
 ```
-Login dengan permission asset_depreciation_run
+Masuk dengan izin akses asset_depreciation_run
     |
     v
-Buka Depreciation Runs (/asset-depreciation-runs)
+Buka Penyusutan Aset (/asset-depreciation-runs)
     |
     v
-Tinjau Run yang Sudah Ada (opsional)
+Tinjau Proses yang Sudah Ada (opsional)
     |
     v
-Klik Run Calculation
+Klik Hitung Penyusutan
     |
     v
-Select Fiscal Year + Period Dates
+Pilih Tahun Fiskal + Tanggal Periode
     |
     v
-Submit Calculate
+Kirim Hitung
     |
     v
-Sistem Mencari Eligible Assets
+Sistem Mencari Aset yang Memenuhi Syarat
     |
     v
-Sistem Menghitung Depreciation Amount
+Sistem Menghitung Jumlah Penyusutan
     |
     v
-Run Status = calculated
+Status Proses = dihitung
     |
     v
-Review Depreciation Lines (View Lines)
+Tinjau Baris Penyusutan (Lihat Baris)
     |
     v
-Validasi Lines Correct?
+Baris Sudah Benar?
     |        |
-    | YES    | NO
+    | YA     | TIDAK
     v        v
-Klik Post   Investigasi Issue
+Klik Posting   Investigasi Masalah
     |        |
     v        v
-Sistem Aggregate per Account/Branch
-    |        (Fix asset config, re-run)
+Sistem Mengagregasi per Akun/Cabang
+    |        (Perbaiki konfigurasi aset, jalankan ulang)
     v
-Create Journal Entry
+Buat Entri Jurnal
     |
     v
-Update Asset Accumulated Depreciation & Book Value
+Perbarui Akumulasi Penyusutan & Nilai Buku Aset
     |
     v
-Run Status = posted
+Status Proses = diposting
     |
     v
-Journal Entry Visible di Kolom Journal
+Entri Jurnal Terlihat di Kolom Jurnal
     |
     v
-Post Journal Entry (separate process via Journal Entries module)
+Posting Entri Jurnal (proses terpisah via modul Entri Jurnal)
 ```
 
 ## 7. Skenario Penggunaan Umum
 
-### Skenario 1: Monthly Depreciation Run (End of Month)
+### Skenario 1: Penyusutan Bulanan (Akhir Bulan)
 
-1. Pastikan semua transaksi aset bulan ini sudah direcord (acquisition, disposal, maintenance, movement).
-2. Buka Depreciation Runs halaman.
-3. Klik Run Calculation.
-4. Pilih Fiscal Year current.
-5. Set Period Start = awal bulan (e.g., 2025-01-01).
-6. Set Period End = akhir bulan (e.g., 2025-01-31).
-7. Submit dan tunggu calculation complete.
-8. Review lines untuk validasi.
-9. Post ke journal jika valid.
-10. Lanjutkan ke Journal Entries module untuk post journal entry yang dibuat.
+1. Pastikan semua transaksi aset bulan ini sudah dicatat (perolehan, pelepasan, pemeliharaan, mutasi).
+2. Buka halaman Penyusutan Aset.
+3. Klik Hitung Penyusutan.
+4. Pilih Tahun Fiskal berjalan.
+5. Set Awal Periode = awal bulan (mis. 2025-01-01).
+6. Set Akhir Periode = akhir bulan (mis. 2025-01-31).
+7. Kirim dan tunggu perhitungan selesai.
+8. Tinjau baris untuk validasi.
+9. Posting ke jurnal jika valid.
+10. Lanjutkan ke modul Entri Jurnal untuk memposting entri jurnal yang dibuat.
 
-### Skenario 2: Catch-up Depreciation (Missed Previous Periods)
+### Skenario 2: Penyusutan Tertinggal (Periode Terlewat)
 
-1. Identifikasi period yang missed (misalnya 3 bulan lalu tidak run).
-2. Run Calculation untuk period missed.
-3. Period Start dan Period End = period yang missed.
-4. Review lines (asset book value akan adjust secara cumulative).
-5. Post ke journal.
-6. Note: Journal entry date akan = period end (bukan current date), sesuai accounting convention.
+1. Identifikasi periode yang terlewat (misalnya 3 bulan lalu tidak dijalankan).
+2. Jalankan Hitung Penyusutan untuk periode yang terlewat.
+3. Awal Periode dan Akhir Periode = periode yang terlewat.
+4. Tinjau baris (nilai buku aset akan menyesuaikan secara kumulatif).
+5. Posting ke jurnal.
+6. Catatan: Tanggal entri jurnal = akhir periode (bukan tanggal saat ini), sesuai konvensi akuntansi.
 
-### Skenario 3: First Depreciation Run After Asset Acquisition
+### Skenario 3: Penyusutan Pertama Setelah Perolehan Aset
 
-1. Acquisition asset sudah direcord dengan depreciation start date set.
-2. Tunggu sampai period end >= depreciation start date.
-3. Run Calculation untuk period yang mencakup depreciation start date.
-4. Review lines - asset baru harus muncul dengan depreciation amount.
-5. Post jika valid.
-6. Asset book value akan berkurang sesuai monthly depreciation.
+1. Perolehan aset sudah dicatat dengan tanggal mulai penyusutan yang diset.
+2. Tunggu sampai akhir periode >= tanggal mulai penyusutan.
+3. Jalankan Hitung Penyusutan untuk periode yang mencakup tanggal mulai penyusutan.
+4. Tinjau baris - aset baru harus muncul dengan jumlah penyusutan.
+5. Posting jika valid.
+6. Nilai buku aset akan berkurang sesuai penyusutan bulanan.
 
-### Skenario 4: Handling Asset with Missing Depreciation Accounts
+### Skenario 4: Menangani Aset dengan Akun Penyusutan Tidak Lengkap
 
-1. Run Calculation gagal saat posting dengan error "Asset XXX is missing depreciation accounts."
-2. Investigasi asset yang error via Asset Profile.
-3. Periksa Aset Category atau Asset Profile untuk:
-   - Depreciation Expense Account ID
-   - Accumulated Depreciation Account ID
-4. Set missing accounts di Asset Category (apply ke semua assets di category) atau Asset Profile (specific asset).
-5. Retry posting depreciation run.
-6. Alternatif: Void run yang error dan re-run dengan fixed configuration.
+1. Hitung Penyusutan gagal saat posting dengan galat "Asset XXX is missing depreciation accounts."
+2. Investigasi aset yang bermasalah via Profil Aset.
+3. Periksa Kategori Aset atau Profil Aset untuk:
+   - ID Akun Beban Penyusutan
+   - ID Akun Akumulasi Penyusutan
+4. Set akun yang belum ada di Kategori Aset (terapkan ke semua aset di kategori) atau Profil Aset (aset tertentu).
+5. Coba lagi posting proses penyusutan.
+6. Alternatif: Batalkan proses yang bermasalah dan jalankan ulang dengan konfigurasi yang diperbaiki.
 
-### Skenario 5: Monthly Monitoring via Asset Dashboard
+### Skenario 5: Pemantauan Bulanan via Dasbor Aset
 
-1. Sebelum run depreciation, buka Asset Dashboard.
-2. Tinjau Book Value dan Accum. Depreciation kartu ringkasan untuk baseline.
-3. Run Depreciation untuk period.
-4. Post ke journal.
-5. Refresh Asset Dashboard.
-6. Compare Book Value (berkurang) dan Accum. Depreciation (bertambah) untuk verification.
+1. Sebelum menjalankan penyusutan, buka Dasbor Aset.
+2. Tinjau Nilai Buku dan Akumulasi Penyusutan di kartu ringkasan untuk dasar pembanding.
+3. Jalankan Penyusutan untuk periode.
+4. Posting ke jurnal.
+5. Muat ulang Dasbor Aset.
+6. Bandingkan Nilai Buku (berkurang) dan Akumulasi Penyusutan (bertambah) untuk verifikasi.
 
 ## 8. Integrasi dengan Modul Lain
 
-### Asset Module:
+### Modul Aset:
 
-- Depreciation run mengupdate field `accumulated_depreciation` dan `book_value` di Asset table.
-- Aset dengan status `active` atau `maintenance` eligible untuk depreciation.
-- Aset dengan status `draft`, `disposed`, atau `lost` tidak didepresiasi.
-- Depreciation method, useful life months, depreciation start date, salvage value di-set di Asset Profile.
+- Penyusutan Aset memperbarui kolom `accumulated_depreciation` dan `book_value` di tabel Aset.
+- Aset dengan status `active` atau `maintenance` memenuhi syarat untuk penyusutan.
+- Aset dengan status `draft`, `disposed`, atau `lost` tidak disusutkan.
+- Metode penyusutan, useful life bulan, tanggal mulai penyusutan, nilai residu diset di Profil Aset.
 
-### Asset Category Module:
+### Modul Kategori Aset:
 
-- Asset Category menyediakan default depreciation accounts:
-  - Depreciation Expense Account (untuk debit side journal)
-  - Accumulated Depreciation Account (untuk credit side journal)
-- Useful life months default bisa di-set per category.
+- Kategori Aset menyediakan akun penyusutan default:
+  - Akun Beban Penyusutan (untuk sisi debit jurnal)
+  - Akun Akumulasi Penyusutan (untuk sisi kredit jurnal)
+- Default useful life bulan bisa diset per kategori.
 
-### Fiscal Year Module:
+### Modul Tahun Fiskal:
 
-- Fiscal Year harus dipilih saat calculate.
-- Period harus within Fiscal Year range.
-- COA Version untuk fiscal year harus active untuk posting.
+- Tahun Fiskal harus dipilih saat menghitung.
+- Periode harus berada dalam rentang Tahun Fiskal.
+- Versi COA untuk tahun fiskal harus aktif untuk posting.
 
-### Journal Entries Module:
+### Modul Entri Jurnal:
 
-- Journal entry dibuat otomatis saat post depreciation run.
-- Journal entry status = draft, harus di-post via Journal Entries module.
-- Journal entry reference format: DEPR-{YYYYMM}.
-- Journal entry bisa di-view dari link di kolom Journal.
+- Entri jurnal dibuat otomatis saat posting proses penyusutan.
+- Status entri jurnal = draf, harus diposting via modul Entri Jurnal.
+- Format referensi entri jurnal: DEPR-{YYYYMM}.
+- Entri jurnal bisa dilihat dari tautan di kolom Jurnal.
 
-### Chart of Accounts Module:
+### Modul Bagan Akun:
 
-- Depreciation Expense Account = Expense account type (debit).
-- Accumulated Depreciation Account = Contra-asset account type (credit).
-- Account harus exist dalam COA Version yang active.
+- Akun Beban Penyusutan = tipe akun beban (debit).
+- Akun Akumulasi Penyusutan = tipe akun kontra-aset (kredit).
+- Akun harus ada dalam Versi COA yang aktif.
 
-### Period Closing Module:
+### Modul Penutupan Periode:
 
-- Depreciation run biasanya dilakukan sebelum period closing.
-- Period closing meng-lock period untuk prevent further transactions.
-- Run depreciation sebelum closing period untuk ensure accurate financial statements.
+- Penyusutan Aset biasanya dilakukan sebelum penutupan periode.
+- Penutupan periode mengunci periode untuk mencegah transaksi lebih lanjut.
+- Jalankan penyusutan sebelum penutupan periode untuk memastikan laporan keuangan akurat.
 
-## 9. Perhitungan Depresiasi (Straight-Line Method)
+## 9. Perhitungan Penyusutan (Straight-Line Method)
 
-### Formula:
+### Rumus:
 
 ```
 Monthly Depreciation Amount = (Purchase Cost - Salvage Value) / Useful Life Months
@@ -335,15 +335,15 @@ Accumulated After = Accumulated Before + Monthly Depreciation Amount
 Book Value After = Purchase Cost - Accumulated After
 ```
 
-### Contoh Kalkulasi:
+### Contoh Perhitungan:
 
-| Asset | Purchase Cost | Salvage Value | Useful Life (months) | Monthly Amount |
+| Aset | Harga Perolehan | Nilai Residu | Useful Life (bulan) | Jumlah Bulanan |
 |-------|---------------|---------------|----------------------|----------------|
 | Laptop A | Rp 12,000,000 | Rp 1,000,000 | 36 | Rp 305,556 |
-| Vehicle B | Rp 200,000,000 | Rp 20,000,000 | 60 | Rp 3,000,000 |
+| Kendaraan B | Rp 200,000,000 | Rp 20,000,000 | 60 | Rp 3,000,000 |
 | Printer C | Rp 3,000,000 | Rp 0 | 24 | Rp 125,000 |
 
-### Adjustment untuk Fully Depreciated Asset:
+### Penyesuaian untuk Aset yang Sepenuhnya Disusutkan:
 
 Jika `Book Value Before - Salvage Value < Monthly Amount`:
 
@@ -352,153 +352,153 @@ Amount = Book Value Before - Salvage Value (last depreciation)
 Book Value After = Salvage Value (fully depreciated)
 ```
 
-### Timeline Depresiasi Laptop A:
+### Linimasa Penyusutan Laptop A:
 
-| Period | Accumulated Before | Monthly Amount | Accumulated After | Book Value After |
+| Periode | Akumulasi Sebelum | Jumlah Bulanan | Akumulasi Sesudah | Nilai Buku Sesudah |
 |--------|--------------------|----------------|-------------------|------------------|
-| Month 1 | 0 | 305,556 | 305,556 | 11,694,444 |
-| Month 2 | 305,556 | 305,556 | 611,112 | 11,388,888 |
+| Bulan 1 | 0 | 305,556 | 305,556 | 11,694,444 |
+| Bulan 2 | 305,556 | 305,556 | 611,112 | 11,388,888 |
 | ... | ... | ... | ... | ... |
-| Month 36 | 11,000,000 | 305,556 | 11,305,556 | 694,444 |
-| Month 37 | 11,305,556 | 305,556 | 11,611,112 | 388,888 |
-| Month 38 | 11,611,112 | 305,556 | 11,916,668 | 83,332 |
-| Month 39 | 11,916,668 | 83,332 (adjusted) | 12,000,000 | 0 (fully depreciated) |
+| Bulan 36 | 11,000,000 | 305,556 | 11,305,556 | 694,444 |
+| Bulan 37 | 11,305,556 | 305,556 | 11,611,112 | 388,888 |
+| Bulan 38 | 11,611,112 | 305,556 | 11,916,668 | 83,332 |
+| Bulan 39 | 11,916,668 | 83,332 (disesuaikan) | 12,000,000 | 0 (sepenuhnya disusutkan) |
 
 ## FAQ & Tips
 
-### Apakah depreciation run bisa dijalankan lebih dari once untuk period yang sama?
+### Apakah penyusutan aset bisa dijalankan lebih dari sekali untuk periode yang sama?
 
-Tidak. Sistem memvalidasi jika sudah ada run untuk periode dengan status draft, calculated, atau posted. Jika perlu re-run, void run yang ada terlebih dahulu (proses manual via database atau void endpoint).
+Tidak. Sistem memvalidasi jika sudah ada proses untuk periode dengan status draf, dihitung, atau diposting. Jika perlu menjalankan ulang, batalkan proses yang ada terlebih dahulu (proses manual via database atau endpoint batal).
 
-### Mengapa beberapa aset tidak muncul di depreciation lines?
+### Mengapa beberapa aset tidak muncul di baris penyusutan?
 
 Aset tidak muncul jika:
-- Status = draft, disposed, atau lost (tidak eligible)
-- Depreciation method = null (tidak diset)
-- Depreciation start date > period end (aset belum start depreciation)
-- Purchase cost <= salvage value (tidak ada depreciable value)
-- Useful life months = 0 atau null
-- Book value sudah <= salvage value (fully depreciated)
+- Status = draf, dilepas, atau hilang (tidak memenuhi syarat)
+- Metode penyusutan = null (tidak diset)
+- Tanggal mulai penyusutan > akhir periode (aset belum mulai disusutkan)
+- Harga perolehan <= nilai residu (tidak ada nilai yang dapat disusutkan)
+- Useful life bulan = 0 atau null
+- Nilai buku sudah <= nilai residu (sepenuhnya disusutkan)
 
-Fix: Update Asset Profile dengan data depreciation yang valid.
+Perbaikan: Perbarui Profil Aset dengan data penyusutan yang valid.
 
-### Bagaimana cara men-set depreciation accounts untuk aset?
+### Bagaimana cara men-set akun penyusutan untuk aset?
 
-Depreciation accounts bisa di-set di dua level:
-1. **Asset Category**: Set Depreciation Expense Account dan Accumulated Depreciation Account di Asset Category. Semua aset dalam category akan inherit accounts ini.
-2. **Asset Profile**: Override di individual asset jika butuh specific accounts berbeda dari category default.
+Akun penyusutan bisa diset di dua level:
+1. **Kategori Aset**: Set Akun Beban Penyusutan dan Akun Akumulasi Penyusutan di Kategori Aset. Semua aset dalam kategori akan mewarisi akun ini.
+2. **Profil Aset**: Override di aset individual jika butuh akun tertentu yang berbeda dari default kategori.
 
-Pastikan accounts exist dalam COA Version yang active untuk fiscal year.
+Pastikan akun ada dalam Versi COA yang aktif untuk tahun fiskal.
 
-### Apakah journal entry langsung posted ke GL saat post depreciation run?
+### Apakah entri jurnal langsung diposting ke buku besar saat posting proses penyusutan?
 
-Tidak. Journal entry dibuat dengan status = draft. Harus di-post manual via Journal Entries module untuk affect GL balance. Ini untuk allow review journal entry sebelum final posting.
+Tidak. Entri jurnal dibuat dengan status = draf. Harus diposting manual via modul Entri Jurnal agar mempengaruhi saldo buku besar. Ini untuk memungkinkan tinjauan entri jurnal sebelum posting final.
 
-### Bagaimana jika depreciation run gagal karena missing accounts?
+### Bagaimana jika proses penyusutan gagal karena akun tidak lengkap?
 
-Jika posting gagal dengan error "Asset XXX is missing depreciation accounts":
-1. Run status tetap = calculated (tidak berubah ke posted).
-2. Investigasi asset yang missing accounts.
-3. Set accounts di Asset Category atau Asset Profile.
-4. Retry posting dengan klik tombol Post lagi.
-5. Alternatif: Void run dan re-run dengan fixed configuration.
+Jika posting gagal dengan galat "Asset XXX is missing depreciation accounts":
+1. Status proses tetap = dihitung (tidak berubah ke diposting).
+2. Investigasi aset yang akunnya tidak lengkap.
+3. Set akun di Kategori Aset atau Profil Aset.
+4. Coba lagi posting dengan klik tombol Posting lagi.
+5. Alternatif: Batalkan proses dan jalankan ulang dengan konfigurasi yang diperbaiki.
 
-### Apakah bisa undo depreciation run yang sudah posted?
+### Apakah bisa membatalkan proses penyusutan yang sudah diposting?
 
-Tidak ada fitur unpost otomatis. Untuk undo:
-1. Manual reversal journal entry via Journal Entries module (create reversing entry).
-2. Manual update asset accumulated depreciation dan book value via database atau custom script.
-3. Void run (jika ada void endpoint).
+Tidak ada fitur pembatalan posting otomatis. Untuk membatalkan:
+1. Jurnal pembalik manual via modul Entri Jurnal (buat entri pembalik).
+2. Perbarui manual akumulasi penyusutan dan nilai buku aset via database atau skrip khusus.
+3. Batalkan proses (jika ada endpoint batal).
 
-Proses reversal harus coordinate dengan finance team dan auditor untuk compliance.
+Proses pembalik harus dikoordinasikan dengan tim keuangan dan auditor untuk kepatuhan.
 
-### Kapan timing ideal untuk run depreciation?
+### Kapan waktu ideal untuk menjalankan penyusutan?
 
-Timing ideal:
-- **End of month**: Setelah semua transaksi aset bulan ini direcord.
-- **Before period closing**: Depreciation harus di-run sebelum period closing meng-lock period.
-- **Consistent schedule**: Run setiap bulan pada tanggal yang sama untuk consistency.
+Waktu ideal:
+- **Akhir bulan**: Setelah semua transaksi aset bulan ini dicatat.
+- **Sebelum penutupan periode**: Penyusutan harus dijalankan sebelum penutupan periode mengunci periode.
+- **Jadwal konsisten**: Jalankan setiap bulan pada tanggal yang sama untuk konsistensi.
 
-Avoid run di tengah bulan karena bisa cause confusion dalam reporting period alignment.
+Hindari menjalankan di tengah bulan karena bisa menyebabkan kebingungan dalam keselarasan periode pelaporan.
 
-### Bagaimana cara verify depreciation calculation sudah benar?
+### Bagaimana cara memverifikasi perhitungan penyusutan sudah benar?
 
-Check:
-1. Monthly amount = (Purchase Cost - Salvage Value) / Useful Life (validate formula).
-2. Accumulated After = Accumulated Before + Amount.
-3. Book Value After = Purchase Cost - Accumulated After.
-4. Book Value After >= Salvage Value (tidak negatif atau below salvage).
-5. Compare dengan run sebelumnya untuk trending consistency.
-6. Uji aset contoh dengan perhitungan manual untuk cross-check.
+Periksa:
+1. Jumlah bulanan = (Harga Perolehan - Nilai Residu) / Useful Life (validasi rumus).
+2. Akumulasi Sesudah = Akumulasi Sebelum + Jumlah.
+3. Nilai Buku Sesudah = Harga Perolehan - Akumulasi Sesudah.
+4. Nilai Buku Sesudah >= Nilai Residu (tidak negatif atau di bawah nilai residu).
+5. Bandingkan dengan proses sebelumnya untuk konsistensi tren.
+6. Uji aset contoh dengan perhitungan manual untuk pemeriksaan silang.
 
-### Apakah depreciation run affect Asset Dashboard?
+### Apakah penyusutan mempengaruhi Dasbor Aset?
 
 Ya. Setelah posting:
-- Book Value di Kartu Ringkasan berkurang.
-- Accum. Depreciation di Kartu Ringkasan bertambah.
-- Status Distribution tidak berubah (kecuali ada asset status change terpisah).
-- Condition Overview tidak berubah (condition field separate dari depreciation).
+- Nilai Buku di Kartu Ringkasan berkurang.
+- Akumulasi Penyusutan di Kartu Ringkasan bertambah.
+- Distribusi Status tidak berubah (kecuali ada perubahan status aset terpisah).
+- Ringkasan Kondisi tidak berubah (kolom condition terpisah dari penyusutan).
 
-Refresh Asset Dashboard setelah depreciation run untuk update values.
+Muat ulang Dasbor Aset setelah penyusutan untuk memperbarui nilai.
 
-### Bagaimana cara handling asset yang acquired mid-month?
+### Bagaimana cara menangani aset yang diperoleh di tengah bulan?
 
-Aset acquired mid-month:
-- Depreciation start date = acquisition date atau custom date.
-- First depreciation akan muncul saat period end >= depreciation start date.
-- Amount bisa partial jika run period tidak full month from start date (tidak ada prorata logic di current implementation, full monthly amount di-apply).
+Aset yang diperoleh di tengah bulan:
+- Tanggal mulai penyusutan = tanggal perolehan atau tanggal khusus.
+- Penyusutan pertama akan muncul saat akhir periode >= tanggal mulai penyusutan.
+- Jumlah bisa parsial jika periode proses tidak penuh satu bulan dari tanggal mulai (tidak ada logika prorata di implementasi saat ini, jumlah bulanan penuh diterapkan).
 
-Future enhancement bisa include prorata calculation untuk first month.
+Peningkatan di masa depan bisa mencakup perhitungan prorata untuk bulan pertama.
 
-### Tips Optimasi Depreciation Run Process
+### Tips Optimasi Proses Penyusutan Aset
 
-1. **Schedule consistency**: Run pada tanggal yang sama setiap bulan (e.g., last day of month).
-2. **Pre-run checklist**: Pastikan semua asset transactions bulan ini sudah direcord.
-3. **Review lines thoroughly**: Investigasi anomaly sebelum post.
-4. **Account configuration**: Ensure depreciation accounts diset di Asset Category untuk avoid per-asset manual setup.
-5. **Integration check**: After post, check Journal Entries module untuk verify journal created correctly.
-6. **Dashboard monitoring**: Use Asset Dashboard untuk quick verification of book value changes.
-7. **Documentation**: Keep log of run dates, periods, dan any issues untuk audit trail.
-8. **Backup before post**: Consider database backup sebelum post jika concern about irreversible changes.
-9. **Coordinate with period closing**: Run depreciation before period closing untuk ensure accurate month-end financials.
-10. **Training users**: Ensure team understands the irreversible nature of posting dan proper review workflow.
+1. **Konsistensi jadwal**: Jalankan pada tanggal yang sama setiap bulan (mis. hari terakhir bulan).
+2. **Daftar periksa sebelum menjalankan**: Pastikan semua transaksi aset bulan ini sudah dicatat.
+3. **Tinjau baris menyeluruh**: Investigasi anomali sebelum posting.
+4. **Konfigurasi akun**: Pastikan akun penyusutan diset di Kategori Aset untuk menghindari pengaturan manual per aset.
+5. **Pemeriksaan integrasi**: Setelah posting, cek modul Entri Jurnal untuk memverifikasi jurnal dibuat dengan benar.
+6. **Pemantauan dasbor**: Gunakan Dasbor Aset untuk verifikasi cepat perubahan nilai buku.
+7. **Dokumentasi**: Simpan catatan tanggal proses, periode, dan masalah apa pun untuk jejak audit.
+8. **Cadangan sebelum posting**: Pertimbangkan cadangan database sebelum posting jika khawatir tentang perubahan yang tidak dapat dibalik.
+9. **Koordinasi dengan penutupan periode**: Jalankan penyusutan sebelum penutupan periode untuk memastikan laporan keuangan akhir bulan akurat.
+10. **Pelatihan pengguna**: Pastikan tim memahami sifat posting yang tidak dapat dibalik dan alur tinjauan yang tepat.
 
-**Q: Bagaimana cara menjalankan depresiasi untuk aset baru yang baru saja diakuisisi?**
+**Q: Bagaimana cara menjalankan penyusutan untuk aset baru yang baru saja diakuisisi?**
 
-Pastikan acquisition sudah direcord dengan depreciation start date yang valid. Tunggu sampai period end >= depreciation start date. Saat run calculation, aset baru akan otomatis muncul di lines jika memenuhi semua kriteria eligibility. Review lines untuk memastikan aset baru muncul dengan amount yang benar, lalu post jika valid.
+Pastikan perolehan sudah dicatat dengan tanggal mulai penyusutan yang valid. Tunggu sampai akhir periode >= tanggal mulai penyusutan. Saat menjalankan perhitungan, aset baru akan otomatis muncul di baris jika memenuhi semua kriteria. Tinjau baris untuk memastikan aset baru muncul dengan jumlah yang benar, lalu posting jika valid.
 
-**Q: Apakah bisa menjalankan depreciation run untuk beberapa bulan sekaligus?**
+**Q: Apakah bisa menjalankan proses penyusutan untuk beberapa bulan sekaligus?**
 
-Tidak disarankan. Setiap depreciation run hanya untuk satu period (satu bulan). Jika ada period yang terlewat, jalankan run untuk setiap period secara terpisah dan berurutan. Ini memastikan journal entry memiliki date yang akurat per period dan accumulated depreciation tercatat dengan benar per bulan.
+Tidak disarankan. Setiap proses penyusutan hanya untuk satu periode (satu bulan). Jika ada periode yang terlewat, jalankan proses untuk setiap periode secara terpisah dan berurutan. Ini memastikan entri jurnal memiliki tanggal yang akurat per periode dan akumulasi penyusutan tercatat dengan benar per bulan.
 
-**Q: Bagaimana cara membatalkan depreciation run yang sudah dijalankan tapi belum di-post?**
+**Q: Bagaimana cara membatalkan proses penyusutan yang sudah dijalankan tapi belum diposting?**
 
-Run dengan status calculated bisa di-void melalui endpoint atau proses manual. Void akan menghapus AssetDepreciationLine records tanpa mempengaruhi nilai aset. Setelah void, bisa run calculation ulang untuk period yang sama jika ada koreksi konfigurasi aset yang diperlukan.
+Proses dengan status dihitung bisa dibatalkan melalui endpoint atau proses manual. Pembatalan akan menghapus catatan AssetDepreciationLine tanpa mempengaruhi nilai aset. Setelah dibatalkan, bisa menjalankan perhitungan ulang untuk periode yang sama jika ada koreksi konfigurasi aset yang diperlukan.
 
 **Q: Apa perbedaan antara straight-line method dan double-declining balance method?**
 
-Straight-line method membagi depreciable value secara merata sepanjang useful life. Monthly amount = (Cost - Salvage) / Useful Life Months. Double-declining balance menghitung depresiasi berdasarkan book value dengan rate dua kali lipat straight-line rate, menghasilkan depresiasi lebih besar di awal useful life. Current implementation menggunakan straight-line method sebagai default.
+Straight-line method membagi nilai yang dapat disusutkan secara merata sepanjang useful life. Jumlah bulanan = (Biaya - Nilai Residu) / Useful Life Bulan. Double-declining balance menghitung penyusutan berdasarkan nilai buku dengan tarif dua kali lipat tarif straight-line, menghasilkan penyusutan lebih besar di awal useful life. Implementasi saat ini menggunakan straight-line method sebagai default.
 
-**Q: Bagaimana cara melihat riwayat depreciation run yang sudah dilakukan?**
+**Q: Bagaimana cara melihat riwayat proses penyusutan yang sudah dilakukan?**
 
-Halaman Depreciation Runs menampilkan tabel history semua run. Filter berdasarkan Fiscal Year untuk melihat run di tahun tertentu. Setiap baris menunjukkan period, jumlah lines, status, dan journal entry number jika sudah posted. Klik View Lines untuk detail per aset dari setiap run.
+Halaman Penyusutan Aset menampilkan tabel riwayat semua proses. Filter berdasarkan Tahun Fiskal untuk melihat proses di tahun tertentu. Setiap baris menunjukkan periode, jumlah baris, status, dan nomor entri jurnal jika sudah diposting. Klik Lihat Baris untuk rincian per aset dari setiap proses.
 
-**Q: Mengapa journal entry yang dibuat dari depreciation run masih berstatus draft?**
+**Q: Mengapa entri jurnal yang dibuat dari proses penyusutan masih berstatus draf?**
 
-Journal entry dibuat dengan status draft untuk memberikan kesempatan review sebelum mempengaruhi general ledger. Ini memungkinkan finance team memverifikasi akun-akun yang terlibat dan memastikan mapping sudah benar. Post journal entry secara terpisah melalui Journal Entries module untuk finalisasi.
+Entri jurnal dibuat dengan status draf untuk memberikan kesempatan tinjauan sebelum mempengaruhi buku besar. Ini memungkinkan tim keuangan memverifikasi akun-akun yang terlibat dan memastikan pemetaan sudah benar. Posting entri jurnal secara terpisah melalui modul Entri Jurnal untuk finalisasi.
 
-**Q: Bagaimana hubungan depreciation run dengan period closing?**
+**Q: Bagaimana hubungan penyusutan dengan penutupan periode?**
 
-Depreciation run sebaiknya dilakukan sebelum period closing. Period closing meng-lock period untuk mencegah transaksi tambahan. Jika period sudah closed, depreciation run tidak bisa dijalankan untuk period tersebut. Pastikan depreciation sudah di-run dan journal entry sudah di-post sebelum closing period untuk memastikan financial statements akurat.
+Penyusutan sebaiknya dilakukan sebelum penutupan periode. Penutupan periode mengunci periode untuk mencegah transaksi tambahan. Jika periode sudah ditutup, penyusutan tidak bisa dijalankan untuk periode tersebut. Pastikan penyusutan sudah dijalankan dan entri jurnal sudah diposting sebelum penutupan periode untuk memastikan laporan keuangan akurat.
 
-**Q: Apa yang harus dilakukan jika hasil depreciation calculation tidak sesuai expected?**
+**Q: Apa yang harus dilakukan jika hasil perhitungan penyusutan tidak sesuai perkiraan?**
 
-Jangan post. Review lines untuk identify anomali. Check: aset yang tidak muncul (mungkin tidak eligible), amount yang berbeda dari expected (check formula dan useful life), atau accumulated depreciation yang tidak sesuai. Investigasi root cause di Asset Profile atau Asset Category. Void run jika perlu, fix konfigurasi, lalu re-run calculation.
+Jangan posting. Tinjau baris untuk mengidentifikasi anomali. Periksa: aset yang tidak muncul (mungkin tidak memenuhi syarat), jumlah yang berbeda dari perkiraan (cek rumus dan useful life), atau akumulasi penyusutan yang tidak sesuai. Investigasi akar masalah di Profil Aset atau Kategori Aset. Batalkan proses jika perlu, perbaiki konfigurasi, lalu jalankan ulang perhitungan.
 
-**Q: Bagaimana cara memastikan depreciation accounts sudah diset dengan benar untuk semua aset?**
+**Q: Bagaimana cara memastikan akun penyusutan sudah diset dengan benar untuk semua aset?**
 
-Periksa Aset Category terlebih dahulu karena menyediakan default depreciation accounts. Pastikan setiap category memiliki Depreciation Expense Account dan Accumulated Depreciation Account. Jika ada aset individual yang memerlukan accounts berbeda, set di Asset Profile. Gunakan Asset Dashboard atau report untuk identify aset dengan missing accounts sebelum run depreciation.
+Periksa Kategori Aset terlebih dahulu karena menyediakan akun penyusutan default. Pastikan setiap kategori memiliki Akun Beban Penyusutan dan Akun Akumulasi Penyusutan. Jika ada aset individual yang memerlukan akun berbeda, set di Profil Aset. Gunakan Dasbor Aset atau laporan untuk mengidentifikasi aset dengan akun yang belum lengkap sebelum menjalankan penyusutan.
 
-**Q: Bisakah depreciation run dijalankan untuk fiscal year yang sudah closed?**
+**Q: Bisakah penyusutan dijalankan untuk tahun fiskal yang sudah ditutup?**
 
-Tidak. Fiscal year yang sudah closed tidak bisa menerima transaksi baru. Pastikan semua depreciation run untuk fiscal year dilakukan sebelum year-end closing. Jika ada period yang terlewat di fiscal year yang sudah closed, perlu koordinasi dengan finance team dan auditor untuk reversal dan adjustment procedures.
+Tidak. Tahun fiskal yang sudah ditutup tidak bisa menerima transaksi baru. Pastikan semua penyusutan untuk tahun fiskal dilakukan sebelum penutupan akhir tahun. Jika ada periode yang terlewat di tahun fiskal yang sudah ditutup, perlu koordinasi dengan tim keuangan dan auditor untuk prosedur pembalik dan penyesuaian.

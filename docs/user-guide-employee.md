@@ -2,7 +2,7 @@
 
 ## Gambaran Umum
 
-Modul Employee mengelola **data karyawan** lengkap — NIK, nama, email, telepon, departemen, posisi, cabang, gaji, status kepegawaian, dan tanggal masuk. Modul ini mendukung pencatatan karyawan Regular dan Intern, dengan fitur export ke Excel dan import massal dari file CSV/Excel.
+Modul Karyawan mengelola **data karyawan** lengkap — NIK, nama, email, telepon, departemen, jabatan, cabang, gaji, status kepegawaian, dan tanggal masuk. Modul ini mendukung pencatatan karyawan Tetap dan Magang, dengan fitur ekspor ke Excel dan impor massal dari file CSV/Excel.
 
 ---
 
@@ -10,8 +10,8 @@ Modul Employee mengelola **data karyawan** lengkap — NIK, nama, email, telepon
 
 | Menu | URL | Fungsi |
 |------|-----|--------|
-| Employees | `/employees` | Kelola data karyawan |
-| Import Employees | `/api/employees/import` | Import massal dari Excel/CSV |
+| Karyawan | `/employees` | Kelola data karyawan |
+| Impor Karyawan | `/api/employees/import` | Impor massal dari Excel/CSV |
 
 ---
 
@@ -19,8 +19,8 @@ Modul Employee mengelola **data karyawan** lengkap — NIK, nama, email, telepon
 
 ### Langkah-langkah
 
-1. Buka menu **Karyawan** → klik **Add New**
-2. Isi form dengan data karyawan:
+1. Buka menu **Karyawan** → klik **Tambah**
+2. Isi formulir dengan data karyawan:
 
    **Informasi Dasar:**
    - **Employee ID (NIK)** — Nomor induk karyawan (contoh: `EMP-001`)
@@ -29,63 +29,63 @@ Modul Employee mengelola **data karyawan** lengkap — NIK, nama, email, telepon
    - **Phone** — Nomor telepon (contoh: `+1 (555) 123-4567`)
 
    **Informasi Kepegawaian:**
-   - **Employment Status** — Status kepegawaian: `Regular` atau `Intern`
-   - **Department** — Departemen tempat karyawan bekerja (pilih dari dropdown)
-   - **Position** — Posisi/jabatan karyawan (pilih dari dropdown)
-   - **Branch** — Cabang tempat karyawan bekerja (pilih dari dropdown)
-   - **Salary** — Gaji karyawan (opsional, format: Rp)
+   - **Status Kepegawaian** — Status kepegawaian: `regular` atau `intern`
+   - **Departemen** — Departemen tempat karyawan bekerja (pilih dari daftar pilihan)
+   - **Jabatan** — Posisi/jabatan karyawan (pilih dari daftar pilihan)
+   - **Cabang** — Cabang tempat karyawan bekerja (pilih dari daftar pilihan)
+   - **Gaji** — Gaji karyawan (opsional, format: Rp)
 
    **Tanggal:**
-   - **Hire Date** — Tanggal masuk kerja (wajib, tidak bisa lebih dari hari ini)
-   - **Termination Date** — tanggal berakhir kepegawaian (opsional)
+   - **Tanggal Masuk** — Tanggal masuk kerja (wajib, tidak bisa lebih dari hari ini)
+   - **Tanggal Berakhir** — tanggal berakhir kepegawaian (opsional)
 
-3. Klik **Save** — karyawan tersimpan dengan data lengkap
+3. Klik **Simpan** — karyawan tersimpan dengan data lengkap
 
-### Validasi Form
+### Validasi Formulir
 
-| Field | Validasi |
+| Kolom | Validasi |
 |-------|----------|
 | Employee ID (NIK) | Wajib diisi |
 | Name | Wajib diisi |
 | Email | Format email valid |
 | Phone | Opsional |
-| Department | Wajib dipilih |
-| Position | Wajib dipilih |
-| Branch | Wajib dipilih |
-| Salary | Angka positif (opsional) |
-| Hire Date | Tanggal valid, tidak melebihi hari ini |
-| Termination Date | Opsional, format tanggal valid |
+| Departemen | Wajib dipilih |
+| Jabatan | Wajib dipilih |
+| Cabang | Wajib dipilih |
+| Gaji | Angka positif (opsional) |
+| Tanggal Masuk | Tanggal valid, tidak melebihi hari ini |
+| Tanggal Berakhir | Opsional, format tanggal valid |
 
 ---
 
-## 2. Melihat Detail Karyawan
+## 2. Melihat Rincian Karyawan
 
 1. Buka menu **Karyawan**
-2. Cari karyawan yang ingin dilihat menggunakan search atau filter
-3. Klik icon **View** (eye) pada baris karyawan tersebut
-4. Dialog detail akan menampilkan semua informasi karyawan
+2. Cari karyawan yang ingin dilihat menggunakan pencarian atau filter
+3. Klik ikon **Lihat** (mata) pada baris karyawan tersebut
+4. Dialog rincian akan menampilkan semua informasi karyawan
 
 ### Informasi yang Ditampilkan
 
 - NIK (Employee ID)
 - Nama lengkap
 - Email dan telepon
-- Status kepegawaian (Regular/Intern)
-- Departemen, posisi, dan cabang
+- Status kepegawaian (Tetap/Magang)
+- Departemen, jabatan, dan cabang
 - Gaji (format Rupiah)
-- Hire Date
-- Termination Date (jika ada)
+- Tanggal Masuk
+- Tanggal Berakhir (jika ada)
 
 ---
 
-## 3. Mengedit Data Karyawan
+## 3. Mengubah Data Karyawan
 
 1. Buka menu **Karyawan**
-2. Cari karyawan yang ingin diedit
-3. Klik icon **Edit** (pencil) pada baris karyawan
-4. Form edit akan terbuka dengan data karyawan yang sudah terisi
-5. Ubah field yang diperlukan
-6. Klik **Save** untuk menyimpan perubahan
+2. Cari karyawan yang ingin diubah
+3. Klik ikon **Ubah** (pensil) pada baris karyawan
+4. Formulir ubah akan terbuka dengan data karyawan yang sudah terisi
+5. Ubah kolom yang diperlukan
+6. Klik **Simpan** untuk menyimpan perubahan
 
 ---
 
@@ -93,45 +93,45 @@ Modul Employee mengelola **data karyawan** lengkap — NIK, nama, email, telepon
 
 1. Buka menu **Karyawan**
 2. Cari karyawan yang ingin dihapus
-3. Klik icon **Delete** (trash) pada baris karyawan
+3. Klik ikon **Hapus** (tempat sampah) pada baris karyawan
 4. Konfirmasi penghapusan pada dialog yang muncul
 5. Karyawan akan terhapus dari daftar
 
-> **Catatan**: Hapus karyawan hanya jika data tidak diperlukan untuk historis transaksi atau laporan.
+> **Catatan**: Hapus karyawan hanya jika data tidak diperlukan untuk riwayat transaksi atau laporan.
 
 ---
 
-## 5. Search dan Filter
+## 5. Pencarian dan Filter
 
-### Search
+### Pencarian
 
-Ketik kata kunci pada field **Search employees...** untuk mencari berdasarkan:
+Ketik kata kunci pada kolom **Cari karyawan...** untuk mencari berdasarkan:
 - NIK (Employee ID)
 - Nama
 - Email
-- Phone
+- Telepon
 
 ### Filter Tersedia
 
 | Filter | Penjelasan |
 |--------|------------|
-| **Department** | Filter berdasarkan departemen |
-| **Position** | Filter berdasarkan posisi/jabatan |
-| **Branch** | Filter berdasarkan cabang |
-| **Status** | Filter berdasarkan employment status: Regular atau Intern |
+| **Departemen** | Filter berdasarkan departemen |
+| **Jabatan** | Filter berdasarkan posisi/jabatan |
+| **Cabang** | Filter berdasarkan cabang |
+| **Status** | Filter berdasarkan status kepegawaian: Tetap atau Magang |
 
 ### Menggunakan Filter
 
-1. Klik field filter yang ingin digunakan
-2. Pilih nilai dari dropdown (misal: Department = "Finance")
+1. Klik kolom filter yang ingin digunakan
+2. Pilih nilai dari daftar pilihan (misal: Departemen = "Keuangan")
 3. Tabel akan otomatis menampilkan hasil yang sesuai
 4. Kombinasi filter bisa digunakan untuk pencarian lebih spesifik
 
 ---
 
-## 6. Sorting Kolom
+## 6. Pengurutan Kolom
 
-Klik header kolom untuk mengurutkan data. Kolom yang bisa di-sort:
+Klik judul kolom untuk mengurutkan data. Kolom yang bisa diurutkan:
 
 | Kolom | Penjelasan |
 |-------|------------|
@@ -139,25 +139,25 @@ Klik header kolom untuk mengurutkan data. Kolom yang bisa di-sort:
 | **Name** | Urutkan berdasarkan nama |
 | **Email** | Urutkan berdasarkan email |
 | **Phone** | Urutkan berdasarkan nomor telepon |
-| **Department** | Urutkan berdasarkan nama departemen |
-| **Position** | Urutkan berdasarkan nama posisi |
-| **Branch** | Urutkan berdasarkan nama cabang |
-| **Salary** | Urutkan berdasarkan gaji |
-| **Status** | Urutkan berdasarkan employment status |
-| **Hire Date** | Urutkan berdasarkan tanggal masuk |
+| **Departemen** | Urutkan berdasarkan nama departemen |
+| **Jabatan** | Urutkan berdasarkan nama posisi |
+| **Cabang** | Urutkan berdasarkan nama cabang |
+| **Gaji** | Urutkan berdasarkan gaji |
+| **Status** | Urutkan berdasarkan status kepegawaian |
+| **Tanggal Masuk** | Urutkan berdasarkan tanggal masuk |
 
-Klik kolom sekali untuk ascending (A-Z, 0-9), klik lagi untuk descending (Z-A, 9-0).
+Klik kolom sekali untuk menaik (A-Z, 0-9), klik lagi untuk menurun (Z-A, 9-0).
 
 ---
 
-## 7. Export ke Excel
+## 7. Ekspor ke Excel
 
 1. Buka menu **Karyawan**
-2. Terapkan filter jika ingin export data tertentu
-3. Klik tombol **Export** pada toolbar
+2. Terapkan filter jika ingin mengekspor data tertentu
+3. Klik tombol **Ekspor** pada bilah alat
 4. File Excel (.xlsx) akan diunduh dengan semua kolom data
 
-### Kolom dalam File Export
+### Kolom dalam File Ekspor
 
 | Kolom | Penjelasan |
 |-------|------------|
@@ -170,42 +170,42 @@ Klik kolom sekali untuk ascending (A-Z, 0-9), klik lagi untuk descending (Z-A, 9
 | Position | Nama posisi/jabatan |
 | Branch | Nama cabang |
 | Salary | Gaji dalam Rupiah |
-| Status | Employment status (Regular/Intern) |
+| Status | Status kepegawaian (Tetap/Magang) |
 | Hire Date | Tanggal masuk |
 | Created At | Tanggal data dibuat |
-| Updated At | Tanggal data terakhir diupdate |
+| Updated At | Tanggal data terakhir diperbarui |
 
 ---
 
-## 8. Import Massal
+## 8. Impor Massal
 
-### Langkah Import
+### Langkah Impor
 
-1. Buka menu **Karyawan** → klik tombol **Import Employees**
-2. Dialog import akan muncul
+1. Buka menu **Karyawan** → klik tombol **Impor Karyawan**
+2. Dialog impor akan muncul
 
-3. Download template import jika diperlukan:
-   - Klik **Download Template** untuk mendapatkan file Excel contoh
-   - Template berisi header kolom yang diperlukan
+3. Unduh templat impor jika diperlukan:
+   - Klik **Unduh Templat** untuk mendapatkan file Excel contoh
+   - Templat berisi judul kolom yang diperlukan
 
-4. Isi file template dengan data karyawan:
-   - Pastikan header kolom sesuai dengan template
+4. Isi file templat dengan data karyawan:
+   - Pastikan judul kolom sesuai dengan templat
    - `department`, `position`, `branch` harus berisi nama yang sudah ada di sistem
 
-5. Upload file:
-   - Klik **Choose File** atau drag-drop file ke area upload
+5. Unggah file:
+   - Klik **Pilih File** atau seret dan lepas file ke area unggah
    - Format yang diterima: Excel (.xlsx, .xls) atau CSV (.csv)
 
-6. Klik **Import** untuk memproses
+6. Klik **Impor** untuk memproses
 
-7. Sistem akan menampilkan hasil import:
-   - Jumlah record berhasil
-   - Jumlah record gagal (jika ada)
-   - Detail error untuk record gagal
+7. Sistem akan menampilkan hasil impor:
+   - Jumlah catatan berhasil
+   - Jumlah catatan gagal (jika ada)
+   - Rincian galat untuk catatan gagal
 
-### Header Kolom Import
+### Judul Kolom Impor
 
-| Header | Wajib | Penjelasan |
+| Judul Kolom | Wajib | Penjelasan |
 |--------|-------|------------|
 | `employee_id` | Ya | NIK karyawan |
 | `name` | Ya | Nama lengkap |
@@ -219,93 +219,93 @@ Klik kolom sekali untuk ascending (A-Z, 0-9), klik lagi untuk descending (Z-A, 9
 | `employment_status` | Ya | `regular` atau `intern` |
 | `termination_date` | Opsional | Format: YYYY-MM-DD |
 
-### Validasi Import
+### Validasi Impor
 
 | Validasi | Penjelasan |
 |----------|------------|
-| Department exists | Nama departemen harus sudah ada di sistem |
-| Position exists | Nama posisi harus sudah ada di sistem |
-| Branch exists | Nama cabang harus sudah ada di sistem |
-| Email format | Email harus format valid |
-| Employment status | Harus `regular` atau `intern` |
-| Hire date format | Format YYYY-MM-DD, tidak melebihi hari ini |
+| Departemen harus ada | Nama departemen harus sudah ada di sistem |
+| Jabatan harus ada | Nama posisi harus sudah ada di sistem |
+| Cabang harus ada | Nama cabang harus sudah ada di sistem |
+| Format email | Email harus format valid |
+| Status kepegawaian | Harus `regular` atau `intern` |
+| Format tanggal masuk | Format YYYY-MM-DD, tidak melebihi hari ini |
 
 ---
 
-## 9. Checkbox Selection
+## 9. Pemilihan Kotak Centang
 
-### Select Individual Row
+### Pilih Baris Individual
 
-1. Klik checkbox pada baris karyawan untuk memilih satu record
-2. Checkbox header tidak tersedia untuk modul Employee (hanya row selection)
+1. Klik kotak centang pada baris karyawan untuk memilih satu catatan
+2. Kotak centang di judul kolom tidak tersedia untuk modul Karyawan (hanya pemilihan baris)
 
-### Bulk Actions dengan Checkbox
+### Aksi Massal dengan Kotak Centang
 
-Checkbox digunakan untuk:
-- Multi-select untuk operasi batch
-- Menandai record untuk review
+Kotak centang digunakan untuk:
+- Pilih banyak untuk operasi batch
+- Menandai catatan untuk tinjauan
 
 ---
 
-## 10. Permissions
+## 10. Izin Akses
 
-| Permission | Akses |
+| Izin Akses | Akses |
 |-----------|-------|
-| `employee` | View & list employees |
-| `employee.create` | Membuat employee baru |
-| `employee.edit` | Mengedit employee |
-| `employee.delete` | Menghapus employee |
+| `employee` | Lihat & daftar karyawan |
+| `employee.create` | Membuat karyawan baru |
+| `employee.edit` | Mengubah karyawan |
+| `employee.delete` | Menghapus karyawan |
 
-> **Catatan**: Pastikan user memiliki permission yang sesuai untuk menjalankan fungsi yang diperlukan.
+> **Catatan**: Pastikan pengguna memiliki izin akses yang sesuai untuk menjalankan fungsi yang diperlukan.
 
 ---
 
 ## FAQ & Tips
 
-**Q: Apa saja field wajib yang harus diisi saat menambah karyawan baru?**
+**Q: Apa saja kolom wajib yang harus diisi saat menambah karyawan baru?**
 
-Field wajib: NIK (Employee ID), Name, Email, Department, Position, Branch, Hire Date, dan Employment Status. Pastikan departemen, posisi, dan cabang sudah tersedia di sistem sebelum membuat karyawan baru.
+Kolom wajib: NIK (Employee ID), Name, Email, Departemen, Jabatan, Cabang, Tanggal Masuk, dan Status Kepegawaian. Pastikan departemen, posisi, dan cabang sudah tersedia di sistem sebelum membuat karyawan baru.
 
-**Q: Apa perbedaan antara status Regular dan Intern?**
+**Q: Apa perbedaan antara status Tetap dan Magang?**
 
-Status Regular untuk karyawan tetap atau kontrak penuh waktu. Status Intern untuk peserta magang atau trainee dengan masa kerja terbatas. Keduanya memiliki akses dan hak yang berbeda dalam sistem tergantung konfigurasi permission.
+Status Tetap untuk karyawan tetap atau kontrak penuh waktu. Status Magang untuk peserta magang atau pelatihan dengan masa kerja terbatas. Keduanya memiliki akses dan hak yang berbeda dalam sistem tergantung konfigurasi izin akses.
 
 **Q: Bagaimana format NIK yang benar?**
 
-NIK bebas format, namun disarankan menggunakan prefix dan nomor urut untuk konsistensi. Contoh: `EMP-001`, `REG-2026-001`, atau `INT-001` untuk intern. NIK harus unik dan tidak boleh duplikat.
+NIK bebas format, namun disarankan menggunakan awalan dan nomor urut untuk konsistensi. Contoh: `EMP-001`, `REG-2026-001`, atau `INT-001` untuk peserta magang. NIK harus unik dan tidak boleh duplikat.
 
 **Q: Bisakah satu karyawan dipindahkan ke departemen atau cabang lain?**
 
-Ya, edit data karyawan dan ubah field Department atau Branch. Perubahan akan langsung terefleksi di semua laporan yang memfilter berdasarkan departemen atau cabang tersebut.
+Ya, ubah data karyawan dan ganti kolom Departemen atau Cabang. Perubahan akan langsung tercermin di semua laporan yang memfilter berdasarkan departemen atau cabang tersebut.
 
 **Q: Bagaimana cara mencari karyawan dengan kombinasi filter?**
 
-Gunakan beberapa filter sekaligus. Misalnya, pilih Department = "Finance", Position = "Manager", dan Status = "Regular" untuk menampilkan semua manajer tetap di departemen Finance. Klik Reset untuk menghapus semua filter.
+Gunakan beberapa filter sekaligus. Misalnya, pilih Departemen = "Keuangan", Jabatan = "Manajer", dan Status = "Tetap" untuk menampilkan semua manajer tetap di departemen Keuangan. Klik Atur ulang untuk menghapus semua filter.
 
-**Q: Apa yang harus disiapkan sebelum import data karyawan massal?**
+**Q: Apa yang harus disiapkan sebelum impor data karyawan massal?**
 
-Siapkan master data referensi terlebih dahulu: Department, Position, dan Branch harus sudah ada di sistem. Nama pada file import harus sama persis dengan nama di sistem (case-sensitive). Download template import untuk memastikan format header yang benar.
+Siapkan data master referensi terlebih dahulu: Departemen, Jabatan, dan Cabang harus sudah ada di sistem. Nama pada file impor harus sama persis dengan nama di sistem (peka huruf besar-kecil). Unduh templat impor untuk memastikan format judul kolom yang benar.
 
-**Q: Bagaimana cara menghubungkan asset dengan karyawan?**
+**Q: Bagaimana cara menghubungkan aset dengan karyawan?**
 
-Di modul Aset, setiap asset bisa di-assign ke karyawan melalui field Employee. Pilih karyawan dari dropdown saat membuat atau mengedit asset. Asset yang sudah di-assign akan tampil di profil karyawan dan bisa dilacak movement history-nya melalui modul Asset Movements.
+Di modul Aset, setiap aset bisa ditugaskan ke karyawan melalui kolom Employee. Pilih karyawan dari daftar pilihan saat membuat atau mengubah aset. Aset yang sudah ditugaskan akan tampil di profil karyawan dan bisa dilacak riwayat mutasinya melalui modul Mutasi Aset.
 
-**Q: Apakah data gaji karyawan bisa dilihat semua user?**
+**Q: Apakah data gaji karyawan bisa dilihat semua pengguna?**
 
-Tidak. Data gaji hanya terlihat oleh user yang memiliki permission `employee` atau `employee.edit`. User dengan permission terbatas tidak bisa mengakses informasi sensitif seperti gaji.
+Tidak. Data gaji hanya terlihat oleh pengguna yang memiliki izin akses `employee` atau `employee.edit`. Pengguna dengan izin akses terbatas tidak bisa mengakses informasi sensitif seperti gaji.
 
-**Q: Bagaimana menangani karyawan yang resign atau berhenti?**
+**Q: Bagaimana menangani karyawan yang mengundurkan diri atau berhenti?**
 
-Isi field Termination Date dengan tanggal terakhir kerja. Ini menandakan karyawan sudah tidak aktif tanpa perlu menghapus data. Data historis tetap tersimpan untuk keperluan laporan dan audit trail.
+Isi kolom Tanggal Berakhir dengan tanggal terakhir kerja. Ini menandakan karyawan sudah tidak aktif tanpa perlu menghapus data. Data historis tetap tersimpan untuk keperluan laporan dan jejak audit.
 
-**Q: Bisakah import file dengan format bahasa Indonesia?**
+**Q: Bisakah impor file dengan format bahasa Indonesia?**
 
-Header kolom harus mengikuti template yang disediakan (dalam bahasa Inggris): `employee_id`, `name`, `email`, `department`, `position`, `branch`, `salary`, `hire_date`, `employment_status`, `termination_date`, `phone`. Isi data boleh dalam bahasa Indonesia.
+Judul kolom harus mengikuti templat yang disediakan (dalam bahasa Inggris): `employee_id`, `name`, `email`, `department`, `position`, `branch`, `salary`, `hire_date`, `employment_status`, `termination_date`, `phone`. Isi data boleh dalam bahasa Indonesia.
 
-**Q: Bagaimana cara export hanya karyawan tertentu?**
+**Q: Bagaimana cara ekspor hanya karyawan tertentu?**
 
-Terapkan filter terlebih dahulu (misalnya Department = "Sales"), lalu klik Export. File Excel hanya akan berisi data yang sesuai dengan filter aktif. Untuk export semua data, kosongkan semua filter sebelum klik Export.
+Terapkan filter terlebih dahulu (misalnya Departemen = "Penjualan"), lalu klik Ekspor. File Excel hanya akan berisi data yang sesuai dengan filter aktif. Untuk ekspor semua data, kosongkan semua filter sebelum klik Ekspor.
 
-**Q: Apa yang terjadi jika import gagal sebagian?**
+**Q: Apa yang terjadi jika impor gagal sebagian?**
 
-Sistem akan menampilkan detail error untuk setiap baris yang gagal beserta alasan validasinya. Perbaiki data pada file import dan upload ulang. Baris yang berhasil tidak perlu di-upload ulang karena sudah tersimpan.
+Sistem akan menampilkan rincian galat untuk setiap baris yang gagal beserta alasan validasinya. Perbaiki data pada file impor dan unggah ulang. Baris yang berhasil tidak perlu diunggah ulang karena sudah tersimpan.

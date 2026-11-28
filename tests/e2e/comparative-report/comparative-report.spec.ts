@@ -119,6 +119,45 @@ test.describe('Comparative Report', () => {
         ).toBeVisible();
     });
 
+    test('section header values fit their columns and percentage uses id format', async ({
+        page,
+    }) => {
+        await page.goto('/reports/comparative');
+
+        await expect(
+            page.getByRole('heading', { name: 'Comparative Report' }),
+        ).toBeVisible({ timeout: 30000 });
+
+        const liabilitiesCard = page.locator('[data-slot="card"]').filter({
+            has: page.locator('[data-slot="card-title"]', {
+                hasText: /^Liabilities$/,
+            }),
+        });
+        const header = liabilitiesCard.locator('[data-slot="card-header"]');
+        const valueSpans = header.locator('span');
+
+        await expect(valueSpans).toHaveCount(4);
+
+        const overflow = await valueSpans.evaluateAll((elements) =>
+            elements.map((element) => ({
+                text: (element.textContent ?? '').trim(),
+                scrollWidth: element.scrollWidth,
+                clientWidth: element.clientWidth,
+            })),
+        );
+
+        for (const item of overflow) {
+            expect(
+                item.scrollWidth,
+                `"${item.text}" overflows its column`,
+            ).toBeLessThanOrEqual(item.clientWidth + 1);
+        }
+
+        const percentage = overflow.at(-1)?.text ?? '';
+        expect(percentage).toMatch(/%$/);
+        expect(percentage).toContain(',');
+    });
+
     test('can export comparative report', async ({ page }) => {
         await page.goto('/reports/comparative');
 

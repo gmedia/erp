@@ -2,47 +2,47 @@
 
 ## Gambaran Umum
 
-Modul Supplier digunakan untuk mengelola data pemasok (supplier) yang bermitra dengan perusahaan. Setiap supplier memiliki informasi kontak, lokasi cabang, kategori, dan status aktif/nonaktif. Data supplier ini menjadi referensi utama untuk modul Accounts Payable (AP), khususnya pada proses pembuatan supplier bills dan pembayaran ke supplier.
+Modul Pemasok digunakan untuk mengelola data pemasok yang bermitra dengan perusahaan. Setiap pemasok memiliki informasi kontak, lokasi cabang, kategori, dan status aktif/nonaktif. Data pemasok ini menjadi referensi utama untuk modul Utang Usaha (AP), khususnya pada proses pembuatan tagihan pemasok dan pembayaran ke pemasok.
 
 Fitur utama:
-- CRUD supplier (create, read, update, delete)
-- Filter dan pencarian supplier
-- Export data supplier ke Excel
-- Import data supplier dari file Excel
-- Relasi dengan Branch (cabang) dan Supplier Category (kategori supplier)
+- CRUD pemasok (buat, baca, perbarui, hapus)
+- Filter dan pencarian pemasok
+- Ekspor data pemasok ke Excel
+- Impor data pemasok dari file Excel
+- Relasi dengan Cabang dan Kategori Pemasok
 
 ## Menu & Navigasi
 
-| Menu | Path | Deskripsi |
-|------|------|-----------|
-| Suppliers | `/suppliers` | Halaman utama daftar supplier |
-| Supplier Bills | `/supplier-bills` | Tagihan dari supplier (membutuhkan data supplier) |
-| AP Payments | `/ap-payments` | Pembayaran ke supplier |
-| Supplier Categories | `/supplier-categories` | Kategori supplier (referensi) |
-| Branches | `/branches` | Cabang perusahaan (referensi) |
+| Menu | URL | Deskripsi |
+|------|-----|-----------|
+| Pemasok | `/suppliers` | Halaman utama daftar pemasok |
+| Tagihan Pemasok | `/supplier-bills` | Tagihan dari pemasok (membutuhkan data pemasok) |
+| Pembayaran Utang | `/ap-payments` | Pembayaran ke pemasok |
+| Kategori Pemasok | `/supplier-categories` | Kategori pemasok (referensi) |
+| Cabang | `/branches` | Cabang perusahaan (referensi) |
 
-Akses modul Supplier membutuhkan permission `supplier`.
+Akses modul Pemasok membutuhkan izin akses `supplier`.
 
-## 1. Melihat Daftar Supplier
+## 1. Melihat Daftar Pemasok
 
-Halaman `/suppliers` menampilkan tabel semua supplier dengan kolom:
+Halaman `/suppliers` menampilkan tabel semua pemasok dengan kolom:
 
-| Kolom | Keterangan | Sortable |
-|-------|------------|----------|
-| Name | Nama supplier | Ya |
-| Email | Alamat email supplier | Ya |
+| Kolom | Keterangan | Dapat Diurutkan |
+|-------|------------|-----------------|
+| Name | Nama pemasok | Ya |
+| Email | Alamat email pemasok | Ya |
 | Phone | Nomor telepon | Ya |
 | Branch | Cabang yang terkait | Ya |
-| Category | Kategori supplier | Ya |
+| Category | Kategori pemasok | Ya |
 | Status | Status aktif/nonaktif | Ya |
 | Created At | Tanggal dibuat | Ya |
-| Updated At | Tanggal diupdate | Ya |
-| Actions | Tombol View, Edit, Delete | - |
+| Updated At | Tanggal diperbarui | Ya |
+| Actions | Tombol Lihat, Ubah, Hapus | - |
 
-### 1.1 Mencari Supplier
+### 1.1 Mencari Pemasok
 
-Gunakan field search di toolbar untuk mencari supplier berdasarkan:
-- Nama supplier
+Gunakan kolom pencarian di bilah alat untuk mencari pemasok berdasarkan:
+- Nama pemasok
 - Email
 - Phone
 - Nama cabang
@@ -52,48 +52,48 @@ Ketik kata kunci dan hasil akan otomatis terfilter.
 
 ### 1.2 Filter berdasarkan Status
 
-Filter dropdown Status memungkinkan filter supplier berdasarkan:
-- **Aktif**: Supplier yang masih aktif bermitra
-- **Tidak Aktif**: Supplier yang sudah tidak aktif
+Filter daftar pilihan Status memungkinkan filter pemasok berdasarkan:
+- **Aktif**: Pemasok yang masih aktif bermitra
+- **Tidak Aktif**: Pemasok yang sudah tidak aktif
 
-### 1.3 Sorting Kolom
+### 1.3 Pengurutan Kolom
 
-Klik header kolom sortable (Name, Email, Phone, Branch, Category, Status, Created At, Updated At) untuk mengurutkan data. Klik sekali untuk ascending, klik lagi untuk descending.
+Klik judul kolom yang dapat diurutkan (Name, Email, Phone, Branch, Category, Status, Created At, Updated At) untuk mengurutkan data. Klik sekali untuk menaik, klik lagi untuk menurun.
 
-## 2. Menambah Supplier Baru
+## 2. Menambah Pemasok Baru
 
-Klik tombol **Add** di toolbar untuk membuka form tambah supplier.
+Klik tombol **Tambah** di bilah alat untuk membuka formulir tambah pemasok.
 
-Form tambah supplier memiliki field:
+Formulir tambah pemasok memiliki kolom:
 
-| Field | Type | Required | Keterangan |
-|-------|------|----------|------------|
-| Name | Text | Ya | Nama supplier |
+| Kolom | Tipe | Wajib | Keterangan |
+|-------|------|-------|------------|
+| Name | Teks | Ya | Nama pemasok |
 | Email | Email | Tidak | Alamat email valid |
-| Phone | Text | Tidak | Nomor telepon |
-| Branch | Select | Ya | Pilih cabang dari dropdown |
-| Category | Select | Ya | Pilih kategori supplier dari dropdown |
-| Status | Select | Ya | Active atau Inactive |
+| Phone | Teks | Tidak | Nomor telepon |
+| Branch | Pilihan | Ya | Pilih cabang dari daftar pilihan |
+| Category | Pilihan | Ya | Pilih kategori pemasok dari daftar pilihan |
+| Status | Pilihan | Ya | Aktif atau Tidak Aktif |
 
-### 2.1 Memilih Branch dan Category
+### 2.1 Memilih Cabang dan Kategori
 
-Field Branch dan Category menggunakan dropdown yang data diambil dari modul referensi:
-- Branch: dari `/api/branches`
-- Category: dari `/api/supplier-categories`
+Kolom Cabang dan Kategori menggunakan daftar pilihan yang datanya diambil dari modul referensi:
+- Cabang: dari `/api/branches`
+- Kategori: dari `/api/supplier-categories`
 
-Pilih nilai dari dropdown. Field ini wajib diisi.
+Pilih nilai dari daftar pilihan. Kolom ini wajib diisi.
 
-### 2.2 Menyimpan Supplier
+### 2.2 Menyimpan Pemasok
 
-Klik **Save** untuk menyimpan. Jika validasi gagal, error message akan tampil di field yang bermasalah.
+Klik **Simpan** untuk menyimpan. Jika validasi gagal, pesan galat akan tampil di kolom yang bermasalah.
 
-Setelah sukses, dialog tertutup dan supplier baru muncul di tabel.
+Setelah berhasil, dialog tertutup dan pemasok baru muncul di tabel.
 
-## 3. Melihat Detail Supplier
+## 3. Melihat Rincian Pemasok
 
-Klik icon **View** (eye) di kolom Actions untuk membuka dialog detail supplier.
+Klik ikon **Lihat** (mata) di kolom Aksi untuk membuka dialog rincian pemasok.
 
-Dialog detail menampilkan semua informasi supplier:
+Dialog rincian menampilkan semua informasi pemasok:
 - Name
 - Email
 - Phone
@@ -103,27 +103,27 @@ Dialog detail menampilkan semua informasi supplier:
 - Created At
 - Updated At
 
-## 4. Mengubah Data Supplier
+## 4. Mengubah Data Pemasok
 
-Klik icon **Edit** (pencil) di kolom Actions untuk membuka form edit.
+Klik ikon **Ubah** (pensil) di kolom Aksi untuk membuka formulir ubah.
 
-Form edit memiliki field sama dengan form tambah. Data supplier yang ada sudah terisi. Ubah field yang diperlukan dan klik **Save**.
+Formulir ubah memiliki kolom sama dengan formulir tambah. Data pemasok yang ada sudah terisi. Ubah kolom yang diperlukan dan klik **Simpan**.
 
-Setelah sukses, dialog tertutup dan data di tabel terupdate.
+Setelah berhasil, dialog tertutup dan data di tabel diperbarui.
 
-## 5. Menghapus Supplier
+## 5. Menghapus Pemasok
 
-Klik icon **Delete** (trash) di kolom Actions untuk menghapus supplier.
+Klik ikon **Hapus** (tempat sampah) di kolom Aksi untuk menghapus pemasok.
 
-Konfirmasi dialog akan muncul dengan pesan: "Are you sure you want to delete supplier [nama]?"
+Dialog konfirmasi akan muncul dengan pesan: "Anda yakin ingin menghapus pemasok [nama]?"
 
-Klik **Delete** untuk konfirmasi. Supplier terhapus dari tabel.
+Klik **Hapus** untuk konfirmasi. Pemasok terhapus dari tabel.
 
-Perhatian: Supplier yang sudah memiliki transaksi (supplier bills, AP payments) tidak dapat dihapus. Sistem akan menampilkan error jika ada constraint relasi.
+Perhatian: Pemasok yang sudah memiliki transaksi (tagihan pemasok, pembayaran utang) tidak dapat dihapus. Sistem akan menampilkan galat jika ada batasan relasi.
 
-## 6. Export Data Supplier ke Excel
+## 6. Ekspor Data Pemasok ke Excel
 
-Klik tombol **Export** di toolbar untuk mengunduh semua data supplier dalam format Excel.
+Klik tombol **Ekspor** di bilah alat untuk mengunduh semua data pemasok dalam format Excel.
 
 File Excel berisi kolom:
 - ID
@@ -136,93 +136,93 @@ File Excel berisi kolom:
 - Created At
 - Updated At
 
-Export menggunakan endpoint `/api/suppliers/export` dan mengikuti filter yang aktif (search, status). Jika filter aktif, hanya data yang terfilter akan diexport.
+Ekspor menggunakan endpoint `/api/suppliers/export` dan mengikuti filter yang aktif (pencarian, status). Jika filter aktif, hanya data yang terfilter akan diekspor.
 
-## 7. Import Data Supplier dari Excel
+## 7. Impor Data Pemasok dari Excel
 
-Klik tombol **Import** di toolbar untuk membuka dialog import.
+Klik tombol **Impor** di bilah alat untuk membuka dialog impor.
 
-Dialog import memungkinkan upload file Excel dengan format kolom yang sesuai. Download template untuk memastikan format benar.
+Dialog impor memungkinkan unggah file Excel dengan format kolom yang sesuai. Unduh templat untuk memastikan format benar.
 
-### 7.1 Format File Import
+### 7.1 Format File Impor
 
-File Excel harus memiliki header kolom:
-- Name (required)
+File Excel harus memiliki judul kolom:
+- Name (wajib)
 - Email
 - Phone
 - Branch (nama cabang, harus sesuai dengan data yang ada)
 - Category (nama kategori, harus sesuai dengan data yang ada)
-- Status (Active/Inactive)
+- Status (Aktif/Tidak Aktif)
 
-### 7.2 Proses Import
+### 7.2 Proses Impor
 
-1. Download template jika diperlukan
-2. Isi data supplier di file Excel
-3. Upload file via dialog import
+1. Unduh templat jika diperlukan
+2. Isi data pemasok di file Excel
+3. Unggah file via dialog impor
 4. Sistem memvalidasi data
-5. Jika sukses, notifikasi berhasil muncul dengan jumlah record imported
-6. Jika ada error, notifikasi error muncul dengan detail baris yang gagal
+5. Jika berhasil, notifikasi berhasil muncul dengan jumlah catatan yang diimpor
+6. Jika ada galat, notifikasi galat muncul dengan rincian baris yang gagal
 
 ## FAQ & Tips
 
 ### FAQ
 
-**Q: Apakah field Email dan Phone wajib diisi?**
-A: Tidak wajib. Namun untuk keperluan komunikasi dan invoice, sangat disarankan diisi.
+**Q: Apakah kolom Email dan Phone wajib diisi?**
+A: Tidak wajib. Namun untuk keperluan komunikasi dan faktur, sangat disarankan diisi.
 
-**Q: Supplier yang sudah ada di supplier bills bisa dihapus?**
-A: Tidak. Sistem mencegah delete supplier yang memiliki relasi dengan transaksi AP.
+**Q: Pemasok yang sudah ada di tagihan pemasok bisa dihapus?**
+A: Tidak. Sistem mencegah penghapusan pemasok yang memiliki relasi dengan transaksi AP.
 
-**Q: Bagaimana cara mengubah status supplier dari Active ke Inactive?**
-A: Edit supplier via form edit, ubah field Status ke Inactive, dan save.
+**Q: Bagaimana cara mengubah status pemasok dari Aktif ke Tidak Aktif?**
+A: Ubah pemasok via formulir ubah, ubah kolom Status ke Tidak Aktif, dan simpan.
 
-**Q: Apakah import bisa menambah dan mengupdate data sekaligus?**
-A: Import saat ini hanya untuk menambah data baru. Untuk update, gunakan form edit manual.
+**Q: Apakah impor bisa menambah dan memperbarui data sekaligus?**
+A: Impor saat ini hanya untuk menambah data baru. Untuk memperbarui, gunakan formulir ubah manual.
 
-**Q: Branch dan Category dropdown tidak menampilkan data?**
-A: Pastikan modul Branches dan Supplier Categories sudah memiliki data. Hubungi admin jika kosong.
+**Q: Daftar pilihan Cabang dan Kategori tidak menampilkan data?**
+A: Pastikan modul Cabang dan Kategori Pemasok sudah memiliki data. Hubungi admin jika kosong.
 
-**Q: Export tidak menghasilkan file?**
-A: Periksa koneksi internet dan popup blocker. Download file via browser popup.
+**Q: Ekspor tidak menghasilkan file?**
+A: Periksa koneksi internet dan pemblokir pop-up. Unduh file via pop-up browser.
 
-**Q: Bagaimana cara mencari supplier berdasarkan branch?**
+**Q: Bagaimana cara mencari pemasok berdasarkan cabang?**
 
-Gunakan filter Branch di toolbar. Pilih branch spesifik dari dropdown untuk menampilkan supplier hanya di branch tersebut. Bisa dikombinasikan dengan search field untuk hasil lebih spesifik.
+Gunakan filter Cabang di bilah alat. Pilih cabang spesifik dari daftar pilihan untuk menampilkan pemasok hanya di cabang tersebut. Bisa dikombinasikan dengan kolom pencarian untuk hasil lebih spesifik.
 
-**Q: Apakah supplier yang Inactive masih muncul di transaksi?**
+**Q: Apakah pemasok yang Tidak Aktif masih muncul di transaksi?**
 
-Ya. Supplier yang sudah Tidak Aktif tetap muncul di data historis dan transaksi yang ada (supplier bills, purchase orders). Status Inactive hanya mencegah supplier dipilih di form transaksi baru.
+Ya. Pemasok yang sudah Tidak Aktif tetap muncul di data historis dan transaksi yang ada (tagihan pemasok, pesanan pembelian). Status Tidak Aktif hanya mencegah pemasok dipilih di formulir transaksi baru.
 
-**Q: Bagaimana format Excel yang benar untuk import?**
+**Q: Bagaimana format Excel yang benar untuk impor?**
 
-Download template dari dialog import. Template berisi header: Name, Email, Phone, Address, Branch, Category, Status. Isi data supplier sesuai kolom. Pastikan Branch dan Category match persis dengan data di sistem.
+Unduh templat dari dialog impor. Templat berisi judul: Name, Email, Phone, Address, Branch, Category, Status. Isi data pemasok sesuai kolom. Pastikan Branch dan Category cocok persis dengan data di sistem.
 
-**Q: Bisakah menghapus banyak supplier sekaligus (batch delete)?**
+**Q: Bisakah menghapus banyak pemasok sekaligus (hapus massal)?**
 
-Tidak. Delete hanya tersedia satu per satu via ikon Trash di Action column. Ini untuk mencegah penghapusan massal yang tidak disengaja.
+Tidak. Hapus hanya tersedia satu per satu via ikon Tempat Sampah di kolom Aksi. Ini untuk mencegah penghapusan massal yang tidak disengaja.
 
-**Q: Apa yang terjadi jika import gagal di sebagian baris?**
+**Q: Apa yang terjadi jika impor gagal di sebagian baris?**
 
-Sistem menampilkan notifikasi error dengan detail baris yang gagal. Baris yang sukses tetap di-import. Perbaiki baris yang gagal dan upload ulang file yang sudah dikoreksi.
+Sistem menampilkan notifikasi galat dengan rincian baris yang gagal. Baris yang berhasil tetap diimpor. Perbaiki baris yang gagal dan unggah ulang file yang sudah dikoreksi.
 
 ### Tips
 
-1. **Konsistensi Kategori**: Assign kategori supplier yang relevan (misalnya "Material", "Service", "Equipment") untuk memudahkan analisis dan reporting.
+1. **Konsistensi Kategori**: Tetapkan kategori pemasok yang relevan (misalnya "Material", "Jasa", "Peralatan") untuk memudahkan analisis dan pelaporan.
 
-2. **Branch Mapping**: Pastikan supplier di-map ke cabang yang benar. Supplier bills akan mengikuti branch supplier untuk routing approval dan laporan per cabang.
+2. **Pemetaan Cabang**: Pastikan pemasok dipetakan ke cabang yang benar. Tagihan pemasok akan mengikuti cabang pemasok untuk perutean persetujuan dan laporan per cabang.
 
-3. **Status Management**: Nonaktifkan supplier yang tidak lagi bermitra daripada menghapus. Ini menjaga history transaksi tetap terhubung.
+3. **Manajemen Status**: Nonaktifkan pemasok yang tidak lagi bermitra daripada menghapus. Ini menjaga riwayat transaksi tetap terhubung.
 
-4. **Import Batch**: Gunakan import untuk menambah banyak supplier sekaligus. Download template dulu untuk format yang benar.
+4. **Impor Batch**: Gunakan impor untuk menambah banyak pemasok sekaligus. Unduh templat dulu untuk format yang benar.
 
-5. **Filter before Export**: Terapkan filter (status, search) sebelum export untuk mendapatkan subset data yang spesifik.
+5. **Filter sebelum Ekspor**: Terapkan filter (status, pencarian) sebelum ekspor untuk mendapatkan subset data yang spesifik.
 
-6. **Search Multi-Keyword**: Search field mendukung pencarian partial match. Ketik bagian nama atau email untuk hasil yang relevan.
+6. **Pencarian Multi-Kata Kunci**: Kolom pencarian mendukung pencocokan sebagian. Ketik bagian nama atau email untuk hasil yang relevan.
 
-7. **Validation Check**: Sebelum import, pastikan nama Branch dan Category di Excel match exactly dengan data di sistem. Case-sensitive.
+7. **Pemeriksaan Validasi**: Sebelum impor, pastikan nama Cabang dan Kategori di Excel cocok persis dengan data di sistem. Peka huruf besar-kecil.
 
-8. **Backup before Batch Delete**: Jika ada rencana delete banyak supplier, export dulu sebagai backup. Supplier dengan transaksi akan gagal delete anyway.
+8. **Cadangan sebelum Hapus Massal**: Jika ada rencana menghapus banyak pemasok, ekspor dulu sebagai cadangan. Pemasok dengan transaksi tetap akan gagal dihapus.
 
-9. **Phone Format**: Gunakan format nomor telepon yang konsisten (misalnya +62 atau 021) untuk memudahkan komunikasi.
+9. **Format Telepon**: Gunakan format nomor telepon yang konsisten (misalnya +62 atau 021) untuk memudahkan komunikasi.
 
-10. **Email Validation**: Field email validasi format. Pastikan email valid untuk menghindari error saat save.
+10. **Validasi Email**: Kolom email memvalidasi format. Pastikan email valid untuk menghindari galat saat menyimpan.

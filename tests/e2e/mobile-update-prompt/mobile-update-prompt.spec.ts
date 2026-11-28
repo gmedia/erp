@@ -130,6 +130,12 @@ test.describe('Mobile update prompt', () => {
             banner.getByText('Versi baru 2.0.0 tersedia'),
         ).toBeVisible();
 
+        const dismissBox = await page
+            .getByTestId('mobile-update-banner-dismiss')
+            .boundingBox();
+        expect(dismissBox?.width ?? 0).toBeGreaterThanOrEqual(44);
+        expect(dismissBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+
         await page.getByTestId('mobile-update-banner-action').click();
         await expect
             .poll(() =>

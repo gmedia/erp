@@ -3767,7 +3767,7 @@
         "field_version_code": "Version code",
         "field_min_version_code": "Minimum supported version code",
         "field_notes": "Release notes",
-        "version_name_placeholder": "1.0.0",
+        "version_name_placeholder": "1.4.0",
         "version_code_placeholder": "10400",
         "min_version_code_placeholder": "10000",
         "version_code_helper": "Integer, must be greater than the active release.",

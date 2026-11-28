@@ -1,11 +1,11 @@
 # Panduan: Peminjaman Kendaraan
 
-Modul ini mengelola permintaan, persetujuan, pengambilan, dan pengembalian kendaraan perusahaan. Semua formulir dapat diakses melalui QR yang tersedia di pos keamanan; halaman QR mensyaratkan login.
+Modul ini mengelola permintaan, persetujuan, pengambilan, dan pengembalian kendaraan perusahaan. Semua formulir dapat diakses melalui QR yang tersedia di pos keamanan; halaman QR mensyaratkan masuk.
 
 ## Alur singkat
 
-1. **Karyawan peminjam** memindai QR / membuka `/vehicle-loans/request`, mengisi form, menyimpan draf, lalu mengirim permintaan.
-2. Form permintaan berisi: nama & departemen (otomatis dari akun), rentang tanggal & jam (format 24 jam), tujuan, pengemudi (opsional), dan unit kendaraan (opsional).
+1. **Karyawan peminjam** memindai QR / membuka `/vehicle-loans/request`, mengisi formulir, menyimpan draf, lalu mengirim permintaan.
+2. Formulir permintaan berisi: nama & departemen (otomatis dari akun), rentang tanggal & jam (format 24 jam), tujuan, pengemudi (opsional), dan unit kendaraan (opsional).
 3. **Penyetuju** menerima notifikasi, membuka **Persetujuan Saya**, dapat mengganti pengemudi/unit, lalu menyetujui atau menolak beserta alasan.
 4. Peminjam menerima notifikasi hasil persetujuan (termasuk alasan penolakan).
 5. Setelah disetujui, peminjam membuka `/vehicle-loans/pickup`, memilih permintaan, mengunggah foto (selfie + SIM bila tanpa pengemudi; selfie bersama pengemudi bila ada pengemudi), lalu mengambil kunci di pos keamanan.

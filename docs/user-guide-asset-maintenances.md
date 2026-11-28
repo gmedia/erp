@@ -2,86 +2,86 @@
 
 ## Gambaran Umum
 
-Modul Asset Maintenances mencatat jadwal dan riwayat perawatan aset perusahaan. Setiap perawatan memiliki tipe (preventive, corrective, calibration, other), status, jadwal, dan biaya. Terintegrasi dengan modul Aset dan Supplier untuk pelacakan perawatan lengkap.
+Modul Pemeliharaan Aset mencatat jadwal dan riwayat perawatan aset perusahaan. Setiap perawatan memiliki tipe (preventif, korektif, kalibrasi, lainnya), status, jadwal, dan biaya. Terintegrasi dengan modul Aset dan Pemasok untuk pelacakan perawatan lengkap.
 
 Fitur utama:
 - Penjadwalan perawatan preventif dan korektif
-- Pelacakan status perawatan (scheduled, in_progress, completed, cancelled)
-- Pencatatan biaya perawatan dan supplier/vendor
+- Pelacakan status perawatan (dijadwalkan, sedang berjalan, selesai, dibatalkan)
+- Pencatatan biaya perawatan dan pemasok
 - Integrasi dengan data aset (nama, kode, lokasi)
-- Export data ke Excel
+- Ekspor data ke Excel
 
 ## Menu & Navigasi
 
-| Menu | Route | Fungsi |
-|------|-------|--------|
-| Asset Maintenances | `/asset-maintenances` | Daftar perawatan dengan filter, search, CRUD, export |
-| Assets | `/assets` | Data aset dan asset profile |
-| Asset Dashboard | `/asset-dashboard` | Dashboard aset termasuk alert maintenance |
+| Menu | URL | Fungsi |
+|------|-----|--------|
+| Pemeliharaan Aset | `/asset-maintenances` | Daftar perawatan dengan filter, pencarian, CRUD, ekspor |
+| Aset | `/assets` | Data aset dan profil aset |
+| Dasbor Aset | `/asset-dashboard` | Dasbor aset termasuk peringatan pemeliharaan |
 
-## 1. Daftar Asset Maintenances
+## 1. Daftar Pemeliharaan Aset
 
 Halaman `/asset-maintenances` menampilkan tabel perawatan:
 
 **Kolom tabel:**
 - Asset: Nama dan kode aset
-- Type: preventive, corrective, calibration, other
-- Status: scheduled, in_progress, completed, cancelled
+- Type: preventif, korektif, kalibrasi, lainnya
+- Status: dijadwalkan, sedang berjalan, selesai, dibatalkan
 - Scheduled: Tanggal jadwal perawatan
 - Performed: Tanggal pelaksanaan
-- Supplier: Vendor/supplier pelaksana
+- Supplier: Pemasok pelaksana
 - Notes: Catatan perawatan
 - Cost: Biaya perawatan
 
 **Filter tersedia:**
-- Search: berdasarkan code, name, atau notes
-- Asset: dropdown async select
-- Type: dropdown (preventive/corrective/calibration/other)
-- Status: dropdown (scheduled/in_progress/completed/cancelled)
-- Supplier: dropdown async select
+- Pencarian: berdasarkan kode, nama, atau catatan
+- Asset: pemilih asinkron
+- Type: daftar pilihan (preventif/korektif/kalibrasi/lainnya)
+- Status: daftar pilihan (dijadwalkan/sedang berjalan/selesai/dibatalkan)
+- Supplier: pemilih asinkron
 
-**Sorting:** Semua kolom sortable.
+**Pengurutan:** Semua kolom dapat diurutkan.
 
 ## 2. Membuat Perawatan Baru
 
-Klik tombol **Add** untuk membuka form perawatan.
+Klik tombol **Tambah** untuk membuka formulir perawatan.
 
-**Field form:**
+**Kolom formulir:**
 - Asset: pilih aset yang dirawat (wajib)
 - Maintenance Type: pilih tipe perawatan (wajib)
-  - **Preventive**: Perawatan rutin terjadwal
-  - **Corrective**: Perbaikan karena kerusakan
-  - **Calibration**: Kalibrasi alat
-  - **Other**: Jenis perawatan lainnya
-- Status: default "scheduled"
+  - **Preventif**: Perawatan rutin terjadwal
+  - **Korektif**: Perbaikan karena kerusakan
+  - **Kalibrasi**: Kalibrasi alat
+  - **Lainnya**: Jenis perawatan lainnya
+- Status: default "dijadwalkan"
 - Scheduled Date: tanggal jadwal perawatan (wajib)
 - Performed Date: tanggal pelaksanaan (opsional, diisi saat selesai)
-- Supplier: vendor pelaksana (opsional)
+- Supplier: pemasok pelaksana (opsional)
 - Cost: biaya perawatan (opsional)
 - Notes: catatan atau deskripsi pekerjaan (opsional)
 
-Klik **Save**. Perawatan dibuat dengan status **scheduled**.
+Klik **Simpan**. Perawatan dibuat dengan status **Dijadwalkan**.
 
-## 3. Workflow Perawatan
+## 3. Alur Kerja Perawatan
 
 | Status | Keterangan |
 |--------|------------|
-| Scheduled | Perawatan dijadwalkan, belum dimulai |
-| In Progress | Perawatan sedang berlangsung |
-| Completed | Perawatan selesai, isi performed date |
-| Cancelled | Perawatan dibatalkan |
+| Dijadwalkan | Perawatan dijadwalkan, belum dimulai |
+| Sedang Berjalan | Perawatan sedang berlangsung |
+| Selesai | Perawatan selesai, isi tanggal pelaksanaan |
+| Dibatalkan | Perawatan dibatalkan |
 
 ## 4. Menyelesaikan Perawatan
 
-1. Buka detail perawatan
-2. Klik **Edit**
+1. Buka rincian perawatan
+2. Klik **Ubah**
 3. Ubah status menjadi **Selesai**
-4. Isi **Performed Date** dan **Cost** (jika ada)
-5. Klik **Save**
+4. Isi **Tanggal Pelaksanaan** dan **Biaya** (jika ada)
+5. Klik **Simpan**
 
-## 5. Export Data
+## 5. Ekspor Data
 
-Klik tombol **Export** untuk mengunduh data perawatan ke Excel.
+Klik tombol **Ekspor** untuk mengunduh data perawatan ke Excel.
 
 ## FAQ
 
@@ -92,4 +92,4 @@ A: Saat ini perawatan dibuat per kejadian. Untuk perawatan rutin, buat jadwal ba
 A: Biaya perawatan dicatat terpisah dan tidak otomatis mempengaruhi nilai buku aset.
 
 **Q: Di mana melihat riwayat perawatan sebuah aset?**
-A: Buka Asset Profile di `/assets/{ulid}`, tab "Maintenance" menampilkan semua riwayat perawatan aset tersebut.
+A: Buka Profil Aset di `/assets/{ulid}`, tab "Pemeliharaan" menampilkan semua riwayat perawatan aset tersebut.

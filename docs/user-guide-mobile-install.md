@@ -12,12 +12,12 @@ kepada administrator ERP bila belum menerimanya.
 
 ## 2. Mengizinkan pemasangan dari sumber tidak dikenal
 
-Android memblokir pemasangan APK di luar Play Store secara default.
+Android memblokir pemasangan APK di luar Play Store secara bawaan.
 
 1. Unduh APK terlebih dahulu, lalu buka berkasnya. Android akan menampilkan peringatan.
 2. Pilih **Setelan** pada peringatan tersebut (atau buka **Setelan → Aplikasi → Akses khusus →
    Instal aplikasi tidak dikenal**).
-3. Pilih aplikasi yang Anda pakai untuk mengunduh (mis. browser atau pengelola berkas), lalu
+3. Pilih aplikasi yang Anda pakai untuk mengunduh (mis. peramban atau pengelola berkas), lalu
    aktifkan **Izinkan dari sumber ini**.
 4. Kembali dan lanjutkan pemasangan. Setelah selesai, izin tersebut boleh dimatikan kembali.
 
@@ -27,7 +27,7 @@ Nama menu dapat berbeda tergantung versi Android dan merek perangkat.
 
 1. Buka berkas `app-release.apk` yang sudah diunduh.
 2. Pilih **Instal**, lalu tunggu hingga selesai.
-3. Buka aplikasi, masukkan alamat server ERP bila diminta, lalu login dengan akun Anda.
+3. Buka aplikasi, masukkan alamat server ERP bila diminta, lalu masuk dengan akun Anda.
 4. Izinkan notifikasi bila aplikasi menawarkannya, agar pengingat dan persetujuan masuk.
 
 Jika muncul peringatan Play Protect, pilih tetap melanjutkan hanya bila APK berasal dari server ERP
@@ -63,7 +63,7 @@ Nilai harus sama persis. Bila berbeda, unduh ulang berkasnya.
 | "Aplikasi tidak terpasang" | Versi lebih rendah atau APK rusak | Unduh versi terbaru; pastikan unduhan selesai |
 | "Aplikasi tidak terpasang" setelah ganti APK | Tanda tangan APK berbeda | Hubungi administrator; jangan copot dulu |
 | Tidak ada tombol Instal | Izin sumber tidak dikenal belum aktif | Ulangi langkah bagian 2 |
-| Login gagal setelah pembaruan | Sesi/token dicabut atau akun dinonaktifkan | Hubungi administrator |
+| Gagal masuk setelah pembaruan | Sesi/token dicabut atau akun dinonaktifkan | Hubungi administrator |
 | Notifikasi tidak masuk | Izin notifikasi dimatikan | Aktifkan izin notifikasi untuk aplikasi ERP |
 
 ## 7. Kehilangan perangkat atau akses
