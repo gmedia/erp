@@ -109,6 +109,10 @@ lalu jalankan spec memakai `E2E_ANDROID_SKIP_EMULATOR=1` (lihat "Status verifika
   - Workflow itu sendiri: `.github/workflows/e2e-android.yml`
   - `package.json` sengaja **tidak** dipakai sebagai pemicu karena terlalu sering berubah; perubahan dependensi `@capacitor/*` baru ikut teruji pada jadwal harian atau `workflow_dispatch`. Catatan ini bagian dari keputusan issue #635.
 - Alur: aktifkan KVM via udev, Sail + `migrate:fresh --seed`, lalu `android-emulator-runner` (API 34, `-no-window`) yang memanggil `scripts/e2e-android.sh` dengan `E2E_ANDROID_SKIP_EMULATOR=1`. Backend untuk emulator = `http://10.0.2.2:82`.
+- Emulator CI memakai `-memory 3072` (bukan 2048): pada 2048 WebView kadang ditutup tepat saat
+  spec mulai sehingga muncul `Target page, context or browser has been closed` tanpa crash/ANR
+  di logcat. `playwright.android.config.ts` juga memberi `retries: 1` hanya saat `CI` aktif
+  untuk menyerap flake sumber daya itu; lokal tetap 0.
 - Artefak saat gagal: laporan Playwright (`e2e/test-results-android`), logcat, screenshot, dan log Laravel.
 - `E2E_ANDROID_SKIP_EMULATOR=1` memakai emulator yang sudah berjalan (tidak boot dan tidak dimatikan oleh script). Default lokal tidak berubah.
 

@@ -9,7 +9,10 @@ export default defineConfig({
   timeout: 180000,
   expect: { timeout: 30000 },
   workers: 1,
-  retries: 0,
+  // Emulator CI kadang menutup WebView tepat saat spec mulai (target closed, bukan
+  // kegagalan assertion). Satu retry khusus CI menyerap flake sumber daya itu; lokal
+  // tetap 0 supaya kegagalan nyata langsung terlihat.
+  retries: process.env.CI ? 1 : 0,
   fullyParallel: false,
   reporter: [['list']],
   use: {
