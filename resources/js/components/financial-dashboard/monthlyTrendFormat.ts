@@ -3,16 +3,6 @@
  * Kept free of React so the sign and scale rules can be unit-tested.
  */
 
-/** Compact amount with an explicit minus for negatives (e.g. -20.6M, 1.3K). */
-export function formatCompactSigned(value: number): string {
-    const absValue = Math.abs(value);
-    const sign = value < 0 ? '-' : '';
-    if (absValue === 0) return '0';
-    if (absValue < 1000) return `${sign}${absValue.toString()}`;
-    if (absValue < 1000000) return `${sign}${(absValue / 1000).toFixed(1)}K`;
-    return `${sign}${(absValue / 1000000).toFixed(1)}M`;
-}
-
 /**
  * Signed bar height in px. Negative values keep their sign so they can be
  * drawn below the zero baseline; magnitude scales against the shared maxAbs.

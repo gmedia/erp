@@ -1,4 +1,5 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useTranslation } from '@/contexts/i18n-context';
 import { formatCurrency } from '@/lib/utils';
 import { CircleDollarSign } from 'lucide-react';
 import { memo } from 'react';
@@ -11,6 +12,8 @@ interface CashFlowSummaryProps {
 
 export const CashFlowSummary = memo<CashFlowSummaryProps>(
     function CashFlowSummary({ data, isLoading }) {
+        const { t } = useTranslation();
+
         if (isLoading) {
             return (
                 <Card className="flex h-[300px] w-full items-center justify-center">
@@ -25,7 +28,7 @@ export const CashFlowSummary = memo<CashFlowSummaryProps>(
                             ))}
                         </div>
                         <div className="text-sm text-muted-foreground">
-                            Loading cash flow...
+                            {t('financialDashboard.loading_cash_flow')}
                         </div>
                     </div>
                 </Card>
@@ -38,7 +41,7 @@ export const CashFlowSummary = memo<CashFlowSummaryProps>(
                     <div className="mb-4 rounded-full bg-muted p-4">
                         <CircleDollarSign className="h-8 w-8 opacity-50" />
                     </div>
-                    No cash flow data available.
+                    {t('financialDashboard.no_cash_flow')}
                 </Card>
             );
         }
@@ -52,17 +55,17 @@ export const CashFlowSummary = memo<CashFlowSummaryProps>(
 
         const bars = [
             {
-                label: 'Cash Inflow',
+                label: t('financialDashboard.cash_inflow'),
                 value: data.inflow,
                 color: 'bg-success',
             },
             {
-                label: 'Cash Outflow',
+                label: t('financialDashboard.cash_outflow'),
                 value: data.outflow,
                 color: 'bg-destructive-foreground',
             },
             {
-                label: 'Net Cash Flow',
+                label: t('financialDashboard.net_cash_flow'),
                 value: data.net,
                 color: data.net >= 0 ? 'bg-info' : 'bg-destructive-foreground',
             },
@@ -72,7 +75,7 @@ export const CashFlowSummary = memo<CashFlowSummaryProps>(
             <Card className="flex h-[300px] w-full flex-col">
                 <CardHeader className="pb-2">
                     <CardTitle className="text-base font-semibold">
-                        Cash Flow Summary
+                        {t('financialDashboard.cash_flow_summary')}
                     </CardTitle>
                 </CardHeader>
                 <CardContent className="flex-1 overflow-hidden pb-4">

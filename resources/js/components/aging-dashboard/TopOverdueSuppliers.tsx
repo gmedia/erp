@@ -8,6 +8,7 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import { useTranslation } from '@/contexts/i18n-context';
 import { formatCurrency } from '@/lib/utils';
 import { formatDateByRegionalSettings } from '@/utils/date-format';
 import { Building2 } from 'lucide-react';
@@ -21,6 +22,8 @@ interface TopOverdueSuppliersProps {
 
 export const TopOverdueSuppliers = memo<TopOverdueSuppliersProps>(
     function TopOverdueSuppliers({ suppliers, isLoading }) {
+        const { t } = useTranslation();
+
         if (isLoading) {
             return (
                 <Card className="flex h-[400px] w-full flex-col">
@@ -43,7 +46,7 @@ export const TopOverdueSuppliers = memo<TopOverdueSuppliersProps>(
                     <div className="mb-4 rounded-full bg-muted p-4">
                         <Building2 className="h-8 w-8 opacity-50" />
                     </div>
-                    No overdue suppliers.
+                    {t('agingDashboard.no_overdue_suppliers')}
                 </Card>
             );
         }
@@ -51,30 +54,34 @@ export const TopOverdueSuppliers = memo<TopOverdueSuppliersProps>(
         return (
             <Card className="flex h-[400px] w-full flex-col">
                 <CardHeader className="pb-2">
-                    <CardTitle>Top Overdue Suppliers</CardTitle>
+                    <CardTitle>
+                        {t('agingDashboard.top_overdue_suppliers')}
+                    </CardTitle>
                     <p className="text-sm text-muted-foreground">
-                        By overdue amount, max 10
+                        {t('agingDashboard.by_overdue_amount')}
                     </p>
                 </CardHeader>
                 <CardContent className="flex-1 overflow-auto pb-4">
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead>Supplier</TableHead>
-                                <TableHead className="text-right">
-                                    Overdue Amount
-                                </TableHead>
-                                <TableHead className="hidden text-right 2xl:table-cell">
-                                    Outstanding
-                                </TableHead>
-                                <TableHead className="hidden text-right 2xl:table-cell">
-                                    Bills
-                                </TableHead>
-                                <TableHead className="hidden text-right 2xl:table-cell">
-                                    Oldest Due
+                                <TableHead>
+                                    {t('agingDashboard.supplier')}
                                 </TableHead>
                                 <TableHead className="text-right">
-                                    Days Late
+                                    {t('agingDashboard.overdue_amount')}
+                                </TableHead>
+                                <TableHead className="hidden text-right 2xl:table-cell">
+                                    {t('agingDashboard.outstanding')}
+                                </TableHead>
+                                <TableHead className="hidden text-right 2xl:table-cell">
+                                    {t('agingDashboard.bills')}
+                                </TableHead>
+                                <TableHead className="hidden text-right 2xl:table-cell">
+                                    {t('agingDashboard.oldest_due')}
+                                </TableHead>
+                                <TableHead className="text-right">
+                                    {t('agingDashboard.days_late')}
                                 </TableHead>
                             </TableRow>
                         </TableHeader>
