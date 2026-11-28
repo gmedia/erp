@@ -3722,7 +3722,7 @@
         "field_version_code": "Kode versi",
         "field_min_version_code": "Kode versi minimum yang didukung",
         "field_notes": "Catatan rilis",
-        "version_name_placeholder": "1.0.0",
+        "version_name_placeholder": "1.4.0",
         "version_code_placeholder": "10400",
         "min_version_code_placeholder": "10000",
         "version_code_helper": "Bilangan bulat, harus lebih besar dari rilis aktif.",

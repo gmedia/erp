@@ -52,6 +52,7 @@ export function MobileUpdatePrompt() {
                                     type="button"
                                     size="icon"
                                     variant="ghost"
+                                    className="size-11"
                                     aria-label={t('common.close')}
                                     onClick={dismissOptionalUpdate}
                                     data-testid="mobile-update-banner-dismiss"

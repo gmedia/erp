@@ -2,6 +2,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { cn, formatCurrency } from '@/lib/utils';
+import { formatNumber } from '@/utils/formatters';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 
@@ -105,17 +106,22 @@ export const formatChangePercentage = (
         return '—';
     }
 
-    return `${(percentage ?? 0).toFixed(1)}%`;
+    return `${formatNumber(percentage ?? 0, {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+    })}%`;
 };
 
 function AccountRow({
     node,
+    depth = 0,
     isExpanded = true,
     showComparison = false,
     metric = 'assets',
     compactIndent = false,
 }: Readonly<{
     node: ReportAccountNode;
+    depth?: number;
     isExpanded?: boolean;
     showComparison?: boolean;
     metric?: FinancialReportMetric;
@@ -145,7 +151,7 @@ function AccountRow({
                     className="flex min-w-[10rem] flex-1 cursor-pointer items-start gap-2 text-left md:items-center"
                     onClick={() => hasChildren && setExpanded(!expanded)}
                     style={{
-                        paddingLeft: `${(node.level - 1) * (isMobile && compactIndent ? 0.375 : 1.5)}rem`,
+                        paddingLeft: `${depth * (isMobile && compactIndent ? 0.375 : 1.5)}rem`,
                     }}
                 >
                     {hasChildren ? expandIcon : <div className="w-4" />}
@@ -187,7 +193,7 @@ function AccountRow({
                             </div>
                             <div
                                 className={cn(
-                                    'w-14 shrink-0 md:w-16',
+                                    'w-16 shrink-0 md:w-20',
                                     getChangePercentageTextClass(
                                         node.change_percentage,
                                         node.comparison_balance,
@@ -209,6 +215,7 @@ function AccountRow({
                         <AccountRow
                             key={child.id}
                             node={child}
+                            depth={depth + 1}
                             showComparison={showComparison}
                             metric={metric}
                             compactIndent={compactIndent}
@@ -279,7 +286,7 @@ export function FinancialReportSection({
                     <div className="flex w-full flex-wrap justify-between gap-2 text-right whitespace-nowrap tabular-nums sm:w-auto sm:flex-nowrap sm:justify-end sm:gap-4">
                         <span
                             className={cn(
-                                'w-28 text-lg font-bold md:w-36',
+                                'w-28 text-sm font-bold md:w-36',
                                 getSignedAmountTextClass(total),
                             )}
                         >
@@ -289,7 +296,7 @@ export function FinancialReportSection({
                             <>
                                 <span
                                     className={cn(
-                                        'w-28 text-lg font-bold text-muted-foreground md:w-36',
+                                        'w-28 text-sm font-bold text-muted-foreground md:w-36',
                                         getSignedAmountTextClass(
                                             comparisonTotal || 0,
                                         ),
@@ -299,7 +306,7 @@ export function FinancialReportSection({
                                 </span>
                                 <span
                                     className={cn(
-                                        'w-24 text-lg font-bold md:w-28',
+                                        'w-24 text-sm font-bold md:w-28',
                                         changeTextClass,
                                     )}
                                 >
@@ -307,7 +314,7 @@ export function FinancialReportSection({
                                 </span>
                                 <span
                                     className={cn(
-                                        'w-14 text-lg font-bold md:w-16',
+                                        'w-16 text-sm font-bold md:w-20',
                                         getChangePercentageTextClass(
                                             changePercentage,
                                             comparisonTotal,
@@ -355,7 +362,7 @@ export function FinancialReportSection({
                                             <div className="w-24 shrink-0 md:w-28">
                                                 Change
                                             </div>
-                                            <div className="w-14 shrink-0 md:w-16">
+                                            <div className="w-16 shrink-0 md:w-20">
                                                 %
                                             </div>
                                         </>
