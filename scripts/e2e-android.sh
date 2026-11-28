@@ -17,6 +17,10 @@ if [ -d "$HOME/opt/jdk-21.0.13.1+2" ] && [ -z "${JAVA_HOME:-}" ]; then
 fi
 
 APP_ID="${ANDROID_APP_ID:-com.example.erp}"
+# Kode versi build mobile: dipakai useMobileUpdateCheck sebagai versi terpasang.
+# Default = timestamp build (pola lazim Android) supaya spec bisa membuat rilis uji
+# dengan version_code yang lebih baru tanpa bentrok unique index antar putaran.
+APP_VERSION_CODE="${E2E_ANDROID_APP_VERSION_CODE:-$(date +%s)}"
 ADB_SERIAL="emulator-5554"
 EMULATOR_PID=""
 
@@ -38,8 +42,11 @@ if [ -z "$APP_PORT" ]; then
     exit 1
 fi
 
-echo "[1/6] build bundle mobile (API via 10.0.2.2:${APP_PORT})"
-E2E_ANDROID=1 VITE_API_BASE_URL="http://10.0.2.2:${APP_PORT}" npm run build:mobile
+echo "[1/6] build bundle mobile (API via 10.0.2.2:${APP_PORT}, versionCode ${APP_VERSION_CODE})"
+E2E_ANDROID=1 \
+    VITE_APP_VERSION_CODE="$APP_VERSION_CODE" \
+    VITE_API_BASE_URL="http://10.0.2.2:${APP_PORT}" \
+    npm run build:mobile
 
 echo "[2/6] cap sync android"
 E2E_ANDROID=1 npx cap sync android
@@ -63,8 +70,16 @@ until [ "$(adb -s "$ADB_SERIAL" shell getprop sys.boot_completed 2>/dev/null | t
     sleep 5
 done
 
+# Emulator shared yang lambat bisa memunculkan dialog sistem "… isn't responding" yang
+# mencuri fokus dari aplikasi; WebView lalu berhenti melukis dan screencap menampilkan
+# frame basi. Sembunyikan dialog error sistem agar bukti screenshot mewakili isi aplikasi.
+adb -s "$ADB_SERIAL" shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 || true
+
 echo "[5/6] install APK"
 adb -s "$ADB_SERIAL" install -r android/app/build/outputs/apk/debug/app-debug.apk
 
 echo "[6/6] playwright _android"
-ANDROID_APP_ID="$APP_ID" npx playwright test -c playwright.android.config.ts
+E2E_ANDROID_APP_VERSION_CODE="$APP_VERSION_CODE" \
+    E2E_ANDROID_API_URL="http://127.0.0.1:${APP_PORT}" \
+    ANDROID_APP_ID="$APP_ID" \
+    npx playwright test -c playwright.android.config.ts "$@"

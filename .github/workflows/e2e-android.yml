@@ -141,7 +141,7 @@ jobs:
           profile: pixel_5
           disable-animations: true
           emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim
-            -camera-back none -camera-front none -memory 2048 -cores 2
+            -camera-back none -camera-front none -memory 3072 -cores 2
           script: bash scripts/ci/e2e-android-ci.sh
 
       - name: Upload Playwright report and test results on failure
