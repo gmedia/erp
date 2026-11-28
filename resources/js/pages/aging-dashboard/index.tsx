@@ -74,6 +74,7 @@ export default function AgingDashboard() {
 
     return (
         <DashboardPageShell
+            contentClassName="max-w-[110rem]"
             title={t('menu.aging_dashboard')}
             heading="Aging Dashboard"
             headingKey="menu.aging_dashboard"
