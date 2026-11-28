@@ -322,7 +322,12 @@ export function FinancialReportHeaderMeta({
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             {fiscalYear && (
                 <span>
-                    {fiscalYear.name} · {formatStatusLabel(fiscalYear.status)}
+                    {fiscalYear.name} ·{' '}
+                    {translateOr(
+                        t,
+                        `reports.financial.fiscal_status.${fiscalYear.status}`,
+                        formatStatusLabel(fiscalYear.status),
+                    )}
                 </span>
             )}
             {showComparisonBadge && (
@@ -395,9 +400,9 @@ export function FinancialReportPageShell({
                     }
                     meta={headerMeta}
                     actions={
-                        <>
-                            <div className="flex w-full flex-col gap-1 sm:w-[220px]">
-                                <span className="text-xs font-medium text-muted-foreground">
+                        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
+                            <div className="flex w-full flex-col gap-1 sm:w-[220px] sm:shrink-0">
+                                <span className="text-xs font-medium whitespace-nowrap text-muted-foreground">
                                     {translateOr(
                                         t,
                                         'column.fiscal_year',
@@ -435,8 +440,8 @@ export function FinancialReportPageShell({
                                     </SelectContent>
                                 </Select>
                             </div>
-                            <div className="flex w-full flex-col gap-1 sm:w-[220px]">
-                                <span className="text-xs font-medium text-muted-foreground">
+                            <div className="flex w-full flex-col gap-1 sm:w-[220px] sm:shrink-0">
+                                <span className="text-xs font-medium whitespace-nowrap text-muted-foreground">
                                     <LabelText
                                         label={{
                                             key: 'column.compare_fiscal_year',
@@ -499,8 +504,8 @@ export function FinancialReportPageShell({
                                 </Select>
                             </div>
                             {onBranchChange && (
-                                <div className="flex w-full flex-col gap-1 sm:w-[200px]">
-                                    <span className="text-xs font-medium text-muted-foreground">
+                                <div className="flex w-full flex-col gap-1 sm:w-[200px] sm:shrink-0">
+                                    <span className="text-xs font-medium whitespace-nowrap text-muted-foreground">
                                         <LabelText
                                             label={{
                                                 key: 'column.branch',
@@ -526,8 +531,8 @@ export function FinancialReportPageShell({
                                 </div>
                             )}
                             {onDepartmentChange && (
-                                <div className="flex w-full flex-col gap-1 sm:w-[200px]">
-                                    <span className="text-xs font-medium text-muted-foreground">
+                                <div className="flex w-full flex-col gap-1 sm:w-[200px] sm:shrink-0">
+                                    <span className="text-xs font-medium whitespace-nowrap text-muted-foreground">
                                         <LabelText
                                             label={{
                                                 key: 'column.department',
@@ -561,7 +566,7 @@ export function FinancialReportPageShell({
                                 </div>
                             )}
                             {headerActions}
-                        </>
+                        </div>
                     }
                 />
 

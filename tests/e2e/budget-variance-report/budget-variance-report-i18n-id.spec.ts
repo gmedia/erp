@@ -1,0 +1,118 @@
+import { expect, test } from '@playwright/test';
+import { expectResponseOk, login } from '../helpers';
+import { ensureBudgetExists } from './helpers';
+
+const LOCALE_KEY = 'app_locale';
+
+const ID_STATUS_LABELS = ['Sesuai Anggaran', 'Peringatan', 'Melebihi Anggaran'];
+
+const EN_STATUS_LABELS = ['Within Budget', 'Warning', 'Over Budget'];
+
+test.describe('Budget Variance Report (locale id)', () => {
+    test.setTimeout(180000);
+
+    test('shows Indonesian headers, account types, and status badges', async ({
+        page,
+    }) => {
+        // Data disiapkan pada locale default (en) supaya helper tetap valid.
+        await login(page, undefined, undefined, { requireDashboard: false });
+        await ensureBudgetExists(page);
+
+        await page.addInitScript((key) => {
+            localStorage.setItem(key, 'id');
+        }, LOCALE_KEY);
+
+        await page.goto('/reports/budget-variance');
+        await page.waitForURL('**/reports/budget-variance', { timeout: 15000 });
+
+        await expect(
+            page.getByRole('heading', {
+                name: 'Laporan Selisih Anggaran',
+                exact: true,
+            }),
+        ).toBeVisible({ timeout: 15000 });
+
+        await page.getByTestId('filter-button').click();
+        const dialog = page.getByRole('dialog');
+        await expect(dialog).toBeVisible();
+        await expect(
+            dialog.getByText('Filter', { exact: true }).first(),
+        ).toBeVisible();
+
+        const budgetTrigger = dialog.getByRole('combobox').first();
+        await expect(budgetTrigger).toBeVisible();
+        await budgetTrigger.click();
+
+        const searchInput = page
+            .locator('input[placeholder="Search..."]')
+            .first();
+        await expect(searchInput).toBeVisible({ timeout: 10000 });
+        await searchInput.fill('Anggaran Operasional');
+
+        const budgetOption = page
+            .getByRole('button', { name: /^Anggaran Operasional \d{4}$/ })
+            .first();
+        await expect(budgetOption).toBeVisible({ timeout: 15000 });
+        await budgetOption.click({ force: true });
+
+        const reportResponse = page.waitForResponse(
+            (r) =>
+                r.request().method() === 'GET' &&
+                r.url().includes('/api/reports/budget-variance') &&
+                !r.url().includes('/export'),
+            { timeout: 30000 },
+        );
+        await dialog.getByRole('button', { name: 'Terapkan filter' }).click();
+        await expectResponseOk(await reportResponse);
+
+        const table = page.locator('table').first();
+        await expect(table).toBeVisible({ timeout: 15000 });
+
+        // Header kolom memakai locale id.
+        for (const sortableHeader of [
+            'Kode Akun',
+            'Nama Akun',
+            'Dialokasikan',
+            'Realisasi',
+            'Tersedia',
+            'Varians %',
+            'Status',
+        ]) {
+            await expect(
+                table.getByRole('button', {
+                    name: sortableHeader,
+                    exact: true,
+                }),
+            ).toBeVisible();
+        }
+
+        await expect(
+            table.getByText('Jenis', { exact: true }).first(),
+        ).toBeVisible();
+
+        // Enum tipe akun mentah ("expense") tidak boleh tampil.
+        await expect(
+            table.getByRole('cell', { name: 'expense', exact: true }),
+        ).toHaveCount(0);
+        await expect(
+            table.getByRole('cell', { name: 'Beban', exact: true }).first(),
+        ).toBeVisible();
+
+        // Badge status memakai locale id, bukan teks Inggris.
+        for (const englishLabel of EN_STATUS_LABELS) {
+            await expect(
+                table.getByText(englishLabel, { exact: true }),
+            ).toHaveCount(0);
+        }
+
+        let translatedBadges = 0;
+
+        for (const label of ID_STATUS_LABELS) {
+            translatedBadges += await table
+                .getByText(label, { exact: true })
+                .count();
+        }
+
+        expect(translatedBadges).toBeGreaterThan(0);
+    });
+});

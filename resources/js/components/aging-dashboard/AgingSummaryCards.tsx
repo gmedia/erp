@@ -1,7 +1,9 @@
 import { KpiCard } from '@/components/common/KpiCard';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useTranslation } from '@/contexts/i18n-context';
 import { formatCurrency } from '@/lib/utils';
+import { formatPercent } from '@/utils/formatters';
 import { Clock, CreditCard, Wallet } from 'lucide-react';
 import { memo } from 'react';
 import type { AgingSummary } from '../../hooks/useAgingDashboard';
@@ -14,6 +16,8 @@ interface AgingSummaryCardsProps {
 
 export const AgingSummaryCards = memo<AgingSummaryCardsProps>(
     function AgingSummaryCards({ arSummary, apSummary, isLoading }) {
+        const { t } = useTranslation();
+
         if (isLoading || !arSummary || !apSummary) {
             return (
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -34,7 +38,7 @@ export const AgingSummaryCards = memo<AgingSummaryCardsProps>(
 
         const cards = [
             {
-                title: 'Total Receivables',
+                title: t('agingDashboard.total_receivables'),
                 icon: Wallet,
                 iconColor: 'text-success',
                 value: arSummary.total_outstanding,
@@ -42,13 +46,15 @@ export const AgingSummaryCards = memo<AgingSummaryCardsProps>(
                 footer: (
                     <div className="mt-2 flex items-center gap-2">
                         <span className="text-xs text-muted-foreground">
-                            {arSummary.invoice_count} open invoices
+                            {t('agingDashboard.open_invoices', {
+                                count: String(arSummary.invoice_count),
+                            })}
                         </span>
                     </div>
                 ),
             },
             {
-                title: 'AR Overdue',
+                title: t('agingDashboard.ar_overdue'),
                 icon: Clock,
                 iconColor: 'text-warning',
                 value: arSummary.overdue_amount,
@@ -61,16 +67,21 @@ export const AgingSummaryCards = memo<AgingSummaryCardsProps>(
                             )}
                             className="text-xs font-medium"
                         >
-                            {arSummary.overdue_percentage.toFixed(1)}%
+                            {formatPercent(arSummary.overdue_percentage, {
+                                minimumFractionDigits: 1,
+                                maximumFractionDigits: 1,
+                            })}
                         </Badge>
                         <span className="text-xs text-muted-foreground">
-                            {arSummary.overdue_count} overdue
+                            {t('agingDashboard.overdue_count', {
+                                count: String(arSummary.overdue_count),
+                            })}
                         </span>
                     </div>
                 ),
             },
             {
-                title: 'Total Payables',
+                title: t('agingDashboard.total_payables'),
                 icon: CreditCard,
                 iconColor: 'text-destructive-foreground',
                 value: apSummary.total_outstanding,
@@ -78,13 +89,15 @@ export const AgingSummaryCards = memo<AgingSummaryCardsProps>(
                 footer: (
                     <div className="mt-2 flex items-center gap-2">
                         <span className="text-xs text-muted-foreground">
-                            {apSummary.invoice_count} open bills
+                            {t('agingDashboard.open_bills', {
+                                count: String(apSummary.invoice_count),
+                            })}
                         </span>
                     </div>
                 ),
             },
             {
-                title: 'AP Overdue',
+                title: t('agingDashboard.ap_overdue'),
                 icon: Clock,
                 iconColor: 'text-warning',
                 value: apSummary.overdue_amount,
@@ -97,10 +110,15 @@ export const AgingSummaryCards = memo<AgingSummaryCardsProps>(
                             )}
                             className="text-xs font-medium"
                         >
-                            {apSummary.overdue_percentage.toFixed(1)}%
+                            {formatPercent(apSummary.overdue_percentage, {
+                                minimumFractionDigits: 1,
+                                maximumFractionDigits: 1,
+                            })}
                         </Badge>
                         <span className="text-xs text-muted-foreground">
-                            {apSummary.overdue_count} overdue
+                            {t('agingDashboard.overdue_count', {
+                                count: String(apSummary.overdue_count),
+                            })}
                         </span>
                     </div>
                 ),

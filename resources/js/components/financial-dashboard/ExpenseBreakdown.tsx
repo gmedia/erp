@@ -1,4 +1,5 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useTranslation } from '@/contexts/i18n-context';
 import { formatCurrency } from '@/lib/utils';
 import { Calculator } from 'lucide-react';
 import { memo } from 'react';
@@ -13,6 +14,8 @@ const EXPENSE_PLACEHOLDER_HEIGHTS = [70, 50, 85, 40, 60] as const;
 
 export const ExpenseBreakdown = memo<ExpenseBreakdownProps>(
     function ExpenseBreakdown({ data, isLoading }) {
+        const { t } = useTranslation();
+
         if (isLoading) {
             return (
                 <Card className="flex h-[300px] w-full items-center justify-center">
@@ -27,7 +30,7 @@ export const ExpenseBreakdown = memo<ExpenseBreakdownProps>(
                             ))}
                         </div>
                         <div className="text-sm text-muted-foreground">
-                            Loading expenses...
+                            {t('financialDashboard.loading_expenses')}
                         </div>
                     </div>
                 </Card>
@@ -40,7 +43,7 @@ export const ExpenseBreakdown = memo<ExpenseBreakdownProps>(
                     <div className="mb-4 rounded-full bg-muted p-4">
                         <Calculator className="h-8 w-8 opacity-50" />
                     </div>
-                    No expense data available.
+                    {t('financialDashboard.no_expenses')}
                 </Card>
             );
         }
@@ -51,7 +54,9 @@ export const ExpenseBreakdown = memo<ExpenseBreakdownProps>(
         return (
             <Card className="flex h-[300px] w-full flex-col">
                 <CardHeader className="pb-2">
-                    <CardTitle>Top Expenses</CardTitle>
+                    <CardTitle>
+                        {t('financialDashboard.top_expenses')}
+                    </CardTitle>
                 </CardHeader>
                 <CardContent className="flex-1 overflow-hidden pb-4">
                     <div className="flex h-full w-full flex-col justify-center space-y-3 pr-4">

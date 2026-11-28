@@ -1,6 +1,8 @@
 import { KpiCard } from '@/components/common/KpiCard';
 import { Badge } from '@/components/ui/badge';
+import { useTranslation } from '@/contexts/i18n-context';
 import { cn, formatCurrency } from '@/lib/utils';
+import { formatPercent } from '@/utils/formatters';
 import {
     Banknote,
     Building2,
@@ -24,23 +26,18 @@ interface SummaryCardsProps {
     readonly showComparison?: boolean;
 }
 
-function getScopePill(scope?: KpiItem['scope']) {
-    if (scope === 'branch') {
-        return (
-            <Badge
-                variant="outline"
-                className="px-1.5 py-0 text-[10px] font-normal text-muted-foreground"
-            >
-                Segment
-            </Badge>
-        );
-    }
+function getScopePill(
+    scope: KpiItem['scope'] | undefined,
+    t: (key: string) => string,
+) {
     return (
         <Badge
             variant="outline"
             className="px-1.5 py-0 text-[10px] font-normal text-muted-foreground"
         >
-            Company-wide
+            {scope === 'branch'
+                ? t('financialDashboard.scope_segment')
+                : t('financialDashboard.scope_company_wide')}
         </Badge>
     );
 }
@@ -65,7 +62,10 @@ function getChangeBadge(change: number, isExpenseOrLiability: boolean = false) {
     return (
         <Badge variant={variant} className="text-xs font-medium">
             {sign}
-            {change.toFixed(2)}%
+            {formatPercent(change, {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+            })}
         </Badge>
     );
 }
@@ -75,6 +75,7 @@ function comparisonFooter(
     isExpenseOrLiability: boolean,
     scope: KpiItem['scope'] | undefined,
     showComparison: boolean,
+    t: (key: string) => string,
 ) {
     return (
         <>
@@ -82,12 +83,12 @@ function comparisonFooter(
                 <div className="mt-2 flex items-center gap-2">
                     {getChangeBadge(change, isExpenseOrLiability)}
                     <span className="text-xs text-muted-foreground">
-                        vs comparison period
+                        {t('financialDashboard.comparison_period')}
                     </span>
                 </div>
             )}
             <div className={showComparison ? 'mt-1.5' : 'mt-2'}>
-                {getScopePill(scope)}
+                {getScopePill(scope, t)}
             </div>
         </>
     );
@@ -102,6 +103,8 @@ export const SummaryCards = memo<SummaryCardsProps>(function SummaryCards({
     isLoading,
     showComparison = false,
 }) {
+    const { t } = useTranslation();
+
     if (isLoading || !data) {
         return (
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -130,7 +133,7 @@ export const SummaryCards = memo<SummaryCardsProps>(function SummaryCards({
 
     const cards = [
         {
-            title: 'Revenue',
+            title: t('financialDashboard.kpi_revenue'),
             // Ikon deskriptif: panah tren tanpa delta menyesatkan (W5-12).
             icon: Wallet,
             iconColor: MUTED_ICON,
@@ -141,10 +144,11 @@ export const SummaryCards = memo<SummaryCardsProps>(function SummaryCards({
                 false,
                 data.revenue.scope,
                 showComparison,
+                t,
             ),
         },
         {
-            title: 'Expenses',
+            title: t('financialDashboard.kpi_expenses'),
             icon: Receipt,
             iconColor: MUTED_ICON,
             value: data.expenses.value,
@@ -154,10 +158,11 @@ export const SummaryCards = memo<SummaryCardsProps>(function SummaryCards({
                 true,
                 data.expenses.scope,
                 showComparison,
+                t,
             ),
         },
         {
-            title: 'Net Income',
+            title: t('financialDashboard.kpi_net_income'),
             icon: DollarSign,
             iconColor: MUTED_ICON,
             ...signedBalanceChrome(data.net_income.value),
@@ -168,10 +173,11 @@ export const SummaryCards = memo<SummaryCardsProps>(function SummaryCards({
                 false,
                 data.net_income.scope,
                 showComparison,
+                t,
             ),
         },
         {
-            title: 'Total Assets',
+            title: t('financialDashboard.kpi_total_assets'),
             icon: Building2,
             iconColor: MUTED_ICON,
             value: data.total_assets.value,
@@ -181,10 +187,11 @@ export const SummaryCards = memo<SummaryCardsProps>(function SummaryCards({
                 false,
                 data.total_assets.scope,
                 showComparison,
+                t,
             ),
         },
         {
-            title: 'Total Liabilities',
+            title: t('financialDashboard.kpi_total_liabilities'),
             icon: CreditCard,
             iconColor: MUTED_ICON,
             value: data.total_liabilities.value,
@@ -194,10 +201,11 @@ export const SummaryCards = memo<SummaryCardsProps>(function SummaryCards({
                 true,
                 data.total_liabilities.scope,
                 showComparison,
+                t,
             ),
         },
         {
-            title: 'Equity',
+            title: t('financialDashboard.kpi_equity'),
             icon: PiggyBank,
             iconColor: MUTED_ICON,
             ...signedBalanceChrome(data.equity.value),
@@ -208,10 +216,11 @@ export const SummaryCards = memo<SummaryCardsProps>(function SummaryCards({
                 false,
                 data.equity.scope,
                 showComparison,
+                t,
             ),
         },
         {
-            title: 'Cash Balance',
+            title: t('financialDashboard.kpi_cash_balance'),
             icon: Banknote,
             iconColor: MUTED_ICON,
             ...signedBalanceChrome(data.cash_balance.value),
@@ -222,6 +231,7 @@ export const SummaryCards = memo<SummaryCardsProps>(function SummaryCards({
                 false,
                 data.cash_balance.scope,
                 showComparison,
+                t,
             ),
         },
     ];

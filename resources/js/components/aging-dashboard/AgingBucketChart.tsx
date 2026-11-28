@@ -1,6 +1,8 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useTranslation } from '@/contexts/i18n-context';
 import { formatCurrency } from '@/lib/utils';
+import { formatPercent } from '@/utils/formatters';
 import { FileText } from 'lucide-react';
 import { memo } from 'react';
 import type { AgingBucket } from '../../hooks/useAgingDashboard';
@@ -15,6 +17,14 @@ interface AgingBucketChartProps {
 
 // "Current" bukan tunggakan: netral. Intensitas warna baru meningkat pada
 // bucket yang benar-benar jatuh tempo (W5-12).
+const BUCKET_LABEL_KEYS: Record<string, string> = {
+    Current: 'agingDashboard.bucket_current',
+    '1-30 Days': 'agingDashboard.bucket_1_30',
+    '31-60 Days': 'agingDashboard.bucket_31_60',
+    '61-90 Days': 'agingDashboard.bucket_61_90',
+    'Over 90 Days': 'agingDashboard.bucket_over_90',
+};
+
 const AGING_BAR_COLORS = [
     'bg-muted-foreground/30',
     'bg-warning/50',
@@ -31,6 +41,8 @@ export const AgingBucketChart = memo<AgingBucketChartProps>(
         isLoading,
         accentColor,
     }) {
+        const { t } = useTranslation();
+
         if (isLoading) {
             return (
                 <Card className="flex h-[320px] w-full flex-col">
@@ -53,8 +65,11 @@ export const AgingBucketChart = memo<AgingBucketChartProps>(
                     <div className="mb-4 rounded-full bg-muted p-4">
                         <FileText className="h-8 w-8 opacity-50" />
                     </div>
-                    No outstanding {accentColor === 'emerald' ? 'AR' : 'AP'} as
-                    of this date.
+                    {t(
+                        accentColor === 'emerald'
+                            ? 'agingDashboard.no_outstanding_ar'
+                            : 'agingDashboard.no_outstanding_ap',
+                    )}
                 </Card>
             );
         }
@@ -64,7 +79,9 @@ export const AgingBucketChart = memo<AgingBucketChartProps>(
                 <CardHeader className="pb-2">
                     <CardTitle>{title}</CardTitle>
                     <p className="text-sm text-muted-foreground">
-                        Total: {formatCurrency(totalOutstanding)}
+                        {t('agingDashboard.total_label', {
+                            value: formatCurrency(totalOutstanding),
+                        })}
                     </p>
                 </CardHeader>
                 <CardContent className="flex-1 space-y-3 pb-4">
@@ -75,6 +92,7 @@ export const AgingBucketChart = memo<AgingBucketChartProps>(
                         );
                         const barColor =
                             AGING_BAR_COLORS[index] ?? AGING_BAR_COLORS[4];
+                        const labelKey = BUCKET_LABEL_KEYS[bucket.label];
 
                         return (
                             <div
@@ -83,14 +101,20 @@ export const AgingBucketChart = memo<AgingBucketChartProps>(
                             >
                                 <div className="flex items-center justify-between text-sm">
                                     <span className="font-medium text-muted-foreground">
-                                        {bucket.label}
+                                        {labelKey ? t(labelKey) : bucket.label}
                                     </span>
                                     <div className="flex items-center gap-2">
                                         <span className="font-bold tabular-nums">
                                             {formatCurrency(bucket.amount)}
                                         </span>
                                         <span className="text-xs text-muted-foreground">
-                                            ({bucket.percentage.toFixed(1)}%)
+                                            {`(${formatPercent(
+                                                bucket.percentage,
+                                                {
+                                                    minimumFractionDigits: 1,
+                                                    maximumFractionDigits: 1,
+                                                },
+                                            )})`}
                                         </span>
                                     </div>
                                 </div>

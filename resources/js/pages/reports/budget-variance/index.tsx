@@ -18,6 +18,7 @@ export default function BudgetVarianceReportPage() {
             breadcrumbs={createReportBreadcrumbs(
                 'Budget Variance',
                 '/reports/budget-variance',
+                'menu.budget_variance_report',
             )}
             columns={budgetVarianceColumns}
             filterFields={createBudgetVarianceFilterFields()}

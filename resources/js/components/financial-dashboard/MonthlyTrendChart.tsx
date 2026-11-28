@@ -1,12 +1,10 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useTranslation } from '@/contexts/i18n-context';
 import { formatCurrency } from '@/lib/utils';
+import { formatCompactNumber, formatMonthShort } from '@/utils/formatters';
 import { ChartColumn } from 'lucide-react';
 import { memo } from 'react';
-import {
-    barHeightPx,
-    formatCompactSigned,
-    trendMaxAbs,
-} from './monthlyTrendFormat';
+import { barHeightPx, trendMaxAbs } from './monthlyTrendFormat';
 
 export interface MonthlyTrendItem {
     month: number;
@@ -44,6 +42,8 @@ function netIncomeColorClass(value: number): string {
 
 export const MonthlyTrendChart = memo<MonthlyTrendChartProps>(
     function MonthlyTrendChart({ data, isLoading }) {
+        const { t } = useTranslation();
+
         if (isLoading) {
             return (
                 <Card className="flex h-[400px] w-full items-center justify-center">
@@ -66,7 +66,7 @@ export const MonthlyTrendChart = memo<MonthlyTrendChartProps>(
                             ))}
                         </div>
                         <div className="text-sm text-muted-foreground">
-                            Loading trends...
+                            {t('financialDashboard.loading_trends')}
                         </div>
                     </div>
                 </Card>
@@ -79,7 +79,7 @@ export const MonthlyTrendChart = memo<MonthlyTrendChartProps>(
                     <div className="mb-4 rounded-full bg-muted p-4">
                         <ChartColumn className="h-8 w-8 opacity-50" />
                     </div>
-                    No trend data available.
+                    {t('financialDashboard.no_trends')}
                 </Card>
             );
         }
@@ -90,18 +90,20 @@ export const MonthlyTrendChart = memo<MonthlyTrendChartProps>(
             <Card className="w-full">
                 <CardHeader className="pb-2">
                     <div className="flex items-center justify-between">
-                        <CardTitle>Revenue vs Expenses</CardTitle>
+                        <CardTitle>
+                            {t('financialDashboard.revenue_vs_expenses')}
+                        </CardTitle>
                         <div className="flex items-center space-x-4 text-sm">
                             <div className="flex items-center space-x-2">
                                 <div className="h-3 w-3 rounded-full bg-success"></div>
                                 <span className="text-muted-foreground">
-                                    Revenue
+                                    {t('financialDashboard.revenue')}
                                 </span>
                             </div>
                             <div className="flex items-center space-x-2">
                                 <div className="h-3 w-3 rounded-full bg-destructive-foreground"></div>
                                 <span className="text-muted-foreground">
-                                    Expenses
+                                    {t('financialDashboard.expenses')}
                                 </span>
                             </div>
                         </div>
@@ -134,7 +136,14 @@ export const MonthlyTrendChart = memo<MonthlyTrendChartProps>(
                                                 style={{
                                                     height: `${revenueHeight}px`,
                                                 }}
-                                                title={`Revenue: ${formatCurrency(item.revenue)}`}
+                                                title={t(
+                                                    'financialDashboard.revenue_tooltip',
+                                                    {
+                                                        value: formatCurrency(
+                                                            item.revenue,
+                                                        ),
+                                                    },
+                                                )}
                                             >
                                                 <div className="absolute -top-8 left-1/2 hidden -translate-x-1/2 rounded bg-foreground px-2 py-1 text-xs whitespace-nowrap text-background group-hover:block">
                                                     {formatCurrency(
@@ -147,7 +156,14 @@ export const MonthlyTrendChart = memo<MonthlyTrendChartProps>(
                                                 style={{
                                                     height: `${expensesHeight}px`,
                                                 }}
-                                                title={`Expenses: ${formatCurrency(item.expenses)}`}
+                                                title={t(
+                                                    'financialDashboard.expenses_tooltip',
+                                                    {
+                                                        value: formatCurrency(
+                                                            item.expenses,
+                                                        ),
+                                                    },
+                                                )}
                                             >
                                                 <div className="absolute -top-8 left-1/2 hidden -translate-x-1/2 rounded bg-foreground px-2 py-1 text-xs whitespace-nowrap text-background group-hover:block">
                                                     {formatCurrency(
@@ -158,25 +174,32 @@ export const MonthlyTrendChart = memo<MonthlyTrendChartProps>(
                                         </div>
                                         <div className="flex flex-col items-center space-y-1">
                                             <span className="text-xs font-medium text-muted-foreground">
-                                                {item.label}
+                                                {formatMonthShort(item.month)}
                                             </span>
                                             <span
                                                 className={`text-xs font-semibold ${item.revenue < 0 ? 'text-destructive-foreground' : 'text-success'}`}
                                             >
-                                                {formatCompactSigned(
+                                                {formatCompactNumber(
                                                     item.revenue,
                                                 )}
                                             </span>
                                             <span className="text-xs font-semibold text-destructive-foreground">
-                                                {formatCompactSigned(
+                                                {formatCompactNumber(
                                                     item.expenses,
                                                 )}
                                             </span>
                                             <span
                                                 className={`text-xs ${netIncomeColor}`}
-                                                title={`Net income: ${formatCurrency(item.net_income)}`}
+                                                title={t(
+                                                    'financialDashboard.net_income_tooltip',
+                                                    {
+                                                        value: formatCurrency(
+                                                            item.net_income,
+                                                        ),
+                                                    },
+                                                )}
                                             >
-                                                {formatCompactSigned(
+                                                {formatCompactNumber(
                                                     item.net_income,
                                                 )}
                                             </span>

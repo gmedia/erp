@@ -1,3 +1,4 @@
+import { useTranslatableText } from '@/components/common/TranslatedText';
 import { Button } from '@/components/ui/button';
 import { Download, Loader2 } from 'lucide-react';
 
@@ -18,6 +19,12 @@ export function FinancialReportExportButton({
     departmentId,
     onExport,
 }: FinancialReportExportButtonProps) {
+    const label = useTranslatableText(
+        exporting
+            ? { key: 'reports.financial.exporting', fallback: 'Exporting...' }
+            : { key: 'reports.financial.export', fallback: 'Export' },
+    );
+
     return (
         <Button
             variant="outline"
@@ -39,7 +46,7 @@ export function FinancialReportExportButton({
             ) : (
                 <Download className="mr-2 h-4 w-4" />
             )}
-            {exporting ? 'Exporting...' : 'Export'}
+            {label}
         </Button>
     );
 }

@@ -1,5 +1,6 @@
 import DashboardPageShell from '@/components/common/DashboardPageShell';
 import { PageBanner } from '@/components/common/PageBanner';
+import { useTranslation } from '@/contexts/i18n-context';
 import { BreadcrumbItem } from '@/types';
 import { useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -20,6 +21,7 @@ const breadcrumbs: BreadcrumbItem[] = [
 ];
 
 export default function FinancialDashboard() {
+    const { t } = useTranslation();
     const [searchParams, setSearchParams] = useSearchParams();
     const preferredYearSynced = useRef(false);
 
@@ -95,7 +97,7 @@ export default function FinancialDashboard() {
 
     return (
         <DashboardPageShell
-            title="Financial Dashboard"
+            title={t('menu.financial_dashboard')}
             heading="Financial Dashboard"
             headingKey="menu.financial_dashboard"
             description="Monitor key financial metrics, cash flow, and expense trends."
@@ -105,11 +107,11 @@ export default function FinancialDashboard() {
                 <>
                     <div id="branch-filter">
                         <label className="sr-only" htmlFor="branch-filter">
-                            Branch
+                            {t('financialDashboard.branch_filter_label')}
                         </label>
                         <AsyncSelect
                             url="/api/branches"
-                            placeholder="All Branches"
+                            placeholder={t('financialDashboard.all_branches')}
                             value={branchId?.toString() ?? ''}
                             onValueChange={handleBranchChange}
                             className="w-full shrink-0 sm:w-[160px]"
@@ -129,15 +131,15 @@ export default function FinancialDashboard() {
             isLoading={isLoading}
             isError={isError}
             error={error}
-            errorMessage="Failed to fetch financial dashboard data from the server. Please try refreshing."
+            errorMessage={t('financialDashboard.error')}
             refetch={refetch}
         >
             {showSegmentBanner && (
-                <PageBanner tone="info" title="Segment view — Branch P&L">
-                    Revenue, Expenses, and Net Income reflect this branch&apos;s
-                    segment only and exclude company-wide / unallocated entries
-                    (period-closing, depreciation). Total Assets, Liabilities,
-                    Equity, and Cash Balance remain company-wide.
+                <PageBanner
+                    tone="info"
+                    title={t('financialDashboard.segment_banner_title')}
+                >
+                    {t('financialDashboard.segment_banner_body')}
                 </PageBanner>
             )}
 
