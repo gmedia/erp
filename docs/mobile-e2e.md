@@ -112,6 +112,33 @@ lalu jalankan spec memakai `E2E_ANDROID_SKIP_EMULATOR=1` (lihat "Status verifika
 - Artefak saat gagal: laporan Playwright (`e2e/test-results-android`), logcat, screenshot, dan log Laravel.
 - `E2E_ANDROID_SKIP_EMULATOR=1` memakai emulator yang sudah berjalan (tidak boot dan tidak dimatikan oleh script). Default lokal tidak berubah.
 
+## Spec E2E fitur mobile (#636)
+
+`tests/e2e-android/android-mobile-features.spec.ts` menguji fitur mobile baru di WebView emulator:
+
+- **Pengingat pembaruan** — rilis uji dibuat lewat API admin `/api/mobile-app-releases`
+  (APK uji = zip kosong 22 byte ber-magic `PK`). Tanpa rilis aktif tidak ada banner; rilis opsional
+  memunculkan banner "Versi baru … tersedia" yang bisa ditutup; `min_supported_version_code` lebih
+  tinggi memunculkan dialog "Pembaruan wajib" tanpa tombol tutup.
+- **Halaman `/mobile-app`** — versi, ukuran, SHA-256, dan tombol Unduh tampil; kartu QR
+  (`hidden md:block`) tidak tampil pada lebar ponsel.
+- Rilis uji dinonaktifkan di `afterAll` (endpoint rilis tidak punya operasi hapus).
+
+Variabel yang dipakai spec dan di-set oleh `scripts/e2e-android.sh`:
+
+| Variabel | Arti |
+|----------|------|
+| `VITE_APP_VERSION_CODE` | Kode versi build mobile. Default = timestamp build (`date +%s`) agar rilis uji selalu bisa lebih baru tanpa bentrok unique index `version_code`. |
+| `E2E_ANDROID_APP_VERSION_CODE` | Nilai yang sama, dibaca spec untuk menyusun rilis uji. |
+| `E2E_ANDROID_API_URL` | `http://127.0.0.1:<APP_PORT>` untuk memanggil API admin dari proses Playwright (WebView sendiri memakai `10.0.2.2`). |
+| `E2E_ANDROID_SHOT_DIR` | Folder bukti screenshot (default `e2e/test-results-android/shots`). |
+
+Script juga menyalakan `settings put global hide_error_dialogs 1`. Di emulator shared yang lambat,
+dialog sistem "… isn't responding" mencuri fokus dari aplikasi sehingga WebView berhenti melukis dan
+`adb exec-out screencap` menampilkan frame basi. Screenshot diambil setelah `networkidle`, dua
+`requestAnimationFrame`, dan jeda 1,5 dtk karena emulator sering melukis satu frame di belakang DOM.
+Argumen tambahan diteruskan ke Playwright, mis. `bash scripts/e2e-android.sh --last-failed`.
+
 ## Batasan
 
 - Dialog native Android (izin, share sheet) tidak teruji oleh Playwright WebView.
