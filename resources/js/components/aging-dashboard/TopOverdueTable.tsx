@@ -34,10 +34,14 @@ export interface TopOverdueTableProps {
     readonly emptyIcon: LucideIcon;
 }
 
-const CARD_BASE_CLASS = 'flex h-[400px] w-full flex-col';
+const CARD_BASE_CLASS = 'flex w-full flex-col self-start';
 const EMPTY_CARD_CLASS = `${CARD_BASE_CLASS} items-center justify-center p-6 text-center text-muted-foreground`;
-const WIDE_HEAD_CLASS = 'hidden text-right 2xl:table-cell';
-const WIDE_CELL_CLASS = 'hidden text-right tabular-nums 2xl:table-cell';
+// Kolom tambahan hanya tampil bila kartu cukup lebar (container query),
+// supaya kolom kunci tidak pernah terpotong di desktop 1280-1920 px.
+const WIDE_HEAD_CLASS =
+    'hidden text-right whitespace-normal leading-tight @min-[44rem]:table-cell';
+const WIDE_CELL_CLASS =
+    'hidden text-right tabular-nums @min-[44rem]:table-cell';
 
 export const TopOverdueTable = memo<TopOverdueTableProps>(
     function TopOverdueTable({
@@ -87,23 +91,31 @@ export const TopOverdueTable = memo<TopOverdueTableProps>(
                     </p>
                 </CardHeader>
                 <CardContent className="flex-1 overflow-auto pb-4">
-                    <Table>
+                    <Table className="table-fixed">
                         <TableHeader>
                             <TableRow>
-                                <TableHead>{t(entityHeaderKey)}</TableHead>
-                                <TableHead className="text-right">
+                                <TableHead className="pr-3">
+                                    {t(entityHeaderKey)}
+                                </TableHead>
+                                <TableHead className="h-auto w-[9rem] text-right leading-tight whitespace-normal">
                                     {t('agingDashboard.overdue_amount')}
                                 </TableHead>
-                                <TableHead className={WIDE_HEAD_CLASS}>
+                                <TableHead
+                                    className={`${WIDE_HEAD_CLASS} w-[8rem]`}
+                                >
                                     {t('agingDashboard.outstanding')}
                                 </TableHead>
-                                <TableHead className={WIDE_HEAD_CLASS}>
+                                <TableHead
+                                    className={`${WIDE_HEAD_CLASS} w-[4.5rem]`}
+                                >
                                     {t(countHeaderKey)}
                                 </TableHead>
-                                <TableHead className={WIDE_HEAD_CLASS}>
+                                <TableHead
+                                    className={`${WIDE_HEAD_CLASS} w-[7.5rem]`}
+                                >
                                     {t('agingDashboard.oldest_due')}
                                 </TableHead>
-                                <TableHead className="text-right">
+                                <TableHead className="h-auto w-[7rem] text-right leading-tight whitespace-normal">
                                     {t('agingDashboard.days_late')}
                                 </TableHead>
                             </TableRow>
@@ -111,7 +123,10 @@ export const TopOverdueTable = memo<TopOverdueTableProps>(
                         <TableBody>
                             {rows.map((row) => (
                                 <TableRow key={row.id}>
-                                    <TableCell className="font-medium">
+                                    <TableCell
+                                        className="truncate pr-3 font-medium"
+                                        title={row.name}
+                                    >
                                         {row.name}
                                     </TableCell>
                                     <TableCell className="text-right font-semibold tabular-nums">

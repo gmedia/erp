@@ -4,7 +4,7 @@ import {
     LabelText,
     type TranslatableLabel,
 } from '@/components/common/TranslatedText';
-import { Badge } from '@/components/ui/badge';
+import { Badge, type BadgeVariant } from '@/components/ui/badge';
 import { formatStatusLabel } from '@/lib/status-badge';
 import { type BudgetVarianceItem } from '@/types/budget';
 import { createSortingHeader, createTextColumn } from '@/utils/columns';
@@ -15,12 +15,14 @@ import {
 } from '@/utils/number-format';
 import { type ColumnDef } from '@tanstack/react-table';
 
+// Tone status mengikuti docs/ui-design-rules.md §2.5: sukses, warning,
+// dan destructive-soft untuk kondisi negatif (bukan warna palet mentah).
 function getVarianceStatusVariant(
     status: BudgetVarianceItem['status'],
-): 'default' | 'secondary' | 'destructive' {
-    if (status === 'within_budget') return 'default';
-    if (status === 'warning') return 'secondary';
-    return 'destructive';
+): BadgeVariant {
+    if (status === 'within_budget') return 'success';
+    if (status === 'warning') return 'warning';
+    return 'destructive-soft';
 }
 
 /**

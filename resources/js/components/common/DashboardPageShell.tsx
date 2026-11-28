@@ -24,6 +24,7 @@ interface DashboardPageShellProps {
     descriptionKey?: string;
     breadcrumbs: BreadcrumbItem[];
     toolbar?: React.ReactNode;
+    contentClassName?: string;
     isLoading: boolean;
     isError: boolean;
     error?: Error | null;
@@ -41,6 +42,7 @@ export default function DashboardPageShell({
     descriptionKey,
     breadcrumbs,
     toolbar,
+    contentClassName = 'max-w-7xl',
     isLoading,
     isError,
     error,
@@ -62,7 +64,9 @@ export default function DashboardPageShell({
             <Helmet>
                 <title>{title}</title>
             </Helmet>
-            <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 p-4 pb-12 md:p-6">
+            <div
+                className={`mx-auto flex w-full flex-1 flex-col gap-6 p-4 pb-12 md:p-6 ${contentClassName}`}
+            >
                 <div className="flex flex-col gap-3">
                     <PageHeader
                         title={heading}
