@@ -1,12 +1,12 @@
-# Panduan: Dasbor Umur Piutang
+# Panduan: Dasbor Umur Piutang & Utang
 
 ## Gambaran Umum
 
-Dasbor Umur Piutang adalah halaman dasbor hanya baca yang menampilkan analisis aging piutang (AR) dan utang (AP) per tanggal tertentu. Dasbor ini membantu tim keuangan mengidentifikasi prioritas penagihan dan urgensi pembayaran berdasarkan usia piutang/utang.
+Dasbor Umur Piutang & Utang adalah halaman dasbor hanya baca yang menampilkan analisis aging piutang (AR) dan utang (AP) per tanggal tertentu. Dasbor ini membantu tim keuangan mengidentifikasi prioritas penagihan dan urgensi pembayaran berdasarkan usia piutang/utang.
 
 Dasbor menampilkan 4 kartu KPI utama, 2 grafik batang horizontal untuk kelompok umur piutang/utang AR dan AP, serta 2 tabel 10 teratas yang jatuh tempo untuk pelanggan dan pemasok. Data dapat difilter berdasarkan tanggal dan cabang.
 
-**Lokasi Menu:** Akuntansi > Dasbor Umur Piutang  
+**Lokasi Menu:** Akuntansi > Dasbor Umur Piutang & Utang  
 **URL:** `/aging-dashboard`  
 **Izin Akses:** `aging_dashboard`
 
@@ -16,7 +16,7 @@ Dasbor menampilkan 4 kartu KPI utama, 2 grafik batang horizontal untuk kelompok 
 
 | Elemen | Lokasi | Fungsi |
 |--------|--------|--------|
-| Dasbor Umur Piutang | Menu Akuntansi | Membuka halaman Dasbor Umur Piutang |
+| Dasbor Umur Piutang & Utang | Menu Akuntansi | Membuka halaman Dasbor Umur Piutang & Utang |
 | Filter Tanggal Acuan | Bilah alat kiri atas | Mengatur tanggal cutoff perhitungan aging |
 | Filter Cabang | Bilah alat kiri atas | Memfilter data berdasarkan cabang |
 | Kartu KPI | Bagian atas | Menampilkan ringkasan total dan jatuh tempo |
@@ -252,7 +252,7 @@ Dasbor menyediakan 2 filter untuk mempersempit data yang ditampilkan.
 
 ### 6.1 Izin Akses
 
-Untuk mengakses Dasbor Umur Piutang, pengguna memerlukan izin akses `aging_dashboard`.
+Untuk mengakses Dasbor Umur Piutang & Utang, pengguna memerlukan izin akses `aging_dashboard`.
 
 **Cara cek izin akses:**
 - Hubungi administrator sistem
@@ -260,12 +260,12 @@ Untuk mengakses Dasbor Umur Piutang, pengguna memerlukan izin akses `aging_dashb
 
 ### 6.2 Navigasi Menu
 
-Dasbor Umur Piutang berada di bawah grup menu Akuntansi.
+Dasbor Umur Piutang & Utang berada di bawah grup menu Akuntansi.
 
 **Lokasi menu:**
 1. Buka bilah samping/menu utama
 2. Pilih grup menu "Akuntansi"
-3. Klik "Dasbor Umur Piutang"
+3. Klik "Dasbor Umur Piutang & Utang"
 
 ---
 
@@ -278,10 +278,10 @@ A: Lancar adalah piutang/utang yang belum jatuh tempo (masih dalam periode pemba
 A: Hari terlambat dihitung dari tanggal jatuh tempo hingga tanggal "Tanggal Acuan" yang dipilih. Jika tanggal jatuh tempo adalah 1 Januari dan Tanggal Acuan adalah 31 Januari, maka hari terlambat adalah 30 hari.
 
 **Q: Apakah data dapat diubah dari dasbor ini?**
-A: Tidak. Dasbor Umur Piutang adalah halaman hanya baca. Untuk melakukan pembayaran atau penerimaan, buka modul Pembayaran Utang atau Penerimaan Piutang.
+A: Tidak. Dasbor Umur Piutang & Utang adalah halaman hanya baca. Untuk melakukan pembayaran atau penerimaan, buka modul Pembayaran Utang atau Penerimaan Piutang.
 
-**Q: Mengapa ada perbedaan antara Total Piutang di Dasbor Umur Piutang dengan saldo di Buku Besar Pelanggan?**
-A: Pastikan filter tanggal dan cabang sama. Dasbor Umur Piutang menggunakan tanggal cutoff "Tanggal Acuan", sedangkan Buku Besar Pelanggan mungkin menggunakan periode berbeda. Periksa juga apakah ada penyesuaian atau penghapusan yang belum tercatat.
+**Q: Mengapa ada perbedaan antara Total Piutang di Dasbor Umur Piutang & Utang dengan saldo di Buku Besar Pelanggan?**
+A: Pastikan filter tanggal dan cabang sama. Dasbor Umur Piutang & Utang menggunakan tanggal cutoff "Tanggal Acuan", sedangkan Buku Besar Pelanggan mungkin menggunakan periode berbeda. Periksa juga apakah ada penyesuaian atau penghapusan yang belum tercatat.
 
 **Q: Bagaimana cara melihat rincian faktur/tagihan yang menyusun angka aging?**
 A: Klik nama pelanggan atau pemasok di tabel 10 teratas jatuh tempo untuk melihat rincian transaksi. Atau buka modul Faktur Pelanggan atau Tagihan Pemasok untuk melihat daftar lengkap.
@@ -301,8 +301,8 @@ A: Data dimuat ulang setiap kali halaman dibuka atau saat filter diubah (Tanggal
 **Q: Apakah ada batasan jumlah data yang ditampilkan?**
 A: Tabel "10 Teratas Jatuh Tempo" menampilkan 10 pelanggan/pemasok dengan nilai jatuh tempo tertinggi. Grafik kelompok umur piutang/utang menampilkan seluruh data yang sesuai filter. Untuk melihat seluruh daftar, buka modul Faktur Pelanggan atau Tagihan Pemasok.
 
-**Q: Apa hubungan Dasbor Umur Piutang dengan modul AP dan AR?**
-A: Dasbor Umur Piutang menyajikan ringkasan visual dari data yang sama yang digunakan modul Pembayaran Utang (utang ke pemasok) dan Penerimaan Piutang (piutang dari pelanggan). Data di dasbor ini bersumber dari faktur/tagihan yang belum lunas di kedua modul tersebut.
+**Q: Apa hubungan Dasbor Umur Piutang & Utang dengan modul AP dan AR?**
+A: Dasbor Umur Piutang & Utang menyajikan ringkasan visual dari data yang sama yang digunakan modul Pembayaran Utang (utang ke pemasok) dan Penerimaan Piutang (piutang dari pelanggan). Data di dasbor ini bersumber dari faktur/tagihan yang belum lunas di kedua modul tersebut.
 
 **Q: Bagaimana cara mempercepat penagihan piutang?**
 A: Gunakan dasbor untuk identifikasi pelanggan dengan nilai jatuh tempo tinggi. Terapkan kebijakan pengingat otomatis, tetapkan batas kredit yang ketat, dan lakukan tindak lanjut rutin mingguan. Data aging juga dapat digunakan sebagai bahan negosiasi termin pembayaran dengan pelanggan.

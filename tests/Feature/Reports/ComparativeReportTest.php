@@ -359,7 +359,19 @@ test('comparative includes current year earnings in equity for both periods', fu
         ->json();
 
     $totals = $response['report']['totals'];
-    $currentYearEarnings = collect($response['report']['equity'])->firstWhere('code', '9999-CYE');
+    $flattenEquity = function (array $nodes) use (&$flattenEquity): array {
+        $flat = [];
+        foreach ($nodes as $node) {
+            $flat[] = $node;
+            if (! empty($node['children'])) {
+                $flat = array_merge($flat, $flattenEquity($node['children']));
+            }
+        }
+
+        return $flat;
+    };
+    $currentYearEarnings = collect($flattenEquity($response['report']['equity']))
+        ->firstWhere('code', '9999-CYE');
 
     expect($currentYearEarnings)->not->toBeNull()
         ->and((float) $currentYearEarnings['balance'])->toBe(600.0)

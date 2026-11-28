@@ -124,7 +124,18 @@ test('balance sheet CYE row equals per-branch net income', function () {
 
     $reportA = $this->service->getBalanceSheet($this->fiscalYear->id, null, $this->branchA->id);
 
-    $cye = collect($reportA['equity'])->firstWhere('code', '9999-CYE');
+    $flattenEquity = function (array $nodes) use (&$flattenEquity): array {
+        $flat = [];
+        foreach ($nodes as $node) {
+            $flat[] = $node;
+            if (! empty($node['children'])) {
+                $flat = array_merge($flat, $flattenEquity($node['children']));
+            }
+        }
+
+        return $flat;
+    };
+    $cye = collect($flattenEquity($reportA['equity']))->firstWhere('code', '9999-CYE');
     expect($cye)->not->toBeNull();
     expect(round($cye['balance'], 2))->toBe(1000000.0);
 });
