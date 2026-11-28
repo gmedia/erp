@@ -347,10 +347,18 @@
             "compare_with": "Bandingkan: {year}",
             "none": "Tidak Ada",
             "loading": "Memuat laporan...",
-            "error": "Gagal memuat laporan."
+            "error": "Gagal memuat laporan.",
+            "export": "Ekspor",
+            "exporting": "Mengekspor...",
+            "fiscal_status": {
+                "open": "Buka",
+                "closed": "Ditutup",
+                "locked": "Terkunci"
+            }
         },
 
         "sections": {
+            "paid_in_capital": "Modal Disetor",
             "operating_header": "Arus Kas dari Aktivitas Operasi",
             "net_income_source": "Laba Bersih",
             "depreciation_addback": "Penyusutan",
@@ -1002,6 +1010,10 @@
         "checked_by": "Diperiksa Oleh",
         "maintenance_type": "Jenis",
         "account_name": "Nama Akun",
+        "account_code": "Kode Akun",
+        "actual": "Realisasi",
+        "available": "Tersedia",
+        "variance_percent": "Varians %",
         "total": "Total",
         "compare_fiscal_year": "Bandingkan tahun fiskal",
         "compare_with": "Bandingkan dengan...",

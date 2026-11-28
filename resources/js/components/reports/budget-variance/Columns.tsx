@@ -1,6 +1,11 @@
 'use client';
 
+import {
+    LabelText,
+    type TranslatableLabel,
+} from '@/components/common/TranslatedText';
 import { Badge } from '@/components/ui/badge';
+import { formatStatusLabel } from '@/lib/status-badge';
 import { type BudgetVarianceItem } from '@/types/budget';
 import { createSortingHeader, createTextColumn } from '@/utils/columns';
 import { FORMAT_LOCALE, formatDate } from '@/utils/formatters';
@@ -18,44 +23,80 @@ function getVarianceStatusVariant(
     return 'destructive';
 }
 
-function getVarianceStatusLabel(status: BudgetVarianceItem['status']) {
-    const labels: Record<BudgetVarianceItem['status'], string> = {
-        within_budget: 'Within Budget',
-        warning: 'Warning',
-        over_budget: 'Over Budget',
+/**
+ * Enum mentah dari API (`expense`, `revenue`, …) tidak boleh tampil apa adanya;
+ * label diambil dari kamus `filter.account_type_*` dengan fallback Title Case.
+ */
+export function getAccountTypeLabel(accountType: string): TranslatableLabel {
+    return {
+        key: `filter.account_type_${accountType}`,
+        fallback: formatStatusLabel(accountType),
     };
-    return labels[status];
+}
+
+export function getVarianceStatusLabel(
+    status: BudgetVarianceItem['status'],
+): TranslatableLabel {
+    return {
+        key: `filter.${status}`,
+        fallback: formatStatusLabel(status),
+    };
 }
 
 export const budgetVarianceColumns: ColumnDef<BudgetVarianceItem>[] = [
     createTextColumn<BudgetVarianceItem>({
         accessorKey: 'account_code',
-        label: 'Account Code',
+        label: { key: 'column.account_code', fallback: 'Account Code' },
         enableSorting: true,
     }),
     createTextColumn<BudgetVarianceItem>({
         accessorKey: 'account_name',
-        label: 'Account Name',
+        label: { key: 'column.account_name', fallback: 'Account Name' },
         enableSorting: true,
     }),
-    createTextColumn<BudgetVarianceItem>({
+    {
         accessorKey: 'account_type',
-        label: 'Type',
         enableSorting: false,
-    }),
+        cell: ({ row }) => {
+            const accountType = String(row.getValue('account_type') ?? '');
+            const label = getAccountTypeLabel(accountType);
+
+            return (
+                <div
+                    className="max-w-56 truncate"
+                    title={formatStatusLabel(accountType)}
+                >
+                    <LabelText label={label} />
+                </div>
+            );
+        },
+        ...createSortingHeader({
+            key: 'column.type',
+            fallback: 'Type',
+        }),
+    },
     {
         accessorKey: 'period_start',
-        ...createSortingHeader('Period Start'),
+        ...createSortingHeader({
+            key: 'column.period_start',
+            fallback: 'Period Start',
+        }),
         cell: ({ row }) => formatDate(row.getValue('period_start') as string),
     },
     {
         accessorKey: 'period_end',
-        ...createSortingHeader('Period End'),
+        ...createSortingHeader({
+            key: 'column.period_end',
+            fallback: 'Period End',
+        }),
         cell: ({ row }) => formatDate(row.getValue('period_end') as string),
     },
     {
         accessorKey: 'allocated',
-        ...createSortingHeader('Allocated'),
+        ...createSortingHeader({
+            key: 'column.allocated',
+            fallback: 'Allocated',
+        }),
         cell: ({ row }) =>
             formatCurrencyByRegionalSettings(
                 row.getValue('allocated') as number,
@@ -66,7 +107,10 @@ export const budgetVarianceColumns: ColumnDef<BudgetVarianceItem>[] = [
     },
     {
         accessorKey: 'actual',
-        ...createSortingHeader('Actual'),
+        ...createSortingHeader({
+            key: 'column.actual',
+            fallback: 'Actual',
+        }),
         cell: ({ row }) =>
             formatCurrencyByRegionalSettings(row.getValue('actual') as number, {
                 locale: FORMAT_LOCALE,
@@ -74,7 +118,10 @@ export const budgetVarianceColumns: ColumnDef<BudgetVarianceItem>[] = [
     },
     {
         accessorKey: 'available',
-        ...createSortingHeader('Available'),
+        ...createSortingHeader({
+            key: 'column.available',
+            fallback: 'Available',
+        }),
         cell: ({ row }) =>
             formatCurrencyByRegionalSettings(
                 row.getValue('available') as number,
@@ -85,7 +132,10 @@ export const budgetVarianceColumns: ColumnDef<BudgetVarianceItem>[] = [
     },
     {
         accessorKey: 'variance_percent',
-        ...createSortingHeader('Variance %'),
+        ...createSortingHeader({
+            key: 'column.variance_percent',
+            fallback: 'Variance %',
+        }),
         cell: ({ row }) => {
             const val = row.getValue('variance_percent') as number | null;
             return val === null
@@ -98,14 +148,18 @@ export const budgetVarianceColumns: ColumnDef<BudgetVarianceItem>[] = [
     },
     {
         accessorKey: 'status',
-        ...createSortingHeader('Status'),
+        ...createSortingHeader({
+            key: 'column.status',
+            fallback: 'Status',
+        }),
         cell: ({ row }) => {
             const status = row.getValue(
                 'status',
             ) as BudgetVarianceItem['status'];
+
             return (
                 <Badge variant={getVarianceStatusVariant(status)}>
-                    {getVarianceStatusLabel(status)}
+                    <LabelText label={getVarianceStatusLabel(status)} />
                 </Badge>
             );
         },

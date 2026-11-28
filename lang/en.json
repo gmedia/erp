@@ -347,10 +347,18 @@
             "compare_with": "Compare: {year}",
             "none": "None",
             "loading": "Loading report...",
-            "error": "Error loading report."
+            "error": "Error loading report.",
+            "export": "Export",
+            "exporting": "Exporting...",
+            "fiscal_status": {
+                "open": "Open",
+                "closed": "Closed",
+                "locked": "Locked"
+            }
         },
 
         "sections": {
+            "paid_in_capital": "Paid-in Capital",
             "operating_header": "Cash Flows from Operating Activities",
             "net_income_source": "Net Income",
             "depreciation_addback": "Depreciation",
@@ -1002,6 +1010,10 @@
         "checked_by": "Checked By",
         "maintenance_type": "Type",
         "account_name": "Account Name",
+        "account_code": "Account Code",
+        "actual": "Actual",
+        "available": "Available",
+        "variance_percent": "Variance %",
         "total": "Total",
         "compare_fiscal_year": "Compare fiscal year",
         "compare_with": "Compare With...",
