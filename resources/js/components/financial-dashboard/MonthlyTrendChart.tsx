@@ -40,6 +40,11 @@ function netIncomeColorClass(value: number): string {
     return 'text-muted-foreground';
 }
 
+/** Bulan tanpa data dikosongkan agar tidak muncul "0" tanpa satuan. */
+function trendAmountLabel(value: number): string {
+    return value === 0 ? '' : formatCompactNumber(value);
+}
+
 export const MonthlyTrendChart = memo<MonthlyTrendChartProps>(
     function MonthlyTrendChart({ data, isLoading }) {
         const { t } = useTranslation();
@@ -179,12 +184,10 @@ export const MonthlyTrendChart = memo<MonthlyTrendChartProps>(
                                             <span
                                                 className={`text-xs font-semibold ${item.revenue < 0 ? 'text-destructive-foreground' : 'text-success'}`}
                                             >
-                                                {formatCompactNumber(
-                                                    item.revenue,
-                                                )}
+                                                {trendAmountLabel(item.revenue)}
                                             </span>
                                             <span className="text-xs font-semibold text-destructive-foreground">
-                                                {formatCompactNumber(
+                                                {trendAmountLabel(
                                                     item.expenses,
                                                 )}
                                             </span>
@@ -199,7 +202,7 @@ export const MonthlyTrendChart = memo<MonthlyTrendChartProps>(
                                                     },
                                                 )}
                                             >
-                                                {formatCompactNumber(
+                                                {trendAmountLabel(
                                                     item.net_income,
                                                 )}
                                             </span>

@@ -26,7 +26,7 @@ test.describe('Aging Dashboard (locale id)', () => {
 
         await expect(
             page.getByRole('heading', {
-                name: 'Dasbor Umur Piutang',
+                name: 'Dasbor Umur Piutang & Utang',
                 exact: true,
             }),
         ).toBeVisible();

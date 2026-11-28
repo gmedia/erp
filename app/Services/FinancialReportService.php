@@ -837,12 +837,14 @@ class FinancialReportService
         float $netIncome,
         float $comparisonNetIncome,
     ): void {
+        $equityRoot = $this->resolveEquityRoot($buckets['equity']);
+
         $buckets['equity'][] = [
             'id' => 'current_year_earnings',
             'code' => '9999-CYE',
             'name' => 'Current Year Earnings',
-            'level' => 1,
-            'parent_id' => null,
+            'level' => $equityRoot !== null ? $equityRoot['level'] + 1 : 1,
+            'parent_id' => $equityRoot['id'] ?? null,
             'balance' => $netIncome,
             'comparison_balance' => $comparisonNetIncome,
             'sub_type' => 'equity',
@@ -851,6 +853,31 @@ class FinancialReportService
         $totals['comparison_equity'] += $comparisonNetIncome;
         $totals['current_year_earnings'] = $netIncome;
         $totals['comparison_current_year_earnings'] = $comparisonNetIncome;
+    }
+
+    /**
+     * Baris sintetis CYE ditampilkan sejajar 31000/32000 sebagai anak akun
+     * induk ekuitas. Hanya dipakai bila COA punya tepat satu akun induk agar
+     * COA datar tidak salah menempelkan CYE ke akun daun.
+     *
+     * @param  array<int, array<string, mixed>>  $equityItems
+     * @return array{id: int|string, level: int}|null
+     */
+    private function resolveEquityRoot(array $equityItems): ?array
+    {
+        $roots = array_values(array_filter(
+            $equityItems,
+            static fn (array $item): bool => $item['parent_id'] === null,
+        ));
+
+        if (count($roots) !== 1) {
+            return null;
+        }
+
+        return [
+            'id' => $roots[0]['id'],
+            'level' => (int) $roots[0]['level'],
+        ];
     }
 
     private function computeAccountBalance(string $normalBalance, float|int $debit, float|int $credit): float

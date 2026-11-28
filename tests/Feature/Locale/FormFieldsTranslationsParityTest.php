@@ -294,7 +294,7 @@ test('stock adjustment and inventory stocktake form field keys are complete in b
 
     expect($id['stock_adjustments']['add_title'])->toBe('Tambah Penyesuaian Stok Baru')
         ->and($id['stock_adjustments']['status_approved'])->toBe('Disetujui')
-        ->and($id['inventory_stocktakes']['add_title'])->toBe('Tambah Stock Opname Persediaan Baru')
+        ->and($id['inventory_stocktakes']['add_title'])->toBe('Tambah Stok Opname Persediaan Baru')
         ->and($id['inventory_stocktakes']['item_counted_qty'])->toBe('Qty Hitung');
 });
 

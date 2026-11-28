@@ -48,8 +48,8 @@ test.describe('Balance Sheet Report (locale id)', () => {
         expect(compareBox).not.toBeNull();
         expect(compareBox!.height).toBeLessThan(24);
 
-        // Status tahun fiskal ikut locale id ("2026 · Buka"), bukan "Open".
-        await expect(page.getByText(/·\s*Buka/).first()).toBeVisible();
+        // Status tahun fiskal ikut locale id ("2026 · Terbuka"), bukan "Open".
+        await expect(page.getByText(/·\s*Terbuka/).first()).toBeVisible();
         await expect(page.getByText(/·\s*Open/)).toHaveCount(0);
 
         // Tombol export memakai locale id.

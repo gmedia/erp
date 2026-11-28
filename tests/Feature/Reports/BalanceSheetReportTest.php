@@ -22,13 +22,18 @@ beforeEach(function () {
 
 test('balance sheet memasukkan current year earnings (net income) ke equity', function () {
     Sanctum::actingAs($this->user, ['*']);
-    $this->getJson('/api/reports/balance-sheet?fiscal_year_id=' . $this->fiscalYear->id)
+    $response = $this->getJson('/api/reports/balance-sheet?fiscal_year_id=' . $this->fiscalYear->id)
         ->assertStatus(200)
-        ->assertJsonPath('selectedYearId', $this->fiscalYear->id)
-        ->assertJsonPath('report.equity.1.code', '9999-CYE');
+        ->assertJsonPath('selectedYearId', $this->fiscalYear->id);
 
-    $report = $this->getJson('/api/reports/balance-sheet?fiscal_year_id=' . $this->fiscalYear->id)
-        ->json('report');
+    $report = $response->json('report');
+    $equityRoot = collect($report['equity'])->firstWhere('parent_id', null);
+    $currentYearEarnings = collect($equityRoot['children'] ?? [])
+        ->firstWhere('code', '9999-CYE');
+
+    expect($currentYearEarnings)->not->toBeNull()
+        ->and($currentYearEarnings['parent_id'])->toBe($equityRoot['id'])
+        ->and($currentYearEarnings['level'])->toBe($equityRoot['level'] + 1);
 
     expect(round($report['totals']['assets'], 2))
         ->toBe(round($report['totals']['liabilities'] + $report['totals']['equity'], 2));
