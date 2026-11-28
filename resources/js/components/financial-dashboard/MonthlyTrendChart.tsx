@@ -184,9 +184,7 @@ export const MonthlyTrendChart = memo<MonthlyTrendChartProps>(
                                             <span
                                                 className={`text-xs font-semibold ${item.revenue < 0 ? 'text-destructive-foreground' : 'text-success'}`}
                                             >
-                                                {trendAmountLabel(
-                                                    item.revenue,
-                                                )}
+                                                {trendAmountLabel(item.revenue)}
                                             </span>
                                             <span className="text-xs font-semibold text-destructive-foreground">
                                                 {trendAmountLabel(
