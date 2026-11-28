@@ -2,54 +2,54 @@
 
 ## Gambaran Umum
 
-Modul Supplier Returns mencatat pengembalian barang ke supplier. Retur dapat dilakukan berdasarkan Purchase Order (PO) atau Goods Receipt (GR) yang sudah dikonfirmasi. Setiap retur mencatat alasan pengembalian, kuantitas, dan dampaknya terhadap stok gudang.
+Modul Retur Pemasok mencatat pengembalian barang ke pemasok. Retur dapat dilakukan berdasarkan Pesanan Pembelian (PO) atau Penerimaan Barang (GR) yang sudah dikonfirmasi. Setiap retur mencatat alasan pengembalian, kuantitas, dan dampaknya terhadap stok gudang.
 
 Fitur utama:
 - Pencatatan retur berdasarkan PO atau GR
-- Berbagai alasan retur (rusak, tidak sesuai, kadaluarsa, dll)
+- Berbagai alasan retur (rusak, tidak sesuai, kedaluwarsa, dll)
 - Otomatis mengurangi stok gudang
 - Pelacakan status retur
-- Export data ke Excel
+- Ekspor data ke Excel
 
 ## Menu & Navigasi
 
-| Menu | Route | Fungsi |
-|------|-------|--------|
-| Supplier Returns | `/supplier-returns` | Daftar retur dengan filter, search, CRUD, export |
-| Purchase Orders | `/purchase-orders` | PO sumber retur |
-| Goods Receipts | `/goods-receipts` | GR sumber retur |
+| Menu | URL | Fungsi |
+|------|-----|--------|
+| Retur Pemasok | `/supplier-returns` | Daftar retur dengan filter, pencarian, CRUD, ekspor |
+| Pesanan Pembelian | `/purchase-orders` | PO sumber retur |
+| Penerimaan Barang | `/goods-receipts` | GR sumber retur |
 
-## 1. Daftar Supplier Returns
+## 1. Daftar Retur Pemasok
 
 Halaman `/supplier-returns` menampilkan tabel retur:
 
 **Kolom tabel:**
-- Return Number: Nomor retur (auto-generated)
+- Return Number: Nomor retur (dibuat otomatis)
 - PO Number: Nomor PO terkait
 - GR Number: Nomor GR terkait
-- Supplier: Nama supplier
+- Supplier: Nama pemasok
 - Warehouse: Gudang asal retur
 - Return Date: Tanggal retur
 - Reason: Alasan retur
-- Status: draft, confirmed, cancelled
+- Status: draf, dikonfirmasi, dibatalkan
 
 **Filter tersedia:**
-- Search: berdasarkan return number atau notes
-- Supplier: dropdown async select
-- Warehouse: dropdown async select
-- Status: dropdown status
+- Pencarian: berdasarkan nomor retur atau catatan
+- Supplier: pemilih asinkron
+- Warehouse: pemilih asinkron
+- Status: daftar pilihan status
 
-**Sorting:** Semua kolom sortable.
+**Pengurutan:** Semua kolom dapat diurutkan.
 
-## 2. Membuat Supplier Return Baru
+## 2. Membuat Retur Pemasok Baru
 
-Klik tombol **Add** untuk membuka form retur.
+Klik tombol **Tambah** untuk membuka formulir retur.
 
-**Field form header:**
+**Kolom formulir bagian utama:**
 - Purchase Order: pilih PO (wajib)
 - Goods Receipt: pilih GR (opsional, filter berdasarkan PO)
-- Supplier: auto-terisi dari PO
-- Warehouse: gudang asal (auto-terisi)
+- Supplier: terisi otomatis dari PO
+- Warehouse: gudang asal (terisi otomatis)
 - Return Date: tanggal retur (wajib)
 - Reason: alasan retur (wajib)
 - Notes: catatan tambahan (opsional)
@@ -64,38 +64,38 @@ Setelah PO dipilih, item yang sudah diterima akan muncul. Untuk setiap item:
 - Unit Price: harga satuan (hanya baca)
 - Reason: alasan retur per item (opsional)
 
-Klik **Save**. Retur dibuat dengan status **draft**.
+Klik **Simpan**. Retur dibuat dengan status **Draf**.
 
 ## 3. Konfirmasi Retur
 
-Klik tombol **Confirm** untuk mengkonfirmasi retur. Sistem akan mengurangi stok gudang sesuai return qty dan membuat jurnal retur.
+Klik tombol **Konfirmasi** untuk mengonfirmasi retur. Sistem akan mengurangi stok gudang sesuai kuantitas retur dan membuat jurnal retur.
 
-## 4. Membatalkan Retur Confirmed
+## 4. Membatalkan Retur yang Sudah Dikonfirmasi
 
-Retur yang sudah **confirmed** dapat dibatalkan dari halaman detail (tombol **Cancel**). Sistem akan menampilkan dialog konfirmasi berisi alasan pembatalan; isi alasan lalu konfirmasi.
+Retur yang sudah **dikonfirmasi** dapat dibatalkan dari halaman rincian (tombol **Batalkan**). Sistem akan menampilkan dialog konfirmasi berisi alasan pembatalan; isi alasan lalu konfirmasi.
 
 Saat dibatalkan:
-- Stok gudang dikembalikan lewat movement pembalik. Riwayat movement asli tidak dihapus.
-- Jurnal retur dibalik dengan jurnal pembalik yang mencerminkan baris jurnal asli (akun dan nilai dibalik). Tanggal jurnal dan tanggal movement pembalik adalah tanggal pembatalan.
-- Status retur menjadi **cancelled**.
-- Pembatalan ditolak jika periode fiskal tanggal pembatalan sudah ditutup. Retur yang sudah cancelled tidak bisa dibatalkan lagi.
+- Stok gudang dikembalikan lewat mutasi pembalik. Riwayat mutasi asli tidak dihapus.
+- Jurnal retur dibalik dengan jurnal pembalik yang mencerminkan baris jurnal asli (akun dan nilai dibalik). Tanggal jurnal dan tanggal mutasi pembalik adalah tanggal pembatalan.
+- Status retur menjadi **Dibatalkan**.
+- Pembatalan ditolak jika periode fiskal tanggal pembatalan sudah ditutup. Retur yang sudah dibatalkan tidak bisa dibatalkan lagi.
 
-Pembatalan hanya tersedia untuk pengguna yang memiliki izin ubah supplier return.
+Pembatalan hanya tersedia untuk pengguna yang memiliki izin akses ubah retur pemasok.
 
-## 5. Export Data
+## 5. Ekspor Data
 
-Klik tombol **Export** untuk mengunduh data retur ke Excel.
+Klik tombol **Ekspor** untuk mengunduh data retur ke Excel.
 
 ## FAQ
 
-**Q: Apakah retur yang sudah confirmed bisa diedit?**
-A: Tidak. Retur yang sudah confirmed tidak bisa diedit. Jika keliru, batalkan retur (lihat bagian 4) lalu buat retur baru.
+**Q: Apakah retur yang sudah dikonfirmasi bisa diubah?**
+A: Tidak. Retur yang sudah dikonfirmasi tidak bisa diubah. Jika keliru, batalkan retur (lihat bagian 4) lalu buat retur baru.
 
-**Q: Apakah retur yang sudah confirmed bisa dibatalkan?**
-A: Bisa, lewat aksi Cancel dengan alasan. Stok dan jurnal dibalik otomatis, dan tanggal pembatalan dipakai sebagai tanggal pembalik.
+**Q: Apakah retur yang sudah dikonfirmasi bisa dibatalkan?**
+A: Bisa, lewat aksi Batalkan dengan alasan. Stok dan jurnal dibalik otomatis, dan tanggal pembatalan dipakai sebagai tanggal pembalik.
 
 **Q: Apakah retur bisa dilakukan tanpa GR?**
 A: Ya, retur bisa langsung dari PO tanpa melalui GR.
 
 **Q: Apa yang terjadi pada stok setelah retur dikonfirmasi?**
-A: Stok di gudang akan berkurang sesuai return qty yang dikonfirmasi.
+A: Stok di gudang akan berkurang sesuai kuantitas retur yang dikonfirmasi.

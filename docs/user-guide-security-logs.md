@@ -1,20 +1,20 @@
 # Panduan: Log Keamanan
 
-Halaman **Log Keamanan** (`/security-logs`) membantu admin IT mengaudit akses ke ERP: siapa yang login dan logout, kapan, dari alamat IP dan perangkat apa, serta perubahan hak akses dan akun. Halaman ini juga dipakai untuk mendeteksi kemungkinan akun dibobol, misalnya rangkaian login gagal yang tidak wajar.
+Halaman **Log Keamanan** (`/security-logs`) membantu admin TI mengaudit akses ke ERP: siapa yang masuk dan keluar, kapan, dari alamat IP dan perangkat apa, serta perubahan hak akses dan akun. Halaman ini juga dipakai untuk mendeteksi kemungkinan akun dibobol, misalnya rangkaian kegagalan masuk yang tidak wajar.
 
 ## Siapa yang bisa membuka halaman ini
 
-Halaman hanya bisa diakses pengguna yang memiliki permission **`security_log`**. Pengguna lain akan melihat pesan akses ditolak. Menu ada di grup **Admin > Security Logs**.
+Halaman hanya bisa diakses pengguna yang memiliki izin akses **`security_log`**. Pengguna lain akan melihat pesan akses ditolak. Menu ada di grup **Admin > Log Keamanan**.
 
 ## Kejadian yang dicatat
 
 | Kejadian | Keterangan |
 |---|---|
-| Login berhasil | Login dengan kata sandi atau login sosial (ditandai penyedia, misalnya Google). |
-| Login gagal | Kredensial salah, akun nonaktif, atau terkunci oleh pembatas percobaan. Email yang dicoba ikut tercatat. |
-| Logout | Pengguna keluar dari sesi. |
-| Ganti kata sandi / reset | Perubahan kata sandi oleh pengguna atau lewat reset. |
-| Perubahan hak akses | Permission yang ditambah atau dicabut dari karyawan/pengguna. |
+| Masuk berhasil | Masuk dengan kata sandi atau masuk sosial (ditandai penyedia, misalnya Google). |
+| Gagal masuk | Kredensial salah, akun nonaktif, atau terkunci oleh pembatas percobaan. Email yang dicoba ikut tercatat. |
+| Keluar | Pengguna keluar dari sesi. |
+| Ganti kata sandi / atur ulang | Perubahan kata sandi oleh pengguna atau lewat atur ulang. |
+| Perubahan hak akses | Izin akses yang ditambah atau dicabut dari karyawan/pengguna. |
 | Pembuatan akun | Akun pengguna baru dibuat dari data karyawan. |
 
 Kata sandi, token, dan rahasia lain **tidak pernah disimpan** dalam log, dalam bentuk apa pun.
@@ -24,34 +24,34 @@ Kata sandi, token, dan rahasia lain **tidak pernah disimpan** dalam log, dalam b
 Setiap baris berisi:
 
 - **Waktu**: saat kejadian terjadi.
-- **Event**: jenis kejadian (lihat tabel di atas).
-- **Pengguna**: akun yang terkait. Kosong untuk login gagal bila email tidak dikenali.
-- **Email yang dicoba**: hanya untuk login gagal.
+- **Kejadian**: jenis kejadian (lihat tabel di atas).
+- **Pengguna**: akun yang terkait. Kosong untuk kegagalan masuk bila email tidak dikenali.
+- **Email yang dicoba**: hanya untuk kegagalan masuk.
 - **IP**: alamat IP sumber permintaan.
-- **Perangkat**: ringkasan browser dan sistem operasi (bukan agen pengguna lengkap).
+- **Perangkat**: ringkasan peramban dan sistem operasi (bukan agen pengguna lengkap).
 
 ## Memfilter dan mencari
 
 Gunakan filter untuk mempersempit data:
 
 - **Tanggal**: rentang waktu kejadian.
-- **Event**: satu jenis kejadian, misalnya hanya login gagal.
-- **User**: akun tertentu.
+- **Kejadian**: satu jenis kejadian, misalnya hanya kegagalan masuk.
+- **Pengguna**: akun tertentu.
 - **IP**: alamat IP tertentu, berguna untuk melacak satu sumber.
 
-Kolom pencarian mencari di email yang dicoba, IP, nama pengguna, dan email pengguna. Tekan **Export** untuk mengunduh hasil filter dalam format Excel.
+Kolom pencarian mencari di email yang dicoba, IP, nama pengguna, dan email pengguna. Tekan **Ekspor** untuk mengunduh hasil filter dalam format Excel.
 
-## Peringatan login gagal
+## Peringatan kegagalan masuk
 
-Sistem memberi peringatan kepada admin bila satu akun atau satu IP mengalami sejumlah login gagal dalam waktu singkat. Default-nya **5 kali dalam 15 menit**. Peringatan hanya dikirim sekali per rangkaian, sehingga admin tidak dibanjiri notifikasi yang sama.
+Sistem memberi peringatan kepada admin bila satu akun atau satu IP mengalami sejumlah kegagalan masuk dalam waktu singkat. Bawaannya **5 kali dalam 15 menit**. Peringatan hanya dikirim sekali per rangkaian, sehingga admin tidak dibanjiri notifikasi yang sama.
 
-Nilai ambang (1–100 kali) dan jendela waktu (1–1440 menit) dapat diubah di **Pengaturan Admin > Security Logs**. Bila muncul peringatan, periksa dulu apakah itu percobaan dari pengguna yang lupa kata sandi atau benar-benar percobaan tidak sah, lalu hubungi pemilik akun.
+Nilai ambang (1–100 kali) dan jendela waktu (1–1440 menit) dapat diubah di **Pengaturan Admin > Log Keamanan**. Bila muncul peringatan, periksa dulu apakah itu percobaan dari pengguna yang lupa kata sandi atau benar-benar percobaan tidak sah, lalu hubungi pemilik akun.
 
 ## Retensi dan pembersihan
 
-- Log disimpan **365 hari** (1 tahun) secara default.
+- Log disimpan **365 hari** (1 tahun) secara bawaan.
 - Log yang lebih tua dari masa retensi dihapus otomatis setiap hari oleh penjadwal.
-- Lama retensi dapat diubah di **Pengaturan Admin > Security Logs**, antara **30 sampai 3650 hari**. Nilai di luar rentang itu ditolak.
+- Lama retensi dapat diubah di **Pengaturan Admin > Log Keamanan**, antara **30 sampai 3650 hari**. Nilai di luar rentang itu ditolak.
 - Log yang sudah dihapus tidak dapat dipulihkan. Ekspor ke Excel sebelum menurunkan retensi bila data lama masih dibutuhkan untuk audit.
 
 ## Privasi dan Undang-Undang Pelindungan Data Pribadi (UU PDP No. 27/2022)
@@ -59,7 +59,7 @@ Nilai ambang (1–100 kali) dan jendela waktu (1–1440 menit) dapat diubah di *
 Log ini memuat data pribadi berupa alamat IP, email yang dicoba, dan informasi perangkat. Perlakukan sesuai ketentuan berikut:
 
 - **Tujuan terbatas**: data hanya dipakai untuk keamanan sistem dan audit akses, bukan untuk pemantauan kinerja karyawan.
-- **Akses terbatas**: hanya pemegang permission `security_log` yang dapat melihat dan mengekspor log. Berikan permission ini seperlunya.
+- **Akses terbatas**: hanya pemegang izin akses `security_log` yang dapat melihat dan mengekspor log. Berikan izin akses ini seperlunya.
 - **Retensi jelas**: data dihapus setelah masa retensi berakhir, sesuai nilai yang berlaku di perusahaan Anda.
 - **Ekspor dikendalikan**: file Excel berisi data pribadi. Simpan di tempat yang aman dan hapus bila sudah tidak diperlukan.
 - **Hak subjek data**: bila karyawan meminta informasi tentang datanya, sampaikan sesuai prosedur internal perusahaan.

@@ -2,191 +2,191 @@
 
 ## Gambaran Umum
 
-Modul Bank Reconciliations digunakan untuk mencocokkan saldo rekening bank pada laporan bank (bank statement) dengan saldo buku kas/bank di sistem ERP. Proses rekonsiliasi penting untuk memastikan akurasi data keuangan, mendeteksi transaksi yang belum tercatat, dan memenuhi kebutuhan audit trail.
+Modul Rekonsiliasi Bank digunakan untuk mencocokkan saldo rekening bank pada laporan bank (bank statement) dengan saldo buku kas/bank di sistem ERP. Proses rekonsiliasi penting untuk memastikan akurasi data keuangan, mendeteksi transaksi yang belum tercatat, dan memenuhi kebutuhan jejak audit.
 
 Setiap rekonsiliasi bank memiliki komponen utama:
-- **Bank Account**: Rekening bank yang direkonsiliasi
-- **Fiscal Year**: Tahun buku aktif (otomatis terpilih berdasarkan filter `status=open`)
-- **Statement Date**: Tanggal akhir laporan bank
-- **Statement Ending Balance**: Saldo akhir sesuai laporan bank
-- **Internal Book Balance**: Saldo buku di sistem ERP
-- **Difference**: Selisih antara saldo bank dan saldo buku (harus nol untuk rekonsilasi lengkap)
+- **Akun Bank**: Rekening bank yang direkonsiliasi
+- **Tahun Fiskal**: Tahun buku aktif (otomatis terpilih berdasarkan filter `status=open`)
+- **Tanggal Laporan**: Tanggal akhir laporan bank
+- **Saldo Akhir Laporan**: Saldo akhir sesuai laporan bank
+- **Saldo Buku Internal**: Saldo buku di sistem ERP
+- **Selisih**: Selisih antara saldo bank dan saldo buku (harus nol untuk rekonsiliasi lengkap)
 
 Status rekonsiliasi:
 - **Sedang Berjalan**: Proses pencocokan masih berlangsung
-- **Direkonsiliasi**: Rekonsilasi selesai dan saldo seimbang
+- **Direkonsiliasi**: Rekonsiliasi selesai dan saldo seimbang
 
 ## Menu & Navigasi
 
-| Menu | Path | Deskripsi |
-|------|------|-----------|
-| Bank Reconciliations | `/bank-reconciliations` | Daftar semua rekonsiliasi bank |
-| Add New | Tombol "Add" di toolbar | Buat rekonsiliasi baru |
-| View | Tombol "View" di kolom Actions | Lihat detail rekonsiliasi |
-| Edit | Tombol "Edit" di kolom Actions | Ubah data rekonsiliasi |
-| Delete | Tombol "Delete" di kolom Actions | Hapus rekonsiliasi (hanya status In Progress) |
-| Export | Tombol "Export" di toolbar | Ekspor daftar ke Excel |
+| Menu | URL | Deskripsi |
+|------|-----|-----------|
+| Rekonsiliasi Bank | `/bank-reconciliations` | Daftar semua rekonsiliasi bank |
+| Tambah | Tombol "Tambah" di bilah alat | Buat rekonsiliasi baru |
+| Lihat | Tombol "Lihat" di kolom Aksi | Lihat rincian rekonsiliasi |
+| Ubah | Tombol "Ubah" di kolom Aksi | Ubah data rekonsiliasi |
+| Hapus | Tombol "Hapus" di kolom Aksi | Hapus rekonsiliasi (hanya status Sedang Berjalan) |
+| Ekspor | Tombol "Ekspor" di bilah alat | Ekspor daftar ke Excel |
 
 ## 1. Membuat Rekonsiliasi Bank Baru
 
 ### Langkah-langkah:
 
-1. Buka halaman Bank Reconciliations di `/bank-reconciliations`
-2. Klik tombol **Add** di pojok kanan atas toolbar
-3. Isi form rekonsiliasi:
-   - **Bank Account**: Pilih rekening bank dari dropdown
-   - **Fiscal Year**: Otomatis terpilih berdasarkan tahun buku dengan status `open`. Jika perlu, Anda dapat mengubah pilihan.
-   - **Statement Date**: Masukkan tanggal akhir laporan bank
-   - **Statement Ending Balance**: Masukkan saldo akhir sesuai bank statement
-4. Klik **Save** untuk menyimpan
+1. Buka halaman Rekonsiliasi Bank di `/bank-reconciliations`
+2. Klik tombol **Tambah** di pojok kanan atas bilah alat
+3. Isi formulir rekonsiliasi:
+   - **Akun Bank**: Pilih rekening bank dari daftar pilihan
+   - **Tahun Fiskal**: Otomatis terpilih berdasarkan tahun buku dengan status `open`. Jika perlu, Anda dapat mengubah pilihan.
+   - **Tanggal Laporan**: Masukkan tanggal akhir laporan bank
+   - **Saldo Akhir Laporan**: Masukkan saldo akhir sesuai laporan bank
+4. Klik **Simpan** untuk menyimpan
 
 Sistem akan otomatis menghitung:
-- **Internal Book Balance**: Saldo buku berdasarkan transaksi kas/bank yang tercatat
-- **Difference**: Selisih antara Statement Ending Balance dan Internal Book Balance
+- **Saldo Buku Internal**: Saldo buku berdasarkan transaksi kas/bank yang tercatat
+- **Selisih**: Selisih antara Saldo Akhir Laporan dan Saldo Buku Internal
 
-## 2. Import Bank Statement
+## 2. Impor Laporan Bank
 
 ### Langkah-langkah:
 
-1. Buka detail rekonsiliasi yang berstatus **Sedang Berjalan**
-2. Klik tombol **Import Statement** di toolbar
+1. Buka rincian rekonsiliasi yang berstatus **Sedang Berjalan**
+2. Klik tombol **Impor Laporan** di bilah alat
 3. Pilih file CSV atau Excel dari komputer Anda
-4. Pastikan format file sesuai dengan template yang disediakan:
+4. Pastikan format file sesuai dengan templat yang disediakan:
    - Kolom wajib: Date, Description, Amount
    - Format tanggal: YYYY-MM-DD atau DD/MM/YYYY
    - Amount: Angka positif untuk penerimaan, negatif untuk pengeluaran
-5. Klik **Import** untuk memproses
+5. Klik **Impor** untuk memproses
 
-Setelah import berhasil, sistem akan menampilkan daftar transaksi dari bank statement yang siap dicocokkan.
+Setelah impor berhasil, sistem akan menampilkan daftar transaksi dari laporan bank yang siap dicocokkan.
 
-## 3. Pencocokan Transaksi (Matching)
+## 3. Pencocokan Transaksi
 
-### Auto-Matching
+### Pencocokan Otomatis
 
 Sistem otomatis mencocokkan transaksi berdasarkan kriteria:
 - **Amount**: Nilai transaksi sama persis
 - **Date**: Tanggal transaksi dalam rentang toleransi (±3 hari)
 
-Transaksi yang berhasil dicocokkan secara otomatis akan ditandai dengan status **Matched**.
+Transaksi yang berhasil dicocokkan secara otomatis akan ditandai dengan status **Cocok**.
 
-### Manual Matching
+### Pencocokan Manual
 
 Untuk transaksi yang tidak terdeteksi otomatis:
 
-1. Pilih transaksi dari bank statement (panel kiri)
+1. Pilih transaksi dari laporan bank (panel kiri)
 2. Pilih transaksi internal yang sesuai (panel kanan)
-3. Klik tombol **Match** untuk menghubungkan keduanya
+3. Klik tombol **Cocokkan** untuk menghubungkan keduanya
 4. Jika tidak ada transaksi yang cocok, Anda dapat membuat jurnal penyesuaian langsung
 
-### Unmatched Items
+### Item Belum Cocok
 
-Transaksi yang belum dicocokkan akan muncul di bagian **Unmatched Items**:
+Transaksi yang belum dicocokkan akan muncul di bagian **Item Belum Cocok**:
 
-- **Unmatched Bank Items**: Transaksi di bank statement yang tidak ada di buku
-- **Unmatched Book Items**: Transaksi di buku yang tidak ada di bank statement
+- **Item Bank Belum Cocok**: Transaksi di laporan bank yang tidak ada di buku
+- **Item Buku Belum Cocok**: Transaksi di buku yang tidak ada di laporan bank
 
-Anda perlu menyelesaikan semua unmatched items sebelum menyelesaikan rekonsiliasi.
+Anda perlu menyelesaikan semua item belum cocok sebelum menyelesaikan rekonsiliasi.
 
 ## 4. Menyelesaikan Rekonsiliasi
 
 ### Prasyarat:
 
 - Semua transaksi sudah dicocokkan, atau
-- Selisih (Difference) sudah bernilai nol
+- Selisih sudah bernilai nol
 
 ### Langkah-langkah:
 
 1. Pastikan semua transaksi sudah direkonsiliasi
-2. Verifikasi nilai **Difference** = 0
-3. Klik tombol **Complete Reconciliation**
+2. Verifikasi nilai **Selisih** = 0
+3. Klik tombol **Selesaikan Rekonsiliasi**
 4. Sistem akan mengubah status menjadi **Direkonsiliasi**
-5. Rekonsiliasi tidak dapat diedit setelah berstatus Direkonsiliasi
+5. Rekonsiliasi tidak dapat diubah setelah berstatus Direkonsiliasi
 
 ## 5. Laporan Rekonsiliasi
 
-### Reconciliation Report
+### Laporan Rekonsiliasi
 
 Setelah rekonsiliasi selesai, Anda dapat melihat laporan yang berisi:
 
-- **Matched Items**: Daftar transaksi yang berhasil dicocokkan
-- **Unmatched Items**: Daftar transaksi yang belum tercatat di kedua sisi
-- **Summary**: Perbandingan saldo bank vs saldo buku
-- **Adjustment Entries**: Jurnal penyesuaian yang dibuat selama proses
+- **Item Cocok**: Daftar transaksi yang berhasil dicocokkan
+- **Item Belum Cocok**: Daftar transaksi yang belum tercatat di kedua sisi
+- **Ringkasan**: Perbandingan saldo bank vs saldo buku
+- **Entri Penyesuaian**: Jurnal penyesuaian yang dibuat selama proses
 
-### Export ke Excel
+### Ekspor ke Excel
 
-1. Klik tombol **Export** di toolbar halaman daftar atau detail
+1. Klik tombol **Ekspor** di bilah alat halaman daftar atau rincian
 2. File Excel akan diunduh otomatis
 3. File berisi semua data rekonsiliasi sesuai filter yang aktif
 
-Endpoint export: `/api/bank-reconciliations/export`
+Endpoint ekspor: `/api/bank-reconciliations/export`
 
 ## 6. Mengelola Rekonsiliasi yang Ada
 
-### Melihat Detail
+### Melihat Rincian
 
-1. Klik tombol **View** (ikon mata) pada baris rekonsiliasi
-2. Dialog detail akan menampilkan semua informasi rekonsiliasi
-3. Untuk rekonsiliasi berstatus In Progress, Anda dapat melanjutkan proses pencocokan
+1. Klik tombol **Lihat** (ikon mata) pada baris rekonsiliasi
+2. Dialog rincian akan menampilkan semua informasi rekonsiliasi
+3. Untuk rekonsiliasi berstatus Sedang Berjalan, Anda dapat melanjutkan proses pencocokan
 
-### Mengedit Rekonsiliasi
+### Mengubah Rekonsiliasi
 
-1. Klik tombol **Edit** (ikon pensil) pada baris rekonsiliasi
-2. Hanya rekonsiliasi berstatus **Sedang Berjalan** yang dapat diedit
-3. Ubah data yang diperlukan dan klik **Save**
+1. Klik tombol **Ubah** (ikon pensil) pada baris rekonsiliasi
+2. Hanya rekonsiliasi berstatus **Sedang Berjalan** yang dapat diubah
+3. Ubah data yang diperlukan dan klik **Simpan**
 
 ### Menghapus Rekonsiliasi
 
-1. Klik tombol **Delete** (ikon tempat sampah) pada baris rekonsiliasi
+1. Klik tombol **Hapus** (ikon tempat sampah) pada baris rekonsiliasi
 2. Konfirmasi penghapusan pada dialog yang muncul
 3. Hanya rekonsiliasi berstatus **Sedang Berjalan** yang dapat dihapus
 4. Penghapusan tidak dapat dibatalkan
 
 ## FAQ & Tips
 
-### Apa yang harus dilakukan jika Difference tidak nol?
+### Apa yang harus dilakukan jika Selisih tidak nol?
 
 Periksa hal berikut:
 
-1. **Transaksi bank yang belum tercatat**: Buat jurnal penyesuaian untuk mencatat transaksi yang ada di bank statement tapi tidak ada di buku
-2. **Transaksi buku yang belum clearing**: Tandai sebagai outstanding jika memang belum muncul di bank statement
-3. **Kesalahan input**: Periksa kembali nilai Statement Ending Balance dan pastikan sesuai dengan bank statement
+1. **Transaksi bank yang belum tercatat**: Buat jurnal penyesuaian untuk mencatat transaksi yang ada di laporan bank tapi tidak ada di buku
+2. **Transaksi buku yang belum kliring**: Tandai sebagai outstanding jika memang belum muncul di laporan bank
+3. **Kesalahan masukan**: Periksa kembali nilai Saldo Akhir Laporan dan pastikan sesuai dengan laporan bank
 
 ### Bagaimana cara menangani outstanding checks?
 
-Outstanding checks (cek yang sudah dikeluarkan tapi belum dicairkan) tidak perlu dicocokkan. Biarkan sebagai unmatched book items. Item ini akan muncul di rekonsiliasi periode berikutnya saat cek sudah dicairkan.
+Outstanding checks (cek yang sudah dikeluarkan tapi belum dicairkan) tidak perlu dicocokkan. Biarkan sebagai item buku belum cocok. Item ini akan muncul di rekonsiliasi periode berikutnya saat cek sudah dicairkan.
 
 ### Apakah rekonsiliasi bisa dibatalkan setelah selesai?
 
-Tidak. Setelah rekonsiliasi berstatus **Direkonsiliasi**, data tidak dapat diubah. Jika terjadi kesalahan, Anda perlu membuat rekonsiliasi baru dengan adjustment yang sesuai.
+Tidak. Setelah rekonsiliasi berstatus **Direkonsiliasi**, data tidak dapat diubah. Jika terjadi kesalahan, Anda perlu membuat rekonsiliasi baru dengan penyesuaian yang sesuai.
 
-### Format file import apa yang didukung?
+### Format file impor apa yang didukung?
 
 Sistem mendukung format:
 - CSV (Comma Separated Values)
 - Excel (.xlsx, .xls)
 
-Pastikan file memiliki header yang sesuai dengan template.
+Pastikan file memiliki judul kolom yang sesuai dengan templat.
 
-### Mengapa Fiscal Year otomatis terpilih?
+### Mengapa Tahun Fiskal otomatis terpilih?
 
 Sistem otomatis memilih tahun buku dengan status `open` yang paling relevan. Fitur ini memastikan rekonsiliasi tercatat di periode yang benar. Anda tetap dapat mengubah pilihan jika diperlukan.
 
-### Apa yang dimaksud dengan Auto-Matching?
+### Apa yang dimaksud dengan Pencocokan Otomatis?
 
-Auto-Matching adalah fitur yang secara otomatis mencocokkan transaksi bank statement dengan transaksi internal berdasarkan kesamaan nilai (amount) dan kedekatan tanggal (dalam rentang ±3 hari). Fitur ini mempercepat proses rekonsiliasi untuk transaksi yang sudah sesuai.
+Pencocokan Otomatis adalah fitur yang secara otomatis mencocokkan transaksi laporan bank dengan transaksi internal berdasarkan kesamaan nilai (amount) dan kedekatan tanggal (dalam rentang ±3 hari). Fitur ini mempercepat proses rekonsiliasi untuk transaksi yang sudah sesuai.
 
 ### Bagaimana cara menambah rekening bank baru?
 
-Rekening bank dikelola di modul Accounts. Pastikan akun bank sudah dikonfigurasi dengan benar sebelum membuat rekonsiliasi. Hubungi administrator jika perlu menambah rekening bank baru.
+Rekening bank dikelola di modul Akun. Pastikan akun bank sudah dikonfigurasi dengan benar sebelum membuat rekonsiliasi. Hubungi administrator jika perlu menambah rekening bank baru.
 
 ### Tips untuk rekonsiliasi efisien
 
 1. **Lakukan rekonsiliasi secara rutin** minimal setiap akhir bulan
-2. **Import bank statement** daripada input manual untuk mengurangi kesalahan
-3. **Periksa unmatched items** dengan teliti sebelum menyelesaikan rekonsiliasi
+2. **Impor laporan bank** daripada input manual untuk mengurangi kesalahan
+3. **Periksa item belum cocok** dengan teliti sebelum menyelesaikan rekonsiliasi
 4. **Dokumentasikan penyesuaian** yang dibuat untuk referensi audit
-5. **Simpan bank statement** asli sebagai bukti pendukung
+5. **Simpan laporan bank** asli sebagai bukti pendukung
 
 ---
 
@@ -194,44 +194,44 @@ Rekening bank dikelola di modul Accounts. Pastikan akun bank sudah dikonfigurasi
 
 **Q: Apa itu rekonsiliasi bank dan mengapa penting?**
 
-Rekonsiliasi bank adalah proses mencocokkan saldo akhir pada laporan bank (bank statement) dengan saldo buku kas/bank di sistem ERP. Proses ini penting untuk memastikan akurasi data keuangan, mendeteksi transaksi yang belum tercatat atau salah catat, mengidentifikasi outstanding checks, dan memenuhi kebutuhan audit trail. Idealnya dilakukan rutin setiap akhir bulan.
+Rekonsiliasi bank adalah proses mencocokkan saldo akhir pada laporan bank dengan saldo buku kas/bank di sistem ERP. Proses ini penting untuk memastikan akurasi data keuangan, mendeteksi transaksi yang belum tercatat atau salah catat, mengidentifikasi outstanding checks, dan memenuhi kebutuhan jejak audit. Idealnya dilakukan rutin setiap akhir bulan.
 
 **Q: Bagaimana cara membuat rekonsiliasi bank baru?**
 
-Buka halaman Bank Reconciliations di `/bank-reconciliations`, klik tombol **Add** di toolbar, lalu isi form: pilih Bank Account, Fiscal Year (terisi otomatis), masukkan Statement Date dan Statement Ending Balance sesuai laporan bank. Klik **Save**. Sistem akan otomatis menghitung Internal Book Balance dan Difference.
+Buka halaman Rekonsiliasi Bank di `/bank-reconciliations`, klik tombol **Tambah** di bilah alat, lalu isi formulir: pilih Akun Bank, Tahun Fiskal (terisi otomatis), masukkan Tanggal Laporan dan Saldo Akhir Laporan sesuai laporan bank. Klik **Simpan**. Sistem akan otomatis menghitung Saldo Buku Internal dan Selisih.
 
-**Q: Bagaimana cara mengimpor bank statement?**
+**Q: Bagaimana cara mengimpor laporan bank?**
 
-Buka detail rekonsiliasi berstatus **Sedang Berjalan**, klik tombol **Import Statement**, lalu pilih file CSV atau Excel. Pastikan file memiliki kolom wajib Date, Description, dan Amount dengan format tanggal YYYY-MM-DD atau DD/MM/YYYY, serta nilai Amount positif untuk penerimaan dan negatif untuk pengeluaran. Klik **Import** untuk memproses. Setelah berhasil, transaksi siap dicocokkan.
+Buka rincian rekonsiliasi berstatus **Sedang Berjalan**, klik tombol **Impor Laporan**, lalu pilih file CSV atau Excel. Pastikan file memiliki kolom wajib Date, Description, dan Amount dengan format tanggal YYYY-MM-DD atau DD/MM/YYYY, serta nilai Amount positif untuk penerimaan dan negatif untuk pengeluaran. Klik **Impor** untuk memproses. Setelah berhasil, transaksi siap dicocokkan.
 
-**Q: Bagaimana cara kerja pencocokan (matching) transaksi?**
+**Q: Bagaimana cara kerja pencocokan transaksi?**
 
-Ada dua mode. Auto-Matching mencocokkan transaksi secara otomatis berdasarkan nilai (amount) yang sama persis dan tanggal dalam rentang toleransi ±3 hari; transaksi yang cocok ditandai status **Matched**. Manual Matching dilakukan dengan memilih transaksi bank statement di panel kiri dan transaksi internal yang sesuai di panel kanan, lalu klik **Match**. Jika tidak ada transaksi yang cocok, Anda dapat membuat jurnal penyesuaian langsung.
+Ada dua mode. Pencocokan Otomatis mencocokkan transaksi secara otomatis berdasarkan nilai (amount) yang sama persis dan tanggal dalam rentang toleransi ±3 hari; transaksi yang cocok ditandai status **Cocok**. Pencocokan Manual dilakukan dengan memilih transaksi laporan bank di panel kiri dan transaksi internal yang sesuai di panel kanan, lalu klik **Cocokkan**. Jika tidak ada transaksi yang cocok, Anda dapat membuat jurnal penyesuaian langsung.
 
-**Q: Apa perbedaan status In Progress dan Reconciled?**
+**Q: Apa perbedaan status Sedang Berjalan dan Direkonsiliasi?**
 
-Status **Sedang Berjalan** berarti proses pencocokan masih berlangsung dan data masih dapat diedit atau dihapus. Status **Direkonsiliasi** berarti rekonsiliasi sudah selesai dan saldo seimbang; data tidak dapat diubah lagi setelah berstatus Direkonsiliasi.
+Status **Sedang Berjalan** berarti proses pencocokan masih berlangsung dan data masih dapat diubah atau dihapus. Status **Direkonsiliasi** berarti rekonsiliasi sudah selesai dan saldo seimbang; data tidak dapat diubah lagi setelah berstatus Direkonsiliasi.
 
-**Q: Apa arti nilai Difference pada rekonsiliasi?**
+**Q: Apa arti nilai Selisih pada rekonsiliasi?**
 
-Difference adalah selisih antara Statement Ending Balance (saldo laporan bank) dan Internal Book Balance (saldo buku di sistem). Nilai Difference harus nol agar rekonsiliasi dianggap lengkap dan dapat diselesaikan. Jika Difference tidak nol, periksa transaksi bank yang belum tercatat, transaksi buku yang belum clearing, atau kesalahan input saldo.
+Selisih adalah perbedaan antara Saldo Akhir Laporan (saldo laporan bank) dan Saldo Buku Internal (saldo buku di sistem). Nilai Selisih harus nol agar rekonsiliasi dianggap lengkap dan dapat diselesaikan. Jika Selisih tidak nol, periksa transaksi bank yang belum tercatat, transaksi buku yang belum kliring, atau kesalahan masukan saldo.
 
-**Q: Mengapa hanya rekonsiliasi In Progress yang bisa dihapus?**
+**Q: Mengapa hanya rekonsiliasi Sedang Berjalan yang bisa dihapus?**
 
-Pembatasan ini menjaga integritas audit trail. Rekonsiliasi berstatus **Direkonsiliasi** sudah final dan menjadi catatan resmi keuangan, sehingga tidak boleh dihapus atau diubah. Hanya rekonsiliasi yang masih dalam proses (Sedang Berjalan) yang dapat dihapus karena belum dianggap sebagai catatan final. Penghapusan tidak dapat dibatalkan.
+Pembatasan ini menjaga integritas jejak audit. Rekonsiliasi berstatus **Direkonsiliasi** sudah final dan menjadi catatan resmi keuangan, sehingga tidak boleh dihapus atau diubah. Hanya rekonsiliasi yang masih dalam proses (Sedang Berjalan) yang dapat dihapus karena belum dianggap sebagai catatan final. Penghapusan tidak dapat dibatalkan.
 
 **Q: Bagaimana cara mengekspor data rekonsiliasi?**
 
-Klik tombol **Export** di toolbar halaman daftar atau detail. File Excel akan diunduh otomatis dan berisi semua data rekonsiliasi sesuai filter yang sedang aktif. Endpoint export yang digunakan adalah `/api/bank-reconciliations/export`. Pastikan filter sudah sesuai sebelum klik export.
+Klik tombol **Ekspor** di bilah alat halaman daftar atau rincian. File Excel akan diunduh otomatis dan berisi semua data rekonsiliasi sesuai filter yang sedang aktif. Endpoint ekspor yang digunakan adalah `/api/bank-reconciliations/export`. Pastikan filter sudah sesuai sebelum klik ekspor.
 
-**Q: Mengapa Fiscal Year terpilih otomatis saat membuat rekonsiliasi?**
+**Q: Mengapa Tahun Fiskal terpilih otomatis saat membuat rekonsiliasi?**
 
-Sistem otomatis memilih tahun buku dengan status `open` yang paling relevan agar rekonsiliasi tercatat di periode yang benar dan mengurangi kesalahan pemilihan periode. Anda tetap dapat mengubah pilihan Fiscal Year secara manual jika diperlukan sebelum menyimpan.
+Sistem otomatis memilih tahun buku dengan status `open` yang paling relevan agar rekonsiliasi tercatat di periode yang benar dan mengurangi kesalahan pemilihan periode. Anda tetap dapat mengubah pilihan Tahun Fiskal secara manual jika diperlukan sebelum menyimpan.
 
 **Q: Bagaimana menangani outstanding checks dan transaksi yang tidak cocok?**
 
-Outstanding checks (cek yang sudah dikeluarkan tapi belum dicairkan) tidak perlu dicocokkan; biarkan sebagai unmatched book items dan akan muncul kembali di periode berikutnya saat cek dicairkan. Untuk transaksi bank yang belum tercatat di buku, buat jurnal penyesuaian. Selesaikan semua unmatched items dengan teliti sebelum menyelesaikan rekonsiliasi.
+Outstanding checks (cek yang sudah dikeluarkan tapi belum dicairkan) tidak perlu dicocokkan; biarkan sebagai item buku belum cocok dan akan muncul kembali di periode berikutnya saat cek dicairkan. Untuk transaksi bank yang belum tercatat di buku, buat jurnal penyesuaian. Selesaikan semua item belum cocok dengan teliti sebelum menyelesaikan rekonsiliasi.
 
 **Q: Apa yang harus dilakukan jika terjadi kesalahan setelah rekonsiliasi selesai?**
 
-Rekonsiliasi berstatus **Direkonsiliasi** tidak dapat diedit atau dibatalkan. Jika ditemukan kesalahan, buat rekonsiliasi baru dengan adjustment yang sesuai untuk mengoreksi data. Karena itu, periksa kembali semua matched dan unmatched items serta pastikan nilai Difference benar-benar nol sebelum menekan tombol **Complete Reconciliation**.
+Rekonsiliasi berstatus **Direkonsiliasi** tidak dapat diubah atau dibatalkan. Jika ditemukan kesalahan, buat rekonsiliasi baru dengan penyesuaian yang sesuai untuk mengoreksi data. Karena itu, periksa kembali semua item cocok dan belum cocok serta pastikan nilai Selisih benar-benar nol sebelum menekan tombol **Selesaikan Rekonsiliasi**.

@@ -2,53 +2,53 @@
 
 ## Gambaran Umum
 
-Modul Goods Receipts (GR) mencatat penerimaan barang dari supplier berdasarkan Purchase Order (PO). Setiap GR mencatat kuantitas yang diterima, diterima sebagian, atau ditolak, dan otomatis memperbarui status PO terkait.
+Modul Penerimaan Barang (GR) mencatat penerimaan barang dari pemasok berdasarkan Pesanan Pembelian (PO). Setiap GR mencatat kuantitas yang diterima, diterima sebagian, atau ditolak, dan otomatis memperbarui status PO terkait.
 
 Fitur utama:
 - Penerimaan barang berdasarkan PO
 - Pencatatan kuantitas diterima vs ditolak
-- Supplier Delivery Note untuk referensi
-- Otomatis update status PO
-- Integrasi dengan Supplier Returns untuk retur
-- Export data ke Excel
+- Surat Jalan Pemasok untuk referensi
+- Otomatis memperbarui status PO
+- Integrasi dengan Retur Pemasok untuk retur
+- Ekspor data ke Excel
 
 ## Menu & Navigasi
 
-| Menu | Route | Fungsi |
-|------|-------|--------|
-| Goods Receipts | `/goods-receipts` | Daftar GR dengan filter, search, CRUD, export |
-| Purchase Orders | `/purchase-orders` | PO sumber penerimaan barang |
-| Supplier Returns | `/supplier-returns` | Retur barang yang sudah diterima |
+| Menu | URL | Fungsi |
+|------|-----|--------|
+| Penerimaan Barang | `/goods-receipts` | Daftar GR dengan filter, pencarian, CRUD, ekspor |
+| Pesanan Pembelian | `/purchase-orders` | PO sumber penerimaan barang |
+| Retur Pemasok | `/supplier-returns` | Retur barang yang sudah diterima |
 
-## 1. Daftar Goods Receipts
+## 1. Daftar Penerimaan Barang
 
 Halaman `/goods-receipts` menampilkan tabel GR:
 
 **Kolom tabel:**
-- GR Number: Nomor GR (auto-generated)
+- GR Number: Nomor GR (dibuat otomatis)
 - PO Number: Nomor PO terkait
 - Warehouse: Gudang penerima
 - Receipt Date: Tanggal penerimaan
-- Supplier Delivery Note: Nomor surat jalan supplier
-- Status: draft, confirmed, cancelled
+- Supplier Delivery Note: Nomor surat jalan pemasok
+- Status: draf, dikonfirmasi, dibatalkan
 
 **Filter tersedia:**
-- Search: berdasarkan GR number, supplier delivery note, atau notes
-- Warehouse: dropdown async select
-- Status: dropdown status
-- PO Number: dropdown async select
+- Pencarian: berdasarkan nomor GR, surat jalan pemasok, atau catatan
+- Warehouse: pemilih asinkron
+- Status: daftar pilihan status
+- PO Number: pemilih asinkron
 
-**Sorting:** Semua kolom sortable.
+**Pengurutan:** Semua kolom dapat diurutkan.
 
-## 2. Membuat Goods Receipt Baru
+## 2. Membuat Penerimaan Barang Baru
 
-Klik tombol **Add** untuk membuka form GR.
+Klik tombol **Tambah** untuk membuka formulir GR.
 
-**Field form header:**
+**Kolom formulir bagian utama:**
 - Purchase Order: pilih PO yang barangnya diterima (wajib)
-- Warehouse: gudang penerima (auto-terisi dari PO)
+- Warehouse: gudang penerima (terisi otomatis dari PO)
 - Receipt Date: tanggal penerimaan (wajib)
-- Supplier Delivery Note: nomor surat jalan supplier (opsional)
+- Supplier Delivery Note: nomor surat jalan pemasok (opsional)
 - Notes: catatan tambahan (opsional)
 
 ### Item Penerimaan
@@ -62,30 +62,30 @@ Setelah PO dipilih, item akan otomatis terisi dari PO. Untuk setiap item:
 - Rejected Qty: jumlah ditolak
 - Notes: catatan per item (opsional)
 
-Klik **Save**. GR dibuat dengan status **draft**.
+Klik **Simpan**. GR dibuat dengan status **Draf**.
 
 ## 3. Konfirmasi GR
 
-Setelah GR di-save, klik tombol **Confirm** untuk mengkonfirmasi penerimaan. Sistem akan:
-- Mengupdate stok di gudang sesuai Accepted Qty
-- Mengupdate status PO (partially_received atau received)
-- Mencatat rejected qty untuk ditindaklanjuti
+Setelah GR disimpan, klik tombol **Konfirmasi** untuk mengonfirmasi penerimaan. Sistem akan:
+- Memperbarui stok di gudang sesuai Accepted Qty
+- Memperbarui status PO (diterima sebagian atau diterima)
+- Mencatat jumlah ditolak untuk ditindaklanjuti
 
-## 4. Melihat Detail GR
+## 4. Melihat Rincian GR
 
-Klik ikon **View** untuk melihat detail GR termasuk item yang diterima dan ditolak.
+Klik ikon **Lihat** untuk melihat rincian GR termasuk item yang diterima dan ditolak.
 
-## 5. Export Data
+## 5. Ekspor Data
 
-Klik tombol **Export** untuk mengunduh data GR ke Excel.
+Klik tombol **Ekspor** untuk mengunduh data GR ke Excel.
 
 ## FAQ
 
-**Q: Apakah GR yang sudah confirmed bisa diedit?**
-A: Tidak. GR yang sudah confirmed bersifat final.
+**Q: Apakah GR yang sudah dikonfirmasi bisa diubah?**
+A: Tidak. GR yang sudah dikonfirmasi bersifat final.
 
 **Q: Bagaimana jika ada barang yang ditolak?**
-A: Barang yang ditolak dicatat di GR. Jika perlu retur ke supplier, gunakan modul Supplier Returns.
+A: Barang yang ditolak dicatat di GR. Jika perlu retur ke pemasok, gunakan modul Retur Pemasok.
 
 **Q: Bisakah satu GR untuk beberapa PO?**
 A: Tidak. Satu GR hanya untuk satu PO. Buat GR terpisah untuk setiap PO.

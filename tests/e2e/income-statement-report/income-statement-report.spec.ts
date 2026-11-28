@@ -26,6 +26,41 @@ test.describe('Income Statement Report', () => {
         await expect(page.getByText('Revenue').first()).toBeVisible();
     });
 
+    test('indents accounts by tree depth instead of stored level', async ({
+        page,
+    }) => {
+        test.setTimeout(60000);
+
+        const initialResponse = page.waitForResponse(
+            (r) =>
+                r.url().includes('/api/reports/income-statement') &&
+                !r.url().includes('/export') &&
+                r.request().method() === 'GET',
+            { timeout: 30000 },
+        );
+        await page.goto('/reports/income-statement');
+        await expectResponseOk(await initialResponse);
+
+        const codeBox = async (code: string) => {
+            const locator = page.getByText(code, { exact: true }).first();
+            await expect(locator).toBeVisible({ timeout: 15000 });
+
+            return locator.boundingBox();
+        };
+
+        const root = await codeBox('50000');
+        const siblingA = await codeBox('52000');
+        const siblingB = await codeBox('53000');
+
+        expect(root).not.toBeNull();
+        expect(siblingA).not.toBeNull();
+        expect(siblingB).not.toBeNull();
+        expect(
+            Math.abs((siblingA?.x ?? 0) - (siblingB?.x ?? 0)),
+        ).toBeLessThanOrEqual(1);
+        expect(siblingA?.x ?? 0).toBeGreaterThan((root?.x ?? 0) + 10);
+    });
+
     test('can change fiscal year selector', async ({ page }) => {
         test.setTimeout(60000);
 

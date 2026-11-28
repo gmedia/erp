@@ -2,9 +2,9 @@
 
 ## Gambaran Umum
 
-**My Approvals** adalah halaman inbox persetujuan untuk user yang memiliki role approver. Halaman ini menampilkan semua request approval yang ditujukan kepada Anda, baik yang menunggu persetujuan (Pending), sudah disetujui (Approved), sudah ditolak (Rejected), maupun semua request yang pernah diproses (All Requests). Dari halaman ini, Anda bisa approve atau reject dokumen secara langsung tanpa harus membuka halaman detail dokumen terkait.
+**Persetujuan Saya** adalah halaman kotak masuk persetujuan untuk pengguna yang memiliki peran penyetuju. Halaman ini menampilkan semua permintaan persetujuan yang ditujukan kepada Anda, baik yang menunggu persetujuan (Menunggu), sudah disetujui (Disetujui), sudah ditolak (Ditolak), maupun semua permintaan yang pernah diproses (Semua Permintaan). Dari halaman ini, Anda bisa menyetujui atau menolak dokumen secara langsung tanpa harus membuka halaman rincian dokumen terkait.
 
-Fitur ini terintegrasi dengan sistem **Approval Flow** yang mengatur alur persetujuan berjenjang (multi-level approval). Setiap request menampilkan informasi lengkap: jenis dokumen, ID dokumen, requester, tanggal request, status, dan tombol aksi approve/reject.
+Fitur ini terintegrasi dengan sistem **Alur Persetujuan** yang mengatur alur persetujuan berjenjang (multi-level approval). Setiap permintaan menampilkan informasi lengkap: jenis dokumen, ID dokumen, pemohon, tanggal permintaan, status, dan tombol aksi setujui/tolak.
 
 ---
 
@@ -12,250 +12,250 @@ Fitur ini terintegrasi dengan sistem **Approval Flow** yang mengatur alur perset
 
 | Menu | URL | Fungsi |
 |------|-----|--------|
-| My Approvals | `/my-approvals` | Inbox persetujuan untuk user logged-in |
-| Approval Flows | `/approval-flows` | Konfigurasi alur persetujuan (admin) |
-| Approval Delegations | `/approval-delegations` | Delegasi approval ke user lain |
-| Approval Monitoring | `/approval-monitoring` | Dashboard monitoring approval (manager) |
-| Approval Audit Trail | `/approval-audit-trail` | Log histori semua aktivitas approval |
+| Persetujuan Saya | `/my-approvals` | Kotak masuk persetujuan untuk pengguna yang sudah masuk |
+| Alur Persetujuan | `/approval-flows` | Konfigurasi alur persetujuan (admin) |
+| Delegasi Persetujuan | `/approval-delegations` | Delegasi persetujuan ke pengguna lain |
+| Pemantauan Persetujuan | `/approval-monitoring` | Dasbor pemantauan persetujuan (manajer) |
+| Jejak Audit Persetujuan | `/approval-audit-trail` | Log riwayat semua aktivitas persetujuan |
 
 ---
 
-## 1. Mengakses My Approvals
+## 1. Mengakses Persetujuan Saya
 
 ### Langkah-langkah
 
-1. Login ke sistem ERP dengan akun yang memiliki role approver.
-2. Buka menu **Persetujuan Saya** melalui sidebar atau navigasi utama.
-3. Halaman akan menampilkan inbox dengan 4 tab:
-   - **Pending** — Request yang menunggu persetujuan Anda.
-   - **Approved** — Request yang sudah Anda setujui.
-   - **Rejected** — Request yang sudah Anda tolak.
-   - **All Requests** — Semua request yang pernah ditujukan kepada Anda.
+1. Masuk ke sistem ERP dengan akun yang memiliki peran penyetuju.
+2. Buka menu **Persetujuan Saya** melalui bilah samping atau navigasi utama.
+3. Halaman akan menampilkan kotak masuk dengan 4 tab:
+   - **Menunggu** — Permintaan yang menunggu persetujuan Anda.
+   - **Disetujui** — Permintaan yang sudah Anda setujui.
+   - **Ditolak** — Permintaan yang sudah Anda tolak.
+   - **Semua Permintaan** — Semua permintaan yang pernah ditujukan kepada Anda.
 
 ### Prasyarat
 
 | Prasyarat | Penjelasan |
 |-----------|------------|
-| Permission | User harus memiliki permission yang sesuai dengan Approval Flow step (misal: `approve_purchase_order`, `approve_supplier_bill`) |
-| Role Assignment | User harus terdaftar sebagai approver di salah satu step pada Approval Flow |
-| Approval Flow Aktif | Approval Flow untuk dokumen tersebut harus berstatus `Active` |
+| Izin Akses | Pengguna harus memiliki izin akses yang sesuai dengan langkah Alur Persetujuan (misal: `approve_purchase_order`, `approve_supplier_bill`) |
+| Penugasan Peran | Pengguna harus terdaftar sebagai penyetuju di salah satu langkah pada Alur Persetujuan |
+| Alur Persetujuan Aktif | Alur Persetujuan untuk dokumen tersebut harus berstatus `Active` |
 
 ---
 
-## 2. Memahami Informasi Request
+## 2. Memahami Informasi Permintaan
 
-Setiap baris request menampilkan kolom informasi berikut:
+Setiap baris permintaan menampilkan kolom informasi berikut:
 
 | Kolom | Penjelasan | Contoh |
 |-------|------------|---------|
 | **Document Type** | Jenis dokumen yang meminta persetujuan | `Purchase Order`, `Supplier Bill`, `Asset Disposal` |
-| **Document ID** | ID unik dokumen (klik untuk navigasi ke detail) | `PO-2026-000001` |
-| **Requester** | Nama user yang mengirim request | `John Doe` |
-| **Request Date** | Tanggal request dibuat | `2026-01-15 09:30` |
-| **Status** | Status approval saat ini | `Pending`, `Approved`, `Rejected` |
-| **Current Step** | Step approval yang sedang aktif | `Level 2 - Manager` |
-| **Actions** | Tombol approve/reject (hanya di tab Pending) | `Approve`, `Reject` |
+| **Document ID** | ID unik dokumen (klik untuk menuju rincian) | `PO-2026-000001` |
+| **Requester** | Nama pengguna yang mengirim permintaan | `John Doe` |
+| **Request Date** | Tanggal permintaan dibuat | `2026-01-15 09:30` |
+| **Status** | Status persetujuan saat ini | `Pending`, `Approved`, `Rejected` |
+| **Current Step** | Langkah persetujuan yang sedang aktif | `Level 2 - Manager` |
+| **Actions** | Tombol setujui/tolak (hanya di tab Menunggu) | `Approve`, `Reject` |
 
 ---
 
-## 3. Approve Request
+## 3. Menyetujui Permintaan
 
 ### Langkah-langkah
 
-1. Buka tab **Pending** di halaman My Approvals.
-2. Identifikasi request yang ingin Anda setujui.
-3. Klik tombol **Approve** pada baris request tersebut.
+1. Buka tab **Menunggu** di halaman Persetujuan Saya.
+2. Identifikasi permintaan yang ingin Anda setujui.
+3. Klik tombol **Setujui** pada baris permintaan tersebut.
 
-4. Jika approval flow mengharuskan komentar:
+4. Jika alur persetujuan mengharuskan komentar:
    - Dialog konfirmasi akan muncul.
-   - Isi kolom **Comment** dengan alasan atau catatan persetujuan.
-   - Klik **Submit** untuk menyelesaikan approval.
+   - Isi kolom **Komentar** dengan alasan atau catatan persetujuan.
+   - Klik **Kirim** untuk menyelesaikan persetujuan.
 
 5. Jika tidak ada komentar wajib:
-   - Approval langsung diproses.
-   - Status berubah menjadi `Approved` (di step Anda).
-   - Request berpindah ke step berikutnya jika masih ada level approval di atasnya, atau dokumen berstatus fully approved jika Anda adalah approver terakhir.
+   - Persetujuan langsung diproses.
+   - Status berubah menjadi `Approved` (di langkah Anda).
+   - Permintaan berpindah ke langkah berikutnya jika masih ada level persetujuan di atasnya, atau dokumen berstatus disetujui penuh jika Anda adalah penyetuju terakhir.
 
 ### Validasi Otomatis
 
 | Validasi | Penjelasan |
 |----------|------------|
-| Permission Check | Sistem memverifikasi Anda memiliki permission untuk approve dokumen tersebut |
-| Step Sequence | Approval harus berurutan sesuai step di Approval Flow |
-| Delegation Check | Jika ada delegasi aktif, request bisa ditujukan ke delegate |
+| Pemeriksaan Izin Akses | Sistem memverifikasi Anda memiliki izin akses untuk menyetujui dokumen tersebut |
+| Urutan Langkah | Persetujuan harus berurutan sesuai langkah di Alur Persetujuan |
+| Pemeriksaan Delegasi | Jika ada delegasi aktif, permintaan bisa ditujukan ke penerima delegasi |
 
 ---
 
-## 4. Reject Request
+## 4. Menolak Permintaan
 
 ### Langkah-langkah
 
-1. Buka tab **Pending** di halaman My Approvals.
-2. Identifikasi request yang ingin Anda tolak.
-3. Klik tombol **Reject** pada baris request tersebut.
+1. Buka tab **Menunggu** di halaman Persetujuan Saya.
+2. Identifikasi permintaan yang ingin Anda tolak.
+3. Klik tombol **Tolak** pada baris permintaan tersebut.
 
-4. Dialog rejection akan muncul (komentar **wajib** diisi):
-   - Isi kolom **Reason** dengan alasan penolakan.
-   - Klik **Submit Rejection**.
+4. Dialog penolakan akan muncul (komentar **wajib** diisi):
+   - Isi kolom **Alasan** dengan alasan penolakan.
+   - Klik **Kirim Penolakan**.
 
-5. Status request berubah menjadi `Rejected`.
-6. Requester akan menerima notifikasi bahwa dokumen ditolak.
-7. Dokumen kembali ke requester untuk revisi atau cancellation.
+5. Status permintaan berubah menjadi `Rejected`.
+6. Pemohon akan menerima notifikasi bahwa dokumen ditolak.
+7. Dokumen kembali ke pemohon untuk revisi atau pembatalan.
 
 ### Catatan Penting
 
 | Catatan | Penjelasan |
 |---------|------------|
-| Komentar Wajib | Rejection selalu mengharuskan komentar untuk audit trail |
-| Notifikasi | Requester mendapat notifikasi rejection dengan alasan yang Anda tulis |
-| Tidak Bisa Undo | Rejection bersifat final — requester harus submit ulang dokumen jika ingin approval baru |
+| Komentar Wajib | Penolakan selalu mengharuskan komentar untuk jejak audit |
+| Notifikasi | Pemohon mendapat notifikasi penolakan dengan alasan yang Anda tulis |
+| Tidak Bisa Dibatalkan | Penolakan bersifat final — pemohon harus mengirim ulang dokumen jika ingin persetujuan baru |
 
 ---
 
-## 5. Melihat Detail Dokumen
+## 5. Melihat Rincian Dokumen
 
-Sebelum approve atau reject, Anda bisa membuka detail dokumen untuk memverifikasi informasi.
+Sebelum menyetujui atau menolak, Anda bisa membuka rincian dokumen untuk memverifikasi informasi.
 
 ### Langkah-langkah
 
-1. Klik **Document ID** pada baris request (misal: `PO-2026-000001`).
-2. Sistem akan navigasi ke halaman detail dokumen tersebut.
-3. Periksa informasi dokumen: amount, items, requester, attachments, dll.
-4. Kembali ke My Approvals untuk melakukan aksi approve/reject.
+1. Klik **Document ID** pada baris permintaan (misal: `PO-2026-000001`).
+2. Sistem akan menuju halaman rincian dokumen tersebut.
+3. Periksa informasi dokumen: nominal, item, pemohon, lampiran, dll.
+4. Kembali ke Persetujuan Saya untuk melakukan aksi setujui/tolak.
 
 ---
 
-## 6. Memahami Approval Flow Lifecycle
+## 6. Memahami Siklus Alur Persetujuan
 
-Approval request mengikuti lifecycle yang ditentukan oleh Approval Flow. Diagram berikut menunjukkan alur umum:
+Permintaan persetujuan mengikuti siklus yang ditentukan oleh Alur Persetujuan. Diagram berikut menunjukkan alur umum:
 
 ```
-Request Created → Pending → (Approve/Reject) → Final Status
+Permintaan Dibuat → Menunggu → (Setujui/Tolak) → Status Final
      ↓                              ↓
-  Step 1 Pending              Step 1 Approved
+  Langkah 1 Menunggu          Langkah 1 Disetujui
      ↓                              ↓
-  Step 2 Pending              Step 2 Approved
+  Langkah 2 Menunggu          Langkah 2 Disetujui
      ↓                              ↓
-  Step N Pending              Fully Approved
+  Langkah N Menunggu          Disetujui Penuh
      ↓                              ↓
-  (Rejected)                   Document Processed
+  (Ditolak)                   Dokumen Diproses
      ↓
-  Returned to Requester
+  Dikembalikan ke Pemohon
 ```
 
-### Status Approval
+### Status Persetujuan
 
 | Status | Penjelasan |
 |--------|------------|
-| **Pending** | Menunggu persetujuan di step tertentu |
-| **Approved (Partial)** | Sudah approved di beberapa step, masih ada step berikutnya |
-| **Approved (Final)** | All steps approved, dokumen fully approved |
-| **Rejected** | Ditolak di salah satu step, workflow berhenti |
-| **Cancelled** | Requester membatalkan request sebelum approval selesai |
+| **Menunggu** | Menunggu persetujuan di langkah tertentu |
+| **Disetujui (Sebagian)** | Sudah disetujui di beberapa langkah, masih ada langkah berikutnya |
+| **Disetujui (Final)** | Semua langkah disetujui, dokumen disetujui penuh |
+| **Ditolak** | Ditolak di salah satu langkah, alur kerja berhenti |
+| **Dibatalkan** | Pemohon membatalkan permintaan sebelum persetujuan selesai |
 
-### Multi-Level Approval
+### Persetujuan Berjenjang
 
-Jika Approval Flow memiliki lebih dari satu step:
+Jika Alur Persetujuan memiliki lebih dari satu langkah:
 
 ```
-Step 1 (Supervisor) → Step 2 (Manager) → Step 3 (Director) → Final
+Langkah 1 (Penyelia) → Langkah 2 (Manajer) → Langkah 3 (Direktur) → Final
 ```
 
-- Setelah Anda approve di Step 1, request otomatis berpindah ke Step 2.
-- Approver Step 2 akan menerima request di inbox mereka.
-- Proses berlanjut hingga step terakhir atau ada rejection.
+- Setelah Anda menyetujui di Langkah 1, permintaan otomatis berpindah ke Langkah 2.
+- Penyetuju Langkah 2 akan menerima permintaan di kotak masuk mereka.
+- Proses berlanjut hingga langkah terakhir atau ada penolakan.
 
 ---
 
-## 7. Approval Delegation
+## 7. Delegasi Persetujuan
 
-Jika Anda tidak bisa memproses approval (cuti, sakit, travel), Anda bisa mendelegasikan approval ke user lain.
+Jika Anda tidak bisa memproses persetujuan (cuti, sakit, perjalanan), Anda bisa mendelegasikan persetujuan ke pengguna lain.
 
-### Setup Delegation
+### Penyiapan Delegasi
 
 1. Buka menu **Delegasi Persetujuan** (`/approval-delegations`).
-2. Klik **Add New**.
-3. Isi form:
-   - **Delegator** — User Anda (auto-selected).
-   - **Delegate** — User yang akan menerima delegation.
-   - **Approvable Type** — Jenis dokumen yang didelegasikan (atau All).
-   - **Start Date** — Tanggal mulai delegation.
-   - **End Date** — Tanggal berakhir delegation.
-   - **Reason** — Alasan delegation (wajib).
-4. Klik **Save**.
+2. Klik **Tambah**.
+3. Isi formulir:
+   - **Pemberi Delegasi** — Pengguna Anda (terpilih otomatis).
+   - **Penerima Delegasi** — Pengguna yang akan menerima delegasi.
+   - **Jenis Dokumen** — Jenis dokumen yang didelegasikan (atau Semua).
+   - **Tanggal Mulai** — Tanggal mulai delegasi.
+   - **Tanggal Berakhir** — Tanggal berakhir delegasi.
+   - **Alasan** — Alasan delegasi (wajib).
+4. Klik **Simpan**.
 
-### Efek Delegation
+### Dampak Delegasi
 
-| Efek | Penjelasan |
-|------|------------|
-| Request Routing | Request approval akan diroute ke delegate selama periode aktif |
-| Audit Trail | Semua approval oleh delegate tercatat sebagai delegated approval |
-| Notifikasi | Delegate menerima notifikasi request yang didelegasikan |
+| Dampak | Penjelasan |
+|--------|------------|
+| Perutean Permintaan | Permintaan persetujuan akan dirutekan ke penerima delegasi selama periode aktif |
+| Jejak Audit | Semua persetujuan oleh penerima delegasi tercatat sebagai persetujuan yang didelegasikan |
+| Notifikasi | Penerima delegasi menerima notifikasi permintaan yang didelegasikan |
 
 ---
 
-## 8. Tips & Best Practices
+## 8. Tips & Praktik Terbaik
 
 | Tips | Penjelasan |
 |------|------------|
-| **Periksa Detail Sebelum Approve** | Selalu klik Document ID untuk verifikasi informasi dokumen |
-| **Komentar yang Jelas** | Tulis komentar spesifik saat approve/reject untuk audit trail yang baik |
-| **Response Time** | Proses approval secepat mungkin untuk menghindari bottleneck workflow |
-| **Delegation untuk Absence** | Setup delegation jika Anda tidak bisa memproses approval |
-| **Cek Approval Monitoring** | Manager bisa monitor overdue approval via Approval Monitoring dashboard |
+| **Periksa Rincian Sebelum Menyetujui** | Selalu klik Document ID untuk verifikasi informasi dokumen |
+| **Komentar yang Jelas** | Tulis komentar spesifik saat menyetujui/menolak untuk jejak audit yang baik |
+| **Waktu Respons** | Proses persetujuan secepat mungkin untuk menghindari hambatan alur kerja |
+| **Delegasi untuk Ketidakhadiran** | Siapkan delegasi jika Anda tidak bisa memproses persetujuan |
+| **Cek Pemantauan Persetujuan** | Manajer bisa memantau persetujuan jatuh tempo via dasbor Pemantauan Persetujuan |
 
 ---
 
 ## FAQ
 
-**Q: Apa yang terjadi jika saya approve request di step terakhir?**
+**Q: Apa yang terjadi jika saya menyetujui permintaan di langkah terakhir?**
 
-Dokumen berstatus **Fully Approved** dan workflow approval selesai. Dokumen akan diproses sesuai next action yang ditentukan (misal: Purchase Order berubah ke status `Confirmed`, Supplier Bill berubah ke `Approved`).
+Dokumen berstatus **Disetujui Penuh** dan alur persetujuan selesai. Dokumen akan diproses sesuai aksi berikutnya yang ditentukan (misal: Pesanan Pembelian berubah ke status `Confirmed`, Tagihan Pemasok berubah ke `Approved`).
 
-**Q: Bisakah saya mengubah approval setelah reject?**
+**Q: Bisakah saya mengubah persetujuan setelah menolak?**
 
-**Tidak.** Rejection bersifat final. Requester harus mengubah dokumen dan submit ulang request approval baru.
+**Tidak.** Penolakan bersifat final. Pemohon harus mengubah dokumen dan mengirim ulang permintaan persetujuan baru.
 
-**Q: Bagaimana jika ada SLA auto-approve?**
+**Q: Bagaimana jika ada SLA setujui otomatis?**
 
-Approval Flow bisa dikonfigurasi dengan **SLA (Service Level Agreement)**. Jika approver tidak merespons dalam waktu tertentu, sistem bisa auto-approve request. Setting ini dikonfigurasi per step di Approval Flow.
+Alur Persetujuan bisa dikonfigurasi dengan **SLA (Service Level Agreement)**. Jika penyetuju tidak merespons dalam waktu tertentu, sistem bisa menyetujui permintaan otomatis. Pengaturan ini dikonfigurasi per langkah di Alur Persetujuan.
 
-**Q: Apakah saya bisa approve dokumen yang bukan milik branch saya?**
+**Q: Apakah saya bisa menyetujui dokumen yang bukan milik cabang saya?**
 
-Tergantung konfigurasi Approval Flow. Jika Approval Flow tidak membatasi branch, approver bisa approve dokumen dari branch lain. Jika ada filter branch, hanya approver di branch yang sama yang bisa memproses.
+Tergantung konfigurasi Alur Persetujuan. Jika Alur Persetujuan tidak membatasi cabang, penyetuju bisa menyetujui dokumen dari cabang lain. Jika ada filter cabang, hanya penyetuju di cabang yang sama yang bisa memproses.
 
-**Q: Bagaimana cara melihat histori approval yang sudah saya proses?**
+**Q: Bagaimana cara melihat riwayat persetujuan yang sudah saya proses?**
 
-1. Buka tab **Approved** atau **Rejected** di My Approvals.
-2. Semua request yang sudah Anda proses ditampilkan di sana.
-3. Untuk histori lengkap semua approval di sistem, buka **Approval Audit Trail**.
+1. Buka tab **Disetujui** atau **Ditolak** di Persetujuan Saya.
+2. Semua permintaan yang sudah Anda proses ditampilkan di sana.
+3. Untuk riwayat lengkap semua persetujuan di sistem, buka **Jejak Audit Persetujuan**.
 
-**Q: Apa yang terjadi jika requester membatalkan dokumen saat masih pending?**
+**Q: Apa yang terjadi jika pemohon membatalkan dokumen saat masih menunggu?**
 
-Request approval berstatus **Cancelled**. Request tidak lagi muncul di inbox approver. Approver tidak bisa approve/reject dokumen yang sudah cancelled.
+Permintaan persetujuan berstatus **Dibatalkan**. Permintaan tidak lagi muncul di kotak masuk penyetuju. Penyetuju tidak bisa menyetujui/menolak dokumen yang sudah dibatalkan.
 
-**Q: Bisakah satu dokumen memiliki lebih dari satu Approval Flow?**
+**Q: Bisakah satu dokumen memiliki lebih dari satu Alur Persetujuan?**
 
-**Ya.** Approval Flow bisa dikonfigurasi dengan **Conditions (JSON)** untuk memilih flow yang berbeda berdasarkan criteria tertentu. Contoh:
-- PO amount > 10M: 3-level approval.
-- PO amount < 10M: 2-level approval.
+**Ya.** Alur Persetujuan bisa dikonfigurasi dengan **Conditions (JSON)** untuk memilih alur yang berbeda berdasarkan kriteria tertentu. Contoh:
+- Nominal PO > 10M: persetujuan 3 level.
+- Nominal PO < 10M: persetujuan 2 level.
 
-**Q: Bagaimana cara mengecek apakah saya adalah approver untuk dokumen tertentu?**
+**Q: Bagaimana cara mengecek apakah saya adalah penyetuju untuk dokumen tertentu?**
 
-Buka **Approval Monitoring** (`/approval-monitoring`). Dashboard menampilkan summary approval dan Anda bisa filter berdasarkan approver. Jika Anda terdaftar sebagai approver, request akan muncul di My Approvals inbox.
+Buka **Pemantauan Persetujuan** (`/approval-monitoring`). Dasbor menampilkan ringkasan persetujuan dan Anda bisa filter berdasarkan penyetuju. Jika Anda terdaftar sebagai penyetuju, permintaan akan muncul di kotak masuk Persetujuan Saya.
 
-**Q: Bagaimana cara menambahkan komentar saat approve atau reject?**
+**Q: Bagaimana cara menambahkan komentar saat menyetujui atau menolak?**
 
-Saat Anda klik tombol Approve atau Reject, dialog konfirmasi muncul dengan field komentar. Isi komentar yang jelas — ini akan tercatat di audit trail dan membantu requester memahami keputusan Anda.
+Saat Anda klik tombol Setujui atau Tolak, dialog konfirmasi muncul dengan kolom komentar. Isi komentar yang jelas — ini akan tercatat di jejak audit dan membantu pemohon memahami keputusan Anda.
 
-**Q: Apakah notifikasi dikirim saat ada request approval baru?**
+**Q: Apakah notifikasi dikirim saat ada permintaan persetujuan baru?**
 
-Sistem saat ini tidak mengirim email notifikasi. Namun, Anda bisa memantau request yang menunggu di tab Pending My Approvals dan dashboard Approval Monitoring. Jadwalkan pengecekan rutin setiap hari.
+Sistem saat ini tidak mengirim email notifikasi. Namun, Anda bisa memantau permintaan yang menunggu di tab Menunggu Persetujuan Saya dan dasbor Pemantauan Persetujuan. Jadwalkan pengecekan rutin setiap hari.
 
 **Q: Apa yang harus dilakukan jika saya tidak sengaja menolak dokumen?**
 
-Hubungi requester untuk mengajukan ulang (resubmit) dokumen. Anda tidak bisa membatalkan rejection. Requester harus merevisi dokumen jika diperlukan dan submit ulang request approval baru.
+Hubungi pemohon untuk mengajukan ulang (kirim ulang) dokumen. Anda tidak bisa membatalkan penolakan. Pemohon harus merevisi dokumen jika diperlukan dan mengirim ulang permintaan persetujuan baru.
 
 ---
 
-> **Butuh bantuan?** Hubungi administrator sistem jika Anda tidak bisa mengakses My Approvals, memerlukan permission approval tambahan, atau mengalami issue dengan Approval Flow configuration.
+> **Butuh bantuan?** Hubungi administrator sistem jika Anda tidak bisa mengakses Persetujuan Saya, memerlukan izin akses persetujuan tambahan, atau mengalami masalah dengan konfigurasi Alur Persetujuan.

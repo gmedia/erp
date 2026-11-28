@@ -2,7 +2,7 @@
 
 ## Gambaran Umum
 
-Modul Accounts Receivable mengelola **siklus piutang lengkap** — dari penerbitan faktur pelanggan (Customer Invoices), penerimaan pembayaran (AR Receipts), hingga pengurangan piutang melalui nota kredit (Credit Notes). Modul ini terintegrasi dengan Pipeline dan Chart of Accounts.
+Modul Piutang Usaha mengelola **siklus piutang lengkap** — dari penerbitan faktur pelanggan (Faktur Pelanggan), penerimaan pembayaran (Penerimaan Piutang), hingga pengurangan piutang melalui nota kredit (Nota Kredit). Modul ini terintegrasi dengan Pipeline dan Bagan Akun.
 
 ## Akses & Izin
 
@@ -16,13 +16,13 @@ Modul Accounts Receivable mengelola **siklus piutang lengkap** — dari penerbit
 - **`ar_receipt.delete`** — menghapus penerimaan berstatus Draf.
 - **`credit_note`** — membuka dan mengekspor daftar Nota Kredit.
 - **`credit_note.create`** — membuat nota kredit baru.
-- **`credit_note.edit`** — mengubah, menerapkan (**Apply**), dan membatalkan nota kredit.
+- **`credit_note.edit`** — mengubah, menerapkan (**Terapkan**), dan membatalkan nota kredit.
 - **`credit_note.delete`** — menghapus nota kredit berstatus Draf.
 - **`ar_aging_report`**, **`ar_outstanding_report`**, **`customer_statement_report`** — membuka
   laporan terkait.
 
 Tombol **Ekspor** pada daftar Faktur Pelanggan, Penerimaan Piutang, dan Nota Kredit memakai
-permission tampilan masing-masing, bukan permission terpisah.
+izin akses tampilan masing-masing, bukan izin akses terpisah.
 
 ## Menu & Navigasi
 
@@ -37,26 +37,26 @@ permission tampilan masing-masing, bukan permission terpisah.
 
 ---
 
-## 1. Customer Invoices (Faktur Pelanggan)
+## 1. Faktur Pelanggan
 
-### Membuat Invoice
+### Membuat Faktur
 
-1. Buka menu **Faktur Pelanggan** → klik **Add New**
-2. Isi header:
-   - **Customer** — pelanggan yang ditagih
-   - **Branch** — cabang penerbit
-   - **Fiscal Year** — tahun fiskal aktif
-   - **Invoice Date** — tanggal penerbitan
-   - **Due Date** — tanggal jatuh tempo
-   - **Payment Terms** — syarat pembayaran (opsional, mis. "Net 30", "COD")
-   - **Currency** — mata uang (default: IDR)
+1. Buka menu **Faktur Pelanggan** → klik **Tambah**
+2. Isi bagian utama:
+   - **Pelanggan** — pelanggan yang ditagih
+   - **Cabang** — cabang penerbit
+   - **Tahun Fiskal** — tahun fiskal aktif
+   - **Tanggal Faktur** — tanggal penerbitan
+   - **Jatuh Tempo** — tanggal jatuh tempo
+   - **Syarat Pembayaran** — syarat pembayaran (opsional, mis. "Net 30", "COD")
+   - **Mata Uang** — mata uang (default: IDR)
 3. Tambahkan item:
-   - Klik **Add Item** untuk membuka dialog
-   - Isi: Product (opsional), Account (akun revenue), Unit (opsional), Description, Quantity, Unit Price, Discount %, Tax %
-   - Line total dihitung otomatis
-4. Klik **Save** — invoice dibuat dengan status `Draft` dan nomor otomatis (INV-2026-000001)
+   - Klik **Tambah Item** untuk membuka dialog
+   - Isi: Produk (opsional), Akun (akun pendapatan), Satuan (opsional), Deskripsi, Kuantitas, Harga Satuan, Diskon %, Pajak %
+   - Total baris dihitung otomatis
+4. Klik **Simpan** — faktur dibuat dengan status `Draft` dan nomor otomatis (INV-2026-000001)
 
-### Status Lifecycle
+### Siklus Status
 
 ```
 Draft → Sent → Partially Paid → Paid
@@ -68,21 +68,21 @@ Cancelled         Overdue (jika melewati due date)
 
 | Status | Penjelasan |
 |--------|------------|
-| **Draf** | Baru dibuat, masih bisa diedit |
+| **Draf** | Baru dibuat, masih bisa diubah |
 | **Terkirim** | Dikirim ke pelanggan, piutang tercatat |
 | **Dibayar Sebagian** | Sebagian sudah diterima pembayarannya |
 | **Dibayar** | Lunas (amount_due = 0) |
 | **Jatuh Tempo** | Melewati jatuh tempo dan belum lunas |
-| **Dibatalkan** | Dibatalkan sebelum sent |
-| **Batal** | Dibatalkan setelah sent |
+| **Dibatalkan** | Dibatalkan sebelum dikirim |
+| **Batal** | Dibatalkan setelah dikirim |
 
-> **Catatan**: Status `Partially Paid` dan `Paid` diupdate **otomatis** saat pembayaran diterima atau credit note diterapkan.
+> **Catatan**: Status `Partially Paid` dan `Paid` diperbarui **otomatis** saat pembayaran diterima atau nota kredit diterapkan.
 
 ### Mengubah Status
 
-- **Send**: Edit invoice → ubah status ke `Sent` → Save (otomatis set `sent_by` dan `sent_at`)
-- **Cancel**: Edit invoice (status Draf) → ubah ke `Cancelled` → Save
-- **Batal**: Edit invoice (status Terkirim) → ubah ke `Void` → Save
+- **Kirim**: Ubah faktur → ubah status ke `Sent` → Simpan (otomatis set `sent_by` dan `sent_at`)
+- **Batalkan**: Ubah faktur (status Draf) → ubah ke `Cancelled` → Simpan
+- **Batal**: Ubah faktur (status Terkirim) → ubah ke `Void` → Simpan
 
 ### Aksi Posting & Pembatalan
 
@@ -90,7 +90,7 @@ Cancelled         Overdue (jika melewati due date)
   jurnal piutang, lalu mengisi `sent_by` dan `sent_at`. Pengiriman dapat dilakukan saat membuat
   faktur baru atau saat mengubah faktur berstatus Draf.
 - **Pembatalan dokumen terposting memakai jurnal pembalik.** Untuk faktur berstatus **Terkirim**,
-  gunakan aksi baris **Cancel Invoice** atau ubah status menjadi **Dibatalkan**/**Batal**. Sistem
+  gunakan aksi baris **Batalkan Faktur** atau ubah status menjadi **Dibatalkan**/**Batal**. Sistem
   membalik jurnal, mengubah status menjadi final, dan menyimpan dokumen sebagai jejak audit.
 - **Pembatalan ditolak bila masih ada turunan aktif.** Faktur tidak dapat dibatalkan selama masih
   memiliki alokasi penerimaan berstatus **Dikonfirmasi**/**Direkonsiliasi**, atau nota kredit
@@ -107,57 +107,57 @@ Received, Credit Note Amount, Amount Due, Notes, dan Created At.
 
 ---
 
-## 2. AR Receipts (Penerimaan Pembayaran)
+## 2. Penerimaan Piutang
 
 ### Membuat Penerimaan
 
-1. Buka menu **Penerimaan Piutang** → klik **Add New**
-2. Isi header:
-   - **Customer** — pelanggan yang membayar
-   - **Branch** — cabang penerima
-   - **Fiscal Year** — tahun fiskal
-   - **Receipt Date** — tanggal penerimaan
-   - **Payment Method** — Bank Transfer / Cash / Check / Giro / Credit Card / Other
-   - **Bank Account** — akun kas/bank yang menerima
-   - **Total Amount** — nominal yang diterima
-   - **Reference** — nomor referensi transfer (opsional)
+1. Buka menu **Penerimaan Piutang** → klik **Tambah**
+2. Isi bagian utama:
+   - **Pelanggan** — pelanggan yang membayar
+   - **Cabang** — cabang penerima
+   - **Tahun Fiskal** — tahun fiskal
+   - **Tanggal Penerimaan** — tanggal penerimaan
+   - **Metode Pembayaran** — Transfer Bank / Tunai / Cek / Giro / Kartu Kredit / Lainnya
+   - **Akun Bank** — akun kas/bank yang menerima
+   - **Jumlah Total** — nominal yang diterima
+   - **Referensi** — nomor referensi transfer (opsional)
 3. Tambahkan alokasi:
-   - Klik **Add Allocation** untuk membuka dialog
-   - Pilih **Customer Invoice** yang dilunasi (hanya invoice Sent/Partially Paid/Overdue)
-   - Isi **Allocated Amount** (tidak boleh melebihi sisa piutang)
-   - Isi **Discount Given** jika ada diskon pembayaran dini (opsional)
-4. Klik **Save** — receipt dibuat dengan nomor otomatis (RCV-2026-000001)
+   - Klik **Tambah Alokasi** untuk membuka dialog
+   - Pilih **Faktur Pelanggan** yang dilunasi (hanya faktur Terkirim/Dibayar Sebagian/Jatuh Tempo)
+   - Isi **Nominal Alokasi** (tidak boleh melebihi sisa piutang)
+   - Isi **Diskon Diberikan** jika ada diskon pembayaran dini (opsional)
+4. Klik **Simpan** — penerimaan dibuat dengan nomor otomatis (RCV-2026-000001)
 
-> **Catatan departemen:** AR Receipt tidak memiliki departemen. Jurnal penerimaan hanya menyentuh akun kas/bank dan piutang, sehingga tidak masuk ke laporan Laba Rugi per departemen. Departemen dicatat pada Customer Invoice (baris pendapatan).
+> **Catatan departemen:** Penerimaan Piutang tidak memiliki departemen. Jurnal penerimaan hanya menyentuh akun kas/bank dan piutang, sehingga tidak masuk ke laporan Laba Rugi per departemen. Departemen dicatat pada Faktur Pelanggan (baris pendapatan).
 
-### Multi-Invoice Receipt
+### Penerimaan Multi-Faktur
 
-Satu penerimaan bisa melunasi **beberapa invoice sekaligus**:
-- Tambahkan beberapa alokasi ke invoice yang berbeda
-- Total alokasi tidak boleh melebihi Total Amount penerimaan
+Satu penerimaan bisa melunasi **beberapa faktur sekaligus**:
+- Tambahkan beberapa alokasi ke faktur yang berbeda
+- Total alokasi tidak boleh melebihi Jumlah Total penerimaan
 
-### Partial Receipt
+### Penerimaan Sebagian
 
-Satu invoice bisa dibayar **bertahap**:
-- Receipt 1: alokasi Rp 5.000.000 ke Invoice A
-- Receipt 2: alokasi Rp 3.000.000 ke Invoice A
-- Invoice A otomatis berubah ke `Partially Paid`, lalu `Paid` saat lunas
+Satu faktur bisa dibayar **bertahap**:
+- Penerimaan 1: alokasi Rp 5.000.000 ke Faktur A
+- Penerimaan 2: alokasi Rp 3.000.000 ke Faktur A
+- Faktur A otomatis berubah ke `Partially Paid`, lalu `Paid` saat lunas
 
 ### Validasi Otomatis
 
 | Validasi | Penjelasan |
 |----------|------------|
-| Over-allocation | Tidak bisa mengalokasikan lebih dari sisa piutang |
-| Invoice status | Hanya invoice `Sent`/`Partially Paid`/`Overdue` yang bisa dialokasi |
-| Void/Cancelled guard | Tidak bisa mengalokasikan ke invoice yang sudah void/cancelled |
-| Amount sync | `amount_received` dan `amount_due` di invoice diupdate otomatis |
+| Alokasi berlebih | Tidak bisa mengalokasikan lebih dari sisa piutang |
+| Status faktur | Hanya faktur `Sent`/`Partially Paid`/`Overdue` yang bisa dialokasikan |
+| Pemblokiran status Batal/Dibatalkan | Tidak bisa mengalokasikan ke faktur yang sudah batal/dibatalkan |
+| Sinkronisasi nominal | `amount_received` dan `amount_due` di faktur diperbarui otomatis |
 
 ### Menghapus Penerimaan
 
-Saat receipt dihapus:
-- Semua alokasi di-revert
-- `amount_received` di setiap invoice yang terkait dikurangi
-- Status invoice otomatis disesuaikan (bisa kembali ke `Sent`)
+Saat penerimaan dihapus:
+- Semua alokasi dikembalikan
+- `amount_received` di setiap faktur yang terkait dikurangi
+- Status faktur otomatis disesuaikan (bisa kembali ke `Sent`)
 
 ### Aksi Posting & Pembatalan
 
@@ -165,8 +165,8 @@ Saat receipt dihapus:
   memposting jurnal penerimaan (mendebit akun bank/kas dan mengkredit akun piutang), lalu mengisi
   `confirmed_by` dan `confirmed_at`.
 - **Pembatalan memakai jurnal pembalik.** Untuk penerimaan berstatus **Dikonfirmasi**, gunakan aksi
-  baris **Cancel Receipt** atau ubah status menjadi **Dibatalkan**. Sistem membalik jurnal,
-  melepaskan seluruh alokasi, menghitung ulang `amount_received`/`amount_due` invoice, dan
+  baris **Batalkan Penerimaan** atau ubah status menjadi **Dibatalkan**. Sistem membalik jurnal,
+  melepaskan seluruh alokasi, menghitung ulang `amount_received`/`amount_due` faktur, dan
   menyimpan dokumen sebagai jejak audit.
 - **Hapus hanya untuk Draf.** Penerimaan yang sudah diposting tidak dapat dihapus; gunakan
   pembatalan agar jurnal pembalik tercatat.
@@ -179,24 +179,24 @@ Amount, Total Allocated, Total Unallocated, Reference, Notes, dan Created At.
 
 ---
 
-## 3. Credit Notes (Nota Kredit)
+## 3. Nota Kredit
 
-### Membuat Credit Note
+### Membuat Nota Kredit
 
-1. Buka menu **Nota Kredit** → klik **Add New**
-2. Isi header:
-   - **Customer** — pelanggan penerima CN
-   - **Customer Invoice** — invoice yang dikurangi (opsional)
-   - **Branch** — cabang penerbit
-   - **Fiscal Year** — tahun fiskal
-   - **Credit Note Date** — tanggal penerbitan
-   - **Reason** — alasan: Return / Discount / Correction / Bad Debt / Other
+1. Buka menu **Nota Kredit** → klik **Tambah**
+2. Isi bagian utama:
+   - **Pelanggan** — pelanggan penerima nota kredit
+   - **Faktur Pelanggan** — faktur yang dikurangi (opsional)
+   - **Cabang** — cabang penerbit
+   - **Tahun Fiskal** — tahun fiskal
+   - **Tanggal Nota Kredit** — tanggal penerbitan
+   - **Alasan** — alasan: Retur / Diskon / Koreksi / Piutang Tak Tertagih / Lainnya
 3. Tambahkan item:
-   - Klik **Add Item** untuk membuka dialog
-   - Isi: Product (opsional), Account (akun retur/koreksi), Description, Quantity, Unit Price, Tax %
-4. Klik **Save** — CN dibuat dengan status `Draft` dan nomor otomatis (CN-2026-000001)
+   - Klik **Tambah Item** untuk membuka dialog
+   - Isi: Produk (opsional), Akun (akun retur/koreksi), Deskripsi, Kuantitas, Harga Satuan, Pajak %
+4. Klik **Simpan** — nota kredit dibuat dengan status `Draft` dan nomor otomatis (CN-2026-000001)
 
-### Status Lifecycle
+### Siklus Status
 
 ```
 Draft → Confirmed → Applied
@@ -208,45 +208,45 @@ Void
 
 | Status | Penjelasan |
 |--------|------------|
-| **Draf** | Baru dibuat, masih bisa diedit |
+| **Draf** | Baru dibuat, masih bisa diubah |
 | **Dikonfirmasi** | Dikonfirmasi, siap diterapkan |
-| **Applied** | Sudah diterapkan ke invoice, piutang berkurang |
+| **Diterapkan** | Sudah diterapkan ke faktur, piutang berkurang |
 | **Dibatalkan** | Dibatalkan sebelum dikonfirmasi |
 | **Batal** | Dibatalkan setelah dikonfirmasi |
 
-### Menerapkan Credit Note (Apply)
+### Menerapkan Nota Kredit
 
-Setelah CN berstatus `Confirmed`, CN bisa diterapkan ke invoice:
+Setelah nota kredit berstatus `Confirmed`, nota kredit bisa diterapkan ke faktur:
 
-1. Buka detail Credit Note yang sudah `Confirmed`
-2. Klik **Apply** (atau `POST /api/credit-notes/{id}/apply`)
+1. Buka rincian Nota Kredit yang sudah `Confirmed`
+2. Klik **Terapkan** (atau `POST /api/credit-notes/{id}/apply`)
 3. Sistem akan:
-   - Memvalidasi CN amount ≤ invoice amount_due
-   - Mengupdate `invoice.credit_note_amount`
+   - Memvalidasi nominal nota kredit ≤ amount_due faktur
+   - Memperbarui `invoice.credit_note_amount`
    - Mengurangi `invoice.amount_due`
-   - Mengubah CN status ke `Applied`
-   - Mengupdate invoice status otomatis (bisa jadi `Paid` jika lunas)
+   - Mengubah status nota kredit ke `Applied`
+   - Memperbarui status faktur otomatis (bisa jadi `Paid` jika lunas)
 
-### Validasi Apply
+### Validasi Penerapan
 
 | Validasi | Penjelasan |
 |----------|------------|
-| Status check | Hanya CN `Confirmed` yang bisa di-apply |
-| Invoice link | CN harus terhubung ke invoice (`customer_invoice_id` wajib) |
-| Amount check | CN grand_total tidak boleh melebihi invoice amount_due |
+| Pemeriksaan status | Hanya nota kredit `Confirmed` yang bisa diterapkan |
+| Tautan faktur | Nota kredit harus terhubung ke faktur (`customer_invoice_id` wajib) |
+| Pemeriksaan nominal | grand_total nota kredit tidak boleh melebihi amount_due faktur |
 
 ### Aksi Posting & Pembatalan
 
 - **Konfirmasi belum memposting jurnal.** Mengubah status menjadi **Dikonfirmasi** hanya mengisi
-  `confirmed_by` dan `confirmed_at`. Jurnal nota kredit baru dibuat saat CN **diterapkan**.
-- **Apply memposting jurnal dan mengurangi piutang.** Saat CN diterapkan, sistem memposting jurnal
+  `confirmed_by` dan `confirmed_at`. Jurnal nota kredit baru dibuat saat nota kredit **diterapkan**.
+- **Penerapan memposting jurnal dan mengurangi piutang.** Saat nota kredit diterapkan, sistem memposting jurnal
   nota kredit, mengubah status menjadi **Diterapkan**, menambah `credit_note_amount`, mengurangi
-  `amount_due` invoice, lalu memperbarui status pembayaran invoice.
-- **Pembatalan memakai jurnal pembalik.** Untuk CN berstatus **Dikonfirmasi** atau **Diterapkan**,
-  gunakan aksi baris **Cancel Credit Note** atau ubah status menjadi **Dibatalkan**. Sistem membalik
-  jurnal, menghitung ulang `credit_note_amount`/`amount_due` invoice, dan menyimpan dokumen sebagai
+  `amount_due` faktur, lalu memperbarui status pembayaran faktur.
+- **Pembatalan memakai jurnal pembalik.** Untuk nota kredit berstatus **Dikonfirmasi** atau **Diterapkan**,
+  gunakan aksi baris **Batalkan Nota Kredit** atau ubah status menjadi **Dibatalkan**. Sistem membalik
+  jurnal, menghitung ulang `credit_note_amount`/`amount_due` faktur, dan menyimpan dokumen sebagai
   jejak audit.
-- **Hapus hanya untuk Draf.** CN yang sudah dikonfirmasi atau diterapkan tidak dapat dihapus;
+- **Hapus hanya untuk Draf.** Nota kredit yang sudah dikonfirmasi atau diterapkan tidak dapat dihapus;
   gunakan pembatalan agar jurnal pembalik tercatat.
 
 ### Ekspor Nota Kredit
@@ -259,32 +259,32 @@ Subtotal, Tax Amount, Grand Total, Notes, dan Created At.
 
 ## 4. Laporan
 
-### AR Aging Report
+### Laporan Umur Piutang
 
-Menampilkan invoice yang belum lunas dikelompokkan berdasarkan umur:
+Menampilkan faktur yang belum lunas dikelompokkan berdasarkan umur:
 - **Current** — belum jatuh tempo
-- **1-30 hari** — overdue 1-30 hari
-- **31-60 hari** — overdue 31-60 hari
-- **61-90 hari** — overdue 61-90 hari
-- **>90 hari** — overdue lebih dari 90 hari
+- **1-30 hari** — terlambat 1-30 hari
+- **31-60 hari** — terlambat 31-60 hari
+- **61-90 hari** — terlambat 61-90 hari
+- **>90 hari** — terlambat lebih dari 90 hari
 
-**Filter**: Customer, Branch, Status, Date Range
+**Filter**: Pelanggan, Cabang, Status, Rentang Tanggal
 
-### AR Outstanding Report
+### Laporan Piutang Belum Lunas
 
-Daftar semua invoice yang belum lunas (status: Sent, Partially Paid, Overdue), diurutkan berdasarkan jatuh tempo. Menampilkan `Days Overdue` untuk invoice yang melewati due date.
+Daftar semua faktur yang belum lunas (status: Terkirim, Dibayar Sebagian, Jatuh Tempo), diurutkan berdasarkan jatuh tempo. Menampilkan `Days Overdue` untuk faktur yang melewati tanggal jatuh tempo.
 
-**Filter**: Customer, Branch, Due Date Range
+**Filter**: Pelanggan, Cabang, Rentang Jatuh Tempo
 
-### Customer Statement
+### Laporan Mutasi Pelanggan
 
-Laporan transaksi per pelanggan dalam periode tertentu — menampilkan semua invoice dengan status pembayaran.
+Laporan transaksi per pelanggan dalam periode tertentu — menampilkan semua faktur dengan status pembayaran.
 
-**Filter**: Customer (wajib), Date Range
+**Filter**: Pelanggan (wajib), Rentang Tanggal
 
-### Export
+### Ekspor
 
-Semua laporan bisa di-export ke **Excel (.xlsx)** dengan klik tombol Export.
+Semua laporan bisa diekspor ke **Excel (.xlsx)** dengan klik tombol Ekspor.
 
 ---
 
@@ -293,170 +293,170 @@ Semua laporan bisa di-export ke **Excel (.xlsx)** dengan klik tombol Export.
 ### Skenario: Penjualan dan Penerimaan Pembayaran
 
 ```
-1. Buat Customer Invoice (Draft)
-2. Send Invoice ke pelanggan (status → Sent)
+1. Buat Faktur Pelanggan (Draf)
+2. Kirim Faktur ke pelanggan (status → Terkirim)
 3. Pelanggan membayar sebagian
-   → Buat AR Receipt + alokasi ke invoice
-   → Invoice otomatis → Partially Paid
+   → Buat Penerimaan Piutang + alokasi ke faktur
+   → Faktur otomatis → Dibayar Sebagian
 4. Pelanggan membayar sisa
-   → Buat AR Receipt + alokasi sisa
-   → Invoice otomatis → Paid
+   → Buat Penerimaan Piutang + alokasi sisa
+   → Faktur otomatis → Dibayar
 ```
 
 ### Skenario: Retur Barang
 
 ```
-1. Invoice sudah Sent, amount_due = Rp 10.000.000
+1. Faktur sudah Terkirim, amount_due = Rp 10.000.000
 2. Pelanggan retur barang senilai Rp 2.000.000
-   → Buat Credit Note (reason: Return), grand_total = Rp 2.000.000
-   → Confirm CN
-   → Apply CN ke invoice
-   → Invoice amount_due berkurang jadi Rp 8.000.000
+   → Buat Nota Kredit (alasan: Retur), grand_total = Rp 2.000.000
+   → Konfirmasi nota kredit
+   → Terapkan nota kredit ke faktur
+   → amount_due faktur berkurang jadi Rp 8.000.000
 3. Pelanggan bayar sisa Rp 8.000.000
-   → Buat AR Receipt
-   → Invoice → Paid
+   → Buat Penerimaan Piutang
+   → Faktur → Dibayar
 ```
 
-### Skenario: Bad Debt Write-off
+### Skenario: Penghapusan Piutang Tak Tertagih
 
 ```
-1. Invoice overdue, pelanggan tidak bisa bayar
-2. Buat Credit Note (reason: Bad Debt), grand_total = sisa amount_due
-3. Confirm → Apply
-4. Invoice → Paid (piutang dihapusbukukan)
+1. Faktur jatuh tempo, pelanggan tidak bisa bayar
+2. Buat Nota Kredit (alasan: Piutang Tak Tertagih), grand_total = sisa amount_due
+3. Konfirmasi → Terapkan
+4. Faktur → Dibayar (piutang dihapusbukukan)
 ```
 
 ---
 
-## 6. Pipeline Integration
+## 6. Integrasi Pipeline
 
-Customer Invoices memiliki pipeline lifecycle:
+Faktur Pelanggan memiliki siklus pipeline:
 
-- **Customer Invoice Lifecycle**: 7 states, 10 transitions
+- **Siklus Faktur Pelanggan**: 7 status, 10 transisi
 
 Pipeline memungkinkan:
 - Pelacakan riwayat transisi status
-- Konfigurasi permission per transisi
-- Konfirmasi dan komentar wajib untuk transisi sensitif (Void)
+- Konfigurasi izin akses per transisi
+- Konfirmasi dan komentar wajib untuk transisi sensitif (Batal)
 
 ---
 
-## 7. Permissions
+## 7. Izin Akses
 
-| Permission | Akses |
+| Izin Akses | Akses |
 |-----------|-------|
-| `customer_invoice` | View & list customer invoices |
-| `customer_invoice.create` | Membuat invoice baru |
-| `customer_invoice.edit` | Mengedit invoice |
-| `customer_invoice.delete` | Menghapus invoice |
-| `ar_receipt` | View & list AR receipts |
-| `ar_receipt.create` | Membuat receipt baru |
-| `ar_receipt.edit` | Mengedit receipt |
-| `ar_receipt.delete` | Menghapus receipt |
-| `credit_note` | View & list credit notes |
-| `credit_note.create` | Membuat credit note baru |
-| `credit_note.edit` | Mengedit credit note |
-| `credit_note.delete` | Menghapus credit note |
-| `ar_aging_report` | Akses AR Aging Report |
-| `ar_outstanding_report` | Akses AR Outstanding Report |
-| `customer_statement_report` | Akses Customer Statement Report |
+| `customer_invoice` | Lihat & daftar faktur pelanggan |
+| `customer_invoice.create` | Membuat faktur baru |
+| `customer_invoice.edit` | Mengubah faktur |
+| `customer_invoice.delete` | Menghapus faktur |
+| `ar_receipt` | Lihat & daftar penerimaan piutang |
+| `ar_receipt.create` | Membuat penerimaan baru |
+| `ar_receipt.edit` | Mengubah penerimaan |
+| `ar_receipt.delete` | Menghapus penerimaan |
+| `credit_note` | Lihat & daftar nota kredit |
+| `credit_note.create` | Membuat nota kredit baru |
+| `credit_note.edit` | Mengubah nota kredit |
+| `credit_note.delete` | Menghapus nota kredit |
+| `ar_aging_report` | Akses Laporan Umur Piutang |
+| `ar_outstanding_report` | Akses Laporan Piutang Belum Lunas |
+| `customer_statement_report` | Akses Laporan Mutasi Pelanggan |
 
 ---
 
-## 8. Tips & Best Practices
+## 8. Tips & Praktik Terbaik
 
-1. **Selalu send invoice** sebelum menerima pembayaran — hanya invoice sent yang bisa dialokasi
-2. **Gunakan Credit Note** untuk retur/koreksi — jangan edit invoice yang sudah sent
-3. **Cek AR Aging Report** secara berkala untuk follow-up pelanggan yang overdue
-4. **Customer Statement** berguna untuk rekonsiliasi dengan pelanggan
-5. **Jangan hapus receipt** yang sudah confirmed — gunakan Void untuk audit trail
-6. **Apply CN segera** setelah dikonfirmasi — CN yang belum applied tidak mengurangi piutang
-7. **Satu CN per invoice** — jika perlu multiple pengurangan, buat beberapa CN
+1. **Selalu kirim faktur** sebelum menerima pembayaran — hanya faktur terkirim yang bisa dialokasikan
+2. **Gunakan Nota Kredit** untuk retur/koreksi — jangan ubah faktur yang sudah terkirim
+3. **Cek Laporan Umur Piutang** secara berkala untuk menindaklanjuti pelanggan yang jatuh tempo
+4. **Laporan Mutasi Pelanggan** berguna untuk rekonsiliasi dengan pelanggan
+5. **Jangan hapus penerimaan** yang sudah dikonfirmasi — gunakan Batal untuk jejak audit
+6. **Terapkan nota kredit segera** setelah dikonfirmasi — nota kredit yang belum diterapkan tidak mengurangi piutang
+7. **Satu nota kredit per faktur** — jika perlu beberapa pengurangan, buat beberapa nota kredit
 
 ---
 
 ## FAQ & Tips
 
-**Q:** Bagaimana cara mencatat penerimaan pembayaran dari pelanggan jika pelanggan membayar beberapa invoice sekaligus?
+**Q:** Bagaimana cara mencatat penerimaan pembayaran dari pelanggan jika pelanggan membayar beberapa faktur sekaligus?
 
-**J:** Buka menu **Penerimaan Piutang**, klik **Add New**. Isi header: pilih Customer, Branch, Fiscal Year, Receipt Date, Payment Method, Bank Account, dan Total Amount sesuai jumlah yang diterima. Kemudian klik **Add Allocation** untuk setiap invoice yang dilunasi. Pilih Customer Invoice yang sesuai, masukkan Allocated Amount (tidak boleh melebihi sisa amount_due invoice tersebut), dan klik Save. Ulangi untuk setiap invoice yang termasuk dalam pembayaran tersebut. Pastikan total seluruh alokasi tidak melebihi Total Amount di header. Setelah semua alokasi ditambahkan, klik Save pada form utama. Sistem otomatis membuat nomor receipt (format RCV-YYYY-XXXXXX) dan memperbarui status invoice terkait.
+**J:** Buka menu **Penerimaan Piutang**, klik **Tambah**. Isi bagian utama: pilih Pelanggan, Cabang, Tahun Fiskal, Tanggal Penerimaan, Metode Pembayaran, Akun Bank, dan Jumlah Total sesuai jumlah yang diterima. Kemudian klik **Tambah Alokasi** untuk setiap faktur yang dilunasi. Pilih Faktur Pelanggan yang sesuai, masukkan Nominal Alokasi (tidak boleh melebihi sisa amount_due faktur tersebut), dan klik Simpan. Ulangi untuk setiap faktur yang termasuk dalam pembayaran tersebut. Pastikan total seluruh alokasi tidak melebihi Jumlah Total di bagian utama. Setelah semua alokasi ditambahkan, klik Simpan pada formulir utama. Sistem otomatis membuat nomor penerimaan (format RCV-YYYY-XXXXXX) dan memperbarui status faktur terkait.
 
-**Q:** Apa perbedaan status Receipt "Draft", "Confirmed", dan "Cancelled"? Kapan masing-masing digunakan?
+**Q:** Apa perbedaan status Penerimaan "Draf", "Dikonfirmasi", dan "Dibatalkan"? Kapan masing-masing digunakan?
 
-**J:** Status **Draf** adalah status awal saat receipt baru dibuat dan belum diposting ke jurnal. Receipt masih bisa diedit atau dihapus. Status **Dikonfirmasi** berarti receipt sudah diposting — jurnal sudah tercatat, alokasi ke invoice sudah diterapkan, dan amount_received di invoice sudah bertambah. Receipt berstatus Dikonfirmasi tidak bisa diedit, hanya bisa di-void. Status **Dibatalkan** berarti receipt dibatalkan sebelum diposting (dari status Draf). Saat dibatalkan, alokasi dikembalikan dan invoice kembali ke status sebelumnya. Gunakan Draf untuk simulasi atau pengecekan ulang, Konfirmasi saat pembayaran sudah diterima dan siap dicatat secara akuntansi, dan Batalkan jika ada kesalahan input sebelum posting.
+**J:** Status **Draf** adalah status awal saat penerimaan baru dibuat dan belum diposting ke jurnal. Penerimaan masih bisa diubah atau dihapus. Status **Dikonfirmasi** berarti penerimaan sudah diposting — jurnal sudah tercatat, alokasi ke faktur sudah diterapkan, dan amount_received di faktur sudah bertambah. Penerimaan berstatus Dikonfirmasi tidak bisa diubah, hanya bisa dibatalkan. Status **Dibatalkan** berarti penerimaan dibatalkan sebelum diposting (dari status Draf). Saat dibatalkan, alokasi dikembalikan dan faktur kembali ke status sebelumnya. Gunakan Draf untuk simulasi atau pengecekan ulang, Konfirmasi saat pembayaran sudah diterima dan siap dicatat secara akuntansi, dan Batalkan jika ada kesalahan input sebelum posting.
 
-**Q:** Bagaimana cara mencari receipt tertentu dengan cepat?
+**Q:** Bagaimana cara mencari penerimaan tertentu dengan cepat?
 
-**J:** Gunakan fitur pencarian di halaman AR Receipts. Anda bisa mencari berdasarkan:
-- **Nomor Receipt** (mis. RCV-2026-000042) — ketik di kolom search
-- **Nama Customer** — ketik nama pelanggan
-- **Reference** — nomor referensi transfer atau dokumen eksternal
+**J:** Gunakan fitur pencarian di halaman Penerimaan Piutang. Anda bisa mencari berdasarkan:
+- **Nomor Penerimaan** (mis. RCV-2026-000042) — ketik di kolom pencarian
+- **Nama Pelanggan** — ketik nama pelanggan
+- **Referensi** — nomor referensi transfer atau dokumen eksternal
 
 Selain pencarian teks, gunakan filter untuk mempersempit hasil:
-- Filter **Status** untuk melihat receipt Draft, Confirmed, atau Cancelled
-- Filter **Customer** untuk melihat semua receipt dari pelanggan tertentu
-- Filter **Branch** untuk receipt per cabang
-- Filter **Receipt Date** untuk rentang tanggal tertentu
+- Filter **Status** untuk melihat penerimaan Draf, Dikonfirmasi, atau Dibatalkan
+- Filter **Pelanggan** untuk melihat semua penerimaan dari pelanggan tertentu
+- Filter **Cabang** untuk penerimaan per cabang
+- Filter **Tanggal Penerimaan** untuk rentang tanggal tertentu
 
-Filter dan pencarian bisa dikombinasikan — misalnya mencari semua receipt Confirmed untuk Customer "PT Maju Jaya" di bulan Juni 2026.
+Filter dan pencarian bisa dikombinasikan — misalnya mencari semua penerimaan Dikonfirmasi untuk Pelanggan "PT Maju Jaya" di bulan Juni 2026.
 
-**Q:** Apa hubungan antara AR Receipt dengan Customer Invoice? Bagaimana jika invoice sudah lunas?
+**Q:** Apa hubungan antara Penerimaan Piutang dengan Faktur Pelanggan? Bagaimana jika faktur sudah lunas?
 
-**J:** AR Receipt adalah dokumen penerimaan pembayaran yang mengalokasikan dana ke satu atau beberapa Customer Invoice. Setiap alokasi di receipt mengurangi amount_due pada invoice terkait. Sistem otomatis memperbarui status invoice:
-- Saat receipt di-Confirm, amount_received invoice bertambah, amount_due berkurang
-- Jika amount_due menjadi 0, status invoice otomatis berubah menjadi **Dibayar**
-- Jika amount_due berkurang tapi belum 0, status invoice menjadi **Dibayar Sebagian**
+**J:** Penerimaan Piutang adalah dokumen penerimaan pembayaran yang mengalokasikan dana ke satu atau beberapa Faktur Pelanggan. Setiap alokasi di penerimaan mengurangi amount_due pada faktur terkait. Sistem otomatis memperbarui status faktur:
+- Saat penerimaan dikonfirmasi, amount_received faktur bertambah, amount_due berkurang
+- Jika amount_due menjadi 0, status faktur otomatis berubah menjadi **Dibayar**
+- Jika amount_due berkurang tapi belum 0, status faktur menjadi **Dibayar Sebagian**
 
-Invoice yang sudah **Dibayar** atau **Dibatalkan** atau **Batal** tidak akan muncul lagi di daftar invoice yang bisa dialokasi saat membuat receipt baru. Hanya invoice dengan status **Terkirim**, **Dibayar Sebagian**, atau **Jatuh Tempo** yang tersedia untuk alokasi.
+Faktur yang sudah **Dibayar** atau **Dibatalkan** atau **Batal** tidak akan muncul lagi di daftar faktur yang bisa dialokasikan saat membuat penerimaan baru. Hanya faktur dengan status **Terkirim**, **Dibayar Sebagian**, atau **Jatuh Tempo** yang tersedia untuk alokasi.
 
-**Q:** Bagaimana cara mengekspor data AR Receipts ke Excel?
+**Q:** Bagaimana cara mengekspor data Penerimaan Piutang ke Excel?
 
-**J:** Buka halaman **AR Receipts**. Terapkan filter sesuai kebutuhan (Status, Customer, Branch, atau Receipt Date) untuk menentukan data yang akan diekspor. Klik tombol **Export** di toolbar bagian atas. Sistem akan mengunduh file Excel (.xlsx) yang berisi semua receipt sesuai filter aktif. Kolom yang diekspor mencakup: Receipt Number, Customer, Branch, Receipt Date, Payment Method, Status, dan Total Amount. Jika tidak ada filter aktif, seluruh data receipt akan diekspor. Proses ekspor otomatis menerapkan limit dan sorting yang sama dengan tampilan DataTable.
+**J:** Buka halaman **Penerimaan Piutang**. Terapkan filter sesuai kebutuhan (Status, Pelanggan, Cabang, atau Tanggal Penerimaan) untuk menentukan data yang akan diekspor. Klik tombol **Ekspor** di bilah alat bagian atas. Sistem akan mengunduh file Excel (.xlsx) yang berisi semua penerimaan sesuai filter aktif. Kolom yang diekspor mencakup: Receipt Number, Customer, Branch, Receipt Date, Payment Method, Status, dan Total Amount. Jika tidak ada filter aktif, seluruh data penerimaan akan diekspor. Proses ekspor otomatis menerapkan batas dan pengurutan yang sama dengan tampilan DataTable.
 
 **Q:** Metode pembayaran apa saja yang didukung? Apakah ada pengaruhnya terhadap akun yang digunakan?
 
 **J:** Sistem mendukung enam metode pembayaran:
-- **Bank Transfer** — transfer antar bank, gunakan akun bank yang sesuai
-- **Cash** — pembayaran tunai, gunakan akun kas
-- **Check** — cek dari pelanggan
+- **Transfer Bank** — transfer antar bank, gunakan akun bank yang sesuai
+- **Tunai** — pembayaran tunai, gunakan akun kas
+- **Cek** — cek dari pelanggan
 - **Giro** — bilyet giro
-- **Credit Card** — pembayaran kartu kredit
-- **Other** — metode lain (mis. payment gateway, e-wallet)
+- **Kartu Kredit** — pembayaran kartu kredit
+- **Lainnya** — metode lain (mis. gerbang pembayaran, dompet digital)
 
-Metode pembayaran menentukan akun kas/bank yang akan didebit di jurnal penerimaan. Pastikan memilih **Bank Account** yang sesuai dengan metode pembayaran. Misalnya, untuk Bank Transfer pilih akun bank penerima, untuk Cash pilih akun kas kecil/kas besar. Akun yang tersedia di dropdown adalah akun COA dengan tipe aset lancar (kas dan setara kas).
+Metode pembayaran menentukan akun kas/bank yang akan didebit di jurnal penerimaan. Pastikan memilih **Akun Bank** yang sesuai dengan metode pembayaran. Misalnya, untuk Transfer Bank pilih akun bank penerima, untuk Tunai pilih akun kas kecil/kas besar. Akun yang tersedia di daftar pilihan adalah akun COA dengan tipe aset lancar (kas dan setara kas).
 
-**Q:** Apa yang terjadi jika receipt yang sudah di-Confirm dihapus? Apakah invoice kembali ke status sebelumnya?
+**Q:** Apa yang terjadi jika penerimaan yang sudah dikonfirmasi dihapus? Apakah faktur kembali ke status sebelumnya?
 
-**J:** Receipt yang sudah berstatus **Dikonfirmasi** tidak bisa dihapus langsung — harus melalui proses **Batal**. Saat receipt di-void:
-- Jurnal penerimaan yang sudah tercatat akan direverse (jurnal reversal)
-- Semua alokasi ke invoice dikembalikan — amount_received di setiap invoice dikurangi
-- amount_due di invoice bertambah kembali sesuai jumlah yang sebelumnya dialokasi
-- Status invoice otomatis disesuaikan: jika sebelumnya Paid bisa kembali ke Sent atau Partially Paid, jika sebelumnya Partially Paid bisa kembali ke Sent
+**J:** Penerimaan yang sudah berstatus **Dikonfirmasi** tidak bisa dihapus langsung — harus melalui proses **Batal**. Saat penerimaan dibatalkan:
+- Jurnal penerimaan yang sudah tercatat akan dibalik (jurnal pembalik)
+- Semua alokasi ke faktur dikembalikan — amount_received di setiap faktur dikurangi
+- amount_due di faktur bertambah kembali sesuai jumlah yang sebelumnya dialokasikan
+- Status faktur otomatis disesuaikan: jika sebelumnya Dibayar bisa kembali ke Terkirim atau Dibayar Sebagian, jika sebelumnya Dibayar Sebagian bisa kembali ke Terkirim
 
-Proses Void memastikan audit trail tetap tercatat — receipt yang di-void tetap ada di sistem dengan status Dibatalkan/Batal, bukan hilang. Ini penting untuk kepatuhan audit dan rekonsiliasi.
+Proses Batal memastikan jejak audit tetap tercatat — penerimaan yang dibatalkan tetap ada di sistem dengan status Dibatalkan/Batal, bukan hilang. Ini penting untuk kepatuhan audit dan rekonsiliasi.
 
 **Q:** Apa tips terbaik untuk mengelola piutang pelanggan secara efektif menggunakan modul ini?
 
 **J:** Beberapa tips praktis:
-1. **Pantau AR Aging Report setiap minggu** — identifikasi pelanggan yang overdue lebih dari 30 hari dan lakukan follow-up segera. Semakin lama piutang menunggak, semakin sulit ditagih.
-2. **Gunakan Reference field** — selalu isi nomor referensi transfer atau bukti pembayaran eksternal untuk memudahkan rekonsiliasi bank.
-3. **Jangan tunda posting receipt** — receipt yang masih Draft tidak tercatat di jurnal dan tidak mengurangi piutang. Konfirmasi segera setelah pembayaran diterima.
-4. **Manfaatkan Customer Statement** — kirimkan laporan transaksi ke pelanggan secara berkala (bulanan) untuk konfirmasi saldo. Ini mencegah dispute di kemudian hari.
-5. **Gunakan Credit Note untuk koreksi, bukan menghapus receipt** — jika ada kesalahan nominal pembayaran, jangan void receipt lalu buat baru. Gunakan Credit Note untuk mencatat selisih. Ini menjaga jejak audit tetap bersih.
-6. **Periksa Due Date saat membuat invoice** — pastikan tanggal jatuh tempo realistis. Invoice yang overdue menumpuk akan menyulitkan manajemen kas.
-7. **Alokasi receipt tepat ke invoice yang benar** — jangan mengalokasikan pembayaran ke invoice yang salah. Jika terjadi kesalahan, void receipt dan buat baru dengan alokasi yang benar.
-8. **Batasi akses Void dan Delete** — pastikan hanya pengguna dengan permission `ar_receipt.delete` yang bisa menghapus/membatalkan receipt untuk mencegah penyalahgunaan.
+1. **Pantau Laporan Umur Piutang setiap minggu** — identifikasi pelanggan yang jatuh tempo lebih dari 30 hari dan lakukan tindak lanjut segera. Semakin lama piutang menunggak, semakin sulit ditagih.
+2. **Gunakan kolom Referensi** — selalu isi nomor referensi transfer atau bukti pembayaran eksternal untuk memudahkan rekonsiliasi bank.
+3. **Jangan tunda posting penerimaan** — penerimaan yang masih Draf tidak tercatat di jurnal dan tidak mengurangi piutang. Konfirmasi segera setelah pembayaran diterima.
+4. **Manfaatkan Laporan Mutasi Pelanggan** — kirimkan laporan transaksi ke pelanggan secara berkala (bulanan) untuk konfirmasi saldo. Ini mencegah sengketa di kemudian hari.
+5. **Gunakan Nota Kredit untuk koreksi, bukan menghapus penerimaan** — jika ada kesalahan nominal pembayaran, jangan batalkan penerimaan lalu buat baru. Gunakan Nota Kredit untuk mencatat selisih. Ini menjaga jejak audit tetap bersih.
+6. **Periksa Jatuh Tempo saat membuat faktur** — pastikan tanggal jatuh tempo realistis. Faktur yang jatuh tempo menumpuk akan menyulitkan manajemen kas.
+7. **Alokasikan penerimaan tepat ke faktur yang benar** — jangan mengalokasikan pembayaran ke faktur yang salah. Jika terjadi kesalahan, batalkan penerimaan dan buat baru dengan alokasi yang benar.
+8. **Batasi akses Batal dan Hapus** — pastikan hanya pengguna dengan izin akses `ar_receipt.delete` yang bisa menghapus/membatalkan penerimaan untuk mencegah penyalahgunaan.
 
-**Q:** Bagaimana jika pelanggan memberikan diskon atau potongan saat membayar? Apakah bisa dicatat di AR Receipt?
+**Q:** Bagaimana jika pelanggan memberikan diskon atau potongan saat membayar? Apakah bisa dicatat di Penerimaan Piutang?
 
-**J:** Ya, sistem mendukung pencatatan diskon pembayaran melalui field **Discount Given** di setiap alokasi. Saat menambahkan alokasi ke invoice, isi field Discount Given dengan nominal diskon yang diberikan. Sistem akan menghitung: allocated_amount + discount_given tidak boleh melebihi amount_due invoice. Diskon ini dicatat terpisah dari nilai pembayaran dan akan mempengaruhi jurnal (biasanya ke akun Diskon Penjualan). Alternatifnya, jika diskon berupa pengurangan harga setelah invoice terbit, gunakan **Credit Note** dengan reason "Discount" lalu apply ke invoice terkait.
+**J:** Ya, sistem mendukung pencatatan diskon pembayaran melalui kolom **Diskon Diberikan** di setiap alokasi. Saat menambahkan alokasi ke faktur, isi kolom Diskon Diberikan dengan nominal diskon yang diberikan. Sistem akan menghitung: allocated_amount + discount_given tidak boleh melebihi amount_due faktur. Diskon ini dicatat terpisah dari nilai pembayaran dan akan mempengaruhi jurnal (biasanya ke akun Diskon Penjualan). Alternatifnya, jika diskon berupa pengurangan harga setelah faktur terbit, gunakan **Nota Kredit** dengan alasan "Diskon" lalu terapkan ke faktur terkait.
 
-**Q:** Apa yang harus dilakukan jika terjadi selisih pembayaran — misalnya pelanggan membayar lebih atau kurang dari jumlah invoice?
+**Q:** Apa yang harus dilakukan jika terjadi selisih pembayaran — misalnya pelanggan membayar lebih atau kurang dari jumlah faktur?
 
-**J:** **Jika pelanggan membayar lebih** (overpayment): Catat receipt sebesar jumlah yang diterima. Alokasikan ke invoice sebesar amount_due invoice (sehingga invoice menjadi Paid). Sisa kelebihan akan muncul sebagai unallocated amount. Hubungi finance/admin untuk menentukan apakah kelebihan akan dikembalikan (refund) atau dicatat sebagai deposit/prepayment untuk invoice berikutnya.
+**J:** **Jika pelanggan membayar lebih** (kelebihan pembayaran): Catat penerimaan sebesar jumlah yang diterima. Alokasikan ke faktur sebesar amount_due faktur (sehingga faktur menjadi Dibayar). Sisa kelebihan akan muncul sebagai nominal belum dialokasikan. Hubungi keuangan/admin untuk menentukan apakah kelebihan akan dikembalikan (pengembalian dana) atau dicatat sebagai deposit/prabayar untuk faktur berikutnya.
 
-**Jika pelanggan membayar kurang** (underpayment): Catat receipt sebesar jumlah yang diterima. Alokasikan ke invoice sebesar jumlah yang diterima. Invoice akan berubah menjadi Partially Paid. Sisa amount_due tetap tercatat di invoice dan bisa ditagih kemudian. Jika underpayment disebabkan oleh potongan/diskon yang disepakati, gunakan Credit Note untuk menutup selisihnya.
+**Jika pelanggan membayar kurang** (kekurangan pembayaran): Catat penerimaan sebesar jumlah yang diterima. Alokasikan ke faktur sebesar jumlah yang diterima. Faktur akan berubah menjadi Dibayar Sebagian. Sisa amount_due tetap tercatat di faktur dan bisa ditagih kemudian. Jika kekurangan pembayaran disebabkan oleh potongan/diskon yang disepakati, gunakan Nota Kredit untuk menutup selisihnya.
 
-**Q:** Bisakah satu receipt digunakan untuk membayar invoice dari beberapa pelanggan berbeda?
+**Q:** Bisakah satu penerimaan digunakan untuk membayar faktur dari beberapa pelanggan berbeda?
 
-**J:** Tidak. Satu AR Receipt hanya bisa dialokasikan ke invoice dari **satu pelanggan** yang sama — customer dipilih di header receipt. Jika Anda menerima pembayaran dari beberapa pelanggan sekaligus (misalnya via batch transfer), Anda harus membuat receipt terpisah untuk masing-masing pelanggan. Ini memastikan setiap pelanggan memiliki catatan penerimaan yang jelas dan memudahkan rekonsiliasi piutang per pelanggan.
+**J:** Tidak. Satu Penerimaan Piutang hanya bisa dialokasikan ke faktur dari **satu pelanggan** yang sama — pelanggan dipilih di bagian utama penerimaan. Jika Anda menerima pembayaran dari beberapa pelanggan sekaligus (misalnya via transfer batch), Anda harus membuat penerimaan terpisah untuk masing-masing pelanggan. Ini memastikan setiap pelanggan memiliki catatan penerimaan yang jelas dan memudahkan rekonsiliasi piutang per pelanggan.

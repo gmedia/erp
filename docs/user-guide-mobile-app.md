@@ -14,7 +14,7 @@ dari server perusahaan, bukan melalui Play Store.
 4. Bila belum ada rilis aktif, halaman menampilkan keterangan bahwa administrator belum menerbitkan
    rilis. Hubungi administrator ERP perusahaan Anda.
 
-Untuk membuka halaman ini di ponsel, pindai **QR code** yang tersedia di halaman Unduh Aplikasi.
+Untuk membuka halaman ini di ponsel, pindai **kode QR** yang tersedia di halaman Unduh Aplikasi.
 
 ## 2. Memasang di Android
 
@@ -57,7 +57,7 @@ Administrator memerlukan izin `mobile_app_release` (tersedia pada peran admin). 
 
 1. Pilih **Unggah Rilis**.
 2. Pilih berkas **APK** (ekstensi `.apk`). Ukuran maksimum mengikuti pengaturan
-   `mobile_app_max_upload_mb` (default 150 MB).
+   `mobile_app_max_upload_mb` (bawaan 150 MB).
 3. Isi **Nama versi** (mis. `1.4.0`), **Kode versi** (bilangan bulat), **Kode versi minimum yang
    didukung**, dan **Catatan rilis**.
 4. Pilih **Unggah**. Server menyimpan berkas secara privat di object storage dan menghitung SHA-256
@@ -69,7 +69,7 @@ Ketentuan penting:
 - Rilis baru tersimpan sebagai **Nonaktif**. Aktifkan satu rilis agar menjadi target unduhan; hanya
   ada satu rilis aktif pada satu waktu.
 - Rilis dapat **dinonaktifkan** (ditarik) kapan saja. Bila tidak ada rilis aktif, halaman Unduh
-  Aplikasi menampilkan empty state.
+  Aplikasi menampilkan tampilan kosong.
 - Nama berkas unduhan memakai nama perusahaan dari pengaturan, tanpa merek yang di-hardcode.
 
 Riwayat rilis menampilkan versi, kode versi, kode versi minimum, ukuran, SHA-256, status, pengunggah,
