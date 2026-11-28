@@ -2,48 +2,48 @@
 
 ## Gambaran Umum
 
-Modul Stock Transfers mencatat pemindahan stok barang antar gudang. Setiap transfer mencatat gudang asal, gudang tujuan, item yang dipindahkan, dan tanggal estimasi tiba. Transfer yang sudah dikonfirmasi akan mengurangi stok di gudang asal dan menambah stok di gudang tujuan.
+Modul Transfer Stok mencatat pemindahan stok barang antar gudang. Setiap transfer mencatat gudang asal, gudang tujuan, item yang dipindahkan, dan tanggal estimasi tiba. Transfer yang sudah dikonfirmasi akan mengurangi stok di gudang asal dan menambah stok di gudang tujuan.
 
 Fitur utama:
 - Pemindahan stok antar gudang
 - Pelacakan status dari draf hingga diterima
 - Tanggal transfer dan estimasi tiba
-- Soft-cancel (status cancelled, bukan delete)
-- Export data ke Excel
+- Soft-cancel (status dibatalkan, bukan hapus)
+- Ekspor data ke Excel
 
 ## Menu & Navigasi
 
-| Menu | Route | Fungsi |
-|------|-------|--------|
-| Stock Transfers | `/stock-transfers` | Daftar transfer dengan filter, search, CRUD, export |
-| Stock Movements | `/stock-movements` | Kartu stok yang mencatat semua pergerakan |
-| Stock Monitor | `/stock-monitor` | Dashboard monitoring stok per gudang |
+| Menu | URL | Fungsi |
+|------|-----|--------|
+| Transfer Stok | `/stock-transfers` | Daftar transfer dengan filter, pencarian, CRUD, ekspor |
+| Mutasi Stok | `/stock-movements` | Kartu stok yang mencatat semua pergerakan |
+| Pemantauan Stok | `/stock-monitor` | Dasbor pemantauan stok per gudang |
 
-## 1. Daftar Stock Transfers
+## 1. Daftar Transfer Stok
 
 Halaman `/stock-transfers` menampilkan tabel transfer:
 
 **Kolom tabel:**
-- Transfer Number: Nomor transfer (auto-generated)
+- Transfer Number: Nomor transfer (dibuat otomatis)
 - From Warehouse: Gudang asal
 - To Warehouse: Gudang tujuan
 - Transfer Date: Tanggal transfer
 - Expected Arrival: Estimasi tanggal tiba
-- Status: draft, in_transit, received, cancelled
+- Status: draf, dalam perjalanan, diterima, dibatalkan
 
 **Filter tersedia:**
-- Search: berdasarkan transfer number atau notes
-- From Warehouse: dropdown async select
-- To Warehouse: dropdown async select
-- Status: dropdown status
+- Pencarian: berdasarkan nomor transfer atau catatan
+- From Warehouse: pemilih asinkron
+- To Warehouse: pemilih asinkron
+- Status: daftar pilihan status
 
-**Sorting:** Semua kolom sortable.
+**Pengurutan:** Semua kolom dapat diurutkan.
 
-## 2. Membuat Stock Transfer Baru
+## 2. Membuat Transfer Stok Baru
 
-Klik tombol **Add** untuk membuka form transfer.
+Klik tombol **Tambah** untuk membuka formulir transfer.
 
-**Field form header:**
+**Kolom formulir bagian utama:**
 - From Warehouse: pilih gudang asal (wajib)
 - To Warehouse: pilih gudang tujuan (wajib, harus berbeda)
 - Transfer Date: tanggal transfer (wajib)
@@ -52,57 +52,57 @@ Klik tombol **Add** untuk membuka form transfer.
 
 ### Menambahkan Item Transfer
 
-Klik **Add Item** untuk menambahkan produk yang dipindahkan:
+Klik **Tambah Item** untuk menambahkan produk yang dipindahkan:
 
 - Product: pilih produk (wajib, hanya produk yang ada di gudang asal)
-- Unit: satuan produk (auto-terisi)
+- Unit: satuan produk (terisi otomatis)
 - Available Qty: stok tersedia di gudang asal (hanya baca)
-- Transfer Qty: jumlah yang dipindahkan (wajib, maksimal available qty)
+- Transfer Qty: jumlah yang dipindahkan (wajib, maksimal kuantitas tersedia)
 - Notes: catatan per item (opsional)
 
-Klik **Save**. Transfer dibuat dengan status **draft**.
+Klik **Simpan**. Transfer dibuat dengan status **Draf**.
 
-## 3. Workflow Transfer
+## 3. Alur Transfer
 
 | Status | Keterangan |
 |--------|------------|
-| Draft | Transfer baru dibuat, belum diproses |
-| In Transit | Barang sedang dalam perjalanan |
-| Received | Barang sudah diterima di gudang tujuan |
-| Cancelled | Transfer dibatalkan (soft-cancel) |
+| Draf | Transfer baru dibuat, belum diproses |
+| Dalam Perjalanan | Barang sedang dalam perjalanan |
+| Diterima | Barang sudah diterima di gudang tujuan |
+| Dibatalkan | Transfer dibatalkan (soft-cancel) |
 
 ## 4. Menerima Barang di Gudang Tujuan
 
 Setelah transfer berstatus **Dalam Perjalanan**, barang dapat diterima di gudang tujuan:
-1. Buka detail transfer
-2. Klik tombol **Receive**
+1. Buka rincian transfer
+2. Klik tombol **Terima**
 3. Stok di gudang asal berkurang, stok di gudang tujuan bertambah
 
 ### Nilai Persediaan Saat Transfer
 
-- Saat transfer dikirim (In Transit), nilai barang dipindahkan dari akun **Persediaan** gudang asal ke akun **Persediaan dalam Perjalanan**. Nilainya = qty kirim x average cost gudang asal.
-- Saat transfer diterima, nilai dipindahkan dari **Persediaan dalam Perjalanan** ke **Persediaan** gudang tujuan. Nilainya = qty terima x biaya kirim.
+- Saat transfer dikirim (Dalam Perjalanan), nilai barang dipindahkan dari akun **Persediaan** gudang asal ke akun **Persediaan dalam Perjalanan**. Nilainya = kuantitas kirim x average cost gudang asal.
+- Saat transfer diterima, nilai dipindahkan dari **Persediaan dalam Perjalanan** ke **Persediaan** gudang tujuan. Nilainya = kuantitas terima x biaya kirim.
 - Gudang tujuan menghitung average cost barunya dengan biaya kirim tersebut.
-- Jika qty terima lebih kecil dari qty kirim, selisih kurang dicatat sebagai **Beban Selisih Persediaan** (qty kirim - qty terima) x biaya kirim.
+- Jika kuantitas terima lebih kecil dari kuantitas kirim, selisih kurang dicatat sebagai **Beban Selisih Persediaan** (kuantitas kirim - kuantitas terima) x biaya kirim.
 - Transfer yang dibatalkan sebelum diterima dijurnal pembalik, sehingga saldo **Persediaan dalam Perjalanan** kembali nol untuk transfer tersebut.
-- Akun Persediaan dalam Perjalanan diatur di **Admin Settings > Accounting**. Akun default tersedia di bagan akun (CoA) seed.
-- Saldo barang dalam perjalanan ditampilkan di Stock Monitor dan laporan valuasi persediaan.
+- Akun Persediaan dalam Perjalanan diatur di **Pengaturan Admin > Akuntansi**. Akun bawaan tersedia di bagan akun (CoA) seed.
+- Saldo barang dalam perjalanan ditampilkan di Pemantauan Stok dan laporan valuasi persediaan.
 
 ## 5. Membatalkan Transfer
 
-Klik ikon **Delete** pada transfer berstatus **draft**. Sistem akan mengubah status menjadi **cancelled** (soft-cancel).
+Klik ikon **Hapus** pada transfer berstatus **Draf**. Sistem akan mengubah status menjadi **Dibatalkan** (soft-cancel).
 
-## 6. Export Data
+## 6. Ekspor Data
 
-Klik tombol **Export** untuk mengunduh data transfer ke Excel.
+Klik tombol **Ekspor** untuk mengunduh data transfer ke Excel.
 
 ## FAQ
 
 **Q: Apakah transfer bisa antar gudang yang sama?**
-A: Tidak. From Warehouse dan To Warehouse harus berbeda.
+A: Tidak. Gudang Asal dan Gudang Tujuan harus berbeda.
 
 **Q: Apakah bisa transfer melebihi stok yang tersedia?**
-A: Tidak. Transfer Qty maksimal sesuai Available Qty di gudang asal.
+A: Tidak. Kuantitas Transfer maksimal sesuai Kuantitas Tersedia di gudang asal.
 
-**Q: Apakah transfer yang sudah received bisa dibatalkan?**
-A: Tidak. Transfer dengan status received tidak dapat dibatalkan. Gunakan transfer baru untuk mengembalikan stok.
+**Q: Apakah transfer yang sudah diterima bisa dibatalkan?**
+A: Tidak. Transfer dengan status diterima tidak dapat dibatalkan. Gunakan transfer baru untuk mengembalikan stok.

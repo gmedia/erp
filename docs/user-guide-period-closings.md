@@ -2,224 +2,224 @@
 
 ## Gambaran Umum
 
-Modul Period Closings (Penutupan Periode) mengelola proses penutupan akhir bulan dan akhir tahun dalam siklus akuntansi. Proses ini penting untuk memastikan akurasi laporan keuangan karena semua laporan keuangan bergantung pada periode yang ditutup dengan benar.
+Modul Penutupan Periode mengelola proses penutupan akhir bulan dan akhir tahun dalam siklus akuntansi. Proses ini penting untuk memastikan akurasi laporan keuangan karena semua laporan keuangan bergantung pada periode yang ditutup dengan benar.
 
-Setiap record penutupan periode mencatat:
-- **Fiscal Year**: Tahun buku terkait (otomatis memilih yang paling relevan)
-- **Period Month**: Bulan periode yang ditutup
-- **Period Year**: Tahun periode
-- **Closing Type**: Tipe penutupan (monthly/yearly)
-- **Status**: Status penutupan (Open, In Progress, Closed)
-- **Net Income**: Laba bersih yang dihitung otomatis
-- **Closed At**: Timestamp saat penutupan selesai
+Setiap catatan penutupan periode mencatat:
+- **Tahun Fiskal**: Tahun buku terkait (otomatis memilih yang paling relevan)
+- **Bulan Periode**: Bulan periode yang ditutup
+- **Tahun Periode**: Tahun periode
+- **Tipe Penutupan**: Tipe penutupan (bulanan/tahunan)
+- **Status**: Status penutupan (Terbuka, Sedang Berjalan, Ditutup)
+- **Laba Bersih**: Laba bersih yang dihitung otomatis
+- **Ditutup Pada**: Stempel waktu saat penutupan selesai
 
-Proses penutupan mencakup penutupan akun pendapatan dan beban ke income summary, perhitungan laba bersih, dan posting jurnal penutupan.
+Proses penutupan mencakup penutupan akun pendapatan dan beban ke ikhtisar laba rugi, perhitungan laba bersih, dan posting jurnal penutupan.
 
 **Lokasi**: `/period-closings`
 
-**Permission**: `period_closing`
+**Izin Akses**: `period_closing`
 
 ## Menu & Navigasi
 
-| Menu | Path | Deskripsi |
-|------|------|-----------|
-| Period Closings | Accounting → Period Closings | Daftar semua penutupan periode |
-| Add New | Tombol "+ Add" di toolbar | Membuat record penutupan baru |
-| View | Klik baris atau tombol View | Melihat detail penutupan |
-| Edit | Tombol Edit pada baris | Mengubah data penutupan |
-| Delete | Tombol Delete pada baris | Menghapus record penutupan |
-| Export | Tombol "Export" di toolbar | Mengunduh data ke Excel |
+| Menu | URL | Deskripsi |
+|------|-----|-----------|
+| Penutupan Periode | Akuntansi → Penutupan Periode | Daftar semua penutupan periode |
+| Tambah | Tombol "+ Tambah" di bilah alat | Membuat catatan penutupan baru |
+| Lihat | Klik baris atau tombol Lihat | Melihat rincian penutupan |
+| Ubah | Tombol Ubah pada baris | Mengubah data penutupan |
+| Hapus | Tombol Hapus pada baris | Menghapus catatan penutupan |
+| Ekspor | Tombol "Ekspor" di bilah alat | Mengunduh data ke Excel |
 
-## 1. Melihat Daftar Period Closings
+## 1. Melihat Daftar Penutupan Periode
 
-Halaman utama menampilkan tabel semua record penutupan periode dengan kolom-kolom yang dapat diurutkan:
+Halaman utama menampilkan tabel semua catatan penutupan periode dengan kolom-kolom yang dapat diurutkan:
 
-- **Fiscal Year**: Tahun buku terkait
-- **Period Month**: Bulan periode (1-12)
-- **Period Year**: Tahun periode
-- **Closing Type**: Monthly atau Yearly
-- **Status**: Open, In Progress, atau Closed
-- **Net Income**: Laba bersih periode tersebut
-- **Closed At**: Waktu penutupan selesai
+- **Tahun Fiskal**: Tahun buku terkait
+- **Bulan Periode**: Bulan periode (1-12)
+- **Tahun Periode**: Tahun periode
+- **Tipe Penutupan**: Bulanan atau Tahunan
+- **Status**: Terbuka, Sedang Berjalan, atau Ditutup
+- **Laba Bersih**: Laba bersih periode tersebut
+- **Ditutup Pada**: Waktu penutupan selesai
 
 ### Mengurutkan Data
 
-Klik header kolom untuk mengurutkan data ascending/descending. Kolom yang dapat diurutkan: Fiscal Year, Period Month, Period Year, Closing Type, Status, Net Income, Closed At.
+Klik judul kolom untuk mengurutkan data menaik/menurun. Kolom yang dapat diurutkan: Tahun Fiskal, Bulan Periode, Tahun Periode, Tipe Penutupan, Status, Laba Bersih, Ditutup Pada.
 
 ### Mencari dan Memfilter
 
-Gunakan field pencarian dan filter untuk mempersempit data yang ditampilkan.
+Gunakan kolom pencarian dan filter untuk mempersempit data yang ditampilkan.
 
-## 2. Membuat Period Closing Baru
+## 2. Membuat Penutupan Periode Baru
 
-Klik tombol "+ Add" untuk membuat record penutupan periode baru.
+Klik tombol "+ Tambah" untuk membuat catatan penutupan periode baru.
 
-### Field pada Form
+### Kolom pada Formulir
 
-| Field | Tipe | Wajib | Deskripsi |
+| Kolom | Tipe | Wajib | Deskripsi |
 |-------|------|-------|-----------|
-| Fiscal Year | Dropdown | Ya | Pilih tahun buku. Sistem otomatis menampilkan tahun buku yang paling relevan berdasarkan aktivitas jurnal |
-| Period Month | Dropdown | Ya | Pilih bulan (1-12) |
-| Period Year | Number | Ya | Tahun periode |
-| Closing Type | Dropdown | Ya | Monthly untuk penutupan bulanan, Yearly untuk penutupan tahunan |
-| Status | Dropdown | Ya | Status penutupan: Open, In Progress, Closed |
+| Tahun Fiskal | Daftar Pilihan | Ya | Pilih tahun buku. Sistem otomatis menampilkan tahun buku yang paling relevan berdasarkan aktivitas jurnal |
+| Bulan Periode | Daftar Pilihan | Ya | Pilih bulan (1-12) |
+| Tahun Periode | Angka | Ya | Tahun periode |
+| Tipe Penutupan | Daftar Pilihan | Ya | Bulanan untuk penutupan bulanan, Tahunan untuk penutupan tahunan |
+| Status | Daftar Pilihan | Ya | Status penutupan: Terbuka, Sedang Berjalan, Ditutup |
 
-### Auto-Select Fiscal Year
+### Pilih Otomatis Tahun Fiskal
 
-Field Fiscal Year menggunakan fitur auto-select. Saat membuka form, sistem otomatis memilih tahun buku yang paling relevan:
-1. Tahun buku terbaru yang memiliki jurnal posted
-2. Jika tidak ada, tahun buku pertama dengan status open
+Kolom Tahun Fiskal menggunakan fitur pilih otomatis. Saat membuka formulir, sistem otomatis memilih tahun buku yang paling relevan:
+1. Tahun buku terbaru yang memiliki jurnal diposting
+2. Jika tidak ada, tahun buku pertama dengan status terbuka
 3. Jika tidak ada, tahun buku pertama dalam daftar
 
-Fitur ini mempercepat input dan mengurangi kesalahan pemilihan tahun buku.
+Fitur ini mempercepat masukan dan mengurangi kesalahan pemilihan tahun buku.
 
 ### Langkah Pembuatan
 
-1. Klik tombol "+ Add" di toolbar
-2. Sistem otomatis mengisi Fiscal Year yang direkomendasikan
-3. Pilih Period Month dan isi Period Year
-4. Pilih Closing Type (Monthly/Yearly)
-5. Pilih Status awal (biasanya Open)
-6. Klik "Save" untuk menyimpan
+1. Klik tombol "+ Tambah" di bilah alat
+2. Sistem otomatis mengisi Tahun Fiskal yang direkomendasikan
+3. Pilih Bulan Periode dan isi Tahun Periode
+4. Pilih Tipe Penutupan (Bulanan/Tahunan)
+5. Pilih Status awal (biasanya Terbuka)
+6. Klik "Simpan" untuk menyimpan
 
-## 3. Melihat Detail Period Closing
+## 3. Melihat Rincian Penutupan Periode
 
-Klik baris pada tabel atau tombol View untuk melihat detail penutupan periode.
+Klik baris pada tabel atau tombol Lihat untuk melihat rincian penutupan periode.
 
-Modal detail menampilkan informasi lengkap:
+Dialog rincian menampilkan informasi lengkap:
 - Data dasar penutupan
-- Net Income yang dihitung sistem
-- Timestamp penutupan (Closed At)
+- Laba Bersih yang dihitung sistem
+- Stempel waktu penutupan (Ditutup Pada)
 - Informasi audit (Created At, Updated At)
 
-## 4. Mengubah Period Closing
+## 4. Mengubah Penutupan Periode
 
-Klik tombol Edit pada baris untuk mengubah data penutupan.
+Klik tombol Ubah pada baris untuk mengubah data penutupan.
 
-### Field yang Dapat Diubah
+### Kolom yang Dapat Diubah
 
-Semua field dapat diubah selama status masih Open. Untuk status In Progress atau Closed, perubahan mungkin dibatasi sesuai aturan bisnis.
+Semua kolom dapat diubah selama status masih Terbuka. Untuk status Sedang Berjalan atau Ditutup, perubahan mungkin dibatasi sesuai aturan bisnis.
 
 ### Alur Perubahan Status
 
-Status penutupan mengikuti lifecycle:
+Status penutupan mengikuti siklus:
 1. **Terbuka**: Penutupan baru dibuat, belum diproses
 2. **Sedang Berjalan**: Proses penutupan sedang berjalan
 3. **Ditutup**: Penutupan selesai, jurnal penutupan sudah diposting
 
-## 5. Menghapus Period Closing
+## 5. Menghapus Penutupan Periode
 
-Klik tombol Delete pada baris untuk menghapus record penutupan.
+Klik tombol Hapus pada baris untuk menghapus catatan penutupan.
 
-Peringatan akan muncul untuk konfirmasi penghapusan. Data yang sudah Closed biasanya tidak dapat dihapus untuk menjaga integritas laporan keuangan.
+Peringatan akan muncul untuk konfirmasi penghapusan. Data yang sudah Ditutup biasanya tidak dapat dihapus untuk menjaga integritas laporan keuangan.
 
-## 6. Export Data Period Closings
+## 6. Ekspor Data Penutupan Periode
 
-Klik tombol "Export" di toolbar untuk mengunduh data ke file Excel.
+Klik tombol "Ekspor" di bilah alat untuk mengunduh data ke file Excel.
 
-### Kolom dalam Export
+### Kolom dalam Ekspor
 
 File Excel berisi semua kolom yang ditampilkan di tabel ditambah kolom tambahan jika ada. Format file disesuaikan untuk kemudahan analisis.
 
-### Langkah Export
+### Langkah Ekspor
 
 1. Terapkan filter jika diperlukan
-2. Klik tombol "Export"
+2. Klik tombol "Ekspor"
 3. File Excel akan diunduh otomatis
 
 ## 7. Proses Penutupan Periode
 
-### Penutupan Bulanan (Monthly Closing)
+### Penutupan Bulanan
 
 Penutupan bulanan dilakukan di akhir setiap bulan untuk:
 - Memastikan semua transaksi bulan tersebut sudah tercatat
 - Memvalidasi saldo akun sebelum lanjut ke bulan berikutnya
 - Menyiapkan data untuk laporan keuangan bulanan
 
-### Penutupan Tahunan (Yearly Closing)
+### Penutupan Tahunan
 
 Penutupan tahunan dilakukan di akhir tahun buku untuk:
-- Menutup semua akun pendapatan dan beban ke retained earnings
+- Menutup semua akun pendapatan dan beban ke laba ditahan
 - Menghitung laba rugi tahun berjalan
 - Memfinalisasi neraca akhir tahun
 
 ### Urutan Proses
 
-1. Pastikan semua jurnal periode tersebut sudah posted
-2. Buat atau buka record Period Closing
-3. Ubah status ke In Progress
-4. Sistem menghitung Net Income
+1. Pastikan semua jurnal periode tersebut sudah diposting
+2. Buat atau buka catatan Penutupan Periode
+3. Ubah status ke Sedang Berjalan
+4. Sistem menghitung Laba Bersih
 5. Posting jurnal penutupan
-6. Ubah status ke Closed
-7. Catat timestamp Closed At
+6. Ubah status ke Ditutup
+7. Catat stempel waktu Ditutup Pada
 
 ## 8. Dampak pada Laporan Keuangan
 
 Penutupan periode yang benar sangat penting untuk:
 
-### Trial Balance
+### Neraca Saldo
 
-Trial balance membutuhkan periode yang ditutup untuk menampilkan saldo akurat.
+Neraca saldo membutuhkan periode yang ditutup untuk menampilkan saldo akurat.
 
-### Income Statement
+### Laba Rugi
 
 Laporan laba rugi bergantung pada penutupan pendapatan dan beban yang benar.
 
-### Balance Sheet
+### Neraca
 
-Neraca memerlukan penutupan tahunan untuk memindahkan laba rugi ke retained earnings.
+Neraca memerlukan penutupan tahunan untuk memindahkan laba rugi ke laba ditahan.
 
-### Comparative Reports
+### Laporan Perbandingan
 
 Laporan komparatif antar periode membutuhkan penutupan yang konsisten.
 
 ## FAQ
 
-**Q: Apakah periode yang sudah Closed bisa dibuka kembali?**
+**Q: Apakah periode yang sudah Ditutup bisa dibuka kembali?**
 
-Pembukaan kembali periode Closed memerlukan proses reversal yang dapat mempengaruhi laporan keuangan. Koordinasikan dengan tim finance atau administrator sistem sebelum melakukan reversal.
+Pembukaan kembali periode Ditutup memerlukan proses pembalik yang dapat mempengaruhi laporan keuangan. Koordinasikan dengan tim keuangan atau administrator sistem sebelum melakukan pembalik.
 
 **Q: Bagaimana jika ada transaksi yang terlewat setelah periode ditutup?**
 
-Transaksi yang terlewat harus diproses di periode berikutnya. Koordinasikan dengan tim accounting untuk treatment yang tepat.
+Transaksi yang terlewat harus diproses di periode berikutnya. Koordinasikan dengan tim akuntansi untuk perlakuan yang tepat.
 
-**Q: Fiscal Year yang muncul di dropdown tidak sesuai harapan. Mengapa?**
+**Q: Tahun Fiskal yang muncul di daftar pilihan tidak sesuai harapan. Mengapa?**
 
-Dropdown Fiscal Year menampilkan tahun buku dengan status open. Jika tahun buku yang dicari tidak muncul, periksa status tahun buku tersebut di modul Fiscal Years.
+Daftar pilihan Tahun Fiskal menampilkan tahun buku dengan status terbuka. Jika tahun buku yang dicari tidak muncul, periksa status tahun buku tersebut di modul Tahun Fiskal.
 
 **Q: Bisakah membuat penutupan periode untuk bulan yang sama berkali-kali?**
 
-Tidak. Setiap kombinasi Fiscal Year, Period Month, dan Period Year hanya boleh memiliki satu record Period Closing.
+Tidak. Setiap kombinasi Tahun Fiskal, Bulan Periode, dan Tahun Periode hanya boleh memiliki satu catatan Penutupan Periode.
 
 **Q: Kapan sebaiknya melakukan penutupan bulanan?**
 
-Lakukan penutupan bulanan setelah semua invoice, bill, dan transaksi bulan tersebut sudah diinput, rekonsiliasi bank sudah selesai, adjustment entries sudah diposting, dan review dengan supervisor sudah dilakukan.
+Lakukan penutupan bulanan setelah semua faktur, tagihan, dan transaksi bulan tersebut sudah dimasukkan, rekonsiliasi bank sudah selesai, entri penyesuaian sudah diposting, dan tinjauan dengan penyelia sudah dilakukan.
 
-**Q: Apa yang terjadi pada Net Income setelah penutupan?**
+**Q: Apa yang terjadi pada Laba Bersih setelah penutupan?**
 
-Net Income dihitung otomatis dari selisih total pendapatan dan total beban periode tersebut. Untuk penutupan tahunan, net income dipindahkan ke retained earnings.
+Laba Bersih dihitung otomatis dari selisih total pendapatan dan total beban periode tersebut. Untuk penutupan tahunan, laba bersih dipindahkan ke laba ditahan.
 
-**Q: Bagaimana cara memastikan semua jurnal sudah posted sebelum penutupan?**
+**Q: Bagaimana cara memastikan semua jurnal sudah diposting sebelum penutupan?**
 
-Jalankan laporan Journal Entries dengan filter status dan periode untuk memverifikasi tidak ada jurnal draft atau pending.
+Jalankan laporan Entri Jurnal dengan filter status dan periode untuk memverifikasi tidak ada jurnal draf atau menunggu.
 
-**Q: Apakah export Period Closings bisa difilter?**
+**Q: Apakah ekspor Penutupan Periode bisa difilter?**
 
-Ya. Terapkan filter pada tabel sebelum klik Export. Hanya data yang tampil di tabel yang akan di-export.
+Ya. Terapkan filter pada tabel sebelum klik Ekspor. Hanya data yang tampil di tabel yang akan diekspor.
 
-**Q: Apa perbedaan Closing Type Monthly dan Yearly?**
+**Q: Apa perbedaan Tipe Penutupan Bulanan dan Tahunan?**
 
-Monthly closing menutup satu bulan dalam fiscal year — pendapatan dan beban dihitung untuk bulan tersebut. Yearly closing menutup seluruh fiscal year — semua pendapatan dan beban ditutup, dan net income dipindahkan ke retained earnings (ekuitas).
+Penutupan bulanan menutup satu bulan dalam tahun fiskal — pendapatan dan beban dihitung untuk bulan tersebut. Penutupan tahunan menutup seluruh tahun fiskal — semua pendapatan dan beban ditutup, dan laba bersih dipindahkan ke laba ditahan (ekuitas).
 
 **Q: Apakah penutupan periode mempengaruhi modul lain?**
 
-Ya. Setelah periode ditutup, tidak bisa membuat transaksi baru (journal entry, invoice, bill, payment, receipt) dengan tanggal dalam periode tersebut. Ini memastikan integritas data laporan keuangan.
+Ya. Setelah periode ditutup, tidak bisa membuat transaksi baru (entri jurnal, faktur, tagihan, pembayaran, penerimaan) dengan tanggal dalam periode tersebut. Ini memastikan integritas data laporan keuangan.
 
 **Q: Bagaimana urutan penutupan periode yang benar?**
 
 1. Selesaikan semua transaksi bulan berjalan
 2. Lakukan rekonsiliasi bank
-3. Posting semua adjusting entries
-4. Review trial balance
-5. Lakukan monthly closing
-6. Setelah semua bulan ditutup, lakukan yearly closing
+3. Posting semua entri penyesuaian
+4. Tinjau neraca saldo
+5. Lakukan penutupan bulanan
+6. Setelah semua bulan ditutup, lakukan penutupan tahunan

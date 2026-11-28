@@ -2,103 +2,103 @@
 
 ## Gambaran Umum
 
-Modul Purchase Requests (PR) digunakan untuk mengajukan permintaan pembelian barang atau jasa dari departemen internal. Setiap PR dapat berisi beberapa item dengan spesifikasi kuantitas, estimasi harga, dan prioritas. PR yang disetujui dapat dikonversi menjadi Purchase Order (PO).
+Modul Permintaan Pembelian (PR) digunakan untuk mengajukan permintaan pembelian barang atau jasa dari departemen internal. Setiap PR dapat berisi beberapa item dengan spesifikasi kuantitas, estimasi harga, dan prioritas. PR yang disetujui dapat dikonversi menjadi Pesanan Pembelian (PO).
 
 Fitur utama:
-- Pengajuan permintaan pembelian dengan detail item
-- Prioritas permintaan (low, medium, high, urgent)
-- Workflow approval sebelum konversi ke PO
+- Pengajuan permintaan pembelian dengan rincian item
+- Prioritas permintaan (rendah, sedang, tinggi, mendesak)
+- Alur persetujuan sebelum konversi ke PO
 - Pelacakan status dari draf hingga disetujui/ditolak/dikonversi
-- Export data ke Excel
+- Ekspor data ke Excel
 
 ## Menu & Navigasi
 
-| Menu | Route | Fungsi |
-|------|-------|--------|
-| Purchase Requests | `/purchase-requests` | Daftar PR dengan filter, search, CRUD, export |
-| Purchase Orders | `/purchase-orders` | Daftar PO yang dapat dibuat dari PR yang disetujui |
+| Menu | URL | Fungsi |
+|------|-----|--------|
+| Permintaan Pembelian | `/purchase-requests` | Daftar PR dengan filter, pencarian, CRUD, ekspor |
+| Pesanan Pembelian | `/purchase-orders` | Daftar PO yang dapat dibuat dari PR yang disetujui |
 
-## 1. Daftar Purchase Requests
+## 1. Daftar Permintaan Pembelian
 
 Halaman `/purchase-requests` menampilkan tabel PR dengan fitur:
 
 **Kolom tabel:**
-- PR Number: Nomor PR (auto-generated)
+- PR Number: Nomor PR (dibuat otomatis)
 - Branch: Cabang pemohon
 - Department: Departemen pemohon
 - Requester: Nama pemohon
 - Request Date: Tanggal pengajuan
 - Required Date: Tanggal dibutuhkan
-- Priority: low, medium, high, urgent
-- Status: draft, submitted, approved, rejected, converted
+- Priority: rendah, sedang, tinggi, mendesak
+- Status: draf, diajukan, disetujui, ditolak, dikonversi
 - Estimated Amount: Estimasi total nilai
 
 **Filter tersedia:**
-- Search: berdasarkan PR number, notes, atau rejection reason
-- Branch: dropdown async select
-- Department: dropdown async select
-- Status: dropdown (draft/submitted/approved/rejected/converted)
-- Priority: dropdown (low/medium/high/urgent)
+- Pencarian: berdasarkan nomor PR, catatan, atau alasan penolakan
+- Branch: pemilih asinkron
+- Department: pemilih asinkron
+- Status: daftar pilihan (draf/diajukan/disetujui/ditolak/dikonversi)
+- Priority: daftar pilihan (rendah/sedang/tinggi/mendesak)
 
-**Sorting:** Semua kolom sortable. Klik header kolom untuk sort ascending/descending.
+**Pengurutan:** Semua kolom dapat diurutkan. Klik judul kolom untuk mengurutkan menaik/menurun.
 
-## 2. Membuat Purchase Request Baru
+## 2. Membuat Permintaan Pembelian Baru
 
-Klik tombol **Add** di toolbar untuk membuka form PR baru.
+Klik tombol **Tambah** di bilah alat untuk membuka formulir PR baru.
 
-**Field form header:**
+**Kolom formulir bagian utama:**
 - Branch: pilih cabang (wajib)
 - Department: pilih departemen (wajib)
 - Requester: pilih karyawan pemohon (wajib)
-- Request Date: tanggal pengajuan (default hari ini)
+- Request Date: tanggal pengajuan (bawaan hari ini)
 - Required Date: tanggal dibutuhkan (wajib)
-- Priority: pilih prioritas (wajib, default: medium)
+- Priority: pilih prioritas (wajib, bawaan: sedang)
 - Notes: catatan tambahan (opsional)
 
 ### Menambahkan Item PR
 
-Klik **Add Item** untuk menambahkan barang/jasa yang diminta:
+Klik **Tambah Item** untuk menambahkan barang/jasa yang diminta:
 
 - Product: pilih produk (wajib)
-- Unit: satuan produk (auto-terisi)
+- Unit: satuan produk (terisi otomatis)
 - Quantity: jumlah yang diminta (wajib)
 - Estimated Unit Price: estimasi harga satuan (opsional)
 - Notes: catatan per item (opsional)
 
 Estimated Amount total dihitung dari jumlah item.
 
-Klik **Save** untuk menyimpan. PR dibuat dengan status **draft**.
+Klik **Simpan** untuk menyimpan. PR dibuat dengan status **Draf**.
 
-## 3. Melihat dan Mengedit PR
+## 3. Melihat dan Mengubah PR
 
-Klik ikon **View** (mata) pada kolom Actions untuk melihat detail PR.
-Klik ikon **Edit** (pensil) untuk mengubah PR yang masih berstatus draft.
+Klik ikon **Lihat** (mata) pada kolom Aksi untuk melihat rincian PR.
+Klik ikon **Ubah** (pensil) untuk mengubah PR yang masih berstatus draf.
 
-## 4. Workflow Status PR
+## 4. Alur Status PR
 
-| Status | Keterangan | Action Berikutnya |
-|--------|------------|-------------------|
-| Draft | PR baru dibuat, belum diajukan | Edit, Submit, Delete |
-| Submitted | PR diajukan untuk approval | Approve, Reject |
-| Approved | PR disetujui, siap konversi ke PO | Konversi ke PO |
-| Rejected | PR ditolak | Lihat alasan penolakan |
-| Converted | PR sudah dikonversi menjadi PO | Lihat PO terkait |
+| Status | Keterangan | Aksi Berikutnya |
+|--------|------------|-----------------|
+| Draf | PR baru dibuat, belum diajukan | Ubah, Kirim, Hapus |
+| Diajukan | PR diajukan untuk persetujuan | Setujui, Tolak |
+| Disetujui | PR disetujui, siap konversi ke PO | Konversi ke PO |
+| Ditolak | PR ditolak | Lihat alasan penolakan |
+| Dikonversi | PR sudah dikonversi menjadi PO | Lihat PO terkait |
 
 ## 5. Menghapus PR
 
-Klik ikon **Delete** (trash) pada PR berstatus **draft**. PR dengan status selain draft tidak dapat dihapus.
+Klik ikon **Hapus** (tempat sampah) pada PR berstatus **Draf**. PR dengan status selain draf tidak dapat dihapus.
 
-## 6. Export Data
+## 6. Ekspor Data
 
-Klik tombol **Export** untuk mengunduh data PR ke Excel. Filter yang aktif akan diterapkan ke hasil export.
+Klik tombol **Ekspor** untuk mengunduh data PR ke Excel. Filter yang aktif akan diterapkan ke hasil ekspor.
 
 ## FAQ
 
-**Q: Bagaimana cara mengkonversi PR ke PO?**
-A: Setelah PR berstatus Approved, buka detail PR dan klik tombol "Convert to PO". Sistem akan membuka form PO baru dengan data dari PR.
+**Q: Bagaimana cara mengonversi PR ke PO?**
+A: Setelah PR berstatus Disetujui, buka rincian PR dan klik tombol "Konversi ke PO". Sistem akan membuka formulir PO baru dengan data dari PR.
 
-**Q: Apakah PR yang sudah dikonversi masih bisa diedit?**
-A: Tidak. PR yang sudah dikonversi (status: converted) bersifat hanya baca.
+**Q: Apakah PR yang sudah dikonversi masih bisa diubah?**
+A: Tidak. PR yang sudah dikonversi (status: dikonversi) bersifat hanya baca.
 
 **Q: Siapa yang bisa menyetujui PR?**
-A: Approval mengikuti workflow approval yang dikonfigurasi di modul Approval Flows untuk tipe PurchaseRequest.
+A: Persetujuan mengikuti alur persetujuan yang dikonfigurasi di modul Alur Persetujuan untuk tipe PurchaseRequest.

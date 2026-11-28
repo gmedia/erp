@@ -6,8 +6,8 @@ admin untuk menelusuri koreksi tanpa harus membuka setiap dokumen satu per satu.
 
 ## Siapa yang bisa membuka halaman ini
 
-Halaman hanya bisa diakses pengguna yang memiliki permission **`audit_log`**. Tombol **Ekspor**
-membutuhkan permission **`audit_log.export`**. Pengguna lain akan melihat pesan akses ditolak.
+Halaman hanya bisa diakses pengguna yang memiliki izin akses **`audit_log`**. Tombol **Ekspor**
+membutuhkan izin akses **`audit_log.export`**. Pengguna lain akan melihat pesan akses ditolak.
 Menu ada di grup **Admin > Audit Log**.
 
 ## Data yang dicatat
@@ -45,10 +45,10 @@ Setiap baris berisi:
 
 ## Melihat nilai lama dan baru
 
-Klik teks **Ringkasan** pada baris yang diinginkan. Modal rincian menampilkan tabel
-**Field / Old / New** berisi setiap kolom yang berubah beserta nilai sebelum dan sesudahnya.
+Klik teks **Ringkasan** pada baris yang diinginkan. Dialog rincian menampilkan tabel
+**Kolom / Lama / Baru** berisi setiap kolom yang berubah beserta nilai sebelum dan sesudahnya.
 
-Untuk jurnal, riwayat juga tampil langsung di modal detail jurnal pada bagian
+Untuk jurnal, riwayat juga tampil langsung di dialog rincian jurnal pada bagian
 **Riwayat perubahan**. Bagian ini memuat perubahan terbaru untuk jurnal tersebut, sehingga auditor
 tidak perlu berpindah halaman.
 
@@ -61,7 +61,7 @@ Gunakan panel filter untuk mempersempit data:
 - **Pengguna**: akun pelaku perubahan.
 - **Tanggal mulai / Tanggal selesai**: rentang waktu perubahan.
 
-Filter dapat dikombinasikan. Tekan **Terapkan filter** untuk menjalankan filter dan **Reset** untuk
+Filter dapat dikombinasikan. Tekan **Terapkan filter** untuk menjalankan filter dan **Atur ulang** untuk
 mengembalikan ke semua data.
 
 ## Ekspor
@@ -87,9 +87,9 @@ ketentuan berikut:
 
 - **Tujuan terbatas**: data hanya dipakai untuk audit perubahan dan pertanggungjawaban keuangan,
   bukan untuk memantau kinerja karyawan.
-- **Akses terbatas**: hanya pemegang permission `audit_log` yang dapat melihat data, dan hanya
-  pemegang `audit_log.export` yang dapat mengekspornya. Berikan permission ini seperlunya.
-- **Field sensitif disaring**: kata sandi, token, secret, API key, dan kredensial tidak pernah
+- **Akses terbatas**: hanya pemegang izin akses `audit_log` yang dapat melihat data, dan hanya
+  pemegang `audit_log.export` yang dapat mengekspornya. Berikan izin akses ini seperlunya.
+- **Kolom sensitif disaring**: kata sandi, token, secret, API key, dan kredensial tidak pernah
   disimpan dalam nilai lama maupun baru. Pengaturan yang namanya mengandung kata sandi, secret,
   token, API key, atau kredensial juga tidak menyimpan nilainya.
 - **Retensi jelas**: data dihapus setelah masa retensi berakhir sesuai nilai yang berlaku di

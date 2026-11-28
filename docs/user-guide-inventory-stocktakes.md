@@ -2,130 +2,130 @@
 
 ## Gambaran Umum
 
-Modul Inventory Stocktakes mengelola **siklus stock opname persediaan** — dari perencanaan penghitungan fisik hingga rekonsiliasi dan penyesuaian stok. Modul ini memungkinkan tim gudang melakukan penghitungan stok secara terstruktur, mencatat selisih antara stok sistem dan stok fisik, serta memposting penyesuaian persediaan secara otomatis. Terintegrasi dengan modul Products, Warehouses, dan Stock Adjustments.
+Modul Stock Opname Persediaan mengelola **siklus stock opname persediaan** — dari perencanaan penghitungan fisik hingga rekonsiliasi dan penyesuaian stok. Modul ini memungkinkan tim gudang melakukan penghitungan stok secara terstruktur, mencatat selisih antara stok sistem dan stok fisik, serta memposting penyesuaian persediaan secara otomatis. Terintegrasi dengan modul Produk, Gudang, dan Penyesuaian Stok.
 
 ---
 
 ## Menu & Navigasi
 
-| Menu | URL | Permission |
+| Menu | URL | Izin Akses |
 |------|-----|------------|
-| Inventory Stocktakes | `/inventory-stocktakes` | `inventory_stocktake` |
-| Inventory Stocktake Variance Report | `/reports/inventory-stocktake-variance` | `inventory_stocktake_variance_report` |
+| Stock Opname Persediaan | `/inventory-stocktakes` | `inventory_stocktake` |
+| Laporan Selisih Stock Opname Persediaan | `/reports/inventory-stocktake-variance` | `inventory_stocktake_variance_report` |
 
 ---
 
-## 1. Membuat Stock Opname Baru (Planning)
+## 1. Membuat Stock Opname Baru (Perencanaan)
 
 Stock opname dimulai dengan membuat dokumen perencanaan yang mendefinisikan ruang lingkup penghitungan.
 
 ### Langkah-langkah
 
-1. Buka menu **Stock Opname Persediaan** → klik **Add New**
-2. Isi form header:
+1. Buka menu **Stock Opname Persediaan** → klik **Tambah**
+2. Isi formulir bagian utama:
 
-   | Field | Keterangan | Contoh |
+   | Kolom | Keterangan | Contoh |
    |-------|------------|--------|
-   | **Stocktake Number** | Nomor otomatis (format: ST-YYYY-NNNNNN) | ST-2026-000001 |
-   | **Warehouse** | Pilih gudang yang akan di-opname | Gudang Pusat |
-   | **Product Category** | Filter kategori produk (opsional, kosongkan untuk semua kategori) | Electronics |
-   | **Stocktake Date** | Tanggal pelaksanaan stock opname | 2026-01-15 |
-   | **Notes** | Catatan atau instruksi (opsional) | Opname akhir tahun |
+   | **Nomor Stock Opname** | Nomor otomatis (format: ST-YYYY-NNNNNN) | ST-2026-000001 |
+   | **Gudang** | Pilih gudang yang akan di-stock opname | Gudang Pusat |
+   | **Kategori Produk** | Filter kategori produk (opsional, kosongkan untuk semua kategori) | Elektronik |
+   | **Tanggal Stock Opname** | Tanggal pelaksanaan stock opname | 2026-01-15 |
+   | **Catatan** | Catatan atau instruksi (opsional) | Opname akhir tahun |
 
-3. Klik **Save**
+3. Klik **Simpan**
 
-Stocktake dibuat dengan status **Draf**. Pada tahap ini, item belum di-populate ke dalam dokumen.
+Stock opname dibuat dengan status **Draf**. Pada tahap ini, item belum diisi ke dalam dokumen.
 
 ---
 
-## 2. Memulai Penghitungan (Start Opname)
+## 2. Memulai Penghitungan
 
 Setelah dokumen stock opname dibuat, langkah selanjutnya adalah memulai proses penghitungan fisik.
 
 ### Langkah-langkah
 
-1. Buka **Inventory Stocktakes** dan cari stocktake yang ingin dimulai
-2. Klik **View** untuk membuka detail stocktake
-3. Klik tombol **Start Opname**
+1. Buka **Stock Opname Persediaan** dan cari stock opname yang ingin dimulai
+2. Klik **Lihat** untuk membuka rincian stock opname
+3. Klik tombol **Mulai Stock Opname**
 
 Saat tombol diklik:
 - Status berubah dari **Draf** menjadi **Sedang Berjalan**
-- Sistem otomatis mengambil snapshot stok sistem dari `product_stocks` berdasarkan warehouse dan product category yang dipilih
-- Setiap item memiliki: Product, System Quantity (stok di sistem), dan Counted Quantity (kosong, menunggu input)
+- Sistem otomatis mengambil cuplikan stok sistem dari `product_stocks` berdasarkan gudang dan kategori produk yang dipilih
+- Setiap item memiliki: Produk, Jumlah Sistem (stok di sistem), dan Jumlah Dihitung (kosong, menunggu masukan)
 
 ### Validasi
 
-- Hanya stocktake dengan status **Draf** yang bisa di-start
-- User memerlukan permission `inventory-stocktakes.manage`
+- Hanya stock opname dengan status **Draf** yang bisa dimulai
+- Pengguna memerlukan izin akses `inventory-stocktakes.manage`
 
 ---
 
-## 3. Melakukan Penghitungan Fisik (Counting)
+## 3. Melakukan Penghitungan Fisik
 
 Setelah status **Sedang Berjalan**, tim gudang dapat mulai menghitung stok fisik dan memasukkan hasilnya ke sistem.
 
 ### Langkah-langkah
 
-1. Buka stocktake yang sudah di-start (status: In Progress)
+1. Buka stock opname yang sudah dimulai (status: Sedang Berjalan)
 2. Tabel menampilkan daftar item dengan kolom:
-   - **Product** — Nama produk dan kode
-   - **Category** — Kategori produk
-   - **Unit** — Satuan produk
-   - **System Qty** — Jumlah stok di sistem (snapshot saat start)
-   - **Counted Qty** — Jumlah stok hasil hitung fisik (input manual)
-   - **Variance** — Selisih (Counted Qty - System Qty)
-   - **Notes** — Catatan per item (opsional)
+   - **Produk** — Nama produk dan kode
+   - **Kategori** — Kategori produk
+   - **Satuan** — Satuan produk
+   - **Jumlah Sistem** — Jumlah stok di sistem (cuplikan saat mulai)
+   - **Jumlah Dihitung** — Jumlah stok hasil hitung fisik (masukan manual)
+   - **Selisih** — Selisih (Jumlah Dihitung - Jumlah Sistem)
+   - **Catatan** — Catatan per item (opsional)
 
-3. Untuk setiap item, isi **Counted Qty** sesuai hasil penghitungan fisik
-4. Jika ada ketidaksesuaian atau catatan khusus, isi kolom **Notes**
-5. Klik **Save** untuk menyimpan progress (penghitungan bisa dilakukan bertahap)
+3. Untuk setiap item, isi **Jumlah Dihitung** sesuai hasil penghitungan fisik
+4. Jika ada ketidaksesuaian atau catatan khusus, isi kolom **Catatan**
+5. Klik **Simpan** untuk menyimpan kemajuan (penghitungan bisa dilakukan bertahap)
 
 ### Tips Penghitungan
 
 - Gunakan filter untuk fokus pada kategori produk tertentu
-- Variance akan dihitung otomatis saat Counted Qty diisi
-- Negative variance = stok fisik lebih sedikit dari sistem (deficit)
-- Positive variance = stok fisik lebih banyak dari sistem (surplus)
+- Selisih akan dihitung otomatis saat Jumlah Dihitung diisi
+- Selisih negatif = stok fisik lebih sedikit dari sistem (deficit)
+- Selisih positif = stok fisik lebih banyak dari sistem (surplus)
 
 ---
 
-## 4. Menyelesaikan Stock Opname (Complete)
+## 4. Menyelesaikan Stock Opname
 
 Setelah seluruh item selesai dihitung, stock opname dapat diselesaikan.
 
 ### Langkah-langkah
 
-1. Pastikan semua item sudah memiliki **Counted Qty** yang terisi
-2. Buka stocktake yang ingin diselesaikan
-3. Klik tombol **Complete**
+1. Pastikan semua item sudah memiliki **Jumlah Dihitung** yang terisi
+2. Buka stock opname yang ingin diselesaikan
+3. Klik tombol **Selesaikan**
 
 ### Validasi
 
-- Semua item **wajib** memiliki Counted Qty yang terisi
-- User memerlukan permission `inventory-stocktakes.manage`
+- Semua item **wajib** memiliki Jumlah Dihitung yang terisi
+- Pengguna memerlukan izin akses `inventory-stocktakes.manage`
 
-### Proses Saat Complete
+### Proses Saat Diselesaikan
 
 - Status berubah dari **Sedang Berjalan** menjadi **Selesai**
-- Sistem menghitung total variance per item
-- Data siap untuk diproses lebih lanjut (posting adjustment)
+- Sistem menghitung total selisih per item
+- Data siap untuk diproses lebih lanjut (posting penyesuaian)
 
 ---
 
-## 5. Membatalkan Stock Opname (Cancel)
+## 5. Membatalkan Stock Opname
 
 Stock opname dapat dibatalkan jika tidak jadi dilaksanakan atau terdapat kesalahan.
 
-### Membatalkan dari Draft
+### Membatalkan dari Draf
 
-1. Buka stocktake dengan status **Draf**
-2. Klik **Edit** → ubah status ke **Dibatalkan**
-3. Klik **Save**
+1. Buka stock opname dengan status **Draf**
+2. Klik **Ubah** → ubah status ke **Dibatalkan**
+3. Klik **Simpan**
 
-### Membatalkan dari In Progress
+### Membatalkan dari Sedang Berjalan
 
-1. Buka stocktake dengan status **Sedang Berjalan**
-2. Klik **Cancel** (soft-cancel)
+1. Buka stock opname dengan status **Sedang Berjalan**
+2. Klik **Batalkan** (pembatalan lunak)
 3. Status berubah menjadi **Dibatalkan**
 
 ### Catatan Penting
@@ -136,55 +136,55 @@ Stock opname dapat dibatalkan jika tidak jadi dilaksanakan atau terdapat kesalah
 
 ---
 
-## 6. Melihat Detail Stock Opname
+## 6. Melihat Rincian Stock Opname
 
-Halaman detail menampilkan informasi lengkap stock opname dan daftar item.
+Halaman rincian menampilkan informasi lengkap stock opname dan daftar item.
 
-### Informasi Header
+### Informasi Bagian Utama
 
-- **Stocktake Number** — Nomor dokumen unik
-- **Warehouse** — Lokasi gudang
-- **Product Category** — Kategori produk (jika difilter)
-- **Stocktake Date** — Tanggal pelaksanaan
-- **Status** — Draft / In Progress / Completed / Cancelled
-- **Notes** — Catatan umum
+- **Nomor Stock Opname** — Nomor dokumen unik
+- **Gudang** — Lokasi gudang
+- **Kategori Produk** — Kategori produk (jika difilter)
+- **Tanggal Stock Opname** — Tanggal pelaksanaan
+- **Status** — Draf / Sedang Berjalan / Selesai / Dibatalkan
+- **Catatan** — Catatan umum
 
 ### Tabel Item
 
 | Kolom | Keterangan |
 |-------|------------|
-| Product | Nama dan kode produk |
-| Category | Kategori produk |
-| Unit | Satuan |
-| System Qty | Jumlah stok di sistem (snapshot) |
-| Counted Qty | Jumlah stok hasil hitung fisik |
-| Variance | Selisih (Counted - System) |
-| Notes | Catatan per item |
+| Produk | Nama dan kode produk |
+| Kategori | Kategori produk |
+| Satuan | Satuan |
+| Jumlah Sistem | Jumlah stok di sistem (cuplikan) |
+| Jumlah Dihitung | Jumlah stok hasil hitung fisik |
+| Selisih | Selisih (Dihitung - Sistem) |
+| Catatan | Catatan per item |
 
-### Warna Variance
+### Warna Selisih
 
-- **Hijau** — Variance positif (surplus)
-- **Merah** — Variance negatif (deficit)
-- **Abu-abu** — Variance nol (sesuai)
+- **Hijau** — Selisih positif (surplus)
+- **Merah** — Selisih negatif (deficit)
+- **Abu-abu** — Selisih nol (sesuai)
 
 ---
 
-## 7. Mengedit Stock Opname
+## 7. Mengubah Stock Opname
 
 Perubahan hanya bisa dilakukan pada stock opname dengan status **Draf**.
 
 ### Langkah-langkah
 
-1. Buka **Inventory Stocktakes**
-2. Cari stocktake yang ingin diedit
-3. Klik **Edit** pada baris yang sesuai
-4. Ubah field yang diperlukan (Warehouse, Product Category, Stocktake Date, Notes)
-5. Klik **Save**
+1. Buka **Stock Opname Persediaan**
+2. Cari stock opname yang ingin diubah
+3. Klik **Ubah** pada baris yang sesuai
+4. Ubah kolom yang diperlukan (Gudang, Kategori Produk, Tanggal Stock Opname, Catatan)
+5. Klik **Simpan**
 
 ### Batasan
 
-- Tidak bisa mengedit stock opname dengan status **Sedang Berjalan** atau **Selesai**
-- Stocktake Number tidak bisa diubah (auto-generated)
+- Tidak bisa mengubah stock opname dengan status **Sedang Berjalan** atau **Selesai**
+- Nomor Stock Opname tidak bisa diubah (dibuat otomatis)
 
 ---
 
@@ -194,34 +194,34 @@ Gunakan fitur pencarian dan filter untuk menemukan stock opname dengan cepat.
 
 ### Pencarian
 
-Ketik kata kunci di kolom search:
+Ketik kata kunci di kolom pencarian:
 
 ```
-Search inventory stocktakes...
+Cari stock opname persediaan...
 ```
 
 Pencarian mencakup:
-- Stocktake Number
-- Notes
+- Nomor Stock Opname
+- Catatan
 
 ### Filter Tersedia
 
 | Filter | Keterangan |
 |--------|------------|
-| **Warehouse** | Filter berdasarkan gudang |
-| **Product Category** | Filter berdasarkan kategori produk |
-| **Stocktake Date** | Filter berdasarkan tanggal pelaksanaan |
-| **Status** | Draft / In Progress / Completed / Cancelled |
+| **Gudang** | Filter berdasarkan gudang |
+| **Kategori Produk** | Filter berdasarkan kategori produk |
+| **Tanggal Stock Opname** | Filter berdasarkan tanggal pelaksanaan |
+| **Status** | Draf / Sedang Berjalan / Selesai / Dibatalkan |
 
 ### Cara Menggunakan Filter
 
-1. Klik dropdown filter yang diinginkan
+1. Klik daftar pilihan filter yang diinginkan
 2. Pilih nilai atau rentang tanggal
 3. Tabel otomatis menyaring data sesuai filter
 
 ---
 
-## 9. Pengurutan Kolom (Sorting)
+## 9. Pengurutan Kolom
 
 Semua kolom utama dapat diurutkan untuk memudahkan analisis.
 
@@ -229,198 +229,198 @@ Semua kolom utama dapat diurutkan untuk memudahkan analisis.
 
 | Kolom | Keterangan |
 |-------|------------|
-| **Stocktake Number** | Urutkan berdasarkan nomor dokumen |
-| **Warehouse** | Urutkan berdasarkan nama gudang |
-| **Product Category** | Urutkan berdasarkan kategori produk |
-| **Stocktake Date** | Urutkan berdasarkan tanggal pelaksanaan |
+| **Nomor Stock Opname** | Urutkan berdasarkan nomor dokumen |
+| **Gudang** | Urutkan berdasarkan nama gudang |
+| **Kategori Produk** | Urutkan berdasarkan kategori produk |
+| **Tanggal Stock Opname** | Urutkan berdasarkan tanggal pelaksanaan |
 | **Status** | Urutkan berdasarkan status |
 
 ### Cara Mengurutkan
 
-1. Klik header kolom yang ingin diurutkan
-2. Klik sekali untuk urutan ascending (A-Z, terlama-terbaru)
-3. Klik lagi untuk urutan descending (Z-A, terbaru-terlama)
-4. Icon panah menunjukkan arah pengurutan
+1. Klik judul kolom yang ingin diurutkan
+2. Klik sekali untuk urutan menaik (A-Z, terlama-terbaru)
+3. Klik lagi untuk urutan menurun (Z-A, terbaru-terlama)
+4. Ikon panah menunjukkan arah pengurutan
 
 ---
 
-## 10. Export ke Excel
+## 10. Ekspor ke Excel
 
 Data stock opname dapat diekspor ke file Excel untuk pelaporan atau analisis lebih lanjut.
 
 ### Langkah-langkah
 
-1. Buka **Inventory Stocktakes**
-2. Terapkan filter jika diperlukan (filter mempengaruhi data yang di-export)
-3. Klik tombol **Export** di toolbar
+1. Buka **Stock Opname Persediaan**
+2. Terapkan filter jika diperlukan (filter mempengaruhi data yang diekspor)
+3. Klik tombol **Ekspor** di bilah alat
 4. File Excel (.xlsx) akan otomatis terunduh
 
-### Kolom dalam Export
+### Kolom dalam Ekspor
 
-- Stocktake Number
-- Warehouse
-- Product Category
-- Stocktake Date
+- Nomor Stock Opname
+- Gudang
+- Kategori Produk
+- Tanggal Stock Opname
 - Status
 - Created At
 - Updated At
 
-### Export Item Detail
+### Ekspor Rincian Item
 
-Untuk export detail item stock opname, gunakan **Inventory Stocktake Variance Report** yang menyediakan breakdown per item.
+Untuk ekspor rincian item stock opname, gunakan **Laporan Selisih Stock Opname Persediaan** yang menyediakan rincian per item.
 
 ---
 
-## 11. Status Lifecycle
+## 11. Siklus Status
 
-Stock opname mengikuti siklus status yang terstruktur melalui pipeline engine.
+Stock opname mengikuti siklus status yang terstruktur melalui mesin pipeline.
 
 ### Diagram Status
 
 ```
-Draft → In Progress → Completed
+Draf → Sedang Berjalan → Selesai
    ↓          ↓
-   Cancelled  Cancelled
+   Dibatalkan  Dibatalkan
 ```
 
 ### Penjelasan Status
 
 | Status | Keterangan | Aksi Tersedia |
 |--------|------------|---------------|
-| **Draf** | Dokumen baru dibuat, item belum di-populate | Edit, Start Opname, Cancel |
-| **Sedang Berjalan** | Penghitungan sedang berlangsung, item sudah di-populate | Save Count, Complete, Cancel |
-| **Selesai** | Penghitungan selesai, variance sudah dihitung | View, Export |
-| **Dibatalkan** | Dibatalkan, tidak bisa dilanjutkan | View, Export |
+| **Draf** | Dokumen baru dibuat, item belum diisi | Ubah, Mulai Stock Opname, Batalkan |
+| **Sedang Berjalan** | Penghitungan sedang berlangsung, item sudah diisi | Simpan Hitungan, Selesaikan, Batalkan |
+| **Selesai** | Penghitungan selesai, selisih sudah dihitung | Lihat, Ekspor |
+| **Dibatalkan** | Dibatalkan, tidak bisa dilanjutkan | Lihat, Ekspor |
 
 ### Transisi Status
 
-| Transisi | Dari | Ke | Permission | Kondisi |
+| Transisi | Dari | Ke | Izin Akses | Kondisi |
 |----------|------|-----|------------|---------|
-| Start Opname | Draft | In Progress | `inventory-stocktakes.manage` | - |
-| Complete | In Progress | Completed | `inventory-stocktakes.manage` | Semua item sudah counted |
-| Cancel | Draft | Cancelled | `inventory-stocktakes.cancel` | - |
-| Cancel | In Progress | Cancelled | `inventory-stocktakes.cancel` | - |
+| Mulai Stock Opname | Draf | Sedang Berjalan | `inventory-stocktakes.manage` | - |
+| Selesaikan | Sedang Berjalan | Selesai | `inventory-stocktakes.manage` | Semua item sudah dihitung |
+| Batalkan | Draf | Dibatalkan | `inventory-stocktakes.cancel` | - |
+| Batalkan | Sedang Berjalan | Dibatalkan | `inventory-stocktakes.cancel` | - |
 
 ---
 
-## 12. Laporan Variance
+## 12. Laporan Selisih
 
-Setelah stock opname selesai, laporan variance dapat diakses untuk analisis lebih lanjut.
+Setelah stock opname selesai, laporan selisih dapat diakses untuk analisis lebih lanjut.
 
-### Inventory Stocktake Variance Report
+### Laporan Selisih Stock Opname Persediaan
 
 Buka menu **Laporan → Selisih Stock Opname Persediaan** untuk melihat:
-- Daftar semua item dengan variance
-- Breakdown per stocktake, produk, dan gudang
-- System Qty vs Counted Qty vs Variance
+- Daftar semua item dengan selisih
+- Rincian per stock opname, produk, dan gudang
+- Jumlah Sistem vs Jumlah Dihitung vs Selisih
 - Hasil (Surplus / Deficit / Sesuai)
 
 ### Filter Laporan
 
-- Stocktake Number
-- Product
-- Category
-- Warehouse
-- Date Range
+- Nomor Stock Opname
+- Produk
+- Kategori
+- Gudang
+- Rentang Tanggal
 
-### Export Laporan
+### Ekspor Laporan
 
-Laporan variance dapat di-export ke Excel untuk dokumentasi dan tanda tangan.
+Laporan selisih dapat diekspor ke Excel untuk dokumentasi dan tanda tangan.
 
 ---
 
-## 13. Permissions
+## 13. Izin Akses
 
-Akses ke modul Inventory Stocktakes dikendalikan melalui permission berikut.
+Akses ke modul Stock Opname Persediaan dikendalikan melalui izin akses berikut.
 
-| Permission | Akses |
+| Izin Akses | Akses |
 |------------|-------|
-| `inventory_stocktake` | View & list inventory stocktakes |
+| `inventory_stocktake` | Lihat & daftar stock opname persediaan |
 | `inventory_stocktake.create` | Membuat stock opname baru |
-| `inventory_stocktake.edit` | Mengedit stock opname (hanya status Draf) |
+| `inventory_stocktake.edit` | Mengubah stock opname (hanya status Draf) |
 | `inventory_stocktake.delete` | Menghapus stock opname (hanya status Draf) |
-| `inventory-stocktakes.manage` | Start Opname, Save Count, Complete |
+| `inventory-stocktakes.manage` | Mulai Stock Opname, Simpan Hitungan, Selesaikan |
 | `inventory-stocktakes.cancel` | Membatalkan stock opname |
-| `inventory_stocktake_variance_report` | Akses laporan variance |
+| `inventory_stocktake_variance_report` | Akses laporan selisih |
 
-### Penugasan Permission
+### Penugasan Izin Akses
 
-Hubungi administrator sistem untuk mendapatkan permission yang sesuai dengan peran Anda.
+Hubungi administrator sistem untuk mendapatkan izin akses yang sesuai dengan peran Anda.
 
 ---
 
 ## 14. Integrasi dengan Modul Lain
 
-### Products
+### Produk
 
-- Item stock opname diambil dari master data produk
-- Stok sistem diambil dari `product_stocks` per warehouse
-- Perubahan stok setelah adjustment akan mengupdate `product_stocks`
+- Item stock opname diambil dari data master produk
+- Stok sistem diambil dari `product_stocks` per gudang
+- Perubahan stok setelah penyesuaian akan memperbarui `product_stocks`
 
-### Warehouses
+### Gudang
 
 - Stock opname dilakukan per gudang
 - Setiap gudang memiliki stok terpisah
-- Multi-warehouse mendukung opname paralel
+- Multi-gudang mendukung stock opname paralel
 
-### Stock Adjustments
+### Penyesuaian Stok
 
-- Variance yang signifikan dapat diproses melalui Stock Adjustments
-- Dokumen adjustment dibuat terpisah untuk audit trail
-- Posting adjustment akan mengupdate stok dan akun persediaan
+- Selisih yang signifikan dapat diproses melalui Penyesuaian Stok
+- Dokumen penyesuaian dibuat terpisah untuk jejak audit
+- Posting penyesuaian akan memperbarui stok dan akun persediaan
 
 ---
 
 ## FAQ & Tips
 
-**Q:** Apa perbedaan System Qty dan Counted Qty?
+**Q:** Apa perbedaan Jumlah Sistem dan Jumlah Dihitung?
 
-**J:** System Qty adalah jumlah stok yang tercatat di sistem saat tombol Start Opname diklik (snapshot). Counted Qty adalah jumlah aktual hasil penghitungan fisik yang dilakukan oleh tim gudang.
+**J:** Jumlah Sistem adalah jumlah stok yang tercatat di sistem saat tombol Mulai Stock Opname diklik (cuplikan). Jumlah Dihitung adalah jumlah aktual hasil penghitungan fisik yang dilakukan oleh tim gudang.
 
-**Q:** Mengapa tombol Start Opname tidak muncul?
+**Q:** Mengapa tombol Mulai Stock Opname tidak muncul?
 
-**J:** Pastikan stock opname masih dalam status Draf dan Anda memiliki permission `inventory-stocktakes.manage`. Tombol hanya muncul untuk status Draf.
+**J:** Pastikan stock opname masih dalam status Draf dan Anda memiliki izin akses `inventory-stocktakes.manage`. Tombol hanya muncul untuk status Draf.
 
 **Q:** Apakah bisa menghitung item secara bertahap?
 
-**J:** Ya. Setelah Start Opname, Anda bisa mengisi Counted Qty sebagian, klik Save, dan melanjutkan di waktu lain. Pastikan sebelum klik Complete, semua item sudah terisi.
+**J:** Ya. Setelah Mulai Stock Opname, Anda bisa mengisi Jumlah Dihitung sebagian, klik Simpan, dan melanjutkan di waktu lain. Pastikan sebelum klik Selesaikan, semua item sudah terisi.
 
-**Q:** Bagaimana jika ada item yang terlewat saat Start Opname?
+**Q:** Bagaimana jika ada item yang terlewat saat Mulai Stock Opname?
 
-**J:** Item di-populate berdasarkan stok yang ada di gudang terpilih sesuai filter Product Category. Jika ada produk baru setelah Start Opname, item tersebut tidak akan masuk ke dokumen. Buat stock opname baru untuk mencakup produk tersebut.
+**J:** Item diisi berdasarkan stok yang ada di gudang terpilih sesuai filter Kategori Produk. Jika ada produk baru setelah Mulai Stock Opname, item tersebut tidak akan masuk ke dokumen. Buat stock opname baru untuk mencakup produk tersebut.
 
-**Q:** Bisakah mengedit stock opname yang sudah In Progress?
+**Q:** Bisakah mengubah stock opname yang sudah Sedang Berjalan?
 
-**J:** Tidak bisa mengedit header (Warehouse, Date). Namun Anda bisa mengedit Counted Qty dan Notes per item sebelum Complete. Setelah Complete, tidak ada yang bisa diubah.
+**J:** Tidak bisa mengubah bagian utama (Gudang, Tanggal). Namun Anda bisa mengubah Jumlah Dihitung dan Catatan per item sebelum Selesaikan. Setelah Selesaikan, tidak ada yang bisa diubah.
 
-**Q:** Apa yang terjadi setelah stock opname Completed?
+**Q:** Apa yang terjadi setelah stock opname Selesai?
 
-**J:** Status berubah menjadi Completed dan variance sudah dihitung. Namun, penyesuaian stok tidak otomatis terjadi. Anda perlu membuat Stock Adjustment terpisah berdasarkan variance jika ingin mengupdate stok sistem.
+**J:** Status berubah menjadi Selesai dan selisih sudah dihitung. Namun, penyesuaian stok tidak otomatis terjadi. Anda perlu membuat Penyesuaian Stok terpisah berdasarkan selisih jika ingin memperbarui stok sistem.
 
 **Q:** Bagaimana cara melihat riwayat stock opname per produk?
 
-**J:** Gunakan Inventory Stocktake Variance Report dengan filter Product untuk melihat semua stock opname yang melibatkan produk tersebut beserta variance yang terjadi.
+**J:** Gunakan Laporan Selisih Stock Opname Persediaan dengan filter Produk untuk melihat semua stock opname yang melibatkan produk tersebut beserta selisih yang terjadi.
 
-**Q:** Apakah stock opname bisa dibatalkan setelah Completed?
+**Q:** Apakah stock opname bisa dibatalkan setelah Selesai?
 
-**J:** Tidak. Status Completed adalah final. Pastikan semua data benar sebelum menyelesaikan stock opname. Jika ada kesalahan, dokumentasikan dan buat adjustment terpisah.
+**J:** Tidak. Status Selesai adalah final. Pastikan semua data benar sebelum menyelesaikan stock opname. Jika ada kesalahan, dokumentasikan dan buat penyesuaian terpisah.
 
-**Q:** Bagaimana format nomor Stocktake Number?
+**Q:** Bagaimana format nomor Stock Opname?
 
 **J:** Format: ST-YYYY-NNNNNN (contoh: ST-2026-000001). Nomor dibuat otomatis dan berurutan per tahun.
 
 **Q:** Apakah bisa melakukan stock opname untuk semua gudang sekaligus?
 
-**J:** Tidak. Setiap stock opname terikat ke satu warehouse. Jika ingin opname multiple gudang, buat dokumen stock opname terpisah untuk masing-masing gudang.
+**J:** Tidak. Setiap stock opname terikat ke satu gudang. Jika ingin stock opname beberapa gudang, buat dokumen stock opname terpisah untuk masing-masing gudang.
 
 **Q:** Bagaimana cara mencetak hasil stock opname?
 
-**J:** Gunakan fitur Export ke Excel. File Excel bisa dicetak atau dibagikan ke tim gudang untuk dokumentasi dan tanda tangan.
+**J:** Gunakan fitur Ekspor ke Excel. File Excel bisa dicetak atau dibagikan ke tim gudang untuk dokumentasi dan tanda tangan.
 
 **Q:** Apakah ada batas waktu untuk menyelesaikan stock opname?
 
 **J:** Tidak ada batas waktu otomatis di sistem. Namun, disarankan menyelesaikan stock opname dalam waktu singkat untuk menghindari perbedaan akibat pergerakan stok yang terjadi di antara waktu.
 
-**Q:** Mengapa variance saya negatif padahal stok fisik lebih banyak?
+**Q:** Mengapa selisih saya negatif padahal stok fisik lebih banyak?
 
-**J:** Variance = Counted Qty - System Qty. Jika Counted Qty lebih besar dari System Qty, variance akan positif (surplus). Jika lebih kecil, variance negatif (deficit). Periksa kembali input Counted Qty.
+**J:** Selisih = Jumlah Dihitung - Jumlah Sistem. Jika Jumlah Dihitung lebih besar dari Jumlah Sistem, selisih akan positif (surplus). Jika lebih kecil, selisih negatif (deficit). Periksa kembali masukan Jumlah Dihitung.

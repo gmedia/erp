@@ -2,44 +2,44 @@
 
 ## Gambaran Umum
 
-Modul Stock Adjustments digunakan untuk mencatat penyesuaian stok barang di gudang. Penyesuaian dapat berupa pengurangan atau penambahan stok dengan berbagai alasan seperti kerusakan, kadaluarsa, penyusutan, koreksi, atau hasil stock opname. Setiap penyesuaian akan menghitung selisih kuantitas dan nilai biaya secara otomatis.
+Modul Penyesuaian Stok digunakan untuk mencatat penyesuaian stok barang di gudang. Penyesuaian dapat berupa pengurangan atau penambahan stok dengan berbagai alasan seperti kerusakan, kedaluwarsa, penyusutan, koreksi, atau hasil stock opname. Setiap penyesuaian akan menghitung selisih kuantitas dan nilai biaya secara otomatis.
 
 Fitur utama:
-- Pembuatan penyesuaian stok dengan detail item lengkap
+- Pembuatan penyesuaian stok dengan rincian item lengkap
 - Pelacakan kuantitas sebelum, sesudah, dan selisih penyesuaian
-- Berbagai tipe penyesuaian: kerusakan, kadaluarsa, penyusutan, koreksi, hasil stock opname, lainnya
-- Integrasi dengan jurnal keuangan saat status diubah menjadi approved
-- Export data ke Excel untuk pelaporan
+- Berbagai tipe penyesuaian: kerusakan, kedaluwarsa, penyusutan, koreksi, hasil stock opname, lainnya
+- Integrasi dengan jurnal keuangan saat status diubah menjadi disetujui
+- Ekspor data ke Excel untuk pelaporan
 
 ## Menu & Navigasi
 
-| Menu | URL | Permission |
+| Menu | URL | Izin Akses |
 |------|-----|------------|
-| Inventory > Stock Adjustments | /stock-adjustments | stock_adjustment |
+| Persediaan > Penyesuaian Stok | /stock-adjustments | stock_adjustment |
 
-## 1. Mengakses Daftar Stock Adjustments
+## 1. Mengakses Daftar Penyesuaian Stok
 
-Untuk mengakses halaman Stock Adjustments:
+Untuk mengakses halaman Penyesuaian Stok:
 
-1. Login ke aplikasi dengan akun yang memiliki permission `stock_adjustment`
-2. Buka menu **Persediaan** di sidebar
+1. Masuk ke aplikasi dengan akun yang memiliki izin akses `stock_adjustment`
+2. Buka menu **Persediaan** di bilah samping
 3. Klik submenu **Penyesuaian Stok**
-4. Halaman daftar stock adjustments akan ditampilkan
+4. Halaman daftar penyesuaian stok akan ditampilkan
 
 Pada halaman ini terdapat:
 - Tabel daftar penyesuaian dengan kolom: Adjustment Number, Warehouse, Adjustment Date, Adjustment Type, Status
-- Tombol **Add** di pojok kanan atas untuk membuat penyesuaian baru
-- Tombol **Export** untuk mengunduh data ke Excel
-- Field pencarian dengan placeholder "Search stock adjustments..."
+- Tombol **Tambah** di pojok kanan atas untuk membuat penyesuaian baru
+- Tombol **Ekspor** untuk mengunduh data ke Excel
+- Kolom pencarian dengan petunjuk isian "Cari penyesuaian stok..."
 - Filter berdasarkan Warehouse, Status, dan Adjustment Type
 
 ## 2. Mencari dan Memfilter Data
 
 ### Pencarian Cepat
 
-Gunakan field pencarian untuk menemukan penyesuaian berdasarkan nomor atau catatan:
+Gunakan kolom pencarian untuk menemukan penyesuaian berdasarkan nomor atau catatan:
 
-1. Klik field pencarian di bagian atas tabel
+1. Klik kolom pencarian di bagian atas tabel
 2. Ketik kata kunci pencarian
 3. Tabel akan otomatis memfilter hasil sesuai kata kunci
 
@@ -47,72 +47,72 @@ Gunakan field pencarian untuk menemukan penyesuaian berdasarkan nomor atau catat
 
 Gunakan filter untuk menyaring data berdasarkan kriteria spesifik:
 
-1. **Filter Warehouse**: Pilih gudang tertentu untuk melihat penyesuaian hanya di gudang tersebut
-2. **Filter Status**: Pilih status (draft, approved, cancelled)
-3. **Filter Adjustment Type**: Pilih tipe penyesuaian (damage, expired, shrinkage, correction, stocktake_result, other)
+1. **Filter Gudang**: Pilih gudang tertentu untuk melihat penyesuaian hanya di gudang tersebut
+2. **Filter Status**: Pilih status (draf, disetujui, dibatalkan)
+3. **Filter Tipe Penyesuaian**: Pilih tipe penyesuaian (kerusakan, kedaluwarsa, penyusutan, koreksi, hasil stock opname, lainnya)
 
-## 3. Membuat Stock Adjustment Baru
+## 3. Membuat Penyesuaian Stok Baru
 
 Untuk membuat penyesuaian stok baru:
 
-1. Klik tombol **Add** di pojok kanan atas tabel
-2. Dialog form "Add New Stock Adjustment" akan muncul
+1. Klik tombol **Tambah** di pojok kanan atas tabel
+2. Dialog formulir "Tambah Penyesuaian Stok Baru" akan muncul
 
 ### Mengisi Data Utama
 
-Isi field-field berikut:
+Isi kolom-kolom berikut:
 
 1. **Warehouse**: Pilih gudang tempat penyesuaian dilakukan (wajib)
-2. **Adjustment Date**: Pilih tanggal penyesuaian (wajib, default hari ini)
+2. **Adjustment Date**: Pilih tanggal penyesuaian (wajib, bawaan hari ini)
 3. **Adjustment Type**: Pilih tipe penyesuaian:
-   - **Damage**: Kerusakan barang
-   - **Expired**: Barang kadaluarsa
-   - **Shrinkage**: Penyusutan/kehilangan
-   - **Correction**: Koreksi data
-   - **Stocktake Result**: Hasil stock opname
-   - **Other**: Lainnya
+   - **Kerusakan**: Kerusakan barang
+   - **Kedaluwarsa**: Barang kedaluwarsa
+   - **Penyusutan**: Penyusutan/kehilangan
+   - **Koreksi**: Koreksi data
+   - **Hasil Stock Opname**: Hasil stock opname
+   - **Lainnya**: Lainnya
 4. **Notes**: Tambahkan catatan jika diperlukan (opsional)
 
 ### Menambahkan Item Penyesuaian
 
 Setelah mengisi data utama, tambahkan item-item yang akan disesuaikan:
 
-1. Klik tombol **Add Item** di bagian Items
-2. Pilih **Product** dari dropdown
-3. Pilih **Unit** satuan produk
-4. Sistem akan otomatis mengisi **Qty Before** (kuantitas saat ini di gudang)
-5. Isi **Qty Adjusted** dengan jumlah penyesuaian (positif untuk penambahan, negatif untuk pengurangan)
-6. **Qty After** akan dihitung otomatis (Qty Before + Qty Adjusted)
-7. Isi **Unit Cost** jika diperlukan penyesuaian nilai
-8. **Total Cost** akan dihitung otomatis (Qty Adjusted x Unit Cost)
-9. Isi **Reason** alasan penyesuaian untuk item ini (opsional)
+1. Klik tombol **Tambah Item** di bagian Item
+2. Pilih **Produk** dari daftar pilihan
+3. Pilih **Satuan** satuan produk
+4. Sistem akan otomatis mengisi **Kuantitas Sebelum** (kuantitas saat ini di gudang)
+5. Isi **Kuantitas Disesuaikan** dengan jumlah penyesuaian (positif untuk penambahan, negatif untuk pengurangan)
+6. **Kuantitas Sesudah** akan dihitung otomatis (Kuantitas Sebelum + Kuantitas Disesuaikan)
+7. Isi **Biaya Satuan** jika diperlukan penyesuaian nilai
+8. **Total Biaya** akan dihitung otomatis (Kuantitas Disesuaikan x Biaya Satuan)
+9. Isi **Alasan** alasan penyesuaian untuk item ini (opsional)
 
 Ulangi langkah di atas untuk menambahkan item lainnya.
 
-### Menyimpan Stock Adjustment
+### Menyimpan Penyesuaian Stok
 
 1. Pastikan semua data sudah lengkap
-2. Klik tombol **Save**
-3. Stock adjustment akan dibuat dengan status **draft** dan nomor penyesuaian akan digenerate otomatis dengan prefix "SA"
+2. Klik tombol **Simpan**
+3. Penyesuaian stok akan dibuat dengan status **Draf** dan nomor penyesuaian akan dibuat otomatis dengan awalan "SA"
 
-## 4. Melihat Detail Stock Adjustment
+## 4. Melihat Rincian Penyesuaian Stok
 
-Untuk melihat detail penyesuaian:
+Untuk melihat rincian penyesuaian:
 
 1. Cari penyesuaian yang ingin dilihat
-2. Klik ikon **View** (mata) pada kolom Actions
-3. Dialog detail akan muncul menampilkan informasi lengkap
+2. Klik ikon **Lihat** (mata) pada kolom Aksi
+3. Dialog rincian akan muncul menampilkan informasi lengkap
 
 Informasi yang ditampilkan:
 - Adjustment Number: Nomor unik penyesuaian
-- Status: Status penyesuaian (draft/approved/cancelled)
+- Status: Status penyesuaian (draf/disetujui/dibatalkan)
 - Adjustment Type: Tipe penyesuaian
 - Warehouse: Gudang tempat penyesuaian
 - Adjustment Date: Tanggal penyesuaian
 - Stocktake: Nomor stock opname terkait (jika ada)
 - Notes: Catatan penyesuaian
 
-Tabel items menampilkan:
+Tabel item menampilkan:
 - Product: Nama produk
 - Unit: Satuan
 - Qty Before: Kuantitas sebelum penyesuaian
@@ -122,48 +122,48 @@ Tabel items menampilkan:
 - Total Cost: Total biaya penyesuaian
 - Reason: Alasan per item
 
-## 5. Mengedit Stock Adjustment
+## 5. Mengubah Penyesuaian Stok
 
-Penyesuaian dengan status **draft** dapat diedit:
+Penyesuaian dengan status **Draf** dapat diubah:
 
-1. Cari penyesuaian yang ingin diedit
-2. Klik ikon **Edit** (pensil) pada kolom Actions
-3. Dialog form edit akan muncul dengan data yang sudah terisi
+1. Cari penyesuaian yang ingin diubah
+2. Klik ikon **Ubah** (pensil) pada kolom Aksi
+3. Dialog formulir ubah akan muncul dengan data yang sudah terisi
 4. Ubah data sesuai kebutuhan
-5. Klik **Save** untuk menyimpan perubahan
+5. Klik **Simpan** untuk menyimpan perubahan
 
-Catatan: Penyesuaian dengan status **approved** atau **cancelled** tidak dapat diedit.
+Catatan: Penyesuaian dengan status **Disetujui** atau **Dibatalkan** tidak dapat diubah.
 
-## 6. Mengubah Status Stock Adjustment
+## 6. Mengubah Status Penyesuaian Stok
 
-### Meng-approve Stock Adjustment
+### Menyetujui Penyesuaian Stok
 
-Untuk meng-approve penyesuaian stok:
+Untuk menyetujui penyesuaian stok:
 
-1. Buka penyesuaian yang ingin di-approve dalam mode edit
-2. Ubah status menjadi **approved**
-3. Klik **Save**
+1. Buka penyesuaian yang ingin disetujui dalam mode ubah
+2. Ubah status menjadi **Disetujui**
+3. Klik **Simpan**
 4. Sistem akan otomatis memposting jurnal keuangan terkait penyesuaian
 
-Setelah di-approve:
-- Stok di gudang akan diupdate sesuai penyesuaian
+Setelah disetujui:
+- Stok di gudang akan diperbarui sesuai penyesuaian
 - Jurnal keuangan akan terbuat secara otomatis
-- Penyesuaian tidak dapat diedit lagi
+- Penyesuaian tidak dapat diubah lagi
 
-### Membatalkan Stock Adjustment
+### Membatalkan Penyesuaian Stok
 
 Untuk membatalkan penyesuaian:
 
 1. Cari penyesuaian yang ingin dibatalkan
-2. Klik ikon **Delete** (tempat sampah) pada kolom Actions
+2. Klik ikon **Hapus** (tempat sampah) pada kolom Aksi
 3. Konfirmasi pembatalan
-4. Status penyesuaian akan berubah menjadi **cancelled**
+4. Status penyesuaian akan berubah menjadi **Dibatalkan**
 
-Catatan: Pembatalan adalah soft-cancel. Data tetap tersimpan untuk audit trail.
+Catatan: Pembatalan adalah soft-cancel. Data tetap tersimpan untuk jejak audit.
 
 ## 7. Mengurutkan Data
 
-Klik header kolom untuk mengurutkan data:
+Klik judul kolom untuk mengurutkan data:
 
 - **Adjustment Number**: Urutkan berdasarkan nomor penyesuaian
 - **Warehouse**: Urutkan berdasarkan nama gudang
@@ -171,62 +171,62 @@ Klik header kolom untuk mengurutkan data:
 - **Adjustment Type**: Urutkan berdasarkan tipe penyesuaian
 - **Status**: Urutkan berdasarkan status
 
-Klik sekali untuk urutan ascending (A-Z, lama-baru), klik lagi untuk descending (Z-A, baru-lama).
+Klik sekali untuk urutan menaik (A-Z, lama-baru), klik lagi untuk menurun (Z-A, baru-lama).
 
-## 8. Export ke Excel
+## 8. Ekspor ke Excel
 
-Untuk mengunduh data stock adjustment ke Excel:
+Untuk mengunduh data penyesuaian stok ke Excel:
 
-1. Setel filter sesuai data yang ingin di-export
-2. Klik tombol **Export** di toolbar atas
+1. Setel filter sesuai data yang ingin diekspor
+2. Klik tombol **Ekspor** di bilah alat atas
 3. File Excel akan otomatis terunduh
 
 File Excel berisi kolom yang sama dengan tabel di aplikasi sesuai filter yang aktif.
 
 ## FAQ & Tips
 
-**Q:** Apa perbedaan antara Adjustment Type?
+**Q:** Apa perbedaan antara Tipe Penyesuaian?
 
 **J:** Setiap tipe memiliki kegunaan berbeda:
-- **Damage**: Untuk barang rusak yang tidak bisa dijual/digunakan
-- **Expired**: Untuk barang yang sudah melewati tanggal kadaluarsa
-- **Shrinkage**: Untuk kehilangan atau penyusutan tanpa sebab jelas
-- **Correction**: Untuk koreksi kesalahan input atau data
-- **Stocktake Result**: Untuk selisih hasil stock opname
-- **Other**: Untuk alasan lain yang tidak termasuk kategori di atas
+- **Kerusakan**: Untuk barang rusak yang tidak bisa dijual/digunakan
+- **Kedaluwarsa**: Untuk barang yang sudah melewati tanggal kedaluwarsa
+- **Penyusutan**: Untuk kehilangan atau penyusutan tanpa sebab jelas
+- **Koreksi**: Untuk koreksi kesalahan masukan atau data
+- **Hasil Stock Opname**: Untuk selisih hasil stock opname
+- **Lainnya**: Untuk alasan lain yang tidak termasuk kategori di atas
 
-**Q:** Apakah Qty Adjusted bisa negatif?
+**Q:** Apakah Kuantitas Disesuaikan bisa negatif?
 
-**J:** Ya, Qty Adjusted bisa bernilai negatif untuk pengurangan stok. Misalnya, jika Qty Before = 100 dan Anda ingin mengurangi 5 unit, isi Qty Adjusted = -5, maka Qty After = 95.
+**J:** Ya, Kuantitas Disesuaikan bisa bernilai negatif untuk pengurangan stok. Misalnya, jika Kuantitas Sebelum = 100 dan Anda ingin mengurangi 5 unit, isi Kuantitas Disesuaikan = -5, maka Kuantitas Sesudah = 95.
 
 **Q:** Kapan jurnal keuangan dibuat?
 
-**J:** Jurnal keuangan dibuat secara otomatis saat status penyesuaian diubah dari draft menjadi approved. Jurnal akan mencatat perubahan nilai persediaan dan biaya terkait.
+**J:** Jurnal keuangan dibuat secara otomatis saat status penyesuaian diubah dari draf menjadi disetujui. Jurnal akan mencatat perubahan nilai persediaan dan biaya terkait.
 
 **Q:** Apa yang terjadi jika jurnal gagal diposting?
 
-**J:** Jika terjadi kegagalan posting jurnal (misalnya karena mapping COA belum lengkap), penyesuaian tetap akan berstatus approved. Anda dapat memposting jurnal manual setelah mapping COA dilengkapi.
+**J:** Jika terjadi kegagalan posting jurnal (misalnya karena pemetaan COA belum lengkap), penyesuaian tetap akan berstatus disetujui. Anda dapat memposting jurnal manual setelah pemetaan COA dilengkapi.
 
-**Q:** Bisakah penyesuaian yang sudah di-approve diedit?
+**Q:** Bisakah penyesuaian yang sudah disetujui diubah?
 
-**J:** Tidak. Penyesuaian dengan status approved tidak dapat diedit. Jika perlu koreksi, buat penyesuaian baru dengan tipe Correction.
+**J:** Tidak. Penyesuaian dengan status disetujui tidak dapat diubah. Jika perlu koreksi, buat penyesuaian baru dengan tipe Koreksi.
 
-**Q:** Bagaimana cara membatalkan penyesuaian yang sudah di-approve?
+**Q:** Bagaimana cara membatalkan penyesuaian yang sudah disetujui?
 
-**J:** Klik ikon Delete pada penyesuaian tersebut. Status akan berubah menjadi cancelled (soft-cancel). Data tetap tersimpan untuk audit trail. Stok yang sudah diubah tidak otomatis dikembalikan; Anda perlu membuat penyesuaian baru jika ingin membalikkan.
+**J:** Klik ikon Hapus pada penyesuaian tersebut. Status akan berubah menjadi dibatalkan (soft-cancel). Data tetap tersimpan untuk jejak audit. Stok yang sudah diubah tidak otomatis dikembalikan; Anda perlu membuat penyesuaian baru jika ingin membalikkan.
 
-**Q:** Apakah setiap item harus memiliki Unit Cost?
+**Q:** Apakah setiap item harus memiliki Biaya Satuan?
 
-**J:** Tidak wajib, namun disarankan diisi untuk pelacakan nilai persediaan yang akurat. Jika dikosongkan, sistem tidak akan menghitung total cost untuk item tersebut.
+**J:** Tidak wajib, namun disarankan diisi untuk pelacakan nilai persediaan yang akurat. Jika dikosongkan, sistem tidak akan menghitung total biaya untuk item tersebut.
 
 **Q:** Bagaimana hubungan dengan Stock Opname?
 
-**J:** Jika penyesuaian dibuat dari hasil stock opname, pilih Adjustment Type "Stocktake Result" dan field Stocktake akan menampilkan referensi ke nomor stock opname terkait. Ini memudahkan pelacakan dan audit.
+**J:** Jika penyesuaian dibuat dari hasil stock opname, pilih Tipe Penyesuaian "Hasil Stock Opname" dan kolom Stocktake akan menampilkan referensi ke nomor stock opname terkait. Ini memudahkan pelacakan dan audit.
 
 **Q:** Apakah penyesuaian stok mempengaruhi average cost produk?
 
-**J:** Ya, jika Unit Cost diisi. Penyesuaian dengan nilai cost akan mempengaruhi perhitungan average cost produk di gudang tersebut.
+**J:** Ya, jika Biaya Satuan diisi. Penyesuaian dengan nilai biaya akan mempengaruhi perhitungan average cost produk di gudang tersebut.
 
-**Q:** Siapa yang bisa meng-approve penyesuaian stok?
+**Q:** Siapa yang bisa menyetujui penyesuaian stok?
 
-**J:** User dengan permission `stock_adjustment` dapat mengubah status penyesuaian. Pastikan hanya user yang berwenang yang memiliki akses untuk approve agar kontrol internal terjaga.
+**J:** Pengguna dengan izin akses `stock_adjustment` dapat mengubah status penyesuaian. Pastikan hanya pengguna yang berwenang yang memiliki akses untuk menyetujui agar kontrol internal terjaga.

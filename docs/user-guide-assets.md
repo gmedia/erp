@@ -2,34 +2,34 @@
 
 ## Gambaran Umum
 
-Modul Aset adalah modul CRUD kompleks terlengkap dalam sistem ERP ini, mengelola siklus hidup aset perusahaan dari akuisisi hingga disposisi. Setiap aset memiliki identifikasi unik (code auto-generated), informasi fisik (lokasi, kondisi), data keuangan (cost, depreciation), dan relasi ke kategori, cabang, departemen, karyawan, serta supplier.
+Modul Aset adalah modul CRUD kompleks terlengkap dalam sistem ERP ini, mengelola siklus hidup aset perusahaan dari akuisisi hingga pelepasan. Setiap aset memiliki identifikasi unik (kode dibuat otomatis), informasi fisik (lokasi, kondisi), data keuangan (biaya, penyusutan), dan relasi ke kategori, cabang, departemen, karyawan, serta pemasok.
 
 Fitur utama:
 - Manajemen data aset lengkap dengan pelacakan status dan kondisi
-- Histori pergerakan aset (acquired, transferred, disposed)
-- Jadwal dan histori perawatan (preventive, corrective, calibration, other)
-- Stocktake aset dengan variance reporting
-- Depresiasi bulanan straight-line dengan posting ke journal entry
-- Dashboard visualisasi distribusi aset dan alert warranty/maintenance
-- Pipeline state dan pelacakan riwayat persetujuan per aset
-- Import dan export data dalam format Excel
+- Riwayat pergerakan aset (diperoleh, dipindahkan, dilepas)
+- Jadwal dan riwayat perawatan (preventif, korektif, kalibrasi, lainnya)
+- Stock opname aset dengan pelaporan selisih
+- Penyusutan bulanan straight-line dengan posting ke entri jurnal
+- Dasbor visualisasi distribusi aset dan peringatan garansi/pemeliharaan
+- Status pipeline dan pelacakan riwayat persetujuan per aset
+- Impor dan ekspor data dalam format Excel
 
 ## Menu & Navigasi
 
-| Menu | Route | Fungsi |
-|------|-------|--------|
-| Assets | /assets | Daftar aset dengan filter, search, CRUD, import/export |
-| Asset Profile | /assets/{ulid} | Detail aset dengan 7 tab: Summary, Movements, Maintenance, Stocktake, Depreciation, Pipeline, Approvals |
-| Asset Dashboard | /asset-dashboard | Visualisasi distribusi aset, KPI, alerts warranty/maintenance |
-| Asset Register Report | /reports/assets/register | Laporan aset hanya baca dengan filter dan export |
-| Asset Categories | /asset-categories | Kategori aset dengan default useful life |
-| Asset Models | /asset-models | Model aset dengan manufacturer dan specs |
-| Asset Locations | /asset-locations | Lokasi fisik aset dengan hierarchy |
-| Asset Movements | /asset-movements | Histori pergerakan semua aset |
-| Asset Maintenances | /asset-maintenances | Jadwal dan histori perawatan |
-| Asset Stocktakes | /asset-stocktakes | Stocktake header dengan perform page |
-| Asset Depreciation Runs | /asset-depreciation-runs | Run depresiasi dengan calculate/post/void |
-| Asset Stocktake Variance Report | /reports/asset-stocktake-variances | Laporan variance stocktake |
+| Menu | URL | Fungsi |
+|------|-----|--------|
+| Aset | /assets | Daftar aset dengan filter, pencarian, CRUD, impor/ekspor |
+| Profil Aset | /assets/{ulid} | Rincian aset dengan 7 tab: Ringkasan, Mutasi, Pemeliharaan, Stock Opname, Penyusutan, Pipeline, Persetujuan |
+| Dasbor Aset | /asset-dashboard | Visualisasi distribusi aset, KPI, peringatan garansi/pemeliharaan |
+| Laporan Register Aset | /reports/assets/register | Laporan aset hanya baca dengan filter dan ekspor |
+| Kategori Aset | /asset-categories | Kategori aset dengan default useful life |
+| Model Aset | /asset-models | Model aset dengan produsen dan spesifikasi |
+| Lokasi Aset | /asset-locations | Lokasi fisik aset dengan hierarki |
+| Mutasi Aset | /asset-movements | Riwayat pergerakan semua aset |
+| Pemeliharaan Aset | /asset-maintenances | Jadwal dan riwayat perawatan |
+| Stock Opname Aset | /asset-stocktakes | Header stock opname dengan halaman lakukan |
+| Penyusutan Aset | /asset-depreciation-runs | Proses penyusutan dengan hitung/posting/batal |
+| Laporan Selisih Stock Opname Aset | /reports/asset-stocktake-variances | Laporan selisih stock opname |
 
 ## 1. Manajemen Data Aset
 
@@ -38,89 +38,89 @@ Fitur utama:
 Halaman `/assets` menampilkan tabel aset dengan fitur:
 
 **Kolom tabel:**
-- Code: Kode unik aset (auto-generated)
+- Code: Kode unik aset (dibuat otomatis)
 - Name: Nama aset
 - Category: Kategori aset
 - Branch: Cabang lokasi
-- Status: draft, active, maintenance, disposed, lost
+- Status: draf, aktif, perawatan, dihapus buku, hilang
 - Cost: Nilai perolehan
 - Purchase Date: Tanggal pembelian
 - Location: Lokasi fisik
 - Department: Departemen pemilik
 - Employee: Karyawan yang menggunakan
-- Supplier: Supplier asal
+- Supplier: Pemasok asal
 
 **Filter tersedia:**
-- Search: filter berdasarkan code, name, serial number, barcode
-- Category: dropdown async select
-- Branch: dropdown async select
-- Location: dropdown async select
-- Status: dropdown (draft/active/maintenance/disposed/lost)
-- Condition: dropdown (good/needs_repair/damaged)
-- Department: dropdown async select
-- Employee: dropdown async select
+- Pencarian: filter berdasarkan kode, nama, nomor serial, barcode
+- Category: pemilih asinkron
+- Branch: pemilih asinkron
+- Location: pemilih asinkron
+- Status: daftar pilihan (draf/aktif/perawatan/dihapus buku/hilang)
+- Condition: daftar pilihan (baik/perlu perbaikan/rusak)
+- Department: pemilih asinkron
+- Employee: pemilih asinkron
 
-**Sorting:** Semua kolom sortable kecuali Description. Klik header kolom untuk sort ascending/descending.
+**Pengurutan:** Semua kolom dapat diurutkan kecuali Description. Klik judul kolom untuk mengurutkan menaik/menurun.
 
 ### 1.2 Menambah Aset Baru
 
-Klik tombol "Add" di toolbar untuk membuka form tambah aset.
+Klik tombol "Tambah" di bilah alat untuk membuka formulir tambah aset.
 
-**Field form:**
-- Asset Code: auto-generated, tidak editable
+**Kolom formulir:**
+- Asset Code: dibuat otomatis, tidak dapat diubah
 - Name: wajib diisi
-- Asset Category: pilih dari dropdown (wajib)
-- Asset Model: pilih dari dropdown (opsional)
+- Asset Category: pilih dari daftar pilihan (wajib)
+- Asset Model: pilih dari daftar pilihan (opsional)
 - Branch: pilih cabang lokasi (wajib)
 - Location: pilih lokasi fisik (wajib)
 - Department: pilih departemen (opsional)
-- Employee: pilih karyawan assignment (opsional)
-- Supplier: pilih supplier (opsional)
+- Employee: pilih karyawan penugasan (opsional)
+- Supplier: pilih pemasok (opsional)
 - Serial Number: nomor serial fisik (opsional)
 - Barcode: barcode fisik (opsional)
 - Purchase Date: tanggal perolehan (wajib)
 - Purchase Cost: nilai perolehan (wajib)
 - Currency: mata uang (default IDR)
-- Warranty End Date: tanggal akhir warranty (opsional)
-- Status: default "active"
-- Condition: default "good"
+- Warranty End Date: tanggal akhir garansi (opsional)
+- Status: default "aktif"
+- Condition: default "baik"
 - Depreciation Method: pilih metode (straight-line)
-- Useful Life (Months): masa manfaat (default dari category)
+- Useful Life (Months): masa manfaat (default dari kategori)
 - Salvage Value: nilai residu (opsional)
-- Depreciation Expense Account: akun beban depresiasi (wajib jika ada depreciation)
-- Accumulated Depreciation Account: akun akumulasi depresiasi (wajib jika ada depreciation)
+- Depreciation Expense Account: akun beban penyusutan (wajib jika ada penyusutan)
+- Accumulated Depreciation Account: akun akumulasi penyusutan (wajib jika ada penyusutan)
 - Notes: catatan tambahan (opsional)
 
-**Catatan:** Saat aset dibuat, sistem otomatis membuat movement record dengan type "acquired" yang mencatat lokasi awal aset.
+**Catatan:** Saat aset dibuat, sistem otomatis membuat catatan mutasi dengan tipe "acquired" yang mencatat lokasi awal aset.
 
-### 1.3 Melihat Detail Aset
+### 1.3 Melihat Rincian Aset
 
-Klik icon "View" atau klik baris tabel untuk navigasi ke halaman profile `/assets/{ulid}`.
+Klik ikon "Lihat" atau klik baris tabel untuk menuju halaman profil `/assets/{ulid}`.
 
-Profile page memiliki 7 tab:
+Halaman profil memiliki 7 tab:
 
-**Tab Summary:**
-Menampilkan informasi lengkap aset: identifikasi, lokasi, status, kondisi, data keuangan, data depresiasi, relasi.
+**Tab Ringkasan:**
+Menampilkan informasi lengkap aset: identifikasi, lokasi, status, kondisi, data keuangan, data penyusutan, relasi.
 
-**Tab Movements:**
-Histori pergerakan aset dari acquired hingga disposed. Setiap movement record mencatat:
+**Tab Mutasi:**
+Riwayat pergerakan aset dari diperoleh hingga dilepas. Setiap catatan mutasi mencatat:
 - Movement Type: acquired, transferred, disposed
 - From Branch/Location/Department/Employee
 - To Branch/Location/Department/Employee
 - Movement Date
 - Notes
 
-**Tab Maintenance:**
-Histori perawatan aset dengan detail:
-- Maintenance Type: preventive, corrective, calibration, other
-- Status: scheduled, in_progress, completed, cancelled
+**Tab Pemeliharaan:**
+Riwayat perawatan aset dengan rincian:
+- Maintenance Type: preventif, korektif, kalibrasi, lainnya
+- Status: dijadwalkan, sedang berjalan, selesai, dibatalkan
 - Scheduled At, Performed At
 - Cost
 - Supplier/Vendor
 - Notes
 
-**Tab Stocktake:**
-Histori pengecekan fisik aset dalam stocktake:
+**Tab Stock Opname:**
+Riwayat pengecekan fisik aset dalam stock opname:
 - Stocktake Reference
 - Stocktake Date
 - Expected Location vs Found Location
@@ -129,8 +129,8 @@ Histori pengecekan fisik aset dalam stocktake:
 - Notes
 - Checked By, Checked At
 
-**Tab Depreciation:**
-Histori depresiasi per aset dari semua depreciation run:
+**Tab Penyusutan:**
+Riwayat penyusutan per aset dari semua proses penyusutan:
 - Run Period
 - Depreciation Amount
 - Accumulated Before/After
@@ -138,13 +138,13 @@ Histori depresiasi per aset dari semua depreciation run:
 - Run Status
 
 **Tab Pipeline:**
-Timeline state aset dalam pipeline (jika aset terdaftar dalam pipeline):
+Linimasa status aset dalam pipeline (jika aset terdaftar dalam pipeline):
 - Current State
 - State History
 - Available Transitions
 
-**Tab Approvals:**
-Histori approval request terkait aset:
+**Tab Persetujuan:**
+Riwayat permintaan persetujuan terkait aset:
 - Approval Request Date
 - Requester
 - Step Approver
@@ -152,62 +152,62 @@ Histori approval request terkait aset:
 - Comment
 - Timestamp
 
-### 1.4 Mengedit Aset
+### 1.4 Mengubah Aset
 
-Klik icon "Edit" di toolbar atau pada profile page untuk membuka form edit. Field sama seperti form tambah, dengan nilai yang ada sudah terisi.
+Klik ikon "Ubah" di bilah alat atau pada halaman profil untuk membuka formulir ubah. Kolom sama seperti formulir tambah, dengan nilai yang ada sudah terisi.
 
-**Catatan:** Saat edit lokasi/branch/department/employee, sistem otomatis membuat movement record dengan type "transferred" jika ada perubahan.
+**Catatan:** Saat mengubah lokasi/cabang/departemen/karyawan, sistem otomatis membuat catatan mutasi dengan tipe "transferred" jika ada perubahan.
 
 ### 1.5 Menghapus Aset
 
-Klik icon "Delete" untuk menghapus aset. Sistem menggunakan soft delete, sehingga aset masih bisa di-restore.
+Klik ikon "Hapus" untuk menghapus aset. Sistem menggunakan soft delete, sehingga aset masih bisa dipulihkan.
 
-**Warning:** Aset dengan status "active" atau yang memiliki maintenance/stocktake history tidak dapat langsung dihapus. Harus di-dispose atau di-maintenance terlebih dahulu.
+**Peringatan:** Aset dengan status "aktif" atau yang memiliki riwayat pemeliharaan/stock opname tidak dapat langsung dihapus. Harus dilepas atau dipelihara terlebih dahulu.
 
-### 1.6 Import Aset
+### 1.6 Impor Aset
 
-Klik tombol "Import" di toolbar untuk import batch aset dari Excel.
+Klik tombol "Impor" di bilah alat untuk impor batch aset dari Excel.
 
-**Format template import:**
+**Format templat impor:**
 
 | Kolom | Wajib | Contoh |
 |-------|-------|--------|
-| asset_code | No | AUTO |
-| name | Yes | Laptop Dell XPS |
-| asset_category | Yes | IT Equipment |
-| asset_model | No | Dell XPS 15 |
-| branch | Yes | HQ Jakarta |
-| location | Yes | IT Room |
-| department | No | IT Department |
-| employee | No | John Doe |
-| supplier | No | Dell Indonesia |
-| serial_number | No | SN123456 |
-| barcode | No | BC001 |
-| purchase_date | Yes | 2024-01-15 |
-| purchase_cost | Yes | 15000000 |
-| currency | No | IDR |
-| warranty_end_date | No | 2027-01-15 |
-| status | No | active |
-| condition | No | good |
-| notes | No | Unit baru |
+| asset_code | Tidak | AUTO |
+| name | Ya | Laptop Dell XPS |
+| asset_category | Ya | Peralatan IT |
+| asset_model | Tidak | Dell XPS 15 |
+| branch | Ya | HQ Jakarta |
+| location | Ya | Ruang IT |
+| department | Tidak | Departemen IT |
+| employee | Tidak | John Doe |
+| supplier | Tidak | Dell Indonesia |
+| serial_number | Tidak | SN123456 |
+| barcode | Tidak | BC001 |
+| purchase_date | Ya | 2024-01-15 |
+| purchase_cost | Ya | 15000000 |
+| currency | Tidak | IDR |
+| warranty_end_date | Tidak | 2027-01-15 |
+| status | Tidak | active |
+| condition | Tidak | good |
+| notes | Tidak | Unit baru |
 
-**Proses import:**
-1. Download template Excel
+**Proses impor:**
+1. Unduh templat Excel
 2. Isi data sesuai kolom
-3. Upload file via dialog
-4. Sistem validate dan import data
-5. Notifikasi sukses atau error detail per baris
+3. Unggah file via dialog
+4. Sistem memvalidasi dan mengimpor data
+5. Notifikasi berhasil atau rincian galat per baris
 
-### 1.7 Export Aset
+### 1.7 Ekspor Aset
 
-Klik tombol "Export" di toolbar untuk download data aset dalam format Excel.
+Klik tombol "Ekspor" di bilah alat untuk mengunduh data aset dalam format Excel.
 
-**Fitur export:**
-- Export semua data atau hasil filter
-- Kolom export: Code, Name, Category, Branch, Location, Department, Employee, Supplier, Status, Condition, Purchase Date, Cost, Serial Number, Barcode, Warranty End Date, Depreciation Method, Useful Life, Salvage Value, Accumulated Depreciation, Book Value
-- Format: XLSX dengan auto column width
+**Fitur ekspor:**
+- Ekspor semua data atau hasil filter
+- Kolom ekspor: Code, Name, Category, Branch, Location, Department, Employee, Supplier, Status, Condition, Purchase Date, Cost, Serial Number, Barcode, Warranty End Date, Depreciation Method, Useful Life, Salvage Value, Accumulated Depreciation, Book Value
+- Format: XLSX dengan lebar kolom otomatis
 
-## 2. Asset Categories
+## 2. Kategori Aset
 
 ### 2.1 Daftar Kategori
 
@@ -218,16 +218,16 @@ Halaman `/asset-categories` menampilkan daftar kategori aset. Setiap kategori me
 
 ### 2.2 Menambah Kategori
 
-Field form:
+Kolom formulir:
 - Code: kode unik kategori
 - Name: nama kategori
-- Default Useful Life (Months): default masa manfaat (akan auto-fill saat buat aset baru)
+- Default Useful Life (Months): default masa manfaat (akan mengisi otomatis saat membuat aset baru)
 
 ### 2.3 Kategori dengan Model
 
-Kategori bisa memiliki beberapa Asset Model. Misalnya kategori "IT Equipment" bisa memiliki model "Dell XPS 15", "MacBook Pro", dll.
+Kategori bisa memiliki beberapa Model Aset. Misalnya kategori "Peralatan IT" bisa memiliki model "Dell XPS 15", "MacBook Pro", dll.
 
-## 3. Asset Models
+## 3. Model Aset
 
 ### 3.1 Daftar Model
 
@@ -235,13 +235,13 @@ Halaman `/asset-models` menampilkan daftar model aset. Setiap model memiliki:
 - Model Name: nama model
 - Manufacturer: produsen
 - Category: kategori aset
-- Specs: spesifikasi teknis (JSON format)
+- Specs: spesifikasi teknis (format JSON)
 
 ### 3.2 Manfaat Model
 
-Model membantu standardisasi aset dengan specs yang sama. Saat pilih model di form aset, sistem tidak auto-fill field lain, tapi model bisa dipakai untuk reporting dan filtering.
+Model membantu standarisasi aset dengan spesifikasi yang sama. Saat memilih model di formulir aset, sistem tidak mengisi otomatis kolom lain, tetapi model bisa dipakai untuk pelaporan dan pemfilteran.
 
-## 4. Asset Locations
+## 4. Lokasi Aset
 
 ### 4.1 Daftar Lokasi
 
@@ -249,33 +249,33 @@ Halaman `/asset-locations` menampilkan daftar lokasi fisik aset. Setiap lokasi m
 - Code: kode lokasi
 - Name: nama lokasi
 - Branch: cabang tempat lokasi berada
-- Parent Location: lokasi induk (untuk hierarchy)
+- Parent Location: lokasi induk (untuk hierarki)
 
-### 4.2 Hierarchy Lokasi
+### 4.2 Hierarki Lokasi
 
-Lokasi bisa memiliki sub-lokasi untuk representasi hierarchy. Misalnya:
-- Building A (parent)
-  - Floor 1
-    - Room 101
-    - Room 102
-  - Floor 2
+Lokasi bisa memiliki sub-lokasi untuk representasi hierarki. Misalnya:
+- Gedung A (induk)
+  - Lantai 1
+    - Ruang 101
+    - Ruang 102
+  - Lantai 2
 
 ### 4.3 Filter Aset per Lokasi
 
-Di halaman Assets, filter by Location untuk melihat semua aset di lokasi tertentu termasuk sub-lokasinya.
+Di halaman Aset, filter berdasarkan Lokasi untuk melihat semua aset di lokasi tertentu termasuk sub-lokasinya.
 
-## 5. Asset Movements
+## 5. Mutasi Aset
 
-### 5.1 Konsep Movement
+### 5.1 Konsep Mutasi
 
-Setiap pergerakan aset tercatat dalam movement record. Movement type:
-- **Acquired**: aset baru masuk (auto-created saat tambah aset)
-- **Transferred**: aset pindah lokasi/cabang/departemen/karyawan (auto-created saat edit aset)
-- **Dihapus Buku**: aset di-dispose (manual creation)
+Setiap pergerakan aset tercatat dalam catatan mutasi. Tipe mutasi:
+- **Diperoleh** (`Acquired`): aset baru masuk (dibuat otomatis saat menambah aset)
+- **Dipindahkan** (`Transferred`): aset pindah lokasi/cabang/departemen/karyawan (dibuat otomatis saat mengubah aset)
+- **Dihapus Buku**: aset dilepas (dibuat manual)
 
-### 5.2 Daftar Movement
+### 5.2 Daftar Mutasi
 
-Halaman `/asset-movements` menampilkan histori semua pergerakan aset.
+Halaman `/asset-movements` menampilkan riwayat semua pergerakan aset.
 
 **Kolom tabel:**
 - Asset Code dan Name
@@ -284,58 +284,58 @@ Halaman `/asset-movements` menampilkan histori semua pergerakan aset.
 - Movement Date
 - Notes
 
-### 5.3 Menambah Movement Manual
+### 5.3 Menambah Mutasi Manual
 
-Biasanya movement auto-created saat edit aset. Namun bisa juga tambah manual via menu Asset Movements untuk kasus khusus seperti disposal.
+Biasanya mutasi dibuat otomatis saat mengubah aset. Namun bisa juga ditambah manual via menu Mutasi Aset untuk kasus khusus seperti pelepasan.
 
-### 5.4 Pelepasan Aset (Dispose) dan Jurnal Laba/Rugi
+### 5.4 Pelepasan Aset dan Jurnal Laba/Rugi
 
-Pelepasan dicatat lewat movement bertipe **Dispose**. Saat dicatat, sistem membuat jurnal laba/rugi otomatis.
+Pelepasan dicatat lewat mutasi bertipe **Dispose**. Saat dicatat, sistem membuat jurnal laba/rugi otomatis.
 
-**Pengaturan awal (sekali):** buka **Admin Settings > Accounting** dan pilih akun laba dan akun rugi pelepasan aset (akun daun aktif di COA). Tanpa ini, pelepasan ditolak.
+**Pengaturan awal (sekali):** buka **Pengaturan Admin > Akuntansi** dan pilih akun laba dan akun rugi pelepasan aset (akun daun aktif di COA). Tanpa ini, pelepasan ditolak.
 
 **Pelepasan tanpa hasil penjualan** (dibuang atau hilang):
-1. Buka Asset Movements, klik Add, pilih aset, lalu pilih tipe **Dispose**.
-2. Isi tanggal pelepasan dan catatan. Kosongkan **Sale Amount**.
-3. Klik Record Movement.
+1. Buka Mutasi Aset, klik Tambah, pilih aset, lalu pilih tipe **Dispose**.
+2. Isi tanggal pelepasan dan catatan. Kosongkan **Nilai Jual**.
+3. Klik Catat Mutasi.
 
 Sisa nilai buku (harga perolehan dikurangi akumulasi penyusutan) dicatat sebagai rugi pelepasan.
 
 **Pelepasan dengan hasil penjualan:**
-1. Pada tipe **Dispose**, isi **Sale Amount** dengan nilai hasil penjualan.
-2. Pilih **Receipt Account** (kas, bank, atau piutang). Kolom ini muncul setelah nilai lebih dari 0.
-3. Klik Record Movement.
+1. Pada tipe **Dispose**, isi **Nilai Jual** dengan nilai hasil penjualan.
+2. Pilih **Akun Penerimaan** (kas, bank, atau piutang). Kolom ini muncul setelah nilai lebih dari 0.
+3. Klik Catat Mutasi.
 
 Selisih hasil penjualan terhadap nilai buku menjadi laba (jika hasil lebih besar) atau rugi (jika lebih kecil).
 
 **Tanggal dan pembatalan:**
 - Tanggal jurnal mengikuti tanggal pelepasan. Jika periode sudah ditutup, jurnal ditolak.
-- Menghapus movement Dispose membalik jurnalnya dan mengembalikan status aset.
+- Menghapus mutasi Dispose membalik jurnalnya dan mengembalikan status aset.
 - Hasil penjualan masuk arus kas investasi. Laba atau rugi pelepasan tidak masuk arus kas operasi.
 
-**Melihat jurnal:** buka detail aset, tab Movements. Pelepasan yang sudah dijurnal menampilkan tautan **Lihat jurnal pelepasan**.
+**Melihat jurnal:** buka rincian aset, tab Mutasi. Pelepasan yang sudah dijurnal menampilkan tautan **Lihat jurnal pelepasan**.
 
-**Catatan aset lama:** aset yang sudah disposed atau lost sebelum fitur ini tidak dijurnal otomatis.
+**Catatan aset lama:** aset yang sudah dilepas atau hilang sebelum fitur ini tidak dijurnal otomatis.
 
-## 6. Asset Maintenances
+## 6. Pemeliharaan Aset
 
-### 6.1 Konsep Maintenance
+### 6.1 Konsep Pemeliharaan
 
 Pelacakan perawatan aset, baik terjadwal maupun tidak.
 
-**Maintenance Type:**
-- Preventive: perawatan rutin terjadwal
-- Corrective: perbaikan kerusakan
-- Calibration: kalibrasi alat
-- Other: lain-lain
+**Tipe Pemeliharaan:**
+- Preventif: perawatan rutin terjadwal
+- Korektif: perbaikan kerusakan
+- Kalibrasi: kalibrasi alat
+- Lainnya: lain-lain
 
 **Status:**
-- Scheduled: terjadwal, belum dilaksanakan
-- In Progress: sedang dikerjakan
-- Completed: selesai
-- Cancelled: dibatalkan
+- Dijadwalkan: terjadwal, belum dilaksanakan
+- Sedang Berjalan: sedang dikerjakan
+- Selesai: selesai
+- Dibatalkan: dibatalkan
 
-### 6.2 Daftar Maintenance
+### 6.2 Daftar Pemeliharaan
 
 Halaman `/asset-maintenances` menampilkan semua catatan perawatan.
 
@@ -349,275 +349,275 @@ Halaman `/asset-maintenances` menampilkan semua catatan perawatan.
 - Cost
 - Notes
 
-### 6.3 Menambah Maintenance
+### 6.3 Menambah Pemeliharaan
 
-Field form:
-- Asset: pilih dari dropdown
-- Maintenance Type: preventive/corrective/calibration/other
-- Status: scheduled/in_progress/completed/cancelled
-- Scheduled At: tanggal rencana maintenance
+Kolom formulir:
+- Asset: pilih dari daftar pilihan
+- Maintenance Type: preventif/korektif/kalibrasi/lainnya
+- Status: dijadwalkan/sedang berjalan/selesai/dibatalkan
+- Scheduled At: tanggal rencana pemeliharaan
 - Performed At: tanggal aktual (jika sudah selesai)
-- Supplier: vendor pelaksana (opsional)
-- Cost: biaya maintenance
+- Supplier: pemasok pelaksana (opsional)
+- Cost: biaya pemeliharaan
 - Notes: catatan
 
-### 6.4 Update Status Maintenance
+### 6.4 Memperbarui Status Pemeliharaan
 
-Setelah maintenance selesai:
-1. Edit catatan perawatan
-2. Update Status ke "Completed"
-3. Isi Performed At dan Cost aktual
+Setelah pemeliharaan selesai:
+1. Ubah catatan perawatan
+2. Perbarui Status ke "Selesai"
+3. Isi Tanggal Pelaksanaan dan Biaya aktual
 
-## 7. Asset Stocktakes
+## 7. Stock Opname Aset
 
-### 7.1 Konsep Stocktake
+### 7.1 Konsep Stock Opname
 
-Stocktake adalah proses pengecekan fisik aset untuk memastikan data sistem sesuai dengan kondisi aktual.
+Stock opname adalah proses pengecekan fisik aset untuk memastikan data sistem sesuai dengan kondisi aktual.
 
-**Status Stocktake:**
-- Draft: baru dibuat, belum dimulai
-- In Progress: pengecekan sedang berlangsung
-- Completed: pengecekan selesai
-- Cancelled: dibatalkan
+**Status Stock Opname:**
+- Draf: baru dibuat, belum dimulai
+- Sedang Berjalan: pengecekan sedang berlangsung
+- Selesai: pengecekan selesai
+- Dibatalkan: dibatalkan
 
-### 7.2 Daftar Stocktake
+### 7.2 Daftar Stock Opname
 
-Halaman `/asset-stocktakes` menampilkan daftar stocktake.
+Halaman `/asset-stocktakes` menampilkan daftar stock opname.
 
 **Kolom tabel:**
-- Reference: nomor referensi stocktake
-- Branch: cabang yang di-stocktake
+- Reference: nomor referensi stock opname
+- Branch: cabang yang di-stock opname
 - Planned Date: tanggal rencana
 - Performed Date: tanggal aktual
 - Status
 - Created By
 
-### 7.3 Membuat Stocktake Baru
+### 7.3 Membuat Stock Opname Baru
 
-Field form:
-- Reference: auto-generated
-- Branch: cabang untuk stocktake
+Kolom formulir:
+- Reference: dibuat otomatis
+- Branch: cabang untuk stock opname
 - Planned Date: tanggal rencana pengecekan
 - Notes: catatan
 
-### 7.4 Melaksanakan Stocktake
+### 7.4 Melaksanakan Stock Opname
 
-1. Buka stocktake dari list
-2. Klik tombol "Perform" untuk navigasi ke halaman perform
+1. Buka stock opname dari daftar
+2. Klik tombol "Lakukan" untuk menuju halaman lakukan
 3. Untuk setiap aset, catat:
    - Found Location: lokasi aktual ditemukan
    - Condition: kondisi aktual
-   - Notes: catatan jika ada variance
-4. Submit hasil stocktake
+   - Notes: catatan jika ada selisih
+4. Kirim hasil stock opname
 
-### 7.5 Variance Report
+### 7.5 Laporan Selisih
 
-Setelah stocktake completed, variance report tersedia di `/reports/asset-stocktake-variances` menampilkan:
-- Aset yang tidak ditemukan di lokasi expected
+Setelah stock opname selesai, laporan selisih tersedia di `/reports/asset-stocktake-variances` menampilkan:
+- Aset yang tidak ditemukan di lokasi seharusnya
 - Aset yang ditemukan di lokasi berbeda
 - Perbedaan kondisi
 
-## 8. Asset Depreciation Runs
+## 8. Penyusutan Aset
 
-### 8.1 Konsep Depresiasi
+### 8.1 Konsep Penyusutan
 
-Sistem menghitung depresiasi bulanan dengan metode straight-line. Setiap run mencatat depresiasi untuk satu periode.
+Sistem menghitung penyusutan bulanan dengan metode straight-line. Setiap proses mencatat penyusutan untuk satu periode.
 
-**Formula:**
+**Rumus:**
 ```
 Monthly Depreciation = (Purchase Cost - Salvage Value) / Useful Life (Months)
 ```
 
-### 8.2 Daftar Depreciation Run
+### 8.2 Daftar Proses Penyusutan
 
-Halaman `/asset-depreciation-runs` menampilkan daftar run depresiasi.
+Halaman `/asset-depreciation-runs` menampilkan daftar proses penyusutan.
 
 **Kolom tabel:**
 - Fiscal Year
 - Period Start - Period End
-- Status: draft, calculated, posted, void
-- Journal Entry (jika sudah posted)
+- Status: draf, dihitung, diposting, batal
+- Journal Entry (jika sudah diposting)
 - Created By, Posted By
 
-### 8.3 Membuat Run Baru
+### 8.3 Membuat Proses Baru
 
-1. Klik "Add" untuk membuat run baru
-2. Pilih Fiscal Year dan Period
-3. Status awal = "draft"
+1. Klik "Tambah" untuk membuat proses baru
+2. Pilih Tahun Fiskal dan Periode
+3. Status awal = "Draf"
 
-### 8.4 Calculate Depreciation
+### 8.4 Hitung Penyusutan
 
-1. Buka run dari list
-2. Klik "Calculate"
+1. Buka proses dari daftar
+2. Klik "Hitung"
 3. Sistem akan:
-   - Cek apakah sudah ada run untuk periode yang sama
-   - Ambil semua aset eligible (status active/maintenance, punya depreciation method, start_date <= period_end, purchase_cost > salvage_value)
-   - Hitung depresiasi per aset
-   - Status berubah ke "calculated"
+   - Cek apakah sudah ada proses untuk periode yang sama
+   - Ambil semua aset yang memenuhi syarat (status aktif/perawatan, punya metode penyusutan, start_date <= period_end, purchase_cost > salvage_value)
+   - Hitung penyusutan per aset
+   - Status berubah ke "Dihitung"
 
-**Eligibility aset:**
-- Status: active atau maintenance
-- Depreciation Method: harus diisi
+**Syarat aset:**
+- Status: aktif atau perawatan
+- Metode Penyusutan: harus diisi
 - Useful Life: > 0
 - Purchase Cost > Salvage Value
 - Depreciation Start Date <= Period End
 
-### 8.5 Posting ke Journal
+### 8.5 Posting ke Jurnal
 
-Setelah calculated, klik "Post" untuk membuat journal entry:
+Setelah dihitung, klik "Posting" untuk membuat entri jurnal:
 
-1. Sistem validasi:
-   - Status harus "calculated"
-   - Ada depreciation lines
-   - Setiap aset punya Depreciation Expense Account dan Accumulated Depreciation Account
+1. Sistem memvalidasi:
+   - Status harus "Dihitung"
+   - Ada baris penyusutan
+   - Setiap aset punya Akun Beban Penyusutan dan Akun Akumulasi Penyusutan
 
-2. Journal entry dibuat dengan:
-   - Debit: Depreciation Expense Account (per aset)
-   - Credit: Accumulated Depreciation Account (per aset)
-   - Grouped by expense account + branch
+2. Entri jurnal dibuat dengan:
+   - Debit: Akun Beban Penyusutan (per aset)
+   - Kredit: Akun Akumulasi Penyusutan (per aset)
+   - Dikelompokkan berdasarkan akun beban + cabang
 
-3. Status berubah ke "posted"
+3. Status berubah ke "Diposting"
 
-### 8.6 Void Run
+### 8.6 Batalkan Proses
 
-Run yang sudah posted bisa di-void. Ini akan:
-- Reverse journal entry
-- Update status ke "void"
+Proses yang sudah diposting bisa dibatalkan. Ini akan:
+- Membalik entri jurnal
+- Memperbarui status ke "Batal"
 
-## 9. Asset Dashboard
+## 9. Dasbor Aset
 
-### 9.1 Akses Dashboard
+### 9.1 Akses Dasbor
 
-Halaman `/asset-dashboard` menampilkan overview aset perusahaan.
+Halaman `/asset-dashboard` menampilkan ringkasan aset perusahaan.
 
 ### 9.2 Kartu KPI
 
 4 KPI utama:
-- Total Assets: jumlah aset
-- Total Purchase Cost: total nilai perolehan
-- Total Book Value: nilai buku saat ini
-- Total Accumulated Depreciation: total akumulasi depresiasi
+- Total Aset: jumlah aset
+- Total Harga Perolehan: total nilai perolehan
+- Total Nilai Buku: nilai buku saat ini
+- Total Akumulasi Penyusutan: total akumulasi penyusutan
 
-### 9.3 Charts
+### 9.3 Grafik
 
-**Status Distribution:**
-Pie chart menampilkan distribusi aset per status (draft, active, maintenance, disposed, lost).
+**Distribusi Status:**
+Diagram pai menampilkan distribusi aset per status (draf, aktif, perawatan, dihapus buku, hilang).
 
-**Category Distribution:**
-Pie chart menampilkan distribusi aset per kategori.
+**Distribusi Kategori:**
+Diagram pai menampilkan distribusi aset per kategori.
 
-**Condition Distribution:**
-Pie chart menampilkan distribusi kondisi (good, needs_repair, damaged).
+**Distribusi Kondisi:**
+Diagram pai menampilkan distribusi kondisi (baik, perlu perbaikan, rusak).
 
-### 9.4 Alerts
+### 9.4 Peringatan
 
-**Upcoming Maintenances:**
-List maintenance yang terjadwal dalam waktu dekat.
+**Pemeliharaan Mendatang:**
+Daftar pemeliharaan yang terjadwal dalam waktu dekat.
 
-**Warranty Expiry Alerts:**
-List aset yang warranty-nya akan segera berakhir (dalam 30 hari).
+**Peringatan Garansi Kedaluwarsa:**
+Daftar aset yang garansinya akan segera berakhir (dalam 30 hari).
 
-## 10. Asset Register Report
+## 10. Laporan Register Aset
 
-### 10.1 Akses Report
+### 10.1 Akses Laporan
 
 Halaman `/reports/assets/register` menampilkan laporan aset hanya baca dengan filter.
 
-### 10.2 Filter Report
+### 10.2 Filter Laporan
 
 - Category, Branch, Location, Department
 - Status, Condition
 - Purchase Date range
 
-### 10.3 Export Report
+### 10.3 Ekspor Laporan
 
-Klik "Export" untuk download laporan dalam format Excel.
+Klik "Ekspor" untuk mengunduh laporan dalam format Excel.
 
-## 11. Permissions
+## 11. Izin Akses
 
-Modul Aset menggunakan permission berikut:
+Modul Aset menggunakan izin akses berikut:
 
-| Permission | Akses |
+| Izin Akses | Akses |
 |------------|-------|
-| asset | Lihat daftar aset, detail, dashboard, report |
-| asset.create | Tambah aset baru, import |
-| asset.edit | Edit aset, update maintenance/stocktake |
+| asset | Lihat daftar aset, rincian, dasbor, laporan |
+| asset.create | Tambah aset baru, impor |
+| asset.edit | Ubah aset, perbarui pemeliharaan/stock opname |
 | asset.delete | Hapus aset |
 
 ## FAQ & Tips
 
 ### Q: Bagaimana cara memindahkan aset ke lokasi lain?
 
-A: Edit aset dan ubah field Location, Branch, Department, atau Employee. Sistem akan otomatis membuat movement record dengan type "transferred".
+A: Ubah aset dan ganti kolom Location, Branch, Department, atau Employee. Sistem akan otomatis membuat catatan mutasi dengan tipe "transferred".
 
-### Q: Bagaimana cara mendispose aset?
+### Q: Bagaimana cara melepas aset?
 
-A: Catat movement bertipe **Dispose** di menu Asset Movements (lihat 5.4). Pelepasan ini menghasilkan jurnal laba/rugi. Mengubah status aset saja tidak membuat jurnal pelepasan.
+A: Catat mutasi bertipe **Dispose** di menu Mutasi Aset (lihat 5.4). Pelepasan ini menghasilkan jurnal laba/rugi. Mengubah status aset saja tidak membuat jurnal pelepasan.
 
-### Q: Mengapa aset tidak masuk dalam depreciation run?
+### Q: Mengapa aset tidak masuk dalam proses penyusutan?
 
 A: Periksa:
-1. Status aset harus "active" atau "maintenance"
-2. Depreciation Method harus diisi
+1. Status aset harus "aktif" atau "perawatan"
+2. Metode Penyusutan harus diisi
 3. Useful Life > 0
 4. Purchase Cost > Salvage Value
-5. Depreciation Expense Account dan Accumulated Depreciation Account harus diisi
+5. Akun Beban Penyusutan dan Akun Akumulasi Penyusutan harus diisi
 
-### Q: Bagaimana cara melihat histori lengkap aset?
+### Q: Bagaimana cara melihat riwayat lengkap aset?
 
-A: Buka halaman profile aset di `/assets/{ulid}`. Semua histori tersedia dalam tab masing-masing: Movements, Maintenance, Stocktake, Depreciation, Pipeline, Approvals.
+A: Buka halaman profil aset di `/assets/{ulid}`. Semua riwayat tersedia dalam tab masing-masing: Mutasi, Pemeliharaan, Stock Opname, Penyusutan, Pipeline, Persetujuan.
 
-### Q: Apakah bisa import aset dalam jumlah besar?
+### Q: Apakah bisa impor aset dalam jumlah besar?
 
-A: Ya, gunakan fitur Import di toolbar halaman Assets. Download template, isi data, upload file. Sistem akan validate dan import semua data yang valid.
+A: Ya, gunakan fitur Impor di bilah alat halaman Aset. Unduh templat, isi data, unggah file. Sistem akan memvalidasi dan mengimpor semua data yang valid.
 
-### Q: Bagaimana cara melihat variance stocktake?
+### Q: Bagaimana cara melihat selisih stock opname?
 
-A: Setelah stocktake completed, buka halaman `/reports/asset-stocktake-variances` untuk melihat laporan variance semua stocktake.
+A: Setelah stock opname selesai, buka halaman `/reports/asset-stocktake-variances` untuk melihat laporan selisih semua stock opname.
 
-### Q: Bisakah depreciation run di-edit setelah posted?
+### Q: Bisakah proses penyusutan diubah setelah diposting?
 
-A: Tidak. Run yang sudah posted tidak bisa di-edit. Jika ada kesalahan, void run tersebut dan buat run baru.
+A: Tidak. Proses yang sudah diposting tidak bisa diubah. Jika ada kesalahan, batalkan proses tersebut dan buat proses baru.
 
-### Q: Bagaimana cara melihat book value aset saat ini?
+### Q: Bagaimana cara melihat nilai buku aset saat ini?
 
-A: Buka profile aset, tab Summary menampilkan Book Value. Atau lihat di Asset Dashboard untuk overview semua aset.
+A: Buka profil aset, tab Ringkasan menampilkan Nilai Buku. Atau lihat di Dasbor Aset untuk ringkasan semua aset.
 
-### Tips: Maintenance Scheduling
+### Tips: Penjadwalan Pemeliharaan
 
-Untuk maintenance rutin (preventive), buat catatan perawatan dengan status "Scheduled" dan tanggal di masa depan. Sistem akan menampilkannya di Asset Dashboard sebagai perawatan mendatang.
+Untuk pemeliharaan rutin (preventif), buat catatan perawatan dengan status "Dijadwalkan" dan tanggal di masa depan. Sistem akan menampilkannya di Dasbor Aset sebagai perawatan mendatang.
 
-### Tips: Serial Number dan Barcode
+### Tips: Nomor Serial dan Barcode
 
-Isi Serial Number dan Barcode untuk aset yang memiliki label fisik. Ini memudahkan pencarian dan stocktake menggunakan scanner.
+Isi Nomor Serial dan Barcode untuk aset yang memiliki label fisik. Ini memudahkan pencarian dan stock opname menggunakan pemindai.
 
 ### Tips: Pelacakan Garansi
 
-Isi Warranty End Date untuk pelacakan garansi. Asset Dashboard akan menampilkan alert untuk aset yang warranty-nya segera berakhir.
+Isi Tanggal Akhir Garansi untuk pelacakan garansi. Dasbor Aset akan menampilkan peringatan untuk aset yang garansinya segera berakhir.
 
-**Q: Apa perbedaan antara Asset Categories dan Asset Models?**
+**Q: Apa perbedaan antara Kategori Aset dan Model Aset?**
 
-A: Asset Categories mengelompokkan aset berdasarkan jenis penggunaan dan masa manfaat, misalnya IT Equipment dengan default useful life 36 bulan. Asset Models lebih spesifik, mendefinisikan model konkret seperti Dell XPS 15 atau MacBook Pro dengan spesifikasi teknis. Saat membuat aset, Category wajib dipilih karena menentukan default useful life dan pengelompokan laporan, sedangkan Model bersifat opsional untuk detail lebih rinci.
+A: Kategori Aset mengelompokkan aset berdasarkan jenis penggunaan dan masa manfaat, misalnya Peralatan IT dengan default useful life 36 bulan. Model Aset lebih spesifik, mendefinisikan model konkret seperti Dell XPS 15 atau MacBook Pro dengan spesifikasi teknis. Saat membuat aset, Kategori wajib dipilih karena menentukan default useful life dan pengelompokan laporan, sedangkan Model bersifat opsional untuk rincian lebih lanjut.
 
-**Q: Bagaimana cara assign aset ke karyawan tertentu?**
+**Q: Bagaimana cara menugaskan aset ke karyawan tertentu?**
 
-A: Edit aset dan pilih karyawan di field Employee. Simpan perubahan. Sistem akan otomatis membuat movement record dengan type "transferred" yang mencatat perubahan penugasan. Untuk melihat semua aset yang dipakai karyawan tertentu, gunakan filter Employee di halaman Assets.
+A: Ubah aset dan pilih karyawan di kolom Employee. Simpan perubahan. Sistem akan otomatis membuat catatan mutasi dengan tipe "transferred" yang mencatat perubahan penugasan. Untuk melihat semua aset yang dipakai karyawan tertentu, gunakan filter Employee di halaman Aset.
 
-**Q: Apa yang dimaksud dengan Asset Profile Page?**
+**Q: Apa yang dimaksud dengan Halaman Profil Aset?**
 
-A: Asset Profile Page adalah halaman detail aset yang diakses dari `/assets/{ulid}`. Halaman ini menampilkan 7 tab: Summary (informasi lengkap), Movements (histori perpindahan), Maintenance (histori perawatan), Stocktake (histori pengecekan), Depreciation (histori depresiasi), Pipeline (state workflow), dan Approvals (histori persetujuan). Gunakan halaman ini untuk pelacakan lengkap siklus hidup aset.
+A: Halaman Profil Aset adalah halaman rincian aset yang diakses dari `/assets/{ulid}`. Halaman ini menampilkan 7 tab: Ringkasan (informasi lengkap), Mutasi (riwayat perpindahan), Pemeliharaan (riwayat perawatan), Stock Opname (riwayat pengecekan), Penyusutan (riwayat penyusutan), Pipeline (status alur kerja), dan Persetujuan (riwayat persetujuan). Gunakan halaman ini untuk pelacakan lengkap siklus hidup aset.
 
-**Q: Bagaimana cara mengubah kondisi aset dari "good" ke "needs_repair"?**
+**Q: Bagaimana cara mengubah kondisi aset dari "baik" ke "perlu perbaikan"?**
 
-A: Edit aset dan ubah field Condition. Untuk kondisi "needs_repair" atau "damaged", sebaiknya buat juga catatan perawatan dengan type "corrective" untuk mencatat proses perbaikan. Setelah perbaikan selesai, update kembali condition ke "good" melalui edit aset atau dari catatan perawatan.
+A: Ubah aset dan ganti kolom Condition. Untuk kondisi "perlu perbaikan" atau "rusak", sebaiknya buat juga catatan perawatan dengan tipe "corrective" untuk mencatat proses perbaikan. Setelah perbaikan selesai, perbarui kembali condition ke "baik" melalui ubah aset atau dari catatan perawatan.
 
-**Q: Apa perbedaan status "active" dan "maintenance"?**
+**Q: Apa perbedaan status "aktif" dan "perawatan"?**
 
-A: Status "active" berarti aset sedang digunakan normal dan eligible untuk depreciation run. Status "maintenance" berarti aset sedang dalam proses perawatan, tidak digunakan sementara, namun tetap eligible untuk depreciation run. Gunakan status perawatan ketika aset dikirim ke bengkel atau dalam proses perbaikan yang memerlukan waktu.
+A: Status "aktif" berarti aset sedang digunakan normal dan memenuhi syarat untuk proses penyusutan. Status "perawatan" berarti aset sedang dalam proses perawatan, tidak digunakan sementara, namun tetap memenuhi syarat untuk proses penyusutan. Gunakan status perawatan ketika aset dikirim ke bengkel atau dalam proses perbaikan yang memerlukan waktu.
 
-**Q: Bagaimana cara melacak depresiasi aset per bulan?**
+**Q: Bagaimana cara melacak penyusutan aset per bulan?**
 
-A: Depresiasi dihitung melalui Asset Depreciation Runs di menu `/asset-depreciation-runs`. Buat run baru untuk periode tertentu, klik Calculate untuk menghitung depresiasi semua aset eligible, lalu klik Post untuk membuat journal entry. Setelah posted, setiap aset akan memiliki record depresiasi yang bisa dilihat di tab Depreciation pada Asset Profile Page.
+A: Penyusutan dihitung melalui Penyusutan Aset di menu `/asset-depreciation-runs`. Buat proses baru untuk periode tertentu, klik Hitung untuk menghitung penyusutan semua aset yang memenuhi syarat, lalu klik Posting untuk membuat entri jurnal. Setelah diposting, setiap aset akan memiliki catatan penyusutan yang bisa dilihat di tab Penyusutan pada Halaman Profil Aset.
 
 **Q: Bagaimana cara filter aset berdasarkan cabang dan lokasi sekaligus?**
 
@@ -625,16 +625,16 @@ A: Gunakan kombinasi filter Branch dan Location di panel filter. Pilih Branch te
 
 **Q: Apa yang harus dilakukan jika aset hilang?**
 
-A: Ubah status aset ke "lost" melalui edit aset. Sistem tidak akan menghapus data aset, hanya menandai statusnya. Untuk audit trail, buat movement record manual dengan type "disposed" dan catat keterangan kehilangan di field Notes. Aset dengan status lost tidak akan masuk dalam depreciation run.
+A: Ubah status aset ke "hilang" melalui ubah aset. Sistem tidak akan menghapus data aset, hanya menandai statusnya. Untuk jejak audit, buat catatan mutasi manual dengan tipe "disposed" dan catat keterangan kehilangan di kolom Notes. Aset dengan status hilang tidak akan masuk dalam proses penyusutan.
 
-**Q: Bagaimana cara export daftar aset dengan filter tertentu?**
+**Q: Bagaimana cara ekspor daftar aset dengan filter tertentu?**
 
-A: Terapkan filter yang diinginkan di panel filter (misalnya Branch, Category, Status), kemudian klik tombol "Export" di toolbar. File Excel yang dihasilkan hanya akan berisi data aset yang sesuai dengan filter aktif. Pastikan filter sudah benar sebelum klik export.
+A: Terapkan filter yang diinginkan di panel filter (misalnya Branch, Category, Status), kemudian klik tombol "Ekspor" di bilah alat. File Excel yang dihasilkan hanya akan berisi data aset yang sesuai dengan filter aktif. Pastikan filter sudah benar sebelum klik ekspor.
 
-**Q: Apakah bisa assign satu aset ke beberapa lokasi sekaligus?**
+**Q: Apakah bisa menugaskan satu aset ke beberapa lokasi sekaligus?**
 
-A: Tidak. Satu aset hanya bisa memiliki satu lokasi pada satu waktu. Jika aset perlu dipindahkan antar lokasi, edit aset dan ubah field Location. Sistem akan otomatis mencatat movement record dengan lokasi sebelumnya dan lokasi baru.
+A: Tidak. Satu aset hanya bisa memiliki satu lokasi pada satu waktu. Jika aset perlu dipindahkan antar lokasi, ubah aset dan ganti kolom Location. Sistem akan otomatis mencatat mutasi dengan lokasi sebelumnya dan lokasi baru.
 
-**Q: Bagaimana cara mengetahui aset yang warranty-nya sudah kedaluwarsa?**
+**Q: Bagaimana cara mengetahui aset yang garansinya sudah kedaluwarsa?**
 
-A: Buka Asset Dashboard di `/asset-dashboard`. Section "Warranty Expiry Alerts" menampilkan aset yang warranty-nya akan berakhir dalam 30 hari kedepan. Untuk melihat semua aset tanpa warranty aktif, gunakan filter di halaman Assets dan periksa field Warranty End Date secara manual.
+A: Buka Dasbor Aset di `/asset-dashboard`. Bagian "Peringatan Garansi Kedaluwarsa" menampilkan aset yang garansinya akan berakhir dalam 30 hari ke depan. Untuk melihat semua aset tanpa garansi aktif, gunakan filter di halaman Aset dan periksa kolom Warranty End Date secara manual.

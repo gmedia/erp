@@ -1,10 +1,10 @@
 # Panduan: Kesehatan Sistem
 
-Halaman **Kesehatan Sistem** (`/system-health`) membantu admin IT memantau kondisi ERP tanpa perlu membuka terminal. Halaman ini menampilkan status tiap komponen (sehat, peringatan, atau gagal), angka ringkas, riwayat masalah terakhir, dan informasi versi.
+Halaman **Kesehatan Sistem** (`/system-health`) membantu admin TI memantau kondisi ERP tanpa perlu membuka terminal. Halaman ini menampilkan status tiap komponen (sehat, peringatan, atau gagal), angka ringkas, riwayat masalah terakhir, dan informasi versi.
 
 ## Siapa yang bisa membuka halaman ini
 
-Halaman hanya bisa diakses pengguna yang memiliki permission **`system_health`**. Pengguna lain akan melihat pesan akses ditolak. Menu ada di grup **Admin > System Health**.
+Halaman hanya bisa diakses pengguna yang memiliki izin akses **`system_health`**. Pengguna lain akan melihat pesan akses ditolak. Menu ada di grup **Admin > Kesehatan Sistem**.
 
 ## Membaca status
 
@@ -26,14 +26,14 @@ Setiap kartu juga menampilkan angka terkait (misalnya persentase disk) dan waktu
 | Valkey / Redis | Respons ping dan memori yang terpakai. |
 | Object storage | Menulis, membaca, lalu menghapus berkas kecil di bucket (MinIO/S3). |
 | Migrasi | Apakah ada migrasi yang belum dijalankan. |
-| Antrian | Jumlah job gagal dan apakah worker masih hidup. |
-| Scheduler | Kapan scheduler terakhir berjalan (heartbeat). |
+| Antrian | Jumlah tugas gagal dan apakah worker masih berjalan. |
+| Scheduler | Kapan scheduler terakhir berjalan (denyut). |
 | Disk aplikasi | Sisa ruang pada storage aplikasi. |
 | Konfigurasi produksi | Peringatan bila mode debug aktif di lingkungan produksi. |
 | Versi | Versi aplikasi, PHP, dan Laravel. |
 | CPU & memori container | Beban CPU dan pemakaian memori. |
 
-> **Catatan CPU dan memori:** angka ini adalah milik **container** tempat aplikasi berjalan, bukan milik seluruh server host. Angka dapat berbeda dengan yang terlihat di monitor host.
+> **Catatan CPU dan memori:** angka ini adalah milik **container** tempat aplikasi berjalan, bukan milik seluruh server host. Angka dapat berbeda dengan yang terlihat di pemantau host.
 
 ## Memeriksa sekarang
 
@@ -51,7 +51,7 @@ Ambang batas bawaan dapat diubah di **Pengaturan Admin**, pada grup **Kesehatan 
 | Disk: gagal di atas (%) | 95 |
 | Memori container: peringatan di atas (%) | 80 |
 | Memori container: gagal di atas (%) | 95 |
-| Antrian: job gagal peringatan (jumlah) | 10 |
+| Antrian: tugas gagal peringatan (jumlah) | 10 |
 | Scheduler: tidak berjalan lebih dari (menit) | 10 |
 | Database: koneksi aktif peringatan (jumlah) | 100 |
 
@@ -63,12 +63,12 @@ Notifikasi dikirim **sekali setiap kali status sebuah komponen berubah** ke peri
 
 Notifikasi dikirim dalam dua bentuk:
 
-- **Notifikasi di dalam aplikasi** untuk pengguna yang memiliki permission `system_health`.
+- **Notifikasi di dalam aplikasi** untuk pengguna yang memiliki izin akses `system_health`.
 - **Email** ke alamat admin yang diatur di Pengaturan Admin.
 
 ## Keamanan data
 
-Halaman ini sengaja tidak menampilkan password, isi berkas `.env`, kredensial, atau host/IP internal secara lengkap. Pesan error sudah disaring sebelum ditampilkan.
+Halaman ini sengaja tidak menampilkan kata sandi, isi berkas `.env`, kredensial, atau host/IP internal secara lengkap. Pesan galat sudah disaring sebelum ditampilkan.
 
 ## Memantau dari luar aplikasi
 

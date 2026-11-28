@@ -1,46 +1,46 @@
 # Panduan: Dasbor Keuangan
 
-> **Disambiguasi:** Ini **bukan** beranda `/dashboard`. Beranda hanya menampilkan total customer/employee/supplier/asset — lihat `user-guide-dashboard.md`. Financial Dashboard = KPI keuangan di `/financial-dashboard`.
+> **Disambiguasi:** Ini **bukan** beranda `/dashboard`. Beranda hanya menampilkan total pelanggan/karyawan/pemasok/aset — lihat `user-guide-dashboard.md`. Dasbor Keuangan = KPI keuangan di `/financial-dashboard`.
 
 ## Gambaran Umum
 
-Financial Dashboard adalah halaman khusus yang menampilkan Key Performance Indicator (KPI) keuangan perusahaan secara komprehensif. Halaman ini dirancang untuk memberikan gambaran mendalam mengenai kesehatan finansial bisnis melalui 7 kartu KPI dengan perbandingan Year-over-Year (YoY), grafik pendapatan vs pengeluaran bulanan, ringkasan arus kas, dan rincian pengeluaran teratas. Financial Dashboard bersifat hanya baca dan tidak memiliki operasi CRUD.
+Dasbor Keuangan adalah halaman khusus yang menampilkan Key Performance Indicator (KPI) keuangan perusahaan secara komprehensif. Halaman ini dirancang untuk memberikan gambaran mendalam mengenai kesehatan finansial bisnis melalui 7 kartu KPI dengan perbandingan Year-over-Year (YoY), grafik pendapatan vs pengeluaran bulanan, ringkasan arus kas, dan rincian pengeluaran teratas. Dasbor Keuangan bersifat hanya baca dan tidak memiliki operasi CRUD.
 
-Untuk mengakses Financial Dashboard, pengguna memerlukan permission `financial_dashboard`. Data yang ditampilkan berasal dari `GetFinancialDashboardDataAction` dan `FinancialReportService::getMonthlyTrends`, dengan kemampuan filter berdasarkan tahun fiskal dan perbandingan otomatis dengan tahun sebelumnya.
+Untuk mengakses Dasbor Keuangan, pengguna memerlukan izin akses `financial_dashboard`. Data yang ditampilkan berasal dari `GetFinancialDashboardDataAction` dan `FinancialReportService::getMonthlyTrends`, dengan kemampuan filter berdasarkan tahun fiskal dan perbandingan otomatis dengan tahun sebelumnya.
 
 ## Menu & Navigasi
 
 | Menu | URL | Fungsi |
 |------|-----|--------|
-| Financial Dashboard | /financial-dashboard | Menampilkan KPI keuangan dengan perbandingan YoY, grafik pendapatan vs pengeluaran 12 bulan, ringkasan arus kas, dan rincian pengeluaran teratas |
+| Dasbor Keuangan | /financial-dashboard | Menampilkan KPI keuangan dengan perbandingan YoY, grafik pendapatan vs pengeluaran 12 bulan, ringkasan arus kas, dan rincian pengeluaran teratas |
 
-## 1. Mengakses Financial Dashboard
+## 1. Mengakses Dasbor Keuangan
 
 ### Langkah-langkah:
 
-1. Login ke aplikasi dengan akun yang memiliki permission `financial_dashboard`.
-2. Klik menu **Dasbor Keuangan** di sidebar pada grup menu Akuntansi atau akses langsung melalui URL `/financial-dashboard`.
-3. Halaman Financial Dashboard akan menampilkan data keuangan terkini.
+1. Masuk ke aplikasi dengan akun yang memiliki izin akses `financial_dashboard`.
+2. Klik menu **Dasbor Keuangan** di bilah samping pada grup menu Akuntansi atau akses langsung melalui URL `/financial-dashboard`.
+3. Halaman Dasbor Keuangan akan menampilkan data keuangan terkini.
 
 ## 2. Memahami Kartu KPI
 
-Financial Dashboard menampilkan 7 kartu KPI di bagian atas yang menunjukkan kondisi keuangan utama:
+Dasbor Keuangan menampilkan 7 kartu KPI di bagian atas yang menunjukkan kondisi keuangan utama:
 
 ### KPI yang Tersedia:
 
 | KPI | Deskripsi |
 |-----|-----------|
-| Revenue | Total pendapatan untuk tahun fiskal yang dipilih |
-| Expenses | Total pengeluaran untuk tahun fiskal yang dipilih |
-| Net Income | Selisih antara Revenue dan Expenses (laba bersih) |
-| Assets | Total nilai aset perusahaan |
-| Liabilities | Total kewajiban perusahaan |
-| Equity | Total ekuitas perusahaan |
-| Cash Balance | Saldo kas saat ini |
+| Pendapatan | Total pendapatan untuk tahun fiskal yang dipilih |
+| Beban | Total pengeluaran untuk tahun fiskal yang dipilih |
+| Laba Bersih | Selisih antara Pendapatan dan Beban (laba bersih) |
+| Aset | Total nilai aset perusahaan |
+| Liabilitas | Total kewajiban perusahaan |
+| Ekuitas | Total ekuitas perusahaan |
+| Saldo Kas | Saldo kas saat ini |
 
-Setiap KPI card dilengkapi dengan badge Year-over-Year (YoY) yang menunjukkan perubahan persentase dibandingkan tahun fiskal sebelumnya.
+Setiap kartu KPI dilengkapi dengan lencana Year-over-Year (YoY) yang menunjukkan perubahan persentase dibandingkan tahun fiskal sebelumnya.
 
-### Interpretasi Badge YoY:
+### Interpretasi Lencana YoY:
 
 - **Hijau (positif)**: Peningkatan dibandingkan tahun sebelumnya
 - **Merah (negatif)**: Penurunan dibandingkan tahun sebelumnya
@@ -48,75 +48,75 @@ Setiap KPI card dilengkapi dengan badge Year-over-Year (YoY) yang menunjukkan pe
 
 ### Catatan Khusus:
 
-- Badge YoY dihitung secara otomatis berdasarkan tahun fiskal sebelumnya yang dipilih sistem.
-- Untuk Net Income, badge hijau menunjukkan profitabilitas meningkat, sedangkan badge merah menunjukkan profitabilitas menurun atau kerugian meningkat.
+- Lencana YoY dihitung secara otomatis berdasarkan tahun fiskal sebelumnya yang dipilih sistem.
+- Untuk Laba Bersih, lencana hijau menunjukkan profitabilitas meningkat, sedangkan lencana merah menunjukkan profitabilitas menurun atau kerugian meningkat.
 
 ## 3. Menggunakan Filter Tahun Fiskal
 
-Financial Dashboard menyediakan selector tahun fiskal untuk memfilter data yang ditampilkan.
+Dasbor Keuangan menyediakan pemilih tahun fiskal untuk memfilter data yang ditampilkan.
 
 ### Langkah-langkah:
 
-1. Temukan dropdown **Fiscal Year** di bagian atas halaman.
-2. Klik dropdown untuk melihat daftar tahun fiskal yang tersedia.
+1. Temukan daftar pilihan **Tahun Fiskal** di bagian atas halaman.
+2. Klik daftar pilihan untuk melihat daftar tahun fiskal yang tersedia.
 3. Pilih tahun fiskal yang diinginkan.
-4. Data Financial Dashboard akan otomatis diperbarui sesuai tahun fiskal yang dipilih.
+4. Data Dasbor Keuangan akan otomatis diperbarui sesuai tahun fiskal yang dipilih.
 
-### Auto-Comparison Feature:
+### Fitur Perbandingan Otomatis:
 
-Saat tahun fiskal dipilih, sistem secara otomatis memilih tahun fiskal sebelumnya sebagai perbandingan untuk badge YoY. Fitur ini memastikan perbandingan selalu tersedia tanpa perlu memilih manual.
+Saat tahun fiskal dipilih, sistem secara otomatis memilih tahun fiskal sebelumnya sebagai perbandingan untuk lencana YoY. Fitur ini memastikan perbandingan selalu tersedia tanpa perlu memilih manual.
 
 ### Catatan:
 
-- Sistem secara otomatis memilih tahun fiskal yang paling relevan saat pertama kali membuka Financial Dashboard. Tahun fiskal dengan journal entry yang sudah posted akan diprioritaskan.
+- Sistem secara otomatis memilih tahun fiskal yang paling relevan saat pertama kali membuka Dasbor Keuangan. Tahun fiskal dengan entri jurnal yang sudah diposting akan diprioritaskan.
 - Hanya tahun fiskal dengan status `open` yang muncul di daftar pilihan.
 
-## 4. Membaca Grafik Revenue vs Expenses
+## 4. Membaca Grafik Pendapatan vs Pengeluaran
 
 Diagram batang menampilkan perbandingan pendapatan dan pengeluaran bulanan selama 12 bulan dalam tahun fiskal yang dipilih.
 
 ### Cara Membaca:
 
-- **Bar biru**: Pendapatan (Revenue) per bulan
-- **Bar oranye**: Pengeluaran (Expenses) per bulan
-- **Sumbut X**: Bulan (Jan - Dec atau sesuai periode tahun fiskal)
-- **Sumbut Y**: Nilai dalam mata uang yang digunakan
+- **Bar biru**: Pendapatan per bulan
+- **Bar oranye**: Pengeluaran per bulan
+- **Sumbu X**: Bulan (Jan - Des atau sesuai periode tahun fiskal)
+- **Sumbu Y**: Nilai dalam mata uang yang digunakan
 
 ### Langkah-langkah:
 
-1. Arahkan kursor ke salah satu bar untuk melihat nilai detail pada tooltip.
-2. Bandingkan tinggi bar Revenue dan Expenses untuk melihat profitabilitas per bulan.
+1. Arahkan kursor ke salah satu bar untuk melihat nilai rincian pada tooltip.
+2. Bandingkan tinggi bar Pendapatan dan Pengeluaran untuk melihat profitabilitas per bulan.
 3. Identifikasi pola musiman dari fluktuasi grafik.
-4. Perhatikan bulan-bulan dengan selisih terbesar antara Revenue dan Expenses.
+4. Perhatikan bulan-bulan dengan selisih terbesar antara Pendapatan dan Pengeluaran.
 
 ### Analisis yang Bisa Dilakukan:
 
-- **Profitabilitas bulanan**: Bulan dengan bar Revenue lebih tinggi menunjukkan profit.
+- **Profitabilitas bulanan**: Bulan dengan bar Pendapatan lebih tinggi menunjukkan laba.
 - **Pola musiman**: Identifikasi bulan dengan pendapatan tertinggi dan terendah.
 - **Tren pengeluaran**: Lihat apakah pengeluaran meningkat di bulan-bulan tertentu.
 
-## 5. Melihat Cash Flow Summary
+## 5. Melihat Ringkasan Arus Kas
 
-Bagian Cash Flow Summary menampilkan ringkasan arus kas perusahaan untuk tahun fiskal yang dipilih.
+Bagian Ringkasan Arus Kas menampilkan ringkasan arus kas perusahaan untuk tahun fiskal yang dipilih.
 
 ### Informasi yang Ditampilkan:
 
 | Komponen | Deskripsi |
 |----------|-----------|
-| Opening Balance | Saldo kas awal periode tahun fiskal |
-| Cash Inflows | Total arus kas masuk selama periode |
-| Cash Outflows | Total arus kas keluar selama periode |
-| Closing Balance | Saldo kas akhir periode tahun fiskal |
+| Saldo Awal | Saldo kas awal periode tahun fiskal |
+| Arus Kas Masuk | Total arus kas masuk selama periode |
+| Arus Kas Keluar | Total arus kas keluar selama periode |
+| Saldo Akhir | Saldo kas akhir periode tahun fiskal |
 
 ### Cara Membaca:
 
-1. Lihat Opening Balance untuk memahami posisi kas awal.
-2. Bandingkan Cash Inflows dengan Cash Outflows untuk melihat net cash flow.
-3. Closing Balance menunjukkan posisi kas akhir setelah seluruh transaksi.
+1. Lihat Saldo Awal untuk memahami posisi kas awal.
+2. Bandingkan Arus Kas Masuk dengan Arus Kas Keluar untuk melihat arus kas bersih.
+3. Saldo Akhir menunjukkan posisi kas akhir setelah seluruh transaksi.
 
 ### Laporan Arus Kas per Aktivitas (`/reports/cash-flow`)
 
-Laporan arus kas membagi perubahan kas menjadi tiga aktivitas. Setiap jurnal berstatus posted yang menyentuh akun kas dikelompokkan menurut akun lawannya:
+Laporan arus kas membagi perubahan kas menjadi tiga aktivitas. Setiap jurnal berstatus diposting yang menyentuh akun kas dikelompokkan menurut akun lawannya:
 
 | Aktivitas | Akun lawan |
 |-----------|------------|
@@ -126,14 +126,14 @@ Laporan arus kas membagi perubahan kas menjadi tiga aktivitas. Setiap jurnal ber
 
 - Transfer antar akun kas tidak dihitung, karena saling meniadakan.
 - Jumlah ketiga aktivitas sama dengan kenaikan bersih kas periode.
-- Saldo kas awal adalah mutasi kas posted sebelum tanggal mulai tahun fiskal. Saldo kas akhir = saldo awal + kenaikan bersih.
+- Saldo kas awal adalah mutasi kas diposting sebelum tanggal mulai tahun fiskal. Saldo kas akhir = saldo awal + kenaikan bersih.
 
 ### Catatan:
 
-- Cash Flow Summary dihitung berdasarkan transaksi aktual yang sudah posted.
-- Jika Closing Balance lebih rendah dari Opening Balance, perusahaan mengalami net cash outflow.
+- Ringkasan Arus Kas dihitung berdasarkan transaksi aktual yang sudah diposting.
+- Jika Saldo Akhir lebih rendah dari Saldo Awal, perusahaan mengalami arus kas keluar bersih.
 
-## 6. Menganalisis Top Expense Breakdown
+## 6. Menganalisis Rincian Pengeluaran Teratas
 
 Bagian ini menampilkan rincian pengeluaran berdasarkan kategori untuk tahun fiskal yang dipilih.
 
@@ -142,7 +142,7 @@ Bagian ini menampilkan rincian pengeluaran berdasarkan kategori untuk tahun fisk
 - Nama kategori akun pengeluaran
 - Nilai total per kategori
 - Persentase terhadap total pengeluaran
-- Visualisasi bar atau chart untuk perbandingan
+- Visualisasi bar atau grafik untuk perbandingan
 
 ### Langkah-langkah:
 
@@ -157,13 +157,13 @@ Bagian ini menampilkan rincian pengeluaran berdasarkan kategori untuk tahun fisk
 - Bandingkan dengan periode sebelumnya untuk melihat tren pengeluaran per kategori.
 - Identifikasi kategori yang mengalami peningkatan signifikan untuk investigasi lebih lanjut.
 
-## 7. Workflow Penggunaan Financial Dashboard
+## 7. Alur Kerja Penggunaan Dasbor Keuangan
 
 ```
-Login
+Masuk
    |
    v
-Buka Financial Dashboard (/financial-dashboard)
+Buka Dasbor Keuangan (/financial-dashboard)
    |
    v
 Pilih Tahun Fiskal <--|
@@ -172,16 +172,16 @@ Pilih Tahun Fiskal <--|
 Lihat Kartu KPI       |
    |                   |
    v                   |
-Analisis Badge YoY ---|
+Analisis Lencana YoY -|
    |                   |
    v                   |
-Baca Grafik Revenue vs Expenses
+Baca Grafik Pendapatan vs Pengeluaran
    |                   |
    v                   |
-Review Cash Flow Summary
+Tinjau Ringkasan Arus Kas
    |                   |
    v                   |
-Analisis Top Expense Breakdown
+Analisis Rincian Pengeluaran Teratas
    |
    v
 Ambil Keputusan Bisnis
@@ -189,124 +189,124 @@ Ambil Keputusan Bisnis
 
 ## 8. Skenario Penggunaan Umum
 
-### Skenario 1: Review Kinerja Keuangan Tahunan
+### Skenario 1: Tinjauan Kinerja Keuangan Tahunan
 
-1. Buka Financial Dashboard.
+1. Buka Dasbor Keuangan.
 2. Pilih tahun fiskal yang ingin dianalisis.
 3. Perhatikan kartu KPI untuk melihat gambaran umum.
-4. Analisis badge YoY untuk memahami tren perubahan.
-5. Telusuri grafik Revenue vs Expenses untuk mengidentifikasi pola bulanan.
+4. Analisis lencana YoY untuk memahami tren perubahan.
+5. Telusuri grafik Pendapatan vs Pengeluaran untuk mengidentifikasi pola bulanan.
 6. Catat bulan-bulan dengan performa terbaik dan terburuk.
 
 ### Skenario 2: Persiapan Laporan Manajemen
 
-1. Buka Financial Dashboard.
+1. Buka Dasbor Keuangan.
 2. Pilih tahun fiskal sesuai periode laporan.
 3. Catat nilai-nilai KPI yang relevan.
-4. Screenshot grafik Revenue vs Expenses untuk presentasi.
-5. Ambil data Cash Flow Summary untuk laporan arus kas.
-6. Gunakan Top Expense Breakdown untuk analisis pengeluaran.
+4. Tangkap layar grafik Pendapatan vs Pengeluaran untuk presentasi.
+5. Ambil data Ringkasan Arus Kas untuk laporan arus kas.
+6. Gunakan Rincian Pengeluaran Teratas untuk analisis pengeluaran.
 
 ### Skenario 3: Identifikasi Area Penghematan
 
-1. Buka Financial Dashboard.
-2. Perhatikan KPI Expenses dan badge YoY.
-3. Jika Expenses naik signifikan (badge merah), buka Top Expense Breakdown.
+1. Buka Dasbor Keuangan.
+2. Perhatikan KPI Beban dan lencana YoY.
+3. Jika Beban naik signifikan (lencana merah), buka Rincian Pengeluaran Teratas.
 4. Identifikasi kategori dengan pertumbuhan terbesar.
-5. Lakukan investigasi lebih lanjut pada kategori tersebut melalui modul Journal Entries atau laporan detail.
+5. Lakukan investigasi lebih lanjut pada kategori tersebut melalui modul Entri Jurnal atau laporan rincian.
 
 ### Skenario 4: Analisis Profitabilitas Bulanan
 
-1. Buka Financial Dashboard.
-2. Fokus pada grafik Revenue vs Expenses.
-3. Identifikasi bulan-bulan dengan profit tertinggi (Revenue jauh di atas Expenses).
-4. Identifikasi bulan-bulan dengan profit terendah atau rugi.
-5. Korelasikan dengan event atau aktivitas bisnis pada bulan tersebut.
-6. Gunakan insight untuk perencanaan bulan serupa di tahun berikutnya.
+1. Buka Dasbor Keuangan.
+2. Fokus pada grafik Pendapatan vs Pengeluaran.
+3. Identifikasi bulan-bulan dengan laba tertinggi (Pendapatan jauh di atas Pengeluaran).
+4. Identifikasi bulan-bulan dengan laba terendah atau rugi.
+5. Korelasikan dengan peristiwa atau aktivitas bisnis pada bulan tersebut.
+6. Gunakan wawasan untuk perencanaan bulan serupa di tahun berikutnya.
 
 ## FAQ & Tips
 
-### Apakah data Financial Dashboard real-time?
+### Apakah data Dasbor Keuangan real-time?
 
-Data Financial Dashboard diambil dari database pada saat halaman dibuka atau filter diubah. Tidak ada penyegaran otomatis otomatis. Untuk melihat data terbaru, refresh halaman atau ubah filter tahun fiskal.
+Data Dasbor Keuangan diambil dari database pada saat halaman dibuka atau filter diubah. Tidak ada penyegaran otomatis. Untuk melihat data terbaru, muat ulang halaman atau ubah filter tahun fiskal.
 
-### Mengapa beberapa KPI menampilkan badge abu-abu?
+### Mengapa beberapa KPI menampilkan lencana abu-abu?
 
-Badge abu-abu menunjukkan tidak ada data perbandingan dari tahun fiskal sebelumnya. Hal ini bisa terjadi jika tahun fiskal yang dipilih adalah tahun pertama dalam sistem atau data tahun sebelumnya belum tersedia.
+Lencana abu-abu menunjukkan tidak ada data perbandingan dari tahun fiskal sebelumnya. Hal ini bisa terjadi jika tahun fiskal yang dipilih adalah tahun pertama dalam sistem atau data tahun sebelumnya belum tersedia.
 
 ### Bagaimana cara mengubah mata uang yang ditampilkan?
 
-Mata uang yang ditampilkan mengikuti pengaturan regional di Admin Settings. Hubungi administrator untuk mengubah konfigurasi mata uang.
+Mata uang yang ditampilkan mengikuti pengaturan regional di Pengaturan Admin. Hubungi administrator untuk mengubah konfigurasi mata uang.
 
-### Apakah Financial Dashboard bisa di-export?
+### Apakah Dasbor Keuangan bisa diekspor?
 
-Financial Dashboard tidak memiliki fitur export langsung. Untuk kebutuhan pelaporan, gunakan fitur export di masing-masing laporan keuangan seperti Balance Sheet, Income Statement, atau Cash Flow Report.
+Dasbor Keuangan tidak memiliki fitur ekspor langsung. Untuk kebutuhan pelaporan, gunakan fitur ekspor di masing-masing laporan keuangan seperti Neraca, Laba Rugi, atau Laporan Arus Kas.
 
-### Mengapa saya tidak bisa mengakses Financial Dashboard?
+### Mengapa saya tidak bisa mengakses Dasbor Keuangan?
 
-Pastikan akun Anda memiliki permission `financial_dashboard`. Hubungi administrator sistem untuk memverifikasi dan menambahkan permission jika diperlukan.
+Pastikan akun Anda memiliki izin akses `financial_dashboard`. Hubungi administrator sistem untuk memverifikasi dan menambahkan izin akses jika diperlukan.
 
-### Apakah grafik bisa di-zoom atau di-filter per bulan?
+### Apakah grafik bisa diperbesar atau difilter per bulan?
 
-Grafik Revenue vs Expenses menampilkan data 12 bulan dalam satu tampilan. Fitur zoom atau filter per bulan tidak tersedia. Untuk analisis detail per bulan, gunakan laporan detail seperti Income Statement atau General Ledger.
+Grafik Pendapatan vs Pengeluaran menampilkan data 12 bulan dalam satu tampilan. Fitur perbesar atau filter per bulan tidak tersedia. Untuk analisis rincian per bulan, gunakan laporan rincian seperti Laba Rugi atau Buku Besar.
 
-### Apa perbedaan antara Dashboard utama dan Financial Dashboard?
+### Apa perbedaan antara Dasbor utama dan Dasbor Keuangan?
 
-Dashboard utama (URL `/`) menampilkan ringkasan keuangan umum untuk tinjauan cepat. Financial Dashboard (URL `/financial-dashboard`) menampilkan analisis keuangan yang lebih mendalam dengan 7 kartu KPI, grafik 12 bulan, ringkasan arus kas, dan rincian pengeluaran. Financial Dashboard cocok untuk analisis dan pelaporan keuangan yang lebih detail.
+Dasbor utama (URL `/`) menampilkan ringkasan keuangan umum untuk tinjauan cepat. Dasbor Keuangan (URL `/financial-dashboard`) menampilkan analisis keuangan yang lebih mendalam dengan 7 kartu KPI, grafik 12 bulan, ringkasan arus kas, dan rincian pengeluaran. Dasbor Keuangan cocok untuk analisis dan pelaporan keuangan yang lebih rinci.
 
-### Bagaimana badge YoY dihitung?
+### Bagaimana lencana YoY dihitung?
 
-Badge YoY dihitung dengan membandingkan nilai KPI tahun fiskal yang dipilih dengan tahun fiskal sebelumnya. Rumus: ((Nilai Tahun Ini - Nilai Tahun Lalu) / Nilai Tahun Lalu) x 100%. Jika nilai tahun lalu adalah 0 atau tidak tersedia, badge akan menampilkan abu-abu.
+Lencana YoY dihitung dengan membandingkan nilai KPI tahun fiskal yang dipilih dengan tahun fiskal sebelumnya. Rumus: ((Nilai Tahun Ini - Nilai Tahun Lalu) / Nilai Tahun Lalu) x 100%. Jika nilai tahun lalu adalah 0 atau tidak tersedia, lencana akan menampilkan abu-abu.
 
-### Tips Optimasi Penggunaan Financial Dashboard
+### Tips Optimasi Penggunaan Dasbor Keuangan
 
-1. **Akses rutin**: Buka Financial Dashboard secara berkala untuk memantau perubahan keuangan.
-2. **Perhatikan badge YoY**: Badge YoY memberikan konteks apakah performa membaik atau memburuk.
-3. **Bandingkan dengan laporan detail**: Gunakan Financial Dashboard sebagai starting point, lalu telusuri laporan detail untuk analisis mendalam.
+1. **Akses rutin**: Buka Dasbor Keuangan secara berkala untuk memantau perubahan keuangan.
+2. **Perhatikan lencana YoY**: Lencana YoY memberikan konteks apakah performa membaik atau memburuk.
+3. **Bandingkan dengan laporan rincian**: Gunakan Dasbor Keuangan sebagai titik awal, lalu telusuri laporan rincian untuk analisis mendalam.
 4. **Catat anomali**: Jika ada lonjakan atau penurunan signifikan, catat dan investigasi lebih lanjut melalui modul terkait.
 5. **Manfaatkan filter tahun fiskal**: Bandingkan performa antar tahun dengan mengganti tahun fiskal.
-6. **Integrasikan dengan decision making**: Gunakan data dari Financial Dashboard untuk mendukung keputusan bisnis.
+6. **Integrasikan dengan pengambilan keputusan**: Gunakan data dari Dasbor Keuangan untuk mendukung keputusan bisnis.
 
-**Q: Bagaimana cara membaca KPI Revenue dengan benar?**
+**Q: Bagaimana cara membaca KPI Pendapatan dengan benar?**
 
-KPI Revenue menampilkan total pendapatan untuk tahun fiskal yang dipilih. Nilai ini diambil dari akun-akun dengan tipe income yang sudah posted di journal entries. Badge di sisi kanan menunjukkan persentase perubahan dibandingkan tahun sebelumnya. Badge hijau berarti revenue naik, badge merah berarti revenue turun, dan badge abu-abu berarti tidak ada data perbandingan. Untuk analisis mendalam, klik laporan Income Statement.
+KPI Pendapatan menampilkan total pendapatan untuk tahun fiskal yang dipilih. Nilai ini diambil dari akun-akun dengan tipe income yang sudah diposting di entri jurnal. Lencana di sisi kanan menunjukkan persentase perubahan dibandingkan tahun sebelumnya. Lencana hijau berarti pendapatan naik, lencana merah berarti pendapatan turun, dan lencana abu-abu berarti tidak ada data perbandingan. Untuk analisis mendalam, klik laporan Laba Rugi.
 
-**Q: Apa arti KPI Net Income dan bagaimana interpretasinya?**
+**Q: Apa arti KPI Laba Bersih dan bagaimana interpretasinya?**
 
-Net Income adalah selisih antara total Revenue dan total Expenses. Nilai positif menunjukkan laba bersih, sedangkan nilai negatif menunjukkan kerugian. Badge YoY pada Net Income perlu dibaca dengan hati-hati: badge hijau bisa berarti profit meningkat ATAU kerugian berkurang. Lencana merah bisa berarti profit menurun ATAU kerugian membesar. Selalu cek nilai absolutnya untuk memahami kondisi riwal perusahaan.
+Laba Bersih adalah selisih antara total Pendapatan dan total Beban. Nilai positif menunjukkan laba bersih, sedangkan nilai negatif menunjukkan kerugian. Lencana YoY pada Laba Bersih perlu dibaca dengan hati-hati: lencana hijau bisa berarti laba meningkat ATAU kerugian berkurang. Lencana merah bisa berarti laba menurun ATAU kerugian membesar. Selalu cek nilai absolutnya untuk memahami kondisi riil perusahaan.
 
-**Q: Bagaimana cara membaca KPI Assets, Liabilities, dan Equity secara terpadu?**
+**Q: Bagaimana cara membaca KPI Aset, Liabilitas, dan Ekuitas secara terpadu?**
 
-Ketiga KPI ini membentuk persamaan akuntansi dasar: Assets = Liabilities + Equity. Assets menunjukkan total kekayaan perusahaan. Liabilities menunjukkan total utang dan kewajiban. Equity menunjukkan nilai kepemilikan pemegang saham. Jika Assets tumbuh lebih cepat dari Liabilities, perusahaan dalam kondisi sehat. Jika Liabilities tumbuh lebih cepat dari Assets, waspadai risiko keuangan. Bandingkan rasio Debt-to-Equity dengan industri sejenis.
+Ketiga KPI ini membentuk persamaan akuntansi dasar: Aset = Liabilitas + Ekuitas. Aset menunjukkan total kekayaan perusahaan. Liabilitas menunjukkan total utang dan kewajiban. Ekuitas menunjukkan nilai kepemilikan pemegang saham. Jika Aset tumbuh lebih cepat dari Liabilitas, perusahaan dalam kondisi sehat. Jika Liabilitas tumbuh lebih cepat dari Aset, waspadai risiko keuangan. Bandingkan rasio Utang terhadap Ekuitas dengan industri sejenis.
 
-**Q: Apa yang dimaksud dengan Cash Balance dan bagaimana berbeda dengan Net Income?**
+**Q: Apa yang dimaksud dengan Saldo Kas dan bagaimana berbeda dengan Laba Bersih?**
 
-Cash Balance menunjukkan saldo kas aktual di rekening perusahaan saat ini. Net Income adalah laba akuntansi dari selisih revenue dan expenses. Perusahaan bisa profit tapi cash balance rendah jika banyak piutang belum tertagih. Sebaliknya, perusahaan bisa rugi tapi cash balance tinggi karena ada investasi modal atau pinjaman. Keduanya harus dibaca bersamaan untuk memahami kondisi keuangan yang utuh.
+Saldo Kas menunjukkan saldo kas aktual di rekening perusahaan saat ini. Laba Bersih adalah laba akuntansi dari selisih pendapatan dan beban. Perusahaan bisa laba tapi saldo kas rendah jika banyak piutang belum tertagih. Sebaliknya, perusahaan bisa rugi tapi saldo kas tinggi karena ada investasi modal atau pinjaman. Keduanya harus dibaca bersamaan untuk memahami kondisi keuangan yang utuh.
 
-**Q: Bagaimana cara memilih fiscal year yang tepat untuk analisis?**
+**Q: Bagaimana cara memilih tahun fiskal yang tepat untuk analisis?**
 
-Dropdown Fiscal Year di bagian atas memungkinkan pemilihan tahun fiskal. Sistem otomatis memilih tahun dengan journal entry posted terbanyak saat pertama kali membuka halaman. Untuk analisis tren, pilih tahun berjalan dan bandingkan badge YoY dengan tahun sebelumnya. Untuk audit atau pelaporan historis, pilih tahun yang sesuai dengan periode yang diperlukan. Hanya tahun fiskal dengan status open yang muncul di daftar.
+Daftar pilihan Tahun Fiskal di bagian atas memungkinkan pemilihan tahun fiskal. Sistem otomatis memilih tahun dengan entri jurnal diposting terbanyak saat pertama kali membuka halaman. Untuk analisis tren, pilih tahun berjalan dan bandingkan lencana YoY dengan tahun sebelumnya. Untuk audit atau pelaporan historis, pilih tahun yang sesuai dengan periode yang diperlukan. Hanya tahun fiskal dengan status terbuka yang muncul di daftar.
 
-**Q: Bagaimana cara membaca grafik Revenue vs Expenses yang efektif?**
+**Q: Bagaimana cara membaca grafik Pendapatan vs Pengeluaran yang efektif?**
 
-Diagram batang menampilkan 12 bulan dalam tahun fiskal. Bar biru adalah Revenue, bar oranye adalah Expenses. Arahkan kursor ke bar untuk melihat nilai detail. Perhatikan bulan-bulan dengan gap terlebar antara Revenue dan Expenses, ini menunjukkan profit tertinggi. Bulan dengan Expenses lebih tinggi dari Revenue menunjukkan kerugian. Identifikasi pola musiman seperti lonjakan revenue di akhir tahun atau peningkatan expenses di bulan tertentu.
+Diagram batang menampilkan 12 bulan dalam tahun fiskal. Bar biru adalah Pendapatan, bar oranye adalah Pengeluaran. Arahkan kursor ke bar untuk melihat nilai rincian. Perhatikan bulan-bulan dengan selisih terlebar antara Pendapatan dan Pengeluaran, ini menunjukkan laba tertinggi. Bulan dengan Pengeluaran lebih tinggi dari Pendapatan menunjukkan kerugian. Identifikasi pola musiman seperti lonjakan pendapatan di akhir tahun atau peningkatan pengeluaran di bulan tertentu.
 
-**Q: Apa yang harus dilakukan jika data di Financial Dashboard tidak muncul?**
+**Q: Apa yang harus dilakukan jika data di Dasbor Keuangan tidak muncul?**
 
-Jika KPI menampilkan nol atau kosong, periksa beberapa hal berikut. Pastikan ada journal entries yang sudah posted untuk tahun fiskal yang dipilih. Pastikan akun-akun dengan tipe income, expense, asset, liability, dan equity sudah dikonfigurasi dengan benar. Cek apakah periode tahun fiskal sudah dimulai dan ada transaksi. Jika tetap bermasalah, hubungi administrator untuk memverifikasi konfigurasi COA dan data journal entries.
+Jika KPI menampilkan nol atau kosong, periksa beberapa hal berikut. Pastikan ada entri jurnal yang sudah diposting untuk tahun fiskal yang dipilih. Pastikan akun-akun dengan tipe pendapatan, beban, aset, liabilitas, dan ekuitas sudah dikonfigurasi dengan benar. Cek apakah periode tahun fiskal sudah dimulai dan ada transaksi. Jika tetap bermasalah, hubungi administrator untuk memverifikasi konfigurasi COA dan data entri jurnal.
 
-**Q: Bagaimana cara refresh data Financial Dashboard?**
+**Q: Bagaimana cara memuat ulang data Dasbor Keuangan?**
 
-Financial Dashboard tidak memiliki penyegaran otomatis. Untuk mendapatkan data terbaru, refresh halaman browser atau ubah filter tahun fiskal dan kembalikan ke semula. Data diambil dari database setiap kali halaman dibuka atau filter diubah. Jika ada journal entry baru yang baru saja diposting, refresh halaman untuk melihat perubahannya tercermin di KPI dan grafik.
+Dasbor Keuangan tidak memiliki penyegaran otomatis. Untuk mendapatkan data terbaru, muat ulang halaman browser atau ubah filter tahun fiskal dan kembalikan ke semula. Data diambil dari database setiap kali halaman dibuka atau filter diubah. Jika ada entri jurnal baru yang baru saja diposting, muat ulang halaman untuk melihat perubahannya tercermin di KPI dan grafik.
 
-**Q: Bagaimana cara menggunakan Cash Flow Summary untuk analisis likuiditas?**
+**Q: Bagaimana cara menggunakan Ringkasan Arus Kas untuk analisis likuiditas?**
 
-Cash Flow Summary menampilkan Opening Balance, Cash Inflows, Cash Outflows, dan Closing Balance. Bandingkan Inflows dan Outflows untuk memahami arus kas bersih. Jika Outflows lebih besar, perusahaan mengalami net cash outflow dan perlu memantau likuiditas. Closing Balance yang menurun dari periode sebelumnya menunjukkan posisi kas yang semakin ketat. Gunakan informasi ini untuk perencanaan pengelolaan kas dan working capital.
+Ringkasan Arus Kas menampilkan Saldo Awal, Arus Kas Masuk, Arus Kas Keluar, dan Saldo Akhir. Bandingkan Arus Kas Masuk dan Arus Kas Keluar untuk memahami arus kas bersih. Jika Arus Kas Keluar lebih besar, perusahaan mengalami arus kas keluar bersih dan perlu memantau likuiditas. Saldo Akhir yang menurun dari periode sebelumnya menunjukkan posisi kas yang semakin ketat. Gunakan informasi ini untuk perencanaan pengelolaan kas dan modal kerja.
 
-**Q: Apa perbedaan antara Financial Dashboard dan Aging Dashboard?**
+**Q: Apa perbedaan antara Dasbor Keuangan dan Dasbor Umur Piutang?**
 
-Financial Dashboard fokus pada kinerja keuangan keseluruhan: revenue, expenses, profit, dan posisi neraca. Aging Dashboard fokus pada piutang dan utang yang sudah jatuh tempo. Financial Dashboard menunjukkan gambaran makro kesehatan finansial, sedangkan Aging Dashboard menunjukkan risiko collection dan payment. Gunakan keduanya secara bersamaan untuk memahami kinerja dan risiko keuangan perusahaan secara komprehensif.
+Dasbor Keuangan fokus pada kinerja keuangan keseluruhan: pendapatan, beban, laba, dan posisi neraca. Dasbor Umur Piutang fokus pada piutang dan utang yang sudah jatuh tempo. Dasbor Keuangan menunjukkan gambaran makro kesehatan finansial, sedangkan Dasbor Umur Piutang menunjukkan risiko penagihan dan pembayaran. Gunakan keduanya secara bersamaan untuk memahami kinerja dan risiko keuangan perusahaan secara komprehensif.
 
-**Q: Bagaimana cara menggunakan Top Expense Breakdown untuk efisiensi biaya?**
+**Q: Bagaimana cara menggunakan Rincian Pengeluaran Teratas untuk efisiensi biaya?**
 
-Top Expense Breakdown menampilkan kategori pengeluaran terbesar dengan persentase terhadap total. Kategori dengan persentase tertinggi adalah target utama untuk efisiensi. Bandingkan dengan periode sebelumnya dengan mengganti tahun fiskal untuk melihat tren perubahan proporsi. Kategori yang tumbuh signifikan perlu diinvestigasi lebih lanjut melalui laporan detail. Gunakan insight ini untuk menyusun strategi penghematan dan budget allocation.
+Rincian Pengeluaran Teratas menampilkan kategori pengeluaran terbesar dengan persentase terhadap total. Kategori dengan persentase tertinggi adalah target utama untuk efisiensi. Bandingkan dengan periode sebelumnya dengan mengganti tahun fiskal untuk melihat tren perubahan proporsi. Kategori yang tumbuh signifikan perlu diinvestigasi lebih lanjut melalui laporan rincian. Gunakan wawasan ini untuk menyusun strategi penghematan dan alokasi anggaran.
