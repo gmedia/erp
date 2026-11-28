@@ -91,3 +91,65 @@ test.describe('Aging Dashboard (locale id)', () => {
         await expect(headers.last()).toHaveText('Hari Terlambat');
     });
 });
+
+test.describe('Aging Dashboard (locale id, 1600px)', () => {
+    test.use({ viewport: { width: 1600, height: 900 } });
+
+    test.beforeEach(async ({ page }) => {
+        await page.addInitScript((key) => {
+            localStorage.setItem(key, 'id');
+        }, LOCALE_KEY);
+
+        await login(page);
+    });
+
+    test('keeps Hari Terlambat visible without horizontal table scroll', async ({
+        page,
+    }) => {
+        await page.goto('/aging-dashboard');
+        await waitForAgingDashboardData(page);
+
+        for (const title of [
+            'Pelanggan Paling Jatuh Tempo',
+            'Pemasok Paling Jatuh Tempo',
+        ]) {
+            const card = page
+                .locator('[data-slot="card"]')
+                .filter({ hasText: title })
+                .first();
+            await expect(card).toBeVisible({ timeout: 10000 });
+
+            const headers = card.locator('thead th');
+            const lastHeader = headers.last();
+            await expect(lastHeader).toHaveText('Hari Terlambat');
+            await expect(lastHeader).toBeVisible();
+
+            const metrics = await card.evaluate((element) => {
+                const scroller = element.querySelector(
+                    '[data-slot="table-container"] > div',
+                );
+                const header = element.querySelector('thead th:last-child');
+
+                if (!scroller || !header) {
+                    return null;
+                }
+
+                const cardBox = element.getBoundingClientRect();
+                const headerBox = header.getBoundingClientRect();
+
+                return {
+                    clientWidth: scroller.clientWidth,
+                    scrollWidth: scroller.scrollWidth,
+                    headerRight: headerBox.right,
+                    cardRight: cardBox.right,
+                };
+            });
+
+            expect(metrics).not.toBeNull();
+            expect(metrics!.scrollWidth).toBe(metrics!.clientWidth);
+            expect(metrics!.headerRight).toBeLessThanOrEqual(
+                metrics!.cardRight + 1,
+            );
+        }
+    });
+});
