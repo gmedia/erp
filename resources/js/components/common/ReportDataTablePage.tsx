@@ -37,6 +37,7 @@ function resolveTitle(
 export function createReportBreadcrumbs(
     title: string,
     href: string,
+    titleKey?: string,
 ): BreadcrumbItem[] {
     return [
         {
@@ -44,7 +45,7 @@ export function createReportBreadcrumbs(
             titleKey: 'reports.breadcrumbGroup',
             href: '#',
         },
-        { title, href },
+        { title, titleKey, href },
     ];
 }
 
