@@ -19,20 +19,23 @@ test('it has correct fillable attributes', function () {
         'section_type',
         'account_type_filter',
         'account_sub_type_filter',
+        'account_codes',
         'sign_convention',
         'formula',
         'is_active',
     ]);
 });
 
-test('it casts sort_order to integer and is_active to boolean', function () {
+test('it casts sort_order to integer, is_active to boolean, and account_codes to array', function () {
     $section = ReportSection::factory()->create([
         'sort_order' => '15',
         'is_active' => 1,
+        'account_codes' => ['1-1000', '1-1100'],
     ]);
 
     expect($section->sort_order)->toBe(15)
-        ->and($section->is_active)->toBeTrue();
+        ->and($section->is_active)->toBeTrue()
+        ->and($section->account_codes)->toBe(['1-1000', '1-1100']);
 });
 
 test('it has reportConfiguration, parent, and children relations', function () {
