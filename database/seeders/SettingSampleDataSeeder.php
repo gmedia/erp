@@ -45,6 +45,12 @@ class SettingSampleDataSeeder extends Seeder
                 'value' => null,
                 'type' => 'string',
             ],
+            [
+                'group' => 'general',
+                'key' => 'contextual_help_enabled',
+                'value' => '1',
+                'type' => 'boolean',
+            ],
 
             // Regional settings
             [

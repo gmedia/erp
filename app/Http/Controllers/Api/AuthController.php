@@ -77,6 +77,7 @@ class AuthController extends Controller
             'companyName' => $companyName,
             'companyLogoUrl' => $companyLogoUrl,
             'regionalSettings' => $regionalSettings,
+            'contextualHelpEnabled' => (bool) Setting::get('contextual_help_enabled', true),
             'menus' => $menus,
             'pendingApprovalsCount' => $pendingApprovalsCount,
             'translations' => $this->loadTranslations(),

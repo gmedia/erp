@@ -1,3 +1,4 @@
+import { PageHelpButton } from '@/components/common/PageHelpButton';
 import { cn } from '@/lib/utils';
 import type { ReactNode } from 'react';
 
@@ -24,9 +25,16 @@ export function PageHeader({
             )}
         >
             <div className="min-w-0 space-y-1">
-                <h1 className="text-2xl font-bold tracking-tight text-foreground">
-                    {title}
-                </h1>
+                <div className="flex items-center gap-1">
+                    <h1 className="text-2xl font-bold tracking-tight text-foreground">
+                        {title}
+                    </h1>
+                    <PageHelpButton
+                        pageTitle={
+                            typeof title === 'string' ? title : undefined
+                        }
+                    />
+                </div>
                 {description ? (
                     <p className="text-sm text-muted-foreground md:text-base">
                         {description}
