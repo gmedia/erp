@@ -1,6 +1,7 @@
 'use client';
 
 import { DataTable } from '@/components/common/DataTableCore';
+import { HelpHint } from '@/components/common/HelpHint';
 import { PageHeader } from '@/components/common/PageHeader';
 import type { FieldDescriptor } from '@/components/common/filters';
 import { useTranslation } from '@/contexts/i18n-context';
@@ -64,6 +65,8 @@ type ReportDataTablePageProps<
     title: string;
     /** Kunci i18n judul H1; `title` dipakai sebagai fallback. */
     titleKey?: string;
+    /** Kunci i18n penjelasan singkat di samping judul H1. */
+    titleHint?: string;
     description?: string;
     descriptionKey?: string;
     breadcrumbs: BreadcrumbItem[];
@@ -203,6 +206,7 @@ export function ReportDataTablePage<
 >({
     title: fallbackTitle,
     titleKey,
+    titleHint,
     description,
     descriptionKey,
     breadcrumbs: fallbackBreadcrumbs,
@@ -261,7 +265,16 @@ export function ReportDataTablePage<
             <AppLayout breadcrumbs={breadcrumbs}>
                 <div className="flex w-full flex-col gap-3 overflow-x-auto p-4">
                     <PageHeader
-                        title={title}
+                        title={
+                            titleHint ? (
+                                <span className="inline-flex items-center gap-1.5">
+                                    {title}
+                                    <HelpHint term={titleHint} />
+                                </span>
+                            ) : (
+                                title
+                            )
+                        }
                         description={
                             descriptionKey ? (
                                 <ReportPageDescription

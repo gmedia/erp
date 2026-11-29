@@ -1,3 +1,4 @@
+import { HelpHint } from '@/components/common/HelpHint';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useTranslation } from '@/contexts/i18n-context';
@@ -40,6 +41,7 @@ type FinancialReportSectionConfig = {
     title: string;
     titleKey: string;
     metric: FinancialReportMetric;
+    hintKey?: string;
 };
 
 type FinancialReportSectionGroupReport = Partial<
@@ -57,6 +59,7 @@ export const financialPositionSectionConfigs: readonly FinancialReportSectionCon
             title: 'Liabilities',
             titleKey: 'reports.financial.section.liabilities',
             metric: 'liabilities',
+            hintKey: 'report.balance_sheet_liabilities',
         },
         {
             title: 'Equity',
@@ -245,6 +248,7 @@ function AccountRow({
 export function FinancialReportSection({
     title,
     titleKey,
+    hintKey,
     nodes,
     total,
     comparisonTotal,
@@ -256,6 +260,7 @@ export function FinancialReportSection({
 }: Readonly<{
     title: string;
     titleKey?: string;
+    hintKey?: string;
     nodes: ReportAccountNode[];
     total: number;
     comparisonTotal?: number;
@@ -282,8 +287,9 @@ export function FinancialReportSection({
             <CardHeader className="pb-2">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex flex-wrap items-center gap-2">
-                        <CardTitle className="text-lg">
+                        <CardTitle className="flex items-center gap-1.5 text-lg">
                             {sectionTitle}
+                            {hintKey ? <HelpHint term={hintKey} /> : null}
                         </CardTitle>
                         <div className="flex items-center gap-2">
                             <Button
@@ -418,6 +424,7 @@ export function FinancialReportSection({
 export function ComparisonFinancialReportSection({
     title,
     titleKey,
+    hintKey,
     metric,
     nodes,
     totals,
@@ -426,6 +433,7 @@ export function ComparisonFinancialReportSection({
 }: Readonly<{
     title: string;
     titleKey?: string;
+    hintKey?: string;
     metric: FinancialReportMetric;
     nodes: ReportAccountNode[];
     totals: FinancialReportTotals;
@@ -436,6 +444,7 @@ export function ComparisonFinancialReportSection({
         <FinancialReportSection
             title={title}
             titleKey={titleKey}
+            hintKey={hintKey}
             nodes={nodes}
             total={totals[metric] || 0}
             comparisonTotal={totals[`comparison_${metric}`]}
@@ -463,11 +472,12 @@ export function ComparisonFinancialReportSectionGroup({
     className?: string;
     compactIndent?: boolean;
 }>) {
-    const content = sections.map(({ title, titleKey, metric }) => (
+    const content = sections.map(({ title, titleKey, hintKey, metric }) => (
         <ComparisonFinancialReportSection
             key={metric}
             title={title}
             titleKey={titleKey}
+            hintKey={hintKey}
             metric={metric}
             nodes={report[metric] || []}
             totals={totals}

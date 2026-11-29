@@ -149,6 +149,7 @@ export function AccountMappingForm({
 
             <AsyncSelectField<Account>
                 name="source_account_id"
+                hint="account_mapping.source_account"
                 label={fl('source_account', 'Source Account')}
                 url={sourceAccountsUrl}
                 placeholder={fl(
@@ -171,6 +172,7 @@ export function AccountMappingForm({
 
             <AsyncSelectField<Account>
                 name="target_account_id"
+                hint="account_mapping.target_account"
                 label={fl('target_account', 'Target Account')}
                 url={targetAccountsUrl}
                 placeholder={fl(
@@ -182,6 +184,7 @@ export function AccountMappingForm({
 
             <SelectField
                 name="type"
+                hint="account_mapping.type"
                 label={fl('type', 'Type')}
                 placeholder={fl('type_placeholder', 'Select type')}
                 options={[

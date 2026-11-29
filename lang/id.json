@@ -3974,5 +3974,104 @@
         "bills": "Tagihan",
         "oldest_due": "Jatuh Tempo Terlama",
         "days_late": "Hari Terlambat"
+    },
+    "help": {
+        "aria_label": "Penjelasan {term}",
+        "journal": {
+            "reference": {
+                "label": "Referensi",
+                "description": "Nomor dokumen sumber jurnal ini, misalnya nomor faktur atau kuitansi."
+            },
+            "double_entry": {
+                "label": "Baris Jurnal",
+                "description": "Setiap jurnal minimal dua baris dan total debit harus sama dengan kredit."
+            }
+        },
+        "account": {
+            "type": {
+                "label": "Tipe Akun",
+                "description": "Mengelompokkan akun sebagai aset, liabilitas, ekuitas, pendapatan, atau beban."
+            },
+            "normal_balance": {
+                "label": "Saldo Normal",
+                "description": "Sisi yang menambah akun: debit untuk aset, kredit untuk liabilitas dan ekuitas."
+            },
+            "cash_flow": {
+                "label": "Arus Kas",
+                "description": "Sertakan akun ini di laporan arus kas bila transaksinya memengaruhi kas."
+            }
+        },
+        "coa_version": {
+            "status": {
+                "label": "Status",
+                "description": "Draf dapat diubah, Aktif untuk transaksi baru, Diarsipkan hanya referensi."
+            }
+        },
+        "account_mapping": {
+            "source_account": {
+                "label": "Akun Sumber",
+                "description": "Akun lama yang saldonya dipindahkan ke akun tujuan."
+            },
+            "target_account": {
+                "label": "Akun Tujuan",
+                "description": "Akun baru yang menerima saldo dari akun sumber."
+            },
+            "type": {
+                "label": "Jenis Pemetaan",
+                "description": "Ganti Nama mempertahankan identitas, Gabung menyatukan, Pisah membagi akun."
+            }
+        },
+        "period_closing": {
+            "closing_type": {
+                "label": "Jenis Penutupan",
+                "description": "Bulanan mengunci satu periode; tahunan juga memindahkan laba ke laba ditahan."
+            },
+            "retained_earnings": {
+                "label": "Akun Laba Ditahan",
+                "description": "Akun ekuitas yang menerima laba bersih saat periode tahunan ditutup."
+            }
+        },
+        "budget": {
+            "lines": {
+                "label": "Baris Anggaran",
+                "description": "Alokasikan anggaran per akun dan periode; total dibandingkan dengan realisasi."
+            }
+        },
+        "report_config": {
+            "section_type": {
+                "label": "Tipe Section",
+                "description": "Header mengelompokkan baris, Detail menampilkan akun, Subtotal/Total menghitung nilai."
+            },
+            "sign": {
+                "label": "Tanda",
+                "description": "Normal mempertahankan saldo, Balik membalik tanda agar nilai menjadi pengurang."
+            },
+            "formula": {
+                "label": "Formula",
+                "description": "Dihitung dari kode section lain, misalnya {revenue} - {expense}."
+            },
+            "parent_code": {
+                "label": "Kode Induk",
+                "description": "Kode section induk yang menyusun hierarki laporan."
+            }
+        },
+        "report": {
+            "balance_sheet_liabilities": {
+                "label": "Liabilitas",
+                "description": "Liabilitas lancar jatuh tempo dalam satu tahun; jangka panjang setelahnya."
+            },
+            "income_statement_net_income": {
+                "label": "Laba Bersih",
+                "description": "Pendapatan dikurangi beban periode; nilai negatif berarti rugi."
+            },
+            "trial_balance_detailed": {
+                "label": "Neraca Saldo Rinci",
+                "description": "Saldo awal di awal periode; saldo akhir mencakup seluruh mutasi periode."
+            },
+            "general_ledger": {
+                "label": "Buku Besar",
+                "description": "Saldo setelah setiap baris jurnal diposting, sesuai urutan tanggal."
+            }
+        }
     }
 }

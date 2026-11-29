@@ -7,6 +7,7 @@ import { useFieldArray, useForm, type UseFormReturn } from 'react-hook-form';
 import * as z from 'zod';
 
 import EntityForm from '@/components/common/EntityForm';
+import { HelpHint } from '@/components/common/HelpHint';
 import { InputField } from '@/components/common/InputField';
 import SelectField from '@/components/common/SelectField';
 import { type TranslatableLabel } from '@/components/common/TranslatedText';
@@ -319,7 +320,10 @@ export const ReportConfigurationForm = memo<ReportConfigurationFormProps>(
                                                 {fl('column_name', 'Name')}
                                             </TableHead>
                                             <TableHead className="w-[100px] text-xs leading-tight whitespace-normal">
-                                                {fl('column_type', 'Type')}
+                                                <span className="inline-flex items-center gap-1">
+                                                    {fl('column_type', 'Type')}
+                                                    <HelpHint term="report_config.section_type" />
+                                                </span>
                                             </TableHead>
                                             <TableHead className="w-[92px] text-xs leading-tight whitespace-normal">
                                                 {fl(
@@ -334,19 +338,28 @@ export const ReportConfigurationForm = memo<ReportConfigurationFormProps>(
                                                 )}
                                             </TableHead>
                                             <TableHead className="w-[92px] text-xs leading-tight whitespace-normal">
-                                                {fl('column_sign', 'Sign')}
+                                                <span className="inline-flex items-center gap-1">
+                                                    {fl('column_sign', 'Sign')}
+                                                    <HelpHint term="report_config.sign" />
+                                                </span>
                                             </TableHead>
                                             <TableHead className="w-[208px] text-xs leading-tight whitespace-normal">
-                                                {fl(
-                                                    'column_formula',
-                                                    'Formula',
-                                                )}
+                                                <span className="inline-flex items-center gap-1">
+                                                    {fl(
+                                                        'column_formula',
+                                                        'Formula',
+                                                    )}
+                                                    <HelpHint term="report_config.formula" />
+                                                </span>
                                             </TableHead>
                                             <TableHead className="w-[100px] text-xs leading-tight whitespace-normal">
-                                                {fl(
-                                                    'column_parent_code',
-                                                    'Parent Code',
-                                                )}
+                                                <span className="inline-flex items-center gap-1">
+                                                    {fl(
+                                                        'column_parent_code',
+                                                        'Parent Code',
+                                                    )}
+                                                    <HelpHint term="report_config.parent_code" />
+                                                </span>
                                             </TableHead>
                                             <TableHead className="w-[44px] text-xs leading-tight whitespace-normal">
                                                 <span className="sr-only">
