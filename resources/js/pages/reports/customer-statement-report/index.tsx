@@ -34,6 +34,7 @@ export default function CustomerStatementReportPage() {
             exportEndpoint="/api/reports/customer-statement/export"
             requiredFilters={['customer_id']}
             requiredFilterHintKey="reports.selectFilterCustomer"
+            defaultFilterKeys={['customer_id', 'start_date', 'end_date']}
             defaultColumnVisibility={{
                 branch_name: false,
                 amount_received: false,

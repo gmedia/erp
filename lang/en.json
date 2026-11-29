@@ -388,6 +388,9 @@
         "selectFilterCustomer": "Choose a customer in the filters to see the statement.",
         "totalRow": "Total (all filtered results)",
         "asOfDate": "As of {date}",
+        "activeFilters": "Active filters:",
+        "clearFilter": "Remove {label}",
+        "period": "Period",
         "pageDescriptions": {
             "balance-sheet": "Financial position at a point in time: assets, liabilities, and equity.",
             "cash-flow": "Cash movements grouped into operating, investing, and financing activities.",
