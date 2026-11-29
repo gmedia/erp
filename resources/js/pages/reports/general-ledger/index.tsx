@@ -44,6 +44,7 @@ export default function GeneralLedgerReportPage() {
             exportEndpoint="/api/reports/general-ledger/export"
             requiredFilters={['account_id']}
             requiredFilterHintKey="reports.selectFilterAccount"
+            defaultFilterKeys={['fiscal_year_id', 'account_id']}
         />
     );
 }
