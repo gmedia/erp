@@ -61,13 +61,12 @@ export function HelpHint({ term, className }: HelpHintProps) {
         return null;
     }
 
-    const labelKey = `help.${term}.label`;
     const descriptionKey = `help.${term}.description`;
-    const label = t(labelKey);
     const description = t(descriptionKey);
-    const ariaLabel = t('help.aria_label', {
-        term: label === labelKey ? term : label,
-    });
+    // Keep the accessible name generic: embedding the field label here would
+    // make `getByLabel('<field label>')` also match the help button, which
+    // breaks strict locators on existing forms.
+    const ariaLabel = t('help.aria_label');
 
     const trigger = (
         <PopoverTrigger asChild>
