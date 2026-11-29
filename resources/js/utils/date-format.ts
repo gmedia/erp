@@ -327,11 +327,7 @@ function escapeRegExp(value: string): string {
     return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function buildValidDate(
-    year: number,
-    month: number,
-    day: number,
-): Date | null {
+function buildValidDate(year: number, month: number, day: number): Date | null {
     const date = new Date(year, month - 1, day);
 
     if (

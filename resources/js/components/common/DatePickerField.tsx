@@ -90,9 +90,7 @@ function DatePickerFieldInput({
                     placeholder={placeholder}
                     title={formatHint}
                     value={text}
-                    onChange={(event) =>
-                        handleTextChange(event.target.value)
-                    }
+                    onChange={(event) => handleTextChange(event.target.value)}
                     onBlur={handleBlur}
                     onKeyDown={(event) => {
                         if (event.key === 'Enter') {
