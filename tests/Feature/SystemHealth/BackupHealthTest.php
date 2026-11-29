@@ -76,11 +76,47 @@ test('backup check fails with a sanitized message when the disk is unreachable',
     config(['filesystems.disks.backups' => [
         'driver' => 'sftp-missing-driver',
     ]]);
+    Storage::forgetDisk('backups');
 
     $result = (new BackupFreshnessHealthCheck)->run();
 
     expect((string) $result->status)->toBe('failed');
+    expect($result->meta['message_code'])->toBe('system_health.backup.unreachable');
     expect($result->getNotificationMessage())->not->toContain('password');
+});
+
+test('backup check reports an unreadable destination when reading throws unexpectedly', function () {
+    config(['backup.backup.name' => new class
+    {
+        public function __toString(): string
+        {
+            throw new RuntimeException('backup name exploded');
+        }
+    }]);
+
+    $result = (new BackupFreshnessHealthCheck)->run();
+
+    expect((string) $result->status)->toBe('failed');
+    expect($result->meta['message_code'])->toBe('system_health.backup.unreadable');
+    expect($result->meta['message_params']['error'])->toBe('RuntimeException');
+    expect($result->getNotificationMessage())->toContain('RuntimeException');
+});
+
+test('backup check messages follow the request locale for missing and fresh archives', function () {
+    app()->setLocale('id');
+
+    $missing = (new BackupFreshnessHealthCheck)->run();
+    expect($missing->getNotificationMessage())->toBe('Belum ada arsip backup.');
+
+    $name = config('backup.backup.name');
+    Storage::disk('backups')->put("{$name}/" . now()->format('Y-m-d-H-i-s') . '.zip', str_repeat('x', 2048));
+
+    $fresh = (new BackupFreshnessHealthCheck)->run();
+    expect($fresh->getNotificationMessage())->toBe('Backup terakhir berhasil dibuat.');
+
+    app()->setLocale('en');
+    expect((new BackupFreshnessHealthCheck)->run()->getNotificationMessage())
+        ->toBe('Latest backup was created successfully.');
 });
 
 test('scheduled backup and cleanup are registered in the scheduler', function () {

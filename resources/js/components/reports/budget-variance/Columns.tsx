@@ -49,6 +49,23 @@ function numericCell(value: string) {
     return <div className="text-right tabular-nums">{value}</div>;
 }
 
+function createCurrencyColumn(
+    accessorKey: 'allocated' | 'actual' | 'available',
+    label: TranslatableLabel,
+): ColumnDef<BudgetVarianceItem> {
+    return {
+        accessorKey,
+        ...createSortingHeader(label, { align: 'right' }),
+        cell: ({ row }) =>
+            numericCell(
+                formatCurrencyByRegionalSettings(
+                    row.getValue(accessorKey) as number,
+                    { locale: FORMAT_LOCALE },
+                ),
+            ),
+    };
+}
+
 export const budgetVarianceColumns: ColumnDef<BudgetVarianceItem>[] = [
     createTextColumn<BudgetVarianceItem>({
         accessorKey: 'account_code',
@@ -107,63 +124,18 @@ export const budgetVarianceColumns: ColumnDef<BudgetVarianceItem>[] = [
             );
         },
     },
-    {
-        accessorKey: 'allocated',
-        ...createSortingHeader(
-            {
-                key: 'column.allocated',
-                fallback: 'Allocated',
-            },
-            { align: 'right' },
-        ),
-        cell: ({ row }) =>
-            numericCell(
-                formatCurrencyByRegionalSettings(
-                    row.getValue('allocated') as number,
-                    {
-                        locale: FORMAT_LOCALE,
-                    },
-                ),
-            ),
-    },
-    {
-        accessorKey: 'actual',
-        ...createSortingHeader(
-            {
-                key: 'column.actual',
-                fallback: 'Actual',
-            },
-            { align: 'right' },
-        ),
-        cell: ({ row }) =>
-            numericCell(
-                formatCurrencyByRegionalSettings(
-                    row.getValue('actual') as number,
-                    {
-                        locale: FORMAT_LOCALE,
-                    },
-                ),
-            ),
-    },
-    {
-        accessorKey: 'available',
-        ...createSortingHeader(
-            {
-                key: 'column.available',
-                fallback: 'Available',
-            },
-            { align: 'right' },
-        ),
-        cell: ({ row }) =>
-            numericCell(
-                formatCurrencyByRegionalSettings(
-                    row.getValue('available') as number,
-                    {
-                        locale: FORMAT_LOCALE,
-                    },
-                ),
-            ),
-    },
+    createCurrencyColumn('allocated', {
+        key: 'column.allocated',
+        fallback: 'Allocated',
+    }),
+    createCurrencyColumn('actual', {
+        key: 'column.actual',
+        fallback: 'Actual',
+    }),
+    createCurrencyColumn('available', {
+        key: 'column.available',
+        fallback: 'Available',
+    }),
     {
         accessorKey: 'variance_percent',
         ...createSortingHeader(
