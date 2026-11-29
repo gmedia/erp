@@ -119,9 +119,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     const [menus, setMenus] = useState<MenuItem[]>([]);
     const [companyName, setCompanyName] = useState<string>('Laravel');
     const [companyLogoUrl, setCompanyLogoUrl] = useState<string | null>(null);
-    const [themePreset, setThemePreset] = useState<ThemePreset>(
-        DEFAULT_THEME_PRESET,
-    );
+    const [themePreset, setThemePreset] =
+        useState<ThemePreset>(DEFAULT_THEME_PRESET);
     const [translations, setTranslations] = useState<
         Translations | Record<string, never>
     >({});

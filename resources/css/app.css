@@ -180,7 +180,7 @@
  * tests/Unit/Theme/ThemePresetContrastTest.php (minimal 4.5:1).
  */
 
-[data-theme-preset="neutral"] {
+[data-theme-preset='neutral'] {
     --primary: oklch(0.122 0 0);
     --primary-foreground: oklch(0.994 0 0);
     --ring: oklch(0.87 0 0);
@@ -204,7 +204,7 @@
     color: var(--sidebar-primary);
 }
 
-[data-theme-preset="blue"] {
+[data-theme-preset='blue'] {
     --primary: oklch(0.48 0.16 264);
     --primary-foreground: oklch(0.99 0 0);
     --ring: oklch(0.48 0.16 264);
@@ -214,7 +214,7 @@
     --chart-1: oklch(0.48 0.16 264);
 }
 
-.dark[data-theme-preset="blue"] {
+.dark[data-theme-preset='blue'] {
     --primary: oklch(0.78 0.12 264);
     --primary-foreground: oklch(0.18 0.02 264);
     --ring: oklch(0.78 0.12 264);
@@ -224,7 +224,7 @@
     --chart-1: oklch(0.78 0.12 264);
 }
 
-[data-theme-preset="green"] {
+[data-theme-preset='green'] {
     --primary: oklch(0.48 0.14 152);
     --primary-foreground: oklch(0.99 0 0);
     --ring: oklch(0.48 0.14 152);
@@ -234,7 +234,7 @@
     --chart-1: oklch(0.48 0.14 152);
 }
 
-.dark[data-theme-preset="green"] {
+.dark[data-theme-preset='green'] {
     --primary: oklch(0.78 0.13 152);
     --primary-foreground: oklch(0.18 0.02 152);
     --ring: oklch(0.78 0.13 152);
@@ -244,7 +244,7 @@
     --chart-1: oklch(0.78 0.13 152);
 }
 
-[data-theme-preset="maroon"] {
+[data-theme-preset='maroon'] {
     --primary: oklch(0.44 0.14 20);
     --primary-foreground: oklch(0.99 0 0);
     --ring: oklch(0.44 0.14 20);
@@ -254,17 +254,17 @@
     --chart-1: oklch(0.44 0.14 20);
 }
 
-.dark[data-theme-preset="maroon"] {
-    --primary: oklch(0.78 0.10 20);
+.dark[data-theme-preset='maroon'] {
+    --primary: oklch(0.78 0.1 20);
     --primary-foreground: oklch(0.18 0.02 20);
-    --ring: oklch(0.78 0.10 20);
-    --sidebar-primary: oklch(0.78 0.10 20);
+    --ring: oklch(0.78 0.1 20);
+    --sidebar-primary: oklch(0.78 0.1 20);
     --sidebar-primary-foreground: oklch(0.18 0.02 20);
-    --sidebar-ring: oklch(0.78 0.10 20);
-    --chart-1: oklch(0.78 0.10 20);
+    --sidebar-ring: oklch(0.78 0.1 20);
+    --chart-1: oklch(0.78 0.1 20);
 }
 
-[data-theme-preset="orange"] {
+[data-theme-preset='orange'] {
     --primary: oklch(0.52 0.15 55);
     --primary-foreground: oklch(0.99 0 0);
     --ring: oklch(0.52 0.15 55);
@@ -274,17 +274,17 @@
     --chart-1: oklch(0.52 0.15 55);
 }
 
-.dark[data-theme-preset="orange"] {
-    --primary: oklch(0.80 0.12 60);
-    --primary-foreground: oklch(0.20 0.02 60);
-    --ring: oklch(0.80 0.12 60);
-    --sidebar-primary: oklch(0.80 0.12 60);
-    --sidebar-primary-foreground: oklch(0.20 0.02 60);
-    --sidebar-ring: oklch(0.80 0.12 60);
-    --chart-1: oklch(0.80 0.12 60);
+.dark[data-theme-preset='orange'] {
+    --primary: oklch(0.8 0.12 60);
+    --primary-foreground: oklch(0.2 0.02 60);
+    --ring: oklch(0.8 0.12 60);
+    --sidebar-primary: oklch(0.8 0.12 60);
+    --sidebar-primary-foreground: oklch(0.2 0.02 60);
+    --sidebar-ring: oklch(0.8 0.12 60);
+    --chart-1: oklch(0.8 0.12 60);
 }
 
-[data-theme-preset="purple"] {
+[data-theme-preset='purple'] {
     --primary: oklch(0.48 0.16 305);
     --primary-foreground: oklch(0.99 0 0);
     --ring: oklch(0.48 0.16 305);
@@ -294,7 +294,7 @@
     --chart-1: oklch(0.48 0.16 305);
 }
 
-.dark[data-theme-preset="purple"] {
+.dark[data-theme-preset='purple'] {
     --primary: oklch(0.78 0.13 305);
     --primary-foreground: oklch(0.18 0.02 305);
     --ring: oklch(0.78 0.13 305);
@@ -304,7 +304,7 @@
     --chart-1: oklch(0.78 0.13 305);
 }
 
-[data-theme-preset="teal"] {
+[data-theme-preset='teal'] {
     --primary: oklch(0.48 0.11 190);
     --primary-foreground: oklch(0.99 0 0);
     --ring: oklch(0.48 0.11 190);
@@ -314,14 +314,14 @@
     --chart-1: oklch(0.48 0.11 190);
 }
 
-.dark[data-theme-preset="teal"] {
-    --primary: oklch(0.80 0.10 190);
+.dark[data-theme-preset='teal'] {
+    --primary: oklch(0.8 0.1 190);
     --primary-foreground: oklch(0.18 0.02 190);
-    --ring: oklch(0.80 0.10 190);
-    --sidebar-primary: oklch(0.80 0.10 190);
+    --ring: oklch(0.8 0.1 190);
+    --sidebar-primary: oklch(0.8 0.1 190);
     --sidebar-primary-foreground: oklch(0.18 0.02 190);
-    --sidebar-ring: oklch(0.80 0.10 190);
-    --chart-1: oklch(0.80 0.10 190);
+    --sidebar-ring: oklch(0.8 0.1 190);
+    --chart-1: oklch(0.8 0.1 190);
 }
 
 @layer base {
