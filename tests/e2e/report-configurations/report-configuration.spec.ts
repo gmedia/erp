@@ -275,8 +275,8 @@ test.describe('Report Configuration E2E Tests', () => {
         });
         await expect(dialog).toBeVisible();
 
-        await expect(dialog.getByLabel('Kode')).toBeVisible();
-        await expect(dialog.getByLabel('Nama')).toBeVisible();
+        await expect(dialog.getByLabel('Kode', { exact: true })).toBeVisible();
+        await expect(dialog.getByLabel('Nama', { exact: true })).toBeVisible();
         await expect(
             dialog.getByText('Deskripsi', { exact: true }),
         ).toBeVisible();
