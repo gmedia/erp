@@ -78,20 +78,30 @@ export const budgetVarianceColumns: ColumnDef<BudgetVarianceItem>[] = [
         }),
     },
     {
-        accessorKey: 'period_start',
-        ...createSortingHeader({
-            key: 'column.period_start',
-            fallback: 'Period Start',
-        }),
-        cell: ({ row }) => formatDate(row.getValue('period_start') as string),
-    },
-    {
-        accessorKey: 'period_end',
-        ...createSortingHeader({
-            key: 'column.period_end',
-            fallback: 'Period End',
-        }),
-        cell: ({ row }) => formatDate(row.getValue('period_end') as string),
+        id: 'period',
+        accessorFn: (row) => `${row.period_start}|${row.period_end}`,
+        enableSorting: false,
+        header: () => (
+            <LabelText label={{ key: 'reports.period', fallback: 'Period' }} />
+        ),
+        cell: ({ row }) => {
+            const start = formatDate(row.original.period_start);
+            const end = formatDate(row.original.period_end);
+
+            // Dua baris agar kolom Periode tetap sempit dan seluruh kolom
+            // (termasuk Status) muat di 1440 px tanpa scroll horizontal.
+            return (
+                <div
+                    className="flex flex-col leading-tight"
+                    title={`${start} – ${end}`}
+                >
+                    <span>{start}</span>
+                    <span className="text-xs text-muted-foreground">
+                        – {end}
+                    </span>
+                </div>
+            );
+        },
     },
     {
         accessorKey: 'allocated',
