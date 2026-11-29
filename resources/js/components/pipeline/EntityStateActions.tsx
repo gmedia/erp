@@ -146,7 +146,7 @@ export function EntityStateActions({
                     {translateState(current_state)}
                 </div>
             </Badge>
-            <HelpHint term="pipeline.state" />
+            <HelpHint term="pipeline.state" className="max-sm:size-11" />
 
             {available_transitions && available_transitions.length > 0 && (
                 <div className="ml-1 flex flex-wrap items-center gap-2 border-l pl-3">
@@ -181,7 +181,7 @@ export function EntityStateActions({
                                                       }
                                                     : undefined
                                             }
-                                            className="h-11 cursor-pointer shadow-sm sm:h-8"
+                                            className="h-11 min-h-11 cursor-pointer shadow-sm sm:h-8 sm:min-h-8"
                                         >
                                             {processing &&
                                                 selectedTransition?.id ===

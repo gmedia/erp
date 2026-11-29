@@ -84,7 +84,7 @@ export function ViewModalShell({
                             onClick={onClose}
                             className={cn(
                                 footer &&
-                                    'max-sm:ml-auto max-sm:h-11 max-sm:shrink-0',
+                                    'max-sm:ml-auto max-sm:h-11 max-sm:min-h-11 max-sm:shrink-0',
                             )}
                         >
                             {t('common.close')}

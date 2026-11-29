@@ -150,6 +150,33 @@ interface Box {
     height: number;
 }
 
+/**
+ * Dialog content animates with `zoom-in-95`; measuring during that animation
+ * yields sub-pixel heights (e.g. 43.43 px for a 44 px button). Poll until the
+ * box stops changing so assertions read the settled layout.
+ */
+async function waitForStableBox(locator: Locator): Promise<Box> {
+    let previous: Box | null = null;
+
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+        const current = await locator.boundingBox();
+
+        if (
+            current &&
+            previous &&
+            Math.abs(current.height - previous.height) < 0.01 &&
+            Math.abs(current.width - previous.width) < 0.01
+        ) {
+            return current;
+        }
+
+        previous = current;
+        await locator.page().waitForTimeout(50);
+    }
+
+    throw new Error('Element bounding box did not stabilise');
+}
+
 function expectBoxesNotIntersect(first: Box, second: Box): void {
     const overlapWidth =
         Math.min(first.x + first.width, second.x + second.width) -
@@ -232,6 +259,8 @@ test.describe('Dialog Lihat transaksi di ponsel (#688)', () => {
         const dialog = await openViewDialog(page, poNumber);
         const footer = dialog.locator('[data-slot="dialog-footer"]');
 
+        await waitForStableBox(dialog);
+
         await expect(footer).toHaveCount(1);
         await expect(footer).toBeVisible();
         await expect(footer.getByText('Draf', { exact: true })).toBeVisible();
@@ -260,15 +289,13 @@ test.describe('Dialog Lihat transaksi di ponsel (#688)', () => {
             0,
         );
 
-        const closeBox = await closeButton.boundingBox();
-        expect(closeBox).not.toBeNull();
-        expect(closeBox!.height).toBeGreaterThanOrEqual(44);
+        const closeBox = await waitForStableBox(closeButton);
+        expect(closeBox.height).toBeGreaterThanOrEqual(44);
 
         for (const actionButton of [submitButton, confirmButton]) {
-            const actionBox = await actionButton.boundingBox();
-            expect(actionBox).not.toBeNull();
-            expect(actionBox!.height).toBeGreaterThanOrEqual(44);
-            expectBoxesNotIntersect(closeBox!, actionBox!);
+            const actionBox = await waitForStableBox(actionButton);
+            expect(actionBox.height).toBeGreaterThanOrEqual(44);
+            expectBoxesNotIntersect(closeBox, actionBox);
         }
 
         await expectFooterBelowContent(dialog);
