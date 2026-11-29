@@ -269,8 +269,14 @@ export async function changeDateFieldValue(
     // mode), which a prior --repeat-each run can cause. Only click when needed.
     if ((await dayButton.getAttribute('data-selected-single')) !== 'true') {
         await dayButton.click();
+    } else {
+        // Keep the existing value but close the popover like a selection does.
+        await page.keyboard.press('Escape');
     }
-    await expect(dayButton).toHaveAttribute('data-selected-single', 'true');
+
+    // Selecting a day closes the calendar popover, so the day button unmounts
+    // with it. Assert the popover is gone instead of the day button state.
+    await expect(calendar).toBeHidden();
 
     expect(expectedDate).not.toBeNull();
 

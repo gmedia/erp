@@ -13,6 +13,7 @@ import { useRegionalDateInput } from '@/hooks/useRegionalDateInput';
 import { cn } from '@/lib/utils';
 import { getRegionalDateInputFormatHint } from '@/utils/date-format';
 import { CalendarIcon } from 'lucide-react';
+import { useState } from 'react';
 
 interface FilterDatePickerProps {
     label?: string;
@@ -33,6 +34,7 @@ export function FilterDatePicker({
     className,
 }: Readonly<FilterDatePickerProps>) {
     const { t } = useOptionalTranslation();
+    const [calendarOpen, setCalendarOpen] = useState(false);
     const {
         text,
         invalid,
@@ -52,7 +54,7 @@ export function FilterDatePicker({
             {label && !inlineLabel && (
                 <label className="text-sm font-medium">{label}</label>
             )}
-            <Popover>
+            <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
                 <div
                     className={cn(
                         'flex h-8 items-center rounded-[6px] bg-secondary',
@@ -106,7 +108,13 @@ export function FilterDatePicker({
                     <Calendar
                         mode="single"
                         selected={selectedDate}
-                        onSelect={handleSelect}
+                        onSelect={(date) => {
+                            handleSelect(date);
+
+                            if (date) {
+                                setCalendarOpen(false);
+                            }
+                        }}
                         autoFocus
                     />
                 </PopoverContent>

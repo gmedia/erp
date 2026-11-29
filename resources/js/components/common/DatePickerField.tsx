@@ -19,7 +19,7 @@ import { useRegionalDateInput } from '@/hooks/useRegionalDateInput';
 import { cn } from '@/lib/utils';
 import { getRegionalDateInputFormatHint } from '@/utils/date-format';
 import { CalendarIcon } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useFormContext } from 'react-hook-form';
 
 import {
@@ -57,6 +57,7 @@ function DatePickerFieldInput({
     formatHint,
 }: Readonly<DatePickerFieldInputProps>) {
     const { setError, clearErrors } = useFormContext();
+    const [calendarOpen, setCalendarOpen] = useState(false);
     const {
         text,
         invalid,
@@ -101,7 +102,7 @@ function DatePickerFieldInput({
                     className="pr-8"
                 />
             </FormControl>
-            <Popover>
+            <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
                 <PopoverTrigger asChild>
                     <Button
                         type="button"
@@ -122,7 +123,13 @@ function DatePickerFieldInput({
                     <Calendar
                         mode="single"
                         selected={selectedDate}
-                        onSelect={handleSelect}
+                        onSelect={(date) => {
+                            handleSelect(date);
+
+                            if (date) {
+                                setCalendarOpen(false);
+                            }
+                        }}
                         disabled={disabled}
                         autoFocus
                     />

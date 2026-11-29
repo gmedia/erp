@@ -186,12 +186,7 @@ test.describe('Date picker year dropdown and typed date', () => {
         );
         await expect(dayButton).toBeVisible();
         await dayButton.click();
-        await expect(dayButton).toHaveAttribute(
-            'data-selected-single',
-            'true',
-        );
 
-        await page.keyboard.press('Escape');
         await expect(calendar).not.toBeVisible();
 
         const input = dialog.getByRole('textbox', {
@@ -285,7 +280,6 @@ test.describe('Report date filter year dropdown and typed date', () => {
         );
         await expect(dayButton).toBeVisible();
         await dayButton.click();
-        await page.keyboard.press('Escape');
         await expect(calendar).not.toBeVisible();
 
         const dropdownRequestPromise = page.waitForRequest(
