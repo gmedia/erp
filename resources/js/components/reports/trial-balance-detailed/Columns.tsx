@@ -1,6 +1,10 @@
 'use client';
 
 import { createReportTextColumn } from '@/components/common/ReportColumns';
+import {
+    LabelText,
+    type TranslatableLabel,
+} from '@/components/common/TranslatedText';
 import { formatStatusLabel } from '@/lib/status-badge';
 import { createCurrencyColumn } from '@/utils/columns';
 import { FORMAT_LOCALE } from '@/utils/formatters';
@@ -19,9 +23,23 @@ export type TrialBalanceDetailedItem = {
     credit_balance: string;
 };
 
+const ACCOUNT_TYPE_LABELS: Record<string, TranslatableLabel> = {
+    asset: { key: 'filter.account_type_asset', fallback: 'Asset' },
+    liability: { key: 'filter.account_type_liability', fallback: 'Liability' },
+    equity: { key: 'filter.account_type_equity', fallback: 'Equity' },
+    revenue: { key: 'filter.account_type_revenue', fallback: 'Revenue' },
+    expense: { key: 'filter.account_type_expense', fallback: 'Expense' },
+};
+
+const renderAccountType = (value: string) => {
+    const label = ACCOUNT_TYPE_LABELS[value];
+
+    return label ? <LabelText label={label} /> : formatStatusLabel(value);
+};
+
 const currencyCol = (
     accessorKey: keyof TrialBalanceDetailedItem,
-    label: string,
+    label: TranslatableLabel,
 ) =>
     createCurrencyColumn<TrialBalanceDetailedItem>({
         accessorKey,
@@ -34,27 +52,42 @@ export const trialBalanceDetailedColumns: ColumnDef<TrialBalanceDetailedItem>[] 
     [
         createReportTextColumn<TrialBalanceDetailedItem>({
             id: 'account_code',
-            header: 'Account Code',
+            header: { key: 'column.account_code', fallback: 'Account Code' },
             getValue: (item) => item.account_code,
             sortable: true,
         }),
         createReportTextColumn<TrialBalanceDetailedItem>({
             id: 'account_name',
-            header: 'Account Name',
+            header: { key: 'column.account_name', fallback: 'Account Name' },
             getValue: (item) => item.account_name,
             sortable: true,
             className: 'max-w-[6.5rem] 2xl:max-w-[12rem]',
         }),
         createReportTextColumn<TrialBalanceDetailedItem>({
             id: 'account_type',
-            header: 'Type',
-            getValue: (item) => formatStatusLabel(item.account_type),
+            header: { key: 'column.type', fallback: 'Type' },
+            getValue: (item) => renderAccountType(item.account_type),
             sortable: true,
         }),
-        currencyCol('opening_balance', 'Opening Balance'),
-        currencyCol('debit_total', 'Debit'),
-        currencyCol('credit_total', 'Credit'),
-        currencyCol('closing_balance', 'Closing Balance'),
-        currencyCol('debit_balance', 'Debit Balance'),
-        currencyCol('credit_balance', 'Credit Balance'),
+        currencyCol('opening_balance', {
+            key: 'column.opening_balance',
+            fallback: 'Opening Balance',
+        }),
+        currencyCol('debit_total', { key: 'column.debit', fallback: 'Debit' }),
+        currencyCol('credit_total', {
+            key: 'column.credit',
+            fallback: 'Credit',
+        }),
+        currencyCol('closing_balance', {
+            key: 'column.closing_balance',
+            fallback: 'Closing Balance',
+        }),
+        currencyCol('debit_balance', {
+            key: 'column.debit_balance',
+            fallback: 'Debit Balance',
+        }),
+        currencyCol('credit_balance', {
+            key: 'column.credit_balance',
+            fallback: 'Credit Balance',
+        }),
     ];

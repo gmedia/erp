@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { useTranslation } from '@/contexts/i18n-context';
 import { cn } from '@/lib/utils';
 import { Transition } from '@headlessui/react';
 import { Loader2 } from 'lucide-react';
@@ -146,7 +147,7 @@ export function SettingsSaveButton({
     recentlySuccessful,
     testId,
     dataTest,
-    label = 'Save',
+    label,
     hidden = false,
 }: Readonly<{
     formId: string;
@@ -158,6 +159,8 @@ export function SettingsSaveButton({
     label?: string;
     hidden?: boolean;
 }>) {
+    const { t } = useTranslation();
+
     if (hidden) {
         return null;
     }
@@ -171,7 +174,7 @@ export function SettingsSaveButton({
                 leave="transition ease-in-out duration-300"
                 leaveTo="opacity-0"
             >
-                <p className="text-sm text-success">Saved</p>
+                <p className="text-sm text-success">{t('common.saved')}</p>
             </Transition>
             <Button
                 type="submit"
@@ -184,7 +187,7 @@ export function SettingsSaveButton({
                 {processing ? (
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 ) : null}
-                {label}
+                {label ?? t('common.save')}
             </Button>
         </>
     );

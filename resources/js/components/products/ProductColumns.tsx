@@ -1,8 +1,8 @@
 'use client';
 
+import { StatusBadgeLabel } from '@/components/common/StatusBadgeLabel';
 import { LabelText } from '@/components/common/TranslatedText';
 import { Badge } from '@/components/ui/badge';
-import { formatStatusLabel, statusBadgeVariant } from '@/lib/status-badge';
 import {
     createActionsColumn,
     createCurrencyColumn,
@@ -63,14 +63,9 @@ const renderTypeCell = ({ row }: { row: { original: Product } }) => {
 /**
  * Cell renderer for status column with badge
  */
-const renderStatusCell = ({ row }: { row: { original: Product } }) => {
-    const status = row.original.status;
-    return (
-        <Badge variant={statusBadgeVariant(status)}>
-            {formatStatusLabel(status)}
-        </Badge>
-    );
-};
+const renderStatusCell = ({ row }: { row: { original: Product } }) => (
+    <StatusBadgeLabel status={row.original.status} />
+);
 
 export const productColumns: ColumnDef<Product>[] = [
     createSelectColumn(),
