@@ -40,10 +40,7 @@ test.describe('issue 599 filter dialog labels (locale id)', () => {
             await login(page);
             await page.goto(c.path, { waitUntil: 'domcontentloaded' });
 
-            await page
-                .getByRole('button', { name: /filter/i })
-                .first()
-                .click();
+            await page.getByTestId('filter-button').click();
             const dialog = page.getByRole('dialog');
             await expect(dialog).toBeVisible({ timeout: 15000 });
 

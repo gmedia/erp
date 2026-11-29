@@ -29,6 +29,7 @@ class AdminSettingRequest extends AuthorizedFormRequest
             'company_logo' => ['nullable', 'file', 'mimetypes:image/svg+xml', 'max:2048'],
             'company_logo_svg' => ['nullable', 'string', 'max:262144'],
             'theme_preset' => ['sometimes', 'required', 'string', Rule::in(ThemePresets::all())],
+            'contextual_help_enabled' => ['nullable', 'boolean'],
             'currency' => ['nullable', ...$this->supportedCurrencyRules()],
             'date_format' => ['nullable', 'string', 'max:20'],
             'number_format_decimal' => ['nullable', 'string', 'max:5'],

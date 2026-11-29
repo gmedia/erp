@@ -193,6 +193,7 @@ export interface DataTableProps<T> {
     extraToolbarActions?: React.ReactNode;
     /** Optional entity name for default search placeholder */
     entityName?: string;
+    searchPlaceholder?: string;
     /** Ganti pesan kosong default (mis. prompt instruktif filter wajib). */
     emptyState?: React.ReactNode;
     /** Kolom yang disembunyikan secara default (dapat diaktifkan via Columns). */
@@ -241,6 +242,7 @@ export function DataTable<T>({
     extraActionItems,
     extraToolbarActions,
     entityName,
+    searchPlaceholder,
     emptyState,
     defaultColumnVisibility,
     defaultSorting,
@@ -510,9 +512,10 @@ export function DataTable<T>({
                 onSearchChange={setSearchValue}
                 onSearchSubmit={onSearchChange}
                 searchPlaceholder={
-                    defaultFilterFields && defaultFilterFields.length > 0
+                    searchPlaceholder ??
+                    (defaultFilterFields && defaultFilterFields.length > 0
                         ? getPlaceholderFromFilterFields(defaultFilterFields, t)
-                        : 'Search...'
+                        : 'Search...')
                 }
                 filterFields={defaultFilterFields}
                 tempFilters={tempFilters}

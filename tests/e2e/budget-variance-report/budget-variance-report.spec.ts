@@ -27,10 +27,7 @@ test.describe('Budget Variance Report', () => {
         await expect(filtersDialog).toBeVisible();
 
         await expect(
-            filtersDialog
-                .locator('button')
-                .filter({ hasText: /Select budget|Budget/i })
-                .first(),
+            filtersDialog.locator('button[role="combobox"]').first(),
         ).toBeVisible();
 
         await expect(
@@ -38,7 +35,34 @@ test.describe('Budget Variance Report', () => {
         ).toBeVisible();
     });
 
-    test('can view report after selecting budget', async ({ page }) => {
+    test('shows data with the preferred budget by default', async ({
+        page,
+    }) => {
+        const responsePromise = page.waitForResponse(
+            (r) =>
+                r.request().method() === 'GET' &&
+                r.url().includes('/api/reports/budget-variance') &&
+                !r.url().includes('/export'),
+            { timeout: 30000 },
+        );
+
+        await page.goto('/reports/budget-variance');
+
+        const response = await responsePromise;
+        await expectResponseOk(response);
+
+        const body = await response.json();
+        expect(Array.isArray(body.data) ? body.data.length : 0).toBeGreaterThan(
+            0,
+        );
+
+        await expect(page.getByTestId('report-filter-prompt')).toHaveCount(0);
+        await expect(page.locator('table tbody tr').first()).toBeVisible({
+            timeout: 15000,
+        });
+    });
+
+    test('can view report with the default budget', async ({ page }) => {
         await openBudgetVarianceReport(page);
 
         await expect(page.locator('table').first()).toBeVisible();
@@ -47,6 +71,28 @@ test.describe('Budget Variance Report', () => {
         if (rowCount > 0) {
             await expect(rows.first()).toBeVisible();
         }
+    });
+
+    test('shows the default budget as a selected filter', async ({ page }) => {
+        await openBudgetVarianceReport(page);
+
+        const budgetChip = page.getByTestId('report-active-filter-budget_id');
+        await expect(budgetChip).toBeVisible({ timeout: 15000 });
+        await expect(budgetChip).not.toHaveText(
+            /Select budget|Pilih anggaran/i,
+        );
+
+        await page.getByTestId('filter-button').click();
+        const filtersDialog = page.getByRole('dialog');
+        await expect(filtersDialog).toBeVisible();
+
+        const budgetTrigger = filtersDialog
+            .locator('button[role="combobox"]')
+            .nth(0);
+        await expect(budgetTrigger).toHaveText(/\S+/, { timeout: 10000 });
+        await expect(budgetTrigger).not.toHaveText(
+            /Select budget|Pilih anggaran/i,
+        );
     });
 
     test('can filter by status', async ({ page }) => {
@@ -64,7 +110,9 @@ test.describe('Budget Variance Report', () => {
 
         const typeTrigger = filtersDialog
             .locator('button')
-            .filter({ hasText: /All types|Asset|Liability|Equity|Revenue|Expense/i })
+            .filter({
+                hasText: /All types|Asset|Liability|Equity|Revenue|Expense/i,
+            })
             .first();
         await typeTrigger.click({ force: true });
 
@@ -84,7 +132,9 @@ test.describe('Budget Variance Report', () => {
                     r.url().includes('account_type='),
                 { timeout: 30000 },
             ),
-            filtersDialog.getByRole('button', { name: 'Apply Filters' }).click(),
+            filtersDialog
+                .getByRole('button', { name: 'Apply Filters' })
+                .click(),
         ]);
         await expectResponseOk(response);
 
@@ -122,9 +172,9 @@ test.describe('Budget Variance Report', () => {
             exact: true,
         });
         if (await sortButton.isVisible().catch(() => false)) {
-            const sortResponse = waitForBudgetVarianceReportResponse(page).catch(
-                () => null,
-            );
+            const sortResponse = waitForBudgetVarianceReportResponse(
+                page,
+            ).catch(() => null);
             await sortButton.click({ force: true });
             await sortResponse;
             await expect(page.locator('table').first()).toBeVisible();

@@ -388,6 +388,9 @@
         "selectFilterCustomer": "Choose a customer in the filters to see the statement.",
         "totalRow": "Total (all filtered results)",
         "asOfDate": "As of {date}",
+        "activeFilters": "Active filters:",
+        "clearFilter": "Remove {label}",
+        "period": "Period",
         "pageDescriptions": {
             "balance-sheet": "Financial position at a point in time: assets, liabilities, and equity.",
             "cash-flow": "Cash movements grouped into operating, investing, and financing activities.",
@@ -3980,5 +3983,21 @@
         "bills": "Bills",
         "oldest_due": "Oldest Due",
         "days_late": "Days Late"
+    },
+    "pageHelp": {
+        "button_label": "Page help",
+        "title": "Page help",
+        "description": "A short overview of this page and its main steps.",
+        "overview_heading": "What this page is for",
+        "steps_heading": "Main steps",
+        "read_full_guide": "Read the full guide",
+        "open_guide_list": "Open User Guide",
+        "generic_summary": "There is no dedicated guide for this page yet. Open the User Guide to browse all available guides.",
+        "load_error": "The help summary could not be loaded. Open the User Guide to read the full guide.",
+        "loading": "Loading help...",
+        "hide_button": "Hide page help",
+        "show_button": "Show page help",
+        "settings_label": "Show page help button",
+        "settings_description": "Show the help button next to each page title. Users can hide it for themselves."
     }
 }

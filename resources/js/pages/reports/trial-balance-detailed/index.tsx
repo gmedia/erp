@@ -41,6 +41,7 @@ export default function TrialBalanceDetailedReportPage() {
             exportEndpoint="/api/reports/trial-balance-detailed/export"
             requiredFilters={['fiscal_year_id']}
             requiredFilterHintKey="reports.selectFilterFiscalYear"
+            defaultFilterKeys={['fiscal_year_id']}
         />
     );
 }

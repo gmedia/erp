@@ -51,6 +51,7 @@ interface SettingsData {
         company_email?: string;
         company_logo_url?: string | null;
         theme_preset?: string;
+        contextual_help_enabled?: boolean;
     };
     regional?: {
         timezone?: string;
@@ -169,6 +170,14 @@ function GeneralSettings({
         applyThemePreset(next);
         setThemePreset(next);
     };
+
+    const [helpEnabled, setHelpEnabled] = useState<boolean>(
+        Boolean(settings?.contextual_help_enabled),
+    );
+
+    useEffect(() => {
+        setHelpEnabled(Boolean(settings?.contextual_help_enabled));
+    }, [settings?.contextual_help_enabled]);
 
     const handleSubmit = async (e: React.SubmitEvent<HTMLFormElement>) => {
         e.preventDefault();
@@ -321,6 +330,27 @@ function GeneralSettings({
                         type="hidden"
                         name="theme_preset"
                         value={themePreset}
+                    />
+                </SettingsRow>
+
+                <SettingsRow
+                    label={t('pageHelp.settings_label')}
+                    htmlFor="contextual_help_enabled"
+                    description={t('pageHelp.settings_description')}
+                    error={errors.contextual_help_enabled}
+                >
+                    <Checkbox
+                        id="contextual_help_enabled"
+                        checked={helpEnabled}
+                        onCheckedChange={(checked) =>
+                            setHelpEnabled(checked === true)
+                        }
+                        data-testid="contextual-help-enabled-checkbox"
+                    />
+                    <input
+                        type="hidden"
+                        name="contextual_help_enabled"
+                        value={helpEnabled ? '1' : '0'}
                     />
                 </SettingsRow>
             </form>
