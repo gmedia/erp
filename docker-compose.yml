@@ -36,7 +36,9 @@ services:
             - valkey
             - minio
     mariadb:
-        image: 'mariadb:11'
+        # Same LTS line as production. 11.8 accepts GROUP BY queries that 11.4 rejects
+        # (ONLY_FULL_GROUP_BY 1055), so a looser version here lets prod 500s through CI.
+        image: 'mariadb:11.4'
         ports:
             - '${HOST_IP}:${FORWARD_DB_PORT:-3306}:3306'
         environment:
