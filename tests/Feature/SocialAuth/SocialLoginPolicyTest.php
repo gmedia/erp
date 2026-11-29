@@ -7,13 +7,15 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class)->group('social-auth');
 
 beforeEach(function () {
-    Setting::insert([
+    foreach ([
         ['group' => 'authentication', 'key' => 'social_login_enabled', 'value' => '1', 'type' => 'boolean'],
         ['group' => 'authentication', 'key' => 'password_login_enabled', 'value' => '1', 'type' => 'boolean'],
         ['group' => 'authentication', 'key' => 'social_login_allow_personal', 'value' => '0', 'type' => 'boolean'],
         ['group' => 'authentication', 'key' => 'social_login_allowed_domains', 'value' => '[]', 'type' => 'json'],
         ['group' => 'authentication', 'key' => 'social_login_allowed_tenants', 'value' => '[]', 'type' => 'json'],
-    ]);
+    ] as $row) {
+        Setting::updateOrCreate(['key' => $row['key']], $row);
+    }
     SocialLoginPolicy::forgetCache();
 });
 

@@ -333,27 +333,37 @@ class GetAgingDashboardDataAction
             ? $this->historicalArDueSql($tableAlias, $asOfStr)
             : $this->historicalApDueSql($tableAlias, $asOfStr);
 
-        $query = DB::table("{$table} as {$tableAlias}")
+        // Per-document due amount is computed in a derived table first. The due SQL holds
+        // correlated subqueries on {$tableAlias}.id; aggregating it directly under GROUP BY
+        // partner is rejected by MariaDB with ONLY_FULL_GROUP_BY (1055), so production 500s.
+        $documents = DB::table("{$table} as {$tableAlias}")
             ->join("{$partnerTable} as {$partnerAlias}", "{$partnerAlias}.id", '=', "{$tableAlias}.{$partnerFk}")
             ->whereIn("{$tableAlias}.status", $statuses)
             ->whereDate("{$tableAlias}.{$dateColumn}", '<=', $asOfStr)
-            ->whereRaw('(' . $dueSql . ') > 0');
+            ->whereRaw('(' . $dueSql . ') > 0')
+            ->selectRaw(
+                "{$tableAlias}.{$partnerFk} AS partner_id,
+                 {$partnerAlias}.name AS partner_name,
+                 {$tableAlias}.due_date AS due_date,
+                 {$dueSql} AS due_amount"
+            );
 
         if ($branchId !== null) {
-            $query->where("{$tableAlias}.branch_id", $branchId);
+            $documents->where("{$tableAlias}.branch_id", $branchId);
         }
 
-        $overdueCase = "CASE WHEN {$tableAlias}.due_date < ? THEN {$dueSql} ELSE 0 END";
+        $overdueCase = 'CASE WHEN d.due_date < ? THEN d.due_amount ELSE 0 END';
 
-        $rows = $query
-            ->groupBy("{$tableAlias}.{$partnerFk}", "{$partnerAlias}.name")
+        $rows = DB::query()
+            ->fromSub($documents, 'd')
+            ->groupBy('d.partner_id', 'd.partner_name')
             ->selectRaw(
-                "{$tableAlias}.{$partnerFk} AS {$partnerFk},
-                 {$partnerAlias}.name AS {$partnerNameCol},
-                 COALESCE(SUM({$dueSql}), 0) AS outstanding_amount,
+                "d.partner_id AS {$partnerFk},
+                 d.partner_name AS {$partnerNameCol},
+                 COALESCE(SUM(d.due_amount), 0) AS outstanding_amount,
                  COALESCE(SUM({$overdueCase}), 0) AS overdue_amount,
                  COUNT(*) AS {$countCol},
-                 MIN({$tableAlias}.due_date) AS oldest_due_date",
+                 MIN(d.due_date) AS oldest_due_date",
                 [$asOfStr]
             )
             ->havingRaw("SUM({$overdueCase}) > 0", [$asOfStr])

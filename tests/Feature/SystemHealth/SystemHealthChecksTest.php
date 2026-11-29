@@ -7,6 +7,7 @@ use App\Health\Checks\DiskUsageHealthCheck;
 use App\Health\Checks\PendingMigrationsCheck;
 use App\Health\Checks\ProductionConfigCheck;
 use App\Health\Checks\RedisHealthCheck;
+use App\Health\Checks\SchedulerHeartbeatHealthCheck;
 use App\Health\SystemHealthThresholds;
 use App\Models\Setting;
 use Illuminate\Database\Migrations\Migrator;
@@ -158,4 +159,19 @@ test('version check reports app php and laravel versions without failing', funct
         'php_version' => PHP_VERSION,
     ]);
     expect($result->meta)->toHaveKey('laravel_version');
+});
+
+test('scheduler check tolerates a heartbeat older than one minute (issue #676)', function () {
+    $check = SchedulerHeartbeatHealthCheck::new();
+    cache()->store($check->getCacheStoreName())->put($check->getCacheKey(), now()->subSeconds(90)->getTimestamp());
+
+    expect((string) $check->run()->status)->toBe('ok');
+});
+
+test('scheduler check fails once the heartbeat exceeds the configured stale minutes', function () {
+    Setting::set(SystemHealthThresholds::SCHEDULER_STALE_MINUTES, 2);
+    $check = SchedulerHeartbeatHealthCheck::new();
+    cache()->store($check->getCacheStoreName())->put($check->getCacheKey(), now()->subMinutes(5)->getTimestamp());
+
+    expect((string) $check->run()->status)->toBe('failed');
 });

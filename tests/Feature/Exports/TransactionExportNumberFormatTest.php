@@ -75,7 +75,7 @@ function transactionExportCell(
 
 beforeEach(function () {
     Setting::query()->delete();
-    Setting::factory()->create(['key' => 'currency', 'value' => 'IDR', 'group' => 'regional']);
+    Setting::updateOrCreate(['key' => 'currency'], ['value' => 'IDR', 'group' => 'regional']);
 });
 
 describe('CustomerInvoiceExport number formats', function () {

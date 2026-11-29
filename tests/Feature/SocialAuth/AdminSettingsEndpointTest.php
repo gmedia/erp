@@ -15,7 +15,7 @@ beforeEach(function () {
         'password_login_enabled' => ['boolean', '1'],
         'social_login_allow_personal' => ['boolean', '0'],
     ] as $key => [$type, $value]) {
-        Setting::create(['group' => 'authentication', 'key' => $key, 'value' => $value, 'type' => $type]);
+        Setting::updateOrCreate(['key' => $key], ['group' => 'authentication', 'value' => $value, 'type' => $type]);
     }
     SocialLoginPolicy::forgetCache();
 });

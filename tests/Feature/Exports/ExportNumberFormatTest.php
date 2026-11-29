@@ -30,9 +30,9 @@ function readExportSheet(object $export): Worksheet
 describe('ProductExport number formats', function () {
 
     test('cost and selling price are written as numeric cells with IDR code from currency setting', function () {
-        Setting::factory()->create(['key' => 'currency', 'value' => 'IDR', 'group' => 'regional']);
-        Setting::factory()->create(['key' => 'number_format_decimal', 'value' => ',', 'group' => 'regional']);
-        Setting::factory()->create(['key' => 'number_format_thousand', 'value' => '.', 'group' => 'regional']);
+        Setting::updateOrCreate(['key' => 'currency'], ['value' => 'IDR', 'group' => 'regional']);
+        Setting::updateOrCreate(['key' => 'number_format_decimal'], ['value' => ',', 'group' => 'regional']);
+        Setting::updateOrCreate(['key' => 'number_format_thousand'], ['value' => '.', 'group' => 'regional']);
 
         Product::factory()->create([
             'cost' => 1500000.50,
@@ -54,7 +54,7 @@ describe('ProductExport number formats', function () {
     });
 
     test('currency code in the number format follows the company currency setting', function () {
-        Setting::factory()->create(['key' => 'currency', 'value' => 'USD', 'group' => 'regional']);
+        Setting::updateOrCreate(['key' => 'currency'], ['value' => 'USD', 'group' => 'regional']);
         Product::factory()->create(['cost' => 99.5, 'selling_price' => 120]);
 
         $sheet = readExportSheet(new ProductExport([]));
@@ -71,7 +71,7 @@ describe('ProductExport number formats', function () {
 describe('empty currency setting', function () {
 
     test('currency column uses plain number format without symbol when currency setting is empty', function () {
-        Setting::factory()->create(['key' => 'currency', 'value' => '', 'group' => 'regional']);
+        Setting::updateOrCreate(['key' => 'currency'], ['value' => '', 'group' => 'regional']);
 
         $export = new InventoryValuationReportExport([]);
         $formats = $export->columnFormats();
@@ -81,6 +81,7 @@ describe('empty currency setting', function () {
     });
 
     test('currency column uses plain number format when currency setting is missing', function () {
+        Setting::query()->where('key', 'currency')->delete();
         $export = new InventoryValuationReportExport([]);
         $formats = $export->columnFormats();
 
@@ -89,7 +90,7 @@ describe('empty currency setting', function () {
     });
 
     test('product export cost cell has no currency literal when currency setting is empty', function () {
-        Setting::factory()->create(['key' => 'currency', 'value' => '', 'group' => 'regional']);
+        Setting::updateOrCreate(['key' => 'currency'], ['value' => '', 'group' => 'regional']);
         Product::factory()->create(['cost' => 500, 'selling_price' => 700]);
 
         $sheet = readExportSheet(new ProductExport([]));
@@ -106,7 +107,7 @@ describe('empty currency setting', function () {
 describe('InventoryValuationReportExport number formats', function () {
 
     test('exposes numeric and currency column formats for the value columns', function () {
-        Setting::factory()->create(['key' => 'currency', 'value' => 'IDR', 'group' => 'regional']);
+        Setting::updateOrCreate(['key' => 'currency'], ['value' => 'IDR', 'group' => 'regional']);
 
         $export = new InventoryValuationReportExport([]);
         $formats = $export->columnFormats();

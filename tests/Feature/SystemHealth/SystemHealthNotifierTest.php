@@ -147,3 +147,20 @@ test('runner sends no email when no alert address is configured', function () {
         return $mail->recipientEmail === 'it-admin@example.com';
     });
 });
+
+test('system-health:run exits successfully when a component turns failed (issue #676)', function () {
+    $permissionUser = createTestUserWithPermissions(['system_health']);
+
+    Health::clearChecks();
+    setFakeChecks([fakeHealthCheck('backup', 'ok')]);
+    $this->artisan('system-health:run')->assertSuccessful();
+
+    Health::clearChecks();
+    setFakeChecks([fakeHealthCheck('backup', 'failed')]);
+    $this->artisan('system-health:run')
+        ->expectsOutputToContain('1 perlu perhatian')
+        ->assertSuccessful();
+
+    // Status komponen tetap dilaporkan lewat notifikasi, bukan lewat exit code.
+    expect(inAppNotificationsFor($permissionUser->id))->toHaveCount(1);
+});

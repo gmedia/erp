@@ -26,9 +26,8 @@ describe('prune', function () {
     });
 
     it('honours the retention setting from Pengaturan Admin', function () {
-        Setting::create([
+        Setting::updateOrCreate(['key' => 'security_log_retention_days'], [
             'group' => 'security',
-            'key' => 'security_log_retention_days',
             'value' => '30',
             'type' => 'integer',
         ]);
@@ -105,9 +104,8 @@ describe('failed login burst alert', function () {
     });
 
     it('uses the threshold from settings', function () {
-        Setting::create([
+        Setting::updateOrCreate(['key' => 'security_log_failed_login_threshold'], [
             'group' => 'security',
-            'key' => 'security_log_failed_login_threshold',
             'value' => '2',
             'type' => 'integer',
         ]);

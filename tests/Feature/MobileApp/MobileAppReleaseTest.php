@@ -46,9 +46,8 @@ function mobileAppTestRelease(int $versionCode, bool $active = false, string $ve
 beforeEach(function () {
     Storage::fake('local');
 
-    Setting::create([
+    Setting::updateOrCreate(['key' => 'company_name'], [
         'group' => 'general',
-        'key' => 'company_name',
         'value' => 'PT Contoh Nusantara',
         'type' => 'string',
     ]);

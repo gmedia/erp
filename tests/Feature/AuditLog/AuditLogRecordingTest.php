@@ -17,8 +17,7 @@ describe('recording financial changes', function () {
         $user = User::factory()->create();
         Sanctum::actingAs($user);
 
-        $setting = Setting::factory()->create([
-            'key' => 'company_name',
+        $setting = Setting::updateOrCreate(['key' => 'company_name'], [
             'group' => 'company',
             'value' => 'PT Lama',
             'type' => 'string',
@@ -42,8 +41,7 @@ describe('recording financial changes', function () {
     });
 
     it('does not record an activity when nothing changed', function () {
-        $setting = Setting::factory()->create([
-            'key' => 'currency',
+        $setting = Setting::updateOrCreate(['key' => 'currency'], [
             'group' => 'company',
             'value' => 'IDR',
             'type' => 'string',

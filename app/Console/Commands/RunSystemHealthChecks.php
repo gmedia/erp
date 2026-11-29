@@ -21,8 +21,10 @@ class RunSystemHealthChecks extends Command
 
         $this->info(sprintf('Pemeriksaan selesai: %d komponen, %d perlu perhatian.', $results->count(), $failing->count()));
 
-        return $failing->contains(fn ($result): bool => in_array((string) $result->status, ['failed', 'crashed'], true))
-            ? self::FAILURE
-            : self::SUCCESS;
+        // Status komponen dilaporkan lewat riwayat dan notifikasi SystemHealthRunner. Exit code
+        // hanya menyatakan apakah pemeriksaan berhasil dijalankan; bila komponen gagal dianggap
+        // kegagalan command, scheduler mencatat exception setiap 5 menit selama komponen itu
+        // bermasalah (issue #676).
+        return self::SUCCESS;
     }
 }

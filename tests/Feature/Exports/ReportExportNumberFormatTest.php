@@ -83,7 +83,7 @@ function reportExportCell(
 
 beforeEach(function () {
     Setting::query()->delete();
-    Setting::factory()->create(['key' => 'currency', 'value' => 'IDR', 'group' => 'regional']);
+    Setting::updateOrCreate(['key' => 'currency'], ['value' => 'IDR', 'group' => 'regional']);
 });
 
 describe('ApAgingReportExport number formats', function () {

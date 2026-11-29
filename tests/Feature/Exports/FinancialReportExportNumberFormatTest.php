@@ -79,7 +79,7 @@ function financialReportRow(string $section, string $code, string $name, float $
 
 beforeEach(function () {
     Setting::query()->delete();
-    Setting::factory()->create(['key' => 'currency', 'value' => 'IDR', 'group' => 'regional']);
+    Setting::updateOrCreate(['key' => 'currency'], ['value' => 'IDR', 'group' => 'regional']);
 });
 
 describe('laporan posisi keuangan dan laba rugi', function () {
