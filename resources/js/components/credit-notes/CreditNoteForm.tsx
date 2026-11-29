@@ -207,6 +207,7 @@ export const CreditNoteForm = memo<CreditNoteFormProps>(
                         <SelectField
                             name="reason"
                             label={fl('reason', 'Reason')}
+                            hint="receivables.credit_note"
                             options={creditNoteReasonOptions}
                             placeholder={fl(
                                 'reason_placeholder',

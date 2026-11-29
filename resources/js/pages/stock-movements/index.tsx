@@ -15,6 +15,7 @@ export default function StockMovementsPage() {
         <ReportDataTablePage<StockMovementItem>
             title="Stock Movements"
             titleKey="page.stock_movements.title"
+            titleHint="inventory.stock_card"
             description="Digital stock card — product movements by warehouse, type, and period."
             descriptionKey="page.stock_movements.description"
             breadcrumbs={[

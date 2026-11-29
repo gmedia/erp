@@ -1,4 +1,5 @@
 import { FileUploadInput } from '@/components/common/FileUploadInput';
+import { HelpHint } from '@/components/common/HelpHint';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -184,7 +185,10 @@ export function MobileAppReleaseUploadDialog({
                         </div>
                         <div className="space-y-2">
                             <Label htmlFor="version_code">
-                                {t('mobileApp.field_version_code')}
+                                <span className="inline-flex items-center gap-1.5">
+                                    {t('mobileApp.field_version_code')}
+                                    <HelpHint term="mobile.version_code" />
+                                </span>
                             </Label>
                             <Input
                                 id="version_code"
@@ -214,7 +218,10 @@ export function MobileAppReleaseUploadDialog({
 
                     <div className="space-y-2">
                         <Label htmlFor="min_supported_version_code">
-                            {t('mobileApp.field_min_version_code')}
+                            <span className="inline-flex items-center gap-1.5">
+                                {t('mobileApp.field_min_version_code')}
+                                <HelpHint term="mobile.min_version_code" />
+                            </span>
                         </Label>
                         <Input
                             id="min_supported_version_code"

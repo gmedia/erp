@@ -122,6 +122,7 @@ export function ApprovalFlowStepFormDialog({
                                     <InputField
                                         name="name"
                                         label={fl('name', 'Step Name')}
+                                        hint="approvals.step"
                                         placeholder={fl(
                                             'name_placeholder',
                                             'e.g. Manager Approval',
@@ -196,6 +197,7 @@ export function ApprovalFlowStepFormDialog({
                                             'escalate_after_hours',
                                             'Escalate After (Hours)',
                                         )}
+                                        hint="approvals.sla"
                                         type="number"
                                         placeholder={fl(
                                             'escalate_after_hours_placeholder',

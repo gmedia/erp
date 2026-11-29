@@ -1,3 +1,4 @@
+import { HelpHint } from '@/components/common/HelpHint';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslation } from '@/contexts/i18n-context';
@@ -77,7 +78,12 @@ export const AgingBucketChart = memo<AgingBucketChartProps>(
         return (
             <Card className="flex w-full flex-col">
                 <CardHeader className="pb-2">
-                    <CardTitle>{title}</CardTitle>
+                    <CardTitle>
+                        <span className="inline-flex items-center gap-1.5">
+                            {title}
+                            <HelpHint term="receivables.aging_buckets" />
+                        </span>
+                    </CardTitle>
                     <p className="text-sm text-muted-foreground">
                         {t('agingDashboard.total_label', {
                             value: formatCurrency(totalOutstanding),

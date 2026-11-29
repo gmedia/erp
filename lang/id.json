@@ -1922,7 +1922,7 @@
             "supplier_placeholder": "Pilih pemasok",
             "warehouse": "Gudang",
             "warehouse_placeholder": "Pilih gudang",
-        "return_date": "Tanggal Retur",
+            "return_date": "Tanggal Retur",
 
             "reason": "Alasan",
             "reason_placeholder": "Pilih alasan",
@@ -4074,6 +4074,118 @@
             "general_ledger": {
                 "label": "Buku Besar",
                 "description": "Saldo setelah setiap baris jurnal diposting, sesuai urutan tanggal."
+            }
+        },
+        "inventory": {
+            "stock_card": {
+                "label": "Kartu Stok",
+                "description": "Catatan berjalan stok masuk, stok keluar, dan saldo setelah setiap mutasi untuk satu produk dan gudang."
+            },
+            "stock_value": {
+                "label": "Nilai Persediaan",
+                "description": "Total nilai persediaan dari kuantitas tersedia dikalikan biaya rata-rata bergerak."
+            },
+            "in_transit": {
+                "label": "Dalam Perjalanan",
+                "description": "Stok yang sudah dikirim dari gudang asal tetapi belum diterima di gudang tujuan."
+            },
+            "adjustment_type": {
+                "label": "Tipe Penyesuaian",
+                "description": "Alasan koreksi stok, misalnya rusak, kedaluwarsa, susut, atau hasil stok opname."
+            },
+            "stocktake_counted": {
+                "label": "Jumlah Terhitung",
+                "description": "Kuantitas fisik yang dihitung saat stok opname; selisih terhadap jumlah sistem menjadi penyesuaian."
+            }
+        },
+        "purchasing": {
+            "pr_status": {
+                "label": "Status",
+                "description": "Tahap permintaan pembelian, dari draf dan persetujuan hingga menjadi pesanan pembelian atau dibatalkan."
+            },
+            "po_status": {
+                "label": "Status",
+                "description": "Tahap pesanan pembelian, dari draf dan persetujuan hingga diterima sebagian atau seluruhnya dan ditutup."
+            },
+            "goods_receipt_received": {
+                "label": "Jumlah Diterima",
+                "description": "Kuantitas yang benar-benar tiba dari pemasok, bisa berbeda dari jumlah yang dipesan."
+            },
+            "supplier_return": {
+                "label": "Alasan",
+                "description": "Alasan pengembalian barang ke pemasok, misalnya rusak, barang salah, atau jumlah berlebih."
+            }
+        },
+        "payables": {
+            "bill_due_date": {
+                "label": "Jatuh Tempo",
+                "description": "Tanggal terakhir pembayaran tagihan pemasok sebelum dihitung lewat jatuh tempo di laporan umur utang."
+            },
+            "payment_allocation": {
+                "label": "Jumlah Dialokasikan",
+                "description": "Bagian pembayaran yang dialokasikan ke tagihan ini; sisa tagihan berkurang sebesar nilai ini."
+            }
+        },
+        "receivables": {
+            "invoice_due_date": {
+                "label": "Jatuh Tempo",
+                "description": "Tanggal terakhir pelanggan seharusnya membayar faktur sebelum tampil lewat jatuh tempo di laporan umur piutang."
+            },
+            "receipt_allocation": {
+                "label": "Jumlah Dialokasikan",
+                "description": "Bagian penerimaan yang dialokasikan ke faktur ini; sisa faktur berkurang sebesar nilai ini."
+            },
+            "credit_note": {
+                "label": "Alasan",
+                "description": "Alasan pengurangan faktur pelanggan, misalnya retur, koreksi harga, atau diskon."
+            },
+            "aging_buckets": {
+                "label": "Kelompok Umur",
+                "description": "Nilai outstanding dikelompokkan menurut hari keterlambatan, dari belum jatuh tempo hingga lebih dari 90 hari."
+            }
+        },
+        "assets": {
+            "book_value": {
+                "label": "Nilai Buku",
+                "description": "Harga perolehan dikurangi akumulasi penyusutan; nilai aset di pembukuan saat ini."
+            },
+            "location": {
+                "label": "Lokasi",
+                "description": "Tempat fisik aset digunakan, dipakai untuk stok opname dan pelacakan perpindahan."
+            },
+            "disposal": {
+                "label": "Tipe Perpindahan",
+                "description": "Pilih Lepas untuk mencatat penjualan atau penghapusan aset dan menghentikan penyusutannya."
+            }
+        },
+        "approvals": {
+            "step": {
+                "label": "Nama Langkah",
+                "description": "Nama satu tahap persetujuan; langkah berjalan berurutan dan masing-masing punya penyetuju sendiri."
+            },
+            "sla": {
+                "label": "Eskalasi Setelah (Jam)",
+                "description": "Batas waktu sebelum langkah dieskalasi ke pengguna lain bila belum ada keputusan."
+            },
+            "delegation": {
+                "label": "Penerima Delegasi",
+                "description": "Pengguna yang sementara menggantikan pemberi delegasi menyetujui permintaan selama periode yang ditetapkan."
+            }
+        },
+        "pipeline": {
+            "state": {
+                "label": "Status Pipeline",
+                "description": "Tahap dokumen saat ini dalam alur kerja; transisi yang tersedia memindahkannya ke status berikutnya."
+            }
+        },
+        "mobile": {
+            "version_code": {
+                "label": "Kode Versi",
+                "description": "Nomor build internal yang wajib naik setiap rilis; toko aplikasi memakainya untuk mendeteksi pembaruan."
+            },
+            "min_version_code": {
+                "label": "Kode Versi Minimum",
+                "description": "Kode versi terlama yang masih diizinkan; perangkat di bawahnya diminta memperbarui aplikasi."
             }
         }
     }

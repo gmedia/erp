@@ -1,3 +1,4 @@
+import { HelpHint } from '@/components/common/HelpHint';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import type { LucideIcon } from 'lucide-react';
@@ -9,6 +10,7 @@ export interface KpiCardProps {
     formattedValue: string;
     iconColor: string;
     valueClassName?: string;
+    hint?: string;
     children?: ReactNode;
 }
 
@@ -18,13 +20,21 @@ export function KpiCard({
     formattedValue,
     iconColor,
     valueClassName,
+    hint,
     children,
 }: Readonly<KpiCardProps>) {
     return (
         <Card className="gap-2 overflow-hidden">
             <CardHeader className="flex flex-row items-center justify-between pt-4 pb-2">
                 <CardTitle className="text-sm font-medium text-muted-foreground">
-                    {title}
+                    {hint ? (
+                        <span className="inline-flex items-center gap-1.5">
+                            {title}
+                            <HelpHint term={hint} />
+                        </span>
+                    ) : (
+                        title
+                    )}
                 </CardTitle>
                 <Icon className={`h-4 w-4 ${iconColor}`} />
             </CardHeader>

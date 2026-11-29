@@ -1914,7 +1914,7 @@
             "supplier_placeholder": "Select supplier",
             "warehouse": "Warehouse",
             "warehouse_placeholder": "Select warehouse",
-        "return_date": "Return Date",
+            "return_date": "Return Date",
 
             "reason": "Reason",
             "reason_placeholder": "Select reason",
@@ -4066,6 +4066,118 @@
             "general_ledger": {
                 "label": "General Ledger",
                 "description": "Balance after each posted journal line, calculated in date order."
+            }
+        },
+        "inventory": {
+            "stock_card": {
+                "label": "Stock Card",
+                "description": "Running record of stock in, stock out, and the balance after each movement for one product and warehouse."
+            },
+            "stock_value": {
+                "label": "Stock Value",
+                "description": "Total inventory value calculated from quantity on hand multiplied by the moving average cost."
+            },
+            "in_transit": {
+                "label": "In Transit",
+                "description": "Stock already sent from the origin warehouse but not yet received at the destination warehouse."
+            },
+            "adjustment_type": {
+                "label": "Adjustment Type",
+                "description": "Reason for the stock correction, such as damage, expiry, shrinkage, or a stocktake result."
+            },
+            "stocktake_counted": {
+                "label": "Counted Quantity",
+                "description": "Physical quantity counted during the stocktake; the difference against system quantity becomes the adjustment."
+            }
+        },
+        "purchasing": {
+            "pr_status": {
+                "label": "Status",
+                "description": "Purchase request stage, from draft and approval to conversion into a purchase order or cancellation."
+            },
+            "po_status": {
+                "label": "Status",
+                "description": "Purchase order stage, from draft and approval to partial or full receipt and closure."
+            },
+            "goods_receipt_received": {
+                "label": "Quantity Received",
+                "description": "Quantity that actually arrived from the supplier, which may differ from the ordered quantity."
+            },
+            "supplier_return": {
+                "label": "Reason",
+                "description": "Reason for returning goods to the supplier, such as damage, wrong item, or excess quantity."
+            }
+        },
+        "payables": {
+            "bill_due_date": {
+                "label": "Due Date",
+                "description": "Last date to pay the supplier bill before it is counted as overdue in the aging report."
+            },
+            "payment_allocation": {
+                "label": "Allocated Amount",
+                "description": "Part of the payment applied to this bill; the bill's remaining amount decreases by this value."
+            }
+        },
+        "receivables": {
+            "invoice_due_date": {
+                "label": "Due Date",
+                "description": "Last date the customer should pay the invoice before it appears as overdue in the aging report."
+            },
+            "receipt_allocation": {
+                "label": "Allocated Amount",
+                "description": "Part of the receipt applied to this invoice; the invoice's remaining amount decreases by this value."
+            },
+            "credit_note": {
+                "label": "Reason",
+                "description": "Reason for reducing the customer invoice, such as a return, price correction, or discount."
+            },
+            "aging_buckets": {
+                "label": "Aging Buckets",
+                "description": "Outstanding amounts grouped by days overdue, from current to more than 90 days."
+            }
+        },
+        "assets": {
+            "book_value": {
+                "label": "Book Value",
+                "description": "Purchase cost minus accumulated depreciation; the asset's value in the books today."
+            },
+            "location": {
+                "label": "Location",
+                "description": "Physical place where the asset is used, used for stocktakes and movement tracking."
+            },
+            "disposal": {
+                "label": "Movement Type",
+                "description": "Choose Dispose to record an asset sale or write-off and stop its depreciation."
+            }
+        },
+        "approvals": {
+            "step": {
+                "label": "Step Name",
+                "description": "Name of one approval stage; steps run in order and each has its own approver."
+            },
+            "sla": {
+                "label": "Escalate After (Hours)",
+                "description": "Time limit before the step is escalated to another user when no decision is made."
+            },
+            "delegation": {
+                "label": "Delegate",
+                "description": "User who temporarily acts for the delegator to approve requests during the set period."
+            }
+        },
+        "pipeline": {
+            "state": {
+                "label": "Pipeline State",
+                "description": "Current stage of the document in its workflow; available transitions move it to the next state."
+            }
+        },
+        "mobile": {
+            "version_code": {
+                "label": "Version Code",
+                "description": "Internal build number that must increase with every release; the store uses it to detect updates."
+            },
+            "min_version_code": {
+                "label": "Minimum Version Code",
+                "description": "Oldest version code still allowed; devices below it are asked to update before using the app."
             }
         }
     }

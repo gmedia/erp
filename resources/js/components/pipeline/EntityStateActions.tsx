@@ -1,3 +1,4 @@
+import { HelpHint } from '@/components/common/HelpHint';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -124,6 +125,7 @@ export function EntityStateActions({
                     {current_state.name}
                 </div>
             </Badge>
+            <HelpHint term="pipeline.state" />
 
             {available_transitions && available_transitions.length > 0 && (
                 <div className="ml-1 flex flex-wrap items-center gap-2 border-l pl-3">

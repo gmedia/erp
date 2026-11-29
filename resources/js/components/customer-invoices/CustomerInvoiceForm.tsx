@@ -216,6 +216,7 @@ export const CustomerInvoiceForm = memo<CustomerInvoiceFormProps>(
                         <DatePickerField
                             name="due_date"
                             label={fl('due_date', 'Due Date')}
+                            hint="receivables.invoice_due_date"
                         />
                         <InputField
                             name="payment_terms"

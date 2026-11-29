@@ -340,6 +340,7 @@ export const AssetForm = memo<AssetFormProps>(function AssetForm({
                         <AsyncSelectField
                             name="asset_location_id"
                             label={fl('location', 'Location')}
+                            hint="assets.location"
                             url={
                                 branchId
                                     ? `/api/asset-locations?branch_id=${branchId}`

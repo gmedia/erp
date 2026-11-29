@@ -25,6 +25,7 @@ interface StatusSelectFieldProps {
     readonly statuses: ReadonlyArray<
         readonly [value: string, fallback: string]
     >;
+    readonly hint?: string;
 }
 
 /**
@@ -35,6 +36,7 @@ export function StatusSelectField({
     label,
     placeholder,
     statuses,
+    hint,
 }: Readonly<StatusSelectFieldProps>) {
     return (
         <SelectField
@@ -42,6 +44,7 @@ export function StatusSelectField({
             label={label}
             options={buildStatusOptions(fl, statuses)}
             placeholder={placeholder}
+            hint={hint}
         />
     );
 }

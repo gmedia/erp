@@ -60,6 +60,7 @@ export function SummaryCards({ data, isLoading }: Readonly<SummaryCardsProps>) {
                 title="Book Value"
                 icon={BarChart}
                 iconColor="text-chart-3"
+                hint="assets.book_value"
                 formattedValue={formatCurrency(data.total_book_value, 0)}
             >
                 <p className="mt-1 text-xs text-muted-foreground">
