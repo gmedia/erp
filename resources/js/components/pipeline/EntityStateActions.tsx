@@ -53,9 +53,11 @@ export function EntityStateActions({
     const { t } = useTranslation();
 
     // Nama state/transisi berasal dari data pipeline (seeder), sehingga
-    // diterjemahkan berdasarkan `code` dengan fallback ke nama data.
+    // diterjemahkan berdasarkan `code` dengan fallback ke nama data. State
+    // memakai namespace `pipeline_state.*` agar tidak bertabrakan dengan
+    // `status.*` umum (mis. status.maintenance ≠ pipeline "In Maintenance").
     const translateState = (state: PipelineState) => {
-        const key = `status.${state.code}`;
+        const key = `pipeline_state.${state.code}`;
         const translated = t(key);
 
         return translated === key ? state.name : translated;
