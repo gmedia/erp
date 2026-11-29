@@ -146,7 +146,9 @@ export const PurchaseRequestViewModal = React.memo(
                                 <ViewField
                                     label="Status"
                                     value={
-                                        <StatusBadgeLabel status={item.status} />
+                                        <StatusBadgeLabel
+                                            status={item.status}
+                                        />
                                     }
                                 />
                                 <ViewField

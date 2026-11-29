@@ -61,7 +61,7 @@ export function ViewModalItemsTable<TItem>({
                                     </dt>
                                     <dd
                                         className={cn(
-                                            'text-sm text-right break-words',
+                                            'text-right text-sm break-words',
                                             column.align === 'right' &&
                                                 'font-medium',
                                         )}
