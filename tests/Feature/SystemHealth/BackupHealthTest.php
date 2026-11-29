@@ -10,7 +10,10 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Spatie\Backup\BackupDestination\BackupDestination;
 use Spatie\Backup\Events\BackupHasFailed;
+use Spatie\Backup\Events\BackupWasSuccessful;
+use Spatie\Backup\Events\CleanupWasSuccessful;
 
 uses(RefreshDatabase::class)->group('system-health');
 
@@ -156,6 +159,28 @@ test('backup failure is notified in-app and by email once per failure event', fu
 
     expect($inApp)->toBe(1);
     Mail::assertQueued(GenericAppNotification::class, fn ($mail) => $mail->eventKey === 'system_health.backup.failed');
+});
+
+test('dispatching BackupHasFailed reaches the app notifier through the spatie event handler', function () {
+    // Regresi APPDOKFIN-GMEDIA-R: EventHandler spatie terdaftar lebih dulu dan melempar
+    // NotificationCouldNotBeSent bila kelas notifikasi tidak ada di config, sehingga listener
+    // aplikasi tidak pernah dipanggil.
+    Mail::fake();
+    Setting::set(SystemHealthThresholds::ALERT_EMAIL, 'admin@example.com');
+    createTestUserWithPermissions(['system_health']);
+
+    event(new BackupHasFailed(new RuntimeException('dump gagal')));
+
+    Mail::assertQueued(GenericAppNotification::class, fn ($mail) => $mail->eventKey === 'system_health.backup.failed');
+});
+
+test('spatie backup events do not throw with the configured notification classes', function () {
+    $destination = BackupDestination::create('backups', 'erp');
+
+    event(new BackupWasSuccessful($destination));
+    event(new CleanupWasSuccessful($destination));
+
+    expect(true)->toBeTrue();
 });
 
 test('backup failure notification does not leak exception details', function () {
