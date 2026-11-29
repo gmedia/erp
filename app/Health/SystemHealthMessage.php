@@ -17,9 +17,9 @@ final class SystemHealthMessage
      * @var array<string, string>
      */
     private const PACKAGE_MESSAGE_CODES = [
-        'Queue jobs running failed' => 'system_health.queue.jobs_failed',
-        'The schedule did not run yet.' => 'system_health.schedule.not_run_yet',
-        'The last run of the schedule' => 'system_health.schedule.stale',
+        'Queue jobs running failed' => 'system_health.queue.worker_not_running',
+        'The schedule did not run yet.' => 'system_health.schedule.never_ran',
+        'The last run of the schedule' => 'system_health.schedule.not_running',
     ];
 
     /**
@@ -54,13 +54,13 @@ final class SystemHealthMessage
 
         $code = self::codeFor($message);
 
-        if ($code === 'system_health.queue.jobs_failed') {
+        if ($code === 'system_health.queue.worker_not_running') {
             // QueueCheck menyimpan satu entri per antrian yang gagal di meta (list berindeks).
             // Tanpa entri (riwayat lama tanpa meta) jangan tampil "gagal pada 0 antrian".
             $count = count($meta);
 
             return $count === 0
-                ? ['code' => 'system_health.queue.failed_unknown', 'params' => []]
+                ? ['code' => 'system_health.queue.worker_not_running_unknown', 'params' => []]
                 : ['code' => $code, 'params' => ['count' => (string) $count]];
         }
 

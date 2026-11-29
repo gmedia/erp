@@ -3615,11 +3615,15 @@
         },
         "queue": {
             "jobs_failed": "Queue jobs failed on {count} queue(s). Check the queue worker.",
-            "failed_unknown": "Queue jobs failed. Check the queue worker."
+            "failed_unknown": "Queue jobs failed. Check the queue worker.",
+            "worker_not_running": "Queue worker is not running — start the queue service (php artisan queue:work). Failed queues: {count}.",
+            "worker_not_running_unknown": "Queue worker is not running — start the queue service (php artisan queue:work)."
         },
         "schedule": {
             "not_run_yet": "The scheduler has not run yet.",
-            "stale": "The scheduler has not run recently."
+            "stale": "The scheduler has not run recently.",
+            "never_ran": "Scheduler has never run — run schedule:work or cron schedule:run every minute.",
+            "not_running": "Scheduler is not running — run schedule:work or cron schedule:run every minute."
         },
         "app_version": {
             "ok": "Application version {version}."
@@ -3648,7 +3652,10 @@
             "unavailable": "Container memory could not be read in this environment.",
             "memory_ok": "Container memory used {percent}%.",
             "memory_warning": "Container memory used {percent}% (warning limit {warning_at}%).",
-            "memory_failed": "Container memory used {percent}% (failure limit {failed_at}%)."
+            "memory_failed": "Container memory used {percent}% (failure limit {failed_at}%).",
+            "memory_ok_unlimited": "Container is unlimited; measured against host capacity. Container memory used {percent}%.",
+            "memory_warning_unlimited": "Container is unlimited; measured against host capacity. Container memory used {percent}% (warning limit {warning_at}%).",
+            "memory_failed_unlimited": "Container is unlimited; measured against host capacity. Container memory used {percent}% (failure limit {failed_at}%)."
         },
         "storage": {
             "ok": "Object storage can write, read, and delete files.",

@@ -3623,11 +3623,15 @@
         },
         "queue": {
             "jobs_failed": "Tugas antrian gagal pada {count} antrian. Periksa pekerja antrian.",
-            "failed_unknown": "Tugas antrian gagal. Periksa pekerja antrian."
+            "failed_unknown": "Tugas antrian gagal. Periksa pekerja antrian.",
+            "worker_not_running": "Worker antrean tidak berjalan — jalankan layanan queue (php artisan queue:work). Antrean gagal: {count}.",
+            "worker_not_running_unknown": "Worker antrean tidak berjalan — jalankan layanan queue (php artisan queue:work)."
         },
         "schedule": {
             "not_run_yet": "Penjadwal belum pernah berjalan.",
-            "stale": "Penjadwal sudah lama tidak berjalan."
+            "stale": "Penjadwal sudah lama tidak berjalan.",
+            "never_ran": "Penjadwal belum pernah berjalan — jalankan schedule:work atau cron schedule:run tiap menit.",
+            "not_running": "Penjadwal tidak berjalan — jalankan schedule:work atau cron schedule:run tiap menit."
         },
         "app_version": {
             "ok": "Versi aplikasi {version}."
@@ -3656,7 +3660,10 @@
             "unavailable": "Pembacaan memori kontainer tidak tersedia di lingkungan ini.",
             "memory_ok": "Memori kontainer terpakai {percent}%.",
             "memory_warning": "Memori kontainer terpakai {percent}% (batas peringatan {warning_at}%).",
-            "memory_failed": "Memori kontainer terpakai {percent}% (batas gagal {failed_at}%)."
+            "memory_failed": "Memori kontainer terpakai {percent}% (batas gagal {failed_at}%).",
+            "memory_ok_unlimited": "Container tanpa batas; dihitung terhadap kapasitas host. Memori kontainer terpakai {percent}%.",
+            "memory_warning_unlimited": "Container tanpa batas; dihitung terhadap kapasitas host. Memori kontainer terpakai {percent}% (batas peringatan {warning_at}%).",
+            "memory_failed_unlimited": "Container tanpa batas; dihitung terhadap kapasitas host. Memori kontainer terpakai {percent}% (batas gagal {failed_at}%)."
         },
         "storage": {
             "ok": "Penyimpanan objek dapat menulis, membaca, dan menghapus berkas.",
