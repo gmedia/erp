@@ -80,6 +80,30 @@ function formatSummary(
     return summary;
 }
 
+function cpuSummary(
+    component: SystemHealthComponent,
+    t: (key: string, params?: Record<string, string>) => string,
+): string | null {
+    if (component.name !== 'container_resources') {
+        return null;
+    }
+
+    const cores = Number(component.meta.cpu_cores);
+
+    if (!Number.isFinite(cores) || cores <= 0) {
+        return null;
+    }
+
+    const load = Number(component.meta.cpu_load_1m);
+
+    return t('system_health.container.cpu_summary', {
+        cores: formatNumber(cores, { maximumFractionDigits: 2 }),
+        load: Number.isFinite(load)
+            ? formatNumber(load, { maximumFractionDigits: 2 })
+            : '-',
+    });
+}
+
 function StatusLabel({ status }: Readonly<{ status: SystemHealthStatus }>) {
     const { t } = useTranslation();
 
@@ -96,6 +120,11 @@ function ComponentCard({
 }: Readonly<{ component: SystemHealthComponent; checkedAt: string | null }>) {
     const { t, locale } = useTranslation();
     const summary = formatSummary(component, t);
+    const cpu = cpuSummary(component, t);
+    const title =
+        component.name === 'container_resources' && cpu === null
+            ? t('system_health.components.container_memory_only')
+            : component.label;
     const message = component.message_code
         ? t(component.message_code, component.message_params)
         : component.message;
@@ -104,7 +133,7 @@ function ComponentCard({
         <Card className="gap-3 bg-card p-5" data-testid="system-health-card">
             <CardHeader className="flex flex-row items-start justify-between gap-2 p-0">
                 <CardTitle className="text-base font-semibold">
-                    {component.label}
+                    {title}
                 </CardTitle>
                 <StatusLabel status={component.status} />
             </CardHeader>
@@ -112,6 +141,11 @@ function ComponentCard({
                 {summary && (
                     <p className="text-2xl font-semibold tabular-nums">
                         {summary}
+                    </p>
+                )}
+                {cpu && (
+                    <p className="text-sm text-muted-foreground tabular-nums">
+                        {cpu}
                     </p>
                 )}
                 {message && (

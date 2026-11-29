@@ -77,6 +77,21 @@ test.describe('Financial Dashboard (locale id)', () => {
             ).toBeVisible();
         }
 
+        const meiBox = await page
+            .getByText('Mei', { exact: true })
+            .first()
+            .boundingBox();
+        const desBox = await page
+            .getByText('Des', { exact: true })
+            .first()
+            .boundingBox();
+
+        expect(meiBox).not.toBeNull();
+        expect(desBox).not.toBeNull();
+        expect(
+            Math.abs((meiBox?.y ?? 0) - (desBox?.y ?? 0)),
+        ).toBeLessThanOrEqual(2);
+
         await expect(page.getByText(/\d+,\d (rb|jt)/).first()).toBeVisible();
     });
 });
