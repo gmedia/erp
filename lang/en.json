@@ -3716,7 +3716,7 @@
             "memory_ok": "Container memory used {percent}%.",
             "memory_warning": "Container memory used {percent}% (warning limit {warning_at}%).",
             "memory_failed": "Container memory used {percent}% (failure limit {failed_at}%).",
-            "cpu_summary": "CPU {cores} vCPU · load 1m {load}",
+            "cpu_summary": "CPU {cores} vCPU · 1m load {load}",
             "memory_ok_unlimited": "Container is unlimited; measured against host capacity. Container memory used {percent}%.",
             "memory_warning_unlimited": "Container is unlimited; measured against host capacity. Container memory used {percent}% (warning limit {warning_at}%).",
             "memory_failed_unlimited": "Container is unlimited; measured against host capacity. Container memory used {percent}% (failure limit {failed_at}%)."

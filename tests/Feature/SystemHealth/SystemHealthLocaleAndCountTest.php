@@ -209,7 +209,7 @@ test('container cpu summary is translated in both locales', function () {
     expect(LocaleJsonTranslator::get('system_health.container.cpu_summary', ['cores' => '2', 'load' => '0,15'], 'id'))
         ->toBe('CPU 2 vCPU · beban 1 mnt 0,15');
     expect(LocaleJsonTranslator::get('system_health.container.cpu_summary', ['cores' => '2', 'load' => '0.15'], 'en'))
-        ->toBe('CPU 2 vCPU · load 1m 0.15');
+        ->toBe('CPU 2 vCPU · 1m load 0.15');
     expect(LocaleJsonTranslator::get('system_health.components.container_memory_only', [], 'id'))
         ->toBe('Memori kontainer');
     expect(LocaleJsonTranslator::get('system_health.components.container_memory_only', [], 'en'))
