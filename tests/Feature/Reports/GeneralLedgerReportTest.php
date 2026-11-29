@@ -61,6 +61,58 @@ test('it filters by journal type', function () {
         ->assertJsonCount(1, 'data');
 });
 
+test('it paginates rows and keeps running balance across pages', function () {
+    $fiscalYear = FiscalYear::factory()->create([
+        'start_date' => '2026-01-01',
+        'end_date' => '2026-12-31',
+        'status' => 'open',
+    ]);
+    $account = Account::factory()->create(['code' => '1010', 'name' => 'Cash']);
+
+    foreach (range(1, 18) as $index) {
+        $entry = JournalEntry::factory()->create([
+            'fiscal_year_id' => $fiscalYear->id,
+            'entry_date' => sprintf('2026-01-%02d', $index),
+            'status' => 'posted',
+            'description' => "Posted ledger entry {$index}",
+        ]);
+        JournalEntryLine::factory()->create([
+            'journal_entry_id' => $entry->id,
+            'account_id' => $account->id,
+            'debit' => 100,
+            'credit' => 0,
+        ]);
+    }
+
+    getJson("/api/reports/general-ledger?fiscal_year_id={$fiscalYear->id}&account_id={$account->id}&per_page=5&page=1")
+        ->assertOk()
+        ->assertJsonCount(5, 'data')
+        ->assertJsonPath('meta.current_page', 1)
+        ->assertJsonPath('meta.per_page', 5)
+        ->assertJsonPath('meta.total', 18)
+        ->assertJsonPath('meta.last_page', 4)
+        ->assertJsonPath('meta.from', 1)
+        ->assertJsonPath('meta.to', 5)
+        ->assertJsonPath('data.4.running_balance', 500);
+
+    getJson("/api/reports/general-ledger?fiscal_year_id={$fiscalYear->id}&account_id={$account->id}&per_page=5&page=2")
+        ->assertOk()
+        ->assertJsonCount(5, 'data')
+        ->assertJsonPath('meta.current_page', 2)
+        ->assertJsonPath('meta.from', 6)
+        ->assertJsonPath('meta.to', 10)
+        ->assertJsonPath('data.0.running_balance', 600)
+        ->assertJsonPath('data.4.running_balance', 1000);
+
+    getJson("/api/reports/general-ledger?fiscal_year_id={$fiscalYear->id}&account_id={$account->id}&per_page=5&page=4")
+        ->assertOk()
+        ->assertJsonCount(3, 'data')
+        ->assertJsonPath('meta.last_page', 4)
+        ->assertJsonPath('meta.from', 16)
+        ->assertJsonPath('meta.to', 18)
+        ->assertJsonPath('data.2.running_balance', 1800);
+});
+
 test('it can export general ledger report', function () {
     [$fiscalYear, $account] = postedLedgerLine();
 

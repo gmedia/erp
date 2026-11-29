@@ -241,10 +241,10 @@ describe('ekspor anggaran', function () {
         $formats = (new BudgetVarianceExport(collect()))->columnFormats();
 
         expect($formats)->toBe([
+            'E' => '"IDR" #,##0.00',
             'F' => '"IDR" #,##0.00',
             'G' => '"IDR" #,##0.00',
-            'H' => '"IDR" #,##0.00',
-            'I' => '#,##0.00',
+            'H' => '#,##0.00',
         ]);
     });
 

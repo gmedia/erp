@@ -61,6 +61,7 @@ export const trialBalanceDetailedColumns: ColumnDef<TrialBalanceDetailedItem>[] 
             header: { key: 'column.account_name', fallback: 'Account Name' },
             getValue: (item) => item.account_name,
             sortable: true,
+            className: 'max-w-[6.5rem] 2xl:max-w-[12rem]',
         }),
         createReportTextColumn<TrialBalanceDetailedItem>({
             id: 'account_type',

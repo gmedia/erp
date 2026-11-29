@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Exceptions\ApiErrorException;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 
@@ -53,8 +54,12 @@ class UserGuideController extends Controller
 
     /**
      * Ringkasan panduan untuk panel bantuan halaman: Gambaran Umum + langkah utama.
+     *
+     * Bila parameter `section` diisi (anchor heading), ringkasan dan langkah diambil
+     * dari bagian tersebut. Section yang tidak ditemukan tetap memakai ringkasan
+     * panduan penuh agar rute tanpa pemetaan tidak kehilangan bantuan.
      */
-    public function summary(string $slug): JsonResponse
+    public function summary(Request $request, string $slug): JsonResponse
     {
         $path = base_path("docs/user-guide-{$slug}.md");
 
@@ -63,15 +68,107 @@ class UserGuideController extends Controller
         }
 
         $content = File::get($path);
+        $section = $request->query('section');
+        $section = is_string($section) ? trim($section) : '';
+        $sectionContent = $section !== '' ? $this->extractSection($content, $section) : null;
 
         return response()->json([
             'data' => [
                 'slug' => $slug,
+                'section' => $section !== '' ? $section : null,
                 'title' => $this->extractTitle($content),
-                'summary' => $this->extractSummary($content),
-                'steps' => $this->extractSteps($content),
+                'summary' => $this->resolveSummary($content, $sectionContent),
+                'steps' => $sectionContent !== null
+                    ? $this->extractSteps($sectionContent)
+                    : $this->extractSteps($content),
             ],
         ]);
+    }
+
+    private function resolveSummary(string $content, ?string $sectionContent): string
+    {
+        if ($sectionContent !== null) {
+            $sectionSummary = $this->extractSectionSummary($sectionContent);
+
+            if ($sectionSummary !== '') {
+                return $sectionSummary;
+            }
+        }
+
+        return $this->extractSummary($content);
+    }
+
+    /**
+     * Ambil isi bagian markdown berdasarkan anchor heading level dua.
+     */
+    private function extractSection(string $content, string $section): ?string
+    {
+        $lines = preg_split('/\R/', $content) ?: [];
+        $capture = false;
+        $level = 0;
+        $buffer = [];
+
+        foreach ($lines as $line) {
+            if (preg_match('/^(#{2,6})\s+(.+?)\s*$/', $line, $matches) === 1) {
+                $headingLevel = strlen($matches[1]);
+
+                if (! $capture) {
+                    if ($headingLevel === 2 && $this->headingSlug($matches[2]) === $section) {
+                        $capture = true;
+                        $level = $headingLevel;
+                    }
+
+                    continue;
+                }
+
+                if ($headingLevel <= $level) {
+                    break;
+                }
+            }
+
+            if ($capture) {
+                $buffer[] = $line;
+            }
+        }
+
+        if (! $capture) {
+            return null;
+        }
+
+        return trim(implode("\n", $buffer));
+    }
+
+    /**
+     * Ringkasan bagian: paragraf pertama sebelum daftar, tabel, atau sub-heading.
+     */
+    private function extractSectionSummary(string $sectionContent): string
+    {
+        foreach (preg_split('/\R{2,}/', trim($sectionContent)) ?: [] as $block) {
+            $block = trim($block);
+
+            if ($block === '' || preg_match('/^(#{1,6}\s|\||[-*]\s|\d+\.\s)/', $block) === 1) {
+                continue;
+            }
+
+            $summary = $this->plainText($block);
+
+            if ($summary !== '') {
+                return $summary;
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * Ubah judul heading menjadi anchor: "1. Laporan Neraca" -> "laporan-neraca".
+     */
+    private function headingSlug(string $heading): string
+    {
+        $text = (string) preg_replace('/^\d+[.)]\s*/', '', trim($heading));
+        $text = (string) preg_replace('/[^A-Za-z0-9]+/', '-', $text);
+
+        return strtolower(trim($text, '-'));
     }
 
     private function extractTitle(string $content): string

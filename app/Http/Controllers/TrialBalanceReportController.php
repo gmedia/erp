@@ -11,7 +11,27 @@ class TrialBalanceReportController extends Controller
 {
     public function index(TrialBalanceReportRequest $request, GetTrialBalanceReportAction $action): JsonResponse
     {
-        return response()->json($action->execute($request->validated()));
+        $filters = $request->validated();
+        $report = $action->execute($filters);
+
+        $rows = collect($report['data']);
+        $perPage = (int) ($filters['per_page'] ?? 15);
+        $total = $rows->count();
+        $lastPage = max(1, (int) ceil($total / $perPage));
+        $page = min((int) ($filters['page'] ?? 1), $lastPage);
+
+        return response()->json([
+            'data' => $rows->forPage($page, $perPage)->values(),
+            'meta' => [
+                'current_page' => $page,
+                'per_page' => $perPage,
+                'total' => $total,
+                'last_page' => $lastPage,
+                'from' => $total === 0 ? 0 : ($page - 1) * $perPage + 1,
+                'to' => $total === 0 ? 0 : min($total, $page * $perPage),
+            ],
+            'summary' => $report['summary'],
+        ]);
     }
 
     public function export(TrialBalanceReportRequest $request, ExportTrialBalanceReportAction $action): JsonResponse

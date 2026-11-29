@@ -1,5 +1,6 @@
 <?php
 
+use App\Exports\BudgetVarianceExport;
 use App\Models\Account;
 use App\Models\Budget;
 use App\Models\BudgetLine;
@@ -75,6 +76,38 @@ test('it returns variance data with summary and meta', function () {
         ])
         ->assertJsonCount(2, 'data')
         ->assertJsonPath('meta.budget_id', $budget->id);
+});
+
+test('it returns budget line period in the index response', function () {
+    Sanctum::actingAs(createTestUserWithPermissions(['budget_variance_report']), ['*']);
+    $budget = seedBudgetWithActuals();
+
+    getJson('/api/reports/budget-variance?budget_id=' . $budget->id)
+        ->assertOk()
+        ->assertJsonPath('data.0.period_start', '2026-01-01')
+        ->assertJsonPath('data.0.period_end', '2026-01-31');
+});
+
+test('it exports budget variance with a combined period column', function () {
+    $row = [
+        'account_code' => '5101',
+        'account_name' => 'Beban Gaji',
+        'account_type' => 'expense',
+        'period_start' => '2026-01-01',
+        'period_end' => '2026-01-31',
+        'allocated' => 1000.0,
+        'actual' => 200.0,
+        'available' => 800.0,
+        'variance_percent' => 80.0,
+        'status' => 'within_budget',
+    ];
+
+    $export = new BudgetVarianceExport(collect([$row]));
+    $headings = $export->headings();
+    $periodIndex = array_search('Period', $headings, true);
+
+    expect($periodIndex)->toBeInt()
+        ->and($export->map($row)[(int) $periodIndex])->toBe('2026-01-01 – 2026-01-31');
 });
 
 test('it validates that budget_id is required', function () {

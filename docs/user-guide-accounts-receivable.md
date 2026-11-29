@@ -39,6 +39,10 @@ izin akses tampilan masing-masing, bukan izin akses terpisah.
 
 ## 1. Faktur Pelanggan
 
+Halaman ini mengelola faktur penjualan kepada pelanggan mulai dari pembuatan hingga pelunasan.
+Faktur dapat diubah selama berstatus Draf, lalu dikonfirmasi untuk memposting jurnal piutang.
+Pembatalan dokumen terposting memakai jurnal pembalik agar jejak audit tetap lengkap.
+
 ### Membuat Faktur
 
 1. Buka menu **Faktur Pelanggan** → klik **Tambah**
@@ -108,6 +112,10 @@ Received, Credit Note Amount, Amount Due, Notes, dan Created At.
 ---
 
 ## 2. Penerimaan Piutang
+
+Halaman ini mencatat penerimaan pembayaran dari pelanggan dan mengalokasikannya ke faktur. Satu
+penerimaan dapat melunasi beberapa faktur, dan satu faktur dapat dibayar bertahap. Konfirmasi
+penerimaan otomatis memposting jurnal dan memperbarui sisa piutang.
 
 ### Membuat Penerimaan
 
@@ -180,6 +188,10 @@ Amount, Total Allocated, Total Unallocated, Reference, Notes, dan Created At.
 ---
 
 ## 3. Nota Kredit
+
+Halaman ini mengelola nota kredit untuk mengurangi nilai piutang pelanggan. Nota kredit dapat
+diterapkan ke faktur tertentu atau menjadi saldo kredit pelanggan. Konfirmasi nota kredit otomatis
+memposting jurnal dan menyesuaikan sisa tagihan.
 
 ### Membuat Nota Kredit
 

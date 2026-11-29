@@ -32,6 +32,12 @@ test.describe('Budget Variance Report (locale id)', () => {
             }),
         ).toBeVisible({ timeout: 15000 });
 
+        // Chip filter default tidak boleh mengulang label ("Anggaran Anggaran").
+        const budgetChip = page.getByTestId('report-active-filter-budget_id');
+        await expect(budgetChip).toBeVisible({ timeout: 15000 });
+        await expect(budgetChip).toContainText(/Anggaran Operasional/);
+        await expect(budgetChip).not.toContainText(/Anggaran\s+Anggaran/i);
+
         await page.getByTestId('filter-button').click();
         const dialog = page.getByRole('dialog');
         await expect(dialog).toBeVisible();
@@ -67,6 +73,20 @@ test.describe('Budget Variance Report (locale id)', () => {
 
         const table = page.locator('table').first();
         await expect(table).toBeVisible({ timeout: 15000 });
+        await expect(table.locator('tbody tr').first()).toBeVisible({
+            timeout: 15000,
+        });
+
+        // Kolom periode (#670 butir 3) tampil di tabel.
+        await expect(
+            table.getByText('Periode', { exact: true }).first(),
+        ).toBeVisible();
+        const firstPeriodCell = table
+            .locator('tbody tr')
+            .first()
+            .locator('td')
+            .nth(3);
+        await expect(firstPeriodCell).toContainText('–');
 
         // Header kolom memakai locale id.
         for (const sortableHeader of [
