@@ -106,6 +106,38 @@ test.describe('General Ledger Report', () => {
         );
     });
 
+    test('paginates rows consistently with the pager', async ({ page }) => {
+        await page.goto('/reports/general-ledger');
+        await expect(page.locator('table tbody tr').first()).toBeVisible({
+            timeout: 30000,
+        });
+
+        const rows = page.locator('table tbody tr');
+        const rowCount = await rows.count();
+        expect(rowCount).toBeGreaterThan(0);
+        // Default page size is 15; the API must slice rows so the pager and
+        // the table agree (previously every row rendered while the pager
+        // reported several pages).
+        expect(rowCount).toBeLessThanOrEqual(15);
+
+        const info = page
+            .getByText(
+                /(Showing|Menampilkan)\s+\d+\s+(to|sampai)\s+\d+\s+(of|dari)\s+\d+/i,
+            )
+            .first();
+        await expect(info).toBeVisible();
+        const text = (await info.textContent()) ?? '';
+        const match = text.match(
+            /(\d+)\s+(?:to|sampai)\s+(\d+)\s+(?:of|dari)\s+(\d+)/i,
+        );
+        expect(match).not.toBeNull();
+        const [, from, to, total] = match as RegExpMatchArray;
+        expect(Number(to) - Number(from) + 1).toBe(rowCount);
+        if (Number(total) > 15) {
+            expect(rowCount).toBe(15);
+        }
+    });
+
     test('can filter by account', async ({ page }) => {
         await page.goto('/reports/general-ledger');
         await expect(page.locator('table').first()).toBeVisible({
