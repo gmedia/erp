@@ -6,11 +6,23 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
 } from "lucide-react"
-import { DayButton, DayPicker, getDefaultClassNames } from "react-day-picker"
+import {
+  DayButton,
+  DayPicker,
+  getDefaultClassNames,
+  type DropdownProps,
+} from "react-day-picker"
 
 import { cn } from "@/lib/utils"
 import { getStoredLocale } from "@/lib/locale-storage"
 import { Button, buttonVariants } from "@/components/ui/button"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 
 type CalendarRootProps = React.ComponentProps<"div"> & {
   rootRef?: React.Ref<HTMLDivElement>
@@ -66,19 +78,74 @@ function CalendarWeekNumber({
 
 type CalendarProps = React.ComponentProps<typeof DayPicker> & {
     buttonVariant?: NonNullable<React.ComponentProps<typeof Button>["variant"]>
+    fromYear?: number
+    toYear?: number
 };
+
+function CalendarDropdown({
+  options = [],
+  value,
+  onChange,
+  disabled,
+  className,
+  "aria-label": ariaLabel,
+}: Readonly<DropdownProps>) {
+  const selectedOption = options.find(
+    (option) => String(option.value) === String(value)
+  )
+
+  return (
+    <Select
+      value={value === undefined ? undefined : String(value)}
+      disabled={disabled}
+      onValueChange={(nextValue) =>
+        onChange?.({
+          target: { value: nextValue },
+        } as React.ChangeEvent<HTMLSelectElement>)
+      }
+    >
+      <SelectTrigger
+        aria-label={ariaLabel}
+        className={cn(
+          "h-8 min-w-[6.5rem] justify-between bg-secondary text-sm font-medium",
+          className
+        )}
+      >
+        <SelectValue>{selectedOption?.label}</SelectValue>
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((option) => (
+          <SelectItem
+            key={String(option.value)}
+            value={String(option.value)}
+            disabled={option.disabled}
+          >
+            {option.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
+}
 
 function Calendar({
   className,
   classNames,
   showOutsideDays = true,
-  captionLayout = "label",
+  captionLayout = "dropdown",
   buttonVariant = "ghost",
   formatters,
   components,
+  fromYear,
+  toYear,
+  startMonth,
+  endMonth,
   ...props
 }: Readonly<CalendarProps>) {
   const defaultClassNames = getDefaultClassNames()
+  const resolvedStartMonth = startMonth ?? new Date(fromYear ?? 1990, 0, 1)
+  const resolvedEndMonth =
+    endMonth ?? new Date(toYear ?? new Date().getFullYear() + 5, 11, 31)
 
   return (
     <DayPicker
@@ -90,6 +157,8 @@ function Calendar({
         className
       )}
       captionLayout={captionLayout}
+      startMonth={resolvedStartMonth}
+      endMonth={resolvedEndMonth}
       formatters={{
         formatMonthDropdown: (date) =>
           date.toLocaleString(getStoredLocale(), { month: "short" }),
@@ -103,17 +172,17 @@ function Calendar({
         ),
         month: cn("flex flex-col w-full gap-4", defaultClassNames.month),
         nav: cn(
-          "flex items-center gap-1 w-full absolute top-0 inset-x-0 justify-between",
+          "flex items-center gap-1 w-full absolute top-0 inset-x-0 justify-between pointer-events-none",
           defaultClassNames.nav
         ),
         button_previous: cn(
           buttonVariants({ variant: buttonVariant }),
-          "size-(--cell-size) aria-disabled:opacity-50 p-0 select-none",
+          "size-(--cell-size) aria-disabled:opacity-50 p-0 select-none pointer-events-auto",
           defaultClassNames.button_previous
         ),
         button_next: cn(
           buttonVariants({ variant: buttonVariant }),
-          "size-(--cell-size) aria-disabled:opacity-50 p-0 select-none",
+          "size-(--cell-size) aria-disabled:opacity-50 p-0 select-none pointer-events-auto",
           defaultClassNames.button_next
         ),
         month_caption: cn(
@@ -184,6 +253,7 @@ function Calendar({
         Chevron: CalendarChevron,
         DayButton: CalendarDayButton,
         WeekNumber: CalendarWeekNumber,
+        Dropdown: CalendarDropdown,
         ...components,
       }}
       {...props}

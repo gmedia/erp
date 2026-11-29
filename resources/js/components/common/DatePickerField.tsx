@@ -9,15 +9,18 @@ import {
     FormLabel,
     FormMessage,
 } from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
 import {
     Popover,
     PopoverContent,
     PopoverTrigger,
 } from '@/components/ui/popover';
+import { useRegionalDateInput } from '@/hooks/useRegionalDateInput';
 import { cn } from '@/lib/utils';
-import { formatDateByRegionalSettings } from '@/utils/date-format';
-import { format } from 'date-fns';
+import { getRegionalDateInputFormatHint } from '@/utils/date-format';
 import { CalendarIcon } from 'lucide-react';
+import { useEffect } from 'react';
+import { useFormContext } from 'react-hook-form';
 
 import {
     LabelText,
@@ -34,9 +37,106 @@ interface DatePickerFieldProps {
     className?: string;
 }
 
+interface DatePickerFieldInputProps {
+    name: string;
+    field: { value?: string; onChange: (value: string) => void };
+    disabled?: (date: Date) => boolean;
+    locked: boolean;
+    labelText: string;
+    placeholder: string;
+    formatHint: string;
+}
+
+function DatePickerFieldInput({
+    name,
+    field,
+    disabled,
+    locked,
+    labelText,
+    placeholder,
+    formatHint,
+}: Readonly<DatePickerFieldInputProps>) {
+    const { setError, clearErrors } = useFormContext();
+    const {
+        text,
+        invalid,
+        inputRef,
+        selectedDate,
+        handleTextChange,
+        handleBlur,
+        handleSelect,
+    } = useRegionalDateInput(field.value, field.onChange);
+
+    useEffect(() => {
+        if (invalid) {
+            setError(name, {
+                type: 'manual',
+                message: 'validation.common.date_invalid',
+            });
+        } else {
+            clearErrors(name);
+        }
+    }, [invalid, name, setError, clearErrors]);
+
+    return (
+        <div className="relative">
+            <FormControl>
+                <Input
+                    ref={inputRef}
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    disabled={locked}
+                    placeholder={placeholder}
+                    title={formatHint}
+                    value={text}
+                    onChange={(event) =>
+                        handleTextChange(event.target.value)
+                    }
+                    onBlur={handleBlur}
+                    onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                            event.preventDefault();
+                            handleBlur();
+                        }
+                    }}
+                    className="pr-8"
+                />
+            </FormControl>
+            <Popover>
+                <PopoverTrigger asChild>
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label={labelText}
+                        disabled={locked}
+                        className={cn(
+                            'absolute top-0 right-0 h-8 w-8 rounded-[6px]',
+                            'text-muted-foreground hover:bg-transparent',
+                        )}
+                    >
+                        <CalendarIcon className="size-3.5" />
+                    </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                    <Calendar
+                        mode="single"
+                        selected={selectedDate}
+                        onSelect={handleSelect}
+                        disabled={disabled}
+                        autoFocus
+                    />
+                </PopoverContent>
+            </Popover>
+        </div>
+    );
+}
+
 /**
- * Renders a Calendar+Popover date picker as a react-hook-form FormField.
- * Stores the value as a yyyy-MM-dd string to match project-wide Zod schemas.
+ * Renders an editable Calendar+Popover date picker as a react-hook-form
+ * FormField. Stores the value as a yyyy-MM-dd string to match project-wide
+ * Zod schemas, while accepting regional `dd/mm/yyyy` typed input.
  */
 export function DatePickerField({
     name,
@@ -47,65 +147,29 @@ export function DatePickerField({
     className,
 }: Readonly<DatePickerFieldProps>) {
     const translatedPlaceholder = useTranslatableText(placeholder);
+    const labelText = useTranslatableText(label);
+    const formatHint = getRegionalDateInputFormatHint();
+
     return (
         <FormField
             name={name}
-            render={({ field }) => {
-                const dateValue = field.value
-                    ? new Date(field.value)
-                    : undefined;
-
-                const handleSelect = (newDate: Date | undefined) => {
-                    field.onChange(
-                        newDate ? format(newDate, 'yyyy-MM-dd') : '',
-                    );
-                };
-
-                return (
-                    <FormItem className={className}>
-                        <FormLabel>
-                            <LabelText label={label} />
-                        </FormLabel>
-                        <Popover>
-                            <PopoverTrigger asChild>
-                                <FormControl>
-                                    <Button
-                                        variant="outline"
-                                        disabled={locked}
-                                        className={cn(
-                                            'h-8 w-full rounded-[6px] border border-transparent bg-secondary pr-2 pl-2.5 text-left text-sm font-normal shadow-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-[2px] focus-visible:ring-ring/40',
-                                            !field.value &&
-                                                'text-muted-foreground',
-                                        )}
-                                    >
-                                        {field.value ? (
-                                            formatDateByRegionalSettings(
-                                                new Date(field.value),
-                                            )
-                                        ) : (
-                                            <span>{translatedPlaceholder}</span>
-                                        )}
-                                        <CalendarIcon className="ml-auto size-3.5 text-muted-foreground" />
-                                    </Button>
-                                </FormControl>
-                            </PopoverTrigger>
-                            <PopoverContent
-                                className="w-auto p-0"
-                                align="start"
-                            >
-                                <Calendar
-                                    mode="single"
-                                    selected={dateValue}
-                                    onSelect={handleSelect}
-                                    disabled={disabled}
-                                    autoFocus
-                                />
-                            </PopoverContent>
-                        </Popover>
-                        <FormMessage />
-                    </FormItem>
-                );
-            }}
+            render={({ field }) => (
+                <FormItem className={className}>
+                    <FormLabel>
+                        <LabelText label={label} />
+                    </FormLabel>
+                    <DatePickerFieldInput
+                        name={name}
+                        field={field}
+                        disabled={disabled}
+                        locked={locked}
+                        labelText={labelText}
+                        placeholder={translatedPlaceholder}
+                        formatHint={formatHint}
+                    />
+                    <FormMessage />
+                </FormItem>
+            )}
         />
     );
 }

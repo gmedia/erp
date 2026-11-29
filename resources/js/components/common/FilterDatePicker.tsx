@@ -2,14 +2,16 @@
 
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
+import { Input } from '@/components/ui/input';
 import {
     Popover,
     PopoverContent,
     PopoverTrigger,
 } from '@/components/ui/popover';
+import { useOptionalTranslation } from '@/contexts/i18n-context';
+import { useRegionalDateInput } from '@/hooks/useRegionalDateInput';
 import { cn } from '@/lib/utils';
-import { formatDateByRegionalSettings } from '@/utils/date-format';
-import { format } from 'date-fns';
+import { getRegionalDateInputFormatHint } from '@/utils/date-format';
 import { CalendarIcon } from 'lucide-react';
 
 interface FilterDatePickerProps {
@@ -30,20 +32,20 @@ export function FilterDatePicker({
     placeholder = 'Pick a date',
     className,
 }: Readonly<FilterDatePickerProps>) {
-    // Safely parse date
-    const parsedDate = value ? Date.parse(value) : Number.NaN;
-    const date =
-        value && !Number.isNaN(parsedDate) ? new Date(parsedDate) : undefined;
-
-    const handleSelect = (newDate: Date | undefined) => {
-        if (onChange) {
-            onChange({
-                target: {
-                    value: newDate ? format(newDate, 'yyyy-MM-dd') : '',
-                },
-            });
-        }
-    };
+    const { t } = useOptionalTranslation();
+    const {
+        text,
+        invalid,
+        inputRef,
+        selectedDate,
+        handleTextChange,
+        handleBlur,
+        handleSelect,
+    } = useRegionalDateInput(value, (nextValue) =>
+        onChange?.({ target: { value: nextValue } }),
+    );
+    const formatHint = getRegionalDateInputFormatHint();
+    const accessibleLabel = label ?? placeholder;
 
     return (
         <div className="space-y-2">
@@ -51,37 +53,65 @@ export function FilterDatePicker({
                 <label className="text-sm font-medium">{label}</label>
             )}
             <Popover>
-                <PopoverTrigger asChild>
-                    <Button
-                        variant="outline"
-                        className={cn(
-                            'h-8 w-full justify-start rounded-[6px] border border-transparent bg-secondary px-2.5 text-left text-sm font-normal shadow-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-[2px] focus-visible:ring-ring/40',
-                            !date && 'text-muted-foreground',
-                            className,
-                        )}
-                    >
-                        <CalendarIcon className="mr-2 h-4 w-4" />
-                        {label && inlineLabel && (
-                            <span className="mr-1.5 text-muted-foreground">
-                                {label}
-                            </span>
-                        )}
-                        {date ? (
-                            formatDateByRegionalSettings(date)
-                        ) : (
-                            <span>{placeholder}</span>
-                        )}
-                    </Button>
-                </PopoverTrigger>
+                <div
+                    className={cn(
+                        'flex h-8 items-center rounded-[6px] bg-secondary',
+                        'focus-within:ring-2 focus-within:ring-ring/40',
+                        className,
+                    )}
+                >
+                    {label && inlineLabel && (
+                        <span className="pl-2.5 text-sm text-muted-foreground">
+                            {label}
+                        </span>
+                    )}
+                    <Input
+                        ref={inputRef}
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="off"
+                        aria-label={accessibleLabel}
+                        placeholder={placeholder}
+                        title={formatHint}
+                        value={text}
+                        onChange={(event) =>
+                            handleTextChange(event.target.value)
+                        }
+                        onBlur={handleBlur}
+                        onKeyDown={(event) => {
+                            if (event.key === 'Enter') {
+                                event.preventDefault();
+                                handleBlur();
+                            }
+                        }}
+                        className="h-8 flex-1 border-0 bg-transparent px-2.5 focus-visible:ring-0"
+                    />
+                    <PopoverTrigger asChild>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            aria-label={accessibleLabel}
+                            className="mr-0.5 h-7 w-7 shrink-0 rounded-[6px] text-muted-foreground hover:bg-transparent"
+                        >
+                            <CalendarIcon className="size-4" />
+                        </Button>
+                    </PopoverTrigger>
+                </div>
                 <PopoverContent className="w-auto p-0" align="start">
                     <Calendar
                         mode="single"
-                        selected={date}
+                        selected={selectedDate}
                         onSelect={handleSelect}
                         autoFocus
                     />
                 </PopoverContent>
             </Popover>
+            {invalid && (
+                <p className="text-sm text-destructive">
+                    {t('validation.common.date_invalid')}
+                </p>
+            )}
         </div>
     );
 }
