@@ -90,7 +90,7 @@ function FormItem({
     <FormItemContext.Provider value={formItemContextValue}>
       <div
         data-slot="form-item"
-        className={cn("grid gap-2", className)}
+        className={cn("grid content-start gap-2", className)}
         {...props}
       />
     </FormItemContext.Provider>

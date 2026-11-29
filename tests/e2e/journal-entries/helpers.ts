@@ -35,13 +35,11 @@ export async function createJournalEntry(
     const description = overrides.description ?? defaultDesc;
 
     if (overrides.entry_date) {
-        const dateBtn = dialog
-            .locator('button')
-            .filter({ hasText: /Pick a date/i })
-            .first();
-        if (await dateBtn.isVisible()) {
-            await dateBtn.click();
-        }
+        const dateInput = dialog.getByRole('textbox', { name: 'Date' });
+        await expect(dateInput).toBeVisible();
+        const [year, month, day] = overrides.entry_date.split('-');
+        await dateInput.fill(`${day}/${month}/${year}`);
+        await dateInput.press('Tab');
     }
 
     await dialog.locator('input[name="reference"]').fill(reference);

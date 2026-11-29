@@ -322,3 +322,126 @@ export function formatDateTimeByRegionalSettings(
 
     return `${datePart} ${timePart}`;
 }
+
+function escapeRegExp(value: string): string {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function buildValidDate(year: number, month: number, day: number): Date | null {
+    const date = new Date(year, month - 1, day);
+
+    if (
+        date.getFullYear() !== year ||
+        date.getMonth() !== month - 1 ||
+        date.getDate() !== day
+    ) {
+        return null;
+    }
+
+    return date;
+}
+
+/** Contoh pola ketik tanggal sesuai `date_format`, mis. `dd/mm/yyyy`. */
+export function getRegionalDateInputFormatHint(): string {
+    const settings = getRegionalDateFormatSettings();
+    let hint = '';
+
+    for (const char of settings.date_format) {
+        if (char === 'd' || char === 'j') {
+            hint += 'dd';
+        } else if (char === 'm' || char === 'n') {
+            hint += 'mm';
+        } else if (char === 'Y') {
+            hint += 'yyyy';
+        } else if (char === 'y') {
+            hint += 'yy';
+        } else {
+            hint += char;
+        }
+    }
+
+    return hint;
+}
+
+/**
+ * Parse tanggal yang diketik pengguna memakai pola `date_format` regional
+ * (mis. `d/m/Y`). Nilai ISO `yyyy-MM-dd` juga diterima.
+ */
+export function parseDateByRegionalSettings(
+    value: string,
+    dateFormat?: string,
+): Date | null {
+    const trimmed = value.trim();
+
+    if (trimmed === '') {
+        return null;
+    }
+
+    const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+
+    if (isoMatch) {
+        return buildValidDate(
+            Number(isoMatch[1]),
+            Number(isoMatch[2]),
+            Number(isoMatch[3]),
+        );
+    }
+
+    const format = normalizeDateFormat(
+        dateFormat,
+        getRegionalDateFormatSettings().date_format,
+    );
+    const parts: Array<'day' | 'month' | 'year'> = [];
+    let pattern = '^';
+
+    for (const char of format) {
+        if (char === 'd' || char === 'j') {
+            pattern += '(\\d{1,2})';
+            parts.push('day');
+        } else if (char === 'm' || char === 'n') {
+            pattern += '(\\d{1,2})';
+            parts.push('month');
+        } else if (char === 'Y') {
+            pattern += '(\\d{4})';
+            parts.push('year');
+        } else if (char === 'y') {
+            pattern += '(\\d{2})';
+            parts.push('year');
+        } else if (char === '\\') {
+            // Penanda escape; karakter berikutnya diperlakukan literal.
+        } else {
+            pattern += escapeRegExp(char);
+        }
+    }
+
+    pattern += '$';
+
+    const match = new RegExp(pattern).exec(trimmed);
+
+    if (!match) {
+        return null;
+    }
+
+    let day: number | null = null;
+    let month: number | null = null;
+    let year: number | null = null;
+
+    for (let index = 0; index < parts.length; index++) {
+        const numeric = Number(match[index + 1]);
+        const part = parts[index];
+
+        if (part === 'day') {
+            day = numeric;
+        } else if (part === 'month') {
+            month = numeric;
+        } else {
+            year = numeric < 100 ? 2000 + numeric : numeric;
+        }
+    }
+
+    if (day === null || month === null || year === null) {
+        return null;
+    }
+
+    return buildValidDate(year, month, day);
+}

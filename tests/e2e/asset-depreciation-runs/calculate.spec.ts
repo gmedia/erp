@@ -34,9 +34,9 @@ test.describe('Asset Depreciation Runs', () => {
             .locator('[data-slot="calendar"] button[data-day]:not([disabled])')
             .first()
             .click();
-        await expect(periodStartButton).not.toContainText(
-            /Pick period start|Pick a date/i,
-        );
+        await expect(
+            dialog.getByRole('textbox', { name: 'Period Start' }),
+        ).not.toHaveValue('');
 
         const periodEndButton = dialog.getByRole('button', {
             name: 'Period End',
@@ -46,9 +46,9 @@ test.describe('Asset Depreciation Runs', () => {
             .locator('[data-slot="calendar"] button[data-day]:not([disabled])')
             .first()
             .click();
-        await expect(periodEndButton).not.toContainText(
-            /Pick period end|Pick a date/i,
-        );
+        await expect(
+            dialog.getByRole('textbox', { name: 'Period End' }),
+        ).not.toHaveValue('');
 
         await dialog.getByRole('button', { name: 'Cancel' }).click();
         await expect(dialog).toBeHidden();

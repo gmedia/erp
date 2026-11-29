@@ -4,9 +4,9 @@ import { expectResponseOk } from '../helpers';
 /**
  * Pick a day from an open DatePicker calendar (line-row placeholders).
  */
-async function pickCalendarDay(page: Page, triggerText: RegExp, day: string): Promise<void> {
+async function pickCalendarDay(page: Page, triggerName: RegExp, day: string): Promise<void> {
   const dialog = page.getByRole('dialog').last();
-  const trigger = dialog.getByRole('button').filter({ hasText: triggerText }).first();
+  const trigger = dialog.getByRole('button', { name: triggerName }).first();
   await expect(trigger).toBeVisible();
   await trigger.click();
 
