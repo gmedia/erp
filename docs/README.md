@@ -23,6 +23,12 @@ Index for agents and developers. Prefer these paths over inventing new status do
 | [user-guide-pipeline-dashboard.md](./user-guide-pipeline-dashboard.md) | Dasbor sebaran status dan entitas stale |
 | [user-guide-pipeline-audit-trail.md](./user-guide-pipeline-audit-trail.md) | Riwayat perpindahan status pipeline |
 
+## Deployment
+
+| Doc | Role |
+|-----|------|
+| [deployment.md](./deployment.md) | Stack produksi Docker Swarm: app/queue/scheduler, upgrade, verifikasi |
+
 ## Mobile
 
 | Doc | Role |
