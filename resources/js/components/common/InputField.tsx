@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { type ReactNode } from 'react';
 
+import { HelpHintLabel } from './HelpHint';
 import {
     LabelText,
     type TranslatableLabel,
@@ -28,6 +29,7 @@ interface InputFieldProps extends Omit<
     prefix?: ReactNode;
     suffix?: ReactNode;
     children?: ReactNode;
+    hint?: string;
 }
 
 export function InputField({
@@ -39,6 +41,7 @@ export function InputField({
     prefix,
     suffix,
     children,
+    hint,
     ...props
 }: Readonly<InputFieldProps>) {
     const translatedPlaceholder = useTranslatableText(placeholder ?? '');
@@ -47,9 +50,11 @@ export function InputField({
             name={name}
             render={({ field }) => (
                 <FormItem className={className}>
-                    <FormLabel>
-                        <LabelText label={label} />
-                    </FormLabel>
+                    <HelpHintLabel hint={hint}>
+                        <FormLabel>
+                            <LabelText label={label} />
+                        </FormLabel>
+                    </HelpHintLabel>
                     <div className="relative flex items-center">
                         {prefix && (
                             <div className="pointer-events-none absolute left-3 flex items-center text-muted-foreground select-none">

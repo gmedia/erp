@@ -16,6 +16,7 @@ import {
 import { cn } from '@/lib/utils';
 import { type ReactNode } from 'react';
 
+import { HelpHintLabel } from './HelpHint';
 import {
     LabelText,
     type TranslatableLabel,
@@ -35,6 +36,7 @@ interface SelectFieldProps {
     className?: string;
     triggerClassName?: string;
     children?: ReactNode;
+    hint?: string;
     disabled?: boolean;
 }
 
@@ -49,6 +51,7 @@ export default function SelectField({
     className,
     triggerClassName,
     children,
+    hint,
     disabled,
 }: Readonly<SelectFieldProps>) {
     const translatedPlaceholder = useTranslatableText(placeholder);
@@ -68,9 +71,11 @@ export default function SelectField({
                 return (
                     <FormItem className={className}>
                         {label && (
-                            <FormLabel>
-                                <LabelText label={label} />
-                            </FormLabel>
+                            <HelpHintLabel hint={hint}>
+                                <FormLabel>
+                                    <LabelText label={label} />
+                                </FormLabel>
+                            </HelpHintLabel>
                         )}
                         <FormControl>
                             <Select
