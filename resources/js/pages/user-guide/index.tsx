@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { useTranslation } from '@/contexts/i18n-context';
 import AppLayout from '@/layouts/app-layout';
+import { PAGE_HELP_HIDDEN_KEY } from '@/lib/page-help-map';
 import { getToken } from '@/lib/token-storage';
 import { cn } from '@/lib/utils';
 import { type BreadcrumbItem } from '@/types';
@@ -12,6 +13,7 @@ import { BookOpen, Loader2 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Helmet } from 'react-helmet-async';
 import Markdown from 'react-markdown';
+import { useSearchParams } from 'react-router-dom';
 import remarkGfm from 'remark-gfm';
 
 interface GuideItem {
@@ -37,6 +39,8 @@ async function fetchWithAuth(url: string) {
 
 export default function UserGuidePage() {
     const { t } = useTranslation();
+    const [searchParams] = useSearchParams();
+    const requestedSlug = searchParams.get('slug');
     const breadcrumbs: BreadcrumbItem[] = [
         { title: t('menu.dashboard'), href: '/dashboard' },
         { title: t('shell.user_guide'), href: '/user-guide' },
@@ -46,6 +50,13 @@ export default function UserGuidePage() {
     const [content, setContent] = useState<GuideContent | null>(null);
     const [loading, setLoading] = useState(true);
     const [contentLoading, setContentLoading] = useState(false);
+    const [helpHidden, setHelpHidden] = useState<boolean>(() => {
+        if (typeof localStorage === 'undefined') {
+            return false;
+        }
+
+        return localStorage.getItem(PAGE_HELP_HIDDEN_KEY) === '1';
+    });
 
     useEffect(() => {
         void fetchWithAuth('/api/user-guide')
@@ -54,11 +65,30 @@ export default function UserGuidePage() {
                 const data: GuideItem[] = json.data || [];
                 setGuides(data);
                 if (data.length > 0) {
-                    setActiveSlug(data[0]?.slug ?? null);
+                    const initialSlug =
+                        requestedSlug &&
+                        data.some((guide) => guide.slug === requestedSlug)
+                            ? requestedSlug
+                            : (data[0]?.slug ?? null);
+                    setActiveSlug(initialSlug);
                 }
                 setLoading(false);
             });
-    }, []);
+    }, [requestedSlug]);
+
+    const toggleHelpPreference = () => {
+        const nextHidden = !helpHidden;
+
+        if (typeof localStorage !== 'undefined') {
+            if (nextHidden) {
+                localStorage.setItem(PAGE_HELP_HIDDEN_KEY, '1');
+            } else {
+                localStorage.removeItem(PAGE_HELP_HIDDEN_KEY);
+            }
+        }
+
+        setHelpHidden(nextHidden);
+    };
 
     useEffect(() => {
         if (!activeSlug) return;
@@ -112,10 +142,23 @@ export default function UserGuidePage() {
             </Helmet>
 
             <div className="px-4 py-6">
-                <Heading
-                    title={t('shell.user_guide')}
-                    description="Panduan penggunaan aplikasi ERP"
-                />
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                    <Heading
+                        title={t('shell.user_guide')}
+                        description="Panduan penggunaan aplikasi ERP"
+                    />
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={toggleHelpPreference}
+                        data-testid="page-help-preference-toggle"
+                    >
+                        {helpHidden
+                            ? t('pageHelp.show_button')
+                            : t('pageHelp.hide_button')}
+                    </Button>
+                </div>
 
                 <div className="flex flex-col lg:flex-row lg:space-x-12">
                     <aside className="w-full max-w-xl lg:w-56">
