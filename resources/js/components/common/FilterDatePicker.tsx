@@ -92,7 +92,7 @@ export function FilterDatePicker({
                             variant="ghost"
                             size="icon"
                             aria-label={accessibleLabel}
-                            className="mr-0.5 h-7 w-7 shrink-0 rounded-[6px] text-muted-foreground hover:bg-transparent"
+                            className="mr-0.5 h-8 w-8 shrink-0 rounded-[6px] border border-transparent text-muted-foreground shadow-none hover:bg-transparent"
                         >
                             <CalendarIcon className="size-4" />
                         </Button>

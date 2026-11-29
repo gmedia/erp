@@ -111,6 +111,7 @@ function DatePickerFieldInput({
                         disabled={locked}
                         className={cn(
                             'absolute top-0 right-0 h-8 w-8 rounded-[6px]',
+                            'border border-transparent shadow-none',
                             'text-muted-foreground hover:bg-transparent',
                         )}
                     >
