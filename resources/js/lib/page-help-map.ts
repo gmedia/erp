@@ -45,11 +45,11 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/reports/maintenance-cost':
         'inventory-purchase-asset-reports#laporan-biaya-pemeliharaan',
     '/reports/asset-stocktake-variances':
-        'inventory-purchase-asset-reports#selisih-stock-opname-aset',
+        'inventory-purchase-asset-reports#selisih-stok-opname-aset',
     '/reports/inventory-valuation':
         'inventory-purchase-asset-reports#laporan-nilai-persediaan',
     '/reports/inventory-stocktake-variance':
-        'inventory-purchase-asset-reports#selisih-stock-opname-persediaan',
+        'inventory-purchase-asset-reports#selisih-stok-opname-persediaan',
     '/reports/purchase-history':
         'inventory-purchase-asset-reports#laporan-riwayat-pembelian',
     '/reports/purchase-order-status':

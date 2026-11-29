@@ -1,8 +1,8 @@
 # Panduan: Laporan Persediaan, Pembelian & Aset
 
 Panduan ini mencakup sembilan laporan pada menu **Laporan**: Nilai Persediaan, Mutasi Stok, Selisih
-Stock Opname Persediaan, Status Pesanan Pembelian, Riwayat Pembelian, Register Aset, Penyusutan
-Nilai Buku, Biaya Pemeliharaan, dan Selisih Stock Opname Aset. Semua halaman bersifat hanya baca.
+Stok Opname Persediaan, Status Pesanan Pembelian, Riwayat Pembelian, Register Aset, Penyusutan
+Nilai Buku, Biaya Pemeliharaan, dan Selisih Stok Opname Aset. Semua halaman bersifat hanya baca.
 
 ## Gambaran Umum
 
@@ -10,13 +10,13 @@ Nilai Buku, Biaya Pemeliharaan, dan Selisih Stock Opname Aset. Semua halaman ber
 |---|---|---|
 | Laporan Nilai Persediaan | `/reports/inventory-valuation` | Jumlah dan nilai stok per produk dan gudang |
 | Laporan Mutasi Stok | `/reports/stock-movement` | Total stok masuk dan keluar per produk |
-| Selisih Stock Opname Persediaan | `/reports/inventory-stocktake-variance` | Selisih stok sistem dan hitung fisik |
+| Selisih Stok Opname Persediaan | `/reports/inventory-stocktake-variance` | Selisih stok sistem dan hitung fisik |
 | Laporan Status Pesanan Pembelian | `/reports/purchase-order-status` | Progres pesanan dari terbit sampai diterima |
 | Laporan Riwayat Pembelian | `/reports/purchase-history` | Transaksi pembelian per produk dan pemasok |
 | Laporan Register Aset | `/reports/assets/register` | Daftar aset tetap beserta perolehan dan status |
 | Laporan Penyusutan Nilai Buku | `/reports/book-value-depreciation` | Harga perolehan, akumulasi, dan nilai buku |
 | Laporan Biaya Pemeliharaan | `/reports/maintenance-cost` | Biaya pemeliharaan per aset |
-| Selisih Stock Opname Aset | `/reports/asset-stocktake-variances` | Selisih aset tercatat dan hasil hitung fisik |
+| Selisih Stok Opname Aset | `/reports/asset-stocktake-variances` | Selisih aset tercatat dan hasil hitung fisik |
 
 ## Akses & Izin
 
@@ -24,13 +24,13 @@ Nilai Buku, Biaya Pemeliharaan, dan Selisih Stock Opname Aset. Semua halaman ber
 |---|---|
 | Laporan Nilai Persediaan | `inventory_valuation_report` |
 | Laporan Mutasi Stok | `stock_movement_report` |
-| Selisih Stock Opname Persediaan | `inventory_stocktake_variance_report` |
+| Selisih Stok Opname Persediaan | `inventory_stocktake_variance_report` |
 | Laporan Status Pesanan Pembelian | `purchase_order_status_report` |
 | Laporan Riwayat Pembelian | `purchase_history_report` |
 | Laporan Register Aset | `asset` |
 | Laporan Penyusutan Nilai Buku | `asset` |
 | Laporan Biaya Pemeliharaan | `asset` |
-| Selisih Stock Opname Aset | `asset_stocktake` |
+| Selisih Stok Opname Aset | `asset_stocktake` |
 
 Permission yang sama dipakai untuk melihat laporan dan menekan tombol **Ekspor**. Pengguna tanpa
 permission akan melihat pesan akses ditolak.
@@ -41,13 +41,13 @@ Semua laporan berada di grup **Laporan** pada sidebar:
 
 - **Laporan > Laporan Nilai Persediaan**
 - **Laporan > Laporan Mutasi Stok**
-- **Laporan > Selisih Stock Opname Persediaan**
+- **Laporan > Selisih Stok Opname Persediaan**
 - **Laporan > Laporan Status Pesanan Pembelian**
 - **Laporan > Laporan Riwayat Pembelian**
 - **Laporan > Laporan Register Aset**
 - **Laporan > Laporan Penyusutan Nilai Buku**
 - **Laporan > Laporan Biaya Pemeliharaan**
-- **Laporan > Selisih Stock Opname Aset**
+- **Laporan > Selisih Stok Opname Aset**
 
 Setiap halaman menampilkan kolom pencarian, panel **Filter**, menu **Kolom**, dan tombol **Ekspor**.
 Panel filter memakai tombol **Terapkan filter**, **Atur ulang**, dan **Hapus semua**.
@@ -80,9 +80,9 @@ Kolom: **Produk**, **Kategori**, **Gudang**, **Total Masuk**, **Total Keluar**, 
 dan **Pergerakan Terakhir**. Mutasi mencakup penerimaan, retur pemasok, transfer, penyesuaian,
 konsumsi produksi, hasil produksi, penjualan, dan retur penjualan.
 
-## 3. Selisih Stock Opname Persediaan
+## 3. Selisih Stok Opname Persediaan
 
-Menampilkan selisih antara stok sistem dan hasil hitung fisik pada stock opname. Setiap baris memuat
+Menampilkan selisih antara stok sistem dan hasil hitung fisik pada stok opname. Setiap baris memuat
 kuantitas sistem, kuantitas hitung, selisih, dan hasil kelebihan atau kekurangan. Filter opname,
 produk, gudang, cabang, dan kategori membantu menelusuri penyebab selisih.
 
@@ -178,7 +178,7 @@ menampilkan total biaya.
 Jenis pemeliharaan: **Preventif**, **Korektif**, **Kalibrasi**, dan **Lainnya**. Status:
 **Dijadwalkan**, **Sedang Berjalan**, **Selesai**, dan **Dibatalkan**.
 
-## 9. Selisih Stock Opname Aset
+## 9. Selisih Stok Opname Aset
 
 Menampilkan selisih antara aset tercatat dan hasil hitung fisik. Setiap baris memuat lokasi
 seharusnya dan lokasi ditemukan, hasil pemeriksaan, serta catatan. Filter opname, cabang, dan hasil
@@ -188,7 +188,7 @@ membantu menelusuri aset yang rusak, hilang, atau dipindahkan.
 2. Pilih **Stok opname**, **Cabang**, dan **Hasil**.
 3. Terapkan filter.
 
-Kolom: **Ref. Stock Opname**, **Kode Aset**, **Nama Aset**, **Cabang Seharusnya**, **Lokasi
+Kolom: **Ref. Stok Opname**, **Kode Aset**, **Nama Aset**, **Cabang Seharusnya**, **Lokasi
 Seharusnya**, **Cabang Ditemukan**, **Lokasi Ditemukan**, **Hasil**, **Catatan**, **Diperiksa
 Pada**, dan **Diperiksa Oleh**. Hasil yang dapat difilter: **Rusak**, **Hilang**, dan
 **Dipindahkan**.
@@ -203,8 +203,8 @@ dan atur kolom yang terlihat sebelum mengekspor agar berkas mudah dibaca.
 - Kolom **Cari** menerima teks maksimal 255 karakter.
 - Produk, gudang, cabang, kategori, pemasok, aset, dan stok opname yang dipilih harus terdaftar.
 - Tanggal akhir tidak boleh lebih awal dari tanggal mulai.
-- Hasil Selisih Stock Opname Persediaan: `surplus` dan `deficit`.
-- Hasil Selisih Stock Opname Aset: `damaged`, `missing`, dan `moved`.
+- Hasil Selisih Stok Opname Persediaan: `surplus` dan `deficit`.
+- Hasil Selisih Stok Opname Aset: `damaged`, `missing`, dan `moved`.
 - Status PO: `draft`, `pending_approval`, `confirmed`, `rejected`, `partially_received`,
   `fully_received`, `cancelled`, dan `closed`.
 - Kategori status PO: `not_started`, `outstanding`, `partially_received`, `closed`, dan
@@ -230,6 +230,6 @@ Barang**.
 Nilai buku sudah dikurangi akumulasi penyusutan. Untuk aset baru yang belum disusutkan, keduanya
 sama.
 
-**Mengapa aset tidak muncul di Selisih Stock Opname Aset?**
+**Mengapa aset tidak muncul di Selisih Stok Opname Aset?**
 Laporan hanya menampilkan aset yang hasil hitung fisiknya berbeda dari data tercatat. Aset yang
 sesuai tidak masuk daftar selisih.

@@ -108,7 +108,35 @@ test('summary section returns the numbered steps of that report', function () {
     $response = getJson('/api/user-guide/financial-reports/summary?section=laporan-neraca')->assertOk();
 
     expect($response->json('data.steps'))->not->toBeEmpty()
-        ->and($response->json('data.steps.0'))->toContain('Fiscal Year');
+        ->and($response->json('data.steps.0'))->toContain('Tahun Fiskal');
+});
+
+test('financial reports guide uses the latest UI terminology', function () {
+    $content = getJson('/api/user-guide/financial-reports')
+        ->assertOk()
+        ->json('data.content');
+
+    expect($content)
+        ->toContain('**Tahun Fiskal**')
+        ->toContain('**Aset**, **Liabilitas**, dan **Ekuitas**')
+        ->toContain('**Total Aset**')
+        ->toContain('**Total Liabilitas & Ekuitas**')
+        ->toContain('**Pendapatan** dan **Beban**')
+        ->not->toContain('Fiscal Year')
+        ->not->toContain('**Assets**')
+        ->not->toContain('**Liabilities**')
+        ->not->toContain('**Equity**');
+});
+
+test('inventory report guide uses Stok Opname terminology', function () {
+    $content = getJson('/api/user-guide/inventory-purchase-asset-reports')
+        ->assertOk()
+        ->json('data.content');
+
+    expect($content)
+        ->toContain('Selisih Stok Opname Persediaan')
+        ->toContain('Selisih Stok Opname Aset')
+        ->not->toContain('Stock Opname');
 });
 
 test('summary falls back to the guide overview when the section is unknown', function () {
