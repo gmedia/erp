@@ -13,6 +13,7 @@ import {
     SelectItem,
     SelectTrigger,
 } from '@/components/ui/select';
+import { cn } from '@/lib/utils';
 import { type ReactNode } from 'react';
 
 import {
@@ -32,6 +33,7 @@ interface SelectFieldProps {
     options: Option[];
     placeholder?: TranslatableLabel;
     className?: string;
+    triggerClassName?: string;
     children?: ReactNode;
     disabled?: boolean;
 }
@@ -45,6 +47,7 @@ export default function SelectField({
     options,
     placeholder = '',
     className,
+    triggerClassName,
     children,
     disabled,
 }: Readonly<SelectFieldProps>) {
@@ -81,7 +84,10 @@ export default function SelectField({
                                 disabled={disabled}
                             >
                                 <SelectTrigger
-                                    className="w-full min-w-0 overflow-hidden"
+                                    className={cn(
+                                        'w-full min-w-0 overflow-hidden',
+                                        triggerClassName,
+                                    )}
                                     aria-label={
                                         label === undefined
                                             ? undefined
