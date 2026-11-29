@@ -16,6 +16,7 @@ import * as z from 'zod';
 
 import { DatePickerField } from '@/components/common/DatePickerField';
 import EntityForm from '@/components/common/EntityForm';
+import { HelpHint } from '@/components/common/HelpHint';
 import { InputField } from '@/components/common/InputField';
 import { Button } from '@/components/ui/button';
 import {
@@ -182,6 +183,7 @@ export const JournalEntryForm = memo<JournalEntryFormProps>(
                         />
                         <InputField
                             name="reference"
+                            hint="journal.reference"
                             label={{
                                 key: 'form_fields.journal_entries.reference',
                                 fallback: 'Reference',
@@ -209,8 +211,9 @@ export const JournalEntryForm = memo<JournalEntryFormProps>(
                     {/* Lines Section */}
                     <div className="space-y-4">
                         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                            <h3 className="text-lg font-medium">
+                            <h3 className="flex items-center gap-1.5 text-lg font-medium">
                                 {fl('lines_title', 'Journal Lines')}
+                                <HelpHint term="journal.double_entry" />
                             </h3>
                             <Button
                                 type="button"

@@ -9,6 +9,7 @@ import {
 } from '@/components/ui/form';
 import { type ReactNode } from 'react';
 import { AsyncSelect } from './AsyncSelect';
+import { HelpHintLabel } from './HelpHint';
 import {
     LabelText,
     type TranslatableLabel,
@@ -29,6 +30,7 @@ interface AsyncSelectFieldProps<T extends object = Record<string, unknown>> {
     readonly preferredMetaKey?: string;
     readonly filterItems?: (item: T) => boolean;
     readonly disabled?: boolean;
+    readonly hint?: string;
 }
 
 export default function AsyncSelectField<
@@ -40,6 +42,7 @@ export default function AsyncSelectField<
     placeholder = '',
     className,
     children,
+    hint,
     labelFn,
     valueFn,
     initialLabel,
@@ -56,9 +59,11 @@ export default function AsyncSelectField<
             render={({ field }) => (
                 <FormItem className={className}>
                     {label && (
-                        <FormLabel>
-                            <LabelText label={label} />
-                        </FormLabel>
+                        <HelpHintLabel hint={hint}>
+                            <FormLabel>
+                                <LabelText label={label} />
+                            </FormLabel>
+                        </HelpHintLabel>
                     )}
                     <FormControl>
                         <AsyncSelect<T>

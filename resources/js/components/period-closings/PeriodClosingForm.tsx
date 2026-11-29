@@ -154,6 +154,7 @@ export const PeriodClosingForm = memo<PeriodClosingFormProps>(
                     />
                     <SelectField
                         name="closing_type"
+                        hint="period_closing.closing_type"
                         label={fl('closing_type', 'Closing Type')}
                         options={[
                             {
@@ -194,6 +195,7 @@ export const PeriodClosingForm = memo<PeriodClosingFormProps>(
                     name: string;
                 }>
                     name="retained_earnings_account_id"
+                    hint="period_closing.retained_earnings"
                     label={
                         closingType === 'annual'
                             ? fl(
