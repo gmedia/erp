@@ -56,6 +56,11 @@ async function openJournalEntryEditDialog(page: Page): Promise<Locator> {
     return dialog;
 }
 
+async function expectNoOpenDropdown(page: Page): Promise<void> {
+    await expect(page.locator('[data-slot="select-content"]')).toHaveCount(0);
+    await expect(page.getByRole('listbox')).toHaveCount(0);
+}
+
 async function pickYearAndMonth(
     page: Page,
     calendar: Locator,
@@ -65,16 +70,26 @@ async function pickYearAndMonth(
     await calendar
         .getByRole('combobox', { name: 'Choose the Year' })
         .click();
-    await page
-        .getByRole('option', { name: year, exact: true })
-        .click();
+
+    const yearOption = page.getByRole('option', { name: year, exact: true });
+    await expect(yearOption).toBeVisible();
+    // The dropdown range starts at 1990 (issue #648 lower bound).
+    await expect(
+        page.getByRole('option', { name: '1990', exact: true }),
+    ).toHaveCount(1);
+    await yearOption.click();
+    await expectNoOpenDropdown(page);
 
     await calendar
         .getByRole('combobox', { name: 'Choose the Month' })
         .click();
-    await page
-        .getByRole('option', { name: monthLabel, exact: true })
-        .click();
+    const monthOption = page.getByRole('option', {
+        name: monthLabel,
+        exact: true,
+    });
+    await expect(monthOption).toBeVisible();
+    await monthOption.click();
+    await expectNoOpenDropdown(page);
 }
 
 async function deleteJournalEntry(page: Page, id: number): Promise<void> {

@@ -6,6 +6,7 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
 } from "lucide-react"
+import { enUS, id as idLocale } from "date-fns/locale"
 import {
   DayButton,
   DayPicker,
@@ -23,6 +24,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+
+const CALENDAR_LOCALES = {
+  en: enUS,
+  id: idLocale,
+} as const
+
+function resolveCalendarLocale() {
+  const stored = getStoredLocale() as keyof typeof CALENDAR_LOCALES
+
+  return CALENDAR_LOCALES[stored] ?? enUS
+}
 
 type CalendarRootProps = React.ComponentProps<"div"> & {
   rootRef?: React.Ref<HTMLDivElement>
@@ -90,19 +102,23 @@ function CalendarDropdown({
   className,
   "aria-label": ariaLabel,
 }: Readonly<DropdownProps>) {
+  const [open, setOpen] = React.useState(false)
   const selectedOption = options.find(
     (option) => String(option.value) === String(value)
   )
 
   return (
     <Select
+      open={open}
+      onOpenChange={setOpen}
       value={value === undefined ? undefined : String(value)}
       disabled={disabled}
-      onValueChange={(nextValue) =>
+      onValueChange={(nextValue) => {
         onChange?.({
           target: { value: nextValue },
         } as React.ChangeEvent<HTMLSelectElement>)
-      }
+        setOpen(false)
+      }}
     >
       <SelectTrigger
         aria-label={ariaLabel}
@@ -143,6 +159,7 @@ function Calendar({
   ...props
 }: Readonly<CalendarProps>) {
   const defaultClassNames = getDefaultClassNames()
+  const locale = resolveCalendarLocale()
   const resolvedStartMonth = startMonth ?? new Date(fromYear ?? 1990, 0, 1)
   const resolvedEndMonth =
     endMonth ?? new Date(toYear ?? new Date().getFullYear() + 5, 11, 31)
@@ -157,6 +174,7 @@ function Calendar({
         className
       )}
       captionLayout={captionLayout}
+      locale={locale}
       startMonth={resolvedStartMonth}
       endMonth={resolvedEndMonth}
       formatters={{
