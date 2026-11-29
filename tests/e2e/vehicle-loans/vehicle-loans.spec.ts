@@ -15,6 +15,7 @@ import {
     VEHICLE_LOAN_SECURITY_PATH,
     apiRequest,
     pickVehicleLoanDate,
+    pickVehicleLoanTime,
     seedApprovedLoan,
     seedHandedOverPickup,
     submitVehicleLoanPickup,
@@ -52,14 +53,23 @@ test.describe('Vehicle Loans id locale', () => {
         });
     });
 
-    test('time input accepts 24-hour value without AM/PM', async ({ page }) => {
+    test('time picker uses 24-hour selects without AM/PM', async ({ page }) => {
         await page.goto(VEHICLE_LOAN_REQUEST_PATH);
 
-        const time = page.locator('#start_at_time');
-        await expect(time).toBeVisible();
-        await time.fill('14:30');
-        await expect(time).toHaveValue('14:30');
-        await expect(time).not.toHaveAttribute('type', 'time');
+        const hour = page.locator('#start_at_hour');
+        const minute = page.locator('#start_at_minute');
+        await expect(hour).toBeVisible();
+        await expect(minute).toBeVisible();
+        await expect(hour).toHaveText(/^(0\d|1\d|2[0-3])$/);
+        await expect(minute).toHaveText(/^(00|15|30|45)$/);
+
+        await hour.click();
+        await page.getByRole('option', { name: '14', exact: true }).click();
+        await expect(hour).toHaveText('14');
+
+        await minute.click();
+        await page.getByRole('option', { name: '30', exact: true }).click();
+        await expect(minute).toHaveText('30');
 
         const body = await page.locator('body').innerText();
         expect(body).not.toMatch(/\b(AM|PM)\b/);
@@ -127,9 +137,11 @@ test.describe('Vehicle Loans', () => {
 
         for (const id of [
             '#start_at_date',
-            '#start_at_time',
+            '#start_at_hour',
+            '#start_at_minute',
             '#end_at_date',
-            '#end_at_time',
+            '#end_at_hour',
+            '#end_at_minute',
         ]) {
             const box = await page.locator(id).boundingBox();
             if (!box) throw new Error(`${id} has no bounding box`);
@@ -155,9 +167,9 @@ test.describe('Vehicle Loans', () => {
 
         const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
         await pickVehicleLoanDate(page, 'start_at', tomorrow);
-        await page.locator('#start_at_time').fill('08:00');
+        await pickVehicleLoanTime(page, 'start_at', '08:00');
         await pickVehicleLoanDate(page, 'end_at', tomorrow);
-        await page.locator('#end_at_time').fill('10:00');
+        await pickVehicleLoanTime(page, 'end_at', '10:00');
         await page.locator('#purpose').fill('Draft E2E');
 
         const draftResponse = page.waitForResponse(
