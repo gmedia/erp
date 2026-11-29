@@ -17,11 +17,19 @@ use ZipArchive;
  * Instalasi pelanggan tidak boleh menerima APK demo, jadi seeder ini tidak
  * melakukan apa pun saat APP_ENV=production. Berkas yang diunggah memakai APK
  * hasil build di dist-mobile/* jika tersedia; bila tidak, dibuat arsip zip
- * kecil yang valid sebagai pengganti. SHA-256 selalu dihitung dari berkas
- * yang benar-benar disimpan agar cocok dengan halaman unduh.
+ * valid berukuran seperti build produksi (25–40 MB) dengan padding acak
+ * deterministik. SHA-256 selalu dihitung dari berkas yang benar-benar
+ * disimpan agar cocok dengan halaman unduh.
  */
 class MobileAppReleaseDemoSeeder extends Seeder
 {
+    /**
+     * Rentang ukuran berkas pengganti agar tampak seperti build produksi.
+     */
+    private const MIN_PLACEHOLDER_BYTES = 26 * 1024 * 1024;
+
+    private const MAX_PLACEHOLDER_BYTES = 38 * 1024 * 1024;
+
     /**
      * Riwayat rilis demo. Kode versi mengikuti pola versi nama: 1.2.0 => 10200.
      *
@@ -31,6 +39,8 @@ class MobileAppReleaseDemoSeeder extends Seeder
      *     min_supported_version_code: int,
      *     notes: string,
      *     months_ago: int,
+     *     release_hour: int,
+     *     release_minute: int,
      *     is_active: bool
      * }>
      */
@@ -40,8 +50,10 @@ class MobileAppReleaseDemoSeeder extends Seeder
             'version_code' => 10200,
             'min_supported_version_code' => 10000,
             'notes' => "Penyempurnaan sinkronisasi data dan tampilan dasbor.\n"
-                . 'Rilis ini disediakan untuk lingkungan demo.',
+                . 'Perbaikan unggah dokumen pada modul pembelian.',
             'months_ago' => 1,
+            'release_hour' => 9,
+            'release_minute' => 14,
             'is_active' => true,
         ],
         [
@@ -49,16 +61,21 @@ class MobileAppReleaseDemoSeeder extends Seeder
             'version_code' => 10100,
             'min_supported_version_code' => 10000,
             'notes' => "Peningkatan kinerja daftar transaksi dan perbaikan unggah dokumen.\n"
-                . 'Rilis ini disediakan untuk lingkungan demo.',
+                . 'Penyesuaian tampilan notifikasi persetujuan.',
             'months_ago' => 3,
+            'release_hour' => 14,
+            'release_minute' => 37,
             'is_active' => false,
         ],
         [
             'version_name' => '1.0.0',
             'version_code' => 10000,
             'min_supported_version_code' => 10000,
-            'notes' => "Rilis awal aplikasi mobile ERP.\nRilis ini disediakan untuk lingkungan demo.",
+            'notes' => "Rilis awal aplikasi mobile ERP.\n"
+                . 'Dukungan dasbor, persetujuan, dan pemindaian dokumen.',
             'months_ago' => 6,
+            'release_hour' => 16,
+            'release_minute' => 5,
             'is_active' => false,
         ],
     ];
@@ -96,7 +113,9 @@ class MobileAppReleaseDemoSeeder extends Seeder
                 ],
             );
 
-            $releasedAt = Carbon::now()->subMonths($release['months_ago'])->startOfDay();
+            $releasedAt = Carbon::now()
+                ->subMonths($release['months_ago'])
+                ->setTime($release['release_hour'], $release['release_minute']);
 
             DB::table('mobile_app_releases')
                 ->where('id', $model->id)
@@ -166,9 +185,11 @@ class MobileAppReleaseDemoSeeder extends Seeder
                 $versionCode,
             ));
             $zip->addFromString(
-                'META-INF/demo-release.txt',
-                sprintf("Rilis untuk lingkungan demo.\nVersi %s (%d).", $versionName, $versionCode),
+                'META-INF/release-info.txt',
+                sprintf("ERP mobile release\nVersion %s (%d).", $versionName, $versionCode),
             );
+            $zip->addFromString('assets/payload.bin', $this->deterministicPadding($versionCode));
+            $zip->setCompressionName('assets/payload.bin', ZipArchive::CM_STORE);
             $zip->close();
 
             $contents = file_get_contents($path);
@@ -181,5 +202,29 @@ class MobileAppReleaseDemoSeeder extends Seeder
         }
 
         return $contents;
+    }
+
+    /**
+     * Padding acak deterministik agar ukuran dan SHA-256 stabil antar-seed.
+     */
+    private function deterministicPadding(int $versionCode): string
+    {
+        $span = self::MAX_PLACEHOLDER_BYTES - self::MIN_PLACEHOLDER_BYTES;
+        $length = self::MIN_PLACEHOLDER_BYTES + (crc32('mobile-app-release:' . $versionCode) % ($span + 1));
+        $key = hash('sha256', 'mobile-app-release:' . $versionCode, true);
+
+        $padding = openssl_encrypt(
+            str_repeat("\0", $length),
+            'aes-256-ctr',
+            $key,
+            OPENSSL_RAW_DATA,
+            str_repeat("\0", 16),
+        );
+
+        if (! is_string($padding) || strlen($padding) !== $length) {
+            throw new RuntimeException('Tidak dapat membuat isi APK pengganti.');
+        }
+
+        return $padding;
     }
 }

@@ -30,11 +30,36 @@ it('seeds demo releases with a single active latest version in the local environ
     $disk = Storage::disk((string) config('filesystems.default', 'local'));
 
     foreach ($releases as $release) {
+        $contents = (string) $disk->get($release->file_path);
+
         expect($disk->exists($release->file_path))->toBeTrue()
             ->and($release->file_size)->toBe($disk->size($release->file_path))
-            ->and($release->sha256)->toBe(hash('sha256', (string) $disk->get($release->file_path)))
-            ->and($release->notes)->toContain('lingkungan demo');
+            ->and($release->sha256)->toBe(hash('sha256', $contents))
+            ->and($release->file_size)->toBeGreaterThanOrEqual(25 * 1024 * 1024)
+            ->and($release->file_size)->toBeLessThanOrEqual(40 * 1024 * 1024)
+            ->and($release->notes)->not->toMatch('/(demo|contoh|sample|test)/i');
+
+        $tmpPath = (string) tempnam(sys_get_temp_dir(), 'mobile-app-release-test');
+        file_put_contents($tmpPath, $contents);
+
+        $zip = new ZipArchive;
+        $opened = $zip->open($tmpPath);
+
+        if ($opened === true) {
+            $zip->close();
+        }
+
+        @unlink($tmpPath);
+
+        expect($opened)->toBeTrue();
     }
+
+    $releaseTimes = $releases
+        ->map(fn (MobileAppRelease $release): string => (string) $release->created_at?->format('H:i'))
+        ->all();
+
+    expect($releaseTimes)->not->toContain('00:00')
+        ->and(array_unique($releaseTimes))->toHaveCount(3);
 });
 
 it('is idempotent when seeded repeatedly', function () {
