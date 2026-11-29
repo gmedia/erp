@@ -142,6 +142,7 @@ export function ApPaymentAllocationFormDialog({
                 <InputField
                     name="allocated_amount"
                     label={t('apPayment.allocation.allocated_amount')}
+                    hint="payables.payment_allocation"
                     type="number"
                     min={0}
                     step="any"

@@ -150,6 +150,7 @@ export function ArReceiptAllocationFormDialog({
                 <InputField
                     name="allocated_amount"
                     label={t('arReceipt.allocation.allocated_amount')}
+                    hint="receivables.receipt_allocation"
                     type="number"
                     min={0}
                     step={0.01}

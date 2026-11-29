@@ -221,10 +221,10 @@ export async function changeDateFieldValue(
     dialog: Locator,
     label: string,
 ): Promise<string> {
-    const trigger = dialog
-        .getByText(label, { exact: true })
-        .locator('xpath=..')
-        .locator('button');
+    const trigger = dialog.getByRole('button', {
+        name: label,
+        exact: true,
+    });
     await expect(trigger).toBeVisible();
     await trigger.click();
 

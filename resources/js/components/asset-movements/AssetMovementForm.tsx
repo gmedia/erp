@@ -274,6 +274,7 @@ export const AssetMovementForm = memo<AssetMovementFormProps>(
                             <SelectField
                                 name="movement_type"
                                 label={fl('movement_type', 'Movement Type')}
+                                hint="assets.disposal"
                                 disabled={isEdit}
                                 options={movementTypeOptions}
                             />

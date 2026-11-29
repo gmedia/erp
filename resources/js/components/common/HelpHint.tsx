@@ -118,7 +118,13 @@ export function HelpHint({ term, className }: HelpHintProps) {
             )}
             <PopoverContent
                 align="start"
-                className="z-[60] max-w-xs text-sm"
+                sideOffset={6}
+                avoidCollisions
+                collisionPadding={{ top: 12, right: 12, bottom: 96, left: 12 }}
+                className={cn(
+                    'z-[70] max-w-xs border bg-popover text-sm text-popover-foreground shadow-lg',
+                    'data-[state=closed]:animate-none data-[state=open]:animate-none',
+                )}
                 style={{ animation: 'none' }}
                 data-testid={`help-hint-popover-${term}`}
             >

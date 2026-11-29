@@ -165,7 +165,9 @@ test.describe('Goods Receipts Module', () => {
             .click();
         await selectAsyncOption(page, itemDialog, 'Product', product.name);
         await selectAsyncOption(page, itemDialog, 'Unit', unit.name);
-        await itemDialog.getByLabel('Quantity Received').fill('5');
+        await itemDialog
+            .getByLabel('Quantity Received', { exact: true })
+            .fill('5');
         await itemDialog.getByLabel('Quantity Accepted').fill('5');
         await itemDialog.getByLabel('Unit Price').fill('1000');
         await itemDialog.getByRole('button', { name: /Save Item/i }).click();

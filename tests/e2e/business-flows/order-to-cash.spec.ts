@@ -345,7 +345,9 @@ async function createReceiptViaUi(
         .first()
         .getByRole('button')
         .click();
-    await allocDialog.getByLabel('Allocated Amount').fill(String(ctx.amount));
+    await allocDialog
+        .getByLabel('Allocated Amount', { exact: true })
+        .fill(String(ctx.amount));
     await allocDialog.getByRole('button', { name: 'Save Allocation' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(1);
 

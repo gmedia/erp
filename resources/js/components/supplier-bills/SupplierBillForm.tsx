@@ -319,6 +319,7 @@ export const SupplierBillForm = memo<SupplierBillFormProps>(
                     <DatePickerField
                         name="due_date"
                         label={fl('due_date', 'Due Date')}
+                        hint="payables.bill_due_date"
                     />
 
                     <InputField

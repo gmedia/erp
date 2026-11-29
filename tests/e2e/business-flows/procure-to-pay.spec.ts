@@ -256,7 +256,9 @@ async function createGoodsReceiptViaUi(
         .first()
         .getByRole('button')
         .click();
-    await itemDialog.getByLabel('Quantity Received').fill(String(PO_QTY));
+    await itemDialog
+        .getByLabel('Quantity Received', { exact: true })
+        .fill(String(PO_QTY));
     await itemDialog.getByLabel('Quantity Accepted').fill(String(PO_QTY));
     await itemDialog.getByLabel('Unit Price').fill(String(UNIT_PRICE));
     await itemDialog.getByRole('button', { name: 'Save Item' }).click();

@@ -110,6 +110,7 @@ export function InventoryStocktakeItemFormDialog({
                         key: 'form_fields.inventory_stocktakes.item_counted_quantity',
                         fallback: 'Counted Quantity',
                     }}
+                    hint="inventory.stocktake_counted"
                     type="number"
                     min={0}
                     step="any"

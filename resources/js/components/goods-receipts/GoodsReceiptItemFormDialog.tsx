@@ -191,6 +191,7 @@ export function GoodsReceiptItemFormDialog({
                 <InputField
                     name="quantity_received"
                     label={t('goodsReceipt.item.quantity_received')}
+                    hint="purchasing.goods_receipt_received"
                     type="number"
                     min={0}
                     step="any"

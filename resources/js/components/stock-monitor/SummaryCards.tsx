@@ -1,3 +1,4 @@
+import { HelpHint } from '@/components/common/HelpHint';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useTranslation } from '@/contexts/i18n-context';
 import { formatCurrency } from '@/lib/utils';
@@ -94,7 +95,10 @@ export function StockMonitorSummaryCards({
             <Card>
                 <CardHeader className="pb-2">
                     <CardTitle className="text-sm font-medium">
-                        {t('stock_monitor_summary.total_stock_value')}
+                        <span className="inline-flex items-center gap-1.5">
+                            {t('stock_monitor_summary.total_stock_value')}
+                            <HelpHint term="inventory.stock_value" />
+                        </span>
                     </CardTitle>
                 </CardHeader>
                 <CardContent>
@@ -118,7 +122,10 @@ export function StockMonitorSummaryCards({
             <Card>
                 <CardHeader className="pb-2">
                     <CardTitle className="text-sm font-medium">
-                        {t('stock_monitor_summary.in_transit_value')}
+                        <span className="inline-flex items-center gap-1.5">
+                            {t('stock_monitor_summary.in_transit_value')}
+                            <HelpHint term="inventory.in_transit" />
+                        </span>
                     </CardTitle>
                 </CardHeader>
                 <CardContent>

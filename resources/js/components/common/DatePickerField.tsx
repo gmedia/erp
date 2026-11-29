@@ -22,6 +22,7 @@ import { CalendarIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useFormContext } from 'react-hook-form';
 
+import { HelpHintLabel } from './HelpHint';
 import {
     LabelText,
     type TranslatableLabel,
@@ -35,6 +36,7 @@ interface DatePickerFieldProps {
     disabled?: (date: Date) => boolean;
     locked?: boolean;
     className?: string;
+    hint?: string;
 }
 
 interface DatePickerFieldInputProps {
@@ -151,6 +153,7 @@ export function DatePickerField({
     disabled,
     locked = false,
     className,
+    hint,
 }: Readonly<DatePickerFieldProps>) {
     const translatedPlaceholder = useTranslatableText(placeholder);
     const labelText = useTranslatableText(label);
@@ -161,9 +164,11 @@ export function DatePickerField({
             name={name}
             render={({ field }) => (
                 <FormItem className={className}>
-                    <FormLabel>
-                        <LabelText label={label} />
-                    </FormLabel>
+                    <HelpHintLabel hint={hint}>
+                        <FormLabel>
+                            <LabelText label={label} />
+                        </FormLabel>
+                    </HelpHintLabel>
                     <DatePickerFieldInput
                         name={name}
                         field={field}

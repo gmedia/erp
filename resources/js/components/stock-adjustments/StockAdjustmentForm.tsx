@@ -308,6 +308,7 @@ export const StockAdjustmentForm = memo<StockAdjustmentFormProps>(
                     <SelectField
                         name="adjustment_type"
                         label={fl('adjustment_type', 'Adjustment Type')}
+                        hint="inventory.adjustment_type"
                         options={[
                             {
                                 value: 'damage',

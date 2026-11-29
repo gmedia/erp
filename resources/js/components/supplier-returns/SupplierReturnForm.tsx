@@ -295,6 +295,7 @@ export const SupplierReturnForm = memo<SupplierReturnFormProps>(
                     <SelectField
                         name="reason"
                         label={fl('reason', 'Reason')}
+                        hint="purchasing.supplier_return"
                         options={[
                             {
                                 value: 'defective',

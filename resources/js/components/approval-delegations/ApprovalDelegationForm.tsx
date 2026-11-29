@@ -127,6 +127,7 @@ export const ApprovalDelegationForm = memo<ApprovalDelegationFormProps>(
                         <AsyncSelectField
                             name="delegate_user_id"
                             label={fl('delegate', 'Delegate')}
+                            hint="approvals.delegation"
                             url="/api/users"
                             placeholder={fl(
                                 'delegate_placeholder',

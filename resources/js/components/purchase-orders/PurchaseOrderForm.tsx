@@ -245,6 +245,7 @@ export const PurchaseOrderForm = memo<PurchaseOrderFormProps>(
                         <SelectField
                             name="status"
                             label={fl('status', 'Status')}
+                            hint="purchasing.po_status"
                             options={[
                                 {
                                     value: 'draft',
