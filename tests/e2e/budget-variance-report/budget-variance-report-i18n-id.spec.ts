@@ -14,6 +14,8 @@ test.describe('Budget Variance Report (locale id)', () => {
     test('shows Indonesian headers, account types, and status badges', async ({
         page,
     }) => {
+        await page.setViewportSize({ width: 1440, height: 900 });
+
         // Data disiapkan pada locale default (en) supaya helper tetap valid.
         await login(page, undefined, undefined, { requireDashboard: false });
         await ensureBudgetExists(page);
@@ -109,6 +111,52 @@ test.describe('Budget Variance Report (locale id)', () => {
         await expect(
             table.getByText('Jenis', { exact: true }).first(),
         ).toBeVisible();
+        // Kolom nominal rata kanan (Dialokasikan, Realisasi, Tersedia, Varians %).
+        const firstRow = table.locator('tbody tr').first();
+        const numericColumns: Array<[number, string]> = [
+            [4, 'Dialokasikan'],
+            [5, 'Realisasi'],
+            [6, 'Tersedia'],
+            [7, 'Varians %'],
+        ];
+
+        for (const [index, header] of numericColumns) {
+            const headerSpan = table
+                .getByRole('button', { name: header, exact: true })
+                .locator('span')
+                .first();
+            await expect
+                .poll(() =>
+                    headerSpan.evaluate(
+                        (element) => window.getComputedStyle(element).textAlign,
+                    ),
+                )
+                .toBe('right');
+
+            const cell = firstRow.locator('td').nth(index);
+            await expect(cell).toBeVisible();
+            await expect
+                .poll(() =>
+                    cell
+                        .locator('div')
+                        .first()
+                        .evaluate(
+                            (element) =>
+                                window.getComputedStyle(element).textAlign,
+                        ),
+                )
+                .toBe('right');
+        }
+
+        // Kolom Status tetap utuh dan tidak terpotong di 1440 px.
+        const statusCell = firstRow.locator('td').nth(8);
+        await expect(statusCell).toBeVisible();
+        const statusBox = await statusCell.boundingBox();
+        const viewportWidth = await page.evaluate(() => window.innerWidth);
+        expect(statusBox).not.toBeNull();
+        expect(statusBox!.x + statusBox!.width).toBeLessThanOrEqual(
+            viewportWidth + 1,
+        );
 
         // Enum tipe akun mentah ("expense") tidak boleh tampil.
         await expect(

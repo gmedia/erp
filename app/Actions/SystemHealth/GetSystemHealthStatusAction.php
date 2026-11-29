@@ -35,9 +35,9 @@ class GetSystemHealthStatusAction
             ->limit(self::HISTORY_LIMIT)
             ->get()
             ->map(function (HealthCheckResultHistoryItem $item): array {
-                $resolved = SystemHealthMessage::fromPackage(
+                $resolved = $this->resolveMessage(
+                    (array) $item->meta,
                     (string) $item->notification_message,
-                    $item->meta,
                 );
 
                 return [
@@ -72,14 +72,9 @@ class GetSystemHealthStatusAction
     private function component(StoredCheckResult $stored): array
     {
         $meta = (array) $stored->meta;
-        $code = $meta['message_code'] ?? null;
-        $params = is_array($meta['message_params'] ?? null) ? $meta['message_params'] : [];
-
-        if (! is_string($code)) {
-            $resolved = SystemHealthMessage::fromPackage((string) $stored->notificationMessage, $meta);
-            $code = $resolved['code'];
-            $params = $resolved['params'];
-        }
+        $resolved = $this->resolveMessage($meta, (string) $stored->notificationMessage);
+        $code = $resolved['code'];
+        $params = $resolved['params'];
 
         $summaryCode = is_string($meta['summary_code'] ?? null) ? $meta['summary_code'] : null;
 
@@ -96,6 +91,23 @@ class GetSystemHealthStatusAction
             'message_params' => $params,
             'meta' => SystemHealthSanitizer::meta($meta),
         ];
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $meta
+     * @return array{code: string|null, params: array<string, string>}
+     */
+    private function resolveMessage(array $meta, string $message): array
+    {
+        $code = $meta['message_code'] ?? null;
+
+        if (is_string($code)) {
+            $params = is_array($meta['message_params'] ?? null) ? $meta['message_params'] : [];
+
+            return ['code' => $code, 'params' => $params];
+        }
+
+        return SystemHealthMessage::fromPackage($message, $meta);
     }
 
     private function componentLabel(string $name, string $fallback): string

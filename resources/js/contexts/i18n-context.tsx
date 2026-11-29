@@ -269,13 +269,24 @@ export function I18nProvider({
                 if (value && typeof value === 'object' && k in value) {
                     value = value[k];
                 } else {
-                    // Key not found, return the key itself
-                    return key;
+                    value = undefined;
+                    break;
                 }
             }
 
             if (typeof value !== 'string') {
-                return key;
+                // Sebagian kunci di lang/*.json disimpan datar (mis.
+                // "system_health.backup.none") agar bisa dibaca `__()` Laravel.
+                // Frontend tetap harus bisa memakai kunci yang sama.
+                const flat = (
+                    translations as unknown as Record<string, unknown>
+                )[key];
+
+                if (typeof flat !== 'string') {
+                    return key;
+                }
+
+                value = flat;
             }
 
             // Interpolate parameters

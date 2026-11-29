@@ -38,6 +38,7 @@ test('backup check fails when no archive exists yet', function () {
 
     expect((string) $result->status)->toBe('failed');
     expect($result->getNotificationMessage())->toBe(__('system_health.backup.none'));
+    expect($result->meta['message_code'])->toBe('system_health.backup.none');
 });
 
 test('backup check is ok when the newest archive is fresh and non-empty', function () {
