@@ -1,44 +1,50 @@
 import { SettingsShell } from '@/components/common/settings';
-import { type NavItem } from '@/types';
+import { useTranslation } from '@/contexts/i18n-context';
 import { type PropsWithChildren } from 'react';
 
 interface AdminSettingsLayoutProps extends PropsWithChildren {
     currentGroup?: string;
 }
 
-const sidebarNavItems: NavItem[] = [
+interface AdminSettingsNavItem {
+    titleKey: string;
+    href: string;
+    icon: null;
+}
+
+const sidebarNavItems: AdminSettingsNavItem[] = [
     {
-        title: 'General',
+        titleKey: 'admin.tabs.general',
         href: '/admin-settings',
         icon: null,
     },
     {
-        title: 'Regional',
+        titleKey: 'admin.tabs.regional',
         href: '/admin-settings?group=regional',
         icon: null,
     },
     {
-        title: 'SMTP',
+        titleKey: 'admin.tabs.smtp',
         href: '/admin-settings?group=smtp',
         icon: null,
     },
     {
-        title: 'Authentication',
+        titleKey: 'admin.tabs.authentication',
         href: '/admin-settings?group=authentication',
         icon: null,
     },
     {
-        title: 'Accounting',
+        titleKey: 'admin.tabs.accounting',
         href: '/admin-settings?group=accounting',
         icon: null,
     },
     {
-        title: 'Security Logs',
+        titleKey: 'admin.tabs.security_logs',
         href: '/admin-settings?group=security-logs',
         icon: null,
     },
     {
-        title: 'Kesehatan Sistem',
+        titleKey: 'admin.tabs.system_health',
         href: '/admin-settings?group=system_health',
         icon: null,
     },
@@ -48,12 +54,14 @@ export default function AdminSettingsLayout({
     children,
     currentGroup = 'general',
 }: Readonly<AdminSettingsLayoutProps>) {
+    const { t } = useTranslation();
+
     return (
         <SettingsShell
-            title="Admin Settings"
-            description="Manage application-wide settings and preferences"
+            title={t('admin.title')}
+            description={t('admin.description')}
             items={sidebarNavItems.map((item) => ({
-                title: item.title,
+                title: t(item.titleKey),
                 href: item.href,
                 icon: item.icon,
                 active:

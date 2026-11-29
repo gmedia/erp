@@ -197,7 +197,9 @@ test.describe('Trial Balance Detailed Report', () => {
             expect(metrics.lastRight).toBeLessThanOrEqual(
                 metrics.containerRight + 1,
             );
-            expect(metrics.lastText).toContain('Credit Balance');
+            // Spec forces the `id` locale above, so the last header is the
+            // Indonesian label for `column.credit_balance` (see lang/id.json).
+            expect(metrics.lastText).toContain('Saldo Kredit');
         }
     });
 

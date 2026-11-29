@@ -6,7 +6,12 @@ import {
     type TranslatableLabel,
 } from '@/components/common/TranslatedText';
 import { Badge } from '@/components/ui/badge';
-import { formatStatusLabel, statusBadgeVariant } from '@/lib/status-badge';
+import { useTranslation } from '@/contexts/i18n-context';
+import {
+    formatStatusLabel,
+    statusBadgeVariant,
+    statusTranslationKey,
+} from '@/lib/status-badge';
 import { cn } from '@/lib/utils';
 import { createSortingHeader } from '@/utils/columns';
 import type { CellContext, ColumnDef } from '@tanstack/react-table';
@@ -174,10 +179,14 @@ export function StatusBadgeCell({
     value: string | null;
     variant?: ComponentProps<typeof Badge>['variant'];
 }>) {
+    const { t } = useTranslation();
     // Tone default dari peta status→tone terpusat (W4-01/W4-02);
     // pemakai lama tetap bisa override lewat `getVariant`.
     const resolvedVariant = variant ?? statusBadgeVariant(value);
-    return <Badge variant={resolvedVariant}>{formatStatusLabel(value)}</Badge>;
+    const translationKey = statusTranslationKey(value);
+    const label = translationKey ? t(translationKey) : formatStatusLabel(value);
+
+    return <Badge variant={resolvedVariant}>{label}</Badge>;
 }
 
 function resolveReportColumnId({

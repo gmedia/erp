@@ -91,16 +91,18 @@ interface SettingsData {
     system_health?: Record<string, string | number | null | undefined>;
 }
 
-const breadcrumbs: BreadcrumbItem[] = [
-    {
-        title: 'Dashboard',
-        href: '/dashboard',
-    },
-    {
-        title: 'Admin Settings',
-        href: '/admin-settings',
-    },
-];
+function getBreadcrumbs(t: (key: string) => string): BreadcrumbItem[] {
+    return [
+        {
+            title: t('nav.dashboard'),
+            href: '/dashboard',
+        },
+        {
+            title: t('admin.title'),
+            href: '/admin-settings',
+        },
+    ];
+}
 
 const CURRENCY_OPTIONS = [
     { value: 'IDR', label: 'IDR - Indonesian Rupiah' },
@@ -217,8 +219,8 @@ function GeneralSettings({
 
     return (
         <SettingsSection
-            title="General Settings"
-            description="Configure your company information"
+            title={t('admin.general.title')}
+            description={t('admin.general.description')}
             actions={
                 <SettingsSaveButton
                     formId="general-settings-form"
@@ -236,51 +238,57 @@ function GeneralSettings({
                 encType="multipart/form-data"
             >
                 <SettingsRow
-                    label="Company Name"
+                    label={t('admin.general.company_name')}
                     htmlFor="company_name"
-                    description="Shown in the app header, documents, and emails."
+                    description={t('admin.general.company_name_hint')}
                     error={errors.company_name}
                 >
                     <Input
                         id="company_name"
                         name="company_name"
                         defaultValue={settings?.company_name ?? ''}
-                        placeholder="Enter company name"
+                        placeholder={t(
+                            'admin.general.company_name_placeholder',
+                        )}
                     />
                 </SettingsRow>
 
                 <SettingsRow
-                    label="Company Address"
+                    label={t('admin.general.company_address')}
                     htmlFor="company_address"
-                    description="Printed on documents such as invoices and purchase orders."
+                    description={t('admin.general.company_address_hint')}
                     error={errors.company_address}
                 >
                     <Input
                         id="company_address"
                         name="company_address"
                         defaultValue={settings?.company_address ?? ''}
-                        placeholder="Enter company address"
+                        placeholder={t(
+                            'admin.general.company_address_placeholder',
+                        )}
                     />
                 </SettingsRow>
 
                 <SettingsRow
-                    label="Company Phone"
+                    label={t('admin.general.company_phone')}
                     htmlFor="company_phone"
-                    description="Main contact number for the company."
+                    description={t('admin.general.company_phone_hint')}
                     error={errors.company_phone}
                 >
                     <Input
                         id="company_phone"
                         name="company_phone"
                         defaultValue={settings?.company_phone ?? ''}
-                        placeholder="Enter company phone"
+                        placeholder={t(
+                            'admin.general.company_phone_placeholder',
+                        )}
                     />
                 </SettingsRow>
 
                 <SettingsRow
-                    label="Company Email"
+                    label={t('admin.general.company_email')}
                     htmlFor="company_email"
-                    description="Main contact email for the company."
+                    description={t('admin.general.company_email_hint')}
                     error={errors.company_email}
                 >
                     <Input
@@ -288,12 +296,14 @@ function GeneralSettings({
                         name="company_email"
                         type="email"
                         defaultValue={settings?.company_email ?? ''}
-                        placeholder="Enter company email"
+                        placeholder={t(
+                            'admin.general.company_email_placeholder',
+                        )}
                     />
                 </SettingsRow>
 
                 <SettingsRow
-                    label="Company Logo (SVG)"
+                    label={t('admin.general.company_logo')}
                     htmlFor="company_logo"
                     description={t('admin.logoHint')}
                     error={errors.company_logo}
@@ -1203,6 +1213,8 @@ export default function AdminSettings() {
     const currentGroup = searchParams.get('group') || 'general';
     const queryClient = useQueryClient();
     const { refreshAuth } = useAuth();
+    const { t } = useTranslation();
+    const breadcrumbs = getBreadcrumbs(t);
 
     const handleGeneralSettingsSaved = useCallback(async () => {
         await queryClient.invalidateQueries({ queryKey: ['admin-settings'] });
@@ -1225,7 +1237,7 @@ export default function AdminSettings() {
         return (
             <AppLayout breadcrumbs={breadcrumbs}>
                 <Helmet>
-                    <title>Admin Settings</title>
+                    <title>{t('admin.title')}</title>
                 </Helmet>
                 <div className="flex h-full items-center justify-center p-4">
                     <Loader2 className="mr-2 h-6 w-6 animate-spin text-muted-foreground" />
@@ -1239,7 +1251,7 @@ export default function AdminSettings() {
         return (
             <AppLayout breadcrumbs={breadcrumbs}>
                 <Helmet>
-                    <title>Admin Settings</title>
+                    <title>{t('admin.title')}</title>
                 </Helmet>
                 <div className="flex h-full items-center justify-center p-4 text-destructive">
                     Error loading settings.
@@ -1251,7 +1263,7 @@ export default function AdminSettings() {
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Helmet>
-                <title>Admin Settings</title>
+                <title>{t('admin.title')}</title>
             </Helmet>
 
             <AdminSettingsLayout currentGroup={currentGroup}>
