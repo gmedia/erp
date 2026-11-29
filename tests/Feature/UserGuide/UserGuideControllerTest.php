@@ -65,3 +65,30 @@ test('show returns 404 for non-existent guide', function () {
         ->assertStatus(404)
         ->assertJsonPath('message', 'Guide not found.');
 });
+
+test('summary returns overview and steps for an existing guide', function () {
+    $response = getJson('/api/user-guide/products/summary');
+
+    $response->assertOk()
+        ->assertJsonStructure([
+            'data' => ['slug', 'title', 'summary', 'steps'],
+        ])
+        ->assertJsonPath('data.slug', 'products');
+
+    expect($response->json('data.title'))->toBe('Panduan: Produk')
+        ->and($response->json('data.summary'))->toContain('kode unik')
+        ->and($response->json('data.steps'))->not->toBeEmpty()
+        ->and($response->json('data.steps.0'))->toContain('Tambah');
+});
+
+test('summary falls back to the intro when Gambaran Umum is absent', function () {
+    $response = getJson('/api/user-guide/audit-logs/summary')->assertOk();
+
+    expect($response->json('data.summary'))->toContain('jejak perubahan');
+});
+
+test('summary returns 404 for a non-existent guide', function () {
+    getJson('/api/user-guide/does-not-exist/summary')
+        ->assertStatus(404)
+        ->assertJsonPath('message', 'Guide not found.');
+});

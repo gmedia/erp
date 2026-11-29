@@ -3977,5 +3977,21 @@
         "bills": "Tagihan",
         "oldest_due": "Jatuh Tempo Terlama",
         "days_late": "Hari Terlambat"
+    },
+    "pageHelp": {
+        "button_label": "Bantuan halaman ini",
+        "title": "Bantuan halaman ini",
+        "description": "Ringkasan singkat halaman ini dan langkah utamanya.",
+        "overview_heading": "Halaman ini untuk apa",
+        "steps_heading": "Langkah utama",
+        "read_full_guide": "Baca panduan lengkap",
+        "open_guide_list": "Buka daftar Panduan Pengguna",
+        "generic_summary": "Halaman ini belum memiliki panduan khusus. Buka Panduan Pengguna untuk melihat semua panduan yang tersedia.",
+        "load_error": "Ringkasan bantuan gagal dimuat. Buka Panduan Pengguna untuk membaca panduan lengkap.",
+        "loading": "Memuat bantuan...",
+        "hide_button": "Sembunyikan bantuan halaman",
+        "show_button": "Tampilkan bantuan halaman",
+        "settings_label": "Tampilkan tombol bantuan halaman",
+        "settings_description": "Tampilkan tombol bantuan di samping judul setiap halaman. Pengguna dapat menyembunyikannya sendiri."
     }
 }
