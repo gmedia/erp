@@ -47,7 +47,7 @@
 | 29 | Device Tokens | — | ✅ Implemented | Registrasi/penghapusan token perangkat (push notification) |
 | 30 | User Guide | — | ✅ Implemented | API `/api/user-guide` untuk halaman Panduan Pengguna |
 | 31 | Social Login | `docs/social-login-design.md` | ✅ Implemented | OAuth state, policy, 2FA, ticket cleanup |
-| 32 | Backup | — | ✅ Implemented | Scheduler `backup:run`/`clean` + staging object storage (lihat `routes/console.php`) |
+| 32 | Backup | — | ✅ Implemented | Scheduler `backup:run`/`clean`, hanya database (lihat `routes/console.php`, #694) |
 
 ---
 
