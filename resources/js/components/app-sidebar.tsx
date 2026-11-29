@@ -1,6 +1,7 @@
 import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
+import { Button } from '@/components/ui/button';
 import {
     Sidebar,
     SidebarContent,
@@ -9,6 +10,7 @@ import {
     SidebarMenu,
     SidebarMenuButton,
     SidebarMenuItem,
+    useSidebar,
 } from '@/components/ui/sidebar';
 import { useTranslation } from '@/contexts/i18n-context';
 import { getIcon } from '@/lib/icon-map';
@@ -19,6 +21,7 @@ import {
     restoreSidebarScroll,
 } from '@/lib/sidebar-scroll';
 import { type NavItem } from '@/types';
+import { X } from 'lucide-react';
 import { useLayoutEffect } from 'react';
 import { Link } from 'react-router-dom';
 import AppLogo from './app-logo';
@@ -26,6 +29,7 @@ import AppLogo from './app-logo';
 export function AppSidebar() {
     const { t } = useTranslation();
     const { menus } = useAuth();
+    const { isMobile, setOpenMobile } = useSidebar();
 
     useLayoutEffect(() => {
         const el = document.querySelector<HTMLElement>(
@@ -66,16 +70,32 @@ export function AppSidebar() {
 
     return (
         <Sidebar collapsible="icon" variant="inset">
-            <SidebarHeader>
-                <SidebarMenu>
+            <SidebarHeader className="max-md:flex-row max-md:items-center max-md:justify-between">
+                <SidebarMenu className="min-w-0 flex-1">
                     <SidebarMenuItem>
                         <SidebarMenuButton size="lg" asChild>
-                            <Link to="/dashboard">
+                            <Link
+                                to="/dashboard"
+                                onClick={() => {
+                                    if (isMobile) setOpenMobile(false);
+                                }}
+                            >
                                 <AppLogo />
                             </Link>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
                 </SidebarMenu>
+                {isMobile && (
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={t('shell.close_menu')}
+                        className="size-11 shrink-0"
+                        onClick={() => setOpenMobile(false)}
+                    >
+                        <X className="size-5" />
+                    </Button>
+                )}
             </SidebarHeader>
 
             <SidebarContent>

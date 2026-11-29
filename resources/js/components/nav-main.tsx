@@ -12,6 +12,7 @@ import {
     SidebarMenuSub,
     SidebarMenuSubButton,
     SidebarMenuSubItem,
+    useSidebar,
 } from '@/components/ui/sidebar';
 import {
     Tooltip,
@@ -27,7 +28,7 @@ import {
 } from '@/lib/nav-active';
 import { type NavItem } from '@/types';
 import { ChevronRight } from 'lucide-react';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 
 import { Badge } from '@/components/ui/badge';
@@ -51,48 +52,78 @@ function collectNavHrefs(items: NavItem[]): string[] {
     return hrefs;
 }
 
+// Item aktif di bawah area fade harus ikut terlihat (W5-12), tanpa tertutup
+// header logo (#504 butir 5). Dipakai saat rute berubah dan saat sheet ponsel
+// dibuka (#679 butir 5).
+function scrollActiveNavIntoView(): void {
+    const active = document.querySelector<HTMLElement>(
+        '[data-slot="sidebar-content"] [data-active="true"]',
+    );
+    const container = active?.closest<HTMLElement>(
+        '[data-slot="sidebar-content"]',
+    );
+    const header = document.querySelector<HTMLElement>(
+        '[data-slot="sidebar-header"]',
+    );
+    if (!active || !container || !header) return;
+
+    const activeRect = active.getBoundingClientRect();
+    const containerRect = container.getBoundingClientRect();
+    const fadeTop = container.dataset.scrolledTop === 'true' ? 24 : 0;
+    const safeTop = Math.max(
+        containerRect.top + fadeTop,
+        header.getBoundingClientRect().bottom,
+    );
+    const safeBottom = containerRect.bottom;
+    if (activeRect.top >= safeTop && activeRect.bottom <= safeBottom) {
+        return;
+    }
+
+    container.scrollTop +=
+        activeRect.top < safeTop
+            ? activeRect.top - safeTop
+            : activeRect.bottom - safeBottom;
+}
+
 export function NavMain({ items = [] }: Readonly<{ items: NavItem[] }>) {
     const { pendingApprovalsCount } = useAuth();
     const location = useLocation();
     const pendingCount = pendingApprovalsCount || 0;
     const { t } = useTranslation();
+    const { isMobile, openMobile, setOpenMobile } = useSidebar();
+    const [openGroup, setOpenGroup] = useState<string | null>(null);
 
     const allHrefs = useMemo(() => collectNavHrefs(items), [items]);
 
-    // Item aktif di bawah area fade harus ikut terlihat (W5-12), tanpa
-    // tertutup header logo (#504 butir 5).
+    // Grup yang memuat halaman aktif, dipakai akordeon satu-buka di ponsel.
+    const activeGroupTitle = useMemo(() => {
+        const resolved = resolveNavPathname(location.pathname);
+        return (
+            items.find((item) =>
+                item.children?.some((child) =>
+                    pathMatchesNavHref(resolved, child.href),
+                ),
+            )?.title ?? null
+        );
+    }, [items, location.pathname]);
+
+    const closeOnNavigate = () => {
+        if (isMobile) setOpenMobile(false);
+    };
+
     useEffect(() => {
-        const frame = requestAnimationFrame(() => {
-            const active = document.querySelector<HTMLElement>(
-                '[data-slot="sidebar-content"] [data-active="true"]',
-            );
-            const container = active?.closest<HTMLElement>(
-                '[data-slot="sidebar-content"]',
-            );
-            const header = document.querySelector<HTMLElement>(
-                '[data-slot="sidebar-header"]',
-            );
-            if (!active || !container || !header) return;
-
-            const activeRect = active.getBoundingClientRect();
-            const containerRect = container.getBoundingClientRect();
-            const fadeTop = container.dataset.scrolledTop === 'true' ? 24 : 0;
-            const safeTop = Math.max(
-                containerRect.top + fadeTop,
-                header.getBoundingClientRect().bottom,
-            );
-            const safeBottom = containerRect.bottom;
-            if (activeRect.top >= safeTop && activeRect.bottom <= safeBottom) {
-                return;
-            }
-
-            container.scrollTop +=
-                activeRect.top < safeTop
-                    ? activeRect.top - safeTop
-                    : activeRect.bottom - safeBottom;
-        });
+        const frame = requestAnimationFrame(scrollActiveNavIntoView);
         return () => cancelAnimationFrame(frame);
     }, [location.pathname]);
+
+    // Saat sheet ponsel dibuka: buka grup halaman aktif lalu gulir item aktif
+    // ke tampilan setelah konten akordeon selesai dirender (#679 butir 5).
+    useEffect(() => {
+        if (!isMobile || !openMobile) return;
+        setOpenGroup(activeGroupTitle);
+        const timer = window.setTimeout(scrollActiveNavIntoView, 120);
+        return () => window.clearTimeout(timer);
+    }, [isMobile, openMobile, activeGroupTitle]);
 
     return (
         <SidebarGroup className="px-2 py-0">
@@ -103,13 +134,25 @@ export function NavMain({ items = [] }: Readonly<{ items: NavItem[] }>) {
                         <Collapsible
                             key={item.title}
                             asChild
-                            defaultOpen={item.children.some((child) =>
-                                pathMatchesNavHref(
-                                    resolveNavPathname(location.pathname),
-                                    child.href,
-                                ),
-                            )}
                             className="group/collapsible"
+                            {...(isMobile
+                                ? {
+                                      open: openGroup === item.title,
+                                      onOpenChange: (open: boolean) =>
+                                          setOpenGroup(
+                                              open ? item.title : null,
+                                          ),
+                                  }
+                                : {
+                                      defaultOpen: item.children.some((child) =>
+                                          pathMatchesNavHref(
+                                              resolveNavPathname(
+                                                  location.pathname,
+                                              ),
+                                              child.href,
+                                          ),
+                                      ),
+                                  })}
                         >
                             <SidebarMenuItem>
                                 <CollapsibleTrigger asChild>
@@ -118,7 +161,7 @@ export function NavMain({ items = [] }: Readonly<{ items: NavItem[] }>) {
                                         tooltip={{ children: item.title }}
                                     >
                                         {item.icon && <item.icon />}
-                                        <span className="min-w-0 flex-1 truncate">
+                                        <span className="min-w-0 flex-1 md:truncate">
                                             {item.title}
                                         </span>
                                         <ChevronRight className="ml-auto size-4 shrink-0 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
@@ -126,59 +169,70 @@ export function NavMain({ items = [] }: Readonly<{ items: NavItem[] }>) {
                                 </CollapsibleTrigger>
                                 <CollapsibleContent>
                                     <SidebarMenuSub>
-                                        {item.children.map((subItem) => (
-                                            <SidebarMenuSubItem
-                                                key={subItem.title}
-                                            >
-                                                <Tooltip>
-                                                    <TooltipTrigger asChild>
-                                                        <SidebarMenuSubButton
-                                                            asChild
-                                                            size="sm"
-                                                            isActive={isNavHrefActive(
-                                                                location.pathname,
-                                                                subItem.href,
-                                                                allHrefs,
-                                                            )}
-                                                        >
-                                                            <Link
-                                                                to={
-                                                                    subItem.href
-                                                                }
-                                                            >
-                                                                {subItem.icon && (
-                                                                    <subItem.icon />
-                                                                )}
-                                                                <span className="min-w-0 flex-1 truncate">
-                                                                    {
-                                                                        subItem.title
-                                                                    }
-                                                                </span>
-                                                                {subItem.href ===
-                                                                    '/my-approvals' &&
-                                                                    pendingCount >
-                                                                        0 && (
-                                                                        <Badge
-                                                                            variant="destructive-soft"
-                                                                            className="ml-auto flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1 text-[10px]"
-                                                                        >
-                                                                            {
-                                                                                pendingCount
-                                                                            }
-                                                                        </Badge>
-                                                                    )}
-                                                            </Link>
-                                                        </SidebarMenuSubButton>
-                                                    </TooltipTrigger>
-                                                    <TooltipContent
-                                                        side="right"
-                                                        align="center"
+                                        {item.children.map((subItem) => {
+                                            const subButton = (
+                                                <SidebarMenuSubButton
+                                                    asChild
+                                                    size="sm"
+                                                    isActive={isNavHrefActive(
+                                                        location.pathname,
+                                                        subItem.href,
+                                                        allHrefs,
+                                                    )}
+                                                >
+                                                    <Link
+                                                        to={subItem.href}
+                                                        onClick={
+                                                            closeOnNavigate
+                                                        }
                                                     >
-                                                        {subItem.title}
-                                                    </TooltipContent>
-                                                </Tooltip>
-                                            </SidebarMenuSubItem>
-                                        ))}
+                                                        {subItem.icon && (
+                                                            <subItem.icon />
+                                                        )}
+                                                        <span className="min-w-0 flex-1 md:truncate">
+                                                            {subItem.title}
+                                                        </span>
+                                                        {subItem.href ===
+                                                            '/my-approvals' &&
+                                                            pendingCount >
+                                                                0 && (
+                                                                <Badge
+                                                                    variant="destructive-soft"
+                                                                    className="ml-auto flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1 text-[10px]"
+                                                                >
+                                                                    {
+                                                                        pendingCount
+                                                                    }
+                                                                </Badge>
+                                                            )}
+                                                    </Link>
+                                                </SidebarMenuSubButton>
+                                            );
+
+                                            return (
+                                                <SidebarMenuSubItem
+                                                    key={subItem.title}
+                                                >
+                                                    {isMobile ? (
+                                                        subButton
+                                                    ) : (
+                                                        <Tooltip>
+                                                            <TooltipTrigger
+                                                                asChild
+                                                            >
+                                                                {subButton}
+                                                            </TooltipTrigger>
+                                                            <TooltipContent
+                                                                side="right"
+                                                                align="center"
+                                                            >
+                                                                {subItem.title}
+                                                            </TooltipContent>
+                                                        </Tooltip>
+                                                    )}
+                                                </SidebarMenuSubItem>
+                                            );
+                                        })}
                                     </SidebarMenuSub>
                                 </CollapsibleContent>
                             </SidebarMenuItem>
@@ -195,9 +249,9 @@ export function NavMain({ items = [] }: Readonly<{ items: NavItem[] }>) {
                                 )}
                                 tooltip={{ children: item.title }}
                             >
-                                <Link to={item.href}>
+                                <Link to={item.href} onClick={closeOnNavigate}>
                                     {item.icon && <item.icon />}
-                                    <span className="min-w-0 flex-1 truncate">
+                                    <span className="min-w-0 flex-1 md:truncate">
                                         {item.title}
                                     </span>
                                     {item.href === '/my-approvals' &&
