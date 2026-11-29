@@ -15,7 +15,7 @@ import { useTranslation } from '@/contexts/i18n-context';
 import { useContextualHelpEnabled } from '@/hooks/useContextualHelpEnabled';
 import { cn } from '@/lib/utils';
 import { Info } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 
 interface HelpHintProps {
     /** Translation key suffix: reads `help.{term}.label` and `help.{term}.description`. */
@@ -23,13 +23,37 @@ interface HelpHintProps {
     readonly className?: string;
 }
 
+/** Pointer devices with real hover; touch screens fall back to the popover only. */
+const HOVER_POINTER_QUERY = '(hover: hover) and (pointer: fine)';
+
+function useHoverTooltipEnabled(): boolean {
+    const [enabled, setEnabled] = useState(() =>
+        typeof window === 'undefined'
+            ? false
+            : window.matchMedia(HOVER_POINTER_QUERY).matches,
+    );
+
+    useEffect(() => {
+        const query = window.matchMedia(HOVER_POINTER_QUERY);
+        const update = () => setEnabled(query.matches);
+        update();
+        query.addEventListener('change', update);
+
+        return () => query.removeEventListener('change', update);
+    }, []);
+
+    return enabled;
+}
+
 /**
  * Contextual help icon for difficult accounting and report terms.
- * Hover/focus shows a tooltip on pointer devices; tap, click, or Enter opens a popover.
+ * Pointer devices show a tooltip on hover/focus; touch devices and explicit
+ * clicks/keyboard activation open the popover. Only one surface is ever open.
  */
 export function HelpHint({ term, className }: HelpHintProps) {
     const { t } = useTranslation();
     const enabled = useContextualHelpEnabled();
+    const hoverTooltip = useHoverTooltipEnabled();
     const [tooltipOpen, setTooltipOpen] = useState(false);
     const [popoverOpen, setPopoverOpen] = useState(false);
 
@@ -45,43 +69,57 @@ export function HelpHint({ term, className }: HelpHintProps) {
         term: label === labelKey ? term : label,
     });
 
+    const trigger = (
+        <PopoverTrigger asChild>
+            <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className={cn(
+                    'size-7 shrink-0 text-muted-foreground hover:text-foreground',
+                    className,
+                )}
+                aria-label={ariaLabel}
+                data-testid={`help-hint-${term}`}
+                onMouseEnter={
+                    hoverTooltip ? () => setTooltipOpen(true) : undefined
+                }
+                onMouseLeave={
+                    hoverTooltip ? () => setTooltipOpen(false) : undefined
+                }
+                onFocus={hoverTooltip ? () => setTooltipOpen(true) : undefined}
+                onBlur={hoverTooltip ? () => setTooltipOpen(false) : undefined}
+            >
+                <Info className="size-3.5" aria-hidden="true" />
+            </Button>
+        </PopoverTrigger>
+    );
+
     return (
         <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
-            <Tooltip
-                open={tooltipOpen && !popoverOpen}
-                onOpenChange={setTooltipOpen}
-            >
-                <TooltipTrigger asChild>
-                    <PopoverTrigger asChild>
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className={cn(
-                                'size-7 shrink-0 text-muted-foreground hover:text-foreground',
-                                className,
-                            )}
-                            aria-label={ariaLabel}
-                            data-testid={`help-hint-${term}`}
-                            onMouseEnter={() => setTooltipOpen(true)}
-                            onMouseLeave={() => setTooltipOpen(false)}
-                            onFocus={() => setTooltipOpen(true)}
-                            onBlur={() => setTooltipOpen(false)}
-                        >
-                            <Info className="size-3.5" aria-hidden="true" />
-                        </Button>
-                    </PopoverTrigger>
-                </TooltipTrigger>
-                <TooltipContent
-                    side="top"
-                    data-testid={`help-hint-tooltip-${term}`}
+            {hoverTooltip ? (
+                <Tooltip
+                    open={tooltipOpen && !popoverOpen}
+                    onOpenChange={setTooltipOpen}
                 >
-                    {description}
-                </TooltipContent>
-            </Tooltip>
+                    <TooltipTrigger asChild>{trigger}</TooltipTrigger>
+                    <TooltipContent
+                        side="top"
+                        className="z-[60] bg-foreground text-background"
+                        arrowClassName="bg-foreground fill-foreground"
+                        style={{ animation: 'none' }}
+                        data-testid={`help-hint-tooltip-${term}`}
+                    >
+                        {description}
+                    </TooltipContent>
+                </Tooltip>
+            ) : (
+                trigger
+            )}
             <PopoverContent
                 align="start"
-                className="max-w-xs text-sm"
+                className="z-[60] max-w-xs text-sm"
+                style={{ animation: 'none' }}
                 data-testid={`help-hint-popover-${term}`}
             >
                 {description}
