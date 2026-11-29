@@ -218,6 +218,37 @@ function ActiveDefaultFilterRemoveButton({
     );
 }
 
+function ActiveDefaultFilterChip({
+    item,
+    onClear,
+}: Readonly<{
+    item: ActiveDefaultFilter;
+    onClear: (item: ActiveDefaultFilter) => void;
+}>) {
+    const labelText = useTranslatableText(item.label).trim();
+    const display = item.display.trim();
+    // Nilai bisa sudah memuat label (mis. label "Anggaran" + nilai
+    // "Anggaran Operasional 2026"). Jangan ulangi label agar chip tidak
+    // berbunyi "Anggaran Anggaran Operasional 2026".
+    const repeatsLabel =
+        labelText !== '' &&
+        display.toLowerCase().includes(labelText.toLowerCase());
+
+    return (
+        <span
+            data-testid={`report-active-filter-${item.keys[0]}`}
+            className={[
+                'inline-flex items-center gap-1 rounded-full',
+                'border border-border bg-muted/60 py-0.5 pr-1 pl-2 text-xs',
+            ].join(' ')}
+        >
+            {repeatsLabel ? null : <LabelText label={item.label} />}
+            <span className="font-medium text-foreground">{item.display}</span>
+            <ActiveDefaultFilterRemoveButton item={item} onClear={onClear} />
+        </span>
+    );
+}
+
 function ReportSelectFilterPrompt({
     hintKey,
     entityName,
@@ -478,23 +509,11 @@ export function ReportDataTablePage<
                                 {t('reports.activeFilters')}
                             </span>
                             {visibleDefaults.map((item) => (
-                                <span
+                                <ActiveDefaultFilterChip
                                     key={item.keys.join('+')}
-                                    data-testid={`report-active-filter-${item.keys[0]}`}
-                                    className={[
-                                        'inline-flex items-center gap-1 rounded-full',
-                                        'border border-border bg-muted/60 py-0.5 pr-1 pl-2 text-xs',
-                                    ].join(' ')}
-                                >
-                                    <LabelText label={item.label} />
-                                    <span className="font-medium text-foreground">
-                                        {item.display}
-                                    </span>
-                                    <ActiveDefaultFilterRemoveButton
-                                        item={item}
-                                        onClear={clearActiveDefault}
-                                    />
-                                </span>
+                                    item={item}
+                                    onClear={clearActiveDefault}
+                                />
                             ))}
                         </div>
                     ) : null}

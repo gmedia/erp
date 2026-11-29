@@ -143,6 +143,85 @@ test('it aggregates journal movements per account when no period is selected', f
         ->and((float) tbRow($report, '1020')['closing_balance'])->toBe(-300.0);
 });
 
+test('kode akun yang sama lintas versi CoA digabung jadi satu baris tanpa mengubah total', function () {
+    $previous = tbFiscalYear(2025, 'closed');
+    $fiscalYear = tbFiscalYear(2026);
+    $coa2025 = CoaVersion::factory()->create(['status' => 'archived']);
+    $coa2026 = CoaVersion::factory()->create(['status' => 'active']);
+
+    // Kode 1010 dan 3010 ada di kedua versi CoA. Jurnal 2025 memakai akun versi
+    // lama (saldo awal), jurnal 2026 memakai akun versi baru (mutasi periode).
+    $cash2025 = tbAccount('1010', 'Kas', 'asset', 'debit', $coa2025->id);
+    $equity2025 = tbAccount('3010', 'Modal', 'equity', 'credit', $coa2025->id);
+    $cash2026 = tbAccount('1010', 'Kas', 'asset', 'debit', $coa2026->id);
+    $revenue2026 = tbAccount('4010', 'Penjualan', 'revenue', 'credit', $coa2026->id);
+
+    tbJournal($previous, '2025-06-01', [[$cash2025, 300, 0], [$equity2025, 0, 300]]);
+    tbJournal($fiscalYear, '2026-03-10', [[$cash2026, 200, 0], [$revenue2026, 0, 200]]);
+
+    $report = tbReport($fiscalYear);
+    $codes = collect($report['data'])->pluck('account_code');
+
+    expect($codes->count())->toBe($codes->unique()->count())
+        ->and($codes->duplicates()->all())->toBe([])
+        ->and($report['data'])->toHaveCount(3)
+        ->and((float) tbRow($report, '1010')['opening_balance'])->toBe(300.0)
+        ->and((float) tbRow($report, '1010')['debit_total'])->toBe(200.0)
+        ->and((float) tbRow($report, '1010')['closing_balance'])->toBe(500.0)
+        ->and((float) $report['summary']['total_debit'])->toBe(500.0)
+        ->and((float) $report['summary']['total_credit'])->toBe(500.0)
+        ->and($report['summary']['is_balanced'])->toBeTrue();
+});
+
+test('membatasi baris sesuai per_page dan meta paginasi konsisten dengan jumlah baris', function () {
+    $fiscalYear = tbFiscalYear(2026);
+    $contra = tbAccount('3010', 'Modal', 'equity', 'credit');
+
+    for ($i = 1; $i <= 15; $i++) {
+        $account = tbAccount(sprintf('1%03d', $i), "Akun Uji {$i}", 'asset', 'debit');
+        tbJournal($fiscalYear, '2026-01-10', [[$account, 100, 0], [$contra, 0, 100]]);
+    }
+
+    $firstPage = tbReport($fiscalYear, '&per_page=15&page=1');
+
+    expect($firstPage['data'])->toHaveCount(15)
+        ->and($firstPage['meta'])->toMatchArray([
+            'current_page' => 1,
+            'per_page' => 15,
+            'total' => 16,
+            'last_page' => 2,
+            'from' => 1,
+            'to' => 15,
+        ])
+        // Ringkasan tetap dihitung dari seluruh baris, bukan hanya halaman aktif.
+        ->and((float) $firstPage['summary']['total_debit'])->toBe(1500.0)
+        ->and((float) $firstPage['summary']['total_credit'])->toBe(1500.0);
+
+    $secondPage = tbReport($fiscalYear, '&per_page=15&page=2');
+
+    expect($secondPage['data'])->toHaveCount(1)
+        ->and($secondPage['data'][0]['account_code'])->toBe('3010')
+        ->and($secondPage['meta'])->toMatchArray([
+            'current_page' => 2,
+            'per_page' => 15,
+            'total' => 16,
+            'last_page' => 2,
+            'from' => 16,
+            'to' => 16,
+        ])
+        ->and((float) $secondPage['summary']['total_debit'])->toBe(1500.0)
+        ->and((float) $secondPage['summary']['total_credit'])->toBe(1500.0);
+
+    // Export tidak boleh ikut terpotong paginasi index.
+    $exportRows = (new TrialBalanceReportExport([
+        'fiscal_year_id' => $fiscalYear->id,
+        'page' => 1,
+        'per_page' => 15,
+    ]))->collection();
+
+    expect($exportRows)->toHaveCount(16);
+});
+
 test('it filters by fiscal year and period', function () {
     $fiscalYear = tbFiscalYear(2026);
     $otherFiscalYear = tbFiscalYear(2027);

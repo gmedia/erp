@@ -35,6 +35,53 @@ test.describe('Trial Balance Detailed Report', () => {
         });
     });
 
+    test('shows at most one page of rows and keeps the pager in sync', async ({
+        page,
+    }) => {
+        await page.addInitScript(() => {
+            localStorage.setItem('app_locale', 'id');
+        });
+
+        const responsePromise = page.waitForResponse(
+            (r) =>
+                r.url().includes('/api/reports/trial-balance-detailed') &&
+                !r.url().includes('/export') &&
+                r.request().method() === 'GET',
+            { timeout: 30000 },
+        );
+
+        await page.goto('/reports/trial-balance-detailed');
+
+        const response = await responsePromise;
+        await expectResponseOk(response);
+        const body = await response.json();
+        expect(body.meta).toBeTruthy();
+
+        const pager = page
+            .getByText(/Menampilkan \d+ sampai \d+ dari \d+ data/)
+            .first();
+        await expect(pager).toContainText(
+            `Menampilkan ${body.meta.from} sampai ${body.meta.to} dari ${body.meta.total} data`,
+            { timeout: 15000 },
+        );
+
+        const rowCount = await page.locator('table tbody tr').count();
+
+        // Jumlah baris yang tampil harus sama dengan rentang pager dan tidak
+        // boleh melebihi per_page (bug 16 baris dengan per_page 15).
+        expect(rowCount).toBe(body.meta.to - body.meta.from + 1);
+        expect(rowCount).toBeLessThanOrEqual(15);
+        expect(body.meta.total).toBeGreaterThanOrEqual(rowCount);
+
+        if (body.meta.total > 15) {
+            await expect(
+                page
+                    .locator('nav')
+                    .getByRole('link', { name: '2', exact: true }),
+            ).toBeVisible();
+        }
+    });
+
     test('can view trial balance detailed report', async ({ page }) => {
         await page.goto('/reports/trial-balance-detailed');
 
@@ -106,6 +153,52 @@ test.describe('Trial Balance Detailed Report', () => {
             .getByRole('button', { name: 'Apply Filters' })
             .click();
         await expectResponseOk(await listResponse);
+    });
+
+    test('keeps the last column visible at 1440 and 1920', async ({ page }) => {
+        await page.addInitScript(() => {
+            localStorage.setItem('app_locale', 'id');
+        });
+
+        for (const width of [1440, 1920]) {
+            await page.setViewportSize({
+                width,
+                height: width === 1440 ? 900 : 1080,
+            });
+            await page.goto('/reports/trial-balance-detailed');
+            await expect(page.locator('table tbody tr').first()).toBeVisible({
+                timeout: 30000,
+            });
+
+            const metrics = await page.evaluate(() => {
+                const container = document.querySelector(
+                    '[data-slot="table-container"]',
+                ) as HTMLElement;
+                const scroller = container.querySelector(
+                    ':scope > div',
+                ) as HTMLElement;
+                const headers = [...container.querySelectorAll('thead th')];
+                const last = headers.at(-1);
+
+                return {
+                    innerWidth: window.innerWidth,
+                    clientWidth: scroller.clientWidth,
+                    scrollWidth: scroller.scrollWidth,
+                    containerRight: container.getBoundingClientRect().right,
+                    lastRight: last?.getBoundingClientRect().right ?? 0,
+                    lastText: last?.textContent?.trim() ?? '',
+                };
+            });
+
+            expect(metrics.innerWidth).toBe(width);
+            expect(metrics.scrollWidth).toBeLessThanOrEqual(
+                metrics.clientWidth + 1,
+            );
+            expect(metrics.lastRight).toBeLessThanOrEqual(
+                metrics.containerRight + 1,
+            );
+            expect(metrics.lastText).toContain('Credit Balance');
+        }
     });
 
     test('can export trial balance detailed report', async ({ page }) => {
