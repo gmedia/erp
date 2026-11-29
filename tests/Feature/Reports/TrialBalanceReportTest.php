@@ -173,6 +173,55 @@ test('kode akun yang sama lintas versi CoA digabung jadi satu baris tanpa mengub
         ->and($report['summary']['is_balanced'])->toBeTrue();
 });
 
+test('membatasi baris sesuai per_page dan meta paginasi konsisten dengan jumlah baris', function () {
+    $fiscalYear = tbFiscalYear(2026);
+    $contra = tbAccount('3010', 'Modal', 'equity', 'credit');
+
+    for ($i = 1; $i <= 15; $i++) {
+        $account = tbAccount(sprintf('1%03d', $i), "Akun Uji {$i}", 'asset', 'debit');
+        tbJournal($fiscalYear, '2026-01-10', [[$account, 100, 0], [$contra, 0, 100]]);
+    }
+
+    $firstPage = tbReport($fiscalYear, '&per_page=15&page=1');
+
+    expect($firstPage['data'])->toHaveCount(15)
+        ->and($firstPage['meta'])->toMatchArray([
+            'current_page' => 1,
+            'per_page' => 15,
+            'total' => 16,
+            'last_page' => 2,
+            'from' => 1,
+            'to' => 15,
+        ])
+        // Ringkasan tetap dihitung dari seluruh baris, bukan hanya halaman aktif.
+        ->and((float) $firstPage['summary']['total_debit'])->toBe(1500.0)
+        ->and((float) $firstPage['summary']['total_credit'])->toBe(1500.0);
+
+    $secondPage = tbReport($fiscalYear, '&per_page=15&page=2');
+
+    expect($secondPage['data'])->toHaveCount(1)
+        ->and($secondPage['data'][0]['account_code'])->toBe('3010')
+        ->and($secondPage['meta'])->toMatchArray([
+            'current_page' => 2,
+            'per_page' => 15,
+            'total' => 16,
+            'last_page' => 2,
+            'from' => 16,
+            'to' => 16,
+        ])
+        ->and((float) $secondPage['summary']['total_debit'])->toBe(1500.0)
+        ->and((float) $secondPage['summary']['total_credit'])->toBe(1500.0);
+
+    // Export tidak boleh ikut terpotong paginasi index.
+    $exportRows = (new TrialBalanceReportExport([
+        'fiscal_year_id' => $fiscalYear->id,
+        'page' => 1,
+        'per_page' => 15,
+    ]))->collection();
+
+    expect($exportRows)->toHaveCount(16);
+});
+
 test('it filters by fiscal year and period', function () {
     $fiscalYear = tbFiscalYear(2026);
     $otherFiscalYear = tbFiscalYear(2027);

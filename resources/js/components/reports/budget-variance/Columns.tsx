@@ -85,14 +85,20 @@ export const budgetVarianceColumns: ColumnDef<BudgetVarianceItem>[] = [
             <LabelText label={{ key: 'reports.period', fallback: 'Period' }} />
         ),
         cell: ({ row }) => {
-            const display = [
-                formatDate(row.original.period_start),
-                formatDate(row.original.period_end),
-            ].join(' – ');
+            const start = formatDate(row.original.period_start);
+            const end = formatDate(row.original.period_end);
 
+            // Dua baris agar kolom Periode tetap sempit dan seluruh kolom
+            // (termasuk Status) muat di 1440 px tanpa scroll horizontal.
             return (
-                <div className="max-w-56 truncate" title={display}>
-                    {display}
+                <div
+                    className="flex flex-col leading-tight"
+                    title={`${start} – ${end}`}
+                >
+                    <span>{start}</span>
+                    <span className="text-xs text-muted-foreground">
+                        – {end}
+                    </span>
                 </div>
             );
         },

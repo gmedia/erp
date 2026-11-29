@@ -35,6 +35,53 @@ test.describe('Trial Balance Detailed Report', () => {
         });
     });
 
+    test('shows at most one page of rows and keeps the pager in sync', async ({
+        page,
+    }) => {
+        await page.addInitScript(() => {
+            localStorage.setItem('app_locale', 'id');
+        });
+
+        const responsePromise = page.waitForResponse(
+            (r) =>
+                r.url().includes('/api/reports/trial-balance-detailed') &&
+                !r.url().includes('/export') &&
+                r.request().method() === 'GET',
+            { timeout: 30000 },
+        );
+
+        await page.goto('/reports/trial-balance-detailed');
+
+        const response = await responsePromise;
+        await expectResponseOk(response);
+        const body = await response.json();
+        expect(body.meta).toBeTruthy();
+
+        const pager = page
+            .getByText(/Menampilkan \d+ sampai \d+ dari \d+ data/)
+            .first();
+        await expect(pager).toContainText(
+            `Menampilkan ${body.meta.from} sampai ${body.meta.to} dari ${body.meta.total} data`,
+            { timeout: 15000 },
+        );
+
+        const rowCount = await page.locator('table tbody tr').count();
+
+        // Jumlah baris yang tampil harus sama dengan rentang pager dan tidak
+        // boleh melebihi per_page (bug 16 baris dengan per_page 15).
+        expect(rowCount).toBe(body.meta.to - body.meta.from + 1);
+        expect(rowCount).toBeLessThanOrEqual(15);
+        expect(body.meta.total).toBeGreaterThanOrEqual(rowCount);
+
+        if (body.meta.total > 15) {
+            await expect(
+                page
+                    .locator('nav')
+                    .getByRole('link', { name: '2', exact: true }),
+            ).toBeVisible();
+        }
+    });
+
     test('can view trial balance detailed report', async ({ page }) => {
         await page.goto('/reports/trial-balance-detailed');
 
