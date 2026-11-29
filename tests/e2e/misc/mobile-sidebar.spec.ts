@@ -30,9 +30,15 @@ async function openActiveAccountingGroup(sheet: Locator): Promise<void> {
 
 test.describe('Mobile sidebar usability (#679)', () => {
     test.beforeEach(async ({ page }) => {
-        await page.addInitScript(() =>
-            localStorage.setItem('app_locale', 'id'),
-        );
+        // Seed the Indonesian locale once per browser context. The guard keeps
+        // `app_locale` from being reset after the reload triggered by switching
+        // language inside the user menu (see the language test below).
+        await page.addInitScript(() => {
+            if (!localStorage.getItem('e2e_locale_seeded')) {
+                localStorage.setItem('app_locale', 'id');
+                localStorage.setItem('e2e_locale_seeded', '1');
+            }
+        });
         await login(page, undefined, undefined, { requireDashboard: false });
         await page.goto('/journal-entries');
         await expect(page).toHaveURL(/\/journal-entries/, { timeout: 15000 });
@@ -73,12 +79,12 @@ test.describe('Mobile sidebar usability (#679)', () => {
 
         const parent = sheet.getByRole('button', { name: 'Akuntansi' });
         const sub = sheet.getByRole('link', { name: 'Jurnal Posting' });
-        const footer = sheet.getByRole('link', { name: /Panduan Pengguna/ });
+        const userMenu = sheet.getByRole('button', { name: /Admin User/ });
 
         for (const [label, locator] of [
             ['parent', parent],
             ['sub', sub],
-            ['footer', footer],
+            ['user', userMenu],
         ] as const) {
             await locator.scrollIntoViewIfNeeded();
             const box = await locator.boundingBox();
@@ -157,5 +163,106 @@ test.describe('Mobile sidebar usability (#679)', () => {
         await expect(
             sheet.getByRole('link', { name: /Laporan Neraca/ }),
         ).toHaveCount(0);
+    });
+
+    test('footer ponsel ringkas maksimal 72 px', async ({ page }) => {
+        const sheet = await openSidebar(page);
+        await waitForSheetSettled(sheet);
+
+        const footer = sheet.locator('[data-slot="sidebar-footer"]');
+        const box = await footer.boundingBox();
+        expect(box, 'footer tidak terlihat').not.toBeNull();
+        expect(box!.height).toBeLessThanOrEqual(72);
+    });
+
+    test('label grup hasil pencarian', async ({ page }) => {
+        const sheet = await openSidebar(page);
+        await sheet.getByPlaceholder('Cari menu…').fill('neraca');
+
+        await expect(sheet.getByText('Hasil pencarian')).toBeVisible();
+        await expect(
+            sheet.getByText('Platform', { exact: true }),
+        ).toHaveCount(0);
+    });
+
+    test('pemilih bahasa dapat mengganti bahasa dari menu pengguna', async ({
+        page,
+    }) => {
+        const sheet = await openSidebar(page);
+        await sheet.getByRole('button', { name: /Admin User/ }).click();
+
+        const menu = page.getByRole('menu');
+        await expect(menu).toBeVisible();
+        const english = menu.getByRole('menuitemradio', { name: 'English' });
+        await expect(english).toBeVisible();
+
+        const reloaded = page.waitForEvent('load');
+        await english.click();
+        await reloaded;
+
+        const storedLocale = await page.evaluate(() =>
+            localStorage.getItem('app_locale'),
+        );
+        expect(storedLocale).toBe('en');
+    });
+
+    test('Panduan Pengguna dapat dibuka dari menu pengguna', async ({
+        page,
+    }) => {
+        const sheet = await openSidebar(page);
+        await sheet.getByRole('button', { name: /Admin User/ }).click();
+
+        const menu = page.getByRole('menu');
+        const guide = menu.getByRole('menuitem', {
+            name: /Panduan Pengguna/,
+        });
+        await expect(guide).toBeVisible();
+        await guide.click();
+
+        await expect(page).toHaveURL(/\/user-guide/, { timeout: 15000 });
+        await expect(sheet).toBeHidden();
+    });
+
+    test('menu pengguna: baris bahasa ≥44 px dan label Indonesia', async ({
+        page,
+    }) => {
+        const sheet = await openSidebar(page);
+        await sheet.getByRole('button', { name: /Admin User/ }).click();
+
+        const menu = page.getByRole('menu');
+        await expect(menu).toBeVisible();
+
+        // Terjemahan berlaku di semua ukuran: Settings -> Pengaturan,
+        // Log out -> Keluar (kunci nav.settings / nav.logout).
+        const settings = menu.getByRole('menuitem', { name: 'Pengaturan' });
+        const guide = menu.getByRole('menuitem', {
+            name: 'Panduan Pengguna',
+        });
+        const logout = menu.getByRole('menuitem', { name: 'Keluar' });
+        await expect(settings).toBeVisible();
+        await expect(guide).toBeVisible();
+        await expect(logout).toBeVisible();
+
+        // Bendera SVG tampil di samping nama bahasa.
+        await expect(menu.getByTestId('locale-flag-id')).toBeVisible();
+        await expect(menu.getByTestId('locale-flag-en')).toBeVisible();
+
+        // Di ponsel, baris bahasa dan item menu minimal 44 px.
+        const languageRows = menu.getByRole('menuitemradio');
+        const languageCount = await languageRows.count();
+        expect(languageCount).toBeGreaterThan(0);
+
+        const targets = [settings, guide, logout];
+        for (let i = 0; i < languageCount; i += 1) {
+            targets.push(languageRows.nth(i));
+        }
+
+        for (const target of targets) {
+            // Menu terbuka memakai animasi zoom-in-95; tunggu sampai skala
+            // kembali 1 agar tinggi terukur adalah tinggi diam (≥44 px).
+            await expect
+                .poll(async () => (await target.boundingBox())?.height ?? 0)
+                .toBeGreaterThanOrEqual(44);
+        }
     });
 });
