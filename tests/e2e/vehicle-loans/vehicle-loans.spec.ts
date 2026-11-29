@@ -57,8 +57,11 @@ test.describe('Vehicle Loans id locale', () => {
         await page.goto(VEHICLE_LOAN_REQUEST_PATH);
 
         const hour = page.locator('#start_at_hour');
+        const separator = page.locator('#start_at_time_separator');
         const minute = page.locator('#start_at_minute');
         await expect(hour).toBeVisible();
+        await expect(separator).toBeVisible();
+        await expect(separator).toHaveText(':');
         await expect(minute).toBeVisible();
         await expect(hour).toHaveText(/^(0\d|1\d|2[0-3])$/);
         await expect(minute).toHaveText(/^(00|15|30|45)$/);

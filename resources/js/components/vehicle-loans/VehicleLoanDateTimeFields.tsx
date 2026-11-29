@@ -152,7 +152,7 @@ export function VehicleLoanDateTimeFields({
                         />
                     </PopoverContent>
                 </Popover>
-                <div className="grid min-w-0 grid-cols-2 gap-2">
+                <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
                     <Select
                         value={hour}
                         onValueChange={(next) => changeTime(next, minute)}
@@ -172,6 +172,13 @@ export function VehicleLoanDateTimeFields({
                             ))}
                         </SelectContent>
                     </Select>
+                    <span
+                        id={`${id}_time_separator`}
+                        aria-hidden="true"
+                        className="text-sm font-medium text-muted-foreground"
+                    >
+                        :
+                    </span>
                     <Select
                         value={minute}
                         onValueChange={(next) => changeTime(hour, next)}

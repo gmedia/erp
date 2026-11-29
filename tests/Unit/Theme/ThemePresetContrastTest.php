@@ -142,6 +142,45 @@ test('app.css defines every non-neutral preset for light and dark', function () 
     }
 });
 
+test('maroon preset expense series is distinct from revenue and meets AA against the card', function () {
+    $css = file_get_contents(base_path('resources/css/app.css'));
+
+    $cases = [
+        'light' => [
+            'preset' => "[data-theme-preset='maroon']",
+            'base' => ':root',
+        ],
+        'dark' => [
+            'preset' => ".dark[data-theme-preset='maroon']",
+            'base' => '.dark',
+        ],
+    ];
+
+    foreach ($cases as $mode => $selectors) {
+        $preset = themePresetCssBlock($css, $selectors['preset']);
+        $base = themePresetCssBlock($css, $selectors['base']);
+
+        $expense = themePresetCssVariable($preset, '--chart-expense');
+        $revenue = themePresetCssVariable($preset, '--chart-1');
+        $card = themePresetCssVariable($base, '--card');
+
+        $expenseHue = (float) (preg_split('/\s+/', $expense)[2] ?? 0);
+        $revenueHue = (float) (preg_split('/\s+/', $revenue)[2] ?? 0);
+        $hueDistance = abs($expenseHue - $revenueHue);
+        $hueDistance = min($hueDistance, 360 - $hueDistance);
+
+        expect($hueDistance)->toBeGreaterThanOrEqual(
+            90.0,
+            "Maroon {$mode} expense hue is only {$hueDistance}° from revenue.",
+        );
+
+        expect(themePresetContrastRatio($expense, $card))->toBeGreaterThanOrEqual(
+            4.5,
+            "Maroon {$mode} expense series contrast against card is below 4.5:1.",
+        );
+    }
+});
+
 test('every theme preset meets WCAG AA contrast in light and dark', function () {
     $css = file_get_contents(base_path('resources/css/app.css'));
 

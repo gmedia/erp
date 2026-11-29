@@ -154,7 +154,7 @@ test('every system health notice key exists in both english and indonesian local
 
 test('nested health message codes resolve to indonesian text, not raw keys', function () {
     expect(LocaleJsonTranslator::get('system_health.queue.jobs_failed', ['count' => '2'], 'id'))
-        ->toBe('Tugas antrian gagal pada 2 antrian. Periksa pekerja antrian.');
+        ->toBe('Tugas antrean gagal pada 2 antrean. Periksa pekerja antrean.');
     expect(LocaleJsonTranslator::get('system_health.queue.jobs_failed', ['count' => '2'], 'en'))
         ->toStartWith('Queue jobs failed on 2');
 });
@@ -168,13 +168,28 @@ test('component and scheduler terms use the indonesian vocabulary in id only', f
 
 test('queue, container and environment wording uses indonesian terms in id', function () {
     expect(LocaleJsonTranslator::get('system_health.queue.failed_unknown', [], 'id'))
-        ->toBe('Tugas antrian gagal. Periksa pekerja antrian.');
+        ->toBe('Tugas antrean gagal. Periksa pekerja antrean.');
+    expect(LocaleJsonTranslator::get('system_health.components.queue', [], 'id'))
+        ->toBe('Antrean');
     expect(LocaleJsonTranslator::get('system_health.container.memory_ok', ['percent' => 40], 'id'))
         ->toBe('Memori kontainer terpakai 40%.');
+    expect(LocaleJsonTranslator::get('system_health.container.memory_ok_unlimited', ['percent' => 40], 'id'))
+        ->toBe('Kontainer tanpa batas (host). Memori 40%.');
     expect(LocaleJsonTranslator::get('system_health.production.ok', [], 'id'))
         ->toBe('Konfigurasi lingkungan sesuai.');
     expect(LocaleJsonTranslator::get('system_health.storage.ok', [], 'id'))
         ->toBe('Penyimpanan objek dapat menulis, membaca, dan menghapus berkas.');
+});
+
+test('container cpu summary is translated in both locales', function () {
+    expect(LocaleJsonTranslator::get('system_health.container.cpu_summary', ['cores' => '2', 'load' => '0,15'], 'id'))
+        ->toBe('CPU 2 vCPU · beban 1m 0,15');
+    expect(LocaleJsonTranslator::get('system_health.container.cpu_summary', ['cores' => '2', 'load' => '0.15'], 'en'))
+        ->toBe('CPU 2 vCPU · 1m load 0.15');
+    expect(LocaleJsonTranslator::get('system_health.components.container_memory_only', [], 'id'))
+        ->toBe('Memori kontainer');
+    expect(LocaleJsonTranslator::get('system_health.components.container_memory_only', [], 'en'))
+        ->toBe('Container memory');
 });
 
 test('unknown locale falls back to english for server-side translations', function () {
