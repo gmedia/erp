@@ -149,7 +149,7 @@ function DatePickerFieldInput({
 export function DatePickerField({
     name,
     label,
-    placeholder = 'Pick a date',
+    placeholder = { key: 'common.pick_date', fallback: 'Pick a date' },
     disabled,
     locked = false,
     className,

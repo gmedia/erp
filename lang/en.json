@@ -33,7 +33,10 @@
         "fill_details": "Please fill in the details below.",
         "view_details": "Here are the details for this item.",
         "stocktake_adjustment_draft": "Stock Adjustment Draft",
-        "stocktake_adjustment_none": "-"
+        "stocktake_adjustment_none": "-",
+        "pick_date": "Pick a date",
+        "no_items_added": "No items added yet.",
+        "no_items_added_hint": "No items added yet. Click 'Add Item' to start."
     },
     "permissions": {
         "empty_title": "No employee selected",
@@ -866,6 +869,18 @@
         "currency": "Currency",
         "status": "Status",
         "grand_total": "Grand Total",
+        "subtotal": "Subtotal",
+        "tax_amount": "Tax Amount",
+        "discount_amount": "Discount Amount",
+        "payment_terms": "Payment Terms",
+        "shipping_address": "Shipping Address",
+        "qty": "Qty",
+        "unit_price": "Unit Price",
+        "discount_percent": "Discount %",
+        "tax_percent": "Tax %",
+        "line_total": "Line Total",
+        "product_account": "Product/Account",
+        "items": "Items",
         "pr_number": "PR Number",
         "branch": "Branch",
         "department": "Department",
@@ -1235,7 +1250,9 @@
             "title": "Purchase Orders",
             "description": "Orders sent to suppliers with receipt and billing progress.",
             "search_placeholder": "Search purchase orders...",
-            "filter_search_placeholder": "Search PO number, payment terms, notes, or shipping address..."
+            "filter_search_placeholder": "Search PO number, payment terms, notes, or shipping address...",
+            "view_title": "Purchase Order Details",
+            "view_description": "View PO summary and ordered items"
         },
         "products": {
             "title": "Products",

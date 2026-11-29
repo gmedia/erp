@@ -8,9 +8,10 @@ import AsyncSelectField from '@/components/common/AsyncSelectField';
 import { DatePickerField } from '@/components/common/DatePickerField';
 import EntityForm from '@/components/common/EntityForm';
 import {
+    EntityFormItemActionButtons,
     EntityFormItemActionsCell,
-    EntityFormItemEmptyRow,
     EntityFormItemSectionHeader,
+    StackedItemField,
 } from '@/components/common/EntityFormItemTable';
 import { InputField } from '@/components/common/InputField';
 import {
@@ -187,6 +188,47 @@ export const PurchaseOrderForm = memo<PurchaseOrderFormProps>(
         });
         const watchedItems = form.watch('items');
         const selectedCurrency = form.watch('currency');
+        const tr = (key: string, fallback: string) => {
+            const translated = t(key);
+            return translated === key ? fallback : translated;
+        };
+        const itemTotals = useMemo(() => {
+            const rows = watchedItems ?? [];
+            let subtotal = 0;
+            let discount = 0;
+            let tax = 0;
+
+            for (const row of rows) {
+                const base =
+                    Number(row.quantity ?? 0) * Number(row.unit_price ?? 0);
+                const rowDiscount =
+                    base * (Number(row.discount_percent ?? 0) / 100);
+                subtotal += base;
+                discount += rowDiscount;
+                tax +=
+                    (base - rowDiscount) * (Number(row.tax_percent ?? 0) / 100);
+            }
+
+            return {
+                subtotal,
+                discount,
+                tax,
+                grandTotal: subtotal - discount + tax,
+            };
+        }, [watchedItems]);
+        const formatAmount = (value: number) =>
+            formatCurrencyByRegionalSettings(value, {
+                locale: FORMAT_LOCALE,
+                currency: selectedCurrency || undefined,
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 2,
+            });
+        const emptyKey = 'common.no_items_added';
+        const translatedEmpty = t(emptyKey);
+        const emptyText =
+            translatedEmpty === emptyKey
+                ? 'No items added yet.'
+                : translatedEmpty;
         const {
             isItemDialogOpen,
             item: selectedItem,
@@ -376,97 +418,314 @@ export const PurchaseOrderForm = memo<PurchaseOrderFormProps>(
                             onAddItem={handleCreateNewItem}
                         />
 
-                        <div className="rounded-md border">
-                            <Table>
-                                <ItemTableHeader
-                                    columns={PURCHASE_ORDER_ITEM_COLUMNS}
-                                    translate={fl}
-                                />
-                                <TableBody>
+                        {fields.length === 0 ? (
+                            <p
+                                data-slot="purchase-order-items-empty"
+                                className="rounded-md border px-3 py-6 text-center text-sm text-muted-foreground"
+                            >
+                                {emptyText}
+                            </p>
+                        ) : (
+                            <>
+                                <ul
+                                    data-slot="purchase-order-items-stacked"
+                                    className="space-y-2 sm:hidden"
+                                >
                                     {fields.map((field, index) => {
                                         const purchaseOrderItem =
                                             watchedItems?.[index] ??
                                             createEmptyPurchaseOrderItem();
+                                        const lineTotal =
+                                            Number(
+                                                purchaseOrderItem.quantity ?? 0,
+                                            ) *
+                                            Number(
+                                                purchaseOrderItem.unit_price ??
+                                                    0,
+                                            ) *
+                                            (1 -
+                                                Number(
+                                                    purchaseOrderItem.discount_percent ??
+                                                        0,
+                                                ) /
+                                                    100) *
+                                            (1 +
+                                                Number(
+                                                    purchaseOrderItem.tax_percent ??
+                                                        0,
+                                                ) /
+                                                    100);
 
                                         return (
-                                            <TableRow key={field.id}>
-                                                <TableCell>
-                                                    {formatItemReference(
-                                                        purchaseOrderItem.product_label,
-                                                        purchaseOrderItem.product_id,
-                                                    )}
-                                                </TableCell>
-                                                <TableCell>
-                                                    {formatItemReference(
-                                                        purchaseOrderItem.unit_label,
-                                                        purchaseOrderItem.unit_id,
-                                                    )}
-                                                </TableCell>
-                                                <TableCell>
-                                                    {formatNumberByRegionalSettings(
-                                                        purchaseOrderItem.quantity ??
-                                                            0,
-                                                        {
-                                                            locale: FORMAT_LOCALE,
-                                                            minimumFractionDigits: 0,
-                                                            maximumFractionDigits: 2,
-                                                        },
-                                                    )}
-                                                </TableCell>
-                                                <TableCell>
-                                                    {formatCurrencyByRegionalSettings(
-                                                        purchaseOrderItem.unit_price ??
-                                                            0,
-                                                        {
-                                                            locale: FORMAT_LOCALE,
-                                                            currency:
-                                                                selectedCurrency ||
-                                                                undefined,
-                                                            minimumFractionDigits: 0,
-                                                            maximumFractionDigits: 2,
-                                                        },
-                                                    )}
-                                                </TableCell>
-                                                <TableCell>
-                                                    {formatNumberByRegionalSettings(
-                                                        purchaseOrderItem.discount_percent ??
-                                                            0,
-                                                        {
-                                                            locale: FORMAT_LOCALE,
-                                                            minimumFractionDigits: 0,
-                                                            maximumFractionDigits: 2,
-                                                        },
-                                                    )}
-                                                </TableCell>
-                                                <TableCell>
-                                                    {formatNumberByRegionalSettings(
-                                                        purchaseOrderItem.tax_percent ??
-                                                            0,
-                                                        {
-                                                            locale: FORMAT_LOCALE,
-                                                            minimumFractionDigits: 0,
-                                                            maximumFractionDigits: 2,
-                                                        },
-                                                    )}
-                                                </TableCell>
-                                                <TableCell>
-                                                    {purchaseOrderItem.notes ||
-                                                        '-'}
-                                                </TableCell>
-                                                <EntityFormItemActionsCell
-                                                    index={index}
-                                                    onEdit={handleEditItem}
-                                                    onRemove={remove}
-                                                />
-                                            </TableRow>
+                                            <li
+                                                key={field.id}
+                                                data-slot="purchase-order-item-card"
+                                                className="rounded-md border p-3"
+                                            >
+                                                <div className="flex items-start justify-between gap-3">
+                                                    <div className="min-w-0 text-sm font-semibold break-words">
+                                                        {formatItemReference(
+                                                            purchaseOrderItem.product_label,
+                                                            purchaseOrderItem.product_id,
+                                                        )}
+                                                    </div>
+                                                    <div className="shrink-0 text-right text-sm font-medium">
+                                                        {formatAmount(
+                                                            lineTotal,
+                                                        )}
+                                                    </div>
+                                                </div>
+                                                <dl className="mt-2 space-y-1">
+                                                    <StackedItemField
+                                                        label={fl(
+                                                            'item_product',
+                                                            'Product',
+                                                        )}
+                                                    >
+                                                        {formatItemReference(
+                                                            purchaseOrderItem.product_label,
+                                                            purchaseOrderItem.product_id,
+                                                        )}
+                                                    </StackedItemField>
+                                                    <StackedItemField
+                                                        label={fl(
+                                                            'item_unit',
+                                                            'Unit',
+                                                        )}
+                                                    >
+                                                        {formatItemReference(
+                                                            purchaseOrderItem.unit_label,
+                                                            purchaseOrderItem.unit_id,
+                                                        )}
+                                                    </StackedItemField>
+                                                    <StackedItemField
+                                                        label={fl(
+                                                            'item_qty',
+                                                            'Qty',
+                                                        )}
+                                                    >
+                                                        {formatNumberByRegionalSettings(
+                                                            purchaseOrderItem.quantity ??
+                                                                0,
+                                                            {
+                                                                locale: FORMAT_LOCALE,
+                                                                minimumFractionDigits: 0,
+                                                                maximumFractionDigits: 2,
+                                                            },
+                                                        )}
+                                                    </StackedItemField>
+                                                    <StackedItemField
+                                                        label={fl(
+                                                            'item_unit_price',
+                                                            'Unit Price',
+                                                        )}
+                                                    >
+                                                        {formatAmount(
+                                                            Number(
+                                                                purchaseOrderItem.unit_price ??
+                                                                    0,
+                                                            ),
+                                                        )}
+                                                    </StackedItemField>
+                                                    <StackedItemField
+                                                        label={fl(
+                                                            'item_discount',
+                                                            'Disc %',
+                                                        )}
+                                                    >
+                                                        {formatNumberByRegionalSettings(
+                                                            purchaseOrderItem.discount_percent ??
+                                                                0,
+                                                            {
+                                                                locale: FORMAT_LOCALE,
+                                                                minimumFractionDigits: 0,
+                                                                maximumFractionDigits: 2,
+                                                            },
+                                                        )}
+                                                        %
+                                                    </StackedItemField>
+                                                    <StackedItemField
+                                                        label={fl(
+                                                            'item_tax',
+                                                            'Tax %',
+                                                        )}
+                                                    >
+                                                        {formatNumberByRegionalSettings(
+                                                            purchaseOrderItem.tax_percent ??
+                                                                0,
+                                                            {
+                                                                locale: FORMAT_LOCALE,
+                                                                minimumFractionDigits: 0,
+                                                                maximumFractionDigits: 2,
+                                                            },
+                                                        )}
+                                                        %
+                                                    </StackedItemField>
+                                                    <StackedItemField
+                                                        label={fl(
+                                                            'item_notes',
+                                                            'Notes',
+                                                        )}
+                                                    >
+                                                        {purchaseOrderItem.notes ||
+                                                            '-'}
+                                                    </StackedItemField>
+                                                </dl>
+                                                <div className="mt-2 flex justify-end">
+                                                    <EntityFormItemActionButtons
+                                                        index={index}
+                                                        onEdit={handleEditItem}
+                                                        onRemove={remove}
+                                                    />
+                                                </div>
+                                            </li>
                                         );
                                     })}
-                                    {fields.length === 0 && (
-                                        <EntityFormItemEmptyRow colSpan={8} />
-                                    )}
-                                </TableBody>
-                            </Table>
-                        </div>
+                                </ul>
+
+                                <div
+                                    data-slot="purchase-order-items-total"
+                                    className="space-y-1 rounded-md border bg-muted/30 p-3 text-sm sm:hidden"
+                                >
+                                    <div className="flex items-center justify-between gap-3">
+                                        <span className="text-muted-foreground">
+                                            {tr('column.subtotal', 'Subtotal')}
+                                        </span>
+                                        <span>
+                                            {formatAmount(itemTotals.subtotal)}
+                                        </span>
+                                    </div>
+                                    <div className="flex items-center justify-between gap-3">
+                                        <span className="text-muted-foreground">
+                                            {tr(
+                                                'column.discount_amount',
+                                                'Discount Amount',
+                                            )}
+                                        </span>
+                                        <span>
+                                            {formatAmount(itemTotals.discount)}
+                                        </span>
+                                    </div>
+                                    <div className="flex items-center justify-between gap-3">
+                                        <span className="text-muted-foreground">
+                                            {tr(
+                                                'column.tax_amount',
+                                                'Tax Amount',
+                                            )}
+                                        </span>
+                                        <span>
+                                            {formatAmount(itemTotals.tax)}
+                                        </span>
+                                    </div>
+                                    <div className="flex items-center justify-between gap-3 font-semibold">
+                                        <span>
+                                            {tr(
+                                                'column.grand_total',
+                                                'Grand Total',
+                                            )}
+                                        </span>
+                                        <span>
+                                            {formatAmount(
+                                                itemTotals.grandTotal,
+                                            )}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div className="hidden rounded-md border sm:block">
+                                    <Table>
+                                        <ItemTableHeader
+                                            columns={
+                                                PURCHASE_ORDER_ITEM_COLUMNS
+                                            }
+                                            translate={fl}
+                                        />
+                                        <TableBody>
+                                            {fields.map((field, index) => {
+                                                const purchaseOrderItem =
+                                                    watchedItems?.[index] ??
+                                                    createEmptyPurchaseOrderItem();
+
+                                                return (
+                                                    <TableRow key={field.id}>
+                                                        <TableCell>
+                                                            {formatItemReference(
+                                                                purchaseOrderItem.product_label,
+                                                                purchaseOrderItem.product_id,
+                                                            )}
+                                                        </TableCell>
+                                                        <TableCell>
+                                                            {formatItemReference(
+                                                                purchaseOrderItem.unit_label,
+                                                                purchaseOrderItem.unit_id,
+                                                            )}
+                                                        </TableCell>
+                                                        <TableCell>
+                                                            {formatNumberByRegionalSettings(
+                                                                purchaseOrderItem.quantity ??
+                                                                    0,
+                                                                {
+                                                                    locale: FORMAT_LOCALE,
+                                                                    minimumFractionDigits: 0,
+                                                                    maximumFractionDigits: 2,
+                                                                },
+                                                            )}
+                                                        </TableCell>
+                                                        <TableCell>
+                                                            {formatCurrencyByRegionalSettings(
+                                                                purchaseOrderItem.unit_price ??
+                                                                    0,
+                                                                {
+                                                                    locale: FORMAT_LOCALE,
+                                                                    currency:
+                                                                        selectedCurrency ||
+                                                                        undefined,
+                                                                    minimumFractionDigits: 0,
+                                                                    maximumFractionDigits: 2,
+                                                                },
+                                                            )}
+                                                        </TableCell>
+                                                        <TableCell>
+                                                            {formatNumberByRegionalSettings(
+                                                                purchaseOrderItem.discount_percent ??
+                                                                    0,
+                                                                {
+                                                                    locale: FORMAT_LOCALE,
+                                                                    minimumFractionDigits: 0,
+                                                                    maximumFractionDigits: 2,
+                                                                },
+                                                            )}
+                                                        </TableCell>
+                                                        <TableCell>
+                                                            {formatNumberByRegionalSettings(
+                                                                purchaseOrderItem.tax_percent ??
+                                                                    0,
+                                                                {
+                                                                    locale: FORMAT_LOCALE,
+                                                                    minimumFractionDigits: 0,
+                                                                    maximumFractionDigits: 2,
+                                                                },
+                                                            )}
+                                                        </TableCell>
+                                                        <TableCell>
+                                                            {purchaseOrderItem.notes ||
+                                                                '-'}
+                                                        </TableCell>
+                                                        <EntityFormItemActionsCell
+                                                            index={index}
+                                                            onEdit={
+                                                                handleEditItem
+                                                            }
+                                                            onRemove={remove}
+                                                        />
+                                                    </TableRow>
+                                                );
+                                            })}
+                                        </TableBody>
+                                    </Table>
+                                </div>
+                            </>
+                        )}
                     </div>
                 </fieldset>
 

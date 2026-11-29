@@ -1,16 +1,18 @@
+import { StatusBadgeLabel } from '@/components/common/StatusBadgeLabel';
 import { ViewField } from '@/components/common/ViewField';
 import {
     ViewModalItemsTable,
     type ViewModalItemsTableColumn,
 } from '@/components/common/ViewModalItemsTable';
-import { StatusBadgeLabel } from '@/components/common/StatusBadgeLabel';
 import { ViewModalShell } from '@/components/common/ViewModalShell';
 import {
     createAmountFormatter,
     createPricingColumns,
+    type LabelTranslator,
 } from '@/components/common/report-format-helpers';
 import { EntityDetailTabs } from '@/components/pipeline/EntityDetailTabs';
 import { EntityStateActions } from '@/components/pipeline/EntityStateActions';
+import { useTranslation } from '@/contexts/i18n-context';
 import { formatDateByRegionalSettings } from '@/utils/date-format';
 import { useQueryClient } from '@tanstack/react-query';
 import React from 'react';
@@ -25,19 +27,20 @@ interface PurchaseOrderViewModalProps {
 
 function createPurchaseOrderItemColumns(
     formatAmount: (value: string | number | null | undefined) => string,
+    translate: LabelTranslator,
 ): ViewModalItemsTableColumn<PurchaseOrderItem>[] {
     return [
         {
             key: 'product',
-            header: 'Product',
+            header: translate('column.product', 'Product'),
             render: (item) => item.product?.name || '-',
         },
         {
             key: 'unit',
-            header: 'Unit',
+            header: translate('column.unit', 'Unit'),
             render: (item) => item.unit?.name || '-',
         },
-        ...createPricingColumns<PurchaseOrderItem>(formatAmount),
+        ...createPricingColumns<PurchaseOrderItem>(formatAmount, translate),
     ];
 }
 
@@ -45,12 +48,17 @@ export const PurchaseOrderViewModal = React.memo(
     ({ item, open, onClose }: PurchaseOrderViewModalProps) => {
         const [timelineKey, setTimelineKey] = React.useState(() => Date.now());
         const queryClient = useQueryClient();
+        const { t } = useTranslation();
+        const tr = (key: string, fallback: string) => {
+            const translated = t(key);
+            return translated === key ? fallback : translated;
+        };
 
         if (!item) return null;
 
         const formatAmount = createAmountFormatter(item.currency);
 
-        const itemColumns = createPurchaseOrderItemColumns(formatAmount);
+        const itemColumns = createPurchaseOrderItemColumns(formatAmount, tr);
 
         const handleStateChange = () => {
             setTimelineKey(Date.now());
@@ -63,8 +71,14 @@ export const PurchaseOrderViewModal = React.memo(
             <ViewModalShell
                 open={open}
                 onClose={onClose}
-                title="Purchase Order Details"
-                description="View PO summary and ordered items"
+                title={tr(
+                    'page.purchase_orders.view_title',
+                    'Purchase Order Details',
+                )}
+                description={tr(
+                    'page.purchase_orders.view_description',
+                    'View PO summary and ordered items',
+                )}
                 contentClassName="flex max-h-[90vh] max-w-[95vw] flex-col overflow-hidden sm:max-w-7xl"
                 footer={
                     <EntityStateActions
@@ -83,65 +97,88 @@ export const PurchaseOrderViewModal = React.memo(
                         <div className="space-y-6 py-2">
                             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
                                 <ViewField
-                                    label="PO Number"
+                                    label={tr('column.po_number', 'PO Number')}
                                     value={item.po_number}
                                 />
                                 <ViewField
-                                    label="Supplier"
+                                    label={tr('column.supplier', 'Supplier')}
                                     value={item.supplier?.name}
                                 />
                                 <ViewField
-                                    label="Warehouse"
+                                    label={tr('column.warehouse', 'Warehouse')}
                                     value={item.warehouse?.name}
                                 />
                                 <ViewField
-                                    label="Order Date"
+                                    label={tr(
+                                        'column.order_date',
+                                        'Order Date',
+                                    )}
                                     value={formatDateByRegionalSettings(
                                         item.order_date,
                                     )}
                                 />
                                 <ViewField
-                                    label="Expected Delivery"
+                                    label={tr(
+                                        'column.expected_delivery',
+                                        'Expected Delivery',
+                                    )}
                                     value={formatDateByRegionalSettings(
                                         item.expected_delivery_date,
                                     )}
                                 />
                                 <ViewField
-                                    label="Payment Terms"
+                                    label={tr(
+                                        'column.payment_terms',
+                                        'Payment Terms',
+                                    )}
                                     value={item.payment_terms}
                                 />
                                 <ViewField
-                                    label="Currency"
+                                    label={tr('column.currency', 'Currency')}
                                     value={item.currency}
                                 />
                                 <ViewField
-                                    label="Status"
+                                    label={tr('column.status', 'Status')}
                                     value={
-                                        <StatusBadgeLabel status={item.status} />
+                                        <StatusBadgeLabel
+                                            status={item.status}
+                                        />
                                     }
                                 />
                                 <ViewField
-                                    label="Subtotal"
+                                    label={tr('column.subtotal', 'Subtotal')}
                                     value={formatAmount(item.subtotal)}
                                 />
                                 <ViewField
-                                    label="Tax Amount"
+                                    label={tr(
+                                        'column.tax_amount',
+                                        'Tax Amount',
+                                    )}
                                     value={formatAmount(item.tax_amount)}
                                 />
                                 <ViewField
-                                    label="Discount Amount"
+                                    label={tr(
+                                        'column.discount_amount',
+                                        'Discount Amount',
+                                    )}
                                     value={formatAmount(item.discount_amount)}
                                 />
                                 <ViewField
-                                    label="Grand Total"
+                                    label={tr(
+                                        'column.grand_total',
+                                        'Grand Total',
+                                    )}
                                     value={formatAmount(item.grand_total)}
                                 />
                                 <ViewField
-                                    label="Shipping Address"
+                                    label={tr(
+                                        'column.shipping_address',
+                                        'Shipping Address',
+                                    )}
                                     value={item.shipping_address || '-'}
                                 />
                                 <ViewField
-                                    label="Notes"
+                                    label={tr('column.notes', 'Notes')}
                                     value={item.notes || '-'}
                                 />
                             </div>
@@ -150,6 +187,7 @@ export const PurchaseOrderViewModal = React.memo(
                                 items={item.items}
                                 columns={itemColumns}
                                 minWidthClassName="min-w-[860px]"
+                                title={tr('column.items', 'Items')}
                                 getRowKey={(row) => row.id}
                             />
                         </div>

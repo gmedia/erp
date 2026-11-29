@@ -33,7 +33,10 @@
         "fill_details": "Silakan isi detail di bawah ini.",
         "view_details": "Berikut adalah detail untuk item ini.",
         "stocktake_adjustment_draft": "Draf Penyesuaian Stok",
-        "stocktake_adjustment_none": "-"
+        "stocktake_adjustment_none": "-",
+        "pick_date": "Pilih tanggal",
+        "no_items_added": "Belum ada item ditambahkan.",
+        "no_items_added_hint": "Belum ada item ditambahkan. Klik 'Tambah Item' untuk mulai."
     },
     "permissions": {
         "empty_title": "Belum ada karyawan dipilih",
@@ -871,6 +874,18 @@
         "currency": "Mata Uang",
         "status": "Status",
         "grand_total": "Total Akhir",
+        "subtotal": "Subtotal",
+        "tax_amount": "Jumlah Pajak",
+        "discount_amount": "Jumlah Diskon",
+        "payment_terms": "Syarat Pembayaran",
+        "shipping_address": "Alamat Pengiriman",
+        "qty": "Qty",
+        "unit_price": "Harga Satuan",
+        "discount_percent": "Diskon %",
+        "tax_percent": "Pajak %",
+        "line_total": "Total Baris",
+        "product_account": "Produk/Akun",
+        "items": "Item",
         "pr_number": "No. PR",
         "branch": "Cabang",
         "department": "Departemen",
@@ -1240,7 +1255,9 @@
             "title": "Pesanan Pembelian",
             "description": "Pesanan yang dikirim ke pemasok beserta progres penerimaan dan penagihan.",
             "search_placeholder": "Cari pesanan pembelian...",
-            "filter_search_placeholder": "Cari no. PO, catatan, alamat..."
+            "filter_search_placeholder": "Cari no. PO, catatan, alamat...",
+            "view_title": "Detail Pesanan Pembelian",
+            "view_description": "Lihat ringkasan dan item pesanan pembelian"
         },
         "products": {
             "title": "Produk",
