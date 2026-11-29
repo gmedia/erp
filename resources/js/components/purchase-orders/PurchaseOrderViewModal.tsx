@@ -1,9 +1,9 @@
+import { StatusBadgeLabel } from '@/components/common/StatusBadgeLabel';
 import { ViewField } from '@/components/common/ViewField';
 import {
     ViewModalItemsTable,
     type ViewModalItemsTableColumn,
 } from '@/components/common/ViewModalItemsTable';
-import { StatusBadgeLabel } from '@/components/common/StatusBadgeLabel';
 import { ViewModalShell } from '@/components/common/ViewModalShell';
 import {
     createAmountFormatter,
@@ -117,7 +117,9 @@ export const PurchaseOrderViewModal = React.memo(
                                 <ViewField
                                     label="Status"
                                     value={
-                                        <StatusBadgeLabel status={item.status} />
+                                        <StatusBadgeLabel
+                                            status={item.status}
+                                        />
                                     }
                                 />
                                 <ViewField
