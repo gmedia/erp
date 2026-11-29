@@ -123,7 +123,7 @@ export function HelpHint({ term, className }: HelpHintProps) {
                 collisionPadding={{ top: 12, right: 12, bottom: 96, left: 12 }}
                 className={cn(
                     'z-[70] max-w-xs border bg-popover text-sm text-popover-foreground shadow-lg',
-                    'data-[state=open]:animate-none data-[state=closed]:animate-none',
+                    'data-[state=closed]:animate-none data-[state=open]:animate-none',
                 )}
                 style={{ animation: 'none' }}
                 data-testid={`help-hint-popover-${term}`}
