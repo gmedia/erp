@@ -222,4 +222,47 @@ test.describe('Mobile sidebar usability (#679)', () => {
         await expect(page).toHaveURL(/\/user-guide/, { timeout: 15000 });
         await expect(sheet).toBeHidden();
     });
+
+    test('menu pengguna: baris bahasa ≥44 px dan label Indonesia', async ({
+        page,
+    }) => {
+        const sheet = await openSidebar(page);
+        await sheet.getByRole('button', { name: /Admin User/ }).click();
+
+        const menu = page.getByRole('menu');
+        await expect(menu).toBeVisible();
+
+        // Terjemahan berlaku di semua ukuran: Settings -> Pengaturan,
+        // Log out -> Keluar (kunci nav.settings / nav.logout).
+        const settings = menu.getByRole('menuitem', { name: 'Pengaturan' });
+        const guide = menu.getByRole('menuitem', {
+            name: 'Panduan Pengguna',
+        });
+        const logout = menu.getByRole('menuitem', { name: 'Keluar' });
+        await expect(settings).toBeVisible();
+        await expect(guide).toBeVisible();
+        await expect(logout).toBeVisible();
+
+        // Bendera SVG tampil di samping nama bahasa.
+        await expect(menu.getByTestId('locale-flag-id')).toBeVisible();
+        await expect(menu.getByTestId('locale-flag-en')).toBeVisible();
+
+        // Di ponsel, baris bahasa dan item menu minimal 44 px.
+        const languageRows = menu.getByRole('menuitemradio');
+        const languageCount = await languageRows.count();
+        expect(languageCount).toBeGreaterThan(0);
+
+        const targets = [settings, guide, logout];
+        for (let i = 0; i < languageCount; i += 1) {
+            targets.push(languageRows.nth(i));
+        }
+
+        for (const target of targets) {
+            // Menu terbuka memakai animasi zoom-in-95; tunggu sampai skala
+            // kembali 1 agar tinggi terukur adalah tinggi diam (≥44 px).
+            await expect
+                .poll(async () => (await target.boundingBox())?.height ?? 0)
+                .toBeGreaterThanOrEqual(44);
+        }
+    });
 });

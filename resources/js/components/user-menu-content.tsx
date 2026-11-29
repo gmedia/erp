@@ -1,3 +1,4 @@
+import { LocaleFlag } from '@/components/locale-flag';
 import {
     DropdownMenuGroup,
     DropdownMenuItem,
@@ -51,21 +52,21 @@ export function UserMenuContent({
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-                <DropdownMenuItem asChild>
+                <DropdownMenuItem asChild className="max-md:min-h-11">
                     <Link
                         className="block w-full"
                         to="/settings/profile"
                         onClick={cleanup}
                     >
                         <Settings className="mr-2" />
-                        Settings
+                        {t('nav.settings')}
                     </Link>
                 </DropdownMenuItem>
             </DropdownMenuGroup>
             {showMobileExtras && (
                 <>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem asChild>
+                    <DropdownMenuItem asChild className="max-md:min-h-11">
                         <Link
                             className="block w-full"
                             to="/user-guide"
@@ -84,7 +85,12 @@ export function UserMenuContent({
                         onValueChange={setLocale}
                     >
                         {availableLocales.map((loc) => (
-                            <DropdownMenuRadioItem key={loc} value={loc}>
+                            <DropdownMenuRadioItem
+                                key={loc}
+                                value={loc}
+                                className="max-md:min-h-11"
+                            >
+                                <LocaleFlag locale={loc} />
                                 {getLocaleLabel(loc)}
                             </DropdownMenuRadioItem>
                         ))}
@@ -92,7 +98,7 @@ export function UserMenuContent({
                 </>
             )}
             <DropdownMenuSeparator />
-            <DropdownMenuItem asChild>
+            <DropdownMenuItem asChild className="max-md:min-h-11">
                 <button
                     type="button"
                     className="block w-full text-left"
@@ -100,7 +106,7 @@ export function UserMenuContent({
                     data-test="logout-button"
                 >
                     <LogOut className="mr-2" />
-                    Log out
+                    {t('nav.logout')}
                 </button>
             </DropdownMenuItem>
         </>
