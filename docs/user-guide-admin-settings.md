@@ -40,9 +40,38 @@ Setiap kelompok disimpan terpisah. Periksa kelompok yang benar sebelum menekan t
 | **Company Phone** | Nomor kontak utama perusahaan. |
 | **Company Email** | Email kontak utama; harus berformat email yang valid. |
 | **Company Logo (SVG)** | Logo berformat SVG. Pratinjau logo saat ini tampil di atas tombol unggah. |
+| **Warna Tema** | Pilihan warna aksen utama: Netral, Biru, Hijau, Merah Marun, Oranye, Ungu, atau Tosca. |
 
 Logo yang diunggah harus berupa SVG dan maksimal 2 MB. Bila unggahan logo gagal, tidak ada
 pengaturan lain yang disimpan. Bila logo dikosongkan, aplikasi memakai logo default.
+
+## Tema warna: preset warna utama
+
+Perusahaan dapat memilih warna utama aplikasi dari daftar preset. Warna kustom (kode heksadesimal
+bebas) tidak tersedia agar kontras dan konsistensi tetap terjaga.
+
+| Preset | Nama tampilan (id) |
+|---|---|
+| `neutral` | Netral (bawaan) |
+| `blue` | Biru |
+| `green` | Hijau |
+| `maroon` | Merah Marun |
+| `orange` | Oranye |
+| `purple` | Ungu |
+| `teal` | Tosca |
+
+- **Pratinjau langsung.** Mengklik kartu swatch langsung menerapkan warna pada tombol utama, item
+  sidebar aktif, cincin fokus, dan seri utama grafik di halaman ini. Klik **Save** untuk menyimpan
+  agar berlaku bagi semua pengguna; tanpa Save, warna kembali ke preset tersimpan saat Anda
+  meninggalkan halaman.
+- **Terang & gelap.** Setiap preset menyediakan pasangan warna untuk mode terang dan gelap. Latar,
+  kartu, teks, border, dan warna status (sukses, peringatan, gagal, info) tidak berubah.
+- **Halaman login.** Warna preset ikut dimuat sebelum login sehingga halaman masuk memakai warna
+  perusahaan yang sama.
+- **Kontras teruji.** Rasio kontras teks di atas tombol utama diuji otomatis minimal 4.5:1 (WCAG AA)
+  untuk setiap preset pada mode terang maupun gelap.
+- **Aplikasi Android.** Aplikasi mobile memuat CSS yang sama, sehingga preset otomatis ikut tanpa
+  pengaturan tambahan.
 
 ## Regional: mata uang dan format
 
@@ -123,6 +152,7 @@ tidak, penyimpanan ditolak.
 - **Company Email** dan **From Address** harus berformat email yang valid.
 - **Company Name** maksimal 255 karakter; alamat maksimal 1000 karakter.
 - **Logo** hanya menerima SVG dan maksimal 2 MB.
+- **Warna Tema** harus salah satu preset yang tersedia; nilai lain ditolak.
 - **Currency** harus termasuk mata uang yang didukung sistem.
 - **Date Format** maksimal 20 karakter; pemisah angka maksimal 5 karakter.
 - **Retensi security log** minimal 30 hari dan maksimal 3650 hari.

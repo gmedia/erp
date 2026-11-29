@@ -100,7 +100,7 @@ export const MonthlyTrendChart = memo<MonthlyTrendChartProps>(
                         </CardTitle>
                         <div className="flex items-center space-x-4 text-sm">
                             <div className="flex items-center space-x-2">
-                                <div className="h-3 w-3 rounded-full bg-success"></div>
+                                <div className="h-3 w-3 rounded-full bg-chart-1"></div>
                                 <span className="text-muted-foreground">
                                     {t('financialDashboard.revenue')}
                                 </span>
@@ -137,7 +137,7 @@ export const MonthlyTrendChart = memo<MonthlyTrendChartProps>(
                                     >
                                         <div className="flex h-[160px] items-end space-x-1">
                                             <div
-                                                className={`group relative w-6 rounded-t transition-all hover:opacity-80 ${item.revenue < 0 ? 'bg-destructive-foreground' : 'bg-success'}`}
+                                                className={`group relative w-6 rounded-t transition-all hover:opacity-80 ${item.revenue < 0 ? 'bg-destructive-foreground' : 'bg-chart-1'}`}
                                                 style={{
                                                     height: `${revenueHeight}px`,
                                                 }}
@@ -182,7 +182,7 @@ export const MonthlyTrendChart = memo<MonthlyTrendChartProps>(
                                                 {formatMonthShort(item.month)}
                                             </span>
                                             <span
-                                                className={`text-xs font-semibold ${item.revenue < 0 ? 'text-destructive-foreground' : 'text-success'}`}
+                                                className={`text-xs font-semibold ${item.revenue < 0 ? 'text-destructive-foreground' : 'text-chart-1'}`}
                                             >
                                                 {trendAmountLabel(item.revenue)}
                                             </span>
