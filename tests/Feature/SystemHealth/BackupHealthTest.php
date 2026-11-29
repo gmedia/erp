@@ -129,14 +129,13 @@ test('scheduled backup and cleanup are registered in the scheduler', function ()
         ->implode("\n");
 
     expect($commands)
-        ->toContain('backup:stage-object-storage')
         ->toContain('backup:run')
-        ->toContain('backup:clean');
+        ->toContain('backup:clean')
+        ->not->toContain('backup:stage-object-storage');
 });
 
-test('backup source includes the staged object storage and archives go to a separate disk', function () {
-    expect(config('backup.backup.source.files.include'))
-        ->toBe([storage_path('app/backup-staging/object-storage')]);
+test('backup contains only the database and archives go to a separate disk', function () {
+    expect(config('backup.backup.source.files.include'))->toBe([]);
     expect(config('backup.backup.destination.disks'))->toBe(['backups']);
     expect(config('filesystems.disks.backups.driver'))->toBe('local');
 });
