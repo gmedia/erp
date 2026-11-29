@@ -79,6 +79,16 @@ function isNumericColumn(columnDef: object): boolean {
     );
 }
 
+// Kolom angka yang tidak memakai `meta.numeric` (mis. currency) tetap harus
+// dikecualikan dari truncate ponsel; kalau tidak, pembungkus truncate
+// menyelipkan <div> di depan sel dan merusak perataan angka di desktop.
+function skipsMobileTruncate(columnDef: object): boolean {
+    return (
+        (columnDef as { meta?: { mobileTruncate?: boolean } }).meta
+            ?.mobileTruncate === false
+    );
+}
+
 function stickyCellClass(
     columnId: string,
     hasGrandTotal: boolean,
@@ -531,7 +541,8 @@ export function DataTable<T>({
                     const wrapForMobile =
                         !isActionsColumn(cell.column.id) &&
                         !isSelectColumn(cell.column.id) &&
-                        !columnIsNumeric;
+                        !columnIsNumeric &&
+                        !skipsMobileTruncate(cell.column.columnDef);
                     const rawValue = wrapForMobile
                         ? cell.getValue()
                         : undefined;

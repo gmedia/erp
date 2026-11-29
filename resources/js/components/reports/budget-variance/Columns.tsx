@@ -55,6 +55,7 @@ function createCurrencyColumn(
 ): ColumnDef<BudgetVarianceItem> {
     return {
         accessorKey,
+        meta: { mobileTruncate: false },
         ...createSortingHeader(label, { align: 'right' }),
         cell: ({ row }) =>
             numericCell(
@@ -138,6 +139,7 @@ export const budgetVarianceColumns: ColumnDef<BudgetVarianceItem>[] = [
     }),
     {
         accessorKey: 'variance_percent',
+        meta: { mobileTruncate: false },
         ...createSortingHeader(
             {
                 key: 'column.variance_percent',

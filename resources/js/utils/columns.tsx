@@ -262,6 +262,7 @@ export function createCurrencyColumn<T = Record<string, unknown>>(
 
     const baseColumn: ColumnDef<T> = {
         accessorKey: accessorKey as string,
+        meta: { mobileTruncate: false },
         cell: ({ row }) => {
             const value = row.getValue(accessorKey as string);
             const numValue =
