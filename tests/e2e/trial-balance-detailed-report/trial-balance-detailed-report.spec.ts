@@ -43,6 +43,35 @@ test.describe('Trial Balance Detailed Report', () => {
         });
     });
 
+    test('shows the default fiscal year as a selected filter', async ({
+        page,
+    }) => {
+        await page.goto('/reports/trial-balance-detailed');
+        await expect(page.locator('table').first()).toBeVisible({
+            timeout: 30000,
+        });
+
+        const fiscalYearChip = page.getByTestId(
+            'report-active-filter-fiscal_year_id',
+        );
+        await expect(fiscalYearChip).toBeVisible({ timeout: 15000 });
+        await expect(fiscalYearChip).not.toHaveText(
+            /Select fiscal year|Pilih tahun fiskal/i,
+        );
+
+        await page.getByTestId('filter-button').click();
+        const filtersDialog = page.getByRole('dialog');
+        await expect(filtersDialog).toBeVisible();
+
+        const fiscalYearTrigger = filtersDialog
+            .locator('button[role="combobox"]')
+            .nth(0);
+        await expect(fiscalYearTrigger).toHaveText(/\S+/, { timeout: 10000 });
+        await expect(fiscalYearTrigger).not.toHaveText(
+            /Select fiscal year|Pilih tahun fiskal/i,
+        );
+    });
+
     test('can change fiscal year filter', async ({ page }) => {
         await page.goto('/reports/trial-balance-detailed');
         await expect(page.locator('table').first()).toBeVisible({

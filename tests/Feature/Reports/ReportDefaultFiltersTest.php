@@ -57,7 +57,13 @@ test('it returns the preferred report filters from seeded data', function () {
         ->assertJsonPath('fiscal_year_id', $fiscalYear->id)
         ->assertJsonPath('budget_id', $budget->id)
         ->assertJsonPath('account_id', $account->id)
-        ->assertJsonPath('customer_id', $customer->id);
+        ->assertJsonPath('customer_id', $customer->id)
+        ->assertJsonPath('start_date', '2026-01-01')
+        ->assertJsonPath('end_date', '2026-12-31')
+        ->assertJsonPath('labels.fiscal_year_id', $fiscalYear->name)
+        ->assertJsonPath('labels.budget_id', $budget->name)
+        ->assertJsonPath('labels.account_id', $account->name)
+        ->assertJsonPath('labels.customer_id', $customer->name);
 });
 
 test('it returns null defaults when no report data exists', function () {
@@ -70,5 +76,11 @@ test('it returns null defaults when no report data exists', function () {
             'budget_id' => null,
             'account_id' => null,
             'customer_id' => null,
-        ]);
+            'start_date' => null,
+            'end_date' => null,
+        ])
+        ->assertJsonPath('labels.fiscal_year_id', null)
+        ->assertJsonPath('labels.budget_id', null)
+        ->assertJsonPath('labels.account_id', null)
+        ->assertJsonPath('labels.customer_id', null);
 });

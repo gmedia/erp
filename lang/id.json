@@ -393,6 +393,9 @@
         "selectFilterCustomer": "Pilih customer pada filter untuk melihat statement.",
         "totalRow": "Total (seluruh hasil filter)",
         "asOfDate": "Per {date}",
+        "activeFilters": "Filter aktif:",
+        "clearFilter": "Hapus filter ini",
+        "period": "Periode",
         "pageDescriptions": {
             "balance-sheet": "Posisi keuangan pada suatu tanggal: aset, liabilitas, dan ekuitas.",
             "cash-flow": "Pergerakan kas dikelompokkan menjadi aktivitas operasi, investasi, dan pendanaan.",

@@ -73,6 +73,28 @@ test.describe('Budget Variance Report', () => {
         }
     });
 
+    test('shows the default budget as a selected filter', async ({ page }) => {
+        await openBudgetVarianceReport(page);
+
+        const budgetChip = page.getByTestId('report-active-filter-budget_id');
+        await expect(budgetChip).toBeVisible({ timeout: 15000 });
+        await expect(budgetChip).not.toHaveText(
+            /Select budget|Pilih anggaran/i,
+        );
+
+        await page.getByTestId('filter-button').click();
+        const filtersDialog = page.getByRole('dialog');
+        await expect(filtersDialog).toBeVisible();
+
+        const budgetTrigger = filtersDialog
+            .locator('button[role="combobox"]')
+            .nth(0);
+        await expect(budgetTrigger).toHaveText(/\S+/, { timeout: 10000 });
+        await expect(budgetTrigger).not.toHaveText(
+            /Select budget|Pilih anggaran/i,
+        );
+    });
+
     test('can filter by status', async ({ page }) => {
         await openBudgetVarianceReport(page);
         await applyStatusFilter(page, /Over Budget/i);

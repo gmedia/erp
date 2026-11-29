@@ -68,6 +68,44 @@ test.describe('General Ledger Report', () => {
         await expect(rows.first()).toBeVisible({ timeout: 15000 });
     });
 
+    test('shows the default account and fiscal year as selected filters', async ({
+        page,
+    }) => {
+        await page.goto('/reports/general-ledger');
+        await expect(page.locator('table').first()).toBeVisible({
+            timeout: 30000,
+        });
+
+        const accountChip = page.getByTestId('report-active-filter-account_id');
+        await expect(accountChip).toBeVisible({ timeout: 15000 });
+        await expect(accountChip).not.toHaveText(/Select Account|Pilih Akun/i);
+
+        const fiscalYearChip = page.getByTestId(
+            'report-active-filter-fiscal_year_id',
+        );
+        await expect(fiscalYearChip).toBeVisible();
+
+        await page.getByTestId('filter-button').click();
+        const filtersDialog = page.getByRole('dialog');
+        await expect(filtersDialog).toBeVisible();
+
+        const accountTrigger = filtersDialog
+            .locator('button[role="combobox"]')
+            .nth(0);
+        await expect(accountTrigger).toHaveText(/\S+/, { timeout: 10000 });
+        await expect(accountTrigger).not.toHaveText(
+            /Select Account|Pilih Akun/i,
+        );
+
+        const fiscalYearTrigger = filtersDialog
+            .locator('button[role="combobox"]')
+            .nth(1);
+        await expect(fiscalYearTrigger).toHaveText(/\S+/);
+        await expect(fiscalYearTrigger).not.toHaveText(
+            /Select Fiscal Year|Pilih Tahun Fiskal/i,
+        );
+    });
+
     test('can filter by account', async ({ page }) => {
         await page.goto('/reports/general-ledger');
         await expect(page.locator('table').first()).toBeVisible({

@@ -39,6 +39,35 @@ test.describe('Customer Statement Report', () => {
         });
     });
 
+    test('shows the default customer and period as selected filters', async ({
+        page,
+    }) => {
+        await openCustomerStatementReport(page);
+
+        const customerChip = page.getByTestId(
+            'report-active-filter-customer_id',
+        );
+        await expect(customerChip).toBeVisible({ timeout: 15000 });
+        await expect(customerChip).not.toHaveText(
+            /Select customer|Pilih pelanggan/i,
+        );
+
+        const periodChip = page.getByTestId('report-active-filter-start_date');
+        await expect(periodChip).toBeVisible();
+
+        await page.getByTestId('filter-button').click();
+        const filtersDialog = page.getByRole('dialog');
+        await expect(filtersDialog).toBeVisible();
+
+        const customerTrigger = filtersDialog
+            .locator('button[role="combobox"]')
+            .nth(0);
+        await expect(customerTrigger).toHaveText(/\S+/, { timeout: 10000 });
+        await expect(customerTrigger).not.toHaveText(
+            /Select customer|Pilih pelanggan/i,
+        );
+    });
+
     test('can sort by column', async ({ page }) => {
         await openCustomerStatementReport(page);
         const sortResponsePromise = page.waitForResponse(
