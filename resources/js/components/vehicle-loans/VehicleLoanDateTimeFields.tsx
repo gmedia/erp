@@ -1,16 +1,22 @@
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
-import { Input } from '@/components/ui/input';
 import {
     Popover,
     PopoverContent,
     PopoverTrigger,
 } from '@/components/ui/popover';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import { formatDateByRegionalSettings } from '@/utils/date-format';
 import { format, isValid, parse } from 'date-fns';
 import { CalendarIcon } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { RequiredLabel } from './RequiredLabel';
 import { useVehicleLoanPageText } from './useVehicleLoanPageText';
 
@@ -20,9 +26,14 @@ interface VehicleLoanDateTimeFieldsProps {
     value: string;
     onChange: (value: string) => void;
     required?: boolean;
+    defaultHourOffset?: number;
 }
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const HOUR_OPTIONS = Array.from({ length: 24 }, (_, index) =>
+    String(index).padStart(2, '0'),
+);
+const BASE_MINUTE_OPTIONS = ['00', '15', '30', '45'];
 
 function toParts(value: string): { date: Date | undefined; time: string } {
     if (!value) {
@@ -46,27 +57,45 @@ function toValue(date: Date | undefined, time: string): string | null {
     return `${format(date, 'yyyy-MM-dd')}T${time}`;
 }
 
+function nextRoundedTime(offsetHours: number): string {
+    const base = new Date();
+    base.setMinutes(0, 0, 0);
+    base.setHours(base.getHours() + 1 + offsetHours);
+
+    return format(base, 'HH:mm');
+}
+
 export function VehicleLoanDateTimeFields({
     id,
     label,
     value,
     onChange,
     required = false,
+    defaultHourOffset = 0,
 }: Readonly<VehicleLoanDateTimeFieldsProps>) {
     const tPage = useVehicleLoanPageText();
+    const [defaultTime] = useState(() => nextRoundedTime(defaultHourOffset));
     const initial = toParts(value);
     const [date, setDate] = useState<Date | undefined>(initial.date);
-    const [time, setTime] = useState(initial.time);
-    const [timeTouched, setTimeTouched] = useState(false);
+    const [time, setTime] = useState(initial.time || defaultTime);
     const [open, setOpen] = useState(false);
 
     useEffect(() => {
         if (!value) {
             setDate(undefined);
-            setTime('');
-            setTimeTouched(false);
+            setTime(defaultTime);
         }
-    }, [value]);
+    }, [value, defaultTime]);
+
+    const [hour = '', minute = ''] = time.split(':');
+    const timeInvalid = time !== '' && !TIME_PATTERN.test(time);
+    const minuteOptions = useMemo(
+        () =>
+            minute && !BASE_MINUTE_OPTIONS.includes(minute)
+                ? [minute, ...BASE_MINUTE_OPTIONS]
+                : BASE_MINUTE_OPTIONS,
+        [minute],
+    );
 
     function emit(nextDate: Date | undefined, nextTime: string) {
         const next = toValue(nextDate, nextTime);
@@ -76,14 +105,18 @@ export function VehicleLoanDateTimeFields({
         }
     }
 
-    const timeInvalid = timeTouched && time !== '' && !TIME_PATTERN.test(time);
+    function changeTime(nextHour: string, nextMinute: string) {
+        const next = `${nextHour}:${nextMinute}`;
+        setTime(next);
+        emit(date, next);
+    }
 
     return (
         <div className="grid gap-2">
             <RequiredLabel htmlFor={`${id}_date`} required={required}>
                 {label}
             </RequiredLabel>
-            <div className="grid min-w-0 grid-cols-[minmax(9.5rem,1fr)_minmax(5.5rem,6rem)] gap-2">
+            <div className="grid min-w-0 gap-2">
                 <Popover open={open} onOpenChange={setOpen}>
                     <PopoverTrigger asChild>
                         <Button
@@ -119,21 +152,46 @@ export function VehicleLoanDateTimeFields({
                         />
                     </PopoverContent>
                 </Popover>
-                <Input
-                    id={`${id}_time`}
-                    className="min-w-0"
-                    inputMode="numeric"
-                    placeholder="HH:mm"
-                    maxLength={5}
-                    aria-invalid={timeInvalid || undefined}
-                    value={time}
-                    onChange={(event) => {
-                        const next = event.target.value;
-                        setTime(next);
-                        setTimeTouched(true);
-                        emit(date, next);
-                    }}
-                />
+                <div className="grid min-w-0 grid-cols-2 gap-2">
+                    <Select
+                        value={hour}
+                        onValueChange={(next) => changeTime(next, minute)}
+                    >
+                        <SelectTrigger
+                            id={`${id}_hour`}
+                            className="min-w-0"
+                            aria-label={tPage('request.hour_label', 'Jam')}
+                        >
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {HOUR_OPTIONS.map((option) => (
+                                <SelectItem key={option} value={option}>
+                                    {option}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                    <Select
+                        value={minute}
+                        onValueChange={(next) => changeTime(hour, next)}
+                    >
+                        <SelectTrigger
+                            id={`${id}_minute`}
+                            className="min-w-0"
+                            aria-label={tPage('request.minute_label', 'Menit')}
+                        >
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {minuteOptions.map((option) => (
+                                <SelectItem key={option} value={option}>
+                                    {option}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
             </div>
             {timeInvalid && (
                 <p className="text-xs text-destructive">
