@@ -47,8 +47,20 @@ const STICKY_ACTIONS_HEAD = `sticky right-0 z-30 bg-background`;
 const STICKY_GRAND_TOTAL_CELL = `lg:sticky lg:right-14 lg:z-10 min-w-28 bg-background whitespace-nowrap ${STICKY_EDGE_SHADOW}`;
 const STICKY_GRAND_TOTAL_HEAD = `lg:sticky lg:right-14 lg:z-20 min-w-28 bg-background whitespace-nowrap ${STICKY_EDGE_SHADOW}`;
 
+// Butir 6: sel teks sekunder di ponsel dibatasi dan dipotong rapi agar tidak
+// melebarkan tabel. Hanya teks/tautan yang dipotong; badge dan angka dibiarkan.
+const MOBILE_CELL_TRUNCATE = [
+    'contents max-md:block max-md:max-w-[12rem] max-md:truncate',
+    'max-md:[&>div]:max-w-full max-md:[&>div]:truncate',
+    'max-md:[&>a]:max-w-full max-md:[&>a]:truncate',
+].join(' ');
+
 function isActionsColumn(columnId: string): boolean {
     return columnId === 'actions' || columnId === 'actions_custom';
+}
+
+function isSelectColumn(columnId: string): boolean {
+    return columnId === 'select';
 }
 
 function isNumericColumn(columnDef: object): boolean {
@@ -463,6 +475,25 @@ export function DataTable<T>({
                 className="group hover:bg-muted/50"
             >
                 {row.getVisibleCells().map((cell, index, cells) => {
+                    const columnIsNumeric = isNumericColumn(
+                        cell.column.columnDef,
+                    );
+                    // Butir 6: sel teks sekunder di ponsel dibatasi dan
+                    // dipotong rapi agar tidak melebarkan tabel. Kolom angka,
+                    // aksi, dan checkbox tetap apa adanya.
+                    const wrapForMobile =
+                        !isActionsColumn(cell.column.id) &&
+                        !isSelectColumn(cell.column.id) &&
+                        !columnIsNumeric;
+                    const rawValue = wrapForMobile
+                        ? cell.getValue()
+                        : undefined;
+                    const titleText =
+                        typeof rawValue === 'string' ||
+                        typeof rawValue === 'number'
+                            ? String(rawValue)
+                            : undefined;
+
                     return (
                         <TableCell
                             key={cell.id}
@@ -472,8 +503,9 @@ export function DataTable<T>({
                             )}
                             className={cn(
                                 'border-border px-2 py-1.5',
-                                isNumericColumn(cell.column.columnDef) &&
-                                    'pr-4',
+                                columnIsNumeric && 'pr-4',
+                                isSelectColumn(cell.column.id) &&
+                                    'max-md:hidden',
                                 stickyCellClass(
                                     cell.column.id,
                                     hasStickyGrandTotal,
@@ -483,9 +515,21 @@ export function DataTable<T>({
                                 ),
                             )}
                         >
-                            {flexRender(
-                                cell.column.columnDef.cell,
-                                cell.getContext(),
+                            {wrapForMobile ? (
+                                <div
+                                    className={MOBILE_CELL_TRUNCATE}
+                                    title={titleText}
+                                >
+                                    {flexRender(
+                                        cell.column.columnDef.cell,
+                                        cell.getContext(),
+                                    )}
+                                </div>
+                            ) : (
+                                flexRender(
+                                    cell.column.columnDef.cell,
+                                    cell.getContext(),
+                                )
                             )}
                         </TableCell>
                     );
@@ -546,7 +590,10 @@ export function DataTable<T>({
 
             {Object.keys(rowSelection).length > 0 && (
                 <div
-                    className="mb-2 flex items-center gap-3 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm"
+                    className={cn(
+                        'mb-2 flex items-center gap-3 rounded-md border border-border',
+                        'bg-muted/40 px-3 py-2 text-sm max-md:hidden',
+                    )}
                     data-testid="bulk-selection-bar"
                     aria-live="polite"
                 >
@@ -584,6 +631,9 @@ export function DataTable<T>({
                                                 isNumericColumn(
                                                     header.column.columnDef,
                                                 ) && 'pr-4',
+                                                isSelectColumn(
+                                                    header.column.id,
+                                                ) && 'max-md:hidden',
                                                 stickyHeadClass(
                                                     header.column.id,
                                                     hasStickyGrandTotal,

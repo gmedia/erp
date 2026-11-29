@@ -116,6 +116,7 @@ export function DataTableToolbar<T>({
                 <Button
                     variant="secondary"
                     size="sm"
+                    className="max-md:h-11 max-md:min-w-11"
                     onClick={() => setIsFilterModalOpen(true)}
                     aria-label={t('shell.filters')}
                     data-testid="filter-button"
@@ -140,14 +141,13 @@ export function DataTableToolbar<T>({
                 {onAdd && (
                     <Button
                         size="sm"
+                        className="max-md:h-11 max-md:min-w-11"
                         onClick={onAdd}
                         aria-label={t('shell.add')}
                         data-testid="add-button"
                     >
                         <PlusCircle className="h-4 w-4 sm:mr-2" />
-                        <span className="hidden sm:inline">
-                            {t('shell.add')}
-                        </span>
+                        <span>{t('shell.add')}</span>
                     </Button>
                 )}
 
@@ -156,6 +156,7 @@ export function DataTableToolbar<T>({
                 <Button
                     variant="secondary"
                     size="sm"
+                    className="max-md:h-11 max-md:min-w-11"
                     onClick={onExport}
                     disabled={exporting || exportDisabled}
                     aria-label={t('shell.export')}
@@ -178,6 +179,7 @@ export function DataTableToolbar<T>({
                                 <Button
                                     variant="secondary"
                                     size="sm"
+                                    className="max-md:h-11 max-md:min-w-11"
                                     aria-label={t('shell.columns')}
                                     data-testid="columns-button"
                                 >

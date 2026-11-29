@@ -158,7 +158,11 @@ test.describe('Issue #460: petunjuk scroll kolom aksi di 390', () => {
                         const actions = tr.querySelector(
                             'td[data-sticky-column="actions"]',
                         );
-                        const first = tr.querySelector('td');
+                        // Issue #687 butir 3: kolom checkbox disembunyikan di
+                        // ponsel, jadi patokan pertama harus sel yang tampak.
+                        const first = Array.from(
+                            tr.querySelectorAll('td'),
+                        ).find((cell) => cell.getClientRects().length > 0);
                         if (!actions || !first) {
                             throw new Error(
                                 'Sel aksi atau sel pertama tidak ditemukan',
