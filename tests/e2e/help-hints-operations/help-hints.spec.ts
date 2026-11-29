@@ -72,6 +72,28 @@ async function expectPaintedOnTop(page: Page, testId: string) {
         .toBe(true);
 }
 
+/**
+ * The sticky dialog footer must not paint over the popover: the point at the
+ * popover centre has to hit the popover, never a footer button.
+ */
+async function expectPopoverAboveFooter(page: Page, testId: string) {
+    const centreHit = await page.getByTestId(testId).evaluate((element, id) => {
+        const box = element.getBoundingClientRect();
+        const hit = document.elementFromPoint(
+            box.left + box.width / 2,
+            box.top + box.height / 2,
+        );
+
+        return {
+            hitsPopover: Boolean(hit?.closest(`[data-testid="${id}"]`)),
+            hitsFooter: Boolean(hit?.closest('[data-slot="dialog-footer"]')),
+        };
+    }, testId);
+
+    expect(centreHit.hitsPopover).toBe(true);
+    expect(centreHit.hitsFooter).toBe(false);
+}
+
 test.describe('Contextual help hints for operations (#664)', () => {
     test('desktop hover explains the stock adjustment type', async ({
         page,
@@ -200,6 +222,11 @@ test.describe('Contextual help hints on mobile (#664)', () => {
         await hint.tap();
 
         await expectPaintedOnTop(page, 'help-hint-popover-assets.location');
+        await expectPopoverAboveFooter(
+            page,
+            'help-hint-popover-assets.location',
+        );
+
         // Touch devices must not render the hover tooltip at all.
         await expect(
             page.getByTestId('help-hint-tooltip-assets.location'),
@@ -208,5 +235,37 @@ test.describe('Contextual help hints on mobile (#664)', () => {
             page.locator('[data-radix-popper-content-wrapper]'),
         ).toHaveCount(1);
         await capture(page, 'mobile-asset-location');
+    });
+
+    test('mobile 390 tap opens the stock adjustment type popover above the sticky footer', async ({
+        page,
+    }) => {
+        await useIndonesianLocale(page);
+        const dialog = await openAddDialog(
+            page,
+            '/stock-adjustments',
+            '/api/stock-adjustments',
+        );
+
+        const hint = dialog.getByTestId('help-hint-inventory.adjustment_type');
+        await expect(hint).toBeVisible();
+
+        await hint.tap();
+
+        await expectPaintedOnTop(
+            page,
+            'help-hint-popover-inventory.adjustment_type',
+        );
+        await expectPopoverAboveFooter(
+            page,
+            'help-hint-popover-inventory.adjustment_type',
+        );
+        await expect(
+            page.getByTestId('help-hint-tooltip-inventory.adjustment_type'),
+        ).toHaveCount(0);
+        await expect(
+            page.locator('[data-radix-popper-content-wrapper]'),
+        ).toHaveCount(1);
+        await capture(page, 'mobile-stock-adjustment-type');
     });
 });
