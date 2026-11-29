@@ -110,14 +110,18 @@ class GetTrialBalanceReportAction
                         ->whereNotIn('a.type', $pnlTypes);
                 });
             })
-            ->groupBy('a.id', 'a.code', 'a.name', 'a.type', 'a.normal_balance')
+            // Satu kode akun bisa punya baris berbeda di beberapa versi CoA
+            // (akun lama untuk saldo awal + akun baru untuk mutasi). Gabungkan
+            // per kode agar kode tidak tampil ganda; total tetap sama karena
+            // saldo awal dan mutasi dijumlahkan sebelum dihitung.
+            ->groupBy('a.code')
             ->orderBy('a.code')
             ->select([
-                'a.id as account_id',
+                DB::raw('MAX(a.id) as account_id'),
                 'a.code as account_code',
-                'a.name as account_name',
-                'a.type as account_type',
-                'a.normal_balance as normal_balance',
+                DB::raw('MAX(a.name) as account_name'),
+                DB::raw('MAX(a.type) as account_type'),
+                DB::raw('MAX(a.normal_balance) as normal_balance'),
             ])
             ->selectRaw(
                 'COALESCE(SUM(CASE WHEN je.entry_date < ? AND (je.fiscal_year_id = ? OR a.type NOT IN (?, ?))
@@ -161,7 +165,7 @@ class GetTrialBalanceReportAction
         $debitBalance = $isCreditNormal ? -$closing : $closing;
 
         return [
-            'account_id' => $balance->account_id,
+            'account_id' => (int) $balance->account_id,
             'account_code' => $balance->account_code,
             'account_name' => $balance->account_name,
             'account_type' => $balance->account_type,

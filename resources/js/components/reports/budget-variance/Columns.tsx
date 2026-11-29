@@ -78,20 +78,24 @@ export const budgetVarianceColumns: ColumnDef<BudgetVarianceItem>[] = [
         }),
     },
     {
-        accessorKey: 'period_start',
-        ...createSortingHeader({
-            key: 'column.period_start',
-            fallback: 'Period Start',
-        }),
-        cell: ({ row }) => formatDate(row.getValue('period_start') as string),
-    },
-    {
-        accessorKey: 'period_end',
-        ...createSortingHeader({
-            key: 'column.period_end',
-            fallback: 'Period End',
-        }),
-        cell: ({ row }) => formatDate(row.getValue('period_end') as string),
+        id: 'period',
+        accessorFn: (row) => `${row.period_start}|${row.period_end}`,
+        enableSorting: false,
+        header: () => (
+            <LabelText label={{ key: 'reports.period', fallback: 'Period' }} />
+        ),
+        cell: ({ row }) => {
+            const display = [
+                formatDate(row.original.period_start),
+                formatDate(row.original.period_end),
+            ].join(' – ');
+
+            return (
+                <div className="max-w-56 truncate" title={display}>
+                    {display}
+                </div>
+            );
+        },
     },
     {
         accessorKey: 'allocated',

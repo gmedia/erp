@@ -143,6 +143,36 @@ test('it aggregates journal movements per account when no period is selected', f
         ->and((float) tbRow($report, '1020')['closing_balance'])->toBe(-300.0);
 });
 
+test('kode akun yang sama lintas versi CoA digabung jadi satu baris tanpa mengubah total', function () {
+    $previous = tbFiscalYear(2025, 'closed');
+    $fiscalYear = tbFiscalYear(2026);
+    $coa2025 = CoaVersion::factory()->create(['status' => 'archived']);
+    $coa2026 = CoaVersion::factory()->create(['status' => 'active']);
+
+    // Kode 1010 dan 3010 ada di kedua versi CoA. Jurnal 2025 memakai akun versi
+    // lama (saldo awal), jurnal 2026 memakai akun versi baru (mutasi periode).
+    $cash2025 = tbAccount('1010', 'Kas', 'asset', 'debit', $coa2025->id);
+    $equity2025 = tbAccount('3010', 'Modal', 'equity', 'credit', $coa2025->id);
+    $cash2026 = tbAccount('1010', 'Kas', 'asset', 'debit', $coa2026->id);
+    $revenue2026 = tbAccount('4010', 'Penjualan', 'revenue', 'credit', $coa2026->id);
+
+    tbJournal($previous, '2025-06-01', [[$cash2025, 300, 0], [$equity2025, 0, 300]]);
+    tbJournal($fiscalYear, '2026-03-10', [[$cash2026, 200, 0], [$revenue2026, 0, 200]]);
+
+    $report = tbReport($fiscalYear);
+    $codes = collect($report['data'])->pluck('account_code');
+
+    expect($codes->count())->toBe($codes->unique()->count())
+        ->and($codes->duplicates()->all())->toBe([])
+        ->and($report['data'])->toHaveCount(3)
+        ->and((float) tbRow($report, '1010')['opening_balance'])->toBe(300.0)
+        ->and((float) tbRow($report, '1010')['debit_total'])->toBe(200.0)
+        ->and((float) tbRow($report, '1010')['closing_balance'])->toBe(500.0)
+        ->and((float) $report['summary']['total_debit'])->toBe(500.0)
+        ->and((float) $report['summary']['total_credit'])->toBe(500.0)
+        ->and($report['summary']['is_balanced'])->toBeTrue();
+});
+
 test('it filters by fiscal year and period', function () {
     $fiscalYear = tbFiscalYear(2026);
     $otherFiscalYear = tbFiscalYear(2027);
