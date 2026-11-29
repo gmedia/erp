@@ -73,6 +73,19 @@ async function expectPaintedOnTop(page: Page, testId: string) {
 }
 
 /**
+ * The popover must settle fully opaque before a screenshot: wait for any
+ * running animations to finish, then assert the computed opacity is 1 so the
+ * form behind it cannot bleed through.
+ */
+async function expectFullyOpaque(page: Page, testId: string) {
+    const popover = page.getByTestId(testId);
+    await popover.evaluate((element) =>
+        Promise.all(element.getAnimations().map((animation) => animation.finished)),
+    );
+    await expect(popover).toHaveCSS('opacity', '1');
+}
+
+/**
  * The sticky dialog footer must not paint over the popover: the point at the
  * popover centre has to hit the popover, never a footer button.
  */
@@ -222,6 +235,7 @@ test.describe('Contextual help hints on mobile (#664)', () => {
         await hint.tap();
 
         await expectPaintedOnTop(page, 'help-hint-popover-assets.location');
+        await expectFullyOpaque(page, 'help-hint-popover-assets.location');
         await expectPopoverAboveFooter(
             page,
             'help-hint-popover-assets.location',
@@ -253,6 +267,10 @@ test.describe('Contextual help hints on mobile (#664)', () => {
         await hint.tap();
 
         await expectPaintedOnTop(
+            page,
+            'help-hint-popover-inventory.adjustment_type',
+        );
+        await expectFullyOpaque(
             page,
             'help-hint-popover-inventory.adjustment_type',
         );
