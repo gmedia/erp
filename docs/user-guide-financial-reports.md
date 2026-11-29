@@ -48,9 +48,9 @@ Setiap halaman menampilkan pemilih tahun fiskal, filter tambahan sesuai laporan,
 
 ## Filter yang tersedia
 
-- **Fiscal Year**: tahun fiskal yang dihitung. Bila belum dipilih, sistem memakai tahun fiskal
+- **Tahun Fiskal**: tahun fiskal yang dihitung. Bila belum dipilih, sistem memakai tahun fiskal
   pilihan (biasanya tahun fiskal yang sedang berjalan).
-- **Bandingkan tahun fiskal**: tahun fiskal pembanding. Pilih **None** untuk menonaktifkan
+- **Bandingkan tahun fiskal**: tahun fiskal pembanding. Pilih **Tidak Ada** untuk menonaktifkan
   perbandingan. Tersedia pada Neraca, Laba Rugi, dan Perbandingan.
 - **Cabang**: membatasi laporan pada satu cabang. Kosong berarti semua cabang.
 - **Departemen**: hanya pada Laba Rugi. Pilih **Tanpa Departemen** untuk menghitung baris yang
@@ -61,34 +61,42 @@ laporan menampilkan nilai tahun pembanding beserta selisih dan persentase peruba
 
 ## 1. Laporan Neraca
 
-Menampilkan posisi keuangan pada akhir tahun fiskal terpilih.
+Menampilkan posisi keuangan pada akhir tahun fiskal terpilih, terdiri dari aset, liabilitas, dan
+ekuitas. Angka diambil dari jurnal yang sudah diposting sehingga halaman ini hanya untuk membaca.
+Ringkasan di bawah laporan membandingkan total aset dengan total liabilitas dan ekuitas serta
+menandai apakah posisi seimbang.
 
-1. Pilih **Fiscal Year**.
+1. Pilih **Tahun Fiskal**.
 2. Bila perlu, pilih **Bandingkan tahun fiskal** dan **Cabang**.
-3. Baca bagian **Assets**, **Liabilities**, dan **Equity**.
+3. Baca bagian **Aset**, **Liabilitas**, dan **Ekuitas**.
 
-Ringkasan di bawah laporan membandingkan **Total Assets** dengan **Total Liabilities & Equity**.
-Lencana **Balanced** berarti keduanya sama; **Unbalanced** menampilkan selisih dan banner
+Ringkasan di bawah laporan membandingkan **Total Aset** dengan **Total Liabilitas & Ekuitas**.
+Lencana **Seimbang** berarti keduanya sama; **Tidak Seimbang** menampilkan selisih dan banner
 peringatan berisi nilai selisih. Selisih di bawah 1 dianggap seimbang.
 
 ## 2. Laporan Laba Rugi
 
-Menampilkan pendapatan dan beban dalam satu tahun fiskal.
+Menampilkan pendapatan dan beban dalam satu tahun fiskal untuk menghitung laba bersih. Laporan dapat
+difilter per cabang dan departemen serta dibandingkan dengan tahun fiskal lain. Ringkasan
+memperlihatkan total pendapatan, total beban, dan laba bersih beserta perubahan bila perbandingan
+aktif.
 
-1. Pilih **Fiscal Year**, lalu **Bandingkan tahun fiskal**, **Cabang**, dan **Departemen** bila
+1. Pilih **Tahun Fiskal**, lalu **Bandingkan tahun fiskal**, **Cabang**, dan **Departemen** bila
    diperlukan.
-2. Baca bagian **Revenue** dan **Expense**.
-3. Periksa ringkasan **Total Revenue**, **Total Expense**, dan **Net Income**.
+2. Baca bagian **Pendapatan** dan **Beban**.
+3. Periksa ringkasan **Total Pendapatan**, **Total Beban**, dan **Laba Bersih**.
 
-Lencana **Profit** muncul bila laba bersih nol atau positif; **Loss** muncul bila negatif. Saat
-perbandingan aktif, ringkasan juga menampilkan **Net Income (Comparison)** dan **Net Income
-Change** beserta persentasenya.
+Lencana **Laba** muncul bila laba bersih nol atau positif; **Rugi** muncul bila negatif. Saat
+perbandingan aktif, ringkasan juga menampilkan **Laba Bersih (Pembanding)** dan **Perubahan Laba
+Bersih** beserta persentasenya.
 
 ## 3. Laporan Arus Kas
 
-Menampilkan pergerakan kas per aktivitas pada tahun fiskal terpilih.
+Menampilkan pergerakan kas per aktivitas pada tahun fiskal terpilih, yaitu operasi, investasi, dan
+pendanaan. Halaman merangkum kas awal, kenaikan atau penurunan kas bersih, dan kas akhir periode.
+Rincian per akun menampilkan arus masuk dan arus keluar kas.
 
-1. Pilih **Fiscal Year** dan, bila perlu, **Cabang**.
+1. Pilih **Tahun Fiskal** dan, bila perlu, **Cabang**.
 2. Periksa tiga kartu ringkasan: **Kas Awal Periode**, **Kenaikan/Penurunan Kas Bersih**, dan
    **Kas Akhir Periode**.
 3. Baca kartu **Arus Kas per Aktivitas** (operasi, investasi, pendanaan) dan **Penerimaan dan
@@ -100,21 +108,25 @@ tahun pembanding.
 
 ## 4. Laporan Perbandingan
 
-Membandingkan posisi dan kinerja dua tahun fiskal.
+Membandingkan posisi dan kinerja dua tahun fiskal secara berdampingan. Setiap baris menampilkan nilai
+tahun utama, nilai tahun pembanding, selisih, dan persentase perubahan. Laporan ini membantu menilai
+arah kenaikan atau penurunan aset, liabilitas, ekuitas, pendapatan, dan beban.
 
-1. Pilih **Fiscal Year**.
+1. Pilih **Tahun Fiskal**.
 2. Pilih **Bandingkan tahun fiskal**. Bila tidak diubah, sistem memakai tahun fiskal sebelumnya.
 3. Pilih **Cabang** bila perlu.
 
-Laporan menampilkan bagian **Assets**, **Liabilities**, **Equity**, **Revenue**, dan **Expense**.
+Laporan menampilkan bagian **Aset**, **Liabilitas**, **Ekuitas**, **Pendapatan**, dan **Beban**.
 Setiap baris memperlihatkan nilai tahun utama, nilai tahun pembanding, selisih, dan persentase
 perubahan. Warna selisih membantu menandai kenaikan atau penurunan.
 
 ## 5. Laporan Neraca Saldo
 
-Menampilkan total debit dan kredit setiap akun pada tahun fiskal terpilih.
+Menampilkan total debit dan kredit setiap akun pada tahun fiskal terpilih. Halaman dipakai untuk
+memastikan pembukuan seimbang sebelum menutup periode. Lencana seimbang muncul bila total debit sama
+dengan total kredit, dan selisih ditampilkan bila tidak seimbang.
 
-1. Pilih **Fiscal Year** dan, bila perlu, **Cabang**.
+1. Pilih **Tahun Fiskal** dan, bila perlu, **Cabang**.
 2. Baca kolom **Code**, **Account Name**, **Type**, **Debit**, dan **Credit**.
 3. Periksa baris **Total** di bagian bawah tabel.
 
@@ -124,6 +136,8 @@ pesan **Trial balance is not balanced** beserta nilai selisihnya.
 ## 6. Laporan Neraca Saldo Rinci
 
 Menampilkan saldo awal, mutasi, dan saldo akhir per akun untuk tahun fiskal dan bulan terpilih.
+Laporan memisahkan saldo debit dan kredit sehingga mudah ditelusuri per periode. Mutasi dihitung dari
+jurnal yang diposting pada rentang bulan yang dipilih.
 
 1. Pilih **Tahun Fiskal** (wajib). Selama belum dipilih, halaman menampilkan petunjuk untuk memilih
    tahun fiskal.
@@ -137,7 +151,9 @@ fiskal yang sama. Baris total di bawah tabel memakai label **Total (seluruh hasi
 
 ## 7. Laporan Buku Besar
 
-Menampilkan setiap baris jurnal yang diposting ke satu akun.
+Menampilkan setiap baris jurnal yang diposting ke satu akun beserta saldo berjalannya. Pengguna
+memilih akun, tahun fiskal, rentang tanggal, dan jenis jurnal untuk mempersempit data. Halaman ini
+membantu menelusuri asal angka pada laporan keuangan.
 
 1. Pilih **Akun (Wajib)**. Daftar hanya memuat akun aktif yang tidak memiliki sub-akun.
 2. Pilih **Tahun Fiskal** bila perlu.
@@ -171,7 +187,7 @@ kebutuhan.
 Pastikan tahun fiskal sudah dipilih dan sudah ada jurnal yang diposting pada periode tersebut. Untuk
 Buku Besar, pastikan akun juga sudah dipilih.
 
-**Mengapa Neraca menampilkan Unbalanced?**
+**Mengapa Neraca menampilkan Tidak Seimbang?**
 Total aset tidak sama dengan total liabilitas ditambah ekuitas. Periksa jurnal yang belum seimbang
 atau konfigurasi laporan pada **Konfigurasi Laporan**.
 

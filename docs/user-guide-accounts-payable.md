@@ -34,6 +34,10 @@ masing-masing (`supplier_bill` / `ap_payment`), bukan izin akses terpisah.
 
 ## 1. Tagihan Pemasok
 
+Halaman ini mengelola tagihan dari pemasok mulai dari pembuatan hingga pelunasan. Tagihan dapat
+diubah selama berstatus Draf, lalu dikonfirmasi untuk memposting jurnal utang. Pembatalan dokumen
+terposting memakai jurnal pembalik agar jejak audit tetap lengkap.
+
 ### Membuat Tagihan Pemasok
 
 1. Buka menu **Tagihan Pemasok** → klik **Tambah**
@@ -108,6 +112,10 @@ Amount Due, Notes, dan Created At.
 ---
 
 ## 2. Pembayaran Utang
+
+Halaman ini mencatat pembayaran ke pemasok dan mengalokasikannya ke satu atau beberapa tagihan.
+Pembayaran dapat melunasi sebagian atau beberapa tagihan sekaligus. Konfirmasi pembayaran otomatis
+memposting jurnal dan memperbarui sisa tagihan.
 
 ### Membuat Pembayaran
 
