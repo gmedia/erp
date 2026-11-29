@@ -1,10 +1,10 @@
+import { StatusBadgeLabel } from '@/components/common/StatusBadgeLabel';
 import { ViewField } from '@/components/common/ViewField';
 import {
     ViewModalItemsTable,
     type ViewModalItemsTableColumn,
 } from '@/components/common/ViewModalItemsTable';
 import { ViewModalShell } from '@/components/common/ViewModalShell';
-import { Badge } from '@/components/ui/badge';
 import { useTranslation } from '@/contexts/i18n-context';
 import { formatDateByRegionalSettings } from '@/utils/date-format';
 import { FORMAT_LOCALE } from '@/utils/formatters';
@@ -115,11 +115,7 @@ export const CustomerInvoiceViewModal = React.memo(
                         />
                         <ViewField
                             label="Status"
-                            value={
-                                <Badge variant="outline">
-                                    {item.status.replace('_', ' ')}
-                                </Badge>
-                            }
+                            value={<StatusBadgeLabel status={item.status} />}
                         />
                         <ViewField
                             label="Subtotal"

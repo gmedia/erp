@@ -20,7 +20,7 @@ export function ViewField({
     className,
 }: Readonly<ViewFieldProps>) {
     return (
-        <div className="grid gap-0.5">
+        <div data-slot="view-field" className="grid gap-0.5">
             <Label className="text-xs font-normal text-muted-foreground">
                 {label}
             </Label>

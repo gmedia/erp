@@ -3,6 +3,7 @@ import {
     ViewModalItemsTable,
     type ViewModalItemsTableColumn,
 } from '@/components/common/ViewModalItemsTable';
+import { StatusBadgeLabel } from '@/components/common/StatusBadgeLabel';
 import { ViewModalShell } from '@/components/common/ViewModalShell';
 import {
     createAmountFormatter,
@@ -10,8 +11,6 @@ import {
 } from '@/components/common/report-format-helpers';
 import { EntityDetailTabs } from '@/components/pipeline/EntityDetailTabs';
 import { EntityStateActions } from '@/components/pipeline/EntityStateActions';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { formatDateByRegionalSettings } from '@/utils/date-format';
 import { useQueryClient } from '@tanstack/react-query';
 import React from 'react';
@@ -68,16 +67,11 @@ export const PurchaseOrderViewModal = React.memo(
                 description="View PO summary and ordered items"
                 contentClassName="flex max-h-[90vh] max-w-[95vw] flex-col overflow-hidden sm:max-w-7xl"
                 footer={
-                    <div className="flex w-full flex-wrap items-center justify-end gap-2">
-                        <EntityStateActions
-                            entityType="purchase_order"
-                            entityId={item.id}
-                            onStateChange={handleStateChange}
-                        />
-                        <Button type="button" onClick={onClose}>
-                            Close
-                        </Button>
-                    </div>
+                    <EntityStateActions
+                        entityType="purchase_order"
+                        entityId={item.id}
+                        onStateChange={handleStateChange}
+                    />
                 }
             >
                 <EntityDetailTabs
@@ -123,9 +117,7 @@ export const PurchaseOrderViewModal = React.memo(
                                 <ViewField
                                     label="Status"
                                     value={
-                                        <Badge variant="outline">
-                                            {item.status}
-                                        </Badge>
+                                        <StatusBadgeLabel status={item.status} />
                                     }
                                 />
                                 <ViewField
