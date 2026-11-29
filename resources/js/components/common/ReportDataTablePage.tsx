@@ -5,6 +5,7 @@ import { PageHeader } from '@/components/common/PageHeader';
 import {
     LabelText,
     type TranslatableLabel,
+    useTranslatableText,
 } from '@/components/common/TranslatedText';
 import type { FieldDescriptor } from '@/components/common/filters';
 import { useTranslation } from '@/contexts/i18n-context';
@@ -187,6 +188,34 @@ function hasAllRequiredFilters(
         const value = filters[key];
         return value !== undefined && value !== null && String(value) !== '';
     });
+}
+
+function ActiveDefaultFilterRemoveButton({
+    item,
+    onClear,
+}: Readonly<{
+    item: ActiveDefaultFilter;
+    onClear: (item: ActiveDefaultFilter) => void;
+}>) {
+    const { t } = useTranslation();
+    const labelText = useTranslatableText(item.label);
+
+    return (
+        <button
+            type="button"
+            aria-label={t('reports.clearFilter').replace(
+                '{label}',
+                labelText,
+            )}
+            className={[
+                'ml-0.5 rounded-full p-0.5 text-muted-foreground',
+                'transition-colors hover:bg-background hover:text-foreground',
+            ].join(' ')}
+            onClick={() => onClear(item)}
+        >
+            <X className="size-3" aria-hidden />
+        </button>
+    );
 }
 
 function ReportSelectFilterPrompt({
@@ -451,17 +480,10 @@ export function ReportDataTablePage<
                                     <span className="font-medium text-foreground">
                                         {item.display}
                                     </span>
-                                    <button
-                                        type="button"
-                                        aria-label={t('reports.clearFilter')}
-                                        className={[
-                                            'ml-0.5 rounded-full p-0.5 text-muted-foreground',
-                                            'transition-colors hover:bg-background hover:text-foreground',
-                                        ].join(' ')}
-                                        onClick={() => clearActiveDefault(item)}
-                                    >
-                                        <X className="size-3" aria-hidden />
-                                    </button>
+                                    <ActiveDefaultFilterRemoveButton
+                                        item={item}
+                                        onClear={clearActiveDefault}
+                                    />
                                 </span>
                             ))}
                         </div>

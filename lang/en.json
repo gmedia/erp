@@ -389,7 +389,7 @@
         "totalRow": "Total (all filtered results)",
         "asOfDate": "As of {date}",
         "activeFilters": "Active filters:",
-        "clearFilter": "Clear this filter",
+        "clearFilter": "Remove {label}",
         "period": "Period",
         "pageDescriptions": {
             "balance-sheet": "Financial position at a point in time: assets, liabilities, and equity.",

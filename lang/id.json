@@ -394,7 +394,7 @@
         "totalRow": "Total (seluruh hasil filter)",
         "asOfDate": "Per {date}",
         "activeFilters": "Filter aktif:",
-        "clearFilter": "Hapus filter ini",
+        "clearFilter": "Hapus {label}",
         "period": "Periode",
         "pageDescriptions": {
             "balance-sheet": "Posisi keuangan pada suatu tanggal: aset, liabilitas, dan ekuitas.",
