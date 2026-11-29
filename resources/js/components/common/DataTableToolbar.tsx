@@ -95,8 +95,8 @@ export function DataTableToolbar<T>({
     };
 
     return (
-        <div className="flex flex-wrap items-center gap-2 py-4">
-            <div className="relative w-full min-w-0 sm:max-w-sm sm:flex-1">
+        <div className="flex flex-wrap items-center gap-2 py-4 max-md:gap-1 max-md:py-1">
+            <div className="relative min-w-0 flex-1 sm:max-w-sm">
                 <Search
                     aria-hidden="true"
                     className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
@@ -112,10 +112,17 @@ export function DataTableToolbar<T>({
             </div>
 
             {/* Mobile: kontrol dalam satu baris bisa di-scroll, bukan 2-3 baris (W4-15). */}
-            <div className="ml-auto flex w-full flex-nowrap items-center gap-2 overflow-x-auto pb-1 sm:w-auto sm:overflow-visible sm:pb-0">
+            <div
+                className={
+                    'ml-auto flex min-w-0 flex-1 flex-nowrap items-center gap-2 ' +
+                    'overflow-x-auto pb-1 max-md:[&_button]:shrink-0' +
+                    'sm:w-auto sm:flex-initial sm:overflow-visible sm:pb-0'
+                }
+            >
                 <Button
                     variant="secondary"
                     size="sm"
+                    className="max-md:h-11 max-md:min-w-11"
                     onClick={() => setIsFilterModalOpen(true)}
                     aria-label={t('shell.filters')}
                     data-testid="filter-button"
@@ -140,14 +147,13 @@ export function DataTableToolbar<T>({
                 {onAdd && (
                     <Button
                         size="sm"
+                        className="max-md:h-11 max-md:min-w-11"
                         onClick={onAdd}
                         aria-label={t('shell.add')}
                         data-testid="add-button"
                     >
                         <PlusCircle className="h-4 w-4 sm:mr-2" />
-                        <span className="hidden sm:inline">
-                            {t('shell.add')}
-                        </span>
+                        <span>{t('shell.add')}</span>
                     </Button>
                 )}
 
@@ -156,6 +162,7 @@ export function DataTableToolbar<T>({
                 <Button
                     variant="secondary"
                     size="sm"
+                    className="max-md:h-11 max-md:min-w-11"
                     onClick={onExport}
                     disabled={exporting || exportDisabled}
                     aria-label={t('shell.export')}
@@ -178,6 +185,7 @@ export function DataTableToolbar<T>({
                                 <Button
                                     variant="secondary"
                                     size="sm"
+                                    className="max-md:h-11 max-md:min-w-11"
                                     aria-label={t('shell.columns')}
                                     data-testid="columns-button"
                                 >

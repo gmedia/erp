@@ -16,6 +16,20 @@ const TABLE_EDGE_RIGHT = [
 const ACTIONS_SHADOW =
   "[&_[data-sticky-column=actions]]:before:content-[''] [&_[data-sticky-column=actions]]:before:pointer-events-none [&_[data-sticky-column=actions]]:before:absolute [&_[data-sticky-column=actions]]:before:inset-y-0 [&_[data-sticky-column=actions]]:before:-left-3 [&_[data-sticky-column=actions]]:before:w-3 [&_[data-sticky-column=actions]]:before:bg-linear-to-l [&_[data-sticky-column=actions]]:before:from-foreground/15 [&_[data-sticky-column=actions]]:before:to-transparent"
 
+// Butir 4: bayangan kanan kolom identitas sticky hanya muncul saat tabel
+// tergeser ke kiri (scrollLeft > 0), dan hanya di ponsel.
+const IDENTITY_EDGE_SHADOW = [
+  "max-md:[&_[data-sticky-column=identity]]:after:content-['']",
+  "max-md:[&_[data-sticky-column=identity]]:after:pointer-events-none",
+  "max-md:[&_[data-sticky-column=identity]]:after:absolute",
+  "max-md:[&_[data-sticky-column=identity]]:after:inset-y-0",
+  "max-md:[&_[data-sticky-column=identity]]:after:-right-3",
+  "max-md:[&_[data-sticky-column=identity]]:after:w-3",
+  "max-md:[&_[data-sticky-column=identity]]:after:bg-linear-to-r",
+  "max-md:[&_[data-sticky-column=identity]]:after:from-foreground/15",
+  "max-md:[&_[data-sticky-column=identity]]:after:to-transparent",
+].join(" ")
+
 type TableProps = React.ComponentProps<"table"> & { edgeFade?: boolean }
 
 function Table({
@@ -25,6 +39,7 @@ function Table({
 }: Readonly<TableProps>) {
   const scrollRef = React.useRef<HTMLDivElement>(null)
   const [canScrollRight, setCanScrollRight] = React.useState(false)
+  const [scrolledLeft, setScrolledLeft] = React.useState(false)
   const showEdgeFade = edgeFade && canScrollRight
 
   React.useEffect(() => {
@@ -34,6 +49,8 @@ function Table({
     const update = () => {
       const next = el.scrollLeft + el.clientWidth < el.scrollWidth - 1
       setCanScrollRight((prev) => (prev === next ? prev : next))
+      const nextScrolledLeft = el.scrollLeft > 0
+      setScrolledLeft((prev) => (prev === nextScrolledLeft ? prev : nextScrolledLeft))
     }
 
     update()
@@ -61,12 +78,14 @@ function Table({
     <div
       data-slot="table-container"
       data-overflow-right={canScrollRight || undefined}
+      data-scrolled-left={scrolledLeft || undefined}
       className={cn(
         "relative @container w-full min-w-0",
         showEdgeFade && TABLE_EDGE_RIGHT,
         showEdgeFade &&
           "[&_td:last-child]:pr-5 [&_th:last-child]:pr-5",
-        showEdgeFade && ACTIONS_SHADOW
+        showEdgeFade && ACTIONS_SHADOW,
+        scrolledLeft && IDENTITY_EDGE_SHADOW
       )}
     >
       <div

@@ -41,7 +41,7 @@ export function GenericActions<T>({
                 <Button
                     variant="ghost"
                     size="icon"
-                    className="size-8 text-muted-foreground hover:text-foreground"
+                    className="size-8 text-muted-foreground hover:text-foreground max-md:size-11"
                 >
                     <MoreHorizontal className="size-4" />
                     <span className="sr-only">{actionsLabel}</span>

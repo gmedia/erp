@@ -32,6 +32,8 @@
         "warning": "Peringatan",
         "fill_details": "Silakan isi detail di bawah ini.",
         "view_details": "Berikut adalah detail untuk item ini.",
+        "show_more": "Selengkapnya",
+        "show_less": "Sembunyikan",
         "stocktake_adjustment_draft": "Draf Penyesuaian Stok",
         "stocktake_adjustment_none": "-",
         "pick_date": "Pilih tanggal",

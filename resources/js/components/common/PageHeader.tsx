@@ -1,6 +1,7 @@
 import { PageHelpButton } from '@/components/common/PageHelpButton';
+import { useTranslation } from '@/contexts/i18n-context';
 import { cn } from '@/lib/utils';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 export type PageHeaderProps = {
     title: ReactNode;
@@ -17,16 +18,19 @@ export function PageHeader({
     className,
     meta,
 }: Readonly<PageHeaderProps>) {
+    const { t } = useTranslation();
+    const [descriptionOpen, setDescriptionOpen] = useState(false);
+
     return (
         <div
             className={cn(
-                'flex flex-col items-start justify-between gap-4 md:flex-row md:items-center',
+                'flex flex-col items-start justify-between gap-4 max-md:gap-1 md:flex-row md:items-center',
                 className,
             )}
         >
-            <div className="min-w-0 space-y-1">
+            <div className="min-w-0 space-y-1 max-md:space-y-0.5">
                 <div className="flex items-center gap-1">
-                    <h1 className="text-2xl font-bold tracking-tight text-foreground">
+                    <h1 className="text-2xl font-bold tracking-tight text-foreground max-md:text-xl">
                         {title}
                     </h1>
                     <PageHelpButton
@@ -36,9 +40,29 @@ export function PageHeader({
                     />
                 </div>
                 {description ? (
-                    <p className="text-sm text-muted-foreground md:text-base">
-                        {description}
-                    </p>
+                    <div className="max-md:flex max-md:items-baseline max-md:gap-2">
+                        <p
+                            className={cn(
+                                'text-sm text-muted-foreground md:text-base',
+                                !descriptionOpen && 'max-md:line-clamp-1',
+                            )}
+                        >
+                            {description}
+                        </p>
+                        <button
+                            type="button"
+                            className={cn(
+                                'hidden shrink-0 text-xs font-medium text-primary underline-offset-2',
+                                'hover:underline max-md:inline',
+                            )}
+                            aria-expanded={descriptionOpen}
+                            onClick={() => setDescriptionOpen((open) => !open)}
+                        >
+                            {descriptionOpen
+                                ? t('common.show_less')
+                                : t('common.show_more')}
+                        </button>
+                    </div>
                 ) : null}
                 {meta ? (
                     <div className="text-sm text-muted-foreground">{meta}</div>

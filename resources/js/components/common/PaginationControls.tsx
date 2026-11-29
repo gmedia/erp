@@ -50,7 +50,10 @@ export function PaginationControls({
                     onValueChange={onPageSizeChange}
                     disabled={disabled}
                 >
-                    <SelectTrigger className="h-8 w-[70px]">
+                    <SelectTrigger
+                        className="h-8 w-[70px] max-md:h-11 max-md:min-w-11"
+                        data-testid="page-size-select"
+                    >
                         <SelectValue />
                     </SelectTrigger>
                     <SelectContent className="border-border bg-background text-foreground">
@@ -82,9 +85,10 @@ export function PaginationControls({
                             }}
                             aria-disabled={disabled || pagination.page <= 1}
                             className={
-                                disabled || pagination.page <= 1
+                                'max-md:h-11 max-md:min-w-11 ' +
+                                (disabled || pagination.page <= 1
                                     ? 'pointer-events-none opacity-50'
-                                    : ''
+                                    : '')
                             }
                         />
                     </PaginationItem>
@@ -106,10 +110,11 @@ export function PaginationControls({
                                 pagination.page >= pagination.last_page
                             }
                             className={
-                                disabled ||
+                                'max-md:h-11 max-md:min-w-11 ' +
+                                (disabled ||
                                 pagination.page >= pagination.last_page
                                     ? 'pointer-events-none opacity-50'
-                                    : ''
+                                    : '')
                             }
                         />
                     </PaginationItem>

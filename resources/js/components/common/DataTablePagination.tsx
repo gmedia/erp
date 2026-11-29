@@ -41,6 +41,7 @@ export function DataTablePagination({
                     <PaginationLink
                         href="#"
                         isActive={i === pagination.page}
+                        className="max-md:size-11"
                         onClick={(e) => {
                             e.preventDefault();
                             onPageChange(i);

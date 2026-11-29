@@ -239,7 +239,7 @@ function ActiveDefaultFilterChip({
             data-testid={`report-active-filter-${item.keys[0]}`}
             className={[
                 'inline-flex items-center gap-1 rounded-full',
-                'border border-border bg-muted/60 py-0.5 pr-1 pl-2 text-xs',
+                'border border-border bg-muted/60 py-0.5 pr-1 pl-2 text-xs max-md:py-0',
             ].join(' ')}
         >
             {repeatsLabel ? null : <LabelText label={item.label} />}
@@ -469,7 +469,7 @@ export function ReportDataTablePage<
                 <title>{title}</title>
             </Helmet>
             <AppLayout breadcrumbs={breadcrumbs}>
-                <div className="flex w-full flex-col gap-3 overflow-x-auto p-4">
+                <div className="flex w-full flex-col gap-3 overflow-x-auto p-4 max-md:gap-0.5 max-md:px-2 max-md:py-1">
                     <PageHeader
                         title={
                             titleHint ? (
@@ -503,9 +503,9 @@ export function ReportDataTablePage<
                     {ready && visibleDefaults.length > 0 ? (
                         <div
                             data-testid="report-active-filters"
-                            className="flex flex-wrap items-center gap-2 px-2"
+                            className="flex flex-wrap items-center gap-2 px-2 max-md:flex-nowrap max-md:overflow-x-auto"
                         >
-                            <span className="text-xs font-medium text-muted-foreground">
+                            <span className="text-xs font-medium text-muted-foreground max-md:hidden">
                                 {t('reports.activeFilters')}
                             </span>
                             {visibleDefaults.map((item) => (
