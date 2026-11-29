@@ -3684,7 +3684,8 @@
             "production_config": "Production config",
             "version": "Version",
             "container_resources": "Container CPU & memory",
-            "container_memory_only": "Container memory"
+            "container_memory_only": "Container memory",
+            "backup": "Latest backup"
         },
         "summary": {
             "passed": "Passed",

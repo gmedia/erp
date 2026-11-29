@@ -75,6 +75,43 @@ test.describe('System Health', () => {
         await expect(page.getByText('Laravel', { exact: true })).toBeVisible();
     });
 
+    test('kartu backup tampil dalam bahasa Indonesia pada locale id', async ({
+        page,
+    }) => {
+        await page.addInitScript(() => {
+            localStorage.setItem('app_locale', 'id');
+        });
+        await login(page);
+
+        const responsePromise = waitForSystemHealthResponse(page, 'GET');
+        await page.goto('/system-health');
+        await expectResponseOk(await responsePromise);
+
+        await expect(
+            page.getByRole('heading', {
+                name: 'Kesehatan Sistem',
+                exact: true,
+            }),
+        ).toBeVisible();
+
+        const backupCard = page
+            .getByTestId('system-health-card')
+            .filter({ hasText: 'Backup terakhir' });
+        await expect(backupCard).toBeVisible();
+        await expect(
+            backupCard.getByText(/Latest backup|No backup archive yet\./),
+        ).toHaveCount(0);
+        const backupMessage = new RegExp(
+            [
+                'Belum ada arsip backup\\.',
+                'Backup terakhir (berhasil dibuat|lebih dari)',
+                'Arsip backup terakhir',
+            ].join('|'),
+        );
+
+        await expect(backupCard.getByText(backupMessage)).toBeVisible();
+    });
+
     test('periksa sekarang memperbarui waktu pemeriksaan', async ({ page }) => {
         await login(page);
 

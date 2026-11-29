@@ -134,6 +134,30 @@ test('history entries reuse the stored queue meta so the count matches the card'
     expect($history[0]['message_params'])->toBe(['count' => '2']);
 });
 
+test('history entries reuse stored message codes from custom checks', function () {
+    HealthCheckResultHistoryItem::create([
+        'check_name' => 'backup',
+        'check_label' => 'Latest backup',
+        'status' => 'failed',
+        'short_summary' => 'Gagal',
+        'notification_message' => 'No backup archive yet.',
+        'meta' => [
+            'message_code' => 'system_health.backup.none',
+            'message_params' => [],
+        ],
+        'ended_at' => now(),
+        'batch' => (string) Str::uuid(),
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $history = app(GetSystemHealthStatusAction::class)->execute()['history'];
+
+    expect($history)->toHaveCount(1);
+    expect($history[0]['message_code'])->toBe('system_health.backup.none');
+    expect($history[0]['message_params'])->toBe([]);
+});
+
 test('every system health notice key exists in both english and indonesian locales', function () {
     $decode = fn (string $file): array => json_decode(File::get(lang_path($file)), true, 512, JSON_THROW_ON_ERROR);
 
@@ -183,13 +207,24 @@ test('queue, container and environment wording uses indonesian terms in id', fun
 
 test('container cpu summary is translated in both locales', function () {
     expect(LocaleJsonTranslator::get('system_health.container.cpu_summary', ['cores' => '2', 'load' => '0,15'], 'id'))
-        ->toBe('CPU 2 vCPU · beban 1m 0,15');
+        ->toBe('CPU 2 vCPU · beban 1 mnt 0,15');
     expect(LocaleJsonTranslator::get('system_health.container.cpu_summary', ['cores' => '2', 'load' => '0.15'], 'en'))
         ->toBe('CPU 2 vCPU · 1m load 0.15');
     expect(LocaleJsonTranslator::get('system_health.components.container_memory_only', [], 'id'))
         ->toBe('Memori kontainer');
     expect(LocaleJsonTranslator::get('system_health.components.container_memory_only', [], 'en'))
         ->toBe('Container memory');
+});
+
+test('backup card label and messages are translated in both locales', function () {
+    expect(LocaleJsonTranslator::get('system_health.components.backup', [], 'id'))
+        ->toBe('Backup terakhir');
+    expect(LocaleJsonTranslator::get('system_health.components.backup', [], 'en'))
+        ->toBe('Latest backup');
+    expect(LocaleJsonTranslator::get('system_health.backup.none', [], 'id'))
+        ->toBe('Belum ada arsip backup.');
+    expect(LocaleJsonTranslator::get('system_health.backup.ok', [], 'id'))
+        ->toBe('Backup terakhir berhasil dibuat.');
 });
 
 test('unknown locale falls back to english for server-side translations', function () {

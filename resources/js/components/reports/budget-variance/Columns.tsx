@@ -45,6 +45,27 @@ export function getVarianceStatusLabel(
     };
 }
 
+function numericCell(value: string) {
+    return <div className="text-right tabular-nums">{value}</div>;
+}
+
+function createCurrencyColumn(
+    accessorKey: 'allocated' | 'actual' | 'available',
+    label: TranslatableLabel,
+): ColumnDef<BudgetVarianceItem> {
+    return {
+        accessorKey,
+        ...createSortingHeader(label, { align: 'right' }),
+        cell: ({ row }) =>
+            numericCell(
+                formatCurrencyByRegionalSettings(
+                    row.getValue(accessorKey) as number,
+                    { locale: FORMAT_LOCALE },
+                ),
+            ),
+    };
+}
+
 export const budgetVarianceColumns: ColumnDef<BudgetVarianceItem>[] = [
     createTextColumn<BudgetVarianceItem>({
         accessorKey: 'account_code',
@@ -103,59 +124,37 @@ export const budgetVarianceColumns: ColumnDef<BudgetVarianceItem>[] = [
             );
         },
     },
-    {
-        accessorKey: 'allocated',
-        ...createSortingHeader({
-            key: 'column.allocated',
-            fallback: 'Allocated',
-        }),
-        cell: ({ row }) =>
-            formatCurrencyByRegionalSettings(
-                row.getValue('allocated') as number,
-                {
-                    locale: FORMAT_LOCALE,
-                },
-            ),
-    },
-    {
-        accessorKey: 'actual',
-        ...createSortingHeader({
-            key: 'column.actual',
-            fallback: 'Actual',
-        }),
-        cell: ({ row }) =>
-            formatCurrencyByRegionalSettings(row.getValue('actual') as number, {
-                locale: FORMAT_LOCALE,
-            }),
-    },
-    {
-        accessorKey: 'available',
-        ...createSortingHeader({
-            key: 'column.available',
-            fallback: 'Available',
-        }),
-        cell: ({ row }) =>
-            formatCurrencyByRegionalSettings(
-                row.getValue('available') as number,
-                {
-                    locale: FORMAT_LOCALE,
-                },
-            ),
-    },
+    createCurrencyColumn('allocated', {
+        key: 'column.allocated',
+        fallback: 'Allocated',
+    }),
+    createCurrencyColumn('actual', {
+        key: 'column.actual',
+        fallback: 'Actual',
+    }),
+    createCurrencyColumn('available', {
+        key: 'column.available',
+        fallback: 'Available',
+    }),
     {
         accessorKey: 'variance_percent',
-        ...createSortingHeader({
-            key: 'column.variance_percent',
-            fallback: 'Variance %',
-        }),
+        ...createSortingHeader(
+            {
+                key: 'column.variance_percent',
+                fallback: 'Variance %',
+            },
+            { align: 'right' },
+        ),
         cell: ({ row }) => {
             const val = row.getValue('variance_percent') as number | null;
-            return val === null
-                ? '-'
-                : `${formatNumberByRegionalSettings(val, {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                  })}%`;
+            return numericCell(
+                val === null
+                    ? '-'
+                    : `${formatNumberByRegionalSettings(val, {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                      })}%`,
+            );
         },
     },
     {

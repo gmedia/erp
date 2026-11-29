@@ -2,6 +2,7 @@
 
 namespace App\Health\Checks;
 
+use App\Health\SystemHealthMessage;
 use Illuminate\Support\Facades\Log;
 use Spatie\Backup\BackupDestination\BackupDestination;
 use Spatie\Health\Checks\Check;
@@ -33,7 +34,9 @@ class BackupFreshnessHealthCheck extends Check
                 $error = $destination->connectionError();
                 $name = $error ? class_basename($error) : __('system_health.backup.no_disk');
 
-                return Result::make()->failed(__('system_health.backup.unreachable', ['error' => $name]));
+                return Result::make()
+                    ->meta(SystemHealthMessage::meta('system_health.backup.unreachable', ['error' => $name]))
+                    ->failed(__('system_health.backup.unreachable', ['error' => $name]));
             }
 
             $newest = $destination->newestBackup();
@@ -41,13 +44,17 @@ class BackupFreshnessHealthCheck extends Check
             report($exception);
             Log::warning('Backup freshness check could not read the backup destination.');
 
-            return Result::make()->failed(
-                __('system_health.backup.unreadable', ['error' => class_basename($exception)]),
-            );
+            $error = class_basename($exception);
+
+            return Result::make()
+                ->meta(SystemHealthMessage::meta('system_health.backup.unreadable', ['error' => $error]))
+                ->failed(__('system_health.backup.unreadable', ['error' => $error]));
         }
 
         if ($newest === null) {
-            return Result::make()->failed(__('system_health.backup.none'));
+            return Result::make()
+                ->meta(SystemHealthMessage::meta('system_health.backup.none'))
+                ->failed(__('system_health.backup.none'));
         }
 
         $sizeBytes = (int) $newest->sizeInBytes();
@@ -62,13 +69,21 @@ class BackupFreshnessHealthCheck extends Check
             ->shortSummary(__('system_health.backup.age', ['hours' => $ageHours]));
 
         if ($sizeBytes <= 0) {
-            return $result->failed(__('system_health.backup.empty'));
+            return $result
+                ->appendMeta(SystemHealthMessage::meta('system_health.backup.empty'))
+                ->failed(__('system_health.backup.empty'));
         }
 
         if ($ageHours >= self::MAX_AGE_HOURS) {
-            return $result->failed(__('system_health.backup.stale', ['hours' => self::MAX_AGE_HOURS]));
+            return $result
+                ->appendMeta(SystemHealthMessage::meta('system_health.backup.stale', [
+                    'hours' => self::MAX_AGE_HOURS,
+                ]))
+                ->failed(__('system_health.backup.stale', ['hours' => self::MAX_AGE_HOURS]));
         }
 
-        return $result->ok(__('system_health.backup.ok'));
+        return $result
+            ->appendMeta(SystemHealthMessage::meta('system_health.backup.ok'))
+            ->ok(__('system_health.backup.ok'));
     }
 }

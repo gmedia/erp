@@ -3692,7 +3692,8 @@
             "production_config": "Konfigurasi produksi",
             "version": "Versi",
             "container_resources": "CPU & memori kontainer",
-            "container_memory_only": "Memori kontainer"
+            "container_memory_only": "Memori kontainer",
+            "backup": "Backup terakhir"
         },
         "summary": {
             "passed": "Lulus",
@@ -3767,7 +3768,7 @@
             "memory_ok": "Memori kontainer terpakai {percent}%.",
             "memory_warning": "Memori kontainer terpakai {percent}% (batas peringatan {warning_at}%).",
             "memory_failed": "Memori kontainer terpakai {percent}% (batas gagal {failed_at}%).",
-            "cpu_summary": "CPU {cores} vCPU · beban 1m {load}",
+            "cpu_summary": "CPU {cores} vCPU · beban 1 mnt {load}",
             "memory_ok_unlimited": "Kontainer tanpa batas (host). Memori {percent}%.",
             "memory_warning_unlimited": "Kontainer tanpa batas (host). Memori {percent}% (peringatan {warning_at}%).",
             "memory_failed_unlimited": "Kontainer tanpa batas (host). Memori {percent}% (gagal {failed_at}%)."
