@@ -15,6 +15,7 @@ export default function GeneralLedgerReportPage() {
         <ReportDataTablePage<GeneralLedgerItem>
             title="General Ledger Report"
             titleKey="page.general_ledger.title"
+            titleHint="report.general_ledger"
             descriptionKey="page.general_ledger.description"
             breadcrumbs={[
                 {

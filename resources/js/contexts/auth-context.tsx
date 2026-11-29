@@ -54,6 +54,7 @@ interface AuthMeResponse {
     translations?: Translations | Record<string, never>;
     locale?: string;
     pendingApprovalsCount?: number;
+    contextualHelpEnabled?: boolean;
     regionalSettings?: Partial<
         RegionalNumberFormatSettings & RegionalDateFormatSettings
     >;
@@ -72,6 +73,7 @@ interface AuthContextType {
     locale: string;
     regionalSettings: RegionalSettings;
     pendingApprovalsCount: number;
+    contextualHelpEnabled: boolean;
     isLoading: boolean;
     login: (
         token: string,
@@ -96,6 +98,7 @@ const AuthContext = createContext<AuthContextType>({
     locale: 'en',
     regionalSettings: defaultRegionalSettings,
     pendingApprovalsCount: 0,
+    contextualHelpEnabled: true,
     isLoading: true,
     login: () => {},
     logout: async () => {},
@@ -119,6 +122,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     );
     const [pendingApprovalsCount, setPendingApprovalsCount] =
         useState<number>(0);
+    const [contextualHelpEnabled, setContextualHelpEnabled] =
+        useState<boolean>(true);
     const [isLoading, setIsLoading] = useState<boolean>(true);
 
     const refreshAuth = useCallback(async () => {
@@ -162,6 +167,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
             setLocale(data.locale || 'en');
             setRegionalSettings(syncedRegionalSettings);
             setPendingApprovalsCount(data.pendingApprovalsCount || 0);
+            setContextualHelpEnabled(data.contextualHelpEnabled ?? true);
 
             // Make translations available globally if needed by unhandled context cases
             (
@@ -213,6 +219,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
             locale,
             regionalSettings,
             pendingApprovalsCount,
+            contextualHelpEnabled,
             isLoading,
             login,
             logout,
@@ -228,6 +235,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
             translations,
             locale,
             pendingApprovalsCount,
+            contextualHelpEnabled,
             isLoading,
             login,
             logout,

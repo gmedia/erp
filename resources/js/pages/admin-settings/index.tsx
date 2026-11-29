@@ -44,6 +44,7 @@ interface SettingsData {
         company_phone?: string;
         company_email?: string;
         company_logo_url?: string | null;
+        contextual_help_enabled?: boolean;
     };
     regional?: {
         timezone?: string;
@@ -141,6 +142,13 @@ function GeneralSettings({
     const [recentlySuccessful, setRecentlySuccessful] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [logoFile, setLogoFile] = useState<File | null>(null);
+    const [helpEnabled, setHelpEnabled] = useState<boolean>(
+        Boolean(settings?.contextual_help_enabled),
+    );
+
+    useEffect(() => {
+        setHelpEnabled(Boolean(settings?.contextual_help_enabled));
+    }, [settings?.contextual_help_enabled]);
 
     const handleSubmit = async (e: React.SubmitEvent<HTMLFormElement>) => {
         e.preventDefault();
@@ -276,6 +284,27 @@ function GeneralSettings({
                         accept=".svg,image/svg+xml"
                         buttonLabel={t('admin.selectLogo')}
                         placeholder={t('admin.noFileSelected')}
+                    />
+                </SettingsRow>
+
+                <SettingsRow
+                    label={t('pageHelp.settings_label')}
+                    htmlFor="contextual_help_enabled"
+                    description={t('pageHelp.settings_description')}
+                    error={errors.contextual_help_enabled}
+                >
+                    <Checkbox
+                        id="contextual_help_enabled"
+                        checked={helpEnabled}
+                        onCheckedChange={(checked) =>
+                            setHelpEnabled(checked === true)
+                        }
+                        data-testid="contextual-help-enabled-checkbox"
+                    />
+                    <input
+                        type="hidden"
+                        name="contextual_help_enabled"
+                        value={helpEnabled ? '1' : '0'}
                     />
                 </SettingsRow>
             </form>

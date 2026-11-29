@@ -219,6 +219,8 @@ class DatabaseSeeder extends Seeder
             BudgetSampleDataSeeder::class,
             SecurityLogSampleDataSeeder::class,
             AuditLogSampleDataSeeder::class,
+            // Halaman Unduh Aplikasi pada demo (#653); dilewati saat APP_ENV=production.
+            MobileAppReleaseDemoSeeder::class,
         ]);
 
         $this->spreadIdenticalAuditTimestamps();

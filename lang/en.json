@@ -3970,5 +3970,120 @@
         "bills": "Bills",
         "oldest_due": "Oldest Due",
         "days_late": "Days Late"
+    },
+    "help": {
+        "aria_label": "Explain {term}",
+        "journal": {
+            "reference": {
+                "label": "Reference",
+                "description": "Source document number behind this entry, such as an invoice or receipt number."
+            },
+            "double_entry": {
+                "label": "Journal Lines",
+                "description": "Every journal needs at least two lines, and total debit must equal total credit."
+            }
+        },
+        "account": {
+            "type": {
+                "label": "Account Type",
+                "description": "Classifies the account as asset, liability, equity, revenue, or expense."
+            },
+            "normal_balance": {
+                "label": "Normal Balance",
+                "description": "Side that increases the account: debit for assets, credit for liabilities and equity."
+            },
+            "cash_flow": {
+                "label": "Cash Flow",
+                "description": "Include this account in the cash flow report when it affects cash movements."
+            }
+        },
+        "coa_version": {
+            "status": {
+                "label": "Status",
+                "description": "Draft can still be edited, Active is used for new transactions, Archived is read-only."
+            }
+        },
+        "account_mapping": {
+            "source_account": {
+                "label": "Source Account",
+                "description": "Account in the old chart of accounts whose balance moves to the target account."
+            },
+            "target_account": {
+                "label": "Target Account",
+                "description": "Account in the new chart of accounts that receives the balance from the source."
+            },
+            "type": {
+                "label": "Mapping Type",
+                "description": "Rename keeps identity, Merge combines accounts, and Split divides one account."
+            }
+        },
+        "period_closing": {
+            "closing_type": {
+                "label": "Closing Type",
+                "description": "Monthly locks one period; annual also moves net income to retained earnings."
+            },
+            "retained_earnings": {
+                "label": "Retained Earnings Account",
+                "description": "Equity account that receives the net income when an annual period is closed."
+            }
+        },
+        "budget": {
+            "lines": {
+                "label": "Budget Lines",
+                "description": "Allocate budget per account and period; the total is compared with actuals."
+            }
+        },
+        "report_config": {
+            "section_type": {
+                "label": "Section Type",
+                "description": "Header groups rows, Detail lists accounts, Subtotal and Total calculate amounts."
+            },
+            "sign": {
+                "label": "Sign",
+                "description": "Normal keeps the balance, Flip reverses the sign so the amount is deducted."
+            },
+            "formula": {
+                "label": "Formula",
+                "description": "Calculated from other section codes, for example {revenue} - {expense}."
+            },
+            "parent_code": {
+                "label": "Parent Code",
+                "description": "Section code that owns this row and builds the report hierarchy."
+            }
+        },
+        "report": {
+            "balance_sheet_liabilities": {
+                "label": "Liabilities",
+                "description": "Current liabilities are due within one year; long-term liabilities come after."
+            },
+            "income_statement_net_income": {
+                "label": "Net Income",
+                "description": "Total revenue minus total expense for the period; a negative value means a loss."
+            },
+            "trial_balance_detailed": {
+                "label": "Trial Balance Detailed",
+                "description": "Opening balance is at period start; closing balance includes all period movements."
+            },
+            "general_ledger": {
+                "label": "General Ledger",
+                "description": "Balance after each posted journal line, calculated in date order."
+            }
+        }
+    },
+    "pageHelp": {
+        "button_label": "Page help",
+        "title": "Page help",
+        "description": "A short overview of this page and its main steps.",
+        "overview_heading": "What this page is for",
+        "steps_heading": "Main steps",
+        "read_full_guide": "Read the full guide",
+        "open_guide_list": "Open User Guide",
+        "generic_summary": "There is no dedicated guide for this page yet. Open the User Guide to browse all available guides.",
+        "load_error": "The help summary could not be loaded. Open the User Guide to read the full guide.",
+        "loading": "Loading help...",
+        "hide_button": "Hide page help",
+        "show_button": "Show page help",
+        "settings_label": "Show page help button",
+        "settings_description": "Show the help button next to each page title. Users can hide it for themselves."
     }
 }
