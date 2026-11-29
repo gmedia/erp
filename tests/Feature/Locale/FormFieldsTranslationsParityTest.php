@@ -692,9 +692,11 @@ test('shared validation messages keep the english text and exist in both locales
         'phone_min_10' => 'Phone number must be at least 10 digits.',
         'phone_invalid' => 'Please enter a valid phone number.',
         'salary_invalid' => 'Please enter a valid salary amount (e.g., 50000 or 50000.00).',
+        'date_invalid' => 'Please enter a valid date.',
     ])
         ->and(array_keys($idValidation['common']))->toEqual(array_keys($enValidation['common']))
-        ->and($idValidation['common']['phone_invalid'])->toBe('Masukkan nomor telepon yang valid.');
+        ->and($idValidation['common']['phone_invalid'])->toBe('Masukkan nomor telepon yang valid.')
+        ->and($idValidation['common']['date_invalid'])->toBe('Masukkan tanggal yang valid.');
 });
 
 test('purchase request, stock transfer, report config validation messages keep english text', function () {

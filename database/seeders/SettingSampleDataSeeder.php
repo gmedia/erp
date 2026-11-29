@@ -47,6 +47,12 @@ class SettingSampleDataSeeder extends Seeder
             ],
             [
                 'group' => 'general',
+                'key' => 'theme_preset',
+                'value' => 'neutral',
+                'type' => 'string',
+            ],
+            [
+                'group' => 'general',
                 'key' => 'contextual_help_enabled',
                 'value' => '1',
                 'type' => 'boolean',

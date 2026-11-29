@@ -170,6 +170,160 @@
     --scrollbar-thumb-hover: oklch(0.472 0 0);
 }
 
+/*
+ * Preset warna utama perusahaan (#661).
+ * Hanya token aksen yang di-override; latar, kartu, teks, border, dan status tetap.
+ * `neutral` adalah tampilan bawaan di :root / .dark. Blok neutral di bawah hanya
+ * menyalin token aksen bawaan agar pratinjau swatch di Pengaturan Admin tetap
+ * netral walau preset lain sedang aktif; <html> tidak memakai atribut ini.
+ * Kontras --primary vs --primary-foreground diuji di
+ * tests/Unit/Theme/ThemePresetContrastTest.php (minimal 4.5:1).
+ */
+
+[data-theme-preset='neutral'] {
+    --primary: oklch(0.122 0 0);
+    --primary-foreground: oklch(0.994 0 0);
+    --ring: oklch(0.87 0 0);
+    --sidebar-primary: oklch(0.122 0 0);
+    --sidebar-primary-foreground: oklch(0.994 0 0);
+    --sidebar-ring: oklch(0.87 0 0);
+    --chart-1: oklch(0.702 0.158 160.4);
+}
+
+/* Swatch pemilih preset: warna mengikuti --primary milik elemen ini. */
+.theme-swatch {
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+}
+
+/* Item sidebar aktif memakai aksen preset. Neutral dibiarkan apa adanya
+ * agar tampilan bawaan tidak berubah. */
+[data-theme-preset] [data-sidebar='menu-button'][data-active='true'],
+[data-theme-preset] [data-sidebar='menu-sub-button'][data-active='true'] {
+    box-shadow: inset 2px 0 0 0 var(--sidebar-primary);
+    color: var(--sidebar-primary);
+}
+
+[data-theme-preset='blue'] {
+    --primary: oklch(0.48 0.16 264);
+    --primary-foreground: oklch(0.99 0 0);
+    --ring: oklch(0.48 0.16 264);
+    --sidebar-primary: oklch(0.48 0.16 264);
+    --sidebar-primary-foreground: oklch(0.99 0 0);
+    --sidebar-ring: oklch(0.48 0.16 264);
+    --chart-1: oklch(0.48 0.16 264);
+}
+
+.dark[data-theme-preset='blue'] {
+    --primary: oklch(0.78 0.12 264);
+    --primary-foreground: oklch(0.18 0.02 264);
+    --ring: oklch(0.78 0.12 264);
+    --sidebar-primary: oklch(0.78 0.12 264);
+    --sidebar-primary-foreground: oklch(0.18 0.02 264);
+    --sidebar-ring: oklch(0.78 0.12 264);
+    --chart-1: oklch(0.78 0.12 264);
+}
+
+[data-theme-preset='green'] {
+    --primary: oklch(0.48 0.14 152);
+    --primary-foreground: oklch(0.99 0 0);
+    --ring: oklch(0.48 0.14 152);
+    --sidebar-primary: oklch(0.48 0.14 152);
+    --sidebar-primary-foreground: oklch(0.99 0 0);
+    --sidebar-ring: oklch(0.48 0.14 152);
+    --chart-1: oklch(0.48 0.14 152);
+}
+
+.dark[data-theme-preset='green'] {
+    --primary: oklch(0.78 0.13 152);
+    --primary-foreground: oklch(0.18 0.02 152);
+    --ring: oklch(0.78 0.13 152);
+    --sidebar-primary: oklch(0.78 0.13 152);
+    --sidebar-primary-foreground: oklch(0.18 0.02 152);
+    --sidebar-ring: oklch(0.78 0.13 152);
+    --chart-1: oklch(0.78 0.13 152);
+}
+
+[data-theme-preset='maroon'] {
+    --primary: oklch(0.44 0.14 20);
+    --primary-foreground: oklch(0.99 0 0);
+    --ring: oklch(0.44 0.14 20);
+    --sidebar-primary: oklch(0.44 0.14 20);
+    --sidebar-primary-foreground: oklch(0.99 0 0);
+    --sidebar-ring: oklch(0.44 0.14 20);
+    --chart-1: oklch(0.44 0.14 20);
+}
+
+.dark[data-theme-preset='maroon'] {
+    --primary: oklch(0.78 0.1 20);
+    --primary-foreground: oklch(0.18 0.02 20);
+    --ring: oklch(0.78 0.1 20);
+    --sidebar-primary: oklch(0.78 0.1 20);
+    --sidebar-primary-foreground: oklch(0.18 0.02 20);
+    --sidebar-ring: oklch(0.78 0.1 20);
+    --chart-1: oklch(0.78 0.1 20);
+}
+
+[data-theme-preset='orange'] {
+    --primary: oklch(0.52 0.15 55);
+    --primary-foreground: oklch(0.99 0 0);
+    --ring: oklch(0.52 0.15 55);
+    --sidebar-primary: oklch(0.52 0.15 55);
+    --sidebar-primary-foreground: oklch(0.99 0 0);
+    --sidebar-ring: oklch(0.52 0.15 55);
+    --chart-1: oklch(0.52 0.15 55);
+}
+
+.dark[data-theme-preset='orange'] {
+    --primary: oklch(0.8 0.12 60);
+    --primary-foreground: oklch(0.2 0.02 60);
+    --ring: oklch(0.8 0.12 60);
+    --sidebar-primary: oklch(0.8 0.12 60);
+    --sidebar-primary-foreground: oklch(0.2 0.02 60);
+    --sidebar-ring: oklch(0.8 0.12 60);
+    --chart-1: oklch(0.8 0.12 60);
+}
+
+[data-theme-preset='purple'] {
+    --primary: oklch(0.48 0.16 305);
+    --primary-foreground: oklch(0.99 0 0);
+    --ring: oklch(0.48 0.16 305);
+    --sidebar-primary: oklch(0.48 0.16 305);
+    --sidebar-primary-foreground: oklch(0.99 0 0);
+    --sidebar-ring: oklch(0.48 0.16 305);
+    --chart-1: oklch(0.48 0.16 305);
+}
+
+.dark[data-theme-preset='purple'] {
+    --primary: oklch(0.78 0.13 305);
+    --primary-foreground: oklch(0.18 0.02 305);
+    --ring: oklch(0.78 0.13 305);
+    --sidebar-primary: oklch(0.78 0.13 305);
+    --sidebar-primary-foreground: oklch(0.18 0.02 305);
+    --sidebar-ring: oklch(0.78 0.13 305);
+    --chart-1: oklch(0.78 0.13 305);
+}
+
+[data-theme-preset='teal'] {
+    --primary: oklch(0.48 0.11 190);
+    --primary-foreground: oklch(0.99 0 0);
+    --ring: oklch(0.48 0.11 190);
+    --sidebar-primary: oklch(0.48 0.11 190);
+    --sidebar-primary-foreground: oklch(0.99 0 0);
+    --sidebar-ring: oklch(0.48 0.11 190);
+    --chart-1: oklch(0.48 0.11 190);
+}
+
+.dark[data-theme-preset='teal'] {
+    --primary: oklch(0.8 0.1 190);
+    --primary-foreground: oklch(0.18 0.02 190);
+    --ring: oklch(0.8 0.1 190);
+    --sidebar-primary: oklch(0.8 0.1 190);
+    --sidebar-primary-foreground: oklch(0.18 0.02 190);
+    --sidebar-ring: oklch(0.8 0.1 190);
+    --chart-1: oklch(0.8 0.1 190);
+}
+
 @layer base {
     * {
         @apply border-border;

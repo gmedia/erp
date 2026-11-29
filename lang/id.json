@@ -430,6 +430,20 @@
         "selectLogo": "Pilih Logo SVG",
         "noFileSelected": "Belum ada file dipilih",
         "logoHint": "Unggah file SVG. Jika kosong, aplikasi tetap menggunakan logo default.",
+        "theme": {
+            "label": "Warna Tema",
+            "description": "Warna aksen untuk tombol utama, sidebar, cincin fokus, dan grafik; otomatis terang/gelap.",
+            "previewHint": "Klik warna untuk melihat pratinjau langsung. Simpan untuk menerapkan ke semua pengguna.",
+            "presets": {
+                "neutral": "Netral",
+                "blue": "Biru",
+                "green": "Hijau",
+                "maroon": "Merah Marun",
+                "orange": "Oranye",
+                "purple": "Ungu",
+                "teal": "Tosca"
+            }
+        },
         "accounting": {
             "title": "Akun Pelepasan Aset",
             "description": "Akun laba dan rugi untuk jurnal pelepasan aset. Akun penerimaan dipilih saat aset dilepas.",
@@ -2867,7 +2881,8 @@
             "email_invalid": "Masukkan alamat email yang valid.",
             "phone_min_10": "Nomor telepon minimal 10 digit.",
             "phone_invalid": "Masukkan nomor telepon yang valid.",
-            "salary_invalid": "Masukkan nominal gaji yang valid (mis. 50000 atau 50000.00)."
+            "salary_invalid": "Masukkan nominal gaji yang valid (mis. 50000 atau 50000.00).",
+            "date_invalid": "Masukkan tanggal yang valid."
         },
         "pipeline": {
             "name_min_2": "Nama minimal 2 karakter.",

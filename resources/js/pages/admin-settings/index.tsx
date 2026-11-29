@@ -1,3 +1,4 @@
+import { ThemePresetPicker } from '@/components/admin-settings/theme-preset-picker';
 import { AsyncSelect } from '@/components/common/AsyncSelect';
 import { FileUploadInput } from '@/components/common/FileUploadInput';
 import {
@@ -26,6 +27,11 @@ import { usePermissions } from '@/hooks/usePermissions';
 import AdminSettingsLayout from '@/layouts/admin-settings/layout';
 import AppLayout from '@/layouts/app-layout';
 import axiosInstance from '@/lib/axios';
+import {
+    applyThemePreset,
+    normalizeThemePreset,
+    type ThemePreset,
+} from '@/lib/theme-presets';
 import { type BreadcrumbItem } from '@/types';
 import { setRegionalDateFormatSettings } from '@/utils/date-format';
 import { mapFirstValidationErrors } from '@/utils/errorHandling';
@@ -34,7 +40,7 @@ import { Transition } from '@headlessui/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import axios from 'axios';
 import { Loader2 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { useSearchParams } from 'react-router-dom';
 interface SettingsData {
@@ -44,6 +50,7 @@ interface SettingsData {
         company_phone?: string;
         company_email?: string;
         company_logo_url?: string | null;
+        theme_preset?: string;
         contextual_help_enabled?: boolean;
     };
     regional?: {
@@ -137,11 +144,33 @@ function GeneralSettings({
 }>) {
     const { t } = useTranslation();
     const { can } = usePermissions();
+    const { themePreset: activeThemePreset } = useAuth();
     const canEdit = can('admin_setting.edit');
     const [processing, setProcessing] = useState(false);
     const [recentlySuccessful, setRecentlySuccessful] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [logoFile, setLogoFile] = useState<File | null>(null);
+    const [themePreset, setThemePreset] = useState<ThemePreset>(() =>
+        normalizeThemePreset(settings?.theme_preset ?? activeThemePreset),
+    );
+    const savedThemePresetRef = useRef<ThemePreset>(activeThemePreset);
+
+    useEffect(() => {
+        savedThemePresetRef.current = activeThemePreset;
+    }, [activeThemePreset]);
+
+    useEffect(
+        () => () => {
+            applyThemePreset(savedThemePresetRef.current);
+        },
+        [],
+    );
+
+    const handleThemePresetChange = (next: ThemePreset) => {
+        applyThemePreset(next);
+        setThemePreset(next);
+    };
+
     const [helpEnabled, setHelpEnabled] = useState<boolean>(
         Boolean(settings?.contextual_help_enabled),
     );
@@ -284,6 +313,23 @@ function GeneralSettings({
                         accept=".svg,image/svg+xml"
                         buttonLabel={t('admin.selectLogo')}
                         placeholder={t('admin.noFileSelected')}
+                    />
+                </SettingsRow>
+
+                <SettingsRow
+                    label={t('admin.theme.label')}
+                    description={t('admin.theme.description')}
+                    error={errors.theme_preset}
+                >
+                    <ThemePresetPicker
+                        value={themePreset}
+                        onChange={handleThemePresetChange}
+                        disabled={!canEdit}
+                    />
+                    <input
+                        type="hidden"
+                        name="theme_preset"
+                        value={themePreset}
                     />
                 </SettingsRow>
 
