@@ -117,20 +117,13 @@ test.describe('issue 669 language switcher (locale id)', () => {
 
         await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
 
-        const switcher = page
-            .getByRole('button', { name: /English|Indonesia/ })
-            .first();
-        await expect(switcher).toBeVisible({ timeout: 15000 });
-        await expect(
-            switcher.locator('[data-testid="locale-flag-id"]'),
-        ).toBeVisible();
-
-        const triggerText = await switcher.textContent();
-        expect(REGIONAL_INDICATOR.test(triggerText ?? '')).toBe(false);
-
-        await switcher.click();
+        // Sejak #685 pemilih bahasa dipindah ke menu pengguna di footer sidebar
+        // ponsel; buka baris pengguna untuk melihat bendera SVG.
+        const sheet = page.locator('[data-slot="sidebar"][data-mobile="true"]');
+        await sheet.getByRole('button', { name: /Admin User/ }).click();
 
         const menu = page.getByRole('menu');
+        await expect(menu).toBeVisible({ timeout: 15000 });
         await expect(
             menu.locator('[data-testid="locale-flag-id"]'),
         ).toBeVisible();
