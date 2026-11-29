@@ -1,5 +1,6 @@
 'use client';
 
+import { LocaleFlag } from '@/components/locale-flag';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -7,22 +8,20 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { useLocale, useTranslation } from '@/contexts/i18n-context';
+import { useLocale } from '@/contexts/i18n-context';
 import { Globe } from 'lucide-react';
 
-const localeLabels: Record<string, { label: string; flag: string }> = {
-    en: { label: 'English', flag: '🇺🇸' },
-    id: { label: 'Indonesia', flag: '🇮🇩' },
+const localeLabels: Record<string, { label: string }> = {
+    en: { label: 'English' },
+    id: { label: 'Indonesia' },
 };
 
 export function LanguageSwitcher() {
     const { locale, availableLocales, setLocale } = useLocale();
-    useTranslation();
 
     const currentLocale = localeLabels[locale] ??
         localeLabels.en ?? {
             label: locale,
-            flag: '🌐',
         };
 
     return (
@@ -35,7 +34,7 @@ export function LanguageSwitcher() {
                 >
                     <Globe className="h-4 w-4" />
                     <span className="flex items-center gap-2">
-                        <span>{currentLocale.flag}</span>
+                        <LocaleFlag locale={locale} />
                         <span className="group-data-[collapsible=icon]:hidden">
                             {currentLocale.label}
                         </span>
@@ -46,7 +45,6 @@ export function LanguageSwitcher() {
                 {availableLocales.map((loc) => {
                     const localeInfo = localeLabels[loc] || {
                         label: loc,
-                        flag: '🌐',
                     };
                     return (
                         <DropdownMenuItem
@@ -54,7 +52,10 @@ export function LanguageSwitcher() {
                             onClick={() => setLocale(loc)}
                             className={locale === loc ? 'bg-accent' : ''}
                         >
-                            <span className="mr-2">{localeInfo.flag}</span>
+                            <LocaleFlag
+                                locale={loc}
+                                className="mr-2 h-3.5 w-5 shrink-0 rounded-[2px]"
+                            />
                             {localeInfo.label}
                         </DropdownMenuItem>
                     );

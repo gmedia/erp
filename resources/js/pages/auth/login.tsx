@@ -141,7 +141,7 @@ export default function Login({ status, canResetPassword = true }: LoginProps) {
                             key={provider}
                             type="button"
                             variant="outline"
-                            className="w-full"
+                            className="w-full border border-input"
                             disabled={socialProvider !== null}
                             onClick={() => void handleSocialLogin(provider)}
                             data-test={`social-login-${provider}`}
@@ -150,8 +150,8 @@ export default function Login({ status, canResetPassword = true }: LoginProps) {
                                 <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />
                             ) : null}
                             {provider === 'google'
-                                ? 'Continue with Google'
-                                : 'Continue with Microsoft'}
+                                ? t('auth.continue_with_google')
+                                : t('auth.continue_with_microsoft')}
                         </Button>
                     ))}
                 </div>
@@ -160,7 +160,9 @@ export default function Login({ status, canResetPassword = true }: LoginProps) {
             {policy?.socialLoginEnabled && (
                 <div className="relative text-center text-sm text-muted-foreground">
                     <span className="absolute inset-x-0 top-1/2 border-t" />
-                    <span className="relative bg-background px-2">or</span>
+                    <span className="relative bg-background px-2">
+                        {t('auth.or')}
+                    </span>
                 </div>
             )}
 
@@ -201,7 +203,7 @@ export default function Login({ status, canResetPassword = true }: LoginProps) {
                                 name="password"
                                 required
                                 autoComplete="current-password"
-                                placeholder="Password"
+                                placeholder={t('auth.password')}
                             />
                             <InputError message={errors.password} />
                         </div>

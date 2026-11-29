@@ -12,6 +12,7 @@
         "close": "Tutup",
         "loading": "Memuat...",
         "saving": "Menyimpan...",
+        "saved": "Tersimpan",
         "deleting": "Menghapus...",
         "search": "Cari",
         "actions": "Aksi",
@@ -91,7 +92,10 @@
         "email": "Alamat email",
         "password": "Kata sandi",
         "remember_me": "Ingat saya",
-        "forgot_password": "Lupa kata sandi?"
+        "forgot_password": "Lupa kata sandi?",
+        "continue_with_google": "Lanjutkan dengan Google",
+        "continue_with_microsoft": "Lanjutkan dengan Microsoft",
+        "or": "atau"
     },
     "employees": {
         "title": "Karyawan",
@@ -427,6 +431,34 @@
         }
     },
     "admin": {
+        "title": "Pengaturan Admin",
+        "description": "Kelola pengaturan dan preferensi seluruh aplikasi",
+        "tabs": {
+            "general": "Umum",
+            "regional": "Regional",
+            "smtp": "SMTP",
+            "authentication": "Autentikasi",
+            "accounting": "Akuntansi",
+            "security_logs": "Log Keamanan",
+            "system_health": "Kesehatan Sistem"
+        },
+        "general": {
+            "title": "Pengaturan Umum",
+            "description": "Atur informasi perusahaan Anda",
+            "company_name": "Nama Perusahaan",
+            "company_name_hint": "Ditampilkan di header aplikasi, dokumen, dan email.",
+            "company_name_placeholder": "Masukkan nama perusahaan",
+            "company_address": "Alamat Perusahaan",
+            "company_address_hint": "Dicetak pada dokumen seperti faktur dan pesanan pembelian.",
+            "company_address_placeholder": "Masukkan alamat perusahaan",
+            "company_phone": "Telepon Perusahaan",
+            "company_phone_hint": "Nomor kontak utama perusahaan.",
+            "company_phone_placeholder": "Masukkan telepon perusahaan",
+            "company_email": "Email Perusahaan",
+            "company_email_hint": "Email kontak utama perusahaan.",
+            "company_email_placeholder": "Masukkan email perusahaan",
+            "company_logo": "Logo Perusahaan (SVG)"
+        },
         "selectLogo": "Pilih Logo SVG",
         "noFileSelected": "Belum ada file dipilih",
         "logoHint": "Unggah file SVG. Jika kosong, aplikasi tetap menggunakan logo default.",
