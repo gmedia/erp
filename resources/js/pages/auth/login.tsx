@@ -141,7 +141,7 @@ export default function Login({ status, canResetPassword = true }: LoginProps) {
                             key={provider}
                             type="button"
                             variant="outline"
-                            className="w-full border border-input"
+                            className="w-full border border-foreground/30 hover:border-foreground/50"
                             disabled={socialProvider !== null}
                             onClick={() => void handleSocialLogin(provider)}
                             data-test={`social-login-${provider}`}

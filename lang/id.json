@@ -461,7 +461,7 @@
         },
         "selectLogo": "Pilih Logo SVG",
         "noFileSelected": "Belum ada file dipilih",
-        "logoHint": "Unggah file SVG. Jika kosong, aplikasi tetap menggunakan logo default.",
+        "logoHint": "Unggah file SVG. Jika kosong, aplikasi tetap menggunakan logo bawaan.",
         "theme": {
             "label": "Warna Tema",
             "description": "Warna aksen untuk tombol utama, sidebar, cincin fokus, dan grafik; otomatis terang/gelap.",

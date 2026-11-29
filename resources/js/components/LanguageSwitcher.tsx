@@ -41,7 +41,10 @@ export function LanguageSwitcher() {
                     </span>
                 </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-40">
+            <DropdownMenuContent
+                align="start"
+                className="z-[60] w-40 bg-popover text-popover-foreground shadow-md"
+            >
                 {availableLocales.map((loc) => {
                     const localeInfo = localeLabels[loc] || {
                         label: loc,

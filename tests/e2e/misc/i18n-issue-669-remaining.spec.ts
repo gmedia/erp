@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { login } from '../helpers';
 
-const SHOTS_DIR = path.join(os.homedir(), '.erp-agent', 'shots-669');
+const SHOTS_DIR = path.join(os.homedir(), '.erp-agent', 'shots-669b');
 const shot = (name: string) => path.join(SHOTS_DIR, name);
 
 const SOCIAL_POLICY = {
@@ -28,6 +28,34 @@ async function setViewport(
     expect(await page.evaluate(() => window.innerWidth)).toBe(width);
 }
 
+async function expectContrastingBorder(
+    page: Page,
+    selector: string,
+): Promise<void> {
+    const styles = await page
+        .locator(selector)
+        .first()
+        .evaluate((el) => {
+            const buttonStyle = getComputedStyle(el);
+            const input = document.querySelector('input#email');
+            const inputStyle = input ? getComputedStyle(input) : null;
+
+            return {
+                width: buttonStyle.borderTopWidth,
+                color: buttonStyle.borderTopColor,
+                inputColor: inputStyle?.borderTopColor ?? null,
+            };
+        });
+
+    expect(styles.width).toBe('1px');
+    expect(styles.color).not.toBe('rgba(0, 0, 0, 0)');
+
+    if (styles.inputColor) {
+        // Border must differ from the faint default input token.
+        expect(styles.color).not.toBe(styles.inputColor);
+    }
+}
+
 test.describe('issue 669 remaining login (locale id)', () => {
     test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -50,6 +78,14 @@ test.describe('issue 669 remaining login (locale id)', () => {
             page.getByRole('button', { name: 'Lanjutkan dengan Google' }),
         ).toBeVisible();
         await expect(page.getByText('atau', { exact: true })).toBeVisible();
+        await expectContrastingBorder(
+            page,
+            '[data-test="social-login-google"]',
+        );
+        await expectContrastingBorder(
+            page,
+            '[data-test="social-login-microsoft"]',
+        );
 
         await page.screenshot({ path: shot('login-id-1440.png') });
     });
@@ -75,6 +111,14 @@ test.describe('issue 669 remaining login (locale id)', () => {
         await expect(
             page.getByRole('button', { name: 'Lanjutkan dengan Microsoft' }),
         ).toBeVisible();
+        await expectContrastingBorder(
+            page,
+            '[data-test="social-login-google"]',
+        );
+        await expectContrastingBorder(
+            page,
+            '[data-test="social-login-microsoft"]',
+        );
 
         await page.screenshot({ path: shot('login-id-390.png') });
     });
@@ -100,6 +144,17 @@ test.describe('issue 669 remaining admin settings (locale id)', () => {
         );
 
         await page.screenshot({ path: shot('admin-settings-id-1440.png') });
+
+        const logoHint = page.getByText(
+            'Unggah file SVG. Jika kosong, aplikasi tetap menggunakan logo bawaan.',
+            { exact: true },
+        );
+        await expect(logoHint).toBeVisible();
+        await logoHint.scrollIntoViewIfNeeded();
+        await page.waitForTimeout(300);
+        await page.screenshot({
+            path: shot('admin-settings-logo-id-1440.png'),
+        });
     });
 });
 
@@ -121,6 +176,21 @@ test.describe('issue 669 remaining language switcher (locale id)', () => {
         await expect(
             menu.locator('[data-testid="locale-flag-id"]'),
         ).toBeVisible();
+        await page.waitForTimeout(400);
+
+        const menuStyles = await menu.evaluate((el) => {
+            const style = getComputedStyle(el);
+
+            return {
+                opacity: style.opacity,
+                backgroundColor: style.backgroundColor,
+                zIndex: style.zIndex,
+            };
+        });
+
+        expect(menuStyles.opacity).toBe('1');
+        expect(menuStyles.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+        expect(Number(menuStyles.zIndex)).toBeGreaterThanOrEqual(60);
 
         await page.screenshot({ path: shot('language-switcher-id-390.png') });
     });
