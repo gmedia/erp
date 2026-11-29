@@ -108,7 +108,7 @@ function DatePickerFieldInput({
                         type="button"
                         variant="ghost"
                         size="icon"
-                        aria-label={labelText}
+                        aria-label={labelText || placeholder}
                         disabled={locked}
                         className={cn(
                             'absolute top-0 right-0 h-8 w-8 rounded-[6px]',
