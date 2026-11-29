@@ -15,37 +15,42 @@ interface PricingItem {
     line_total: string;
 }
 
+export type LabelTranslator = (key: string, fallback: string) => string;
+
 export function createPricingColumns<T extends PricingItem>(
     formatAmount: (value: FormatValueInput) => string,
+    translate?: LabelTranslator,
 ): ViewModalItemsTableColumn<T>[] {
+    const tr = translate ?? ((_key: string, fallback: string) => fallback);
+
     return [
         {
             key: 'quantity',
-            header: 'Qty',
+            header: tr('column.qty', 'Qty'),
             align: 'right',
             render: (item) => formatQuantity(item.quantity),
         },
         {
             key: 'unit_price',
-            header: 'Unit Price',
+            header: tr('column.unit_price', 'Unit Price'),
             align: 'right',
             render: (item) => formatAmount(item.unit_price),
         },
         {
             key: 'discount_percent',
-            header: 'Disc %',
+            header: tr('column.discount_percent', 'Disc %'),
             align: 'right',
             render: (item) => formatPercent(item.discount_percent),
         },
         {
             key: 'tax_percent',
-            header: 'Tax %',
+            header: tr('column.tax_percent', 'Tax %'),
             align: 'right',
             render: (item) => formatPercent(item.tax_percent),
         },
         {
             key: 'line_total',
-            header: 'Line Total',
+            header: tr('column.line_total', 'Line Total'),
             align: 'right',
             render: (item) => formatAmount(item.line_total),
         },

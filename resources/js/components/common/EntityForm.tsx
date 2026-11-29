@@ -123,7 +123,10 @@ export default function EntityForm<
                                 {children}
                             </div>
                         </div>
-                        <div className="shrink-0 px-4 pt-1 pb-4">
+                        <div
+                            data-slot="entity-form-footer"
+                            className="shrink-0 bg-background px-4 pt-1 pb-4"
+                        >
                             <DialogFooter className="border-t pt-3">
                                 <Button
                                     type="button"

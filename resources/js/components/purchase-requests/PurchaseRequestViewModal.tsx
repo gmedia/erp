@@ -1,3 +1,4 @@
+import { StatusBadgeLabel } from '@/components/common/StatusBadgeLabel';
 import { ViewField } from '@/components/common/ViewField';
 import {
     ViewModalItemsTable,
@@ -7,7 +8,6 @@ import { ViewModalShell } from '@/components/common/ViewModalShell';
 import { EntityDetailTabs } from '@/components/pipeline/EntityDetailTabs';
 import { EntityStateActions } from '@/components/pipeline/EntityStateActions';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { formatDateByRegionalSettings } from '@/utils/date-format';
 import { FORMAT_LOCALE } from '@/utils/formatters';
 import {
@@ -96,16 +96,11 @@ export const PurchaseRequestViewModal = React.memo(
                 description="View details and requested items"
                 contentClassName="flex max-h-[90vh] max-w-[95vw] flex-col overflow-hidden sm:max-w-7xl"
                 footer={
-                    <div className="flex w-full flex-wrap items-center justify-end gap-2">
-                        <EntityStateActions
-                            entityType="purchase_request"
-                            entityId={item.id}
-                            onStateChange={handleStateChange}
-                        />
-                        <Button type="button" onClick={onClose}>
-                            Close
-                        </Button>
-                    </div>
+                    <EntityStateActions
+                        entityType="purchase_request"
+                        entityId={item.id}
+                        onStateChange={handleStateChange}
+                    />
                 }
             >
                 <EntityDetailTabs
@@ -151,9 +146,9 @@ export const PurchaseRequestViewModal = React.memo(
                                 <ViewField
                                     label="Status"
                                     value={
-                                        <Badge variant="outline">
-                                            {item.status}
-                                        </Badge>
+                                        <StatusBadgeLabel
+                                            status={item.status}
+                                        />
                                     }
                                 />
                                 <ViewField

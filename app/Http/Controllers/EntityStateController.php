@@ -70,6 +70,7 @@ class EntityStateController extends Controller
 
             return [
                 'id' => $transition->id,
+                'code' => $transition->code,
                 'name' => $transition->name,
                 'description' => $transition->description,
                 'to_state' => [
