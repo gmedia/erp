@@ -45,6 +45,12 @@ class SettingSampleDataSeeder extends Seeder
                 'value' => null,
                 'type' => 'string',
             ],
+            [
+                'group' => 'general',
+                'key' => 'theme_preset',
+                'value' => 'neutral',
+                'type' => 'string',
+            ],
 
             // Regional settings
             [

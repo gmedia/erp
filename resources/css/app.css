@@ -170,6 +170,134 @@
     --scrollbar-thumb-hover: oklch(0.472 0 0);
 }
 
+/*
+ * Preset warna utama perusahaan (#661).
+ * Hanya token aksen yang di-override; latar, kartu, teks, border, dan status tetap.
+ * `neutral` adalah tampilan bawaan di :root / .dark, jadi tidak punya blok sendiri.
+ * Kontras --primary vs --primary-foreground diuji di
+ * tests/Unit/Theme/ThemePresetContrastTest.php (minimal 4.5:1).
+ */
+
+[data-theme-preset="blue"] {
+    --primary: oklch(0.48 0.16 264);
+    --primary-foreground: oklch(0.99 0 0);
+    --ring: oklch(0.48 0.16 264);
+    --sidebar-primary: oklch(0.48 0.16 264);
+    --sidebar-primary-foreground: oklch(0.99 0 0);
+    --sidebar-ring: oklch(0.48 0.16 264);
+    --chart-1: oklch(0.48 0.16 264);
+}
+
+.dark[data-theme-preset="blue"] {
+    --primary: oklch(0.78 0.12 264);
+    --primary-foreground: oklch(0.18 0.02 264);
+    --ring: oklch(0.78 0.12 264);
+    --sidebar-primary: oklch(0.78 0.12 264);
+    --sidebar-primary-foreground: oklch(0.18 0.02 264);
+    --sidebar-ring: oklch(0.78 0.12 264);
+    --chart-1: oklch(0.78 0.12 264);
+}
+
+[data-theme-preset="green"] {
+    --primary: oklch(0.48 0.14 152);
+    --primary-foreground: oklch(0.99 0 0);
+    --ring: oklch(0.48 0.14 152);
+    --sidebar-primary: oklch(0.48 0.14 152);
+    --sidebar-primary-foreground: oklch(0.99 0 0);
+    --sidebar-ring: oklch(0.48 0.14 152);
+    --chart-1: oklch(0.48 0.14 152);
+}
+
+.dark[data-theme-preset="green"] {
+    --primary: oklch(0.78 0.13 152);
+    --primary-foreground: oklch(0.18 0.02 152);
+    --ring: oklch(0.78 0.13 152);
+    --sidebar-primary: oklch(0.78 0.13 152);
+    --sidebar-primary-foreground: oklch(0.18 0.02 152);
+    --sidebar-ring: oklch(0.78 0.13 152);
+    --chart-1: oklch(0.78 0.13 152);
+}
+
+[data-theme-preset="maroon"] {
+    --primary: oklch(0.44 0.14 20);
+    --primary-foreground: oklch(0.99 0 0);
+    --ring: oklch(0.44 0.14 20);
+    --sidebar-primary: oklch(0.44 0.14 20);
+    --sidebar-primary-foreground: oklch(0.99 0 0);
+    --sidebar-ring: oklch(0.44 0.14 20);
+    --chart-1: oklch(0.44 0.14 20);
+}
+
+.dark[data-theme-preset="maroon"] {
+    --primary: oklch(0.78 0.10 20);
+    --primary-foreground: oklch(0.18 0.02 20);
+    --ring: oklch(0.78 0.10 20);
+    --sidebar-primary: oklch(0.78 0.10 20);
+    --sidebar-primary-foreground: oklch(0.18 0.02 20);
+    --sidebar-ring: oklch(0.78 0.10 20);
+    --chart-1: oklch(0.78 0.10 20);
+}
+
+[data-theme-preset="orange"] {
+    --primary: oklch(0.52 0.15 55);
+    --primary-foreground: oklch(0.99 0 0);
+    --ring: oklch(0.52 0.15 55);
+    --sidebar-primary: oklch(0.52 0.15 55);
+    --sidebar-primary-foreground: oklch(0.99 0 0);
+    --sidebar-ring: oklch(0.52 0.15 55);
+    --chart-1: oklch(0.52 0.15 55);
+}
+
+.dark[data-theme-preset="orange"] {
+    --primary: oklch(0.80 0.12 60);
+    --primary-foreground: oklch(0.20 0.02 60);
+    --ring: oklch(0.80 0.12 60);
+    --sidebar-primary: oklch(0.80 0.12 60);
+    --sidebar-primary-foreground: oklch(0.20 0.02 60);
+    --sidebar-ring: oklch(0.80 0.12 60);
+    --chart-1: oklch(0.80 0.12 60);
+}
+
+[data-theme-preset="purple"] {
+    --primary: oklch(0.48 0.16 305);
+    --primary-foreground: oklch(0.99 0 0);
+    --ring: oklch(0.48 0.16 305);
+    --sidebar-primary: oklch(0.48 0.16 305);
+    --sidebar-primary-foreground: oklch(0.99 0 0);
+    --sidebar-ring: oklch(0.48 0.16 305);
+    --chart-1: oklch(0.48 0.16 305);
+}
+
+.dark[data-theme-preset="purple"] {
+    --primary: oklch(0.78 0.13 305);
+    --primary-foreground: oklch(0.18 0.02 305);
+    --ring: oklch(0.78 0.13 305);
+    --sidebar-primary: oklch(0.78 0.13 305);
+    --sidebar-primary-foreground: oklch(0.18 0.02 305);
+    --sidebar-ring: oklch(0.78 0.13 305);
+    --chart-1: oklch(0.78 0.13 305);
+}
+
+[data-theme-preset="teal"] {
+    --primary: oklch(0.48 0.11 190);
+    --primary-foreground: oklch(0.99 0 0);
+    --ring: oklch(0.48 0.11 190);
+    --sidebar-primary: oklch(0.48 0.11 190);
+    --sidebar-primary-foreground: oklch(0.99 0 0);
+    --sidebar-ring: oklch(0.48 0.11 190);
+    --chart-1: oklch(0.48 0.11 190);
+}
+
+.dark[data-theme-preset="teal"] {
+    --primary: oklch(0.80 0.10 190);
+    --primary-foreground: oklch(0.18 0.02 190);
+    --ring: oklch(0.80 0.10 190);
+    --sidebar-primary: oklch(0.80 0.10 190);
+    --sidebar-primary-foreground: oklch(0.18 0.02 190);
+    --sidebar-ring: oklch(0.80 0.10 190);
+    --chart-1: oklch(0.80 0.10 190);
+}
+
 @layer base {
     * {
         @apply border-border;

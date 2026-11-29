@@ -12,6 +12,7 @@ use App\Models\SecurityLog;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\SocialAuth\SocialLoginPolicy;
+use App\Theme\ThemePresets;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\File;
@@ -66,8 +67,12 @@ class AuthController extends Controller
         $user->load('employee.permissions');
         $employee = $user->employee;
 
-        ['companyName' => $companyName, 'companyLogoUrl' => $companyLogoUrl, 'regionalSettings' => $regionalSettings] =
-            $this->resolveSharedSettings();
+        [
+            'companyName' => $companyName,
+            'companyLogoUrl' => $companyLogoUrl,
+            'themePreset' => $themePreset,
+            'regionalSettings' => $regionalSettings,
+        ] = $this->resolveSharedSettings();
         $pendingApprovalsCount = $this->resolvePendingApprovalsCount($user->id);
         $menus = $this->resolveMenus($employee);
 
@@ -76,6 +81,7 @@ class AuthController extends Controller
             'employee' => $employee,
             'companyName' => $companyName,
             'companyLogoUrl' => $companyLogoUrl,
+            'themePreset' => $themePreset,
             'regionalSettings' => $regionalSettings,
             'menus' => $menus,
             'pendingApprovalsCount' => $pendingApprovalsCount,
@@ -92,6 +98,24 @@ class AuthController extends Controller
         return response()->json([
             'locale' => app()->getLocale(),
             'translations' => $this->loadTranslations(),
+        ]);
+    }
+
+    /**
+     * Public branding and theme used before login (e.g. the login page).
+     */
+    public function appConfig()
+    {
+        [
+            'companyName' => $companyName,
+            'companyLogoUrl' => $companyLogoUrl,
+            'themePreset' => $themePreset,
+        ] = $this->resolveSharedSettings();
+
+        return response()->json([
+            'companyName' => $companyName,
+            'companyLogoUrl' => $companyLogoUrl,
+            'themePreset' => $themePreset,
         ]);
     }
 
@@ -168,7 +192,12 @@ class AuthController extends Controller
     }
 
     /**
-     * @return array{companyName: string, companyLogoUrl: string|null, regionalSettings: array<string, mixed>}
+     * @return array{
+     *     companyName: string,
+     *     companyLogoUrl: string|null,
+     *     themePreset: string,
+     *     regionalSettings: array<string, mixed>
+     * }
      */
     protected function resolveSharedSettings(): array
     {
@@ -182,6 +211,7 @@ class AuthController extends Controller
             return [
                 'companyName' => $companyName,
                 'companyLogoUrl' => $companyLogoUrl,
+                'themePreset' => ThemePresets::current(),
                 'regionalSettings' => [
                     'currency' => Setting::get('currency', 'IDR'),
                     'date_format' => Setting::get('date_format', 'd/m/Y'),
@@ -196,6 +226,7 @@ class AuthController extends Controller
             return [
                 'companyName' => config('app.name', 'Laravel'),
                 'companyLogoUrl' => null,
+                'themePreset' => ThemePresets::DEFAULT,
                 'regionalSettings' => $this->defaultRegionalSettings(),
             ];
         }

@@ -4,8 +4,10 @@ namespace App\Http\Requests;
 
 use App\Http\Requests\Concerns\HasSupportedCurrencyRules;
 use App\Models\Account;
+use App\Theme\ThemePresets;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 class AdminSettingRequest extends AuthorizedFormRequest
@@ -26,6 +28,7 @@ class AdminSettingRequest extends AuthorizedFormRequest
             'company_email' => ['nullable', 'string', 'email', 'max:255'],
             'company_logo' => ['nullable', 'file', 'mimetypes:image/svg+xml', 'max:2048'],
             'company_logo_svg' => ['nullable', 'string', 'max:262144'],
+            'theme_preset' => ['sometimes', 'required', 'string', Rule::in(ThemePresets::all())],
             'currency' => ['nullable', ...$this->supportedCurrencyRules()],
             'date_format' => ['nullable', 'string', 'max:20'],
             'number_format_decimal' => ['nullable', 'string', 'max:5'],

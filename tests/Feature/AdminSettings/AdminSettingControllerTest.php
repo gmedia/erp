@@ -62,6 +62,7 @@ describe('AdminSettingController@index', function () {
                     'company_email',
                     'company_logo_path',
                     'company_logo_url',
+                    'theme_preset',
                 ],
                 'regional' => [
                     'currency',
@@ -130,6 +131,37 @@ describe('AdminSettingController@update', function () {
         expect(Setting::get('company_address'))->toBe('123 Main Street');
         expect(Setting::get('company_phone'))->toBe('+628123456789');
         expect(Setting::get('company_email'))->toBe('info@acme.com');
+    });
+
+    test('theme_preset defaults to neutral', function () {
+        $user = createTestUserWithPermissions(['admin_setting']);
+
+        Sanctum::actingAs($user, ['*']);
+        $this->getJson('/api/admin-settings')
+            ->assertOk()
+            ->assertJsonPath('settings.general.theme_preset', 'neutral');
+    });
+
+    test('theme_preset can be updated to an allowed preset', function () {
+        $user = createTestUserWithPermissions(['admin_setting', 'admin_setting.edit']);
+
+        Sanctum::actingAs($user, ['*']);
+        $this->putJson('/api/admin-settings', [
+            'theme_preset' => 'blue',
+        ])->assertOk();
+
+        expect(Setting::get('theme_preset'))->toBe('blue');
+    });
+
+    test('theme_preset outside the allowed list is rejected', function () {
+        $user = createTestUserWithPermissions(['admin_setting', 'admin_setting.edit']);
+
+        Sanctum::actingAs($user, ['*']);
+        $this->putJson('/api/admin-settings', [
+            'theme_preset' => 'brand-x',
+        ])->assertStatus(422)->assertJsonValidationErrors(['theme_preset']);
+
+        expect(Setting::get('theme_preset'))->toBe('neutral');
     });
 
     test('user with edit permission can update regional settings', function () {

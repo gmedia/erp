@@ -24,10 +24,22 @@ test('me endpoint falls back for menu bootstrap failures in testing', function (
             'employee',
             'companyName',
             'companyLogoUrl',
+            'themePreset',
             'regionalSettings',
             'menus',
             'pendingApprovalsCount',
             'translations',
             'locale',
         ]);
+});
+
+test('public app config exposes branding and theme preset before login', function () {
+    $this->getJson('/api/app-config')
+        ->assertOk()
+        ->assertJsonStructure([
+            'companyName',
+            'companyLogoUrl',
+            'themePreset',
+        ])
+        ->assertJsonPath('themePreset', 'neutral');
 });

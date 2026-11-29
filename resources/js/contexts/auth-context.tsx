@@ -1,5 +1,11 @@
 import axiosInstance from '@/lib/axios';
 import {
+    applyThemePreset,
+    DEFAULT_THEME_PRESET,
+    normalizeThemePreset,
+    type ThemePreset,
+} from '@/lib/theme-presets';
+import {
     clearToken,
     getToken,
     initTokenStorage,
@@ -51,6 +57,7 @@ interface AuthMeResponse {
     menus?: MenuItem[];
     companyName: string;
     companyLogoUrl: string | null;
+    themePreset?: string;
     translations?: Translations | Record<string, never>;
     locale?: string;
     pendingApprovalsCount?: number;
@@ -68,6 +75,7 @@ interface AuthContextType {
     menus: MenuItem[];
     companyName: string;
     companyLogoUrl: string | null;
+    themePreset: ThemePreset;
     translations: Translations | Record<string, never>;
     locale: string;
     regionalSettings: RegionalSettings;
@@ -92,6 +100,7 @@ const AuthContext = createContext<AuthContextType>({
     menus: [],
     companyName: 'Laravel',
     companyLogoUrl: null,
+    themePreset: DEFAULT_THEME_PRESET,
     translations: {},
     locale: 'en',
     regionalSettings: defaultRegionalSettings,
@@ -110,6 +119,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     const [menus, setMenus] = useState<MenuItem[]>([]);
     const [companyName, setCompanyName] = useState<string>('Laravel');
     const [companyLogoUrl, setCompanyLogoUrl] = useState<string | null>(null);
+    const [themePreset, setThemePreset] = useState<ThemePreset>(
+        DEFAULT_THEME_PRESET,
+    );
     const [translations, setTranslations] = useState<
         Translations | Record<string, never>
     >({});
@@ -135,9 +147,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
             } catch {
                 setTranslations({});
                 setLocale('en');
-            } finally {
-                setIsLoading(false);
             }
+
+            try {
+                const { data } = await axiosInstance.get<{
+                    companyName?: string;
+                    companyLogoUrl?: string | null;
+                    themePreset?: string;
+                }>('/api/app-config');
+                if (data.companyName) setCompanyName(data.companyName);
+                setCompanyLogoUrl(data.companyLogoUrl ?? null);
+                setThemePreset(normalizeThemePreset(data.themePreset));
+            } catch {
+                setThemePreset(DEFAULT_THEME_PRESET);
+            }
+
+            setIsLoading(false);
             return;
         }
 
@@ -158,6 +183,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
             setMenus(data.menus || []);
             setCompanyName(data.companyName);
             setCompanyLogoUrl(data.companyLogoUrl);
+            setThemePreset(normalizeThemePreset(data.themePreset));
             setTranslations(data.translations || {});
             setLocale(data.locale || 'en');
             setRegionalSettings(syncedRegionalSettings);
@@ -181,6 +207,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     useEffect(() => {
         void refreshAuth();
     }, [refreshAuth]);
+
+    useEffect(() => {
+        applyThemePreset(themePreset);
+    }, [themePreset]);
 
     const login = useCallback(
         (token: string, data: { user: User; employee: Employee }) => {
@@ -209,6 +239,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
             menus,
             companyName,
             companyLogoUrl,
+            themePreset,
             translations,
             locale,
             regionalSettings,
@@ -224,6 +255,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
             menus,
             companyName,
             companyLogoUrl,
+            themePreset,
             regionalSettings,
             translations,
             locale,
