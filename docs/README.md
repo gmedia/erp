@@ -71,6 +71,7 @@ Index for agents and developers. Prefer these paths over inventing new status do
 | [upgrade-permission-route-alignment.md](./upgrade-permission-route-alignment.md) | Keselarasan permission & route |
 | [upgrade-posted-document-cancellation.md](./upgrade-posted-document-cancellation.md) | Pembatalan dokumen terposting |
 | [upgrade-purchasing-stock-integrity.md](./upgrade-purchasing-stock-integrity.md) | Integritas stok pembelian |
+| [upgrade-report-config-account-codes.md](./upgrade-report-config-account-codes.md) | Upgrade aman konfigurasi |
 
 ## Archive
 
