@@ -47,7 +47,7 @@ test('queue failure message maps to a stable code with the failed queue count', 
     ]);
 
     expect($resolved)->toBe([
-        'code' => 'system_health.queue.jobs_failed',
+        'code' => 'system_health.queue.worker_not_running',
         'params' => ['count' => '2'],
     ]);
 });
@@ -55,13 +55,13 @@ test('queue failure message maps to a stable code with the failed queue count', 
 test('schedule that never ran maps to a stable code without english text', function () {
     $resolved = SystemHealthMessage::fromPackage('The schedule did not run yet.');
 
-    expect($resolved)->toBe(['code' => 'system_health.schedule.not_run_yet', 'params' => []]);
+    expect($resolved)->toBe(['code' => 'system_health.schedule.never_ran', 'params' => []]);
 });
 
 test('schedule stale message maps to a stable code', function () {
     $resolved = SystemHealthMessage::fromPackage('The last run of the schedule was more than 12 minutes ago.');
 
-    expect($resolved['code'])->toBe('system_health.schedule.stale');
+    expect($resolved['code'])->toBe('system_health.schedule.not_running');
 });
 
 test('empty or unknown package messages do not produce a code', function () {
@@ -74,9 +74,10 @@ test('message codes resolve as nested keys the way the frontend t() reads them',
         $decoded = json_decode(File::get(lang_path($file)), true, 512, JSON_THROW_ON_ERROR);
 
         $codes = [
-            'system_health.queue.jobs_failed',
-            'system_health.schedule.not_run_yet',
-            'system_health.schedule.stale',
+            'system_health.queue.worker_not_running',
+            'system_health.queue.worker_not_running_unknown',
+            'system_health.schedule.never_ran',
+            'system_health.schedule.not_running',
         ];
 
         foreach ($codes as $code) {

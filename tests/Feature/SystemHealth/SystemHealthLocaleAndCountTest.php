@@ -108,7 +108,7 @@ test('queue history entry without stored meta never reports zero failed queues',
     $resolved = SystemHealthMessage::fromPackage('Queue jobs running failed. Check meta for more information.', []);
 
     expect($resolved)->toBe([
-        'code' => 'system_health.queue.failed_unknown',
+        'code' => 'system_health.queue.worker_not_running_unknown',
         'params' => [],
     ]);
 });
@@ -130,7 +130,7 @@ test('history entries reuse the stored queue meta so the count matches the card'
     $history = app(GetSystemHealthStatusAction::class)->execute()['history'];
 
     expect($history)->toHaveCount(1);
-    expect($history[0]['message_code'])->toBe('system_health.queue.jobs_failed');
+    expect($history[0]['message_code'])->toBe('system_health.queue.worker_not_running');
     expect($history[0]['message_params'])->toBe(['count' => '2']);
 });
 

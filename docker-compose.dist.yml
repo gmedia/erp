@@ -42,6 +42,23 @@ services:
     networks:
       - erp-network
 
+  # Worker antrean wajib berjalan: tanpa proses ini job (termasuk heartbeat cek
+  # Kesehatan Sistem) menumpuk dan cek "Queue" gagal. --max-time + restart_policy
+  # mendaur ulang worker tiap jam agar memori tidak bocor.
+  queue:
+    image: ${APP_IMAGE:-ghcr.io/gmedia/erp/app:latest}
+    env_file:
+      - .env.production
+    environment:
+      RUN_MIGRATIONS: "false"
+    command: php artisan queue:work --queue=default --sleep=3 --tries=3 --max-time=3600
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: any
+    networks:
+      - erp-network
+
   # mariadb:
   #   image: mariadb:10.11
   #   environment:
