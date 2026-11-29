@@ -203,10 +203,7 @@ function ActiveDefaultFilterRemoveButton({
     return (
         <button
             type="button"
-            aria-label={t('reports.clearFilter').replace(
-                '{label}',
-                labelText,
-            )}
+            aria-label={t('reports.clearFilter').replace('{label}', labelText)}
             className={[
                 'ml-0.5 rounded-full p-0.5 text-muted-foreground',
                 'transition-colors hover:bg-background hover:text-foreground',
