@@ -95,4 +95,49 @@ test.describe('Report Configuration E2E Tests', () => {
             await expectResponseOk(await descSortResponse);
         }
     });
+
+    test('edit modal section name and formula inputs have usable width', async ({
+        page,
+    }) => {
+        const row = page.locator('tbody tr').first();
+        await expect(row).toBeVisible();
+        await row.getByRole('button').last().click();
+        await page.getByRole('menuitem', { name: /^Edit$/ }).click();
+
+        const dialog = page.getByRole('dialog', {
+            name: /Report Configuration/i,
+        });
+        await expect(dialog).toBeVisible();
+
+        const nameInput = dialog.locator('tbody input').nth(2);
+        const formulaInput = dialog.locator('tbody input').nth(5);
+        await expect(nameInput).toBeVisible();
+        await expect(nameInput).not.toHaveValue('');
+
+        const nameWidth = await nameInput.evaluate((el) => el.clientWidth);
+        const formulaWidth = await formulaInput.evaluate((el) => el.clientWidth);
+        expect(nameWidth).toBeGreaterThanOrEqual(160);
+        expect(formulaWidth).toBeGreaterThanOrEqual(190);
+    });
+
+    test('add modal section name and formula inputs have usable width', async ({
+        page,
+    }) => {
+        await page.getByTestId('add-button').click();
+
+        const dialog = page.getByRole('dialog', {
+            name: /Add New Report Configuration/i,
+        });
+        await expect(dialog).toBeVisible();
+        await dialog.getByRole('button', { name: /Add Section/i }).click();
+
+        const nameInput = dialog.locator('tbody input').nth(2);
+        const formulaInput = dialog.locator('tbody input').nth(5);
+        await expect(nameInput).toBeVisible();
+
+        const nameWidth = await nameInput.evaluate((el) => el.clientWidth);
+        const formulaWidth = await formulaInput.evaluate((el) => el.clientWidth);
+        expect(nameWidth).toBeGreaterThanOrEqual(160);
+        expect(formulaWidth).toBeGreaterThanOrEqual(190);
+    });
 });

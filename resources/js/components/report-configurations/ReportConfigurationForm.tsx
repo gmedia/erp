@@ -192,7 +192,7 @@ export const ReportConfigurationForm = memo<ReportConfigurationFormProps>(
                 }
                 onSubmit={onSubmit}
                 isLoading={isLoading}
-                className="sm:max-w-5xl"
+                className="sm:max-w-7xl"
             >
                 <div className="min-h-0 flex-1 overflow-y-auto sm:pr-4">
                     <div className="space-y-6 py-2">
@@ -248,32 +248,38 @@ export const ReportConfigurationForm = memo<ReportConfigurationFormProps>(
                                 </Button>
                             </div>
 
-                            <div className="rounded-md border">
-                                <Table>
+                            <div className="min-w-0 overflow-x-auto rounded-md border">
+                                <Table className="min-w-[1390px]">
                                     <TableHeader>
                                         <TableRow>
-                                            <TableHead className="w-[90px]">
+                                            <TableHead className="w-[72px]">
                                                 Order
                                             </TableHead>
-                                            <TableHead>Code</TableHead>
-                                            <TableHead>Name</TableHead>
-                                            <TableHead className="w-[120px]">
+                                            <TableHead className="w-[140px]">
+                                                Code
+                                            </TableHead>
+                                            <TableHead className="w-[230px]">
+                                                Name
+                                            </TableHead>
+                                            <TableHead className="w-[100px]">
                                                 Type
                                             </TableHead>
                                             <TableHead className="w-[140px]">
                                                 Account Type
                                             </TableHead>
-                                            <TableHead className="w-[160px]">
+                                            <TableHead className="w-[150px]">
                                                 Sub Type
                                             </TableHead>
-                                            <TableHead className="w-[110px]">
+                                            <TableHead className="w-[120px]">
                                                 Sign
                                             </TableHead>
-                                            <TableHead>Formula</TableHead>
-                                            <TableHead className="w-[120px]">
+                                            <TableHead className="w-[260px]">
+                                                Formula
+                                            </TableHead>
+                                            <TableHead className="w-[140px]">
                                                 Parent Code
                                             </TableHead>
-                                            <TableHead className="w-[60px]" />
+                                            <TableHead className="w-[44px]" />
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
@@ -306,6 +312,11 @@ export const ReportConfigurationForm = memo<ReportConfigurationFormProps>(
                                                             {...form.register(
                                                                 `sections.${index}.code`,
                                                             )}
+                                                            title={
+                                                                form.watch(
+                                                                    `sections.${index}.code`,
+                                                                ) || undefined
+                                                            }
                                                         />
                                                     </TableCell>
                                                     <TableCell>
@@ -313,32 +324,20 @@ export const ReportConfigurationForm = memo<ReportConfigurationFormProps>(
                                                             {...form.register(
                                                                 `sections.${index}.name`,
                                                             )}
+                                                            title={
+                                                                form.watch(
+                                                                    `sections.${index}.name`,
+                                                                ) || undefined
+                                                            }
                                                         />
                                                     </TableCell>
                                                     <TableCell>
-                                                        <select
-                                                            className="w-full rounded-md border px-2 py-1 text-sm"
-                                                            {...form.register(
-                                                                `sections.${index}.section_type`,
-                                                            )}
-                                                        >
-                                                            {sectionTypeOptions.map(
-                                                                (opt) => (
-                                                                    <option
-                                                                        key={
-                                                                            opt.value
-                                                                        }
-                                                                        value={
-                                                                            opt.value
-                                                                        }
-                                                                    >
-                                                                        {
-                                                                            opt.label
-                                                                        }
-                                                                    </option>
-                                                                ),
-                                                            )}
-                                                        </select>
+                                                        <SelectField
+                                                            name={`sections.${index}.section_type`}
+                                                            options={
+                                                                sectionTypeOptions
+                                                            }
+                                                        />
                                                     </TableCell>
                                                     <TableCell>
                                                         <Input
@@ -357,29 +356,12 @@ export const ReportConfigurationForm = memo<ReportConfigurationFormProps>(
                                                         />
                                                     </TableCell>
                                                     <TableCell>
-                                                        <select
-                                                            className="w-full rounded-md border px-2 py-1 text-sm"
-                                                            {...form.register(
-                                                                `sections.${index}.sign_convention`,
-                                                            )}
-                                                        >
-                                                            {signConventionOptions.map(
-                                                                (opt) => (
-                                                                    <option
-                                                                        key={
-                                                                            opt.value
-                                                                        }
-                                                                        value={
-                                                                            opt.value
-                                                                        }
-                                                                    >
-                                                                        {
-                                                                            opt.label
-                                                                        }
-                                                                    </option>
-                                                                ),
-                                                            )}
-                                                        </select>
+                                                        <SelectField
+                                                            name={`sections.${index}.sign_convention`}
+                                                            options={
+                                                                signConventionOptions
+                                                            }
+                                                        />
                                                     </TableCell>
                                                     <TableCell>
                                                         <Input
@@ -387,6 +369,11 @@ export const ReportConfigurationForm = memo<ReportConfigurationFormProps>(
                                                                 `sections.${index}.formula`,
                                                             )}
                                                             placeholder="{revenue} - {expense}"
+                                                            title={
+                                                                form.watch(
+                                                                    `sections.${index}.formula`,
+                                                                ) || undefined
+                                                            }
                                                         />
                                                     </TableCell>
                                                     <TableCell>
@@ -394,6 +381,11 @@ export const ReportConfigurationForm = memo<ReportConfigurationFormProps>(
                                                             {...form.register(
                                                                 `sections.${index}.parent_code`,
                                                             )}
+                                                            title={
+                                                                form.watch(
+                                                                    `sections.${index}.parent_code`,
+                                                                ) || undefined
+                                                            }
                                                         />
                                                     </TableCell>
                                                     <TableCell>
