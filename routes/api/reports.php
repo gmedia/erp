@@ -15,11 +15,13 @@ use App\Http\Controllers\MaintenanceCostReportController;
 use App\Http\Controllers\PurchaseHistoryReportController;
 use App\Http\Controllers\PurchaseOrderStatusReportController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\ReportDefaultFiltersController;
 use App\Http\Controllers\StockAdjustmentReportController;
 use App\Http\Controllers\StockMovementReportController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('reports')->group(function () {
+    Route::get('default-filters', [ReportDefaultFiltersController::class, 'index']);
     Route::get('trial-balance', [ReportController::class, 'trialBalance'])
         ->middleware('permission:trial_balance_report');
     Route::post('trial-balance/export', [ReportController::class, 'exportTrialBalance'])

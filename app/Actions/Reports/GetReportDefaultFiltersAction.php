@@ -1,0 +1,140 @@
+<?php
+
+namespace App\Actions\Reports;
+
+use App\Actions\FiscalYears\GetPreferredFiscalYearAction;
+use App\Models\Account;
+use App\Models\Budget;
+use App\Models\Customer;
+use App\Models\CustomerInvoice;
+use App\Models\FiscalYear;
+
+/**
+ * Resolves default filter values so report pages can show data on first open
+ * (issue #651). The defaults mirror the demo data: the preferred fiscal year,
+ * the active budget in that year, the first cash/bank account with posted
+ * entries, and the customer with the most outstanding invoices.
+ *
+ * The response also carries human-readable `labels` and the fiscal year period
+ * (`start_date`/`end_date`) so the report toolbar can show which
+ * account/budget/customer/period the data belongs to.
+ */
+class GetReportDefaultFiltersAction
+{
+    /**
+     * @return array{
+     *     fiscal_year_id: int|null,
+     *     budget_id: int|null,
+     *     account_id: int|null,
+     *     customer_id: int|null,
+     *     start_date: string|null,
+     *     end_date: string|null,
+     *     labels: array{
+     *         fiscal_year_id: string|null,
+     *         budget_id: string|null,
+     *         account_id: string|null,
+     *         customer_id: string|null,
+     *     }
+     * }
+     */
+    public function execute(): array
+    {
+        $fiscalYears = FiscalYear::query()->orderByDesc('start_date')->get();
+        $fiscalYear = app(GetPreferredFiscalYearAction::class)->execute($fiscalYears);
+
+        $budget = $this->preferredBudget($fiscalYear?->id);
+        $account = $this->preferredAccount($fiscalYear?->id);
+        $customer = $this->preferredCustomer();
+
+        return [
+            'fiscal_year_id' => $fiscalYear?->id,
+            'budget_id' => $budget?->id,
+            'account_id' => $account?->id,
+            'customer_id' => $customer?->id,
+            'start_date' => $fiscalYear?->start_date?->toDateString(),
+            'end_date' => $fiscalYear?->end_date?->toDateString(),
+            'labels' => [
+                'fiscal_year_id' => $fiscalYear?->name,
+                'budget_id' => $budget?->name,
+                'account_id' => $account?->name,
+                'customer_id' => $customer?->name,
+            ],
+        ];
+    }
+
+    private function preferredBudget(?int $fiscalYearId): ?Budget
+    {
+        $approved = Budget::query()
+            ->when($fiscalYearId !== null, fn ($query) => $query->where('fiscal_year_id', $fiscalYearId))
+            ->where('status', 'approved')
+            ->orderByDesc('approved_at')
+            ->orderByDesc('created_at')
+            ->first();
+
+        if ($approved !== null) {
+            return $approved;
+        }
+
+        return Budget::query()
+            ->when($fiscalYearId !== null, fn ($query) => $query->where('fiscal_year_id', $fiscalYearId))
+            ->orderByDesc('created_at')
+            ->first();
+    }
+
+    private function preferredAccount(?int $fiscalYearId): ?Account
+    {
+        $cashAccounts = Account::query()
+            ->where('is_active', true)
+            ->where('type', 'asset')
+            ->where('is_cash_flow', true)
+            ->whereDoesntHave('children');
+
+        $withPostedEntries = (clone $cashAccounts)
+            ->whereHas('journalLines.journalEntry', function ($query) use ($fiscalYearId): void {
+                $query->where('status', 'posted');
+
+                if ($fiscalYearId !== null) {
+                    $query->where('fiscal_year_id', $fiscalYearId);
+                }
+            })
+            ->orderBy('code')
+            ->first();
+
+        if ($withPostedEntries !== null) {
+            return $withPostedEntries;
+        }
+
+        $firstCashAccount = (clone $cashAccounts)->orderBy('code')->first();
+
+        if ($firstCashAccount !== null) {
+            return $firstCashAccount;
+        }
+
+        return Account::query()
+            ->where('is_active', true)
+            ->where('type', 'asset')
+            ->whereDoesntHave('children')
+            ->whereHas('journalLines.journalEntry', fn ($query) => $query->where('status', 'posted'))
+            ->orderBy('code')
+            ->first();
+    }
+
+    private function preferredCustomer(): ?Customer
+    {
+        $customerWithInvoices = CustomerInvoice::query()
+            ->whereIn('status', ['sent', 'partially_paid', 'overdue'])
+            ->where('amount_due', '>', 0)
+            ->select('customer_id')
+            ->selectRaw('COUNT(*) as invoice_count')
+            ->groupBy('customer_id')
+            ->orderByDesc('invoice_count')
+            ->orderBy('customer_id')
+            ->first();
+
+        if ($customerWithInvoices !== null) {
+            return Customer::query()->find((int) $customerWithInvoices->customer_id);
+        }
+
+        return Customer::query()->orderBy('id')->first();
+    }
+}

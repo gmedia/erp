@@ -2,17 +2,23 @@
 
 import { DataTable } from '@/components/common/DataTableCore';
 import { PageHeader } from '@/components/common/PageHeader';
+import {
+    LabelText,
+    type TranslatableLabel,
+    useTranslatableText,
+} from '@/components/common/TranslatedText';
 import type { FieldDescriptor } from '@/components/common/filters';
 import { useTranslation } from '@/contexts/i18n-context';
 import type { FilterState } from '@/hooks/useCrudFilters';
 import { useCrudFilters } from '@/hooks/useCrudFilters';
 import { useCrudQuery } from '@/hooks/useCrudQuery';
 import AppLayout from '@/layouts/app-layout';
+import axios from '@/lib/axios';
 import { formatDateByRegionalSettings } from '@/utils/date-format';
 import { formatCurrencyByRegionalSettings } from '@/utils/number-format';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Filter } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Filter, X } from 'lucide-react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 
 type BreadcrumbItem = {
@@ -84,6 +90,11 @@ type ReportDataTablePageProps<
     requiredFilters?: readonly (keyof TFilters & string)[];
     /** Kunci i18n untuk pesan empty state saat `requiredFilters` belum lengkap. */
     requiredFilterHintKey?: string;
+    /**
+     * Filter yang diisi otomatis dari `/api/reports/default-filters` saat halaman
+     * pertama dibuka (issue #651), mis. `fiscal_year_id` atau `budget_id`.
+     */
+    defaultFilterKeys?: readonly (keyof TFilters & string)[];
     /** Kolom sekunder yang disembunyikan default (aktif via menu Columns). */
     defaultColumnVisibility?: Record<string, boolean>;
     summaryColumns?: readonly ReportSummaryColumn[];
@@ -93,6 +104,13 @@ export type ReportSummaryColumn = {
     key: string;
     label: string;
     columnId?: string;
+};
+
+type ActiveDefaultFilter = {
+    keys: string[];
+    label: TranslatableLabel;
+    display: string;
+    values: Record<string, string>;
 };
 
 function formatSummaryAmount(value: string | undefined): string {
@@ -172,6 +190,31 @@ function hasAllRequiredFilters(
     });
 }
 
+function ActiveDefaultFilterRemoveButton({
+    item,
+    onClear,
+}: Readonly<{
+    item: ActiveDefaultFilter;
+    onClear: (item: ActiveDefaultFilter) => void;
+}>) {
+    const { t } = useTranslation();
+    const labelText = useTranslatableText(item.label);
+
+    return (
+        <button
+            type="button"
+            aria-label={t('reports.clearFilter').replace('{label}', labelText)}
+            className={[
+                'ml-0.5 rounded-full p-0.5 text-muted-foreground',
+                'transition-colors hover:bg-background hover:text-foreground',
+            ].join(' ')}
+            onClick={() => onClear(item)}
+        >
+            <X className="size-3" aria-hidden />
+        </button>
+    );
+}
+
 function ReportSelectFilterPrompt({
     hintKey,
     entityName,
@@ -217,6 +260,7 @@ export function ReportDataTablePage<
     children,
     requiredFilters,
     requiredFilterHintKey,
+    defaultFilterKeys,
     defaultColumnVisibility,
     summaryColumns,
 }: Readonly<ReportDataTablePageProps<TData, TFilters>>) {
@@ -239,10 +283,141 @@ export function ReportDataTablePage<
         initialFilters,
     });
 
+    const defaultsApplied = useRef(false);
+    const [activeDefaults, setActiveDefaults] = useState<ActiveDefaultFilter[]>(
+        [],
+    );
+
+    useEffect(() => {
+        if (defaultsApplied.current) {
+            return;
+        }
+        defaultsApplied.current = true;
+
+        if (!defaultFilterKeys || defaultFilterKeys.length === 0) {
+            return;
+        }
+
+        const applyDefaults = async () => {
+            try {
+                const response = await axios.get(
+                    '/api/reports/default-filters',
+                );
+                const resolved: Partial<TFilters> = {};
+                const effectiveValues: Record<string, string> = {};
+
+                for (const key of defaultFilterKeys) {
+                    const current = filters[key];
+                    const currentValue =
+                        current !== undefined && current !== null
+                            ? String(current)
+                            : '';
+
+                    if (currentValue !== '') {
+                        effectiveValues[key] = currentValue;
+                        continue;
+                    }
+
+                    const value = response.data?.[key];
+                    if (
+                        value !== undefined &&
+                        value !== null &&
+                        String(value) !== ''
+                    ) {
+                        const stringValue = String(value);
+                        effectiveValues[key] = stringValue;
+                        resolved[key] = stringValue as TFilters[typeof key];
+                    }
+                }
+
+                const labels = (response.data?.labels ?? {}) as Record<
+                    string,
+                    string | null
+                >;
+                const chips: ActiveDefaultFilter[] = [];
+
+                for (const key of defaultFilterKeys) {
+                    if (key === 'start_date' || key === 'end_date') {
+                        continue;
+                    }
+
+                    const value = effectiveValues[key];
+                    const display = labels[key];
+
+                    if (value && display) {
+                        const field = filterFields.find(
+                            (item) => item.name === key,
+                        );
+                        chips.push({
+                            keys: [key],
+                            label: field?.label ?? {
+                                key: `filter_field.${key}`,
+                                fallback: key,
+                            },
+                            display,
+                            values: { [key]: value },
+                        });
+                    }
+                }
+
+                const keys = defaultFilterKeys as readonly string[];
+                const startDate = effectiveValues.start_date;
+                const endDate = effectiveValues.end_date;
+
+                if (
+                    keys.includes('start_date') &&
+                    keys.includes('end_date') &&
+                    startDate &&
+                    endDate
+                ) {
+                    const periodDisplay = [
+                        formatDateByRegionalSettings(startDate),
+                        formatDateByRegionalSettings(endDate),
+                    ].join(' – ');
+
+                    chips.push({
+                        keys: ['start_date', 'end_date'],
+                        label: { key: 'reports.period', fallback: 'Period' },
+                        display: periodDisplay,
+                        values: { start_date: startDate, end_date: endDate },
+                    });
+                }
+
+                setActiveDefaults(chips);
+
+                if (Object.keys(resolved).length > 0) {
+                    handleFilterChange(resolved);
+                }
+            } catch {
+                // Defaults are optional; the filter prompt stays if the request fails.
+            }
+        };
+
+        void applyDefaults();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
     const ready = hasAllRequiredFilters(
         filters as Record<string, unknown>,
         requiredFilters,
     );
+
+    const visibleDefaults = activeDefaults.filter((item) =>
+        item.keys.every(
+            (key) => String(filters[key] ?? '') === item.values[key],
+        ),
+    );
+
+    const clearActiveDefault = (item: ActiveDefaultFilter) => {
+        const cleared: Record<string, string> = {};
+        for (const key of item.keys) {
+            cleared[key] = '';
+        }
+        handleFilterChange(cleared as Partial<TFilters>);
+        setActiveDefaults((previous) =>
+            previous.filter((entry) => entry !== item),
+        );
+    };
 
     const { data, isLoading, meta, summary } = useCrudQuery<TData>({
         endpoint,
@@ -281,6 +456,35 @@ export function ReportDataTablePage<
                     {ready && summary ? (
                         <ReportSummaryAsOf summary={summary} />
                     ) : null}
+                    {ready && visibleDefaults.length > 0 ? (
+                        <div
+                            data-testid="report-active-filters"
+                            className="flex flex-wrap items-center gap-2 px-2"
+                        >
+                            <span className="text-xs font-medium text-muted-foreground">
+                                {t('reports.activeFilters')}
+                            </span>
+                            {visibleDefaults.map((item) => (
+                                <span
+                                    key={item.keys.join('+')}
+                                    data-testid={`report-active-filter-${item.keys[0]}`}
+                                    className={[
+                                        'inline-flex items-center gap-1 rounded-full',
+                                        'border border-border bg-muted/60 py-0.5 pr-1 pl-2 text-xs',
+                                    ].join(' ')}
+                                >
+                                    <LabelText label={item.label} />
+                                    <span className="font-medium text-foreground">
+                                        {item.display}
+                                    </span>
+                                    <ActiveDefaultFilterRemoveButton
+                                        item={item}
+                                        onClear={clearActiveDefault}
+                                    />
+                                </span>
+                            ))}
+                        </div>
+                    ) : null}
                     <div>
                         <DataTable
                             columns={columns}
@@ -296,6 +500,11 @@ export function ReportDataTablePage<
                             onPageChange={handlePageChange}
                             onPageSizeChange={handlePageSizeChange}
                             onSearchChange={handleSearchChange}
+                            searchPlaceholder={
+                                filterFields[0]?.name === 'search'
+                                    ? undefined
+                                    : t('common.search')
+                            }
                             isLoading={isLoading}
                             filterValue={String(filters.search ?? '')}
                             filters={filters}
