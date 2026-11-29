@@ -115,7 +115,7 @@ export function DataTableToolbar<T>({
             <div
                 className={
                     'ml-auto flex min-w-0 flex-1 flex-nowrap items-center gap-2 ' +
-                    'max-md:[&_button]:shrink-0 overflow-x-auto pb-1 ' +
+                    'overflow-x-auto pb-1 max-md:[&_button]:shrink-0' +
                     'sm:w-auto sm:flex-initial sm:overflow-visible sm:pb-0'
                 }
             >

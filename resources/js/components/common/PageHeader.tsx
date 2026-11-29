@@ -56,9 +56,7 @@ export function PageHeader({
                                 'hover:underline max-md:inline',
                             )}
                             aria-expanded={descriptionOpen}
-                            onClick={() =>
-                                setDescriptionOpen((open) => !open)
-                            }
+                            onClick={() => setDescriptionOpen((open) => !open)}
                         >
                             {descriptionOpen
                                 ? t('common.show_less')
