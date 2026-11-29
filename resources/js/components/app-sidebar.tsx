@@ -2,6 +2,7 @@ import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import {
     Sidebar,
     SidebarContent,
@@ -14,6 +15,7 @@ import {
 } from '@/components/ui/sidebar';
 import { useTranslation } from '@/contexts/i18n-context';
 import { getIcon } from '@/lib/icon-map';
+import { cn } from '@/lib/utils';
 
 import { useAuth } from '@/contexts/auth-context';
 import {
@@ -21,15 +23,20 @@ import {
     restoreSidebarScroll,
 } from '@/lib/sidebar-scroll';
 import { type NavItem } from '@/types';
-import { X } from 'lucide-react';
-import { useLayoutEffect } from 'react';
+import { Search, X } from 'lucide-react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import AppLogo from './app-logo';
 
 export function AppSidebar() {
     const { t } = useTranslation();
     const { menus } = useAuth();
-    const { isMobile, setOpenMobile } = useSidebar();
+    const { isMobile, openMobile, setOpenMobile } = useSidebar();
+    const [searchQuery, setSearchQuery] = useState('');
+
+    useEffect(() => {
+        if (!openMobile) setSearchQuery('');
+    }, [openMobile]);
 
     useLayoutEffect(() => {
         const el = document.querySelector<HTMLElement>(
@@ -98,8 +105,49 @@ export function AppSidebar() {
                 )}
             </SidebarHeader>
 
+            {isMobile && (
+                <div className="px-4 pt-1 pb-2">
+                    <div className="relative">
+                        <Search
+                            aria-hidden="true"
+                            className={cn(
+                                'pointer-events-none absolute top-1/2 left-2.5 size-4',
+                                '-translate-y-1/2 text-muted-foreground',
+                            )}
+                        />
+                        <Input
+                            type="text"
+                            value={searchQuery}
+                            onChange={(event) =>
+                                setSearchQuery(event.target.value)
+                            }
+                            placeholder={t('shell.search_menu')}
+                            aria-label={t('shell.search_menu')}
+                            autoComplete="off"
+                            className="h-11 pr-9 pl-8 text-sm"
+                        />
+                        {searchQuery.length > 0 && (
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                aria-label={t('shell.clear_search')}
+                                className="absolute top-1/2 right-1 size-8 -translate-y-1/2"
+                                onClick={() => setSearchQuery('')}
+                            >
+                                <X className="size-4" />
+                            </Button>
+                        )}
+                    </div>
+                </div>
+            )}
+
             <SidebarContent>
-                <NavMain items={mainNavItems} />
+                <NavMain
+                    items={mainNavItems}
+                    searchQuery={searchQuery}
+                    onSearchChange={setSearchQuery}
+                />
             </SidebarContent>
 
             <SidebarFooter>

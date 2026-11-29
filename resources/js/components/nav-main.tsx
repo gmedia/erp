@@ -26,6 +26,7 @@ import {
     pathMatchesNavHref,
     resolveNavPathname,
 } from '@/lib/nav-active';
+import { cn } from '@/lib/utils';
 import { type NavItem } from '@/types';
 import { ChevronRight } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -50,6 +51,23 @@ function collectNavHrefs(items: NavItem[]): string[] {
     }
 
     return hrefs;
+}
+
+function normalizeSearch(value: string): string {
+    return value.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+const approvalBadgeClassName = cn(
+    'ml-auto flex h-5 min-w-5 shrink-0 items-center justify-center',
+    'rounded-full px-1 text-[10px]',
+);
+
+interface NavSearchResult {
+    key: string;
+    title: string;
+    href: string;
+    groupTitle: string;
+    icon?: NavItem['icon'];
 }
 
 // Item aktif di bawah area fade harus ikut terlihat (W5-12), tanpa tertutup
@@ -85,7 +103,15 @@ function scrollActiveNavIntoView(): void {
             : activeRect.bottom - safeBottom;
 }
 
-export function NavMain({ items = [] }: Readonly<{ items: NavItem[] }>) {
+export function NavMain({
+    items = [],
+    searchQuery,
+    onSearchChange,
+}: Readonly<{
+    items: NavItem[];
+    searchQuery: string;
+    onSearchChange: (value: string) => void;
+}>) {
     const { pendingApprovalsCount } = useAuth();
     const location = useLocation();
     const pendingCount = pendingApprovalsCount || 0;
@@ -94,6 +120,50 @@ export function NavMain({ items = [] }: Readonly<{ items: NavItem[] }>) {
     const [openGroup, setOpenGroup] = useState<string | null>(null);
 
     const allHrefs = useMemo(() => collectNavHrefs(items), [items]);
+    const normalizedSearch = normalizeSearch(searchQuery);
+    const isSearching = normalizedSearch.length > 0;
+
+    // Pencarian menu ponsel: hanya entri yang benar-benar bernavigasi, sehingga
+    // setiap hasil bisa diketuk untuk pindah halaman lalu menutup sheet (#679).
+    const searchResults = useMemo<NavSearchResult[]>(() => {
+        if (!normalizedSearch) return [];
+
+        const results: NavSearchResult[] = [];
+
+        for (const item of items) {
+            const isNavigable = Boolean(item.href && item.href !== '#');
+            if (
+                isNavigable &&
+                !item.children?.length &&
+                normalizeSearch(item.title).includes(normalizedSearch)
+            ) {
+                results.push({
+                    key: `item-${item.title}`,
+                    title: item.title,
+                    href: item.href,
+                    groupTitle: t('nav.platform'),
+                    icon: item.icon,
+                });
+            }
+
+            for (const child of item.children ?? []) {
+                if (!child.href || child.href === '#') continue;
+                if (!normalizeSearch(child.title).includes(normalizedSearch)) {
+                    continue;
+                }
+
+                results.push({
+                    key: `child-${item.title}-${child.title}`,
+                    title: child.title,
+                    href: child.href,
+                    groupTitle: item.title,
+                    icon: child.icon ?? item.icon,
+                });
+            }
+        }
+
+        return results;
+    }, [items, normalizedSearch, t]);
 
     // Grup yang memuat halaman aktif, dipakai akordeon satu-buka di ponsel.
     const activeGroupTitle = useMemo(() => {
@@ -109,6 +179,11 @@ export function NavMain({ items = [] }: Readonly<{ items: NavItem[] }>) {
 
     const closeOnNavigate = () => {
         if (isMobile) setOpenMobile(false);
+    };
+
+    const handleSearchResultClick = () => {
+        onSearchChange('');
+        closeOnNavigate();
     };
 
     useEffect(() => {
@@ -128,7 +203,52 @@ export function NavMain({ items = [] }: Readonly<{ items: NavItem[] }>) {
     return (
         <SidebarGroup className="px-2 py-0">
             <SidebarGroupLabel>{t('nav.platform')}</SidebarGroupLabel>
-            <SidebarMenu>
+            {isSearching && (
+                <SidebarMenu>
+                    {searchResults.length === 0 ? (
+                        <div
+                            role="status"
+                            className="px-2 py-6 text-center text-sm text-muted-foreground"
+                        >
+                            {t('shell.menu_not_found')}
+                        </div>
+                    ) : (
+                        searchResults.map((result) => {
+                            const ResultIcon = result.icon;
+
+                            return (
+                                <SidebarMenuItem key={result.key}>
+                                    <SidebarMenuButton
+                                        asChild
+                                        size="sm"
+                                        isActive={isNavHrefActive(
+                                            location.pathname,
+                                            result.href,
+                                            allHrefs,
+                                        )}
+                                    >
+                                        <Link
+                                            to={result.href}
+                                            onClick={handleSearchResultClick}
+                                        >
+                                            {ResultIcon && <ResultIcon />}
+                                            <span className="flex min-w-0 flex-1 flex-col items-start">
+                                                <span className="w-full min-w-0 truncate">
+                                                    {result.title}
+                                                </span>
+                                                <span className="w-full min-w-0 truncate text-xs text-muted-foreground">
+                                                    {result.groupTitle}
+                                                </span>
+                                            </span>
+                                        </Link>
+                                    </SidebarMenuButton>
+                                </SidebarMenuItem>
+                            );
+                        })
+                    )}
+                </SidebarMenu>
+            )}
+            <SidebarMenu className={isSearching ? 'hidden' : undefined}>
                 {items.map((item) =>
                     item.children && item.children.length > 0 ? (
                         <Collapsible
@@ -164,7 +284,12 @@ export function NavMain({ items = [] }: Readonly<{ items: NavItem[] }>) {
                                         <span className="min-w-0 flex-1 md:truncate">
                                             {item.title}
                                         </span>
-                                        <ChevronRight className="ml-auto size-4 shrink-0 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
+                                        <ChevronRight
+                                            className={cn(
+                                                'ml-auto size-4 shrink-0 transition-transform duration-200',
+                                                'group-data-[state=open]/collapsible:rotate-90',
+                                            )}
+                                        />
                                     </SidebarMenuButton>
                                 </CollapsibleTrigger>
                                 <CollapsibleContent>
@@ -198,7 +323,9 @@ export function NavMain({ items = [] }: Readonly<{ items: NavItem[] }>) {
                                                                 0 && (
                                                                 <Badge
                                                                     variant="destructive-soft"
-                                                                    className="ml-auto flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1 text-[10px]"
+                                                                    className={
+                                                                        approvalBadgeClassName
+                                                                    }
                                                                 >
                                                                     {
                                                                         pendingCount
@@ -258,7 +385,9 @@ export function NavMain({ items = [] }: Readonly<{ items: NavItem[] }>) {
                                         pendingCount > 0 && (
                                             <Badge
                                                 variant="destructive-soft"
-                                                className="ml-auto flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1 text-[10px]"
+                                                className={
+                                                    approvalBadgeClassName
+                                                }
                                             >
                                                 {pendingCount}
                                             </Badge>

@@ -126,4 +126,36 @@ test.describe('Mobile sidebar usability (#679)', () => {
 
         await expect(sheet).toBeHidden();
     });
+
+    test('cari menu menemukan sub-menu dan bernavigasi', async ({ page }) => {
+        const sheet = await openSidebar(page);
+        const search = sheet.getByPlaceholder('Cari menu…');
+        await expect(search).toBeVisible();
+        await expect(search).not.toBeFocused();
+
+        await search.fill('neraca');
+
+        const result = sheet.locator('a[href="/reports/balance-sheet"]');
+        await expect(result).toBeVisible();
+        await expect(result).toContainText('Laporan Neraca');
+        await result.click();
+
+        await expect(page).toHaveURL(/\/reports\/balance-sheet/, {
+            timeout: 15000,
+        });
+        await expect(sheet).toBeHidden();
+    });
+
+    test('kata kunci tanpa hasil menampilkan keadaan kosong', async ({
+        page,
+    }) => {
+        const sheet = await openSidebar(page);
+        const search = sheet.getByPlaceholder('Cari menu…');
+        await search.fill('zzzz-menu-tidak-ada');
+
+        await expect(sheet.getByText('Menu tidak ditemukan')).toBeVisible();
+        await expect(
+            sheet.getByRole('link', { name: /Laporan Neraca/ }),
+        ).toHaveCount(0);
+    });
 });
