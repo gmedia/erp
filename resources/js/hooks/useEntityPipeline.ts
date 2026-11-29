@@ -15,6 +15,7 @@ export interface PipelineState {
 
 export interface PipelineTransition {
     id: number;
+    code: string;
     name: string;
     description: string | null;
     to_state: PipelineState;

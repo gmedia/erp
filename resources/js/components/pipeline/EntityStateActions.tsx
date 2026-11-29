@@ -27,7 +27,9 @@ import {
     TooltipProvider,
     TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { useTranslation } from '@/contexts/i18n-context';
 import {
+    PipelineState,
     PipelineTransition,
     useEntityPipeline,
 } from '@/hooks/useEntityPipeline';
@@ -48,6 +50,23 @@ export function EntityStateActions({
 }: Props) {
     const { stateData, loading, fetchState, executeTransition } =
         useEntityPipeline(entityType, entityId);
+    const { t } = useTranslation();
+
+    // Nama state/transisi berasal dari data pipeline (seeder), sehingga
+    // diterjemahkan berdasarkan `code` dengan fallback ke nama data.
+    const translateState = (state: PipelineState) => {
+        const key = `status.${state.code}`;
+        const translated = t(key);
+
+        return translated === key ? state.name : translated;
+    };
+
+    const translateTransition = (transition: PipelineTransition) => {
+        const key = `pipeline_transition.${transition.code}`;
+        const translated = t(key);
+
+        return translated === key ? transition.name : translated;
+    };
 
     const [selectedTransition, setSelectedTransition] =
         useState<PipelineTransition | null>(null);
@@ -122,7 +141,7 @@ export function EntityStateActions({
             >
                 <div className="flex items-center gap-1.5">
                     {IconComponent && <IconComponent className="h-3.5 w-3.5" />}
-                    {current_state.name}
+                    {translateState(current_state)}
                 </div>
             </Badge>
             <HelpHint term="pipeline.state" />
@@ -160,14 +179,14 @@ export function EntityStateActions({
                                                       }
                                                     : undefined
                                             }
-                                            className="h-8 cursor-pointer shadow-sm"
+                                            className="h-11 cursor-pointer shadow-sm sm:h-8"
                                         >
                                             {processing &&
                                                 selectedTransition?.id ===
                                                     transition.id && (
                                                     <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
                                                 )}
-                                            {transition.name}
+                                            {translateTransition(transition)}
                                         </Button>
                                     </div>
                                 </TooltipTrigger>

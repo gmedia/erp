@@ -148,6 +148,18 @@
         "noEntitiesYet": "Belum ada entitas di status mana pun",
         "stateAppears": "Distribusi status akan muncul setelah data masuk ke pipeline ini."
     },
+    "pipeline_transition": {
+        "submit": "Kirim",
+        "confirm_direct": "Konfirmasi",
+        "approve": "Setujui",
+        "reject": "Tolak",
+        "revise": "Revisi",
+        "partial_receipt": "Terima Sebagian",
+        "full_receipt_direct": "Terima Penuh",
+        "full_receipt": "Selesaikan Penerimaan",
+        "cancel": "Batalkan",
+        "close": "Selesaikan"
+    },
     "postingJournals": {
         "searchPlaceholder": "Cari jurnal..."
     },
@@ -880,7 +892,7 @@
         "discount_amount": "Jumlah Diskon",
         "payment_terms": "Syarat Pembayaran",
         "shipping_address": "Alamat Pengiriman",
-        "qty": "Qty",
+        "qty": "Jumlah",
         "unit_price": "Harga Satuan",
         "discount_percent": "Diskon %",
         "tax_percent": "Pajak %",

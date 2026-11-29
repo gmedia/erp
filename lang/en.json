@@ -148,6 +148,18 @@
         "noEntitiesYet": "No entities in any state yet",
         "stateAppears": "State distribution appears once records enter these pipelines."
     },
+    "pipeline_transition": {
+        "submit": "Submit",
+        "confirm_direct": "Confirm",
+        "approve": "Approve",
+        "reject": "Reject",
+        "revise": "Revise",
+        "partial_receipt": "Partial Receipt",
+        "full_receipt_direct": "Full Receipt",
+        "full_receipt": "Complete Receipt",
+        "cancel": "Cancel",
+        "close": "Close"
+    },
     "postingJournals": {
         "searchPlaceholder": "Search journals..."
     },

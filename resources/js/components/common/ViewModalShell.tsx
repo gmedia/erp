@@ -69,12 +69,23 @@ export function ViewModalShell({
                 </div>
 
                 {!hideFooter && (
-                    <DialogFooter className={cn('shrink-0', footerClassName)}>
+                    <DialogFooter
+                        className={cn(
+                            'shrink-0 gap-2',
+                            footer &&
+                                'max-sm:flex-row max-sm:flex-wrap max-sm:items-center max-sm:justify-between max-sm:border-t max-sm:bg-background max-sm:pt-3',
+                            footerClassName,
+                        )}
+                    >
                         {footer}
                         <Button
                             type="button"
                             variant={footer ? 'outline' : 'default'}
                             onClick={onClose}
+                            className={cn(
+                                footer &&
+                                    'max-sm:ml-auto max-sm:h-11 max-sm:shrink-0',
+                            )}
                         >
                             {t('common.close')}
                         </Button>

@@ -143,6 +143,24 @@ async function expectFooterBelowContent(dialog: Locator): Promise<void> {
     );
 }
 
+interface Box {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+}
+
+function expectBoxesNotIntersect(first: Box, second: Box): void {
+    const overlapWidth =
+        Math.min(first.x + first.width, second.x + second.width) -
+        Math.max(first.x, second.x);
+    const overlapHeight =
+        Math.min(first.y + first.height, second.y + second.height) -
+        Math.max(first.y, second.y);
+
+    expect(Math.max(0, overlapWidth) * Math.max(0, overlapHeight)).toBe(0);
+}
+
 test.describe('Dialog Lihat transaksi di ponsel (#688)', () => {
     test.beforeEach(async ({ page }) => {
         await page.addInitScript(() => {
@@ -165,7 +183,9 @@ test.describe('Dialog Lihat transaksi di ponsel (#688)', () => {
         );
 
         await expect(stacked).toBeVisible();
-        await expect(stacked.getByText('Qty', { exact: true })).toBeVisible();
+        await expect(
+            stacked.getByText('Jumlah', { exact: true }),
+        ).toBeVisible();
         await expect(
             stacked.getByText('Harga Satuan', { exact: true }),
         ).toBeVisible();
@@ -201,6 +221,69 @@ test.describe('Dialog Lihat transaksi di ponsel (#688)', () => {
             stacked.getByText('Total Baris', { exact: true }),
         ).toBeInViewport();
         await page.screenshot({ path: `${EVIDENCE_DIR}/po-view-bottom.png` });
+    });
+
+    test('dialog Lihat PO draft: satu footer, aksi pipeline dan Tutup tidak bertumpuk, teks id', async ({
+        page,
+    }) => {
+        await gotoList(page, '/purchase-orders', '/api/purchase-orders');
+        const poNumber = await createPurchaseOrder(page);
+
+        const dialog = await openViewDialog(page, poNumber);
+        const footer = dialog.locator('[data-slot="dialog-footer"]');
+
+        await expect(footer).toHaveCount(1);
+        await expect(footer).toBeVisible();
+        await expect(footer.getByText('Draf', { exact: true })).toBeVisible();
+        await expect(footer.getByText('Draft', { exact: true })).toHaveCount(0);
+
+        const submitButton = footer.getByRole('button', {
+            name: 'Kirim',
+            exact: true,
+        });
+        const confirmButton = footer.getByRole('button', {
+            name: 'Konfirmasi',
+            exact: true,
+        });
+        const closeButton = footer.getByRole('button', {
+            name: 'Tutup',
+            exact: true,
+        });
+
+        await expect(submitButton).toBeVisible();
+        await expect(confirmButton).toBeVisible();
+        await expect(closeButton).toHaveCount(1);
+        await expect(footer.getByText('Submit', { exact: true })).toHaveCount(
+            0,
+        );
+        await expect(footer.getByText('Confirm', { exact: true })).toHaveCount(
+            0,
+        );
+
+        const closeBox = await closeButton.boundingBox();
+        expect(closeBox).not.toBeNull();
+        expect(closeBox!.height).toBeGreaterThanOrEqual(44);
+
+        for (const actionButton of [submitButton, confirmButton]) {
+            const actionBox = await actionButton.boundingBox();
+            expect(actionBox).not.toBeNull();
+            expect(actionBox!.height).toBeGreaterThanOrEqual(44);
+            expectBoxesNotIntersect(closeBox!, actionBox!);
+        }
+
+        await expectFooterBelowContent(dialog);
+
+        await dialog
+            .locator('[data-slot="view-modal-scroll"]')
+            .evaluate((element) => {
+                element.scrollTop = element.scrollHeight;
+            });
+        await expect(footer).toBeInViewport();
+
+        mkdirSync(EVIDENCE_DIR, { recursive: true });
+        await page.screenshot({
+            path: `${EVIDENCE_DIR}/po-view-bottom-draft.png`,
+        });
     });
 
     test('dialog Lihat faktur pelanggan: item ditumpuk dan satu Tutup', async ({
