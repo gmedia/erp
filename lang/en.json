@@ -3986,7 +3986,7 @@
         "days_late": "Days Late"
     },
     "help": {
-        "aria_label": "Show contextual help",
+        "aria_label": "Explain {term}",
         "journal": {
             "reference": {
                 "label": "Reference",

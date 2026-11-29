@@ -3994,7 +3994,7 @@
         "days_late": "Hari Terlambat"
     },
     "help": {
-        "aria_label": "Tampilkan bantuan kontekstual",
+        "aria_label": "Penjelasan {term}",
         "journal": {
             "reference": {
                 "label": "Referensi",
