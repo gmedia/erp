@@ -60,6 +60,11 @@ function themePresetContrastRatio(string $foreground, string $background): float
  */
 function themePresetCssBlock(string $css, string $selector): string
 {
+    // CSS is formatted with single quotes (Prettier `singleQuote`); normalise both
+    // sides so attribute-selector quoting never breaks the lookup.
+    $css = str_replace('"', "'", $css);
+    $selector = str_replace('"', "'", $selector);
+
     $pattern = '/' . preg_quote($selector, '/') . '\s*\{(.*?)\}/s';
 
     if (preg_match($pattern, $css, $matches) !== 1) {
@@ -97,8 +102,8 @@ function themePresetSelectors(): array
         }
 
         $selectors[$preset] = [
-            'light' => '[data-theme-preset="' . $preset . '"]',
-            'dark' => '.dark[data-theme-preset="' . $preset . '"]',
+            'light' => "[data-theme-preset='{$preset}']",
+            'dark' => ".dark[data-theme-preset='{$preset}']",
         ];
     }
 

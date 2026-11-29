@@ -48,6 +48,10 @@ async function saveGeneral(page: Page): Promise<void> {
 }
 
 async function readPrimaryBackground(page: Page): Promise<string> {
+    // Move the pointer off the button so the `hover:bg-primary/90` state does
+    // not skew the base background color we compare against.
+    await page.mouse.move(0, 0);
+
     return page
         .getByTestId(SAVE_GENERAL_TESTID)
         .evaluate((element) => getComputedStyle(element).backgroundColor);

@@ -41,7 +41,7 @@ export function ThemePresetPicker({
                                     : 'cursor-pointer',
                                 selected
                                     ? 'border-primary ring-2 ring-ring'
-                                    : 'border-border hover:bg-card/60',
+                                    : 'border-input hover:border-muted-foreground/50 hover:bg-card/60',
                             )}
                         >
                             <span
@@ -54,8 +54,8 @@ export function ThemePresetPicker({
                             >
                                 Aa
                             </span>
-                            <span className="flex items-center justify-between gap-2 px-0.5">
-                                <span className="text-xs font-medium text-foreground">
+                            <span className="flex items-start justify-between gap-2 px-0.5">
+                                <span className="min-h-8 text-xs leading-tight font-medium text-foreground">
                                     {label}
                                 </span>
                                 <RadioGroupItem
@@ -63,6 +63,7 @@ export function ThemePresetPicker({
                                     value={preset}
                                     aria-label={label}
                                     data-testid={`theme-preset-${preset}`}
+                                    className="mt-0.5 border-muted-foreground dark:border-muted-foreground"
                                 />
                             </span>
                         </label>
