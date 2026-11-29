@@ -36,7 +36,7 @@ function mobileAppTestRelease(int $versionCode, bool $active = false, string $ve
         'version_code' => $versionCode,
         'min_supported_version_code' => 1,
         'notes' => 'Release notes',
-        'file_path' => 'mobile-app-releases/' . $versionCode . '.apk',
+        'file_path' => 'mobile-app-releases/'.$versionCode.'.apk',
         'file_size' => 1024,
         'sha256' => str_repeat('a', 64),
         'is_active' => $active,
@@ -46,9 +46,8 @@ function mobileAppTestRelease(int $versionCode, bool $active = false, string $ve
 beforeEach(function () {
     Storage::fake('local');
 
-    Setting::create([
+    Setting::updateOrCreate(['key' => 'company_name'], [
         'group' => 'general',
-        'key' => 'company_name',
         'value' => 'PT Contoh Nusantara',
         'type' => 'string',
     ]);

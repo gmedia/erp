@@ -47,7 +47,7 @@ function financialExportCell(
     string $identityValue
 ): Cell {
     $rows = $sheet->rangeToArray(
-        'A1:' . $sheet->getHighestDataColumn() . $sheet->getHighestDataRow(),
+        'A1:'.$sheet->getHighestDataColumn().$sheet->getHighestDataRow(),
         null,
         true,
         false
@@ -79,7 +79,7 @@ function financialReportRow(string $section, string $code, string $name, float $
 
 beforeEach(function () {
     Setting::query()->delete();
-    Setting::factory()->create(['key' => 'currency', 'value' => 'IDR', 'group' => 'regional']);
+    Setting::updateOrCreate(['key' => 'currency'], ['value' => 'IDR', 'group' => 'regional']);
 });
 
 describe('laporan posisi keuangan dan laba rugi', function () {

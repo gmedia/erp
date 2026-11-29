@@ -29,8 +29,29 @@ function persistedAdminSettingKeys(): array
     return array_values(array_diff(array_keys((new AdminSettingRequest)->rules()), $skip));
 }
 
+/**
+ * Key Pengaturan Admin yang sebelum issue #676 hanya dibuat oleh seeder (tidak oleh migrasi).
+ *
+ * @return list<string>
+ */
+function seederOnlyAdminSettingKeys(): array
+{
+    return [
+        'company_name', 'company_address', 'company_phone', 'company_email',
+        'currency', 'date_format', 'number_format_decimal', 'number_format_thousand',
+        'social_login_enabled', 'social_login_jit_provisioning', 'social_login_auto_link_by_email',
+        'social_login_allow_personal', 'password_login_enabled',
+        'social_login_allowed_domains', 'social_login_allowed_tenants',
+        'security_log_retention_days', 'security_log_failed_login_threshold',
+        'security_log_failed_login_window_minutes',
+    ];
+}
+
 test('setelah migrasi, semua key yang disimpan form Pengaturan Admin ada di tabel settings', function () {
-    Setting::query()->whereIn('key', persistedAdminSettingKeys())->delete();
+    // Keadaan production: migrasi lain sudah membuat key mail_*, theme_preset, system_health_*,
+    // dsb. Yang hilang hanya key yang selama ini dibuat seeder; hapus semuanya agar terbukti
+    // migrasi ini menutup seluruh celah.
+    Setting::query()->whereIn('key', seederOnlyAdminSettingKeys())->delete();
 
     runEnsureAdminSettingKeysMigration();
 
@@ -57,8 +78,8 @@ test('Pengaturan Admin dapat disimpan pada instalasi tanpa seeder data demo', fu
         ->and(Setting::get('theme_preset'))->toBe('blue');
 });
 
-test('nilai awal tidak mengubah perilaku efektif', function () {
-    Setting::query()->whereIn('key', persistedAdminSettingKeys())->delete();
+test('nilai awal mengikuti default yang dipakai aplikasi', function () {
+    Setting::query()->whereIn('key', seederOnlyAdminSettingKeys())->delete();
 
     runEnsureAdminSettingKeysMigration();
 

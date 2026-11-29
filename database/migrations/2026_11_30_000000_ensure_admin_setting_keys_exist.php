@@ -14,8 +14,9 @@ use Illuminate\Database\Migrations\Migration;
  * AuthenticationSettingSeeder; instalasi yang tidak menjalankan seeder itu tidak pernah bisa
  * menyimpan Pengaturan Admin.
  *
- * Nilai awal sama dengan nilai yang dipakai kode saat key belum ada, sehingga perilaku efektif
- * tidak berubah. Idempoten: baris yang sudah ada tidak disentuh.
+ * Nilai awal sama dengan nilai yang dipakai kode saat key belum ada. Satu pengecualian:
+ * `currency` kosong dibaca frontend sebagai IDR tetapi export Excel tanpa simbol; diisi IDR
+ * agar export mengikuti tampilan aplikasi. Idempoten: baris yang sudah ada tidak disentuh.
  */
 return new class extends Migration
 {
