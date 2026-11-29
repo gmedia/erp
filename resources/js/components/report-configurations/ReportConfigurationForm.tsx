@@ -9,6 +9,7 @@ import * as z from 'zod';
 import EntityForm from '@/components/common/EntityForm';
 import { InputField } from '@/components/common/InputField';
 import SelectField from '@/components/common/SelectField';
+import { type TranslatableLabel } from '@/components/common/TranslatedText';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -21,6 +22,7 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import { useTranslation } from '@/contexts/i18n-context';
 import { type ReportConfiguration } from '@/types/report-configuration';
 
 const reportSectionSchema = z.object({
@@ -80,26 +82,56 @@ interface ReportConfigurationFormProps {
     isLoading?: boolean;
 }
 
+const flLabel = (key: string, fallback: string): TranslatableLabel => ({
+    key: `form_fields.report_configurations.${key}`,
+    fallback,
+});
+
 const reportTypeOptions = [
-    { value: 'balance_sheet', label: 'Balance Sheet' },
-    { value: 'income_statement', label: 'Income Statement' },
-    { value: 'cash_flow', label: 'Cash Flow' },
-    { value: 'trial_balance', label: 'Trial Balance' },
-    { value: 'custom', label: 'Custom' },
+    {
+        value: 'balance_sheet',
+        label: flLabel('report_type_balance_sheet', 'Balance Sheet'),
+    },
+    {
+        value: 'income_statement',
+        label: flLabel('report_type_income_statement', 'Income Statement'),
+    },
+    {
+        value: 'cash_flow',
+        label: flLabel('report_type_cash_flow', 'Cash Flow'),
+    },
+    {
+        value: 'trial_balance',
+        label: flLabel('report_type_trial_balance', 'Trial Balance'),
+    },
+    { value: 'custom', label: flLabel('report_type_custom', 'Custom') },
 ];
 
 const sectionTypeOptions = [
-    { value: 'header', label: 'Header' },
-    { value: 'detail', label: 'Detail' },
-    { value: 'subtotal', label: 'Subtotal' },
-    { value: 'total', label: 'Total' },
-    { value: 'separator', label: 'Separator' },
+    { value: 'header', label: flLabel('section_type_header', 'Header') },
+    { value: 'detail', label: flLabel('section_type_detail', 'Detail') },
+    {
+        value: 'subtotal',
+        label: flLabel('section_type_subtotal', 'Subtotal'),
+    },
+    { value: 'total', label: flLabel('section_type_total', 'Total') },
+    {
+        value: 'separator',
+        label: flLabel('section_type_separator', 'Separator'),
+    },
 ];
 
 const signConventionOptions = [
-    { value: 'normal', label: 'Normal' },
-    { value: 'reversed', label: 'Reversed' },
+    { value: 'normal', label: flLabel('sign_normal', 'Normal') },
+    { value: 'reversed', label: flLabel('sign_reversed', 'Reversed') },
 ];
+
+const ORDER_INPUT_CLASS = [
+    'text-xs',
+    '[appearance:textfield]',
+    '[&::-webkit-inner-spin-button]:appearance-none',
+    '[&::-webkit-outer-spin-button]:appearance-none',
+].join(' ');
 
 const getDefaults = (
     entity?: ReportConfiguration | null,
@@ -146,6 +178,13 @@ export const ReportConfigurationForm = memo<ReportConfigurationFormProps>(
         isLoading = false,
     }) {
         const isEdit = !!entity;
+        const { t } = useTranslation();
+        const fl = (key: string, fallback: string): string => {
+            const full = `form_fields.report_configurations.${key}`;
+            const translated = t(full);
+
+            return translated === full ? fallback : translated;
+        };
 
         const defaultValues = useMemo(() => getDefaults(entity), [entity]);
 
@@ -187,33 +226,42 @@ export const ReportConfigurationForm = memo<ReportConfigurationFormProps>(
                 onOpenChange={onOpenChange}
                 title={
                     isEdit
-                        ? 'Edit Report Configuration'
-                        : 'Add New Report Configuration'
+                        ? fl('edit_title', 'Edit Report Configuration')
+                        : fl('add_title', 'Add New Report Configuration')
                 }
                 onSubmit={onSubmit}
                 isLoading={isLoading}
-                className="sm:max-w-5xl"
+                className="sm:max-w-7xl"
             >
                 <div className="min-h-0 flex-1 overflow-y-auto sm:pr-4">
                     <div className="space-y-6 py-2">
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <InputField
                                 name="code"
-                                label="Code"
-                                placeholder="e.g. balance_sheet"
+                                label={flLabel('code', 'Code')}
+                                placeholder={flLabel(
+                                    'code_placeholder',
+                                    'e.g. balance_sheet',
+                                )}
                                 required
                             />
                             <InputField
                                 name="name"
-                                label="Name"
-                                placeholder="Report name"
+                                label={flLabel('name', 'Name')}
+                                placeholder={flLabel(
+                                    'name_placeholder',
+                                    'Report name',
+                                )}
                                 required
                             />
                             <SelectField
                                 name="report_type"
-                                label="Report Type"
+                                label={flLabel('report_type', 'Report Type')}
                                 options={reportTypeOptions}
-                                placeholder="Select report type"
+                                placeholder={flLabel(
+                                    'report_type_placeholder',
+                                    'Select report type',
+                                )}
                             />
                             <div className="flex items-center space-x-2 pt-6">
                                 <Checkbox
@@ -223,13 +271,21 @@ export const ReportConfigurationForm = memo<ReportConfigurationFormProps>(
                                         form.setValue('is_active', !!v)
                                     }
                                 />
-                                <Label htmlFor="is_active">Active</Label>
+                                <Label htmlFor="is_active">
+                                    {fl('active', 'Active')}
+                                </Label>
                             </div>
                             <div className="sm:col-span-2">
                                 <InputField
                                     name="description"
-                                    label="Description"
-                                    placeholder="Optional description"
+                                    label={flLabel(
+                                        'description',
+                                        'Description',
+                                    )}
+                                    placeholder={flLabel(
+                                        'description_placeholder',
+                                        'Optional description',
+                                    )}
                                 />
                             </div>
                         </div>
@@ -237,43 +293,69 @@ export const ReportConfigurationForm = memo<ReportConfigurationFormProps>(
                         <div className="space-y-2">
                             <div className="flex items-center justify-between">
                                 <h4 className="text-sm font-semibold">
-                                    Sections
+                                    {fl('sections', 'Sections')}
                                 </h4>
                                 <Button
                                     type="button"
                                     size="sm"
                                     onClick={handleAddSection}
                                 >
-                                    <Plus className="h-4 w-4" /> Add Section
+                                    <Plus className="h-4 w-4" />{' '}
+                                    {fl('add_section', 'Add Section')}
                                 </Button>
                             </div>
 
-                            <div className="rounded-md border">
-                                <Table>
+                            <div className="min-w-0 overflow-x-auto rounded-md border">
+                                <Table className="w-full min-w-[1204px] table-fixed">
                                     <TableHeader>
                                         <TableRow>
-                                            <TableHead className="w-[90px]">
-                                                Order
+                                            <TableHead className="w-[60px] text-xs leading-tight whitespace-normal">
+                                                {fl('column_order', 'Order')}
                                             </TableHead>
-                                            <TableHead>Code</TableHead>
-                                            <TableHead>Name</TableHead>
-                                            <TableHead className="w-[120px]">
-                                                Type
+                                            <TableHead className="w-[232px] text-xs leading-tight whitespace-normal">
+                                                {fl('column_code', 'Code')}
                                             </TableHead>
-                                            <TableHead className="w-[140px]">
-                                                Account Type
+                                            <TableHead className="w-[176px] text-xs leading-tight whitespace-normal">
+                                                {fl('column_name', 'Name')}
                                             </TableHead>
-                                            <TableHead className="w-[160px]">
-                                                Sub Type
+                                            <TableHead className="w-[100px] text-xs leading-tight whitespace-normal">
+                                                {fl('column_type', 'Type')}
                                             </TableHead>
-                                            <TableHead className="w-[110px]">
-                                                Sign
+                                            <TableHead className="w-[92px] text-xs leading-tight whitespace-normal">
+                                                {fl(
+                                                    'column_account_type',
+                                                    'Account Type',
+                                                )}
                                             </TableHead>
-                                            <TableHead>Formula</TableHead>
-                                            <TableHead className="w-[120px]">
-                                                Parent Code
+                                            <TableHead className="w-[100px] text-xs leading-tight whitespace-normal">
+                                                {fl(
+                                                    'column_sub_type',
+                                                    'Sub Type',
+                                                )}
                                             </TableHead>
-                                            <TableHead className="w-[60px]" />
+                                            <TableHead className="w-[92px] text-xs leading-tight whitespace-normal">
+                                                {fl('column_sign', 'Sign')}
+                                            </TableHead>
+                                            <TableHead className="w-[208px] text-xs leading-tight whitespace-normal">
+                                                {fl(
+                                                    'column_formula',
+                                                    'Formula',
+                                                )}
+                                            </TableHead>
+                                            <TableHead className="w-[100px] text-xs leading-tight whitespace-normal">
+                                                {fl(
+                                                    'column_parent_code',
+                                                    'Parent Code',
+                                                )}
+                                            </TableHead>
+                                            <TableHead className="w-[44px] text-xs leading-tight whitespace-normal">
+                                                <span className="sr-only">
+                                                    {fl(
+                                                        'column_action',
+                                                        'Action',
+                                                    )}
+                                                </span>
+                                            </TableHead>
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
@@ -283,8 +365,10 @@ export const ReportConfigurationForm = memo<ReportConfigurationFormProps>(
                                                     colSpan={10}
                                                     className="text-center text-muted-foreground"
                                                 >
-                                                    No sections defined. Click
-                                                    "Add Section" to start.
+                                                    {fl(
+                                                        'no_sections',
+                                                        'No sections defined. Click "Add Section" to start.',
+                                                    )}
                                                 </TableCell>
                                             </TableRow>
                                         ) : (
@@ -293,6 +377,9 @@ export const ReportConfigurationForm = memo<ReportConfigurationFormProps>(
                                                     <TableCell>
                                                         <Input
                                                             type="number"
+                                                            className={
+                                                                ORDER_INPUT_CLASS
+                                                            }
                                                             {...form.register(
                                                                 `sections.${index}.sort_order`,
                                                                 {
@@ -303,97 +390,100 @@ export const ReportConfigurationForm = memo<ReportConfigurationFormProps>(
                                                     </TableCell>
                                                     <TableCell>
                                                         <Input
+                                                            className="text-xs"
                                                             {...form.register(
                                                                 `sections.${index}.code`,
                                                             )}
+                                                            title={
+                                                                form.watch(
+                                                                    `sections.${index}.code`,
+                                                                ) || undefined
+                                                            }
                                                         />
                                                     </TableCell>
                                                     <TableCell>
                                                         <Input
+                                                            className="text-xs"
                                                             {...form.register(
                                                                 `sections.${index}.name`,
                                                             )}
+                                                            title={
+                                                                form.watch(
+                                                                    `sections.${index}.name`,
+                                                                ) || undefined
+                                                            }
                                                         />
                                                     </TableCell>
                                                     <TableCell>
-                                                        <select
-                                                            className="w-full rounded-md border px-2 py-1 text-sm"
-                                                            {...form.register(
-                                                                `sections.${index}.section_type`,
-                                                            )}
-                                                        >
-                                                            {sectionTypeOptions.map(
-                                                                (opt) => (
-                                                                    <option
-                                                                        key={
-                                                                            opt.value
-                                                                        }
-                                                                        value={
-                                                                            opt.value
-                                                                        }
-                                                                    >
-                                                                        {
-                                                                            opt.label
-                                                                        }
-                                                                    </option>
-                                                                ),
-                                                            )}
-                                                        </select>
+                                                        <SelectField
+                                                            name={`sections.${index}.section_type`}
+                                                            options={
+                                                                sectionTypeOptions
+                                                            }
+                                                            triggerClassName="pl-1.5 pr-1 text-xs"
+                                                        />
                                                     </TableCell>
                                                     <TableCell>
                                                         <Input
+                                                            className="text-xs"
                                                             {...form.register(
                                                                 `sections.${index}.account_type_filter`,
                                                             )}
-                                                            placeholder="asset"
+                                                            placeholder={fl(
+                                                                'account_type_placeholder',
+                                                                'asset',
+                                                            )}
                                                         />
                                                     </TableCell>
                                                     <TableCell>
                                                         <Input
+                                                            className="text-xs"
                                                             {...form.register(
                                                                 `sections.${index}.account_sub_type_filter`,
                                                             )}
-                                                            placeholder="current_asset"
+                                                            placeholder={fl(
+                                                                'sub_type_placeholder',
+                                                                'current_asset',
+                                                            )}
                                                         />
                                                     </TableCell>
                                                     <TableCell>
-                                                        <select
-                                                            className="w-full rounded-md border px-2 py-1 text-sm"
-                                                            {...form.register(
-                                                                `sections.${index}.sign_convention`,
-                                                            )}
-                                                        >
-                                                            {signConventionOptions.map(
-                                                                (opt) => (
-                                                                    <option
-                                                                        key={
-                                                                            opt.value
-                                                                        }
-                                                                        value={
-                                                                            opt.value
-                                                                        }
-                                                                    >
-                                                                        {
-                                                                            opt.label
-                                                                        }
-                                                                    </option>
-                                                                ),
-                                                            )}
-                                                        </select>
+                                                        <SelectField
+                                                            name={`sections.${index}.sign_convention`}
+                                                            options={
+                                                                signConventionOptions
+                                                            }
+                                                            triggerClassName="pl-1.5 pr-1 text-xs"
+                                                        />
                                                     </TableCell>
                                                     <TableCell>
                                                         <Input
+                                                            className="text-xs"
                                                             {...form.register(
                                                                 `sections.${index}.formula`,
                                                             )}
-                                                            placeholder="{revenue} - {expense}"
+                                                            placeholder={fl(
+                                                                'formula_placeholder',
+                                                                '{revenue} - {expense}',
+                                                            )}
+                                                            title={
+                                                                form.watch(
+                                                                    `sections.${index}.formula`,
+                                                                ) || undefined
+                                                            }
                                                         />
                                                     </TableCell>
                                                     <TableCell>
                                                         <Input
+                                                            className="text-xs"
                                                             {...form.register(
                                                                 `sections.${index}.parent_code`,
                                                             )}
+                                                            title={
+                                                                form.watch(
+                                                                    `sections.${index}.parent_code`,
+                                                                ) || undefined
+                                                            }
                                                         />
                                                     </TableCell>
                                                     <TableCell>
