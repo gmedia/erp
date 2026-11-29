@@ -344,10 +344,15 @@ export function ReportDataTablePage<
                     startDate &&
                     endDate
                 ) {
+                    const periodDisplay = [
+                        formatDateByRegionalSettings(startDate),
+                        formatDateByRegionalSettings(endDate),
+                    ].join(' – ');
+
                     chips.push({
                         keys: ['start_date', 'end_date'],
                         label: { key: 'reports.period', fallback: 'Period' },
-                        display: `${formatDateByRegionalSettings(startDate)} – ${formatDateByRegionalSettings(endDate)}`,
+                        display: periodDisplay,
                         values: { start_date: startDate, end_date: endDate },
                     });
                 }
@@ -437,7 +442,10 @@ export function ReportDataTablePage<
                                 <span
                                     key={item.keys.join('+')}
                                     data-testid={`report-active-filter-${item.keys[0]}`}
-                                    className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/60 py-0.5 pr-1 pl-2 text-xs"
+                                    className={[
+                                        'inline-flex items-center gap-1 rounded-full',
+                                        'border border-border bg-muted/60 py-0.5 pr-1 pl-2 text-xs',
+                                    ].join(' ')}
                                 >
                                     <LabelText label={item.label} />
                                     <span className="font-medium text-foreground">
@@ -446,7 +454,10 @@ export function ReportDataTablePage<
                                     <button
                                         type="button"
                                         aria-label={t('reports.clearFilter')}
-                                        className="ml-0.5 rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
+                                        className={[
+                                            'ml-0.5 rounded-full p-0.5 text-muted-foreground',
+                                            'transition-colors hover:bg-background hover:text-foreground',
+                                        ].join(' ')}
                                         onClick={() => clearActiveDefault(item)}
                                     >
                                         <X className="size-3" aria-hidden />
