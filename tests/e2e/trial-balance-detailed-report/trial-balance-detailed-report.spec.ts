@@ -108,6 +108,52 @@ test.describe('Trial Balance Detailed Report', () => {
         await expectResponseOk(await listResponse);
     });
 
+    test('keeps the last column visible at 1440 and 1920', async ({ page }) => {
+        await page.addInitScript(() => {
+            localStorage.setItem('app_locale', 'id');
+        });
+
+        for (const width of [1440, 1920]) {
+            await page.setViewportSize({
+                width,
+                height: width === 1440 ? 900 : 1080,
+            });
+            await page.goto('/reports/trial-balance-detailed');
+            await expect(page.locator('table tbody tr').first()).toBeVisible({
+                timeout: 30000,
+            });
+
+            const metrics = await page.evaluate(() => {
+                const container = document.querySelector(
+                    '[data-slot="table-container"]',
+                ) as HTMLElement;
+                const scroller = container.querySelector(
+                    ':scope > div',
+                ) as HTMLElement;
+                const headers = [...container.querySelectorAll('thead th')];
+                const last = headers.at(-1);
+
+                return {
+                    innerWidth: window.innerWidth,
+                    clientWidth: scroller.clientWidth,
+                    scrollWidth: scroller.scrollWidth,
+                    containerRight: container.getBoundingClientRect().right,
+                    lastRight: last?.getBoundingClientRect().right ?? 0,
+                    lastText: last?.textContent?.trim() ?? '',
+                };
+            });
+
+            expect(metrics.innerWidth).toBe(width);
+            expect(metrics.scrollWidth).toBeLessThanOrEqual(
+                metrics.clientWidth + 1,
+            );
+            expect(metrics.lastRight).toBeLessThanOrEqual(
+                metrics.containerRight + 1,
+            );
+            expect(metrics.lastText).toContain('Credit Balance');
+        }
+    });
+
     test('can export trial balance detailed report', async ({ page }) => {
         await page.goto('/reports/trial-balance-detailed');
         await expect(page.locator('table').first()).toBeVisible({
