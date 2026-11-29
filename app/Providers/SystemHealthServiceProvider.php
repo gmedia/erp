@@ -11,12 +11,12 @@ use App\Health\Checks\ObjectStorageCheck;
 use App\Health\Checks\PendingMigrationsCheck;
 use App\Health\Checks\ProductionConfigCheck;
 use App\Health\Checks\RedisHealthCheck;
+use App\Health\Checks\SchedulerHeartbeatHealthCheck;
 use App\Health\SystemHealthBackupFailureNotifier;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Spatie\Backup\Events\BackupHasFailed;
 use Spatie\Health\Checks\Checks\QueueCheck;
-use Spatie\Health\Checks\Checks\ScheduleCheck;
 use Spatie\Health\Facades\Health;
 
 class SystemHealthServiceProvider extends ServiceProvider
@@ -35,7 +35,7 @@ class SystemHealthServiceProvider extends ServiceProvider
             ObjectStorageCheck::new()->name('object_storage')->label('Object storage'),
             PendingMigrationsCheck::new()->name('migrations')->label('Migrations'),
             QueueCheck::new()->name('queue')->label('Queue')->onQueue('default'),
-            ScheduleCheck::new()->name('scheduler')->label('Scheduler'),
+            SchedulerHeartbeatHealthCheck::new()->name('scheduler')->label('Scheduler'),
             DiskUsageHealthCheck::new()->name('disk')->label('App disk'),
             ProductionConfigCheck::new()->name('production_config')->label('Production config'),
             AppVersionCheck::new()->name('version')->label('Version'),

@@ -7,6 +7,7 @@ use App\Models\Supplier;
 use App\Models\SupplierBill;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 use Tests\Traits\CreatesTestUserWithPermissions;
 
@@ -291,6 +292,63 @@ describe('Aging Dashboard API', function () {
 
         expect($topSuppliers)->toHaveCount(10)
             ->and($actualSuppliers)->toBe($expectedSupplierTop);
+    });
+
+    test('top overdue partners work with ONLY_FULL_GROUP_BY and a partner holding several documents (issue #676)', function () {
+        // Production MariaDB runs with ONLY_FULL_GROUP_BY. The per-document due SQL holds
+        // correlated subqueries on the document id; aggregating it under GROUP BY partner
+        // raised error 1055 and the dashboard returned 500.
+        DB::statement("SET SESSION sql_mode = CONCAT(@@SESSION.sql_mode, ',ONLY_FULL_GROUP_BY')");
+        Sanctum::actingAs($this->createTestUserWithPermissions(['aging_dashboard']), ['*']);
+
+        $branch = Branch::factory()->create();
+        $customer = Customer::factory()->create(['branch_id' => $branch->id]);
+        foreach ([['2026-04-01', 1000], ['2026-05-01', 2000], ['2026-07-01', 4000]] as [$due, $amount]) {
+            CustomerInvoice::factory()->create([
+                'customer_id' => $customer->id,
+                'branch_id' => $branch->id,
+                'invoice_date' => '2026-01-15',
+                'due_date' => $due,
+                'grand_total' => $amount,
+                'amount_received' => 0,
+                'credit_note_amount' => 0,
+                'amount_due' => $amount,
+                'status' => 'sent',
+            ]);
+        }
+
+        $supplier = Supplier::factory()->create();
+        foreach ([['2026-04-01', 1500], ['2026-07-01', 500]] as [$due, $amount]) {
+            SupplierBill::factory()->create([
+                'supplier_id' => $supplier->id,
+                'branch_id' => $branch->id,
+                'bill_date' => '2026-01-15',
+                'due_date' => $due,
+                'subtotal' => $amount,
+                'tax_amount' => 0,
+                'discount_amount' => 0,
+                'grand_total' => $amount,
+                'amount_paid' => 0,
+                'amount_due' => $amount,
+                'status' => 'confirmed',
+            ]);
+        }
+
+        $response = getJson('/api/aging-dashboard')->assertOk();
+
+        $customerRow = $response->json('top_overdue_customers.0');
+        expect($response->json('top_overdue_customers'))->toHaveCount(1)
+            ->and($customerRow['customer_id'])->toBe($customer->id)
+            ->and((float) $customerRow['outstanding_amount'])->toBe(7000.0)
+            ->and((float) $customerRow['overdue_amount'])->toBe(3000.0)
+            ->and($customerRow['invoice_count'])->toBe(3)
+            ->and($customerRow['oldest_due_date'])->toBe('2026-04-01');
+
+        $supplierRow = $response->json('top_overdue_suppliers.0');
+        expect($response->json('top_overdue_suppliers'))->toHaveCount(1)
+            ->and((float) $supplierRow['outstanding_amount'])->toBe(2000.0)
+            ->and((float) $supplierRow['overdue_amount'])->toBe(1500.0)
+            ->and($supplierRow['bill_count'])->toBe(2);
     });
 
     test('requires authentication', function () {
