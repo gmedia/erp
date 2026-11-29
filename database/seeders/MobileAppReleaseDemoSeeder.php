@@ -39,7 +39,8 @@ class MobileAppReleaseDemoSeeder extends Seeder
             'version_name' => '1.2.0',
             'version_code' => 10200,
             'min_supported_version_code' => 10000,
-            'notes' => "Penyempurnaan sinkronisasi data dan tampilan dasbor.\nRilis ini disediakan untuk lingkungan demo.",
+            'notes' => "Penyempurnaan sinkronisasi data dan tampilan dasbor.\n"
+                . 'Rilis ini disediakan untuk lingkungan demo.',
             'months_ago' => 1,
             'is_active' => true,
         ],
@@ -47,7 +48,8 @@ class MobileAppReleaseDemoSeeder extends Seeder
             'version_name' => '1.1.0',
             'version_code' => 10100,
             'min_supported_version_code' => 10000,
-            'notes' => "Peningkatan kinerja daftar transaksi dan perbaikan unggah dokumen.\nRilis ini disediakan untuk lingkungan demo.",
+            'notes' => "Peningkatan kinerja daftar transaksi dan perbaikan unggah dokumen.\n"
+                . 'Rilis ini disediakan untuk lingkungan demo.',
             'months_ago' => 3,
             'is_active' => false,
         ],
