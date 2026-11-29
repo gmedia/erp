@@ -29,9 +29,7 @@ export async function submitVehicleLoanRequest(
     await page.goto(VEHICLE_LOAN_REQUEST_PATH);
 
     const startDate = page.locator('#start_at_date');
-    const startTime = page.locator('#start_at_time');
     const endDate = page.locator('#end_at_date');
-    const endTime = page.locator('#end_at_time');
     await expect(startDate).toBeVisible();
     await expect(endDate).toBeVisible();
 
@@ -39,9 +37,9 @@ export async function submitVehicleLoanRequest(
     const dayAfter = new Date(tomorrow.getTime() + 3 * 60 * 60 * 1000);
 
     await pickVehicleLoanDate(page, 'start_at', tomorrow);
-    await startTime.fill('08:00');
+    await pickVehicleLoanTime(page, 'start_at', '08:00');
     await pickVehicleLoanDate(page, 'end_at', dayAfter);
-    await endTime.fill('11:00');
+    await pickVehicleLoanTime(page, 'end_at', '11:00');
     await page.locator('#purpose').fill(purpose);
 
     const responsePromise = page.waitForResponse(
@@ -194,6 +192,23 @@ export async function pickVehicleLoanDate(
     await page.locator(`button[data-date="${iso}"]`).first().click();
 
     await expect(trigger).not.toContainText(/Pick a date|Pilih tanggal/);
+}
+
+export async function pickVehicleLoanTime(
+    page: Page,
+    fieldId: 'start_at' | 'end_at',
+    time: string,
+): Promise<void> {
+    const [hour, minute] = time.split(':');
+    const hourTrigger = page.locator(`#${fieldId}_hour`);
+    await hourTrigger.click();
+    await page.getByRole('option', { name: hour, exact: true }).click();
+    await expect(hourTrigger).toContainText(hour);
+
+    const minuteTrigger = page.locator(`#${fieldId}_minute`);
+    await minuteTrigger.click();
+    await page.getByRole('option', { name: minute, exact: true }).click();
+    await expect(minuteTrigger).toContainText(minute);
 }
 
 /** Upload a tiny valid PNG via the file input, then submit the form. */

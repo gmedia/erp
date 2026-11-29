@@ -206,6 +206,7 @@ export default function VehicleLoanRequestPage() {
                             value={form.end_at}
                             onChange={(value) => update('end_at', value)}
                             required
+                            defaultHourOffset={1}
                         />
                         <p className="text-xs text-muted-foreground sm:col-span-2">
                             {tPage(

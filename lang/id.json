@@ -3508,6 +3508,8 @@
             "driver_label": "Pengemudi",
             "driver_placeholder": "Pilih pengemudi",
             "end_label": "Selesai",
+            "hour_label": "Jam",
+            "minute_label": "Menit",
             "purpose_hint": "Jelaskan tujuan singkat agar penyetuju mudah menilai permintaan.",
             "purpose_label": "Tujuan perjalanan",
             "purpose_placeholder": "Contoh: kunjungan klien",

@@ -16,11 +16,12 @@ return new class extends Migration
             });
         }
 
-        // Instalasi yang sudah berjalan: segarkan konfigurasi laporan yang tersimpan
-        // agar section granular punya pemetaan account_codes. Instalasi baru belum
-        // punya baris konfigurasi pada tahap ini (diisi db:seed), jadi dilewati.
+        // Instalasi yang sudah berjalan: sinkronkan konfigurasi laporan tanpa
+        // menghapus section kustom dan tanpa menimpa section yang sudah diubah
+        // pengguna. Instalasi baru belum punya baris konfigurasi pada tahap ini
+        // (diisi db:seed), jadi dilewati.
         if (Schema::hasTable('report_configurations') && DB::table('report_configurations')->exists()) {
-            (new ReportConfigurationSeeder)->run();
+            (new ReportConfigurationSeeder)->syncForUpgrade();
         }
     }
 

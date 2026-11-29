@@ -3500,6 +3500,8 @@
             "driver_label": "Driver",
             "driver_placeholder": "Select driver",
             "end_label": "End",
+            "hour_label": "Hour",
+            "minute_label": "Minute",
             "purpose_hint": "Describe the purpose briefly so the approver can assess the request easily.",
             "purpose_label": "Trip purpose",
             "purpose_placeholder": "Example: client visit",
