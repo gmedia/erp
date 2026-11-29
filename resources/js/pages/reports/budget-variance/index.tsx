@@ -37,6 +37,7 @@ export default function BudgetVarianceReportPage() {
             }}
             requiredFilters={['budget_id']}
             requiredFilterHintKey="reports.selectFilterBudget"
+            defaultFilterKeys={['budget_id']}
         />
     );
 }

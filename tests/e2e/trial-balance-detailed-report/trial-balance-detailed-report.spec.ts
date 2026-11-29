@@ -1,5 +1,5 @@
-import { test, expect } from '@playwright/test';
-import { login, expectResponseOk } from '../helpers';
+import { expect, test } from '@playwright/test';
+import { expectResponseOk, login } from '../helpers';
 
 test.describe('Trial Balance Detailed Report', () => {
     test.setTimeout(90000);
@@ -8,40 +8,63 @@ test.describe('Trial Balance Detailed Report', () => {
         await login(page, undefined, undefined, { requireDashboard: false });
     });
 
-    test('shows instructive prompt before fiscal year is selected', async ({
+    test('shows data with the preferred fiscal year by default', async ({
         page,
     }) => {
+        const responsePromise = page.waitForResponse(
+            (r) =>
+                r.url().includes('/api/reports/trial-balance-detailed') &&
+                !r.url().includes('/export') &&
+                r.request().method() === 'GET',
+            { timeout: 30000 },
+        );
+
         await page.goto('/reports/trial-balance-detailed');
 
-        await expect(
-            page.getByTestId('report-filter-prompt'),
-        ).toBeVisible({ timeout: 15000 });
+        const response = await responsePromise;
+        await expectResponseOk(response);
+
+        const body = await response.json();
+        expect(Array.isArray(body.data) ? body.data.length : 0).toBeGreaterThan(
+            0,
+        );
+
+        await expect(page.getByTestId('report-filter-prompt')).toHaveCount(0);
+        await expect(page.locator('table tbody tr').first()).toBeVisible({
+            timeout: 15000,
+        });
     });
 
     test('can view trial balance detailed report', async ({ page }) => {
         await page.goto('/reports/trial-balance-detailed');
 
-        await expect(page.locator('table').first()).toBeVisible({ timeout: 30000 });
+        await expect(page.locator('table').first()).toBeVisible({
+            timeout: 30000,
+        });
     });
 
     test('can change fiscal year filter', async ({ page }) => {
         await page.goto('/reports/trial-balance-detailed');
-        await expect(page.locator('table').first()).toBeVisible({ timeout: 30000 });
+        await expect(page.locator('table').first()).toBeVisible({
+            timeout: 30000,
+        });
 
         await page.getByRole('button', { name: /filters/i }).click();
         const filtersDialog = page.getByRole('dialog');
         await expect(filtersDialog).toBeVisible();
 
         const fiscalYearTrigger = filtersDialog
-            .locator('button')
-            .filter({ hasText: /Select fiscal year/i })
+            .locator('button[role="combobox"]')
             .first();
         await fiscalYearTrigger.click({ force: true });
 
         const option = page
-            .locator('[role="option"]:visible, ul[aria-busy]:visible button:visible')
-            .first();
+            .locator(
+                '[role="option"]:visible, ul[aria-busy]:visible button:visible',
+            )
+            .nth(1);
         await expect(option).toBeVisible({ timeout: 10000 });
+
         const listResponse = page.waitForResponse(
             (r) =>
                 r.url().includes('/api/reports/trial-balance-detailed') &&
@@ -50,46 +73,26 @@ test.describe('Trial Balance Detailed Report', () => {
             { timeout: 30000 },
         );
         await option.click({ force: true });
-        await filtersDialog.getByRole('button', { name: 'Apply Filters' }).click();
+        await filtersDialog
+            .getByRole('button', { name: 'Apply Filters' })
+            .click();
         await expectResponseOk(await listResponse);
     });
 
     test('can export trial balance detailed report', async ({ page }) => {
         await page.goto('/reports/trial-balance-detailed');
-        await expect(page.locator('table').first()).toBeVisible({ timeout: 30000 });
-
-        await page.getByRole('button', { name: /filters/i }).click();
-        const filtersDialog = page.getByRole('dialog');
-        await expect(filtersDialog).toBeVisible();
-
-        await filtersDialog
-            .locator('button')
-            .filter({ hasText: /Select fiscal year/i })
-            .first()
-            .click({ force: true });
-
-        const option = page
-            .locator('[role="option"]:visible, ul[aria-busy]:visible button:visible')
-            .first();
-        await expect(option).toBeVisible({ timeout: 10000 });
-        await option.click({ force: true });
-
-        const listResponse = page.waitForResponse(
-            (r) =>
-                r.url().includes('/api/reports/trial-balance-detailed') &&
-                !r.url().includes('/export') &&
-                r.request().method() === 'GET',
-            { timeout: 30000 },
-        );
-        await filtersDialog.getByRole('button', { name: 'Apply Filters' }).click();
-        await expectResponseOk(await listResponse);
+        await expect(page.locator('table').first()).toBeVisible({
+            timeout: 30000,
+        });
 
         const exportButton = page.getByRole('button', { name: /^Export$/i });
         await expect(exportButton).toBeEnabled({ timeout: 10000 });
 
         const exportResponse = page.waitForResponse(
             (r) =>
-                r.url().includes('/api/reports/trial-balance-detailed/export') &&
+                r
+                    .url()
+                    .includes('/api/reports/trial-balance-detailed/export') &&
                 r.request().method() === 'POST',
             { timeout: 30000 },
         );

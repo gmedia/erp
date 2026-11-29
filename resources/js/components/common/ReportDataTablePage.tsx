@@ -8,11 +8,12 @@ import type { FilterState } from '@/hooks/useCrudFilters';
 import { useCrudFilters } from '@/hooks/useCrudFilters';
 import { useCrudQuery } from '@/hooks/useCrudQuery';
 import AppLayout from '@/layouts/app-layout';
+import axios from '@/lib/axios';
 import { formatDateByRegionalSettings } from '@/utils/date-format';
 import { formatCurrencyByRegionalSettings } from '@/utils/number-format';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Filter } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import { Helmet } from 'react-helmet-async';
 
 type BreadcrumbItem = {
@@ -84,6 +85,11 @@ type ReportDataTablePageProps<
     requiredFilters?: readonly (keyof TFilters & string)[];
     /** Kunci i18n untuk pesan empty state saat `requiredFilters` belum lengkap. */
     requiredFilterHintKey?: string;
+    /**
+     * Filter yang diisi otomatis dari `/api/reports/default-filters` saat halaman
+     * pertama dibuka (issue #651), mis. `fiscal_year_id` atau `budget_id`.
+     */
+    defaultFilterKeys?: readonly (keyof TFilters & string)[];
     /** Kolom sekunder yang disembunyikan default (aktif via menu Columns). */
     defaultColumnVisibility?: Record<string, boolean>;
     summaryColumns?: readonly ReportSummaryColumn[];
@@ -217,6 +223,7 @@ export function ReportDataTablePage<
     children,
     requiredFilters,
     requiredFilterHintKey,
+    defaultFilterKeys,
     defaultColumnVisibility,
     summaryColumns,
 }: Readonly<ReportDataTablePageProps<TData, TFilters>>) {
@@ -238,6 +245,57 @@ export function ReportDataTablePage<
     } = useCrudFilters<TFilters>({
         initialFilters,
     });
+
+    const defaultsApplied = useRef(false);
+
+    useEffect(() => {
+        if (defaultsApplied.current) {
+            return;
+        }
+        defaultsApplied.current = true;
+
+        if (!defaultFilterKeys || defaultFilterKeys.length === 0) {
+            return;
+        }
+
+        const applyDefaults = async () => {
+            try {
+                const response = await axios.get(
+                    '/api/reports/default-filters',
+                );
+                const resolved: Partial<TFilters> = {};
+
+                for (const key of defaultFilterKeys) {
+                    const current = filters[key];
+                    if (
+                        current !== undefined &&
+                        current !== null &&
+                        String(current) !== ''
+                    ) {
+                        continue;
+                    }
+
+                    const value = response.data?.[key];
+                    if (
+                        value !== undefined &&
+                        value !== null &&
+                        String(value) !== ''
+                    ) {
+                        resolved[key] = String(value) as TFilters[typeof key];
+                    }
+                }
+
+                if (Object.keys(resolved).length > 0) {
+                    handleFilterChange(resolved);
+                }
+            } catch {
+                // Defaults are optional; the filter prompt stays if the request fails.
+            }
+        };
+
+        void applyDefaults();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     const ready = hasAllRequiredFilters(
         filters as Record<string, unknown>,

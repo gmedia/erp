@@ -1,5 +1,5 @@
-import { test, expect } from '@playwright/test';
-import { login, expectResponseOk } from '../helpers';
+import { expect, test } from '@playwright/test';
+import { expectResponseOk, login } from '../helpers';
 
 test.describe('General Ledger Report', () => {
     test.setTimeout(90000);
@@ -19,29 +19,50 @@ test.describe('General Ledger Report', () => {
         const filtersDialog = page.getByRole('dialog');
         await expect(filtersDialog).toBeVisible();
 
-        const accountTrigger = filtersDialog.locator('button[role="combobox"]').first();
+        const accountTrigger = filtersDialog
+            .locator('button[role="combobox"]')
+            .first();
         await expect(accountTrigger).toBeVisible();
 
-        const applyBtn = filtersDialog.getByRole('button', { name: /Apply Filters/i });
+        const applyBtn = filtersDialog.getByRole('button', {
+            name: /Apply Filters/i,
+        });
         await expect(applyBtn).toBeVisible();
     });
 
-    test('shows instructive prompt before account is selected', async ({
+    test('shows data with the preferred account and fiscal year by default', async ({
         page,
     }) => {
+        const responsePromise = page.waitForResponse(
+            (r) =>
+                r.url().includes('/api/reports/general-ledger') &&
+                !r.url().includes('/export') &&
+                r.request().method() === 'GET',
+            { timeout: 30000 },
+        );
+
         await page.goto('/reports/general-ledger');
 
-        await expect(
-            page.getByTestId('report-filter-prompt'),
-        ).toBeVisible({ timeout: 15000 });
+        const response = await responsePromise;
+        await expectResponseOk(response);
 
-        await expect(page.getByText('No results.')).toHaveCount(0);
+        const body = await response.json();
+        expect(Array.isArray(body.data) ? body.data.length : 0).toBeGreaterThan(
+            0,
+        );
+
+        await expect(page.getByTestId('report-filter-prompt')).toHaveCount(0);
+        await expect(page.locator('table tbody tr').first()).toBeVisible({
+            timeout: 15000,
+        });
     });
 
     test('can view general ledger report table', async ({ page }) => {
         await page.goto('/reports/general-ledger');
 
-        await expect(page.locator('table').first()).toBeVisible({ timeout: 30000 });
+        await expect(page.locator('table').first()).toBeVisible({
+            timeout: 30000,
+        });
 
         const rows = page.locator('table tbody tr');
         await expect(rows.first()).toBeVisible({ timeout: 15000 });
@@ -49,18 +70,20 @@ test.describe('General Ledger Report', () => {
 
     test('can filter by account', async ({ page }) => {
         await page.goto('/reports/general-ledger');
-        await expect(page.locator('table').first()).toBeVisible({ timeout: 30000 });
+        await expect(page.locator('table').first()).toBeVisible({
+            timeout: 30000,
+        });
 
         await page.getByRole('button', { name: /filters/i }).click();
         const filtersDialog = page.getByRole('dialog');
         await expect(filtersDialog).toBeVisible();
 
-        const accountTrigger = filtersDialog.locator('button[role="combobox"]').first();
+        const accountTrigger = filtersDialog
+            .locator('button[role="combobox"]')
+            .first();
         await accountTrigger.click({ force: true });
 
-        const option = page
-            .locator('ul.p-1 li button:visible')
-            .first();
+        const option = page.locator('ul.p-1 li button:visible').first();
         await expect(option).toBeVisible({ timeout: 10000 });
         await option.click({ force: true });
 
@@ -71,13 +94,17 @@ test.describe('General Ledger Report', () => {
                 r.request().method() === 'GET',
             { timeout: 30000 },
         );
-        await filtersDialog.getByRole('button', { name: 'Apply Filters' }).click();
+        await filtersDialog
+            .getByRole('button', { name: 'Apply Filters' })
+            .click();
         await expectResponseOk(await listResponse);
     });
 
     test('can filter by date range', async ({ page }) => {
         await page.goto('/reports/general-ledger');
-        await expect(page.locator('table').first()).toBeVisible({ timeout: 30000 });
+        await expect(page.locator('table').first()).toBeVisible({
+            timeout: 30000,
+        });
 
         await page.getByRole('button', { name: /filters/i }).click();
         const filtersDialog = page.getByRole('dialog');
@@ -107,24 +134,28 @@ test.describe('General Ledger Report', () => {
                 r.request().method() === 'GET',
             { timeout: 30000 },
         );
-        await filtersDialog.getByRole('button', { name: 'Apply Filters' }).click();
+        await filtersDialog
+            .getByRole('button', { name: 'Apply Filters' })
+            .click();
         await expectResponseOk(await listResponse);
     });
 
     test('can export general ledger report', async ({ page }) => {
         await page.goto('/reports/general-ledger');
-        await expect(page.locator('table').first()).toBeVisible({ timeout: 30000 });
+        await expect(page.locator('table').first()).toBeVisible({
+            timeout: 30000,
+        });
 
         await page.getByRole('button', { name: /filters/i }).click();
         const filtersDialog = page.getByRole('dialog');
         await expect(filtersDialog).toBeVisible();
 
-        const accountTrigger = filtersDialog.locator('button[role="combobox"]').first();
+        const accountTrigger = filtersDialog
+            .locator('button[role="combobox"]')
+            .first();
         await accountTrigger.click({ force: true });
 
-        const option = page
-            .locator('ul.p-1 li button:visible')
-            .first();
+        const option = page.locator('ul.p-1 li button:visible').first();
         await expect(option).toBeVisible({ timeout: 10000 });
         await option.click({ force: true });
 
@@ -135,7 +166,9 @@ test.describe('General Ledger Report', () => {
                 r.request().method() === 'GET',
             { timeout: 30000 },
         );
-        await filtersDialog.getByRole('button', { name: 'Apply Filters' }).click();
+        await filtersDialog
+            .getByRole('button', { name: 'Apply Filters' })
+            .click();
         await expectResponseOk(await listResponse);
 
         const exportButton = page.getByRole('button', { name: /^Export$/i });
