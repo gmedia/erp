@@ -1,6 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useTranslation } from '@/contexts/i18n-context';
-import { formatCurrency } from '@/lib/utils';
+import { cn, formatCurrency } from '@/lib/utils';
 import { formatCompactNumber, formatMonthShort } from '@/utils/formatters';
 import { ChartColumn } from 'lucide-react';
 import { memo } from 'react';
@@ -106,7 +106,7 @@ export const MonthlyTrendChart = memo<MonthlyTrendChartProps>(
                                 </span>
                             </div>
                             <div className="flex items-center space-x-2">
-                                <div className="h-3 w-3 rounded-full bg-destructive-foreground"></div>
+                                <div className="h-3 w-3 rounded-full bg-chart-expense"></div>
                                 <span className="text-muted-foreground">
                                     {t('financialDashboard.expenses')}
                                 </span>
@@ -157,7 +157,10 @@ export const MonthlyTrendChart = memo<MonthlyTrendChartProps>(
                                                 </div>
                                             </div>
                                             <div
-                                                className="group relative w-6 rounded-t bg-destructive-foreground transition-all hover:opacity-80"
+                                                className={cn(
+                                                    'group relative w-6 rounded-t bg-chart-expense',
+                                                    'transition-all hover:opacity-80',
+                                                )}
                                                 style={{
                                                     height: `${expensesHeight}px`,
                                                 }}
@@ -182,17 +185,22 @@ export const MonthlyTrendChart = memo<MonthlyTrendChartProps>(
                                                 {formatMonthShort(item.month)}
                                             </span>
                                             <span
-                                                className={`text-xs font-semibold ${item.revenue < 0 ? 'text-destructive-foreground' : 'text-chart-1'}`}
+                                                className={cn(
+                                                    'min-h-4 text-xs font-semibold',
+                                                    item.revenue < 0
+                                                        ? 'text-destructive-foreground'
+                                                        : 'text-chart-1',
+                                                )}
                                             >
                                                 {trendAmountLabel(item.revenue)}
                                             </span>
-                                            <span className="text-xs font-semibold text-destructive-foreground">
+                                            <span className="min-h-4 text-xs font-semibold text-chart-expense">
                                                 {trendAmountLabel(
                                                     item.expenses,
                                                 )}
                                             </span>
                                             <span
-                                                className={`text-xs ${netIncomeColor}`}
+                                                className={`min-h-4 text-xs ${netIncomeColor}`}
                                                 title={t(
                                                     'financialDashboard.net_income_tooltip',
                                                     {

@@ -3642,12 +3642,13 @@
             "redis": "Valkey / Redis",
             "object_storage": "Penyimpanan objek",
             "migrations": "Migrasi",
-            "queue": "Antrian",
+            "queue": "Antrean",
             "scheduler": "Penjadwal",
             "disk": "Disk aplikasi",
             "production_config": "Konfigurasi produksi",
             "version": "Versi",
-            "container_resources": "CPU & memori kontainer"
+            "container_resources": "CPU & memori kontainer",
+            "container_memory_only": "Memori kontainer"
         },
         "summary": {
             "passed": "Lulus",
@@ -3683,10 +3684,10 @@
             "unknown": "Belum ada data kesehatan"
         },
         "queue": {
-            "jobs_failed": "Tugas antrian gagal pada {count} antrian. Periksa pekerja antrian.",
-            "failed_unknown": "Tugas antrian gagal. Periksa pekerja antrian.",
-            "worker_not_running": "Worker antrean tidak berjalan — jalankan layanan queue (php artisan queue:work). Antrean gagal: {count}.",
-            "worker_not_running_unknown": "Worker antrean tidak berjalan — jalankan layanan queue (php artisan queue:work)."
+            "jobs_failed": "Tugas antrean gagal pada {count} antrean. Periksa pekerja antrean.",
+            "failed_unknown": "Tugas antrean gagal. Periksa pekerja antrean.",
+            "worker_not_running": "Pekerja antrean berhenti — jalankan layanan antrean (queue:work). Gagal: {count}.",
+            "worker_not_running_unknown": "Pekerja antrean tidak berjalan — jalankan layanan antrean (queue:work)."
         },
         "schedule": {
             "not_run_yet": "Penjadwal belum pernah berjalan.",
@@ -3722,9 +3723,10 @@
             "memory_ok": "Memori kontainer terpakai {percent}%.",
             "memory_warning": "Memori kontainer terpakai {percent}% (batas peringatan {warning_at}%).",
             "memory_failed": "Memori kontainer terpakai {percent}% (batas gagal {failed_at}%).",
-            "memory_ok_unlimited": "Container tanpa batas; dihitung terhadap kapasitas host. Memori kontainer terpakai {percent}%.",
-            "memory_warning_unlimited": "Container tanpa batas; dihitung terhadap kapasitas host. Memori kontainer terpakai {percent}% (batas peringatan {warning_at}%).",
-            "memory_failed_unlimited": "Container tanpa batas; dihitung terhadap kapasitas host. Memori kontainer terpakai {percent}% (batas gagal {failed_at}%)."
+            "cpu_summary": "CPU {cores} vCPU · beban 1m {load}",
+            "memory_ok_unlimited": "Kontainer tanpa batas (host). Memori {percent}%.",
+            "memory_warning_unlimited": "Kontainer tanpa batas (host). Memori {percent}% (peringatan {warning_at}%).",
+            "memory_failed_unlimited": "Kontainer tanpa batas (host). Memori {percent}% (gagal {failed_at}%)."
         },
         "storage": {
             "ok": "Penyimpanan objek dapat menulis, membaca, dan menghapus berkas.",

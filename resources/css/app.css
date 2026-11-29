@@ -64,6 +64,7 @@
     --color-chart-3: var(--chart-3);
     --color-chart-4: var(--chart-4);
     --color-chart-5: var(--chart-5);
+    --color-chart-expense: var(--chart-expense);
 
     --color-sidebar: var(--sidebar);
     --color-sidebar-foreground: var(--sidebar-foreground);
@@ -113,6 +114,7 @@
     --chart-3: oklch(0.606 0.25 292.717); /* violet-500 */
     --chart-4: oklch(0.769 0.188 70.08); /* amber-500 */
     --chart-5: oklch(0.849 0.048 170.9); /* #afd8c9 batang/area lembut */
+    --chart-expense: oklch(0.577 0.245 27.325); /* seri Beban: merah bawaan */
     --radius: 0.625rem;
     --sidebar: oklch(0.994 0 0);
     --sidebar-foreground: oklch(0.145 0 0);
@@ -158,6 +160,7 @@
     --chart-3: oklch(0.702 0.183 293.541);
     --chart-4: oklch(0.828 0.189 84.429);
     --chart-5: oklch(0.446 0.048 167.7); /* #395d4f */
+    --chart-expense: oklch(0.85 0.1 25.331); /* seri Beban: merah bawaan (gelap) */
     --sidebar: oklch(0.129 0 0);
     --sidebar-foreground: oklch(0.961 0 0);
     --sidebar-primary: oklch(0.961 0 0);
@@ -252,6 +255,8 @@
     --sidebar-primary-foreground: oklch(0.99 0 0);
     --sidebar-ring: oklch(0.44 0.14 20);
     --chart-1: oklch(0.44 0.14 20);
+    /* Pendapatan marun; Beban memakai biru agar kedua seri terbedakan jelas. */
+    --chart-expense: oklch(0.48 0.16 264);
 }
 
 .dark[data-theme-preset='maroon'] {
@@ -262,6 +267,7 @@
     --sidebar-primary-foreground: oklch(0.18 0.02 20);
     --sidebar-ring: oklch(0.78 0.1 20);
     --chart-1: oklch(0.78 0.1 20);
+    --chart-expense: oklch(0.78 0.12 264);
 }
 
 [data-theme-preset='orange'] {
