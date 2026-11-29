@@ -32,6 +32,8 @@
         "warning": "Warning",
         "fill_details": "Please fill in the details below.",
         "view_details": "Here are the details for this item.",
+        "show_more": "Show more",
+        "show_less": "Show less",
         "stocktake_adjustment_draft": "Stock Adjustment Draft",
         "stocktake_adjustment_none": "-"
     },

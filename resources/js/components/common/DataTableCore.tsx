@@ -46,6 +46,16 @@ const STICKY_ACTIONS_CELL = [
 const STICKY_ACTIONS_HEAD = `sticky right-0 z-30 bg-background`;
 const STICKY_GRAND_TOTAL_CELL = `lg:sticky lg:right-14 lg:z-10 min-w-28 bg-background whitespace-nowrap ${STICKY_EDGE_SHADOW}`;
 const STICKY_GRAND_TOTAL_HEAD = `lg:sticky lg:right-14 lg:z-20 min-w-28 bg-background whitespace-nowrap ${STICKY_EDGE_SHADOW}`;
+// Butir 4: kolom identitas (kolom data pertama setelah checkbox) menempel di
+// kiri pada ponsel agar kode/nama baris tetap terlihat saat tabel digeser.
+// Latar wajib opak supaya sel lain tidak tembus; bayangan kanan ditambahkan
+// oleh <Table> hanya saat scrollLeft > 0 (lihat IDENTITY_EDGE_SHADOW).
+const STICKY_IDENTITY_CELL = [
+    'max-md:sticky max-md:left-0 max-md:z-20 max-md:bg-background',
+    'max-md:group-hover:bg-muted max-md:group-data-[state=selected]:bg-muted',
+].join(' ');
+const STICKY_IDENTITY_HEAD =
+    'max-md:sticky max-md:left-0 max-md:z-30 max-md:bg-background';
 
 // Butir 6: sel teks sekunder di ponsel dibatasi dan dipotong rapi agar tidak
 // melebarkan tabel. Hanya teks/tautan yang dipotong; badge dan angka dibiarkan.
@@ -72,6 +82,7 @@ function isNumericColumn(columnDef: object): boolean {
 function stickyCellClass(
     columnId: string,
     hasGrandTotal: boolean,
+    identityColumnId: string | undefined,
     isBeforeActions = false,
 ): string | false {
     if (isActionsColumn(columnId)) {
@@ -79,6 +90,9 @@ function stickyCellClass(
     }
     if (columnId === 'grand_total' && hasGrandTotal) {
         return STICKY_GRAND_TOTAL_CELL;
+    }
+    if (columnId === identityColumnId) {
+        return STICKY_IDENTITY_CELL;
     }
     if (isBeforeActions) {
         return CELL_BEFORE_STICKY_ACTIONS;
@@ -94,12 +108,16 @@ const CELL_BEFORE_STICKY_ACTIONS = 'pr-14';
 function stickyColumnAttr(
     columnId: string,
     hasGrandTotal: boolean,
-): 'grand_total' | 'actions' | undefined {
+    identityColumnId: string | undefined,
+): 'grand_total' | 'actions' | 'identity' | undefined {
     if (columnId === 'grand_total' && hasGrandTotal) {
         return 'grand_total';
     }
     if (isActionsColumn(columnId)) {
         return 'actions';
+    }
+    if (columnId === identityColumnId) {
+        return 'identity';
     }
     return undefined;
 }
@@ -107,12 +125,16 @@ function stickyColumnAttr(
 function stickyHeadClass(
     columnId: string,
     hasGrandTotal: boolean,
+    identityColumnId: string | undefined,
 ): string | false {
     if (isActionsColumn(columnId)) {
         return STICKY_ACTIONS_HEAD;
     }
     if (columnId === 'grand_total' && hasGrandTotal) {
         return STICKY_GRAND_TOTAL_HEAD;
+    }
+    if (columnId === identityColumnId) {
+        return STICKY_IDENTITY_HEAD;
     }
 
     return false;
@@ -418,6 +440,25 @@ export function DataTable<T>({
         setSearchValue(filterValue);
     }, [filterValue]);
 
+    // Kolom data pertama (setelah checkbox/aksi) menjadi identitas sticky di
+    // ponsel. Kolom dapat memilih keluar lewat `meta.stickyLeft = false`.
+    const firstDataColumn = table
+        .getVisibleLeafColumns()
+        .find(
+            (leaf) =>
+                !isSelectColumn(leaf.id) &&
+                !isActionsColumn(leaf.id) &&
+                leaf.id !== 'grand_total',
+        );
+    let identityColumnId: string | undefined;
+    if (firstDataColumn) {
+        const meta = firstDataColumn.columnDef.meta as
+            | { stickyLeft?: boolean }
+            | undefined;
+        identityColumnId =
+            meta?.stickyLeft === false ? undefined : firstDataColumn.id;
+    }
+
     const handlePageChange = (page: number) => {
         onPageChange(page);
     };
@@ -458,7 +499,11 @@ export function DataTable<T>({
                             key={`${rowKey}-${columnKey}`}
                             className={cn(
                                 'border-border',
-                                stickyCellClass(columnKey, hasStickyGrandTotal),
+                                stickyCellClass(
+                                    columnKey,
+                                    hasStickyGrandTotal,
+                                    identityColumnId,
+                                ),
                             )}
                         >
                             <Skeleton className="h-4 w-full bg-muted" />
@@ -478,6 +523,8 @@ export function DataTable<T>({
                     const columnIsNumeric = isNumericColumn(
                         cell.column.columnDef,
                     );
+                    const isIdentityColumn =
+                        cell.column.id === identityColumnId;
                     // Butir 6: sel teks sekunder di ponsel dibatasi dan
                     // dipotong rapi agar tidak melebarkan tabel. Kolom angka,
                     // aksi, dan checkbox tetap apa adanya.
@@ -500,6 +547,7 @@ export function DataTable<T>({
                             data-sticky-column={stickyColumnAttr(
                                 cell.column.id,
                                 hasStickyGrandTotal,
+                                identityColumnId,
                             )}
                             className={cn(
                                 'border-border px-2 py-1.5',
@@ -509,6 +557,7 @@ export function DataTable<T>({
                                 stickyCellClass(
                                     cell.column.id,
                                     hasStickyGrandTotal,
+                                    identityColumnId,
                                     isActionsColumn(
                                         cells[index + 1]?.column.id ?? '',
                                     ),
@@ -517,7 +566,11 @@ export function DataTable<T>({
                         >
                             {wrapForMobile ? (
                                 <div
-                                    className={MOBILE_CELL_TRUNCATE}
+                                    className={cn(
+                                        MOBILE_CELL_TRUNCATE,
+                                        isIdentityColumn &&
+                                            'max-md:max-w-[calc(40vw-1rem)]',
+                                    )}
                                     title={titleText}
                                 >
                                     {flexRender(
@@ -550,7 +603,7 @@ export function DataTable<T>({
     }
 
     return (
-        <div className="w-full space-y-2 text-foreground">
+        <div className="w-full space-y-2 text-foreground max-md:space-y-1">
             <DataTableToolbar
                 searchValue={searchValue}
                 onSearchChange={setSearchValue}
@@ -625,9 +678,11 @@ export function DataTable<T>({
                                             data-sticky-column={stickyColumnAttr(
                                                 header.column.id,
                                                 hasStickyGrandTotal,
+                                                identityColumnId,
                                             )}
                                             className={cn(
                                                 'h-9 border-border px-2 py-1.5 text-sm font-medium select-none',
+                                                'max-md:h-8 max-md:py-0.5',
                                                 isNumericColumn(
                                                     header.column.columnDef,
                                                 ) && 'pr-4',
@@ -637,6 +692,7 @@ export function DataTable<T>({
                                                 stickyHeadClass(
                                                     header.column.id,
                                                     hasStickyGrandTotal,
+                                                    identityColumnId,
                                                 ),
                                                 isActionsColumn(
                                                     headers[index + 1]?.column

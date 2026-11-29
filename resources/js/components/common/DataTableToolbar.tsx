@@ -95,8 +95,8 @@ export function DataTableToolbar<T>({
     };
 
     return (
-        <div className="flex flex-wrap items-center gap-2 py-4">
-            <div className="relative w-full min-w-0 sm:max-w-sm sm:flex-1">
+        <div className="flex flex-wrap items-center gap-2 py-4 max-md:gap-1 max-md:py-1">
+            <div className="relative min-w-0 flex-1 sm:max-w-sm">
                 <Search
                     aria-hidden="true"
                     className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
@@ -112,7 +112,13 @@ export function DataTableToolbar<T>({
             </div>
 
             {/* Mobile: kontrol dalam satu baris bisa di-scroll, bukan 2-3 baris (W4-15). */}
-            <div className="ml-auto flex w-full flex-nowrap items-center gap-2 overflow-x-auto pb-1 sm:w-auto sm:overflow-visible sm:pb-0">
+            <div
+                className={
+                    'ml-auto flex min-w-0 flex-1 flex-nowrap items-center gap-2 ' +
+                    'max-md:[&_button]:shrink-0 overflow-x-auto pb-1 ' +
+                    'sm:w-auto sm:flex-initial sm:overflow-visible sm:pb-0'
+                }
+            >
                 <Button
                     variant="secondary"
                     size="sm"

@@ -252,7 +252,7 @@ export function CrudPage<
             </Helmet>
 
             <AppLayout breadcrumbs={config.breadcrumbs}>
-                <div className="flex w-full flex-col gap-3 overflow-x-auto p-4">
+                <div className="flex w-full flex-col gap-3 overflow-x-auto p-4 max-md:gap-0.5 max-md:px-2 max-md:py-1">
                     <PageHeader
                         title={pageTitle}
                         description={pageDescription}
