@@ -30,7 +30,7 @@ export function LanguageSwitcher() {
                 <Button
                     variant="ghost"
                     size="sm"
-                    className="w-full justify-start gap-2"
+                    className="w-full justify-start gap-2 max-md:h-11"
                 >
                     <Globe className="h-4 w-4" />
                     <span className="flex items-center gap-2">

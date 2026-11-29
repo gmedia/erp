@@ -6,6 +6,7 @@ import {
     SidebarMenu,
     SidebarMenuButton,
     SidebarMenuItem,
+    useSidebar,
 } from '@/components/ui/sidebar';
 import { useTranslation } from '@/contexts/i18n-context';
 import { type NavItem } from '@/types';
@@ -21,6 +22,7 @@ export function NavFooter({
     items: NavItem[];
 }) {
     const { t } = useTranslation();
+    const { isMobile, setOpenMobile } = useSidebar();
 
     return (
         <SidebarGroup
@@ -37,7 +39,12 @@ export function NavFooter({
                             asChild
                             className="text-muted-foreground hover:text-foreground"
                         >
-                            <Link to="/user-guide">
+                            <Link
+                                to="/user-guide"
+                                onClick={() => {
+                                    if (isMobile) setOpenMobile(false);
+                                }}
+                            >
                                 <BookOpen className="h-5 w-5" />
                                 <span className="group-data-[collapsible=icon]:hidden">
                                     {t('shell.user_guide')}
