@@ -202,7 +202,9 @@ export function NavMain({
 
     return (
         <SidebarGroup className="px-2 py-0">
-            <SidebarGroupLabel>{t('nav.platform')}</SidebarGroupLabel>
+            <SidebarGroupLabel>
+                {isSearching ? t('shell.search_results') : t('nav.platform')}
+            </SidebarGroupLabel>
             {isSearching && (
                 <SidebarMenu>
                     {searchResults.length === 0 ? (
