@@ -15,6 +15,7 @@ export default function TrialBalanceDetailedReportPage() {
         <ReportDataTablePage<TrialBalanceDetailedItem>
             title="Trial Balance Detailed"
             titleKey="menu.trial_balance_detailed_report"
+            titleHint="report.trial_balance_detailed"
             descriptionKey="page.trial_balance_detailed.description"
             breadcrumbs={[
                 {

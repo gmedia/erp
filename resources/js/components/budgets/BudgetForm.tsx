@@ -14,6 +14,7 @@ import * as z from 'zod';
 import AsyncSelectField from '@/components/common/AsyncSelectField';
 import { DatePickerField } from '@/components/common/DatePickerField';
 import EntityForm from '@/components/common/EntityForm';
+import { HelpHint } from '@/components/common/HelpHint';
 import { InputField } from '@/components/common/InputField';
 import SelectField from '@/components/common/SelectField';
 import { Button } from '@/components/ui/button';
@@ -196,8 +197,9 @@ export const BudgetForm = memo<BudgetFormProps>(function BudgetForm({
 
                     <div className="space-y-2">
                         <div className="flex items-center justify-between">
-                            <h3 className="text-lg font-semibold">
+                            <h3 className="flex items-center gap-1.5 text-lg font-semibold">
                                 {fl('lines_title', 'Budget Lines')}
+                                <HelpHint term="budget.lines" />
                             </h3>
                             <Button
                                 type="button"

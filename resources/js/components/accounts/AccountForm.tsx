@@ -6,6 +6,7 @@ import { useForm, type UseFormReturn } from 'react-hook-form';
 import * as z from 'zod';
 
 import EntityForm from '@/components/common/EntityForm';
+import { HelpHint } from '@/components/common/HelpHint';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -204,9 +205,12 @@ export function AccountForm({
                 </div>
 
                 <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="type" className="text-right">
-                        {fl('type', 'Type')}
-                    </Label>
+                    <div className="flex items-center justify-end gap-1">
+                        <Label htmlFor="type" className="text-right">
+                            {fl('type', 'Type')}
+                        </Label>
+                        <HelpHint term="account.type" />
+                    </div>
                     <div className="col-span-3">
                         <Select
                             value={form.watch('type')}
@@ -245,9 +249,12 @@ export function AccountForm({
                 </div>
 
                 <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="normal_balance" className="text-right">
-                        {fl('normal_balance', 'Normal Balance')}
-                    </Label>
+                    <div className="flex items-center justify-end gap-1">
+                        <Label htmlFor="normal_balance" className="text-right">
+                            {fl('normal_balance', 'Normal Balance')}
+                        </Label>
+                        <HelpHint term="account.normal_balance" />
+                    </div>
                     <div className="col-span-3">
                         <Select
                             value={form.watch('normal_balance')}
@@ -303,9 +310,12 @@ export function AccountForm({
                 </div>
 
                 <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="is_cash_flow" className="text-right">
-                        {fl('cash_flow', 'Cash Flow')}
-                    </Label>
+                    <div className="flex items-center justify-end gap-1">
+                        <Label htmlFor="is_cash_flow" className="text-right">
+                            {fl('cash_flow', 'Cash Flow')}
+                        </Label>
+                        <HelpHint term="account.cash_flow" />
+                    </div>
                     <div className="col-span-3 flex items-center space-x-2">
                         <Checkbox
                             id="is_cash_flow"

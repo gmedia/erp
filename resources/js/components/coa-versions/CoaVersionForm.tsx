@@ -116,6 +116,7 @@ export function CoaVersionForm({
 
             <SelectField
                 name="status"
+                hint="coa_version.status"
                 label={fl('status', 'Status')}
                 placeholder={fl('status_placeholder', 'Select status')}
                 options={[

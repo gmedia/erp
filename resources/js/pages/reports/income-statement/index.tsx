@@ -1,3 +1,4 @@
+import { HelpHint } from '@/components/common/HelpHint';
 import { ComputedSectionsCard } from '@/components/reports/financial/ComputedSectionsCard';
 import { FinancialReportExportButton } from '@/components/reports/financial/FinancialReportExportButton';
 import {
@@ -194,10 +195,11 @@ export default function IncomeStatement() {
                         </div>
                         <Separator />
                         <div className="flex items-center justify-between gap-4">
-                            <span className="text-sm text-muted-foreground">
+                            <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">
                                 {t(
                                     'reports.financial.income_statement.net_income',
                                 )}
+                                <HelpHint term="report.income_statement_net_income" />
                             </span>
                             <span
                                 className={cn(
