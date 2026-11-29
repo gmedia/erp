@@ -12,6 +12,13 @@ async function useIndonesianLocale(page: Page) {
     });
 }
 
+async function useIndonesianDarkTheme(page: Page) {
+    await page.addInitScript(() => {
+        localStorage.setItem('app_locale', 'id');
+        localStorage.setItem('appearance', 'dark');
+    });
+}
+
 async function capture(page: Page, name: string) {
     if (!shotDir) {
         return;
@@ -33,6 +40,38 @@ async function openAddDialog(page: Page, route: string, apiPath: string) {
     return dialog;
 }
 
+/**
+ * The help surface is portaled, so it renders as a sibling of the dialog.
+ * Assert the point at its centre hit-tests to the surface itself instead of
+ * the dialog. Polling also waits for the open transition to settle before the
+ * screenshot is captured.
+ */
+async function expectPaintedOnTop(page: Page, testId: string) {
+    const surface = page.getByTestId(testId);
+    await expect(surface).toBeVisible();
+
+    await expect
+        .poll(async () => {
+            const box = await surface.boundingBox();
+            if (!box) {
+                return false;
+            }
+
+            return page.evaluate(
+                ({ x, y, id }) => {
+                    const element = document.elementFromPoint(x, y);
+                    return Boolean(element?.closest(`[data-testid="${id}"]`));
+                },
+                {
+                    x: box.x + box.width / 2,
+                    y: box.y + box.height / 2,
+                    id: testId,
+                },
+            );
+        })
+        .toBe(true);
+}
+
 test.describe('Contextual help hints for operations (#664)', () => {
     test('desktop hover explains the stock adjustment type', async ({
         page,
@@ -52,8 +91,17 @@ test.describe('Contextual help hints for operations (#664)', () => {
         const tooltip = page.getByTestId(
             'help-hint-tooltip-inventory.adjustment_type',
         );
-        await expect(tooltip).toBeVisible();
         await expect(tooltip).toContainText(/rusak|kedaluwarsa|susut/i);
+        await expectPaintedOnTop(
+            page,
+            'help-hint-tooltip-inventory.adjustment_type',
+        );
+        await expect(
+            page.getByTestId('help-hint-popover-inventory.adjustment_type'),
+        ).toHaveCount(0);
+        await expect(
+            page.locator('[data-radix-popper-content-wrapper]'),
+        ).toHaveCount(1);
         await capture(page, 'stock-adjustment-type');
     });
 
@@ -75,8 +123,17 @@ test.describe('Contextual help hints for operations (#664)', () => {
         const tooltip = page.getByTestId(
             'help-hint-tooltip-payables.bill_due_date',
         );
-        await expect(tooltip).toBeVisible();
         await expect(tooltip).toContainText(/jatuh tempo/i);
+        await expectPaintedOnTop(
+            page,
+            'help-hint-tooltip-payables.bill_due_date',
+        );
+        await expect(
+            page.getByTestId('help-hint-popover-payables.bill_due_date'),
+        ).toHaveCount(0);
+        await expect(
+            page.locator('[data-radix-popper-content-wrapper]'),
+        ).toHaveCount(1);
         await capture(page, 'supplier-bill-due-date');
     });
 
@@ -92,17 +149,46 @@ test.describe('Contextual help hints for operations (#664)', () => {
         await hint.focus();
         await page.keyboard.press('Enter');
 
+        await expectPaintedOnTop(page, 'help-hint-popover-assets.location');
         await expect(
-            page.getByTestId('help-hint-popover-assets.location'),
-        ).toBeVisible();
+            page.getByTestId('help-hint-tooltip-assets.location'),
+        ).toHaveCount(0);
+        await expect(
+            page.locator('[data-radix-popper-content-wrapper]'),
+        ).toHaveCount(1);
         await capture(page, 'asset-location');
+    });
+
+    test('dark theme hover explains the stock adjustment type', async ({
+        page,
+    }) => {
+        await useIndonesianDarkTheme(page);
+        const dialog = await openAddDialog(
+            page,
+            '/stock-adjustments',
+            '/api/stock-adjustments',
+        );
+
+        const hint = dialog.getByTestId('help-hint-inventory.adjustment_type');
+        await expect(hint).toBeVisible();
+
+        await hint.hover();
+
+        await expectPaintedOnTop(
+            page,
+            'help-hint-tooltip-inventory.adjustment_type',
+        );
+        await expect(
+            page.locator('[data-radix-popper-content-wrapper]'),
+        ).toHaveCount(1);
+        await capture(page, 'stock-adjustment-type-dark');
     });
 });
 
 test.describe('Contextual help hints on mobile (#664)', () => {
     test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
-    test('mobile 390 tap opens the asset location explanation', async ({
+    test('mobile 390 tap opens only the asset location popover', async ({
         page,
     }) => {
         await useIndonesianLocale(page);
@@ -113,9 +199,14 @@ test.describe('Contextual help hints on mobile (#664)', () => {
 
         await hint.tap();
 
+        await expectPaintedOnTop(page, 'help-hint-popover-assets.location');
+        // Touch devices must not render the hover tooltip at all.
         await expect(
-            page.getByTestId('help-hint-popover-assets.location'),
-        ).toBeVisible();
+            page.getByTestId('help-hint-tooltip-assets.location'),
+        ).toHaveCount(0);
+        await expect(
+            page.locator('[data-radix-popper-content-wrapper]'),
+        ).toHaveCount(1);
         await capture(page, 'mobile-asset-location');
     });
 });
