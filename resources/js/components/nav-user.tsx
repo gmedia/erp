@@ -17,7 +17,7 @@ import { ChevronsUpDown } from 'lucide-react';
 
 export function NavUser() {
     const { user } = useAuth();
-    const { state } = useSidebar();
+    const { state, setOpenMobile } = useSidebar();
     const isMobile = useIsMobile();
     let menuSide: 'bottom' | 'left' = 'bottom';
     if (!isMobile && state === 'collapsed') {
@@ -44,7 +44,11 @@ export function NavUser() {
                         align="end"
                         side={menuSide}
                     >
-                        <UserMenuContent user={user} />
+                        <UserMenuContent
+                            user={user}
+                            showMobileExtras={isMobile}
+                            onNavigate={() => setOpenMobile(false)}
+                        />
                     </DropdownMenuContent>
                 </DropdownMenu>
             </SidebarMenuItem>

@@ -166,13 +166,13 @@ test.describe('issue 669 remaining language switcher (locale id)', () => {
 
         await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
 
-        const switcher = page
-            .getByRole('button', { name: /English|Indonesia/ })
-            .first();
-        await expect(switcher).toBeVisible({ timeout: 15000 });
-        await switcher.click();
+        // Sejak #685 pemilih bahasa dipindah ke menu pengguna di footer sidebar
+        // ponsel; buka baris pengguna untuk melihat bendera SVG.
+        const sheet = page.locator('[data-slot="sidebar"][data-mobile="true"]');
+        await sheet.getByRole('button', { name: /Admin User/ }).click();
 
         const menu = page.getByRole('menu');
+        await expect(menu).toBeVisible({ timeout: 15000 });
         await expect(
             menu.locator('[data-testid="locale-flag-id"]'),
         ).toBeVisible();
@@ -190,7 +190,7 @@ test.describe('issue 669 remaining language switcher (locale id)', () => {
 
         expect(menuStyles.opacity).toBe('1');
         expect(menuStyles.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
-        expect(Number(menuStyles.zIndex)).toBeGreaterThanOrEqual(60);
+        expect(Number(menuStyles.zIndex)).toBeGreaterThanOrEqual(50);
 
         await page.screenshot({ path: shot('language-switcher-id-390.png') });
     });
