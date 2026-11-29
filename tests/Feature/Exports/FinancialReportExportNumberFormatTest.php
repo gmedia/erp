@@ -47,7 +47,7 @@ function financialExportCell(
     string $identityValue
 ): Cell {
     $rows = $sheet->rangeToArray(
-        'A1:'.$sheet->getHighestDataColumn().$sheet->getHighestDataRow(),
+        'A1:' . $sheet->getHighestDataColumn() . $sheet->getHighestDataRow(),
         null,
         true,
         false
