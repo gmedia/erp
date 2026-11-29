@@ -1,6 +1,12 @@
 <?php
 
 use Spatie\Backup\Notifications\Notifiable;
+use Spatie\Backup\Notifications\Notifications\BackupHasFailedNotification;
+use Spatie\Backup\Notifications\Notifications\BackupWasSuccessfulNotification;
+use Spatie\Backup\Notifications\Notifications\CleanupHasFailedNotification;
+use Spatie\Backup\Notifications\Notifications\CleanupWasSuccessfulNotification;
+use Spatie\Backup\Notifications\Notifications\HealthyBackupWasFoundNotification;
+use Spatie\Backup\Notifications\Notifications\UnhealthyBackupWasFoundNotification;
 use Spatie\Backup\Tasks\Cleanup\Strategies\DefaultStrategy;
 use Spatie\Backup\Tasks\Monitor\HealthChecks\MaximumAgeInDays;
 use Spatie\Backup\Tasks\Monitor\HealthChecks\MaximumStorageInMegabytes;
@@ -218,10 +224,19 @@ return [
      * the `Spatie\Backup\Notifications\Notifications` classes.
      */
     'notifications' => [
-        // Dikosongkan: notifikasi gagal dikirim lewat NotificationService (in-app + email admin
-        // dari Pengaturan), lihat SystemHealthServiceProvider. Tanpa notifikasi "sukses" per run
-        // agar tidak spam.
-        'notifications' => [],
+        // Semua kanal kosong: notifikasi gagal dikirim lewat NotificationService (in-app + email
+        // admin dari Pengaturan), lihat SystemHealthServiceProvider. Tanpa notifikasi "sukses" per
+        // run agar tidak spam. Kelasnya tetap harus terdaftar: EventHandler spatie melempar
+        // NotificationCouldNotBeSent untuk event tanpa kelas, dan karena ia terdaftar lebih dulu,
+        // listener BackupHasFailed milik aplikasi tidak akan pernah terpanggil.
+        'notifications' => [
+            BackupHasFailedNotification::class => [],
+            UnhealthyBackupWasFoundNotification::class => [],
+            CleanupHasFailedNotification::class => [],
+            BackupWasSuccessfulNotification::class => [],
+            HealthyBackupWasFoundNotification::class => [],
+            CleanupWasSuccessfulNotification::class => [],
+        ],
 
         /*
          * Here you can specify the notifiable to which the notifications should be sent. The default
