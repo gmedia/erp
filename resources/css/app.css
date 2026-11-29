@@ -173,10 +173,36 @@
 /*
  * Preset warna utama perusahaan (#661).
  * Hanya token aksen yang di-override; latar, kartu, teks, border, dan status tetap.
- * `neutral` adalah tampilan bawaan di :root / .dark, jadi tidak punya blok sendiri.
+ * `neutral` adalah tampilan bawaan di :root / .dark. Blok neutral di bawah hanya
+ * menyalin token aksen bawaan agar pratinjau swatch di Pengaturan Admin tetap
+ * netral walau preset lain sedang aktif; <html> tidak memakai atribut ini.
  * Kontras --primary vs --primary-foreground diuji di
  * tests/Unit/Theme/ThemePresetContrastTest.php (minimal 4.5:1).
  */
+
+[data-theme-preset="neutral"] {
+    --primary: oklch(0.122 0 0);
+    --primary-foreground: oklch(0.994 0 0);
+    --ring: oklch(0.87 0 0);
+    --sidebar-primary: oklch(0.122 0 0);
+    --sidebar-primary-foreground: oklch(0.994 0 0);
+    --sidebar-ring: oklch(0.87 0 0);
+    --chart-1: oklch(0.702 0.158 160.4);
+}
+
+/* Swatch pemilih preset: warna mengikuti --primary milik elemen ini. */
+.theme-swatch {
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+}
+
+/* Item sidebar aktif memakai aksen preset. Neutral dibiarkan apa adanya
+ * agar tampilan bawaan tidak berubah. */
+[data-theme-preset] [data-sidebar='menu-button'][data-active='true'],
+[data-theme-preset] [data-sidebar='menu-sub-button'][data-active='true'] {
+    box-shadow: inset 2px 0 0 0 var(--sidebar-primary);
+    color: var(--sidebar-primary);
+}
 
 [data-theme-preset="blue"] {
     --primary: oklch(0.48 0.16 264);

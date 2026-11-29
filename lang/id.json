@@ -427,6 +427,20 @@
         "selectLogo": "Pilih Logo SVG",
         "noFileSelected": "Belum ada file dipilih",
         "logoHint": "Unggah file SVG. Jika kosong, aplikasi tetap menggunakan logo default.",
+        "theme": {
+            "label": "Warna Tema",
+            "description": "Warna aksen untuk tombol utama, sidebar, cincin fokus, dan grafik; otomatis terang/gelap.",
+            "previewHint": "Klik warna untuk melihat pratinjau langsung. Simpan untuk menerapkan ke semua pengguna.",
+            "presets": {
+                "neutral": "Netral",
+                "blue": "Biru",
+                "green": "Hijau",
+                "maroon": "Merah Marun",
+                "orange": "Oranye",
+                "purple": "Ungu",
+                "teal": "Tosca"
+            }
+        },
         "accounting": {
             "title": "Akun Pelepasan Aset",
             "description": "Akun laba dan rugi untuk jurnal pelepasan aset. Akun penerimaan dipilih saat aset dilepas.",

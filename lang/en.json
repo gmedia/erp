@@ -422,6 +422,20 @@
         "selectLogo": "Select SVG Logo",
         "noFileSelected": "No file selected",
         "logoHint": "Upload an SVG file. If empty, the app keeps using the default logo.",
+        "theme": {
+            "label": "Theme Color",
+            "description": "Accent color for primary buttons, sidebar, focus rings, and charts (light/dark).",
+            "previewHint": "Click a color to preview it instantly. Save to apply it to all users.",
+            "presets": {
+                "neutral": "Neutral",
+                "blue": "Blue",
+                "green": "Green",
+                "maroon": "Maroon",
+                "orange": "Orange",
+                "purple": "Purple",
+                "teal": "Teal"
+            }
+        },
         "accounting": {
             "title": "Asset Disposal Accounts",
             "description": "Gain and loss accounts for asset disposal journals. The receipt account is chosen when an asset is disposed.",
