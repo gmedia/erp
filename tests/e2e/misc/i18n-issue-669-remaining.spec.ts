@@ -1,0 +1,291 @@
+import { expect, test, type Page } from '@playwright/test';
+import os from 'node:os';
+import path from 'node:path';
+import { login } from '../helpers';
+
+const SHOTS_DIR = path.join(os.homedir(), '.erp-agent', 'shots-669');
+const shot = (name: string) => path.join(SHOTS_DIR, name);
+
+const SOCIAL_POLICY = {
+    socialLoginEnabled: true,
+    passwordLoginEnabled: true,
+    personalAccountsEnabled: false,
+    providers: ['google', 'microsoft'],
+};
+
+async function useIndonesianLocale(page: Page): Promise<void> {
+    await page.addInitScript(() => {
+        localStorage.setItem('app_locale', 'id');
+    });
+}
+
+async function setViewport(
+    page: Page,
+    width: number,
+    height: number,
+): Promise<void> {
+    await page.setViewportSize({ width, height });
+    expect(await page.evaluate(() => window.innerWidth)).toBe(width);
+}
+
+test.describe('issue 669 remaining login (locale id)', () => {
+    test.use({ storageState: { cookies: [], origins: [] } });
+
+    test('login page is Indonesian at 1440px', async ({ page }) => {
+        await page.route('**/api/social/policy', (route) =>
+            route.fulfill({
+                status: 200,
+                contentType: 'application/json',
+                body: JSON.stringify(SOCIAL_POLICY),
+            }),
+        );
+        await useIndonesianLocale(page);
+        await setViewport(page, 1440, 900);
+        await page.goto('/login', { waitUntil: 'domcontentloaded' });
+
+        await expect(page.getByPlaceholder('Kata sandi')).toBeVisible({
+            timeout: 15000,
+        });
+        await expect(
+            page.getByRole('button', { name: 'Lanjutkan dengan Google' }),
+        ).toBeVisible();
+        await expect(page.getByText('atau', { exact: true })).toBeVisible();
+
+        await page.screenshot({ path: shot('login-id-1440.png') });
+    });
+
+    test('login page is Indonesian at 390px', async ({ page }) => {
+        await page.route('**/api/social/policy', (route) =>
+            route.fulfill({
+                status: 200,
+                contentType: 'application/json',
+                body: JSON.stringify(SOCIAL_POLICY),
+            }),
+        );
+        await useIndonesianLocale(page);
+        await setViewport(page, 390, 844);
+        await page.goto('/login', { waitUntil: 'domcontentloaded' });
+
+        await expect(page.getByPlaceholder('Kata sandi')).toBeVisible({
+            timeout: 15000,
+        });
+        await expect(
+            page.getByRole('button', { name: 'Lanjutkan dengan Google' }),
+        ).toBeVisible();
+        await expect(
+            page.getByRole('button', { name: 'Lanjutkan dengan Microsoft' }),
+        ).toBeVisible();
+
+        await page.screenshot({ path: shot('login-id-390.png') });
+    });
+});
+
+test.describe('issue 669 remaining admin settings (locale id)', () => {
+    test('admin settings renders Indonesian labels at 1440px', async ({
+        page,
+    }) => {
+        await useIndonesianLocale(page);
+        await setViewport(page, 1440, 900);
+        await login(page);
+        await page.goto('/admin-settings', { waitUntil: 'domcontentloaded' });
+
+        await expect(
+            page.getByRole('heading', { level: 1, name: 'Pengaturan Admin' }),
+        ).toBeVisible({ timeout: 15000 });
+        await expect(
+            page.getByText('Nama Perusahaan', { exact: true }),
+        ).toBeVisible();
+        await expect(page.getByTestId('save-general-settings')).toHaveText(
+            'Simpan',
+        );
+
+        await page.screenshot({ path: shot('admin-settings-id-1440.png') });
+    });
+});
+
+test.describe('issue 669 remaining language switcher (locale id)', () => {
+    test('language switcher renders SVG flags at 390px', async ({ page }) => {
+        await useIndonesianLocale(page);
+        await setViewport(page, 390, 844);
+        await login(page);
+
+        await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
+
+        const switcher = page
+            .getByRole('button', { name: /English|Indonesia/ })
+            .first();
+        await expect(switcher).toBeVisible({ timeout: 15000 });
+        await switcher.click();
+
+        const menu = page.getByRole('menu');
+        await expect(
+            menu.locator('[data-testid="locale-flag-id"]'),
+        ).toBeVisible();
+
+        await page.screenshot({ path: shot('language-switcher-id-390.png') });
+    });
+});
+
+test.describe('issue 669 remaining reports and products (locale id)', () => {
+    test('trial balance detailed headers and account types are Indonesian', async ({
+        page,
+    }) => {
+        await useIndonesianLocale(page);
+        await setViewport(page, 1440, 900);
+        await login(page, undefined, undefined, { requireDashboard: false });
+
+        const responsePromise = page.waitForResponse(
+            (r) =>
+                r.url().includes('/api/reports/trial-balance-detailed') &&
+                !r.url().includes('/export') &&
+                r.request().method() === 'GET',
+            { timeout: 30000 },
+        );
+
+        await page.goto('/reports/trial-balance-detailed');
+        await responsePromise;
+
+        await expect(page.locator('table tbody tr').first()).toBeVisible({
+            timeout: 15000,
+        });
+
+        const headerText = await page.locator('thead').innerText();
+        for (const label of [
+            'Kode Akun',
+            'Nama Akun',
+            'Jenis',
+            'Saldo Awal',
+            'Saldo Akhir',
+            'Saldo Debit',
+            'Saldo Kredit',
+        ]) {
+            expect(headerText).toContain(label);
+        }
+
+        await expect(page.locator('tbody')).toContainText(
+            /Aset|Liabilitas|Ekuitas|Pendapatan|Beban/,
+        );
+
+        await page.screenshot({
+            path: shot('trial-balance-detailed-id-1440.png'),
+        });
+    });
+
+    test('customer statement shows Indonesian status badges', async ({
+        page,
+    }) => {
+        await useIndonesianLocale(page);
+        await setViewport(page, 1440, 900);
+        await login(page, undefined, undefined, { requireDashboard: false });
+
+        const responsePromise = page.waitForResponse(
+            (r) =>
+                r.url().includes('/api/reports/customer-statement') &&
+                !r.url().includes('/export') &&
+                r.request().method() === 'GET',
+            { timeout: 30000 },
+        );
+
+        await page.goto('/reports/customer-statement');
+        await responsePromise;
+
+        await expect(page.locator('table tbody tr').first()).toBeVisible({
+            timeout: 15000,
+        });
+        await expect(page.locator('tbody')).toContainText('Dibayar Sebagian');
+        await expect(page.locator('tbody')).toContainText('Jatuh Tempo');
+
+        await page.screenshot({
+            path: shot('customer-statement-badges-id-1440.png'),
+        });
+    });
+
+    test('products show Indonesian active badge', async ({ page }) => {
+        await useIndonesianLocale(page);
+        await setViewport(page, 1440, 900);
+        await login(page, undefined, undefined, { requireDashboard: false });
+
+        const responsePromise = page.waitForResponse(
+            (r) =>
+                r.url().includes('/api/products') &&
+                !r.url().includes('/export') &&
+                r.request().method() === 'GET',
+            { timeout: 30000 },
+        );
+
+        await page.goto('/products');
+        await responsePromise;
+
+        await expect(page.locator('table tbody tr').first()).toBeVisible({
+            timeout: 15000,
+        });
+        await expect(page.locator('tbody')).toContainText('Aktif');
+
+        await page.screenshot({
+            path: shot('products-active-badge-id-1440.png'),
+        });
+    });
+
+    test('report configuration list and section type options are Indonesian', async ({
+        page,
+    }) => {
+        await useIndonesianLocale(page);
+        await setViewport(page, 1440, 900);
+        await login(page, undefined, undefined, { requireDashboard: false });
+
+        const responsePromise = page.waitForResponse(
+            (r) =>
+                r.url().includes('/api/report-configurations') &&
+                !r.url().includes('/export') &&
+                r.request().method() === 'GET',
+            { timeout: 30000 },
+        );
+
+        await page.goto('/report-configurations');
+        await responsePromise;
+
+        await expect(page.locator('table tbody tr').first()).toBeVisible({
+            timeout: 15000,
+        });
+
+        const headerText = await page.locator('thead').innerText();
+        for (const label of [
+            'Nama',
+            'Kode',
+            'Jenis Laporan',
+            'Bagian',
+            'Status',
+            'Dibuat Pada',
+        ]) {
+            expect(headerText).toContain(label);
+        }
+
+        await page.screenshot({
+            path: shot('report-configurations-list-id-1440.png'),
+        });
+
+        const row = page.locator('tbody tr').first();
+        await row.getByRole('button').last().click();
+        await page.getByRole('menuitem', { name: /^Edit$/ }).click();
+
+        const dialog = page.getByRole('dialog');
+        await expect(dialog).toBeVisible({ timeout: 15000 });
+
+        const firstSectionRow = dialog.locator('tbody tr').first();
+        await firstSectionRow
+            .locator('button[role="combobox"]')
+            .first()
+            .click();
+
+        await expect(
+            page.getByRole('option', { name: 'Judul', exact: true }),
+        ).toBeVisible();
+        await expect(
+            page.getByRole('option', { name: 'Subtotal', exact: true }),
+        ).toBeVisible();
+
+        await page.screenshot({
+            path: shot('report-configurations-type-options-id-1440.png'),
+        });
+    });
+});
