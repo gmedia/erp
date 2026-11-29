@@ -11,7 +11,10 @@ import {
 import { useAuth } from '@/contexts/auth-context';
 import { useTranslation } from '@/contexts/i18n-context';
 import axiosInstance from '@/lib/axios';
-import { PAGE_HELP_HIDDEN_KEY, resolvePageHelpSlug } from '@/lib/page-help-map';
+import {
+    PAGE_HELP_HIDDEN_KEY,
+    resolvePageHelpTarget,
+} from '@/lib/page-help-map';
 import { useQuery } from '@tanstack/react-query';
 import { CircleHelp, Loader2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -19,6 +22,7 @@ import { Link, useLocation } from 'react-router-dom';
 
 interface PageHelpSummary {
     slug: string;
+    section?: string | null;
     title: string;
     summary: string;
     steps: string[];
@@ -42,7 +46,7 @@ export function PageHelpButton({
     const { t } = useTranslation();
     const { user, contextualHelpEnabled } = useAuth();
     const { pathname } = useLocation();
-    const slug = resolvePageHelpSlug(pathname);
+    const { slug, section } = resolvePageHelpTarget(pathname);
     const [open, setOpen] = useState(false);
     const [hidden, setHidden] = useState(readHiddenPreference);
 
@@ -51,10 +55,11 @@ export function PageHelpButton({
     }, [pathname]);
 
     const { data, isLoading, isError } = useQuery<PageHelpSummary>({
-        queryKey: ['page-help', slug],
+        queryKey: ['page-help', slug, section],
         queryFn: async () => {
             const response = await axiosInstance.get(
                 `/api/user-guide/${slug ?? ''}/summary`,
+                section ? { params: { section } } : undefined,
             );
 
             return response.data.data as PageHelpSummary;

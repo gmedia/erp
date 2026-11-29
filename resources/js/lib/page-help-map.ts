@@ -17,11 +17,11 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/supplier-categories': 'master-data',
     '/pipelines': 'pipeline',
     '/asset-depreciation-runs': 'depreciation-run',
-    '/customer-invoices': 'accounts-receivable',
-    '/ar-receipts': 'accounts-receivable',
-    '/credit-notes': 'accounts-receivable',
-    '/supplier-bills': 'accounts-payable',
-    '/ap-payments': 'accounts-payable',
+    '/customer-invoices': 'accounts-receivable#faktur-pelanggan',
+    '/ar-receipts': 'accounts-receivable#penerimaan-piutang',
+    '/credit-notes': 'accounts-receivable#nota-kredit',
+    '/supplier-bills': 'accounts-payable#tagihan-pemasok',
+    '/ap-payments': 'accounts-payable#pembayaran-utang',
     '/approval-flows': 'approvals',
     '/approval-delegations': 'approvals',
     '/approval-monitoring': 'approvals',
@@ -30,30 +30,40 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/mobile-app': 'mobile-app',
     '/admin-settings': 'admin-settings',
     '/system-health': 'system-health',
-    '/reports/balance-sheet': 'financial-reports',
-    '/reports/cash-flow': 'financial-reports',
-    '/reports/comparative': 'financial-reports',
-    '/reports/income-statement': 'financial-reports',
-    '/reports/trial-balance': 'financial-reports',
-    '/reports/trial-balance-detailed': 'financial-reports',
-    '/reports/general-ledger': 'financial-reports',
-    '/reports/assets/register': 'inventory-purchase-asset-reports',
-    '/reports/book-value-depreciation': 'inventory-purchase-asset-reports',
-    '/reports/maintenance-cost': 'inventory-purchase-asset-reports',
-    '/reports/asset-stocktake-variances': 'inventory-purchase-asset-reports',
-    '/reports/inventory-valuation': 'inventory-purchase-asset-reports',
-    '/reports/inventory-stocktake-variance': 'inventory-purchase-asset-reports',
-    '/reports/purchase-history': 'inventory-purchase-asset-reports',
-    '/reports/purchase-order-status': 'inventory-purchase-asset-reports',
-    '/reports/stock-movement': 'inventory-purchase-asset-reports',
+    '/reports/balance-sheet': 'financial-reports#laporan-neraca',
+    '/reports/cash-flow': 'financial-reports#laporan-arus-kas',
+    '/reports/comparative': 'financial-reports#laporan-perbandingan',
+    '/reports/income-statement': 'financial-reports#laporan-laba-rugi',
+    '/reports/trial-balance': 'financial-reports#laporan-neraca-saldo',
+    '/reports/trial-balance-detailed':
+        'financial-reports#laporan-neraca-saldo-rinci',
+    '/reports/general-ledger': 'financial-reports#laporan-buku-besar',
+    '/reports/assets/register':
+        'inventory-purchase-asset-reports#laporan-register-aset',
+    '/reports/book-value-depreciation':
+        'inventory-purchase-asset-reports#laporan-penyusutan-nilai-buku',
+    '/reports/maintenance-cost':
+        'inventory-purchase-asset-reports#laporan-biaya-pemeliharaan',
+    '/reports/asset-stocktake-variances':
+        'inventory-purchase-asset-reports#selisih-stock-opname-aset',
+    '/reports/inventory-valuation':
+        'inventory-purchase-asset-reports#laporan-nilai-persediaan',
+    '/reports/inventory-stocktake-variance':
+        'inventory-purchase-asset-reports#selisih-stock-opname-persediaan',
+    '/reports/purchase-history':
+        'inventory-purchase-asset-reports#laporan-riwayat-pembelian',
+    '/reports/purchase-order-status':
+        'inventory-purchase-asset-reports#laporan-status-pesanan-pembelian',
+    '/reports/stock-movement':
+        'inventory-purchase-asset-reports#laporan-mutasi-stok',
     '/reports/stock-adjustment': 'inventory-purchase-asset-reports',
     '/reports/goods-receipt': 'inventory-purchase-asset-reports',
-    '/reports/ap-aging': 'ap-ar-reports',
-    '/reports/ap-outstanding': 'ap-ar-reports',
-    '/reports/ap-payment-history': 'ap-ar-reports',
-    '/reports/ar-aging': 'ap-ar-reports',
-    '/reports/ar-outstanding': 'ap-ar-reports',
-    '/reports/customer-statement': 'ap-ar-reports',
+    '/reports/ap-aging': 'ap-ar-reports#laporan-umur-utang',
+    '/reports/ap-outstanding': 'ap-ar-reports#laporan-utang-belum-lunas',
+    '/reports/ap-payment-history': 'ap-ar-reports#riwayat-pembayaran-utang',
+    '/reports/ar-aging': 'ap-ar-reports#laporan-umur-piutang',
+    '/reports/ar-outstanding': 'ap-ar-reports#laporan-piutang-belum-lunas',
+    '/reports/customer-statement': 'ap-ar-reports#laporan-mutasi-pelanggan',
     '/reports/budget-variance': 'budgets',
 };
 
@@ -67,25 +77,43 @@ const EXCLUDED_FIRST_SEGMENTS = new Set(['settings', 'user-guide']);
 /** Kunci localStorage untuk preferensi pengguna "Sembunyikan bantuan halaman". */
 export const PAGE_HELP_HIDDEN_KEY = 'erp.page_help_hidden';
 
-export function resolvePageHelpSlug(pathname: string): string | null {
+export interface PageHelpTarget {
+    slug: string | null;
+    section: string | null;
+}
+
+function splitTarget(target: string): PageHelpTarget {
+    const [slug, section] = target.split('#');
+
+    return { slug: slug || null, section: section || null };
+}
+
+/**
+ * Petakan rute ke slug panduan dan (opsional) anchor bagian panduan gabungan.
+ */
+export function resolvePageHelpTarget(pathname: string): PageHelpTarget {
     const normalized = pathname.replace(/\/+$/, '') || '/';
 
     const exact = ROUTE_HELP_SLUGS[normalized];
     if (exact) {
-        return exact;
+        return splitTarget(exact);
     }
 
     for (const [prefix, slug] of PREFIX_HELP_SLUGS) {
         if (normalized === prefix || normalized.startsWith(`${prefix}/`)) {
-            return slug;
+            return splitTarget(slug);
         }
     }
 
     const [first] = normalized.split('/').filter(Boolean);
 
     if (!first || EXCLUDED_FIRST_SEGMENTS.has(first)) {
-        return null;
+        return { slug: null, section: null };
     }
 
-    return first;
+    return { slug: first, section: null };
+}
+
+export function resolvePageHelpSlug(pathname: string): string | null {
+    return resolvePageHelpTarget(pathname).slug;
 }

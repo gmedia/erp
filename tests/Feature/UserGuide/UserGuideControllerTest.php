@@ -92,3 +92,38 @@ test('summary returns 404 for a non-existent guide', function () {
         ->assertStatus(404)
         ->assertJsonPath('message', 'Guide not found.');
 });
+
+test('summary returns a different overview for different report sections', function () {
+    $neraca = getJson('/api/user-guide/financial-reports/summary?section=laporan-neraca')->assertOk();
+    $labaRugi = getJson('/api/user-guide/financial-reports/summary?section=laporan-laba-rugi')->assertOk();
+
+    expect($neraca->json('data.section'))->toBe('laporan-neraca')
+        ->and($labaRugi->json('data.section'))->toBe('laporan-laba-rugi')
+        ->and($neraca->json('data.summary'))->toContain('posisi keuangan')
+        ->and($labaRugi->json('data.summary'))->toContain('laba bersih')
+        ->and($neraca->json('data.summary'))->not->toBe($labaRugi->json('data.summary'));
+});
+
+test('summary section returns the numbered steps of that report', function () {
+    $response = getJson('/api/user-guide/financial-reports/summary?section=laporan-neraca')->assertOk();
+
+    expect($response->json('data.steps'))->not->toBeEmpty()
+        ->and($response->json('data.steps.0'))->toContain('Fiscal Year');
+});
+
+test('summary falls back to the guide overview when the section is unknown', function () {
+    $guide = getJson('/api/user-guide/financial-reports/summary')->assertOk();
+    $unknown = getJson('/api/user-guide/financial-reports/summary?section=does-not-exist')->assertOk();
+
+    expect($unknown->json('data.section'))->toBe('does-not-exist')
+        ->and($unknown->json('data.summary'))->toBe($guide->json('data.summary'));
+});
+
+test('summary returns a different overview for AP and AR report sections', function () {
+    $ap = getJson('/api/user-guide/ap-ar-reports/summary?section=laporan-umur-utang')->assertOk();
+    $ar = getJson('/api/user-guide/ap-ar-reports/summary?section=laporan-umur-piutang')->assertOk();
+
+    expect($ap->json('data.summary'))->toContain('pemasok')
+        ->and($ar->json('data.summary'))->toContain('pelanggan')
+        ->and($ap->json('data.summary'))->not->toBe($ar->json('data.summary'));
+});

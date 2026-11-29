@@ -46,7 +46,9 @@ Panel filter memakai tombol **Terapkan filter**, **Atur ulang**, dan **Hapus sem
 
 ## 1. Laporan Umur Utang
 
-Menampilkan saldo tagihan pemasok yang belum dibayar, dikelompokkan menurut umur.
+Menampilkan saldo tagihan pemasok yang belum dibayar, dikelompokkan menurut umur. Setiap baris
+memecah sisa tagihan ke kelompok belum jatuh tempo, 1-30 hari, 31-60 hari, 61-90 hari, dan lebih
+dari 90 hari. Filter pemasok, cabang, status, dan tanggal perhitungan membantu mempersempit data.
 
 1. Isi **Cari** untuk mencocokkan nomor tagihan, faktur pemasok, pemasok, cabang, nomor PO, nomor
    penerimaan barang, atau catatan.
@@ -64,7 +66,9 @@ Status tagihan yang dapat difilter: **Dikonfirmasi**, **Dibayar Sebagian**, dan 
 
 ## 2. Laporan Utang Belum Lunas
 
-Menampilkan tagihan pemasok yang masih memiliki saldo belum dibayar.
+Menampilkan tagihan pemasok yang masih memiliki saldo belum dibayar. Daftar memuat tanggal jatuh
+tempo, jumlah dibayar, sisa tagihan, dan jumlah hari keterlambatan. Gunakan filter pemasok, cabang,
+status, dan rentang jatuh tempo untuk memantau kewajiban.
 
 1. Isi **Cari**, lalu pilih **Pemasok**, **Cabang**, dan **Status**.
 2. Atur **Jatuh Tempo Dari** dan **Jatuh Tempo Sampai** bila perlu.
@@ -76,7 +80,9 @@ menampilkan **Total Akhir** dan **Sisa Tagihan**.
 
 ## 3. Riwayat Pembayaran Utang
 
-Menampilkan pembayaran ke pemasok dalam periode terpilih.
+Menampilkan pembayaran ke pemasok dalam periode terpilih. Setiap baris memperlihatkan metode
+pembayaran, rekening bank, nilai pembayaran, dan jumlah yang sudah dialokasikan. Ringkasan membantu
+memastikan seluruh dana pembayaran telah dialokasikan ke tagihan.
 
 1. Isi **Cari** untuk mencocokkan nomor pembayaran, pemasok, cabang, rekening bank, referensi,
    atau catatan.
@@ -93,7 +99,9 @@ Status pembayaran yang dapat difilter: **Dikonfirmasi** dan **Direkonsiliasi**.
 
 ## 4. Laporan Umur Piutang
 
-Menampilkan saldo piutang pelanggan yang belum dibayar, dikelompokkan menurut umur.
+Menampilkan saldo piutang pelanggan yang belum dibayar, dikelompokkan menurut umur. Setiap baris
+memecah sisa tagihan ke kelompok belum jatuh tempo hingga lebih dari 90 hari. Filter pelanggan,
+cabang, status, dan rentang tanggal membantu memantau penagihan.
 
 1. Isi **Cari** untuk mencocokkan nomor faktur, pelanggan, atau cabang.
 2. Pilih **Pelanggan**, **Cabang**, dan **Status**.
@@ -110,7 +118,9 @@ Status faktur yang dapat difilter: **Draf**, **Terkirim**, **Dibayar Sebagian**,
 
 ## 5. Laporan Piutang Belum Lunas
 
-Menampilkan faktur pelanggan yang masih memiliki saldo belum dibayar.
+Menampilkan faktur pelanggan yang masih memiliki saldo belum dibayar. Daftar memuat jumlah diterima,
+nota kredit, sisa tagihan, dan jumlah hari keterlambatan. Gunakan filter pelanggan, cabang, status,
+dan rentang tanggal untuk memprioritaskan penagihan.
 
 1. Isi **Cari**, lalu pilih **Pelanggan**, **Cabang**, dan **Status**.
 2. Atur **Tanggal Mulai** dan **Tanggal Akhir** bila perlu.
@@ -124,7 +134,9 @@ Status yang dapat difilter: **Terkirim**, **Dibayar Sebagian**, dan **Jatuh Temp
 
 ## 6. Laporan Mutasi Pelanggan
 
-Menampilkan riwayat transaksi dan saldo berjalan untuk satu pelanggan.
+Menampilkan riwayat transaksi dan saldo berjalan untuk satu pelanggan. Pengguna memilih pelanggan
+lalu mengatur rentang tanggal untuk melihat faktur, penerimaan, dan nota kredit. Kolom saldo berjalan
+membantu melihat posisi piutang setelah setiap transaksi.
 
 1. Isi **Cari** untuk mencocokkan nomor faktur.
 2. Pilih **Pelanggan** (wajib). Selama belum dipilih, halaman menampilkan petunjuk untuk memilih
