@@ -160,7 +160,9 @@
     --chart-3: oklch(0.702 0.183 293.541);
     --chart-4: oklch(0.828 0.189 84.429);
     --chart-5: oklch(0.446 0.048 167.7); /* #395d4f */
-    --chart-expense: oklch(0.85 0.1 25.331); /* seri Beban: merah bawaan (gelap) */
+    --chart-expense: oklch(
+        0.85 0.1 25.331
+    ); /* seri Beban: merah bawaan (gelap) */
     --sidebar: oklch(0.129 0 0);
     --sidebar-foreground: oklch(0.961 0 0);
     --sidebar-primary: oklch(0.961 0 0);
