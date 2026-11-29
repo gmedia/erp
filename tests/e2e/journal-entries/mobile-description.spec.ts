@@ -22,7 +22,10 @@ test.describe('Journal Entries mobile Description column (#504)', () => {
         await page.waitForURL('**/journal-entries', { timeout: 15000 });
         await listResponse;
 
-        const headers = page.locator('thead th');
+        // Issue #687: kolom checkbox (th pertama) sengaja disembunyikan di
+        // ponsel, jadi tunggu header yang benar-benar terlihat dan hitung
+        // indeks Description dari th terlihat agar sejalan dengan td terlihat.
+        const headers = page.locator('thead th:visible');
         await expect(headers.first()).toBeVisible();
         const descriptionIndex = await headers.evaluateAll((ths) =>
             ths.findIndex((th) =>
@@ -34,7 +37,7 @@ test.describe('Journal Entries mobile Description column (#504)', () => {
         const cell = page
             .locator('tbody tr')
             .first()
-            .locator('td')
+            .locator('td:visible')
             .nth(descriptionIndex)
             .locator('div.truncate')
             .first();
