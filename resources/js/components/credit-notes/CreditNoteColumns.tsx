@@ -37,9 +37,14 @@ export const creditNoteColumns: ColumnDef<CreditNote>[] = [
             fallback: 'Credit Note Number',
         },
         primary: true,
+        mobile: 'title',
     }),
     {
         accessorKey: 'customer',
+        meta: {
+            mobile: 'subtitle',
+            mobileLabel: { key: 'column.customer', fallback: 'Customer' },
+        },
         ...createSortingHeader({
             key: 'column.customer',
             fallback: 'Customer',
@@ -48,6 +53,10 @@ export const creditNoteColumns: ColumnDef<CreditNote>[] = [
     },
     {
         accessorKey: 'branch',
+        meta: {
+            mobile: 'detail',
+            mobileLabel: { key: 'column.branch', fallback: 'Branch' },
+        },
         ...createSortingHeader({ key: 'column.branch', fallback: 'Branch' }),
         cell: renderBranchCell,
     },
@@ -57,19 +66,29 @@ export const creditNoteColumns: ColumnDef<CreditNote>[] = [
             key: 'column.credit_note_date',
             fallback: 'Credit Note Date',
         },
+        mobile: 'detail',
     }),
     {
         accessorKey: 'reason',
+        meta: {
+            mobile: 'detail',
+            mobileLabel: { key: 'column.reason', fallback: 'Reason' },
+        },
         ...createSortingHeader({ key: 'column.reason', fallback: 'Reason' }),
         cell: renderReasonCell,
     },
     createStatusBadgeColumn<CreditNote>({
         accessorKey: 'status',
         label: { key: 'column.status', fallback: 'Status' },
+        mobile: 'badge',
     }),
     {
         accessorKey: 'grand_total',
-        meta: { numeric: true },
+        meta: {
+            numeric: true,
+            mobile: 'amount',
+            mobileLabel: { key: 'column.grand_total', fallback: 'Grand Total' },
+        },
         ...createSortingHeader(
             {
                 key: 'column.grand_total',

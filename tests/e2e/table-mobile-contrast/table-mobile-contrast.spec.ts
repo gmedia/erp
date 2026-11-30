@@ -85,11 +85,13 @@ test.describe('Issue #460: checkbox mode terang', () => {
 test.describe('Issue #460: petunjuk scroll kolom aksi di 390', () => {
     test.use({ viewport: { width: 390, height: 844 }, colorScheme: 'light' });
 
+    // Issue #703: /budgets kini memakai kartu di ponsel, jadi mekanika tabel
+    // (shadow kolom aksi) divalidasi pada halaman yang tetap berupa tabel.
     test('shadow kolom aksi ada di th dan td, lalu hilang di ujung scroll', async ({
         page,
     }) => {
         await login(page);
-        await page.goto('/budgets');
+        await page.goto('/customers');
         await page.waitForLoadState('networkidle');
 
         const actionsHead = page
@@ -140,11 +142,11 @@ test.describe('Issue #460: petunjuk scroll kolom aksi di 390', () => {
         await login(page);
         const listResponse = page.waitForResponse(
             (response) =>
-                response.url().includes('/api/budgets') &&
+                response.url().includes('/api/customers') &&
                 response.request().method() === 'GET',
             { timeout: 15000 },
         );
-        await page.goto('/budgets');
+        await page.goto('/customers');
         await expectResponseOk(await listResponse);
         await page.evaluate(() => document.fonts.ready);
 

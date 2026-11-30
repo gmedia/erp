@@ -28,9 +28,14 @@ export const supplierBillColumns: ColumnDef<SupplierBill>[] = [
         accessorKey: 'bill_number',
         label: { key: 'column.bill_number', fallback: 'Bill Number' },
         primary: true,
+        mobile: 'title',
     }),
     {
         accessorKey: 'supplier',
+        meta: {
+            mobile: 'subtitle',
+            mobileLabel: { key: 'column.supplier', fallback: 'Supplier' },
+        },
         ...createSortingHeader({
             key: 'column.supplier',
             fallback: 'Supplier',
@@ -39,28 +44,40 @@ export const supplierBillColumns: ColumnDef<SupplierBill>[] = [
     },
     {
         accessorKey: 'branch',
+        meta: {
+            mobile: 'detail',
+            mobileLabel: { key: 'column.branch', fallback: 'Branch' },
+        },
         ...createSortingHeader({ key: 'column.branch', fallback: 'Branch' }),
         cell: renderBranchCell,
     },
     createDateColumn<SupplierBill>({
         accessorKey: 'bill_date',
         label: { key: 'column.bill_date', fallback: 'Bill Date' },
+        mobile: 'detail',
     }),
     createDateColumn<SupplierBill>({
         accessorKey: 'due_date',
         label: { key: 'column.due_date', fallback: 'Due Date' },
+        mobile: 'detail',
     }),
     createTextColumn<SupplierBill>({
         accessorKey: 'currency',
         label: { key: 'column.currency', fallback: 'Currency' },
+        mobile: 'hidden',
     }),
     createStatusBadgeColumn<SupplierBill>({
         accessorKey: 'status',
         label: { key: 'column.status', fallback: 'Status' },
+        mobile: 'badge',
     }),
     {
         accessorKey: 'grand_total',
-        meta: { numeric: true },
+        meta: {
+            numeric: true,
+            mobile: 'amount',
+            mobileLabel: { key: 'column.grand_total', fallback: 'Grand Total' },
+        },
         ...createSortingHeader(
             { key: 'column.grand_total', fallback: 'Grand Total' },
             { align: 'right' },
@@ -78,7 +95,11 @@ export const supplierBillColumns: ColumnDef<SupplierBill>[] = [
     },
     {
         accessorKey: 'amount_due',
-        meta: { numeric: true },
+        meta: {
+            numeric: true,
+            mobile: 'detail',
+            mobileLabel: { key: 'column.amount_due', fallback: 'Amount Due' },
+        },
         ...createSortingHeader(
             { key: 'column.amount_due', fallback: 'Amount Due' },
             { align: 'right' },

@@ -30,9 +30,14 @@ export const recurringJournalColumns: ColumnDef<RecurringJournal>[] = [
         accessorKey: 'name',
         label: { key: 'column.name', fallback: 'Name' },
         enableSorting: true,
+        mobile: 'title',
     }),
     {
         accessorKey: 'frequency',
+        meta: {
+            mobile: 'detail',
+            mobileLabel: { key: 'column.frequency', fallback: 'Frequency' },
+        },
         ...createSortingHeader({
             key: 'column.frequency',
             fallback: 'Frequency',
@@ -41,6 +46,13 @@ export const recurringJournalColumns: ColumnDef<RecurringJournal>[] = [
     },
     {
         accessorKey: 'next_run_date',
+        meta: {
+            mobile: 'detail',
+            mobileLabel: {
+                key: 'column.next_run_date',
+                fallback: 'Next Run Date',
+            },
+        },
         ...createSortingHeader({
             key: 'column.next_run_date',
             fallback: 'Next Run Date',
@@ -55,9 +67,14 @@ export const recurringJournalColumns: ColumnDef<RecurringJournal>[] = [
     >({
         accessorKey: 'total_amount',
         label: { key: 'column.total_amount', fallback: 'Total Amount' },
+        mobile: 'amount',
     }),
     {
         accessorKey: 'auto_post',
+        meta: {
+            mobile: 'detail',
+            mobileLabel: { key: 'column.auto_post', fallback: 'Auto Post' },
+        },
         ...createSortingHeader({
             key: 'column.auto_post',
             fallback: 'Auto Post',
@@ -72,6 +89,10 @@ export const recurringJournalColumns: ColumnDef<RecurringJournal>[] = [
     },
     {
         accessorKey: 'is_active',
+        meta: {
+            mobile: 'badge',
+            mobileLabel: { key: 'column.is_active', fallback: 'Is Active' },
+        },
         ...createSortingHeader({
             key: 'column.is_active',
             fallback: 'Is Active',
@@ -88,6 +109,10 @@ export const recurringJournalColumns: ColumnDef<RecurringJournal>[] = [
     },
     {
         accessorKey: 'created_at',
+        meta: {
+            mobile: 'hidden',
+            mobileLabel: { key: 'column.created_at', fallback: 'Created At' },
+        },
         ...createSortingHeader({
             key: 'column.created_at',
             fallback: 'Created At',

@@ -37,30 +37,32 @@ async function expectNumericHeaderRightAligned(
     expect(Math.abs(headRight - valueRight)).toBeLessThanOrEqual(4);
 }
 
-async function expectRoomBeforeActions(page: Page): Promise<void> {
-    const actionsHead = page.locator('th[data-sticky-column="actions"]');
-    await expect(actionsHead).toBeVisible();
-    await page.evaluate(() => document.fonts.ready);
-    await actionsHead.evaluate((el) => {
-        const scroller = el.closest('.overflow-x-auto');
-        if (scroller) scroller.scrollLeft = 0;
-    });
-    const beforeHead = actionsHead.locator('xpath=preceding-sibling::th[1]');
+// Issue #703: halaman ini memakai kartu di ponsel, jadi yang diperiksa adalah
+// kartu yang muat tanpa geser horizontal dan tombol aksinya tetap terlihat.
+async function expectMobileCardsWithoutHorizontalScroll(
+    page: Page,
+): Promise<void> {
+    await expect(page.getByTestId('mobile-card').first()).toBeVisible();
+    await expect(page.locator('table')).toHaveCount(0);
 
-    await expect
-        .poll(
-            async () => {
-                await actionsHead.evaluate((el) => {
-                    const scroller = el.closest('.overflow-x-auto');
-                    if (scroller) scroller.scrollLeft = scroller.scrollWidth;
-                });
-                const actionsBox = await boxOf(actionsHead);
-                const beforeBox = await boxOf(beforeHead);
-                return beforeBox.x + beforeBox.width - (actionsBox.x + 1);
-            },
-            { timeout: 10000 },
-        )
-        .toBeLessThanOrEqual(0);
+    const viewport = await page.evaluate(
+        () => document.documentElement.clientWidth,
+    );
+    const documentOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth,
+    );
+    expect(documentOverflow).toBeLessThanOrEqual(viewport + 1);
+
+    const action = page
+        .getByTestId('mobile-card-actions')
+        .first()
+        .locator('button');
+    await expect(action).toBeVisible();
+    const actionBox = await action.boundingBox();
+    expect(actionBox).not.toBeNull();
+    if (actionBox) {
+        expect(actionBox.x + actionBox.width).toBeLessThanOrEqual(viewport + 1);
+    }
 }
 
 test.describe('Budgets - kolom angka & layout', () => {
@@ -86,18 +88,12 @@ test.describe('Budgets - kolom angka & layout', () => {
         expect(gap).toBeGreaterThanOrEqual(16);
     });
 
-    test('sel sebelum kolom aksi tidak tertutup dan indikator scroll tampil di 390', async ({
+    test('halaman anggaran memakai kartu tanpa geser horizontal di 390', async ({
         page,
     }) => {
         await page.setViewportSize({ width: 390, height: 844 });
         await openModule(page, '/budgets', '/api/budgets');
-
-        await expect(
-            page
-                .locator('[data-slot="table-container"][data-overflow-right]')
-                .first(),
-        ).toBeVisible();
-        await expectRoomBeforeActions(page);
+        await expectMobileCardsWithoutHorizontalScroll(page);
     });
 });
 
@@ -127,7 +123,9 @@ test.describe('Meta baris kedua tidak menduplikasi kolom', () => {
         await openModule(page, '/purchase-orders', '/api/purchase-orders');
 
         const row = page.locator('tbody tr').first();
-        const poNumberHead = page.locator('th', { hasText: 'PO Number' }).first();
+        const poNumberHead = page
+            .locator('th', { hasText: 'PO Number' })
+            .first();
         const poIndex = await columnIndexOf(poNumberHead);
         const poCell = row.locator(`td:nth-child(${poIndex})`);
         const meta = poCell.locator('div.text-xs').first();
@@ -137,12 +135,15 @@ test.describe('Meta baris kedua tidak menduplikasi kolom', () => {
             localStorage.getItem('api_token'),
         );
         expect(apiToken).toBeTruthy();
-        const apiRes = await page.request.get('/api/purchase-orders?per_page=1', {
-            headers: {
-                Accept: 'application/json',
-                Authorization: `Bearer ${apiToken}`,
+        const apiRes = await page.request.get(
+            '/api/purchase-orders?per_page=1',
+            {
+                headers: {
+                    Accept: 'application/json',
+                    Authorization: `Bearer ${apiToken}`,
+                },
             },
-        });
+        );
         expect(apiRes.ok()).toBeTruthy();
         const apiJson = (await apiRes.json()) as Record<string, unknown>;
         const list = (
@@ -171,13 +172,15 @@ test.describe('Bank reconciliations - kolom angka & layout', () => {
         await expectNumericHeaderRightAligned(page, 'Difference');
     });
 
-    test('sel sebelum kolom aksi tidak tertutup di 390', async ({ page }) => {
+    test('halaman rekonsiliasi bank memakai kartu tanpa geser horizontal di 390', async ({
+        page,
+    }) => {
         await page.setViewportSize({ width: 390, height: 844 });
         await openModule(
             page,
             '/bank-reconciliations',
             '/api/bank-reconciliations',
         );
-        await expectRoomBeforeActions(page);
+        await expectMobileCardsWithoutHorizontalScroll(page);
     });
 });

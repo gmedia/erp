@@ -35,9 +35,14 @@ export const arReceiptColumns: ColumnDef<ArReceipt>[] = [
         accessorKey: 'receipt_number',
         label: { key: 'column.receipt_number', fallback: 'Receipt Number' },
         primary: true,
+        mobile: 'title',
     }),
     {
         accessorKey: 'customer',
+        meta: {
+            mobile: 'subtitle',
+            mobileLabel: { key: 'column.customer', fallback: 'Customer' },
+        },
         ...createSortingHeader({
             key: 'column.customer',
             fallback: 'Customer',
@@ -46,15 +51,27 @@ export const arReceiptColumns: ColumnDef<ArReceipt>[] = [
     },
     {
         accessorKey: 'branch',
+        meta: {
+            mobile: 'detail',
+            mobileLabel: { key: 'column.branch', fallback: 'Branch' },
+        },
         ...createSortingHeader({ key: 'column.branch', fallback: 'Branch' }),
         cell: renderBranchCell,
     },
     createDateColumn<ArReceipt>({
         accessorKey: 'receipt_date',
         label: { key: 'column.receipt_date', fallback: 'Receipt Date' },
+        mobile: 'detail',
     }),
     {
         accessorKey: 'payment_method',
+        meta: {
+            mobile: 'detail',
+            mobileLabel: {
+                key: 'column.payment_method',
+                fallback: 'Payment Method',
+            },
+        },
         ...createSortingHeader({
             key: 'column.payment_method',
             fallback: 'Payment Method',
@@ -64,18 +81,22 @@ export const arReceiptColumns: ColumnDef<ArReceipt>[] = [
     createTextColumn<ArReceipt>({
         accessorKey: 'currency',
         label: { key: 'column.currency', fallback: 'Currency' },
+        mobile: 'hidden',
     }),
     createStatusBadgeColumn<ArReceipt>({
         accessorKey: 'status',
         label: { key: 'column.status', fallback: 'Status' },
+        mobile: 'badge',
     }),
     createRowCurrencyAmountColumn<ArReceipt>({
         accessorKey: 'total_amount',
         label: { key: 'column.total_amount', fallback: 'Total Amount' },
+        mobile: 'amount',
     }),
     createRowCurrencyAmountColumn<ArReceipt>({
         accessorKey: 'total_unallocated',
         label: { key: 'column.unallocated', fallback: 'Unallocated' },
+        mobile: 'hidden',
     }),
     {
         id: 'actions_custom',

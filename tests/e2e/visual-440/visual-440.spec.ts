@@ -296,7 +296,12 @@ test.describe('Visual #440 wave 8 mobile fixes', () => {
         await page.goto('/account-mappings');
         await expectResponseOk(await listResponse);
 
-        const notes = page.locator('td div.truncate[title]').first();
+        // Issue #703: account-mappings memakai kartu di ponsel; catatan tetap
+        // dipotong dengan elipsis di baris detail kartu.
+        const notes = page
+            .getByTestId('mobile-card')
+            .locator('div.truncate[title]')
+            .first();
         test.skip(
             (await notes.count()) === 0,
             'Tidak ada account mapping di data seed',

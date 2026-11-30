@@ -35,9 +35,14 @@ export const apPaymentColumns: ColumnDef<ApPayment>[] = [
         accessorKey: 'payment_number',
         label: { key: 'column.payment_number', fallback: 'Payment Number' },
         primary: true,
+        mobile: 'title',
     }),
     {
         accessorKey: 'supplier',
+        meta: {
+            mobile: 'subtitle',
+            mobileLabel: { key: 'column.supplier', fallback: 'Supplier' },
+        },
         ...createSortingHeader({
             key: 'column.supplier',
             fallback: 'Supplier',
@@ -46,15 +51,27 @@ export const apPaymentColumns: ColumnDef<ApPayment>[] = [
     },
     {
         accessorKey: 'branch',
+        meta: {
+            mobile: 'detail',
+            mobileLabel: { key: 'column.branch', fallback: 'Branch' },
+        },
         ...createSortingHeader({ key: 'column.branch', fallback: 'Branch' }),
         cell: renderBranchCell,
     },
     createDateColumn<ApPayment>({
         accessorKey: 'payment_date',
         label: { key: 'column.payment_date', fallback: 'Payment Date' },
+        mobile: 'detail',
     }),
     {
         accessorKey: 'payment_method',
+        meta: {
+            mobile: 'detail',
+            mobileLabel: {
+                key: 'column.payment_method',
+                fallback: 'Payment Method',
+            },
+        },
         ...createSortingHeader({
             key: 'column.payment_method',
             fallback: 'Payment Method',
@@ -64,18 +81,22 @@ export const apPaymentColumns: ColumnDef<ApPayment>[] = [
     createTextColumn<ApPayment>({
         accessorKey: 'currency',
         label: { key: 'column.currency', fallback: 'Currency' },
+        mobile: 'hidden',
     }),
     createStatusBadgeColumn<ApPayment>({
         accessorKey: 'status',
         label: { key: 'column.status', fallback: 'Status' },
+        mobile: 'badge',
     }),
     createRowCurrencyAmountColumn<ApPayment>({
         accessorKey: 'total_amount',
         label: { key: 'column.total_amount', fallback: 'Total Amount' },
+        mobile: 'amount',
     }),
     createRowCurrencyAmountColumn<ApPayment>({
         accessorKey: 'total_unallocated',
         label: { key: 'column.unallocated', fallback: 'Unallocated' },
+        mobile: 'hidden',
     }),
     {
         id: 'actions_custom',
