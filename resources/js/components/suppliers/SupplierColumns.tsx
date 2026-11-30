@@ -23,9 +23,8 @@ const renderCategoryCell = ({ row }: { row: { original: Supplier } }) => {
     return <Badge variant="outline">{category?.name || '-'}</Badge>;
 };
 
-export const supplierColumns: ColumnDef<Supplier>[] = createPartyColumns<Supplier>(
-    {
+export const supplierColumns: ColumnDef<Supplier>[] =
+    createPartyColumns<Supplier>({
         branch: { accessorKey: 'branch', cell: renderBranchCell },
         category: { accessorKey: 'category', cell: renderCategoryCell },
-    },
-);
+    });

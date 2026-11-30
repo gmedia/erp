@@ -22,9 +22,8 @@ const renderCategoryCell = ({ row }: { row: { original: Customer } }) => {
     return <div>{typeof val === 'object' ? val?.name : val}</div>;
 };
 
-export const customerColumns: ColumnDef<Customer>[] = createPartyColumns<Customer>(
-    {
+export const customerColumns: ColumnDef<Customer>[] =
+    createPartyColumns<Customer>({
         branch: { accessorKey: 'branch_id', cell: renderBranchCell },
         category: { accessorKey: 'category_id', cell: renderCategoryCell },
-    },
-);
+    });
