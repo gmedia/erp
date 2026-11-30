@@ -20,10 +20,15 @@ export const inventoryStocktakeColumns: ColumnDef<InventoryStocktake>[] = [
             key: 'column.stocktake_number',
             fallback: 'Stocktake Number',
         },
+        mobile: 'title',
     }),
     {
         id: 'warehouse_id',
         accessorFn: (row) => row.warehouse?.name ?? '',
+        meta: {
+            mobile: 'subtitle',
+            mobileLabel: { key: 'column.warehouse', fallback: 'Warehouse' },
+        },
         ...createSortingHeader({
             key: 'column.warehouse',
             fallback: 'Warehouse',
@@ -33,6 +38,13 @@ export const inventoryStocktakeColumns: ColumnDef<InventoryStocktake>[] = [
     {
         id: 'product_category_id',
         accessorFn: (row) => row.product_category?.name ?? '',
+        meta: {
+            mobile: 'detail',
+            mobileLabel: {
+                key: 'column.product_category',
+                fallback: 'Product Category',
+            },
+        },
         ...createSortingHeader({
             key: 'column.product_category',
             fallback: 'Product Category',
@@ -42,10 +54,12 @@ export const inventoryStocktakeColumns: ColumnDef<InventoryStocktake>[] = [
     createDateColumn<InventoryStocktake>({
         accessorKey: 'stocktake_date',
         label: { key: 'column.stocktake_date', fallback: 'Stocktake Date' },
+        mobile: 'detail',
     }),
     createStatusBadgeColumn<InventoryStocktake>({
         accessorKey: 'status',
         label: { key: 'column.status', fallback: 'Status' },
+        mobile: 'badge',
     }),
     {
         id: 'actions',

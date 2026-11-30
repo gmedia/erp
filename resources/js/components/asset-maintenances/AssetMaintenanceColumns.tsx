@@ -18,6 +18,10 @@ export const assetMaintenanceColumns: ColumnDef<AssetMaintenance>[] = [
     createSelectColumn<AssetMaintenance>(),
     {
         accessorKey: 'asset',
+        meta: {
+            mobile: 'title',
+            mobileLabel: { key: 'column.asset', fallback: 'Asset' },
+        },
         ...createSortingHeader({ key: 'column.asset', fallback: 'Asset' }),
         cell: ({ row }) => {
             const asset = row.original.asset;
@@ -34,6 +38,10 @@ export const assetMaintenanceColumns: ColumnDef<AssetMaintenance>[] = [
     },
     {
         accessorKey: 'maintenance_type',
+        meta: {
+            mobile: 'detail',
+            mobileLabel: { key: 'column.type', fallback: 'Type' },
+        },
         ...createSortingHeader({ key: 'column.type', fallback: 'Type' }),
         cell: ({ row }) => (
             <Badge variant="outline">
@@ -44,9 +52,14 @@ export const assetMaintenanceColumns: ColumnDef<AssetMaintenance>[] = [
     createStatusBadgeColumn<AssetMaintenance>({
         accessorKey: 'status',
         label: { key: 'column.status', fallback: 'Status' },
+        mobile: 'badge',
     }),
     {
         accessorKey: 'scheduled_at',
+        meta: {
+            mobile: 'detail',
+            mobileLabel: { key: 'column.scheduled', fallback: 'Scheduled' },
+        },
         ...createSortingHeader({
             key: 'column.scheduled',
             fallback: 'Scheduled',
@@ -58,6 +71,10 @@ export const assetMaintenanceColumns: ColumnDef<AssetMaintenance>[] = [
     },
     {
         accessorKey: 'performed_at',
+        meta: {
+            mobile: 'detail',
+            mobileLabel: { key: 'column.performed', fallback: 'Performed' },
+        },
         ...createSortingHeader({
             key: 'column.performed',
             fallback: 'Performed',
@@ -69,6 +86,10 @@ export const assetMaintenanceColumns: ColumnDef<AssetMaintenance>[] = [
     },
     {
         accessorKey: 'supplier',
+        meta: {
+            mobile: 'subtitle',
+            mobileLabel: { key: 'column.supplier', fallback: 'Supplier' },
+        },
         ...createSortingHeader({
             key: 'column.supplier',
             fallback: 'Supplier',
@@ -77,6 +98,10 @@ export const assetMaintenanceColumns: ColumnDef<AssetMaintenance>[] = [
     },
     {
         accessorKey: 'notes',
+        meta: {
+            mobile: 'hidden',
+            mobileLabel: { key: 'column.notes', fallback: 'Notes' },
+        },
         ...createSortingHeader({ key: 'column.notes', fallback: 'Notes' }),
         cell: ({ row }) => (
             <div className="max-w-[220px] truncate text-muted-foreground">
@@ -86,6 +111,10 @@ export const assetMaintenanceColumns: ColumnDef<AssetMaintenance>[] = [
     },
     {
         accessorKey: 'cost',
+        meta: {
+            mobile: 'amount',
+            mobileLabel: { key: 'column.cost', fallback: 'Cost' },
+        },
         ...createSortingHeader({ key: 'column.cost', fallback: 'Cost' }),
         cell: ({ row }) => {
             const cost = Number(row.original.cost);
