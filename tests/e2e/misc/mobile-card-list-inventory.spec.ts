@@ -141,6 +141,14 @@ test.describe('Issue #702: daftar kartu pembelian/persediaan/aset 390px locale i
             await expectCardActionTouchTarget(page);
             await expectToolbarWithinViewport(page);
 
+            const sortSelect = page.getByTestId('mobile-sort-select');
+            await expect(sortSelect).toBeVisible();
+            const sortText = (await sortSelect.innerText()).trim();
+            expect(
+                sortText.length,
+                'teks pemilih urutan tidak boleh kosong',
+            ).toBeGreaterThan(0);
+
             const title = page.getByTestId('mobile-card-title').first();
             await expect(title).toBeVisible();
             const titleText = (await title.innerText()).trim();
