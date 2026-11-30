@@ -7,8 +7,55 @@ Branch: `chore/issue-711-affected-tests-eval`. Tidak ada perubahan pada job pemb
 ## Tujuan
 
 Mengukur seberapa baik job bayangan "Affected tests (shadow)" menangkap kegagalan test
-nyata pada PR, lalu memperbaiki pola mapper yang terlewat. Langkah 2 (menjalankan hanya
-test terdampak) belum diaktifkan dan menunggu persetujuan pemilik.
+nyata pada PR, lalu memperbaiki pola mapper yang terlewat. Langkah 2 **sudah aktif untuk
+Pest saja** pada PR (lihat bagian "Langkah 2 aktif"); E2E tetap penuh 6 shard × 1 worker.
+
+## Langkah 2 aktif — Pest terdampak di PR
+
+Keputusan pemilik (2026-11-30): pada `pull_request`, Pest hanya menjalankan grup
+terdampak dari mapper. E2E tetap penuh (6 shard × 1 worker). Pada `push` ke
+`develop`/`main` dan `workflow_dispatch`, Pest tetap penuh.
+
+Job `changes` menghitung `pest_mode`:
+
+| Nilai | Kapan | Perilaku job `Pest & Sonar via Sail` |
+|---|---|---|
+| `full` | event bukan `pull_request`; step affected gagal/kosong; `full_pest=true`; atau PR berlabel `ci:full-pest` | `./vendor/bin/sail test --colors=always --coverage-clover=coverage.xml` (perilaku lama) |
+| `affected` | `full_pest=false` dan `pest_groups` tidak kosong | `./vendor/bin/sail test --group <g1> --group <g2> …` |
+| `none` | `full_pest=false` dan `pest_groups` kosong | Langkah test dilewati; job tetap sukses dan alasannya dicatat di step summary |
+
+- Nama job `Pest & Sonar via Sail` **tidak berubah** karena dipakai sebagai status check wajib.
+- Jika step `changes` gagal atau outputnya kosong, `pest_mode` default `full` sehingga
+  suite penuh selalu menjadi fallback (tidak pernah silent skip).
+- **Memaksa Pest penuh pada PR:** tambahkan label `ci:full-pest` ke PR (mis. perubahan
+  komponen bersama yang tidak terpetakan, atau saat ragu). Label ini hanya memaksa Pest;
+  E2E tetap mengikuti aturan penuh.
+- Job bayangan `affected-pest-preview` dihapus karena sekarang redundan: job
+  `Pest & Sonar via Sail` sudah menjalankan grup terdampak secara blocking.
+- E2E, jumlah shard/worker, dan job lain tidak berubah.
+
+### Risiko coverage Sonar
+
+`sonar.coverage.exclusions` tidak diubah. Pada `pest_mode=affected`, `coverage.xml` hanya
+mencakup grup yang dijalankan; pada `none`, `coverage.xml` tidak dibuat. Sonar tetap
+dijalankan dengan coverage yang tersedia, sehingga **quality gate new-code coverage bisa
+tampak lebih rendah dari sebenarnya**. Mitigasi:
+
+1. `affected` hanya terjadi untuk perubahan yang terpetakan ke modul; test modul itu
+   biasanya tetap meng-cover kode baru.
+2. `none` hanya terjadi bila tidak ada grup Pest terdampak (umumnya perubahan frontend
+   atau dokumentasi); sumber coverage Sonar hanya `app/`, jadi tidak ada kode PHP baru
+   yang dinilai.
+3. Bila pada PR nyata gate tetap salah gagal karena coverage parsial, keputusan yang
+   dipilih: **Sonar hanya analisis tanpa gate coverage pada PR affected** — host menilai
+   hasilnya sebelum opsi itu diterapkan.
+
+### Verifikasi
+
+- `php scripts/ci/affected-tests.php --self-test` (mapper tidak berubah).
+- `actionlint .github/workflows/tests.yml` bila tersedia.
+- PR yang mengubah workflow ini sendiri akan dipaksa `full` oleh mapper; mode `affected`
+  diverifikasi host pada PR berikutnya yang menyentuh satu modul.
 
 ## Metode
 
@@ -105,6 +152,14 @@ dipetakan ke direktori `misc`; kasus self-test mengunci perilaku tersebut.
 Durasi job diambil dari 39 run PR sukses (suite penuh) pada rentang yang sama, sehingga
 tidak bias oleh run yang berhenti lebih awal.
 
+> **Koreksi (perbaikan langkah 2, 2026-11-30):** job bayangan lama `Affected Pest (shadow)`
+> memakai variabel bash `GROUPS` yang bentrok dengan variabel bawaan shell (daftar ID grup
+> Unix). Akibatnya `mapfile` gagal dan daftar grup berisi ID numerik, sehingga angka durasi
+> `Affected Pest (shadow)` di bawah (±1,6 menit) **tidak valid** dan tidak boleh dipakai
+> untuk memperkirakan durasi Pest terdampak. Perkiraan durasi Pest terdampak harus diukur
+> ulang setelah perbaikan langkah 2 (variabel `PEST_GROUP_LIST`, validasi nama grup, dan
+> gagal bila 0 test) aktif di CI.
+
 | Job | Median |
 |---|---|
 | `Pest & Sonar via Sail` (suite penuh) | 38,0 menit |
@@ -129,7 +184,8 @@ setelah recall stabil. Jumlah shard/worker tidak diubah (aturan #219).
 ## Rekomendasi langkah 2
 
 1. Aktifkan pemilihan Pest terdampak lebih dulu. Risiko paling kecil, penghematan paling
-   besar (38 → ~1,6 menit untuk grup terdampak).
+   besar (suite penuh 38 menit). Angka durasi Pest terdampak harus diukur ulang setelah
+   perbaikan langkah 2 aktif; angka lama ±1,6 menit tidak valid (lihat koreksi di atas).
 2. Pertahankan `full_pest`/`full_e2e` untuk perubahan komponen bersama, seeder,
    `lang/*.json`, workflow, `package*.json`, `composer.*`, dan migration.
 3. Jalankan E2E hanya untuk `e2e_dirs` terdampak, tetapi tetap 6 shard × 1 worker.
