@@ -744,12 +744,20 @@ export function createRowCurrencyAmountColumn<
     accessorKey: keyof T;
     label: TranslatableLabel;
     className?: string;
+    mobile?: MobileColumnRole;
+    mobileLabel?: TranslatableLabel;
 }): ColumnDef<T> {
-    const { accessorKey, label, className = 'text-right' } = options;
+    const {
+        accessorKey,
+        label,
+        className = 'text-right',
+        mobile,
+        mobileLabel,
+    } = options;
 
     return {
         accessorKey: accessorKey as string,
-        meta: { numeric: true, mobileLabel: label },
+        meta: { numeric: true, ...mobileMeta(label, { mobile, mobileLabel }) },
         ...createSortingHeader(label, { align: 'right' }),
         cell: ({ row }) => (
             <div className={className}>

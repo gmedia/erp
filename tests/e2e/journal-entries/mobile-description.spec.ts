@@ -1,15 +1,19 @@
 import { expect, test } from '@playwright/test';
 import { login } from '../helpers';
 
-// Issue #504 butir 3: kolom Description Journal Entries di viewport mobile 390
-// harus berelipsis dan terbaca utuh, tidak tertutup kolom aksi sticky.
-test.describe('Journal Entries mobile Description column (#504)', () => {
+// Issue #690: Journal Entries memakai kartu di ponsel, jadi Description tampil
+// sebagai subjudul kartu. Tetap harus terpotong rapi dan tidak membuat halaman
+// bergeser horizontal.
+test.describe('Journal Entries mobile Description (#504/#690)', () => {
     test.beforeEach(async ({ page }) => {
         await page.setViewportSize({ width: 390, height: 844 });
+        await page.addInitScript(() =>
+            localStorage.setItem('app_locale', 'id'),
+        );
         await login(page, undefined, undefined, { requireDashboard: false });
     });
 
-    test('description cell is ellipsized and not covered by actions', async ({
+    test('description tampil sebagai subjudul kartu yang terpotong rapi', async ({
         page,
     }) => {
         const listResponse = page.waitForResponse(
@@ -22,79 +26,44 @@ test.describe('Journal Entries mobile Description column (#504)', () => {
         await page.waitForURL('**/journal-entries', { timeout: 15000 });
         await listResponse;
 
-        // Issue #687: kolom checkbox (th pertama) sengaja disembunyikan di
-        // ponsel, jadi tunggu header yang benar-benar terlihat dan hitung
-        // indeks Description dari th terlihat agar sejalan dengan td terlihat.
-        const headers = page.locator('thead th:visible');
-        await expect(headers.first()).toBeVisible();
-        const descriptionIndex = await headers.evaluateAll((ths) =>
-            ths.findIndex((th) =>
-                (th.textContent ?? '').trim().startsWith('Description'),
-            ),
-        );
-        expect(descriptionIndex).toBeGreaterThanOrEqual(0);
+        await expect(page.getByTestId('mobile-card').first()).toBeVisible();
+        await expect(page.locator('table')).toHaveCount(0);
 
-        const cell = page
-            .locator('tbody tr')
-            .first()
-            .locator('td:visible')
-            .nth(descriptionIndex)
-            .locator('div.truncate')
-            .first();
-        await expect(cell).toBeVisible();
+        const subtitle = page.getByTestId('mobile-card-subtitle').first();
+        await expect(subtitle).toBeVisible();
+        const text = (await subtitle.innerText()).trim();
+        expect(text.length).toBeGreaterThan(0);
 
-        const style = await cell.evaluate((el) => {
+        const style = await subtitle.evaluate((el) => {
             const s = getComputedStyle(el);
-            return { overflow: s.overflow, textOverflow: s.textOverflow };
+            return {
+                overflow: s.overflow,
+                textOverflow: s.textOverflow,
+                whiteSpace: s.whiteSpace,
+            };
         });
         expect(style.overflow).toBe('hidden');
         expect(style.textOverflow).toBe('ellipsis');
+        expect(style.whiteSpace).toBe('nowrap');
 
-        const actionsCell = page
-            .locator('tbody tr')
+        const viewport = await page.evaluate(
+            () => document.documentElement.clientWidth,
+        );
+        const scrollWidth = await page.evaluate(
+            () => document.documentElement.scrollWidth,
+        );
+        expect(scrollWidth).toBeLessThanOrEqual(viewport + 1);
+
+        const action = page
+            .getByTestId('mobile-card-actions')
             .first()
-            .locator('td[data-sticky-column="actions"]');
-        await expect(actionsCell).toHaveCount(1);
-
-        await cell.evaluate((el) => {
-            let node: HTMLElement | null = el.parentElement;
-            while (node && node.scrollWidth <= node.clientWidth) {
-                node = node.parentElement;
-            }
-            if (node) {
-                const delta =
-                    el.getBoundingClientRect().left -
-                    node.getBoundingClientRect().left;
-                node.scrollLeft += delta;
-            }
-        });
-
-        const box = await cell.boundingBox();
-        const actionsBox = await actionsCell.boundingBox();
+            .locator('button');
+        await expect(action).toBeVisible();
+        const box = await action.boundingBox();
         expect(box).not.toBeNull();
-        expect(actionsBox).not.toBeNull();
-        if (box && actionsBox) {
-            expect(box.x + box.width).toBeLessThanOrEqual(actionsBox.x + 1);
-        }
-
-        await page
-            .locator('[data-slot="table-container"]')
-            .first()
-            .locator('> div')
-            .first()
-            .evaluate((el: HTMLElement) => {
-                el.scrollLeft = el.scrollWidth;
-            });
-        const endActions = await actionsCell.boundingBox();
-        const containerRight = await page
-            .locator('[data-slot="table-container"]')
-            .first()
-            .evaluate((el) => el.getBoundingClientRect().right);
-        expect(endActions).not.toBeNull();
-        if (endActions) {
-            expect(
-                Math.abs(endActions.x + endActions.width - containerRight),
-            ).toBeLessThanOrEqual(1);
+        if (box) {
+            expect(box.width).toBeGreaterThanOrEqual(44);
+            expect(box.height).toBeGreaterThanOrEqual(44);
         }
     });
 });

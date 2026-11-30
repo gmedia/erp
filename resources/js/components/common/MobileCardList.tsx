@@ -102,13 +102,16 @@ export function MobileCardList<T>({
         .filter((column) => getMobileRole(column) === 'detail')
         .slice(0, DETAIL_LIMIT);
 
+    // Samakan dengan aksi "Lihat": bila baris punya halaman profil
+    // (`viewPath`, mis. Aset), ketuk kartu membuka halaman itu; jika tidak,
+    // pakai dialog Lihat (`onView`).
     const openCard = (item: T) => {
-        if (onView) {
-            onView(item);
-            return;
-        }
         if (viewPath) {
             void navigate(viewPath(item));
+            return;
+        }
+        if (onView) {
+            onView(item);
         }
     };
     const canOpen = Boolean(onView || viewPath);
@@ -170,7 +173,10 @@ export function MobileCardList<T>({
                                 </div>
                             ) : null}
                             {subtitleColumn ? (
-                                <div className="mt-0.5 min-w-0 truncate text-xs text-muted-foreground">
+                                <div
+                                    className="mt-0.5 min-w-0 truncate text-xs text-muted-foreground"
+                                    data-testid="mobile-card-subtitle"
+                                >
                                     {renderCell(row, subtitleColumn)}
                                 </div>
                             ) : null}

@@ -3,10 +3,19 @@ import { login } from '../helpers';
 
 const MIN_TOUCH_TARGET = 44;
 
-const PILOT_PAGES = [
+interface PilotPage {
+    route: string;
+    apiPath: string;
+    opensProfile?: boolean;
+}
+
+const PILOT_PAGES: PilotPage[] = [
     { route: '/employees', apiPath: '/api/employees' },
     { route: '/products', apiPath: '/api/products' },
     { route: '/purchase-orders', apiPath: '/api/purchase-orders' },
+    { route: '/customer-invoices', apiPath: '/api/customer-invoices' },
+    { route: '/journal-entries', apiPath: '/api/journal-entries' },
+    { route: '/assets', apiPath: '/api/assets', opensProfile: true },
 ];
 
 async function openCards(page: Page, route: string, apiPath: string) {
@@ -68,7 +77,7 @@ test.describe('Issue #690: daftar kartu di ponsel 390px locale id', () => {
         await login(page, undefined, undefined, { requireDashboard: false });
     });
 
-    for (const { route, apiPath } of PILOT_PAGES) {
+    for (const { route, apiPath, opensProfile } of PILOT_PAGES) {
         test(`${route}: kartu tampil, tanpa geser horizontal, dan tanpa tabel`, async ({
             page,
         }) => {
@@ -86,7 +95,13 @@ test.describe('Issue #690: daftar kartu di ponsel 390px locale id', () => {
             await openCards(page, route, apiPath);
 
             await page.getByTestId('mobile-card').first().click();
-            await closeDialog(page);
+            if (opensProfile) {
+                await expect(page).toHaveURL(/\/assets\/[^/]+$/, {
+                    timeout: 20000,
+                });
+            } else {
+                await closeDialog(page);
+            }
         });
 
         test(`${route}: menu aksi >=44px dan tidak membuka detail`, async ({
@@ -149,8 +164,6 @@ test.describe('Issue #690: daftar kartu di ponsel 390px locale id', () => {
 
             const title = await page
                 .getByTestId('mobile-card-title')
-                .first()
-                .locator('[title]')
                 .first()
                 .innerText();
             const searchTerm = title.trim().split(/\s+/)[0] ?? title;
