@@ -79,6 +79,7 @@ export function AuditTrailPage<
             entityName={entityName}
             exportEndpoint={exportEndpoint}
             defaultColumnVisibility={defaultColumnVisibility}
+            onView={handleViewDetail}
         >
             {renderDetailModal({
                 item: selectedItem,

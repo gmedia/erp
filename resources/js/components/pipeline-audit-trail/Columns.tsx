@@ -3,6 +3,7 @@ import { Badge } from '@/components/ui/badge';
 import { formatClassName, statusBadgeVariant } from '@/lib/status-badge';
 import { createSortingHeader } from '@/utils/columns';
 import { formatDateTimeByRegionalSettings } from '@/utils/date-format';
+import { mobileCardMeta } from '@/utils/mobile-card-meta';
 import { ColumnDef } from '@tanstack/react-table';
 
 export interface PipelineAuditTrailItem {
@@ -40,6 +41,10 @@ export const createPipelineAuditTrailColumns = ({
     {
         accessorKey: 'created_at',
         ...createSortingHeader('Date'),
+        meta: mobileCardMeta('detail', {
+            key: 'column.date',
+            fallback: 'Date',
+        }),
         cell: ({ row }) => {
             const date = row.getValue('created_at') as string;
             return <div>{formatDateTimeByRegionalSettings(date)}</div>;
@@ -48,6 +53,10 @@ export const createPipelineAuditTrailColumns = ({
     {
         accessorKey: 'pipeline_name',
         header: 'Pipeline',
+        meta: mobileCardMeta('subtitle', {
+            key: 'column.pipeline',
+            fallback: 'Pipeline',
+        }),
         cell: ({ row }) => (
             <div className="font-medium">
                 {row.getValue('pipeline_name') || '-'}
@@ -58,6 +67,10 @@ export const createPipelineAuditTrailColumns = ({
     {
         accessorKey: 'entity_type',
         ...createSortingHeader('Entity Type'),
+        meta: mobileCardMeta('detail', {
+            key: 'column.entity_type',
+            fallback: 'Entity Type',
+        }),
         cell: ({ row }) => (
             <div>{formatClassName(row.original.entity_type)}</div>
         ),
@@ -65,6 +78,10 @@ export const createPipelineAuditTrailColumns = ({
     {
         accessorKey: 'entity_id',
         header: 'Entity ID',
+        meta: mobileCardMeta('title', {
+            key: 'column.entity',
+            fallback: 'Entity',
+        }),
         cell: ({ row }) => (
             <div title={`#${row.original.entity_id}`}>
                 {row.original.entity_number ?? `#${row.original.entity_id}`}
@@ -75,6 +92,7 @@ export const createPipelineAuditTrailColumns = ({
     {
         accessorKey: 'from_state_name',
         header: 'From State',
+        meta: mobileCardMeta('hidden'),
         cell: ({ row }) => {
             const name = row.getValue('from_state_name') as string | null;
             if (!name) return <Badge variant="outline">Initial</Badge>;
@@ -93,6 +111,10 @@ export const createPipelineAuditTrailColumns = ({
     {
         accessorKey: 'to_state_name',
         header: 'To State',
+        meta: mobileCardMeta('badge', {
+            key: 'column.status',
+            fallback: 'Status',
+        }),
         cell: ({ row }) => {
             const name = row.getValue('to_state_name') as string | null;
             if (!name) return '-';
@@ -111,17 +133,23 @@ export const createPipelineAuditTrailColumns = ({
     {
         accessorKey: 'transition_name',
         header: 'Transition',
+        meta: mobileCardMeta('hidden'),
         cell: ({ row }) => <div>{row.getValue('transition_name') || '-'}</div>,
         enableSorting: false,
     },
     {
         accessorKey: 'performed_by',
         ...createSortingHeader('Performed By'),
+        meta: mobileCardMeta('detail', {
+            key: 'column.performed_by',
+            fallback: 'Performed By',
+        }),
         cell: ({ row }) => <div>{row.original.performed_by_name}</div>,
     },
     {
         accessorKey: 'comment',
         header: 'Comment',
+        meta: mobileCardMeta('hidden'),
         cell: ({ row }) => {
             const comment = row.getValue('comment') as string | null;
             if (!comment) return '-';

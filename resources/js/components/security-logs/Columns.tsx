@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { securityEventBadgeVariant } from '@/lib/status-badge';
 import { createSortingHeader } from '@/utils/columns';
 import { formatDateTimeByRegionalSettings } from '@/utils/date-format';
+import { mobileCardMeta } from '@/utils/mobile-card-meta';
 import type { ColumnDef } from '@tanstack/react-table';
 
 export interface SecurityLogItem {
@@ -48,6 +49,7 @@ export const createSecurityLogColumns = (): ColumnDef<SecurityLogItem>[] => [
     {
         accessorKey: 'created_at',
         ...createSortingHeader(columnLabel('date', 'Date')),
+        meta: mobileCardMeta('detail', columnLabel('date', 'Date')),
         cell: ({ row }) => (
             <div>
                 {formatDateTimeByRegionalSettings(
@@ -59,6 +61,7 @@ export const createSecurityLogColumns = (): ColumnDef<SecurityLogItem>[] => [
     {
         accessorKey: 'event',
         ...createSortingHeader(columnLabel('event', 'Event')),
+        meta: mobileCardMeta('badge', columnLabel('event', 'Event')),
         cell: ({ row }) => {
             const event = row.getValue('event') as string;
             return (
@@ -76,6 +79,7 @@ export const createSecurityLogColumns = (): ColumnDef<SecurityLogItem>[] => [
     {
         accessorKey: 'user_name',
         header: () => <LabelText label={columnLabel('user', 'User')} />,
+        meta: mobileCardMeta('title', columnLabel('user', 'User')),
         cell: ({ row }) => <div>{row.original.user_name ?? '-'}</div>,
         enableSorting: false,
     },
@@ -86,6 +90,10 @@ export const createSecurityLogColumns = (): ColumnDef<SecurityLogItem>[] => [
                 label={columnLabel('attempted_email', 'Attempted Email')}
             />
         ),
+        meta: mobileCardMeta(
+            'subtitle',
+            columnLabel('attempted_email', 'Attempted Email'),
+        ),
         cell: ({ row }) => <div>{row.original.attempted_email ?? '-'}</div>,
         enableSorting: false,
     },
@@ -94,12 +102,14 @@ export const createSecurityLogColumns = (): ColumnDef<SecurityLogItem>[] => [
         header: () => (
             <LabelText label={columnLabel('ip_address', 'IP Address')} />
         ),
+        meta: mobileCardMeta('detail', columnLabel('ip_address', 'IP Address')),
         cell: ({ row }) => <div>{row.original.ip_address ?? '-'}</div>,
         enableSorting: false,
     },
     {
         accessorKey: 'user_agent',
         header: () => <LabelText label={columnLabel('device', 'Device')} />,
+        meta: mobileCardMeta('detail', columnLabel('device', 'Device')),
         cell: ({ row }) => (
             <div title={row.original.user_agent ?? undefined}>
                 {summarizeUserAgent(row.original.user_agent)}

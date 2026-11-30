@@ -9,12 +9,14 @@ import {
     LabelText,
     type TranslatableLabel,
 } from '@/components/common/TranslatedText';
+import type { MobileColumnRole } from '@/types/table';
 import {
     createCurrencyColumn,
     createNumberColumn,
     createSortingHeader,
 } from '@/utils/columns';
 import { formatDateTimeOrDateByRegionalSettings } from '@/utils/date-format';
+import { mobileCardMeta } from '@/utils/mobile-card-meta';
 import type { ColumnDef } from '@tanstack/react-table';
 
 export type StockMovementItem = {
@@ -46,12 +48,14 @@ function createStockMovementNumberColumn(
         | 'unit_cost'
         | 'average_cost_after',
     label: TranslatableLabel,
+    mobile?: MobileColumnRole,
 ): ColumnDef<StockMovementItem> {
     return createNumberColumn<StockMovementItem>({
         accessorKey,
         label,
         minimumFractionDigits: 0,
         maximumFractionDigits: 2,
+        mobile,
     });
 }
 
@@ -100,6 +104,10 @@ export function createStockMovementsColumns(): ColumnDef<StockMovementItem>[] {
                 key: 'column.moved_at',
                 fallback: 'Moved At',
             }),
+            meta: mobileCardMeta('detail', {
+                key: 'column.moved_at',
+                fallback: 'Moved At',
+            }),
             cell: ({ row }) => (
                 <TextCell value={formatDateTime(row.original.moved_at)} />
             ),
@@ -111,6 +119,10 @@ export function createStockMovementsColumns(): ColumnDef<StockMovementItem>[] {
                     label={{ key: 'column.product', fallback: 'Product' }}
                 />
             ),
+            meta: mobileCardMeta('title', {
+                key: 'column.product',
+                fallback: 'Product',
+            }),
             cell: ({ row }) => (
                 <SummaryCell
                     primary={row.original.product?.name}
@@ -125,6 +137,10 @@ export function createStockMovementsColumns(): ColumnDef<StockMovementItem>[] {
                     label={{ key: 'column.warehouse', fallback: 'Warehouse' }}
                 />
             ),
+            meta: mobileCardMeta('detail', {
+                key: 'column.warehouse',
+                fallback: 'Warehouse',
+            }),
             cell: ({ row }) => (
                 <WarehouseSummaryCell warehouse={row.original.warehouse} />
             ),
@@ -135,6 +151,10 @@ export function createStockMovementsColumns(): ColumnDef<StockMovementItem>[] {
                 key: 'column.movement_type',
                 fallback: 'Movement Type',
             }),
+            meta: mobileCardMeta('badge', {
+                key: 'column.movement_type',
+                fallback: 'Movement Type',
+            }),
             cell: ({ row }) => (
                 <div>{formatMovementType(row.original.movement_type)}</div>
             ),
@@ -142,6 +162,10 @@ export function createStockMovementsColumns(): ColumnDef<StockMovementItem>[] {
         {
             accessorKey: 'reference_number',
             ...createSortingHeader({
+                key: 'column.reference',
+                fallback: 'Reference',
+            }),
+            meta: mobileCardMeta('subtitle', {
                 key: 'column.reference',
                 fallback: 'Reference',
             }),
@@ -160,27 +184,41 @@ export function createStockMovementsColumns(): ColumnDef<StockMovementItem>[] {
                 );
             },
         },
-        createStockMovementNumberColumn('quantity_in', {
-            key: 'column.qty_in',
-            fallback: 'Qty In',
-        }),
-        createStockMovementNumberColumn('quantity_out', {
-            key: 'column.qty_out',
-            fallback: 'Qty Out',
-        }),
-        createStockMovementNumberColumn('balance_after', {
-            key: 'column.balance',
-            fallback: 'Balance',
-        }),
+        createStockMovementNumberColumn(
+            'quantity_in',
+            {
+                key: 'column.qty_in',
+                fallback: 'Qty In',
+            },
+            'detail',
+        ),
+        createStockMovementNumberColumn(
+            'quantity_out',
+            {
+                key: 'column.qty_out',
+                fallback: 'Qty Out',
+            },
+            'hidden',
+        ),
+        createStockMovementNumberColumn(
+            'balance_after',
+            {
+                key: 'column.balance',
+                fallback: 'Balance',
+            },
+            'amount',
+        ),
         createCurrencyColumn<StockMovementItem>({
             accessorKey: 'unit_cost',
             label: { key: 'column.unit_cost', fallback: 'Unit Cost' },
             maximumFractionDigits: 0,
+            mobile: 'hidden',
         }),
         createCurrencyColumn<StockMovementItem>({
             accessorKey: 'average_cost_after',
             label: { key: 'column.avg_cost', fallback: 'Avg Cost' },
             maximumFractionDigits: 0,
+            mobile: 'hidden',
         }),
         {
             id: 'created_by',
@@ -189,6 +227,10 @@ export function createStockMovementsColumns(): ColumnDef<StockMovementItem>[] {
                     label={{ key: 'column.created_by', fallback: 'Created By' }}
                 />
             ),
+            meta: mobileCardMeta('hidden', {
+                key: 'column.created_by',
+                fallback: 'Created By',
+            }),
             cell: ({ row }) => (
                 <TextCell value={row.original.created_by?.name} />
             ),
