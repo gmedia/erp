@@ -32,6 +32,8 @@ const IGNORE_PATTERNS = [
     '#\.md$#',
     '#^public/#',
     '#^\.gitignore$#',
+    '#^\.claude/#',
+    '#^\.githooks/#',
     '#^LICENSE#',
     '#^CHANGELOG#',
     '#\.(png|jpg|jpeg|svg|gif|webp|ico)$#',
@@ -63,6 +65,7 @@ const FULL_PEST = [
 ];
 
 const FULL_E2E = [
+    '#^\.github/ci/#',
     '#^database/migrations/#',
     '#^tests/e2e/(helpers|shared-test-factories|global-setup)\.ts$#',
     '#^playwright\.config\.ts$#',
@@ -207,7 +210,9 @@ function mapFiles(string $root, array $files, array $groups, array $e2eDirs): ar
     $reasons = [];
 
     foreach ($files as $path) {
-        $path = ltrim(trim($path), './');
+        // Strip only a leading "./" prefix; ltrim($path, './') also removed
+        // leading dots, hiding paths like ".github/workflows/*" and ".env.example".
+        $path = preg_replace('#^\./#', '', trim($path)) ?? '';
         if ($path === '') {
             continue;
         }
@@ -318,6 +323,20 @@ function runSelfTest(string $root): int
 
     $cases = [
         ['docs/readme.md', ['full_pest' => false, 'full_e2e' => false]],
+        ['.github/workflows/tests.yml', ['full_pest' => true, 'full_e2e' => true]],
+        ['.env.example', ['full_pest' => true, 'full_e2e' => true]],
+        ['./app/Models/Account.php', ['full_pest' => true, 'full_e2e' => true]],
+        // CI E2E exclusion list changes which E2E dirs run, so it forces full E2E.
+        ['.github/ci/e2e-excluded.txt', ['full_pest' => false, 'full_e2e' => true]],
+        // Agent tooling and git hooks do not affect application tests.
+        [
+            '.claude/settings.json',
+            ['full_pest' => false, 'full_e2e' => false, 'ignored_has' => '.claude/settings.json'],
+        ],
+        [
+            '.githooks/pre-push',
+            ['full_pest' => false, 'full_e2e' => false, 'ignored_has' => '.githooks/pre-push'],
+        ],
         ['app/Actions/Accounts/CreateAccount.php', ['pest_has' => 'accounts', 'e2e_has' => 'accounts']],
         ['app/Http/Controllers/SupplierBillController.php', ['pest_has' => 'supplier-bills', 'e2e_has' => 'supplier-bills']],
         ['app/Actions/Reports/SalesReportAction.php', ['full_pest' => true, 'full_e2e' => true]],
@@ -345,6 +364,7 @@ function runSelfTest(string $root): int
             $ok = match (true) {
                 $key === 'pest_has' => in_array($value, $result['pest_groups'], true),
                 $key === 'e2e_has' => in_array($value, $result['e2e_dirs'], true),
+                $key === 'ignored_has' => in_array($value, $result['ignored'], true),
                 default => $result[$key] === $value,
             };
             if (! $ok) {

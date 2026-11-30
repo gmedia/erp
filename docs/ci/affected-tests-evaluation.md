@@ -114,6 +114,29 @@ Satu-satunya miss yang tersisa adalah run `45106470894` (PR #346, hanya mengubah
 `tests/e2e/assets/high-value-asset-registration.spec.ts`. Tidak ada kode yang berubah,
 jadi ini flaky dan bukan celah mapper.
 
+### Koreksi path berawalan titik (#720, 2026-11-30)
+
+Normalisasi lama `ltrim($path, './')` membuang **semua** titik dan garis miring di awal,
+bukan hanya awalan `./`. Akibatnya `.github/workflows/tests.yml`, `.env.example`, dan
+`.github/ci/e2e-excluded.txt` berubah menjadi path tanpa titik dan tidak pernah cocok
+dengan pola `FULL_BOTH`/`FULL_E2E`; PR yang hanya menyentuh berkas itu dilaporkan
+`no_changes` sehingga `pest_mode=none`. Ini yang terjadi pada PR #719.
+
+Perbaikan (#720) hanya menghapus awalan `./`:
+
+- `.github/workflows/*` dan `.env.example` → `full_pest` + `full_e2e`.
+- `.github/ci/*` (termasuk `e2e-excluded.txt`) → `full_e2e` karena mengubah daftar
+  direktori E2E yang dijalankan.
+- `.claude/*` dan `.githooks/*` → `ignored` (tooling agen dan hook git, bukan kode aplikasi).
+
+Dampak pada recall historis: perbaikan ini hanya **menambah** deteksi, tidak pernah
+mengurangi, sehingga tidak ada item yang berubah dari tertangkap menjadi tidak tertangkap.
+Seluruh PR penyumbang miss di tabel di atas (PR #465, #432, #575, #346) diperiksa ulang:
+tidak ada yang mengubah berkas berawalan titik, jadi angka recall (503/504 = 99,80%;
+503/503 = 100% tanpa flaky) **tidak berubah**. Yang berubah adalah PR baru yang hanya
+menyentuh `.github/workflows/*` atau `.env.example`: sebelumnya `no_changes`, sekarang
+`full`.
+
 ## Kegagalan yang terlewat dan sebabnya (sebelum perbaikan)
 
 | Run | PR | Test gagal | Affected | Sebab |
@@ -195,6 +218,6 @@ setelah recall stabil. Jumlah shard/worker tidak diubah (aturan #219).
 
 ## Verifikasi lokal
 
-- `./vendor/bin/sail php scripts/ci/affected-tests.php --self-test` → `self-test: OK (20 cases)`.
+- `./vendor/bin/sail php scripts/ci/affected-tests.php --self-test` → `self-test: OK (26 cases)`.
 - Rekomputasi affected untuk 86 PR historis memakai mapper baru; hasil recall di atas.
 - Tidak menjalankan Pest/E2E penuh di lokal (sesuai batas sesi); suite penuh menunggu CI.
