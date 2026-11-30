@@ -163,6 +163,28 @@ function MobileSortControl<T>({ table }: Readonly<{ table: Table<T> }>) {
     );
 }
 
+function ColumnVisibilityItems<T>({ table }: { table: Table<T> }) {
+    return (
+        <>
+            {table
+                .getAllColumns()
+                .filter((col) => col.getCanHide())
+                .map((col) => (
+                    <DropdownMenuCheckboxItem
+                        key={col.id}
+                        className="capitalize"
+                        checked={col.getIsVisible()}
+                        onCheckedChange={(value: boolean) =>
+                            col.toggleVisibility(!!value)
+                        }
+                    >
+                        {col.id}
+                    </DropdownMenuCheckboxItem>
+                ))}
+        </>
+    );
+}
+
 /**
  * DataTableToolbar - Toolbar component for data tables
  *
@@ -190,6 +212,12 @@ export function DataTableToolbar<T>({
     mobileSort = false,
 }: Readonly<DataTableToolbarProps<T>>) {
     const { t } = useTranslation();
+    const hiddenColumnCount = table
+        .getAllColumns()
+        .filter((col) => col.getCanHide() && !col.getIsVisible()).length;
+    const hiddenColumnsLabel = t('table.hidden_columns', {
+        count: String(hiddenColumnCount),
+    });
     const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         onSearchChange(e.target.value);
     };
@@ -332,23 +360,36 @@ export function DataTableToolbar<T>({
                         align="end"
                         className="border-border bg-background text-foreground"
                     >
-                        {table
-                            .getAllColumns()
-                            .filter((col) => col.getCanHide())
-                            .map((col) => (
-                                <DropdownMenuCheckboxItem
-                                    key={col.id}
-                                    className="capitalize"
-                                    checked={col.getIsVisible()}
-                                    onCheckedChange={(value: boolean) =>
-                                        col.toggleVisibility(!!value)
-                                    }
-                                >
-                                    {col.id}
-                                </DropdownMenuCheckboxItem>
-                            ))}
+                        <ColumnVisibilityItems table={table} />
                     </DropdownMenuContent>
                 </DropdownMenu>
+
+                {hiddenColumnCount > 0 && (
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                className="max-md:h-11 max-md:min-w-11 max-md:shrink-0"
+                                aria-label={hiddenColumnsLabel}
+                                data-testid="hidden-columns-indicator"
+                            >
+                                <span className="max-md:hidden">
+                                    {hiddenColumnsLabel}
+                                </span>
+                                <span className="md:hidden">
+                                    {hiddenColumnCount}
+                                </span>
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent
+                            align="end"
+                            className="border-border bg-background text-foreground"
+                        >
+                            <ColumnVisibilityItems table={table} />
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                )}
             </div>
 
             {mobileSort ? (

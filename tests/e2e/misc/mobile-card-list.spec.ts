@@ -82,12 +82,16 @@ async function expectToolbarWithinViewport(page: Page) {
         'toolbar tidak boleh punya geser horizontal',
     ).toBeLessThanOrEqual(1);
 
-    for (const testId of [
+    const toolbarTestIds = [
         'filter-button',
         'add-button',
         'export-button',
         'columns-button',
-    ]) {
+    ];
+    if ((await page.getByTestId('hidden-columns-indicator').count()) > 0) {
+        toolbarTestIds.push('hidden-columns-indicator');
+    }
+    for (const testId of toolbarTestIds) {
         const button = page.getByTestId(testId);
         await expect(button, `tombol ${testId} harus terlihat`).toBeVisible();
         const box = await button.boundingBox();

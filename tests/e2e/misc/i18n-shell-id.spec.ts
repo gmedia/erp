@@ -33,7 +33,9 @@ test.describe('i18n shell (locale id)', () => {
             'aria-label',
             'Ekspor',
         );
-        await expect(page.getByRole('button', { name: 'Kolom' })).toBeVisible();
+        await expect(
+            page.getByRole('button', { name: 'Kolom', exact: true }),
+        ).toBeVisible();
 
         await expect(page.getByText('Baris per halaman').first()).toBeVisible();
         await expect(

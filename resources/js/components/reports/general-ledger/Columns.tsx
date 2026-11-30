@@ -28,6 +28,7 @@ const glLabel = (column: string, fallback: string) => ({
 export const generalLedgerColumns: ColumnDef<GeneralLedgerItem>[] = [
     {
         accessorKey: 'entry_date',
+        meta: { identity: true },
         ...createSortingHeader(glLabel('date', 'Date')),
         cell: ({ row }) =>
             formatDateByRegionalSettings(row.getValue('entry_date') as string),

@@ -446,7 +446,7 @@ export function FinancialTableCard<TItem extends FinancialTableRow>({
                                                     </TableCell>
                                                     <TableCell>
                                                         <div
-                                                            className="break-words"
+                                                            className="break-normal"
                                                             style={{
                                                                 paddingLeft: `${Math.max(0, item.level - 1) * 1.25}rem`,
                                                             }}

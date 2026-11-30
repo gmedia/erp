@@ -39,7 +39,10 @@ test('it can get general ledger report for an account', function () {
     getJson("/api/reports/general-ledger?fiscal_year_id={$fiscalYear->id}&account_id={$account->id}&start_date=2026-01-01&end_date=2026-01-31")
         ->assertOk()
         ->assertJsonPath('data.0.account_name', 'Cash')
-        ->assertJsonPath('data.0.running_balance', 1000);
+        ->assertJsonPath('data.0.running_balance', 1000)
+        ->assertJsonPath('summary.total_debit', 1000)
+        ->assertJsonPath('summary.total_credit', 0)
+        ->assertJsonPath('summary.closing_balance', 1000);
 });
 
 test('it filters by date range', function () {
