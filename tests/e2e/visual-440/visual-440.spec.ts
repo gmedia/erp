@@ -257,16 +257,18 @@ test.describe('Visual #440 wave 8 mobile fixes', () => {
         }
     });
 
-    test('asset-categories 390: angka Useful Life rata kanan', async ({
+    // /asset-categories kini tampil sebagai kartu di ponsel (issue #701), jadi
+    // pemeriksaan tata letak tabel dipindah ke laporan yang tetap berupa tabel.
+    test('budget-variance 390: angka kolom angka rata kanan', async ({
         page,
     }) => {
         await page.setViewportSize({ width: 390, height: 844 });
         const listResponse = page.waitForResponse(
             (r) =>
-                r.url().includes('/api/asset-categories') &&
+                r.url().includes('/api/reports/budget-variance') &&
                 r.request().method() === 'GET',
         );
-        await page.goto('/asset-categories');
+        await page.goto('/reports/budget-variance');
         await expectResponseOk(await listResponse);
 
         const cell = page
@@ -275,7 +277,7 @@ test.describe('Visual #440 wave 8 mobile fixes', () => {
             .first();
         test.skip(
             (await cell.count()) === 0,
-            'Tidak ada kategori aset di data seed',
+            'Tidak ada baris budget variance di data seed',
         );
         const align = await cell.evaluate((el) => {
             const div = el.querySelector('div') as HTMLElement;
@@ -312,19 +314,19 @@ test.describe('Visual #440 wave 8 mobile fixes', () => {
         expect(overflow).toBe('ellipsis');
     });
 
-    test('asset-categories 390: teks header sortable sejajar isi kolom', async ({
+    test('general-ledger 390: teks header sortable sejajar isi kolom', async ({
         page,
     }) => {
         await page.setViewportSize({ width: 390, height: 844 });
         const listResponse = page.waitForResponse(
             (r) =>
-                r.url().includes('/api/asset-categories') &&
+                r.url().includes('/api/reports/general-ledger') &&
                 r.request().method() === 'GET',
         );
-        await page.goto('/asset-categories');
+        await page.goto('/reports/general-ledger');
         await expectResponseOk(await listResponse);
 
-        const header = page.getByTestId('sort-code');
+        const header = page.getByTestId('sort-entry-number');
         test.skip(
             (await header.count()) === 0,
             'Header sortable tidak ada di tampilan ini',
@@ -337,24 +339,22 @@ test.describe('Visual #440 wave 8 mobile fixes', () => {
         expect(Math.abs(hx - bx)).toBeLessThanOrEqual(2);
     });
 
-    test('asset-categories 390: header Useful Life rata kanan seperti angkanya', async ({
+    test('budget-variance 390: header angka rata kanan seperti angkanya', async ({
         page,
     }) => {
         await page.setViewportSize({ width: 390, height: 844 });
         const listResponse = page.waitForResponse(
             (r) =>
-                r.url().includes('/api/asset-categories') &&
+                r.url().includes('/api/reports/budget-variance') &&
                 r.request().method() === 'GET',
         );
-        await page.goto('/asset-categories');
+        await page.goto('/reports/budget-variance');
         await expectResponseOk(await listResponse);
 
-        const header = page.getByRole('button', {
-            name: /Default Useful Life/,
-        });
+        const header = page.getByTestId('sort-allocated');
         test.skip(
             (await header.count()) === 0,
-            'Header Useful Life tidak ada di tampilan ini',
+            'Header angka tidak ada di tampilan ini',
         );
         const [hx, bx] = await Promise.all([
             header.evaluate((el) => el.getBoundingClientRect().right),
