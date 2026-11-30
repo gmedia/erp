@@ -1170,7 +1170,21 @@
         "all_branches": "All Branches",
         "department": "Department",
         "all_departments": "All Departments",
-        "without_department": "Without Department"
+        "without_department": "Without Department",
+        "approvable_type": "Approvable Type",
+        "delegator": "Delegator",
+        "delegate": "Delegate",
+        "version": "Version",
+        "creator": "Creator",
+        "entity_type": "Entity Type",
+        "entity": "Entity",
+        "actor": "Actor",
+        "step": "Step",
+        "document_type": "Document Type",
+        "document_id": "Document ID",
+        "event": "Event",
+        "pipeline": "Pipeline",
+        "performed_by": "Performed By"
     },
     "movement_type": {
         "transfer": "Transfer",

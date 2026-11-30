@@ -1,9 +1,8 @@
 'use client';
 
+import { StatusBadgeLabel } from '@/components/common/StatusBadgeLabel';
 import { PeriodClosingRowActions } from '@/components/period-closings/PeriodClosingRowActions';
-import { Badge } from '@/components/ui/badge';
 import { useTranslation } from '@/contexts/i18n-context';
-import { formatStatusLabel, statusBadgeVariant } from '@/lib/status-badge';
 import { type PeriodClosing } from '@/types/period-closing';
 import {
     type CustomTableMeta,
@@ -101,11 +100,10 @@ export const periodClosingColumns: ColumnDef<PeriodClosing>[] = [
         },
         ...createSortingHeader({ key: 'column.status', fallback: 'Status' }),
         cell: ({ row }) => {
-            const status = row.getValue('status') as string;
             return (
-                <Badge variant={statusBadgeVariant(status)}>
-                    {formatStatusLabel(status)}
-                </Badge>
+                <StatusBadgeLabel
+                    status={row.getValue('status') as string | null | undefined}
+                />
             );
         },
     },

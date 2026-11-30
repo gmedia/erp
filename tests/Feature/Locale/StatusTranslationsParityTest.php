@@ -32,6 +32,24 @@ test('english status translations keep the original english labels', function ()
         ->and($en['stocktake_result'])->toBe('Stocktake Result');
 });
 
+test('indonesian status translations keep the agreed labels', function () {
+    $id = localeStatusTranslations('id.json');
+
+    expect($id['active'])->toBe('Aktif')
+        ->and($id['inactive'])->toBe('Tidak Aktif')
+        ->and($id['cancelled'])->toBe('Dibatalkan')
+        ->and($id['received'])->toBe('Diterima')
+        ->and($id['in_transit'])->toBe('Dalam Perjalanan')
+        ->and($id['overdue'])->toBe('Jatuh Tempo')
+        ->and($id['confirmed'])->toBe('Dikonfirmasi')
+        ->and($id['paid'])->toBe('Dibayar')
+        ->and($id['full_paid'])->toBe('Lunas')
+        ->and($id['draft'])->toBe('Draf')
+        ->and($id['approved'])->toBe('Disetujui')
+        ->and($id['pending_approval'])->toBe('Menunggu Persetujuan')
+        ->and($id['fully_ordered'])->toBe('Dipesan Penuh');
+});
+
 test('status translation values are non-empty strings', function () {
     foreach (['en.json', 'id.json'] as $file) {
         foreach (localeStatusTranslations($file) as $key => $value) {

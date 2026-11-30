@@ -190,16 +190,11 @@ test.describe('issue #572 appearance, sidebar scroll, report sections', () => {
             waitUntil: 'domcontentloaded',
         });
 
-        const row = page
-            .locator('table tbody tr')
-            .filter({ hasText: 'income_statement' })
+        const card = page
+            .getByTestId('mobile-card')
+            .filter({ hasText: 'Laba Rugi' })
             .first();
-        await row.getByRole('button', { name: 'Aksi' }).click();
-        await page
-            .getByRole('menuitem')
-            .filter({ hasText: /Lihat|View/ })
-            .first()
-            .click();
+        await card.click();
 
         const dialog = page.getByRole('dialog');
         await expect(dialog).toBeVisible();

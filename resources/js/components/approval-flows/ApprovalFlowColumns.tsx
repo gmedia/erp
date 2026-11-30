@@ -1,3 +1,4 @@
+import { StatusText } from '@/components/common/StatusBadgeLabel';
 import { Badge } from '@/components/ui/badge';
 import { formatClassName, statusBadgeVariant } from '@/lib/status-badge';
 import {
@@ -6,6 +7,7 @@ import {
     createSortingHeader,
 } from '@/utils/columns';
 import { formatDateTimeByRegionalSettings } from '@/utils/date-format';
+import { mobileCardMeta } from '@/utils/mobile-card-meta';
 import { type ColumnDef } from '@tanstack/react-table';
 
 import { type ApprovalFlow } from '@/types/entity';
@@ -15,14 +17,26 @@ export const approvalFlowColumns: ColumnDef<ApprovalFlow>[] = [
     {
         accessorKey: 'code',
         ...createSortingHeader('Code'),
+        meta: mobileCardMeta('subtitle', {
+            key: 'column.code',
+            fallback: 'Code',
+        }),
     },
     {
         accessorKey: 'name',
         ...createSortingHeader('Name'),
+        meta: mobileCardMeta('title', {
+            key: 'column.name',
+            fallback: 'Name',
+        }),
     },
     {
         accessorKey: 'approvable_type',
         ...createSortingHeader('Approvable Type'),
+        meta: mobileCardMeta('detail', {
+            key: 'column.approvable_type',
+            fallback: 'Approvable Type',
+        }),
         cell: ({ row }) => (
             <span>
                 {formatClassName(row.getValue('approvable_type') as string)}
@@ -32,6 +46,10 @@ export const approvalFlowColumns: ColumnDef<ApprovalFlow>[] = [
     {
         accessorKey: 'is_active',
         ...createSortingHeader('Status'),
+        meta: mobileCardMeta('badge', {
+            key: 'column.status',
+            fallback: 'Status',
+        }),
         cell: ({ row }) => {
             const isActive = row.getValue('is_active') as boolean;
             return (
@@ -40,7 +58,7 @@ export const approvalFlowColumns: ColumnDef<ApprovalFlow>[] = [
                         isActive ? 'active' : 'inactive',
                     )}
                 >
-                    {isActive ? 'Active' : 'Inactive'}
+                    <StatusText status={isActive ? 'active' : 'inactive'} />
                 </Badge>
             );
         },
@@ -48,6 +66,10 @@ export const approvalFlowColumns: ColumnDef<ApprovalFlow>[] = [
     {
         accessorKey: 'created_at',
         ...createSortingHeader('Created At'),
+        meta: mobileCardMeta('detail', {
+            key: 'column.created_at',
+            fallback: 'Created At',
+        }),
         cell: ({ row }) => {
             const dateStr = row.getValue('created_at') as string;
             return formatDateTimeByRegionalSettings(dateStr, {

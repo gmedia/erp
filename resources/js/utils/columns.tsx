@@ -1,6 +1,7 @@
 'use client';
 
 import { GenericActions } from '@/components/common/ActionsDropdown';
+import { StatusText } from '@/components/common/StatusBadgeLabel';
 import {
     labelFallbackText,
     LabelText,
@@ -9,11 +10,7 @@ import {
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import {
-    formatStatusLabel,
-    priorityBadgeVariant,
-    statusBadgeVariant,
-} from '@/lib/status-badge';
+import { priorityBadgeVariant, statusBadgeVariant } from '@/lib/status-badge';
 import { cn, formatDate } from '@/lib/utils';
 import type { MobileColumnMeta, MobileColumnRole } from '@/types/table';
 import { FORMAT_LOCALE } from '@/utils/formatters';
@@ -611,7 +608,7 @@ export function createBadgeColumn<T = Record<string, unknown>>(
             const value = row.getValue(accessorKey as string) as string;
             if (!value) return <div>-</div>;
 
-            const text = humanize ? formatStatusLabel(value) : value;
+            const label = humanize ? <StatusText status={value} /> : value;
 
             const variant = variantMap?.[value] ?? statusBadgeVariant(value);
 
@@ -621,7 +618,7 @@ export function createBadgeColumn<T = Record<string, unknown>>(
                     <span
                         className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${colorMap[value]}`}
                     >
-                        {text}
+                        {label}
                     </span>
                 );
             }
@@ -630,12 +627,12 @@ export function createBadgeColumn<T = Record<string, unknown>>(
                     <span
                         className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${defaultColor}`}
                     >
-                        {text}
+                        {label}
                     </span>
                 );
             }
 
-            return <Badge variant={variant ?? defaultVariant}>{text}</Badge>;
+            return <Badge variant={variant ?? defaultVariant}>{label}</Badge>;
         },
     };
 
@@ -696,7 +693,11 @@ export function createAdjustmentTypeBadgeColumn<T = Record<string, unknown>>(
         cell: ({ row }) => {
             const value = row.getValue(accessorKey as string) as string;
             if (!value) return <div>-</div>;
-            return <Badge variant="outline">{formatStatusLabel(value)}</Badge>;
+            return (
+                <Badge variant="outline">
+                    <StatusText status={value} />
+                </Badge>
+            );
         },
     };
 
@@ -737,7 +738,7 @@ export function createPriorityBadgeColumn<T = Record<string, unknown>>(
             if (!value) return <div>-</div>;
             return (
                 <Badge variant={priorityBadgeVariant(value)}>
-                    {formatStatusLabel(value)}
+                    <StatusText status={value} />
                 </Badge>
             );
         },

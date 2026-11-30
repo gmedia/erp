@@ -1,7 +1,7 @@
 'use client';
 
+import { TranslatedText } from '@/components/common/TranslatedText';
 import { Badge } from '@/components/ui/badge';
-import { useTranslation } from '@/contexts/i18n-context';
 import {
     formatStatusLabel,
     statusBadgeVariant,
@@ -12,13 +12,27 @@ interface StatusBadgeLabelProps {
     status: string | null | undefined;
 }
 
-export function StatusBadgeLabel({ status }: Readonly<StatusBadgeLabelProps>) {
-    const { t } = useTranslation();
+// Teks status yang diterjemahkan lewat kunci i18n `status.*`; bila kunci tidak
+// ada, jatuh ke format lama (Title Case). Dipakai di badge desktop & ponsel.
+export function StatusText({ status }: Readonly<StatusBadgeLabelProps>) {
     const translationKey = statusTranslationKey(status);
 
+    if (!translationKey) {
+        return <>{formatStatusLabel(status)}</>;
+    }
+
+    return (
+        <TranslatedText
+            k={translationKey}
+            fallback={formatStatusLabel(status)}
+        />
+    );
+}
+
+export function StatusBadgeLabel({ status }: Readonly<StatusBadgeLabelProps>) {
     return (
         <Badge variant={statusBadgeVariant(status)}>
-            {translationKey ? t(translationKey) : formatStatusLabel(status)}
+            <StatusText status={status} />
         </Badge>
     );
 }

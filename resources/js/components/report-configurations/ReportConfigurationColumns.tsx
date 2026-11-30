@@ -11,6 +11,7 @@ import {
     createTextColumn,
 } from '@/utils/columns';
 import { formatDateByRegionalSettings } from '@/utils/date-format';
+import { mobileCardMeta } from '@/utils/mobile-card-meta';
 import { type ColumnDef } from '@tanstack/react-table';
 
 const reportTypeLabels: Record<string, { key: string; fallback: string }> = {
@@ -54,15 +55,23 @@ export const reportConfigurationColumns: ColumnDef<ReportConfiguration>[] = [
         label: { key: 'column.name', fallback: 'Name' },
         enableSorting: true,
         primary: true,
+        mobile: 'title',
+        mobileLabel: { key: 'column.name', fallback: 'Name' },
     }),
     createTextColumn<ReportConfiguration>({
         accessorKey: 'code',
         label: { key: 'column.code', fallback: 'Code' },
         enableSorting: true,
+        mobile: 'subtitle',
+        mobileLabel: { key: 'column.code', fallback: 'Code' },
     }),
     {
         accessorKey: 'report_type',
         ...createSortingHeader({
+            key: 'column.report_type',
+            fallback: 'Report Type',
+        }),
+        meta: mobileCardMeta('detail', {
             key: 'column.report_type',
             fallback: 'Report Type',
         }),
@@ -75,6 +84,10 @@ export const reportConfigurationColumns: ColumnDef<ReportConfiguration>[] = [
                 label={{ key: 'column.sections', fallback: 'Sections' }}
             />
         ),
+        meta: mobileCardMeta('detail', {
+            key: 'column.sections',
+            fallback: 'Sections',
+        }),
         cell: ({ row }) => {
             const sections = row.original.sections ?? [];
             return <span>{sections.length}</span>;
@@ -83,6 +96,10 @@ export const reportConfigurationColumns: ColumnDef<ReportConfiguration>[] = [
     {
         accessorKey: 'is_active',
         ...createSortingHeader({
+            key: 'column.status',
+            fallback: 'Status',
+        }),
+        meta: mobileCardMeta('badge', {
             key: 'column.status',
             fallback: 'Status',
         }),
@@ -95,6 +112,10 @@ export const reportConfigurationColumns: ColumnDef<ReportConfiguration>[] = [
     {
         accessorKey: 'created_at',
         ...createSortingHeader({
+            key: 'column.created_at',
+            fallback: 'Created At',
+        }),
+        meta: mobileCardMeta('detail', {
             key: 'column.created_at',
             fallback: 'Created At',
         }),

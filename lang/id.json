@@ -1175,7 +1175,21 @@
         "all_branches": "Semua Cabang",
         "department": "Departemen",
         "all_departments": "Semua Departemen",
-        "without_department": "Tanpa Departemen"
+        "without_department": "Tanpa Departemen",
+        "approvable_type": "Jenis yang Disetujui",
+        "delegator": "Pendelegasi",
+        "delegate": "Penerima Delegasi",
+        "version": "Versi",
+        "creator": "Pembuat",
+        "entity_type": "Jenis Entitas",
+        "entity": "Entitas",
+        "actor": "Pelaku",
+        "step": "Langkah",
+        "document_type": "Jenis Dokumen",
+        "document_id": "ID Dokumen",
+        "event": "Peristiwa",
+        "pipeline": "Pipeline",
+        "performed_by": "Dilakukan Oleh"
     },
     "movement_type": {
         "transfer": "Pemindahan",

@@ -1,8 +1,7 @@
 'use client';
 
 import { GenericActions } from '@/components/common/ActionsDropdown';
-import { Badge } from '@/components/ui/badge';
-import { formatStatusLabel, statusBadgeVariant } from '@/lib/status-badge';
+import { StatusBadgeLabel } from '@/components/common/StatusBadgeLabel';
 import { type JournalEntry } from '@/types/journal-entry';
 import {
     createSelectColumn,
@@ -97,11 +96,10 @@ export const journalEntryColumns: ColumnDef<JournalEntry>[] = [
         },
         ...createSortingHeader({ key: 'column.status', fallback: 'Status' }),
         cell: ({ row }) => {
-            const status = row.getValue('status') as string;
             return (
-                <Badge variant={statusBadgeVariant(status)}>
-                    {formatStatusLabel(status)}
-                </Badge>
+                <StatusBadgeLabel
+                    status={row.getValue('status') as string | null | undefined}
+                />
             );
         },
     },

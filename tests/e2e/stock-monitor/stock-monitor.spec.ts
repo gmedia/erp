@@ -150,15 +150,17 @@ test.describe('Stock Monitor Dashboard', () => {
         expect(categoryWidth).toBeGreaterThanOrEqual(160);
     });
 
-    test('petunjuk geser tampil di 390 saat tabel melebihi viewport', async ({ page }) => {
+    test('tabel laporan general-ledger: petunjuk geser tampil di 390 saat melebihi viewport', async ({
+        page,
+    }) => {
         await page.setViewportSize({ width: 390, height: 844 });
         const responsePromise = page.waitForResponse(
             (r) =>
-                r.url().includes('/api/stock-monitor') &&
+                r.url().includes('/api/reports/general-ledger') &&
                 !r.url().includes('export') &&
                 r.request().headers()['accept']?.includes('application/json'),
         );
-        await page.goto('/stock-monitor');
+        await page.goto('/reports/general-ledger');
         await expectResponseOk(await responsePromise);
         await expect(page.locator('tbody tr').first()).toBeVisible();
 

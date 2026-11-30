@@ -1,9 +1,14 @@
 'use client';
 
+import { StatusBadgeLabel } from '@/components/common/StatusBadgeLabel';
 import type { TranslatableLabel } from '@/components/common/TranslatedText';
 import { Badge } from '@/components/ui/badge';
-import { formatStatusLabel, statusBadgeVariant } from '@/lib/status-badge';
-import type { MobileColumnRole } from '@/types/table';
+import { formatStatusLabel } from '@/lib/status-badge';
+import type {
+    MobileColumnLabel,
+    MobileColumnMeta,
+    MobileColumnRole,
+} from '@/types/table';
 import {
     type CustomTableMeta,
     createActionsColumn,
@@ -225,6 +230,32 @@ export function createDocumentColumns<T>(
     return columns;
 }
 
+/**
+ * Meta kolom untuk daftar kartu ponsel. Dipusatkan agar berkas kolom tidak
+ * mengulang blok `{ mobile, mobileLabel }` identik (SonarCloud duplikasi).
+ */
+export function mobileCardMeta(
+    mobile: MobileColumnRole,
+    mobileLabel?: MobileColumnLabel,
+): MobileColumnMeta {
+    return {
+        mobile,
+        ...(mobileLabel === undefined ? {} : { mobileLabel }),
+    };
+}
+
+/** Salin definisi kolom lalu tambahkan peran kartu ponsel. */
+export function withMobileCardMeta<T>(
+    column: ColumnDef<T>,
+    mobile: MobileColumnRole,
+    mobileLabel?: MobileColumnLabel,
+): ColumnDef<T> {
+    return {
+        ...column,
+        meta: { ...column.meta, ...mobileCardMeta(mobile, mobileLabel) },
+    };
+}
+
 /** Minimal shape shared by "party" rows (customers, suppliers). */
 type PartyRow = {
     name: string;
@@ -296,9 +327,7 @@ export function createPartyColumns<T extends PartyRow>(
             meta: { mobile: 'badge', mobileLabel: STATUS_LABEL },
             ...createSortingHeader(STATUS_LABEL),
             cell: ({ row }) => (
-                <Badge variant={statusBadgeVariant(row.original.status)}>
-                    {formatStatusLabel(row.original.status)}
-                </Badge>
+                <StatusBadgeLabel status={row.original.status} />
             ),
         },
         createActionsColumn<T>(),

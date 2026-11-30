@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/contexts/i18n-context';
 import { createSortingHeader } from '@/utils/columns';
 import { formatDateTimeByRegionalSettings } from '@/utils/date-format';
+import { mobileCardMeta } from '@/utils/mobile-card-meta';
 import type { ColumnDef } from '@tanstack/react-table';
 
 export interface AuditLogItem {
@@ -96,7 +97,7 @@ function AuditSummaryButton({
         <Button
             type="button"
             variant="link"
-            className="h-auto p-0 text-left"
+            className="h-auto max-w-full p-0 text-left break-words whitespace-normal"
             onClick={() => onShowDetail(item)}
         >
             {auditSummary(t, item)}
@@ -110,6 +111,7 @@ export const createAuditLogColumns = (
     {
         accessorKey: 'created_at',
         ...createSortingHeader(columnLabel('date', 'Date')),
+        meta: mobileCardMeta('detail', columnLabel('date', 'Date')),
         cell: ({ row }) => (
             <div>
                 {formatDateTimeByRegionalSettings(
@@ -121,12 +123,14 @@ export const createAuditLogColumns = (
     {
         accessorKey: 'causer_name',
         header: () => <LabelText label={columnLabel('user', 'User')} />,
+        meta: mobileCardMeta('subtitle', columnLabel('user', 'User')),
         cell: ({ row }) => <AuditUserCell name={row.original.causer_name} />,
         enableSorting: false,
     },
     {
         accessorKey: 'subject_type',
         header: () => <LabelText label={columnLabel('module', 'Module')} />,
+        meta: mobileCardMeta('detail', columnLabel('module', 'Module')),
         cell: ({ row }) => <div>{row.original.subject_type ?? '-'}</div>,
         enableSorting: false,
     },
@@ -135,12 +139,17 @@ export const createAuditLogColumns = (
         header: () => (
             <LabelText label={columnLabel('document_id', 'Document ID')} />
         ),
+        meta: mobileCardMeta(
+            'detail',
+            columnLabel('document_id', 'Document ID'),
+        ),
         cell: ({ row }) => <div>{row.original.subject_id ?? '-'}</div>,
         enableSorting: false,
     },
     {
         accessorKey: 'event',
         ...createSortingHeader(columnLabel('action', 'Action')),
+        meta: mobileCardMeta('badge', columnLabel('action', 'Action')),
         cell: ({ row }) => {
             const event = (row.getValue('event') as string | null) ?? '';
             return (
@@ -161,6 +170,7 @@ export const createAuditLogColumns = (
     {
         accessorKey: 'description',
         header: () => <LabelText label={columnLabel('summary', 'Summary')} />,
+        meta: mobileCardMeta('title', columnLabel('summary', 'Summary')),
         cell: ({ row }) => (
             <AuditSummaryButton
                 item={row.original}

@@ -1,7 +1,6 @@
 'use client';
 
-import { Badge } from '@/components/ui/badge';
-import { formatStatusLabel, statusBadgeVariant } from '@/lib/status-badge';
+import { StatusBadgeLabel } from '@/components/common/StatusBadgeLabel';
 import { type BankReconciliation } from '@/types/bank-reconciliation';
 import {
     createActionsColumn,
@@ -96,11 +95,10 @@ export const bankReconciliationColumns: ColumnDef<BankReconciliation>[] = [
         },
         ...createSortingHeader({ key: 'column.status', fallback: 'Status' }),
         cell: ({ row }) => {
-            const status = row.getValue('status') as string;
             return (
-                <Badge variant={statusBadgeVariant(status)}>
-                    {formatStatusLabel(status)}
-                </Badge>
+                <StatusBadgeLabel
+                    status={row.getValue('status') as string | null | undefined}
+                />
             );
         },
     },
