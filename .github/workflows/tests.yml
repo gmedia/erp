@@ -422,7 +422,9 @@ jobs:
                 echo "::error::invalid Pest group name: '$g'"
                 exit 1
               fi
-              ARGS+=(--group "$g")
+              # PHPUnit/Pest only parses `--group=<name>`; the space form makes
+              # the value a positional test path ("Test file ... not found").
+              ARGS+=(--group="$g")
             done
             {
               echo "### Pest (affected)"
@@ -471,7 +473,9 @@ jobs:
                 echo "::error::invalid Pest group name: '$g'"
                 exit 1
               fi
-              ARGS+=(--group "$g")
+              # PHPUnit/Pest only parses `--group=<name>`; the space form makes
+              # the value a positional test path ("Test file ... not found").
+              ARGS+=(--group="$g")
             done
             {
               echo "### Pest (affected)"

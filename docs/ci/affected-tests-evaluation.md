@@ -21,7 +21,7 @@ Job `changes` menghitung `pest_mode`:
 | Nilai | Kapan | Perilaku job `Pest & Sonar via Sail` |
 |---|---|---|
 | `full` | event bukan `pull_request`; step affected gagal/kosong; `full_pest=true`; atau PR berlabel `ci:full-pest` | `./vendor/bin/sail test --colors=always --coverage-clover=coverage.xml` (perilaku lama) |
-| `affected` | `full_pest=false` dan `pest_groups` tidak kosong | `./vendor/bin/sail test --group <g1> --group <g2> …` |
+| `affected` | `full_pest=false` dan `pest_groups` tidak kosong | `./vendor/bin/sail test --group=<g1> --group=<g2> …` |
 | `none` | `full_pest=false` dan `pest_groups` kosong | Langkah test dilewati; job tetap sukses dan alasannya dicatat di step summary |
 
 - Nama job `Pest & Sonar via Sail` **tidak berubah** karena dipakai sebagai status check wajib.
@@ -215,6 +215,35 @@ setelah recall stabil. Jumlah shard/worker tidak diubah (aturan #219).
 4. Pantau recall pada PR nyata; bila ada miss baru, tambahkan pola + kasus self-test
    sebelum memperluas cakupan.
 5. Jangan mengubah job pemblokir sampai pemilik menyetujui hasil evaluasi ini.
+
+## Koreksi argumen `--group` (#725)
+
+Percobaan nyata pertama `pest_mode=affected` (PR #724) gagal dengan
+`INFO  Test file "locale" not found.` karena bentuk `--group <g>` (spasi). Penyebabnya
+bukan mapper: perintah `artisan test` (Collision) meneruskan sisa argumen apa adanya ke
+binary Pest, dan parser CLI PHPUnit hanya mengenali opsi bentuk `--group=<nama>`. Pada
+bentuk spasi, nilai `<nama>` jatuh sebagai argumen posisional dan diperlakukan sebagai
+path berkas test.
+
+Bentuk koma `--group=<g1>,<g2>` **juga tidak didukung**: PHPUnit menambahkan
+`$option[1]` utuh ke daftar grup tanpa memecah koma, sehingga `g1,g2` dianggap satu nama
+grup dan tidak ada test yang cocok (`No tests found.`). Bentuk yang benar adalah opsi
+`--group=` diulang per grup:
+
+```bash
+./vendor/bin/sail test --group=locale --group=approval-flows
+```
+
+Kedua langkah Pest di `tests.yml` ("Run tests with coverage" dan "Run tests") sekarang
+memakai `ARGS+=(--group="$g")`. Bukti lokal di Sail:
+
+| Bentuk | Hasil |
+|---|---|
+| `--group locale --group approval-flows` | exit 2 — `Test file "approval-flows" not found.` |
+| `--group=locale,approval-flows` | exit 1 — `No tests found.` |
+| `--group=locale --group=approval-flows` | `Tests: 336 passed (9081 assertions)` |
+| `--group=locale` (satu grup) | `Tests: 290 passed (8841 assertions)` |
+| `--group=locale --group=approval-flows --group=pipeline-audit-trail` (tiga grup) | `Tests: 344 passed (9145 assertions)` |
 
 ## Verifikasi lokal
 
