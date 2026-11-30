@@ -1,0 +1,144 @@
+# Evaluasi Affected Tests (shadow) — Langkah 1 (#711)
+
+Tanggal evaluasi: 2026-11-30. Rentang data: 2026-11-16 s/d 2026-11-30 (14 hari).
+Branch: `chore/issue-711-affected-tests-eval`. Tidak ada perubahan pada job pemblokir
+`tests.yml`; hanya mapper `scripts/ci/affected-tests.php` dan dokumen ini.
+
+## Tujuan
+
+Mengukur seberapa baik job bayangan "Affected tests (shadow)" menangkap kegagalan test
+nyata pada PR, lalu memperbaiki pola mapper yang terlewat. Langkah 2 (menjalankan hanya
+test terdampak) belum diaktifkan dan menunggu persetujuan pemilik.
+
+## Metode
+
+1. Ambil seluruh run workflow `CI` dengan event `pull_request` pada 14 hari terakhir
+   (`gh run list`, dua jendela waktu agar batas 1.000 run tidak memotong data).
+2. Untuk setiap run `conclusion=failure`, ambil job yang gagal dan unduh log job test
+   (`Pest & Sonar via Sail`, `Playwright E2E via Sail`).
+3. Ekstrak test gagal dari log:
+   - E2E: baris `N) tests/e2e/<dir>/<spec>.ts:<line>:<col> › ...`.
+   - Pest: blok `FAILED` lalu baris `at tests/Feature|Unit/...php:<line>`.
+   - Path yang hanya muncul di warning/PASS (mis. `use statement ... has no effect`)
+     tidak dihitung; ini menghilangkan positif palsu pada versi pertama parser.
+4. Hitung ulang affected untuk setiap PR memakai mapper saat ini dan daftar berkas PR
+   (`gh api repos/.../pulls/<n>/files`), lalu bandingkan dengan test yang gagal.
+5. Kegagalan infra (job berhenti sebelum test berjalan, mis. image Sail tidak ditemukan
+   atau exit 127) dan kegagalan flaky (PR hanya mengubah dokumentasi) dicatat terpisah
+   dan tidak dipakai sebagai denominator recall.
+
+Batasan: daftar berkas PR diambil saat evaluasi, bukan snapshot tepat pada saat run.
+Untuk PR yang sudah di-merge, daftar ini tetap merepresentasikan diff PR. Jumlah run
+yang terkumpul 1.121; GitHub membatasi `gh run list` ke 1.000 per jendela, sehingga
+data diambil dalam dua jendela.
+
+## Ringkasan data
+
+| Metrik | Nilai |
+|---|---|
+| Run PR terkumpul (14 hari) | 1.121 |
+| Run `conclusion=failure` | 224 (20,0%) |
+| Run gagal karena job test (Pest/E2E) | 129 |
+| — gagal infra, tidak ada nama test | 3 |
+| — flaky, PR hanya dokumentasi | 1 |
+| Run dengan test nyata gagal | 125 |
+| Item test gagal (spec E2E + berkas Pest) | 504 |
+| — spec E2E | 409 |
+| — berkas Pest | 95 |
+| Run dengan kegagalan E2E saja / Pest saja / keduanya | 66 / 37 / 23 |
+
+Kegagalan job non-test (Quality checks, Sonar, Android, agregat `Test suite via Sail`)
+tidak termasuk denominator karena bukan kegagalan test yang bisa ditangkap mapper.
+
+## Recall
+
+Recall dihitung per item test gagal (spec E2E atau berkas Pest). Satu item dianggap
+tertangkap bila `full_pest`/`full_e2e` aktif, direktori spec ada di `e2e_dirs`, atau
+grup berkas Pest ada di `pest_groups`.
+
+| Skenario | Tertangkap / total | Recall item | Run tanpa miss |
+|---|---|---|---|
+| Sebelum perbaikan | 497 / 504 | 98,61% | 122 / 129 (94,6%) |
+| Sesudah perbaikan | 503 / 504 | 99,80% | 128 / 129 (99,2%) |
+| Sesudah perbaikan, tanpa flaky | 503 / 503 | 100% | 128 / 128 (100%) |
+
+Satu-satunya miss yang tersisa adalah run `45106470894` (PR #346, hanya mengubah
+`docs/visual-audit/*.md`) yang gagal di
+`tests/e2e/assets/high-value-asset-registration.spec.ts`. Tidak ada kode yang berubah,
+jadi ini flaky dan bukan celah mapper.
+
+## Kegagalan yang terlewat dan sebabnya (sebelum perbaikan)
+
+| Run | PR | Test gagal | Affected | Sebab |
+|---|---|---|---|---|
+| 45548841493 | #465 | `AgingDashboardControllerTest` | `full_e2e` saja | seeder hanya memicu E2E |
+| 45462506148 | #432 | `AgingDashboardControllerTest` | `full_e2e` saja | idem |
+| 45384745362 | #432 | `CustomerInvoiceControllerTest` | `full_e2e` saja | idem |
+| 45973772386 | #575 | `VehicleLoanPageTranslationsParityTest` | `lang` diabaikan | `lang/*.json` tak dipetakan |
+| 45970303360 | #575 | `VehicleLoanPageTranslationsParityTest` | idem | idem |
+| 45964357383 | #575 | `VehicleLoanPageTranslationsParityTest` | idem | idem |
+| 45106470894 | #346 | `assets/high-value-asset-registration.spec.ts` | `full_*` false | PR dokumentasi → flaky |
+
+Catatan: `CreditNoteControllerTest` sempat terlihat sebagai miss pada versi pertama
+parser, tetapi log menunjukkan kelas itu `PASS`; path-nya hanya muncul di warning.
+Setelah parser dibatasi ke blok `FAILED`/`at tests/...`, positif palsu ini hilang.
+
+## Perbaikan mapper
+
+`scripts/ci/affected-tests.php`:
+
+1. `database/seeders/**` dipindah dari `FULL_E2E` ke `FULL_BOTH`. Perubahan seeder
+   memengaruhi test Pest yang membaca data demo, bukan hanya E2E.
+2. `lang/*.json` sekarang memicu `full_e2e` dan grup Pest `locale` (bila grup itu ada).
+   Perubahan terjemahan memengaruhi semua halaman E2E dan uji paritas terjemahan.
+3. Self-test ditambah dari 15 menjadi 20 kasus: seeder, komponen bersama
+   (`components/common`, `utils/columns.tsx`, `utils/mobile-card-meta.tsx`), `lang/id.json`,
+   dan `tests/e2e/misc/**`.
+
+`resources/js/components/common/**`, `resources/js/utils/columns.tsx`, dan
+`resources/js/utils/mobile-card-meta.tsx` sudah tercakup `FULL_E2E` sebelum perubahan;
+kasus self-test ditambahkan agar pola itu tidak regresi. `tests/e2e/misc/**` juga sudah
+dipetakan ke direktori `misc`; kasus self-test mengunci perilaku tersebut.
+
+## Perkiraan durasi CI PR
+
+Durasi job diambil dari 39 run PR sukses (suite penuh) pada rentang yang sama, sehingga
+tidak bias oleh run yang berhenti lebih awal.
+
+| Job | Median |
+|---|---|
+| `Pest & Sonar via Sail` (suite penuh) | 38,0 menit |
+| `Playwright E2E via Sail` per shard (1–6) | 8,3–11,2 menit |
+| `Quality checks via Sail` | 5,7 menit |
+| `Android debug build` | 1,5 menit |
+| `Affected Pest (shadow)` | 1,6 menit |
+| Wall-clock run PR (paralel) | 38,5 menit |
+
+Perkiraan bila hanya test terdampak dijalankan:
+
+| Skenario | Wall-clock perkiraan | Penghematan |
+|---|---|---|
+| Sekarang (Pest penuh + E2E penuh) | ~38,5 menit | — |
+| Pest terdampak + E2E penuh | ~12–13 menit | ~67% |
+| Pest terdampak + E2E terdampak | ~8–9 menit | ~77% |
+
+Bottleneck utama adalah Pest (38 menit), bukan E2E (shard paralel ~10 menit). Karena itu
+langkah 2 sebaiknya mengaktifkan Pest terdampak lebih dulu; E2E terdampak menyusul
+setelah recall stabil. Jumlah shard/worker tidak diubah (aturan #219).
+
+## Rekomendasi langkah 2
+
+1. Aktifkan pemilihan Pest terdampak lebih dulu. Risiko paling kecil, penghematan paling
+   besar (38 → ~1,6 menit untuk grup terdampak).
+2. Pertahankan `full_pest`/`full_e2e` untuk perubahan komponen bersama, seeder,
+   `lang/*.json`, workflow, `package*.json`, `composer.*`, dan migration.
+3. Jalankan E2E hanya untuk `e2e_dirs` terdampak, tetapi tetap 6 shard × 1 worker.
+4. Pantau recall pada PR nyata; bila ada miss baru, tambahkan pola + kasus self-test
+   sebelum memperluas cakupan.
+5. Jangan mengubah job pemblokir sampai pemilik menyetujui hasil evaluasi ini.
+
+## Verifikasi lokal
+
+- `./vendor/bin/sail php scripts/ci/affected-tests.php --self-test` → `self-test: OK (20 cases)`.
+- Rekomputasi affected untuk 86 PR historis memakai mapper baru; hasil recall di atas.
+- Tidak menjalankan Pest/E2E penuh di lokal (sesuai batas sesi); suite penuh menunggu CI.
