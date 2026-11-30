@@ -31,6 +31,7 @@ jobs:
       full_e2e: ${{ steps.affected.outputs.full_e2e }}
       pest_groups: ${{ steps.affected.outputs.pest_groups }}
       e2e_dirs: ${{ steps.affected.outputs.e2e_dirs }}
+      pest_mode: ${{ steps.affected.outputs.pest_mode }}
     steps:
       - name: Checkout
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
@@ -51,104 +52,45 @@ jobs:
         id: affected
         continue-on-error: true
         env:
+          EVENT_NAME: ${{ github.event_name }}
           SAME_REPO: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           FORCE_FULL: ${{ vars.CI_FORCE_FULL }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
         run: |
           set -uo pipefail
           out() { echo "$1=$2" >> "$GITHUB_OUTPUT"; }
-          out full_pest false; out full_e2e false; out pest_groups '[]'; out e2e_dirs '[]'
-          full() { out full_pest true; out full_e2e true; echo "Affected-tests: FULL ($1)" >> "$GITHUB_STEP_SUMMARY"; }
+          # Default to full so a failed/empty mapper step can never silently skip Pest.
+          out full_pest true; out full_e2e true; out pest_groups '[]'; out e2e_dirs '[]'; out pest_mode full
+          full() {
+            out full_pest true; out full_e2e true; out pest_mode full
+            echo "Affected-tests: FULL ($1)" >> "$GITHUB_STEP_SUMMARY"
+          }
           if [ "${FORCE_FULL:-}" = "1" ]; then full "CI_FORCE_FULL=1"; exit 0; fi
-          if [ "${SAME_REPO:-}" != "true" ]; then full "fork PR or non-PR event"; exit 0; fi
+          if [ "${EVENT_NAME:-}" != "pull_request" ]; then full "non-PR event"; exit 0; fi
+          if [ "${SAME_REPO:-}" != "true" ]; then full "fork PR"; exit 0; fi
           if [ -z "${BASE_SHA:-}" ] || [ -z "${HEAD_SHA:-}" ]; then full "missing base/head sha"; exit 0; fi
           git fetch --no-tags --quiet origin "$BASE_SHA" "$HEAD_SHA" || true
           git show "$BASE_SHA:scripts/ci/affected-tests.php" > /tmp/affected-tests.php 2>/dev/null || cp scripts/ci/affected-tests.php /tmp/affected-tests.php
           git diff --name-only -M "$BASE_SHA...$HEAD_SHA" > /tmp/changed.txt || true
           php /tmp/affected-tests.php --files /tmp/changed.txt > /tmp/affected.json
-          php -r '$d=json_decode(file_get_contents("/tmp/affected.json"),true); foreach(["full_pest","full_e2e"] as $k){echo $k."=".($d[$k]?"true":"false")."\n";} echo "pest_groups=".json_encode($d["pest_groups"])."\n"; echo "e2e_dirs=".json_encode($d["e2e_dirs"])."\n";' >> "$GITHUB_OUTPUT"
-          { echo "### Affected tests (shadow, non-blocking)"; echo '```json'; cat /tmp/affected.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-
-  affected-pest-preview:
-    name: Affected Pest (shadow, non-blocking)
-    needs: changes
-    if: ${{ needs.changes.result == 'success' && needs.changes.outputs.full_pest != 'true' && needs.changes.outputs.pest_groups != '[]' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    continue-on-error: true
-    permissions:
-      contents: read
-      packages: read
-    steps:
-      - name: Checkout source branch
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-        with:
-          fetch-depth: 1
-          persist-credentials: false
-          repository: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name || github.repository }}
-          ref: ${{ github.event_name == 'pull_request' && github.head_ref || github.ref_name }}
-
-      - name: Setup PHP
-        uses: shivammathur/setup-php@d59004228537ca90c8dca680592a08a675bf52b6 # v2
-        with:
-          php-version: 8.4
-          tools: composer:v2
-          coverage: none
-
-      - name: Login to GitHub Container Registry
-        uses: docker/login-action@9780b0c442fbb1117ed29e0efdff1e18412f7567 # v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Prepare environment
-        run: |
-          cp .env.example .env
-          sed -i "s/^WWWUSER=.*/WWWUSER=$(id -u)/" .env
-          sed -i "s/^WWWGROUP=.*/WWWGROUP=$(id -g)/" .env
-          mkdir -p storage/tmp
-          chmod -R u+rwX,g+rwX,o-rwx storage/tmp
-
-      - name: Bootstrap Sail dependencies
-        run: composer install --no-interaction --prefer-dist --optimize-autoloader
-
-      - name: Pull CI Sail image
-        shell: bash
-        timeout-minutes: 5
-        run: |
-          bash scripts/ci/pull-sail-image.sh
-
-      - name: Start Sail
-        run: |
-          docker volume rm erp_sail-mariadb 2>/dev/null || true
-          ./vendor/bin/sail up -d --wait
-
-      - name: Generate application key
-        run: ./vendor/bin/sail artisan key:generate
-
-      - name: Run affected Pest groups (non-blocking)
-        continue-on-error: true
-        env:
-          GROUPS_JSON: ${{ needs.changes.outputs.pest_groups }}
-        run: |
-          set -uo pipefail
-          mapfile -t GROUPS < <(php -r '$d=json_decode((string) getenv("GROUPS_JSON"), true) ?: []; foreach ($d as $g) { echo $g, PHP_EOL; }')
-          { echo "### Affected Pest (shadow, non-blocking)"; echo "**Groups (${#GROUPS[@]}):** ${GROUPS[*]}"; } >> "$GITHUB_STEP_SUMMARY"
-          if [ "${#GROUPS[@]}" -eq 0 ]; then exit 0; fi
-          ARGS=(); for g in "${GROUPS[@]}"; do ARGS+=(--group "$g"); done
-          START=$(date +%s)
-          ./vendor/bin/sail test "${ARGS[@]}" --colors=never 2>&1 | tee /tmp/affected-pest.log
-          RC=${PIPESTATUS[0]}
-          END=$(date +%s)
-          { echo "**Duration:** $((END-START))s"; echo "**Exit:** $RC"; echo '```'; tail -n 8 /tmp/affected-pest.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          exit $RC
-
-      - name: Stop Sail
-        if: always()
-        run: ./vendor/bin/sail down 2>&1 | tail -3 || true
-
+          php -r '
+            $d = json_decode((string) file_get_contents("/tmp/affected.json"), true);
+            if (! is_array($d)) { $d = ["full_pest" => true]; }
+            $labels = array_filter(array_map("trim", explode(",", (string) getenv("PR_LABELS"))));
+            $forceLabel = in_array("ci:full-pest", $labels, true);
+            $fullPest = (bool) ($d["full_pest"] ?? true) || $forceLabel;
+            $groups = is_array($d["pest_groups"] ?? null) ? $d["pest_groups"] : [];
+            $mode = $fullPest ? "full" : (count($groups) > 0 ? "affected" : "none");
+            echo "full_pest=" . ($fullPest ? "true" : "false") . "\n";
+            echo "full_e2e=" . (($d["full_e2e"] ?? false) ? "true" : "false") . "\n";
+            echo "pest_groups=" . json_encode($groups) . "\n";
+            echo "e2e_dirs=" . json_encode($d["e2e_dirs"] ?? []) . "\n";
+            echo "pest_mode=" . $mode . "\n";
+          ' | tee /tmp/affected-output.txt >> "$GITHUB_OUTPUT"
+          MODE=$(sed -n 's/^pest_mode=//p' /tmp/affected-output.txt)
+          { echo "### Affected tests (shadow)"; echo "- pest_mode: **${MODE}**"; echo '```json'; cat /tmp/affected.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
   quality:
     name: Quality checks via Sail
@@ -360,6 +302,9 @@ jobs:
 
   pest:
     name: Pest & Sonar via Sail
+    needs: changes
+    # Always run: a failed/empty `changes` output must fall back to the full suite.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     # Runs next to Quality. When Quality pushes autofixes, the `ci` job fails this run
@@ -368,6 +313,8 @@ jobs:
       contents: read
       packages: read
       pull-requests: read
+    outputs:
+      pest_mode: ${{ steps.mode.outputs.pest_mode }}
 
     steps:
       - name: Checkout source branch
@@ -442,13 +389,46 @@ jobs:
       - name: Build assets
         run: ./vendor/bin/sail npm run build
 
+      - name: Skip tests (no affected Pest groups)
+        if: ${{ needs.changes.outputs.pest_mode == 'none' }}
+        run: |
+          {
+            echo "### Pest skipped"
+            echo "pest_mode=none: no affected Pest groups and full_pest=false. Sonar still runs on the available (empty) coverage."
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Run tests with coverage
-        if: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
-        run: ./vendor/bin/sail test --colors=always --coverage-clover=coverage.xml
+        if: ${{ needs.changes.outputs.pest_mode != 'none' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+        env:
+          PEST_MODE: ${{ needs.changes.outputs.pest_mode }}
+          PEST_GROUPS: ${{ needs.changes.outputs.pest_groups }}
+        run: |
+          set -uo pipefail
+          ARGS=(--colors=always --coverage-clover=coverage.xml)
+          if [ "${PEST_MODE:-}" = "affected" ]; then
+            mapfile -t GROUPS < <(php -r '$d=json_decode((string) getenv("PEST_GROUPS"), true) ?: []; foreach ($d as $g) { echo $g, PHP_EOL; }')
+            if [ "${#GROUPS[@]}" -eq 0 ]; then echo "::error::pest_mode=affected but pest_groups is empty"; exit 1; fi
+            for g in "${GROUPS[@]}"; do ARGS+=(--group "$g"); done
+            { echo "### Pest (affected)"; echo "**Groups (${#GROUPS[@]}):** ${GROUPS[*]}"; } >> "$GITHUB_STEP_SUMMARY"
+          else
+            { echo "### Pest (full)"; echo "pest_mode=${PEST_MODE:-full}"; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          ./vendor/bin/sail test "${ARGS[@]}"
 
       - name: Run tests
-        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
-        run: ./vendor/bin/sail test --colors=always
+        if: ${{ needs.changes.outputs.pest_mode != 'none' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+        env:
+          PEST_MODE: ${{ needs.changes.outputs.pest_mode }}
+          PEST_GROUPS: ${{ needs.changes.outputs.pest_groups }}
+        run: |
+          set -uo pipefail
+          ARGS=(--colors=always)
+          if [ "${PEST_MODE:-}" = "affected" ]; then
+            mapfile -t GROUPS < <(php -r '$d=json_decode((string) getenv("PEST_GROUPS"), true) ?: []; foreach ($d as $g) { echo $g, PHP_EOL; }')
+            if [ "${#GROUPS[@]}" -eq 0 ]; then echo "::error::pest_mode=affected but pest_groups is empty"; exit 1; fi
+            for g in "${GROUPS[@]}"; do ARGS+=(--group "$g"); done
+          fi
+          ./vendor/bin/sail test "${ARGS[@]}"
 
       - name: Setup Java for Sonar scanner
         if: ${{ success() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
@@ -480,6 +460,11 @@ jobs:
           path: storage/logs
           if-no-files-found: ignore
           retention-days: 7
+
+      - name: Record Pest mode
+        if: always()
+        id: mode
+        run: echo "pest_mode=${{ needs.changes.outputs.pest_mode || 'full' }}" >> "$GITHUB_OUTPUT"
 
       - name: Stop Sail
         if: always()
@@ -759,7 +744,7 @@ jobs:
             exit 1
           fi
 
-          echo "quality=${{ needs.quality.result }} pest=${{ needs.pest.result }} e2e=${{ needs.e2e.result }} mobile=${{ needs.mobile_android.result }}"
+          echo "quality=${{ needs.quality.result }} pest=${{ needs.pest.result }} pest_mode=${{ needs.pest.outputs.pest_mode }} e2e=${{ needs.e2e.result }} mobile=${{ needs.mobile_android.result }}"
 
           quality_result="${{ needs.quality.result }}"
           pest_result="${{ needs.pest.result }}"
