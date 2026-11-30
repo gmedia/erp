@@ -257,12 +257,12 @@ export function createCurrencyColumn<T = Record<string, unknown>>(
         locale = FORMAT_LOCALE,
         minimumFractionDigits = 0,
         maximumFractionDigits = 2,
-        className = 'text-right font-medium tabular-nums',
+        className = 'max-md:min-w-[7.5rem] text-right font-medium whitespace-nowrap tabular-nums',
     } = options;
 
     const baseColumn: ColumnDef<T> = {
         accessorKey: accessorKey as string,
-        meta: { mobileTruncate: false },
+        meta: { align: 'right' },
         cell: ({ row }) => {
             const value = row.getValue(accessorKey as string);
             const numValue =
@@ -691,7 +691,11 @@ export function createRowCurrencyAmountColumn<
     label: TranslatableLabel;
     className?: string;
 }): ColumnDef<T> {
-    const { accessorKey, label, className = 'text-right' } = options;
+    const {
+        accessorKey,
+        label,
+        className = 'max-md:min-w-[7.5rem] text-right whitespace-nowrap',
+    } = options;
 
     return {
         accessorKey: accessorKey as string,

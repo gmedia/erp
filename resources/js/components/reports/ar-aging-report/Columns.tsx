@@ -57,13 +57,20 @@ function formatCurrency(value: string | null | undefined): string {
 }
 
 export const arAgingReportColumns: ColumnDef<ArAgingReportItem>[] = [
-    createReportSummaryColumn<ArAgingReportItem>({
-        accessorKey: 'customer_invoice.invoice_number',
-        header: { key: 'column.invoice_number', fallback: 'Invoice Number' },
-        getPrimary: (item) => item.customer_invoice?.invoice_number,
-        getSecondary: (item) => formatDate(item.customer_invoice?.invoice_date),
-        sortable: true,
-    }),
+    {
+        ...createReportSummaryColumn<ArAgingReportItem>({
+            accessorKey: 'customer_invoice.invoice_number',
+            header: {
+                key: 'column.invoice_number',
+                fallback: 'Invoice Number',
+            },
+            getPrimary: (item) => item.customer_invoice?.invoice_number,
+            getSecondary: (item) =>
+                formatDate(item.customer_invoice?.invoice_date),
+            sortable: true,
+        }),
+        meta: { identity: true },
+    },
     createReportTextColumn<ArAgingReportItem>({
         accessorKey: 'customer.name',
         header: { key: 'column.customer', fallback: 'Customer' },

@@ -335,7 +335,8 @@
         "no_data": "Tidak ada data tersedia",
         "no_results": "Tidak ada hasil.",
         "select_all": "Pilih semua",
-        "selected": "dipilih"
+        "selected": "dipilih",
+        "hidden_columns": "{count} kolom disembunyikan"
     },
     "file_upload": {
         "choose": "Pilih Berkas",

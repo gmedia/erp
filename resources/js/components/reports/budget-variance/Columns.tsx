@@ -46,7 +46,11 @@ export function getVarianceStatusLabel(
 }
 
 function numericCell(value: string) {
-    return <div className="text-right tabular-nums">{value}</div>;
+    return (
+        <div className="text-right whitespace-nowrap tabular-nums max-md:min-w-[7.5rem]">
+            {value}
+        </div>
+    );
 }
 
 function createCurrencyColumn(
@@ -55,7 +59,7 @@ function createCurrencyColumn(
 ): ColumnDef<BudgetVarianceItem> {
     return {
         accessorKey,
-        meta: { mobileTruncate: false },
+        meta: { align: 'right' },
         ...createSortingHeader(label, { align: 'right' }),
         cell: ({ row }) =>
             numericCell(
@@ -68,11 +72,14 @@ function createCurrencyColumn(
 }
 
 export const budgetVarianceColumns: ColumnDef<BudgetVarianceItem>[] = [
-    createTextColumn<BudgetVarianceItem>({
-        accessorKey: 'account_code',
-        label: { key: 'column.account_code', fallback: 'Account Code' },
-        enableSorting: true,
-    }),
+    {
+        ...createTextColumn<BudgetVarianceItem>({
+            accessorKey: 'account_code',
+            label: { key: 'column.account_code', fallback: 'Account Code' },
+            enableSorting: true,
+        }),
+        meta: { identity: true },
+    },
     createTextColumn<BudgetVarianceItem>({
         accessorKey: 'account_name',
         label: { key: 'column.account_name', fallback: 'Account Name' },
@@ -139,7 +146,7 @@ export const budgetVarianceColumns: ColumnDef<BudgetVarianceItem>[] = [
     }),
     {
         accessorKey: 'variance_percent',
-        meta: { mobileTruncate: false },
+        meta: { align: 'right' },
         ...createSortingHeader(
             {
                 key: 'column.variance_percent',
