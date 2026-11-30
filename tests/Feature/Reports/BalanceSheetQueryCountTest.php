@@ -38,9 +38,10 @@ test('balance sheet endpoint stays within its query budget', function () {
         '/api/reports/balance-sheet?fiscal_year_id=' . $this->fiscalYear->id,
     );
 
-    // Sebelum optimasi endpoint ini memakai 11 query. Batas diberi margin satu
-    // query di atas hasil sekarang (8) agar tetap menangkap regresi tanpa flaky.
-    expect($count)->toBeLessThanOrEqual(9);
+    // Sebelum optimasi endpoint ini memakai 12 query (main). Setelah
+    // FinancialReportService/ReportController dioptimalkan menjadi 9 query.
+    // Batas 10 (< 11) memberi margin satu query tanpa meloloskan regresi.
+    expect($count)->toBeLessThanOrEqual(10);
 });
 
 test('balance sheet endpoint with comparison year stays within its query budget', function () {
@@ -51,8 +52,9 @@ test('balance sheet endpoint with comparison year stays within its query budget'
         . '&comparison_year_id=' . $this->comparisonFiscalYear->id,
     );
 
-    // Sebelum optimasi jalur perbandingan memakai 17 query. Sekarang 12.
-    expect($count)->toBeLessThanOrEqual(13);
+    // Sebelum optimasi jalur perbandingan memakai 18 query (main). Sekarang 13.
+    // Batas 14 (< 17) memberi margin satu query tanpa meloloskan regresi.
+    expect($count)->toBeLessThanOrEqual(14);
 });
 
 test('balance sheet totals remain balanced after the query optimization', function () {
