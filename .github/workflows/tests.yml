@@ -436,9 +436,13 @@ jobs:
           STATUS=${PIPESTATUS[0]}
           if [ "$STATUS" -ne 0 ]; then exit "$STATUS"; fi
           ZERO_TEST_RE='Tests:[[:space:]]+.*[1-9][0-9]*[[:space:]]+passed'
-          if [ "$AFFECTED" -eq 1 ] && ! grep -Eq "$ZERO_TEST_RE" "$PEST_LOG"; then
+          # Pest runs with --colors=always, so ANSI codes sit between the count and
+          # "passed" (e.g. `Tests:    \e[32;1m12 passed\e[39;22m`). Strip them before
+          # matching, otherwise the guard reports 0 tests even when tests passed.
+          sed -E 's/\x1B\[[0-9;]*[A-Za-z]//g' "$PEST_LOG" > "$PEST_LOG.plain"
+          if [ "$AFFECTED" -eq 1 ] && ! grep -Eq "$ZERO_TEST_RE" "$PEST_LOG.plain"; then
             echo "::error::pest_mode=affected ran 0 tests; refusing a false pass"
-            grep -E 'Tests:|No tests' "$PEST_LOG" || true
+            grep -E 'Tests:|No tests' "$PEST_LOG.plain" || true
             exit 1
           fi
 
@@ -481,9 +485,13 @@ jobs:
           STATUS=${PIPESTATUS[0]}
           if [ "$STATUS" -ne 0 ]; then exit "$STATUS"; fi
           ZERO_TEST_RE='Tests:[[:space:]]+.*[1-9][0-9]*[[:space:]]+passed'
-          if [ "$AFFECTED" -eq 1 ] && ! grep -Eq "$ZERO_TEST_RE" "$PEST_LOG"; then
+          # Pest runs with --colors=always, so ANSI codes sit between the count and
+          # "passed" (e.g. `Tests:    \e[32;1m12 passed\e[39;22m`). Strip them before
+          # matching, otherwise the guard reports 0 tests even when tests passed.
+          sed -E 's/\x1B\[[0-9;]*[A-Za-z]//g' "$PEST_LOG" > "$PEST_LOG.plain"
+          if [ "$AFFECTED" -eq 1 ] && ! grep -Eq "$ZERO_TEST_RE" "$PEST_LOG.plain"; then
             echo "::error::pest_mode=affected ran 0 tests; refusing a false pass"
-            grep -E 'Tests:|No tests' "$PEST_LOG" || true
+            grep -E 'Tests:|No tests' "$PEST_LOG.plain" || true
             exit 1
           fi
 
