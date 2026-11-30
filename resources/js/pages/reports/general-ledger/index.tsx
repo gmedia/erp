@@ -45,6 +45,16 @@ export default function GeneralLedgerReportPage() {
             requiredFilters={['account_id']}
             requiredFilterHintKey="reports.selectFilterAccount"
             defaultFilterKeys={['fiscal_year_id', 'account_id']}
+            summaryMobileOnly
+            summaryColumns={[
+                { key: 'total_debit', label: 'Debit', columnId: 'debit' },
+                { key: 'total_credit', label: 'Credit', columnId: 'credit' },
+                {
+                    key: 'closing_balance',
+                    label: 'Running Balance',
+                    columnId: 'running_balance',
+                },
+            ]}
         />
     );
 }

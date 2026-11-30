@@ -45,7 +45,7 @@ const emptyTrialBalanceReport: TrialBalanceResponse['report'] = [];
 const CELL_PADDING_CLASS = 'pl-1.5 pr-1.5 md:pl-2 md:pr-2';
 
 const NAME_CELL_CLASS = [
-    'min-w-[104px] break-words whitespace-normal md:min-w-0',
+    'min-w-[104px] break-normal whitespace-normal md:min-w-0',
     CELL_PADDING_CLASS,
 ].join(' ');
 
@@ -180,7 +180,7 @@ export default function TrialBalance() {
                                                 className={NAME_CELL_CLASS}
                                             >
                                                 <div
-                                                    className="break-words"
+                                                    className="break-normal"
                                                     style={{
                                                         paddingLeft: `${Math.max(0, item.level - 1) * 1.25}rem`,
                                                     }}

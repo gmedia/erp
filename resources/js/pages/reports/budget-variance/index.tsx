@@ -34,6 +34,26 @@ export default function BudgetVarianceReportPage() {
             requiredFilters={['budget_id']}
             requiredFilterHintKey="reports.selectFilterBudget"
             defaultFilterKeys={['budget_id']}
+            summaryMobileOnly
+            summaryColumns={[
+                {
+                    key: 'total_allocated',
+                    label: 'Allocated',
+                    columnId: 'allocated',
+                },
+                { key: 'total_actual', label: 'Actual', columnId: 'actual' },
+                {
+                    key: 'total_available',
+                    label: 'Available',
+                    columnId: 'available',
+                },
+                {
+                    key: 'overall_variance_percent',
+                    label: 'Variance %',
+                    columnId: 'variance_percent',
+                    format: 'percent',
+                },
+            ]}
         />
     );
 }

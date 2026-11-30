@@ -19,9 +19,16 @@ class GeneralLedgerReportController extends Controller
         $lastPage = max(1, (int) ceil($total / $perPage));
         $page = min((int) ($filters['page'] ?? 1), $lastPage);
         $items = $rows->forPage($page, $perPage)->values();
+        $lastRow = $rows->last();
+        $closingBalance = is_array($lastRow) ? ($lastRow['running_balance'] ?? 0) : 0;
 
         return response()->json([
             'data' => $items,
+            'summary' => [
+                'total_debit' => round((float) $rows->sum('debit'), 2),
+                'total_credit' => round((float) $rows->sum('credit'), 2),
+                'closing_balance' => round((float) $closingBalance, 2),
+            ],
             'meta' => [
                 'current_page' => $page,
                 'per_page' => $perPage,

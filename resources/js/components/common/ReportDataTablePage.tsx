@@ -16,7 +16,10 @@ import { useCrudQuery } from '@/hooks/useCrudQuery';
 import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
 import { formatDateByRegionalSettings } from '@/utils/date-format';
-import { formatCurrencyByRegionalSettings } from '@/utils/number-format';
+import {
+    formatCurrencyByRegionalSettings,
+    formatNumberByRegionalSettings,
+} from '@/utils/number-format';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Filter, X } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
@@ -39,6 +42,26 @@ function resolveTitle(
     }
     const translated = t(key);
     return translated === key ? fallback : translated;
+}
+
+/**
+ * Mengambil label header kolom (yang dapat diterjemahkan) dari definisi kolom
+ * agar ringkasan total memakai judul yang sama dengan header tabel.
+ */
+function resolveColumnHeaderLabel<TData>(
+    columns: readonly ColumnDef<TData>[],
+    columnId: string,
+): TranslatableLabel | undefined {
+    const column = columns.find(
+        (item) =>
+            item.id === columnId ||
+            (item as { accessorKey?: string }).accessorKey === columnId,
+    );
+    const meta = column?.meta as
+        | { headerLabel?: TranslatableLabel }
+        | undefined;
+
+    return meta?.headerLabel;
 }
 
 export function createReportBreadcrumbs(
@@ -101,12 +124,15 @@ type ReportDataTablePageProps<
     /** Kolom sekunder yang disembunyikan default (aktif via menu Columns). */
     defaultColumnVisibility?: Record<string, boolean>;
     summaryColumns?: readonly ReportSummaryColumn[];
+    /** Total hanya tampil di ponsel agar laporan lama tetap identik di desktop. */
+    summaryMobileOnly?: boolean;
 };
 
 export type ReportSummaryColumn = {
     key: string;
-    label: string;
+    label: TranslatableLabel;
     columnId?: string;
+    format?: 'currency' | 'percent';
 };
 
 type ActiveDefaultFilter = {
@@ -116,12 +142,39 @@ type ActiveDefaultFilter = {
     values: Record<string, string>;
 };
 
-function formatSummaryAmount(value: string | undefined): string {
+function formatSummaryAmount(
+    value: string | number | undefined,
+    format: ReportSummaryColumn['format'] = 'currency',
+): string {
     if (value === undefined || value === '') {
         return '-';
     }
 
+    if (format === 'percent') {
+        return `${formatNumberByRegionalSettings(value, {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+        })}%`;
+    }
+
     return formatCurrencyByRegionalSettings(value);
+}
+
+type ReportSummary = {
+    as_of_date?: string;
+    totals?: Record<string, string | number>;
+    [key: string]: unknown;
+};
+
+function summaryValue(
+    summary: ReportSummary,
+    key: string,
+): string | number | undefined {
+    const value = summary.totals?.[key] ?? summary[key];
+
+    return typeof value === 'string' || typeof value === 'number'
+        ? value
+        : undefined;
 }
 
 export function ReportPageDescription({
@@ -131,11 +184,6 @@ export function ReportPageDescription({
 
     return <>{t(descriptionKey)}</>;
 }
-
-type ReportSummary = {
-    as_of_date?: string;
-    totals?: Record<string, string>;
-};
 
 function ReportSummaryAsOf({ summary }: Readonly<{ summary: ReportSummary }>) {
     const { t } = useTranslation();
@@ -172,11 +220,45 @@ function buildSummaryRow(
                     data-testid={`report-total-${column.key}`}
                     className="font-medium text-foreground"
                 >
-                    {formatSummaryAmount(summary.totals?.[column.key])}
+                    {formatSummaryAmount(
+                        summaryValue(summary, column.key),
+                        column.format,
+                    )}
                 </span>,
             ]),
         ),
     };
+}
+
+function MobileTotals({
+    summary,
+    columns,
+}: Readonly<{
+    summary: ReportSummary;
+    columns: readonly ReportSummaryColumn[];
+}>) {
+    const { t } = useTranslation();
+
+    return (
+        <>
+            <span className="font-medium text-foreground">
+                {t('reports.totalRow')}
+            </span>
+            {columns.map((column) => (
+                <span key={column.key}>
+                    <span className="text-muted-foreground">
+                        <LabelText label={column.label} />
+                    </span>{' '}
+                    <span className="font-medium text-foreground tabular-nums">
+                        {formatSummaryAmount(
+                            summaryValue(summary, column.key),
+                            column.format,
+                        )}
+                    </span>
+                </span>
+            ))}
+        </>
+    );
 }
 
 function hasAllRequiredFilters(
@@ -298,6 +380,7 @@ export function ReportDataTablePage<
     defaultFilterKeys,
     defaultColumnVisibility,
     summaryColumns,
+    summaryMobileOnly = false,
 }: Readonly<ReportDataTablePageProps<TData, TFilters>>) {
     const { t } = useTranslation();
     const title = resolveTitle(t, titleKey, fallbackTitle);
@@ -463,6 +546,13 @@ export function ReportDataTablePage<
         enabled: ready,
     });
 
+    const resolvedSummaryColumns = summaryColumns?.map((column) => ({
+        ...column,
+        label:
+            resolveColumnHeaderLabel(columns, column.columnId ?? column.key) ??
+            column.label,
+    }));
+
     return (
         <>
             <Helmet>
@@ -553,13 +643,24 @@ export function ReportDataTablePage<
                             onView={onView}
                             defaultColumnVisibility={defaultColumnVisibility}
                             emptyState={ready ? undefined : ''}
+                            mobileSummary={
+                                ready && resolvedSummaryColumns && summary ? (
+                                    <MobileTotals
+                                        summary={summary}
+                                        columns={resolvedSummaryColumns}
+                                    />
+                                ) : undefined
+                            }
                             summaryRow={
-                                ready && summaryColumns && summary
-                                    ? buildSummaryRow(
-                                          summary,
-                                          summaryColumns,
-                                          t('reports.totalRow'),
-                                      )
+                                ready && resolvedSummaryColumns && summary
+                                    ? {
+                                          ...buildSummaryRow(
+                                              summary,
+                                              resolvedSummaryColumns,
+                                              t('reports.totalRow'),
+                                          ),
+                                          mobileOnly: summaryMobileOnly,
+                                      }
                                     : undefined
                             }
                         />

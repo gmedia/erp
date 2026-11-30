@@ -50,12 +50,18 @@ const currencyCol = (
 
 export const trialBalanceDetailedColumns: ColumnDef<TrialBalanceDetailedItem>[] =
     [
-        createReportTextColumn<TrialBalanceDetailedItem>({
-            id: 'account_code',
-            header: { key: 'column.account_code', fallback: 'Account Code' },
-            getValue: (item) => item.account_code,
-            sortable: true,
-        }),
+        {
+            ...createReportTextColumn<TrialBalanceDetailedItem>({
+                id: 'account_code',
+                header: {
+                    key: 'column.account_code',
+                    fallback: 'Account Code',
+                },
+                getValue: (item) => item.account_code,
+                sortable: true,
+            }),
+            meta: { identity: true },
+        },
         createReportTextColumn<TrialBalanceDetailedItem>({
             id: 'account_name',
             header: { key: 'column.account_name', fallback: 'Account Name' },

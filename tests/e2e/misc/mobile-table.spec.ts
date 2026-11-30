@@ -129,6 +129,11 @@ async function expectIdentitySticky(page: Page) {
             .closest('[data-slot="table-container"]')
             ?.querySelector(':scope > div');
         const cellRect = cell.getBoundingClientRect();
+        // Lebar yang dibatasi 40vw adalah pembungkus konten; sel sticky juga
+        // memuat padding kolom, jadi ukur pembungkusnya bila ada.
+        const contentRect = (
+            cell.querySelector(':scope > div') ?? cell
+        ).getBoundingClientRect();
         const scrollerRect = (scroller ?? cell).getBoundingClientRect();
         const style = getComputedStyle(cell);
 
@@ -136,7 +141,7 @@ async function expectIdentitySticky(page: Page) {
             position: style.position,
             left: cellRect.left,
             right: cellRect.right,
-            width: cellRect.width,
+            width: contentRect.width,
             scrollerLeft: scrollerRect.left,
             scrollerRight: scrollerRect.right,
             viewport: document.documentElement.clientWidth,
