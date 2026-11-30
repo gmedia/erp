@@ -1,5 +1,6 @@
 'use client';
 
+import { LabelText } from '@/components/common/TranslatedText';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -9,13 +10,24 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import {
     Tooltip,
     TooltipContent,
     TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { useTranslation } from '@/contexts/i18n-context';
-import { Table } from '@tanstack/react-table';
+import { cn } from '@/lib/utils';
+import type { MobileColumnLabel } from '@/types/table';
+import { Column, Table } from '@tanstack/react-table';
 import {
+    ArrowDown,
+    ArrowUp,
     Columns3,
     Download,
     Filter,
@@ -55,6 +67,100 @@ interface DataTableToolbarProps<T> {
 
     // Table instance for column visibility
     table: Table<T>;
+    /** Tampilkan pemilih urutan di ponsel saat tabel dirender sebagai kartu. */
+    mobileSort?: boolean;
+}
+
+function getMobileSortLabel<T>(column: Column<T, unknown>): MobileColumnLabel {
+    const meta = column.columnDef.meta as
+        | { mobileLabel?: MobileColumnLabel }
+        | undefined;
+    return meta?.mobileLabel ?? column.id;
+}
+
+function MobileSortControl<T>({ table }: Readonly<{ table: Table<T> }>) {
+    const { t } = useTranslation();
+    const current = table.getState().sorting[0];
+    const sortableColumns = table
+        .getAllLeafColumns()
+        .filter(
+            (column) =>
+                column.getCanSort() &&
+                column.id !== 'select' &&
+                column.id !== 'actions' &&
+                column.id !== 'actions_custom',
+        );
+
+    if (sortableColumns.length === 0) return null;
+
+    return (
+        <div
+            className="flex items-center gap-1 md:hidden"
+            data-testid="mobile-sort-control"
+        >
+            <Select
+                value={current?.id ?? 'none'}
+                onValueChange={(value) => {
+                    if (value === 'none') {
+                        table.resetSorting();
+                        return;
+                    }
+                    table.setSorting([
+                        { id: value, desc: current?.desc ?? false },
+                    ]);
+                }}
+            >
+                <SelectTrigger
+                    className="h-11 min-w-24"
+                    aria-label={t('table.sort_by')}
+                    data-testid="mobile-sort-select"
+                >
+                    <SelectValue placeholder={t('table.sort_by')} />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value="none">
+                        {t('table.sort_default')}
+                    </SelectItem>
+                    {sortableColumns.map((column) => {
+                        const label = getMobileSortLabel(column);
+                        return (
+                            <SelectItem key={column.id} value={column.id}>
+                                {typeof label === 'string' ? (
+                                    label
+                                ) : (
+                                    <LabelText label={label} />
+                                )}
+                            </SelectItem>
+                        );
+                    })}
+                </SelectContent>
+            </Select>
+            {current ? (
+                <Button
+                    variant="secondary"
+                    size="sm"
+                    className="size-11 shrink-0"
+                    aria-label={
+                        current.desc
+                            ? t('table.sort_desc')
+                            : t('table.sort_asc')
+                    }
+                    data-testid="mobile-sort-direction"
+                    onClick={() =>
+                        table.setSorting([
+                            { id: current.id, desc: !current.desc },
+                        ])
+                    }
+                >
+                    {current.desc ? (
+                        <ArrowDown className="size-4" />
+                    ) : (
+                        <ArrowUp className="size-4" />
+                    )}
+                </Button>
+            ) : null}
+        </div>
+    );
 }
 
 function ColumnVisibilityItems<T>({ table }: { table: Table<T> }) {
@@ -103,6 +209,7 @@ export function DataTableToolbar<T>({
     exporting,
     exportDisabled = false,
     table,
+    mobileSort = false,
 }: Readonly<DataTableToolbarProps<T>>) {
     const { t } = useTranslation();
     const hiddenColumnCount = table
@@ -122,9 +229,34 @@ export function DataTableToolbar<T>({
         }
     };
 
+    const toolbarClassName = cn(
+        'flex gap-2 py-4 max-md:py-1',
+        mobileSort
+            ? 'flex-col max-md:gap-2 md:flex-row md:flex-wrap md:items-center'
+            : 'flex-wrap items-center max-md:gap-1',
+    );
+    const searchWrapperClassName = cn(
+        'relative min-w-0',
+        mobileSort ? 'w-full md:max-w-sm md:flex-1' : 'flex-1 sm:max-w-sm',
+    );
+    const controlsClassName = cn(
+        'flex min-w-0 items-center gap-2',
+        mobileSort
+            ? cn(
+                  'w-full flex-wrap',
+                  'md:ml-auto md:w-auto md:flex-initial md:flex-nowrap md:overflow-visible',
+                  'max-md:[&_button]:h-11 max-md:[&_button]:min-w-11 max-md:[&_button]:shrink-0',
+              )
+            : cn(
+                  'ml-auto flex-1 flex-nowrap overflow-x-auto pb-1',
+                  'sm:w-auto sm:flex-initial sm:overflow-visible sm:pb-0',
+                  'max-md:[&_button]:shrink-0',
+              ),
+    );
+
     return (
-        <div className="flex flex-wrap items-center gap-2 py-4 max-md:gap-1 max-md:py-1">
-            <div className="relative min-w-0 flex-1 sm:max-w-sm">
+        <div className={toolbarClassName} data-testid="data-table-toolbar">
+            <div className={searchWrapperClassName}>
                 <Search
                     aria-hidden="true"
                     className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
@@ -139,14 +271,12 @@ export function DataTableToolbar<T>({
                 />
             </div>
 
-            {/* Mobile: kontrol dalam satu baris bisa di-scroll, bukan 2-3 baris (W4-15). */}
-            <div
-                className={
-                    'ml-auto flex min-w-0 flex-1 flex-nowrap items-center gap-2 ' +
-                    'overflow-x-auto pb-1 max-md:[&_button]:shrink-0' +
-                    'sm:w-auto sm:flex-initial sm:overflow-visible sm:pb-0'
-                }
-            >
+            {/*
+             * Kartu ponsel: search satu baris penuh, aksi membungkus di baris
+             * kedua tanpa geser horizontal. Tabel ponsel tetap satu baris agar
+             * baris data pertama tetap ringkas (issue #687).
+             */}
+            <div className={controlsClassName}>
                 <Button
                     variant="secondary"
                     size="sm"
@@ -175,7 +305,7 @@ export function DataTableToolbar<T>({
                 {onAdd && (
                     <Button
                         size="sm"
-                        className="max-md:h-11 max-md:min-w-11"
+                        className="max-md:h-11 max-md:min-w-11 max-md:px-4"
                         onClick={onAdd}
                         aria-label={t('shell.add')}
                         data-testid="add-button"
@@ -261,6 +391,12 @@ export function DataTableToolbar<T>({
                     </DropdownMenu>
                 )}
             </div>
+
+            {mobileSort ? (
+                <div className="w-full md:hidden">
+                    <MobileSortControl table={table} />
+                </div>
+            ) : null}
         </div>
     );
 }

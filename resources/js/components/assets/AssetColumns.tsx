@@ -3,6 +3,7 @@
 import { StatusBadgeLabel } from '@/components/common/StatusBadgeLabel';
 import type { TranslatableLabel } from '@/components/common/TranslatedText';
 import { Asset } from '@/types/asset';
+import type { MobileColumnRole } from '@/types/table';
 import {
     createActionsColumn,
     createCurrencyColumn,
@@ -35,8 +36,10 @@ const createAssetRelationColumn = (
         | 'employee'
         | 'supplier',
     label: TranslatableLabel,
+    mobile: MobileColumnRole = 'hidden',
 ): ColumnDef<Asset> => ({
     accessorKey,
+    meta: { mobile, mobileLabel: label },
     ...createSortingHeader(label),
     cell: renderRelationCell(accessorKey),
 });
@@ -50,9 +53,14 @@ export const assetColumns: ColumnDef<Asset>[] = [
     createTextColumn<Asset>({
         accessorKey: 'asset_code',
         label: { key: 'column.code', fallback: 'Code' },
+        mobile: 'subtitle',
     }),
     {
         accessorKey: 'name',
+        meta: {
+            mobile: 'title',
+            mobileLabel: { key: 'column.name', fallback: 'Name' },
+        },
         ...createSortingHeader({ key: 'column.name', fallback: 'Name' }),
         cell: ({ row }) => {
             const meta = row.original.model?.model_name ?? '';
@@ -74,10 +82,14 @@ export const assetColumns: ColumnDef<Asset>[] = [
             );
         },
     },
-    createAssetRelationColumn('category', {
-        key: 'column.category',
-        fallback: 'Category',
-    }),
+    createAssetRelationColumn(
+        'category',
+        {
+            key: 'column.category',
+            fallback: 'Category',
+        },
+        'detail',
+    ),
     createAssetRelationColumn('branch', {
         key: 'column.branch',
         fallback: 'Branch',
@@ -90,16 +102,24 @@ export const assetColumns: ColumnDef<Asset>[] = [
         key: 'column.department',
         fallback: 'Department',
     }),
-    createAssetRelationColumn('employee', {
-        key: 'column.employee',
-        fallback: 'Employee',
-    }),
+    createAssetRelationColumn(
+        'employee',
+        {
+            key: 'column.employee',
+            fallback: 'Employee',
+        },
+        'detail',
+    ),
     createAssetRelationColumn('supplier', {
         key: 'column.supplier',
         fallback: 'Supplier',
     }),
     {
         accessorKey: 'status',
+        meta: {
+            mobile: 'badge',
+            mobileLabel: { key: 'column.status', fallback: 'Status' },
+        },
         ...createSortingHeader({ key: 'column.status', fallback: 'Status' }),
         cell: renderStatusCell,
     },
@@ -108,10 +128,12 @@ export const assetColumns: ColumnDef<Asset>[] = [
         label: { key: 'column.purchase_cost', fallback: 'Cost' },
         locale: FORMAT_LOCALE,
         minimumFractionDigits: 0,
+        mobile: 'amount',
     }),
     createDateColumn<Asset>({
         accessorKey: 'purchase_date',
         label: { key: 'column.purchase_date', fallback: 'Purchase Date' },
+        mobile: 'detail',
     }),
     createActionsColumn<Asset>({
         viewPath: (asset) => `/assets/${asset.ulid}`,

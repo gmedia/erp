@@ -22,15 +22,27 @@ export const journalEntryColumns: ColumnDef<JournalEntry>[] = [
         label: { key: 'column.entry_number', fallback: 'Entry Number' },
         primary: true,
         enableSorting: true,
+        mobile: 'title',
     }),
     {
         accessorKey: 'entry_date',
+        meta: {
+            mobile: 'detail',
+            mobileLabel: { key: 'column.date', fallback: 'Date' },
+        },
         ...createSortingHeader({ key: 'column.date', fallback: 'Date' }),
         cell: ({ row }) =>
             formatDateByRegionalSettings(row.getValue('entry_date') as string),
     },
     {
         accessorKey: 'description',
+        meta: {
+            mobile: 'subtitle',
+            mobileLabel: {
+                key: 'column.description',
+                fallback: 'Description',
+            },
+        },
         ...createSortingHeader({
             key: 'column.description',
             fallback: 'Description',
@@ -47,10 +59,18 @@ export const journalEntryColumns: ColumnDef<JournalEntry>[] = [
     createTextColumn<JournalEntry>({
         accessorKey: 'reference',
         label: { key: 'column.reference', fallback: 'Reference' },
+        mobile: 'detail',
     }),
     {
         accessorKey: 'total_debit',
-        meta: { numeric: true },
+        meta: {
+            numeric: true,
+            mobile: 'amount',
+            mobileLabel: {
+                key: 'column.total_amount',
+                fallback: 'Total Amount',
+            },
+        },
         ...createSortingHeader(
             {
                 key: 'column.total_amount',
@@ -71,6 +91,10 @@ export const journalEntryColumns: ColumnDef<JournalEntry>[] = [
     },
     {
         accessorKey: 'status',
+        meta: {
+            mobile: 'badge',
+            mobileLabel: { key: 'column.status', fallback: 'Status' },
+        },
         ...createSortingHeader({ key: 'column.status', fallback: 'Status' }),
         cell: ({ row }) => {
             const status = row.getValue('status') as string;

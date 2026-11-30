@@ -15,6 +15,7 @@ import {
     statusBadgeVariant,
 } from '@/lib/status-badge';
 import { cn, formatDate } from '@/lib/utils';
+import type { MobileColumnMeta, MobileColumnRole } from '@/types/table';
 import { FORMAT_LOCALE } from '@/utils/formatters';
 import {
     formatCurrencyByRegionalSettings,
@@ -42,14 +43,28 @@ export type ColumnBuilderOptions<T = Record<string, unknown>> = {
     label: TranslatableLabel;
     enableSorting?: boolean;
     className?: string;
+    /** Peran kolom di daftar kartu ponsel (lihat types/table.ts). */
+    mobile?: MobileColumnRole;
+    /** Label detail di kartu; default memakai `label`. */
+    mobileLabel?: TranslatableLabel;
 };
 
-export interface CustomTableMeta<T> {
+export interface CustomTableMeta<T> extends MobileColumnMeta {
     onView?: (item: T) => void;
     onEdit?: (item: T) => void;
     onDelete?: (item: T) => void;
     viewPath?: (item: T) => string;
     [key: string]: unknown;
+}
+
+function mobileMeta(
+    label: TranslatableLabel,
+    options: Pick<ColumnBuilderOptions, 'mobile' | 'mobileLabel'>,
+): MobileColumnMeta {
+    return {
+        mobileLabel: options.mobileLabel ?? label,
+        ...(options.mobile ? { mobile: options.mobile } : {}),
+    };
 }
 
 export type DateColumnOptions<T = Record<string, unknown>> =
@@ -152,11 +167,13 @@ export function createTextColumn<T = Record<string, unknown>>(
         enableSorting = true,
         primary = false,
         description,
+        mobile,
+        mobileLabel,
     } = options;
 
     const baseColumn: ColumnDef<T> = {
         accessorKey: accessorKey as string,
-        meta: { headerLabel: label },
+        meta: { headerLabel: label, ...mobileMeta(label, { mobile, mobileLabel }) },
         cell: ({ row }) => {
             const value = row.getValue(accessorKey as string);
             const text =
@@ -212,11 +229,17 @@ export function createTextColumn<T = Record<string, unknown>>(
 export function createDateColumn<T = Record<string, unknown>>(
     options: DateColumnOptions<T>,
 ): ColumnDef<T> {
-    const { accessorKey, label, enableSorting = true } = options;
+    const {
+        accessorKey,
+        label,
+        enableSorting = true,
+        mobile,
+        mobileLabel,
+    } = options;
 
     const baseColumn: ColumnDef<T> = {
         accessorKey: accessorKey as string,
-        meta: { headerLabel: label },
+        meta: { headerLabel: label, ...mobileMeta(label, { mobile, mobileLabel }) },
         cell: ({ row }) => {
             const value = row.getValue(accessorKey as string);
             if (!value) return <div>-</div>;
@@ -260,11 +283,18 @@ export function createCurrencyColumn<T = Record<string, unknown>>(
         minimumFractionDigits = 0,
         maximumFractionDigits = 2,
         className = 'max-md:min-w-[7.5rem] text-right font-medium whitespace-nowrap tabular-nums',
+        mobile,
+        mobileLabel,
     } = options;
 
     const baseColumn: ColumnDef<T> = {
         accessorKey: accessorKey as string,
-        meta: { align: 'right', headerLabel: label },
+        meta: {
+            align: 'right',
+            headerLabel: label,
+            mobileTruncate: false,
+            ...mobileMeta(label, { mobile, mobileLabel }),
+        },
         cell: ({ row }) => {
             const value = row.getValue(accessorKey as string);
             const numValue =
@@ -316,11 +346,13 @@ export function createNumberColumn<T = Record<string, unknown>>(
         minimumFractionDigits = 0,
         maximumFractionDigits = 2,
         className = 'text-right',
+        mobile,
+        mobileLabel,
     } = options;
 
     const baseColumn: ColumnDef<T> = {
         accessorKey: accessorKey as string,
-        meta: { numeric: true, headerLabel: label },
+        meta: { numeric: true, headerLabel: label, ...mobileMeta(label, { mobile, mobileLabel }) },
         cell: ({ row }) => {
             const value = Number.parseFloat(
                 row.getValue(accessorKey as string) as string,
@@ -369,6 +401,8 @@ export function createLinkColumn<T = Record<string, unknown>>(
         // Email/telepon sebagai teks biasa agar tabel tidak ramai tautan biru;
         // tetap dapat diklik (W4-12).
         linkClassName = 'text-foreground underline-offset-4 hover:underline',
+        mobile,
+        mobileLabel,
     } = options;
 
     const getHref = (value: string) => {
@@ -386,7 +420,7 @@ export function createLinkColumn<T = Record<string, unknown>>(
 
     const baseColumn: ColumnDef<T> = {
         accessorKey: accessorKey as string,
-        meta: { headerLabel: label },
+        meta: { headerLabel: label, ...mobileMeta(label, { mobile, mobileLabel }) },
         cell: ({ row }) => {
             const value = row.getValue(accessorKey as string) as string;
             if (!value) return <div>-</div>;
@@ -550,11 +584,13 @@ export function createBadgeColumn<T = Record<string, unknown>>(
         variantMap,
         defaultVariant = 'outline',
         humanize = true,
+        mobile,
+        mobileLabel,
     } = options;
 
     const baseColumn: ColumnDef<T> = {
         accessorKey: accessorKey as string,
-        meta: { headerLabel: label },
+        meta: { headerLabel: label, ...mobileMeta(label, { mobile, mobileLabel }) },
         cell: ({ row }) => {
             const value = row.getValue(accessorKey as string) as string;
             if (!value) return <div>-</div>;
@@ -618,6 +654,8 @@ export function createStatusBadgeColumn<T = Record<string, unknown>>(
         variantMap,
         defaultVariant,
         humanize,
+        mobile: options.mobile,
+        mobileLabel: options.mobileLabel,
     });
 }
 
@@ -625,11 +663,17 @@ export function createStatusBadgeColumn<T = Record<string, unknown>>(
 export function createAdjustmentTypeBadgeColumn<T = Record<string, unknown>>(
     options: ColumnBuilderOptions<T>,
 ): ColumnDef<T> {
-    const { accessorKey, label, enableSorting = true } = options;
+    const {
+        accessorKey,
+        label,
+        enableSorting = true,
+        mobile,
+        mobileLabel,
+    } = options;
 
     const baseColumn: ColumnDef<T> = {
         accessorKey: accessorKey as string,
-        meta: { headerLabel: label },
+        meta: { headerLabel: label, ...mobileMeta(label, { mobile, mobileLabel }) },
         cell: ({ row }) => {
             const value = row.getValue(accessorKey as string) as string;
             if (!value) return <div>-</div>;
@@ -655,11 +699,17 @@ export function createAdjustmentTypeBadgeColumn<T = Record<string, unknown>>(
 export function createPriorityBadgeColumn<T = Record<string, unknown>>(
     options: ColumnBuilderOptions<T>,
 ): ColumnDef<T> {
-    const { accessorKey, label, enableSorting = true } = options;
+    const {
+        accessorKey,
+        label,
+        enableSorting = true,
+        mobile,
+        mobileLabel,
+    } = options;
 
     const baseColumn: ColumnDef<T> = {
         accessorKey: accessorKey as string,
-        meta: { headerLabel: label },
+        meta: { headerLabel: label, ...mobileMeta(label, { mobile, mobileLabel }) },
         cell: ({ row }) => {
             const value = row.getValue(accessorKey as string) as string;
             if (!value) return <div>-</div>;
@@ -696,16 +746,20 @@ export function createRowCurrencyAmountColumn<
     accessorKey: keyof T;
     label: TranslatableLabel;
     className?: string;
+    mobile?: MobileColumnRole;
+    mobileLabel?: TranslatableLabel;
 }): ColumnDef<T> {
     const {
         accessorKey,
         label,
         className = 'max-md:min-w-[7.5rem] text-right whitespace-nowrap',
+        mobile,
+        mobileLabel,
     } = options;
 
     return {
         accessorKey: accessorKey as string,
-        meta: { numeric: true, headerLabel: label },
+        meta: { numeric: true, headerLabel: label, ...mobileMeta(label, { mobile, mobileLabel }) },
         ...createSortingHeader(label, { align: 'right' }),
         cell: ({ row }) => (
             <div className={className}>

@@ -32,9 +32,21 @@ async function openTable(page: Page, route: string, apiPath: string) {
     });
 }
 
-async function expectMobileTableUsable(page: Page) {
-    // Butir 1: target sentuh >= 44 px untuk tombol toolbar, aksi baris,
-    // paginasi, dan pilihan "Baris per halaman".
+async function openCards(page: Page, route: string, apiPath: string) {
+    const responsePromise = page.waitForResponse(
+        (response) =>
+            response.request().method() === 'GET' &&
+            new URL(response.url()).pathname.replace(/\/+$/, '') === apiPath,
+        { timeout: 20000 },
+    );
+    await page.goto(route);
+    await responsePromise;
+    await expect(page.getByTestId('mobile-card').first()).toBeVisible({
+        timeout: 20000,
+    });
+}
+
+async function expectMobileCardsUsable(page: Page) {
     for (const testId of [
         'filter-button',
         'add-button',
@@ -47,12 +59,10 @@ async function expectMobileTableUsable(page: Page) {
         );
     }
 
-    const rowAction = page
-        .locator('tbody tr')
-        .first()
-        .locator('td[data-sticky-column="actions"] button')
-        .first();
-    await expectMinTouchTarget(rowAction, 'tombol aksi baris');
+    await expectMinTouchTarget(
+        page.getByTestId('mobile-card-actions').first().locator('button'),
+        'tombol aksi kartu',
+    );
 
     const pagination = page.locator('nav[aria-label="pagination"]');
     const pageLinks = pagination.locator('[data-slot="pagination-link"]');
@@ -70,13 +80,10 @@ async function expectMobileTableUsable(page: Page) {
         'pilihan Baris per halaman',
     );
 
-    // Butir 2: tombol Tambah berlabel teks di ponsel (locale id).
-    const addButton = page.getByTestId('add-button');
-    await expect(addButton).toContainText('Tambah');
-
-    // Butir 3: checkbox pilih-banyak disembunyikan di ponsel.
-    await expect(page.getByTestId('select-row').first()).toBeHidden();
-    await expect(page.getByTestId('select-all').first()).toBeHidden();
+    await expect(page.getByTestId('add-button')).toContainText('Tambah');
+    await expect(page.getByTestId('select-row')).toHaveCount(0);
+    await expect(page.getByTestId('select-all')).toHaveCount(0);
+    await expect(page.locator('table')).toHaveCount(0);
 }
 
 // Butir 5: target baris data pertama <= 30% tinggi layar (390x844).
@@ -176,24 +183,24 @@ test.describe('Issue #687: tabel mobile 390px locale id', () => {
         await login(page, undefined, undefined, { requireDashboard: false });
     });
 
-    test('/employees memakai target sentuh 44 px, label Tambah, tanpa checkbox', async ({
+    test('/employees (kartu) memakai target sentuh 44 px, label Tambah, tanpa checkbox', async ({
         page,
     }) => {
-        await openTable(page, '/employees', '/api/employees');
-        await expectMobileTableUsable(page);
+        await openCards(page, '/employees', '/api/employees');
+        await expectMobileCardsUsable(page);
     });
 
-    test('/purchase-orders memakai target sentuh 44 px, label Tambah, tanpa checkbox', async ({
+    test('/purchase-orders (kartu) memakai target sentuh 44 px, label Tambah, tanpa checkbox', async ({
         page,
     }) => {
-        await openTable(page, '/purchase-orders', '/api/purchase-orders');
-        await expectMobileTableUsable(page);
+        await openCards(page, '/purchase-orders', '/api/purchase-orders');
+        await expectMobileCardsUsable(page);
     });
 
-    test('/employees: identitas tetap terlihat setelah geser maksimal dan baris pertama ringkas', async ({
+    test('/customers: identitas tetap terlihat setelah geser maksimal dan baris pertama ringkas', async ({
         page,
     }) => {
-        await openTable(page, '/employees', '/api/employees');
+        await openTable(page, '/customers', '/api/customers');
         await expectFirstRowCompact(page);
         await expectIdentityShadow(page, false);
 
@@ -202,10 +209,10 @@ test.describe('Issue #687: tabel mobile 390px locale id', () => {
         await expectIdentityShadow(page, true);
     });
 
-    test('/purchase-orders: identitas tetap terlihat setelah geser maksimal dan baris pertama ringkas', async ({
+    test('/suppliers: identitas tetap terlihat setelah geser maksimal dan baris pertama ringkas', async ({
         page,
     }) => {
-        await openTable(page, '/purchase-orders', '/api/purchase-orders');
+        await openTable(page, '/suppliers', '/api/suppliers');
         await expectFirstRowCompact(page);
 
         await scrollTableToEnd(page);

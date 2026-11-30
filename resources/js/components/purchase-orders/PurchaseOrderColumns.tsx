@@ -32,9 +32,14 @@ export const purchaseOrderColumns: ColumnDef<PurchaseOrder>[] = [
         label: { key: 'column.po_number', fallback: 'PO Number' },
         primary: true,
         description: (row) => row.warehouse?.name ?? null,
+        mobile: 'title',
     }),
     {
         accessorKey: 'supplier',
+        meta: {
+            mobile: 'subtitle',
+            mobileLabel: { key: 'column.supplier', fallback: 'Supplier' },
+        },
         ...createSortingHeader({
             key: 'column.supplier',
             fallback: 'Supplier',
@@ -43,6 +48,10 @@ export const purchaseOrderColumns: ColumnDef<PurchaseOrder>[] = [
     },
     {
         accessorKey: 'warehouse',
+        meta: {
+            mobile: 'hidden',
+            mobileLabel: { key: 'column.warehouse', fallback: 'Warehouse' },
+        },
         ...createSortingHeader({
             key: 'column.warehouse',
             fallback: 'Warehouse',
@@ -52,6 +61,7 @@ export const purchaseOrderColumns: ColumnDef<PurchaseOrder>[] = [
     createDateColumn<PurchaseOrder>({
         accessorKey: 'order_date',
         label: { key: 'column.order_date', fallback: 'Order Date' },
+        mobile: 'detail',
     }),
     createDateColumn<PurchaseOrder>({
         accessorKey: 'expected_delivery_date',
@@ -59,19 +69,29 @@ export const purchaseOrderColumns: ColumnDef<PurchaseOrder>[] = [
             key: 'column.expected_delivery',
             fallback: 'Expected Delivery',
         },
+        mobile: 'detail',
     }),
     createTextColumn<PurchaseOrder>({
         accessorKey: 'currency',
         label: { key: 'column.currency', fallback: 'Currency' },
+        mobile: 'detail',
     }),
     {
         accessorKey: 'status',
+        meta: {
+            mobile: 'badge',
+            mobileLabel: { key: 'column.status', fallback: 'Status' },
+        },
         ...createSortingHeader({ key: 'column.status', fallback: 'Status' }),
         cell: renderStatusCell,
     },
     {
         accessorKey: 'grand_total',
-        meta: { numeric: true },
+        meta: {
+            numeric: true,
+            mobile: 'amount',
+            mobileLabel: { key: 'column.grand_total', fallback: 'Grand Total' },
+        },
         ...createSortingHeader(
             {
                 key: 'column.grand_total',

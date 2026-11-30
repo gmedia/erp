@@ -29,9 +29,14 @@ export const customerInvoiceColumns: ColumnDef<CustomerInvoice>[] = [
         accessorKey: 'invoice_number',
         label: { key: 'column.invoice_number', fallback: 'Invoice Number' },
         primary: true,
+        mobile: 'title',
     }),
     {
         accessorKey: 'customer',
+        meta: {
+            mobile: 'subtitle',
+            mobileLabel: { key: 'column.customer', fallback: 'Customer' },
+        },
         ...createSortingHeader({
             key: 'column.customer',
             fallback: 'Customer',
@@ -40,32 +45,42 @@ export const customerInvoiceColumns: ColumnDef<CustomerInvoice>[] = [
     },
     {
         accessorKey: 'branch',
+        meta: {
+            mobile: 'detail',
+            mobileLabel: { key: 'column.branch', fallback: 'Branch' },
+        },
         ...createSortingHeader({ key: 'column.branch', fallback: 'Branch' }),
         cell: renderBranchCell,
     },
     createDateColumn<CustomerInvoice>({
         accessorKey: 'invoice_date',
         label: { key: 'column.invoice_date', fallback: 'Invoice Date' },
+        mobile: 'detail',
     }),
     createDateColumn<CustomerInvoice>({
         accessorKey: 'due_date',
         label: { key: 'column.due_date', fallback: 'Due Date' },
+        mobile: 'detail',
     }),
     createTextColumn<CustomerInvoice>({
         accessorKey: 'currency',
         label: { key: 'column.currency', fallback: 'Currency' },
+        mobile: 'hidden',
     }),
     createStatusBadgeColumn<CustomerInvoice>({
         accessorKey: 'status',
         label: { key: 'column.status', fallback: 'Status' },
+        mobile: 'badge',
     }),
     createRowCurrencyAmountColumn<CustomerInvoice>({
         accessorKey: 'grand_total',
         label: { key: 'column.grand_total', fallback: 'Grand Total' },
+        mobile: 'amount',
     }),
     createRowCurrencyAmountColumn<CustomerInvoice>({
         accessorKey: 'amount_due',
         label: { key: 'column.amount_due', fallback: 'Amount Due' },
+        mobile: 'detail',
     }),
     {
         id: 'actions_custom',

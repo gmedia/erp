@@ -22,6 +22,10 @@ export const employeeColumns: ColumnDef<Employee>[] = [
     {
         id: 'employee_id',
         accessorKey: 'employee_id',
+        meta: {
+            mobile: 'subtitle',
+            mobileLabel: { key: 'column.nik', fallback: 'NIK' },
+        },
         ...createSortingHeader({ key: 'column.nik', fallback: 'NIK' }),
         cell: ({ row }) => <div>{row.original.employee_id}</div>,
     },
@@ -30,10 +34,15 @@ export const employeeColumns: ColumnDef<Employee>[] = [
         label: { key: 'column.name', fallback: 'Name' },
         primary: true,
         description: (row) => row.current_employment?.position?.name ?? null,
+        mobile: 'title',
     }),
     {
         id: 'employments.employment_status',
         accessorFn: (row) => row.current_employment?.employment_status,
+        meta: {
+            mobile: 'badge',
+            mobileLabel: { key: 'column.status', fallback: 'Status' },
+        },
         ...createSortingHeader({ key: 'column.status', fallback: 'Status' }),
         cell: ({ row }) => {
             const status = row.original.current_employment?.employment_status;
@@ -55,14 +64,20 @@ export const employeeColumns: ColumnDef<Employee>[] = [
     createEmailColumn<Employee>({
         accessorKey: 'email',
         label: { key: 'column.email', fallback: 'Email' },
+        mobile: 'hidden',
     }),
     createPhoneColumn<Employee>({
         accessorKey: 'phone',
         label: { key: 'column.phone', fallback: 'Phone' },
+        mobile: 'hidden',
     }),
     {
         id: 'employments.department_id',
         accessorFn: (row) => row.current_employment?.department?.name,
+        meta: {
+            mobile: 'detail',
+            mobileLabel: { key: 'column.department', fallback: 'Department' },
+        },
         ...createSortingHeader({
             key: 'column.department',
             fallback: 'Department',
@@ -76,6 +91,10 @@ export const employeeColumns: ColumnDef<Employee>[] = [
     {
         id: 'employments.position_id',
         accessorFn: (row) => row.current_employment?.position?.name,
+        meta: {
+            mobile: 'hidden',
+            mobileLabel: { key: 'column.position', fallback: 'Position' },
+        },
         ...createSortingHeader({
             key: 'column.position',
             fallback: 'Position',
@@ -87,6 +106,10 @@ export const employeeColumns: ColumnDef<Employee>[] = [
     {
         id: 'employments.branch_id',
         accessorFn: (row) => row.current_employment?.branch?.name,
+        meta: {
+            mobile: 'detail',
+            mobileLabel: { key: 'column.branch', fallback: 'Branch' },
+        },
         ...createSortingHeader({ key: 'column.branch', fallback: 'Branch' }),
         cell: ({ row }) => (
             <div>{row.original.current_employment?.branch?.name ?? '-'}</div>
@@ -95,6 +118,10 @@ export const employeeColumns: ColumnDef<Employee>[] = [
     {
         id: 'employments.salary',
         accessorFn: (row) => row.current_employment?.salary,
+        meta: {
+            mobile: 'amount',
+            mobileLabel: { key: 'column.salary', fallback: 'Salary' },
+        },
         ...createSortingHeader(
             { key: 'column.salary', fallback: 'Salary' },
             { align: 'right' },
@@ -111,6 +138,10 @@ export const employeeColumns: ColumnDef<Employee>[] = [
     {
         id: 'employments.hire_date',
         accessorFn: (row) => row.current_employment?.hire_date,
+        meta: {
+            mobile: 'detail',
+            mobileLabel: { key: 'column.hire_date', fallback: 'Hire Date' },
+        },
         ...createSortingHeader({
             key: 'column.hire_date',
             fallback: 'Hire Date',
