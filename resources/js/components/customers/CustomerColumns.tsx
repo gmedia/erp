@@ -2,17 +2,8 @@
 
 import { ColumnDef } from '@tanstack/react-table';
 
-import {
-    createActionsColumn,
-    createEmailColumn,
-    createPhoneColumn,
-    createSelectColumn,
-    createSortingHeader,
-    createTextColumn,
-} from '@/utils/columns';
+import { createPartyColumns } from '@/utils/mobile-card-meta';
 
-import { Badge } from '@/components/ui/badge';
-import { formatStatusLabel, statusBadgeVariant } from '@/lib/status-badge';
 import { Customer } from '@/types/entity';
 
 /**
@@ -31,65 +22,9 @@ const renderCategoryCell = ({ row }: { row: { original: Customer } }) => {
     return <div>{typeof val === 'object' ? val?.name : val}</div>;
 };
 
-/**
- * Cell renderer for status column - displays as badge
- */
-const renderStatusCell = ({ row }: { row: { original: Customer } }) => {
-    const status = row.original.status;
-    return (
-        <Badge variant={statusBadgeVariant(status)}>
-            {formatStatusLabel(status)}
-        </Badge>
-    );
-};
-
-export const customerColumns: ColumnDef<Customer>[] = [
-    createSelectColumn<Customer>(),
-    createTextColumn<Customer>({
-        accessorKey: 'name',
-        label: { key: 'column.name', fallback: 'Name' },
-        primary: true,
-        mobile: 'title',
-    }),
-    createEmailColumn<Customer>({
-        accessorKey: 'email',
-        label: { key: 'column.email', fallback: 'Email' },
-        mobile: 'subtitle',
-    }),
-    createPhoneColumn<Customer>({
-        accessorKey: 'phone',
-        label: { key: 'column.phone', fallback: 'Phone' },
-        mobile: 'hidden',
-    }),
+export const customerColumns: ColumnDef<Customer>[] = createPartyColumns<Customer>(
     {
-        accessorKey: 'branch_id',
-        meta: {
-            mobile: 'detail',
-            mobileLabel: { key: 'column.branch', fallback: 'Branch' },
-        },
-        ...createSortingHeader({ key: 'column.branch', fallback: 'Branch' }),
-        cell: renderBranchCell,
+        branch: { accessorKey: 'branch_id', cell: renderBranchCell },
+        category: { accessorKey: 'category_id', cell: renderCategoryCell },
     },
-    {
-        accessorKey: 'category_id',
-        meta: {
-            mobile: 'detail',
-            mobileLabel: { key: 'column.category', fallback: 'Category' },
-        },
-        ...createSortingHeader({
-            key: 'column.category',
-            fallback: 'Category',
-        }),
-        cell: renderCategoryCell,
-    },
-    {
-        accessorKey: 'status',
-        meta: {
-            mobile: 'badge',
-            mobileLabel: { key: 'column.status', fallback: 'Status' },
-        },
-        ...createSortingHeader({ key: 'column.status', fallback: 'Status' }),
-        cell: renderStatusCell,
-    },
-    createActionsColumn<Customer>(),
-];
+);
