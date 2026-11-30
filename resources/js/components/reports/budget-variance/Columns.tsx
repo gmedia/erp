@@ -59,7 +59,7 @@ function createCurrencyColumn(
 ): ColumnDef<BudgetVarianceItem> {
     return {
         accessorKey,
-        meta: { align: 'right' },
+        meta: { align: 'right', headerLabel: label },
         ...createSortingHeader(label, { align: 'right' }),
         cell: ({ row }) =>
             numericCell(
@@ -70,6 +70,11 @@ function createCurrencyColumn(
             ),
     };
 }
+
+const variancePercentLabel = {
+    key: 'column.variance_percent',
+    fallback: 'Variance %',
+};
 
 export const budgetVarianceColumns: ColumnDef<BudgetVarianceItem>[] = [
     {
@@ -146,14 +151,8 @@ export const budgetVarianceColumns: ColumnDef<BudgetVarianceItem>[] = [
     }),
     {
         accessorKey: 'variance_percent',
-        meta: { align: 'right' },
-        ...createSortingHeader(
-            {
-                key: 'column.variance_percent',
-                fallback: 'Variance %',
-            },
-            { align: 'right' },
-        ),
+        meta: { align: 'right', headerLabel: variancePercentLabel },
+        ...createSortingHeader(variancePercentLabel, { align: 'right' }),
         cell: ({ row }) => {
             const val = row.getValue('variance_percent') as number | null;
             return numericCell(

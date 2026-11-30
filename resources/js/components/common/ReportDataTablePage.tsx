@@ -44,6 +44,26 @@ function resolveTitle(
     return translated === key ? fallback : translated;
 }
 
+/**
+ * Mengambil label header kolom (yang dapat diterjemahkan) dari definisi kolom
+ * agar ringkasan total memakai judul yang sama dengan header tabel.
+ */
+function resolveColumnHeaderLabel<TData>(
+    columns: readonly ColumnDef<TData>[],
+    columnId: string,
+): TranslatableLabel | undefined {
+    const column = columns.find(
+        (item) =>
+            item.id === columnId ||
+            (item as { accessorKey?: string }).accessorKey === columnId,
+    );
+    const meta = column?.meta as
+        | { headerLabel?: TranslatableLabel }
+        | undefined;
+
+    return meta?.headerLabel;
+}
+
 export function createReportBreadcrumbs(
     title: string,
     href: string,
@@ -110,7 +130,7 @@ type ReportDataTablePageProps<
 
 export type ReportSummaryColumn = {
     key: string;
-    label: string;
+    label: TranslatableLabel;
     columnId?: string;
     format?: 'currency' | 'percent';
 };
@@ -227,7 +247,7 @@ function MobileTotals({
             {columns.map((column) => (
                 <span key={column.key}>
                     <span className="text-muted-foreground">
-                        {column.label}
+                        <LabelText label={column.label} />
                     </span>{' '}
                     <span className="font-medium text-foreground tabular-nums">
                         {formatSummaryAmount(
@@ -526,6 +546,13 @@ export function ReportDataTablePage<
         enabled: ready,
     });
 
+    const resolvedSummaryColumns = summaryColumns?.map((column) => ({
+        ...column,
+        label:
+            resolveColumnHeaderLabel(columns, column.columnId ?? column.key) ??
+            column.label,
+    }));
+
     return (
         <>
             <Helmet>
@@ -617,19 +644,19 @@ export function ReportDataTablePage<
                             defaultColumnVisibility={defaultColumnVisibility}
                             emptyState={ready ? undefined : ''}
                             mobileSummary={
-                                ready && summaryColumns && summary ? (
+                                ready && resolvedSummaryColumns && summary ? (
                                     <MobileTotals
                                         summary={summary}
-                                        columns={summaryColumns}
+                                        columns={resolvedSummaryColumns}
                                     />
                                 ) : undefined
                             }
                             summaryRow={
-                                ready && summaryColumns && summary
+                                ready && resolvedSummaryColumns && summary
                                     ? {
                                           ...buildSummaryRow(
                                               summary,
-                                              summaryColumns,
+                                              resolvedSummaryColumns,
                                               t('reports.totalRow'),
                                           ),
                                           mobileOnly: summaryMobileOnly,

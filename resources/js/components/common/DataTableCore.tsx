@@ -816,14 +816,16 @@ export function DataTable<T>({
             </Table>
 
             {mobileSummary ? (
-                <div
-                    data-testid="report-summary-mobile"
-                    className={[
-                        'flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md',
-                        'border border-border bg-muted/40 px-2 py-1 text-xs md:hidden',
-                    ].join(' ')}
-                >
-                    {mobileSummary}
+                <div className="pt-4 md:hidden">
+                    <div
+                        data-testid="report-summary-mobile"
+                        className={[
+                            'flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md',
+                            'border border-border bg-muted/40 px-2 py-1 text-xs',
+                        ].join(' ')}
+                    >
+                        {mobileSummary}
+                    </div>
                 </div>
             ) : null}
 

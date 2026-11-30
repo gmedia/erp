@@ -172,6 +172,119 @@ async function expectTotalsVisible(page: Page) {
     expect(metrics.bottom).toBeLessThanOrEqual(metrics.viewportHeight);
 }
 
+async function expectSummaryLabelsMatchHeaders(page: Page) {
+    const summary = page.getByTestId('report-summary-mobile');
+    await expect(summary).toBeVisible();
+
+    const labels = await summary.evaluate((element) => {
+        return [...element.querySelectorAll(':scope > span')]
+            .map((span) =>
+                (
+                    span.querySelector(':scope > span.text-muted-foreground')
+                        ?.textContent ?? ''
+                ).trim(),
+            )
+            .filter((text) => text.length > 0);
+    });
+    const headers = (
+        await page
+            .locator('[data-slot="table-container"] thead th')
+            .allTextContents()
+    ).map((text) => text.trim());
+
+    expect(labels.length).toBeGreaterThan(0);
+    for (const label of labels) {
+        expect(
+            headers,
+            `label ringkasan "${label}" harus sama dengan judul kolom`,
+        ).toContain(label);
+    }
+
+    const summaryText = (await summary.textContent()) ?? '';
+    const englishLabels = [
+        'Credit',
+        'Running Balance',
+        'Debit Balance',
+        'Credit Balance',
+        'Amount Due',
+        'Over 90 Days',
+        'Allocated',
+        'Actual',
+        'Available',
+        'Variance %',
+    ];
+    for (const english of englishLabels) {
+        expect(
+            summaryText,
+            `ringkasan total tidak boleh memakai label Inggris "${english}"`,
+        ).not.toContain(english);
+    }
+}
+
+async function expectNoRowUnderSummary(page: Page) {
+    const summary = page.getByTestId('report-summary-mobile');
+    await expect(summary).toBeVisible();
+
+    const metrics = await page.evaluate(() => {
+        const summaryEl = document.querySelector(
+            '[data-testid="report-summary-mobile"]',
+        );
+        const scroller = document.querySelector(
+            '[data-slot="table-container"] > div',
+        );
+        if (!summaryEl || !scroller) return null;
+
+        const summaryRect = summaryEl.getBoundingClientRect();
+        const scrollerRect = scroller.getBoundingClientRect();
+        const rows = [...document.querySelectorAll('tbody tr')].filter(
+            (row) => {
+                const rect = row.getBoundingClientRect();
+                return (
+                    rect.bottom > scrollerRect.top &&
+                    rect.top < scrollerRect.bottom
+                );
+            },
+        );
+        const last = rows[rows.length - 1];
+        if (!last) return null;
+        const lastRect = last.getBoundingClientRect();
+
+        return {
+            summaryTop: summaryRect.top,
+            summaryBottom: summaryRect.bottom,
+            summaryLeft: summaryRect.left,
+            summaryRight: summaryRect.right,
+            rowTop: Math.max(lastRect.top, scrollerRect.top),
+            rowBottom: Math.min(lastRect.bottom, scrollerRect.bottom),
+            rowLeft: lastRect.left,
+            rowRight: lastRect.right,
+            scrollerTop: scrollerRect.top,
+            scrollerBottom: scrollerRect.bottom,
+        };
+    });
+
+    expect(metrics).not.toBeNull();
+    if (!metrics) return;
+
+    const overlaps =
+        metrics.rowTop < metrics.summaryBottom &&
+        metrics.rowBottom > metrics.summaryTop &&
+        metrics.rowLeft < metrics.summaryRight &&
+        metrics.rowRight > metrics.summaryLeft;
+    expect(
+        overlaps,
+        'baris terakhir yang terlihat tidak boleh tertutup ringkasan total',
+    ).toBe(false);
+
+    const outsideScroller =
+        metrics.summaryBottom <= metrics.scrollerTop + 1 ||
+        metrics.summaryTop >= metrics.scrollerBottom - 1;
+    expect(
+        outsideScroller,
+        'ringkasan total harus berada di luar area gulir tabel',
+    ).toBe(true);
+}
+
 async function expectNumbersNotClipped(page: Page) {
     await scrollTableToEnd(page);
     const metrics = await tableContainer(page).evaluate((container) => {
@@ -236,6 +349,8 @@ test.describe('Issue #689: tabel laporan mobile 390px locale id', () => {
         }) => {
             await openReport(page, report);
             await expectTotalsVisible(page);
+            await expectSummaryLabelsMatchHeaders(page);
+            await expectNoRowUnderSummary(page);
             await scrollTableToEnd(page);
             await expectIdentityVisible(page);
             await expectStickyHeader(page);

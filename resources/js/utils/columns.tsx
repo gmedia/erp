@@ -156,6 +156,7 @@ export function createTextColumn<T = Record<string, unknown>>(
 
     const baseColumn: ColumnDef<T> = {
         accessorKey: accessorKey as string,
+        meta: { headerLabel: label },
         cell: ({ row }) => {
             const value = row.getValue(accessorKey as string);
             const text =
@@ -215,6 +216,7 @@ export function createDateColumn<T = Record<string, unknown>>(
 
     const baseColumn: ColumnDef<T> = {
         accessorKey: accessorKey as string,
+        meta: { headerLabel: label },
         cell: ({ row }) => {
             const value = row.getValue(accessorKey as string);
             if (!value) return <div>-</div>;
@@ -262,7 +264,7 @@ export function createCurrencyColumn<T = Record<string, unknown>>(
 
     const baseColumn: ColumnDef<T> = {
         accessorKey: accessorKey as string,
-        meta: { align: 'right' },
+        meta: { align: 'right', headerLabel: label },
         cell: ({ row }) => {
             const value = row.getValue(accessorKey as string);
             const numValue =
@@ -318,7 +320,7 @@ export function createNumberColumn<T = Record<string, unknown>>(
 
     const baseColumn: ColumnDef<T> = {
         accessorKey: accessorKey as string,
-        meta: { numeric: true },
+        meta: { numeric: true, headerLabel: label },
         cell: ({ row }) => {
             const value = Number.parseFloat(
                 row.getValue(accessorKey as string) as string,
@@ -384,6 +386,7 @@ export function createLinkColumn<T = Record<string, unknown>>(
 
     const baseColumn: ColumnDef<T> = {
         accessorKey: accessorKey as string,
+        meta: { headerLabel: label },
         cell: ({ row }) => {
             const value = row.getValue(accessorKey as string) as string;
             if (!value) return <div>-</div>;
@@ -551,6 +554,7 @@ export function createBadgeColumn<T = Record<string, unknown>>(
 
     const baseColumn: ColumnDef<T> = {
         accessorKey: accessorKey as string,
+        meta: { headerLabel: label },
         cell: ({ row }) => {
             const value = row.getValue(accessorKey as string) as string;
             if (!value) return <div>-</div>;
@@ -625,6 +629,7 @@ export function createAdjustmentTypeBadgeColumn<T = Record<string, unknown>>(
 
     const baseColumn: ColumnDef<T> = {
         accessorKey: accessorKey as string,
+        meta: { headerLabel: label },
         cell: ({ row }) => {
             const value = row.getValue(accessorKey as string) as string;
             if (!value) return <div>-</div>;
@@ -654,6 +659,7 @@ export function createPriorityBadgeColumn<T = Record<string, unknown>>(
 
     const baseColumn: ColumnDef<T> = {
         accessorKey: accessorKey as string,
+        meta: { headerLabel: label },
         cell: ({ row }) => {
             const value = row.getValue(accessorKey as string) as string;
             if (!value) return <div>-</div>;
@@ -699,7 +705,7 @@ export function createRowCurrencyAmountColumn<
 
     return {
         accessorKey: accessorKey as string,
-        meta: { numeric: true },
+        meta: { numeric: true, headerLabel: label },
         ...createSortingHeader(label, { align: 'right' }),
         cell: ({ row }) => (
             <div className={className}>
