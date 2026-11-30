@@ -38,6 +38,10 @@ export const assetMovementColumns: ColumnDef<AssetMovement>[] = [
     createSelectColumn<AssetMovement>(),
     {
         accessorKey: 'asset',
+        meta: {
+            mobile: 'title',
+            mobileLabel: { key: 'column.asset', fallback: 'Asset' },
+        },
         ...createSortingHeader({ key: 'column.asset', fallback: 'Asset' }),
         cell: ({ row }) => {
             const asset = row.original.asset;
@@ -54,6 +58,10 @@ export const assetMovementColumns: ColumnDef<AssetMovement>[] = [
     },
     {
         accessorKey: 'movement_type',
+        meta: {
+            mobile: 'badge',
+            mobileLabel: { key: 'column.type', fallback: 'Type' },
+        },
         ...createSortingHeader({ key: 'column.type', fallback: 'Type' }),
         cell: ({ row }) => (
             <Badge variant="outline" className="capitalize">
@@ -63,6 +71,10 @@ export const assetMovementColumns: ColumnDef<AssetMovement>[] = [
     },
     {
         accessorKey: 'moved_at',
+        meta: {
+            mobile: 'detail',
+            mobileLabel: { key: 'column.date', fallback: 'Date' },
+        },
         ...createSortingHeader({ key: 'column.date', fallback: 'Date' }),
         cell: ({ row }) => {
             const date = row.getValue('moved_at') as string;
@@ -71,6 +83,10 @@ export const assetMovementColumns: ColumnDef<AssetMovement>[] = [
     },
     {
         id: 'origin',
+        meta: {
+            mobile: 'detail',
+            mobileLabel: { key: 'column.origin', fallback: 'Origin' },
+        },
         header: () => <TranslatedText k="column.origin" fallback="Origin" />,
         cell: ({ row }) => {
             const m = row.original;
@@ -93,6 +109,13 @@ export const assetMovementColumns: ColumnDef<AssetMovement>[] = [
     },
     {
         id: 'destination',
+        meta: {
+            mobile: 'detail',
+            mobileLabel: {
+                key: 'column.destination',
+                fallback: 'Destination',
+            },
+        },
         header: () => (
             <TranslatedText k="column.destination" fallback="Destination" />
         ),
@@ -117,6 +140,10 @@ export const assetMovementColumns: ColumnDef<AssetMovement>[] = [
     },
     {
         accessorKey: 'reference',
+        meta: {
+            mobile: 'hidden',
+            mobileLabel: { key: 'column.ref_notes', fallback: 'Ref/Notes' },
+        },
         ...createSortingHeader({
             key: 'column.ref_notes',
             fallback: 'Ref/Notes',
@@ -134,6 +161,10 @@ export const assetMovementColumns: ColumnDef<AssetMovement>[] = [
     },
     {
         accessorKey: 'created_by',
+        meta: {
+            mobile: 'subtitle',
+            mobileLabel: { key: 'column.pic', fallback: 'PIC' },
+        },
         ...createSortingHeader({ key: 'column.pic', fallback: 'PIC' }),
     },
     createActionsColumn<AssetMovement>(),

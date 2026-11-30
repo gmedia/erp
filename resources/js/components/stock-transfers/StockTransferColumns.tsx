@@ -23,10 +23,18 @@ export const stockTransferColumns: ColumnDef<StockTransfer>[] = [
         accessorKey: 'transfer_number',
         label: { key: 'column.transfer_number', fallback: 'Transfer Number' },
         primary: true,
+        mobile: 'title',
     }),
     {
         id: 'from_warehouse_id',
         accessorFn: (row) => row.from_warehouse?.name ?? '',
+        meta: {
+            mobile: 'subtitle',
+            mobileLabel: {
+                key: 'column.from_warehouse',
+                fallback: 'From Warehouse',
+            },
+        },
         ...createSortingHeader({
             key: 'column.from_warehouse',
             fallback: 'From Warehouse',
@@ -36,6 +44,13 @@ export const stockTransferColumns: ColumnDef<StockTransfer>[] = [
     {
         id: 'to_warehouse_id',
         accessorFn: (row) => row.to_warehouse?.name ?? '',
+        meta: {
+            mobile: 'detail',
+            mobileLabel: {
+                key: 'column.to_warehouse',
+                fallback: 'To Warehouse',
+            },
+        },
         ...createSortingHeader({
             key: 'column.to_warehouse',
             fallback: 'To Warehouse',
@@ -45,14 +60,17 @@ export const stockTransferColumns: ColumnDef<StockTransfer>[] = [
     createDateColumn<StockTransfer>({
         accessorKey: 'transfer_date',
         label: { key: 'column.transfer_date', fallback: 'Transfer Date' },
+        mobile: 'detail',
     }),
     createDateColumn<StockTransfer>({
         accessorKey: 'expected_arrival_date',
         label: { key: 'column.expected_arrival', fallback: 'Expected Arrival' },
+        mobile: 'detail',
     }),
     createStatusBadgeColumn<StockTransfer>({
         accessorKey: 'status',
         label: { key: 'column.status', fallback: 'Status' },
+        mobile: 'badge',
     }),
     {
         id: 'actions',

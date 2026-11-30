@@ -41,9 +41,14 @@ export const supplierReturnColumns: ColumnDef<SupplierReturn>[] = [
     createTextColumn<SupplierReturn>({
         accessorKey: 'return_number',
         label: { key: 'column.return_number', fallback: 'Return Number' },
+        mobile: 'title',
     }),
     {
         accessorKey: 'purchase_order',
+        meta: {
+            mobile: 'hidden',
+            mobileLabel: { key: 'column.po_number', fallback: 'PO Number' },
+        },
         ...createSortingHeader({
             key: 'column.po_number',
             fallback: 'PO Number',
@@ -52,6 +57,10 @@ export const supplierReturnColumns: ColumnDef<SupplierReturn>[] = [
     },
     {
         accessorKey: 'goods_receipt',
+        meta: {
+            mobile: 'hidden',
+            mobileLabel: { key: 'column.gr_number', fallback: 'GR Number' },
+        },
         ...createSortingHeader({
             key: 'column.gr_number',
             fallback: 'GR Number',
@@ -60,6 +69,10 @@ export const supplierReturnColumns: ColumnDef<SupplierReturn>[] = [
     },
     {
         accessorKey: 'supplier',
+        meta: {
+            mobile: 'subtitle',
+            mobileLabel: { key: 'column.supplier', fallback: 'Supplier' },
+        },
         ...createSortingHeader({
             key: 'column.supplier',
             fallback: 'Supplier',
@@ -68,6 +81,10 @@ export const supplierReturnColumns: ColumnDef<SupplierReturn>[] = [
     },
     {
         accessorKey: 'warehouse',
+        meta: {
+            mobile: 'detail',
+            mobileLabel: { key: 'column.warehouse', fallback: 'Warehouse' },
+        },
         ...createSortingHeader({
             key: 'column.warehouse',
             fallback: 'Warehouse',
@@ -77,9 +94,14 @@ export const supplierReturnColumns: ColumnDef<SupplierReturn>[] = [
     createDateColumn<SupplierReturn>({
         accessorKey: 'return_date',
         label: { key: 'column.return_date', fallback: 'Return Date' },
+        mobile: 'detail',
     }),
     {
         accessorKey: 'reason',
+        meta: {
+            mobile: 'detail',
+            mobileLabel: { key: 'column.reason', fallback: 'Reason' },
+        },
         ...createSortingHeader({ key: 'column.reason', fallback: 'Reason' }),
         cell: ({ row }) => (
             <span>{formatStatusLabel(row.original.reason)}</span>
@@ -87,6 +109,10 @@ export const supplierReturnColumns: ColumnDef<SupplierReturn>[] = [
     },
     {
         accessorKey: 'status',
+        meta: {
+            mobile: 'badge',
+            mobileLabel: { key: 'column.status', fallback: 'Status' },
+        },
         ...createSortingHeader({ key: 'column.status', fallback: 'Status' }),
         cell: renderStatusCell,
     },
