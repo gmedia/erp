@@ -2,9 +2,14 @@ import {
     AuditTrailField,
     AuditTrailMetadataSnapshot,
 } from '@/components/common/AuditTrailDetail';
+import { TranslatedText } from '@/components/common/TranslatedText';
 import { ViewModalShell } from '@/components/common/ViewModalShell';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import {
+    pipelineStateTranslationKey,
+    pipelineTransitionTranslationKey,
+} from '@/lib/status-badge';
 import { formatDateTimeByRegionalSettings } from '@/utils/date-format';
 import { PipelineAuditTrailItem } from './Columns';
 
@@ -20,6 +25,12 @@ export function DetailModal({
     onOpenChange,
 }: Readonly<DetailModalProps>) {
     if (!item) return null;
+
+    const fromStateKey = pipelineStateTranslationKey(item.from_state_code);
+    const toStateKey = pipelineStateTranslationKey(item.to_state_code);
+    const transitionKey = pipelineTransitionTranslationKey(
+        item.transition_code,
+    );
 
     const fromStateStyle = item.from_state_color
         ? {
@@ -58,7 +69,14 @@ export function DetailModal({
                                     variant="outline"
                                     className="px-3 py-1 text-sm"
                                 >
-                                    {item.from_state_name}
+                                    {fromStateKey ? (
+                                        <TranslatedText
+                                            k={fromStateKey}
+                                            fallback={item.from_state_name}
+                                        />
+                                    ) : (
+                                        item.from_state_name
+                                    )}
                                 </Badge>
                             ) : (
                                 <Badge
@@ -72,7 +90,14 @@ export function DetailModal({
 
                         <div className="flex-none px-4 text-center">
                             <div className="mb-1 text-sm font-medium text-muted-foreground">
-                                {item.transition_name || 'Direct Change'}
+                                {item.transition_name && transitionKey ? (
+                                    <TranslatedText
+                                        k={transitionKey}
+                                        fallback={item.transition_name}
+                                    />
+                                ) : (
+                                    item.transition_name || 'Direct Change'
+                                )}
                             </div>
                             <div className="flex items-center justify-center">
                                 <div className="relative h-[2px] w-24 bg-border">
@@ -91,7 +116,14 @@ export function DetailModal({
                                     variant="outline"
                                     className="px-3 py-1 text-sm"
                                 >
-                                    {item.to_state_name}
+                                    {toStateKey ? (
+                                        <TranslatedText
+                                            k={toStateKey}
+                                            fallback={item.to_state_name}
+                                        />
+                                    ) : (
+                                        item.to_state_name
+                                    )}
                                 </Badge>
                             ) : (
                                 <span className="text-sm text-muted-foreground">

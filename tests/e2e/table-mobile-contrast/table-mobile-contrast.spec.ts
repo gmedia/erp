@@ -89,6 +89,9 @@ test.describe('Issue #460: petunjuk scroll kolom identitas di 390', () => {
     // tabel divalidasi pada halaman laporan yang tetap berupa tabel. Laporan
     // tidak punya kolom aksi, jadi maksud yang sama (bayangan tepi kolom sticky
     // yang mengikuti posisi scroll) diuji lewat kolom identitas sticky.
+    // Butir 1 (#713): strip gradient diganti garis pemisah halus (::after
+    // berlebar 1px + box-shadow blur). Isyarat tetap hanya muncul saat
+    // tergeser, jadi yang diperiksa kini `boxShadow`, bukan `backgroundImage`.
     test('shadow kolom identitas ada di th dan td saat digeser, lalu hilang di awal', async ({
         page,
     }) => {
@@ -116,7 +119,7 @@ test.describe('Issue #460: petunjuk scroll kolom identitas di 390', () => {
             locator.evaluate((el) => {
                 const style = getComputedStyle(el, '::after');
                 return {
-                    image: style.backgroundImage,
+                    shadow: style.boxShadow,
                     width: parseFloat(style.width),
                 };
             });
@@ -128,8 +131,8 @@ test.describe('Issue #460: petunjuk scroll kolom identitas di 390', () => {
             });
 
         expect(await scrollerOf()).toBe(0);
-        expect((await shadowOf(identityHead)).image).toBe('none');
-        expect((await shadowOf(identityCell)).image).toBe('none');
+        expect((await shadowOf(identityHead)).shadow).toBe('none');
+        expect((await shadowOf(identityCell)).shadow).toBe('none');
 
         await identityHead.evaluate((el) => {
             const scroller = el.closest('.overflow-x-auto');
@@ -137,13 +140,13 @@ test.describe('Issue #460: petunjuk scroll kolom identitas di 390', () => {
         });
 
         await expect
-            .poll(async () => (await shadowOf(identityHead)).image)
+            .poll(async () => (await shadowOf(identityHead)).shadow)
             .not.toBe('none');
         await expect
-            .poll(async () => (await shadowOf(identityCell)).image)
+            .poll(async () => (await shadowOf(identityCell)).shadow)
             .not.toBe('none');
-        expect((await shadowOf(identityHead)).width).toBeGreaterThanOrEqual(8);
-        expect((await shadowOf(identityCell)).width).toBeGreaterThanOrEqual(8);
+        expect((await shadowOf(identityHead)).width).toBeGreaterThanOrEqual(1);
+        expect((await shadowOf(identityCell)).width).toBeGreaterThanOrEqual(1);
 
         await identityHead.evaluate((el) => {
             const scroller = el.closest('.overflow-x-auto');
@@ -151,10 +154,10 @@ test.describe('Issue #460: petunjuk scroll kolom identitas di 390', () => {
         });
 
         await expect
-            .poll(async () => (await shadowOf(identityHead)).image)
+            .poll(async () => (await shadowOf(identityHead)).shadow)
             .toBe('none');
         await expect
-            .poll(async () => (await shadowOf(identityCell)).image)
+            .poll(async () => (await shadowOf(identityCell)).shadow)
             .toBe('none');
     });
 

@@ -23,4 +23,9 @@ export interface MobileColumnMeta {
     mobile?: MobileColumnRole;
     /** Label pasangan detail; default memakai label header kolom. */
     mobileLabel?: MobileColumnLabel;
+    /**
+     * Tampilkan kolom di kartu ponsel walau disembunyikan pada tabel desktop.
+     * Dipakai untuk nominal utama yang kolomnya default tersembunyi (Jurnal).
+     */
+    mobileCardVisible?: boolean;
 }

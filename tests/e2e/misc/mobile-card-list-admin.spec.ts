@@ -189,4 +189,26 @@ test.describe('Issue #704: daftar kartu admin, log & stok 390px locale id', () =
             }
         });
     }
+
+    test('/pipeline-audit-trail: badge state diterjemahkan ke Indonesia', async ({
+        page,
+    }) => {
+        await openCards(
+            page,
+            '/pipeline-audit-trail',
+            '/api/pipeline-audit-trail',
+        );
+
+        const badges = page
+            .getByTestId('mobile-card')
+            .locator('[data-slot="badge"]');
+        const texts = (await badges.allInnerTexts()).map((text) => text.trim());
+
+        expect(texts.length).toBeGreaterThan(0);
+        expect(texts).not.toContain('Draft');
+        expect(texts).not.toContain('In Maintenance');
+        expect(
+            texts.some((text) => text === 'Draf' || text === 'Dalam Perawatan'),
+        ).toBe(true);
+    });
 });

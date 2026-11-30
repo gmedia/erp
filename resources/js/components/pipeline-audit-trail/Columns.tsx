@@ -1,6 +1,12 @@
 import { GenericActions } from '@/components/common/ActionsDropdown';
+import { TranslatedText } from '@/components/common/TranslatedText';
 import { Badge } from '@/components/ui/badge';
-import { formatClassName, statusBadgeVariant } from '@/lib/status-badge';
+import {
+    formatClassName,
+    pipelineStateTranslationKey,
+    pipelineTransitionTranslationKey,
+    statusBadgeVariant,
+} from '@/lib/status-badge';
 import { createSortingHeader } from '@/utils/columns';
 import { formatDateTimeByRegionalSettings } from '@/utils/date-format';
 import { mobileCardMeta } from '@/utils/mobile-card-meta';
@@ -16,12 +22,15 @@ export interface PipelineAuditTrailItem {
     pipeline_name: string | null;
     from_state_id: number | null;
     from_state_name: string | null;
+    from_state_code: string | null;
     from_state_color: string | null;
     to_state_id: number | null;
     to_state_name: string | null;
+    to_state_code: string | null;
     to_state_color: string | null;
     transition_id: number | null;
     transition_name: string | null;
+    transition_code: string | null;
     performed_by: number | null;
     performed_by_name: string;
     comment: string | null;
@@ -33,6 +42,36 @@ export interface PipelineAuditTrailItem {
 
 interface ColumnsProps {
     onViewDetail: (item: PipelineAuditTrailItem) => void;
+}
+
+function PipelineStateBadge({
+    name,
+    code,
+    empty = 'Initial',
+}: Readonly<{
+    name: string | null;
+    code: string | null;
+    empty?: 'Initial' | '-';
+}>) {
+    if (!name) {
+        return empty === 'Initial' ? (
+            <Badge variant="outline">Initial</Badge>
+        ) : (
+            <>{empty}</>
+        );
+    }
+
+    const key = pipelineStateTranslationKey(code);
+
+    return (
+        <Badge variant={statusBadgeVariant(name)}>
+            <span
+                aria-hidden
+                className="size-2 shrink-0 rounded-full bg-current"
+            />
+            {key ? <TranslatedText k={key} fallback={name} /> : name}
+        </Badge>
+    );
 }
 
 export const createPipelineAuditTrailColumns = ({
@@ -93,19 +132,12 @@ export const createPipelineAuditTrailColumns = ({
         accessorKey: 'from_state_name',
         header: 'From State',
         meta: mobileCardMeta('hidden'),
-        cell: ({ row }) => {
-            const name = row.getValue('from_state_name') as string | null;
-            if (!name) return <Badge variant="outline">Initial</Badge>;
-            return (
-                <Badge variant={statusBadgeVariant(name)}>
-                    <span
-                        aria-hidden
-                        className="size-2 shrink-0 rounded-full bg-current"
-                    />
-                    {name}
-                </Badge>
-            );
-        },
+        cell: ({ row }) => (
+            <PipelineStateBadge
+                name={row.getValue('from_state_name') as string | null}
+                code={row.original.from_state_code}
+            />
+        ),
         enableSorting: false,
     },
     {
@@ -115,26 +147,31 @@ export const createPipelineAuditTrailColumns = ({
             key: 'column.status',
             fallback: 'Status',
         }),
-        cell: ({ row }) => {
-            const name = row.getValue('to_state_name') as string | null;
-            if (!name) return '-';
-            return (
-                <Badge variant={statusBadgeVariant(name)}>
-                    <span
-                        aria-hidden
-                        className="size-2 shrink-0 rounded-full bg-current"
-                    />
-                    {name}
-                </Badge>
-            );
-        },
+        cell: ({ row }) => (
+            <PipelineStateBadge
+                name={row.getValue('to_state_name') as string | null}
+                code={row.original.to_state_code}
+                empty="-"
+            />
+        ),
         enableSorting: false,
     },
     {
         accessorKey: 'transition_name',
         header: 'Transition',
         meta: mobileCardMeta('hidden'),
-        cell: ({ row }) => <div>{row.getValue('transition_name') || '-'}</div>,
+        cell: ({ row }) => {
+            const name = row.getValue('transition_name') as string | null;
+            if (!name) return <div>-</div>;
+            const key = pipelineTransitionTranslationKey(
+                row.original.transition_code,
+            );
+            return (
+                <div>
+                    {key ? <TranslatedText k={key} fallback={name} /> : name}
+                </div>
+            );
+        },
         enableSorting: false,
     },
     {
