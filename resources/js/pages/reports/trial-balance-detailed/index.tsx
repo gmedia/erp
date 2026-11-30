@@ -43,6 +43,19 @@ export default function TrialBalanceDetailedReportPage() {
             requiredFilters={['fiscal_year_id']}
             requiredFilterHintKey="reports.selectFilterFiscalYear"
             defaultFilterKeys={['fiscal_year_id']}
+            summaryMobileOnly
+            summaryColumns={[
+                {
+                    key: 'total_debit',
+                    label: 'Debit Balance',
+                    columnId: 'debit_balance',
+                },
+                {
+                    key: 'total_credit',
+                    label: 'Credit Balance',
+                    columnId: 'credit_balance',
+                },
+            ]}
         />
     );
 }

@@ -30,11 +30,16 @@ const IDENTITY_EDGE_SHADOW = [
   "max-md:[&_[data-sticky-column=identity]]:after:to-transparent",
 ].join(" ")
 
-type TableProps = React.ComponentProps<"table"> & { edgeFade?: boolean }
+type TableProps = React.ComponentProps<"table"> & {
+  edgeFade?: boolean
+  /** Kelas tambahan untuk kontainer scroll horizontal (mis. max-height ponsel). */
+  scrollClassName?: string
+}
 
 function Table({
   className,
   edgeFade = true,
+  scrollClassName,
   ...props
 }: Readonly<TableProps>) {
   const scrollRef = React.useRef<HTMLDivElement>(null)
@@ -90,7 +95,7 @@ function Table({
     >
       <div
         ref={scrollRef}
-        className="w-full min-w-0 overflow-x-auto"
+        className={cn("w-full min-w-0 overflow-x-auto", scrollClassName)}
       >
         <table
           data-slot="table"

@@ -224,13 +224,19 @@ function createReportDisplayColumn<TData>({
         accessorKey,
         header,
     });
+    // Simpan label header yang dapat diterjemahkan agar ringkasan total
+    // (mis. di ponsel) memakai judul kolom yang sama, bukan teks Inggris.
+    const columnMeta = {
+        ...(align === 'right' ? { numeric: true } : {}),
+        headerLabel: header,
+    };
 
     if (sortable && accessorKey) {
         return {
             id: columnId,
             accessorKey,
             cell,
-            meta: align === 'right' ? { numeric: true } : undefined,
+            meta: columnMeta,
             ...createSortingHeader(header, { align }),
         };
     }
@@ -250,7 +256,7 @@ function createReportDisplayColumn<TData>({
             id: columnId,
             accessorKey,
             enableSorting: false,
-            meta: align === 'right' ? { numeric: true } : undefined,
+            meta: columnMeta,
             header: alignedHeader,
             cell,
         };
@@ -258,7 +264,7 @@ function createReportDisplayColumn<TData>({
 
     return {
         id: columnId,
-        meta: align === 'right' ? { numeric: true } : undefined,
+        meta: columnMeta,
         enableSorting: false,
         header: alignedHeader,
         cell,
@@ -329,6 +335,7 @@ export function createReportStatusBadgeColumn<TData>(
     return {
         id: columnId,
         accessorKey: options.accessorKey,
+        meta: { headerLabel: options.header },
         ...createSortingHeader(options.header),
         cell: ({ row }: CellContext<TData, unknown>) => (
             <StatusBadgeCell

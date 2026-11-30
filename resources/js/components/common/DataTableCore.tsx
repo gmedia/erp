@@ -56,8 +56,9 @@ const STICKY_IDENTITY_CELL = [
     'max-md:sticky max-md:left-0 max-md:z-20 max-md:bg-background',
     'max-md:group-hover:bg-muted max-md:group-data-[state=selected]:bg-muted',
 ].join(' ');
-const STICKY_IDENTITY_HEAD =
-    'max-md:sticky max-md:left-0 max-md:z-30 max-md:bg-background';
+const STICKY_IDENTITY_HEAD = [
+    'max-md:sticky max-md:left-0 max-md:z-40 max-md:bg-background',
+].join(' ');
 
 // Butir 6: sel teks sekunder di ponsel dibatasi dan dipotong rapi agar tidak
 // melebarkan tabel. Hanya teks/tautan yang dipotong; badge dan angka dibiarkan.
@@ -81,13 +82,31 @@ function isNumericColumn(columnDef: object): boolean {
     );
 }
 
-// Kolom angka yang tidak memakai `meta.numeric` (mis. currency) tetap harus
-// dikecualikan dari truncate ponsel; kalau tidak, pembungkus truncate
-// menyelipkan <div> di depan sel dan merusak perataan angka di desktop.
+// Kolom angka (meta numeric / align right / createCurrencyColumn) otomatis
+// dikecualikan dari truncate ponsel; pembungkus truncate menyelipkan <div> di
+// depan sel dan merusak perataan angka di desktop. `mobileTruncate: false`
+// tetap dihormati untuk pemakai lama.
 function skipsMobileTruncate(columnDef: object): boolean {
+    const meta = (
+        columnDef as {
+            meta?: {
+                mobileTruncate?: boolean;
+                numeric?: boolean;
+                align?: 'left' | 'right';
+            };
+        }
+    ).meta;
+
     return (
-        (columnDef as { meta?: { mobileTruncate?: boolean } }).meta
-            ?.mobileTruncate === false
+        meta?.mobileTruncate === false ||
+        meta?.numeric === true ||
+        meta?.align === 'right'
+    );
+}
+
+function isIdentityColumnDef(columnDef: object): boolean {
+    return (
+        (columnDef as { meta?: { identity?: boolean } }).meta?.identity === true
     );
 }
 
@@ -249,10 +268,14 @@ export interface DataTableProps<T> {
     controlsDisabled?: boolean;
     /** Baris ringkasan (mis. total) yang tampil tepat di bawah tabel, di atas pagination. */
     footer?: React.ReactNode;
+    /** Ringkasan total khusus ponsel, tampil di bawah tabel tanpa mendorong baris. */
+    mobileSummary?: React.ReactNode;
     summaryRow?: {
         label: React.ReactNode;
         values: Record<string, React.ReactNode>;
         labelColumnId?: string;
+        /** Tampilkan hanya di ponsel agar desktop laporan lama tidak berubah. */
+        mobileOnly?: boolean;
     };
 }
 
@@ -294,6 +317,7 @@ export function DataTable<T>({
     defaultSorting,
     controlsDisabled = false,
     footer,
+    mobileSummary,
     summaryRow,
     edgeFade = true,
 }: Readonly<DataTableProps<T>>) {
@@ -452,18 +476,23 @@ export function DataTable<T>({
         setSearchValue(filterValue);
     }, [filterValue]);
 
-    // Kolom data pertama (setelah checkbox/aksi) menjadi identitas sticky di
-    // ponsel. Kolom dapat memilih keluar lewat `meta.stickyLeft = false`.
-    const firstDataColumn = table
-        .getVisibleLeafColumns()
-        .find(
-            (leaf) =>
-                !isSelectColumn(leaf.id) &&
-                !isActionsColumn(leaf.id) &&
-                leaf.id !== 'grand_total',
-        );
+    // Kolom identitas laporan dipilih lewat `meta.identity = true`; bila tidak
+    // ada, kolom data pertama (setelah checkbox/aksi) menjadi identitas sticky
+    // di ponsel. Kolom dapat memilih keluar lewat `meta.stickyLeft = false`.
+    const visibleLeafColumns = table.getVisibleLeafColumns();
+    const explicitIdentityColumn = visibleLeafColumns.find((leaf) =>
+        isIdentityColumnDef(leaf.columnDef),
+    );
+    const firstDataColumn = visibleLeafColumns.find(
+        (leaf) =>
+            !isSelectColumn(leaf.id) &&
+            !isActionsColumn(leaf.id) &&
+            leaf.id !== 'grand_total',
+    );
     let identityColumnId: string | undefined;
-    if (firstDataColumn) {
+    if (explicitIdentityColumn) {
+        identityColumnId = explicitIdentityColumn.id;
+    } else if (firstDataColumn) {
         const meta = firstDataColumn.columnDef.meta as
             | { stickyLeft?: boolean }
             | undefined;
@@ -579,7 +608,8 @@ export function DataTable<T>({
                             )}
                             className={cn(
                                 'border-border px-2 py-1.5',
-                                columnIsNumeric && 'pr-4',
+                                columnIsNumeric &&
+                                    'pr-4 whitespace-nowrap max-md:min-w-[7.5rem]',
                                 isSelectColumn(cell.column.id) &&
                                     'max-md:hidden',
                                 stickyCellClass(
@@ -714,8 +744,20 @@ export function DataTable<T>({
                 />
             ) : (
                 // Satu-satunya kontainer scroll horizontal ada di <Table>.
-                <Table className="min-w-max" edgeFade={edgeFade}>
-                    <TableHeader className="[&_th]:text-muted-foreground">
+                <Table
+                    className="min-w-max max-md:w-auto"
+                    edgeFade={edgeFade}
+                    scrollClassName="max-md:max-h-[45dvh] max-md:overflow-y-auto"
+                >
+                    <TableHeader
+                        className={cn(
+                            '[&_th]:text-muted-foreground',
+                            'max-md:[&_th]:sticky max-md:[&_th]:top-0 max-md:[&_th]:z-30',
+                            'max-md:[&_th[data-sticky-column=identity]]:z-40',
+                            'max-md:[&_th]:bg-background',
+                            'max-md:[&_th]:shadow-[inset_0_-1px_0_var(--border)]',
+                        )}
+                    >
                         {table.getHeaderGroups().map((headerGroup) => (
                             <TableRow key={headerGroup.id}>
                                 {headerGroup.headers.map(
@@ -733,7 +775,8 @@ export function DataTable<T>({
                                                     'max-md:h-8 max-md:py-0.5',
                                                     isNumericColumn(
                                                         header.column.columnDef,
-                                                    ) && 'pr-4',
+                                                    ) &&
+                                                        'pr-4 whitespace-nowrap max-md:min-w-[7.5rem]',
                                                     isSelectColumn(
                                                         header.column.id,
                                                     ) && 'max-md:hidden',
@@ -770,7 +813,13 @@ export function DataTable<T>({
                     </TableHeader>
                     <TableBody>{tableContent}</TableBody>
                     {summaryRow ? (
-                        <TableFooter data-testid="report-summary">
+                        <TableFooter
+                            data-testid="report-summary"
+                            className={cn(
+                                summaryRow.mobileOnly &&
+                                    'hidden max-md:table-footer-group',
+                            )}
+                        >
                             <TableRow className="border-t-2 border-border bg-muted/70 font-semibold">
                                 {table.getVisibleLeafColumns().map((column) => {
                                     const labelColumnId =
@@ -788,7 +837,7 @@ export function DataTable<T>({
                                                     isNumericColumn(
                                                         column.columnDef,
                                                     ) &&
-                                                    'pr-4',
+                                                    'pr-4 whitespace-nowrap max-md:min-w-[7.5rem]',
                                             )}
                                         >
                                             {isLabel
@@ -804,6 +853,20 @@ export function DataTable<T>({
                     ) : null}
                 </Table>
             )}
+
+            {mobileSummary ? (
+                <div className="pt-4 md:hidden">
+                    <div
+                        data-testid="report-summary-mobile"
+                        className={[
+                            'flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md',
+                            'border border-border bg-muted/40 px-2 py-1 text-xs',
+                        ].join(' ')}
+                    >
+                        {mobileSummary}
+                    </div>
+                </div>
+            ) : null}
 
             {footer ? <div className="mt-3">{footer}</div> : null}
 
