@@ -51,6 +51,7 @@ const FULL_BOTH = [
     '#^app/(Http/Controllers|Exports|Domain)/Concerns/#',
     '#^app/(Services|Console|DTOs|Imports|Support|Traits|Policies|Jobs|Events|Listeners|Notifications)/#',
     '#^routes/(api|web|console)\.php$#',
+    '#^database/seeders/#',
 ];
 
 const FULL_PEST = [
@@ -62,13 +63,15 @@ const FULL_PEST = [
 ];
 
 const FULL_E2E = [
-    '#^database/seeders/#',
     '#^database/migrations/#',
     '#^tests/e2e/(helpers|shared-test-factories|global-setup)\.ts$#',
     '#^playwright\.config\.ts$#',
     '#^resources/js/(components/(common|ui)|lib|hooks|utils|layouts|contexts|types)/#',
     '#^resources/js/(app-routes|app|main)\.tsx$#',
 ];
+
+// Translation changes affect every E2E locale and the Pest locale parity suite.
+const LANG_PATTERN = '#^lang/[^/]+\.json$#';
 
 const MODULE_PATTERNS = [
     '#^app/Actions/([A-Za-z0-9]+)/#',
@@ -245,6 +248,15 @@ function mapFiles(string $root, array $files, array $groups, array $e2eDirs): ar
 
         $resolved = $isFullPest || $isFullE2e;
 
+        if (! $resolved && preg_match(LANG_PATTERN, $path)) {
+            $fullE2e = true;
+            $reasons[] = "full_e2e: {$path}";
+            if (in_array('locale', $groups, true)) {
+                $pest['locale'] = true;
+            }
+            $resolved = true;
+        }
+
         if (preg_match('#^tests/(Feature|Unit)/#', $path)) {
             // Changed test file: trust its own ->group() tags.
             foreach (fileGroups($root, $path) as $group) {
@@ -315,8 +327,13 @@ function runSelfTest(string $root): int
         ['app/Models/Account.php', ['full_pest' => true, 'full_e2e' => true]],
         ['app/Services/FormulaEvaluatorService.php', ['full_pest' => true, 'full_e2e' => true]],
         ['database/migrations/2026_01_01_000000_x.php', ['full_pest' => true, 'full_e2e' => true]],
-        ['database/seeders/DatabaseSeeder.php', ['full_pest' => false, 'full_e2e' => true]],
+        ['database/seeders/DatabaseSeeder.php', ['full_pest' => true, 'full_e2e' => true]],
         ['resources/js/components/ui/button.tsx', ['full_pest' => false, 'full_e2e' => true]],
+        ['resources/js/components/common/EntityCrudPage.tsx', ['full_pest' => false, 'full_e2e' => true]],
+        ['resources/js/utils/columns.tsx', ['full_pest' => false, 'full_e2e' => true]],
+        ['resources/js/utils/mobile-card-meta.tsx', ['full_pest' => false, 'full_e2e' => true]],
+        ['lang/id.json', ['full_pest' => false, 'full_e2e' => true, 'pest_has' => 'locale']],
+        ['tests/e2e/misc/i18n-shell-id.spec.ts', ['full_pest' => false, 'full_e2e' => false, 'e2e_has' => 'misc']],
         ['resources/js/pages/dashboards/index.tsx', ['pest_has' => 'dashboard', 'e2e_has' => 'dashboards']],
         ['tests/e2e/social-login/x.spec.ts', ['full_e2e' => false]],
         ['app/Console/Commands/Foo.php', ['full_pest' => true, 'full_e2e' => true]],
