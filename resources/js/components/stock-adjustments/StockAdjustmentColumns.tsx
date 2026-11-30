@@ -27,10 +27,15 @@ export const stockAdjustmentColumns: ColumnDef<StockAdjustment>[] = [
             fallback: 'Adjustment Number',
         },
         primary: true,
+        mobile: 'title',
     }),
     {
         id: 'warehouse_id',
         accessorFn: (row) => row.warehouse?.name ?? '',
+        meta: {
+            mobile: 'subtitle',
+            mobileLabel: { key: 'column.warehouse', fallback: 'Warehouse' },
+        },
         ...createSortingHeader({
             key: 'column.warehouse',
             fallback: 'Warehouse',
@@ -40,14 +45,17 @@ export const stockAdjustmentColumns: ColumnDef<StockAdjustment>[] = [
     createDateColumn<StockAdjustment>({
         accessorKey: 'adjustment_date',
         label: { key: 'column.adjustment_date', fallback: 'Adjustment Date' },
+        mobile: 'detail',
     }),
     createAdjustmentTypeBadgeColumn<StockAdjustment>({
         accessorKey: 'adjustment_type',
         label: { key: 'column.adjustment_type', fallback: 'Adjustment Type' },
+        mobile: 'detail',
     }),
     createStatusBadgeColumn<StockAdjustment>({
         accessorKey: 'status',
         label: { key: 'column.status', fallback: 'Status' },
+        mobile: 'badge',
     }),
     {
         id: 'actions',

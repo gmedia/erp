@@ -93,13 +93,21 @@ function MobileSortControl<T>({ table }: Readonly<{ table: Table<T> }>) {
 
     if (sortableColumns.length === 0) return null;
 
+    // Urutan awal dari backend bisa memakai kolom yang tidak ditampilkan
+    // (mis. `created_at`). Nilai itu tidak punya opsi di pemilih, sehingga
+    // Radix Select menampilkan teks kosong. Anggap sebagai "Urutan default"
+    // agar pemilih selalu punya label.
+    const activeId = sortableColumns.some((column) => column.id === current?.id)
+        ? current?.id
+        : undefined;
+
     return (
         <div
             className="flex items-center gap-1 md:hidden"
             data-testid="mobile-sort-control"
         >
             <Select
-                value={current?.id ?? 'none'}
+                value={activeId ?? 'none'}
                 onValueChange={(value) => {
                     if (value === 'none') {
                         table.resetSorting();
@@ -135,7 +143,7 @@ function MobileSortControl<T>({ table }: Readonly<{ table: Table<T> }>) {
                     })}
                 </SelectContent>
             </Select>
-            {current ? (
+            {activeId && current ? (
                 <Button
                     variant="secondary"
                     size="sm"

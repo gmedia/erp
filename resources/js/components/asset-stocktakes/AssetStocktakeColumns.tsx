@@ -20,28 +20,40 @@ export const assetStocktakeColumns: ColumnDef<AssetStocktake>[] = [
     createTextColumn<AssetStocktake>({
         accessorKey: 'reference',
         label: { key: 'column.reference', fallback: 'Reference' },
+        mobile: 'title',
     }),
     {
         id: 'branch',
         accessorFn: (row) => row.branch?.name ?? '',
+        meta: {
+            mobile: 'subtitle',
+            mobileLabel: { key: 'column.branch', fallback: 'Branch' },
+        },
         ...createSortingHeader({ key: 'column.branch', fallback: 'Branch' }),
         cell: ({ row }) => row.original.branch?.name || '-',
     },
     createDateColumn<AssetStocktake>({
         accessorKey: 'planned_at',
         label: { key: 'column.planned_date', fallback: 'Planned Date' },
+        mobile: 'detail',
     }),
     createDateColumn<AssetStocktake>({
         accessorKey: 'performed_at',
         label: { key: 'column.performed_date', fallback: 'Performed Date' },
+        mobile: 'detail',
     }),
     createStatusBadgeColumn<AssetStocktake>({
         accessorKey: 'status',
         label: { key: 'column.status', fallback: 'Status' },
+        mobile: 'badge',
     }),
     {
         id: 'created_by',
         accessorFn: (row) => row.created_by?.name ?? '',
+        meta: {
+            mobile: 'detail',
+            mobileLabel: { key: 'column.created_by', fallback: 'Created By' },
+        },
         ...createSortingHeader({
             key: 'column.created_by',
             fallback: 'Created By',
