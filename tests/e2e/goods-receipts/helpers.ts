@@ -6,31 +6,48 @@ import {
     searchAndWaitForApi,
 } from '../helpers';
 
-export async function createGoodsReceipt(page: Page): Promise<string> {
+export interface DraftPurchaseOrder {
+    id: number;
+    poNumber: string;
+    itemId: number;
+    warehouseId: number;
+    productId: number;
+    unitId: number;
+    productName: string;
+    unitName: string;
+}
+
+/**
+ * Buat draft Purchase Order berisi satu item lewat API.
+ *
+ * Dipakai test yang butuh PO dengan item (mis. dialog Add Item Goods Receipt)
+ * supaya tidak bergantung pada test lain yang kebetulan membuat PO lebih dulu.
+ */
+export async function createDraftPurchaseOrder(
+    page: Page,
+): Promise<DraftPurchaseOrder> {
     await ensureAppOrigin(page);
 
-    const createResult = await page.evaluate(async () => {
+    const result = await page.evaluate(async () => {
         const apiToken = localStorage.getItem('api_token') || '';
-
-        const getFirstId = async (url: string): Promise<number> => {
-            const response = await fetch(url, {
-                headers: {
-                    'X-Requested-With': 'XMLHttpRequest',
-                    Authorization: `Bearer ${apiToken}`,
-                },
-            });
+        const authHeaders = {
+            'X-Requested-With': 'XMLHttpRequest',
+            Authorization: `Bearer ${apiToken}`,
+        };
+        const getFirstRow = async (url: string) => {
+            const response = await fetch(url, { headers: authHeaders });
             const json = await response.json();
             const rows = json.data || json;
-            return Number(rows[0].id);
+            return rows[0];
         };
 
-        const [supplierId, warehouseId, productId, unitId] = await Promise.all([
-            getFirstId('/api/suppliers?per_page=1'),
-            getFirstId('/api/warehouses?per_page=1'),
-            getFirstId(
+        const [supplier, warehouse, product, unit] = await Promise.all([
+            getFirstRow('/api/suppliers?per_page=1'),
+            getFirstRow('/api/warehouses?per_page=1'),
+            getFirstRow(
                 '/api/products?search=Meja%20Kerja%20Eksekutif&per_page=1',
             ),
-            getFirstId('/api/units?search=Buah&per_page=1'),
+            getFirstRow('/api/units?search=Buah&per_page=1'),
         ]);
 
         const poResponse = await fetch('/api/purchase-orders', {
@@ -42,15 +59,15 @@ export async function createGoodsReceipt(page: Page): Promise<string> {
                 'X-Requested-With': 'XMLHttpRequest',
             },
             body: JSON.stringify({
-                supplier_id: supplierId,
-                warehouse_id: warehouseId,
+                supplier_id: supplier.id,
+                warehouse_id: warehouse.id,
                 order_date: new Date().toISOString().slice(0, 10),
                 currency: 'IDR',
                 status: 'draft',
                 items: [
                     {
-                        product_id: productId,
-                        unit_id: unitId,
+                        product_id: product.id,
+                        unit_id: unit.id,
                         quantity: 5,
                         unit_price: 1000,
                         discount_percent: 0,
@@ -60,43 +77,82 @@ export async function createGoodsReceipt(page: Page): Promise<string> {
             }),
         });
         const poPayload = await poResponse.json().catch(() => ({}));
-        const purchaseOrderId = poPayload?.data?.id;
-        const purchaseOrderItemId = poPayload?.data?.items?.[0]?.id;
 
-        const grResponse = await fetch('/api/goods-receipts', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                Accept: 'application/json',
-                Authorization: `Bearer ${apiToken}`,
-                'X-Requested-With': 'XMLHttpRequest',
-            },
-            body: JSON.stringify({
-                purchase_order_id: purchaseOrderId,
-                warehouse_id: warehouseId,
-                receipt_date: new Date().toISOString().slice(0, 10),
-                supplier_delivery_note: 'SJ-E2E-001',
-                status: 'draft',
-                items: [
-                    {
-                        purchase_order_item_id: purchaseOrderItemId,
-                        product_id: productId,
-                        unit_id: unitId,
-                        quantity_received: 5,
-                        quantity_accepted: 5,
-                        quantity_rejected: 0,
-                        unit_price: 1000,
-                    },
-                ],
-            }),
-        });
-
-        const payload = await grResponse.json().catch(() => ({}));
         return {
-            ok: grResponse.ok,
-            grNumber: payload?.data?.gr_number || '',
+            ok: poResponse.ok,
+            id: Number(poPayload?.data?.id),
+            poNumber: String(poPayload?.data?.po_number || ''),
+            itemId: Number(poPayload?.data?.items?.[0]?.id),
+            warehouseId: Number(warehouse.id),
+            productId: Number(product.id),
+            unitId: Number(unit.id),
+            productName: String(product.name),
+            unitName: String(unit.name),
         };
     });
+
+    expect(result.ok).toBeTruthy();
+    expect(result.poNumber).not.toBe('');
+
+    return result;
+}
+
+export async function createGoodsReceipt(page: Page): Promise<string> {
+    await ensureAppOrigin(page);
+    const po = await createDraftPurchaseOrder(page);
+
+    const createResult = await page.evaluate(
+        async ({
+            purchaseOrderId,
+            purchaseOrderItemId,
+            warehouseId,
+            productId,
+            unitId,
+        }) => {
+            const apiToken = localStorage.getItem('api_token') || '';
+
+            const grResponse = await fetch('/api/goods-receipts', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    Authorization: `Bearer ${apiToken}`,
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                body: JSON.stringify({
+                    purchase_order_id: purchaseOrderId,
+                    warehouse_id: warehouseId,
+                    receipt_date: new Date().toISOString().slice(0, 10),
+                    supplier_delivery_note: 'SJ-E2E-001',
+                    status: 'draft',
+                    items: [
+                        {
+                            purchase_order_item_id: purchaseOrderItemId,
+                            product_id: productId,
+                            unit_id: unitId,
+                            quantity_received: 5,
+                            quantity_accepted: 5,
+                            quantity_rejected: 0,
+                            unit_price: 1000,
+                        },
+                    ],
+                }),
+            });
+
+            const payload = await grResponse.json().catch(() => ({}));
+            return {
+                ok: grResponse.ok,
+                grNumber: payload?.data?.gr_number || '',
+            };
+        },
+        {
+            purchaseOrderId: po.id,
+            purchaseOrderItemId: po.itemId,
+            warehouseId: po.warehouseId,
+            productId: po.productId,
+            unitId: po.unitId,
+        },
+    );
 
     expect(createResult.ok).toBeTruthy();
     expect(createResult.grNumber).not.toBe('');

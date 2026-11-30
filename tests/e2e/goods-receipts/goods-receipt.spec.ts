@@ -6,6 +6,7 @@ import {
     ModuleTestConfig,
 } from '../shared-test-factories';
 import {
+    createDraftPurchaseOrder,
     createGoodsReceipt,
     editGoodsReceipt,
     searchGoodsReceipt,
@@ -45,13 +46,15 @@ async function selectAsyncOption(
     );
     const optionPattern = new RegExp(escapedOptionName, 'i');
 
-    const option = page
-        .locator('[role="option"]:visible, ul[aria-busy]:visible button')
+    const picker = page.getByRole('dialog').last();
+    await picker.getByPlaceholder('Search...').fill(optionName);
+    const option = picker
+        .getByRole('listitem')
         .filter({ hasText: optionPattern })
         .first();
 
     await expect(option).toBeVisible();
-    await option.click();
+    await option.getByRole('button').click();
 }
 
 const config: ModuleTestConfig = {
@@ -95,9 +98,8 @@ test.describe('Goods Receipts Module', () => {
 
     test.beforeEach(async ({ page }) => {
         await login(page, undefined, undefined, { requireDashboard: false });
-        const listResponse = page.waitForResponse(
-            (response) =>
-                response.url().includes('/api/goods-receipts'),
+        const listResponse = page.waitForResponse((response) =>
+            response.url().includes('/api/goods-receipts'),
         );
         await page.goto('/goods-receipts');
         await expectResponseOk(await listResponse);
@@ -126,13 +128,7 @@ test.describe('Goods Receipts Module', () => {
     test('add dialog item table shows product and unit names after saving item dialog', async ({
         page,
     }) => {
-        const [product, unit] = await Promise.all([
-            getFirstAsyncOption(
-                page,
-                '/api/products?search=Meja%20Kerja%20Eksekutif',
-            ),
-            getFirstAsyncOption(page, '/api/units?search=Buah'),
-        ]);
+        const po = await createDraftPurchaseOrder(page);
 
         await page.getByRole('button', { name: /^Add$/i }).first().click();
 
@@ -142,13 +138,14 @@ test.describe('Goods Receipts Module', () => {
         await goodsReceiptDialog
             .getByRole('combobox', { name: 'Purchase Order' })
             .click();
-        await page
-            .getByRole('dialog')
-            .last()
+        const poPicker = page.getByRole('dialog').last();
+        await poPicker.getByPlaceholder('Search...').fill(po.poNumber);
+        const poOption = poPicker
             .getByRole('listitem')
-            .first()
-            .getByRole('button')
-            .click();
+            .filter({ hasText: po.poNumber })
+            .first();
+        await expect(poOption).toBeVisible();
+        await poOption.getByRole('button').click();
         await goodsReceiptDialog
             .getByRole('button', { name: /Add Item/i })
             .click();
@@ -163,8 +160,8 @@ test.describe('Goods Receipts Module', () => {
             .first()
             .getByRole('button')
             .click();
-        await selectAsyncOption(page, itemDialog, 'Product', product.name);
-        await selectAsyncOption(page, itemDialog, 'Unit', unit.name);
+        await selectAsyncOption(page, itemDialog, 'Product', po.productName);
+        await selectAsyncOption(page, itemDialog, 'Unit', po.unitName);
         await itemDialog
             .getByLabel('Quantity Received', { exact: true })
             .fill('5');
@@ -174,8 +171,8 @@ test.describe('Goods Receipts Module', () => {
 
         const firstRow = goodsReceiptDialog.locator('tbody tr').first();
 
-        await expect(firstRow).toContainText(product.name);
-        await expect(firstRow).toContainText(unit.name);
+        await expect(firstRow).toContainText(po.productName);
+        await expect(firstRow).toContainText(po.unitName);
         await expect(
             firstRow.getByRole('button', { name: /Edit item 1/i }),
         ).toBeVisible();
