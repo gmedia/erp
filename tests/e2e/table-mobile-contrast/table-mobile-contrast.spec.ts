@@ -82,30 +82,39 @@ test.describe('Issue #460: checkbox mode terang', () => {
     });
 });
 
-test.describe('Issue #460: petunjuk scroll kolom aksi di 390', () => {
+test.describe('Issue #460: petunjuk scroll kolom identitas di 390', () => {
     test.use({ viewport: { width: 390, height: 844 }, colorScheme: 'light' });
 
-    // Issue #703: /budgets kini memakai kartu di ponsel, jadi mekanika tabel
-    // (shadow kolom aksi) divalidasi pada halaman yang tetap berupa tabel.
-    test('shadow kolom aksi ada di th dan td, lalu hilang di ujung scroll', async ({
+    // Issue #703: halaman CRUD kini memakai kartu di ponsel, jadi mekanika
+    // tabel divalidasi pada halaman laporan yang tetap berupa tabel. Laporan
+    // tidak punya kolom aksi, jadi maksud yang sama (bayangan tepi kolom sticky
+    // yang mengikuti posisi scroll) diuji lewat kolom identitas sticky.
+    test('shadow kolom identitas ada di th dan td saat digeser, lalu hilang di awal', async ({
         page,
     }) => {
         await login(page);
-        await page.goto('/customers');
+        const listResponse = page.waitForResponse(
+            (response) =>
+                new URL(response.url()).pathname === '/api/reports/ar-aging' &&
+                response.request().method() === 'GET',
+            { timeout: 15000 },
+        );
+        await page.goto('/reports/ar-aging');
+        await expectResponseOk(await listResponse);
         await page.waitForLoadState('networkidle');
 
-        const actionsHead = page
-            .locator('th[data-sticky-column="actions"]')
+        const identityHead = page
+            .locator('th[data-sticky-column="identity"]')
             .first();
-        const actionsCell = page
-            .locator('tbody tr td[data-sticky-column="actions"]')
+        const identityCell = page
+            .locator('tbody tr td[data-sticky-column="identity"]')
             .first();
-        await expect(actionsHead).toBeVisible();
-        await expect(actionsCell).toBeVisible();
+        await expect(identityHead).toBeVisible();
+        await expect(identityCell).toBeVisible();
 
-        const shadowOf = (locator: typeof actionsCell) =>
+        const shadowOf = (locator: typeof identityCell) =>
             locator.evaluate((el) => {
-                const style = getComputedStyle(el, '::before');
+                const style = getComputedStyle(el, '::after');
                 return {
                     image: style.backgroundImage,
                     width: parseFloat(style.width),
@@ -113,40 +122,51 @@ test.describe('Issue #460: petunjuk scroll kolom aksi di 390', () => {
             });
 
         const scrollerOf = () =>
-            actionsHead.evaluate((el) => {
+            identityHead.evaluate((el) => {
                 const scroller = el.closest('.overflow-x-auto');
                 return scroller ? scroller.scrollLeft : -1;
             });
 
         expect(await scrollerOf()).toBe(0);
-        const headShadow = await shadowOf(actionsHead);
-        const cellShadow = await shadowOf(actionsCell);
-        expect(headShadow.image).not.toBe('none');
-        expect(cellShadow.image).not.toBe('none');
-        expect(cellShadow.width).toBeGreaterThanOrEqual(8);
+        expect((await shadowOf(identityHead)).image).toBe('none');
+        expect((await shadowOf(identityCell)).image).toBe('none');
 
-        await actionsHead.evaluate((el) => {
+        await identityHead.evaluate((el) => {
             const scroller = el.closest('.overflow-x-auto');
             if (scroller) scroller.scrollLeft = scroller.scrollWidth;
         });
 
         await expect
-            .poll(async () => (await shadowOf(actionsHead)).image)
+            .poll(async () => (await shadowOf(identityHead)).image)
+            .not.toBe('none');
+        await expect
+            .poll(async () => (await shadowOf(identityCell)).image)
+            .not.toBe('none');
+        expect((await shadowOf(identityHead)).width).toBeGreaterThanOrEqual(8);
+        expect((await shadowOf(identityCell)).width).toBeGreaterThanOrEqual(8);
+
+        await identityHead.evaluate((el) => {
+            const scroller = el.closest('.overflow-x-auto');
+            if (scroller) scroller.scrollLeft = 0;
+        });
+
+        await expect
+            .poll(async () => (await shadowOf(identityHead)).image)
             .toBe('none');
         await expect
-            .poll(async () => (await shadowOf(actionsCell)).image)
+            .poll(async () => (await shadowOf(identityCell)).image)
             .toBe('none');
     });
 
-    test('garis bawah sel aksi sejajar dengan baris', async ({ page }) => {
+    test('garis bawah sel identitas sejajar dengan baris', async ({ page }) => {
         await login(page);
         const listResponse = page.waitForResponse(
             (response) =>
-                response.url().includes('/api/customers') &&
+                new URL(response.url()).pathname === '/api/reports/ar-aging' &&
                 response.request().method() === 'GET',
             { timeout: 15000 },
         );
-        await page.goto('/customers');
+        await page.goto('/reports/ar-aging');
         await expectResponseOk(await listResponse);
         await page.evaluate(() => document.fonts.ready);
 
@@ -157,23 +177,25 @@ test.describe('Issue #460: petunjuk scroll kolom aksi di 390', () => {
             .poll(
                 () =>
                     row.evaluate((tr) => {
-                        const actions = tr.querySelector(
-                            'td[data-sticky-column="actions"]',
+                        const identity = tr.querySelector(
+                            'td[data-sticky-column="identity"]',
                         );
-                        // Issue #687 butir 3: kolom checkbox disembunyikan di
-                        // ponsel, jadi patokan pertama harus sel yang tampak.
-                        const first = Array.from(
+                        // Kolom yang disembunyikan di ponsel tidak punya
+                        // getClientRects, jadi patokannya sel terakhir yang
+                        // tampak pada baris yang sama.
+                        const cells = Array.from(
                             tr.querySelectorAll('td'),
-                        ).find((cell) => cell.getClientRects().length > 0);
-                        if (!actions || !first) {
+                        ).filter((cell) => cell.getClientRects().length > 0);
+                        const last = cells[cells.length - 1];
+                        if (!identity || !last) {
                             throw new Error(
-                                'Sel aksi atau sel pertama tidak ditemukan',
+                                'Sel identitas atau sel terakhir tidak ditemukan',
                             );
                         }
 
                         return Math.abs(
-                            actions.getBoundingClientRect().bottom -
-                                first.getBoundingClientRect().bottom,
+                            identity.getBoundingClientRect().bottom -
+                                last.getBoundingClientRect().bottom,
                         );
                     }),
                 { timeout: 10000 },
