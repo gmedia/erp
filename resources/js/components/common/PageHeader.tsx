@@ -40,10 +40,10 @@ export function PageHeader({
                     />
                 </div>
                 {description ? (
-                    <div className="max-md:flex max-md:items-baseline max-md:gap-2">
+                    <div className="max-md:flex max-md:items-baseline max-md:gap-2 max-md:pr-2">
                         <p
                             className={cn(
-                                'text-sm text-muted-foreground md:text-base',
+                                'min-w-0 text-sm text-muted-foreground md:text-base',
                                 !descriptionOpen && 'max-md:line-clamp-1',
                             )}
                         >

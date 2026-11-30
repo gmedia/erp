@@ -67,6 +67,109 @@ async function closeDialog(page: Page) {
     await expect(dialog).not.toBeVisible();
 }
 
+async function expectToolbarWithinViewport(page: Page) {
+    const viewportWidth = await page.evaluate(
+        () => document.documentElement.clientWidth,
+    );
+    const toolbar = page.getByTestId('data-table-toolbar');
+    await expect(toolbar).toBeVisible();
+
+    const toolbarOverflow = await toolbar.evaluate(
+        (element) => element.scrollWidth - element.clientWidth,
+    );
+    expect(
+        toolbarOverflow,
+        'toolbar tidak boleh punya geser horizontal',
+    ).toBeLessThanOrEqual(1);
+
+    for (const testId of [
+        'filter-button',
+        'add-button',
+        'export-button',
+        'columns-button',
+    ]) {
+        const button = page.getByTestId(testId);
+        await expect(button, `tombol ${testId} harus terlihat`).toBeVisible();
+        const box = await button.boundingBox();
+        expect(box, `tombol ${testId} harus punya kotak`).not.toBeNull();
+        if (!box) continue;
+        expect(
+            box.x,
+            `tombol ${testId} tidak keluar kiri`,
+        ).toBeGreaterThanOrEqual(0);
+        expect(
+            box.x + box.width,
+            `tombol ${testId} harus di dalam viewport`,
+        ).toBeLessThanOrEqual(viewportWidth + 0.5);
+    }
+
+    const addButton = page.getByTestId('add-button');
+    await expect(addButton).toContainText('Tambah');
+    const addMetrics = await addButton.evaluate((element) => ({
+        scrollWidth: element.scrollWidth,
+        clientWidth: element.clientWidth,
+    }));
+    expect(
+        addMetrics.scrollWidth,
+        'label Tambah tidak boleh terpotong',
+    ).toBeLessThanOrEqual(addMetrics.clientWidth);
+
+    const sortSelect = page.getByTestId('mobile-sort-select');
+    await expect(sortSelect, 'pemilih urutan tetap ada').toBeVisible();
+    const sortBox = await sortSelect.boundingBox();
+    expect(sortBox).not.toBeNull();
+    if (sortBox) {
+        expect(sortBox.x + sortBox.width).toBeLessThanOrEqual(
+            viewportWidth + 0.5,
+        );
+    }
+
+    const showMore = page.getByRole('button', { name: 'Selengkapnya' });
+    if ((await showMore.count()) > 0) {
+        const showMoreBox = await showMore.first().boundingBox();
+        if (showMoreBox) {
+            const rightGap =
+                viewportWidth - (showMoreBox.x + showMoreBox.width);
+            expect(
+                rightGap,
+                'link Selengkapnya tidak menempel tepi kanan',
+            ).toBeGreaterThanOrEqual(8);
+        }
+    }
+}
+
+const TOOLBAR_PAGES = [
+    { route: '/employees', apiPath: '/api/employees' },
+    { route: '/purchase-orders', apiPath: '/api/purchase-orders' },
+];
+
+for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 360, height: 800 },
+]) {
+    test.describe(`Issue #690: toolbar ponsel ${viewport.width}px locale id`, () => {
+        test.use({ viewport, hasTouch: true });
+
+        test.beforeEach(async ({ page }) => {
+            await page.addInitScript(() =>
+                localStorage.setItem('app_locale', 'id'),
+            );
+            await login(page, undefined, undefined, {
+                requireDashboard: false,
+            });
+        });
+
+        for (const { route, apiPath } of TOOLBAR_PAGES) {
+            test(`${route}: tombol toolbar di dalam viewport dan label Tambah utuh`, async ({
+                page,
+            }) => {
+                await openCards(page, route, apiPath);
+                await expectToolbarWithinViewport(page);
+            });
+        }
+    });
+}
+
 test.describe('Issue #690: daftar kartu di ponsel 390px locale id', () => {
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
