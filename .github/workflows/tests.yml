@@ -403,17 +403,44 @@ jobs:
           PEST_MODE: ${{ needs.changes.outputs.pest_mode }}
           PEST_GROUPS: ${{ needs.changes.outputs.pest_groups }}
         run: |
+          set +e
           set -uo pipefail
           ARGS=(--colors=always --coverage-clover=coverage.xml)
+          AFFECTED=0
           if [ "${PEST_MODE:-}" = "affected" ]; then
-            mapfile -t GROUPS < <(php -r '$d=json_decode((string) getenv("PEST_GROUPS"), true) ?: []; foreach ($d as $g) { echo $g, PHP_EOL; }')
-            if [ "${#GROUPS[@]}" -eq 0 ]; then echo "::error::pest_mode=affected but pest_groups is empty"; exit 1; fi
-            for g in "${GROUPS[@]}"; do ARGS+=(--group "$g"); done
-            { echo "### Pest (affected)"; echo "**Groups (${#GROUPS[@]}):** ${GROUPS[*]}"; } >> "$GITHUB_STEP_SUMMARY"
+            AFFECTED=1
+            mapfile -t PEST_GROUP_LIST < <(php -r '
+              $d = json_decode((string) getenv("PEST_GROUPS"), true) ?: [];
+              foreach ($d as $g) { echo $g, PHP_EOL; }
+            ')
+            if [ "${#PEST_GROUP_LIST[@]}" -eq 0 ]; then
+              echo "::error::pest_mode=affected but pest_groups is empty"
+              exit 1
+            fi
+            for g in "${PEST_GROUP_LIST[@]}"; do
+              if [[ ! "$g" =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
+                echo "::error::invalid Pest group name: '$g'"
+                exit 1
+              fi
+              ARGS+=(--group "$g")
+            done
+            {
+              echo "### Pest (affected)"
+              echo "**Groups (${#PEST_GROUP_LIST[@]}):** ${PEST_GROUP_LIST[*]}"
+            } >> "$GITHUB_STEP_SUMMARY"
           else
             { echo "### Pest (full)"; echo "pest_mode=${PEST_MODE:-full}"; } >> "$GITHUB_STEP_SUMMARY"
           fi
-          ./vendor/bin/sail test "${ARGS[@]}"
+          PEST_LOG="$(mktemp)"
+          ./vendor/bin/sail test "${ARGS[@]}" 2>&1 | tee "$PEST_LOG"
+          STATUS=${PIPESTATUS[0]}
+          if [ "$STATUS" -ne 0 ]; then exit "$STATUS"; fi
+          ZERO_TEST_RE='Tests:[[:space:]]+.*[1-9][0-9]*[[:space:]]+passed'
+          if [ "$AFFECTED" -eq 1 ] && ! grep -Eq "$ZERO_TEST_RE" "$PEST_LOG"; then
+            echo "::error::pest_mode=affected ran 0 tests; refusing a false pass"
+            grep -E 'Tests:|No tests' "$PEST_LOG" || true
+            exit 1
+          fi
 
       - name: Run tests
         if: ${{ needs.changes.outputs.pest_mode != 'none' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
@@ -421,14 +448,44 @@ jobs:
           PEST_MODE: ${{ needs.changes.outputs.pest_mode }}
           PEST_GROUPS: ${{ needs.changes.outputs.pest_groups }}
         run: |
+          set +e
           set -uo pipefail
           ARGS=(--colors=always)
+          AFFECTED=0
           if [ "${PEST_MODE:-}" = "affected" ]; then
-            mapfile -t GROUPS < <(php -r '$d=json_decode((string) getenv("PEST_GROUPS"), true) ?: []; foreach ($d as $g) { echo $g, PHP_EOL; }')
-            if [ "${#GROUPS[@]}" -eq 0 ]; then echo "::error::pest_mode=affected but pest_groups is empty"; exit 1; fi
-            for g in "${GROUPS[@]}"; do ARGS+=(--group "$g"); done
+            AFFECTED=1
+            mapfile -t PEST_GROUP_LIST < <(php -r '
+              $d = json_decode((string) getenv("PEST_GROUPS"), true) ?: [];
+              foreach ($d as $g) { echo $g, PHP_EOL; }
+            ')
+            if [ "${#PEST_GROUP_LIST[@]}" -eq 0 ]; then
+              echo "::error::pest_mode=affected but pest_groups is empty"
+              exit 1
+            fi
+            for g in "${PEST_GROUP_LIST[@]}"; do
+              if [[ ! "$g" =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
+                echo "::error::invalid Pest group name: '$g'"
+                exit 1
+              fi
+              ARGS+=(--group "$g")
+            done
+            {
+              echo "### Pest (affected)"
+              echo "**Groups (${#PEST_GROUP_LIST[@]}):** ${PEST_GROUP_LIST[*]}"
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            { echo "### Pest (full)"; echo "pest_mode=${PEST_MODE:-full}"; } >> "$GITHUB_STEP_SUMMARY"
           fi
-          ./vendor/bin/sail test "${ARGS[@]}"
+          PEST_LOG="$(mktemp)"
+          ./vendor/bin/sail test "${ARGS[@]}" 2>&1 | tee "$PEST_LOG"
+          STATUS=${PIPESTATUS[0]}
+          if [ "$STATUS" -ne 0 ]; then exit "$STATUS"; fi
+          ZERO_TEST_RE='Tests:[[:space:]]+.*[1-9][0-9]*[[:space:]]+passed'
+          if [ "$AFFECTED" -eq 1 ] && ! grep -Eq "$ZERO_TEST_RE" "$PEST_LOG"; then
+            echo "::error::pest_mode=affected ran 0 tests; refusing a false pass"
+            grep -E 'Tests:|No tests' "$PEST_LOG" || true
+            exit 1
+          fi
 
       - name: Setup Java for Sonar scanner
         if: ${{ success() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}

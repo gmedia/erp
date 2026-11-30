@@ -152,6 +152,14 @@ dipetakan ke direktori `misc`; kasus self-test mengunci perilaku tersebut.
 Durasi job diambil dari 39 run PR sukses (suite penuh) pada rentang yang sama, sehingga
 tidak bias oleh run yang berhenti lebih awal.
 
+> **Koreksi (perbaikan langkah 2, 2026-11-30):** job bayangan lama `Affected Pest (shadow)`
+> memakai variabel bash `GROUPS` yang bentrok dengan variabel bawaan shell (daftar ID grup
+> Unix). Akibatnya `mapfile` gagal dan daftar grup berisi ID numerik, sehingga angka durasi
+> `Affected Pest (shadow)` di bawah (±1,6 menit) **tidak valid** dan tidak boleh dipakai
+> untuk memperkirakan durasi Pest terdampak. Perkiraan durasi Pest terdampak harus diukur
+> ulang setelah perbaikan langkah 2 (variabel `PEST_GROUP_LIST`, validasi nama grup, dan
+> gagal bila 0 test) aktif di CI.
+
 | Job | Median |
 |---|---|
 | `Pest & Sonar via Sail` (suite penuh) | 38,0 menit |
@@ -176,7 +184,8 @@ setelah recall stabil. Jumlah shard/worker tidak diubah (aturan #219).
 ## Rekomendasi langkah 2
 
 1. Aktifkan pemilihan Pest terdampak lebih dulu. Risiko paling kecil, penghematan paling
-   besar (38 → ~1,6 menit untuk grup terdampak).
+   besar (suite penuh 38 menit). Angka durasi Pest terdampak harus diukur ulang setelah
+   perbaikan langkah 2 aktif; angka lama ±1,6 menit tidak valid (lihat koreksi di atas).
 2. Pertahankan `full_pest`/`full_e2e` untuk perubahan komponen bersama, seeder,
    `lang/*.json`, workflow, `package*.json`, `composer.*`, dan migration.
 3. Jalankan E2E hanya untuk `e2e_dirs` terdampak, tetapi tetap 6 shard × 1 worker.
