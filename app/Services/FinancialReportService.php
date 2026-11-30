@@ -52,8 +52,18 @@ class FinancialReportService
      */
     public function getTrialBalanceTotals(int $fiscalYearId, ?int $branchId = null): array
     {
-        $rows = $this->getTrialBalance($fiscalYearId, $branchId);
+        return $this->sumTrialBalanceTotals($this->getTrialBalance($fiscalYearId, $branchId));
+    }
 
+    /**
+     * Sum debit/credit from already-built trial balance rows. Callers that
+     * already hold the report avoid re-running the account query.
+     *
+     * @param  array<int, array<string, mixed>>  $rows
+     * @return array{total_debit: float, total_credit: float}
+     */
+    public function sumTrialBalanceTotals(array $rows): array
+    {
         return [
             'total_debit' => round((float) array_sum(array_column($rows, 'debit')), 2),
             'total_credit' => round((float) array_sum(array_column($rows, 'credit')), 2),
@@ -88,12 +98,13 @@ class FinancialReportService
     /**
      * Total arus kas untuk ringkasan laporan (dipakai config cash_flow).
      *
+     * @param  array<int, array<string, mixed>>|null  $rows  Rows dari getCashFlow() bila sudah dihitung.
      * @return array{cash_inflow: float, cash_outflow: float, net_change: float,
      *     operating_cash_flow: float, investing_cash_flow: float, financing_cash_flow: float}
      */
-    public function getCashFlowTotals(int $fiscalYearId, ?int $branchId = null): array
+    public function getCashFlowTotals(int $fiscalYearId, ?int $branchId = null, ?array $rows = null): array
     {
-        $rows = $this->getCashFlow($fiscalYearId, $branchId);
+        $rows ??= $this->getCashFlow($fiscalYearId, $branchId);
 
         $inflow = array_sum(array_column($rows, 'inflow'));
         $outflow = array_sum(array_column($rows, 'outflow'));
@@ -314,29 +325,24 @@ class FinancialReportService
         // and map previous years data to it IF possible (via mapping or just same code).
         // Design doc says: "Sistem akan mencoba mencocokkan akun berdasarkan kolom code."
 
-        /** @var Collection<int, Account> $accounts */
-        $accounts = $this->accountsWithPostedSums($coaVersion->id, $fiscalYearId, $branchId)
-            ->whereIn('type', ['asset', 'liability', 'equity'])
+        /** @var Collection<int, Account> $allAccounts */
+        $allAccounts = $this->accountsWithPostedSums($coaVersion->id, $fiscalYearId, $branchId)
             ->orderBy('code')
             ->get();
 
+        // Current-year earnings are derived from the same aggregate query, so
+        // revenue/expense balances are not fetched a second time.
+        $netIncome = $this->calculateNetIncomeFromAccounts($allAccounts);
+
+        /** @var Collection<int, Account> $accounts */
+        $accounts = $allAccounts
+            ->whereIn('type', ['asset', 'liability', 'equity'])
+            ->values();
+
         [
-            'comparisonCoaVersion' => $comparisonCoaVersion,
             'comparisonBalanceByCurrentAccountId' => $comparisonBalanceByCurrentAccountId,
+            'comparisonNetIncome' => $comparisonNetIncome,
         ] = $this->prepareComparisonContext($accounts, $comparisonFiscalYearId, $branchId);
-
-        // 2. Calculate Net Income for Current Year
-        $netIncome = $this->calculateNetIncome($fiscalYearId, $coaVersion->id, $branchId);
-
-        // 3. Calculate Net Income for Comparison Year (if exists)
-        $comparisonNetIncome = 0;
-        if ($comparisonFiscalYearId && $comparisonCoaVersion) {
-            $comparisonNetIncome = $this->calculateNetIncome(
-                $comparisonFiscalYearId,
-                $comparisonCoaVersion->id,
-                $branchId,
-            );
-        }
 
         $clearingReclass = $this->extractClearingReclassification(
             $accounts,
@@ -536,26 +542,21 @@ class FinancialReportService
         ];
     }
 
-    private function calculateNetIncome(int $fiscalYearId, int $coaVersionId, ?int $branchId = null): float
+    /**
+     * @param  Collection<int, Account>  $accounts
+     */
+    private function calculateNetIncomeFromAccounts(Collection $accounts): float
     {
-        /** @var Collection<int, Account> $accounts */
-        $accounts = $this->accountsWithPostedSums($coaVersionId, $fiscalYearId, $branchId)
-            ->whereIn('type', ['revenue', 'expense'])
-            ->get();
-
         $revenue = 0;
         $expense = 0;
 
         foreach ($accounts as $account) {
-            $debit = $account->posted_debit_sum ?? 0;
-            $credit = $account->posted_credit_sum ?? 0;
-
             if ($account->type === 'revenue') {
                 // Revenue is Credit normal
-                $revenue += ($credit - $debit);
-            } else {
+                $revenue += ((float) ($account->posted_credit_sum ?? 0)) - ((float) ($account->posted_debit_sum ?? 0));
+            } elseif ($account->type === 'expense') {
                 // Expense is Debit normal
-                $expense += ($debit - $credit);
+                $expense += ((float) ($account->posted_debit_sum ?? 0)) - ((float) ($account->posted_credit_sum ?? 0));
             }
         }
 
@@ -594,29 +595,13 @@ class FinancialReportService
             : null;
     }
 
-    private function resolveComparisonBalanceMap(
-        Collection $accounts,
-        ?int $comparisonFiscalYearId,
-        ?CoaVersion $comparisonCoaVersion,
-        ?int $branchId = null,
-        array $departmentFilter = [],
-    ): array {
-        if (! $comparisonFiscalYearId || ! $comparisonCoaVersion) {
-            return [];
-        }
-
-        return $this->buildComparisonBalanceMap(
-            $accounts,
-            $comparisonFiscalYearId,
-            $comparisonCoaVersion,
-            $branchId,
-            $departmentFilter,
-        );
-    }
-
     /**
      * @param  Collection<int, Account>  $accounts
-     * @return array{comparisonCoaVersion: ?CoaVersion, comparisonBalanceByCurrentAccountId: array<int, float|int>}
+     * @return array{
+     *     comparisonCoaVersion: ?CoaVersion,
+     *     comparisonBalanceByCurrentAccountId: array<int, float|int>,
+     *     comparisonNetIncome: float
+     * }
      */
     private function prepareComparisonContext(
         Collection $accounts,
@@ -626,15 +611,29 @@ class FinancialReportService
     ): array {
         $comparisonCoaVersion = $this->resolveComparisonCoaVersion($comparisonFiscalYearId);
 
+        if (! $comparisonFiscalYearId || ! $comparisonCoaVersion) {
+            return [
+                'comparisonCoaVersion' => null,
+                'comparisonBalanceByCurrentAccountId' => [],
+                'comparisonNetIncome' => 0.0,
+            ];
+        }
+
+        // Fetch the comparison CoA once: the same rows feed the comparison
+        // balance map, mapping sources, and comparison net income.
+        /** @var Collection<int, Account> $comparisonAccounts */
+        $comparisonAccounts = $this->accountsWithPostedSums(
+            $comparisonCoaVersion->id,
+            $comparisonFiscalYearId,
+            $branchId,
+            $departmentFilter['departmentId'] ?? null,
+            $departmentFilter['withoutDepartment'] ?? false,
+        )->get();
+
         return [
             'comparisonCoaVersion' => $comparisonCoaVersion,
-            'comparisonBalanceByCurrentAccountId' => $this->resolveComparisonBalanceMap(
-                $accounts,
-                $comparisonFiscalYearId,
-                $comparisonCoaVersion,
-                $branchId,
-                $departmentFilter,
-            ),
+            'comparisonBalanceByCurrentAccountId' => $this->buildComparisonBalanceMap($accounts, $comparisonAccounts),
+            'comparisonNetIncome' => $this->calculateNetIncomeFromAccounts($comparisonAccounts),
         ];
     }
 
@@ -944,30 +943,20 @@ class FinancialReportService
         return $nets;
     }
 
+    /**
+     * @param  Collection<int, Account>  $currentAccounts
+     * @param  Collection<int, Account>  $comparisonAccounts
+     * @return array<int, float>
+     */
     private function buildComparisonBalanceMap(
         Collection $currentAccounts,
-        int $comparisonFiscalYearId,
-        CoaVersion $comparisonCoaVersion,
-        ?int $branchId = null,
-        array $departmentFilter = [],
+        Collection $comparisonAccounts,
     ): array {
         $currentAccounts = $currentAccounts->values();
         $currentIds = $currentAccounts->pluck('id')->all();
-        $codes = $currentAccounts->pluck('code')->unique()->values()->all();
-
-        /** @var Collection<int, Account> $comparisonAccounts */
-        $comparisonAccounts = $this
-            ->accountsWithPostedSums(
-                $comparisonCoaVersion->id,
-                $comparisonFiscalYearId,
-                $branchId,
-                $departmentFilter['departmentId'] ?? null,
-                $departmentFilter['withoutDepartment'] ?? false,
-            )
-            ->whereIn('code', $codes)
-            ->get();
 
         $comparisonRawNetByCode = $this->mapAccountRawNetsByCode($comparisonAccounts);
+        $sourceRawNetById = $this->mapAccountRawNetsById($comparisonAccounts);
 
         /** @var Collection<int, Account> $currentAccountsById */
         $currentAccountsById = $currentAccounts->keyBy('id');
@@ -986,20 +975,6 @@ class FinancialReportService
         if ($mappings->isEmpty()) {
             return $comparisonBalanceByCurrentId;
         }
-
-        $sourceIds = $mappings->pluck('source_account_id')->unique()->values()->all();
-        /** @var Collection<int, Account> $sourceAccounts */
-        $sourceAccounts = $this->accountsWithPostedSums(
-            $comparisonCoaVersion->id,
-            $comparisonFiscalYearId,
-            $branchId,
-            $departmentFilter['departmentId'] ?? null,
-            $departmentFilter['withoutDepartment'] ?? false,
-        )
-            ->whereIn('id', $sourceIds)
-            ->get();
-
-        $sourceRawNetById = $this->mapAccountRawNetsById($sourceAccounts);
 
         $mappingRawNetSumByTargetId = [];
         foreach ($mappings as $mapping) {
