@@ -38,6 +38,10 @@ export const periodClosingColumns: ColumnDef<PeriodClosing>[] = [
     createSelectColumn<PeriodClosing>(),
     {
         accessorKey: 'fiscal_year_id',
+        meta: {
+            mobile: 'title',
+            mobileLabel: { key: 'column.fiscal_year', fallback: 'Fiscal Year' },
+        },
         ...createSortingHeader({
             key: 'column.fiscal_year',
             fallback: 'Fiscal Year',
@@ -46,6 +50,13 @@ export const periodClosingColumns: ColumnDef<PeriodClosing>[] = [
     },
     {
         accessorKey: 'period_month',
+        meta: {
+            mobile: 'subtitle',
+            mobileLabel: {
+                key: 'column.period_month',
+                fallback: 'Period Month',
+            },
+        },
         ...createSortingHeader({
             key: 'column.period_month',
             fallback: 'Period Month',
@@ -56,6 +67,10 @@ export const periodClosingColumns: ColumnDef<PeriodClosing>[] = [
     },
     {
         accessorKey: 'period_year',
+        meta: {
+            mobile: 'hidden',
+            mobileLabel: { key: 'column.period_year', fallback: 'Period Year' },
+        },
         ...createSortingHeader({
             key: 'column.period_year',
             fallback: 'Period Year',
@@ -63,6 +78,13 @@ export const periodClosingColumns: ColumnDef<PeriodClosing>[] = [
     },
     {
         accessorKey: 'closing_type',
+        meta: {
+            mobile: 'detail',
+            mobileLabel: {
+                key: 'column.closing_type',
+                fallback: 'Closing Type',
+            },
+        },
         ...createSortingHeader({
             key: 'column.closing_type',
             fallback: 'Closing Type',
@@ -73,6 +95,10 @@ export const periodClosingColumns: ColumnDef<PeriodClosing>[] = [
     },
     {
         accessorKey: 'status',
+        meta: {
+            mobile: 'badge',
+            mobileLabel: { key: 'column.status', fallback: 'Status' },
+        },
         ...createSortingHeader({ key: 'column.status', fallback: 'Status' }),
         cell: ({ row }) => {
             const status = row.getValue('status') as string;
@@ -85,7 +111,11 @@ export const periodClosingColumns: ColumnDef<PeriodClosing>[] = [
     },
     {
         accessorKey: 'net_income',
-        meta: { numeric: true },
+        meta: {
+            numeric: true,
+            mobile: 'amount',
+            mobileLabel: { key: 'column.net_income', fallback: 'Net Income' },
+        },
         ...createSortingHeader(
             { key: 'column.net_income', fallback: 'Net Income' },
             { align: 'right' },
@@ -115,6 +145,10 @@ export const periodClosingColumns: ColumnDef<PeriodClosing>[] = [
     },
     {
         accessorKey: 'closed_at',
+        meta: {
+            mobile: 'detail',
+            mobileLabel: { key: 'column.closed_at', fallback: 'Closed At' },
+        },
         ...createSortingHeader({
             key: 'column.closed_at',
             fallback: 'Closed At',
