@@ -3,7 +3,7 @@ import { APP_PKG, currentPage, launchApp, loginInWebView } from './android-helpe
 
 test.describe.configure({ mode: 'serial' });
 
-test('Departments memuat tabel dengan data', async () => {
+test('Departments memuat daftar kartu dengan data', async () => {
   const [device] = await android.devices();
   expect(device, 'emulator/device tidak terdeteksi').toBeDefined();
 
@@ -45,9 +45,15 @@ test('Departments memuat tabel dengan data', async () => {
       )
       .toBe(true);
 
-    const rows = (await currentPage(session)).locator('table tbody tr');
-    await expect(rows.first()).toBeVisible({ timeout: 60000 });
-    expect(await rows.count()).toBeGreaterThan(0);
+    // Sejak #705 halaman CRUD di ponsel tampil sebagai daftar kartu, bukan tabel.
+    const cards = (await currentPage(session)).locator('[data-testid="mobile-card"]');
+    await expect(cards.first()).toBeVisible({ timeout: 60000 });
+    expect(await cards.count()).toBeGreaterThan(0);
+
+    // Kartu harus berisi data: judul (nama departemen) tidak kosong.
+    const firstCardTitle = cards.first().getByTestId('mobile-card-title');
+    await expect(firstCardTitle).toBeVisible();
+    await expect(firstCardTitle).toHaveText(/\S/);
   } finally {
     await device.shell(`am force-stop ${APP_PKG}`);
   }
