@@ -1,12 +1,17 @@
 'use client';
 
 import { CreditNoteRowActions } from '@/components/credit-notes/CreditNoteRowActions';
-import { Badge } from '@/components/ui/badge';
-import { formatStatusLabel } from '@/lib/status-badge';
 import { CreditNote } from '@/types/credit-note';
-import { type CustomTableMeta, createSelectColumn } from '@/utils/columns';
+import { createSelectColumn } from '@/utils/columns';
 import { FORMAT_LOCALE } from '@/utils/formatters';
-import { createDocumentColumns } from '@/utils/mobile-card-meta';
+import {
+    createBranchDetail,
+    createCustomActionsColumn,
+    createDocumentColumns,
+    createDocumentStatus,
+    createLabelBadgeDetail,
+    createPartyRelation,
+} from '@/utils/mobile-card-meta';
 import { formatCurrencyByRegionalSettings } from '@/utils/number-format';
 import { ColumnDef } from '@tanstack/react-table';
 
@@ -20,20 +25,12 @@ export const creditNoteColumns: ColumnDef<CreditNote>[] = [
                 fallback: 'Credit Note Number',
             },
         },
-        party: {
+        party: createPartyRelation<CreditNote>({
             accessorKey: 'customer',
             label: { key: 'column.customer', fallback: 'Customer' },
-            render: (row) => <div>{row.customer?.name ?? '-'}</div>,
-        },
-        leadingDetails: [
-            {
-                kind: 'text',
-                accessorKey: 'branch',
-                label: { key: 'column.branch', fallback: 'Branch' },
-                mobile: 'detail',
-                render: (row) => <div>{row.branch?.name ?? '-'}</div>,
-            },
-        ],
+            party: (row) => row.customer,
+        }),
+        leadingDetails: [createBranchDetail<CreditNote>()],
         date: {
             accessorKey: 'credit_note_date',
             label: {
@@ -42,22 +39,13 @@ export const creditNoteColumns: ColumnDef<CreditNote>[] = [
             },
         },
         extraDetails: [
-            {
-                kind: 'badge',
+            createLabelBadgeDetail<CreditNote>({
                 accessorKey: 'reason',
                 label: { key: 'column.reason', fallback: 'Reason' },
-                mobile: 'detail',
-                render: (row) => (
-                    <Badge variant="outline">
-                        {formatStatusLabel(row.reason)}
-                    </Badge>
-                ),
-            },
+                value: (row) => row.reason,
+            }),
         ],
-        status: {
-            accessorKey: 'status',
-            label: { key: 'column.status', fallback: 'Status' },
-        },
+        status: createDocumentStatus<CreditNote>(),
         total: {
             accessorKey: 'grand_total',
             label: { key: 'column.grand_total', fallback: 'Grand Total' },
@@ -72,22 +60,12 @@ export const creditNoteColumns: ColumnDef<CreditNote>[] = [
             ),
         },
     }),
-    {
-        id: 'actions_custom',
-        enableHiding: false,
-        size: 56,
-        cell: ({ row, table }) => {
-            const meta = table.options.meta as
-                | CustomTableMeta<CreditNote>
-                | undefined;
-            return (
-                <CreditNoteRowActions
-                    item={row.original}
-                    onView={meta?.onView}
-                    onEdit={meta?.onEdit}
-                    onDelete={meta?.onDelete}
-                />
-            );
-        },
-    },
+    createCustomActionsColumn<CreditNote>((item, meta) => (
+        <CreditNoteRowActions
+            item={item}
+            onView={meta?.onView}
+            onEdit={meta?.onEdit}
+            onDelete={meta?.onDelete}
+        />
+    )),
 ];

@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { formatStatusLabel, statusBadgeVariant } from '@/lib/status-badge';
 import type { MobileColumnRole } from '@/types/table';
 import {
+    type CustomTableMeta,
     createActionsColumn,
     createDateColumn,
     createEmailColumn,
@@ -302,4 +303,120 @@ export function createPartyColumns<T extends PartyRow>(
         },
         createActionsColumn<T>(),
     ];
+}
+
+type BranchRow = { branch?: { name?: string | null } | null };
+
+/**
+ * Detail cabang standar untuk kartu dokumen keuangan. Dipakai lintas modul agar
+ * blok `leadingDetails` tidak diduplikasi di setiap definisi kolom.
+ */
+export function createBranchDetail<T extends BranchRow>(): DocumentDetail<T> {
+    return {
+        kind: 'text',
+        accessorKey: 'branch' as keyof T,
+        label: BRANCH_LABEL,
+        mobile: 'detail',
+        render: (row) => <div>{row.branch?.name ?? '-'}</div>,
+    };
+}
+
+type NamedParty = { name?: string | null };
+
+/**
+ * Relasi pihak (pelanggan/pemasok) standar: render nama atau '-' bila kosong.
+ * Pemanggil hanya menyuplai accessor, label, dan pengambil relasi.
+ */
+export function createPartyRelation<T>(options: {
+    accessorKey: keyof T;
+    label: TranslatableLabel;
+    party: (row: T) => NamedParty | null | undefined;
+}): DocumentRelation<T> {
+    return {
+        accessorKey: options.accessorKey,
+        label: options.label,
+        render: (row) => <div>{options.party(row)?.name ?? '-'}</div>,
+    };
+}
+
+/** Field status dokumen standar (accessor `status`). */
+export function createDocumentStatus<T>(): DocumentField<T> {
+    return { accessorKey: 'status' as keyof T, label: STATUS_LABEL };
+}
+
+/** Detail badge berlabel, mis. metode bayar atau alasan. */
+export function createLabelBadgeDetail<T>(options: {
+    accessorKey: keyof T;
+    label: TranslatableLabel;
+    value: (row: T) => string | null | undefined;
+}): DocumentDetail<T> {
+    return {
+        kind: 'badge',
+        accessorKey: options.accessorKey,
+        label: options.label,
+        mobile: 'detail',
+        render: (row) => (
+            <Badge variant="outline">
+                {formatStatusLabel(options.value(row))}
+            </Badge>
+        ),
+    };
+}
+
+type PaymentMethodRow = { payment_method?: string | null };
+
+/** Detail metode bayar standar untuk dokumen pembayaran (AP/AR). */
+export function createPaymentMethodDetail<
+    T extends PaymentMethodRow,
+>(): DocumentDetail<T> {
+    return createLabelBadgeDetail<T>({
+        accessorKey: 'payment_method' as keyof T,
+        label: { key: 'column.payment_method', fallback: 'Payment Method' },
+        value: (row) => row.payment_method,
+    });
+}
+
+/** Detail jatuh tempo standar (accessor `due_date`). */
+export function createDueDateDetail<T>(): DocumentDetail<T> {
+    return {
+        kind: 'date',
+        accessorKey: 'due_date' as keyof T,
+        label: { key: 'column.due_date', fallback: 'Due Date' },
+        mobile: 'detail',
+    };
+}
+
+/** Detail nominal standar; peran kartu dan sel kustom dapat disesuaikan. */
+export function createAmountDetail<T>(options: {
+    accessorKey: keyof T;
+    label: TranslatableLabel;
+    mobile: MobileColumnRole;
+    render?: (row: T) => ReactNode;
+}): DocumentDetail<T> {
+    return {
+        kind: 'amount',
+        accessorKey: options.accessorKey,
+        label: options.label,
+        mobile: options.mobile,
+        render: options.render,
+    };
+}
+
+/**
+ * Kolom aksi kustom per modul (mis. `*RowActions`) dengan cast meta terpusat,
+ * sehingga definisi kolom tidak mengulang boilerplate `table.options.meta`.
+ */
+export function createCustomActionsColumn<T>(
+    renderActions: (item: T, meta: CustomTableMeta<T> | undefined) => ReactNode,
+): ColumnDef<T> {
+    return {
+        id: 'actions_custom',
+        enableHiding: false,
+        size: 56,
+        cell: ({ row, table }) =>
+            renderActions(
+                row.original,
+                table.options.meta as CustomTableMeta<T> | undefined,
+            ),
+    };
 }
