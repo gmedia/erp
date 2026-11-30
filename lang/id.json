@@ -335,7 +335,11 @@
         "no_data": "Tidak ada data tersedia",
         "no_results": "Tidak ada hasil.",
         "select_all": "Pilih semua",
-        "selected": "dipilih"
+        "selected": "dipilih",
+        "sort_by": "Urutkan",
+        "sort_default": "Urutan default",
+        "sort_asc": "Urut naik",
+        "sort_desc": "Urut turun"
     },
     "file_upload": {
         "choose": "Pilih Berkas",

@@ -33,8 +33,23 @@ async function openViewDialog(
         .locator('tbody tr')
         .filter({ hasText: identifier })
         .first();
-    await expect(row).toBeVisible();
-    await row.getByRole('button').last().click();
+    const card = page
+        .getByTestId('mobile-card')
+        .filter({ hasText: identifier })
+        .first();
+
+    if (await row.count()) {
+        await expect(row).toBeVisible();
+        await row.getByRole('button').last().click();
+    } else {
+        await expect(card).toBeVisible();
+        await card
+            .getByTestId('mobile-card-actions')
+            .locator('button')
+            .first()
+            .click();
+    }
+
     await page.getByRole('menuitem', { name: 'View' }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();

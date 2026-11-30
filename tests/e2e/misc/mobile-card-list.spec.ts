@@ -1,0 +1,173 @@
+import { expect, test, type Page } from '@playwright/test';
+import { login } from '../helpers';
+
+const MIN_TOUCH_TARGET = 44;
+
+const PILOT_PAGES = [
+    { route: '/employees', apiPath: '/api/employees' },
+    { route: '/products', apiPath: '/api/products' },
+    { route: '/purchase-orders', apiPath: '/api/purchase-orders' },
+];
+
+async function openCards(page: Page, route: string, apiPath: string) {
+    const responsePromise = page.waitForResponse(
+        (response) =>
+            response.request().method() === 'GET' &&
+            new URL(response.url()).pathname.replace(/\/+$/, '') === apiPath,
+        { timeout: 20000 },
+    );
+    await page.goto(route);
+    await responsePromise;
+    await expect(page.getByTestId('mobile-card').first()).toBeVisible({
+        timeout: 20000,
+    });
+}
+
+async function expectNoHorizontalScroll(page: Page) {
+    const viewport = await page.evaluate(
+        () => document.documentElement.clientWidth,
+    );
+    const documentOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth,
+    );
+    expect(documentOverflow).toBeLessThanOrEqual(viewport + 1);
+
+    const listOverflow = await page
+        .getByTestId('mobile-card-list')
+        .evaluate((element) => element.scrollWidth - element.clientWidth);
+    expect(listOverflow).toBeLessThanOrEqual(1);
+}
+
+async function expectCardActionTouchTarget(page: Page) {
+    const action = page
+        .getByTestId('mobile-card-actions')
+        .first()
+        .locator('button');
+    await expect(action).toBeVisible();
+    const box = await action.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) return;
+    expect(box.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET);
+    expect(box.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET);
+}
+
+async function closeDialog(page: Page) {
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).not.toBeVisible();
+}
+
+test.describe('Issue #690: daftar kartu di ponsel 390px locale id', () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+    test.beforeEach(async ({ page }) => {
+        await page.addInitScript(() =>
+            localStorage.setItem('app_locale', 'id'),
+        );
+        await login(page, undefined, undefined, { requireDashboard: false });
+    });
+
+    for (const { route, apiPath } of PILOT_PAGES) {
+        test(`${route}: kartu tampil, tanpa geser horizontal, dan tanpa tabel`, async ({
+            page,
+        }) => {
+            await openCards(page, route, apiPath);
+
+            await expect(page.getByTestId('mobile-card').first()).toBeVisible();
+            await expect(page.locator('table')).toHaveCount(0);
+            await expect(page.getByTestId('select-row')).toHaveCount(0);
+            await expect(page.getByTestId('select-all')).toHaveCount(0);
+            await expectNoHorizontalScroll(page);
+            await expectCardActionTouchTarget(page);
+        });
+
+        test(`${route}: ketuk kartu membuka detail`, async ({ page }) => {
+            await openCards(page, route, apiPath);
+
+            await page.getByTestId('mobile-card').first().click();
+            await closeDialog(page);
+        });
+
+        test(`${route}: menu aksi >=44px dan tidak membuka detail`, async ({
+            page,
+        }) => {
+            await openCards(page, route, apiPath);
+
+            await expectCardActionTouchTarget(page);
+            await page
+                .getByTestId('mobile-card-actions')
+                .first()
+                .locator('button')
+                .click();
+
+            await expect(page.getByRole('menu')).toBeVisible();
+            await expect(page.getByRole('dialog')).toHaveCount(0);
+
+            await page.keyboard.press('Escape');
+            await expect(page.getByRole('menu')).not.toBeVisible();
+        });
+
+        test(`${route}: cari dan paginasi bekerja`, async ({ page }) => {
+            await openCards(page, route, apiPath);
+
+            const next = page.getByLabel('Go to next page');
+            if ((await next.getAttribute('aria-disabled')) !== 'true') {
+                const nextResponse = page.waitForResponse((response) => {
+                    if (response.request().method() !== 'GET') return false;
+                    const url = new URL(response.url());
+                    return (
+                        url.pathname.replace(/\/+$/, '') === apiPath &&
+                        url.searchParams.get('page') === '2'
+                    );
+                });
+                await next.click();
+                await nextResponse;
+                await expect(
+                    page.getByTestId('mobile-card').first(),
+                ).toBeVisible();
+            }
+
+            const currentPerPage = (
+                await page.getByTestId('page-size-select').innerText()
+            ).trim();
+            const targetPerPage = currentPerPage === '10' ? '25' : '10';
+            const pageSizeResponse = page.waitForResponse((response) => {
+                if (response.request().method() !== 'GET') return false;
+                const url = new URL(response.url());
+                return (
+                    url.pathname.replace(/\/+$/, '') === apiPath &&
+                    url.searchParams.get('per_page') === targetPerPage
+                );
+            });
+            await page.getByTestId('page-size-select').click();
+            await page
+                .getByRole('option', { name: targetPerPage, exact: true })
+                .click();
+            await pageSizeResponse;
+            await expect(page.getByTestId('mobile-card').first()).toBeVisible();
+
+            const title = await page
+                .getByTestId('mobile-card-title')
+                .first()
+                .locator('[title]')
+                .first()
+                .innerText();
+            const searchTerm = title.trim().split(/\s+/)[0] ?? title;
+            const searchResponse = page.waitForResponse((response) => {
+                if (response.request().method() !== 'GET') return false;
+                const url = new URL(response.url());
+                return (
+                    url.pathname.replace(/\/+$/, '') === apiPath &&
+                    url.searchParams.get('search') === searchTerm
+                );
+            });
+            const searchInput = page.getByTestId('search-input');
+            await searchInput.fill(searchTerm);
+            await searchInput.press('Enter');
+            await searchResponse;
+            await expect(page.getByTestId('mobile-card').first()).toBeVisible();
+            await expect(page.locator('table')).toHaveCount(0);
+        });
+    }
+});

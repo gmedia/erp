@@ -11,24 +11,25 @@ test.describe('Issue #557: tabel mobile 390px locale id', () => {
         await login(page);
     });
 
-    async function openTable(page: Page, route: string) {
+    async function openCards(page: Page, route: string) {
         await page.goto(route);
         await page.waitForLoadState('networkidle');
-        await expect(page.locator('tbody tr').first()).toBeVisible();
+        await expect(page.getByTestId('mobile-card').first()).toBeVisible();
     }
 
-    test('sel teks panjang memakai elipsis dan title berisi teks lengkap', async ({
+    test('teks kartu memakai elipsis dan title berisi teks lengkap', async ({
         page,
     }) => {
-        await openTable(page, '/products');
+        await openCards(page, '/products');
 
-        const longCell = page
-            .locator('tbody td .truncate')
-            .filter({ hasText: /\S{3}/ })
+        const longText = page
+            .getByTestId('mobile-card-title')
+            .first()
+            .locator('[title]')
             .first();
-        await expect(longCell).toBeVisible();
+        await expect(longText).toBeVisible();
 
-        const metrics = await longCell.evaluate((el) => ({
+        const metrics = await longText.evaluate((el) => ({
             textOverflow: getComputedStyle(el).textOverflow,
             text: (el.textContent ?? '').trim(),
             title: el.getAttribute('title'),
@@ -38,44 +39,35 @@ test.describe('Issue #557: tabel mobile 390px locale id', () => {
         expect(metrics.title).toBe(metrics.text);
     });
 
-    test('tombol aksi baris pertama terlihat tanpa gulir di /products', async ({
+    test('tombol aksi kartu pertama terlihat tanpa gulir di /products', async ({
         page,
     }) => {
-        await openTable(page, '/products');
-        await assertFirstRowActionsVisible(page);
+        await openCards(page, '/products');
+        await assertFirstCardActionsVisible(page);
     });
 
-    test('tombol aksi baris pertama terlihat tanpa gulir di /purchase-orders', async ({
+    test('tombol aksi kartu pertama terlihat tanpa gulir di /purchase-orders', async ({
         page,
     }) => {
-        await openTable(page, '/purchase-orders');
-        await assertFirstRowActionsVisible(page);
+        await openCards(page, '/purchase-orders');
+        await assertFirstCardActionsVisible(page);
     });
 });
 
-async function assertFirstRowActionsVisible(page: Page) {
-    const actionCell = page
-        .locator('tbody td[data-sticky-column="actions"]')
-        .first();
-    await expect(actionCell).toBeVisible();
+async function assertFirstCardActionsVisible(page: Page) {
+    const action = page
+        .getByTestId('mobile-card-actions')
+        .first()
+        .locator('button');
+    await expect(action).toBeVisible();
 
-    const { right, buttonRights, viewport } = await actionCell.evaluate(
-        (cell) => {
-            const rect = cell.getBoundingClientRect();
-            const buttons = Array.from(cell.querySelectorAll('button, a'));
-            return {
-                right: rect.right,
-                buttonRights: buttons.map(
-                    (b) => b.getBoundingClientRect().right,
-                ),
-                viewport: document.documentElement.clientWidth,
-            };
-        },
-    );
+    const { right, viewport } = await action.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        return {
+            right: rect.right,
+            viewport: document.documentElement.clientWidth,
+        };
+    });
 
     expect(right).toBeLessThanOrEqual(viewport);
-    expect(buttonRights.length).toBeGreaterThan(0);
-    for (const buttonRight of buttonRights) {
-        expect(buttonRight).toBeLessThanOrEqual(viewport);
-    }
 }

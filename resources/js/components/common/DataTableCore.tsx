@@ -3,6 +3,7 @@
 import { GenericActions } from '@/components/common/ActionsDropdown';
 import { DataTablePagination } from '@/components/common/DataTablePagination';
 import { DataTableToolbar } from '@/components/common/DataTableToolbar';
+import { MobileCardList } from '@/components/common/MobileCardList';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -27,6 +28,7 @@ import {
 } from '@tanstack/react-table';
 
 import { useTranslation } from '@/contexts/i18n-context';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { useExport } from '@/hooks/useExport';
 import { cn } from '@/lib/utils';
 import * as React from 'react';
@@ -469,6 +471,21 @@ export function DataTable<T>({
             meta?.stickyLeft === false ? undefined : firstDataColumn.id;
     }
 
+    const isMobile = useIsMobile();
+    const actionsColumn = columnsWithActions.find(
+        (column) => column.id === 'actions',
+    );
+    const viewPath = (actionsColumn?.meta as CustomTableMeta<T> | undefined)
+        ?.viewPath;
+    const hasMobileTitle = table
+        .getVisibleLeafColumns()
+        .some(
+            (column) =>
+                (column.columnDef.meta as { mobile?: string } | undefined)
+                    ?.mobile === 'title',
+        );
+    const useMobileCards = isMobile && hasMobileTitle;
+
     const handlePageChange = (page: number) => {
         onPageChange(page);
     };
@@ -650,6 +667,7 @@ export function DataTable<T>({
                 exporting={exporting}
                 exportDisabled={controlsDisabled}
                 table={table}
+                mobileSort={useMobileCards}
             />
 
             {Object.keys(rowSelection).length > 0 && (
@@ -676,95 +694,116 @@ export function DataTable<T>({
                 </div>
             )}
 
-            {/* Satu-satunya kontainer scroll horizontal ada di <Table>. */}
-            <Table className="min-w-max" edgeFade={edgeFade}>
-                <TableHeader className="[&_th]:text-muted-foreground">
-                    {table.getHeaderGroups().map((headerGroup) => (
-                        <TableRow key={headerGroup.id}>
-                            {headerGroup.headers.map(
-                                (header, index, headers) => {
-                                    return (
-                                        <TableHead
-                                            key={header.id}
-                                            data-sticky-column={stickyColumnAttr(
-                                                header.column.id,
-                                                hasStickyGrandTotal,
-                                                identityColumnId,
-                                            )}
-                                            className={cn(
-                                                'h-9 border-border px-2 py-1.5 text-sm font-medium select-none',
-                                                'max-md:h-8 max-md:py-0.5',
-                                                isNumericColumn(
-                                                    header.column.columnDef,
-                                                ) && 'pr-4',
-                                                isSelectColumn(
-                                                    header.column.id,
-                                                ) && 'max-md:hidden',
-                                                stickyHeadClass(
+            {useMobileCards ? (
+                <MobileCardList<T>
+                    table={table}
+                    isLoading={isLoading}
+                    emptyState={emptyState}
+                    onView={onView}
+                    viewPath={viewPath}
+                    renderActions={(item) => (
+                        <GenericActions<T>
+                            item={item}
+                            onView={onView}
+                            onEdit={onEdit}
+                            onDelete={onDelete}
+                            extraItems={extraActionItems}
+                            viewUrl={viewPath ? viewPath(item) : undefined}
+                        />
+                    )}
+                />
+            ) : (
+                // Satu-satunya kontainer scroll horizontal ada di <Table>.
+                <Table className="min-w-max" edgeFade={edgeFade}>
+                    <TableHeader className="[&_th]:text-muted-foreground">
+                        {table.getHeaderGroups().map((headerGroup) => (
+                            <TableRow key={headerGroup.id}>
+                                {headerGroup.headers.map(
+                                    (header, index, headers) => {
+                                        return (
+                                            <TableHead
+                                                key={header.id}
+                                                data-sticky-column={stickyColumnAttr(
                                                     header.column.id,
                                                     hasStickyGrandTotal,
                                                     identityColumnId,
-                                                ),
-                                                isActionsColumn(
-                                                    headers[index + 1]?.column
-                                                        .id ?? '',
-                                                ) &&
-                                                    !(
-                                                        header.column.id ===
-                                                            'grand_total' &&
-                                                        hasStickyGrandTotal
+                                                )}
+                                                className={cn(
+                                                    'h-9 border-border px-2 py-1.5 text-sm font-medium select-none',
+                                                    'max-md:h-8 max-md:py-0.5',
+                                                    isNumericColumn(
+                                                        header.column.columnDef,
+                                                    ) && 'pr-4',
+                                                    isSelectColumn(
+                                                        header.column.id,
+                                                    ) && 'max-md:hidden',
+                                                    stickyHeadClass(
+                                                        header.column.id,
+                                                        hasStickyGrandTotal,
+                                                        identityColumnId,
+                                                    ),
+                                                    isActionsColumn(
+                                                        headers[index + 1]
+                                                            ?.column.id ?? '',
                                                     ) &&
-                                                    CELL_BEFORE_STICKY_ACTIONS,
+                                                        !(
+                                                            header.column.id ===
+                                                                'grand_total' &&
+                                                            hasStickyGrandTotal
+                                                        ) &&
+                                                        CELL_BEFORE_STICKY_ACTIONS,
+                                                )}
+                                            >
+                                                {header.isPlaceholder
+                                                    ? null
+                                                    : flexRender(
+                                                          header.column
+                                                              .columnDef.header,
+                                                          header.getContext(),
+                                                      )}
+                                            </TableHead>
+                                        );
+                                    },
+                                )}
+                            </TableRow>
+                        ))}
+                    </TableHeader>
+                    <TableBody>{tableContent}</TableBody>
+                    {summaryRow ? (
+                        <TableFooter data-testid="report-summary">
+                            <TableRow className="border-t-2 border-border bg-muted/70 font-semibold">
+                                {table.getVisibleLeafColumns().map((column) => {
+                                    const labelColumnId =
+                                        summaryRow.labelColumnId ??
+                                        table.getVisibleLeafColumns()[0]?.id;
+                                    const isLabel = column.id === labelColumnId;
+                                    return (
+                                        <TableCell
+                                            key={column.id}
+                                            data-testid={`report-total-cell-${column.id}`}
+                                            className={cn(
+                                                'border-border bg-muted/70 px-2 py-1.5 tabular-nums',
+                                                !isLabel && 'text-right',
+                                                !isLabel &&
+                                                    isNumericColumn(
+                                                        column.columnDef,
+                                                    ) &&
+                                                    'pr-4',
                                             )}
                                         >
-                                            {header.isPlaceholder
-                                                ? null
-                                                : flexRender(
-                                                      header.column.columnDef
-                                                          .header,
-                                                      header.getContext(),
-                                                  )}
-                                        </TableHead>
+                                            {isLabel
+                                                ? summaryRow.label
+                                                : (summaryRow.values[
+                                                      column.id
+                                                  ] ?? null)}
+                                        </TableCell>
                                     );
-                                },
-                            )}
-                        </TableRow>
-                    ))}
-                </TableHeader>
-                <TableBody>{tableContent}</TableBody>
-                {summaryRow ? (
-                    <TableFooter data-testid="report-summary">
-                        <TableRow className="border-t-2 border-border bg-muted/70 font-semibold">
-                            {table.getVisibleLeafColumns().map((column) => {
-                                const labelColumnId =
-                                    summaryRow.labelColumnId ??
-                                    table.getVisibleLeafColumns()[0]?.id;
-                                const isLabel = column.id === labelColumnId;
-                                return (
-                                    <TableCell
-                                        key={column.id}
-                                        data-testid={`report-total-cell-${column.id}`}
-                                        className={cn(
-                                            'border-border bg-muted/70 px-2 py-1.5 tabular-nums',
-                                            !isLabel && 'text-right',
-                                            !isLabel &&
-                                                isNumericColumn(
-                                                    column.columnDef,
-                                                ) &&
-                                                'pr-4',
-                                        )}
-                                    >
-                                        {isLabel
-                                            ? summaryRow.label
-                                            : (summaryRow.values[column.id] ??
-                                              null)}
-                                    </TableCell>
-                                );
-                            })}
-                        </TableRow>
-                    </TableFooter>
-                ) : null}
-            </Table>
+                                })}
+                            </TableRow>
+                        </TableFooter>
+                    ) : null}
+                </Table>
+            )}
 
             {footer ? <div className="mt-3">{footer}</div> : null}
 
