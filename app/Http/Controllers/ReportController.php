@@ -39,12 +39,14 @@ class ReportController extends Controller
 
         $report = [];
         $computedSections = [];
+        // Resolve once per request: the configuration (with sections) is reused
+        // for computed sections and the response payload instead of querying twice.
+        $config = $this->configurationResolver->execute(ReportConfiguration::TYPE_TRIAL_BALANCE);
         if ($selectedYearId) {
             $branchId = $this->resolveBranchId($request);
             $report = $this->reportService->getTrialBalance($selectedYearId, $branchId);
-            $config = $this->configurationResolver->execute(ReportConfiguration::TYPE_TRIAL_BALANCE);
             if ($config) {
-                $totals = $this->reportService->getTrialBalanceTotals($selectedYearId, $branchId);
+                $totals = $this->reportService->sumTrialBalanceTotals($report);
                 // Section tanpa filter akun membaca total berdasarkan kode section
                 // (lihat ReportConfigurationSeeder::seedTrialBalance).
                 $computedSections = $this->evaluateSections->execute($config['sections'], [
@@ -58,7 +60,7 @@ class ReportController extends Controller
             'fiscalYears' => $fiscalYears,
             'selectedYearId' => (int) $selectedYearId,
             'report' => $report,
-            'configuration' => $this->configurationResolver->execute(ReportConfiguration::TYPE_TRIAL_BALANCE),
+            'configuration' => $config,
             'computed_sections' => $computedSections,
         ]);
     }
@@ -73,6 +75,8 @@ class ReportController extends Controller
 
         $report = [];
         $computedSections = [];
+        // Resolve once per request: reused for computed sections and response.
+        $config = $this->configurationResolver->execute(ReportConfiguration::TYPE_BALANCE_SHEET);
         if ($selectedYearId) {
             $branchId = $this->resolveBranchId($request);
             $report = $this->reportService->getBalanceSheet(
@@ -80,7 +84,6 @@ class ReportController extends Controller
                 $comparisonYearId,
                 $branchId,
             );
-            $config = $this->configurationResolver->execute(ReportConfiguration::TYPE_BALANCE_SHEET);
             if ($config) {
                 $computedSections = $this->evaluateSections->execute($config['sections'], $report['totals'] ?? []);
             }
@@ -91,7 +94,7 @@ class ReportController extends Controller
             'selectedYearId' => (int) $selectedYearId,
             'comparisonYearId' => $comparisonYearId ? (int) $comparisonYearId : null,
             'report' => $report,
-            'configuration' => $this->configurationResolver->execute(ReportConfiguration::TYPE_BALANCE_SHEET),
+            'configuration' => $config,
             'computed_sections' => $computedSections,
         ]);
     }
@@ -108,6 +111,8 @@ class ReportController extends Controller
 
         $report = [];
         $computedSections = [];
+        // Resolve once per request: reused for computed sections and response.
+        $config = $this->configurationResolver->execute(ReportConfiguration::TYPE_INCOME_STATEMENT);
         if ($selectedYearId) {
             $branchId = $this->resolveBranchId($request);
             $report = $this->reportService->getIncomeStatement(
@@ -117,7 +122,6 @@ class ReportController extends Controller
                 $this->resolveDepartmentId($request),
                 withoutDepartment: $this->resolveWithoutDepartment($request),
             );
-            $config = $this->configurationResolver->execute(ReportConfiguration::TYPE_INCOME_STATEMENT);
             if ($config) {
                 $computedSections = $this->evaluateSections->execute($config['sections'], $report['totals'] ?? []);
             }
@@ -128,7 +132,7 @@ class ReportController extends Controller
             'selectedYearId' => (int) $selectedYearId,
             'comparisonYearId' => $comparisonYearId ? (int) $comparisonYearId : null,
             'report' => $report,
-            'configuration' => $this->configurationResolver->execute(ReportConfiguration::TYPE_INCOME_STATEMENT),
+            'configuration' => $config,
             'computed_sections' => $computedSections,
         ]);
     }
@@ -145,18 +149,21 @@ class ReportController extends Controller
         $activities = ['operating' => 0.0, 'investing' => 0.0, 'financing' => 0.0];
         $openingCash = 0.0;
         $netChange = 0.0;
+        // Resolve once per request: reused for computed sections and response.
+        $config = $this->configurationResolver->execute(ReportConfiguration::TYPE_CASH_FLOW);
         if ($selectedYearId) {
             $branchId = $this->resolveBranchId($request);
             $report = $this->reportService->getCashFlow($selectedYearId, $branchId);
             $openingCash = $this->reportService->getOpeningCashBalance($selectedYearId, $branchId);
-            $totals = $this->reportService->getCashFlowTotals($selectedYearId, $branchId);
+            // Reuse the rows already fetched above instead of re-running the
+            // cash-flow account query inside getCashFlowTotals().
+            $totals = $this->reportService->getCashFlowTotals($selectedYearId, $branchId, $report);
             $netChange = $totals['net_change'];
             $activities = [
                 'operating' => $totals['operating_cash_flow'],
                 'investing' => $totals['investing_cash_flow'],
                 'financing' => $totals['financing_cash_flow'],
             ];
-            $config = $this->configurationResolver->execute(ReportConfiguration::TYPE_CASH_FLOW);
             if ($config) {
                 $computedSections = $this->evaluateSections->execute($config['sections'], $totals);
             }
@@ -166,7 +173,7 @@ class ReportController extends Controller
             'fiscalYears' => $fiscalYears,
             'selectedYearId' => (int) $selectedYearId,
             'report' => $report,
-            'configuration' => $this->configurationResolver->execute(ReportConfiguration::TYPE_CASH_FLOW),
+            'configuration' => $config,
             'computed_sections' => $computedSections,
             'activities' => $activities,
             'opening_cash_balance' => $openingCash,
