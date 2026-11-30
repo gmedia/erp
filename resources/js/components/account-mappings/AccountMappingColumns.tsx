@@ -29,6 +29,13 @@ export const accountMappingColumns: ColumnDef<AccountMapping>[] = [
         id: 'source',
         accessorKey: 'source_account_id', // Add accessorKey to satisfy sorting requirements if needed
         enableSorting: true,
+        meta: {
+            mobile: 'title',
+            mobileLabel: {
+                key: 'column.source_account',
+                fallback: 'Source Account',
+            },
+        },
         ...createSortingHeader({
             key: 'column.source_account',
             fallback: 'Source Account',
@@ -39,6 +46,13 @@ export const accountMappingColumns: ColumnDef<AccountMapping>[] = [
         id: 'target',
         accessorKey: 'target_account_id', // Add accessorKey to satisfy sorting requirements if needed
         enableSorting: true,
+        meta: {
+            mobile: 'subtitle',
+            mobileLabel: {
+                key: 'column.target_account',
+                fallback: 'Target Account',
+            },
+        },
         ...createSortingHeader({
             key: 'column.target_account',
             fallback: 'Target Account',
@@ -53,10 +67,15 @@ export const accountMappingColumns: ColumnDef<AccountMapping>[] = [
             merge: 'info',
             split: 'warning',
         },
+        mobile: 'badge',
     }),
     {
         id: 'notes',
         accessorKey: 'notes',
+        meta: {
+            mobile: 'detail',
+            mobileLabel: { key: 'column.notes', fallback: 'Notes' },
+        },
         ...createSortingHeader({ key: 'column.notes', fallback: 'Notes' }),
         cell: ({ row }) => {
             const notes = row.original.notes ?? '-';
@@ -70,6 +89,7 @@ export const accountMappingColumns: ColumnDef<AccountMapping>[] = [
     createDateColumn<AccountMapping>({
         accessorKey: 'created_at',
         label: { key: 'column.created_at', fallback: 'Created At' },
+        mobile: 'hidden',
     }),
     createActionsColumn<AccountMapping>(),
 ];
