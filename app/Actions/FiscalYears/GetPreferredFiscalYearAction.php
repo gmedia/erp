@@ -17,11 +17,19 @@ class GetPreferredFiscalYearAction
             return null;
         }
 
+        // One query for all candidate years instead of an exists() per year.
+        /** @var array<int, int> $idsWithPostedEntries */
+        $idsWithPostedEntries = JournalEntry::query()
+            ->whereIn('fiscal_year_id', $fiscalYears->pluck('id')->all())
+            ->where('status', 'posted')
+            ->distinct()
+            ->pluck('fiscal_year_id')
+            ->map(static fn (mixed $id): int => (int) $id)
+            ->all();
+        $withPostedEntries = array_flip($idsWithPostedEntries);
+
         $fiscalYearWithPostedEntries = $fiscalYears->first(
-            fn (FiscalYear $fiscalYear): bool => JournalEntry::query()
-                ->where('fiscal_year_id', $fiscalYear->id)
-                ->where('status', 'posted')
-                ->exists(),
+            static fn (FiscalYear $fiscalYear): bool => isset($withPostedEntries[$fiscalYear->id]),
         );
 
         if ($fiscalYearWithPostedEntries !== null) {
