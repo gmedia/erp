@@ -94,4 +94,104 @@ test.describe('Issue #701: kartu data master di ponsel 390px locale id', () => {
             await expect(page.getByRole('dialog')).not.toBeVisible();
         });
     }
+
+    test('/departments: nama departemen berkapitalisasi realistis', async ({
+        page,
+    }) => {
+        await openCards(page, '/departments', '/api/departments');
+
+        const titles = await page
+            .getByTestId('mobile-card-title')
+            .allInnerTexts();
+        expect(titles.length).toBeGreaterThan(0);
+
+        for (const title of titles) {
+            const name = title.trim();
+            expect(name).toMatch(/^\p{Lu}/u);
+            expect(name).not.toBe(name.toLowerCase());
+        }
+    });
+
+    test('/customers: badge "Tidak Aktif" kontras AA dan terlihat', async ({
+        page,
+    }) => {
+        await openCards(page, '/customers', '/api/customers');
+
+        const search = page.getByTestId('search-input');
+        await search.fill('Karya');
+        await search.press('Enter');
+
+        const card = page.getByTestId('mobile-card').first();
+        await expect(card).toBeVisible();
+        const badge = card
+            .locator('[data-slot="badge"]')
+            .filter({ hasText: 'Tidak Aktif' })
+            .first();
+        await expect(badge).toBeVisible();
+
+        const colors = await badge.evaluate((element) => {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1;
+            canvas.height = 1;
+            const context = canvas.getContext('2d');
+            if (!context) throw new Error('canvas context unavailable');
+
+            const toRgb = (
+                color: string,
+                backdrop: [number, number, number],
+            ): [number, number, number] => {
+                context.clearRect(0, 0, 1, 1);
+                context.fillStyle = `rgb(${backdrop.join(',')})`;
+                context.fillRect(0, 0, 1, 1);
+                context.fillStyle = color;
+                context.fillRect(0, 0, 1, 1);
+                const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+                return [r, g, b];
+            };
+            const luminance = ([r, g, b]: [number, number, number]) => {
+                const channels = [r, g, b].map((value) => {
+                    const channel = value / 255;
+                    return channel <= 0.03928
+                        ? channel / 12.92
+                        : ((channel + 0.055) / 1.055) ** 2.4;
+                });
+                return (
+                    0.2126 * channels[0]! +
+                    0.7152 * channels[1]! +
+                    0.0722 * channels[2]!
+                );
+            };
+            const contrast = (
+                first: [number, number, number],
+                second: [number, number, number],
+            ) => {
+                const a = luminance(first);
+                const b = luminance(second);
+                return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+            };
+
+            const style = getComputedStyle(element);
+            const cardElement =
+                element.closest('[data-testid="mobile-card"]') ?? element;
+            const cardBackground = toRgb(
+                getComputedStyle(cardElement).backgroundColor,
+                [255, 255, 255],
+            );
+            const badgeBackground = toRgb(
+                style.backgroundColor,
+                cardBackground,
+            );
+            const textColor = toRgb(style.color, badgeBackground);
+
+            return {
+                text: element.textContent?.trim() ?? '',
+                textContrast: contrast(textColor, badgeBackground),
+                surfaceContrast: contrast(badgeBackground, cardBackground),
+            };
+        });
+
+        expect(colors.text).toContain('Tidak Aktif');
+        expect(colors.textContrast).toBeGreaterThanOrEqual(4.5);
+        expect(colors.surfaceContrast).toBeGreaterThan(1.1);
+    });
 });

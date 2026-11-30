@@ -162,14 +162,18 @@ async function expectIdentityShadow(page: Page, visible: boolean) {
         .first()
         .locator('td[data-sticky-column="identity"]')
         .first();
-    const image = await identityCell.evaluate(
-        (cell) => getComputedStyle(cell, '::after').backgroundImage,
-    );
+    const style = await identityCell.evaluate((cell) => {
+        const after = getComputedStyle(cell, '::after');
+        return { image: after.backgroundImage, shadow: after.boxShadow };
+    });
+    const hasShadow =
+        style.image !== 'none' ||
+        (style.shadow !== 'none' && style.shadow.length > 0);
 
     if (visible) {
-        expect(image).not.toBe('none');
+        expect(hasShadow).toBe(true);
     } else {
-        expect(image).toBe('none');
+        expect(hasShadow).toBe(false);
     }
 }
 

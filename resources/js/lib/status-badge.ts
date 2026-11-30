@@ -278,6 +278,28 @@ export function statusTranslationKey(
     return STATUS_TRANSLATION_KEYS.has(key) ? `status.${key}` : null;
 }
 
+// Nama state/transisi pipeline disimpan dalam bahasa Inggris ("Draft",
+// "Dispose"). Kunci terjemahan memakai `code` (draft, dispose) agar cocok
+// dengan `pipeline_state.*` / `pipeline_transition.*`; pemanggil memakai
+// fallback ke nama data bila kunci tidak tersedia.
+export function pipelineStateTranslationKey(
+    code: string | null | undefined,
+): string | null {
+    return code ? `pipeline_state.${normalizeTranslationCode(code)}` : null;
+}
+
+export function pipelineTransitionTranslationKey(
+    code: string | null | undefined,
+): string | null {
+    return code
+        ? `pipeline_transition.${normalizeTranslationCode(code)}`
+        : null;
+}
+
+function normalizeTranslationCode(code: string): string {
+    return code.toLowerCase().replace(/\s+/g, '_');
+}
+
 // Nama class PHP/FQCN → label manusiawi (mis. App\Models\PurchaseRequest →
 // "Purchase Request", SupplierBill → "Supplier Bill") untuk kolom Entity/
 // Approvable/Document Type (W4-11).

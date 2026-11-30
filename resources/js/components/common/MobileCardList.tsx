@@ -50,9 +50,7 @@ function humanizeColumnId(columnId: string): string {
 }
 
 function renderCell<T>(row: Row<T>, column: Column<T, unknown>) {
-    const cell = row
-        .getVisibleCells()
-        .find((item) => item.column.id === column.id);
+    const cell = row.getAllCells().find((item) => item.column.id === column.id);
     if (!cell) return null;
     return flexRender(column.columnDef.cell, cell.getContext());
 }
@@ -82,9 +80,13 @@ export function MobileCardList<T>({
     const { t } = useTranslation();
     const navigate = useNavigate();
     const rows = table.getRowModel().rows;
-    const columns = table
-        .getVisibleLeafColumns()
-        .filter((column) => getMobileRole(column) !== 'hidden');
+    const columns = table.getAllLeafColumns().filter((column) => {
+        const meta = column.columnDef.meta as
+            | { mobile?: MobileColumnRole; mobileCardVisible?: boolean }
+            | undefined;
+        if (!meta?.mobile || meta.mobile === 'hidden') return false;
+        return column.getIsVisible() || meta.mobileCardVisible === true;
+    });
 
     const titleColumn = columns.find(
         (column) => getMobileRole(column) === 'title',
@@ -199,7 +201,10 @@ export function MobileCardList<T>({
                                 </div>
                             ))}
                             {amountColumn ? (
-                                <div className="ml-auto min-w-0 text-right text-sm font-semibold tabular-nums">
+                                <div
+                                    className="ml-auto min-w-0 text-right text-sm font-semibold tabular-nums"
+                                    data-testid="mobile-card-amount"
+                                >
                                     {renderCell(row, amountColumn)}
                                 </div>
                             ) : null}

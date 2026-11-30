@@ -29,6 +29,30 @@ class DepartmentSeeder extends Seeder
             }
         }
 
+        // Data demo lama dapat tersimpan huruf kecil (mis. "operasional");
+        // perbandingan nama di database tidak peka huruf besar/kecil, jadi
+        // bandingkan string persis lalu perbaiki kapitalisasinya.
+        $lowercaseNames = [
+            'operasional' => DemoMasterData::DEPARTMENT_OPERATIONS,
+            'keuangan' => DemoMasterData::DEPARTMENT_FINANCE,
+            'teknik' => DemoMasterData::DEPARTMENT_ENGINEERING,
+            'penjualan' => DemoMasterData::DEPARTMENT_SALES,
+            'pemasaran' => 'Pemasaran',
+            'sdm' => DemoMasterData::DEPARTMENT_HR,
+            'hukum' => 'Hukum',
+            'desain' => 'Desain',
+            'produk' => 'Produk',
+            'layanan pelanggan' => 'Layanan Pelanggan',
+        ];
+
+        foreach ($lowercaseNames as $lowercase => $canonical) {
+            $department = Department::query()->where('name', $lowercase)->first();
+
+            if ($department !== null && $department->name !== $canonical) {
+                $department->update(['name' => $canonical]);
+            }
+        }
+
         foreach (array_values($legacyNames) as $name) {
             Department::updateOrCreate(['name' => $name]);
         }

@@ -290,4 +290,31 @@ test.describe('Issue #690: daftar kartu di ponsel 390px locale id', () => {
             await expect(page.locator('table')).toHaveCount(0);
         });
     }
+
+    test('/journal-entries: kartu menampilkan total debit sebagai angka utama', async ({
+        page,
+    }) => {
+        await openCards(page, '/journal-entries', '/api/journal-entries');
+
+        const amount = page
+            .getByTestId('mobile-card')
+            .first()
+            .getByTestId('mobile-card-amount');
+        await expect(amount).toBeVisible();
+        await expect(amount).toContainText(/Rp/);
+    });
+
+    test('/employees: badge kolom tersembunyi menempel di tombol Kolom', async ({
+        page,
+    }) => {
+        await openCards(page, '/employees', '/api/employees');
+
+        const columnsButton = page.getByTestId('columns-button');
+        const indicator = columnsButton.getByTestId('hidden-columns-indicator');
+        await expect(indicator).toBeVisible();
+        await expect(indicator).toHaveAttribute(
+            'aria-label',
+            /kolom disembunyikan/,
+        );
+    });
 });

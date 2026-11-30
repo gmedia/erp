@@ -65,6 +65,7 @@ export const journalEntryColumns: ColumnDef<JournalEntry>[] = [
         meta: {
             numeric: true,
             mobile: 'amount',
+            mobileCardVisible: true,
             mobileLabel: {
                 key: 'column.total_amount',
                 fallback: 'Total Amount',

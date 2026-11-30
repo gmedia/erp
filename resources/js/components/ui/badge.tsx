@@ -25,7 +25,7 @@ const badgeVariants = cva(
         "destructive-soft":
           "border-destructive/30 bg-destructive-soft text-destructive-foreground",
         neutral:
-          "border-border bg-muted text-foreground",
+          "border-foreground/20 bg-foreground/10 text-foreground",
       },
     },
     defaultVariants: {

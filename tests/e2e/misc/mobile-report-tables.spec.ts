@@ -364,11 +364,12 @@ test.describe('Issue #689: tabel laporan mobile 390px locale id', () => {
         });
     }
 
-    test('Umur Piutang: tanda kolom tersembunyi dan pemilih kolom mudah dijangkau', async ({
+    test('Umur Piutang: badge kolom tersembunyi menempel di tombol Kolom', async ({
         page,
     }) => {
         await openReport(page, REPORT_CASES[2]!);
-        const indicator = page.getByTestId('hidden-columns-indicator');
+        const columnsButton = page.getByTestId('columns-button');
+        const indicator = columnsButton.getByTestId('hidden-columns-indicator');
         await expect(indicator).toBeVisible();
         await expect(indicator).toHaveAttribute(
             'aria-label',
@@ -376,7 +377,7 @@ test.describe('Issue #689: tabel laporan mobile 390px locale id', () => {
         );
         await expect(indicator).toContainText('3');
 
-        const box = await indicator.boundingBox();
+        const box = await columnsButton.boundingBox();
         expect(box).not.toBeNull();
         expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
 

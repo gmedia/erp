@@ -359,6 +359,18 @@ export function DataTableToolbar<T>({
                                     <span className="hidden sm:inline">
                                         {t('shell.columns')}
                                     </span>
+                                    {hiddenColumnCount > 0 && (
+                                        <span
+                                            className="ml-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] leading-none font-semibold text-primary-foreground md:hidden"
+                                            data-testid="hidden-columns-indicator"
+                                            aria-label={hiddenColumnsLabel}
+                                        >
+                                            {hiddenColumnCount}
+                                            <span className="sr-only">
+                                                {hiddenColumnsLabel}
+                                            </span>
+                                        </span>
+                                    )}
                                 </Button>
                             </DropdownMenuTrigger>
                         </TooltipTrigger>
@@ -378,16 +390,11 @@ export function DataTableToolbar<T>({
                             <Button
                                 variant="ghost"
                                 size="sm"
-                                className="max-md:h-11 max-md:min-w-11 max-md:shrink-0"
+                                className="max-md:hidden"
                                 aria-label={hiddenColumnsLabel}
-                                data-testid="hidden-columns-indicator"
+                                data-testid="hidden-columns-indicator-desktop"
                             >
-                                <span className="max-md:hidden">
-                                    {hiddenColumnsLabel}
-                                </span>
-                                <span className="md:hidden">
-                                    {hiddenColumnCount}
-                                </span>
+                                {hiddenColumnsLabel}
                             </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent
