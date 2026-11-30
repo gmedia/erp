@@ -26,9 +26,14 @@ export const goodsReceiptColumns: ColumnDef<GoodsReceipt>[] = [
         accessorKey: 'gr_number',
         label: { key: 'column.gr_number', fallback: 'GR Number' },
         primary: true,
+        mobile: 'title',
     }),
     {
         accessorKey: 'purchase_order',
+        meta: {
+            mobile: 'subtitle',
+            mobileLabel: { key: 'column.po_number', fallback: 'PO Number' },
+        },
         ...createSortingHeader({
             key: 'column.po_number',
             fallback: 'PO Number',
@@ -37,6 +42,10 @@ export const goodsReceiptColumns: ColumnDef<GoodsReceipt>[] = [
     },
     {
         accessorKey: 'warehouse',
+        meta: {
+            mobile: 'detail',
+            mobileLabel: { key: 'column.warehouse', fallback: 'Warehouse' },
+        },
         ...createSortingHeader({
             key: 'column.warehouse',
             fallback: 'Warehouse',
@@ -46,6 +55,7 @@ export const goodsReceiptColumns: ColumnDef<GoodsReceipt>[] = [
     createDateColumn<GoodsReceipt>({
         accessorKey: 'receipt_date',
         label: { key: 'column.receipt_date', fallback: 'Receipt Date' },
+        mobile: 'detail',
     }),
     createTextColumn<GoodsReceipt>({
         accessorKey: 'supplier_delivery_note',
@@ -53,10 +63,12 @@ export const goodsReceiptColumns: ColumnDef<GoodsReceipt>[] = [
             key: 'column.supplier_delivery_note',
             fallback: 'Supplier Delivery Note',
         },
+        mobile: 'hidden',
     }),
     createStatusBadgeColumn<GoodsReceipt>({
         accessorKey: 'status',
         label: { key: 'column.status', fallback: 'Status' },
+        mobile: 'badge',
     }),
     {
         id: 'actions_custom',
