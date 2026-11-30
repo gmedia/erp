@@ -49,22 +49,33 @@ export const supplierColumns: ColumnDef<Supplier>[] = [
         accessorKey: 'name',
         label: { key: 'column.name', fallback: 'Name' },
         primary: true,
+        mobile: 'title',
     }),
     createEmailColumn<Supplier>({
         accessorKey: 'email',
         label: { key: 'column.email', fallback: 'Email' },
+        mobile: 'subtitle',
     }),
     createPhoneColumn<Supplier>({
         accessorKey: 'phone',
         label: { key: 'column.phone', fallback: 'Phone' },
+        mobile: 'hidden',
     }),
     {
         accessorKey: 'branch',
+        meta: {
+            mobile: 'detail',
+            mobileLabel: { key: 'column.branch', fallback: 'Branch' },
+        },
         ...createSortingHeader({ key: 'column.branch', fallback: 'Branch' }),
         cell: renderBranchCell,
     },
     {
         accessorKey: 'category',
+        meta: {
+            mobile: 'detail',
+            mobileLabel: { key: 'column.category', fallback: 'Category' },
+        },
         ...createSortingHeader({
             key: 'column.category',
             fallback: 'Category',
@@ -73,6 +84,10 @@ export const supplierColumns: ColumnDef<Supplier>[] = [
     },
     {
         accessorKey: 'status',
+        meta: {
+            mobile: 'badge',
+            mobileLabel: { key: 'column.status', fallback: 'Status' },
+        },
         ...createSortingHeader({ key: 'column.status', fallback: 'Status' }),
         cell: renderStatusCell,
     },
