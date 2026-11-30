@@ -173,7 +173,10 @@ export function createTextColumn<T = Record<string, unknown>>(
 
     const baseColumn: ColumnDef<T> = {
         accessorKey: accessorKey as string,
-        meta: mobileMeta(label, { mobile, mobileLabel }),
+        meta: {
+            headerLabel: label,
+            ...mobileMeta(label, { mobile, mobileLabel }),
+        },
         cell: ({ row }) => {
             const value = row.getValue(accessorKey as string);
             const text =
@@ -239,7 +242,10 @@ export function createDateColumn<T = Record<string, unknown>>(
 
     const baseColumn: ColumnDef<T> = {
         accessorKey: accessorKey as string,
-        meta: mobileMeta(label, { mobile, mobileLabel }),
+        meta: {
+            headerLabel: label,
+            ...mobileMeta(label, { mobile, mobileLabel }),
+        },
         cell: ({ row }) => {
             const value = row.getValue(accessorKey as string);
             if (!value) return <div>-</div>;
@@ -282,7 +288,7 @@ export function createCurrencyColumn<T = Record<string, unknown>>(
         locale = FORMAT_LOCALE,
         minimumFractionDigits = 0,
         maximumFractionDigits = 2,
-        className = 'text-right font-medium tabular-nums',
+        className = 'max-md:min-w-[7.5rem] text-right font-medium whitespace-nowrap tabular-nums',
         mobile,
         mobileLabel,
     } = options;
@@ -290,6 +296,8 @@ export function createCurrencyColumn<T = Record<string, unknown>>(
     const baseColumn: ColumnDef<T> = {
         accessorKey: accessorKey as string,
         meta: {
+            align: 'right',
+            headerLabel: label,
             mobileTruncate: false,
             ...mobileMeta(label, { mobile, mobileLabel }),
         },
@@ -350,7 +358,11 @@ export function createNumberColumn<T = Record<string, unknown>>(
 
     const baseColumn: ColumnDef<T> = {
         accessorKey: accessorKey as string,
-        meta: { numeric: true, ...mobileMeta(label, { mobile, mobileLabel }) },
+        meta: {
+            numeric: true,
+            headerLabel: label,
+            ...mobileMeta(label, { mobile, mobileLabel }),
+        },
         cell: ({ row }) => {
             const value = Number.parseFloat(
                 row.getValue(accessorKey as string) as string,
@@ -418,7 +430,10 @@ export function createLinkColumn<T = Record<string, unknown>>(
 
     const baseColumn: ColumnDef<T> = {
         accessorKey: accessorKey as string,
-        meta: mobileMeta(label, { mobile, mobileLabel }),
+        meta: {
+            headerLabel: label,
+            ...mobileMeta(label, { mobile, mobileLabel }),
+        },
         cell: ({ row }) => {
             const value = row.getValue(accessorKey as string) as string;
             if (!value) return <div>-</div>;
@@ -588,7 +603,10 @@ export function createBadgeColumn<T = Record<string, unknown>>(
 
     const baseColumn: ColumnDef<T> = {
         accessorKey: accessorKey as string,
-        meta: mobileMeta(label, { mobile, mobileLabel }),
+        meta: {
+            headerLabel: label,
+            ...mobileMeta(label, { mobile, mobileLabel }),
+        },
         cell: ({ row }) => {
             const value = row.getValue(accessorKey as string) as string;
             if (!value) return <div>-</div>;
@@ -671,7 +689,10 @@ export function createAdjustmentTypeBadgeColumn<T = Record<string, unknown>>(
 
     const baseColumn: ColumnDef<T> = {
         accessorKey: accessorKey as string,
-        meta: mobileMeta(label, { mobile, mobileLabel }),
+        meta: {
+            headerLabel: label,
+            ...mobileMeta(label, { mobile, mobileLabel }),
+        },
         cell: ({ row }) => {
             const value = row.getValue(accessorKey as string) as string;
             if (!value) return <div>-</div>;
@@ -707,7 +728,10 @@ export function createPriorityBadgeColumn<T = Record<string, unknown>>(
 
     const baseColumn: ColumnDef<T> = {
         accessorKey: accessorKey as string,
-        meta: mobileMeta(label, { mobile, mobileLabel }),
+        meta: {
+            headerLabel: label,
+            ...mobileMeta(label, { mobile, mobileLabel }),
+        },
         cell: ({ row }) => {
             const value = row.getValue(accessorKey as string) as string;
             if (!value) return <div>-</div>;
@@ -750,14 +774,18 @@ export function createRowCurrencyAmountColumn<
     const {
         accessorKey,
         label,
-        className = 'text-right',
+        className = 'max-md:min-w-[7.5rem] text-right whitespace-nowrap',
         mobile,
         mobileLabel,
     } = options;
 
     return {
         accessorKey: accessorKey as string,
-        meta: { numeric: true, ...mobileMeta(label, { mobile, mobileLabel }) },
+        meta: {
+            numeric: true,
+            headerLabel: label,
+            ...mobileMeta(label, { mobile, mobileLabel }),
+        },
         ...createSortingHeader(label, { align: 'right' }),
         cell: ({ row }) => (
             <div className={className}>

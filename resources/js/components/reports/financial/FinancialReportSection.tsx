@@ -176,7 +176,7 @@ function AccountRow({
                     <span className="font-mono text-xs whitespace-nowrap text-muted-foreground">
                         {node.code}
                     </span>
-                    <span className="min-w-0 break-words md:truncate">
+                    <span className="min-w-0 break-normal md:truncate">
                         {node.name}
                     </span>
                 </button>

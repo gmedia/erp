@@ -336,6 +336,7 @@
         "no_results": "Tidak ada hasil.",
         "select_all": "Pilih semua",
         "selected": "dipilih",
+        "hidden_columns": "{count} kolom disembunyikan",
         "sort_by": "Urutkan",
         "sort_default": "Urutan default",
         "sort_asc": "Urut naik",

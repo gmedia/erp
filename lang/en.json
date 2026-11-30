@@ -336,6 +336,7 @@
         "no_results": "No results.",
         "select_all": "Select all",
         "selected": "selected",
+        "hidden_columns": "{count} columns hidden",
         "sort_by": "Sort by",
         "sort_default": "Default order",
         "sort_asc": "Sort ascending",
