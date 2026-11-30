@@ -1,9 +1,5 @@
-import { Badge } from '@/components/ui/badge';
-import {
-    formatClassName,
-    formatStatusLabel,
-    statusBadgeVariant,
-} from '@/lib/status-badge';
+import { StatusBadgeLabel } from '@/components/common/StatusBadgeLabel';
+import { formatClassName } from '@/lib/status-badge';
 import { ApprovalDelegation } from '@/types/approval-delegation';
 import {
     createActionsColumn,
@@ -108,11 +104,7 @@ export const approvalDelegationColumns: ColumnDef<ApprovalDelegation>[] = [
             const status =
                 row.original.status ??
                 (row.original.is_active ? 'active' : 'inactive');
-            return (
-                <Badge variant={statusBadgeVariant(status)}>
-                    {formatStatusLabel(status)}
-                </Badge>
-            );
+            return <StatusBadgeLabel status={status} />;
         },
     },
     createActionsColumn<ApprovalDelegation>(),

@@ -1,10 +1,7 @@
 import { GenericActions } from '@/components/common/ActionsDropdown';
+import { StatusText } from '@/components/common/StatusBadgeLabel';
 import { Badge } from '@/components/ui/badge';
-import {
-    approvalEventBadgeVariant,
-    formatClassName,
-    formatStatusLabel,
-} from '@/lib/status-badge';
+import { approvalEventBadgeVariant, formatClassName } from '@/lib/status-badge';
 import { createSortingHeader } from '@/utils/columns';
 import { formatDateTimeByRegionalSettings } from '@/utils/date-format';
 import { mobileCardMeta } from '@/utils/mobile-card-meta';
@@ -80,10 +77,9 @@ export const createApprovalAuditTrailColumns = ({
         }),
         cell: ({ row }) => {
             const eventStr = row.getValue('event') as string;
-            const formatted = eventStr ? formatStatusLabel(eventStr) : '-';
             return (
                 <Badge variant={approvalEventBadgeVariant(eventStr)}>
-                    {formatted}
+                    {eventStr ? <StatusText status={eventStr} /> : '-'}
                 </Badge>
             );
         },

@@ -1,3 +1,4 @@
+import { StatusText } from '@/components/common/StatusBadgeLabel';
 import { Badge } from '@/components/ui/badge';
 import { formatClassName, statusBadgeVariant } from '@/lib/status-badge';
 import {
@@ -57,7 +58,7 @@ export const approvalFlowColumns: ColumnDef<ApprovalFlow>[] = [
                         isActive ? 'active' : 'inactive',
                     )}
                 >
-                    {isActive ? 'Active' : 'Inactive'}
+                    <StatusText status={isActive ? 'active' : 'inactive'} />
                 </Badge>
             );
         },

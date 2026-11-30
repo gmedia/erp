@@ -1,3 +1,4 @@
+import { StatusText } from '@/components/common/StatusBadgeLabel';
 import { Badge } from '@/components/ui/badge';
 import { formatClassName, statusBadgeVariant } from '@/lib/status-badge';
 import { type Pipeline } from '@/types/entity';
@@ -14,7 +15,7 @@ const renderStatusCell = ({ row }: { row: { original: Pipeline } }) => {
     const is_active = row.original.is_active;
     return (
         <Badge variant={statusBadgeVariant(is_active ? 'active' : 'inactive')}>
-            {is_active ? 'Active' : 'Inactive'}
+            <StatusText status={is_active ? 'active' : 'inactive'} />
         </Badge>
     );
 };

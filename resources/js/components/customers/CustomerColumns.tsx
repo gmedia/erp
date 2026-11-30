@@ -11,8 +11,7 @@ import {
     createTextColumn,
 } from '@/utils/columns';
 
-import { Badge } from '@/components/ui/badge';
-import { formatStatusLabel, statusBadgeVariant } from '@/lib/status-badge';
+import { StatusBadgeLabel } from '@/components/common/StatusBadgeLabel';
 import { Customer } from '@/types/entity';
 
 /**
@@ -35,12 +34,7 @@ const renderCategoryCell = ({ row }: { row: { original: Customer } }) => {
  * Cell renderer for status column - displays as badge
  */
 const renderStatusCell = ({ row }: { row: { original: Customer } }) => {
-    const status = row.original.status;
-    return (
-        <Badge variant={statusBadgeVariant(status)}>
-            {formatStatusLabel(status)}
-        </Badge>
-    );
+    return <StatusBadgeLabel status={row.original.status} />;
 };
 
 export const customerColumns: ColumnDef<Customer>[] = [

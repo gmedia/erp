@@ -1,7 +1,7 @@
 'use client';
 
-import { Badge } from '@/components/ui/badge';
-import { formatStatusLabel, statusBadgeVariant } from '@/lib/status-badge';
+import { StatusBadgeLabel } from '@/components/common/StatusBadgeLabel';
+import { formatStatusLabel } from '@/lib/status-badge';
 import { SupplierReturn } from '@/types/supplier-return';
 import {
     createActionsColumn,
@@ -31,9 +31,7 @@ const renderWarehouseCell = ({
 }) => <div>{row.original.warehouse?.name ?? '-'}</div>;
 
 const renderStatusCell = ({ row }: { row: { original: SupplierReturn } }) => (
-    <Badge variant={statusBadgeVariant(row.original.status)}>
-        {formatStatusLabel(row.original.status)}
-    </Badge>
+    <StatusBadgeLabel status={row.original.status} />
 );
 
 export const supplierReturnColumns: ColumnDef<SupplierReturn>[] = [

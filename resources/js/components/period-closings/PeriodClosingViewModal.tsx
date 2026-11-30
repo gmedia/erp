@@ -1,4 +1,5 @@
 import { StatusActionDialog } from '@/components/common/StatusActionDialog';
+import { StatusText } from '@/components/common/StatusBadgeLabel';
 import { ViewField } from '@/components/common/ViewField';
 import { ViewModalShell } from '@/components/common/ViewModalShell';
 import { Badge } from '@/components/ui/badge';
@@ -8,7 +9,6 @@ import {
     type PeriodClosingAction,
     usePeriodClosingAction,
 } from '@/hooks/usePeriodClosingAction';
-import { formatStatusLabel } from '@/lib/status-badge';
 import { PeriodClosing } from '@/types/period-closing';
 import { formatDateByRegionalSettings } from '@/utils/date-format';
 import { FORMAT_LOCALE } from '@/utils/formatters';
@@ -122,7 +122,7 @@ export function PeriodClosingViewModal({
                     label="Status"
                     value={
                         <Badge variant={getStatusVariant(view.status)}>
-                            {formatStatusLabel(view.status)}
+                            <StatusText status={view.status} />
                         </Badge>
                     }
                 />
