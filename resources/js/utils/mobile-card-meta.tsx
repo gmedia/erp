@@ -1,7 +1,7 @@
 'use client';
 
-import type { TranslatableLabel } from '@/components/common/TranslatedText';
 import { StatusBadgeLabel } from '@/components/common/StatusBadgeLabel';
+import type { TranslatableLabel } from '@/components/common/TranslatedText';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { ReactNode } from 'react';
 
@@ -116,7 +116,9 @@ export function createPartyColumns<T extends PartyRow>(
             accessorKey: 'status',
             meta: { mobile: 'badge', mobileLabel: STATUS_LABEL },
             ...createSortingHeader(STATUS_LABEL),
-            cell: ({ row }) => <StatusBadgeLabel status={row.original.status} />,
+            cell: ({ row }) => (
+                <StatusBadgeLabel status={row.original.status} />
+            ),
         },
         createActionsColumn<T>(),
     ];
