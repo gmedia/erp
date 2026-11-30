@@ -72,20 +72,30 @@ export const productColumns: ColumnDef<Product>[] = [
     createTextColumn<Product>({
         accessorKey: 'code',
         label: { key: 'column.code', fallback: 'Code' },
+        mobile: 'subtitle',
     }),
     createTextColumn<Product>({
         accessorKey: 'name',
         label: { key: 'column.name', fallback: 'Name' },
         primary: true,
         description: (row) => row.category?.name ?? null,
+        mobile: 'title',
     }),
     {
         accessorKey: 'type',
+        meta: {
+            mobile: 'detail',
+            mobileLabel: { key: 'column.type', fallback: 'Type' },
+        },
         ...createSortingHeader({ key: 'column.type', fallback: 'Type' }),
         cell: renderTypeCell,
     },
     {
         accessorKey: 'category',
+        meta: {
+            mobile: 'detail',
+            mobileLabel: { key: 'column.category', fallback: 'Category' },
+        },
         ...createSortingHeader({
             key: 'column.category',
             fallback: 'Category',
@@ -96,14 +106,20 @@ export const productColumns: ColumnDef<Product>[] = [
         accessorKey: 'cost',
         label: { key: 'column.cost', fallback: 'Cost' },
         locale: FORMAT_LOCALE,
+        mobile: 'detail',
     }),
     createCurrencyColumn<Product>({
         accessorKey: 'selling_price',
         label: { key: 'column.price', fallback: 'Price' },
         locale: FORMAT_LOCALE,
+        mobile: 'amount',
     }),
     {
         accessorKey: 'status',
+        meta: {
+            mobile: 'badge',
+            mobileLabel: { key: 'column.status', fallback: 'Status' },
+        },
         ...createSortingHeader({ key: 'column.status', fallback: 'Status' }),
         cell: renderStatusCell,
     },
