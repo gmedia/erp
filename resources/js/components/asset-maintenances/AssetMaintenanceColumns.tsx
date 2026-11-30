@@ -1,5 +1,6 @@
 'use client';
 
+import { type TranslatableLabel } from '@/components/common/TranslatedText';
 import { Badge } from '@/components/ui/badge';
 import { formatStatusLabel } from '@/lib/status-badge';
 import { type AssetMaintenance } from '@/types/asset-maintenance';
@@ -13,6 +14,29 @@ import { formatDateByRegionalSettings } from '@/utils/date-format';
 import { FORMAT_LOCALE } from '@/utils/formatters';
 import { formatCurrencyByRegionalSettings } from '@/utils/number-format';
 import { type ColumnDef } from '@tanstack/react-table';
+
+type AssetMaintenanceDateColumnOptions = {
+    accessorKey: 'scheduled_at' | 'performed_at';
+    label: TranslatableLabel;
+};
+
+function createAssetMaintenanceDateColumn({
+    accessorKey,
+    label,
+}: AssetMaintenanceDateColumnOptions): ColumnDef<AssetMaintenance> {
+    return {
+        accessorKey,
+        meta: {
+            mobile: 'detail',
+            mobileLabel: label,
+        },
+        ...createSortingHeader(label),
+        cell: ({ row }) => {
+            const date = row.getValue(accessorKey) as string | null;
+            return formatDateByRegionalSettings(date);
+        },
+    };
+}
 
 export const assetMaintenanceColumns: ColumnDef<AssetMaintenance>[] = [
     createSelectColumn<AssetMaintenance>(),
@@ -54,36 +78,14 @@ export const assetMaintenanceColumns: ColumnDef<AssetMaintenance>[] = [
         label: { key: 'column.status', fallback: 'Status' },
         mobile: 'badge',
     }),
-    {
+    createAssetMaintenanceDateColumn({
         accessorKey: 'scheduled_at',
-        meta: {
-            mobile: 'detail',
-            mobileLabel: { key: 'column.scheduled', fallback: 'Scheduled' },
-        },
-        ...createSortingHeader({
-            key: 'column.scheduled',
-            fallback: 'Scheduled',
-        }),
-        cell: ({ row }) => {
-            const date = row.getValue('scheduled_at') as string | null;
-            return formatDateByRegionalSettings(date);
-        },
-    },
-    {
+        label: { key: 'column.scheduled', fallback: 'Scheduled' },
+    }),
+    createAssetMaintenanceDateColumn({
         accessorKey: 'performed_at',
-        meta: {
-            mobile: 'detail',
-            mobileLabel: { key: 'column.performed', fallback: 'Performed' },
-        },
-        ...createSortingHeader({
-            key: 'column.performed',
-            fallback: 'Performed',
-        }),
-        cell: ({ row }) => {
-            const date = row.getValue('performed_at') as string | null;
-            return formatDateByRegionalSettings(date);
-        },
-    },
+        label: { key: 'column.performed', fallback: 'Performed' },
+    }),
     {
         accessorKey: 'supplier',
         meta: {
