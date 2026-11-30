@@ -1,6 +1,7 @@
+import { EntityTypeLabel } from '@/components/common/EntityTypeLabel';
 import { StatusText } from '@/components/common/StatusBadgeLabel';
 import { Badge } from '@/components/ui/badge';
-import { formatClassName, statusBadgeVariant } from '@/lib/status-badge';
+import { statusBadgeVariant } from '@/lib/status-badge';
 import {
     createActionsColumn,
     createSelectColumn,
@@ -39,7 +40,9 @@ export const approvalFlowColumns: ColumnDef<ApprovalFlow>[] = [
         }),
         cell: ({ row }) => (
             <span>
-                {formatClassName(row.getValue('approvable_type') as string)}
+                <EntityTypeLabel
+                    entityType={row.getValue('approvable_type') as string}
+                />
             </span>
         ),
     },

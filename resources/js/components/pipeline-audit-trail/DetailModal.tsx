@@ -2,6 +2,7 @@ import {
     AuditTrailField,
     AuditTrailMetadataSnapshot,
 } from '@/components/common/AuditTrailDetail';
+import { EntityTypeLabel } from '@/components/common/EntityTypeLabel';
 import { TranslatedText } from '@/components/common/TranslatedText';
 import { ViewModalShell } from '@/components/common/ViewModalShell';
 import { Badge } from '@/components/ui/badge';
@@ -136,7 +137,11 @@ export function DetailModal({
                     <div className="grid grid-cols-2 gap-4">
                         <AuditTrailField
                             label="Entity Type"
-                            value={item.entity_type_short}
+                            value={
+                                <EntityTypeLabel
+                                    entityType={item.entity_type_short}
+                                />
+                            }
                             helperText={item.entity_type}
                         />
                         <AuditTrailField

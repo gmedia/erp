@@ -144,6 +144,14 @@ async function closeDialog(page: Page) {
     await expect(dialog).not.toBeVisible();
 }
 
+async function mobileDetailValues(page: Page): Promise<string[]> {
+    const values = await page
+        .getByTestId('mobile-card-list')
+        .locator('dd')
+        .allInnerTexts();
+    return values.map((value) => value.trim());
+}
+
 test.describe('Issue #704: daftar kartu admin, log & stok 390px locale id', () => {
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
@@ -210,5 +218,71 @@ test.describe('Issue #704: daftar kartu admin, log & stok 390px locale id', () =
         expect(
             texts.some((text) => text === 'Draf' || text === 'Dalam Perawatan'),
         ).toBe(true);
+    });
+
+    test('/approval-flows: jenis yang disetujui tampil Indonesia, bukan Inggris', async ({
+        page,
+    }) => {
+        await openCards(page, '/approval-flows', '/api/approval-flows');
+
+        const values = await mobileDetailValues(page);
+        expect(values.length).toBeGreaterThan(0);
+
+        for (const english of [
+            'Asset',
+            'Purchase Request',
+            'Purchase Order',
+            'Vehicle Loan',
+        ]) {
+            expect(values).not.toContain(english);
+        }
+
+        const indonesian = [
+            'Aset',
+            'Permintaan Pembelian',
+            'Pesanan Pembelian',
+            'Peminjaman Kendaraan',
+        ];
+        expect(values.some((value) => indonesian.includes(value))).toBe(true);
+    });
+
+    test('/pipeline-audit-trail: jenis entitas tampil Indonesia, bukan Inggris', async ({
+        page,
+    }) => {
+        await openCards(
+            page,
+            '/pipeline-audit-trail',
+            '/api/pipeline-audit-trail',
+        );
+
+        const values = await mobileDetailValues(page);
+        expect(values.length).toBeGreaterThan(0);
+
+        for (const english of [
+            'Asset',
+            'Asset Movement',
+            'Asset Maintenance',
+            'Asset Stocktake',
+            'Supplier Bill',
+            'Customer Invoice',
+            'AP Payment',
+            'Purchase Order',
+            'Purchase Request',
+        ]) {
+            expect(values).not.toContain(english);
+        }
+
+        const indonesian = [
+            'Aset',
+            'Mutasi Aset',
+            'Pemeliharaan Aset',
+            'Stok Opname Aset',
+            'Tagihan Pemasok',
+            'Faktur Pelanggan',
+            'Pembayaran Utang',
+            'Pesanan Pembelian',
+            'Permintaan Pembelian',
+        ];
+        expect(values.some((value) => indonesian.includes(value))).toBe(true);
     });
 });

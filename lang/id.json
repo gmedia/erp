@@ -216,6 +216,30 @@
         "fully_ordered_direct": "Dipesan Penuh",
         "fully_ordered": "Selesaikan Pemesanan"
     },
+    "entity_type": {
+        "purchase_request": "Permintaan Pembelian",
+        "purchase_order": "Pesanan Pembelian",
+        "journal_entry": "Jurnal Umum",
+        "asset": "Aset",
+        "asset_movement": "Mutasi Aset",
+        "asset_maintenance": "Pemeliharaan Aset",
+        "asset_stocktake": "Stok Opname Aset",
+        "supplier_bill": "Tagihan Pemasok",
+        "customer_invoice": "Faktur Pelanggan",
+        "ap_payment": "Pembayaran Utang",
+        "ar_receipt": "Penerimaan Piutang",
+        "credit_note": "Nota Kredit",
+        "stock_transfer": "Transfer Stok",
+        "stock_adjustment": "Penyesuaian Stok",
+        "goods_receipt": "Penerimaan Barang",
+        "supplier_return": "Retur Pemasok",
+        "inventory_stocktake": "Stok Opname Persediaan",
+        "budget": "Anggaran",
+        "period_closing": "Tutup Periode",
+        "bank_reconciliation": "Rekonsiliasi Bank",
+        "recurring_journal": "Jurnal Berulang",
+        "vehicle_loan": "Peminjaman Kendaraan"
+    },
     "postingJournals": {
         "searchPlaceholder": "Cari jurnal..."
     },
