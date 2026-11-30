@@ -87,49 +87,91 @@ test('tautan jurnal pelepasan di profil aset menyaring daftar jurnal ke jurnal i
     );
     expect(adminToken, 'api_token harus ada di localStorage').toBeTruthy();
 
-    const journalsResponse = await page.request.get(
-        '/api/journal-entries?search=DISP-&per_page=5',
-        {
-            headers: {
-                Accept: 'application/json',
-                Authorization: `Bearer ${adminToken}`,
-            },
+    const headers = {
+        Accept: 'application/json',
+        Authorization: `Bearer ${adminToken}`,
+    };
+
+    // Test ini menyiapkan datanya sendiri. Seed demo sengaja tidak membuat
+    // jurnal DISP- untuk aset yang dilepas sebelum fiscal year terbuka
+    // (invariant #442), sehingga test tidak boleh bergantung pada test lain
+    // yang membuat jurnal pelepasan. Buat aset lalu lepas lewat API.
+    const sampleResponse = await page.request.get('/api/assets?per_page=1', {
+        headers,
+    });
+    expect(sampleResponse.status()).toBeLessThan(400);
+    const sample = (await sampleResponse.json()) as {
+        data: { asset_category_id: number; branch_id: number }[];
+    };
+    const template = sample.data[0];
+    expect(
+        template,
+        'aset contoh untuk kategori/cabang harus ada',
+    ).toBeTruthy();
+
+    const assetCode = `E2E-DISP-${Date.now()}-${Math.random()
+        .toString(36)
+        .slice(2, 8)}`;
+
+    const createResponse = await page.request.post('/api/assets', {
+        headers,
+        data: {
+            asset_code: assetCode,
+            name: 'Aset Uji Tautan Jurnal',
+            asset_category_id: template.asset_category_id,
+            branch_id: template.branch_id,
+            purchase_date: new Date().toISOString().slice(0, 10),
+            purchase_cost: 1500000,
+            currency: 'IDR',
+            status: 'active',
+            depreciation_method: 'straight_line',
+            useful_life_months: 12,
+            salvage_value: 0,
         },
+    });
+    expect(createResponse.status()).toBeLessThan(400);
+    const created = (await createResponse.json()) as {
+        data: { id: number; ulid: string; asset_code: string };
+    };
+    expect(created.data.asset_code).toBe(assetCode);
+
+    const disposeResponse = await page.request.post('/api/asset-movements', {
+        headers,
+        data: {
+            asset_id: created.data.id,
+            movement_type: 'dispose',
+            moved_at: new Date().toISOString().slice(0, 10),
+            notes: 'Pelepasan untuk uji tautan jurnal',
+        },
+    });
+    expect(disposeResponse.status()).toBeLessThan(400);
+
+    const journalsResponse = await page.request.get(
+        `/api/journal-entries?search=${encodeURIComponent(
+            `DISP-${assetCode}`,
+        )}&per_page=5`,
+        { headers },
     );
     expect(journalsResponse.status()).toBeLessThan(400);
     const journals = (await journalsResponse.json()) as {
         data: { entry_number: string; reference: string }[];
     };
-    const disposalJournal = journals.data.find((j) =>
-        /^DISP-/.test(j.reference ?? ''),
+    const disposalJournal = journals.data.find(
+        (j) => j.reference === `DISP-${assetCode}`,
     );
     expect(
         disposalJournal,
-        'jurnal DISP- hasil seed harus ada',
+        'jurnal DISP- untuk aset yang dilepas harus ada',
     ).toBeTruthy();
-    const assetCode = disposalJournal!.reference.replace(/^DISP-/, '');
-
-    const listResponse = await page.request.get(
-        `/api/assets?search=${encodeURIComponent(assetCode)}`,
-        {
-            headers: {
-                Accept: 'application/json',
-                Authorization: `Bearer ${adminToken}`,
-            },
-        },
-    );
-    const list = (await listResponse.json()) as {
-        data: { ulid: string; asset_code: string }[];
-    };
-    const asset = list.data.find((a) => a.asset_code === assetCode);
-    expect(asset, 'aset pelepasan hasil seed harus ada').toBeTruthy();
 
     const profileResponse = page.waitForResponse(
         (response) =>
-            response.url().includes(`/api/assets/${asset!.ulid}/profile`) &&
+            response
+                .url()
+                .includes(`/api/assets/${created.data.ulid}/profile`) &&
             response.request().method() === 'GET',
     );
-    await page.goto(`/assets/${asset!.ulid}`);
+    await page.goto(`/assets/${created.data.ulid}`);
     expect((await profileResponse).status()).toBeLessThan(400);
 
     await page.getByRole('tab', { name: /Movements/ }).click();
@@ -146,6 +188,9 @@ test('tautan jurnal pelepasan di profil aset menyaring daftar jurnal ke jurnal i
         ),
     );
     await expect(
-        page.getByRole('searchbox').or(page.getByPlaceholder(/Search/i)).first(),
+        page
+            .getByRole('searchbox')
+            .or(page.getByPlaceholder(/Search/i))
+            .first(),
     ).toHaveValue(disposalJournal!.entry_number);
 });
