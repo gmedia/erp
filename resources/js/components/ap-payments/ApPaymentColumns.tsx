@@ -1,98 +1,60 @@
 'use client';
 
 import { ApPaymentRowActions } from '@/components/ap-payments/ApPaymentRowActions';
-import { Badge } from '@/components/ui/badge';
-import { formatStatusLabel } from '@/lib/status-badge';
 import { ApPayment } from '@/types/ap-payment';
+import { createSelectColumn } from '@/utils/columns';
 import {
-    type CustomTableMeta,
-    createDateColumn,
-    createRowCurrencyAmountColumn,
-    createSelectColumn,
-    createSortingHeader,
-    createStatusBadgeColumn,
-    createTextColumn,
-} from '@/utils/columns';
+    createAmountDetail,
+    createBranchDetail,
+    createCustomActionsColumn,
+    createDocumentColumns,
+    createDocumentStatus,
+    createPartyRelation,
+    createPaymentMethodDetail,
+} from '@/utils/mobile-card-meta';
 import { ColumnDef } from '@tanstack/react-table';
-
-const renderSupplierCell = ({ row }: { row: { original: ApPayment } }) => (
-    <div>{row.original.supplier?.name ?? '-'}</div>
-);
-
-const renderBranchCell = ({ row }: { row: { original: ApPayment } }) => (
-    <div>{row.original.branch?.name ?? '-'}</div>
-);
-
-const renderPaymentMethodCell = ({ row }: { row: { original: ApPayment } }) => (
-    <Badge variant="outline">
-        {formatStatusLabel(row.original.payment_method)}
-    </Badge>
-);
 
 export const apPaymentColumns: ColumnDef<ApPayment>[] = [
     createSelectColumn<ApPayment>(),
-    createTextColumn<ApPayment>({
-        accessorKey: 'payment_number',
-        label: { key: 'column.payment_number', fallback: 'Payment Number' },
-        primary: true,
-    }),
-    {
-        accessorKey: 'supplier',
-        ...createSortingHeader({
-            key: 'column.supplier',
-            fallback: 'Supplier',
-        }),
-        cell: renderSupplierCell,
-    },
-    {
-        accessorKey: 'branch',
-        ...createSortingHeader({ key: 'column.branch', fallback: 'Branch' }),
-        cell: renderBranchCell,
-    },
-    createDateColumn<ApPayment>({
-        accessorKey: 'payment_date',
-        label: { key: 'column.payment_date', fallback: 'Payment Date' },
-    }),
-    {
-        accessorKey: 'payment_method',
-        ...createSortingHeader({
-            key: 'column.payment_method',
-            fallback: 'Payment Method',
-        }),
-        cell: renderPaymentMethodCell,
-    },
-    createTextColumn<ApPayment>({
-        accessorKey: 'currency',
-        label: { key: 'column.currency', fallback: 'Currency' },
-    }),
-    createStatusBadgeColumn<ApPayment>({
-        accessorKey: 'status',
-        label: { key: 'column.status', fallback: 'Status' },
-    }),
-    createRowCurrencyAmountColumn<ApPayment>({
-        accessorKey: 'total_amount',
-        label: { key: 'column.total_amount', fallback: 'Total Amount' },
-    }),
-    createRowCurrencyAmountColumn<ApPayment>({
-        accessorKey: 'total_unallocated',
-        label: { key: 'column.unallocated', fallback: 'Unallocated' },
-    }),
-    {
-        id: 'actions_custom',
-        enableHiding: false,
-        size: 56,
-        cell: ({ row, table }) => {
-            const meta = table.options.meta as
-                | CustomTableMeta<ApPayment>
-                | undefined;
-            return (
-                <ApPaymentRowActions
-                    item={row.original}
-                    onView={meta?.onView}
-                    onEdit={meta?.onEdit}
-                    onDelete={meta?.onDelete}
-                />
-            );
+    ...createDocumentColumns<ApPayment>({
+        number: {
+            accessorKey: 'payment_number',
+            label: {
+                key: 'column.payment_number',
+                fallback: 'Payment Number',
+            },
         },
-    },
+        party: createPartyRelation<ApPayment>({
+            accessorKey: 'supplier',
+            label: { key: 'column.supplier', fallback: 'Supplier' },
+            party: (row) => row.supplier,
+        }),
+        leadingDetails: [createBranchDetail<ApPayment>()],
+        date: {
+            accessorKey: 'payment_date',
+            label: { key: 'column.payment_date', fallback: 'Payment Date' },
+        },
+        extraDetails: [createPaymentMethodDetail<ApPayment>()],
+        currency: true,
+        status: createDocumentStatus<ApPayment>(),
+        total: {
+            accessorKey: 'total_amount',
+            label: { key: 'column.total_amount', fallback: 'Total Amount' },
+        },
+        trailingDetails: [
+            createAmountDetail<ApPayment>({
+                accessorKey: 'total_unallocated',
+                label: { key: 'column.unallocated', fallback: 'Unallocated' },
+                mobile: 'hidden',
+            }),
+        ],
+    }),
+    createCustomActionsColumn<ApPayment>((item, meta) => (
+        <ApPaymentRowActions
+            item={item}
+            onView={meta?.onView}
+            onEdit={meta?.onEdit}
+            onDelete={meta?.onDelete}
+        />
+    )),
 ];
