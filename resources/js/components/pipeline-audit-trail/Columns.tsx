@@ -1,8 +1,8 @@
 import { GenericActions } from '@/components/common/ActionsDropdown';
+import { EntityTypeLabel } from '@/components/common/EntityTypeLabel';
 import { TranslatedText } from '@/components/common/TranslatedText';
 import { Badge } from '@/components/ui/badge';
 import {
-    formatClassName,
     pipelineStateTranslationKey,
     pipelineTransitionTranslationKey,
     statusBadgeVariant,
@@ -111,7 +111,9 @@ export const createPipelineAuditTrailColumns = ({
             fallback: 'Entity Type',
         }),
         cell: ({ row }) => (
-            <div>{formatClassName(row.original.entity_type)}</div>
+            <div>
+                <EntityTypeLabel entityType={row.original.entity_type} />
+            </div>
         ),
     },
     {

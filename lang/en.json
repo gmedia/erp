@@ -216,6 +216,30 @@
         "fully_ordered_direct": "Fully Ordered",
         "fully_ordered": "Complete Ordered"
     },
+    "entity_type": {
+        "purchase_request": "Purchase Request",
+        "purchase_order": "Purchase Order",
+        "journal_entry": "Journal Entry",
+        "asset": "Asset",
+        "asset_movement": "Asset Movement",
+        "asset_maintenance": "Asset Maintenance",
+        "asset_stocktake": "Asset Stocktake",
+        "supplier_bill": "Supplier Bill",
+        "customer_invoice": "Customer Invoice",
+        "ap_payment": "AP Payment",
+        "ar_receipt": "AR Receipt",
+        "credit_note": "Credit Note",
+        "stock_transfer": "Stock Transfer",
+        "stock_adjustment": "Stock Adjustment",
+        "goods_receipt": "Goods Receipt",
+        "supplier_return": "Supplier Return",
+        "inventory_stocktake": "Inventory Stocktake",
+        "budget": "Budget",
+        "period_closing": "Period Closing",
+        "bank_reconciliation": "Bank Reconciliation",
+        "recurring_journal": "Recurring Journal",
+        "vehicle_loan": "Vehicle Loan"
+    },
     "postingJournals": {
         "searchPlaceholder": "Search journals..."
     },

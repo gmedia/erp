@@ -1,3 +1,4 @@
+import { EntityTypeLabel } from '@/components/common/EntityTypeLabel';
 import { ViewField } from '@/components/common/ViewField';
 import { ViewModalShell } from '@/components/common/ViewModalShell';
 import { Badge } from '@/components/ui/badge';
@@ -33,7 +34,11 @@ export const ApprovalFlowViewModal = memo<ApprovalFlowViewModalProps>(
                             <ViewField label="Name" value={item.name} />
                             <ViewField
                                 label="Approvable Type"
-                                value={formatClassName(item.approvable_type)}
+                                value={
+                                    <EntityTypeLabel
+                                        entityType={item.approvable_type}
+                                    />
+                                }
                             />
                             <ViewField
                                 label="Created By"

@@ -300,6 +300,26 @@ function normalizeTranslationCode(code: string): string {
     return code.toLowerCase().replace(/\s+/g, '_');
 }
 
+// Tipe entitas tersimpan sebagai FQCN/nama kelas ("App\Models\Asset",
+// "VehicleLoan"). Kunci `entity_type.<code>` (mis. entity_type.asset,
+// entity_type.vehicle_loan) dipakai untuk menerjemahkan label di tabel,
+// kartu, dan dialog Lihat; pemanggil memakai fallback `formatClassName`.
+export function entityTypeTranslationKey(
+    entityType: string | null | undefined,
+): string | null {
+    if (!entityType) {
+        return null;
+    }
+
+    const short = entityType.split('\\').pop() ?? entityType;
+    const code = short
+        .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+        .replace(/\s+/g, '_')
+        .toLowerCase();
+
+    return `entity_type.${code}`;
+}
+
 // Nama class PHP/FQCN → label manusiawi (mis. App\Models\PurchaseRequest →
 // "Purchase Request", SupplierBill → "Supplier Bill") untuk kolom Entity/
 // Approvable/Document Type (W4-11).
