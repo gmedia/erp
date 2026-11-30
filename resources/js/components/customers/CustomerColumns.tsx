@@ -2,17 +2,8 @@
 
 import { ColumnDef } from '@tanstack/react-table';
 
-import {
-    createActionsColumn,
-    createEmailColumn,
-    createPhoneColumn,
-    createSelectColumn,
-    createSortingHeader,
-    createTextColumn,
-} from '@/utils/columns';
+import { createPartyColumns } from '@/utils/mobile-card-meta';
 
-import { Badge } from '@/components/ui/badge';
-import { formatStatusLabel, statusBadgeVariant } from '@/lib/status-badge';
 import { Customer } from '@/types/entity';
 
 /**
@@ -31,50 +22,8 @@ const renderCategoryCell = ({ row }: { row: { original: Customer } }) => {
     return <div>{typeof val === 'object' ? val?.name : val}</div>;
 };
 
-/**
- * Cell renderer for status column - displays as badge
- */
-const renderStatusCell = ({ row }: { row: { original: Customer } }) => {
-    const status = row.original.status;
-    return (
-        <Badge variant={statusBadgeVariant(status)}>
-            {formatStatusLabel(status)}
-        </Badge>
-    );
-};
-
-export const customerColumns: ColumnDef<Customer>[] = [
-    createSelectColumn<Customer>(),
-    createTextColumn<Customer>({
-        accessorKey: 'name',
-        label: { key: 'column.name', fallback: 'Name' },
-        primary: true,
-    }),
-    createEmailColumn<Customer>({
-        accessorKey: 'email',
-        label: { key: 'column.email', fallback: 'Email' },
-    }),
-    createPhoneColumn<Customer>({
-        accessorKey: 'phone',
-        label: { key: 'column.phone', fallback: 'Phone' },
-    }),
-    {
-        accessorKey: 'branch_id',
-        ...createSortingHeader({ key: 'column.branch', fallback: 'Branch' }),
-        cell: renderBranchCell,
-    },
-    {
-        accessorKey: 'category_id',
-        ...createSortingHeader({
-            key: 'column.category',
-            fallback: 'Category',
-        }),
-        cell: renderCategoryCell,
-    },
-    {
-        accessorKey: 'status',
-        ...createSortingHeader({ key: 'column.status', fallback: 'Status' }),
-        cell: renderStatusCell,
-    },
-    createActionsColumn<Customer>(),
-];
+export const customerColumns: ColumnDef<Customer>[] =
+    createPartyColumns<Customer>({
+        branch: { accessorKey: 'branch_id', cell: renderBranchCell },
+        category: { accessorKey: 'category_id', cell: renderCategoryCell },
+    });

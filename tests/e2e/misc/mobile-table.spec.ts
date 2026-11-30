@@ -197,10 +197,16 @@ test.describe('Issue #687: tabel mobile 390px locale id', () => {
         await expectMobileCardsUsable(page);
     });
 
-    test('/customers: identitas tetap terlihat setelah geser maksimal dan baris pertama ringkas', async ({
+    // /customers dan /suppliers kini tampil sebagai kartu di ponsel (issue
+    // #701). Perilaku tabel ponsel diuji pada laporan yang tetap berupa tabel.
+    test('/reports/trial-balance-detailed: identitas tetap terlihat setelah geser maksimal dan baris pertama ringkas', async ({
         page,
     }) => {
-        await openTable(page, '/customers', '/api/customers');
+        await openTable(
+            page,
+            '/reports/trial-balance-detailed',
+            '/api/reports/trial-balance-detailed',
+        );
         await expectFirstRowCompact(page);
         await expectIdentityShadow(page, false);
 
@@ -209,10 +215,14 @@ test.describe('Issue #687: tabel mobile 390px locale id', () => {
         await expectIdentityShadow(page, true);
     });
 
-    test('/suppliers: identitas tetap terlihat setelah geser maksimal dan baris pertama ringkas', async ({
+    test('/reports/budget-variance: identitas tetap terlihat setelah geser maksimal dan baris pertama ringkas', async ({
         page,
     }) => {
-        await openTable(page, '/suppliers', '/api/suppliers');
+        await openTable(
+            page,
+            '/reports/budget-variance',
+            '/api/reports/budget-variance',
+        );
         await expectFirstRowCompact(page);
 
         await scrollTableToEnd(page);

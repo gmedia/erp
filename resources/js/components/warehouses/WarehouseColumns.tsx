@@ -21,14 +21,20 @@ export const warehouseColumns: ColumnDef<Warehouse>[] = [
     createTextColumn<Warehouse>({
         accessorKey: 'code',
         label: { key: 'column.code', fallback: 'Code' },
+        mobile: 'subtitle',
     }),
     createTextColumn<Warehouse>({
         accessorKey: 'name',
         label: { key: 'column.name', fallback: 'Name' },
         primary: true,
+        mobile: 'title',
     }),
     {
         accessorKey: 'branch',
+        meta: {
+            mobile: 'detail',
+            mobileLabel: { key: 'column.branch', fallback: 'Branch' },
+        },
         ...createSortingHeader({ key: 'column.branch', fallback: 'Branch' }),
         cell: renderBranchCell,
     },

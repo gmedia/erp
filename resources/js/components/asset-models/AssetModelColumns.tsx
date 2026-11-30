@@ -101,13 +101,19 @@ export const assetModelColumns: ColumnDef<AssetModel>[] = [
     createTextColumn<AssetModel>({
         accessorKey: 'model_name',
         label: { key: 'column.model_name', fallback: 'Model Name' },
+        mobile: 'title',
     }),
     createTextColumn<AssetModel>({
         accessorKey: 'manufacturer',
         label: { key: 'column.manufacturer', fallback: 'Manufacturer' },
+        mobile: 'subtitle',
     }),
     {
         accessorKey: 'category',
+        meta: {
+            mobile: 'detail',
+            mobileLabel: { key: 'column.category', fallback: 'Category' },
+        },
         ...createSortingHeader({
             key: 'column.category',
             fallback: 'Category',
@@ -116,6 +122,10 @@ export const assetModelColumns: ColumnDef<AssetModel>[] = [
     },
     {
         accessorKey: 'specs',
+        meta: {
+            mobile: 'detail',
+            mobileLabel: { key: 'column.specs', fallback: 'Specs' },
+        },
         header: () => <TranslatedText k="column.specs" fallback="Specs" />,
         cell: renderSpecsCell,
         enableSorting: false,
