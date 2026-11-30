@@ -2,16 +2,8 @@
 
 import { ColumnDef } from '@tanstack/react-table';
 
-import {
-    createActionsColumn,
-    createEmailColumn,
-    createPhoneColumn,
-    createSelectColumn,
-    createSortingHeader,
-    createTextColumn,
-} from '@/utils/columns';
+import { createPartyColumns } from '@/utils/mobile-card-meta';
 
-import { StatusBadgeLabel } from '@/components/common/StatusBadgeLabel';
 import { Badge } from '@/components/ui/badge';
 import { Supplier } from '@/types/entity';
 
@@ -31,45 +23,8 @@ const renderCategoryCell = ({ row }: { row: { original: Supplier } }) => {
     return <Badge variant="outline">{category?.name || '-'}</Badge>;
 };
 
-/**
- * Cell renderer for status column
- */
-const renderStatusCell = ({ row }: { row: { original: Supplier } }) => {
-    return <StatusBadgeLabel status={row.original.status} />;
-};
-
-export const supplierColumns: ColumnDef<Supplier>[] = [
-    createSelectColumn<Supplier>(),
-    createTextColumn<Supplier>({
-        accessorKey: 'name',
-        label: { key: 'column.name', fallback: 'Name' },
-        primary: true,
-    }),
-    createEmailColumn<Supplier>({
-        accessorKey: 'email',
-        label: { key: 'column.email', fallback: 'Email' },
-    }),
-    createPhoneColumn<Supplier>({
-        accessorKey: 'phone',
-        label: { key: 'column.phone', fallback: 'Phone' },
-    }),
-    {
-        accessorKey: 'branch',
-        ...createSortingHeader({ key: 'column.branch', fallback: 'Branch' }),
-        cell: renderBranchCell,
-    },
-    {
-        accessorKey: 'category',
-        ...createSortingHeader({
-            key: 'column.category',
-            fallback: 'Category',
-        }),
-        cell: renderCategoryCell,
-    },
-    {
-        accessorKey: 'status',
-        ...createSortingHeader({ key: 'column.status', fallback: 'Status' }),
-        cell: renderStatusCell,
-    },
-    createActionsColumn<Supplier>(),
-];
+export const supplierColumns: ColumnDef<Supplier>[] =
+    createPartyColumns<Supplier>({
+        branch: { accessorKey: 'branch', cell: renderBranchCell },
+        category: { accessorKey: 'category', cell: renderCategoryCell },
+    });

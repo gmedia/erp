@@ -814,9 +814,18 @@ export function createSimpleEntityColumns<
             accessorKey: 'name',
             label: 'Name',
             primary: true,
+            mobile: 'title',
         }),
-        createDateColumn<T>({ accessorKey: 'created_at', label: 'Created At' }),
-        createDateColumn<T>({ accessorKey: 'updated_at', label: 'Updated At' }),
+        createDateColumn<T>({
+            accessorKey: 'created_at',
+            label: 'Created At',
+            mobile: 'hidden',
+        }),
+        createDateColumn<T>({
+            accessorKey: 'updated_at',
+            label: 'Updated At',
+            mobile: 'hidden',
+        }),
         createActionsColumn<T>(),
     ];
 }
