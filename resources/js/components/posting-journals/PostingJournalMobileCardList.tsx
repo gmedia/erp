@@ -62,9 +62,7 @@ export function PostingJournalMobileCardList({
                     {canEdit && (
                         <Checkbox
                             checked={selectedIds.includes(item.id)}
-                            onCheckedChange={() =>
-                                onToggleSelection(item.id)
-                            }
+                            onCheckedChange={() => onToggleSelection(item.id)}
                             aria-label={`Select ${item.entry_number}`}
                         />
                     )}

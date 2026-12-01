@@ -3,10 +3,7 @@
 import type { TranslatableLabel } from '@/components/common/TranslatedText';
 import { Badge } from '@/components/ui/badge';
 import type { JournalEntry } from '@/types/journal-entry';
-import {
-    createCurrencyColumn,
-    createTextColumn,
-} from '@/utils/columns';
+import { createCurrencyColumn, createTextColumn } from '@/utils/columns';
 import { formatDateByRegionalSettings } from '@/utils/date-format';
 import { FORMAT_LOCALE } from '@/utils/formatters';
 import { mobileCardMeta } from '@/utils/mobile-card-meta';
@@ -44,9 +41,7 @@ const STATUS_LABEL: TranslatableLabel = {
     fallback: 'Status',
 };
 
-export function getPostingJournalStatusVariant(
-    status: JournalEntry['status'],
-) {
+export function getPostingJournalStatusVariant(status: JournalEntry['status']) {
     if (status === 'posted') return 'default';
     if (status === 'void') return 'destructive';
     return 'secondary';

@@ -25,9 +25,9 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { useTranslation } from '@/contexts/i18n-context';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { usePermissions } from '@/hooks/usePermissions';
 import { usePostingJournal } from '@/hooks/usePostingJournal';
-import { useIsMobile } from '@/hooks/use-mobile';
 import { BreadcrumbItem } from '@/types';
 import { JournalEntry } from '@/types/journal-entry';
 import { formatDateByRegionalSettings } from '@/utils/date-format';
@@ -386,7 +386,9 @@ export default function Index() {
                             <TableHead className="w-[220px]">Lines</TableHead>
                             <TableHead className="text-right">Debit</TableHead>
                             <TableHead className="text-right">Credit</TableHead>
-                            <TableHead className="text-center">Status</TableHead>
+                            <TableHead className="text-center">
+                                Status
+                            </TableHead>
                             <TableHead className="sticky right-0 z-20 w-[60px] bg-background text-right">
                                 <span className="sr-only">Actions</span>
                             </TableHead>
