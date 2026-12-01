@@ -219,7 +219,10 @@
     "entity_type": {
         "purchase_request": "Permintaan Pembelian",
         "purchase_order": "Pesanan Pembelian",
+        "account": "Akun",
+        "fiscal_year": "Tahun Fiskal",
         "journal_entry": "Jurnal Umum",
+        "journal_entry_line": "Baris Jurnal Umum",
         "asset": "Aset",
         "asset_movement": "Mutasi Aset",
         "asset_maintenance": "Pemeliharaan Aset",
@@ -238,6 +241,8 @@
         "period_closing": "Tutup Periode",
         "bank_reconciliation": "Rekonsiliasi Bank",
         "recurring_journal": "Jurnal Berulang",
+        "setting": "Pengaturan",
+        "user": "Pengguna",
         "vehicle_loan": "Peminjaman Kendaraan"
     },
     "postingJournals": {
@@ -1368,6 +1373,7 @@
             "description": "Riwayat perubahan data keuangan dan pengaturan: siapa mengubah apa, kapan, dan nilai lama → baru.",
             "search_placeholder": "Cari ringkasan, ID dokumen...",
             "select_user": "Pilih pengguna",
+            "select_module": "Pilih modul",
             "start_date": "Tanggal mulai",
             "end_date": "Tanggal selesai",
             "column_date": "Waktu",

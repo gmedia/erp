@@ -219,7 +219,10 @@
     "entity_type": {
         "purchase_request": "Purchase Request",
         "purchase_order": "Purchase Order",
+        "account": "Account",
+        "fiscal_year": "Fiscal Year",
         "journal_entry": "Journal Entry",
+        "journal_entry_line": "Journal Entry Line",
         "asset": "Asset",
         "asset_movement": "Asset Movement",
         "asset_maintenance": "Asset Maintenance",
@@ -238,6 +241,8 @@
         "period_closing": "Period Closing",
         "bank_reconciliation": "Bank Reconciliation",
         "recurring_journal": "Recurring Journal",
+        "setting": "Setting",
+        "user": "User",
         "vehicle_loan": "Vehicle Loan"
     },
     "postingJournals": {
@@ -1363,6 +1368,7 @@
             "description": "History of changes to financial and settings data: who changed what, when, and old → new values.",
             "search_placeholder": "Search summary, document ID...",
             "select_user": "Select user",
+            "select_module": "Select module",
             "start_date": "Start date",
             "end_date": "End date",
             "column_date": "Date",
