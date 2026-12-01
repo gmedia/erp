@@ -2,8 +2,9 @@
 
 use App\Domain\Branch\BranchResolverRegistry;
 use App\Models\VehicleLoan;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 
-uses()->group('vehicle-loans');
+uses(RefreshDatabase::class)->group('vehicle-loans');
 
 describe('vehicle loan foundation', function () {
     it('registers vehicle loans as a direct branch-bearing type', function () {
