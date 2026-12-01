@@ -545,7 +545,8 @@
             "authentication": "Autentikasi",
             "accounting": "Akuntansi",
             "security_logs": "Log Keamanan",
-            "system_health": "Kesehatan Sistem"
+            "system_health": "Kesehatan Sistem",
+            "backup": "Backup"
         },
         "general": {
             "title": "Pengaturan Umum",
@@ -603,6 +604,23 @@
             "inTransitLabel": "Akun persediaan dalam perjalanan",
             "inTransitHint": "Didebitkan saat barang dikirim antar gudang sampai barang diterima.",
             "placeholder": "Pilih akun"
+        },
+        "backup": {
+            "title": "Retensi Backup",
+            "description": "Berapa lama arsip backup disimpan. Perubahan berlaku saat pembersihan otomatis berikutnya berjalan.",
+            "keep_all_label": "Simpan semua backup (hari)",
+            "keep_all_hint": "Semua backup yang dibuat dalam N hari terakhir disimpan.",
+            "keep_daily_label": "Simpan backup harian (hari)",
+            "keep_daily_hint": "Setelah periode simpan semua, simpan satu backup per hari selama jumlah hari ini. Minimal sama dengan simpan semua.",
+            "keep_weekly_label": "Simpan backup mingguan (minggu)",
+            "keep_weekly_hint": "Setelah periode harian, simpan satu backup per minggu selama jumlah minggu ini.",
+            "keep_monthly_label": "Simpan backup bulanan (bulan)",
+            "keep_monthly_hint": "Setelah periode mingguan, simpan satu backup per bulan selama jumlah bulan ini.",
+            "keep_yearly_label": "Simpan backup tahunan (tahun)",
+            "keep_yearly_hint": "Setelah periode bulanan, simpan satu backup per tahun selama jumlah tahun ini.",
+            "max_storage_label": "Batas penyimpanan (MB)",
+            "max_storage_hint": "Bila total arsip melebihi ukuran ini, arsip paling lama dihapus sampai total di bawah batas.",
+            "order_error": "Retensi harian harus minimal sama dengan retensi simpan semua."
         }
     },
     "accounting_posting.control_account_missing": "Akun kontrol :code tidak ditemukan di versi COA aktif.",

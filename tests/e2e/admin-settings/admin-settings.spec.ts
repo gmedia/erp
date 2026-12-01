@@ -37,7 +37,8 @@ async function saveAdminSettings(
     saveButtonTestId:
         | 'save-general-settings'
         | 'save-regional-settings'
-        | 'save-smtp-settings',
+        | 'save-smtp-settings'
+        | 'save-backup-settings',
 ) {
     const responsePromise = page.waitForResponse(
         (response: Response) =>
@@ -413,6 +414,76 @@ test.describe('Admin settings action permissions', () => {
         await page.goto('/admin-settings?group=smtp');
         await expect(page.getByTestId('save-smtp-settings')).toBeVisible();
         await expect(page.getByTestId('send-test-email')).toBeVisible();
+    });
+});
+
+test.describe('Backup retention settings', () => {
+    test.beforeEach(async ({ page }) => {
+        await login(page, undefined, undefined, { requireDashboard: false });
+    });
+
+    test('admin can view and save backup retention', async ({ page }) => {
+        await page.goto('/admin-settings?group=backup');
+
+        await expect(page.getByTestId('backup-settings-form')).toBeVisible();
+        await expect(
+            page.locator('input[name="backup_keep_all_days"]'),
+        ).toBeVisible();
+        await expect(
+            page.locator('input[name="backup_keep_daily_days"]'),
+        ).toBeVisible();
+        await expect(
+            page.locator('input[name="backup_keep_weekly_weeks"]'),
+        ).toBeVisible();
+        await expect(
+            page.locator('input[name="backup_keep_monthly_months"]'),
+        ).toBeVisible();
+        await expect(
+            page.locator('input[name="backup_keep_yearly_years"]'),
+        ).toBeVisible();
+        await expect(
+            page.locator('input[name="backup_max_storage_mb"]'),
+        ).toBeVisible();
+
+        const input = page.locator('input[name="backup_keep_all_days"]');
+        const original = await input.inputValue();
+        const next = original === '14' ? '15' : '14';
+
+        await input.fill(next);
+        await saveAdminSettings(page, 'save-backup-settings');
+
+        await page.reload();
+        await expect(
+            page.locator('input[name="backup_keep_all_days"]'),
+        ).toHaveValue(next);
+
+        await page.locator('input[name="backup_keep_all_days"]').fill(original);
+        await saveAdminSettings(page, 'save-backup-settings');
+    });
+
+    test('backup retention fields are translated in Indonesian', async ({
+        page,
+    }) => {
+        await page.addInitScript(() =>
+            localStorage.setItem('app_locale', 'id'),
+        );
+        await page.goto('/admin-settings?group=backup');
+
+        await expect(page.getByText('Retensi Backup')).toBeVisible();
+        await expect(
+            page.getByText('Simpan semua backup (hari)'),
+        ).toBeVisible();
+        await expect(page.getByText('Batas penyimpanan (MB)')).toBeVisible();
+    });
+
+    test('backup retention is usable on a phone viewport', async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.goto('/admin-settings?group=backup');
+
+        await expect(
+            page.locator('input[name="backup_keep_all_days"]'),
+        ).toBeVisible();
+        await expect(page.getByTestId('save-backup-settings')).toBeVisible();
     });
 });
 

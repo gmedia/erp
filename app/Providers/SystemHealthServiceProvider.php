@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Console\Commands\CleanupBackupsCommand;
 use App\Health\Checks\AppVersionCheck;
 use App\Health\Checks\BackupFreshnessHealthCheck;
 use App\Health\Checks\ContainerResourcesCheck;
@@ -15,12 +16,22 @@ use App\Health\Checks\SchedulerHeartbeatHealthCheck;
 use App\Health\SystemHealthBackupFailureNotifier;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
+use Spatie\Backup\Commands\CleanupCommand;
 use Spatie\Backup\Events\BackupHasFailed;
 use Spatie\Health\Checks\Checks\QueueCheck;
 use Spatie\Health\Facades\Health;
 
 class SystemHealthServiceProvider extends ServiceProvider
 {
+    /**
+     * Ganti command `backup:clean` paket dengan versi yang menerapkan retensi
+     * dari Pengaturan Admin sebelum cleanup berjalan.
+     */
+    public function register(): void
+    {
+        $this->app->bind(CleanupCommand::class, CleanupBackupsCommand::class);
+    }
+
     public function boot(): void
     {
         Event::listen(

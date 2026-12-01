@@ -540,7 +540,8 @@
             "authentication": "Authentication",
             "accounting": "Accounting",
             "security_logs": "Security Logs",
-            "system_health": "System Health"
+            "system_health": "System Health",
+            "backup": "Backup"
         },
         "general": {
             "title": "General Settings",
@@ -598,6 +599,23 @@
             "inTransitLabel": "Inventory in transit account",
             "inTransitHint": "Debited when goods are dispatched between warehouses until they are received.",
             "placeholder": "Select account"
+        },
+        "backup": {
+            "title": "Backup Retention",
+            "description": "How long backup archives are kept. Changes apply the next time the automatic cleanup runs.",
+            "keep_all_label": "Keep all backups (days)",
+            "keep_all_hint": "Every backup created in the last N days is kept.",
+            "keep_daily_label": "Keep daily backups (days)",
+            "keep_daily_hint": "After the keep-all period, keep one backup per day for this many days. Must be at least the keep-all days.",
+            "keep_weekly_label": "Keep weekly backups (weeks)",
+            "keep_weekly_hint": "After the daily period, keep one backup per week for this many weeks.",
+            "keep_monthly_label": "Keep monthly backups (months)",
+            "keep_monthly_hint": "After the weekly period, keep one backup per month for this many months.",
+            "keep_yearly_label": "Keep yearly backups (years)",
+            "keep_yearly_hint": "After the monthly period, keep one backup per year for this many years.",
+            "max_storage_label": "Maximum storage (MB)",
+            "max_storage_hint": "When the archives exceed this size, the oldest archives are deleted until the total is below the limit.",
+            "order_error": "Daily retention must be at least the keep-all retention."
         }
     },
     "accounting_posting.control_account_missing": "Control account :code was not found in the active COA version.",

@@ -57,6 +57,12 @@ Ambang batas bawaan dapat diubah di **Pengaturan Admin**, pada grup **Kesehatan 
 
 Pengaturan ini juga memuat **alamat email admin** untuk menerima notifikasi email.
 
+## Retensi backup
+
+Berapa lama arsip backup disimpan diatur di **Pengaturan Admin > Backup**, bukan di halaman ini.
+`backup:clean` memakai nilai tersebut pada pembersihan harian 02:30. Tabel default, rentang, dan
+artinya ada di `docs/user-guide-backup.md`.
+
 ## Notifikasi
 
 Notifikasi dikirim **sekali setiap kali status sebuah komponen berubah** ke peringatan atau gagal, dan juga saat komponen kembali pulih. Dengan begitu notifikasi tidak dikirim berulang untuk masalah yang sama.

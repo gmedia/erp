@@ -1,6 +1,6 @@
 # Panduan: Pencadangan & Pemulihan
 
-Panduan ini menjelaskan pencadangan otomatis database, cara memeriksa statusnya di halaman **Kesehatan Sistem**, dan langkah pemulihan. Konfigurasi ada di `config/backup.php` dan `routes/console.php`.
+Panduan ini menjelaskan pencadangan otomatis database, cara memeriksa statusnya di halaman **Kesehatan Sistem**, dan langkah pemulihan. Jadwal ada di `routes/console.php`; retensi diatur dari **Pengaturan Admin > Backup** dengan default di `config/backup.php`.
 
 ## 1. Apa yang dicadangkan
 
@@ -27,12 +27,18 @@ Jadwal memakai scheduler Laravel: pastikan `schedule:run` berjalan tiap menit (l
 
 ## 4. Retensi
 
-Diatur di `config/backup.php` bagian `cleanup.default_strategy`:
+Retensi diatur dari aplikasi di **Pengaturan Admin > Backup** (perlu izin `admin_setting.edit`). Nilai default sama dengan `config/backup.php` bagian `cleanup.default_strategy`, sehingga perilaku tidak berubah setelah pembaruan. Bila baris setting belum ada, aplikasi memakai default tersebut.
 
-- 7 hari terakhir: semua arsip disimpan (`keep_all_backups_for_days` = 7).
-- Hingga 16 hari: satu arsip harian (`keep_daily_backups_for_days` = 16).
-- Setelah itu: satu arsip mingguan dan bulanan sesuai `keep_weekly_backups_for_weeks` / `keep_monthly_backups_for_months`.
-- `backup:clean` berjalan setiap hari 02:30.
+| Pengaturan | Default | Rentang | Arti |
+|---|---|---|---|
+| Simpan semua backup (hari) | 7 | 1–90 | Semua arsip dalam N hari terakhir disimpan. |
+| Simpan backup harian (hari) | 16 | 1–365, minimal sama dengan simpan semua | Setelah periode simpan semua, satu arsip per hari. |
+| Simpan backup mingguan (minggu) | 8 | 0–104 | Setelah periode harian, satu arsip per minggu. |
+| Simpan backup bulanan (bulan) | 4 | 0–60 | Setelah periode mingguan, satu arsip per bulan. |
+| Simpan backup tahunan (tahun) | 2 | 0–10 | Setelah periode bulanan, satu arsip per tahun. |
+| Batas penyimpanan (MB) | 5000 | 100–100000 | Bila total arsip melebihi batas, arsip tertua dihapus sampai di bawah batas. |
+
+`backup:clean` berjalan setiap hari 02:30 dan memakai nilai tersimpan di Pengaturan Admin. Perubahan berlaku pada pembersihan berikutnya; arsip terbaru tidak pernah dihapus.
 
 ## 5. Enkripsi arsip
 
