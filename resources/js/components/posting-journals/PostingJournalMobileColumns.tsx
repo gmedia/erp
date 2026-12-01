@@ -1,16 +1,20 @@
 'use client';
 
-import type { TranslatableLabel } from '@/components/common/TranslatedText';
+import { StatusText } from '@/components/common/StatusBadgeLabel';
+import {
+    LabelText,
+    type TranslatableLabel,
+} from '@/components/common/TranslatedText';
 import { Badge } from '@/components/ui/badge';
 import type { JournalEntry } from '@/types/journal-entry';
-import {
-    createCurrencyColumn,
-    createTextColumn,
-} from '@/utils/columns';
+import { createCurrencyColumn, createTextColumn } from '@/utils/columns';
 import { formatDateByRegionalSettings } from '@/utils/date-format';
 import { FORMAT_LOCALE } from '@/utils/formatters';
 import { mobileCardMeta } from '@/utils/mobile-card-meta';
-import { formatNumberByRegionalSettings } from '@/utils/number-format';
+import {
+    formatCurrencyByRegionalSettings,
+    formatNumberByRegionalSettings,
+} from '@/utils/number-format';
 import type { ColumnDef } from '@tanstack/react-table';
 
 type Translate = (key: string, params?: Record<string, string>) => string;
@@ -44,9 +48,7 @@ const STATUS_LABEL: TranslatableLabel = {
     fallback: 'Status',
 };
 
-export function getPostingJournalStatusVariant(
-    status: JournalEntry['status'],
-) {
+export function getPostingJournalStatusVariant(status: JournalEntry['status']) {
     if (status === 'posted') return 'default';
     if (status === 'void') return 'destructive';
     return 'secondary';
@@ -93,17 +95,28 @@ export function createPostingJournalMobileColumns(
                     )}
                     className="capitalize"
                 >
-                    {row.original.status}
+                    <StatusText status={row.original.status} />
                 </Badge>
             ),
         },
-        createCurrencyColumn<JournalEntry>({
+        {
             accessorKey: 'total_debit',
-            label: DEBIT_LABEL,
-            mobile: 'amount',
-            locale: FORMAT_LOCALE,
+            meta: mobileCardMeta('amount', DEBIT_LABEL),
             enableSorting: false,
-        }),
+            cell: ({ row }) => (
+                <div className="flex items-baseline justify-end gap-1.5">
+                    <span className="text-xs font-normal text-muted-foreground">
+                        <LabelText label={DEBIT_LABEL} />
+                    </span>
+                    <span className="tabular-nums">
+                        {formatCurrencyByRegionalSettings(
+                            row.original.total_debit,
+                            { locale: FORMAT_LOCALE },
+                        )}
+                    </span>
+                </div>
+            ),
+        },
         createCurrencyColumn<JournalEntry>({
             accessorKey: 'total_credit',
             label: CREDIT_LABEL,

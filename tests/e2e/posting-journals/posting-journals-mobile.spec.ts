@@ -1,5 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
+import { mkdirSync } from 'node:fs';
 import { expectResponseOk, login } from '../helpers';
+
+const EVIDENCE_DIR = 'e2e/e2e-full/posting-journals';
 
 const ENTRIES = [
     {
@@ -121,6 +124,14 @@ async function openPostingJournals(page: Page) {
     await expectResponseOk(await responsePromise);
 }
 
+async function captureScreenshot(page: Page, name: string) {
+    mkdirSync(EVIDENCE_DIR, { recursive: true });
+    await page.screenshot({
+        path: `${EVIDENCE_DIR}/${name}.png`,
+        fullPage: true,
+    });
+}
+
 async function expectNoHorizontalScroll(page: Page) {
     const overflow = await page.evaluate(() => {
         const list = document.querySelector(
@@ -155,12 +166,29 @@ test.describe('Issue #750: Jurnal Posting sebagai kartu di ponsel', () => {
             await openPostingJournals(page);
 
             await expect(page.getByTestId('mobile-card-list')).toBeVisible();
-            await expect(
-                page.getByText('Tidak ada draf jurnal'),
-            ).toBeVisible();
+            await expect(page.getByText('Tidak ada draf jurnal')).toBeVisible();
             await expect(page.locator('table')).toHaveCount(0);
             await expect(page.getByRole('columnheader')).toHaveCount(0);
+            await expect(
+                page.getByRole('button', { name: 'Bersihkan' }),
+            ).toBeVisible();
+            await expect(
+                page.getByText('Draf jurnal', { exact: true }),
+            ).toBeVisible();
+            await expect(
+                page.getByText('Menampilkan', { exact: true }),
+            ).toBeVisible();
+            await expect(
+                page.getByText('Total halaman', { exact: true }),
+            ).toBeVisible();
+            await expect(
+                page.getByText('Dipilih', { exact: true }),
+            ).toBeVisible();
+            await expect(
+                page.getByText('Total dipilih', { exact: true }),
+            ).toBeVisible();
             await expectNoHorizontalScroll(page);
+            await captureScreenshot(page, `empty-${width}`);
         });
     }
 
@@ -183,24 +211,34 @@ test.describe('Issue #750: Jurnal Posting sebagai kartu di ponsel', () => {
             await expect(
                 first.getByTestId('mobile-card-subtitle'),
             ).toContainText('Penjualan tunai cabang utama');
-            await expect(first.getByText('draft', { exact: true })).toBeVisible();
-            await expect(first.getByTestId('mobile-card-amount')).toBeVisible();
-            await expect(first.getByText('Kredit', { exact: true })).toBeVisible();
-            await expect(first.getByText('Baris', { exact: true })).toBeVisible();
+            await expect(
+                first.getByText('Draf', { exact: true }),
+            ).toBeVisible();
+            const amount = first.getByTestId('mobile-card-amount');
+            await expect(amount).toBeVisible();
+            await expect(amount).toContainText('Debit');
+            await expect(
+                first.getByText('Kredit', { exact: true }),
+            ).toBeVisible();
+            await expect(
+                first.getByText('Baris', { exact: true }),
+            ).toBeVisible();
             await expect(
                 first.getByText('Tanggal', { exact: true }),
             ).toBeVisible();
             await expectNoHorizontalScroll(page);
+            await captureScreenshot(page, `populated-${width}`);
 
             const checkbox = first.getByRole('checkbox');
             await expect(checkbox).toBeVisible();
             await checkbox.click();
 
             const postButton = page.getByRole('button', {
-                name: /Post Selected/i,
+                name: /Posting Terpilih/i,
             });
             await expect(postButton).toBeEnabled();
             await expect(postButton).toContainText('(1)');
+            await captureScreenshot(page, `selected-${width}`);
 
             const postRequest = page.waitForRequest(
                 (request) =>
@@ -237,5 +275,6 @@ test.describe('Issue #750: Jurnal Posting sebagai kartu di ponsel', () => {
         );
         await expect(page.getByText('JE-2026-0001')).toBeVisible();
         await expect(page.getByTestId('mobile-card')).toHaveCount(0);
+        await captureScreenshot(page, 'desktop-1280');
     });
 });

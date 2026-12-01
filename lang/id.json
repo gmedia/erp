@@ -242,6 +242,10 @@
     },
     "postingJournals": {
         "searchPlaceholder": "Cari jurnal...",
+        "clear": "Bersihkan",
+        "postSelected": "Posting Terpilih ({count})",
+        "posting": "Memposting...",
+        "loading": "Memuat jurnal...",
         "columns": {
             "journal": "Jurnal",
             "description": "Keterangan",
@@ -252,6 +256,15 @@
             "status": "Status"
         },
         "linesCount": "{count} baris",
+        "summary": {
+            "draftJournals": "Draf jurnal",
+            "showing": "Menampilkan",
+            "pageTotals": "Total halaman",
+            "selected": "Dipilih",
+            "selectedTotals": "Total dipilih"
+        },
+        "selectionActive": "Pilihan aktif",
+        "selectionDescription": "{count} draf jurnal dipilih di halaman ini.",
         "emptyTitle": "Tidak ada draf jurnal",
         "emptyDescription": "Semua entri jurnal sudah diposting atau dibatalkan."
     },
