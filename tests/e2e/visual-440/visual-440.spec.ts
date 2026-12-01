@@ -461,7 +461,7 @@ test.describe('Visual #440 wave 8 mobile fixes', () => {
         await expect(bucket).toBeInViewport();
     });
 
-    test('depreciation-runs 390: kolom Status tidak tertutup aksi', async ({
+    test('depreciation-runs 390: status dan aksi tampil di kartu tanpa tumpang tindih', async ({
         page,
     }) => {
         await page.setViewportSize({ width: 390, height: 844 });
@@ -473,31 +473,34 @@ test.describe('Visual #440 wave 8 mobile fixes', () => {
         await page.goto('/asset-depreciation-runs');
         await expectResponseOk(await runsResponse);
 
-        const statusHeader = page
-            .locator('thead th', { hasText: 'Status' })
-            .first();
+        await expect(page.locator('table')).toHaveCount(0);
+        await expect(page.getByTestId('mobile-card-list')).toBeVisible();
+        const card = page.getByTestId('mobile-card').first();
         test.skip(
-            (await statusHeader.count()) === 0,
-            'Header Status tidak ada',
-        );
-        const row = page.locator('tbody tr').first();
-        test.skip(
-            (await row.count()) === 0,
+            (await card.count()) === 0,
             'Tidak ada depreciation run di data seed',
         );
-        const cells = row.locator('td');
-        const actionCell = cells.last();
-        await expect(cells.nth(3)).toBeVisible();
-        const overlapped = await row.evaluate((tr) => {
-            const tds = Array.from(tr.querySelectorAll('td'));
-            const action = tds[tds.length - 1].getBoundingClientRect();
-            return tds
-                .slice(0, -1)
-                .some(
-                    (td) => td.getBoundingClientRect().right > action.left + 1,
-                );
+        await expect(card).toBeVisible();
+
+        const statusBadge = card.locator('[data-slot="badge"]').first();
+        await expect(statusBadge).toBeVisible();
+
+        const actions = card.getByTestId('mobile-card-actions');
+        await expect(actions.getByRole('button')).toBeVisible();
+
+        const overlaps = await card.evaluate((article) => {
+            const action = article
+                .querySelector('[data-testid="mobile-card-actions"]')
+                ?.getBoundingClientRect();
+            if (!action) return false;
+            const badge = article
+                .querySelector('[data-slot="badge"]')
+                ?.getBoundingClientRect();
+            if (!badge) return false;
+            return (
+                badge.right > action.left + 1 && badge.left < action.right - 1
+            );
         });
-        expect(overlapped).toBe(false);
-        await expect(actionCell).toBeVisible();
+        expect(overlaps).toBe(false);
     });
 });
