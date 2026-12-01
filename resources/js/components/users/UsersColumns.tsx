@@ -3,10 +3,7 @@
 import type { TranslatableLabel } from '@/components/common/TranslatedText';
 import { Badge } from '@/components/ui/badge';
 import { createEmailColumn, createTextColumn } from '@/utils/columns';
-import {
-    mobileCardMeta,
-    withMobileCardMeta,
-} from '@/utils/mobile-card-meta';
+import { mobileCardMeta, withMobileCardMeta } from '@/utils/mobile-card-meta';
 import type { ColumnDef } from '@tanstack/react-table';
 
 export interface UserRow {

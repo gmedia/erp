@@ -33,8 +33,8 @@ import {
     TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { UserForm } from '@/components/users/UserForm';
-import { UsersMobileCardList } from '@/components/users/UsersMobileCardList';
 import type { UserRow } from '@/components/users/UsersColumns';
+import { UsersMobileCardList } from '@/components/users/UsersMobileCardList';
 import { useTranslation } from '@/contexts/i18n-context';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { usePermissions } from '@/hooks/usePermissions';
