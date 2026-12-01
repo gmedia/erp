@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import DashboardPageShell from '@/components/common/DashboardPageShell';
 import {
     PageBanner,
@@ -30,6 +29,7 @@ import { BreadcrumbItem } from '@/types';
 import { formatFileSize } from '@/utils/format-file-size';
 import { formatNumber } from '@/utils/formatters';
 import { Download, Loader2, Play } from 'lucide-react';
+import { useState } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [
     {
@@ -77,13 +77,15 @@ function backupFilename(archive: BackupArchive): string {
 
     const pad = (value: number) => String(value).padStart(2, '0');
 
-    return [
-        'backup',
-        date.getFullYear(),
-        pad(date.getMonth() + 1),
-        pad(date.getDate()),
-        `${pad(date.getHours())}-${pad(date.getMinutes())}-${pad(date.getSeconds())}`,
-    ].join('-') + '.zip';
+    return (
+        [
+            'backup',
+            date.getFullYear(),
+            pad(date.getMonth() + 1),
+            pad(date.getDate()),
+            `${pad(date.getHours())}-${pad(date.getMinutes())}-${pad(date.getSeconds())}`,
+        ].join('-') + '.zip'
+    );
 }
 
 function formatSummary(
@@ -300,15 +302,11 @@ export default function SystemHealthPage() {
                                 <>
                                     <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground">
                                         <span>
-                                            {t(
-                                                'system_health.backups.count',
-                                                {
-                                                    count: String(
-                                                        archives.data.summary
-                                                            .count,
-                                                    ),
-                                                },
-                                            )}
+                                            {t('system_health.backups.count', {
+                                                count: String(
+                                                    archives.data.summary.count,
+                                                ),
+                                            })}
                                         </span>
                                         <span>
                                             {t(
@@ -327,7 +325,8 @@ export default function SystemHealthPage() {
                                                     'system_health.backups.newest',
                                                     {
                                                         date: formatDateTime(
-                                                            archives.data.summary
+                                                            archives.data
+                                                                .summary
                                                                 .newest_at,
                                                             locale,
                                                         ),
@@ -428,9 +427,7 @@ export default function SystemHealthPage() {
 
                             {downloadError && (
                                 <p className="text-sm text-destructive-foreground">
-                                    {t(
-                                        'system_health.backups.download_failed',
-                                    )}
+                                    {t('system_health.backups.download_failed')}
                                 </p>
                             )}
 
