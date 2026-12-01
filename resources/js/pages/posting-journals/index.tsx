@@ -9,6 +9,8 @@ import {
     TableLoadingRow,
 } from '@/components/common/StandaloneTablePage';
 import { JournalEntryViewModal } from '@/components/journal-entries/JournalEntryViewModal';
+import { PostingJournalMobileCardList } from '@/components/posting-journals/PostingJournalMobileCardList';
+import { getPostingJournalStatusVariant } from '@/components/posting-journals/PostingJournalMobileColumns';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -25,6 +27,7 @@ import {
 import { useTranslation } from '@/contexts/i18n-context';
 import { usePermissions } from '@/hooks/usePermissions';
 import { usePostingJournal } from '@/hooks/usePostingJournal';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { BreadcrumbItem } from '@/types';
 import { JournalEntry } from '@/types/journal-entry';
 import { formatDateByRegionalSettings } from '@/utils/date-format';
@@ -47,12 +50,6 @@ const breadcrumbs: BreadcrumbItem[] = [
         href: '/posting-journals',
     },
 ];
-
-function getStatusBadgeVariant(status: JournalEntry['status']) {
-    if (status === 'posted') return 'default';
-    if (status === 'void') return 'destructive';
-    return 'secondary';
-}
 
 // Kept as a child: `actions` renders outside the AppI18nProvider scope.
 function PostingJournalSearchInput({
@@ -91,9 +88,15 @@ export default function Index() {
 
     const [viewItem, setViewItem] = useState<JournalEntry | null>(null);
     const [viewOpen, setViewOpen] = useState(false);
+    const isMobile = useIsMobile();
 
     const { can } = usePermissions();
     const canEdit = can('posting_journal.edit');
+
+    const openView = (item: JournalEntry) => {
+        setViewItem(item);
+        setViewOpen(true);
+    };
 
     const allSelected = data.length > 0 && selectedIds.length === data.length;
 
@@ -211,7 +214,9 @@ export default function Index() {
 
                     <TableCell className="pt-4 text-center align-top">
                         <Badge
-                            variant={getStatusBadgeVariant(item.status)}
+                            variant={getPostingJournalStatusVariant(
+                                item.status,
+                            )}
                             className="capitalize"
                         >
                             {item.status}
@@ -223,8 +228,7 @@ export default function Index() {
                             <GenericActions
                                 item={item}
                                 onView={() => {
-                                    setViewItem(item);
-                                    setViewOpen(true);
+                                    openView(item);
                                 }}
                             />
                         </div>
@@ -356,30 +360,41 @@ export default function Index() {
                 </Alert>
             )}
 
-            <Table>
-                <TableHeader className="[&_th]:text-muted-foreground">
-                    <TableRow>
-                        <TableHead className="w-[52px]">
-                            {canEdit && (
-                                <Checkbox
-                                    checked={allSelected}
-                                    onCheckedChange={selectAll}
-                                    aria-label="Select all"
-                                />
-                            )}
-                        </TableHead>
-                        <TableHead>Journal</TableHead>
-                        <TableHead className="w-[220px]">Lines</TableHead>
-                        <TableHead className="text-right">Debit</TableHead>
-                        <TableHead className="text-right">Credit</TableHead>
-                        <TableHead className="text-center">Status</TableHead>
-                        <TableHead className="sticky right-0 z-20 w-[60px] bg-background text-right">
-                            <span className="sr-only">Actions</span>
-                        </TableHead>
-                    </TableRow>
-                </TableHeader>
-                <TableBody>{tableBodyContent}</TableBody>
-            </Table>
+            {isMobile ? (
+                <PostingJournalMobileCardList
+                    data={data}
+                    isLoading={isLoading}
+                    canEdit={canEdit}
+                    selectedIds={selectedIds}
+                    onToggleSelection={toggleSelection}
+                    onView={openView}
+                />
+            ) : (
+                <Table>
+                    <TableHeader className="[&_th]:text-muted-foreground">
+                        <TableRow>
+                            <TableHead className="w-[52px]">
+                                {canEdit && (
+                                    <Checkbox
+                                        checked={allSelected}
+                                        onCheckedChange={selectAll}
+                                        aria-label="Select all"
+                                    />
+                                )}
+                            </TableHead>
+                            <TableHead>Journal</TableHead>
+                            <TableHead className="w-[220px]">Lines</TableHead>
+                            <TableHead className="text-right">Debit</TableHead>
+                            <TableHead className="text-right">Credit</TableHead>
+                            <TableHead className="text-center">Status</TableHead>
+                            <TableHead className="sticky right-0 z-20 w-[60px] bg-background text-right">
+                                <span className="sr-only">Actions</span>
+                            </TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>{tableBodyContent}</TableBody>
+                </Table>
+            )}
 
             <DataTablePagination
                 pagination={paginationView}

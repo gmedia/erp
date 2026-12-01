@@ -241,7 +241,19 @@
         "vehicle_loan": "Vehicle Loan"
     },
     "postingJournals": {
-        "searchPlaceholder": "Search journals..."
+        "searchPlaceholder": "Search journals...",
+        "columns": {
+            "journal": "Journal",
+            "description": "Description",
+            "lines": "Lines",
+            "debit": "Debit",
+            "credit": "Credit",
+            "date": "Date",
+            "status": "Status"
+        },
+        "linesCount": "{count} line(s)",
+        "emptyTitle": "No draft journals found",
+        "emptyDescription": "All journal entries are already posted or voided."
     },
     "periodClosings": {
         "close": "Close Period",
