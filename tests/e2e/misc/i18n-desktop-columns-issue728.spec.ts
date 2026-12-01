@@ -14,12 +14,14 @@ async function useLocale(page: Page, locale: Locale): Promise<void> {
 
 const expectations = {
     id: {
-        breadcrumb: 'Departemen',
+        breadcrumbGroup: 'Data Master',
+        breadcrumbLeaf: 'Departemen',
         entityType: 'Jenis Entitas',
         approvableType: 'Jenis yang Disetujui',
     },
     en: {
-        breadcrumb: 'Departments',
+        breadcrumbGroup: 'Master Data',
+        breadcrumbLeaf: 'Departments',
         entityType: 'Entity Type',
         approvableType: 'Approvable Type',
     },
@@ -36,7 +38,7 @@ for (const locale of ['id', 'en'] as const) {
             });
         });
 
-        test('department breadcrumb uses the page title translation', async ({
+        test('department breadcrumb translates group and leaf', async ({
             page,
         }) => {
             const response = page.waitForResponse(
@@ -51,10 +53,16 @@ for (const locale of ['id', 'en'] as const) {
             const breadcrumb = page.getByRole('navigation', {
                 name: 'breadcrumb',
             });
-            await expect(breadcrumb).toContainText(expected.breadcrumb);
-            await expect(breadcrumb).not.toContainText(
-                locale === 'id' ? 'Departments' : 'Departemen',
-            );
+            await expect(breadcrumb).toContainText(expected.breadcrumbGroup);
+            await expect(breadcrumb).toContainText(expected.breadcrumbLeaf);
+
+            if (locale === 'id') {
+                await expect(breadcrumb).not.toContainText('Master Data');
+                await expect(breadcrumb).not.toContainText('Departments');
+            } else {
+                await expect(breadcrumb).not.toContainText('Data Master');
+                await expect(breadcrumb).not.toContainText('Departemen');
+            }
         });
 
         test('pipeline audit trail translates the entity type column', async ({
