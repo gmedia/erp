@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\VehicleLoans\ValidateVehicleLoanAction;
 use App\Events\ApprovalRequestApproved;
 use App\Events\ApprovalRequestRejected;
 use App\Models\ApprovalFlow;
@@ -197,4 +198,88 @@ it('mirrors rejection reason back to the vehicle loan', function () {
 
     expect($loan->status)->toBe('rejected')
         ->and($loan->rejection_reason)->toBe('Unit tidak tersedia');
+});
+
+it('rejects without changing assignments even when the assignment is invalid', function () {
+    $approver = $this->createTestUserWithPermissions(['my_approvals']);
+
+    $flow = ApprovalFlow::create([
+        'code' => 'vehicle-loan.reject-assignment-test',
+        'name' => 'Vehicle Loan Reject Assignment Test',
+        'approvable_type' => VehicleLoan::class,
+        'is_active' => true,
+        'created_by' => $this->user->id,
+    ]);
+
+    $flowStep = ApprovalFlowStep::create([
+        'approval_flow_id' => $flow->id,
+        'step_order' => 1,
+        'name' => 'Approve',
+        'approver_type' => 'user',
+        'approver_user_id' => $approver->id,
+        'required_action' => 'approve',
+        'can_reject' => true,
+    ]);
+
+    $start = now()->addDays(3)->startOfHour();
+    $end = (clone $start)->addHours(4);
+
+    $loan = VehicleLoan::factory()->create([
+        'requester_id' => $this->user->id,
+        'status' => 'pending',
+        'start_at' => $start,
+        'end_at' => $end,
+    ]);
+
+    $originalDriverId = (int) $loan->driver_id;
+    $originalUnitId = (int) $loan->vehicle_unit_id;
+
+    // A conflicting approved booking makes the current assignment invalid, so
+    // any assignment update/validation during rejection would fail here.
+    VehicleLoan::factory()->create([
+        'status' => 'approved',
+        'driver_id' => $originalDriverId,
+        'vehicle_unit_id' => $originalUnitId,
+        'start_at' => (clone $start)->addMinutes(30),
+        'end_at' => (clone $end)->addMinutes(30),
+    ]);
+
+    expect(fn () => app(ValidateVehicleLoanAction::class)->execute([
+        'start_at' => $loan->start_at,
+        'end_at' => $loan->end_at,
+        'purpose' => $loan->purpose,
+        'driver_id' => $originalDriverId,
+        'vehicle_unit_id' => $originalUnitId,
+        'skip_future' => true,
+    ], $loan->id))->toThrow(InvalidArgumentException::class);
+
+    $approval = ApprovalRequest::create([
+        'approval_flow_id' => $flow->id,
+        'approvable_type' => VehicleLoan::class,
+        'approvable_id' => $loan->id,
+        'current_step_order' => 1,
+        'status' => 'pending',
+        'submitted_by' => $this->user->id,
+        'submitted_at' => now()->subHour(),
+    ]);
+
+    ApprovalRequestStep::create([
+        'approval_request_id' => $approval->id,
+        'approval_flow_step_id' => $flowStep->id,
+        'step_order' => 1,
+        'status' => 'pending',
+    ]);
+
+    Sanctum::actingAs($approver, ['*']);
+
+    postJson("/api/my-approvals/{$approval->id}/reject", [
+        'comments' => 'Jadwal unit bentrok dengan pemesanan lain.',
+    ])->assertOk();
+
+    $loan->refresh();
+
+    expect($loan->status)->toBe('rejected')
+        ->and($loan->rejection_reason)->toBe('Jadwal unit bentrok dengan pemesanan lain.')
+        ->and((int) $loan->driver_id)->toBe($originalDriverId)
+        ->and((int) $loan->vehicle_unit_id)->toBe($originalUnitId);
 });

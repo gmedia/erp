@@ -310,14 +310,21 @@ export default function MyApprovalsPage() {
         const approvable = step.request.approvable as
             | { driver_id?: number; vehicle_unit_id?: number }
             | undefined;
+        // Rejection must never touch vehicle/driver assignment, so only an
+        // approval prefills (and later submits) the assignment review.
+        const isApprove = type === 'approve';
         setActionDialog({
             open: true,
             type,
             requestStep: step,
-            driverId: approvable?.driver_id ? String(approvable.driver_id) : '',
-            unitId: approvable?.vehicle_unit_id
-                ? String(approvable.vehicle_unit_id)
-                : '',
+            driverId:
+                isApprove && approvable?.driver_id
+                    ? String(approvable.driver_id)
+                    : '',
+            unitId:
+                isApprove && approvable?.vehicle_unit_id
+                    ? String(approvable.vehicle_unit_id)
+                    : '',
             reviewNotes: '',
         });
         setComments('');
@@ -330,26 +337,32 @@ export default function MyApprovalsPage() {
         const approvalId = actionDialog.requestStep.request.id;
         const loanId = actionDialog.requestStep.request.approvable_id;
 
-        const submitReview = async (): Promise<void> => {
-            if (!isVehicleLoan(actionDialog.requestStep)) return;
-            await axios.post(`/api/vehicle-loans/${loanId}/review-assignment`, {
-                driver_id: actionDialog.driverId
-                    ? Number(actionDialog.driverId)
-                    : null,
-                vehicle_unit_id: actionDialog.unitId
-                    ? Number(actionDialog.unitId)
-                    : null,
-                review_notes: actionDialog.reviewNotes || null,
-            });
+        const submitDecision = async (): Promise<void> => {
+            if (
+                actionDialog.type === 'approve' &&
+                isVehicleLoan(actionDialog.requestStep)
+            ) {
+                await axios.post(
+                    `/api/vehicle-loans/${loanId}/review-assignment`,
+                    {
+                        driver_id: actionDialog.driverId
+                            ? Number(actionDialog.driverId)
+                            : null,
+                        vehicle_unit_id: actionDialog.unitId
+                            ? Number(actionDialog.unitId)
+                            : null,
+                        review_notes: actionDialog.reviewNotes || null,
+                    },
+                );
+            }
+
+            await axios.post(
+                `/api/my-approvals/${approvalId}/${actionDialog.type}`,
+                { comments },
+            );
         };
 
-        void submitReview()
-            .then(() =>
-                axios.post(
-                    `/api/my-approvals/${approvalId}/${actionDialog.type}`,
-                    { comments },
-                ),
-            )
+        void submitDecision()
             .then(() => {
                 setActionDialog({
                     open: false,
@@ -414,6 +427,10 @@ export default function MyApprovalsPage() {
     } else if (actionDialog.type === 'approve') {
         actionConfirmText = 'Confirm Approval';
     }
+
+    const showAssignmentReview =
+        actionDialog.type === 'approve' &&
+        isVehicleLoan(actionDialog.requestStep);
 
     const renderList = (
         items: ApprovalRequestStep[],
@@ -691,7 +708,7 @@ export default function MyApprovalsPage() {
                     </DialogHeader>
 
                     <div className="grid gap-4 py-4">
-                        {isVehicleLoan(actionDialog.requestStep) && (
+                        {showAssignmentReview && (
                             <div className="space-y-3 rounded-md border border-border/70 bg-muted/20 p-3">
                                 <p className="text-xs font-medium text-muted-foreground">
                                     Review penugasan kendaraan
