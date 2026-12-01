@@ -18,9 +18,10 @@ import { usePermissions } from '@/hooks/usePermissions';
 import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
 import { useToastTranslator } from '@/utils/i18nFallback';
-import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
 interface LoanForm {
@@ -29,6 +30,16 @@ interface LoanForm {
     purpose: string;
     driver_id: string;
     vehicle_unit_id: string;
+}
+
+interface VehicleLoanDraft {
+    id: number;
+    status: string;
+    start_at: string | null;
+    end_at: string | null;
+    purpose: string | null;
+    driver_id: number | null;
+    vehicle_unit_id: number | null;
 }
 
 interface AssignmentOptions {
@@ -47,14 +58,111 @@ const emptyForm: LoanForm = {
     vehicle_unit_id: '',
 };
 
+// Keep resumed timestamps in local time so saving does not shift the schedule.
+function toLocalDateTimeInput(value: string | null | undefined): string {
+    if (!value) {
+        return '';
+    }
+
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) {
+        return '';
+    }
+
+    const pad = (part: number) => String(part).padStart(2, '0');
+
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
+        date.getDate(),
+    )}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 export default function VehicleLoanRequestPage() {
     const [form, setForm] = useState<LoanForm>(emptyForm);
     const [draftId, setDraftId] = useState<number | null>(null);
+    const [hydratedDraftId, setHydratedDraftId] = useState<number | null>(null);
     const [loading, setLoading] = useState(false);
+    const [searchParams] = useSearchParams();
+    const navigate = useNavigate();
+    const queryClient = useQueryClient();
     const { can } = usePermissions();
     const canRequest = can('vehicle_loan.request');
     const tToast = useToastTranslator('vehicle_loan_toast');
+    const tShell = useToastTranslator('shell');
+    const tCrudToast = useToastTranslator('crud_toast');
     const tPage = useVehicleLoanPageText();
+
+    const draftParam = searchParams.get('draft');
+    const resumeDraftId =
+        draftParam !== null && /^\d+$/.test(draftParam)
+            ? Number(draftParam)
+            : null;
+    const isResumeMode = draftParam !== null;
+    const invalidResumeParam = isResumeMode && resumeDraftId === null;
+
+    const {
+        data: draft,
+        isError: isDraftError,
+        isFetching: isDraftFetching,
+        refetch: refetchDraft,
+    } = useQuery<VehicleLoanDraft>({
+        queryKey: ['vehicle-loans', 'draft', resumeDraftId],
+        queryFn: async () => {
+            if (resumeDraftId === null) {
+                throw new Error('Draft id is missing');
+            }
+
+            const response = await axios.get<{ data: VehicleLoanDraft }>(
+                `/api/vehicle-loans/${resumeDraftId}`,
+            );
+
+            return response.data.data;
+        },
+        enabled: resumeDraftId !== null,
+        retry: false,
+    });
+
+    useEffect(() => {
+        if (!draft || draft.status !== 'draft') {
+            return;
+        }
+
+        if (hydratedDraftId === draft.id) {
+            return;
+        }
+
+        setForm({
+            start_at: toLocalDateTimeInput(draft.start_at),
+            end_at: toLocalDateTimeInput(draft.end_at),
+            purpose: draft.purpose ?? '',
+            driver_id: draft.driver_id ? String(draft.driver_id) : '',
+            vehicle_unit_id: draft.vehicle_unit_id
+                ? String(draft.vehicle_unit_id)
+                : '',
+        });
+        setDraftId(draft.id);
+        setHydratedDraftId(draft.id);
+    }, [draft, hydratedDraftId]);
+
+    const showResumeLoadError =
+        isResumeMode && !draft && (invalidResumeParam || isDraftError);
+    const showResumeLoading =
+        isResumeMode &&
+        !showResumeLoadError &&
+        (!draft || (draft.status === 'draft' && hydratedDraftId !== draft.id));
+    const showResumeBlocked =
+        isResumeMode && draft !== undefined && draft.status !== 'draft';
+    const showForm =
+        !isResumeMode ||
+        (draft?.status === 'draft' && hydratedDraftId === draft.id);
+
+    const loadErrorMessage = tCrudToast(
+        'load_failed',
+        'Gagal memuat {entity}',
+        {
+            entity: tPage('request.title', 'Permintaan Peminjaman Kendaraan'),
+        },
+    );
 
     const { data: options } = useQuery({
         queryKey: ['vehicle-loans', 'assignment-options'],
@@ -95,13 +203,32 @@ export default function VehicleLoanRequestPage() {
         return true;
     }
 
-    async function saveDraft(): Promise<number | null> {
+    async function persistDraft(notifySaved: boolean): Promise<number | null> {
         setLoading(true);
         try {
-            const response = await axios.post('/api/vehicle-loans', form);
-            const id = Number(response.data.id ?? response.data.data?.id);
+            const response = draftId
+                ? await axios.put(`/api/vehicle-loans/${draftId}`, form)
+                : await axios.post('/api/vehicle-loans', form);
+            const id = Number(
+                response.data.id ?? response.data.data?.id ?? draftId,
+            );
+            const savedDraft = response.data.data as
+                | VehicleLoanDraft
+                | undefined;
+
             setDraftId(id);
-            toast.success(tToast('request_draft_saved', 'Draft disimpan.'));
+
+            if (savedDraft?.id) {
+                queryClient.setQueryData(
+                    ['vehicle-loans', 'draft', savedDraft.id],
+                    savedDraft,
+                );
+            }
+
+            if (notifySaved) {
+                toast.success(tToast('request_draft_saved', 'Draft disimpan.'));
+            }
+
             return id;
         } catch {
             toast.error(
@@ -113,12 +240,22 @@ export default function VehicleLoanRequestPage() {
         }
     }
 
+    async function saveDraft(): Promise<number | null> {
+        return persistDraft(true);
+    }
+
     async function submit() {
         if (!validate()) {
             return;
         }
 
-        const id = draftId ?? (await saveDraft());
+        let id = draftId;
+
+        if (id === null) {
+            id = await saveDraft();
+        } else {
+            id = await persistDraft(false);
+        }
 
         if (!id) {
             toast.error(
@@ -141,6 +278,11 @@ export default function VehicleLoanRequestPage() {
             );
             setForm(emptyForm);
             setDraftId(null);
+            setHydratedDraftId(null);
+
+            if (isResumeMode) {
+                void navigate(`/vehicle-loans/${id}`);
+            }
         } catch {
             toast.error(
                 tToast(
@@ -186,230 +328,317 @@ export default function VehicleLoanRequestPage() {
                     )}
                 />
 
-                <Card>
-                    <CardHeader className="pb-3">
-                        <CardTitle className="text-base">
-                            {tPage('request.schedule_heading', 'Jadwal')}
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent className="grid gap-4 sm:grid-cols-2">
-                        <VehicleLoanDateTimeFields
-                            id="start_at"
-                            label={tPage('request.start_label', 'Mulai')}
-                            value={form.start_at}
-                            onChange={(value) => update('start_at', value)}
-                            required
-                        />
-                        <VehicleLoanDateTimeFields
-                            id="end_at"
-                            label={tPage('request.end_label', 'Selesai')}
-                            value={form.end_at}
-                            onChange={(value) => update('end_at', value)}
-                            required
-                            defaultHourOffset={1}
-                        />
-                        <p className="text-xs text-muted-foreground sm:col-span-2">
+                {showResumeLoading && (
+                    <Card>
+                        <CardContent className="py-10 text-center text-sm text-muted-foreground">
                             {tPage(
-                                'request.schedule_format_hint',
-                                'Format: tanggal/bulan/tahun, gunakan waktu 24 jam.',
+                                'detail_page.loading',
+                                'Memuat detail permintaan...',
                             )}
-                        </p>
-                    </CardContent>
-                </Card>
+                        </CardContent>
+                    </Card>
+                )}
 
-                <Card>
-                    <CardHeader className="pb-3">
-                        <CardTitle className="text-base">
-                            {tPage('request.trip_heading', 'Perjalanan')}
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent className="grid gap-2">
-                        <RequiredLabel htmlFor="purpose">
-                            {tPage(
-                                'request.purpose_label',
-                                'Tujuan perjalanan',
-                            )}
-                        </RequiredLabel>
-                        <Textarea
-                            id="purpose"
-                            value={form.purpose}
-                            placeholder={tPage(
-                                'request.purpose_placeholder',
-                                'Contoh: kunjungan klien',
-                            )}
-                            onChange={(e) => update('purpose', e.target.value)}
-                            rows={3}
-                        />
-                        <p className="text-xs text-muted-foreground">
-                            {tPage(
-                                'request.purpose_hint',
-                                'Jelaskan tujuan singkat agar penyetuju mudah menilai permintaan.',
-                            )}
-                        </p>
-                    </CardContent>
-                </Card>
-
-                <Card>
-                    <CardHeader className="pb-3">
-                        <CardTitle className="text-base">
-                            {tPage(
-                                'request.assignment_heading',
-                                'Penugasan (opsional)',
-                            )}
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent className="grid gap-4 sm:grid-cols-2">
-                        <div className="grid min-w-0 gap-2">
-                            <Label htmlFor="driver_id">
-                                {tPage('request.driver_label', 'Pengemudi')}
-                            </Label>
-                            <Select
-                                value={form.driver_id || 'none'}
-                                onValueChange={(value) =>
-                                    update(
-                                        'driver_id',
-                                        value === 'none' ? '' : value,
-                                    )
-                                }
+                {showResumeLoadError && (
+                    <Card>
+                        <CardContent className="space-y-3 py-10 text-center">
+                            <p className="font-medium">{loadErrorMessage}</p>
+                            <Button
+                                variant="outline"
+                                onClick={() => void refetchDraft()}
+                                disabled={isDraftFetching}
                             >
-                                <SelectTrigger
-                                    id="driver_id"
-                                    className={ASSIGNMENT_TRIGGER_CLASS}
-                                    title={
-                                        form.driver_id
-                                            ? undefined
-                                            : tPage(
-                                                  'request.undecided_option',
-                                                  'Belum ditentukan (penyetuju melengkapi)',
-                                              )
+                                {tShell('refresh', 'Muat ulang')}
+                            </Button>
+                        </CardContent>
+                    </Card>
+                )}
+
+                {showResumeBlocked && (
+                    <Card>
+                        <CardContent className="space-y-3 py-10 text-center">
+                            <p className="font-medium">
+                                {tPage(
+                                    'detail_page.not_found_title',
+                                    'Permintaan tidak ditemukan',
+                                )}
+                            </p>
+                            <p className="text-sm text-muted-foreground">
+                                {tPage(
+                                    'detail_page.not_found_description',
+                                    'Data mungkin sudah dihapus atau Anda tidak memiliki akses.',
+                                )}
+                            </p>
+                            <Button variant="outline" asChild>
+                                <Link to="/vehicle-loans/dashboard">
+                                    {tPage(
+                                        'detail_page.back',
+                                        'Kembali ke daftar',
+                                    )}
+                                </Link>
+                            </Button>
+                        </CardContent>
+                    </Card>
+                )}
+
+                {showForm && (
+                    <>
+                        <Card>
+                            <CardHeader className="pb-3">
+                                <CardTitle className="text-base">
+                                    {tPage(
+                                        'request.schedule_heading',
+                                        'Jadwal',
+                                    )}
+                                </CardTitle>
+                            </CardHeader>
+                            <CardContent className="grid gap-4 sm:grid-cols-2">
+                                <VehicleLoanDateTimeFields
+                                    id="start_at"
+                                    label={tPage(
+                                        'request.start_label',
+                                        'Mulai',
+                                    )}
+                                    value={form.start_at}
+                                    onChange={(value) =>
+                                        update('start_at', value)
                                     }
-                                >
-                                    <SelectValue
-                                        placeholder={tPage(
-                                            'request.driver_placeholder',
-                                            'Pilih pengemudi',
-                                        )}
-                                    />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem
-                                        value="none"
-                                        title={tPage(
-                                            'request.undecided_option',
-                                            'Belum ditentukan (penyetuju melengkapi)',
-                                        )}
-                                    >
+                                    required
+                                />
+                                <VehicleLoanDateTimeFields
+                                    id="end_at"
+                                    label={tPage(
+                                        'request.end_label',
+                                        'Selesai',
+                                    )}
+                                    value={form.end_at}
+                                    onChange={(value) =>
+                                        update('end_at', value)
+                                    }
+                                    required
+                                    defaultHourOffset={1}
+                                />
+                                <p className="text-xs text-muted-foreground sm:col-span-2">
+                                    {tPage(
+                                        'request.schedule_format_hint',
+                                        'Format: tanggal/bulan/tahun, gunakan waktu 24 jam.',
+                                    )}
+                                </p>
+                            </CardContent>
+                        </Card>
+
+                        <Card>
+                            <CardHeader className="pb-3">
+                                <CardTitle className="text-base">
+                                    {tPage(
+                                        'request.trip_heading',
+                                        'Perjalanan',
+                                    )}
+                                </CardTitle>
+                            </CardHeader>
+                            <CardContent className="grid gap-2">
+                                <RequiredLabel htmlFor="purpose">
+                                    {tPage(
+                                        'request.purpose_label',
+                                        'Tujuan perjalanan',
+                                    )}
+                                </RequiredLabel>
+                                <Textarea
+                                    id="purpose"
+                                    value={form.purpose}
+                                    placeholder={tPage(
+                                        'request.purpose_placeholder',
+                                        'Contoh: kunjungan klien',
+                                    )}
+                                    onChange={(e) =>
+                                        update('purpose', e.target.value)
+                                    }
+                                    rows={3}
+                                />
+                                <p className="text-xs text-muted-foreground">
+                                    {tPage(
+                                        'request.purpose_hint',
+                                        'Jelaskan tujuan singkat agar penyetuju mudah menilai permintaan.',
+                                    )}
+                                </p>
+                            </CardContent>
+                        </Card>
+
+                        <Card>
+                            <CardHeader className="pb-3">
+                                <CardTitle className="text-base">
+                                    {tPage(
+                                        'request.assignment_heading',
+                                        'Penugasan (opsional)',
+                                    )}
+                                </CardTitle>
+                            </CardHeader>
+                            <CardContent className="grid gap-4 sm:grid-cols-2">
+                                <div className="grid min-w-0 gap-2">
+                                    <Label htmlFor="driver_id">
                                         {tPage(
-                                            'request.undecided_option',
-                                            'Belum ditentukan (penyetuju melengkapi)',
+                                            'request.driver_label',
+                                            'Pengemudi',
                                         )}
-                                    </SelectItem>
-                                    {options?.drivers.map((driver) => (
-                                        <SelectItem
-                                            key={driver.id}
-                                            value={String(driver.id)}
+                                    </Label>
+                                    <Select
+                                        value={form.driver_id || 'none'}
+                                        onValueChange={(value) =>
+                                            update(
+                                                'driver_id',
+                                                value === 'none' ? '' : value,
+                                            )
+                                        }
+                                    >
+                                        <SelectTrigger
+                                            id="driver_id"
+                                            className={ASSIGNMENT_TRIGGER_CLASS}
+                                            title={
+                                                form.driver_id
+                                                    ? undefined
+                                                    : tPage(
+                                                          'request.undecided_option',
+                                                          'Belum ditentukan (penyetuju melengkapi)',
+                                                      )
+                                            }
                                         >
-                                            {driver.name}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <div className="grid min-w-0 gap-2">
-                            <Label htmlFor="vehicle_unit_id">
-                                {tPage('request.unit_label', 'Unit kendaraan')}
-                            </Label>
-                            <Select
-                                value={form.vehicle_unit_id || 'none'}
-                                onValueChange={(value) =>
-                                    update(
-                                        'vehicle_unit_id',
-                                        value === 'none' ? '' : value,
-                                    )
-                                }
+                                            <SelectValue
+                                                placeholder={tPage(
+                                                    'request.driver_placeholder',
+                                                    'Pilih pengemudi',
+                                                )}
+                                            />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem
+                                                value="none"
+                                                title={tPage(
+                                                    'request.undecided_option',
+                                                    'Belum ditentukan (penyetuju melengkapi)',
+                                                )}
+                                            >
+                                                {tPage(
+                                                    'request.undecided_option',
+                                                    'Belum ditentukan (penyetuju melengkapi)',
+                                                )}
+                                            </SelectItem>
+                                            {options?.drivers.map((driver) => (
+                                                <SelectItem
+                                                    key={driver.id}
+                                                    value={String(driver.id)}
+                                                >
+                                                    {driver.name}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="grid min-w-0 gap-2">
+                                    <Label htmlFor="vehicle_unit_id">
+                                        {tPage(
+                                            'request.unit_label',
+                                            'Unit kendaraan',
+                                        )}
+                                    </Label>
+                                    <Select
+                                        value={form.vehicle_unit_id || 'none'}
+                                        onValueChange={(value) =>
+                                            update(
+                                                'vehicle_unit_id',
+                                                value === 'none' ? '' : value,
+                                            )
+                                        }
+                                    >
+                                        <SelectTrigger
+                                            id="vehicle_unit_id"
+                                            className={ASSIGNMENT_TRIGGER_CLASS}
+                                            title={
+                                                form.vehicle_unit_id
+                                                    ? undefined
+                                                    : tPage(
+                                                          'request.undecided_option',
+                                                          'Belum ditentukan (penyetuju melengkapi)',
+                                                      )
+                                            }
+                                        >
+                                            <SelectValue
+                                                placeholder={tPage(
+                                                    'request.unit_placeholder',
+                                                    'Pilih unit kendaraan',
+                                                )}
+                                            />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem
+                                                value="none"
+                                                title={tPage(
+                                                    'request.undecided_option',
+                                                    'Belum ditentukan (penyetuju melengkapi)',
+                                                )}
+                                            >
+                                                {tPage(
+                                                    'request.undecided_option',
+                                                    'Belum ditentukan (penyetuju melengkapi)',
+                                                )}
+                                            </SelectItem>
+                                            {options?.units.map((unit) => (
+                                                <SelectItem
+                                                    key={unit.id}
+                                                    value={String(unit.id)}
+                                                >
+                                                    {unit.plate_number} (
+                                                    {unit.vehicle_type})
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <p className="text-xs text-muted-foreground sm:col-span-2">
+                                    {tPage(
+                                        'request.assignment_hint',
+                                        'Boleh dikosongkan. Penyetuju dapat menetapkan pengemudi dan unit saat peninjauan.',
+                                    )}
+                                </p>
+                            </CardContent>
+                        </Card>
+
+                        <Card className="hidden sm:block">
+                            <CardContent className="pt-6">
+                                <VehicleLoanQrPanel form="request" />
+                            </CardContent>
+                        </Card>
+
+                        {canRequest && (
+                            <div
+                                className={[
+                                    'sticky bottom-0 -mx-4 flex gap-2 border-t',
+                                    'bg-background/95 p-4 backdrop-blur md:-mx-6 md:px-6',
+                                ].join(' ')}
                             >
-                                <SelectTrigger
-                                    id="vehicle_unit_id"
-                                    className={ASSIGNMENT_TRIGGER_CLASS}
-                                    title={
-                                        form.vehicle_unit_id
-                                            ? undefined
-                                            : tPage(
-                                                  'request.undecided_option',
-                                                  'Belum ditentukan (penyetuju melengkapi)',
-                                              )
-                                    }
+                                <Button
+                                    variant="outline"
+                                    onClick={() => void saveDraft()}
+                                    disabled={loading}
+                                    className="min-h-11 flex-1"
                                 >
-                                    <SelectValue
-                                        placeholder={tPage(
-                                            'request.unit_placeholder',
-                                            'Pilih unit kendaraan',
-                                        )}
-                                    />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem
-                                        value="none"
-                                        title={tPage(
-                                            'request.undecided_option',
-                                            'Belum ditentukan (penyetuju melengkapi)',
-                                        )}
-                                    >
-                                        {tPage(
-                                            'request.undecided_option',
-                                            'Belum ditentukan (penyetuju melengkapi)',
-                                        )}
-                                    </SelectItem>
-                                    {options?.units.map((unit) => (
-                                        <SelectItem
-                                            key={unit.id}
-                                            value={String(unit.id)}
-                                        >
-                                            {unit.plate_number} (
-                                            {unit.vehicle_type})
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <p className="text-xs text-muted-foreground sm:col-span-2">
-                            {tPage(
-                                'request.assignment_hint',
-                                'Boleh dikosongkan. Penyetuju dapat menetapkan pengemudi dan unit saat peninjauan.',
-                            )}
-                        </p>
-                    </CardContent>
-                </Card>
-
-                <Card className="hidden sm:block">
-                    <CardContent className="pt-6">
-                        <VehicleLoanQrPanel form="request" />
-                    </CardContent>
-                </Card>
-
-                {canRequest && (
-                    <div
-                        className={[
-                            'sticky bottom-0 -mx-4 flex gap-2 border-t',
-                            'bg-background/95 p-4 backdrop-blur md:-mx-6 md:px-6',
-                        ].join(' ')}
-                    >
-                        <Button
-                            variant="outline"
-                            onClick={() => void saveDraft()}
-                            disabled={loading}
-                            className="min-h-11 flex-1"
-                        >
-                            {tPage('request.save_draft_button', 'Simpan Draf')}
-                        </Button>
-                        <Button
-                            onClick={() => void submit()}
-                            disabled={loading}
-                            className="min-h-11 flex-1"
-                        >
-                            {tPage('request.submit_button', 'Kirim Permintaan')}
-                        </Button>
-                    </div>
+                                    {tPage(
+                                        'request.save_draft_button',
+                                        'Simpan Draf',
+                                    )}
+                                </Button>
+                                <Button
+                                    onClick={() => void submit()}
+                                    disabled={loading}
+                                    className="min-h-11 flex-1"
+                                >
+                                    {tPage(
+                                        'request.submit_button',
+                                        'Kirim Permintaan',
+                                    )}
+                                </Button>
+                            </div>
+                        )}
+                    </>
                 )}
             </div>
         </AppLayout>
