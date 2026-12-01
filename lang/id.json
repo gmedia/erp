@@ -246,7 +246,32 @@
         "vehicle_loan": "Peminjaman Kendaraan"
     },
     "postingJournals": {
-        "searchPlaceholder": "Cari jurnal..."
+        "searchPlaceholder": "Cari jurnal...",
+        "clear": "Bersihkan",
+        "postSelected": "Posting Terpilih ({count})",
+        "posting": "Memposting...",
+        "loading": "Memuat jurnal...",
+        "columns": {
+            "journal": "Jurnal",
+            "description": "Keterangan",
+            "lines": "Baris",
+            "debit": "Debit",
+            "credit": "Kredit",
+            "date": "Tanggal",
+            "status": "Status"
+        },
+        "linesCount": "{count} baris",
+        "summary": {
+            "draftJournals": "Draf jurnal",
+            "showing": "Menampilkan",
+            "pageTotals": "Total halaman",
+            "selected": "Dipilih",
+            "selectedTotals": "Total dipilih"
+        },
+        "selectionActive": "Pilihan aktif",
+        "selectionDescription": "{count} draf jurnal dipilih di halaman ini.",
+        "emptyTitle": "Tidak ada draf jurnal",
+        "emptyDescription": "Semua entri jurnal sudah diposting atau dibatalkan."
     },
     "periodClosings": {
         "close": "Tutup Periode",

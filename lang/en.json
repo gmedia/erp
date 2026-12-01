@@ -246,7 +246,32 @@
         "vehicle_loan": "Vehicle Loan"
     },
     "postingJournals": {
-        "searchPlaceholder": "Search journals..."
+        "searchPlaceholder": "Search journals...",
+        "clear": "Clear",
+        "postSelected": "Post Selected ({count})",
+        "posting": "Posting...",
+        "loading": "Loading journals...",
+        "columns": {
+            "journal": "Journal",
+            "description": "Description",
+            "lines": "Lines",
+            "debit": "Debit",
+            "credit": "Credit",
+            "date": "Date",
+            "status": "Status"
+        },
+        "linesCount": "{count} line(s)",
+        "summary": {
+            "draftJournals": "Draft journals",
+            "showing": "Showing",
+            "pageTotals": "Page totals",
+            "selected": "Selected",
+            "selectedTotals": "Selected totals"
+        },
+        "selectionActive": "Selection active",
+        "selectionDescription": "{count} draft journal(s) selected in this page.",
+        "emptyTitle": "No draft journals found",
+        "emptyDescription": "All journal entries are already posted or voided."
     },
     "periodClosings": {
         "close": "Close Period",

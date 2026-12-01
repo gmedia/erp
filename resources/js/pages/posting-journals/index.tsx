@@ -8,7 +8,10 @@ import {
     TableEmptyStateRow,
     TableLoadingRow,
 } from '@/components/common/StandaloneTablePage';
+import { StatusText } from '@/components/common/StatusBadgeLabel';
 import { JournalEntryViewModal } from '@/components/journal-entries/JournalEntryViewModal';
+import { PostingJournalMobileCardList } from '@/components/posting-journals/PostingJournalMobileCardList';
+import { getPostingJournalStatusVariant } from '@/components/posting-journals/PostingJournalMobileColumns';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -23,6 +26,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { useTranslation } from '@/contexts/i18n-context';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { usePermissions } from '@/hooks/usePermissions';
 import { usePostingJournal } from '@/hooks/usePostingJournal';
 import { BreadcrumbItem } from '@/types';
@@ -47,12 +51,6 @@ const breadcrumbs: BreadcrumbItem[] = [
         href: '/posting-journals',
     },
 ];
-
-function getStatusBadgeVariant(status: JournalEntry['status']) {
-    if (status === 'posted') return 'default';
-    if (status === 'void') return 'destructive';
-    return 'secondary';
-}
 
 // Kept as a child: `actions` renders outside the AppI18nProvider scope.
 function PostingJournalSearchInput({
@@ -91,9 +89,15 @@ export default function Index() {
 
     const [viewItem, setViewItem] = useState<JournalEntry | null>(null);
     const [viewOpen, setViewOpen] = useState(false);
+    const isMobile = useIsMobile();
 
     const { can } = usePermissions();
     const canEdit = can('posting_journal.edit');
+
+    const openView = (item: JournalEntry) => {
+        setViewItem(item);
+        setViewOpen(true);
+    };
 
     const allSelected = data.length > 0 && selectedIds.length === data.length;
 
@@ -130,7 +134,7 @@ export default function Index() {
             <TableLoadingRow
                 colSpan={7}
                 icon={<Loader2 className="h-8 w-8 animate-spin text-primary" />}
-                message="Loading journals..."
+                message={t('postingJournals.loading')}
             />
         );
     } else if (data.length === 0) {
@@ -140,8 +144,8 @@ export default function Index() {
                 icon={
                     <AlertCircle className="h-10 w-10 text-muted-foreground" />
                 }
-                title="No draft journals found"
-                description="All journal entries are already posted or voided."
+                title={t('postingJournals.emptyTitle')}
+                description={t('postingJournals.emptyDescription')}
             />
         );
     } else {
@@ -185,10 +189,11 @@ export default function Index() {
                     <TableCell className="pt-4 align-top">
                         <div className="flex flex-col gap-1">
                             <div className="text-sm font-medium">
-                                {formatNumberByRegionalSettings(
-                                    item.lines.length,
-                                )}{' '}
-                                line(s)
+                                {t('postingJournals.linesCount', {
+                                    count: formatNumberByRegionalSettings(
+                                        item.lines.length,
+                                    ),
+                                })}
                             </div>
                             {preview.length > 0 && (
                                 <div className="line-clamp-2 text-xs text-muted-foreground">
@@ -211,10 +216,12 @@ export default function Index() {
 
                     <TableCell className="pt-4 text-center align-top">
                         <Badge
-                            variant={getStatusBadgeVariant(item.status)}
+                            variant={getPostingJournalStatusVariant(
+                                item.status,
+                            )}
                             className="capitalize"
                         >
-                            {item.status}
+                            <StatusText status={item.status} />
                         </Badge>
                     </TableCell>
 
@@ -223,8 +230,7 @@ export default function Index() {
                             <GenericActions
                                 item={item}
                                 onView={() => {
-                                    setViewItem(item);
-                                    setViewOpen(true);
+                                    openView(item);
                                 }}
                             />
                         </div>
@@ -256,7 +262,7 @@ export default function Index() {
                             disabled={selectedIds.length === 0 || isPosting}
                         >
                             <X className="mr-2 h-4 w-4" />
-                            Clear
+                            {t('postingJournals.clear')}
                         </Button>
                         {canEdit && (
                             <Button
@@ -269,8 +275,10 @@ export default function Index() {
                                     <CheckCircle2 className="mr-2 h-4 w-4" />
                                 )}
                                 {isPosting
-                                    ? 'Posting...'
-                                    : `Post Selected (${selectedIds.length})`}
+                                    ? t('postingJournals.posting')
+                                    : t('postingJournals.postSelected', {
+                                          count: String(selectedIds.length),
+                                      })}
                             </Button>
                         )}
                     </div>
@@ -281,14 +289,16 @@ export default function Index() {
                 <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">
                     <div>
                         <span className="text-muted-foreground">
-                            Draft journals
+                            {t('postingJournals.summary.draftJournals')}
                         </span>{' '}
                         <span className="font-medium text-foreground">
                             {formatNumberByRegionalSettings(meta.total)}
                         </span>
                     </div>
                     <div>
-                        <span className="text-muted-foreground">Showing</span>{' '}
+                        <span className="text-muted-foreground">
+                            {t('postingJournals.summary.showing')}
+                        </span>{' '}
                         <span className="font-medium text-foreground">
                             {formatNumberByRegionalSettings(from)}–
                             {formatNumberByRegionalSettings(to)}
@@ -296,7 +306,7 @@ export default function Index() {
                     </div>
                     <div>
                         <span className="text-muted-foreground">
-                            Page totals
+                            {t('postingJournals.summary.pageTotals')}
                         </span>{' '}
                         <span className="font-medium text-foreground">
                             {formatCurrencyByRegionalSettings(
@@ -318,14 +328,16 @@ export default function Index() {
 
                 <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">
                     <div>
-                        <span className="text-muted-foreground">Selected</span>{' '}
+                        <span className="text-muted-foreground">
+                            {t('postingJournals.summary.selected')}
+                        </span>{' '}
                         <span className="font-medium text-foreground">
                             {formatNumberByRegionalSettings(selectedIds.length)}
                         </span>
                     </div>
                     <div>
                         <span className="text-muted-foreground">
-                            Selected totals
+                            {t('postingJournals.summary.selectedTotals')}
                         </span>{' '}
                         <span className="font-medium text-foreground">
                             {formatCurrencyByRegionalSettings(
@@ -348,38 +360,56 @@ export default function Index() {
 
             {selectedIds.length > 0 && (
                 <Alert>
-                    <AlertTitle>Selection active</AlertTitle>
+                    <AlertTitle>
+                        {t('postingJournals.selectionActive')}
+                    </AlertTitle>
                     <AlertDescription>
-                        {formatNumberByRegionalSettings(selectedIds.length)}{' '}
-                        draft journal(s) selected in this page.
+                        {t('postingJournals.selectionDescription', {
+                            count: formatNumberByRegionalSettings(
+                                selectedIds.length,
+                            ),
+                        })}
                     </AlertDescription>
                 </Alert>
             )}
 
-            <Table>
-                <TableHeader className="[&_th]:text-muted-foreground">
-                    <TableRow>
-                        <TableHead className="w-[52px]">
-                            {canEdit && (
-                                <Checkbox
-                                    checked={allSelected}
-                                    onCheckedChange={selectAll}
-                                    aria-label="Select all"
-                                />
-                            )}
-                        </TableHead>
-                        <TableHead>Journal</TableHead>
-                        <TableHead className="w-[220px]">Lines</TableHead>
-                        <TableHead className="text-right">Debit</TableHead>
-                        <TableHead className="text-right">Credit</TableHead>
-                        <TableHead className="text-center">Status</TableHead>
-                        <TableHead className="sticky right-0 z-20 w-[60px] bg-background text-right">
-                            <span className="sr-only">Actions</span>
-                        </TableHead>
-                    </TableRow>
-                </TableHeader>
-                <TableBody>{tableBodyContent}</TableBody>
-            </Table>
+            {isMobile ? (
+                <PostingJournalMobileCardList
+                    data={data}
+                    isLoading={isLoading}
+                    canEdit={canEdit}
+                    selectedIds={selectedIds}
+                    onToggleSelection={toggleSelection}
+                    onView={openView}
+                />
+            ) : (
+                <Table>
+                    <TableHeader className="[&_th]:text-muted-foreground">
+                        <TableRow>
+                            <TableHead className="w-[52px]">
+                                {canEdit && (
+                                    <Checkbox
+                                        checked={allSelected}
+                                        onCheckedChange={selectAll}
+                                        aria-label="Select all"
+                                    />
+                                )}
+                            </TableHead>
+                            <TableHead>Journal</TableHead>
+                            <TableHead className="w-[220px]">Lines</TableHead>
+                            <TableHead className="text-right">Debit</TableHead>
+                            <TableHead className="text-right">Credit</TableHead>
+                            <TableHead className="text-center">
+                                Status
+                            </TableHead>
+                            <TableHead className="sticky right-0 z-20 w-[60px] bg-background text-right">
+                                <span className="sr-only">Actions</span>
+                            </TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>{tableBodyContent}</TableBody>
+                </Table>
+            )}
 
             <DataTablePagination
                 pagination={paginationView}
