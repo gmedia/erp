@@ -47,6 +47,38 @@ tugas terjadwal akan menumpuk tanpa diproses.
 4. Untuk memeriksa log worker:
    `docker service logs <stack>_queue` dan `docker service logs <stack>_scheduler`.
 
+## Stack pengembangan lokal (Sail)
+
+Stack dev bawaan hanya menjalankan satu proses PHP (`laravel.test`), sehingga cek
+**Queue**, **Scheduler**, dan **Backup terakhir** di `/system-health` biasanya merah.
+Untuk menguji ketiganya di lokal, nyalakan worker antrean dan penjadwal yang
+tersedia sebagai profil Compose `background`:
+
+```bash
+# dari root repo: menambah scheduler + queue di samping laravel.test
+./vendor/bin/sail --profile background up -d
+
+# mempercepat heartbeat antrean tanpa menunggu jadwal 5 menit
+./vendor/bin/sail artisan health:queue-check-heartbeat
+
+# memicu backup pertama agar cek "Backup terakhir" hijau
+# (scheduler juga menjalankannya harian pukul 01:30)
+./vendor/bin/sail artisan backup:run
+
+# menghentikan worker tanpa mematikan aplikasi
+./vendor/bin/sail --profile background stop scheduler queue
+
+# atau menghentikan seluruh stack, termasuk worker
+./vendor/bin/sail --profile background down
+```
+
+Profil ini **tidak aktif secara bawaan**: `sail up` biasa, CI, dan E2E tetap hanya
+menjalankan `laravel.test` beserta MariaDB, Valkey, dan MinIO, tanpa beban worker
+tambahan. Gunakan hanya saat perlu memeriksa halaman Kesehatan Sistem atau menguji
+job/backup di lokal. Setelah worker berjalan, buka `/system-health` lalu klik
+**Periksa sekarang**; **Queue** dan **Scheduler** menjadi hijau setelah heartbeat
+pertama tercatat.
+
 ## Catatan
 
 - `--max-time=3600` pada worker mendaur ulang proses tiap jam; `restart_policy:
