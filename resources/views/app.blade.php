@@ -33,6 +33,28 @@
 
     @php
         $appCompanyName = $companyName ?? config('app.name', 'Laravel');
+        $faviconUrl = $favicon['url'] ?? null;
+        $faviconVersion = (string) ($favicon['version'] ?? '');
+        $faviconVersionQuery = $faviconVersion === '' ? '' : 'v=' . rawurlencode($faviconVersion);
+        $customFaviconUrl = $faviconUrl;
+        $customFaviconType = null;
+        $defaultFaviconSuffix = '';
+        if ($faviconVersionQuery !== '') {
+            $defaultFaviconSuffix = '?' . $faviconVersionQuery;
+            if (is_string($customFaviconUrl)) {
+                $customFaviconUrl .= (str_contains($customFaviconUrl, '?') ? '&' : '?') . $faviconVersionQuery;
+            }
+        }
+        if (is_string($faviconUrl)) {
+            $faviconExtension = strtolower(pathinfo((string) parse_url($faviconUrl, PHP_URL_PATH), PATHINFO_EXTENSION));
+            $customFaviconType = match ($faviconExtension) {
+                'svg' => 'image/svg+xml',
+                'png' => 'image/png',
+                'ico' => 'image/x-icon',
+                'webp' => 'image/webp',
+                default => null,
+            };
+        }
     @endphp
 
     <title inertia>{{ $appCompanyName }}</title>
@@ -42,8 +64,12 @@
         window.__APP_COMPANY_NAME__ = '{{ $appCompanyName }}';
     </script>
 
-    <link rel="icon" href="/asset-files/favicon.ico" sizes="any">
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    @if ($customFaviconUrl)
+        <link rel="icon" href="{{ $customFaviconUrl }}"@if ($customFaviconType) type="{{ $customFaviconType }}"@endif>
+    @else
+        <link rel="icon" href="/asset-files/favicon.ico{{ $defaultFaviconSuffix }}" sizes="any">
+        <link rel="icon" href="/favicon.svg{{ $defaultFaviconSuffix }}" type="image/svg+xml">
+    @endif
     <link rel="apple-touch-icon" href="/icons/icon-192.png">
     <link rel="manifest" href="/manifest.webmanifest">
     <meta name="theme-color" content="#0f172a">

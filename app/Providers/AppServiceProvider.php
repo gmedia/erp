@@ -16,6 +16,7 @@ use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Socialite\Facades\Socialite;
@@ -55,10 +56,22 @@ class AppServiceProvider extends ServiceProvider
                     return Setting::get('company_name') ?? config('app.name', 'Laravel');
                 });
                 $view->with('companyName', $companyName);
+                $view->with('favicon', cache()->remember('app.favicon', 3600, function () {
+                    $path = Setting::get('company_favicon_path');
+                    $version = Setting::get('company_favicon_version');
+
+                    return [
+                        'url' => (is_string($path) && $path !== '')
+                            ? Storage::disk(config('filesystems.default'))->url($path)
+                            : null,
+                        'version' => is_scalar($version) ? (string) $version : '0',
+                    ];
+                }));
             } catch (Throwable $e) {
                 // Fallback to config if cache/database fails
                 report($e); // Log the error for debugging
                 $view->with('companyName', config('app.name', 'Laravel'));
+                $view->with('favicon', ['url' => null, 'version' => '0']);
             }
         });
 

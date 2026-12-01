@@ -11,4 +11,8 @@ Route::middleware('permission:admin_setting,true')->group(function () {
         ->middleware('permission:admin_setting.edit,true');
     Route::post('admin-settings/test-smtp', [AdminSettingController::class, 'testSmtp'])
         ->middleware('permission:admin_setting.edit,true');
+    Route::post('admin-settings/favicon', [AdminSettingController::class, 'uploadFavicon'])
+        ->middleware('permission:admin_setting.edit,true');
+    Route::delete('admin-settings/favicon', [AdminSettingController::class, 'resetFavicon'])
+        ->middleware('permission:admin_setting.edit,true');
 });

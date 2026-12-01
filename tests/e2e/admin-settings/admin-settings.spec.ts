@@ -220,9 +220,12 @@ test.describe('Admin Settings', () => {
         await expect(logoInput).toHaveAttribute('type', 'file');
         await expect(logoInput).toHaveAttribute('accept', '.svg,image/svg+xml');
 
-        // Helper text should be visible
+        // Server-enforced limits and the separate size recommendation are visible
         await expect(
-            page.getByText(/Upload (an SVG file|file SVG)/),
+            page.getByText('Accepted formats: SVG. Maximum file size: 2 MB.'),
+        ).toBeVisible();
+        await expect(
+            page.getByText(/Recommended: square canvas, e\.g\. 512×512 px/),
         ).toBeVisible();
     });
 
@@ -412,3 +415,163 @@ test.describe('Admin settings action permissions', () => {
         await expect(page.getByTestId('send-test-email')).toBeVisible();
     });
 });
+
+test.describe('Company favicon', () => {
+    test.beforeAll(() => {
+        ensureAdminSettingFixtures();
+    });
+
+    test.beforeEach(async ({ page }) => {
+        await login(page, undefined, undefined, { requireDashboard: false });
+        await resetCompanyFaviconIfPresent(page);
+    });
+
+    test('admin can upload, preview, and reset a browser favicon', async ({
+        page,
+    }) => {
+        await page.goto('/admin-settings');
+
+        const preview = page.getByTestId('company-favicon-preview');
+        await expect(preview).toBeVisible();
+        await expect(preview).toHaveAttribute('src', /favicon\.svg/);
+
+        await page
+            .locator('input[name="company_favicon"]')
+            .setInputFiles('public/apple-touch-icon.png');
+
+        const uploadResponse = page.waitForResponse(
+            (response) =>
+                response.url().includes('/api/admin-settings/favicon') &&
+                response.request().method() === 'POST',
+        );
+        await page.getByTestId('upload-company-favicon').click();
+        await expectResponseOk(await uploadResponse);
+
+        await expect(preview).toHaveAttribute('src', /branding\/favicons/);
+        await expect
+            .poll(async () => faviconIconHrefs(page))
+            .toContain('branding/favicons');
+
+        const resetResponse = page.waitForResponse(
+            (response) =>
+                response.url().includes('/api/admin-settings/favicon') &&
+                response.request().method() === 'DELETE',
+        );
+        await page.getByTestId('reset-company-favicon').click();
+        await expectResponseOk(await resetResponse);
+
+        await expect(preview).toHaveAttribute('src', /favicon\.svg/);
+        await expect
+            .poll(async () => faviconIconHrefs(page))
+            .toContain('/favicon.svg');
+    });
+
+    test('invalid favicon is rejected and the default icon stays', async ({
+        page,
+    }) => {
+        await page.goto('/admin-settings');
+
+        await page.locator('input[name="company_favicon"]').setInputFiles({
+            name: 'favicon.txt',
+            mimeType: 'text/plain',
+            buffer: Buffer.from('not an image'),
+        });
+
+        const uploadResponse = page.waitForResponse(
+            (response) =>
+                response.url().includes('/api/admin-settings/favicon') &&
+                response.request().method() === 'POST',
+        );
+        await page.getByTestId('upload-company-favicon').click();
+        const response = await uploadResponse;
+
+        expect(response.status()).toBe(422);
+        await expect(
+            page.getByText(/must be a PNG|tidak valid|does not contain/i),
+        ).toBeVisible();
+        await expect(
+            page.getByTestId('company-favicon-preview'),
+        ).toHaveAttribute('src', /favicon\.svg/);
+    });
+
+    test('view-only admin cannot upload or reset a favicon', async ({
+        page,
+    }) => {
+        await login(page, SETTINGS_VIEWER_EMAIL, SETTINGS_FIXTURE_PASSWORD, {
+            requireDashboard: false,
+        });
+
+        await page.goto('/admin-settings');
+
+        await expect(page.getByTestId('upload-company-favicon')).toHaveCount(0);
+        await expect(page.getByTestId('reset-company-favicon')).toHaveCount(0);
+    });
+
+    test('admin with edit permission sees favicon actions', async ({
+        page,
+    }) => {
+        await login(page, SETTINGS_FULL_EMAIL, SETTINGS_FIXTURE_PASSWORD, {
+            requireDashboard: false,
+        });
+
+        await page.goto('/admin-settings');
+
+        await expect(page.getByTestId('upload-company-favicon')).toBeVisible();
+        await expect(page.getByTestId('reset-company-favicon')).toBeVisible();
+    });
+
+    test('favicon controls are translated in Indonesian', async ({ page }) => {
+        await page.addInitScript(() =>
+            localStorage.setItem('app_locale', 'id'),
+        );
+        await page.goto('/admin-settings');
+
+        await expect(
+            page.getByText('Favicon Browser', { exact: true }),
+        ).toBeVisible();
+        await expect(
+            page.getByRole('button', { name: 'Unggah favicon' }),
+        ).toBeVisible();
+        await expect(
+            page.getByRole('button', { name: 'Reset ke bawaan' }),
+        ).toBeVisible();
+    });
+
+    test('favicon controls are usable on a phone viewport', async ({
+        page,
+    }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.goto('/admin-settings');
+
+        await expect(page.getByTestId('company-favicon-preview')).toBeVisible();
+        await expect(page.getByTestId('upload-company-favicon')).toBeVisible();
+    });
+});
+
+async function resetCompanyFaviconIfPresent(page: Page): Promise<void> {
+    const token = await page.evaluate(() => localStorage.getItem('api_token'));
+    if (!token) {
+        return;
+    }
+
+    const response = await page
+        .context()
+        .request.delete('/api/admin-settings/favicon', {
+            headers: {
+                Accept: 'application/json',
+                Authorization: `Bearer ${token}`,
+            },
+        });
+
+    expect([200, 403]).toContain(response.status());
+}
+
+async function faviconIconHrefs(page: Page): Promise<string> {
+    const hrefs = await page
+        .locator('link[rel~="icon"]')
+        .evaluateAll((links) =>
+            links.map((link) => link.getAttribute('href') ?? ''),
+        );
+
+    return hrefs.join(' ');
+}
