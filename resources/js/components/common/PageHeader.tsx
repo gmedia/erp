@@ -55,8 +55,9 @@ export function PageHeader({
                             variant="link"
                             size="sm"
                             className={cn(
-                                'hidden shrink-0 px-0 text-xs font-medium underline-offset-2',
-                                'hover:underline max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:px-2',
+                                'relative hidden shrink-0 px-0 text-xs font-medium underline-offset-2',
+                                'hover:underline max-md:inline-flex max-md:h-4',
+                                'max-md:after:absolute max-md:after:-inset-x-2 max-md:after:-top-7 max-md:after:bottom-0',
                             )}
                             aria-expanded={descriptionOpen}
                             onClick={() => setDescriptionOpen((open) => !open)}
