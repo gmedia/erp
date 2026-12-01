@@ -65,7 +65,8 @@
     </script>
 
     @if ($customFaviconUrl)
-        <link rel="icon" href="{{ $customFaviconUrl }}"@if ($customFaviconType) type="{{ $customFaviconType }}"@endif>
+        <link rel="icon"
+            href="{{ $customFaviconUrl }}"@if ($customFaviconType) type="{{ $customFaviconType }}" @endif>
     @else
         <link rel="icon" href="/asset-files/favicon.ico{{ $defaultFaviconSuffix }}" sizes="any">
         <link rel="icon" href="/favicon.svg{{ $defaultFaviconSuffix }}" type="image/svg+xml">
