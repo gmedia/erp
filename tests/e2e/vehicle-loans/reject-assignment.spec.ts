@@ -101,6 +101,8 @@ async function rejectVehicleLoanAsApprover(
         requireDashboard: false,
     });
 
+    await page.addInitScript(() => localStorage.setItem('app_locale', 'id'));
+
     const inboxResponse = page.waitForResponse(
         (response) =>
             response.url().includes('/api/my-approvals') &&
@@ -176,6 +178,7 @@ async function rejectVehicleLoanAsApprover(
 
 test.describe('Vehicle loan rejection at 360px (Android touch)', () => {
     test.use({
+        locale: 'id-ID',
         viewport: { width: 360, height: 800 },
         hasTouch: true,
         isMobile: true,
@@ -190,6 +193,7 @@ test.describe('Vehicle loan rejection at 360px (Android touch)', () => {
 
 test.describe('Vehicle loan rejection at 390px (Android touch)', () => {
     test.use({
+        locale: 'id-ID',
         viewport: { width: 390, height: 844 },
         hasTouch: true,
         isMobile: true,
