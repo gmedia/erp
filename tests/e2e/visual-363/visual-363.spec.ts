@@ -6,7 +6,7 @@ test.describe('Visual #363 review fixes', () => {
         await login(page, undefined, undefined, { requireDashboard: false });
     });
 
-    test('users 390: nama dan email tidak tertutup sel aksi sticky', async ({
+    test('users 390: daftar memakai kartu tanpa geser horizontal', async ({
         page,
     }) => {
         await page.setViewportSize({ width: 390, height: 844 });
@@ -18,20 +18,30 @@ test.describe('Visual #363 review fixes', () => {
         await page.goto('/users');
         await expectResponseOk(await usersResponse);
 
-        const row = page.getByTestId('user-row').first();
-        await expect(row).toBeVisible();
+        const card = page.getByTestId('mobile-card').first();
+        await expect(card).toBeVisible();
+        await expect(page.locator('table')).toHaveCount(0);
 
-        const actionCell = row.locator('td').last();
-        const actionBox = await actionCell.boundingBox();
-        expect(actionBox).not.toBeNull();
+        const overflow = await page.evaluate(() => {
+            const list = document.querySelector(
+                '[data-testid="mobile-card-list"]',
+            );
+            return {
+                document:
+                    document.documentElement.scrollWidth -
+                    document.documentElement.clientWidth,
+                list: list ? list.scrollWidth - list.clientWidth : 0,
+            };
+        });
+        expect(overflow.document).toBeLessThanOrEqual(1);
+        expect(overflow.list).toBeLessThanOrEqual(1);
 
-        const textCells = row.locator('td');
-        const cellCount = await textCells.count();
-        for (let i = 0; i < cellCount - 1; i++) {
-            const box = await textCells.nth(i).boundingBox();
-            expect(box).not.toBeNull();
-            expect(box!.x + box!.width).toBeLessThanOrEqual(actionBox!.x + 1);
-        }
+        const title = card.getByTestId('mobile-card-title');
+        const subtitle = card.getByTestId('mobile-card-subtitle');
+        await expect(title).toBeVisible();
+        await expect(subtitle).toBeVisible();
+        expect((await title.innerText()).trim().length).toBeGreaterThan(0);
+        expect((await subtitle.innerText()).trim()).toContain('@');
     });
 
     test('my-approvals: chip Pending memakai token warning', async ({
