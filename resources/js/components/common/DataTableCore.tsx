@@ -277,6 +277,12 @@ export interface DataTableProps<T> {
         /** Tampilkan hanya di ponsel agar desktop laporan lama tidak berubah. */
         mobileOnly?: boolean;
     };
+    /**
+     * Tata letak ponsel. `cards` (default) memakai kartu bila ada kolom
+     * `mobile: 'title'`; `table` memaksa tabel dengan scroll lokal, dipakai
+     * halaman laporan agar tetap berupa tabel di ponsel.
+     */
+    mobileLayout?: 'cards' | 'table';
 }
 
 /**
@@ -319,6 +325,7 @@ export function DataTable<T>({
     footer,
     mobileSummary,
     summaryRow,
+    mobileLayout = 'cards',
     edgeFade = true,
 }: Readonly<DataTableProps<T>>) {
     const { t } = useTranslation();
@@ -513,7 +520,8 @@ export function DataTable<T>({
                 (column.columnDef.meta as { mobile?: string } | undefined)
                     ?.mobile === 'title',
         );
-    const useMobileCards = isMobile && hasMobileTitle;
+    const useMobileCards =
+        isMobile && hasMobileTitle && mobileLayout !== 'table';
 
     const handlePageChange = (page: number) => {
         onPageChange(page);

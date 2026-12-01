@@ -126,6 +126,13 @@ type ReportDataTablePageProps<
     summaryColumns?: readonly ReportSummaryColumn[];
     /** Total hanya tampil di ponsel agar laporan lama tetap identik di desktop. */
     summaryMobileOnly?: boolean;
+    /**
+     * Tata letak ponsel. Default `cards` mengikuti `DataTableCore` sehingga
+     * daftar admin/log/stok yang memakai halaman ini tetap berkartu. Halaman
+     * laporan yang memang harus berupa tabel di ponsel (mis. Register Aset)
+     * mengirim `table` secara eksplisit.
+     */
+    mobileLayout?: 'cards' | 'table';
 };
 
 export type ReportSummaryColumn = {
@@ -381,6 +388,7 @@ export function ReportDataTablePage<
     defaultColumnVisibility,
     summaryColumns,
     summaryMobileOnly = false,
+    mobileLayout = 'cards',
 }: Readonly<ReportDataTablePageProps<TData, TFilters>>) {
     const { t } = useTranslation();
     const title = resolveTitle(t, titleKey, fallbackTitle);
@@ -640,6 +648,7 @@ export function ReportDataTablePage<
                             exportEndpoint={exportEndpoint}
                             controlsDisabled={!ready}
                             entityName={entityName}
+                            mobileLayout={mobileLayout}
                             onView={onView}
                             defaultColumnVisibility={defaultColumnVisibility}
                             emptyState={ready ? undefined : ''}

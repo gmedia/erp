@@ -49,6 +49,7 @@ export default function AssetRegisterReport() {
                     columnId: 'purchase_cost',
                 },
             ]}
+            mobileLayout="table"
         />
     );
 }
