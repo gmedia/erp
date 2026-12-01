@@ -116,16 +116,16 @@ async function rejectVehicleLoanAsApprover(
         .filter({ hasText: loan.code })
         .first();
     await expect(card).toBeVisible({ timeout: 15000 });
-    await card.getByRole('button', { name: 'Reject', exact: true }).click();
+    await card.getByRole('button', { name: 'Tolak', exact: true }).click();
 
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     await expect(
-        dialog.getByRole('heading', { name: 'Reject Request' }),
+        dialog.getByRole('heading', { name: 'Tolak Permintaan' }),
     ).toBeVisible();
 
     await expect(dialog.getByText('Review penugasan kendaraan')).toHaveCount(0);
-    await expect(dialog.getByLabel('Driver')).toHaveCount(0);
+    await expect(dialog.getByLabel('Pengemudi')).toHaveCount(0);
     await expect(dialog.getByLabel('Unit kendaraan')).toHaveCount(0);
 
     mkdirSync(SCREENSHOT_DIR, { recursive: true });
@@ -142,7 +142,7 @@ async function rejectVehicleLoanAsApprover(
     });
 
     await dialog
-        .getByLabel(/Comments/)
+        .getByLabel(/Komentar/)
         .fill('Jadwal unit bentrok dengan pemesanan lain.');
 
     const rejectResponse = page.waitForResponse(
@@ -151,7 +151,7 @@ async function rejectVehicleLoanAsApprover(
             response.request().method() === 'POST',
     );
     await dialog
-        .getByRole('button', { name: 'Confirm Rejection', exact: true })
+        .getByRole('button', { name: 'Konfirmasi Penolakan', exact: true })
         .click();
     await expectResponseOk(await rejectResponse);
     await expect(dialog).not.toBeVisible();

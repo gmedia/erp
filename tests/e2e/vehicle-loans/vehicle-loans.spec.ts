@@ -252,7 +252,7 @@ test.describe('Vehicle Loans', () => {
         await approveViaScreenAsDelegate(
             page,
             code,
-            'Review penugasan kendaraan',
+            'Vehicle assignment review',
             '/review-assignment',
         );
 
