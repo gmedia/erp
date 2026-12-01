@@ -241,6 +241,15 @@ function DelegatedCount({ count }: Readonly<{ count: number }>) {
     );
 }
 
+// Ponsel: tab berukuran konten, padding konsisten, target 44px, scroll lokal
+// hanya bila perlu. Gelap: `bg-accent` = track `bg-secondary`, jadi tab aktif
+// memakai `bg-input`; `sm:` mengembalikan `bg-accent` agar desktop tak berubah.
+const MY_APPROVALS_TABS_LIST_CLASS =
+    'flex w-full flex-nowrap justify-start gap-1 overflow-x-auto p-1 group-data-[orientation=horizontal]/tabs:h-auto sm:grid sm:grid-cols-4 sm:gap-0 sm:overflow-visible sm:p-[3px] sm:group-data-[orientation=horizontal]/tabs:h-8 lg:w-[28rem]';
+
+const MY_APPROVALS_TAB_TRIGGER_CLASS =
+    'group min-h-11 flex-none gap-1.5 px-3 text-xs sm:min-h-0 sm:flex-1 sm:text-sm dark:data-[state=active]:bg-input sm:dark:data-[state=active]:bg-accent';
+
 export default function MyApprovalsPage() {
     const { t, locale } = useTranslation();
     const tPage = useVehicleLoanPageText();
@@ -608,7 +617,7 @@ export default function MyApprovalsPage() {
                                             <Button
                                                 size="sm"
                                                 variant="destructive-soft"
-                                                className="min-h-11 w-full rounded-full sm:min-h-8 sm:w-auto"
+                                                className="min-h-11 w-full rounded-full text-foreground sm:min-h-8 sm:w-auto"
                                                 onClick={() =>
                                                     openActionDialog(
                                                         'reject',
@@ -673,10 +682,13 @@ export default function MyApprovalsPage() {
                 {error && <LoadFailedAlert />}
 
                 <Tabs defaultValue="pending" className="w-full gap-3">
-                    <TabsList className="grid w-full grid-cols-4 group-data-[orientation=horizontal]/tabs:h-11 sm:group-data-[orientation=horizontal]/tabs:h-8 lg:w-[28rem]">
+                    <TabsList
+                        scrollHint
+                        className={MY_APPROVALS_TABS_LIST_CLASS}
+                    >
                         <TabsTrigger
                             value="pending"
-                            className="group gap-1.5 text-xs sm:text-sm"
+                            className={MY_APPROVALS_TAB_TRIGGER_CLASS}
                         >
                             {t('my_approvals.pending_tab')}
                             <TabCount count={pending.length} />
@@ -686,21 +698,21 @@ export default function MyApprovalsPage() {
                         </TabsTrigger>
                         <TabsTrigger
                             value="approved"
-                            className="group gap-1.5 text-xs sm:text-sm"
+                            className={MY_APPROVALS_TAB_TRIGGER_CLASS}
                         >
                             {t('my_approvals.approved_tab')}
                             <TabCount count={approved.length} />
                         </TabsTrigger>
                         <TabsTrigger
                             value="rejected"
-                            className="group gap-1.5 text-xs sm:text-sm"
+                            className={MY_APPROVALS_TAB_TRIGGER_CLASS}
                         >
                             {t('my_approvals.rejected_tab')}
                             <TabCount count={rejected.length} />
                         </TabsTrigger>
                         <TabsTrigger
                             value="all"
-                            className="group gap-1.5 text-xs sm:text-sm"
+                            className={MY_APPROVALS_TAB_TRIGGER_CLASS}
                         >
                             {t('my_approvals.all_tab')}
                             <TabCount count={all.length} />
