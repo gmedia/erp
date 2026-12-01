@@ -216,6 +216,28 @@ export async function searchAndWaitForApi(
     );
 }
 
+export async function expectImportDialogWithoutStructureCheck(
+    page: Page,
+    path: string,
+    waitForReady?: () => Promise<void>,
+): Promise<void> {
+    await page.goto(path);
+    await waitForReady?.();
+
+    const importButton = page
+        .getByRole('button', { name: /^(import|impor)$/i })
+        .first();
+    await expect(importButton).toBeVisible({ timeout: 15000 });
+    await importButton.click();
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByTestId('import-structure-check')).toHaveCount(0);
+    await expect(
+        dialog.getByTestId('import-structure-check-button'),
+    ).toHaveCount(0);
+}
+
 export async function changeDateFieldValue(
     page: Page,
     dialog: Locator,

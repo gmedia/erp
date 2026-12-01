@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { login } from '../helpers';
+import { expectImportDialogWithoutStructureCheck, login } from '../helpers';
 
 test.describe('Asset Import E2E Tests', () => {
     test.beforeEach(async ({ page }) => {
@@ -108,6 +108,20 @@ test.describe('Asset Import E2E Tests', () => {
         if (fs.existsSync(filePath)) {
             fs.unlinkSync(filePath);
         }
+    });
+
+    test('does not render the employee structure check action', async ({
+        page,
+    }) => {
+        await expectImportDialogWithoutStructureCheck(
+            page,
+            '/assets',
+            async () => {
+                await expect(
+                    page.getByPlaceholder('Search assets...'),
+                ).toBeVisible({ timeout: 15000 });
+            },
+        );
     });
 
     test('shows error summary for invalid import', async ({ page }) => {

@@ -1,5 +1,6 @@
 import { FileUploadInput } from '@/components/common/FileUploadInput';
 import { ImportResultSummary } from '@/components/common/ImportResultSummary';
+import { ImportStructureCheckPanel } from '@/components/common/ImportStructureCheckPanel';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -19,6 +20,11 @@ import { Download, Loader2, Upload } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
+export interface ImportStructureCheckConfig {
+    /** Advisory endpoint, e.g. `/api/employees/import/structure-check`. */
+    route: string;
+}
+
 interface ImportDialogProps {
     title?: string;
     trigger?: React.ReactNode;
@@ -26,6 +32,8 @@ interface ImportDialogProps {
     templateHeaders: string[];
     sampleData?: Record<string, unknown>[];
     onSuccess?: () => void;
+    /** Opt-in advisory structure check. Omit to keep the dialog unchanged. */
+    structureCheck?: ImportStructureCheckConfig;
 }
 
 /**
@@ -49,6 +57,7 @@ function ImportDialogContent({
     templateHeaders,
     sampleData = [],
     onSuccess,
+    structureCheck,
 }: Readonly<ImportDialogProps>) {
     const { t } = useTranslation();
     const dialogTitle = title ?? t('shell.import_title');
@@ -178,7 +187,13 @@ function ImportDialogContent({
                     </Button>
                 )}
             </DialogTrigger>
-            <DialogContent className="sm:max-w-md md:max-w-lg">
+            <DialogContent
+                className={
+                    structureCheck
+                        ? 'max-h-[90dvh] overflow-y-auto sm:max-w-md md:max-w-lg'
+                        : 'sm:max-w-md md:max-w-lg'
+                }
+            >
                 <DialogHeader>
                     <DialogTitle>{dialogTitle}</DialogTitle>
                     <DialogDescription>
@@ -209,6 +224,13 @@ function ImportDialogContent({
                             onChange={handleFileChange}
                         />
                     </div>
+
+                    {structureCheck && (
+                        <ImportStructureCheckPanel
+                            file={file}
+                            checkRoute={structureCheck.route}
+                        />
+                    )}
 
                     {result && (
                         <ImportResultSummary result={result} className="mt-4" />

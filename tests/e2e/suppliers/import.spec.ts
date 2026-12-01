@@ -1,5 +1,9 @@
 import { test, expect } from '@playwright/test';
-import { expectResponseOk, login } from '../helpers';
+import {
+    expectImportDialogWithoutStructureCheck,
+    expectResponseOk,
+    login,
+} from '../helpers';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
@@ -79,6 +83,10 @@ test.describe('Supplier Import E2E Tests', () => {
         if (fs.existsSync(filePath)) {
             fs.unlinkSync(filePath);
         }
+    });
+
+    test('does not render the employee structure check action', async ({ page }) => {
+        await expectImportDialogWithoutStructureCheck(page, '/suppliers');
     });
 
     test('shows error summary for invalid import', async ({ page }) => {
