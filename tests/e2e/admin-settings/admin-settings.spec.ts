@@ -485,6 +485,40 @@ test.describe('Backup retention settings', () => {
         ).toBeVisible();
         await expect(page.getByTestId('save-backup-settings')).toBeVisible();
     });
+
+    for (const width of [360, 390]) {
+        test(`backup tab is discoverable and selectable at ${width}px`, async ({
+            page,
+        }) => {
+            await page.setViewportSize({ width, height: 844 });
+            await page.goto('/admin-settings');
+
+            const backupTab = page.getByRole('link', {
+                name: 'Backup',
+                exact: true,
+            });
+            await expect(backupTab).toBeVisible();
+
+            // The section nav must not hide tabs behind a horizontal scroll:
+            // every item, including Backup, stays inside the viewport width.
+            const nav = backupTab.locator('..');
+            const navOverflow = await nav.evaluate(
+                (element) => element.scrollWidth - element.clientWidth,
+            );
+            expect(navOverflow).toBeLessThanOrEqual(1);
+
+            const box = await backupTab.boundingBox();
+            expect(box).not.toBeNull();
+            expect(box!.x).toBeGreaterThanOrEqual(-1);
+            expect(box!.x + box!.width).toBeLessThanOrEqual(width + 1);
+
+            await backupTab.click();
+            await expect(page).toHaveURL(/group=backup/);
+            await expect(
+                page.getByTestId('backup-settings-form'),
+            ).toBeVisible();
+        });
+    }
 });
 
 test.describe('Company favicon', () => {

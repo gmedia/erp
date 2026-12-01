@@ -93,6 +93,20 @@ test('retensi harian lebih kecil dari simpan semua ditolak', function () {
     ])->assertOk();
 });
 
+test('pesan kesalahan urutan retensi mengikuti locale', function (string $locale, string $expected) {
+    backupRetentionEditor();
+
+    $this->withHeader('X-Locale', $locale)
+        ->putJson('/api/admin-settings', [
+            'backup_keep_all_days' => 30,
+            'backup_keep_daily_days' => 10,
+        ])->assertStatus(422)
+        ->assertJsonPath('errors.backup_keep_daily_days.0', $expected);
+})->with([
+    ['en', 'Daily retention must be at least the keep-all retention.'],
+    ['id', 'Retensi harian harus minimal sama dengan retensi simpan semua.'],
+]);
+
 test('setting retensi yang belum ada jatuh ke default terdokumentasi', function () {
     Setting::query()->where('group', BackupRetentionSettings::GROUP)->delete();
 
