@@ -4,7 +4,7 @@
 
 Halaman **Pengaturan Admin** (`/admin-settings`) berisi pengaturan yang berlaku untuk seluruh
 aplikasi: identitas perusahaan, format regional, email keluar, metode masuk, akun akuntansi, retensi
-log keamanan, dan ambang kesehatan sistem. Perubahan di sini memengaruhi semua pengguna, jadi
+log keamanan, ambang kesehatan sistem, dan retensi arsip backup. Perubahan di sini memengaruhi semua pengguna, jadi
 lakukan hanya bila Anda memahami dampaknya.
 
 ## Akses & Izin
@@ -28,6 +28,7 @@ Sidebar halaman memiliki kelompok berikut:
 - **Accounting** untuk akun pelepasan aset dan persediaan dalam perjalanan.
 - **Security Logs** untuk retensi dan ambang peringatan login gagal.
 - **Kesehatan Sistem** untuk ambang pemeriksaan dan email notifikasi.
+- **Backup** untuk retensi arsip backup database.
 
 Setiap kelompok disimpan terpisah. Periksa kelompok yang benar sebelum menekan tombol simpan.
 
@@ -147,6 +148,21 @@ yang menerima pemberitahuan saat status berubah. Kosongkan email bila notifikasi
 Nilai ambang **gagal** harus lebih besar daripada nilai **peringatan** untuk disk dan memori. Bila
 tidak, penyimpanan ditolak.
 
+## Backup: retensi arsip
+
+Atur berapa lama arsip backup database disimpan. Nilai default sama dengan `config/backup.php`, jadi
+perilaku tidak berubah bila pengaturan belum pernah diubah. Perubahan berlaku pada pembersihan
+otomatis (`backup:clean`, setiap hari 02:30) berikutnya; arsip terbaru tidak pernah dihapus.
+
+| Kolom | Rentang | Default | Keterangan |
+|---|---|---|---|
+| **Simpan semua backup (hari)** | 1–90 | 7 | Semua arsip dalam N hari terakhir disimpan. |
+| **Simpan backup harian (hari)** | 1–365 | 16 | Setelah periode simpan semua, satu arsip per hari. Minimal sama dengan simpan semua. |
+| **Simpan backup mingguan (minggu)** | 0–104 | 8 | Setelah periode harian, satu arsip per minggu. |
+| **Simpan backup bulanan (bulan)** | 0–60 | 4 | Setelah periode mingguan, satu arsip per bulan. |
+| **Simpan backup tahunan (tahun)** | 0–10 | 2 | Setelah periode bulanan, satu arsip per tahun. |
+| **Batas penyimpanan (MB)** | 100–100000 | 5000 | Bila total arsip melebihi batas, arsip tertua dihapus sampai di bawah batas. |
+
 ## Aturan dan validasi penting
 
 - **Company Email** dan **From Address** harus berformat email yang valid.
@@ -157,6 +173,7 @@ tidak, penyimpanan ditolak.
 - **Date Format** maksimal 20 karakter; pemisah angka maksimal 5 karakter.
 - **Retensi security log** minimal 30 hari dan maksimal 3650 hari.
 - **Ambang gagal** disk dan memori harus lebih besar daripada ambang peringatan.
+- **Retensi harian backup** harus minimal sama dengan retensi simpan semua.
 - **Akun accounting** harus akun daun yang aktif pada bagan akun aktif.
 
 ## Tanya jawab singkat

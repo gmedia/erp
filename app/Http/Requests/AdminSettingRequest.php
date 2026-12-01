@@ -88,6 +88,14 @@ class AdminSettingRequest extends AuthorizedFormRequest
             'system_health_scheduler_stale_minutes' => ['nullable', 'integer', 'min:1', 'max:1440'],
             'system_health_db_connections_warning' => ['nullable', 'integer', 'min:1', 'max:100000'],
             'system_health_alert_email' => ['nullable', 'string', 'email', 'max:255'],
+
+            // Retensi arsip backup (grup backup). Default sama dengan config/backup.php.
+            'backup_keep_all_days' => ['nullable', 'integer', 'min:1', 'max:90'],
+            'backup_keep_daily_days' => ['nullable', 'integer', 'min:1', 'max:365'],
+            'backup_keep_weekly_weeks' => ['nullable', 'integer', 'min:0', 'max:104'],
+            'backup_keep_monthly_months' => ['nullable', 'integer', 'min:0', 'max:60'],
+            'backup_keep_yearly_years' => ['nullable', 'integer', 'min:0', 'max:10'],
+            'backup_max_storage_mb' => ['nullable', 'integer', 'min:100', 'max:100000'],
         ];
     }
 
@@ -110,6 +118,15 @@ class AdminSettingRequest extends AuthorizedFormRequest
                 if ((int) $this->input($failed) <= (int) $this->input($warning)) {
                     $validator->errors()->add($failed, __('system_health.threshold_order'));
                 }
+            }
+
+            // Retensi harian harus mencakup seluruh periode "simpan semua".
+            if (
+                $this->filled('backup_keep_all_days')
+                && $this->filled('backup_keep_daily_days')
+                && (int) $this->input('backup_keep_daily_days') < (int) $this->input('backup_keep_all_days')
+            ) {
+                $validator->errors()->add('backup_keep_daily_days', __('admin.backup.order_error'));
             }
         });
     }

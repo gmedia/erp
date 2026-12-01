@@ -104,6 +104,7 @@ interface SettingsData {
         inventory_in_transit_account_label?: string | null;
     };
     system_health?: Record<string, string | number | null | undefined>;
+    backup?: Record<string, string | number | null | undefined>;
 }
 
 function getBreadcrumbs(t: (key: string) => string): BreadcrumbItem[] {
@@ -1455,6 +1456,113 @@ function SystemHealthSettings({
     );
 }
 
+const BACKUP_NUMBER_FIELDS = [
+    {
+        key: 'backup_keep_all_days',
+        labelKey: 'admin.backup.keep_all_label',
+        hintKey: 'admin.backup.keep_all_hint',
+        min: 1,
+        max: 90,
+    },
+    {
+        key: 'backup_keep_daily_days',
+        labelKey: 'admin.backup.keep_daily_label',
+        hintKey: 'admin.backup.keep_daily_hint',
+        min: 1,
+        max: 365,
+    },
+    {
+        key: 'backup_keep_weekly_weeks',
+        labelKey: 'admin.backup.keep_weekly_label',
+        hintKey: 'admin.backup.keep_weekly_hint',
+        min: 0,
+        max: 104,
+    },
+    {
+        key: 'backup_keep_monthly_months',
+        labelKey: 'admin.backup.keep_monthly_label',
+        hintKey: 'admin.backup.keep_monthly_hint',
+        min: 0,
+        max: 60,
+    },
+    {
+        key: 'backup_keep_yearly_years',
+        labelKey: 'admin.backup.keep_yearly_label',
+        hintKey: 'admin.backup.keep_yearly_hint',
+        min: 0,
+        max: 10,
+    },
+    {
+        key: 'backup_max_storage_mb',
+        labelKey: 'admin.backup.max_storage_label',
+        hintKey: 'admin.backup.max_storage_hint',
+        min: 100,
+        max: 100000,
+    },
+] as const;
+
+function BackupSettings({
+    settings,
+}: Readonly<{ settings: SettingsData['backup'] }>) {
+    const { can } = usePermissions();
+    const { t } = useTranslation();
+    const canEdit = can('admin_setting.edit');
+    const [processing, setProcessing] = useState(false);
+    const [recentlySuccessful, setRecentlySuccessful] = useState(false);
+    const [errors, setErrors] = useState<Record<string, string>>({});
+
+    const handleSubmit = (e: React.SubmitEvent<HTMLFormElement>) =>
+        submitJsonAdminSettings(
+            e,
+            setProcessing,
+            setErrors,
+            setRecentlySuccessful,
+        );
+
+    return (
+        <SettingsSection
+            title={t('admin.backup.title')}
+            description={t('admin.backup.description')}
+            actions={
+                <SettingsSaveButton
+                    formId="backup-settings-form"
+                    processing={processing}
+                    recentlySuccessful={recentlySuccessful}
+                    testId="save-backup-settings"
+                    hidden={!canEdit}
+                />
+            }
+        >
+            <form
+                id="backup-settings-form"
+                onSubmit={handleSubmit}
+                data-testid="backup-settings-form"
+            >
+                {BACKUP_NUMBER_FIELDS.map((field) => (
+                    <SettingsRow
+                        key={field.key}
+                        label={t(field.labelKey)}
+                        htmlFor={field.key}
+                        description={t(field.hintKey)}
+                        error={errors[field.key]}
+                    >
+                        <Input
+                            id={field.key}
+                            name={field.key}
+                            type="number"
+                            inputMode="numeric"
+                            min={field.min}
+                            max={field.max}
+                            disabled={!canEdit}
+                            defaultValue={settings?.[field.key] ?? ''}
+                        />
+                    </SettingsRow>
+                ))}
+            </form>
+        </SettingsSection>
+    );
+}
+
 export default function AdminSettings() {
     const [searchParams] = useSearchParams();
     const currentGroup = searchParams.get('group') || 'general';
@@ -1548,6 +1656,9 @@ export default function AdminSettings() {
                     <SystemHealthSettings
                         settings={data?.settings?.system_health}
                     />
+                )}
+                {currentGroup === 'backup' && (
+                    <BackupSettings settings={data?.settings?.backup} />
                 )}
             </AdminSettingsLayout>
         </AppLayout>

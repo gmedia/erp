@@ -46,7 +46,7 @@ export function SettingsShell({
 
             <div className="flex flex-col gap-6 lg:flex-row lg:gap-10">
                 <aside className="w-full lg:w-52 lg:shrink-0">
-                    <nav className="flex gap-1 overflow-x-auto lg:flex-col">
+                    <nav className="flex flex-wrap gap-1 lg:flex-col">
                         {items.map((item) => (
                             <Link
                                 key={item.href}

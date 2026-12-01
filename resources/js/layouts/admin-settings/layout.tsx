@@ -48,6 +48,11 @@ const sidebarNavItems: AdminSettingsNavItem[] = [
         href: '/admin-settings?group=system_health',
         icon: null,
     },
+    {
+        titleKey: 'admin.tabs.backup',
+        href: '/admin-settings?group=backup',
+        icon: null,
+    },
 ];
 
 export default function AdminSettingsLayout({
