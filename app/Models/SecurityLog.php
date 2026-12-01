@@ -47,6 +47,8 @@ class SecurityLog extends Model
 
     public const EVENT_USER_DEACTIVATED = 'user_deactivated';
 
+    public const EVENT_BACKUP_DOWNLOADED = 'backup_downloaded';
+
     /**
      * @var list<string>
      */

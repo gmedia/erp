@@ -5,6 +5,43 @@ import { expectResponseOk, login } from '../helpers';
 const HEALTH_VIEWER_EMAIL = 'system-health-viewer@example.com';
 const NO_HEALTH_EMAIL = 'system-health-none@example.com';
 const HEALTH_FIXTURE_PASSWORD = 'password';
+const BACKUP_ARCHIVE_NAME = '2026-01-01-00-00-00.zip';
+
+function runTinker(php: string): void {
+    execFileSync(
+        './vendor/bin/sail',
+        ['artisan', 'tinker', `--execute=${php}`],
+        {
+            stdio: 'inherit',
+        },
+    );
+}
+
+function ensureBackupArchiveFixture(): void {
+    runTinker(
+        [
+            `$name = (string) config('backup.backup.name');`,
+            `\\Illuminate\\Support\\Facades\\Storage::disk('backups')->put($name . '/${BACKUP_ARCHIVE_NAME}', str_repeat('x', 2048));`,
+        ].join('\n'),
+    );
+}
+
+function removeBackupArchiveFixture(): void {
+    runTinker(
+        [
+            `$name = (string) config('backup.backup.name');`,
+            `\\Illuminate\\Support\\Facades\\Storage::disk('backups')->delete($name . '/${BACKUP_ARCHIVE_NAME}');`,
+        ].join('\n'),
+    );
+}
+
+function waitForBackupListResponse(page: Page): Promise<Response> {
+    return page.waitForResponse(
+        (response: Response) =>
+            response.url().endsWith('/api/system-health/backups') &&
+            response.request().method() === 'GET',
+    );
+}
 
 function ensureSystemHealthFixtures(): void {
     const php = [
@@ -51,6 +88,10 @@ function waitForSystemHealthResponse(
 test.describe('System Health', () => {
     test.beforeAll(() => {
         ensureSystemHealthFixtures();
+    });
+
+    test.afterAll(() => {
+        removeBackupArchiveFixture();
     });
 
     test('halaman tampil dengan kartu status dan info versi', async ({
@@ -143,5 +184,58 @@ test.describe('System Health', () => {
 
         expect(response.status()).toBe(403);
         await expect(page.getByTestId('system-health-card')).toHaveCount(0);
+    });
+
+    test('arsip backup tampil dan dapat diunduh dengan izin', async ({
+        page,
+    }) => {
+        ensureBackupArchiveFixture();
+        await login(page);
+
+        const listPromise = waitForBackupListResponse(page);
+        await page.goto('/system-health');
+        await expectResponseOk(await listPromise);
+
+        const section = page.getByTestId('system-health-backups');
+        await expect(section).toBeVisible();
+        await expect(
+            section.getByText('Backup archives', { exact: true }),
+        ).toBeVisible();
+        await expect(
+            page.getByTestId('system-health-backup-row').first(),
+        ).toBeVisible();
+
+        const downloadPromise = page.waitForResponse(
+            (response: Response) =>
+                response.url().includes('/api/system-health/backups/') &&
+                response.url().endsWith('/download') &&
+                response.request().method() === 'GET',
+        );
+        await page.getByTestId('system-health-backup-download').first().click();
+
+        expect((await downloadPromise).status()).toBe(200);
+    });
+
+    test('tombol unduh tidak tampil tanpa izin backup download', async ({
+        page,
+    }) => {
+        ensureBackupArchiveFixture();
+        await login(page, HEALTH_VIEWER_EMAIL, HEALTH_FIXTURE_PASSWORD);
+
+        const listPromise = waitForBackupListResponse(page);
+        await page.goto('/system-health');
+        await expectResponseOk(await listPromise);
+
+        await expect(
+            page.getByTestId('system-health-backup-row').first(),
+        ).toBeVisible();
+        await expect(
+            page.getByTestId('system-health-backup-download'),
+        ).toHaveCount(0);
+        await expect(
+            page.getByText(
+                'You need the backup download permission to download archives.',
+            ),
+        ).toBeVisible();
     });
 });
