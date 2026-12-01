@@ -1,3 +1,4 @@
+import { EntityTypeLabel } from '@/components/common/EntityTypeLabel';
 import {
     LabelText,
     type TranslatableLabel,
@@ -131,7 +132,11 @@ export const createAuditLogColumns = (
         accessorKey: 'subject_type',
         header: () => <LabelText label={columnLabel('module', 'Module')} />,
         meta: mobileCardMeta('detail', columnLabel('module', 'Module')),
-        cell: ({ row }) => <div>{row.original.subject_type ?? '-'}</div>,
+        cell: ({ row }) => (
+            <div>
+                <EntityTypeLabel entityType={row.original.subject_type} />
+            </div>
+        ),
         enableSorting: false,
     },
     {

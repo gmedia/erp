@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { login } from '../helpers';
+import { APPLY_FILTERS_LABEL, login } from '../helpers';
 
 test.describe('Audit Log', () => {
     test('audit log page lists recorded changes and filters by module', async ({
@@ -16,9 +16,10 @@ test.describe('Audit Log', () => {
 
         await page.getByRole('button', { name: 'Filters' }).click();
         const filterDialog = page.getByRole('dialog', { name: 'Filters' });
-        await filterDialog
-            .getByPlaceholder('e.g. JournalEntry')
-            .fill('JournalEntry');
+        await filterDialog.getByRole('combobox').nth(0).click();
+        await page
+            .getByRole('option', { name: 'Journal Entry', exact: true })
+            .click();
         await filterDialog
             .getByRole('button', { name: 'Apply Filters' })
             .click();
@@ -28,10 +29,18 @@ test.describe('Audit Log', () => {
                 const texts = await rows.allTextContents();
                 return (
                     texts.length > 0 &&
-                    texts.every((text) => text.includes('JournalEntry'))
+                    texts.every((text) => text.includes('Journal Entry'))
                 );
             })
             .toBe(true);
+
+        const moduleCells = await rows
+            .locator('td:nth-child(3)')
+            .allTextContents();
+        expect(moduleCells.length).toBeGreaterThan(0);
+        for (const text of moduleCells) {
+            expect(text).not.toContain('App\\Models\\');
+        }
     });
 
     test('journal update appears as Diubah with a localized summary and history', async ({
@@ -153,9 +162,10 @@ test.describe('Audit Log', () => {
 
         await page.getByRole('button', { name: 'Filter' }).click();
         const filterDialog = page.getByRole('dialog', { name: 'Filter' });
-        await filterDialog
-            .getByPlaceholder('e.g. JournalEntry')
-            .fill('JournalEntry');
+        await filterDialog.getByRole('combobox').nth(0).click();
+        await page
+            .getByRole('option', { name: 'Jurnal Umum', exact: true })
+            .click();
         await filterDialog
             .getByRole('button', { name: 'Terapkan filter' })
             .click();
@@ -173,6 +183,8 @@ test.describe('Audit Log', () => {
         await expect(auditRow).toBeVisible();
         await expect(auditRow).toContainText('Mengubah');
         await expect(auditRow).toContainText('deskripsi');
+        await expect(auditRow).toContainText('Jurnal Umum');
+        await expect(auditRow).not.toContainText('App\\Models\\');
 
         await page.getByRole('button', { name: 'Filter' }).click();
         const systemFilterDialog = page.getByRole('dialog', {
@@ -234,3 +246,79 @@ test.describe('Audit Log', () => {
         ).toBeVisible();
     });
 });
+
+const MOBILE_VIEWPORTS = [
+    { width: 360, height: 800 },
+    { width: 390, height: 844 },
+] as const;
+
+const MODULE_LABELS = {
+    en: 'Journal Entry',
+    id: 'Jurnal Umum',
+} as const;
+
+for (const viewport of MOBILE_VIEWPORTS) {
+    for (const locale of ['en', 'id'] as const) {
+        test.describe(`Audit Log module label ${viewport.width}px ${locale}`, () => {
+            test.use({ viewport, hasTouch: true });
+
+            test(`shows ${MODULE_LABELS[locale]} on mobile cards and filter options`, async ({
+                page,
+            }) => {
+                await page.addInitScript(
+                    (value) => localStorage.setItem('app_locale', value),
+                    locale,
+                );
+                await login(page, undefined, undefined, {
+                    requireDashboard: false,
+                });
+
+                const listResponse = page.waitForResponse(
+                    (response) =>
+                        response.request().method() === 'GET' &&
+                        new URL(response.url()).pathname === '/api/audit-logs',
+                    { timeout: 20000 },
+                );
+                await page.goto('/audit-logs');
+                await listResponse;
+
+                await expect(
+                    page.getByTestId('mobile-card').first(),
+                ).toBeVisible({ timeout: 20000 });
+                await expect(page.locator('table')).toHaveCount(0);
+
+                await page.getByTestId('filter-button').click();
+                const filterDialog = page.getByRole('dialog');
+                await filterDialog.getByRole('combobox').nth(0).click();
+                await page
+                    .getByRole('option', {
+                        name: MODULE_LABELS[locale],
+                        exact: true,
+                    })
+                    .click();
+
+                const filteredResponse = page.waitForResponse(
+                    (response) =>
+                        response.request().method() === 'GET' &&
+                        new URL(response.url()).pathname ===
+                            '/api/audit-logs' &&
+                        new URL(response.url()).searchParams.get(
+                            'subject_type',
+                        ) === 'JournalEntry',
+                    { timeout: 20000 },
+                );
+                await filterDialog
+                    .getByRole('button', {
+                        name: APPLY_FILTERS_LABEL[locale],
+                    })
+                    .click();
+                await filteredResponse;
+
+                const card = page.getByTestId('mobile-card').first();
+                await expect(card).toBeVisible();
+                await expect(card).toContainText(MODULE_LABELS[locale]);
+                await expect(card).not.toContainText('App\\Models\\');
+            });
+        });
+    }
+}

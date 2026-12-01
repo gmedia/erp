@@ -1,4 +1,5 @@
 import type { AuditLogItem } from '@/components/audit-logs/Columns';
+import { EntityTypeLabel } from '@/components/common/EntityTypeLabel';
 import { ViewField } from '@/components/common/ViewField';
 import { ViewModalShell } from '@/components/common/ViewModalShell';
 import { Button } from '@/components/ui/button';
@@ -36,9 +37,14 @@ export const AuditLogDetailModal = memo(function AuditLogDetailModal({
             onClose={onClose}
             title={item?.description ?? ''}
             description={
-                item
-                    ? `${item.subject_type ?? '-'} #${item.subject_id ?? '-'}`
-                    : ''
+                item ? (
+                    <>
+                        <EntityTypeLabel entityType={item.subject_type} /> #
+                        {item.subject_id ?? '-'}
+                    </>
+                ) : (
+                    ''
+                )
             }
             footer={
                 <Button type="button" variant="outline" onClick={onClose}>
