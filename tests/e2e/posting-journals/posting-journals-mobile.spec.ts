@@ -233,12 +233,22 @@ test.describe('Issue #750: Jurnal Posting sebagai kartu di ponsel', () => {
             await expect(checkbox).toBeVisible();
             await checkbox.click();
 
+            const selectionAlert = page.getByText('Pilihan aktif', {
+                exact: true,
+            });
+            await expect(selectionAlert).toBeVisible();
+
             const postButton = page.getByRole('button', {
                 name: /Posting Terpilih/i,
             });
             await expect(postButton).toBeEnabled();
             await expect(postButton).toContainText('(1)');
             await captureScreenshot(page, `selected-${width}`);
+
+            // Efek async (mis. debounce pencarian) tidak boleh mereset pilihan
+            // di antara pengecekan dan klik tombol posting.
+            await expect(selectionAlert).toBeVisible();
+            await expect(postButton).toBeEnabled();
 
             const postRequest = page.waitForRequest(
                 (request) =>

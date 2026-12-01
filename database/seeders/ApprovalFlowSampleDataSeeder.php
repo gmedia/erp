@@ -58,7 +58,7 @@ class ApprovalFlowSampleDataSeeder extends Seeder
                 'steps' => [
                     [
                         'step_order' => 1,
-                        'name' => 'Review Admin',
+                        'name' => 'Persetujuan Admin',
                         'approver_user_id' => $admin->id,
                     ],
                 ],

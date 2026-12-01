@@ -1119,7 +1119,13 @@ class PermissionSeeder extends Seeder
             [
                 'name' => 'system_health',
                 'display_name' => 'System Health',
-                'child' => [],
+                'child' => [
+                    [
+                        'name' => 'system_health.backup_download',
+                        'display_name' => 'Download Backup Archive',
+                        'child' => [],
+                    ],
+                ],
             ],
             [
                 'name' => 'view_all_branches',

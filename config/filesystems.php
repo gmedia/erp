@@ -1,5 +1,23 @@
 <?php
 
+// Disk object storage utama aplikasi (FILESYSTEM_DISK, biasanya "s3").
+// Arsip backup memakai konfigurasi yang sama supaya container scheduler (penulis)
+// dan web (pembaca daftar/unduhan) menunjuk bucket yang sama tanpa volume bersama.
+$primaryDisk = env('FILESYSTEM_DISK', 'local');
+
+$objectStorage = [
+    'driver' => 's3',
+    'key' => env('AWS_ACCESS_KEY_ID'),
+    'secret' => env('AWS_SECRET_ACCESS_KEY'),
+    'region' => env('AWS_DEFAULT_REGION'),
+    'bucket' => env('AWS_BUCKET'),
+    'url' => env('AWS_URL'),
+    'endpoint' => env('AWS_ENDPOINT'),
+    'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
+    'throw' => false,
+    'report' => false,
+];
+
 return [
 
     /*
@@ -13,7 +31,7 @@ return [
     |
     */
 
-    'default' => env('FILESYSTEM_DISK', 'local'),
+    'default' => $primaryDisk,
 
     /*
     |--------------------------------------------------------------------------
@@ -64,26 +82,19 @@ return [
             'report' => false,
         ],
 
-        // Tujuan arsip backup. Sengaja terpisah dari bucket object storage sumber.
-        'backups' => [
-            'driver' => 'local',
-            'root' => env('BACKUP_LOCAL_ROOT', storage_path('app/backups')),
-            'throw' => false,
-            'report' => false,
-        ],
+        // Tujuan arsip backup. Saat disk utama adalah object storage, arsip memakai
+        // bucket yang sama (bukan bucket terpisah) agar scheduler dan web membaca
+        // tujuan yang sama. Lingkungan lokal/test tetap memakai disk lokal.
+        'backups' => $primaryDisk === 's3'
+            ? $objectStorage
+            : [
+                'driver' => 'local',
+                'root' => env('BACKUP_LOCAL_ROOT', storage_path('app/backups')),
+                'throw' => false,
+                'report' => false,
+            ],
 
-        's3' => [
-            'driver' => 's3',
-            'key' => env('AWS_ACCESS_KEY_ID'),
-            'secret' => env('AWS_SECRET_ACCESS_KEY'),
-            'region' => env('AWS_DEFAULT_REGION'),
-            'bucket' => env('AWS_BUCKET'),
-            'url' => env('AWS_URL'),
-            'endpoint' => env('AWS_ENDPOINT'),
-            'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
-            'throw' => false,
-            'report' => false,
-        ],
+        's3' => $objectStorage,
 
     ],
 
