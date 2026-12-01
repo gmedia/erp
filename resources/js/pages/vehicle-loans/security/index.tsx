@@ -148,7 +148,7 @@ export default function VehicleLoanSecurityPage() {
                     )}
                 </title>
             </Helmet>
-            <div className="mx-auto max-w-7xl space-y-4 p-4 md:p-6">
+            <div className="mx-auto w-full max-w-7xl space-y-4 p-4 md:p-6">
                 <PageHeader
                     title={tPage('security.title', 'Antrean Keamanan')}
                     description={tPage(
@@ -166,6 +166,7 @@ export default function VehicleLoanSecurityPage() {
                             id="security-search"
                             value={search}
                             onChange={(event) => setSearch(event.target.value)}
+                            className="h-11 sm:h-8"
                             placeholder={tPage(
                                 'security.search_placeholder',
                                 'Cari kode atau plat',
@@ -185,7 +186,10 @@ export default function VehicleLoanSecurityPage() {
                                 setFilter(value as QueueFilter)
                             }
                         >
-                            <SelectTrigger id="security-filter">
+                            <SelectTrigger
+                                id="security-filter"
+                                className="h-11 sm:h-8"
+                            >
                                 <SelectValue />
                             </SelectTrigger>
                             <SelectContent>

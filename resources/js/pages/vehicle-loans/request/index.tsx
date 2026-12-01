@@ -18,6 +18,7 @@ import { usePermissions } from '@/hooks/usePermissions';
 import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
 import { useToastTranslator } from '@/utils/i18nFallback';
+import { vehicleTypeLabel } from '@/utils/vehicle-loan-vehicle-type';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
@@ -31,6 +32,8 @@ interface LoanForm {
     driver_id: string;
     vehicle_unit_id: string;
 }
+
+type LoanFormErrors = Partial<Record<keyof LoanForm, string>>;
 
 interface VehicleLoanDraft {
     id: number;
@@ -48,7 +51,7 @@ interface AssignmentOptions {
 }
 
 const ASSIGNMENT_TRIGGER_CLASS =
-    'min-w-0 text-left [&_[data-slot=select-value]]:block [&_[data-slot=select-value]]:truncate [&_[data-slot=select-value]]:whitespace-nowrap';
+    'h-11 min-w-0 text-left sm:h-8 [&_[data-slot=select-value]]:block [&_[data-slot=select-value]]:truncate [&_[data-slot=select-value]]:whitespace-nowrap';
 
 const emptyForm: LoanForm = {
     start_at: '',
@@ -79,6 +82,7 @@ function toLocalDateTimeInput(value: string | null | undefined): string {
 
 export default function VehicleLoanRequestPage() {
     const [form, setForm] = useState<LoanForm>(emptyForm);
+    const [errors, setErrors] = useState<LoanFormErrors>({});
     const [draftId, setDraftId] = useState<number | null>(null);
     const [hydratedDraftId, setHydratedDraftId] = useState<number | null>(null);
     const [loading, setLoading] = useState(false);
@@ -177,30 +181,59 @@ export default function VehicleLoanRequestPage() {
 
     function update(key: keyof LoanForm, value: string) {
         setForm((current) => ({ ...current, [key]: value }));
+        setErrors((current) => {
+            if (!current[key]) {
+                return current;
+            }
+
+            const next = { ...current };
+            delete next[key];
+
+            return next;
+        });
     }
 
     function validate(): boolean {
-        if (!form.start_at || !form.end_at || form.purpose.trim().length < 5) {
-            toast.error(
-                tToast(
-                    'request_schedule_incomplete',
-                    'Lengkapi jadwal dan tujuan perjalanan.',
-                ),
+        const next: LoanFormErrors = {};
+        const purpose = form.purpose.trim();
+
+        if (!form.start_at) {
+            next.start_at = tPage(
+                'request.error_start_required',
+                'Isi waktu mulai.',
             );
-            return false;
         }
 
-        if (new Date(form.end_at) <= new Date(form.start_at)) {
-            toast.error(
-                tToast(
-                    'request_end_before_start',
-                    'Waktu selesai harus setelah waktu mulai.',
-                ),
+        if (!form.end_at) {
+            next.end_at = tPage(
+                'request.error_end_required',
+                'Isi waktu selesai.',
             );
-            return false;
+        } else if (
+            form.start_at &&
+            new Date(form.end_at) <= new Date(form.start_at)
+        ) {
+            next.end_at = tPage(
+                'request.error_end_before_start',
+                'Waktu selesai harus setelah waktu mulai.',
+            );
         }
 
-        return true;
+        if (purpose.length === 0) {
+            next.purpose = tPage(
+                'request.error_purpose_required',
+                'Isi tujuan perjalanan.',
+            );
+        } else if (purpose.length < 5) {
+            next.purpose = tPage(
+                'request.error_purpose_short',
+                'Tujuan minimal 5 karakter.',
+            );
+        }
+
+        setErrors(next);
+
+        return Object.keys(next).length === 0;
     }
 
     async function persistDraft(notifySaved: boolean): Promise<number | null> {
@@ -404,6 +437,7 @@ export default function VehicleLoanRequestPage() {
                                         update('start_at', value)
                                     }
                                     required
+                                    error={errors.start_at}
                                 />
                                 <VehicleLoanDateTimeFields
                                     id="end_at"
@@ -417,6 +451,7 @@ export default function VehicleLoanRequestPage() {
                                     }
                                     required
                                     defaultHourOffset={1}
+                                    error={errors.end_at}
                                 />
                                 <p className="text-xs text-muted-foreground sm:col-span-2">
                                     {tPage(
@@ -446,6 +481,12 @@ export default function VehicleLoanRequestPage() {
                                 <Textarea
                                     id="purpose"
                                     value={form.purpose}
+                                    aria-invalid={Boolean(errors.purpose)}
+                                    aria-describedby={
+                                        errors.purpose
+                                            ? 'purpose_error'
+                                            : undefined
+                                    }
                                     placeholder={tPage(
                                         'request.purpose_placeholder',
                                         'Contoh: kunjungan klien',
@@ -455,6 +496,15 @@ export default function VehicleLoanRequestPage() {
                                     }
                                     rows={3}
                                 />
+                                {errors.purpose && (
+                                    <p
+                                        id="purpose_error"
+                                        role="alert"
+                                        className="text-xs text-destructive"
+                                    >
+                                        {errors.purpose}
+                                    </p>
+                                )}
                                 <p className="text-xs text-muted-foreground">
                                     {tPage(
                                         'request.purpose_hint',
@@ -587,7 +637,11 @@ export default function VehicleLoanRequestPage() {
                                                     value={String(unit.id)}
                                                 >
                                                     {unit.plate_number} (
-                                                    {unit.vehicle_type})
+                                                    {vehicleTypeLabel(
+                                                        unit.vehicle_type,
+                                                        tPage,
+                                                    )}
+                                                    )
                                                 </SelectItem>
                                             ))}
                                         </SelectContent>
@@ -616,7 +670,7 @@ export default function VehicleLoanRequestPage() {
                                 ].join(' ')}
                             >
                                 <Button
-                                    variant="outline"
+                                    variant="secondary"
                                     onClick={() => void saveDraft()}
                                     disabled={loading}
                                     className="min-h-11 flex-1"
