@@ -1,4 +1,5 @@
 import { PageHelpButton } from '@/components/common/PageHelpButton';
+import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/contexts/i18n-context';
 import { cn } from '@/lib/utils';
 import { useState, type ReactNode } from 'react';
@@ -40,7 +41,7 @@ export function PageHeader({
                     />
                 </div>
                 {description ? (
-                    <div className="max-md:flex max-md:items-baseline max-md:gap-2 max-md:pr-2">
+                    <div className="max-md:flex max-md:items-center max-md:gap-2 max-md:pr-2">
                         <p
                             className={cn(
                                 'min-w-0 text-sm text-muted-foreground md:text-base',
@@ -49,11 +50,14 @@ export function PageHeader({
                         >
                             {description}
                         </p>
-                        <button
+                        <Button
                             type="button"
+                            variant="link"
+                            size="sm"
                             className={cn(
-                                'hidden shrink-0 text-xs font-medium text-primary underline-offset-2',
-                                'hover:underline max-md:inline',
+                                'relative hidden shrink-0 px-0 text-xs font-medium underline-offset-2',
+                                'hover:underline max-md:inline-flex max-md:h-4',
+                                'max-md:after:absolute max-md:after:-inset-x-2 max-md:after:-top-7 max-md:after:bottom-0',
                             )}
                             aria-expanded={descriptionOpen}
                             onClick={() => setDescriptionOpen((open) => !open)}
@@ -61,7 +65,7 @@ export function PageHeader({
                             {descriptionOpen
                                 ? t('common.show_less')
                                 : t('common.show_more')}
-                        </button>
+                        </Button>
                     </div>
                 ) : null}
                 {meta ? (
