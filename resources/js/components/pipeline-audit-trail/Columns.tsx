@@ -105,7 +105,10 @@ export const createPipelineAuditTrailColumns = ({
     },
     {
         accessorKey: 'entity_type',
-        ...createSortingHeader('Entity Type'),
+        ...createSortingHeader({
+            key: 'column.entity_type',
+            fallback: 'Entity Type',
+        }),
         meta: mobileCardMeta('detail', {
             key: 'column.entity_type',
             fallback: 'Entity Type',

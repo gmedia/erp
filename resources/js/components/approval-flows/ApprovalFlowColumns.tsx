@@ -33,7 +33,10 @@ export const approvalFlowColumns: ColumnDef<ApprovalFlow>[] = [
     },
     {
         accessorKey: 'approvable_type',
-        ...createSortingHeader('Approvable Type'),
+        ...createSortingHeader({
+            key: 'column.approvable_type',
+            fallback: 'Approvable Type',
+        }),
         meta: mobileCardMeta('detail', {
             key: 'column.approvable_type',
             fallback: 'Approvable Type',
