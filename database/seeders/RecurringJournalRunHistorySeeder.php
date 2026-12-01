@@ -18,8 +18,9 @@ use Illuminate\Support\Facades\DB;
  *
  * Setiap template dijalankan lewat ExecuteRecurringJournalAction (alur aplikasi), bukan
  * menulis jurnal langsung, sehingga nomor jurnal, validasi periode, dan validasi akun
- * mengikuti produksi. Jendela demo dimulai di FY lalu, jadi dua bulan pertama memakai
- * akun COA tahun lalu; bulan berikutnya memakai akun COA aktif.
+ * mengikuti produksi. Jendela demo 13 bulan bisa melewati batas tahun fiskal; akun
+ * template dipilih ulang untuk setiap tanggal jurnal agar selalu berasal dari COA yang
+ * berlaku pada tanggal itu.
  *
  * Idempoten: bila run terakhir sudah berada di bulan berjalan, seeder tidak mengulang.
  */
@@ -64,19 +65,15 @@ class RecurringJournalRunHistorySeeder extends Seeder
                     'last_run_date' => null,
                 ]);
 
-                // Dua bulan pertama jendela berada di FY lalu: pakai akun COA tahun lalu.
-                $this->alignTemplateAccounts($template, $windowStart);
+                // Jendela 13 bulan bisa melewati batas tahun fiskal. Setiap run memakai
+                // akun dari COA yang berlaku pada tanggal jurnalnya, bukan asumsi "dua
+                // bulan pertama tahun lalu" yang hanya benar bila jendela mulai Desember.
+                for ($offset = 0; $offset < DemoCalendar::MONTHS; $offset++) {
+                    $runDate = $windowStart->copy()->addMonths($offset)->day(5)->setTime(10, 0);
 
-                foreach ([0, 1] as $offset) {
-                    Carbon::setTestNow($windowStart->copy()->addMonths($offset)->day(5)->setTime(10, 0));
-                    $action->execute($template->fresh());
-                }
+                    $this->alignTemplateAccounts($template, $runDate);
 
-                // Bulan berikutnya masuk FY berjalan: ganti akun ke COA aktif.
-                $this->alignTemplateAccounts($template, $windowStart->copy()->addMonths(2));
-
-                for ($offset = 2; $offset < DemoCalendar::MONTHS; $offset++) {
-                    Carbon::setTestNow($windowStart->copy()->addMonths($offset)->day(5)->setTime(10, 0));
+                    Carbon::setTestNow($runDate);
                     $action->execute($template->fresh());
                 }
             }
