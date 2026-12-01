@@ -216,7 +216,7 @@ export default function VehicleLoanDetailPage() {
                     'detail_page.action_request',
                     'Lanjutkan Permintaan',
                 ),
-                to: '/vehicle-loans/request',
+                to: `/vehicle-loans/request?draft=${data.id}`,
             };
         }
         if (data.status === 'pending' || data.status === 'in_progress') {
