@@ -17,6 +17,9 @@ const config = {
             permission="employee.create"
             title="Import Employees"
             importRoute="/api/employees/import"
+            structureCheck={{
+                route: '/api/employees/import/structure-check',
+            }}
             templateHeaders={[
                 'employee_id',
                 'name',
