@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Employees\CheckEmployeeImportStructureAction;
 use App\Actions\Employees\ExportEmployeesAction;
 use App\Actions\Employees\ImportEmployeesAction;
 use App\Actions\Employees\IndexEmployeesAction;
 use App\Actions\Employees\SyncEmployeePermissionsAction;
 use App\Domain\Employees\EmployeeFilterService;
+use App\Http\Requests\Employees\CheckEmployeeImportStructureRequest;
 use App\Http\Requests\Employees\ExportEmployeeRequest;
 use App\Http\Requests\Employees\ImportEmployeeRequest;
 use App\Http\Requests\Employees\IndexEmployeeRequest;
@@ -113,6 +115,16 @@ class EmployeeController extends Controller
         $summary = (new ImportEmployeesAction)->execute($request->file('file'));
 
         return response()->json($summary);
+    }
+
+    /**
+     * Run an advisory CSV structure check without importing anything.
+     */
+    public function checkImportStructure(CheckEmployeeImportStructureRequest $request): JsonResponse
+    {
+        $report = (new CheckEmployeeImportStructureAction)->execute($request->file('file'));
+
+        return response()->json($report);
     }
 
     /**
