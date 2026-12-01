@@ -108,6 +108,27 @@ function postedBalance(int $accountId, bool $debitNormal): float
 }
 
 /**
+ * Bulan jendela demo (13 bulan bergulir) yang berada di dalam fiscal year, urut tertua.
+ *
+ * Jendela demo relatif terhadap tanggal seed, jadi bulan yang dicakup sebuah fiscal year
+ * bergeser tiap bulan (mis. November 2025 keluar dari jendela saat seed berjalan pada
+ * Desember 2026). Invariant yang menyebut "setiap bulan demo" harus memakai daftar ini,
+ * bukan daftar bulan tetap yang hanya benar pada bulan tertentu.
+ *
+ * @return list<Carbon>
+ */
+function demoWindowMonthsInFiscalYear(FiscalYear $fiscalYear, ?Carbon $anchor = null): array
+{
+    $start = $fiscalYear->start_date->copy()->startOfMonth();
+    $end = $fiscalYear->end_date->copy()->startOfMonth();
+
+    return array_values(array_filter(
+        DemoCalendar::months($anchor),
+        fn (Carbon $month) => $month->greaterThanOrEqualTo($start) && $month->lessThanOrEqualTo($end),
+    ));
+}
+
+/**
  * Saldo kas bank (kode 11100 pada COA lama, 11110 pada COA aktif) sampai tanggal tersebut.
  *
  * Kedua kode dijumlahkan karena saldo FY lama dipindahkan ke COA aktif lewat jurnal
@@ -2353,16 +2374,25 @@ invariant('W7-18 current fiscal year demo has at most two thin loss months', fun
     expect($lossMonths)->toBeLessThanOrEqual(2, 'Demo hanya boleh punya maksimal dua bulan rugi tipis');
 });
 
-// #571 C8 — FY2025 (Nov–Des 2025 di jendela demo) harus punya aktivitas nyata:
-// penjualan, beban, dan penyusutan di kedua bulan tersebut.
-invariant('W7-18 fiscal year 2025 has sales, expenses and depreciation in November and December', function () {
+// #571 C8 — FY2025 harus punya aktivitas nyata (penjualan, beban, penyusutan) di setiap
+// bulan jendela demo yang masuk FY2025. Jendela demo bergulir relatif tanggal seed
+// (bulan berjalan + 12 bulan sebelumnya), sehingga cakupan FY2025 bergeser tiap bulan:
+// November 2025 keluar dari jendela saat seed berjalan Desember 2026 (#730). Daftar bulan
+// diturunkan dari DemoCalendar, bukan ditulis tetap, agar invariant tidak bergantung pada
+// bulan saat CI berjalan.
+invariant('W7-18 fiscal year 2025 has sales, expenses and depreciation in every demo-window month', function () {
     $fiscalYear = FiscalYear::query()->where('name', '2025')->first();
 
     expect($fiscalYear)->not->toBeNull('Demo data must include fiscal year 2025');
 
-    foreach (['2025-11', '2025-12'] as $month) {
-        $start = Carbon::parse($month . '-01')->startOfMonth()->toDateString();
-        $end = Carbon::parse($month . '-01')->endOfMonth()->toDateString();
+    $months = demoWindowMonthsInFiscalYear($fiscalYear);
+
+    expect($months)->not->toBeEmpty('Jendela demo harus memuat setidaknya satu bulan pada FY2025');
+
+    foreach ($months as $month) {
+        $start = $month->copy()->startOfMonth()->toDateString();
+        $end = $month->copy()->endOfMonth()->toDateString();
+        $label = $month->format('Y-m');
 
         $totals = DB::table('journal_entry_lines')
             ->join('journal_entries', 'journal_entries.id', '=', 'journal_entry_lines.journal_entry_id')
@@ -2393,10 +2423,39 @@ invariant('W7-18 fiscal year 2025 has sales, expenses and depreciation in Novemb
             ->selectRaw('COALESCE(SUM(journal_entry_lines.debit - journal_entry_lines.credit), 0) as amount')
             ->value('amount');
 
-        expect((float) $totals->revenue)->toBeGreaterThan(0.0, "Pendapatan {$month} harus terisi")
-            ->and((float) $totals->expense)->toBeGreaterThan(0.0, "Beban {$month} harus terisi")
-            ->and((float) $depreciation)->toBeGreaterThan(0.0, "Penyusutan {$month} harus terisi");
+        expect((float) $totals->revenue)->toBeGreaterThan(0.0, "Pendapatan {$label} harus terisi")
+            ->and((float) $totals->expense)->toBeGreaterThan(0.0, "Beban {$label} harus terisi")
+            ->and((float) $depreciation)->toBeGreaterThan(0.0, "Penyusutan {$label} harus terisi");
     }
+});
+
+// #730 — batas jendela demo: pilihan bulan FY2025 harus mengikuti anchor bergulir.
+// Tanggal anchor dipatok agar perilaku batas deterministik dan tidak bergantung pada
+// bulan saat test berjalan. Desember 2026 adalah batas yang menggugurkan November 2025.
+test('W7-18 fiscal year 2025 demo months follow the rolling window at anchor boundaries', function () {
+    $fiscalYear = FiscalYear::query()->where('name', '2025')->first();
+
+    expect($fiscalYear)->not->toBeNull('Demo data must include fiscal year 2025');
+
+    $labelsAt = fn (string $anchor): array => array_map(
+        fn (Carbon $month) => $month->format('Y-m'),
+        demoWindowMonthsInFiscalYear($fiscalYear, Carbon::parse($anchor)),
+    );
+
+    // Januari 2026: jendela 13 bulan menutup seluruh FY2025 (Jan–Des 2025).
+    expect($labelsAt('2026-01-15'))->toBe([
+        '2025-01', '2025-02', '2025-03', '2025-04', '2025-05', '2025-06',
+        '2025-07', '2025-08', '2025-09', '2025-10', '2025-11', '2025-12',
+    ]);
+
+    // November 2026: jendela masih memuat November dan Desember 2025.
+    expect($labelsAt('2026-11-15'))->toBe(['2025-11', '2025-12']);
+
+    // Desember 2026: jendela mulai Desember 2025, sehingga November 2025 keluar.
+    expect($labelsAt('2026-12-01'))->toBe(['2025-12']);
+
+    // Januari 2027: FY2025 sudah sepenuhnya di luar jendela demo.
+    expect($labelsAt('2027-01-15'))->toBe([]);
 });
 
 // #571 C8 — laba/rugi penutupan tahunan harus masuk ke Retained Earnings (32000),
