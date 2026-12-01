@@ -220,6 +220,27 @@ class VehicleLoanController extends Controller
         return VehicleLoanResource::collection($loans);
     }
 
+    /**
+     * Loans the active requester may pick up right now.
+     *
+     * Mirrors StoreVehicleLoanPickupAction authorization: only the loan's
+     * requester can submit a pickup, and only approved loans without an
+     * existing pickup are actionable.
+     */
+    public function pickupQueue(Request $request): AnonymousResourceCollection
+    {
+        $query = VehicleLoan::query()
+            ->with(['requester', 'department', 'driver.employee', 'vehicleUnit.asset', 'pickup'])
+            ->where('requester_id', Auth::id())
+            ->where('status', 'approved')
+            ->whereDoesntHave('pickup')
+            ->orderBy('start_at');
+
+        $perPage = min(max($request->integer('per_page', 50), 1), 100);
+
+        return VehicleLoanResource::collection($query->paginate($perPage));
+    }
+
     public function storePickup(
         StoreVehicleLoanPickupRequest $request,
         VehicleLoan $vehicleLoan,

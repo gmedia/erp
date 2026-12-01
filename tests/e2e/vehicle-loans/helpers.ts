@@ -217,7 +217,7 @@ export async function submitVehicleLoanPickup(page: Page): Promise<void> {
 
     const loadResponse = page.waitForResponse(
         (response) =>
-            response.url().includes('/api/vehicle-loans?status=approved') &&
+            response.url().includes('/api/vehicle-loans/pickup-queue') &&
             response.request().method() === 'GET',
     );
     await page
