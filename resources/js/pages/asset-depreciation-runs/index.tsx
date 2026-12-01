@@ -1,5 +1,6 @@
 'use client';
 
+import { AssetDepreciationRunsMobileCardList } from '@/components/asset-depreciation-runs/AssetDepreciationRunsMobileCardList';
 import { CalculateFormModal } from '@/components/asset-depreciation-runs/CalculateFormModal';
 import { RunLinesModal } from '@/components/asset-depreciation-runs/RunLinesModal';
 import { GenericActions } from '@/components/common/ActionsDropdown';
@@ -26,6 +27,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { useTranslation } from '@/contexts/i18n-context';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { useAssetDepreciationRuns } from '@/hooks/useAssetDepreciationRuns';
 import { usePermissions } from '@/hooks/usePermissions';
 import { statusBadgeVariant } from '@/lib/status-badge';
@@ -96,8 +98,71 @@ export default function Index() {
 
     const { can } = usePermissions();
     const canEdit = can('asset_depreciation_run.edit');
+    const isMobile = useIsMobile();
 
     const paginationView = buildStandalonePaginationView(meta, data.length);
+
+    const renderRunActions = (item: AssetDepreciationRun) => (
+        <GenericActions
+            item={item}
+            onView={() => setViewRunId(item.id)}
+            extraItems={
+                item.status === 'calculated' && canEdit
+                    ? [
+                          <DropdownMenuItem
+                              key="post"
+                              disabled={isPosting === item.id}
+                              onClick={() => postToJournal(item.id)}
+                          >
+                              {isPosting === item.id ? (
+                                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                              ) : (
+                                  <CheckCircle2 className="mr-2 h-4 w-4 text-success" />
+                              )}
+                              {px('post_action', 'Post')}
+                          </DropdownMenuItem>,
+                          <DropdownMenuItem
+                              key="void"
+                              disabled={isVoiding === item.id}
+                              onClick={() => setVoidTarget(item)}
+                          >
+                              {isVoiding === item.id ? (
+                                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                              ) : (
+                                  <Ban className="mr-2 h-4 w-4 text-destructive" />
+                              )}
+                              {px('void_action', 'Void')}
+                          </DropdownMenuItem>,
+                      ]
+                    : undefined
+            }
+        />
+    );
+
+    const mobileEmptyState = (
+        <div className="flex flex-col items-center gap-2 opacity-70">
+            <Calculator className="h-10 w-10 text-muted-foreground" />
+            <p className="text-lg font-medium">
+                {px('no_runs_title', 'No runs found')}
+            </p>
+            <p className="text-sm text-muted-foreground">
+                {px(
+                    'no_runs_description',
+                    'Start by running a new calculation.',
+                )}
+            </p>
+            {canEdit ? (
+                <Button
+                    variant="outline"
+                    className="mt-2"
+                    onClick={() => setIsCalcOpen(true)}
+                >
+                    <Plus className="mr-2 h-4 w-4" />{' '}
+                    {px('calculate_now', 'Calculate Now')}
+                </Button>
+            ) : null}
+        </div>
+    );
 
     let tableBodyContent: React.ReactNode;
     if (isLoading) {
@@ -186,44 +251,7 @@ export default function Index() {
                 </TableCell>
                 <TableCell className="w-[60px] bg-background text-right md:sticky md:right-0 md:z-20">
                     <div className="flex justify-end">
-                        <GenericActions
-                            item={item}
-                            onView={() => setViewRunId(item.id)}
-                            extraItems={
-                                item.status === 'calculated' && canEdit
-                                    ? [
-                                          <DropdownMenuItem
-                                              key="post"
-                                              disabled={isPosting === item.id}
-                                              onClick={() =>
-                                                  postToJournal(item.id)
-                                              }
-                                          >
-                                              {isPosting === item.id ? (
-                                                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                              ) : (
-                                                  <CheckCircle2 className="mr-2 h-4 w-4 text-success" />
-                                              )}
-                                              {px('post_action', 'Post')}
-                                          </DropdownMenuItem>,
-                                          <DropdownMenuItem
-                                              key="void"
-                                              disabled={isVoiding === item.id}
-                                              onClick={() =>
-                                                  setVoidTarget(item)
-                                              }
-                                          >
-                                              {isVoiding === item.id ? (
-                                                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                              ) : (
-                                                  <Ban className="mr-2 h-4 w-4 text-destructive" />
-                                              )}
-                                              {px('void_action', 'Void')}
-                                          </DropdownMenuItem>,
-                                      ]
-                                    : undefined
-                            }
-                        />
+                        {renderRunActions(item)}
                     </div>
                 </TableCell>
             </TableRow>
@@ -265,32 +293,42 @@ export default function Index() {
                 ) : undefined
             }
         >
-            <Table>
-                <TableHeader className="[&_th]:text-muted-foreground">
-                    <TableRow>
-                        <TableHead>
-                            {px('col_fiscal_year', 'Fiscal Year')}
-                        </TableHead>
-                        <TableHead>{px('col_period', 'Period')}</TableHead>
-                        <TableHead>{px('col_lines', 'Lines')}</TableHead>
-                        <TableHead className="whitespace-nowrap">
-                            {px('col_status', 'Status')}
-                        </TableHead>
-                        <TableHead>{px('col_journal', 'Journal')}</TableHead>
-                        <TableHead>
-                            {px('col_created_by', 'Created By')}
-                        </TableHead>
-                        <TableHead className="w-[60px] bg-background text-right md:sticky md:right-0 md:z-20">
-                            <span className="sr-only">
-                                {px('actions_label', 'Actions')}
-                            </span>
-                        </TableHead>
-                    </TableRow>
-                </TableHeader>
+            {isMobile ? (
+                <AssetDepreciationRunsMobileCardList
+                    rows={data}
+                    isLoading={isLoading}
+                    renderActions={renderRunActions}
+                    emptyState={mobileEmptyState}
+                />
+            ) : (
+                <Table>
+                    <TableHeader className="[&_th]:text-muted-foreground">
+                        <TableRow>
+                            <TableHead>
+                                {px('col_fiscal_year', 'Fiscal Year')}
+                            </TableHead>
+                            <TableHead>{px('col_period', 'Period')}</TableHead>
+                            <TableHead>{px('col_lines', 'Lines')}</TableHead>
+                            <TableHead className="whitespace-nowrap">
+                                {px('col_status', 'Status')}
+                            </TableHead>
+                            <TableHead>
+                                {px('col_journal', 'Journal')}
+                            </TableHead>
+                            <TableHead>
+                                {px('col_created_by', 'Created By')}
+                            </TableHead>
+                            <TableHead className="w-[60px] bg-background text-right md:sticky md:right-0 md:z-20">
+                                <span className="sr-only">
+                                    {px('actions_label', 'Actions')}
+                                </span>
+                            </TableHead>
+                        </TableRow>
+                    </TableHeader>
 
-                <TableBody>{tableBodyContent}</TableBody>
-            </Table>
-
+                    <TableBody>{tableBodyContent}</TableBody>
+                </Table>
+            )}
             <DataTablePagination
                 pagination={paginationView}
                 onPageChange={setPage}
