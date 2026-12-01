@@ -48,7 +48,7 @@ export default function VehicleLoanPickupPage() {
         setLoading(true);
         try {
             const response = await axios.get(
-                '/api/vehicle-loans?status=approved&per_page=50',
+                '/api/vehicle-loans/pickup-queue?per_page=50',
             );
             setLoans(response.data.data);
             setLoaded(true);

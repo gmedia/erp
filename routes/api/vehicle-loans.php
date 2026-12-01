@@ -39,6 +39,11 @@ Route::middleware('permission:vehicle_loan,true')->group(function () {
         VehicleLoanPhotoController::class, 'condition',
     ]);
 
+    // Pickup queue is requester-scoped on the server so it matches the
+    // requester-only authorization enforced by StoreVehicleLoanPickupAction.
+    Route::get('vehicle-loans/pickup-queue', [VehicleLoanController::class, 'pickupQueue'])
+        ->middleware('permission:vehicle_loan.pickup,true');
+
     Route::get('vehicle-loans/{vehicle_loan}', [VehicleLoanController::class, 'show']);
     // Requester actions: the controller limits update/submit to the loan's own requester.
     Route::post('vehicle-loans', [VehicleLoanController::class, 'store'])
