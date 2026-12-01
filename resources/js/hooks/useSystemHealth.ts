@@ -69,3 +69,53 @@ export function useRunSystemHealthCheck() {
         },
     });
 }
+
+export interface BackupArchive {
+    id: string;
+    created_at: string;
+    size_bytes: number;
+}
+
+export interface BackupArchiveSummary {
+    count: number;
+    total_size_bytes: number;
+    newest_at: string | null;
+}
+
+export interface BackupArchiveList {
+    archives: BackupArchive[];
+    summary: BackupArchiveSummary;
+}
+
+const BACKUPS_QUERY_KEY = ['system-health', 'backups'];
+
+export function useBackupArchives(enabled = true) {
+    return useQuery<BackupArchiveList>({
+        queryKey: BACKUPS_QUERY_KEY,
+        queryFn: async () => {
+            const response = await axios.get('/api/system-health/backups');
+            return response.data;
+        },
+        staleTime: 30_000,
+        enabled,
+    });
+}
+
+export async function downloadBackupArchive(
+    id: string,
+    filename: string,
+): Promise<void> {
+    const response = await axios.get(
+        `/api/system-health/backups/${encodeURIComponent(id)}/download`,
+        { responseType: 'blob' },
+    );
+
+    const url = window.URL.createObjectURL(response.data as Blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.URL.revokeObjectURL(url);
+}

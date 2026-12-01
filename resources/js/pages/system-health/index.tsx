@@ -5,17 +5,31 @@ import {
 } from '@/components/common/PageBanner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { useTranslation } from '@/contexts/i18n-context';
 import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
+import { useTranslation } from '@/contexts/i18n-context';
+import { usePermissions } from '@/hooks/usePermissions';
+import {
+    downloadBackupArchive,
+    useBackupArchives,
     useRunSystemHealthCheck,
     useSystemHealth,
+    type BackupArchive,
     type SystemHealthComponent,
     type SystemHealthData,
     type SystemHealthStatus,
 } from '@/hooks/useSystemHealth';
 import { BreadcrumbItem } from '@/types';
+import { formatFileSize } from '@/utils/format-file-size';
 import { formatNumber } from '@/utils/formatters';
-import { Loader2, Play } from 'lucide-react';
+import { Download, Loader2, Play } from 'lucide-react';
+import { useState } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [
     {
@@ -52,6 +66,26 @@ function formatDateTime(
     return Number.isNaN(date.getTime())
         ? '-'
         : date.toLocaleString(locale === 'id' ? 'id-ID' : 'en-US');
+}
+
+function backupFilename(archive: BackupArchive): string {
+    const date = new Date(archive.created_at);
+
+    if (Number.isNaN(date.getTime())) {
+        return 'backup.zip';
+    }
+
+    const pad = (value: number) => String(value).padStart(2, '0');
+
+    return (
+        [
+            'backup',
+            date.getFullYear(),
+            pad(date.getMonth() + 1),
+            pad(date.getDate()),
+            `${pad(date.getHours())}-${pad(date.getMinutes())}-${pad(date.getSeconds())}`,
+        ].join('-') + '.zip'
+    );
 }
 
 function formatSummary(
@@ -165,6 +199,24 @@ export default function SystemHealthPage() {
     const query = useSystemHealth();
     const runCheck = useRunSystemHealthCheck();
     const data = query.data;
+    const archives = useBackupArchives(query.isSuccess);
+    const { can } = usePermissions();
+    const canDownload = can('system_health.backup_download');
+    const [downloadingId, setDownloadingId] = useState<string | null>(null);
+    const [downloadError, setDownloadError] = useState(false);
+
+    const handleDownload = async (archive: BackupArchive) => {
+        setDownloadingId(archive.id);
+        setDownloadError(false);
+
+        try {
+            await downloadBackupArchive(archive.id, backupFilename(archive));
+        } catch {
+            setDownloadError(true);
+        } finally {
+            setDownloadingId(null);
+        }
+    };
 
     const overallTone = data ? OVERALL_TONE[data.overall] : 'info';
     const overallTitle = data
@@ -222,6 +274,168 @@ export default function SystemHealthPage() {
                             />
                         ))}
                     </section>
+
+                    <Card
+                        className="gap-3 bg-card p-5"
+                        data-testid="system-health-backups"
+                    >
+                        <CardHeader className="p-0">
+                            <CardTitle className="text-base font-semibold">
+                                {t('system_health.backups.title')}
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-3 p-0">
+                            <p className="text-sm text-muted-foreground">
+                                {t('system_health.backups.description')}
+                            </p>
+
+                            {archives.isLoading ? (
+                                <p className="text-sm text-muted-foreground">
+                                    {t('system_health.backups.loading')}
+                                </p>
+                            ) : archives.isError ? (
+                                <p className="text-sm text-destructive-foreground">
+                                    {t('system_health.backups.load_failed')}
+                                </p>
+                            ) : archives.data &&
+                              archives.data.archives.length > 0 ? (
+                                <>
+                                    <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground">
+                                        <span>
+                                            {t('system_health.backups.count', {
+                                                count: String(
+                                                    archives.data.summary.count,
+                                                ),
+                                            })}
+                                        </span>
+                                        <span>
+                                            {t(
+                                                'system_health.backups.total_size',
+                                                {
+                                                    size: formatFileSize(
+                                                        archives.data.summary
+                                                            .total_size_bytes,
+                                                    ),
+                                                },
+                                            )}
+                                        </span>
+                                        {archives.data.summary.newest_at && (
+                                            <span>
+                                                {t(
+                                                    'system_health.backups.newest',
+                                                    {
+                                                        date: formatDateTime(
+                                                            archives.data
+                                                                .summary
+                                                                .newest_at,
+                                                            locale,
+                                                        ),
+                                                    },
+                                                )}
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    <Table>
+                                        <TableHeader>
+                                            <TableRow>
+                                                <TableHead>
+                                                    {t(
+                                                        'system_health.backups.date',
+                                                    )}
+                                                </TableHead>
+                                                <TableHead className="text-right">
+                                                    {t(
+                                                        'system_health.backups.size',
+                                                    )}
+                                                </TableHead>
+                                                {canDownload && (
+                                                    <TableHead className="text-right">
+                                                        {t(
+                                                            'system_health.backups.actions',
+                                                        )}
+                                                    </TableHead>
+                                                )}
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {archives.data.archives.map(
+                                                (archive) => (
+                                                    <TableRow
+                                                        key={archive.id}
+                                                        data-testid="system-health-backup-row"
+                                                    >
+                                                        <TableCell className="whitespace-normal tabular-nums">
+                                                            {formatDateTime(
+                                                                archive.created_at,
+                                                                locale,
+                                                            )}
+                                                        </TableCell>
+                                                        <TableCell className="text-right tabular-nums">
+                                                            {formatFileSize(
+                                                                archive.size_bytes,
+                                                            )}
+                                                        </TableCell>
+                                                        {canDownload && (
+                                                            <TableCell className="text-right">
+                                                                <Button
+                                                                    size="sm"
+                                                                    variant="outline"
+                                                                    className="gap-1"
+                                                                    onClick={() =>
+                                                                        void handleDownload(
+                                                                            archive,
+                                                                        )
+                                                                    }
+                                                                    disabled={
+                                                                        downloadingId ===
+                                                                        archive.id
+                                                                    }
+                                                                    data-testid="system-health-backup-download"
+                                                                >
+                                                                    {downloadingId ===
+                                                                    archive.id ? (
+                                                                        <Loader2 className="h-4 w-4 animate-spin" />
+                                                                    ) : (
+                                                                        <Download className="h-4 w-4" />
+                                                                    )}
+                                                                    {t(
+                                                                        'system_health.backups.download',
+                                                                    )}
+                                                                </Button>
+                                                            </TableCell>
+                                                        )}
+                                                    </TableRow>
+                                                ),
+                                            )}
+                                        </TableBody>
+                                    </Table>
+
+                                    {!canDownload && (
+                                        <p className="text-xs text-muted-foreground">
+                                            {t(
+                                                'system_health.backups.permission_hint',
+                                            )}
+                                        </p>
+                                    )}
+                                </>
+                            ) : (
+                                <p className="text-sm text-muted-foreground">
+                                    {t('system_health.backups.empty')}
+                                </p>
+                            )}
+
+                            {downloadError && (
+                                <p className="text-sm text-destructive-foreground">
+                                    {t('system_health.backups.download_failed')}
+                                </p>
+                            )}
+
+                            <p className="text-xs text-muted-foreground">
+                                {t('system_health.backups.sensitive_warning')}
+                            </p>
+                        </CardContent>
+                    </Card>
 
                     <div className="grid gap-4 lg:grid-cols-2">
                         <Card className="gap-3 bg-card p-5">

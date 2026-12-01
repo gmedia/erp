@@ -63,6 +63,19 @@ Berapa lama arsip backup disimpan diatur di **Pengaturan Admin > Backup**, bukan
 `backup:clean` memakai nilai tersebut pada pembersihan harian 02:30. Tabel default, rentang, dan
 artinya ada di `docs/user-guide-backup.md`.
 
+## Arsip backup
+
+Bagian **Arsip backup** menampilkan arsip backup database yang tersimpan di **object storage utama**
+aplikasi: tanggal, ukuran, jumlah arsip, total ukuran, dan arsip terbaru. Daftar tidak mengirim path
+disk ke browser.
+
+- Melihat daftar cukup izin `system_health`.
+- Tombol **Unduh** hanya tampil bila pengguna memiliki izin `system_health.backup_download`.
+  Izin ini tidak diberikan otomatis; admin memberikannya lewat halaman **Permission**.
+- Setiap unduhan dicatat di **Security Log** (pengguna, arsip, waktu, alamat IP).
+- Respons unduhan privat dan tidak di-cache. **Arsip berisi seluruh database, termasuk data pribadi
+  dan hash password**, jadi simpan berkas unduhan di tempat aman.
+
 ## Notifikasi
 
 Notifikasi dikirim **sekali setiap kali status sebuah komponen berubah** ke peringatan atau gagal, dan juga saat komponen kembali pulih. Dengan begitu notifikasi tidak dikirim berulang untuk masalah yang sama.

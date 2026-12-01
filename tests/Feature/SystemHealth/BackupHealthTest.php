@@ -134,9 +134,11 @@ test('scheduled backup and cleanup are registered in the scheduler', function ()
         ->not->toContain('backup:stage-object-storage');
 });
 
-test('backup contains only the database and archives go to a separate disk', function () {
+test('backup contains only the database and writes to the backups disk', function () {
     expect(config('backup.backup.source.files.include'))->toBe([]);
     expect(config('backup.backup.destination.disks'))->toBe(['backups']);
+    // Lingkungan test memakai disk utama lokal; saat FILESYSTEM_DISK=s3 disk ini
+    // mengikuti object storage utama (lihat BackupStorageConfigTest).
     expect(config('filesystems.disks.backups.driver'))->toBe('local');
 });
 

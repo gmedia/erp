@@ -21,9 +21,10 @@ Jadwal memakai scheduler Laravel: pastikan `schedule:run` berjalan tiap menit (l
 
 ## 3. Tujuan (disk)
 
-- Disk `backups` didefinisikan di `config/filesystems.php`, driver `local`, root dari `BACKUP_LOCAL_ROOT` (bawaan `storage/app/backups`).
-- Untuk menyimpan di luar server, arahkan ke disk lain (mis. S3 kedua) dengan mengganti driver/root disk `backups`, atau tambahkan disk baru dan ubah `backup.backup.destination.disks`.
-- Pastikan tujuan **terpisah** dari bucket aplikasi, agar kegagalan atau kunci akses aplikasi tidak ikut menghapus cadangan.
+- Disk `backups` mengikuti **object storage utama** aplikasi (`FILESYSTEM_DISK`, biasanya `s3`) sehingga container **scheduler** (penulis) dan **web** (pembaca daftar/unduhan) memakai bucket yang sama tanpa volume bersama.
+- Di lingkungan lokal/test dengan `FILESYSTEM_DISK=local`, disk memakai `BACKUP_LOCAL_ROOT` (bawaan `storage/app/backups`).
+- Jangan memakai bucket terpisah atau volume lokal tambahan pada service web: keputusan pemilik 2026-12-01 adalah arsip mengikuti object storage utama.
+- Pastikan `FILESYSTEM_DISK` dan kredensial `AWS_*` sama di service `app`, `queue`, dan `scheduler`.
 
 ## 4. Retensi
 
@@ -53,11 +54,19 @@ Halaman **Kesehatan Sistem** menampilkan kartu **Backup terakhir**:
 - Gagal bila tujuan tidak dapat dijangkau; pesan tidak menampilkan jalur atau kredensial.
 - Kegagalan pencadangan dikirim sebagai notifikasi dalam aplikasi dan email ke alamat administrator (pengaturan admin).
 
-## 7. Pemulihan (langkah demi langkah)
+## 7. Unduh arsip dari aplikasi
+
+- Halaman **Kesehatan Sistem > Arsip backup** menampilkan tanggal, ukuran, dan tombol **Unduh** untuk setiap arsip. Daftar arsip tidak mengirim path disk ke browser.
+- Melihat daftar cukup izin `system_health`; mengunduh memerlukan izin tambahan `system_health.backup_download` yang diberikan admin lewat halaman **Permission** (tidak otomatis).
+- Setiap unduhan dicatat di **Security Log** (pengguna, arsip, waktu, alamat IP).
+- Respons unduhan bersifat privat dan tidak di-cache (`Cache-Control: private, no-store`).
+- **Peringatan:** arsip berisi seluruh database, termasuk data pribadi dan hash password. Simpan berkas unduhan di tempat aman dan hapus setelah dipakai.
+
+## 8. Pemulihan (langkah demi langkah)
 
 > Lakukan pemulihan di **server uji** atau database sementara dulu. Jangan menimpa database produksi tanpa rencana.
 
-1. **Ambil arsip.** Salin berkas `.zip` terbaru dari disk `backups` (`storage/app/backups/<nama-app>/`).
+1. **Ambil arsip.** Buka **Kesehatan Sistem > Arsip backup** lalu klik **Unduh** (perlu izin `system_health.backup_download`). Untuk akses server, berkas ada di disk `backups` (object storage utama, folder `<nama-app>/`).
 2. **Buka arsip.** Jika terenkripsi, gunakan `BACKUP_ARCHIVE_PASSWORD` yang tersimpan (ekstrak dengan kata sandi).
 3. **Ekstrak dump.** Berkas `db-dumps/mariadb-<koneksi>.sql.gz`:
    ```bash
@@ -74,7 +83,7 @@ Halaman **Kesehatan Sistem** menampilkan kartu **Backup terakhir**:
 6. **Verifikasi.** Bandingkan jumlah baris tabel inti (`users`, `branches`, `assets`, `journal_entries`, `approval_requests`) dengan database asli.
 7. **Bersihkan.** Hapus database uji dan salinan dump setelah verifikasi.
 
-## 8. Batasan yang diketahui
+## 9. Batasan yang diketahui
 
 - Berkas object storage tidak termasuk arsip; pemulihan berkas bergantung pada layanan object storage.
 - Uji pemulihan sudah dijalankan sekali pada salinan DB (MariaDB Sail): dump dari `backup:run --only-db` diimpor ke database sementara lalu jumlah baris 5 tabel inti (`users` 8, `branches` 4, `assets` 15, `journal_entries` 44, `approval_requests` 20) sama dengan database asli. Database sementara sudah dihapus.

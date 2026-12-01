@@ -6,7 +6,7 @@ import { JournalEntry } from '@/types/journal-entry';
 import { useHookToast } from '@/utils/i18nFallback';
 import { useQueryClient } from '@tanstack/react-query';
 import axios from 'axios';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 type CheckboxCheckedState = boolean | 'indeterminate';
@@ -23,6 +23,11 @@ export function usePostingJournal() {
 
     const [selectedIds, setSelectedIds] = useState<number[]>([]);
     const [isPosting, setIsPosting] = useState(false);
+    // Nilai pencarian yang sudah benar-benar diterapkan. Dipakai agar efek
+    // debounce tidak mereset halaman dan menghapus pilihan pada render awal
+    // (saat `searchQuery` masih kosong), yang membuat tombol posting sempat
+    // aktif lalu kembali nonaktif 300 ms kemudian.
+    const appliedSearchRef = useRef<string | undefined>(undefined);
 
     const { data, meta, isLoading, refetch } = useCrudQuery<JournalEntry>({
         endpoint: '/api/posting-journals',
@@ -41,10 +46,17 @@ export function usePostingJournal() {
 
     useEffect(() => {
         const trimmed = searchQuery.trim();
+        const nextSearch = trimmed.length > 0 ? trimmed : undefined;
+
+        if (nextSearch === appliedSearchRef.current) {
+            return;
+        }
+
         const timeout = setTimeout(() => {
+            appliedSearchRef.current = nextSearch;
             setFilters((prev) => ({
                 ...prev,
-                search: trimmed.length > 0 ? trimmed : undefined,
+                search: nextSearch,
             }));
             setPagination((prev) => ({ ...prev, page: 1 }));
             setSelectedIds([]);
