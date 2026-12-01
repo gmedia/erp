@@ -3,7 +3,6 @@
 namespace App\Http\Requests;
 
 use Closure;
-use DOMAttr;
 use DOMDocument;
 use DOMElement;
 use DOMXPath;
@@ -176,10 +175,6 @@ class CompanyFaviconRequest extends AuthorizedFormRequest
             }
 
             foreach ($element->attributes as $attribute) {
-                if (! $attribute instanceof DOMAttr) {
-                    continue;
-                }
-
                 $attributeName = strtolower($attribute->nodeName);
                 $attributeValue = strtolower(trim((string) $attribute->nodeValue));
 
