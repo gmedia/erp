@@ -5,6 +5,8 @@ import {
     TableLoadingRow,
     buildStandalonePaginationView,
 } from '@/components/common/StandaloneTablePage';
+import { MobileAppReleaseCardList } from '@/components/mobile-app/MobileAppReleaseCardList';
+import { MobileAppReleaseToggle } from '@/components/mobile-app/MobileAppReleaseToggle';
 import { MobileAppReleaseUploadDialog } from '@/components/mobile-app/MobileAppReleaseUploadDialog';
 import { Sha256Field } from '@/components/mobile-app/Sha256Field';
 import { Badge } from '@/components/ui/badge';
@@ -18,6 +20,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { useTranslation } from '@/contexts/i18n-context';
+import { useIsMobile } from '@/hooks/use-mobile';
 import {
     useMobileAppReleases,
     useSetMobileAppReleaseActive,
@@ -25,9 +28,10 @@ import {
 import { usePermissions } from '@/hooks/usePermissions';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
+import type { MobileAppRelease } from '@/types/mobile-app';
 import { formatDateTimeByRegionalSettings } from '@/utils/date-format';
 import { formatFileSize } from '@/utils/format-file-size';
-import { Loader2, Package, Power, PowerOff, Upload } from 'lucide-react';
+import { Loader2, Package, Upload } from 'lucide-react';
 import { useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { Navigate } from 'react-router-dom';
@@ -49,6 +53,13 @@ export default function MobileAppReleasesPage() {
 
     const releasesQuery = useMobileAppReleases({ page, perPage });
     const setActive = useSetMobileAppReleaseActive();
+    const isMobile = useIsMobile();
+
+    const handleToggle = (release: MobileAppRelease) =>
+        setActive.mutate({
+            id: release.id,
+            active: !release.is_active,
+        });
 
     if (!canManage) {
         return <Navigate to="/dashboard" replace />;
@@ -125,28 +136,11 @@ export default function MobileAppReleasesPage() {
                     {formatDateTimeByRegionalSettings(release.created_at)}
                 </TableCell>
                 <TableCell className="text-right">
-                    <Button
-                        type="button"
-                        size="sm"
-                        variant={release.is_active ? 'secondary' : 'default'}
+                    <MobileAppReleaseToggle
+                        release={release}
                         disabled={setActive.isPending}
-                        onClick={() =>
-                            setActive.mutate({
-                                id: release.id,
-                                active: !release.is_active,
-                            })
-                        }
-                        data-testid="mobile-app-release-toggle"
-                    >
-                        {release.is_active ? (
-                            <PowerOff aria-hidden="true" />
-                        ) : (
-                            <Power aria-hidden="true" />
-                        )}
-                        {release.is_active
-                            ? t('mobileApp.deactivate')
-                            : t('mobileApp.activate')}
-                    </Button>
+                        onToggle={handleToggle}
+                    />
                 </TableCell>
             </TableRow>
         ));
@@ -175,42 +169,56 @@ export default function MobileAppReleasesPage() {
                 />
 
                 <div className="flex flex-col gap-4">
-                    <Table>
-                        <TableHeader className="[&_th]:text-muted-foreground">
-                            <TableRow>
-                                <TableHead>
-                                    {t('mobileApp.columns.version')}
-                                </TableHead>
-                                <TableHead>
-                                    {t('mobileApp.columns.code')}
-                                </TableHead>
-                                <TableHead>
-                                    {t('mobileApp.columns.min_version')}
-                                </TableHead>
-                                <TableHead>
-                                    {t('mobileApp.columns.size')}
-                                </TableHead>
-                                <TableHead>
-                                    {t('mobileApp.columns.sha256')}
-                                </TableHead>
-                                <TableHead>
-                                    {t('mobileApp.columns.status')}
-                                </TableHead>
-                                <TableHead>
-                                    {t('mobileApp.columns.uploaded_by')}
-                                </TableHead>
-                                <TableHead>
-                                    {t('mobileApp.columns.date')}
-                                </TableHead>
-                                <TableHead className="text-right">
-                                    <span className="sr-only">
-                                        {t('common.actions')}
-                                    </span>
-                                </TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>{tableBody}</TableBody>
-                    </Table>
+                    {isMobile ? (
+                        <MobileAppReleaseCardList
+                            rows={rows}
+                            isLoading={releasesQuery.isLoading}
+                            renderActions={(release) => (
+                                <MobileAppReleaseToggle
+                                    release={release}
+                                    disabled={setActive.isPending}
+                                    onToggle={handleToggle}
+                                />
+                            )}
+                        />
+                    ) : (
+                        <Table>
+                            <TableHeader className="[&_th]:text-muted-foreground">
+                                <TableRow>
+                                    <TableHead>
+                                        {t('mobileApp.columns.version')}
+                                    </TableHead>
+                                    <TableHead>
+                                        {t('mobileApp.columns.code')}
+                                    </TableHead>
+                                    <TableHead>
+                                        {t('mobileApp.columns.min_version')}
+                                    </TableHead>
+                                    <TableHead>
+                                        {t('mobileApp.columns.size')}
+                                    </TableHead>
+                                    <TableHead>
+                                        {t('mobileApp.columns.sha256')}
+                                    </TableHead>
+                                    <TableHead>
+                                        {t('mobileApp.columns.status')}
+                                    </TableHead>
+                                    <TableHead>
+                                        {t('mobileApp.columns.uploaded_by')}
+                                    </TableHead>
+                                    <TableHead>
+                                        {t('mobileApp.columns.date')}
+                                    </TableHead>
+                                    <TableHead className="text-right">
+                                        <span className="sr-only">
+                                            {t('common.actions')}
+                                        </span>
+                                    </TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>{tableBody}</TableBody>
+                        </Table>
+                    )}
 
                     <DataTablePagination
                         pagination={paginationView}

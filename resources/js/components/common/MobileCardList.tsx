@@ -25,6 +25,8 @@ interface MobileCardListProps<T> {
     onView?: (item: T) => void;
     viewPath?: (item: T) => string;
     renderActions: (item: T) => React.ReactNode;
+    // Konten selebar kartu di bawah detail (mis. checksum panjang utuh). Opsional.
+    renderExtra?: (item: T) => React.ReactNode;
 }
 
 function getMobileRole<T>(
@@ -76,6 +78,7 @@ export function MobileCardList<T>({
     onView,
     viewPath,
     renderActions,
+    renderExtra,
 }: Readonly<MobileCardListProps<T>>) {
     const { t } = useTranslation();
     const navigate = useNavigate();
@@ -234,6 +237,15 @@ export function MobileCardList<T>({
                                 );
                             })}
                         </dl>
+                    ) : null}
+
+                    {renderExtra ? (
+                        <div
+                            className="mt-2 min-w-0"
+                            data-testid="mobile-card-extra"
+                        >
+                            {renderExtra(row.original)}
+                        </div>
                     ) : null}
                 </article>
             ))}
