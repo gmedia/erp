@@ -640,6 +640,7 @@ export function ReportDataTablePage<
                             exportEndpoint={exportEndpoint}
                             controlsDisabled={!ready}
                             entityName={entityName}
+                            mobileLayout="table"
                             onView={onView}
                             defaultColumnVisibility={defaultColumnVisibility}
                             emptyState={ready ? undefined : ''}
