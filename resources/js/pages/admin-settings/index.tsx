@@ -194,6 +194,7 @@ async function submitJsonAdminSettings(
     setProcessing: (value: boolean) => void,
     setErrors: (value: Record<string, string>) => void,
     setRecentlySuccessful: (value: boolean) => void,
+    onSaved?: () => Promise<void> | void,
 ) {
     e.preventDefault();
     setProcessing(true);
@@ -206,6 +207,7 @@ async function submitJsonAdminSettings(
             '/api/admin-settings',
             Object.fromEntries(formData),
         );
+        await onSaved?.();
         setRecentlySuccessful(true);
         setTimeout(() => setRecentlySuccessful(false), 3000);
     } catch (error: unknown) {
@@ -305,39 +307,17 @@ function GeneralSettings({
         }
     };
 
-    const handleFaviconUpload = async () => {
-        if (!faviconFile) {
-            return;
-        }
-
+    const runFaviconAction = async (
+        action: () => Promise<void>,
+        successText: string,
+    ) => {
         setFaviconProcessing(true);
         setFaviconMessage(null);
-        setErrors((previous) => {
-            const next = { ...previous };
-            delete next.company_favicon;
-
-            return next;
-        });
 
         try {
-            const formData = new FormData();
-            formData.append('company_favicon', faviconFile);
-
-            const response = await axiosInstance.post(
-                '/api/admin-settings/favicon',
-                formData,
-            );
-
-            applyBrowserFavicon(
-                response.data.company_favicon_url,
-                response.data.company_favicon_version,
-            );
-            setFaviconFile(null);
+            await action();
             await onSaved?.();
-            setFaviconMessage({
-                tone: 'success',
-                text: t('admin.faviconUploaded'),
-            });
+            setFaviconMessage({ tone: 'success', text: successText });
         } catch (error: unknown) {
             const newErrors = mapFirstValidationErrors(error);
 
@@ -354,35 +334,43 @@ function GeneralSettings({
         }
     };
 
-    const handleFaviconReset = async () => {
-        setFaviconProcessing(true);
-        setFaviconMessage(null);
+    const handleFaviconUpload = async () => {
+        if (!faviconFile) {
+            return;
+        }
 
-        try {
+        setErrors((previous) => {
+            const next = { ...previous };
+            delete next.company_favicon;
+
+            return next;
+        });
+
+        await runFaviconAction(async () => {
+            const formData = new FormData();
+            formData.append('company_favicon', faviconFile);
+
+            const response = await axiosInstance.post(
+                '/api/admin-settings/favicon',
+                formData,
+            );
+
+            applyBrowserFavicon(
+                response.data.company_favicon_url,
+                response.data.company_favicon_version,
+            );
+            setFaviconFile(null);
+        }, t('admin.faviconUploaded'));
+    };
+
+    const handleFaviconReset = async () => {
+        await runFaviconAction(async () => {
             const response = await axiosInstance.delete(
                 '/api/admin-settings/favicon',
             );
 
             applyBrowserFavicon(null, response.data.company_favicon_version);
-            await onSaved?.();
-            setFaviconMessage({
-                tone: 'success',
-                text: t('admin.faviconReset'),
-            });
-        } catch (error: unknown) {
-            const newErrors = mapFirstValidationErrors(error);
-
-            if (Object.keys(newErrors).length > 0) {
-                setErrors((previous) => ({ ...previous, ...newErrors }));
-            } else {
-                setFaviconMessage({
-                    tone: 'error',
-                    text: t('admin_settings.favicon_upload_failed'),
-                });
-            }
-        } finally {
-            setFaviconProcessing(false);
-        }
+        }, t('admin.faviconReset'));
     };
 
     const logoLimit = settings?.branding_limits?.logo;
@@ -1067,30 +1055,14 @@ function AuthenticationSettings({
         settings?.social_login_jit_provisioning ?? false,
     );
 
-    const handleSubmit = async (e: React.SubmitEvent<HTMLFormElement>) => {
-        e.preventDefault();
-        setProcessing(true);
-        setErrors({});
-        setRecentlySuccessful(false);
-
-        try {
-            const formData = new FormData(e.currentTarget);
-            await axiosInstance.put(
-                '/api/admin-settings',
-                Object.fromEntries(formData.entries()),
-            );
-            await onSaved?.();
-            setRecentlySuccessful(true);
-            setTimeout(() => setRecentlySuccessful(false), 3000);
-        } catch (error: unknown) {
-            const newErrors = mapFirstValidationErrors(error);
-            if (Object.keys(newErrors).length > 0) {
-                setErrors(newErrors);
-            }
-        } finally {
-            setProcessing(false);
-        }
-    };
+    const handleSubmit = (e: React.SubmitEvent<HTMLFormElement>) =>
+        submitJsonAdminSettings(
+            e,
+            setProcessing,
+            setErrors,
+            setRecentlySuccessful,
+            onSaved,
+        );
 
     const toggles = [
         {
