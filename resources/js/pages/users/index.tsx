@@ -33,7 +33,10 @@ import {
     TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { UserForm } from '@/components/users/UserForm';
+import { UsersMobileCardList } from '@/components/users/UsersMobileCardList';
+import type { UserRow } from '@/components/users/UsersColumns';
 import { useTranslation } from '@/contexts/i18n-context';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useEmployeeUser } from '@/hooks/users/useEmployeeUser';
 import axiosInstance from '@/lib/axios';
@@ -47,13 +50,6 @@ interface UserFormData {
     name: string;
     email: string;
     password: string;
-}
-
-interface UserRow {
-    id: number;
-    name: string;
-    email: string;
-    employee: { id: number; name: string } | null;
 }
 
 interface PaginationMeta {
@@ -223,11 +219,52 @@ function UsersAddButton({ onAdd }: Readonly<{ onAdd: () => void }>) {
     );
 }
 
+function UserRowActions({
+    row,
+    canEdit,
+    onEdit,
+}: Readonly<{
+    row: UserRow;
+    canEdit: boolean;
+    onEdit: (row: UserRow) => void;
+}>) {
+    const { t } = useTranslation();
+
+    if (!canEdit) return null;
+
+    return (
+        <TooltipProvider>
+            <Tooltip>
+                <TooltipTrigger asChild>
+                    {/* Wrapper span: tombol disabled tidak memicu hover tooltip. */}
+                    <span className="inline-flex">
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            disabled={!row.employee}
+                            onClick={() => onEdit(row)}
+                            aria-label={t('users.edit_user')}
+                        >
+                            <Pencil className="h-4 w-4" />
+                        </Button>
+                    </span>
+                </TooltipTrigger>
+                {!row.employee && (
+                    <TooltipContent>
+                        {t('users.edit_requires_employee')}
+                    </TooltipContent>
+                )}
+            </Tooltip>
+        </TooltipProvider>
+    );
+}
+
 function UsersBody({
     manager,
     canEdit,
 }: Readonly<{ manager: UsersManager; canEdit: boolean }>) {
     const { t } = useTranslation();
+    const isMobile = useIsMobile();
     const {
         form,
         rows,
@@ -301,31 +338,11 @@ function UsersBody({
                     </Badge>
                 </TableCell>
                 <TableCell className="bg-background text-right md:sticky md:right-0 md:z-20">
-                    {canEdit && (
-                        <TooltipProvider>
-                            <Tooltip>
-                                <TooltipTrigger asChild>
-                                    {/* Wrapper span: tombol disabled tidak memicu hover tooltip. */}
-                                    <span className="inline-flex">
-                                        <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            disabled={!row.employee}
-                                            onClick={() => openEdit(row)}
-                                            aria-label={t('users.edit_user')}
-                                        >
-                                            <Pencil className="h-4 w-4" />
-                                        </Button>
-                                    </span>
-                                </TooltipTrigger>
-                                {!row.employee && (
-                                    <TooltipContent>
-                                        {t('users.edit_requires_employee')}
-                                    </TooltipContent>
-                                )}
-                            </Tooltip>
-                        </TooltipProvider>
-                    )}
+                    <UserRowActions
+                        row={row}
+                        canEdit={canEdit}
+                        onEdit={openEdit}
+                    />
                 </TableCell>
             </TableRow>
         ));
@@ -345,22 +362,36 @@ function UsersBody({
                 />
             </div>
 
-            <Table>
-                <TableHeader className="[&_th]:text-muted-foreground">
-                    <TableRow>
-                        <TableHead>{t('users.columns.name')}</TableHead>
-                        <TableHead>{t('users.columns.email')}</TableHead>
-                        <TableHead>{t('users.columns.employee')}</TableHead>
-                        <TableHead>{t('users.columns.status')}</TableHead>
-                        <TableHead className="w-[60px] bg-background text-right md:sticky md:right-0 md:z-20">
-                            <span className="sr-only">
-                                {t('common.actions')}
-                            </span>
-                        </TableHead>
-                    </TableRow>
-                </TableHeader>
-                <TableBody>{tableBody}</TableBody>
-            </Table>
+            {isMobile ? (
+                <UsersMobileCardList
+                    rows={rows}
+                    isLoading={isLoading}
+                    renderActions={(row) => (
+                        <UserRowActions
+                            row={row}
+                            canEdit={canEdit}
+                            onEdit={openEdit}
+                        />
+                    )}
+                />
+            ) : (
+                <Table>
+                    <TableHeader className="[&_th]:text-muted-foreground">
+                        <TableRow>
+                            <TableHead>{t('users.columns.name')}</TableHead>
+                            <TableHead>{t('users.columns.email')}</TableHead>
+                            <TableHead>{t('users.columns.employee')}</TableHead>
+                            <TableHead>{t('users.columns.status')}</TableHead>
+                            <TableHead className="w-[60px] bg-background text-right md:sticky md:right-0 md:z-20">
+                                <span className="sr-only">
+                                    {t('common.actions')}
+                                </span>
+                            </TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>{tableBody}</TableBody>
+                </Table>
+            )}
 
             <DataTablePagination
                 pagination={paginationView}
