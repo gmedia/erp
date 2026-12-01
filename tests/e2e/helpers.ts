@@ -27,7 +27,7 @@ export async function expectResponseOk(response: PlaywrightResponse): Promise<vo
 
 const pageDebugListenersAttached = new WeakSet<Page>();
 export const DEFAULT_E2E_EMAIL = process.env.APP_ADMIN ?? 'admin@example.com';
-const DEFAULT_E2E_PASSWORD = 'password';
+export const DEFAULT_E2E_PASSWORD = 'password';
 
 interface LoginOptions {
     requireDashboard?: boolean;
