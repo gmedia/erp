@@ -26,10 +26,12 @@ import {
 const enLang = JSON.parse(
     readFileSync(resolve(process.cwd(), 'lang/en.json'), 'utf8'),
 ) as {
+    common: Record<string, string>;
     vehicle_loan_toast: Record<string, string>;
     vehicle_loan_page: Record<string, Record<string, string>>;
 };
 const toastText = enLang.vehicle_loan_toast;
+const commonText = enLang.common;
 const pageText = enLang.vehicle_loan_page;
 const dashboardText = pageText.dashboard;
 const idLang = JSON.parse(
@@ -334,12 +336,17 @@ test.describe('Vehicle Loans', () => {
             .getByRole('button', { name: pageText.security.handover_button })
             .first();
         if (await handover.isVisible().catch(() => false)) {
+            await handover.click();
+            const dialog = page.getByRole('alertdialog');
+            await expect(dialog).toBeVisible();
             const handoverResponse = page.waitForResponse(
                 (r) =>
                     r.url().includes('/handover') &&
                     r.request().method() === 'POST',
             );
-            await handover.click();
+            await dialog
+                .getByRole('button', { name: commonText.confirm })
+                .click();
             await expectResponseOk(await handoverResponse);
             await expect(
                 page.getByText(toastText.security_key_handed_over),

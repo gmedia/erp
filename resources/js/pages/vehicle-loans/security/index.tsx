@@ -1,4 +1,14 @@
 import { PageHeader } from '@/components/common/PageHeader';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -12,13 +22,14 @@ import {
 } from '@/components/ui/select';
 import { useVehicleLoanPageText } from '@/components/vehicle-loans/useVehicleLoanPageText';
 import { VehicleLoanStatusBadge } from '@/components/vehicle-loans/VehicleLoanStatusBadge';
+import { useTranslation } from '@/contexts/i18n-context';
 import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
 import { formatDateTimeByRegionalSettings } from '@/utils/date-format';
 import { useToastTranslator } from '@/utils/i18nFallback';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -43,8 +54,12 @@ export default function VehicleLoanSecurityPage() {
     const queryClient = useQueryClient();
     const [search, setSearch] = useState('');
     const [filter, setFilter] = useState<QueueFilter>('all');
+    const [pendingLoan, setPendingLoan] = useState<SecurityLoan | null>(null);
+    const [processing, setProcessing] = useState(false);
+    const submittingRef = useRef(false);
     const tToast = useToastTranslator('vehicle_loan_toast');
     const tPage = useVehicleLoanPageText();
+    const { t } = useTranslation();
 
     const { data, isLoading } = useQuery({
         queryKey: ['vehicle-loans', 'security-queue'],
@@ -81,12 +96,21 @@ export default function VehicleLoanSecurityPage() {
         });
     }, [loans, filter, search]);
 
-    async function handover(pickupId: number) {
+    async function confirmHandover() {
+        if (!pendingLoan || submittingRef.current) return;
+
+        const pickupId = pendingLoan.pickup?.id;
+        if (!pickupId) return;
+
+        submittingRef.current = true;
+        setProcessing(true);
+
         try {
             await axios.post(`/api/vehicle-loans/pickups/${pickupId}/handover`);
             toast.success(
                 tToast('security_key_handed_over', 'Kunci diserahkan.'),
             );
+            setPendingLoan(null);
             void queryClient.invalidateQueries({
                 queryKey: ['vehicle-loans', 'security-queue'],
             });
@@ -94,12 +118,16 @@ export default function VehicleLoanSecurityPage() {
                 queryKey: ['vehicle-loans', 'dashboard'],
             });
         } catch {
+            // Keep the dialog open so the user can retry safely.
             toast.error(
                 tToast(
                     'security_handover_failed',
                     'Gagal menyerahkan kunci. Pastikan persetujuan sudah final.',
                 ),
             );
+        } finally {
+            submittingRef.current = false;
+            setProcessing(false);
         }
     }
 
@@ -350,11 +378,10 @@ export default function VehicleLoanSecurityPage() {
                                                 {ready && (
                                                     <Button
                                                         size="sm"
-                                                        className="min-h-10"
+                                                        className="min-h-11"
+                                                        disabled={processing}
                                                         onClick={() =>
-                                                            void handover(
-                                                                loan.pickup!.id,
-                                                            )
+                                                            setPendingLoan(loan)
                                                         }
                                                     >
                                                         {tPage(
@@ -375,7 +402,7 @@ export default function VehicleLoanSecurityPage() {
                                             <Button
                                                 size="sm"
                                                 variant="outline"
-                                                className="min-h-10"
+                                                className="min-h-11"
                                                 asChild
                                             >
                                                 <Link
@@ -395,6 +422,93 @@ export default function VehicleLoanSecurityPage() {
                     </div>
                 )}
             </div>
+
+            <AlertDialog
+                open={pendingLoan !== null}
+                onOpenChange={(next) => {
+                    if (!next && !processing) setPendingLoan(null);
+                }}
+            >
+                <AlertDialogContent>
+                    {pendingLoan && (
+                        <>
+                            <AlertDialogHeader>
+                                <AlertDialogTitle>
+                                    {tPage(
+                                        'security.handover_button',
+                                        'Serahkan Kunci',
+                                    )}
+                                </AlertDialogTitle>
+                                <AlertDialogDescription asChild>
+                                    <div className="space-y-3">
+                                        <p className="text-base font-semibold text-foreground">
+                                            {pendingLoan.code}
+                                        </p>
+                                        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+                                            <dt className="text-muted-foreground">
+                                                {tPage(
+                                                    'detail.requester',
+                                                    'Peminjam',
+                                                )}
+                                            </dt>
+                                            <dd className="text-foreground">
+                                                {pendingLoan.requester_name}
+                                            </dd>
+                                            <dt className="text-muted-foreground">
+                                                {tPage(
+                                                    'detail.vehicle',
+                                                    'Kendaraan',
+                                                )}
+                                            </dt>
+                                            <dd className="text-foreground">
+                                                {pendingLoan.plate_number ??
+                                                    '-'}
+                                            </dd>
+                                            <dt className="text-muted-foreground">
+                                                {tPage('detail.start', 'Mulai')}
+                                            </dt>
+                                            <dd className="text-foreground">
+                                                {formatDateTimeByRegionalSettings(
+                                                    pendingLoan.start_at,
+                                                )}
+                                            </dd>
+                                            <dt className="text-muted-foreground">
+                                                {tPage('detail.end', 'Selesai')}
+                                            </dt>
+                                            <dd className="text-foreground">
+                                                {formatDateTimeByRegionalSettings(
+                                                    pendingLoan.end_at,
+                                                )}
+                                            </dd>
+                                        </dl>
+                                    </div>
+                                </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                                <AlertDialogCancel
+                                    className="min-h-11"
+                                    disabled={processing}
+                                    onClick={() => setPendingLoan(null)}
+                                >
+                                    {t('common.cancel')}
+                                </AlertDialogCancel>
+                                <AlertDialogAction
+                                    className="min-h-11"
+                                    disabled={processing}
+                                    onClick={(event) => {
+                                        event.preventDefault();
+                                        void confirmHandover();
+                                    }}
+                                >
+                                    {processing
+                                        ? t('common.saving')
+                                        : t('common.confirm')}
+                                </AlertDialogAction>
+                            </AlertDialogFooter>
+                        </>
+                    )}
+                </AlertDialogContent>
+            </AlertDialog>
         </AppLayout>
     );
 }
