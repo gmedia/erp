@@ -53,6 +53,7 @@ test('vehicle loan page sources read vehicle_loan_page keys without raw ui text'
         'components/vehicle-loans/VehicleLoanSummaryCard.tsx',
         'components/vehicle-loans/VehicleLoanDateTimeFields.tsx',
         'utils/vehicle-loan-status.ts',
+        'utils/vehicle-loan-vehicle-type.ts',
     ];
 
     $en = localeVehicleLoanPageTranslations('en.json');

@@ -27,6 +27,7 @@ interface VehicleLoanDateTimeFieldsProps {
     onChange: (value: string) => void;
     required?: boolean;
     defaultHourOffset?: number;
+    error?: string;
 }
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -72,6 +73,7 @@ export function VehicleLoanDateTimeFields({
     onChange,
     required = false,
     defaultHourOffset = 0,
+    error,
 }: Readonly<VehicleLoanDateTimeFieldsProps>) {
     const tPage = useVehicleLoanPageText();
     const [defaultTime] = useState(() => nextRoundedTime(defaultHourOffset));
@@ -123,8 +125,10 @@ export function VehicleLoanDateTimeFields({
                             id={`${id}_date`}
                             type="button"
                             variant="outline"
+                            aria-invalid={Boolean(error)}
+                            aria-describedby={error ? `${id}_error` : undefined}
                             className={cn(
-                                'h-8 w-full min-w-0 justify-start rounded-[6px] border border-transparent bg-secondary px-2.5 text-left text-sm font-normal shadow-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-[2px] focus-visible:ring-ring/40',
+                                'h-11 w-full min-w-0 justify-start rounded-[6px] border border-transparent bg-secondary px-2.5 text-left text-sm font-normal shadow-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-[2px] focus-visible:ring-ring/40 sm:h-8',
                                 !date && 'text-muted-foreground',
                             )}
                         >
@@ -159,7 +163,9 @@ export function VehicleLoanDateTimeFields({
                     >
                         <SelectTrigger
                             id={`${id}_hour`}
-                            className="min-w-0"
+                            className="h-11 min-w-0 sm:h-8"
+                            aria-invalid={Boolean(error)}
+                            aria-describedby={error ? `${id}_error` : undefined}
                             aria-label={tPage('request.hour_label', 'Jam')}
                         >
                             <SelectValue />
@@ -185,7 +191,9 @@ export function VehicleLoanDateTimeFields({
                     >
                         <SelectTrigger
                             id={`${id}_minute`}
-                            className="min-w-0"
+                            className="h-11 min-w-0 sm:h-8"
+                            aria-invalid={Boolean(error)}
+                            aria-describedby={error ? `${id}_error` : undefined}
                             aria-label={tPage('request.minute_label', 'Menit')}
                         >
                             <SelectValue />
@@ -200,10 +208,20 @@ export function VehicleLoanDateTimeFields({
                     </Select>
                 </div>
             </div>
-            {timeInvalid && (
-                <p className="text-xs text-destructive">
-                    {tPage('time_invalid', 'Gunakan format 24 jam HH:mm.')}
+            {error ? (
+                <p
+                    id={`${id}_error`}
+                    role="alert"
+                    className="text-xs text-destructive"
+                >
+                    {error}
                 </p>
+            ) : (
+                timeInvalid && (
+                    <p className="text-xs text-destructive">
+                        {tPage('time_invalid', 'Gunakan format 24 jam HH:mm.')}
+                    </p>
+                )
             )}
         </div>
     );

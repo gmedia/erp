@@ -38,13 +38,17 @@ interface DashboardLoan {
 
 export default function VehicleLoanDashboardPage() {
     const tPage = useVehicleLoanPageText();
-    const { data, dataUpdatedAt, isLoading } = useQuery({
-        queryKey: ['vehicle-loans', 'dashboard'],
-        queryFn: async () => {
-            const response = await axios.get('/api/vehicle-loans?per_page=100');
-            return response.data.data as DashboardLoan[];
-        },
-    });
+    const { data, dataUpdatedAt, isLoading, isError, isFetching, refetch } =
+        useQuery({
+            queryKey: ['vehicle-loans', 'dashboard'],
+            queryFn: async () => {
+                const response = await axios.get(
+                    '/api/vehicle-loans?per_page=100',
+                );
+                return response.data.data as DashboardLoan[];
+            },
+        });
+    const showDashboardContent = !isLoading && !isError;
 
     const loans = data ?? [];
     const count = (status: string) =>
@@ -142,7 +146,7 @@ export default function VehicleLoanDashboardPage() {
                     {tPage('dashboard.title', 'Dasbor Peminjaman Kendaraan')}
                 </title>
             </Helmet>
-            <div className="mx-auto max-w-7xl space-y-6 p-4 md:p-6">
+            <div className="mx-auto w-full max-w-7xl space-y-6 p-4 md:p-6">
                 <PageHeader
                     title={tPage(
                         'dashboard.title',
@@ -154,7 +158,37 @@ export default function VehicleLoanDashboardPage() {
                     )}
                 />
 
-                <section className="space-y-3">
+                {isError && (
+                    <Card>
+                        <CardContent className="space-y-3 py-10 text-center">
+                            <p className="font-medium">
+                                {tPage(
+                                    'dashboard.load_failed',
+                                    'Gagal memuat dasbor.',
+                                )}
+                            </p>
+                            <Button
+                                variant="outline"
+                                onClick={() => void refetch()}
+                                disabled={isFetching}
+                            >
+                                {tPage('dashboard.retry', 'Coba Lagi')}
+                            </Button>
+                        </CardContent>
+                    </Card>
+                )}
+
+                {isLoading && !isError && (
+                    <Card>
+                        <CardContent className="py-10 text-center text-sm text-muted-foreground">
+                            {tPage('dashboard.loading', 'Memuat dasbor...')}
+                        </CardContent>
+                    </Card>
+                )}
+
+                <section
+                    className={showDashboardContent ? 'space-y-3' : 'hidden'}
+                >
                     <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                         <h2 className="text-sm font-semibold">
                             {tPage(
@@ -162,17 +196,21 @@ export default function VehicleLoanDashboardPage() {
                                 'Status Permintaan',
                             )}
                         </h2>
-                        <p className="text-xs text-muted-foreground">
-                            {tPage(
-                                'dashboard.updated_at',
-                                'Diperbarui {time}',
-                                {
-                                    time: formatDateTimeByRegionalSettings(
-                                        new Date(dataUpdatedAt).toISOString(),
-                                    ),
-                                },
-                            )}
-                        </p>
+                        {dataUpdatedAt > 0 && (
+                            <p className="text-xs text-muted-foreground">
+                                {tPage(
+                                    'dashboard.updated_at',
+                                    'Diperbarui {time}',
+                                    {
+                                        time: formatDateTimeByRegionalSettings(
+                                            new Date(
+                                                dataUpdatedAt,
+                                            ).toISOString(),
+                                        ),
+                                    },
+                                )}
+                            </p>
+                        )}
                     </div>
                     <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                         {statusCards.map((card) => {
@@ -200,7 +238,13 @@ export default function VehicleLoanDashboardPage() {
                     </div>
                 </section>
 
-                <section className="grid gap-3 md:grid-cols-2">
+                <section
+                    className={
+                        showDashboardContent
+                            ? 'grid gap-3 md:grid-cols-2'
+                            : 'hidden'
+                    }
+                >
                     <Card>
                         <CardHeader className="pb-2">
                             <CardTitle className="flex items-center gap-2 text-base">
@@ -243,7 +287,9 @@ export default function VehicleLoanDashboardPage() {
                     </Card>
                 </section>
 
-                <section className="space-y-3">
+                <section
+                    className={showDashboardContent ? 'space-y-3' : 'hidden'}
+                >
                     <div className="flex items-center justify-between">
                         <h2 className="text-sm font-semibold">
                             {tPage(

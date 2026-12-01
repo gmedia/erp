@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
+import { useVehicleLoanPageText } from '@/components/vehicle-loans/useVehicleLoanPageText';
 import { useTranslation } from '@/contexts/i18n-context';
 import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
@@ -27,8 +28,10 @@ import { cn } from '@/lib/utils';
 import { ApprovalRequest, ApprovalRequestStep } from '@/types/approval';
 import { formatDateTimeByRegionalSettings } from '@/utils/date-format';
 import { useToastTranslator } from '@/utils/i18nFallback';
+import { vehicleTypeLabel } from '@/utils/vehicle-loan-vehicle-type';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatDistanceToNow, isValid, parseISO } from 'date-fns';
+import { enUS, id as idLocale } from 'date-fns/locale';
 import { Check, Clock, Eye, Loader2, UserRoundCheck, X } from 'lucide-react';
 import { useState } from 'react';
 import { Helmet } from 'react-helmet-async';
@@ -42,43 +45,31 @@ interface MyApprovalsResponse {
     all: ApprovalRequestStep[];
 }
 
-const APPROVABLE_TYPE_LABELS: Record<string, string> = {
-    PurchaseOrder: 'Purchase Order',
-    PurchaseRequest: 'Purchase Request',
-    SupplierBill: 'Supplier Bill',
-    CustomerInvoice: 'Customer Invoice',
-    ApPayment: 'AP Payment',
-    ArReceipt: 'AR Receipt',
-    CreditNote: 'Credit Note',
-    JournalEntry: 'Journal Entry',
-    StockTransfer: 'Stock Transfer',
-    StockAdjustment: 'Stock Adjustment',
-    GoodsReceipt: 'Goods Receipt',
-    SupplierReturn: 'Supplier Return',
-    InventoryStocktake: 'Inventory Stocktake',
-    Asset: 'Asset',
-    AssetMaintenance: 'Asset Maintenance',
-    AssetMovement: 'Asset Movement',
-    AssetStocktake: 'Asset Stocktake',
-    Budget: 'Budget',
-    PeriodClosing: 'Period Closing',
-    BankReconciliation: 'Bank Reconciliation',
-    RecurringJournal: 'Recurring Journal',
-};
-
 function shortApprovableType(approvableType: string): string {
     return approvableType.split('\\').pop() ?? approvableType;
 }
 
-function formatApprovableTypeLabel(approvableType: string): string {
-    const short = shortApprovableType(approvableType);
-    if (APPROVABLE_TYPE_LABELS[short]) {
-        return APPROVABLE_TYPE_LABELS[short];
-    }
-    return short.replaceAll(/([a-z])([A-Z])/g, '$1 $2');
+function toSnakeCase(value: string): string {
+    return value.replaceAll(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
 }
 
-function documentTitle(step: ApprovalRequestStep): string {
+function formatApprovableTypeLabel(
+    approvableType: string,
+    t: (key: string) => string,
+): string {
+    const short = shortApprovableType(approvableType);
+    const key = `entity_type.${toSnakeCase(short)}`;
+    const translated = t(key);
+
+    return translated === key
+        ? short.replaceAll(/([a-z])([A-Z])/g, '$1 $2')
+        : translated;
+}
+
+function documentTitle(
+    step: ApprovalRequestStep,
+    t: (key: string) => string,
+): string {
     const approvable = step.request.approvable;
     if (approvable) {
         const name =
@@ -111,10 +102,16 @@ function documentTitle(step: ApprovalRequestStep): string {
         return stepName;
     }
 
-    return `${formatApprovableTypeLabel(step.request.approvable_type)} #${step.request.approvable_id}`;
+    return `${formatApprovableTypeLabel(
+        step.request.approvable_type,
+        t,
+    )} #${step.request.approvable_id}`;
 }
 
-function formatSubmittedAt(submittedAt: string | null | undefined): {
+function formatSubmittedAt(
+    submittedAt: string | null | undefined,
+    locale: string,
+): {
     relative: string;
     absolute: string;
 } | null {
@@ -126,17 +123,23 @@ function formatSubmittedAt(submittedAt: string | null | undefined): {
         return null;
     }
     return {
-        relative: formatDistanceToNow(date, { addSuffix: true }),
+        relative: formatDistanceToNow(date, {
+            addSuffix: true,
+            locale: locale === 'id' ? idLocale : enUS,
+        }),
         absolute: formatDateTimeByRegionalSettings(date),
     };
 }
 
 function StatusBadge({ status }: Readonly<{ status: string }>) {
+    const { t } = useTranslation();
+
     switch (status) {
         case 'pending':
             return (
                 <Badge variant="warning" className="gap-1 font-normal">
-                    <Clock className="h-3 w-3" /> Pending
+                    <Clock className="h-3 w-3" />{' '}
+                    {t('my_approvals.status_pending')}
                 </Badge>
             );
         case 'approved':
@@ -145,13 +148,15 @@ function StatusBadge({ status }: Readonly<{ status: string }>) {
                     variant="default"
                     className="gap-1 bg-success font-normal hover:bg-success"
                 >
-                    <Check className="h-3 w-3" /> Approved
+                    <Check className="h-3 w-3" />{' '}
+                    {t('my_approvals.status_approved')}
                 </Badge>
             );
         case 'rejected':
             return (
                 <Badge variant="destructive" className="gap-1 font-normal">
-                    <X className="h-3 w-3" /> Rejected
+                    <X className="h-3 w-3" />{' '}
+                    {t('my_approvals.status_rejected')}
                 </Badge>
             );
         default:
@@ -237,7 +242,8 @@ function DelegatedCount({ count }: Readonly<{ count: number }>) {
 }
 
 export default function MyApprovalsPage() {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
+    const tPage = useVehicleLoanPageText();
     const tToast = useToastTranslator('page_toast');
     const queryClient = useQueryClient();
     const [actionDialog, setActionDialog] = useState<{
@@ -284,7 +290,10 @@ export default function MyApprovalsPage() {
                 })),
                 units: response.data.units.map((u) => ({
                     id: u.id,
-                    label: `${u.plate_number} (${u.vehicle_type})`,
+                    label: `${u.plate_number} (${vehicleTypeLabel(
+                        u.vehicle_type,
+                        tPage,
+                    )})`,
                 })),
             };
         },
@@ -421,11 +430,11 @@ export default function MyApprovalsPage() {
         return '#';
     };
 
-    let actionConfirmText = 'Confirm Rejection';
+    let actionConfirmText = t('my_approvals.confirm_reject');
     if (processing) {
-        actionConfirmText = 'Processing...';
+        actionConfirmText = t('my_approvals.processing');
     } else if (actionDialog.type === 'approve') {
-        actionConfirmText = 'Confirm Approval';
+        actionConfirmText = t('my_approvals.confirm_approve');
     }
 
     const showAssignmentReview =
@@ -440,9 +449,11 @@ export default function MyApprovalsPage() {
             return (
                 <div className="flex flex-col items-center justify-center rounded-md border border-dashed bg-muted/15 px-4 py-8 text-center">
                     <Clock className="mb-2 h-8 w-8 text-muted-foreground/40" />
-                    <h3 className="text-sm font-medium">No requests found</h3>
+                    <h3 className="text-sm font-medium">
+                        {t('my_approvals.empty_title')}
+                    </h3>
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                        You&apos;re all caught up.
+                        {t('my_approvals.empty_hint')}
                     </p>
                 </div>
             );
@@ -453,14 +464,16 @@ export default function MyApprovalsPage() {
                 {items.map((step: ApprovalRequestStep) => {
                     const typeLabel = formatApprovableTypeLabel(
                         step.request.approvable_type,
+                        t,
                     );
-                    const title = documentTitle(step);
+                    const title = documentTitle(step, t);
                     const stepLabel =
                         step.flow_step?.name?.trim() ||
                         step.flowStep?.name?.trim() ||
                         null;
                     const submitted = formatSubmittedAt(
                         step.request.submitted_at,
+                        locale,
                     );
                     const showStepUnderTitle =
                         Boolean(stepLabel) && stepLabel !== title;
@@ -503,14 +516,29 @@ export default function MyApprovalsPage() {
                                             </h4>
                                             {showStepUnderTitle ? (
                                                 <p className="text-xs text-muted-foreground">
-                                                    Step: {stepLabel}
+                                                    {t(
+                                                        'my_approvals.step_prefix',
+                                                        {
+                                                            name:
+                                                                stepLabel ?? '',
+                                                        },
+                                                    )}
                                                 </p>
                                             ) : null}
                                             <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
                                                 <span>
-                                                    Submitted by{' '}
-                                                    {step.request.submitter
-                                                        ?.name || 'Unknown'}
+                                                    {t(
+                                                        'my_approvals.submitted_by',
+                                                        {
+                                                            name:
+                                                                step.request
+                                                                    .submitter
+                                                                    ?.name ||
+                                                                t(
+                                                                    'my_approvals.unknown',
+                                                                ),
+                                                        },
+                                                    )}
                                                 </span>
                                                 {submitted ? (
                                                     <>
@@ -547,14 +575,14 @@ export default function MyApprovalsPage() {
                                             <Button
                                                 size="sm"
                                                 variant="ghost"
-                                                className="h-8 w-full px-2 sm:w-auto"
+                                                className="min-h-11 w-full px-2 sm:min-h-8 sm:w-auto"
                                                 asChild
                                             >
                                                 <Link
                                                     to={getDocUrl(step.request)}
                                                 >
                                                     <Eye className="mr-1.5 h-3.5 w-3.5" />
-                                                    View Doc
+                                                    {t('my_approvals.view_doc')}
                                                 </Link>
                                             </Button>
                                         </div>
@@ -564,7 +592,7 @@ export default function MyApprovalsPage() {
                                         <div className="flex w-full flex-wrap items-center gap-1.5 border-t border-border/60 pt-2">
                                             <Button
                                                 size="sm"
-                                                className="h-8 w-full rounded-full sm:w-auto"
+                                                className="min-h-11 w-full rounded-full sm:min-h-8 sm:w-auto"
                                                 onClick={() =>
                                                     openActionDialog(
                                                         'approve',
@@ -573,12 +601,14 @@ export default function MyApprovalsPage() {
                                                 }
                                             >
                                                 <Check className="mr-1 h-3.5 w-3.5" />
-                                                Approve
+                                                {t(
+                                                    'my_approvals.approve_button',
+                                                )}
                                             </Button>
                                             <Button
                                                 size="sm"
                                                 variant="destructive-soft"
-                                                className="h-8 w-full rounded-full sm:w-auto"
+                                                className="min-h-11 w-full rounded-full sm:min-h-8 sm:w-auto"
                                                 onClick={() =>
                                                     openActionDialog(
                                                         'reject',
@@ -587,7 +617,9 @@ export default function MyApprovalsPage() {
                                                 }
                                             >
                                                 <X className="mr-1 h-3.5 w-3.5" />
-                                                Reject
+                                                {t(
+                                                    'my_approvals.reject_button',
+                                                )}
                                             </Button>
                                         </div>
                                     )}
@@ -621,8 +653,11 @@ export default function MyApprovalsPage() {
                     meta={
                         !isLoading && !error ? (
                             <span>
-                                {pending.length} pending · {approved.length}{' '}
-                                approved · {rejected.length} rejected
+                                {t('my_approvals.meta_summary', {
+                                    pending: String(pending.length),
+                                    approved: String(approved.length),
+                                    rejected: String(rejected.length),
+                                })}
                             </span>
                         ) : undefined
                     }
@@ -631,19 +666,19 @@ export default function MyApprovalsPage() {
                 {isLoading && (
                     <div className="flex items-center gap-2 rounded-md border bg-card px-3 py-2.5 text-sm text-muted-foreground">
                         <Loader2 className="h-4 w-4 animate-spin" />
-                        Loading approvals...
+                        {t('my_approvals.loading')}
                     </div>
                 )}
 
                 {error && <LoadFailedAlert />}
 
                 <Tabs defaultValue="pending" className="w-full gap-3">
-                    <TabsList className="grid h-8 w-full grid-cols-4 lg:w-[28rem]">
+                    <TabsList className="grid w-full grid-cols-4 group-data-[orientation=horizontal]/tabs:h-11 sm:group-data-[orientation=horizontal]/tabs:h-8 lg:w-[28rem]">
                         <TabsTrigger
                             value="pending"
                             className="group gap-1.5 text-xs sm:text-sm"
                         >
-                            Pending
+                            {t('my_approvals.pending_tab')}
                             <TabCount count={pending.length} />
                             {delegatedPendingCount > 0 ? (
                                 <DelegatedCount count={delegatedPendingCount} />
@@ -653,21 +688,21 @@ export default function MyApprovalsPage() {
                             value="approved"
                             className="group gap-1.5 text-xs sm:text-sm"
                         >
-                            Approved
+                            {t('my_approvals.approved_tab')}
                             <TabCount count={approved.length} />
                         </TabsTrigger>
                         <TabsTrigger
                             value="rejected"
                             className="group gap-1.5 text-xs sm:text-sm"
                         >
-                            Rejected
+                            {t('my_approvals.rejected_tab')}
                             <TabCount count={rejected.length} />
                         </TabsTrigger>
                         <TabsTrigger
                             value="all"
                             className="group gap-1.5 text-xs sm:text-sm"
                         >
-                            All
+                            {t('my_approvals.all_tab')}
                             <TabCount count={all.length} />
                         </TabsTrigger>
                     </TabsList>
@@ -697,13 +732,13 @@ export default function MyApprovalsPage() {
                     <DialogHeader>
                         <DialogTitle>
                             {actionDialog.type === 'approve'
-                                ? 'Approve Request'
-                                : 'Reject Request'}
+                                ? t('my_approvals.dialog_approve_title')
+                                : t('my_approvals.dialog_reject_title')}
                         </DialogTitle>
                         <DialogDescription>
                             {actionDialog.type === 'approve'
-                                ? 'Are you sure you want to approve this request? A comment is optional.'
-                                : 'Please provide a reason for rejecting this request.'}
+                                ? t('my_approvals.dialog_approve_description')
+                                : t('my_approvals.dialog_reject_description')}
                         </DialogDescription>
                     </DialogHeader>
 
@@ -711,11 +746,13 @@ export default function MyApprovalsPage() {
                         {showAssignmentReview && (
                             <div className="space-y-3 rounded-md border border-border/70 bg-muted/20 p-3">
                                 <p className="text-xs font-medium text-muted-foreground">
-                                    Review penugasan kendaraan
+                                    {t(
+                                        'my_approvals.assignment_review_heading',
+                                    )}
                                 </p>
                                 <div className="grid gap-2">
                                     <Label htmlFor="review_driver">
-                                        Driver
+                                        {t('my_approvals.driver_label')}
                                     </Label>
                                     <Select
                                         value={actionDialog.driverId || 'none'}
@@ -729,12 +766,21 @@ export default function MyApprovalsPage() {
                                             }))
                                         }
                                     >
-                                        <SelectTrigger id="review_driver">
-                                            <SelectValue placeholder="Kosong — tidak diubah" />
+                                        <SelectTrigger
+                                            id="review_driver"
+                                            className="h-11 sm:h-8"
+                                        >
+                                            <SelectValue
+                                                placeholder={t(
+                                                    'my_approvals.unassigned_option',
+                                                )}
+                                            />
                                         </SelectTrigger>
                                         <SelectContent>
                                             <SelectItem value="none">
-                                                Kosong — tidak diubah
+                                                {t(
+                                                    'my_approvals.unassigned_option',
+                                                )}
                                             </SelectItem>
                                             {assignmentOptions?.drivers.map(
                                                 (driver) => (
@@ -753,7 +799,7 @@ export default function MyApprovalsPage() {
                                 </div>
                                 <div className="grid gap-2">
                                     <Label htmlFor="review_unit">
-                                        Unit kendaraan
+                                        {t('my_approvals.unit_label')}
                                     </Label>
                                     <Select
                                         value={actionDialog.unitId || 'none'}
@@ -767,12 +813,21 @@ export default function MyApprovalsPage() {
                                             }))
                                         }
                                     >
-                                        <SelectTrigger id="review_unit">
-                                            <SelectValue placeholder="Kosong — tidak diubah" />
+                                        <SelectTrigger
+                                            id="review_unit"
+                                            className="h-11 sm:h-8"
+                                        >
+                                            <SelectValue
+                                                placeholder={t(
+                                                    'my_approvals.unassigned_option',
+                                                )}
+                                            />
                                         </SelectTrigger>
                                         <SelectContent>
                                             <SelectItem value="none">
-                                                Kosong — tidak diubah
+                                                {t(
+                                                    'my_approvals.unassigned_option',
+                                                )}
                                             </SelectItem>
                                             {assignmentOptions?.units.map(
                                                 (unit) => (
@@ -789,7 +844,7 @@ export default function MyApprovalsPage() {
                                 </div>
                                 <div className="grid gap-2">
                                     <Label htmlFor="review_notes">
-                                        Catatan review (opsional)
+                                        {t('my_approvals.review_notes_label')}
                                     </Label>
                                     <Textarea
                                         id="review_notes"
@@ -807,7 +862,7 @@ export default function MyApprovalsPage() {
                         )}
                         <div className="grid gap-2">
                             <Label htmlFor="comments">
-                                Comments{' '}
+                                {t('my_approvals.comments_label')}{' '}
                                 {actionDialog.type === 'reject' && (
                                     <span className="text-destructive">*</span>
                                 )}
@@ -816,8 +871,12 @@ export default function MyApprovalsPage() {
                                 id="comments"
                                 placeholder={
                                     actionDialog.type === 'approve'
-                                        ? 'Optional notes...'
-                                        : 'Reason for rejection...'
+                                        ? t(
+                                              'my_approvals.comments_optional_placeholder',
+                                          )
+                                        : t(
+                                              'my_approvals.comments_reject_placeholder',
+                                          )
                                 }
                                 value={comments}
                                 onChange={(e) => setComments(e.target.value)}
@@ -829,6 +888,7 @@ export default function MyApprovalsPage() {
                     <DialogFooter>
                         <Button
                             variant="outline"
+                            className="min-h-11 sm:min-h-8"
                             onClick={() =>
                                 setActionDialog({
                                     ...actionDialog,
@@ -837,7 +897,7 @@ export default function MyApprovalsPage() {
                             }
                             disabled={processing}
                         >
-                            Cancel
+                            {t('my_approvals.cancel')}
                         </Button>
                         <Button
                             variant={
@@ -845,6 +905,7 @@ export default function MyApprovalsPage() {
                                     ? 'default'
                                     : 'destructive'
                             }
+                            className="min-h-11 sm:min-h-8"
                             onClick={handleAction}
                             disabled={
                                 processing ||
