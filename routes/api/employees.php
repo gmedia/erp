@@ -20,6 +20,8 @@ Route::middleware('permission:employee,true')->group(function () {
     Route::post('employees/export', [EmployeeController::class, 'export']);
     Route::post('employees/import', [EmployeeController::class, 'import'])
         ->middleware('permission:employee.create,true');
+    Route::post('employees/import/structure-check', [EmployeeController::class, 'checkImportStructure'])
+        ->middleware(['permission:employee.create,true', 'throttle:10,1']);
 });
 
 Route::middleware('permission:user,true')->group(function () {
