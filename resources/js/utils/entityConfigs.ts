@@ -184,6 +184,7 @@ export interface SimpleEntityConfigOptions<T = unknown> {
     titleKey?: string;
     descriptionKey?: string;
     formKey?: string;
+    breadcrumbTitleKey?: string;
 }
 
 export interface ComplexEntityConfigOptions<T = Record<string, unknown>> {
@@ -250,6 +251,7 @@ function createSimpleEntityConfig<
         titleKey,
         descriptionKey,
         formKey,
+        breadcrumbTitleKey,
     } = options;
 
     return {
@@ -264,7 +266,13 @@ function createSimpleEntityConfig<
         apiEndpoint: `/api/${apiBase}`,
         exportEndpoint: `/api/${apiBase}/export`,
         queryKey: [apiBase],
-        breadcrumbs: [{ title: entityNamePlural, href: `/${apiBase}` }],
+        breadcrumbs: [
+            {
+                title: entityNamePlural,
+                href: `/${apiBase}`,
+                titleKey: breadcrumbTitleKey,
+            },
+        ],
         initialFilters: { search: '' },
         columns: createSimpleEntityColumns<T>(),
         filterFields: createSimpleEntityFilterFields(filterPlaceholder),
@@ -316,6 +324,7 @@ export const departmentConfig = createSimpleEntityConfig({
     description: 'Organizational units used to group employees and assets.',
     titleKey: 'page.departments.title',
     descriptionKey: 'page.departments.description',
+    breadcrumbTitleKey: 'page.departments.title',
     apiBase: 'departments',
     filterPlaceholder: {
         key: 'page.departments.search_placeholder',

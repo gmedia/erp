@@ -7,7 +7,7 @@ import {
     BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb';
 import { useAuth } from '@/contexts/auth-context';
-import { useTranslation } from '@/contexts/i18n-context';
+import { useTranslation, useTranslations } from '@/contexts/i18n-context';
 import { resolveBreadcrumbs } from '@/lib/breadcrumb-trail';
 import { type BreadcrumbItem as BreadcrumbItemType } from '@/types';
 import { Fragment } from 'react';
@@ -20,6 +20,7 @@ export function Breadcrumbs({
 }>) {
     const { menus } = useAuth();
     const { t } = useTranslation();
+    const translations = useTranslations();
     const { pathname } = useLocation();
     const items = resolveBreadcrumbs(
         menus ?? [],
@@ -35,6 +36,15 @@ export function Breadcrumbs({
             };
         }),
         (name, displayName) => {
+            // Sebagian nama menu sudah berupa kunci datar di namespace `menu`
+            // (mis. `master.data`). Nama menu lain tetap memakai display_name.
+            if (name.includes('.')) {
+                const direct = translations.menu?.[name];
+                if (typeof direct === 'string') {
+                    return direct;
+                }
+            }
+
             const key = `menu.${name}`;
             const translated = t(key);
             return translated === key ? displayName : translated;

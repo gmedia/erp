@@ -171,4 +171,5 @@ export interface Translations {
         selectLogo: string;
         noFileSelected: string;
     };
+    menu?: Record<string, string>;
 }
