@@ -242,6 +242,7 @@ function ImportDialogContent({
                         type="button"
                         variant="secondary"
                         onClick={() => setOpen(false)}
+                        className="max-md:h-11"
                     >
                         {t('shell.import_close')}
                     </Button>
@@ -249,6 +250,7 @@ function ImportDialogContent({
                         type="button"
                         onClick={handleImport}
                         disabled={!file || loading}
+                        className="max-md:h-11"
                     >
                         {loading && (
                             <Loader2 className="mr-2 h-4 w-4 animate-spin" />

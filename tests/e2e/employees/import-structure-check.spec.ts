@@ -295,6 +295,57 @@ test.describe('Employee import structure check', () => {
         ).toBeEnabled();
     });
 
+    test('keeps check and import actions tappable at 360px', async ({
+        page,
+    }) => {
+        await page.setViewportSize({ width: 360, height: 800 });
+        await page.route(CHECK_ROUTE, (route) =>
+            fulfillJson(route, warningReport),
+        );
+
+        const dialog = await openEmployeesImport(page);
+        await selectCsv(page);
+        await runStructureCheck(page);
+
+        await expect(dialog.getByText(/3 issues found/)).toBeVisible();
+
+        const checkBox = await dialog
+            .getByTestId('import-structure-check-button')
+            .boundingBox();
+        expect(checkBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+
+        await dialog.evaluate((element) => {
+            const candidates = [
+                element,
+                ...Array.from(element.querySelectorAll('*')),
+            ];
+            const scroller = candidates.find((candidate) => {
+                const style = window.getComputedStyle(candidate);
+                return (
+                    (style.overflowY === 'auto' ||
+                        style.overflowY === 'scroll') &&
+                    candidate.scrollHeight > candidate.clientHeight + 1
+                );
+            }) as HTMLElement | undefined;
+            const target = scroller ?? (element as HTMLElement);
+            target.scrollTop = target.scrollHeight;
+        });
+
+        const importButton = dialog.getByRole('button', {
+            name: /^(import|impor)$/i,
+        });
+        await expect(importButton).toBeVisible();
+        const importBox = await importButton.boundingBox();
+        expect(importBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+
+        const horizontalOverflow = await page.evaluate(
+            () =>
+                document.documentElement.scrollWidth >
+                document.documentElement.clientWidth + 1,
+        );
+        expect(horizontalOverflow).toBe(false);
+    });
+
     test('captures mobile evidence at 360 light and 390 dark', async ({
         page,
     }) => {
