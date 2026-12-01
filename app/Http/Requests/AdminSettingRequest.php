@@ -14,6 +14,16 @@ class AdminSettingRequest extends AuthorizedFormRequest
 {
     use HasSupportedCurrencyRules;
 
+    /** Hard size limit for the company logo, in kilobytes. */
+    public const LOGO_MAX_KB = 2048;
+
+    /**
+     * Content types accepted for the company logo.
+     *
+     * @var list<string>
+     */
+    public const LOGO_MIME_TYPES = ['image/svg+xml'];
+
     /**
      * Get the validation rules that apply to the request.
      *
@@ -26,7 +36,12 @@ class AdminSettingRequest extends AuthorizedFormRequest
             'company_address' => ['nullable', 'string', 'max:1000'],
             'company_phone' => ['nullable', 'string', 'max:50'],
             'company_email' => ['nullable', 'string', 'email', 'max:255'],
-            'company_logo' => ['nullable', 'file', 'mimetypes:image/svg+xml', 'max:2048'],
+            'company_logo' => [
+                'nullable',
+                'file',
+                'mimetypes:' . implode(',', self::LOGO_MIME_TYPES),
+                'max:' . self::LOGO_MAX_KB,
+            ],
             'company_logo_svg' => ['nullable', 'string', 'max:262144'],
             'theme_preset' => ['sometimes', 'required', 'string', Rule::in(ThemePresets::all())],
             'contextual_help_enabled' => ['nullable', 'boolean'],

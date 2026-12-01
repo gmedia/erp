@@ -27,6 +27,7 @@ import { usePermissions } from '@/hooks/usePermissions';
 import AdminSettingsLayout from '@/layouts/admin-settings/layout';
 import AppLayout from '@/layouts/app-layout';
 import axiosInstance from '@/lib/axios';
+import { applyBrowserFavicon } from '@/lib/favicon';
 import {
     applyThemePreset,
     normalizeThemePreset,
@@ -43,6 +44,17 @@ import { Loader2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { useSearchParams } from 'react-router-dom';
+interface BrandingLimit {
+    accept?: string;
+    mime_types?: string[];
+    max_kb?: number;
+}
+
+interface BrandingLimits {
+    logo?: BrandingLimit;
+    favicon?: BrandingLimit;
+}
+
 interface SettingsData {
     general?: {
         company_name?: string;
@@ -50,6 +62,9 @@ interface SettingsData {
         company_phone?: string;
         company_email?: string;
         company_logo_url?: string | null;
+        company_favicon_url?: string | null;
+        company_favicon_version?: string | number | null;
+        branding_limits?: BrandingLimits;
         theme_preset?: string;
         contextual_help_enabled?: boolean;
     };
@@ -108,11 +123,78 @@ const CURRENCY_OPTIONS = [
     { value: 'IDR', label: 'IDR - Indonesian Rupiah' },
 ] as const;
 
+/**
+ * Recommendations are separate from the server-enforced limits: the logo is
+ * rendered at 20 px in the sidebar and up to 56 px in the admin preview, while
+ * browser tabs show the favicon at 16–32 px.
+ */
+const BRANDING_RECOMMENDATION = {
+    logo: { width: 512, height: 512 },
+    favicon: { width: 32, height: 32 },
+} as const;
+
+function formatAcceptedFormats(accept?: string): string {
+    if (!accept) {
+        return '';
+    }
+
+    return accept
+        .split(',')
+        .map((extension) => extension.trim().replace(/^\./, '').toUpperCase())
+        .filter(Boolean)
+        .join(', ');
+}
+
+function formatMaxSize(maxKb?: number): string {
+    if (!maxKb || maxKb <= 0) {
+        return '';
+    }
+
+    if (maxKb >= 1024) {
+        const megabytes = maxKb / 1024;
+
+        return `${Number.isInteger(megabytes) ? megabytes : megabytes.toFixed(1)} MB`;
+    }
+
+    return `${maxKb} KB`;
+}
+
+function BrandingHint({
+    limitsKey,
+    recommendedKey,
+    formats,
+    max,
+    width,
+    height,
+}: Readonly<{
+    limitsKey: string;
+    recommendedKey: string;
+    formats: string;
+    max: string;
+    width: number;
+    height: number;
+}>) {
+    const { t } = useTranslation();
+
+    return (
+        <span className="block space-y-1">
+            <span className="block">{t(limitsKey, { formats, max })}</span>
+            <span className="block">
+                {t(recommendedKey, {
+                    width: String(width),
+                    height: String(height),
+                })}
+            </span>
+        </span>
+    );
+}
+
 async function submitJsonAdminSettings(
     e: React.SubmitEvent<HTMLFormElement>,
     setProcessing: (value: boolean) => void,
     setErrors: (value: Record<string, string>) => void,
     setRecentlySuccessful: (value: boolean) => void,
+    onSaved?: () => Promise<void> | void,
 ) {
     e.preventDefault();
     setProcessing(true);
@@ -125,6 +207,7 @@ async function submitJsonAdminSettings(
             '/api/admin-settings',
             Object.fromEntries(formData),
         );
+        await onSaved?.();
         setRecentlySuccessful(true);
         setTimeout(() => setRecentlySuccessful(false), 3000);
     } catch (error: unknown) {
@@ -152,6 +235,12 @@ function GeneralSettings({
     const [recentlySuccessful, setRecentlySuccessful] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [logoFile, setLogoFile] = useState<File | null>(null);
+    const [faviconFile, setFaviconFile] = useState<File | null>(null);
+    const [faviconProcessing, setFaviconProcessing] = useState(false);
+    const [faviconMessage, setFaviconMessage] = useState<{
+        tone: 'success' | 'error';
+        text: string;
+    } | null>(null);
     const [themePreset, setThemePreset] = useState<ThemePreset>(() =>
         normalizeThemePreset(settings?.theme_preset ?? activeThemePreset),
     );
@@ -197,6 +286,7 @@ function GeneralSettings({
             >;
 
             delete payload.company_logo;
+            delete payload.company_favicon;
 
             if (logoInput instanceof HTMLInputElement && logoInput.files?.[0]) {
                 payload.company_logo_svg = await logoInput.files[0].text();
@@ -216,6 +306,81 @@ function GeneralSettings({
             setProcessing(false);
         }
     };
+
+    const runFaviconAction = async (
+        action: () => Promise<void>,
+        successText: string,
+    ) => {
+        setFaviconProcessing(true);
+        setFaviconMessage(null);
+
+        try {
+            await action();
+            await onSaved?.();
+            setFaviconMessage({ tone: 'success', text: successText });
+        } catch (error: unknown) {
+            const newErrors = mapFirstValidationErrors(error);
+
+            if (Object.keys(newErrors).length > 0) {
+                setErrors((previous) => ({ ...previous, ...newErrors }));
+            } else {
+                setFaviconMessage({
+                    tone: 'error',
+                    text: t('admin_settings.favicon_upload_failed'),
+                });
+            }
+        } finally {
+            setFaviconProcessing(false);
+        }
+    };
+
+    const handleFaviconUpload = async () => {
+        if (!faviconFile) {
+            return;
+        }
+
+        setErrors((previous) => {
+            const next = { ...previous };
+            delete next.company_favicon;
+
+            return next;
+        });
+
+        await runFaviconAction(async () => {
+            const formData = new FormData();
+            formData.append('company_favicon', faviconFile);
+
+            const response = await axiosInstance.post(
+                '/api/admin-settings/favicon',
+                formData,
+            );
+
+            applyBrowserFavicon(
+                response.data.company_favicon_url,
+                response.data.company_favicon_version,
+            );
+            setFaviconFile(null);
+        }, t('admin.faviconUploaded'));
+    };
+
+    const handleFaviconReset = async () => {
+        await runFaviconAction(async () => {
+            const response = await axiosInstance.delete(
+                '/api/admin-settings/favicon',
+            );
+
+            applyBrowserFavicon(null, response.data.company_favicon_version);
+        }, t('admin.faviconReset'));
+    };
+
+    const logoLimit = settings?.branding_limits?.logo;
+    const faviconLimit = settings?.branding_limits?.favicon;
+    const logoFormats = formatAcceptedFormats(logoLimit?.accept ?? '.svg');
+    const logoMaxSize = formatMaxSize(logoLimit?.max_kb ?? 2048);
+    const faviconFormats = formatAcceptedFormats(
+        faviconLimit?.accept ?? '.png,.ico,.svg,.webp',
+    );
+    const faviconMaxSize = formatMaxSize(faviconLimit?.max_kb ?? 512);
 
     return (
         <SettingsSection
@@ -305,7 +470,16 @@ function GeneralSettings({
                 <SettingsRow
                     label={t('admin.general.company_logo')}
                     htmlFor="company_logo"
-                    description={t('admin.logoHint')}
+                    description={
+                        <BrandingHint
+                            limitsKey="admin.general.company_logo_limits"
+                            recommendedKey="admin.general.company_logo_recommended"
+                            formats={logoFormats}
+                            max={logoMaxSize}
+                            width={BRANDING_RECOMMENDATION.logo.width}
+                            height={BRANDING_RECOMMENDATION.logo.height}
+                        />
+                    }
                     error={errors.company_logo}
                 >
                     {settings?.company_logo_url && (
@@ -324,6 +498,95 @@ function GeneralSettings({
                         buttonLabel={t('admin.selectLogo')}
                         placeholder={t('admin.noFileSelected')}
                     />
+                </SettingsRow>
+
+                <SettingsRow
+                    label={t('admin.general.company_favicon')}
+                    htmlFor="company_favicon"
+                    description={
+                        <BrandingHint
+                            limitsKey="admin.general.company_favicon_limits"
+                            recommendedKey="admin.general.company_favicon_recommended"
+                            formats={faviconFormats}
+                            max={faviconMaxSize}
+                            width={BRANDING_RECOMMENDATION.favicon.width}
+                            height={BRANDING_RECOMMENDATION.favicon.height}
+                        />
+                    }
+                    error={errors.company_favicon}
+                >
+                    <div className="flex items-center gap-3">
+                        <img
+                            src={
+                                settings?.company_favicon_url ?? '/favicon.svg'
+                            }
+                            alt={
+                                settings?.company_favicon_url
+                                    ? t('admin.faviconPreview')
+                                    : t('admin.faviconDefaultPreview')
+                            }
+                            className="size-8 rounded-md bg-card object-contain p-1"
+                            data-testid="company-favicon-preview"
+                        />
+                        <span className="text-xs text-muted-foreground">
+                            {settings?.company_favicon_url
+                                ? t('admin.faviconPreview')
+                                : t('admin.faviconDefaultPreview')}
+                        </span>
+                    </div>
+                    <FileUploadInput
+                        id="company_favicon"
+                        name="company_favicon"
+                        value={faviconFile}
+                        onChange={(file) => {
+                            setFaviconFile(file);
+                            setFaviconMessage(null);
+                        }}
+                        accept={faviconLimit?.accept ?? '.png,.ico,.svg,.webp'}
+                        buttonLabel={t('admin.selectFavicon')}
+                        placeholder={t('admin.noFileSelected')}
+                        disabled={!canEdit || faviconProcessing}
+                    />
+                    {canEdit && (
+                        <div className="flex flex-wrap gap-2">
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                onClick={handleFaviconUpload}
+                                disabled={!faviconFile || faviconProcessing}
+                                data-testid="upload-company-favicon"
+                            >
+                                {faviconProcessing ? (
+                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                ) : null}
+                                {t('admin.uploadFavicon')}
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={handleFaviconReset}
+                                disabled={
+                                    !settings?.company_favicon_url ||
+                                    faviconProcessing
+                                }
+                                data-testid="reset-company-favicon"
+                            >
+                                {t('admin.resetFavicon')}
+                            </Button>
+                        </div>
+                    )}
+                    {faviconMessage && (
+                        <p
+                            className={
+                                faviconMessage.tone === 'success'
+                                    ? 'text-sm text-success'
+                                    : 'text-sm text-destructive-foreground'
+                            }
+                            data-testid="company-favicon-message"
+                        >
+                            {faviconMessage.text}
+                        </p>
+                    )}
                 </SettingsRow>
 
                 <SettingsRow
@@ -792,30 +1055,14 @@ function AuthenticationSettings({
         settings?.social_login_jit_provisioning ?? false,
     );
 
-    const handleSubmit = async (e: React.SubmitEvent<HTMLFormElement>) => {
-        e.preventDefault();
-        setProcessing(true);
-        setErrors({});
-        setRecentlySuccessful(false);
-
-        try {
-            const formData = new FormData(e.currentTarget);
-            await axiosInstance.put(
-                '/api/admin-settings',
-                Object.fromEntries(formData.entries()),
-            );
-            await onSaved?.();
-            setRecentlySuccessful(true);
-            setTimeout(() => setRecentlySuccessful(false), 3000);
-        } catch (error: unknown) {
-            const newErrors = mapFirstValidationErrors(error);
-            if (Object.keys(newErrors).length > 0) {
-                setErrors(newErrors);
-            }
-        } finally {
-            setProcessing(false);
-        }
-    };
+    const handleSubmit = (e: React.SubmitEvent<HTMLFormElement>) =>
+        submitJsonAdminSettings(
+            e,
+            setProcessing,
+            setErrors,
+            setRecentlySuccessful,
+            onSaved,
+        );
 
     const toggles = [
         {

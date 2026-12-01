@@ -81,6 +81,7 @@ class Setting extends Model
 
         // Clear application caches
         cache()->forget('app.company_name');
+        cache()->forget('app.favicon');
         cache()->forget('app.mail_settings');
         cache()->forget(SocialLoginPolicy::CACHE_KEY);
 

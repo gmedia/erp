@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AdminSettingRequest;
+use App\Http\Requests\CompanyFaviconRequest;
 use App\Mail\TestSmtpMail;
 use App\Models\Account;
 use App\Models\Setting;
@@ -32,6 +33,8 @@ class AdminSettingController extends Controller
     {
         $settings = Setting::getGrouped();
         $settings['general']['company_logo_url'] = $this->getCompanyLogoUrl();
+        $settings['general']['company_favicon_url'] = $this->getCompanyFaviconUrl();
+        $settings['general']['branding_limits'] = $this->brandingLimits();
 
         $accountKeys = [
             'asset_disposal_gain_account_id',
@@ -106,6 +109,63 @@ class AdminSettingController extends Controller
     }
 
     /**
+     * Store a company-scoped browser favicon.
+     */
+    public function uploadFavicon(CompanyFaviconRequest $request): JsonResponse
+    {
+        $file = $request->file('company_favicon');
+        $previousPath = Setting::get('company_favicon_path');
+
+        try {
+            $path = Storage::disk(config('filesystems.default'))->putFile('branding/favicons', $file);
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return $this->faviconUploadFailedResponse();
+        }
+
+        if (! is_string($path)) {
+            return $this->faviconUploadFailedResponse();
+        }
+
+        DB::transaction(function () use ($path): void {
+            Setting::set('company_favicon_path', $path);
+            Setting::set('company_favicon_version', (string) now()->getTimestampMs());
+        });
+
+        $this->deleteStoredFile($previousPath, $path);
+        cache()->forget('app.favicon');
+
+        return response()->json([
+            'message' => __('admin_setting_api.favicon_updated'),
+            'company_favicon_url' => $this->getCompanyFaviconUrl(),
+            'company_favicon_version' => Setting::get('company_favicon_version'),
+        ]);
+    }
+
+    /**
+     * Remove the custom favicon so the installation falls back to the default icon.
+     */
+    public function resetFavicon(): JsonResponse
+    {
+        $previousPath = Setting::get('company_favicon_path');
+
+        DB::transaction(function (): void {
+            Setting::set('company_favicon_path', '');
+            Setting::set('company_favicon_version', (string) now()->getTimestampMs());
+        });
+
+        $this->deleteStoredFile($previousPath);
+        cache()->forget('app.favicon');
+
+        return response()->json([
+            'message' => __('admin_setting_api.favicon_reset'),
+            'company_favicon_url' => null,
+            'company_favicon_version' => Setting::get('company_favicon_version'),
+        ]);
+    }
+
+    /**
      * Send a test SMTP email
      */
     public function testSmtp(Request $request): JsonResponse
@@ -173,5 +233,63 @@ class AdminSettingController extends Controller
         }
 
         return Storage::disk(config('filesystems.default'))->url($logoPath);
+    }
+
+    protected function getCompanyFaviconUrl(): ?string
+    {
+        $faviconPath = Setting::get('company_favicon_path');
+
+        if (! is_string($faviconPath) || $faviconPath === '') {
+            return null;
+        }
+
+        return Storage::disk(config('filesystems.default'))->url($faviconPath);
+    }
+
+    /**
+     * Limits rendered next to the upload fields so the UI matches server validation.
+     *
+     * @return array<string, array{accept: string, mime_types: list<string>, max_kb: int}>
+     */
+    protected function brandingLimits(): array
+    {
+        return [
+            'logo' => [
+                'accept' => '.svg',
+                'mime_types' => AdminSettingRequest::LOGO_MIME_TYPES,
+                'max_kb' => AdminSettingRequest::LOGO_MAX_KB,
+            ],
+            'favicon' => [
+                'accept' => CompanyFaviconRequest::ACCEPT,
+                'mime_types' => CompanyFaviconRequest::MIME_TYPES,
+                'max_kb' => CompanyFaviconRequest::MAX_KB,
+            ],
+        ];
+    }
+
+    protected function faviconUploadFailedResponse(): JsonResponse
+    {
+        $message = __('admin_settings.favicon_upload_failed');
+
+        return response()->json([
+            'message' => $message,
+            'errors' => ['company_favicon' => [$message]],
+        ], 422);
+    }
+
+    /**
+     * Best-effort removal of a replaced/reset branding file.
+     */
+    protected function deleteStoredFile(mixed $path, ?string $keepPath = null): void
+    {
+        if (! is_string($path) || $path === '' || $path === $keepPath) {
+            return;
+        }
+
+        try {
+            Storage::disk(config('filesystems.default'))->delete($path);
+        } catch (Throwable $exception) {
+            report($exception);
+        }
     }
 }

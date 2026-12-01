@@ -145,12 +145,18 @@ test.describe('issue 669 remaining admin settings (locale id)', () => {
 
         await page.screenshot({ path: shot('admin-settings-id-1440.png') });
 
-        const logoHint = page.getByText(
-            'Unggah file SVG. Jika kosong, aplikasi tetap menggunakan logo bawaan.',
+        const logoLimits = page.getByText(
+            'Format yang didukung: SVG. Ukuran berkas maksimum: 2 MB.',
             { exact: true },
         );
-        await expect(logoHint).toBeVisible();
-        await logoHint.scrollIntoViewIfNeeded();
+        await expect(logoLimits).toBeVisible();
+        await expect(
+            page.getByText(
+                'Disarankan: kanvas persegi, mis. 512×512 px. Logo tampil 20 px di sidebar dan hingga 56 px pada pratinjau ini.',
+                { exact: true },
+            ),
+        ).toBeVisible();
+        await logoLimits.scrollIntoViewIfNeeded();
         await page.waitForTimeout(300);
         await page.screenshot({
             path: shot('admin-settings-logo-id-1440.png'),
