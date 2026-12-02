@@ -8,6 +8,7 @@ test.use({
 test('profil aset di 390 gelap: strip tab disembunyikan dan dropdown menampilkan tab aktif', async ({
     page,
 }) => {
+    await page.addInitScript(() => localStorage.setItem('app_locale', 'id'));
     await page.goto('/assets');
     const adminToken = await page.evaluate(() =>
         localStorage.getItem('api_token'),

@@ -5,6 +5,7 @@ test.use({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' });
 test('di mobile 390 strip tab disembunyikan dan diganti dropdown dengan target sentuh >= 44px', async ({
     page,
 }) => {
+    await page.addInitScript(() => localStorage.setItem('app_locale', 'id'));
     await page.goto('/assets');
     const adminToken = await page.evaluate(() =>
         localStorage.getItem('api_token'),
