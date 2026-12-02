@@ -113,6 +113,10 @@ export const ArReceiptForm = memo<ArReceiptFormProps>(function ArReceiptForm({
             ? fallback
             : translated;
     };
+    const tc = (key: string, fallback: string) => {
+        const translated = t(key);
+        return translated === key ? fallback : translated;
+    };
     const activeArReceipt = arReceipt || item || entity;
     const isLocked = isPostedDocumentLocked(activeArReceipt);
     const defaultValues = useMemo(
@@ -290,9 +294,9 @@ export const ArReceiptForm = memo<ArReceiptFormProps>(function ArReceiptForm({
                         <TableBody>
                             <EntityFormItemEmptyRow
                                 colSpan={5}
-                                message={fl(
-                                    'no_allocations',
-                                    "No allocations added yet. Click 'Add Allocation' to start.",
+                                message={tc(
+                                    'common.no_items_added_hint',
+                                    "No items added yet. Click 'Add Item' to start.",
                                 )}
                             />
                         </TableBody>

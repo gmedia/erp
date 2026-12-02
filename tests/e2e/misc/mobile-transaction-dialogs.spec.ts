@@ -340,9 +340,11 @@ test.describe('Dialog Lihat transaksi di ponsel (#688)', () => {
         );
 
         await expect(stacked).toBeVisible();
-        await expect(stacked.getByText('Qty', { exact: true })).toBeVisible();
         await expect(
-            stacked.getByText('Line Total', { exact: true }),
+            stacked.getByText('Jumlah', { exact: true }),
+        ).toBeVisible();
+        await expect(
+            stacked.getByText('Total Baris', { exact: true }),
         ).toBeVisible();
 
         await expectNoHorizontalScroll(stacked);
@@ -355,7 +357,7 @@ test.describe('Dialog Lihat transaksi di ponsel (#688)', () => {
         await stacked.scrollIntoViewIfNeeded();
         await expect(stacked).toBeInViewport();
         await expect(
-            stacked.getByText('Line Total', { exact: true }),
+            stacked.getByText('Total Baris', { exact: true }),
         ).toBeInViewport();
 
         mkdirSync(EVIDENCE_DIR, { recursive: true });

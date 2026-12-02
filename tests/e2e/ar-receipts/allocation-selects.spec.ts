@@ -236,6 +236,6 @@ test.describe('AR Receipt allocation selects', () => {
         expect(otherCustomerName).not.toBe('');
         await page.getByRole('button', { name: otherCustomerName, exact: true }).click();
 
-        await expect(page.getByText('No allocations added yet.')).toBeVisible();
+        await expect(page.getByText('No items added yet.')).toBeVisible();
     });
 });
