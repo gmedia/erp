@@ -1248,6 +1248,8 @@
         "bank_account": "Bank Account",
         "credit_note_amount": "Credit Note Amount",
         "unallocated": "Unallocated",
+        "total_allocated": "Total Allocated",
+        "total_unallocated": "Total Unallocated",
         "payment_number": "Payment Number",
         "bill_number": "Bill Number",
         "invoice_number": "Invoice Number",
@@ -1550,6 +1552,8 @@
             "title": "Journal Entries",
             "description": "Manual journal entries with debit and credit lines.",
             "search_placeholder": "Search entry...",
+            "view_title": "Journal Entry Details",
+            "view_description": "View complete details of this journal entry",
             "audit_history_title": "Change history",
             "audit_history_loading": "Loading history…",
             "audit_history_empty": "No change history yet."
@@ -1746,17 +1750,25 @@
         "ap_payments": {
             "title": "AP Payments",
             "description": "Payments to suppliers allocated against outstanding bills.",
-            "search_placeholder": "Search payment number, reference, or notes..."
+            "search_placeholder": "Search payment number, reference, or notes...",
+            "view_title": "AP Payment Details",
+            "view_description": "View payment summary and allocations"
         },
         "customer_invoices": {
             "title": "Customer Invoices",
             "description": "Customer invoices that create accounts receivable.",
-            "search_placeholder": "Search invoice number, customer, or notes..."
+            "search_placeholder": "Search invoice number, customer, or notes...",
+            "view_title": "Customer Invoice Details",
+            "view_description": "View invoice details and items",
+            "sent_by_on": "Sent by {name} on {date}"
         },
         "ar_receipts": {
             "title": "AR Receipts",
             "description": "Customer payments allocated against outstanding invoices.",
-            "search_placeholder": "Search receipt number, customer, or reference..."
+            "search_placeholder": "Search receipt number, customer, or reference...",
+            "view_title": "AR Receipt Details",
+            "view_description": "View receipt details and allocations",
+            "confirmed_by_on": "Confirmed by {name} on {date}"
         },
         "credit_notes": {
             "title": "Credit Notes",
@@ -2706,7 +2718,8 @@
             "column_allocated_amount": "Allocated Amount",
             "column_discount_taken": "Discount Taken",
             "column_notes": "Notes",
-            "column_action": "Action"
+            "column_action": "Action",
+            "allocations_title": "Allocations"
         },
         "customer_invoices": {
             "add_title": "Add Customer Invoice",

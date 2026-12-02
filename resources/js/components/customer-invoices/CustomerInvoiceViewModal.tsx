@@ -13,6 +13,7 @@ import React from 'react';
 import {
     createAmountFormatter,
     createPricingColumns,
+    type LabelTranslator,
 } from '@/components/common/report-format-helpers';
 import {
     CustomerInvoice,
@@ -27,57 +28,71 @@ interface CustomerInvoiceViewModalProps {
 
 function createCustomerInvoiceItemColumns(
     formatAmount: ReturnType<typeof createAmountFormatter>,
+    translate: LabelTranslator,
 ): ViewModalItemsTableColumn<CustomerInvoiceItem>[] {
     return [
         {
             key: 'product',
-            header: 'Product',
+            header: translate('column.product', 'Product'),
             render: (item) => item.product_name || '-',
         },
         {
             key: 'account',
-            header: 'Account',
+            header: translate('column.account', 'Account'),
             render: (item) => item.account_name || '-',
         },
         {
             key: 'description',
-            header: 'Description',
+            header: translate('column.description', 'Description'),
             render: (item) => item.description || '-',
         },
-        ...createPricingColumns<CustomerInvoiceItem>(formatAmount),
+        ...createPricingColumns<CustomerInvoiceItem>(formatAmount, translate),
     ];
 }
 
 export const CustomerInvoiceViewModal = React.memo(
     ({ item, open, onClose }: CustomerInvoiceViewModalProps) => {
         const { t } = useTranslation();
+        const tr = (key: string, fallback: string) => {
+            const translated = t(key);
+            return translated === key ? fallback : translated;
+        };
 
         if (!item) return null;
 
         const formatAmount = createAmountFormatter(item.currency);
 
-        const itemColumns = createCustomerInvoiceItemColumns(formatAmount);
+        const itemColumns = createCustomerInvoiceItemColumns(formatAmount, tr);
 
         return (
             <ViewModalShell
                 open={open}
                 onClose={onClose}
-                title="Customer Invoice Details"
-                description="View invoice details and items"
+                title={tr(
+                    'page.customer_invoices.view_title',
+                    'Customer Invoice Details',
+                )}
+                description={tr(
+                    'page.customer_invoices.view_description',
+                    'View invoice details and items',
+                )}
                 contentClassName="flex max-h-[90vh] max-w-[95vw] flex-col overflow-hidden sm:max-w-7xl"
             >
                 <div className="space-y-4 py-4">
                     <div className="grid grid-cols-2 gap-4">
                         <ViewField
-                            label="Invoice Number"
+                            label={tr(
+                                'column.invoice_number',
+                                'Invoice Number',
+                            )}
                             value={item.invoice_number || '-'}
                         />
                         <ViewField
-                            label="Customer"
+                            label={tr('column.customer', 'Customer')}
                             value={item.customer?.name || '-'}
                         />
                         <ViewField
-                            label="Branch"
+                            label={tr('column.branch', 'Branch')}
                             value={item.branch?.name || '-'}
                         />
                         <ViewField
@@ -87,11 +102,11 @@ export const CustomerInvoiceViewModal = React.memo(
                             value={item.department?.name || '-'}
                         />
                         <ViewField
-                            label="Fiscal Year"
+                            label={tr('column.fiscal_year', 'Fiscal Year')}
                             value={item.fiscal_year?.name || '-'}
                         />
                         <ViewField
-                            label="Invoice Date"
+                            label={tr('column.invoice_date', 'Invoice Date')}
                             value={formatDateByRegionalSettings(
                                 item.invoice_date,
                                 {
@@ -100,66 +115,79 @@ export const CustomerInvoiceViewModal = React.memo(
                             )}
                         />
                         <ViewField
-                            label="Due Date"
+                            label={tr('column.due_date', 'Due Date')}
                             value={formatDateByRegionalSettings(item.due_date, {
                                 locale: FORMAT_LOCALE,
                             })}
                         />
                         <ViewField
-                            label="Payment Terms"
+                            label={tr('column.payment_terms', 'Payment Terms')}
                             value={item.payment_terms || '-'}
                         />
                         <ViewField
-                            label="Currency"
+                            label={tr('column.currency', 'Currency')}
                             value={item.currency || '-'}
                         />
                         <ViewField
-                            label="Status"
+                            label={tr('column.status', 'Status')}
                             value={<StatusBadgeLabel status={item.status} />}
                         />
                         <ViewField
-                            label="Subtotal"
+                            label={tr('column.subtotal', 'Subtotal')}
                             value={formatAmount(item.subtotal)}
                         />
                         <ViewField
-                            label="Tax Amount"
+                            label={tr('column.tax_amount', 'Tax Amount')}
                             value={formatAmount(item.tax_amount)}
                         />
                         <ViewField
-                            label="Discount Amount"
+                            label={tr(
+                                'column.discount_amount',
+                                'Discount Amount',
+                            )}
                             value={formatAmount(item.discount_amount)}
                         />
                         <ViewField
-                            label="Grand Total"
+                            label={tr('column.grand_total', 'Grand Total')}
                             value={formatAmount(item.grand_total)}
                         />
                         <ViewField
-                            label="Amount Received"
+                            label={tr(
+                                'column.amount_received',
+                                'Amount Received',
+                            )}
                             value={formatAmount(item.amount_received)}
                         />
                         <ViewField
-                            label="Credit Note Amount"
+                            label={tr(
+                                'column.credit_note_amount',
+                                'Credit Note Amount',
+                            )}
                             value={formatAmount(item.credit_note_amount)}
                         />
                         <ViewField
-                            label="Amount Due"
+                            label={tr('column.amount_due', 'Amount Due')}
                             value={formatAmount(item.amount_due)}
                         />
                     </div>
 
                     {item.notes && (
-                        <ViewField label="Notes" value={item.notes} />
+                        <ViewField
+                            label={tr('column.notes', 'Notes')}
+                            value={item.notes}
+                        />
                     )}
 
                     {item.items && item.items.length > 0 && (
                         <div className="pt-4">
-                            <h3 className="mb-2 text-lg font-semibold">
-                                Invoice Items
-                            </h3>
                             <ViewModalItemsTable
                                 items={item.items}
                                 columns={itemColumns}
                                 minWidthClassName="min-w-[860px]"
+                                title={tr(
+                                    'form_fields.customer_invoices.items_title',
+                                    'Invoice Items',
+                                )}
                                 getRowKey={(row) => row.id}
                             />
                         </div>
@@ -167,13 +195,17 @@ export const CustomerInvoiceViewModal = React.memo(
 
                     <div className="pt-4 text-sm text-muted-foreground">
                         <div>
-                            Created by: {item.created_by?.name || 'System'}
+                            {tr('column.created_by', 'Created By')}:{' '}
+                            {item.created_by?.name || 'System'}
                         </div>
                         {item.sent_at && (
                             <div>
-                                Sent by: {item.sent_by?.name || 'System'} on{' '}
-                                {formatDateByRegionalSettings(item.sent_at, {
-                                    locale: FORMAT_LOCALE,
+                                {t('page.customer_invoices.sent_by_on', {
+                                    name: item.sent_by?.name || 'System',
+                                    date: formatDateByRegionalSettings(
+                                        item.sent_at,
+                                        { locale: FORMAT_LOCALE },
+                                    ),
                                 })}
                             </div>
                         )}

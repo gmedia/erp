@@ -1,3 +1,4 @@
+import { StatusText } from '@/components/common/StatusBadgeLabel';
 import { ViewModalShell } from '@/components/common/ViewModalShell';
 import { JournalEntryAuditHistory } from '@/components/journal-entries/JournalEntryAuditHistory';
 import { Badge } from '@/components/ui/badge';
@@ -39,14 +40,25 @@ export function JournalEntryViewModal({
     onClose,
 }: Readonly<JournalEntryViewModalProps>) {
     const { t } = useTranslation();
+    const tr = (key: string, fallback: string) => {
+        const translated = t(key);
+        return translated === key ? fallback : translated;
+    };
+
     if (!item) return null;
 
     return (
         <ViewModalShell
             open={open}
             onClose={onClose}
-            title="Journal Entry Details"
-            description="View complete details of this journal entry"
+            title={tr(
+                'page.journal_entries.view_title',
+                'Journal Entry Details',
+            )}
+            description={tr(
+                'page.journal_entries.view_description',
+                'View complete details of this journal entry',
+            )}
             contentClassName="flex max-h-[90vh] max-w-[95vw] flex-col overflow-hidden sm:max-w-7xl"
         >
             <div className="min-h-0 flex-1 overflow-y-auto sm:pr-4">
@@ -54,13 +66,13 @@ export function JournalEntryViewModal({
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div className="min-w-0">
                             <p className="text-sm font-medium text-muted-foreground">
-                                Entry Number
+                                {tr('column.entry_number', 'Entry Number')}
                             </p>
                             <p>{item.entry_number}</p>
                         </div>
                         <div className="min-w-0">
                             <p className="text-sm font-medium text-muted-foreground">
-                                Date
+                                {tr('column.date', 'Date')}
                             </p>
                             <p>
                                 {formatDateByRegionalSettings(item.entry_date)}
@@ -68,23 +80,23 @@ export function JournalEntryViewModal({
                         </div>
                         <div className="min-w-0">
                             <p className="text-sm font-medium text-muted-foreground">
-                                Reference
+                                {tr('column.reference', 'Reference')}
                             </p>
                             <p>{item.reference || '-'}</p>
                         </div>
                         <div className="min-w-0">
                             <p className="text-sm font-medium text-muted-foreground">
-                                Status
+                                {tr('column.status', 'Status')}
                             </p>
                             <Badge
                                 variant={getJournalStatusVariant(item.status)}
                             >
-                                {item.status.toUpperCase()}
+                                <StatusText status={item.status} />
                             </Badge>
                         </div>
                         <div className="min-w-0 sm:col-span-2">
                             <p className="text-sm font-medium text-muted-foreground">
-                                Description
+                                {tr('column.description', 'Description')}
                             </p>
                             <p>{item.description}</p>
                         </div>
@@ -94,15 +106,27 @@ export function JournalEntryViewModal({
                         <Table className="min-w-[600px]">
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead>Account</TableHead>
-                                    <TableHead>Department</TableHead>
-                                    <TableHead className="text-right">
-                                        Debit
+                                    <TableHead>
+                                        {tr(
+                                            'form_fields.journal_entries.column_account',
+                                            'Account',
+                                        )}
+                                    </TableHead>
+                                    <TableHead>
+                                        {tr('column.department', 'Department')}
                                     </TableHead>
                                     <TableHead className="text-right">
-                                        Credit
+                                        {tr('column.debit', 'Debit')}
                                     </TableHead>
-                                    <TableHead>Memo</TableHead>
+                                    <TableHead className="text-right">
+                                        {tr('column.credit', 'Credit')}
+                                    </TableHead>
+                                    <TableHead>
+                                        {tr(
+                                            'form_fields.journal_entries.column_memo',
+                                            'Memo',
+                                        )}
+                                    </TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -136,7 +160,7 @@ export function JournalEntryViewModal({
                             <TableFooter>
                                 <TableRow>
                                     <TableCell className="font-bold">
-                                        Total
+                                        {tr('column.total', 'Total')}
                                     </TableCell>
                                     <TableCell></TableCell>
                                     <TableCell className="text-right font-bold">

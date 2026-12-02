@@ -231,7 +231,7 @@ test.describe('Audit Log', () => {
         await page.getByRole('menuitem', { name: 'View' }).click();
 
         const viewDialog = page.getByRole('dialog', {
-            name: 'Journal Entry Details',
+            name: 'Detail Jurnal Umum',
         });
         await expect(viewDialog).toBeVisible();
         await expect(viewDialog.getByText('Riwayat perubahan')).toBeVisible();

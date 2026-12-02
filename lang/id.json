@@ -1253,6 +1253,8 @@
         "bank_account": "Rekening Bank",
         "credit_note_amount": "Jumlah Nota Kredit",
         "unallocated": "Belum Dialokasikan",
+        "total_allocated": "Total Dialokasikan",
+        "total_unallocated": "Total Belum Dialokasikan",
         "payment_number": "No. Pembayaran",
         "bill_number": "No. Tagihan",
         "invoice_number": "No. Faktur",
@@ -1555,6 +1557,8 @@
             "title": "Jurnal Umum",
             "description": "Jurnal manual dengan baris debit dan kredit.",
             "search_placeholder": "Cari jurnal...",
+            "view_title": "Detail Jurnal Umum",
+            "view_description": "Lihat detail lengkap jurnal ini",
             "audit_history_title": "Riwayat perubahan",
             "audit_history_loading": "Memuat riwayat…",
             "audit_history_empty": "Belum ada riwayat perubahan."
@@ -1751,17 +1755,25 @@
         "ap_payments": {
             "title": "Pembayaran Utang",
             "description": "Pembayaran ke pemasok yang dialokasikan ke tagihan yang belum lunas.",
-            "search_placeholder": "Cari no. pembayaran, referensi, atau catatan..."
+            "search_placeholder": "Cari no. pembayaran, referensi, atau catatan...",
+            "view_title": "Detail Pembayaran Utang",
+            "view_description": "Lihat ringkasan pembayaran dan alokasi"
         },
         "customer_invoices": {
             "title": "Faktur Pelanggan",
             "description": "Faktur pelanggan yang membentuk piutang usaha.",
-            "search_placeholder": "Cari no. faktur, pelanggan, atau catatan..."
+            "search_placeholder": "Cari no. faktur, pelanggan, atau catatan...",
+            "view_title": "Detail Faktur Pelanggan",
+            "view_description": "Lihat detail dan item faktur",
+            "sent_by_on": "Dikirim oleh {name} pada {date}"
         },
         "ar_receipts": {
             "title": "Penerimaan Piutang",
             "description": "Pembayaran pelanggan yang dialokasikan ke faktur yang belum lunas.",
-            "search_placeholder": "Cari no. penerimaan, pelanggan, atau referensi..."
+            "search_placeholder": "Cari no. penerimaan, pelanggan, atau referensi...",
+            "view_title": "Detail Penerimaan Piutang",
+            "view_description": "Lihat detail penerimaan dan alokasi",
+            "confirmed_by_on": "Dikonfirmasi oleh {name} pada {date}"
         },
         "credit_notes": {
             "title": "Nota Kredit",
@@ -2714,7 +2726,8 @@
             "column_allocated_amount": "Jumlah Dialokasikan",
             "column_discount_taken": "Diskon Diambil",
             "column_notes": "Catatan",
-            "column_action": "Aksi"
+            "column_action": "Aksi",
+            "allocations_title": "Alokasi"
         },
         "customer_invoices": {
             "add_title": "Tambah Faktur Pelanggan",
