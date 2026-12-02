@@ -65,13 +65,29 @@ async function expectNoTruncation(locator: Locator, label: string) {
 }
 
 const ITEM_TABLE_PAGES = [
-    { path: '/goods-receipts', api: '/api/goods-receipts', name: 'GR' },
-    { path: '/journal-entries', api: '/api/journal-entries', name: 'jurnal' },
-    { path: '/stock-transfers', api: '/api/stock-transfers', name: 'transfer' },
+    {
+        path: '/goods-receipts',
+        api: '/api/goods-receipts',
+        name: 'GR',
+        stackedOnMobile: true,
+    },
+    {
+        path: '/journal-entries',
+        api: '/api/journal-entries',
+        name: 'jurnal',
+        stackedOnMobile: false,
+    },
+    {
+        path: '/stock-transfers',
+        api: '/api/stock-transfers',
+        name: 'transfer',
+        stackedOnMobile: false,
+    },
     {
         path: '/stock-adjustments',
         api: '/api/stock-adjustments',
         name: 'penyesuaian',
+        stackedOnMobile: false,
     },
 ];
 
@@ -105,47 +121,70 @@ for (const viewport of [
                     element.scrollTop = element.scrollHeight;
                 });
 
-                const container = dialog
-                    .locator('[data-slot="table-container"]')
-                    .first();
-                await expect(
-                    container,
-                    `${itemPage.name} harus memakai pembungkus tabel bersama`,
-                ).toBeVisible();
-                await expect(
-                    container,
-                    `${itemPage.name} harus menandai overflow kanan`,
-                ).toHaveAttribute('data-overflow-right', 'true');
+                if (itemPage.stackedOnMobile) {
+                    // Goods Receipt kini memakai ViewModalItemsTable: di ponsel
+                    // tabel diganti kartu bertumpuk, jadi tidak ada tabel
+                    // melebar yang perlu diisyaratkan geser.
+                    const stacked = dialog.locator(
+                        '[data-slot="view-modal-items-stacked"]',
+                    );
+                    await expect(
+                        stacked,
+                        `${itemPage.name} tampil sebagai kartu bertumpuk`,
+                    ).toBeVisible();
+                    await expect(
+                        stacked.locator('li').first(),
+                        `${itemPage.name} punya baris item bertumpuk`,
+                    ).toBeVisible();
+                    await expect(
+                        dialog.locator(
+                            '[data-slot="view-modal-items-table"]',
+                        ),
+                        `${itemPage.name} tidak memakai tabel melebar di ponsel`,
+                    ).toBeHidden();
+                } else {
+                    const container = dialog
+                        .locator('[data-slot="table-container"]')
+                        .first();
+                    await expect(
+                        container,
+                        `${itemPage.name} harus memakai pembungkus tabel bersama`,
+                    ).toBeVisible();
+                    await expect(
+                        container,
+                        `${itemPage.name} harus menandai overflow kanan`,
+                    ).toHaveAttribute('data-overflow-right', 'true');
 
-                const cue = await container.evaluate((element) => {
-                    const scroller = element.querySelector('div');
-                    const after = getComputedStyle(element, '::after');
-                    return {
-                        afterWidth: Number.parseFloat(after.width),
-                        afterImage: after.backgroundImage,
-                        afterShadow: after.boxShadow,
-                        overflow:
-                            (scroller?.scrollWidth ?? 0) -
-                            (scroller?.clientWidth ?? 0),
-                    };
-                });
+                    const cue = await container.evaluate((element) => {
+                        const scroller = element.querySelector('div');
+                        const after = getComputedStyle(element, '::after');
+                        return {
+                            afterWidth: Number.parseFloat(after.width),
+                            afterImage: after.backgroundImage,
+                            afterShadow: after.boxShadow,
+                            overflow:
+                                (scroller?.scrollWidth ?? 0) -
+                                (scroller?.clientWidth ?? 0),
+                        };
+                    });
 
-                expect(
-                    cue.afterWidth,
-                    `${itemPage.name} bayangan tepi minimal 16px`,
-                ).toBeGreaterThanOrEqual(16);
-                expect(
-                    cue.afterImage,
-                    `${itemPage.name} gradien tepi`,
-                ).not.toBe('none');
-                expect(
-                    cue.afterShadow,
-                    `${itemPage.name} bayangan tepi harus terlihat`,
-                ).not.toBe('none');
-                expect(
-                    cue.overflow,
-                    `${itemPage.name} tabel harus lebih lebar dari dialog`,
-                ).toBeGreaterThan(1);
+                    expect(
+                        cue.afterWidth,
+                        `${itemPage.name} bayangan tepi minimal 16px`,
+                    ).toBeGreaterThanOrEqual(16);
+                    expect(
+                        cue.afterImage,
+                        `${itemPage.name} gradien tepi`,
+                    ).not.toBe('none');
+                    expect(
+                        cue.afterShadow,
+                        `${itemPage.name} bayangan tepi harus terlihat`,
+                    ).not.toBe('none');
+                    expect(
+                        cue.overflow,
+                        `${itemPage.name} tabel harus lebih lebar dari dialog`,
+                    ).toBeGreaterThan(1);
+                }
 
                 mkdirSync(EVIDENCE_DIR, { recursive: true });
                 await page.screenshot({
