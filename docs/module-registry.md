@@ -907,6 +907,7 @@ Semua modul simple CRUD memiliki konfigurasi E2E yang identik kecuali nama:
   note: "Modul peminjaman kendaraan: permintaan, approval, serah kunci security, pengembalian, dashboard, dan detail. Permission `vehicle_loan.*` (request/pickup/return/security/report/master). Endpoint bantu: assignment-options, mobile-config, security-queue, dan foto pickup/return."
   tests:
     - tests/e2e/vehicle-loans/vehicle-loans.spec.ts
+    - tests/e2e/vehicle-loans/full-flow.spec.ts
     - tests/e2e/vehicle-loans/action-permissions.spec.ts
     - tests/e2e/vehicle-loans/awaiting-key-handover.spec.ts
     - tests/e2e/vehicle-loans/locale-id-navigation.spec.ts
