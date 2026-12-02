@@ -57,7 +57,7 @@ interface PurchaseOrderFormProps {
 const PURCHASE_ORDER_ITEM_COLUMNS: readonly ItemTableColumn[] = [
     { key: 'item_product', fallback: 'Product', className: 'w-[220px]' },
     { key: 'item_unit', fallback: 'Unit', className: 'w-[140px]' },
-    { key: 'item_qty', fallback: 'Qty', className: 'w-[120px]' },
+    { key: 'item_quantity', fallback: 'Qty', className: 'w-[120px]' },
     { key: 'item_unit_price', fallback: 'Unit Price', className: 'w-[140px]' },
     { key: 'item_discount', fallback: 'Disc %', className: 'w-[130px]' },
     { key: 'item_tax', fallback: 'Tax %', className: 'w-[130px]' },
@@ -416,6 +416,7 @@ export const PurchaseOrderForm = memo<PurchaseOrderFormProps>(
                     <div className="mt-2 space-y-3 border-t pt-4">
                         <EntityFormItemSectionHeader
                             onAddItem={handleCreateNewItem}
+                            title={tr('column.items', 'Items')}
                         />
 
                         {fields.length === 0 ? (
@@ -500,7 +501,7 @@ export const PurchaseOrderForm = memo<PurchaseOrderFormProps>(
                                                     </StackedItemField>
                                                     <StackedItemField
                                                         label={fl(
-                                                            'item_qty',
+                                                            'item_quantity',
                                                             'Qty',
                                                         )}
                                                     >

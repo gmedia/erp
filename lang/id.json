@@ -1159,6 +1159,16 @@
         "receipt_date": "Tanggal Terima",
         "supplier_delivery_note": "Surat Jalan Pemasok",
         "received_by": "Diterima Oleh",
+        "requested_by": "Diminta Oleh",
+        "quantity": "Jumlah",
+        "estimated_unit_price": "Perkiraan Harga Satuan",
+        "estimated_total": "Perkiraan Total",
+        "received_quantity": "Jumlah Diterima",
+        "accepted_quantity": "Jumlah Diterima Baik",
+        "rejected_quantity": "Jumlah Ditolak",
+        "purchase_order": "Pesanan Pembelian",
+        "supplier_invoice_number": "No. Faktur Pemasok",
+        "supplier_invoice_date": "Tanggal Faktur Pemasok",
         "return_number": "No. Retur",
         "return_date": "Tanggal Retur",
         "reason": "Alasan",
@@ -1617,12 +1627,16 @@
         "purchase_requests": {
             "title": "Permintaan Pembelian",
             "description": "Permintaan barang internal sebelum pesanan pembelian dibuat.",
-            "search_placeholder": "Cari no. PR, catatan, atau alasan penolakan..."
+            "search_placeholder": "Cari no. PR, catatan, atau alasan penolakan...",
+            "view_title": "Detail Permintaan Pembelian",
+            "view_description": "Lihat detail dan item yang diminta"
         },
         "goods_receipts": {
             "title": "Penerimaan Barang",
             "description": "Catat barang yang diterima dan perbarui stok gudang.",
-            "search_placeholder": "Cari no. GR, surat jalan pemasok, atau catatan..."
+            "search_placeholder": "Cari no. GR, surat jalan pemasok, atau catatan...",
+            "view_title": "Detail Penerimaan Barang",
+            "view_description": "Lihat ringkasan dan baris item penerimaan barang"
         },
         "supplier_returns": {
             "title": "Retur Pemasok",
@@ -1730,7 +1744,9 @@
         "supplier_bills": {
             "title": "Tagihan Pemasok",
             "description": "Faktur pemasok yang membentuk utang usaha.",
-            "search_placeholder": "Cari no. tagihan, no. faktur pemasok, atau catatan..."
+            "search_placeholder": "Cari no. tagihan, no. faktur pemasok, atau catatan...",
+            "view_title": "Detail Tagihan Pemasok",
+            "view_description": "Lihat ringkasan dan item tagihan"
         },
         "ap_payments": {
             "title": "Pembayaran Utang",
@@ -2172,6 +2188,7 @@
             "item_product": "Produk",
             "item_unit": "Satuan",
             "item_qty": "Qty",
+            "item_quantity": "Jumlah",
             "item_unit_price": "Harga Satuan",
             "item_discount": "Diskon %",
             "item_tax": "Pajak %",
