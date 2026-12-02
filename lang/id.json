@@ -649,13 +649,13 @@
         "description": "Kelola pengaturan dan preferensi seluruh aplikasi",
         "tabs": {
             "general": "Umum",
-            "regional": "Regional",
+            "regional": "Wilayah",
             "smtp": "SMTP",
             "authentication": "Autentikasi",
             "accounting": "Akuntansi",
             "security_logs": "Log Keamanan",
             "system_health": "Kesehatan Sistem",
-            "backup": "Backup"
+            "backup": "Cadangan"
         },
         "general": {
             "title": "Pengaturan Umum",
@@ -1017,6 +1017,67 @@
             "noSale": "Tanpa hasil jual",
             "noJournal": "tanpa jurnal",
             "saleValue": "Hasil jual: :amount"
+        },
+        "profile": {
+            "title": "Profil Aset",
+            "failed_to_load": "Gagal memuat profil aset.",
+            "uncategorized": "Tanpa Kategori",
+            "generic_model": "Model Umum",
+            "unassigned": "Belum Ditugaskan",
+            "print_qr": "Cetak QR",
+            "print_qr_title": "Cetak Kode QR - {code}",
+            "tab_summary": "Ringkasan",
+            "tab_movements": "Pergerakan",
+            "tab_maintenance": "Pemeliharaan",
+            "tab_stocktake": "Stok Opname",
+            "tab_depreciation": "Penyusutan",
+            "tab_timeline": "Linimasa",
+            "tab_approvals": "Persetujuan",
+            "general_information": "Informasi Umum",
+            "serial_number": "Nomor Seri",
+            "barcode": "Barcode",
+            "purchase_date": "Tanggal Perolehan",
+            "warranty_until": "Garansi Sampai",
+            "current_location_pic": "Lokasi Saat Ini & PIC",
+            "branch": "Cabang",
+            "location": "Lokasi",
+            "department": "Departemen",
+            "person_in_charge": "Penanggung Jawab",
+            "financial_summary": "Ringkasan Keuangan",
+            "purchase_cost": "Harga Perolehan",
+            "useful_life": "Masa Manfaat",
+            "months": "{count} Bulan",
+            "depreciation_progress": "Progres Penyusutan",
+            "accumulated": "Akumulasi: {amount}",
+            "current_book_value": "Nilai Buku Saat Ini",
+            "notes": "Catatan",
+            "movements_empty_title": "Belum Ada Riwayat Pergerakan",
+            "movements_empty_hint": "Aset ini belum pernah dipindahkan atau ditugaskan ulang.",
+            "maintenance_empty_title": "Belum Ada Catatan Pemeliharaan",
+            "maintenance_empty_hint": "Aset ini tidak memiliki tugas pemeliharaan terjadwal atau selesai.",
+            "stocktake_empty_title": "Belum Ada Catatan Stok Opname",
+            "stocktake_empty_hint": "Aset ini belum pernah diikutsertakan dalam stok opname.",
+            "depreciation_empty_title": "Belum Ada Riwayat Penyusutan",
+            "depreciation_empty_hint": "Penyusutan untuk aset ini belum dihitung.",
+            "col_type": "Jenis",
+            "col_date": "Tanggal",
+            "col_origin": "Asal",
+            "col_destination": "Tujuan",
+            "col_ref_notes": "Referensi/Catatan",
+            "col_pic": "PIC",
+            "col_status": "Status",
+            "col_supplier": "Pemasok",
+            "col_cost": "Biaya",
+            "col_notes": "Catatan",
+            "col_reference": "Referensi",
+            "col_branch": "Cabang",
+            "col_expect_found": "Seharusnya/Ditemukan",
+            "col_result": "Hasil",
+            "col_period": "Periode",
+            "col_fy": "Tahun Fiskal",
+            "col_amount": "Jumlah",
+            "col_accum_after": "Akum. (Setelah)",
+            "col_book_value": "Nilai Buku"
         }
     },
     "menu": {
@@ -1459,6 +1520,8 @@
         "deficit": "Kekurangan",
         "surplus": "Kelebihan",
         "moved": "Dipindahkan",
+        "found": "Ditemukan",
+        "calculated": "Dihitung",
         "urgent": "Mendesak",
         "high": "Tinggi",
         "normal": "Normal",
@@ -1576,7 +1639,11 @@
         "assets": {
             "title": "Data Aset",
             "description": "Register aset tetap dengan biaya, penyusutan, dan penugasan.",
-            "search_placeholder": "Cari aset..."
+            "search_placeholder": "Cari aset...",
+            "import_title": "Impor Aset"
+        },
+        "user_guide": {
+            "audit_logs": "Log Audit"
         },
         "assets_register": {
             "title": "Laporan Register Aset",
@@ -1606,7 +1673,8 @@
         "employees": {
             "title": "Karyawan",
             "description": "Data karyawan dengan riwayat kepegawaian, departemen, dan jabatan.",
-            "search_placeholder": "Cari karyawan..."
+            "search_placeholder": "Cari karyawan...",
+            "import_title": "Impor Karyawan"
         },
         "warehouses": {
             "title": "Gudang",
@@ -1795,7 +1863,8 @@
         "suppliers": {
             "title": "Pemasok",
             "description": "Data master vendor untuk pembelian dan utang usaha.",
-            "search_placeholder": "Cari pemasok..."
+            "search_placeholder": "Cari pemasok...",
+            "import_title": "Impor Pemasok"
         },
         "departments": {
             "title": "Departemen",

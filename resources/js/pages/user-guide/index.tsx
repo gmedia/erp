@@ -27,6 +27,10 @@ interface GuideContent {
     content: string;
 }
 
+const GUIDE_TITLE_KEYS: Record<string, string> = {
+    'audit-logs': 'page.user_guide.audit_logs',
+};
+
 async function fetchWithAuth(url: string) {
     const apiToken = getToken() || '';
     return fetch(url, {
@@ -41,6 +45,16 @@ export default function UserGuidePage() {
     const { t } = useTranslation();
     const [searchParams] = useSearchParams();
     const requestedSlug = searchParams.get('slug');
+    const resolveGuideTitle = (guide: GuideItem) => {
+        const titleKey = GUIDE_TITLE_KEYS[guide.slug];
+
+        return titleKey
+            ? t(titleKey)
+            : guide.title.replace(
+                  /^(User Guide:|Panduan Pengguna:|Panduan:)\s*/i,
+                  '',
+              );
+    };
     const breadcrumbs: BreadcrumbItem[] = [
         { title: t('menu.dashboard'), href: '/dashboard' },
         { title: t('shell.user_guide'), href: '/user-guide' },
@@ -179,10 +193,7 @@ export default function UserGuidePage() {
                                 >
                                     <BookOpen className="h-4 w-4 shrink-0" />
                                     <span className="truncate text-left">
-                                        {guide.title.replace(
-                                            /^(User Guide:|Panduan Pengguna:|Panduan:)\s*/i,
-                                            '',
-                                        )}
+                                        {resolveGuideTitle(guide)}
                                     </span>
                                 </Button>
                             ))}

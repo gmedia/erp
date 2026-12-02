@@ -2,20 +2,16 @@
 
 import { createEntityCrudPage } from '@/components/common/EntityCrudPage';
 import ImportDialog from '@/components/common/ImportDialog';
+import { useTranslation } from '@/contexts/i18n-context';
 import { employeeConfig } from '@/utils/entityConfigs';
 
-const config = {
-    ...employeeConfig,
-    defaultColumnVisibility: {
-        'employments.branch_id': false,
-        'employments.position_id': false,
-        'employments.hire_date': false,
-        phone: false,
-    },
-    toolbarActions: (
+function EmployeeImportAction() {
+    const { t } = useTranslation();
+
+    return (
         <ImportDialog
             permission="employee.create"
-            title="Import Employees"
+            title={t('page.employees.import_title')}
             importRoute="/api/employees/import"
             structureCheck={{
                 route: '/api/employees/import/structure-check',
@@ -34,7 +30,18 @@ const config = {
                 'termination_date',
             ]}
         />
-    ),
+    );
+}
+
+const config = {
+    ...employeeConfig,
+    defaultColumnVisibility: {
+        'employments.branch_id': false,
+        'employments.position_id': false,
+        'employments.hire_date': false,
+        phone: false,
+    },
+    toolbarActions: <EmployeeImportAction />,
 };
 
 export default createEntityCrudPage(config);

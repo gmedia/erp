@@ -39,16 +39,18 @@ export const AgingFilters = memo<AgingFiltersProps>(function AgingFilters({
     });
 
     return (
-        <div className="flex flex-nowrap items-center gap-2">
-            <FilterDatePicker
-                label={asOfLabel}
-                inlineLabel
-                className="w-auto shrink-0"
-                value={asOfDate}
-                onChange={(e) => onAsOfDateChange(e.target.value)}
-            />
+        <div className="flex w-full flex-wrap items-center justify-end gap-2">
+            <div className="w-full min-w-0 sm:w-auto sm:shrink-0">
+                <FilterDatePicker
+                    label={asOfLabel}
+                    inlineLabel
+                    className="w-full"
+                    value={asOfDate}
+                    onChange={(e) => onAsOfDateChange(e.target.value)}
+                />
+            </div>
 
-            <div className="shrink-0">
+            <div className="w-full sm:w-auto sm:shrink-0">
                 <label htmlFor="branch-select" className="sr-only">
                     {branchLabel}
                 </label>
@@ -58,7 +60,10 @@ export const AgingFilters = memo<AgingFiltersProps>(function AgingFilters({
                         onBranchChange(value === 'all' ? null : Number(value))
                     }
                 >
-                    <SelectTrigger id="branch-select" className="w-[180px]">
+                    <SelectTrigger
+                        id="branch-select"
+                        className="w-full sm:w-[180px]"
+                    >
                         <SelectValue placeholder={allBranches} />
                     </SelectTrigger>
                     <SelectContent>
