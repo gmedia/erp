@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test.use({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' });
 
-test('TabsList profil aset di mobile 390 tetap satu baris dan bisa di-scroll horizontal', async ({
+test('di mobile 390 strip tab disembunyikan dan diganti dropdown dengan target sentuh >= 44px', async ({
     page,
 }) => {
     await page.goto('/assets');
@@ -36,59 +36,21 @@ test('TabsList profil aset di mobile 390 tetap satu baris dan bisa di-scroll hor
     expect((await profileResponse).status()).toBeLessThan(400);
 
     const tabsList = page.locator('[data-slot="tabs-list"]').first();
-    await expect(tabsList).toBeVisible();
+    await expect(tabsList).toBeHidden();
 
-    const { height, lineHeight } = await tabsList.evaluate((el) => {
-        const style = getComputedStyle(el);
-        return {
-            height: el.getBoundingClientRect().height,
-            lineHeight: parseFloat(style.lineHeight) || 36,
-        };
-    });
-    expect(height).toBeLessThanOrEqual(lineHeight * 1.5 + 16);
+    const trigger = page.getByTestId('asset-profile-tab-select');
+    await expect(trigger).toBeVisible();
+    await expect(trigger).toContainText('Ringkasan');
 
-    const overflowX = await tabsList.evaluate(
-        (el) => getComputedStyle(el).overflowX,
+    const triggerHeight = await trigger.evaluate(
+        (el) => el.getBoundingClientRect().height,
     );
-    expect(overflowX).toBe('auto');
+    expect(triggerHeight).toBeGreaterThanOrEqual(44);
 
-    await expect
-        .poll(() =>
-            tabsList.evaluate((el) => el.getAttribute('data-scroll-end')),
-        )
-        .toBe('false');
-    await expect
-        .poll(() =>
-            tabsList.evaluate((el) => getComputedStyle(el).maskImage),
-        )
-        .toContain('linear-gradient');
-
-    await tabsList.evaluate((el) => {
-        el.scrollLeft = el.scrollWidth;
-        el.dispatchEvent(new Event('scroll'));
-    });
-    await expect
-        .poll(() =>
-            tabsList.evaluate((el) => el.getAttribute('data-scroll-end')),
-        )
-        .toBe('true');
-    await expect
-        .poll(() =>
-            tabsList.evaluate((el) => getComputedStyle(el).maskImage),
-        )
-        .toBe('none');
-
-    const tabStyles = await tabsList.evaluate((el) => {
-        const active = el.querySelector('[data-state="active"]');
-        const inactive = el.querySelector('[data-state="inactive"]');
-        if (!active || !inactive) {
-            return null;
-        }
-        return {
-            activeBg: getComputedStyle(active).backgroundColor,
-            inactiveBg: getComputedStyle(inactive).backgroundColor,
-        };
-    });
-    expect(tabStyles).not.toBeNull();
-    expect(tabStyles!.activeBg).not.toBe(tabStyles!.inactiveBg);
+    await trigger.click();
+    await page.getByTestId('asset-profile-tab-option-movements').click();
+    await expect(trigger).toContainText('Pergerakan');
+    await expect(
+        page.locator('[data-slot="tabs-content"][data-state="active"]'),
+    ).toHaveCount(1);
 });

@@ -1028,6 +1028,7 @@
             "tab_depreciation": "Depreciation",
             "tab_timeline": "Timeline",
             "tab_approvals": "Approvals",
+            "tab_select_label": "Select section",
             "general_information": "General Information",
             "serial_number": "Serial Number",
             "barcode": "Barcode",
