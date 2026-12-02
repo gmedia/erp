@@ -5,11 +5,14 @@ import {
     type ViewModalItemsTableColumn,
 } from '@/components/common/ViewModalItemsTable';
 import { ViewModalShell } from '@/components/common/ViewModalShell';
+import type { LabelTranslator } from '@/components/common/report-format-helpers';
 import { EntityDetailTabs } from '@/components/pipeline/EntityDetailTabs';
 import { EntityStateActions } from '@/components/pipeline/EntityStateActions';
 import { Badge } from '@/components/ui/badge';
+import { useTranslation } from '@/contexts/i18n-context';
 import { formatDateByRegionalSettings } from '@/utils/date-format';
 import { FORMAT_LOCALE } from '@/utils/formatters';
+import { translateOr } from '@/utils/i18nFallback';
 import {
     formatCurrencyByRegionalSettings,
     formatNumberByRegionalSettings,
@@ -42,44 +45,58 @@ const formatQuantity = (value: string | number | null | undefined): string =>
         maximumFractionDigits: 2,
     });
 
-const purchaseRequestItemColumns: ViewModalItemsTableColumn<PurchaseRequestItem>[] =
-    [
+function createPurchaseRequestItemColumns(
+    translate: LabelTranslator,
+): ViewModalItemsTableColumn<PurchaseRequestItem>[] {
+    return [
         {
             key: 'product',
-            header: 'Product',
+            header: translate('column.product', 'Product'),
             render: (item) => item.product?.name || '-',
         },
         {
             key: 'unit',
-            header: 'Unit',
+            header: translate('column.unit', 'Unit'),
             render: (item) => item.unit?.name || '-',
         },
         {
             key: 'quantity',
-            header: 'Quantity',
+            header: translate('column.quantity', 'Quantity'),
             align: 'right',
             render: (item) => formatQuantity(item.quantity),
         },
         {
             key: 'estimated_unit_price',
-            header: 'Est. Unit Price',
+            header: translate('column.estimated_unit_price', 'Est. Unit Price'),
             align: 'right',
             render: (item) => formatAmount(item.estimated_unit_price),
         },
         {
             key: 'estimated_total',
-            header: 'Est. Total',
+            header: translate('column.estimated_total', 'Est. Total'),
             align: 'right',
             render: (item) => formatAmount(item.estimated_total),
         },
     ];
+}
 
 export const PurchaseRequestViewModal = React.memo(
     ({ item, open, onClose }: PurchaseRequestViewModalProps) => {
         const [timelineKey, setTimelineKey] = React.useState(() => Date.now());
         const queryClient = useQueryClient();
+        const { t } = useTranslation();
+        const tr = (key: string, fallback: string) =>
+            translateOr(t, key, fallback);
 
         if (!item) return null;
+
+        const itemColumns = createPurchaseRequestItemColumns(tr);
+        const priorityLabel = item.priority
+            ? tr(
+                  `form_fields.purchase_requests.priority_${item.priority}`,
+                  item.priority,
+              )
+            : '-';
 
         const handleStateChange = () => {
             setTimelineKey(Date.now());
@@ -92,8 +109,14 @@ export const PurchaseRequestViewModal = React.memo(
             <ViewModalShell
                 open={open}
                 onClose={onClose}
-                title="Purchase Request Details"
-                description="View details and requested items"
+                title={tr(
+                    'page.purchase_requests.view_title',
+                    'Purchase Request Details',
+                )}
+                description={tr(
+                    'page.purchase_requests.view_description',
+                    'View details and requested items',
+                )}
                 contentClassName="flex max-h-[90vh] max-w-[95vw] flex-col overflow-hidden sm:max-w-7xl"
                 footer={
                     <EntityStateActions
@@ -112,39 +135,51 @@ export const PurchaseRequestViewModal = React.memo(
                         <div className="space-y-6 py-2">
                             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
                                 <ViewField
-                                    label="PR Number"
+                                    label={tr('column.pr_number', 'PR Number')}
                                     value={item.pr_number}
                                 />
                                 <ViewField
-                                    label="Branch"
+                                    label={tr('column.branch', 'Branch')}
                                     value={item.branch?.name}
                                 />
                                 <ViewField
-                                    label="Department"
+                                    label={tr(
+                                        'column.department',
+                                        'Department',
+                                    )}
                                     value={item.department?.name}
                                 />
                                 <ViewField
-                                    label="Requested By"
+                                    label={tr(
+                                        'column.requested_by',
+                                        'Requested By',
+                                    )}
                                     value={item.requester?.name}
                                 />
                                 <ViewField
-                                    label="Request Date"
+                                    label={tr(
+                                        'column.request_date',
+                                        'Request Date',
+                                    )}
                                     value={formatDateByRegionalSettings(
                                         item.request_date,
                                     )}
                                 />
                                 <ViewField
-                                    label="Required Date"
+                                    label={tr(
+                                        'column.required_date',
+                                        'Required Date',
+                                    )}
                                     value={formatDateByRegionalSettings(
                                         item.required_date,
                                     )}
                                 />
                                 <ViewField
-                                    label="Priority"
-                                    value={<Badge>{item.priority}</Badge>}
+                                    label={tr('column.priority', 'Priority')}
+                                    value={<Badge>{priorityLabel}</Badge>}
                                 />
                                 <ViewField
-                                    label="Status"
+                                    label={tr('column.status', 'Status')}
                                     value={
                                         <StatusBadgeLabel
                                             status={item.status}
@@ -152,19 +187,23 @@ export const PurchaseRequestViewModal = React.memo(
                                     }
                                 />
                                 <ViewField
-                                    label="Estimated Amount"
+                                    label={tr(
+                                        'column.estimated_amount',
+                                        'Estimated Amount',
+                                    )}
                                     value={formatAmount(item.estimated_amount)}
                                 />
                                 <ViewField
-                                    label="Notes"
+                                    label={tr('column.notes', 'Notes')}
                                     value={item.notes || '-'}
                                 />
                             </div>
 
                             <ViewModalItemsTable
                                 items={item.items}
-                                columns={purchaseRequestItemColumns}
+                                columns={itemColumns}
                                 minWidthClassName="min-w-[720px]"
+                                title={tr('column.items', 'Items')}
                                 getRowKey={(row) => row.id}
                             />
                         </div>

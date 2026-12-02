@@ -411,7 +411,7 @@ test.describe('Dialog Lihat transaksi di ponsel (#688)', () => {
         for (const label of [
             'Produk',
             'Satuan',
-            'Qty',
+            'Jumlah',
             'Harga Satuan',
             'Diskon %',
             'Pajak %',
