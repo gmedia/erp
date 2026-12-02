@@ -171,8 +171,7 @@ for (const viewport of [
                         const scroller = element.querySelector('div');
                         const after = getComputedStyle(element, '::after');
                         return {
-                            afterWidth: Number.parseFloat(after.width),
-                            afterImage: after.backgroundImage,
+                            afterDisplay: after.display,
                             afterShadow: after.boxShadow,
                             overflow:
                                 (scroller?.scrollWidth ?? 0) -
@@ -181,17 +180,9 @@ for (const viewport of [
                     });
 
                     expect(
-                        cue.afterWidth,
-                        `${itemPage.name} bayangan tepi minimal 16px`,
-                    ).toBeGreaterThanOrEqual(16);
-                    expect(
-                        cue.afterImage,
-                        `${itemPage.name} gradien tepi`,
-                    ).not.toBe('none');
-                    expect(
-                        cue.afterShadow,
-                        `${itemPage.name} bayangan tepi harus terlihat`,
-                    ).not.toBe('none');
+                        cue.afterDisplay,
+                        `${itemPage.name} tanpa strip tepi kanan di ponsel (#789)`,
+                    ).toBe('none');
                     expect(
                         cue.overflow,
                         `${itemPage.name} tabel harus lebih lebar dari dialog`,
