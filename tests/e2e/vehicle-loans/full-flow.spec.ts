@@ -34,7 +34,8 @@ const FIXTURE_PASSWORD = 'password';
 
 const FIXTURE_PHP = [
     `$hash = \\Illuminate\\Support\\Facades\\Hash::make('${FIXTURE_PASSWORD}');`,
-    `$names = ['vehicle_loan', 'vehicle_loan.request', 'vehicle_loan.pickup', 'vehicle_loan.return', 'vehicle_loan.security'];`,
+    `$names = ['vehicle_loan', 'vehicle_loan.request', 'vehicle_loan.pickup',`,
+    `    'vehicle_loan.return', 'vehicle_loan.security'];`,
     `$perms = \\App\\Models\\Permission::whereIn('name', $names)->get()->keyBy('name');`,
     `$make = function (string $email, string $name, array $codes) use ($hash, $perms) {`,
     `    $user = \\App\\Models\\User::updateOrCreate(['email' => $email], [`,
@@ -46,7 +47,8 @@ const FIXTURE_PHP = [
     `    ]);`,
     `    $emp->permissions()->sync(collect($codes)->map(fn ($n) => $perms[$n]->id)->all());`,
     `};`,
-    `$make('${REQUESTER_EMAIL}', 'Vehicle Full Requester', ['vehicle_loan', 'vehicle_loan.request', 'vehicle_loan.pickup', 'vehicle_loan.return']);`,
+    `$make('${REQUESTER_EMAIL}', 'Vehicle Full Requester', ['vehicle_loan',`,
+    `    'vehicle_loan.request', 'vehicle_loan.pickup', 'vehicle_loan.return']);`,
     `$make('${SECURITY_EMAIL}', 'Vehicle Full Security', ['vehicle_loan', 'vehicle_loan.security']);`,
 ].join('\n');
 
@@ -100,6 +102,10 @@ test.describe('Vehicle loan full flow', () => {
         expect(submittedStatus).not.toBe('draft');
         if (!code) throw new Error(`Vehicle loan ${id} has no code`);
 
+        await page.goto('/my-approvals');
+        await expect(page.getByRole('tab', { name: /Pending/i })).toBeVisible();
+        await expect(page.getByText(code, { exact: true })).toHaveCount(0);
+
         // 2. Setujui dua langkah sebagai approver (admin, didelegasikan).
         await loginAs(page, DEFAULT_E2E_EMAIL);
         await approveViaScreenAsDelegate(
@@ -114,11 +120,8 @@ test.describe('Vehicle loan full flow', () => {
             })
             .toBe('in_progress');
 
-        await approveViaScreenAsDelegate(
-            page,
-            code,
-            'E2E alur penuh peminjaman',
-        );
+        await loginAs(page, DEFAULT_E2E_EMAIL);
+        await approveViaScreenAsDelegate(page, code);
         await expect
             .poll(async () => (await loanDetail(page, id)).status, {
                 timeout: 15000,
@@ -212,5 +215,26 @@ test.describe('Vehicle loan full flow', () => {
         await expect(page.getByText(toastText.return_recorded)).toBeVisible();
 
         expect((await loanDetail(page, id)).status).toBe('returned');
+    });
+
+    test('a non-requester does not see another employee loan in the pickup queue', async ({
+        page,
+    }) => {
+        await loginAs(page, REQUESTER_EMAIL);
+        const id = await submitVehicleLoanRequest(page, 'E2E pemohon lain');
+        const { code } = await loanDetail(page, id);
+        if (!code) throw new Error(`Vehicle loan ${id} has no code`);
+
+        await loginAs(page, DEFAULT_E2E_EMAIL);
+        const queue = await apiRequest(
+            page,
+            'get',
+            '/api/vehicle-loans/pickup-queue',
+        );
+        expect(queue.ok()).toBeTruthy();
+        const body = (await queue.json()) as {
+            data?: Array<{ code?: string }>;
+        };
+        expect((body.data ?? []).map((item) => item.code)).not.toContain(code);
     });
 });
