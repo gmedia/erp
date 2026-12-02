@@ -226,6 +226,7 @@ for (const viewport of [
                 .click();
             let dialog = page.getByRole('dialog');
             await expect(dialog).toBeVisible();
+            await waitForDialogSettled(dialog);
 
             const invoiceInput = dialog.locator('input[type="text"]').first();
             await expectMinTouchHeight(invoiceInput, 'input faktur pelanggan');
@@ -265,6 +266,7 @@ for (const viewport of [
                 .click();
             dialog = page.getByRole('dialog');
             await expect(dialog).toBeVisible();
+            await waitForDialogSettled(dialog);
 
             const bankAccount = dialog.getByRole('combobox', {
                 name: 'Rekening Bank',
