@@ -1,5 +1,6 @@
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { SidebarTrigger } from '@/components/ui/sidebar';
+import { cn } from '@/lib/utils';
 import { type BreadcrumbItem as BreadcrumbItemType } from '@/types';
 
 export function AppSidebarHeader({
@@ -8,7 +9,16 @@ export function AppSidebarHeader({
     breadcrumbs?: BreadcrumbItemType[];
 }>) {
     return (
-        <header className="flex h-16 shrink-0 items-center gap-2 border-b border-sidebar-border/50 px-6 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12 md:px-4">
+        <header
+            className={cn(
+                'sticky top-0 z-[45] flex shrink-0 items-center gap-2 border-b border-sidebar-border/50',
+                'bg-background transition-[width,height] ease-linear',
+                'h-[calc(4rem_+_var(--safe-area-top))] pt-[var(--safe-area-top)]',
+                'pr-[max(1.5rem,var(--safe-area-right))] pl-[max(1.5rem,var(--safe-area-left))]',
+                'md:pr-[max(1rem,var(--safe-area-right))] md:pl-[max(1rem,var(--safe-area-left))]',
+                'group-has-data-[collapsible=icon]/sidebar-wrapper:h-[calc(3rem_+_var(--safe-area-top))]',
+            )}
+        >
             <div className="flex items-center gap-2">
                 <SidebarTrigger className="-ml-1" />
                 <Breadcrumbs breadcrumbs={breadcrumbs} />
