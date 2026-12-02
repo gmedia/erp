@@ -4677,5 +4677,10 @@
         "show_button": "Tampilkan bantuan halaman",
         "settings_label": "Tampilkan tombol bantuan halaman",
         "settings_description": "Tampilkan tombol bantuan di samping judul setiap halaman. Pengguna dapat menyembunyikannya sendiri."
+    },
+    "pull_to_refresh": {
+        "pull": "Tarik untuk memuat ulang",
+        "release": "Lepas untuk memuat ulang",
+        "refreshing": "Memuat ulang..."
     }
 }

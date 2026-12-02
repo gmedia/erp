@@ -2,6 +2,7 @@ import { AppContent } from '@/components/app-content';
 import { AppShell } from '@/components/app-shell';
 import { AppSidebar } from '@/components/app-sidebar';
 import { AppSidebarHeader } from '@/components/app-sidebar-header';
+import { MobileNativeBehavior } from '@/components/mobile-app/MobileNativeBehavior';
 import { MobileUpdatePrompt } from '@/components/mobile-app/MobileUpdatePrompt';
 import { AppI18nProvider } from '@/contexts/i18n-context';
 import { type BreadcrumbItem } from '@/types';
@@ -21,6 +22,7 @@ export default function AppSidebarLayout({
                 >
                     <AppSidebarHeader breadcrumbs={breadcrumbs} />
                     <MobileUpdatePrompt />
+                    <MobileNativeBehavior />
                     {children}
                 </AppContent>
             </AppShell>
