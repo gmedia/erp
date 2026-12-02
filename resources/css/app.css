@@ -378,6 +378,16 @@
         background: transparent;
     }
 
+    @media (pointer: coarse), (max-width: 639px) {
+        * {
+            scrollbar-width: none;
+        }
+
+        *::-webkit-scrollbar {
+            display: none;
+        }
+    }
+
     body {
         @apply bg-background text-foreground;
     }

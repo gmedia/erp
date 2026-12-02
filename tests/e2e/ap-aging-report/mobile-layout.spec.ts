@@ -55,7 +55,7 @@ test.describe('AP Aging Report mobile layout (#504)', () => {
         expect(widths.footer).toBeGreaterThanOrEqual(widths.table - 1);
     });
 
-    test('horizontal scroll hint is shown when table overflows', async ({
+    test('table overflows horizontally without a right-edge shadow on mobile (#789)', async ({
         page,
     }) => {
         await openApAgingReport(page);
@@ -63,15 +63,10 @@ test.describe('AP Aging Report mobile layout (#504)', () => {
         const container = page.locator('[data-slot="table-container"]').first();
         await expect(container).toHaveAttribute('data-overflow-right', 'true');
 
-        const fade = await container.evaluate((el) => {
-            const style = getComputedStyle(el, '::after');
-            return {
-                width: parseFloat(style.width),
-                image: style.backgroundImage,
-            };
-        });
-        expect(fade.width).toBeGreaterThanOrEqual(16);
-        expect(fade.image).not.toBe('none');
+        const fadeDisplay = await container.evaluate(
+            (el) => getComputedStyle(el, '::after').display,
+        );
+        expect(fadeDisplay).toBe('none');
     });
 
     test('last column aligns with container edge after scrolling to end', async ({
@@ -84,7 +79,10 @@ test.describe('AP Aging Report mobile layout (#504)', () => {
         await scroller.evaluate((el: HTMLElement) => {
             el.scrollLeft = el.scrollWidth;
         });
-        await expect(container).not.toHaveAttribute('data-overflow-right', 'true');
+        await expect(container).not.toHaveAttribute(
+            'data-overflow-right',
+            'true',
+        );
 
         const edges = await page.evaluate(() => {
             const c = document.querySelector(
