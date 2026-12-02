@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { login } from '../helpers';
+import { login, searchAndWaitForApi } from '../helpers';
 
 const MIN_TOUCH_TARGET = 44;
 
@@ -233,6 +233,19 @@ test.describe('Issue #690: daftar kartu di ponsel 390px locale id', () => {
         test(`${route}: cari dan paginasi bekerja`, async ({ page }) => {
             await openCards(page, route, apiPath);
 
+            // #781: baca judul dari daftar stabil sebelum paginasi; judul dari
+            // render transisi bisa kosong sehingga query tidak berubah dan
+            // TanStack Query tidak mengirim request pencarian baru.
+            const title = await page
+                .getByTestId('mobile-card-title')
+                .first()
+                .innerText();
+            const searchTerm = title.trim().split(/\s+/)[0] ?? '';
+            expect(
+                searchTerm.length,
+                'kata kunci pencarian tidak boleh kosong',
+            ).toBeGreaterThan(0);
+
             const next = page.getByLabel('Go to next page');
             if ((await next.getAttribute('aria-disabled')) !== 'true') {
                 const nextResponse = page.waitForResponse((response) => {
@@ -269,23 +282,18 @@ test.describe('Issue #690: daftar kartu di ponsel 390px locale id', () => {
             await pageSizeResponse;
             await expect(page.getByTestId('mobile-card').first()).toBeVisible();
 
-            const title = await page
-                .getByTestId('mobile-card-title')
-                .first()
-                .innerText();
-            const searchTerm = title.trim().split(/\s+/)[0] ?? title;
-            const searchResponse = page.waitForResponse((response) => {
-                if (response.request().method() !== 'GET') return false;
-                const url = new URL(response.url());
-                return (
-                    url.pathname.replace(/\/+$/, '') === apiPath &&
-                    url.searchParams.get('search') === searchTerm
-                );
-            });
-            const searchInput = page.getByTestId('search-input');
-            await searchInput.fill(searchTerm);
-            await searchInput.press('Enter');
-            await searchResponse;
+            await searchAndWaitForApi(
+                page,
+                page.getByTestId('search-input'),
+                searchTerm,
+                (url: string) => {
+                    const parsed = new URL(url);
+                    return (
+                        parsed.pathname.replace(/\/+$/, '') === apiPath &&
+                        parsed.searchParams.get('search') === searchTerm
+                    );
+                },
+            );
             await expect(page.getByTestId('mobile-card').first()).toBeVisible();
             await expect(page.locator('table')).toHaveCount(0);
         });
