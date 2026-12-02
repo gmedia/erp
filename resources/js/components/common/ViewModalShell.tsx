@@ -44,7 +44,12 @@ export function ViewModalShell({
     return (
         <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
             <DialogContent
-                className={cn('gap-3 p-4 sm:max-w-lg', contentClassName)}
+                mobileFullscreen
+                className={cn(
+                    'max-h-dvh gap-3 p-4 sm:max-w-lg',
+                    'max-sm:pb-[calc(var(--safe-area-bottom)+1rem)]',
+                    contentClassName,
+                )}
                 closeLabel={t('common.close')}
                 // Di ponsel footer menyediakan satu tombol Tutup; tombol X
                 // bawaan disembunyikan agar tidak ada dua tombol tutup.

@@ -618,7 +618,7 @@ export const ImportBankStatementDialog = memo<ImportBankStatementDialogProps>(
                         </Button>
                     )}
                 </DialogTrigger>
-                <DialogContent className="sm:max-w-2xl">
+                <DialogContent mobileFullscreen className="sm:max-w-2xl">
                     <DialogHeader>
                         <DialogTitle>
                             Import Bank Statement

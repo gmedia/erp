@@ -149,7 +149,10 @@ export function PipelineTransitionFormDialog({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="flex max-h-[90vh] max-w-3xl flex-col overflow-hidden">
+            <DialogContent
+                mobileFullscreen
+                className="flex max-h-[90vh] max-w-3xl flex-col overflow-hidden max-sm:max-h-dvh"
+            >
                 <DialogHeader>
                     <DialogTitle>
                         {transition ? 'Edit Transition' : 'New Transition'}

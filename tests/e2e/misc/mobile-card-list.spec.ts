@@ -282,17 +282,32 @@ test.describe('Issue #690: daftar kartu di ponsel 390px locale id', () => {
             await pageSizeResponse;
             await expect(page.getByTestId('mobile-card').first()).toBeVisible();
 
+            // Nilai perantara memastikan query key berubah sebelum kata kunci target.
+            const searchInput = page.getByTestId('search-input');
+            const searchMatches = (url: string) => {
+                const parsed = new URL(url);
+                return (
+                    parsed.pathname.replace(/\/+$/, '') === apiPath &&
+                    parsed.searchParams.get('search') === searchTerm
+                );
+            };
             await searchAndWaitForApi(
                 page,
-                page.getByTestId('search-input'),
-                searchTerm,
+                searchInput,
+                `${searchTerm}x`,
                 (url: string) => {
                     const parsed = new URL(url);
                     return (
                         parsed.pathname.replace(/\/+$/, '') === apiPath &&
-                        parsed.searchParams.get('search') === searchTerm
+                        parsed.searchParams.get('search') === `${searchTerm}x`
                     );
                 },
+            );
+            await searchAndWaitForApi(
+                page,
+                searchInput,
+                searchTerm,
+                searchMatches,
             );
             await expect(page.getByTestId('mobile-card').first()).toBeVisible();
             await expect(page.locator('table')).toHaveCount(0);

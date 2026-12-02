@@ -132,7 +132,7 @@ export function MobileAppReleaseUploadDialog({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-lg">
+            <DialogContent mobileFullscreen className="sm:max-w-lg">
                 <DialogHeader>
                     <DialogTitle>{t('mobileApp.upload_title')}</DialogTitle>
                     <DialogDescription>

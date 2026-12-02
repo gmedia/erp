@@ -52,8 +52,11 @@ export function FilterModal({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="flex max-h-[90vh] flex-col overflow-hidden border-border bg-background p-0 text-foreground sm:max-w-[425px]">
-                <div className="shrink-0 p-6 pb-2 max-sm:pr-14">
+            <DialogContent
+                mobileFullscreen
+                className="flex max-h-[90vh] flex-col overflow-hidden border-border bg-background p-0 text-foreground max-sm:max-h-dvh sm:max-w-[425px]"
+            >
+                <div className="shrink-0 p-6 pb-2 max-sm:pt-[calc(var(--safe-area-top)+1rem)] max-sm:pr-14">
                     <DialogHeader>
                         <DialogTitle>
                             <TranslatedText
@@ -158,7 +161,7 @@ export function FilterModal({
                         })}
                     </div>
                 </ScrollArea>
-                <div className="shrink-0 p-6 pt-2">
+                <div className="shrink-0 p-6 pt-2 max-sm:pb-[calc(var(--safe-area-bottom)+1rem)]">
                     <DialogFooter>
                         <Button
                             variant="outline"

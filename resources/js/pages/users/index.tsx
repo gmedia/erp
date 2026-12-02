@@ -408,7 +408,7 @@ function UsersBody({
             />
 
             <Dialog open={dialogOpen} onOpenChange={handleDialogChange}>
-                <DialogContent className="sm:max-w-lg">
+                <DialogContent mobileFullscreen className="sm:max-w-lg">
                     <DialogHeader>
                         <DialogTitle>
                             {lockedEmployee

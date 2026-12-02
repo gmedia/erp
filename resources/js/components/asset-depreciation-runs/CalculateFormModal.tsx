@@ -101,7 +101,7 @@ export function CalculateFormModal({
 
     return (
         <Dialog open={open} onOpenChange={(val) => !val && onClose()}>
-            <DialogContent className="sm:max-w-[425px]">
+            <DialogContent mobileFullscreen className="sm:max-w-[425px]">
                 <Form {...form}>
                     <form onSubmit={handleSubmit(handleFormSubmit)}>
                         <DialogHeader>
