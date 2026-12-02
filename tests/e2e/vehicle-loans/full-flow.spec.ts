@@ -236,5 +236,16 @@ test.describe('Vehicle loan full flow', () => {
             data?: Array<{ code?: string }>;
         };
         expect((body.data ?? []).map((item) => item.code)).not.toContain(code);
+
+        const pickup = await page
+            .context()
+            .request.post(`/api/vehicle-loans/${id}/pickups`, {
+                headers: {
+                    Accept: 'application/json',
+                    Authorization: `Bearer ${await page.evaluate(() => localStorage.getItem('api_token'))}`,
+                },
+                multipart: { photo_mode: 'without_driver', selfie_photo: PNG },
+            });
+        expect(pickup.status()).toBe(403);
     });
 });
