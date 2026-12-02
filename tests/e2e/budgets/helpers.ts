@@ -1,28 +1,5 @@
 import { Page, expect } from '@playwright/test';
-import { expectResponseOk } from '../helpers';
-
-/**
- * Pick a day from an open DatePicker calendar (line-row placeholders).
- */
-async function pickCalendarDay(page: Page, triggerName: RegExp, day: string): Promise<void> {
-  const dialog = page.getByRole('dialog').last();
-  const trigger = dialog.getByRole('button', { name: triggerName }).first();
-  await expect(trigger).toBeVisible();
-  await trigger.click();
-
-  const calendar = page.locator('[data-slot="calendar"]').last();
-  await calendar.waitFor({ state: 'visible', timeout: 15000 });
-
-  const dayButton = calendar
-    .locator('button')
-    .filter({ hasText: new RegExp(`^${day}$`) })
-    .first();
-  await dayButton.waitFor({ state: 'visible' });
-  await dayButton.click({ force: true });
-
-  await page.keyboard.press('Escape');
-  await expect(calendar).not.toBeVisible().catch(() => null);
-}
+import { changeDateFieldValue, expectResponseOk } from '../helpers';
 
 /**
  * Select the first visible option from an AsyncSelect / combobox.
@@ -101,9 +78,12 @@ export async function createBudget(
     .first();
   await selectFirstComboboxOption(page, accountTrigger);
 
-  // Period dates
-  await pickCalendarDay(page, /Pick start date/i, '1');
-  await pickCalendarDay(page, /Pick end date/i, '28');
+  // Period dates. Reuse the shared deterministic date helper (#300) instead of
+  // the old text-based `.last()` calendar picker, which could silently miss the
+  // day and leave `period_start`/`period_end` empty. A blank required field
+  // blocks client validation, so the POST never fires and the caller times out.
+  await changeDateFieldValue(page, dialog, 'Pick start date');
+  await changeDateFieldValue(page, dialog, 'Pick end date');
 
   // Allocated amount
   await dialog.locator('input[name="lines.0.allocated_amount"]').fill('1000000');
