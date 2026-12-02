@@ -188,9 +188,10 @@ function ImportDialogContent({
                 )}
             </DialogTrigger>
             <DialogContent
+                mobileFullscreen
                 className={
                     structureCheck
-                        ? 'max-h-[90dvh] overflow-y-auto sm:max-w-md md:max-w-lg'
+                        ? 'max-h-[90dvh] overflow-y-auto max-sm:max-h-dvh sm:max-w-md md:max-w-lg'
                         : 'sm:max-w-md md:max-w-lg'
                 }
             >

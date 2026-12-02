@@ -98,12 +98,14 @@ export default function EntityForm<
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent
+                mobileFullscreen
                 className={cn(
                     'flex max-h-[calc(100dvh-4rem)] flex-col overflow-hidden p-0 sm:max-w-[600px] lg:max-h-[90vh]',
+                    'max-sm:max-h-dvh max-sm:pt-0 max-sm:pb-0',
                     className,
                 )}
             >
-                <div className="shrink-0 px-4 pt-4 pb-1 max-sm:pr-14">
+                <div className="shrink-0 px-4 pt-4 pb-1 max-sm:pt-[calc(var(--safe-area-top)+1rem)] max-sm:pr-14">
                     <DialogHeader className="gap-1">
                         <DialogTitle className="text-base leading-tight">
                             {title}
@@ -133,7 +135,7 @@ export default function EntityForm<
                         </div>
                         <div
                             data-slot="entity-form-footer"
-                            className="shrink-0 bg-background px-4 pt-1 pb-4"
+                            className="shrink-0 bg-background px-4 pt-1 pb-4 max-sm:pb-[calc(var(--safe-area-bottom)+1rem)]"
                         >
                             <DialogFooter className="border-t pt-3">
                                 <Button
