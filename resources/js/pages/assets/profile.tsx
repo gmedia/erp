@@ -1,6 +1,7 @@
 'use client';
 
 import { ApprovalHistoryTimeline } from '@/components/approvals/ApprovalHistoryTimeline';
+import { AssetProfileTabSelect } from '@/components/assets/AssetProfileTabSelect';
 import { PageHeader } from '@/components/common/PageHeader';
 import { EntityStateActions } from '@/components/pipeline/EntityStateActions';
 import { EntityStateTimeline } from '@/components/pipeline/EntityStateTimeline';
@@ -61,6 +62,29 @@ import { useCallback, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { useParams } from 'react-router-dom';
 
+type ProfileTabValue =
+    | 'summary'
+    | 'movements'
+    | 'maintenance'
+    | 'stocktake'
+    | 'depreciation'
+    | 'timeline'
+    | 'approvals';
+
+const PROFILE_TAB_OPTIONS: {
+    value: ProfileTabValue;
+    icon: LucideIcon;
+    labelKey: string;
+}[] = [
+    { value: 'summary', icon: Info, labelKey: 'tab_summary' },
+    { value: 'movements', icon: History, labelKey: 'tab_movements' },
+    { value: 'maintenance', icon: Wrench, labelKey: 'tab_maintenance' },
+    { value: 'stocktake', icon: ClipboardCheck, labelKey: 'tab_stocktake' },
+    { value: 'depreciation', icon: TrendingDown, labelKey: 'tab_depreciation' },
+    { value: 'timeline', icon: History, labelKey: 'tab_timeline' },
+    { value: 'approvals', icon: History, labelKey: 'tab_approvals' },
+];
+
 const HISTORY_RIGHT_ALIGNED_COLUMNS = new Set([
     'col_cost',
     'col_amount',
@@ -115,6 +139,15 @@ export default function AssetProfile() {
     const { t } = useTranslation();
     const { id } = useParams<{ id: string }>();
     const [timelineKey, setTimelineKey] = useState(Date.now());
+    const [activeTab, setActiveTab] = useState<ProfileTabValue>('summary');
+    const handleTabChange = useCallback((value: string) => {
+        const next = PROFILE_TAB_OPTIONS.find(
+            (option) => option.value === value,
+        );
+        if (next) {
+            setActiveTab(next.value);
+        }
+    }, []);
     const queryClient = useQueryClient();
 
     const {
@@ -343,10 +376,21 @@ export default function AssetProfile() {
                     }
                 />
 
-                <Tabs defaultValue="summary" className="w-full">
+                <Tabs
+                    value={activeTab}
+                    onValueChange={handleTabChange}
+                    className="w-full"
+                >
+                    <div className="mb-2 sm:hidden">
+                        <AssetProfileTabSelect
+                            options={PROFILE_TAB_OPTIONS}
+                            value={activeTab}
+                            onValueChange={handleTabChange}
+                        />
+                    </div>
                     <TabsList
                         scrollHint
-                        className="mb-2 flex !h-auto w-full flex-nowrap justify-start gap-1 overflow-x-auto bg-muted/50 p-1 sm:grid sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 [&>[data-slot=tabs-trigger]]:shrink-0"
+                        className="mb-2 flex !h-auto w-full flex-nowrap justify-start gap-1 overflow-x-auto bg-muted/50 p-1 max-sm:hidden sm:grid sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 [&>[data-slot=tabs-trigger]]:shrink-0"
                     >
                         <TabsTrigger
                             value="summary"

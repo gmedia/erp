@@ -5,9 +5,10 @@ test.use({
     colorScheme: 'dark',
 });
 
-test('TabsList profil aset di 390 gelap: petunjuk geser hilang di ujung scroll dan tab aktif berbeda', async ({
+test('profil aset di 390 gelap: strip tab disembunyikan dan dropdown menampilkan tab aktif', async ({
     page,
 }) => {
+    await page.addInitScript(() => localStorage.setItem('app_locale', 'id'));
     await page.goto('/assets');
     const adminToken = await page.evaluate(() =>
         localStorage.getItem('api_token'),
@@ -33,42 +34,16 @@ test('TabsList profil aset di 390 gelap: petunjuk geser hilang di ujung scroll d
     await page.goto(`/assets/${asset!.ulid}`);
 
     const tabsList = page.locator('[data-slot="tabs-list"]').first();
-    await expect(tabsList).toBeVisible();
+    await expect(tabsList).toBeHidden();
 
-    const scrollHint = () =>
-        tabsList.evaluate((el) => ({
-            scrollEnd: el.getAttribute('data-scroll-end'),
-            mask:
-                getComputedStyle(el).maskImage ||
-                getComputedStyle(el).webkitMaskImage,
-            scrollable: el.scrollWidth > el.clientWidth,
-        }));
+    const trigger = page.getByTestId('asset-profile-tab-select');
+    await expect(trigger).toBeVisible();
+    await expect(trigger).toContainText('Ringkasan');
 
-    await expect.poll(async () => (await scrollHint()).scrollEnd).toBe('false');
-    expect((await scrollHint()).scrollable).toBe(true);
-    await expect.poll(async () => (await scrollHint()).mask).not.toBe('none');
-
-    await tabsList.evaluate((el) => {
-        el.scrollLeft = el.scrollWidth;
-        el.dispatchEvent(new Event('scroll'));
-    });
-
-    await expect.poll(async () => (await scrollHint()).scrollEnd).toBe('true');
-    expect((await scrollHint()).mask).toBe('none');
-
-    const tabColors = await tabsList.evaluate((el) => {
-        const active = el.querySelector('[data-state="active"]');
-        const inactive = el.querySelector('[data-state="inactive"]');
-        if (!active || !inactive) {
-            return null;
-        }
-        return {
-            activeBg: getComputedStyle(active).backgroundColor,
-            activeFg: getComputedStyle(active).color,
-            inactiveFg: getComputedStyle(inactive).color,
-        };
-    });
-    expect(tabColors).not.toBeNull();
-    expect(tabColors!.activeBg).not.toBe('rgba(0, 0, 0, 0)');
-    expect(tabColors!.activeFg).not.toBe(tabColors!.inactiveFg);
+    const triggerStyles = await trigger.evaluate((el) => ({
+        bg: getComputedStyle(el).backgroundColor,
+        fg: getComputedStyle(el).color,
+    }));
+    expect(triggerStyles.bg).not.toBe('rgba(0, 0, 0, 0)');
+    expect(triggerStyles.fg).not.toBe(triggerStyles.bg);
 });
