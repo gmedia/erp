@@ -1154,6 +1154,16 @@
         "receipt_date": "Receipt Date",
         "supplier_delivery_note": "Supplier Delivery Note",
         "received_by": "Received By",
+        "requested_by": "Requested By",
+        "quantity": "Quantity",
+        "estimated_unit_price": "Est. Unit Price",
+        "estimated_total": "Est. Total",
+        "received_quantity": "Qty Received",
+        "accepted_quantity": "Qty Accepted",
+        "rejected_quantity": "Qty Rejected",
+        "purchase_order": "Purchase Order",
+        "supplier_invoice_number": "Supplier Invoice Number",
+        "supplier_invoice_date": "Supplier Invoice Date",
         "return_number": "Return Number",
         "return_date": "Return Date",
         "reason": "Reason",
@@ -1612,12 +1622,16 @@
         "purchase_requests": {
             "title": "Purchase Requests",
             "description": "Internal requests for goods before a purchase order is raised.",
-            "search_placeholder": "Search PR number, notes, or rejection reason..."
+            "search_placeholder": "Search PR number, notes, or rejection reason...",
+            "view_title": "Purchase Request Details",
+            "view_description": "View details and requested items"
         },
         "goods_receipts": {
             "title": "Goods Receipts",
             "description": "Record received goods and update warehouse stock.",
-            "search_placeholder": "Search GR number, supplier delivery note, or notes..."
+            "search_placeholder": "Search GR number, supplier delivery note, or notes...",
+            "view_title": "Goods Receipt Details",
+            "view_description": "View GR summary and item lines"
         },
         "supplier_returns": {
             "title": "Supplier Returns",
@@ -1725,7 +1739,9 @@
         "supplier_bills": {
             "title": "Supplier Bills",
             "description": "Supplier invoices that create accounts payable.",
-            "search_placeholder": "Search bill number, supplier invoice number, or notes..."
+            "search_placeholder": "Search bill number, supplier invoice number, or notes...",
+            "view_title": "Supplier Bill Details",
+            "view_description": "View bill summary and items"
         },
         "ap_payments": {
             "title": "AP Payments",
@@ -2164,6 +2180,7 @@
             "item_product": "Product",
             "item_unit": "Unit",
             "item_qty": "Qty",
+            "item_quantity": "Qty",
             "item_unit_price": "Unit Price",
             "item_discount": "Disc %",
             "item_tax": "Tax %",
