@@ -17,6 +17,8 @@ import {
 } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Select } from '@/components/ui/select';
+import { useIsMobile } from '@/hooks/use-mobile';
+import { cn } from '@/lib/utils';
 import * as React from 'react';
 import type { FieldDescriptor } from './filters';
 
@@ -46,10 +48,12 @@ export function FilterModal({
     onReset,
     onClearAll,
 }: Readonly<FilterModalProps>) {
+    const isMobile = useIsMobile();
+
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="flex max-h-[90vh] flex-col overflow-hidden border-border bg-background p-0 text-foreground sm:max-w-[425px]">
-                <div className="shrink-0 p-6 pb-2">
+                <div className="shrink-0 p-6 pb-2 max-sm:pr-14">
                     <DialogHeader>
                         <DialogTitle>
                             <TranslatedText
@@ -65,8 +69,24 @@ export function FilterModal({
                         </DialogDescription>
                     </DialogHeader>
                 </div>
-                <ScrollArea className="flex-1 px-6">
-                    <div className="grid gap-4 py-4 pr-6">
+                <ScrollArea
+                    type={isMobile ? 'always' : 'hover'}
+                    className={cn(
+                        'flex min-h-0 flex-1 flex-col px-6',
+                        '[&_[data-slot=scroll-area-viewport]]:h-auto',
+                        '[&_[data-slot=scroll-area-viewport]]:min-h-0',
+                        '[&_[data-slot=scroll-area-viewport]]:flex-1',
+                    )}
+                    data-slot="filter-modal-scroll"
+                >
+                    <div
+                        className={cn(
+                            'grid gap-4 py-4 pr-6',
+                            'max-sm:[&_input:not([type=checkbox]):not([type=radio])]:min-h-11',
+                            'max-sm:[&_[data-slot=select-trigger]]:min-h-11',
+                            'max-sm:[&_[role=combobox]]:min-h-11',
+                        )}
+                    >
                         {filterFields.map((field) => {
                             const element = React.isValidElement(
                                 field.component,
@@ -140,19 +160,30 @@ export function FilterModal({
                 </ScrollArea>
                 <div className="shrink-0 p-6 pt-2">
                     <DialogFooter>
-                        <Button variant="outline" onClick={onReset}>
+                        <Button
+                            variant="outline"
+                            onClick={onReset}
+                            className="max-sm:h-11 max-sm:min-h-11"
+                        >
                             <TranslatedText
                                 k="common.filter_modal.reset"
                                 fallback="Reset"
                             />
                         </Button>
-                        <Button variant="outline" onClick={onClearAll}>
+                        <Button
+                            variant="outline"
+                            onClick={onClearAll}
+                            className="max-sm:h-11 max-sm:min-h-11"
+                        >
                             <TranslatedText
                                 k="common.filter_modal.clear_all"
                                 fallback="Clear All"
                             />
                         </Button>
-                        <Button onClick={onApply}>
+                        <Button
+                            onClick={onApply}
+                            className="max-sm:h-11 max-sm:min-h-11"
+                        >
                             <TranslatedText
                                 k="common.filter_modal.apply"
                                 fallback="Apply Filters"

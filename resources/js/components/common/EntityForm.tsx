@@ -103,7 +103,7 @@ export default function EntityForm<
                     className,
                 )}
             >
-                <div className="shrink-0 px-4 pt-4 pb-1">
+                <div className="shrink-0 px-4 pt-4 pb-1 max-sm:pr-14">
                     <DialogHeader className="gap-1">
                         <DialogTitle className="text-base leading-tight">
                             {title}
@@ -118,7 +118,15 @@ export default function EntityForm<
                         onSubmit={form.handleSubmit(handleSubmit)}
                         className="flex min-h-0 flex-1 flex-col"
                     >
-                        <div className="min-h-0 flex-1 overflow-y-auto px-4">
+                        <div
+                            className={cn(
+                                'min-h-0 flex-1 overflow-y-auto px-4',
+                                'max-sm:[&_input:not([type=checkbox]):not([type=radio])]:min-h-11',
+                                'max-sm:[&_[data-slot=select-trigger]]:min-h-11',
+                                'max-sm:[&_[role=combobox]]:min-h-11',
+                                'max-sm:[&_[data-slot=textarea]]:min-h-11',
+                            )}
+                        >
                             <div className="space-y-3 py-1 pb-4">
                                 {children}
                             </div>
@@ -133,12 +141,14 @@ export default function EntityForm<
                                     variant="outline"
                                     onClick={() => onOpenChange(false)}
                                     disabled={isLoading}
+                                    className="max-sm:h-11 max-sm:min-h-11"
                                 >
                                     {t('common.cancel')}
                                 </Button>
                                 <Button
                                     type="submit"
                                     disabled={isLoading || submitDisabled}
+                                    className="max-sm:h-11 max-sm:min-h-11"
                                 >
                                     {submitButtonText}
                                 </Button>

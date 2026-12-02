@@ -1,6 +1,14 @@
 import { ViewField } from '@/components/common/ViewField';
 import { ViewModalShell } from '@/components/common/ViewModalShell';
 import { Badge } from '@/components/ui/badge';
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { formatDateByRegionalSettings } from '@/utils/date-format';
 import React from 'react';
 
@@ -73,58 +81,51 @@ export const GoodsReceiptViewModal = React.memo(
 
                         <div className="space-y-2">
                             <h4 className="text-sm font-semibold">Items</h4>
-                            <div className="overflow-x-auto rounded-md border">
-                                <table className="w-full min-w-[840px] text-sm">
-                                    <thead>
-                                        <tr className="border-b">
-                                            <th className="p-2 text-left">
-                                                Product
-                                            </th>
-                                            <th className="p-2 text-left">
-                                                Unit
-                                            </th>
-                                            <th className="p-2 text-right">
+                            <div className="min-w-0 rounded-md border">
+                                <Table className="min-w-[840px]">
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead>Product</TableHead>
+                                            <TableHead>Unit</TableHead>
+                                            <TableHead className="text-right">
                                                 Qty Received
-                                            </th>
-                                            <th className="p-2 text-right">
+                                            </TableHead>
+                                            <TableHead className="text-right">
                                                 Qty Accepted
-                                            </th>
-                                            <th className="p-2 text-right">
+                                            </TableHead>
+                                            <TableHead className="text-right">
                                                 Qty Rejected
-                                            </th>
-                                            <th className="p-2 text-right">
+                                            </TableHead>
+                                            <TableHead className="text-right">
                                                 Unit Price
-                                            </th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
+                                            </TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
                                         {(item.items || []).map((it) => (
-                                            <tr
-                                                key={it.id}
-                                                className="border-b last:border-b-0"
-                                            >
-                                                <td className="p-2">
+                                            <TableRow key={it.id}>
+                                                <TableCell>
                                                     {it.product?.name || '-'}
-                                                </td>
-                                                <td className="p-2">
+                                                </TableCell>
+                                                <TableCell>
                                                     {it.unit?.name || '-'}
-                                                </td>
-                                                <td className="p-2 text-right">
+                                                </TableCell>
+                                                <TableCell className="text-right">
                                                     {it.quantity_received}
-                                                </td>
-                                                <td className="p-2 text-right">
+                                                </TableCell>
+                                                <TableCell className="text-right">
                                                     {it.quantity_accepted}
-                                                </td>
-                                                <td className="p-2 text-right">
+                                                </TableCell>
+                                                <TableCell className="text-right">
                                                     {it.quantity_rejected}
-                                                </td>
-                                                <td className="p-2 text-right">
+                                                </TableCell>
+                                                <TableCell className="text-right">
                                                     {it.unit_price}
-                                                </td>
-                                            </tr>
+                                                </TableCell>
+                                            </TableRow>
                                         ))}
-                                    </tbody>
-                                </table>
+                                    </TableBody>
+                                </Table>
                             </div>
                         </div>
                     </div>
