@@ -89,7 +89,7 @@ export function ItemFormDialogShell<TFormValues extends FieldValues>({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-2xl">
+            <DialogContent mobileFullscreen className="sm:max-w-2xl">
                 <DialogHeader>
                     <DialogTitle>
                         {item

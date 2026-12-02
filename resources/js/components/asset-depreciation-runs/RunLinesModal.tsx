@@ -105,7 +105,10 @@ export function RunLinesModal({
 
     return (
         <Dialog open={open} onOpenChange={(val) => !val && onClose()}>
-            <DialogContent className="flex max-h-[90vh] max-w-[95vw] flex-col overflow-hidden sm:max-w-7xl">
+            <DialogContent
+                mobileFullscreen
+                className="flex max-h-[90vh] max-w-[95vw] flex-col overflow-hidden max-sm:max-h-dvh sm:max-w-7xl"
+            >
                 <DialogHeader>
                     <DialogTitle>
                         {px('run_lines_title', 'Depreciation Run Lines')}

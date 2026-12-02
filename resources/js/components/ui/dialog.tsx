@@ -49,11 +49,13 @@ function DialogContent({
   children,
   closeLabel = "Close",
   closeButtonClassName,
+  mobileFullscreen = false,
   ...props
 }: Readonly<
   React.ComponentProps<typeof DialogPrimitive.Content> & {
     closeLabel?: string
     closeButtonClassName?: string
+    mobileFullscreen?: boolean
   }
 >) {
   return (
@@ -61,8 +63,11 @@ function DialogContent({
       <DialogOverlay />
       <DialogPrimitive.Content
         data-slot="dialog-content"
+        data-mobile-fullscreen={mobileFullscreen ? "true" : undefined}
         className={cn(
           "bg-background data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border p-6 shadow-lg duration-200 sm:max-w-lg",
+          mobileFullscreen &&
+            "max-sm:inset-0 max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-0 max-sm:pt-[calc(var(--safe-area-top)+0.75rem)] max-sm:pb-[calc(var(--safe-area-bottom)+0.75rem)]",
           className
         )}
         {...props}

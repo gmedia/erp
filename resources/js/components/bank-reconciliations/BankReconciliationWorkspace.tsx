@@ -454,7 +454,10 @@ export const BankReconciliationWorkspace =
             return (
                 <>
                     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-                        <DialogContent className="flex max-h-[90vh] flex-col sm:max-w-6xl">
+                        <DialogContent
+                            mobileFullscreen
+                            className="flex max-h-[90vh] flex-col max-sm:max-h-dvh sm:max-w-6xl"
+                        >
                             <DialogHeader className="shrink-0">
                                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                                     <div>
@@ -842,7 +845,10 @@ export const BankReconciliationWorkspace =
                         open={matchDialogOpen}
                         onOpenChange={closeMatchDialog}
                     >
-                        <DialogContent className="flex max-h-[80vh] flex-col sm:max-w-3xl">
+                        <DialogContent
+                            mobileFullscreen
+                            className="flex max-h-[80vh] flex-col max-sm:max-h-dvh sm:max-w-3xl"
+                        >
                             <DialogHeader className="shrink-0">
                                 <DialogTitle>
                                     Select Journal Entry Line
@@ -1000,7 +1006,10 @@ export const BankReconciliationWorkspace =
                         open={assignDialogOpen}
                         onOpenChange={closeAssignDialog}
                     >
-                        <DialogContent className="flex max-h-[70vh] flex-col sm:max-w-lg">
+                        <DialogContent
+                            mobileFullscreen
+                            className="flex max-h-[70vh] flex-col max-sm:max-h-dvh sm:max-w-lg"
+                        >
                             <DialogHeader className="shrink-0">
                                 <DialogTitle>Assign GL Account</DialogTitle>
                                 <p className="text-sm text-muted-foreground">
