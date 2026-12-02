@@ -144,9 +144,7 @@ export function usePullToRefresh(
 /**
  * Convenience wrapper: refetches every active query on the page.
  */
-export function usePullToRefreshQueries(
-    enabled: boolean,
-): PullToRefreshResult {
+export function usePullToRefreshQueries(enabled: boolean): PullToRefreshResult {
     const queryClient = useQueryClient();
 
     return usePullToRefresh(

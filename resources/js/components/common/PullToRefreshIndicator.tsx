@@ -44,7 +44,7 @@ export function PullToRefreshIndicator({
         >
             <div
                 className={
-                    'bg-background text-muted-foreground flex items-center ' +
+                    'flex items-center bg-background text-muted-foreground ' +
                     'gap-2 rounded-full border px-3 py-1.5 text-xs shadow-md'
                 }
             >
