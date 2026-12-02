@@ -387,6 +387,7 @@ export const StockAdjustmentForm = memo<StockAdjustmentFormProps>(
 
                 <div className="mt-2 space-y-3 border-t pt-4">
                     <EntityFormItemSectionHeader
+                        title={fl('items', 'Items')}
                         onAddItem={handleCreateNewItem}
                     />
 

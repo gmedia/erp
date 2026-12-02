@@ -64,7 +64,15 @@ async function expectNoTruncation(locator: Locator, label: string) {
     expect(overflow, `${label} tidak boleh terpotong`).toBeLessThanOrEqual(1);
 }
 
-const ITEM_TABLE_PAGES = [
+interface ItemTablePage {
+    path: string;
+    api: string;
+    name: string;
+    stackedOnMobile: boolean;
+    stackedQtyLabel?: string;
+}
+
+const ITEM_TABLE_PAGES: ItemTablePage[] = [
     {
         path: '/goods-receipts',
         api: '/api/goods-receipts',
@@ -81,13 +89,15 @@ const ITEM_TABLE_PAGES = [
         path: '/stock-transfers',
         api: '/api/stock-transfers',
         name: 'transfer',
-        stackedOnMobile: false,
+        stackedOnMobile: true,
+        stackedQtyLabel: 'Jumlah Diterima',
     },
     {
         path: '/stock-adjustments',
         api: '/api/stock-adjustments',
         name: 'penyesuaian',
-        stackedOnMobile: false,
+        stackedOnMobile: true,
+        stackedQtyLabel: 'Qty Setelah',
     },
 ];
 
@@ -114,17 +124,11 @@ for (const viewport of [
                 await gotoList(page, itemPage.path, itemPage.api);
                 const dialog = await openFirstViewDialog(page);
 
-                const scroll = dialog.locator(
-                    '[data-slot="view-modal-scroll"]',
-                );
-                await scroll.evaluate((element) => {
-                    element.scrollTop = element.scrollHeight;
-                });
-
                 if (itemPage.stackedOnMobile) {
-                    // Goods Receipt kini memakai ViewModalItemsTable: di ponsel
-                    // tabel diganti kartu bertumpuk, jadi tidak ada tabel
-                    // melebar yang perlu diisyaratkan geser.
+                    // Goods Receipt dan dialog Persediaan memakai
+                    // ViewModalItemsTable: di ponsel tabel diganti kartu
+                    // bertumpuk, jadi tidak ada tabel melebar yang perlu
+                    // diisyaratkan geser.
                     const stacked = dialog.locator(
                         '[data-slot="view-modal-items-stacked"]',
                     );
@@ -137,11 +141,19 @@ for (const viewport of [
                         `${itemPage.name} punya baris item bertumpuk`,
                     ).toBeVisible();
                     await expect(
-                        dialog.locator(
-                            '[data-slot="view-modal-items-table"]',
-                        ),
+                        dialog.locator('[data-slot="view-modal-items-table"]'),
                         `${itemPage.name} tidak memakai tabel melebar di ponsel`,
                     ).toBeHidden();
+                    if (itemPage.stackedQtyLabel) {
+                        await expect(
+                            stacked
+                                .getByText(itemPage.stackedQtyLabel, {
+                                    exact: true,
+                                })
+                                .first(),
+                            `${itemPage.name} menampilkan label qty ${itemPage.stackedQtyLabel}`,
+                        ).toBeVisible();
+                    }
                 } else {
                     const container = dialog
                         .locator('[data-slot="table-container"]')
@@ -184,6 +196,25 @@ for (const viewport of [
                         cue.overflow,
                         `${itemPage.name} tabel harus lebih lebar dari dialog`,
                     ).toBeGreaterThan(1);
+                }
+
+                const scroll = dialog.locator(
+                    '[data-slot="view-modal-scroll"]',
+                );
+                await scroll.evaluate((element) => {
+                    element.scrollTop = element.scrollHeight;
+                });
+
+                if (itemPage.stackedOnMobile && itemPage.stackedQtyLabel) {
+                    await expect(
+                        dialog
+                            .locator('[data-slot="view-modal-items-stacked"]')
+                            .getByText(itemPage.stackedQtyLabel, {
+                                exact: true,
+                            })
+                            .first(),
+                        `${itemPage.name} qty ${itemPage.stackedQtyLabel} dapat dijangkau`,
+                    ).toBeInViewport();
                 }
 
                 mkdirSync(EVIDENCE_DIR, { recursive: true });

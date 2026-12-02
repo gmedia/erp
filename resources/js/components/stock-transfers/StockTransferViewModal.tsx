@@ -1,20 +1,21 @@
+import { StatusBadgeLabel } from '@/components/common/StatusBadgeLabel';
 import { ViewField } from '@/components/common/ViewField';
-import { ViewModalShell } from '@/components/common/ViewModalShell';
-import { Badge } from '@/components/ui/badge';
 import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@/components/ui/table';
+    ViewModalItemsTable,
+    type ViewModalItemsTableColumn,
+} from '@/components/common/ViewModalItemsTable';
+import { ViewModalShell } from '@/components/common/ViewModalShell';
+import type { LabelTranslator } from '@/components/common/report-format-helpers';
+import { useTranslation } from '@/contexts/i18n-context';
 import { useViewModalDetail } from '@/hooks/useViewModalDetail';
 import { formatDateByRegionalSettings } from '@/utils/date-format';
+import { translateOr } from '@/utils/i18nFallback';
 import React from 'react';
 
-import { useTranslation } from '@/contexts/i18n-context';
-import { type StockTransfer } from '@/types/stock-transfer';
+import {
+    type StockTransfer,
+    type StockTransferItem,
+} from '@/types/stock-transfer';
 
 interface StockTransferViewModalProps {
     open: boolean;
@@ -22,9 +23,51 @@ interface StockTransferViewModalProps {
     item: StockTransfer | null;
 }
 
+function createStockTransferItemColumns(
+    translate: LabelTranslator,
+): ViewModalItemsTableColumn<StockTransferItem>[] {
+    return [
+        {
+            key: 'product',
+            header: translate('column.product', 'Product'),
+            render: (item) => item.product?.name || '-',
+        },
+        {
+            key: 'unit',
+            header: translate('column.unit', 'Unit'),
+            render: (item) => item.unit?.name || '-',
+        },
+        {
+            key: 'quantity',
+            header: translate('column.qty', 'Qty'),
+            align: 'right',
+            render: (item) => item.quantity,
+        },
+        {
+            key: 'quantity_received',
+            header: translate('column.received_quantity', 'Qty Received'),
+            align: 'right',
+            render: (item) => item.quantity_received,
+        },
+        {
+            key: 'unit_cost',
+            header: translate('column.unit_cost', 'Unit Cost'),
+            align: 'right',
+            render: (item) => item.unit_cost,
+        },
+        {
+            key: 'notes',
+            header: translate('column.notes', 'Notes'),
+            render: (item) => item.notes || '-',
+        },
+    ];
+}
+
 export const StockTransferViewModal = React.memo(
     ({ item, open, onClose }: StockTransferViewModalProps) => {
         const { t } = useTranslation();
+        const tr = (key: string, fallback: string) =>
+            translateOr(t, key, fallback);
         const current = useViewModalDetail({
             endpoint: '/api/stock-transfers',
             open,
@@ -33,11 +76,16 @@ export const StockTransferViewModal = React.memo(
 
         if (!current) return null;
 
+        const itemColumns = createStockTransferItemColumns(tr);
+
         return (
             <ViewModalShell
                 open={open}
                 onClose={onClose}
-                title="Stock Transfer Details"
+                title={tr(
+                    'page.stock_transfers.view_title',
+                    'Stock Transfer Details',
+                )}
                 description={t('common.view_details')}
                 contentClassName="flex max-h-[90vh] max-w-[95vw] flex-col overflow-hidden sm:max-w-7xl"
             >
@@ -45,106 +93,70 @@ export const StockTransferViewModal = React.memo(
                     <div className="space-y-6 py-4">
                         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
                             <ViewField
-                                label="Transfer Number"
+                                label={tr(
+                                    'column.transfer_number',
+                                    'Transfer Number',
+                                )}
                                 value={current.transfer_number}
                             />
                             <ViewField
-                                label="Status"
+                                label={tr('column.status', 'Status')}
                                 value={
-                                    <Badge variant="outline">
-                                        {current.status}
-                                    </Badge>
+                                    <StatusBadgeLabel status={current.status} />
                                 }
                             />
                             <ViewField
-                                label="From Warehouse"
+                                label={tr(
+                                    'column.from_warehouse',
+                                    'From Warehouse',
+                                )}
                                 value={current.from_warehouse?.name}
                             />
                             <ViewField
-                                label="To Warehouse"
+                                label={tr(
+                                    'column.to_warehouse',
+                                    'To Warehouse',
+                                )}
                                 value={current.to_warehouse?.name}
                             />
                             <ViewField
-                                label="Transfer Date"
+                                label={tr(
+                                    'column.transfer_date',
+                                    'Transfer Date',
+                                )}
                                 value={formatDateByRegionalSettings(
                                     current.transfer_date,
                                 )}
                             />
                             <ViewField
-                                label="Expected Arrival"
+                                label={tr(
+                                    'column.expected_arrival',
+                                    'Expected Arrival',
+                                )}
                                 value={formatDateByRegionalSettings(
                                     current.expected_arrival_date,
                                 )}
                             />
                             <ViewField
-                                label="Requested By"
+                                label={tr(
+                                    'column.requested_by',
+                                    'Requested By',
+                                )}
                                 value={current.requested_by?.name || '-'}
                             />
                             <ViewField
-                                label="Notes"
+                                label={tr('column.notes', 'Notes')}
                                 value={current.notes || '-'}
                             />
                         </div>
 
-                        <div className="space-y-2">
-                            <div className="text-sm font-semibold">Items</div>
-                            <div className="min-w-0 rounded-md border">
-                                <Table className="min-w-[760px]">
-                                    <TableHeader>
-                                        <TableRow>
-                                            <TableHead>Product</TableHead>
-                                            <TableHead>Unit</TableHead>
-                                            <TableHead className="text-right">
-                                                Qty
-                                            </TableHead>
-                                            <TableHead className="text-right">
-                                                Qty Received
-                                            </TableHead>
-                                            <TableHead className="text-right">
-                                                Unit Cost
-                                            </TableHead>
-                                            <TableHead>Notes</TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {(current.items || []).length === 0 ? (
-                                            <TableRow>
-                                                <TableCell
-                                                    colSpan={6}
-                                                    className="py-8 text-center text-muted-foreground"
-                                                >
-                                                    No items.
-                                                </TableCell>
-                                            </TableRow>
-                                        ) : (
-                                            (current.items || []).map((it) => (
-                                                <TableRow key={it.id}>
-                                                    <TableCell>
-                                                        {it.product?.name ||
-                                                            '-'}
-                                                    </TableCell>
-                                                    <TableCell>
-                                                        {it.unit?.name || '-'}
-                                                    </TableCell>
-                                                    <TableCell className="text-right">
-                                                        {it.quantity}
-                                                    </TableCell>
-                                                    <TableCell className="text-right">
-                                                        {it.quantity_received}
-                                                    </TableCell>
-                                                    <TableCell className="text-right">
-                                                        {it.unit_cost}
-                                                    </TableCell>
-                                                    <TableCell>
-                                                        {it.notes || '-'}
-                                                    </TableCell>
-                                                </TableRow>
-                                            ))
-                                        )}
-                                    </TableBody>
-                                </Table>
-                            </div>
-                        </div>
+                        <ViewModalItemsTable
+                            items={current.items}
+                            columns={itemColumns}
+                            minWidthClassName="min-w-[760px]"
+                            title={tr('column.items', 'Items')}
+                            getRowKey={(row) => row.id}
+                        />
                     </div>
                 </div>
             </ViewModalShell>

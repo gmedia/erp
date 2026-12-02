@@ -1,20 +1,22 @@
+import { StatusBadgeLabel } from '@/components/common/StatusBadgeLabel';
 import { ViewField } from '@/components/common/ViewField';
-import { ViewModalShell } from '@/components/common/ViewModalShell';
-import { Badge } from '@/components/ui/badge';
 import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@/components/ui/table';
+    ViewModalItemsTable,
+    type ViewModalItemsTableColumn,
+} from '@/components/common/ViewModalItemsTable';
+import { ViewModalShell } from '@/components/common/ViewModalShell';
+import type { LabelTranslator } from '@/components/common/report-format-helpers';
+import { Badge } from '@/components/ui/badge';
+import { useTranslation } from '@/contexts/i18n-context';
 import { useViewModalDetail } from '@/hooks/useViewModalDetail';
 import { formatDateByRegionalSettings } from '@/utils/date-format';
+import { translateOr } from '@/utils/i18nFallback';
 import React from 'react';
 
-import { useTranslation } from '@/contexts/i18n-context';
-import { type StockAdjustment } from '@/types/stock-adjustment';
+import {
+    type StockAdjustment,
+    type StockAdjustmentItem,
+} from '@/types/stock-adjustment';
 
 interface StockAdjustmentViewModalProps {
     open: boolean;
@@ -22,9 +24,63 @@ interface StockAdjustmentViewModalProps {
     item: StockAdjustment | null;
 }
 
+function createStockAdjustmentItemColumns(
+    translate: LabelTranslator,
+): ViewModalItemsTableColumn<StockAdjustmentItem>[] {
+    return [
+        {
+            key: 'product',
+            header: translate('column.product', 'Product'),
+            render: (item) => item.product?.name || '-',
+        },
+        {
+            key: 'unit',
+            header: translate('column.unit', 'Unit'),
+            render: (item) => item.unit?.name || '-',
+        },
+        {
+            key: 'quantity_before',
+            header: translate('column.quantity_before', 'Qty Before'),
+            align: 'right',
+            render: (item) => item.quantity_before,
+        },
+        {
+            key: 'quantity_adjusted',
+            header: translate('column.quantity_adjusted', 'Qty Adjusted'),
+            align: 'right',
+            render: (item) => item.quantity_adjusted,
+        },
+        {
+            key: 'quantity_after',
+            header: translate('column.quantity_after', 'Qty After'),
+            align: 'right',
+            render: (item) => item.quantity_after,
+        },
+        {
+            key: 'unit_cost',
+            header: translate('column.unit_cost', 'Unit Cost'),
+            align: 'right',
+            render: (item) => item.unit_cost,
+        },
+        {
+            key: 'total_cost',
+            header: translate('column.total_cost', 'Total Cost'),
+            align: 'right',
+            render: (item) => item.total_cost,
+        },
+        {
+            key: 'reason',
+            header: translate('column.reason', 'Reason'),
+            render: (item) => item.reason || '-',
+        },
+    ];
+}
+
 export const StockAdjustmentViewModal = React.memo(
     ({ item, open, onClose }: StockAdjustmentViewModalProps) => {
         const { t } = useTranslation();
+        const tr = (key: string, fallback: string) =>
+            translateOr(t, key, fallback);
         const current = useViewModalDetail({
             endpoint: '/api/stock-adjustments',
             open,
@@ -33,11 +89,20 @@ export const StockAdjustmentViewModal = React.memo(
 
         if (!current) return null;
 
+        const itemColumns = createStockAdjustmentItemColumns(tr);
+        const adjustmentTypeLabel = tr(
+            `form_fields.stock_adjustments.adjustment_type_${current.adjustment_type}`,
+            current.adjustment_type,
+        );
+
         return (
             <ViewModalShell
                 open={open}
                 onClose={onClose}
-                title="Stock Adjustment Details"
+                title={tr(
+                    'page.stock_adjustments.view_title',
+                    'Stock Adjustment Details',
+                )}
                 description={t('common.view_details')}
                 contentClassName="flex max-h-[90vh] max-w-[95vw] flex-col overflow-hidden sm:max-w-7xl"
             >
@@ -45,119 +110,62 @@ export const StockAdjustmentViewModal = React.memo(
                     <div className="space-y-6 py-4">
                         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
                             <ViewField
-                                label="Adjustment Number"
+                                label={tr(
+                                    'column.adjustment_number',
+                                    'Adjustment Number',
+                                )}
                                 value={current.adjustment_number}
                             />
                             <ViewField
-                                label="Status"
+                                label={tr('column.status', 'Status')}
+                                value={
+                                    <StatusBadgeLabel status={current.status} />
+                                }
+                            />
+                            <ViewField
+                                label={tr(
+                                    'column.adjustment_type',
+                                    'Adjustment Type',
+                                )}
                                 value={
                                     <Badge variant="outline">
-                                        {current.status}
+                                        {adjustmentTypeLabel}
                                     </Badge>
                                 }
                             />
                             <ViewField
-                                label="Adjustment Type"
-                                value={
-                                    <Badge variant="outline">
-                                        {current.adjustment_type}
-                                    </Badge>
-                                }
-                            />
-                            <ViewField
-                                label="Warehouse"
+                                label={tr('column.warehouse', 'Warehouse')}
                                 value={current.warehouse?.name}
                             />
                             <ViewField
-                                label="Adjustment Date"
+                                label={tr(
+                                    'column.adjustment_date',
+                                    'Adjustment Date',
+                                )}
                                 value={formatDateByRegionalSettings(
                                     current.adjustment_date,
                                 )}
                             />
                             <ViewField
-                                label="Stocktake"
+                                label={tr('column.stocktake', 'Stocktake')}
                                 value={
                                     current.inventory_stocktake
                                         ?.stocktake_number || '-'
                                 }
                             />
                             <ViewField
-                                label="Notes"
+                                label={tr('column.notes', 'Notes')}
                                 value={current.notes || '-'}
                             />
                         </div>
 
-                        <div className="space-y-2">
-                            <div className="text-sm font-semibold">Items</div>
-                            <div className="min-w-0 rounded-md border">
-                                <Table className="min-w-[920px]">
-                                    <TableHeader>
-                                        <TableRow>
-                                            <TableHead>Product</TableHead>
-                                            <TableHead>Unit</TableHead>
-                                            <TableHead className="text-right">
-                                                Qty Before
-                                            </TableHead>
-                                            <TableHead className="text-right">
-                                                Qty Adjusted
-                                            </TableHead>
-                                            <TableHead className="text-right">
-                                                Qty After
-                                            </TableHead>
-                                            <TableHead className="text-right">
-                                                Unit Cost
-                                            </TableHead>
-                                            <TableHead className="text-right">
-                                                Total Cost
-                                            </TableHead>
-                                            <TableHead>Reason</TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {(current.items || []).length === 0 ? (
-                                            <TableRow>
-                                                <TableCell
-                                                    colSpan={8}
-                                                    className="py-8 text-center text-muted-foreground"
-                                                >
-                                                    No items.
-                                                </TableCell>
-                                            </TableRow>
-                                        ) : (
-                                            (current.items || []).map((it) => (
-                                                <TableRow key={it.id}>
-                                                    <TableCell>
-                                                        {it.product?.name ||
-                                                            '-'}
-                                                    </TableCell>
-                                                    <TableCell>
-                                                        {it.unit?.name || '-'}
-                                                    </TableCell>
-                                                    <TableCell className="text-right">
-                                                        {it.quantity_before}
-                                                    </TableCell>
-                                                    <TableCell className="text-right">
-                                                        {it.quantity_adjusted}
-                                                    </TableCell>
-                                                    <TableCell className="text-right">
-                                                        {it.quantity_after}
-                                                    </TableCell>
-                                                    <TableCell className="text-right">
-                                                        {it.unit_cost}
-                                                    </TableCell>
-                                                    <TableCell className="text-right">
-                                                        {it.total_cost}
-                                                    </TableCell>
-                                                    <TableCell>
-                                                        {it.reason || '-'}
-                                                    </TableCell>
-                                                </TableRow>
-                                            ))
-                                        )}
-                                    </TableBody>
-                                </Table>
-                            </div>
-                        </div>
+                        <ViewModalItemsTable
+                            items={current.items}
+                            columns={itemColumns}
+                            minWidthClassName="min-w-[920px]"
+                            title={tr('column.items', 'Items')}
+                            getRowKey={(row) => row.id}
+                        />
                     </div>
                 </div>
             </ViewModalShell>
