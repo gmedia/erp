@@ -300,10 +300,10 @@ for (const viewport of [
             );
             await expect(scrollbar).toBeVisible();
 
-            const viewport = dialog.locator(
+            const scrollViewport = dialog.locator(
                 '[data-slot="scroll-area-viewport"]',
             );
-            const metrics = await viewport.evaluate((element) => ({
+            const metrics = await scrollViewport.evaluate((element) => ({
                 scrollHeight: element.scrollHeight,
                 clientHeight: element.clientHeight,
             }));
@@ -312,7 +312,7 @@ for (const viewport of [
                 'area filter harus bisa digulir',
             ).toBeGreaterThan(metrics.clientHeight);
 
-            await viewport.evaluate((element) => {
+            await scrollViewport.evaluate((element) => {
                 element.scrollTop = element.scrollHeight;
             });
 
