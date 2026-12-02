@@ -15,7 +15,10 @@ export default function AppSidebarLayout({
         <AppI18nProvider>
             <AppShell variant="sidebar">
                 <AppSidebar />
-                <AppContent variant="sidebar" className="overflow-x-hidden">
+                <AppContent
+                    variant="sidebar"
+                    className="overflow-x-clip pb-[var(--safe-area-bottom)]"
+                >
                     <AppSidebarHeader breadcrumbs={breadcrumbs} />
                     <MobileUpdatePrompt />
                     {children}

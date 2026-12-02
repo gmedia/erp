@@ -67,7 +67,7 @@ export function AppHeader({ breadcrumbs = [] }: Readonly<AppHeaderProps>) {
     const location = useLocation();
     const getInitials = useInitials();
     return (
-        <>
+        <header className="sticky top-0 z-[45] bg-background pt-[var(--safe-area-top)]">
             <div className="border-b border-sidebar-border/80">
                 <div className="mx-auto flex h-16 items-center px-4 md:max-w-7xl">
                     {/* Mobile Menu */}
@@ -202,6 +202,6 @@ export function AppHeader({ breadcrumbs = [] }: Readonly<AppHeaderProps>) {
                     </div>
                 </div>
             )}
-        </>
+        </header>
     );
 }
