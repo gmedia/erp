@@ -2,21 +2,16 @@
 
 import { createEntityCrudPage } from '@/components/common/EntityCrudPage';
 import ImportDialog from '@/components/common/ImportDialog';
+import { useTranslation } from '@/contexts/i18n-context';
 import { assetConfig } from '@/utils/entityConfigs';
 
-const config = {
-    ...assetConfig,
-    defaultColumnVisibility: {
-        branch: false,
-        department: false,
-        supplier: false,
-        location: false,
-        purchase_date: false,
-    },
-    toolbarActions: (
+function AssetImportAction() {
+    const { t } = useTranslation();
+
+    return (
         <ImportDialog
             permission="asset.create"
-            title="Import Assets"
+            title={t('page.assets.import_title')}
             importRoute="/api/assets/import"
             templateHeaders={[
                 'asset_code',
@@ -39,7 +34,19 @@ const config = {
                 'notes',
             ]}
         />
-    ),
+    );
+}
+
+const config = {
+    ...assetConfig,
+    defaultColumnVisibility: {
+        branch: false,
+        department: false,
+        supplier: false,
+        location: false,
+        purchase_date: false,
+    },
+    toolbarActions: <AssetImportAction />,
 };
 
 export default createEntityCrudPage(config);

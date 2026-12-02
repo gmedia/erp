@@ -32,6 +32,7 @@ import { formatDateByRegionalSettings } from '@/utils/date-format';
 import { FORMAT_LOCALE } from '@/utils/formatters';
 import { formatCurrencyByRegionalSettings } from '@/utils/number-format';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import type { LucideIcon } from 'lucide-react';
 import {
     Activity,
     AlertCircle,
@@ -59,6 +60,56 @@ import { QRCodeSVG } from 'qrcode.react';
 import { useCallback, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { useParams } from 'react-router-dom';
+
+const HISTORY_RIGHT_ALIGNED_COLUMNS = new Set([
+    'col_cost',
+    'col_amount',
+    'col_accum_after',
+    'col_book_value',
+]);
+
+function HistoryTableHeader({ columnKeys }: { columnKeys: string[] }) {
+    const { t } = useTranslation();
+
+    return (
+        <TableHeader>
+            <TableRow className="bg-muted/50">
+                {columnKeys.map((key) => (
+                    <TableHead
+                        key={key}
+                        className={
+                            HISTORY_RIGHT_ALIGNED_COLUMNS.has(key)
+                                ? 'text-right'
+                                : undefined
+                        }
+                    >
+                        {t(`assets.profile.${key}`)}
+                    </TableHead>
+                ))}
+            </TableRow>
+        </TableHeader>
+    );
+}
+
+function HistoryEmptyState({
+    icon: Icon,
+    title,
+    hint,
+}: {
+    icon: LucideIcon;
+    title: string;
+    hint: string;
+}) {
+    return (
+        <div className="flex flex-col items-center justify-center py-16 text-center">
+            <div className="mb-4 rounded-full bg-muted p-4">
+                <Icon className="h-8 w-8 text-muted-foreground" />
+            </div>
+            <h3 className="mb-1 text-lg font-medium">{title}</h3>
+            <p className="max-w-sm text-sm text-muted-foreground">{hint}</p>
+        </div>
+    );
+}
 
 export default function AssetProfile() {
     const { t } = useTranslation();
@@ -100,12 +151,18 @@ export default function AssetProfile() {
         });
     };
 
+    const translateKey = (key: string, fallback: string) => {
+        const translated = t(key);
+
+        return translated === key ? fallback : translated;
+    };
+
     if (isLoading || !item) {
         return (
             <AppLayout
                 breadcrumbs={[
-                    { title: 'Assets', href: '/assets' },
-                    { title: 'Loading...', href: '#' },
+                    { title: t('page.assets.title'), href: '/assets' },
+                    { title: t('common.loading'), href: '#' },
                 ]}
             >
                 <div className="flex min-h-[50vh] items-center justify-center">
@@ -119,13 +176,13 @@ export default function AssetProfile() {
         return (
             <AppLayout
                 breadcrumbs={[
-                    { title: 'Assets', href: '/assets' },
-                    { title: 'Error', href: '#' },
+                    { title: t('page.assets.title'), href: '/assets' },
+                    { title: t('common.error'), href: '#' },
                 ]}
             >
                 <div className="flex min-h-[50vh] items-center justify-center">
                     <p className="text-destructive">
-                        Failed to load asset profile.
+                        {t('assets.profile.failed_to_load')}
                     </p>
                 </div>
             </AppLayout>
@@ -147,7 +204,9 @@ export default function AssetProfile() {
         const qrSvgHtml = qrSvg ? qrSvg.outerHTML : '';
         const printDocument = printWindow.document;
 
-        printDocument.title = `Print QR Code - ${item.asset_code}`;
+        printDocument.title = t('assets.profile.print_qr_title', {
+            code: item.asset_code,
+        });
 
         const style = printDocument.createElement('style');
         style.textContent = `
@@ -208,14 +267,14 @@ export default function AssetProfile() {
     };
 
     const breadcrumbs = [
-        { title: 'Assets', href: '/assets' },
+        { title: t('page.assets.title'), href: '/assets' },
         { title: item.asset_code, href: '#' },
     ];
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Helmet>
-                <title>{`Asset Profile - ${item.asset_code}`}</title>
+                <title>{`${t('assets.profile.title')} - ${item.asset_code}`}</title>
             </Helmet>
 
             <div className="flex flex-col gap-4 p-4 md:p-6">
@@ -231,14 +290,16 @@ export default function AssetProfile() {
                             </Badge>
                             <span className="inline-flex items-center gap-1">
                                 <Package className="h-3.5 w-3.5" />
-                                {item.category?.name || 'Uncategorized'}
+                                {item.category?.name ||
+                                    t('assets.profile.uncategorized')}
                             </span>
                             <span className="hidden text-muted-foreground sm:inline">
                                 ·
                             </span>
                             <span className="inline-flex items-center gap-1">
                                 <Settings className="h-3.5 w-3.5" />
-                                {item.model?.model_name || 'Generic Model'}
+                                {item.model?.model_name ||
+                                    t('assets.profile.generic_model')}
                             </span>
                             {item.model?.manufacturer ? (
                                 <>
@@ -269,7 +330,7 @@ export default function AssetProfile() {
                                         onClick={handlePrint}
                                     >
                                         <Printer className="h-3.5 w-3.5" />
-                                        Print QR
+                                        {t('assets.profile.print_qr')}
                                     </Button>
                                 </div>
                             ) : null}
@@ -292,49 +353,49 @@ export default function AssetProfile() {
                             className="gap-1.5 text-xs data-[state=active]:bg-background data-[state=active]:shadow-sm sm:text-sm"
                         >
                             <Info className="hidden h-3.5 w-3.5 sm:block" />
-                            Summary
+                            {t('assets.profile.tab_summary')}
                         </TabsTrigger>
                         <TabsTrigger
                             value="movements"
                             className="gap-1.5 text-xs data-[state=active]:bg-background data-[state=active]:shadow-sm sm:text-sm"
                         >
                             <History className="hidden h-3.5 w-3.5 sm:block" />
-                            Movements
+                            {t('assets.profile.tab_movements')}
                         </TabsTrigger>
                         <TabsTrigger
                             value="maintenance"
                             className="gap-1.5 text-xs data-[state=active]:bg-background data-[state=active]:shadow-sm sm:text-sm"
                         >
                             <Wrench className="hidden h-3.5 w-3.5 sm:block" />
-                            Maintenance
+                            {t('assets.profile.tab_maintenance')}
                         </TabsTrigger>
                         <TabsTrigger
                             value="stocktake"
                             className="gap-1.5 text-xs data-[state=active]:bg-background data-[state=active]:shadow-sm sm:text-sm"
                         >
                             <ClipboardCheck className="hidden h-3.5 w-3.5 sm:block" />
-                            Stocktake
+                            {t('assets.profile.tab_stocktake')}
                         </TabsTrigger>
                         <TabsTrigger
                             value="depreciation"
                             className="gap-1.5 text-xs data-[state=active]:bg-background data-[state=active]:shadow-sm sm:text-sm"
                         >
                             <TrendingDown className="hidden h-3.5 w-3.5 sm:block" />
-                            Depreciation
+                            {t('assets.profile.tab_depreciation')}
                         </TabsTrigger>
                         <TabsTrigger
                             value="timeline"
                             className="gap-1.5 text-xs data-[state=active]:bg-background data-[state=active]:shadow-sm sm:text-sm"
                         >
                             <History className="hidden h-3.5 w-3.5 sm:block" />
-                            Timeline
+                            {t('assets.profile.tab_timeline')}
                         </TabsTrigger>
                         <TabsTrigger
                             value="approvals"
                             className="gap-1.5 text-xs data-[state=active]:bg-background data-[state=active]:shadow-sm sm:text-sm"
                         >
                             <History className="hidden h-3.5 w-3.5 sm:block" />
-                            Approvals
+                            {t('assets.profile.tab_approvals')}
                         </TabsTrigger>
                     </TabsList>
 
@@ -349,14 +410,18 @@ export default function AssetProfile() {
                                 <CardHeader className="px-4 py-3">
                                     <CardTitle className="flex items-center gap-2 text-sm font-medium">
                                         <Info className="h-4 w-4 text-info" />
-                                        <span>General Information</span>
+                                        <span>
+                                            {t(
+                                                'assets.profile.general_information',
+                                            )}
+                                        </span>
                                     </CardTitle>
                                 </CardHeader>
                                 <CardContent className="space-y-3 px-4 pb-4">
                                     <div className="flex items-center justify-between text-sm">
                                         <span className="flex items-center gap-2 text-muted-foreground">
                                             <Hash className="h-3.5 w-3.5" />
-                                            Serial Number
+                                            {t('assets.profile.serial_number')}
                                         </span>
                                         <span className="font-mono font-medium">
                                             {item.serial_number || '-'}
@@ -366,7 +431,7 @@ export default function AssetProfile() {
                                     <div className="flex items-center justify-between text-sm">
                                         <span className="flex items-center gap-2 text-muted-foreground">
                                             <Barcode className="h-3.5 w-3.5" />
-                                            Barcode
+                                            {t('assets.profile.barcode')}
                                         </span>
                                         <span className="font-mono font-medium">
                                             {item.barcode || '-'}
@@ -376,7 +441,7 @@ export default function AssetProfile() {
                                     <div className="flex items-center justify-between text-sm">
                                         <span className="flex items-center gap-2 text-muted-foreground">
                                             <CalendarDays className="h-3.5 w-3.5" />
-                                            Purchase Date
+                                            {t('assets.profile.purchase_date')}
                                         </span>
                                         <span className="font-medium">
                                             {formatDate(item.purchase_date)}
@@ -386,7 +451,7 @@ export default function AssetProfile() {
                                     <div className="flex items-center justify-between text-sm">
                                         <span className="flex items-center gap-2 text-muted-foreground">
                                             <ShieldCheck className="h-3.5 w-3.5" />
-                                            Warranty Until
+                                            {t('assets.profile.warranty_until')}
                                         </span>
                                         <span className="font-medium">
                                             {formatDate(item.warranty_end_date)}
@@ -403,14 +468,18 @@ export default function AssetProfile() {
                                 <CardHeader className="px-4 py-3">
                                     <CardTitle className="flex items-center gap-2 text-sm font-medium">
                                         <MapPin className="h-4 w-4 text-success" />
-                                        <span>Current Location & PIC</span>
+                                        <span>
+                                            {t(
+                                                'assets.profile.current_location_pic',
+                                            )}
+                                        </span>
                                     </CardTitle>
                                 </CardHeader>
                                 <CardContent className="space-y-3 px-4 pb-4">
                                     <div className="flex items-center justify-between text-sm">
                                         <span className="flex items-center gap-2 text-muted-foreground">
                                             <Building2 className="h-3.5 w-3.5" />
-                                            Branch
+                                            {t('assets.profile.branch')}
                                         </span>
                                         <span
                                             className="font-medium"
@@ -423,7 +492,7 @@ export default function AssetProfile() {
                                     <div className="flex items-center justify-between text-sm">
                                         <span className="flex items-center gap-2 text-muted-foreground">
                                             <MapPin className="h-3.5 w-3.5" />
-                                            Location
+                                            {t('assets.profile.location')}
                                         </span>
                                         <span
                                             className="font-medium"
@@ -436,7 +505,7 @@ export default function AssetProfile() {
                                     <div className="flex items-center justify-between text-sm">
                                         <span className="flex items-center gap-2 text-muted-foreground">
                                             <Activity className="h-3.5 w-3.5" />
-                                            Department
+                                            {t('assets.profile.department')}
                                         </span>
                                         <span
                                             className="font-medium"
@@ -449,7 +518,9 @@ export default function AssetProfile() {
                                     <div className="flex items-center justify-between text-sm">
                                         <span className="flex items-center gap-2 text-muted-foreground">
                                             <User className="h-3.5 w-3.5" />
-                                            Person in Charge
+                                            {t(
+                                                'assets.profile.person_in_charge',
+                                            )}
                                         </span>
                                         <Badge
                                             variant="outline"
@@ -457,7 +528,7 @@ export default function AssetProfile() {
                                             data-testid="asset-employee"
                                         >
                                             {item.employee?.name ||
-                                                'Unassigned'}
+                                                t('assets.profile.unassigned')}
                                         </Badge>
                                     </div>
                                 </CardContent>
@@ -471,13 +542,17 @@ export default function AssetProfile() {
                                 <CardHeader className="px-4 py-3">
                                     <CardTitle className="flex items-center gap-2 text-sm font-medium">
                                         <CircleDollarSign className="h-4 w-4 text-warning" />
-                                        <span>Financial Summary</span>
+                                        <span>
+                                            {t(
+                                                'assets.profile.financial_summary',
+                                            )}
+                                        </span>
                                     </CardTitle>
                                 </CardHeader>
                                 <CardContent className="space-y-3 px-4 pb-4">
                                     <div className="flex items-center justify-between text-sm">
                                         <span className="text-muted-foreground">
-                                            Purchase Cost
+                                            {t('assets.profile.purchase_cost')}
                                         </span>
                                         <span className="font-semibold">
                                             {formatCurrency(item.purchase_cost)}
@@ -485,10 +560,14 @@ export default function AssetProfile() {
                                     </div>
                                     <div className="flex items-center justify-between text-sm">
                                         <span className="text-muted-foreground">
-                                            Useful Life
+                                            {t('assets.profile.useful_life')}
                                         </span>
                                         <span className="font-medium">
-                                            {item.useful_life_months} Months
+                                            {t('assets.profile.months', {
+                                                count: String(
+                                                    item.useful_life_months,
+                                                ),
+                                            })}
                                         </span>
                                     </div>
                                     <Separator />
@@ -496,7 +575,9 @@ export default function AssetProfile() {
                                     <div className="space-y-2">
                                         <div className="flex items-center justify-between text-xs">
                                             <span className="text-muted-foreground">
-                                                Depreciation Progress
+                                                {t(
+                                                    'assets.profile.depreciation_progress',
+                                                )}
                                             </span>
                                             <span className="font-medium">
                                                 {getDepreciationProgress().toFixed(
@@ -511,9 +592,13 @@ export default function AssetProfile() {
                                         />
                                         <div className="flex items-center justify-between text-xs text-muted-foreground">
                                             <span>
-                                                Accumulated:{' '}
-                                                {formatCurrency(
-                                                    item.accumulated_depreciation,
+                                                {t(
+                                                    'assets.profile.accumulated',
+                                                    {
+                                                        amount: formatCurrency(
+                                                            item.accumulated_depreciation,
+                                                        ),
+                                                    },
                                                 )}
                                             </span>
                                         </div>
@@ -523,7 +608,9 @@ export default function AssetProfile() {
                                     <div className="rounded-lg bg-primary/5 p-3">
                                         <div className="flex items-center justify-between">
                                             <span className="text-sm font-medium text-muted-foreground">
-                                                Current Book Value
+                                                {t(
+                                                    'assets.profile.current_book_value',
+                                                )}
                                             </span>
                                             <span className="text-lg font-bold text-primary">
                                                 {formatCurrency(
@@ -541,7 +628,7 @@ export default function AssetProfile() {
                                 <CardHeader className="px-4 py-3">
                                     <CardTitle className="flex items-center gap-2 text-sm font-medium">
                                         <Info className="h-4 w-4 text-muted-foreground" />
-                                        <span>Notes</span>
+                                        <span>{t('assets.profile.notes')}</span>
                                     </CardTitle>
                                 </CardHeader>
                                 <CardContent className="px-4 pb-4">
@@ -559,18 +646,16 @@ export default function AssetProfile() {
                             <CardContent className="p-0">
                                 {item.movements?.length ? (
                                     <Table>
-                                        <TableHeader>
-                                            <TableRow className="bg-muted/50">
-                                                <TableHead>Type</TableHead>
-                                                <TableHead>Date</TableHead>
-                                                <TableHead>Origin</TableHead>
-                                                <TableHead>
-                                                    Destination
-                                                </TableHead>
-                                                <TableHead>Ref/Notes</TableHead>
-                                                <TableHead>PIC</TableHead>
-                                            </TableRow>
-                                        </TableHeader>
+                                        <HistoryTableHeader
+                                            columnKeys={[
+                                                'col_type',
+                                                'col_date',
+                                                'col_origin',
+                                                'col_destination',
+                                                'col_ref_notes',
+                                                'col_pic',
+                                            ]}
+                                        />
                                         <TableBody>
                                             {item.movements?.map(
                                                 (m: AssetMovement) => (
@@ -583,9 +668,10 @@ export default function AssetProfile() {
                                                                 variant="outline"
                                                                 className="font-medium capitalize"
                                                             >
-                                                                {
-                                                                    m.movement_type
-                                                                }
+                                                                {translateKey(
+                                                                    `movement_type.${m.movement_type}`,
+                                                                    m.movement_type,
+                                                                )}
                                                             </Badge>
                                                         </TableCell>
                                                         <TableCell className="text-sm whitespace-nowrap">
@@ -725,18 +811,15 @@ export default function AssetProfile() {
                                         </TableBody>
                                     </Table>
                                 ) : (
-                                    <div className="flex flex-col items-center justify-center py-16 text-center">
-                                        <div className="mb-4 rounded-full bg-muted p-4">
-                                            <History className="h-8 w-8 text-muted-foreground" />
-                                        </div>
-                                        <h3 className="mb-1 text-lg font-medium">
-                                            No Movement History
-                                        </h3>
-                                        <p className="max-w-sm text-sm text-muted-foreground">
-                                            This asset has not been transferred
-                                            or reassigned yet.
-                                        </p>
-                                    </div>
+                                    <HistoryEmptyState
+                                        icon={History}
+                                        title={t(
+                                            'assets.profile.movements_empty_title',
+                                        )}
+                                        hint={t(
+                                            'assets.profile.movements_empty_hint',
+                                        )}
+                                    />
                                 )}
                             </CardContent>
                         </Card>
@@ -748,18 +831,16 @@ export default function AssetProfile() {
                             <CardContent className="p-0">
                                 {item.maintenances?.length ? (
                                     <Table>
-                                        <TableHeader>
-                                            <TableRow className="bg-muted/50">
-                                                <TableHead>Type</TableHead>
-                                                <TableHead>Status</TableHead>
-                                                <TableHead>Date</TableHead>
-                                                <TableHead>Supplier</TableHead>
-                                                <TableHead className="text-right">
-                                                    Cost
-                                                </TableHead>
-                                                <TableHead>Notes</TableHead>
-                                            </TableRow>
-                                        </TableHeader>
+                                        <HistoryTableHeader
+                                            columnKeys={[
+                                                'col_type',
+                                                'col_status',
+                                                'col_date',
+                                                'col_supplier',
+                                                'col_cost',
+                                                'col_notes',
+                                            ]}
+                                        />
                                         <TableBody>
                                             {item.maintenances?.map(
                                                 (m: AssetMaintenance) => (
@@ -772,9 +853,10 @@ export default function AssetProfile() {
                                                                 variant="outline"
                                                                 className="font-medium capitalize"
                                                             >
-                                                                {
-                                                                    m.maintenance_type
-                                                                }
+                                                                {translateKey(
+                                                                    `form_fields.asset_maintenances.maintenance_type_${m.maintenance_type}`,
+                                                                    m.maintenance_type,
+                                                                )}
                                                             </Badge>
                                                         </TableCell>
                                                         <TableCell>
@@ -787,7 +869,10 @@ export default function AssetProfile() {
                                                                 }
                                                                 className="capitalize"
                                                             >
-                                                                {m.status}
+                                                                {translateKey(
+                                                                    `status.${m.status}`,
+                                                                    m.status,
+                                                                )}
                                                             </Badge>
                                                         </TableCell>
                                                         <TableCell className="text-xs whitespace-nowrap">
@@ -823,18 +908,15 @@ export default function AssetProfile() {
                                         </TableBody>
                                     </Table>
                                 ) : (
-                                    <div className="flex flex-col items-center justify-center py-16 text-center">
-                                        <div className="mb-4 rounded-full bg-muted p-4">
-                                            <Wrench className="h-8 w-8 text-muted-foreground" />
-                                        </div>
-                                        <h3 className="mb-1 text-lg font-medium">
-                                            No Maintenance Records
-                                        </h3>
-                                        <p className="max-w-sm text-sm text-muted-foreground">
-                                            This asset has no scheduled or
-                                            completed maintenance tasks.
-                                        </p>
-                                    </div>
+                                    <HistoryEmptyState
+                                        icon={Wrench}
+                                        title={t(
+                                            'assets.profile.maintenance_empty_title',
+                                        )}
+                                        hint={t(
+                                            'assets.profile.maintenance_empty_hint',
+                                        )}
+                                    />
                                 )}
                             </CardContent>
                         </Card>
@@ -846,18 +928,16 @@ export default function AssetProfile() {
                             <CardContent className="p-0">
                                 {item.stocktake_items?.length ? (
                                     <Table>
-                                        <TableHeader>
-                                            <TableRow className="bg-muted/50">
-                                                <TableHead>Reference</TableHead>
-                                                <TableHead>Date</TableHead>
-                                                <TableHead>Branch</TableHead>
-                                                <TableHead>
-                                                    Expect/Found
-                                                </TableHead>
-                                                <TableHead>Result</TableHead>
-                                                <TableHead>Notes</TableHead>
-                                            </TableRow>
-                                        </TableHeader>
+                                        <HistoryTableHeader
+                                            columnKeys={[
+                                                'col_reference',
+                                                'col_date',
+                                                'col_branch',
+                                                'col_expect_found',
+                                                'col_result',
+                                                'col_notes',
+                                            ]}
+                                        />
                                         <TableBody>
                                             {item.stocktake_items?.map(
                                                 (s: AssetStocktakeItem) => (
@@ -900,7 +980,13 @@ export default function AssetProfile() {
                                                                 }
                                                                 className="capitalize"
                                                             >
-                                                                {s.result}
+                                                                {translateKey(
+                                                                    `status.${s.result}`,
+                                                                    String(
+                                                                        s.result ??
+                                                                            '',
+                                                                    ),
+                                                                )}
                                                             </Badge>
                                                         </TableCell>
                                                         <TableCell className="max-w-[200px] truncate text-xs text-muted-foreground">
@@ -912,18 +998,15 @@ export default function AssetProfile() {
                                         </TableBody>
                                     </Table>
                                 ) : (
-                                    <div className="flex flex-col items-center justify-center py-16 text-center">
-                                        <div className="mb-4 rounded-full bg-muted p-4">
-                                            <ClipboardCheck className="h-8 w-8 text-muted-foreground" />
-                                        </div>
-                                        <h3 className="mb-1 text-lg font-medium">
-                                            No Stocktake Records
-                                        </h3>
-                                        <p className="max-w-sm text-sm text-muted-foreground">
-                                            This asset has not been included in
-                                            any stocktake yet.
-                                        </p>
-                                    </div>
+                                    <HistoryEmptyState
+                                        icon={ClipboardCheck}
+                                        title={t(
+                                            'assets.profile.stocktake_empty_title',
+                                        )}
+                                        hint={t(
+                                            'assets.profile.stocktake_empty_hint',
+                                        )}
+                                    />
                                 )}
                             </CardContent>
                         </Card>
@@ -935,22 +1018,16 @@ export default function AssetProfile() {
                             <CardContent className="p-0">
                                 {item.depreciation_lines?.length ? (
                                     <Table>
-                                        <TableHeader>
-                                            <TableRow className="bg-muted/50">
-                                                <TableHead>Period</TableHead>
-                                                <TableHead>FY</TableHead>
-                                                <TableHead className="text-right">
-                                                    Amount
-                                                </TableHead>
-                                                <TableHead className="text-right">
-                                                    Accum. (After)
-                                                </TableHead>
-                                                <TableHead className="text-right">
-                                                    Book Value
-                                                </TableHead>
-                                                <TableHead>Status</TableHead>
-                                            </TableRow>
-                                        </TableHeader>
+                                        <HistoryTableHeader
+                                            columnKeys={[
+                                                'col_period',
+                                                'col_fy',
+                                                'col_amount',
+                                                'col_accum_after',
+                                                'col_book_value',
+                                                'col_status',
+                                            ]}
+                                        />
                                         <TableBody>
                                             {item.depreciation_lines?.map(
                                                 (d: AssetDepreciationLine) => (
@@ -991,7 +1068,10 @@ export default function AssetProfile() {
                                                                 }
                                                                 className="text-xs capitalize"
                                                             >
-                                                                {d.status}
+                                                                {translateKey(
+                                                                    `status.${d.status}`,
+                                                                    d.status,
+                                                                )}
                                                             </Badge>
                                                         </TableCell>
                                                     </TableRow>
@@ -1000,18 +1080,15 @@ export default function AssetProfile() {
                                         </TableBody>
                                     </Table>
                                 ) : (
-                                    <div className="flex flex-col items-center justify-center py-16 text-center">
-                                        <div className="mb-4 rounded-full bg-muted p-4">
-                                            <TrendingDown className="h-8 w-8 text-muted-foreground" />
-                                        </div>
-                                        <h3 className="mb-1 text-lg font-medium">
-                                            No Depreciation History
-                                        </h3>
-                                        <p className="max-w-sm text-sm text-muted-foreground">
-                                            No depreciation has been calculated
-                                            for this asset yet.
-                                        </p>
-                                    </div>
+                                    <HistoryEmptyState
+                                        icon={TrendingDown}
+                                        title={t(
+                                            'assets.profile.depreciation_empty_title',
+                                        )}
+                                        hint={t(
+                                            'assets.profile.depreciation_empty_hint',
+                                        )}
+                                    />
                                 )}
                             </CardContent>
                         </Card>

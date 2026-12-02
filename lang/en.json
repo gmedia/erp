@@ -1012,6 +1012,67 @@
             "noSale": "No sale proceeds",
             "noJournal": "no journal",
             "saleValue": "Sale: :amount"
+        },
+        "profile": {
+            "title": "Asset Profile",
+            "failed_to_load": "Failed to load asset profile.",
+            "uncategorized": "Uncategorized",
+            "generic_model": "Generic Model",
+            "unassigned": "Unassigned",
+            "print_qr": "Print QR",
+            "print_qr_title": "Print QR Code - {code}",
+            "tab_summary": "Summary",
+            "tab_movements": "Movements",
+            "tab_maintenance": "Maintenance",
+            "tab_stocktake": "Stocktake",
+            "tab_depreciation": "Depreciation",
+            "tab_timeline": "Timeline",
+            "tab_approvals": "Approvals",
+            "general_information": "General Information",
+            "serial_number": "Serial Number",
+            "barcode": "Barcode",
+            "purchase_date": "Purchase Date",
+            "warranty_until": "Warranty Until",
+            "current_location_pic": "Current Location & PIC",
+            "branch": "Branch",
+            "location": "Location",
+            "department": "Department",
+            "person_in_charge": "Person in Charge",
+            "financial_summary": "Financial Summary",
+            "purchase_cost": "Purchase Cost",
+            "useful_life": "Useful Life",
+            "months": "{count} Months",
+            "depreciation_progress": "Depreciation Progress",
+            "accumulated": "Accumulated: {amount}",
+            "current_book_value": "Current Book Value",
+            "notes": "Notes",
+            "movements_empty_title": "No Movement History",
+            "movements_empty_hint": "This asset has not been transferred or reassigned yet.",
+            "maintenance_empty_title": "No Maintenance Records",
+            "maintenance_empty_hint": "This asset has no scheduled or completed maintenance tasks.",
+            "stocktake_empty_title": "No Stocktake Records",
+            "stocktake_empty_hint": "This asset has not been included in any stocktake yet.",
+            "depreciation_empty_title": "No Depreciation History",
+            "depreciation_empty_hint": "No depreciation has been calculated for this asset yet.",
+            "col_type": "Type",
+            "col_date": "Date",
+            "col_origin": "Origin",
+            "col_destination": "Destination",
+            "col_ref_notes": "Ref/Notes",
+            "col_pic": "PIC",
+            "col_status": "Status",
+            "col_supplier": "Supplier",
+            "col_cost": "Cost",
+            "col_notes": "Notes",
+            "col_reference": "Reference",
+            "col_branch": "Branch",
+            "col_expect_found": "Expect/Found",
+            "col_result": "Result",
+            "col_period": "Period",
+            "col_fy": "FY",
+            "col_amount": "Amount",
+            "col_accum_after": "Accum. (After)",
+            "col_book_value": "Book Value"
         }
     },
     "menu": {
@@ -1454,6 +1515,8 @@
         "deficit": "Deficit",
         "surplus": "Surplus",
         "moved": "Moved",
+        "found": "Found",
+        "calculated": "Calculated",
         "urgent": "Urgent",
         "high": "High",
         "normal": "Normal",
@@ -1571,7 +1634,11 @@
         "assets": {
             "title": "Assets",
             "description": "Fixed asset register with cost, depreciation, and assignment.",
-            "search_placeholder": "Search assets..."
+            "search_placeholder": "Search assets...",
+            "import_title": "Import Assets"
+        },
+        "user_guide": {
+            "audit_logs": "Audit Log"
         },
         "assets_register": {
             "title": "Asset Register Report",
@@ -1601,7 +1668,8 @@
         "employees": {
             "title": "Employees",
             "description": "Staff records with employment, department, and position history.",
-            "search_placeholder": "Search employees..."
+            "search_placeholder": "Search employees...",
+            "import_title": "Import Employees"
         },
         "warehouses": {
             "title": "Warehouses",
@@ -1790,7 +1858,8 @@
         "suppliers": {
             "title": "Suppliers",
             "description": "Vendor master data used by purchasing and payables.",
-            "search_placeholder": "Search suppliers..."
+            "search_placeholder": "Search suppliers...",
+            "import_title": "Import Suppliers"
         },
         "departments": {
             "title": "Departments",

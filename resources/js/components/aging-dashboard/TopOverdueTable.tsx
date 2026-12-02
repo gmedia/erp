@@ -97,7 +97,7 @@ export const TopOverdueTable = memo<TopOverdueTableProps>(
                                 <TableHead className="pr-3">
                                     {t(entityHeaderKey)}
                                 </TableHead>
-                                <TableHead className="h-auto w-[9rem] text-right leading-tight whitespace-normal">
+                                <TableHead className="h-auto w-[8rem] text-right leading-tight whitespace-normal sm:w-[9rem]">
                                     {t('agingDashboard.overdue_amount')}
                                 </TableHead>
                                 <TableHead
@@ -115,7 +115,7 @@ export const TopOverdueTable = memo<TopOverdueTableProps>(
                                 >
                                     {t('agingDashboard.oldest_due')}
                                 </TableHead>
-                                <TableHead className="h-auto w-[7rem] text-right leading-tight whitespace-normal">
+                                <TableHead className="h-auto w-[4.5rem] text-right leading-tight whitespace-normal sm:w-[7rem]">
                                     {t('agingDashboard.days_late')}
                                 </TableHead>
                             </TableRow>
@@ -124,7 +124,7 @@ export const TopOverdueTable = memo<TopOverdueTableProps>(
                             {rows.map((row) => (
                                 <TableRow key={row.id}>
                                     <TableCell
-                                        className="truncate pr-3 font-medium"
+                                        className="pr-3 font-medium break-words whitespace-normal"
                                         title={row.name}
                                     >
                                         {row.name}

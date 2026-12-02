@@ -2,14 +2,16 @@
 
 import { createEntityCrudPage } from '@/components/common/EntityCrudPage';
 import ImportDialog from '@/components/common/ImportDialog';
+import { useTranslation } from '@/contexts/i18n-context';
 import { supplierConfig } from '@/utils/entityConfigs';
 
-const config = {
-    ...supplierConfig,
-    toolbarActions: (
+function SupplierImportAction() {
+    const { t } = useTranslation();
+
+    return (
         <ImportDialog
             permission="supplier.create"
-            title="Import Suppliers"
+            title={t('page.suppliers.import_title')}
             importRoute="/api/suppliers/import"
             templateHeaders={[
                 'name',
@@ -21,7 +23,12 @@ const config = {
                 'status',
             ]}
         />
-    ),
+    );
+}
+
+const config = {
+    ...supplierConfig,
+    toolbarActions: <SupplierImportAction />,
 };
 
 export default createEntityCrudPage(config);
