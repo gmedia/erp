@@ -119,17 +119,24 @@ test.describe('Issue #787 safe area and sticky header', () => {
                 '--safe-area-left:12px;--safe-area-right:12px}',
         });
 
+        await expect
+            .poll(() => readHeaderMetrics(page).then((m) => m.height))
+            .toBeCloseTo(88, 1);
+        await expect
+            .poll(() => readHeaderMetrics(page).then((m) => m.paddingTop))
+            .toBeCloseTo(24, 1);
         const header = await readHeaderMetrics(page);
-        expect(header.paddingTop).toBeCloseTo(24, 1);
-        expect(header.height).toBeCloseTo(88, 1);
         expect(header.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
 
-        const mainPaddingBottom = await page
-            .locator('main[data-slot="sidebar-inset"]')
-            .evaluate((element) =>
-                parseFloat(getComputedStyle(element).paddingBottom),
-            );
-        expect(mainPaddingBottom).toBeCloseTo(16, 1);
+        await expect
+            .poll(() =>
+                page
+                    .locator('main[data-slot="sidebar-inset"]')
+                    .evaluate((element) =>
+                        parseFloat(getComputedStyle(element).paddingBottom),
+                    ),
+            )
+            .toBeCloseTo(16, 1);
 
         mkdirSync(EVIDENCE_DIR, { recursive: true });
         await page.screenshot({
@@ -145,15 +152,17 @@ test.describe('Issue #787 safe area and sticky header', () => {
         await expect
             .poll(async () => (await sheetContent.boundingBox())?.x ?? -1)
             .toBeGreaterThanOrEqual(-0.5);
-        const sheetPadding = await sheetContent.evaluate((element) => {
-            const style = getComputedStyle(element);
-            return {
-                top: parseFloat(style.paddingTop),
-                bottom: parseFloat(style.paddingBottom),
-            };
-        });
-        expect(sheetPadding.top).toBeCloseTo(24, 1);
-        expect(sheetPadding.bottom).toBeCloseTo(16, 1);
+        const readSheetPadding = (edge: 'paddingTop' | 'paddingBottom') =>
+            sheetContent.evaluate(
+                (element, prop) => parseFloat(getComputedStyle(element)[prop]),
+                edge,
+            );
+        await expect
+            .poll(() => readSheetPadding('paddingTop'))
+            .toBeCloseTo(24, 1);
+        await expect
+            .poll(() => readSheetPadding('paddingBottom'))
+            .toBeCloseTo(16, 1);
 
         await page.screenshot({
             path: `${EVIDENCE_DIR}/sidebar-390-inset.png`,
