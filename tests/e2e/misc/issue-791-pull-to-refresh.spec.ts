@@ -118,9 +118,7 @@ for (const viewport of [
             await scrollPageToBottomAndBack(page);
             await page.waitForTimeout(300);
 
-            await expect
-                .poll(() => refetches, { timeout: 2_000 })
-                .toBe(0);
+            await expect.poll(() => refetches, { timeout: 2_000 }).toBe(0);
         });
     });
 }
