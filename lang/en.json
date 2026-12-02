@@ -1179,6 +1179,7 @@
         "adjustment_number": "Adjustment Number",
         "adjustment_date": "Adjustment Date",
         "adjustment_type": "Adjustment Type",
+        "stocktake": "Stocktake",
         "stocktake_number": "Stocktake Number",
         "stocktake_date": "Stocktake Date",
         "product_category": "Product Category",
@@ -1196,6 +1197,10 @@
         "qty_out": "Qty Out",
         "balance": "Balance",
         "unit_cost": "Unit Cost",
+        "quantity_before": "Qty Before",
+        "quantity_adjusted": "Qty Adjusted",
+        "quantity_after": "Qty After",
+        "total_cost": "Total Cost",
         "avg_cost": "Avg Cost",
         "created_by": "Created By",
         "qty_on_hand": "Qty On Hand",
@@ -1606,12 +1611,14 @@
         "stock_transfers": {
             "title": "Stock Transfers",
             "description": "Move stock between warehouses with approval and receipt tracking.",
-            "search_placeholder": "Search stock transfers..."
+            "search_placeholder": "Search stock transfers...",
+            "view_title": "Stock Transfer Details"
         },
         "stock_adjustments": {
             "title": "Stock Adjustments",
             "description": "Record stock corrections with approval and journal posting.",
-            "search_placeholder": "Search stock adjustments..."
+            "search_placeholder": "Search stock adjustments...",
+            "view_title": "Stock Adjustment Details"
         },
         "inventory_stocktakes": {
             "title": "Inventory Stocktakes",
@@ -2372,6 +2379,7 @@
             "inventory_stocktake_placeholder": "Select stocktake",
             "notes": "Notes",
             "notes_placeholder": "Notes",
+            "items": "Items",
             "item_product": "Product",
             "item_unit": "Unit",
             "item_qty_before": "Qty Before",

@@ -1184,6 +1184,7 @@
         "adjustment_number": "No. Penyesuaian",
         "adjustment_date": "Tanggal Penyesuaian",
         "adjustment_type": "Jenis Penyesuaian",
+        "stocktake": "Stok Opname",
         "stocktake_number": "No. Opname",
         "stocktake_date": "Tanggal Opname",
         "product_category": "Kategori Produk",
@@ -1201,6 +1202,10 @@
         "qty_out": "Qty Keluar",
         "balance": "Saldo",
         "unit_cost": "Harga Satuan",
+        "quantity_before": "Qty Sebelum",
+        "quantity_adjusted": "Qty Penyesuaian",
+        "quantity_after": "Qty Setelah",
+        "total_cost": "Total Biaya",
         "avg_cost": "Rata-rata Biaya",
         "created_by": "Dibuat Oleh",
         "qty_on_hand": "Qty Tersedia",
@@ -1611,12 +1616,14 @@
         "stock_transfers": {
             "title": "Transfer Stok",
             "description": "Pindahkan stok antar gudang dengan persetujuan dan pelacakan penerimaan.",
-            "search_placeholder": "Cari transfer stok..."
+            "search_placeholder": "Cari transfer stok...",
+            "view_title": "Detail Transfer Stok"
         },
         "stock_adjustments": {
             "title": "Penyesuaian Stok",
             "description": "Catat koreksi stok dengan persetujuan dan posting jurnal.",
-            "search_placeholder": "Cari penyesuaian stok..."
+            "search_placeholder": "Cari penyesuaian stok...",
+            "view_title": "Detail Penyesuaian Stok"
         },
         "inventory_stocktakes": {
             "title": "Stok Opname Persediaan",
@@ -2380,6 +2387,7 @@
             "inventory_stocktake_placeholder": "Pilih stok opname",
             "notes": "Catatan",
             "notes_placeholder": "Catatan",
+            "items": "Item",
             "item_product": "Produk",
             "item_unit": "Satuan",
             "item_qty_before": "Qty Sebelum",
