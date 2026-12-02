@@ -51,7 +51,10 @@ export function ViewModalShell({
                 closeButtonClassName={hideFooter ? undefined : 'max-sm:hidden'}
             >
                 <DialogHeader
-                    className={cn('shrink-0 gap-1 pr-8', headerClassName)}
+                    className={cn(
+                        'shrink-0 gap-1 pr-8 max-sm:pr-14',
+                        headerClassName,
+                    )}
                 >
                     <DialogTitle className="text-base leading-tight">
                         {title}
@@ -72,6 +75,7 @@ export function ViewModalShell({
                     <DialogFooter
                         className={cn(
                             'shrink-0 gap-2',
+                            'max-sm:[&_a]:min-h-11 max-sm:[&_button]:min-h-11',
                             footer &&
                                 'max-sm:flex-row max-sm:flex-wrap max-sm:items-center max-sm:justify-between max-sm:border-t max-sm:bg-background max-sm:pt-3',
                             footerClassName,
@@ -83,8 +87,8 @@ export function ViewModalShell({
                             variant={footer ? 'outline' : 'default'}
                             onClick={onClose}
                             className={cn(
-                                footer &&
-                                    'max-sm:ml-auto max-sm:h-11 max-sm:min-h-11 max-sm:shrink-0',
+                                'max-sm:h-11 max-sm:min-h-11',
+                                footer && 'max-sm:ml-auto max-sm:shrink-0',
                             )}
                         >
                             {t('common.close')}

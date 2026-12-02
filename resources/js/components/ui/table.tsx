@@ -13,6 +13,20 @@ const TABLE_EDGE_RIGHT = [
   "inset_-10px_0_8px_-8px_color-mix(in_oklab,var(--foreground)_18%,transparent)]",
 ].join(" ")
 
+// Butir 1 (#777): petunjuk geser yang lebih tegas di ponsel — bayangan tepi
+// lebih pekat dan scrollbar horizontal yang tetap tampak saat disentuh.
+// Hanya berlaku di layar sempit; tampilan desktop tidak berubah.
+const MOBILE_EDGE_SHADOW =
+  "max-sm:after:shadow-[inset_-12px_0_12px_-10px_color-mix(in_oklab,var(--foreground)_40%,transparent)]"
+
+const MOBILE_SCROLL_CUE = [
+  "max-sm:[scrollbar-width:thin]",
+  "max-sm:[scrollbar-color:var(--scrollbar-thumb)_transparent]",
+  "max-sm:[&::-webkit-scrollbar]:h-2",
+  "max-sm:[&::-webkit-scrollbar-thumb]:rounded-full",
+  "max-sm:[&::-webkit-scrollbar-thumb]:bg-[var(--scrollbar-thumb)]",
+].join(" ")
+
 const ACTIONS_SHADOW =
   "[&_[data-sticky-column=actions]]:before:content-[''] [&_[data-sticky-column=actions]]:before:pointer-events-none [&_[data-sticky-column=actions]]:before:absolute [&_[data-sticky-column=actions]]:before:inset-y-0 [&_[data-sticky-column=actions]]:before:-left-3 [&_[data-sticky-column=actions]]:before:w-3 [&_[data-sticky-column=actions]]:before:bg-linear-to-l [&_[data-sticky-column=actions]]:before:from-foreground/15 [&_[data-sticky-column=actions]]:before:to-transparent"
 
@@ -87,6 +101,7 @@ function Table({
       className={cn(
         "relative @container w-full min-w-0",
         showEdgeFade && TABLE_EDGE_RIGHT,
+        showEdgeFade && MOBILE_EDGE_SHADOW,
         showEdgeFade &&
           "[&_td:last-child]:pr-5 [&_th:last-child]:pr-5",
         showEdgeFade && ACTIONS_SHADOW,
@@ -95,7 +110,11 @@ function Table({
     >
       <div
         ref={scrollRef}
-        className={cn("w-full min-w-0 overflow-x-auto", scrollClassName)}
+        className={cn(
+          "w-full min-w-0 overflow-x-auto",
+          MOBILE_SCROLL_CUE,
+          scrollClassName
+        )}
       >
         <table
           data-slot="table"

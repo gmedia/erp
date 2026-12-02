@@ -27,14 +27,14 @@ export function EntityDetailTabs({
 
     return (
         <Tabs defaultValue="details" className="min-h-0 flex-1">
-            <TabsList className="grid w-full grid-cols-3">
-                <TabsTrigger value="details">
+            <TabsList className="grid w-full grid-cols-3 max-sm:min-h-12">
+                <TabsTrigger value="details" className="max-sm:min-h-11">
                     {t('approval.tab_details')}
                 </TabsTrigger>
-                <TabsTrigger value="timeline">
+                <TabsTrigger value="timeline" className="max-sm:min-h-11">
                     {t('approval.tab_timeline')}
                 </TabsTrigger>
-                <TabsTrigger value="approvals">
+                <TabsTrigger value="approvals" className="max-sm:min-h-11">
                     {t('approval.tab_approvals')}
                 </TabsTrigger>
             </TabsList>
