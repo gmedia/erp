@@ -1,11 +1,11 @@
 <?php
 
+use App\Models\ChunkedUpload;
 use App\Models\Setting;
+use App\Models\User;
 use Database\Seeders\AuthenticationSettingSeeder;
 use Database\Seeders\SettingSampleDataSeeder;
-use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 
@@ -15,6 +15,8 @@ beforeEach(function () {
     $this->seed(SettingSampleDataSeeder::class);
     $this->seed(AuthenticationSettingSeeder::class);
     cache()->forget('app.favicon');
+    Storage::fake('local');
+    config()->set('uploads.disk', 'local');
 });
 
 function faviconSvg(string $body = '<rect width="32" height="32" fill="#111111"/>'): string
@@ -22,17 +24,28 @@ function faviconSvg(string $body = '<rect width="32" height="32" fill="#111111"/
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">' . $body . '</svg>';
 }
 
-function actingAsFaviconEditor(): void
+function actingAsFaviconEditor(): User
 {
     $user = createTestUserWithPermissions(['admin_setting', 'admin_setting.edit']);
     Sanctum::actingAs($user, ['*']);
+
+    return $user;
+}
+
+function faviconPngBytes(int $width = 32, int $height = 32): string
+{
+    $image = imagecreatetruecolor($width, $height);
+    ob_start();
+    imagepng($image);
+    imagedestroy($image);
+
+    return (string) ob_get_clean();
 }
 
 describe('company favicon permissions', function () {
     test('unauthenticated upload is rejected', function () {
-        $this->post('/api/admin-settings/favicon', [
-            'company_favicon' => UploadedFile::fake()->image('favicon.png', 32, 32),
-        ], ['Accept' => 'application/json'])->assertStatus(401);
+        $this->postJson('/api/admin-settings/favicon', ['favicon_upload_id' => '01HX0000000000000000000000'])
+            ->assertStatus(401);
     });
 
     test('unauthenticated reset is rejected', function () {
@@ -43,9 +56,8 @@ describe('company favicon permissions', function () {
         $user = createTestUserWithPermissions(['admin_setting']);
         Sanctum::actingAs($user, ['*']);
 
-        $this->post('/api/admin-settings/favicon', [
-            'company_favicon' => UploadedFile::fake()->image('favicon.png', 32, 32),
-        ], ['Accept' => 'application/json'])->assertStatus(403);
+        $this->postJson('/api/admin-settings/favicon', ['favicon_upload_id' => '01HX0000000000000000000000'])
+            ->assertStatus(403);
     });
 
     test('user without edit permission cannot reset', function () {
@@ -57,157 +69,146 @@ describe('company favicon permissions', function () {
 });
 
 describe('company favicon upload', function () {
-    test('accepts a valid png favicon and stores it', function () {
-        Storage::fake(config('filesystems.default'));
-        actingAsFaviconEditor();
+    test('accepts a valid png favicon token and stores it', function () {
+        $user = actingAsFaviconEditor();
+        $upload = completedChunkedUpload($user, 'company_favicon', 'favicon.png', 'image/png', faviconPngBytes());
 
-        $response = $this->post('/api/admin-settings/favicon', [
-            'company_favicon' => UploadedFile::fake()->image('favicon.png', 32, 32),
-        ], ['Accept' => 'application/json']);
+        $response = $this->postJson('/api/admin-settings/favicon', ['favicon_upload_id' => $upload->id]);
 
         $response->assertOk()
             ->assertJsonPath('company_favicon_url', fn ($value) => is_string($value) && str_contains($value, 'branding/favicons'))
             ->assertJsonPath('company_favicon_version', fn ($value) => (string) $value !== '0');
 
         $storedPath = Setting::get('company_favicon_path');
-        expect($storedPath)->toBeString();
-        Storage::disk(config('filesystems.default'))->assertExists($storedPath);
+        expect($storedPath)->toStartWith('branding/favicons/');
+        Storage::disk('local')->assertExists($storedPath);
+        expect($upload->fresh()->status)->toBe(ChunkedUpload::STATUS_USED);
     });
 
-    test('accepts a valid ico favicon', function () {
-        Storage::fake(config('filesystems.default'));
-        actingAsFaviconEditor();
+    test('accepts a safe svg favicon token', function () {
+        $user = actingAsFaviconEditor();
+        $upload = completedChunkedUpload($user, 'company_favicon', 'favicon.svg', 'image/svg+xml', faviconSvg());
 
-        $file = new UploadedFile(public_path('favicon.ico'), 'favicon.ico', 'image/x-icon', null, true);
+        $this->postJson('/api/admin-settings/favicon', ['favicon_upload_id' => $upload->id])->assertOk();
 
-        $this->post('/api/admin-settings/favicon', [
-            'company_favicon' => $file,
-        ], ['Accept' => 'application/json'])->assertOk();
-
-        expect(Setting::get('company_favicon_path'))->toBeString();
-    });
-
-    test('accepts a safe svg favicon', function () {
-        Storage::fake(config('filesystems.default'));
-        actingAsFaviconEditor();
-
-        $file = UploadedFile::fake()->createWithContent('favicon.svg', faviconSvg());
-
-        $this->post('/api/admin-settings/favicon', [
-            'company_favicon' => $file,
-        ], ['Accept' => 'application/json'])->assertOk();
-
-        expect(Setting::get('company_favicon_path'))->toBeString();
+        expect(Setting::get('company_favicon_path'))->toStartWith('branding/favicons/');
     });
 
     test('rejects svg with a script tag', function () {
-        Storage::fake(config('filesystems.default'));
-        actingAsFaviconEditor();
+        $user = actingAsFaviconEditor();
+        $upload = completedChunkedUpload($user, 'company_favicon', 'favicon.svg', 'image/svg+xml', faviconSvg('<script>alert(1)</script>'));
 
-        $file = UploadedFile::fake()->createWithContent(
-            'favicon.svg',
-            faviconSvg('<script>alert(1)</script>'),
-        );
-
-        $this->post('/api/admin-settings/favicon', [
-            'company_favicon' => $file,
-        ], ['Accept' => 'application/json'])
+        $this->postJson('/api/admin-settings/favicon', ['favicon_upload_id' => $upload->id])
             ->assertStatus(422)
-            ->assertJsonValidationErrors('company_favicon');
+            ->assertJsonValidationErrors('favicon_upload_id');
 
         expect(Setting::get('company_favicon_path'))->toBe('');
     });
 
     test('rejects svg with an event handler', function () {
-        Storage::fake(config('filesystems.default'));
-        actingAsFaviconEditor();
-
-        $file = UploadedFile::fake()->createWithContent(
+        $user = actingAsFaviconEditor();
+        $upload = completedChunkedUpload(
+            $user,
+            'company_favicon',
             'favicon.svg',
+            'image/svg+xml',
             '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" onload="alert(1)"><rect width="32" height="32"/></svg>',
         );
 
-        $this->post('/api/admin-settings/favicon', [
-            'company_favicon' => $file,
-        ], ['Accept' => 'application/json'])
+        $this->postJson('/api/admin-settings/favicon', ['favicon_upload_id' => $upload->id])
             ->assertStatus(422)
-            ->assertJsonValidationErrors('company_favicon');
+            ->assertJsonValidationErrors('favicon_upload_id');
     });
 
-    test('rejects a non-image file', function () {
-        Storage::fake(config('filesystems.default'));
-        actingAsFaviconEditor();
+    test('rejects a token whose content is not an allowed favicon type', function () {
+        $user = actingAsFaviconEditor();
+        $upload = completedChunkedUpload($user, 'company_favicon', 'favicon.txt', 'text/plain', 'not an image');
 
-        $file = UploadedFile::fake()->createWithContent('favicon.txt', 'not an image');
-
-        $this->post('/api/admin-settings/favicon', [
-            'company_favicon' => $file,
-        ], ['Accept' => 'application/json'])
+        $this->postJson('/api/admin-settings/favicon', ['favicon_upload_id' => $upload->id])
             ->assertStatus(422)
-            ->assertJsonValidationErrors('company_favicon');
+            ->assertJsonValidationErrors('favicon_upload_id');
     });
 
-    test('rejects a file larger than the size limit', function () {
-        Storage::fake(config('filesystems.default'));
+    test('rejects a token owned by another user with 422', function () {
+        $other = createTestUserWithPermissions(['admin_setting']);
+        $upload = completedChunkedUpload($other, 'company_favicon', 'favicon.png', 'image/png', faviconPngBytes());
+
         actingAsFaviconEditor();
 
-        $file = UploadedFile::fake()->create('favicon.png', 600, 'image/png');
-
-        $this->post('/api/admin-settings/favicon', [
-            'company_favicon' => $file,
-        ], ['Accept' => 'application/json'])
+        $this->postJson('/api/admin-settings/favicon', ['favicon_upload_id' => $upload->id])
             ->assertStatus(422)
-            ->assertJsonValidationErrors('company_favicon');
+            ->assertJsonValidationErrors('favicon_upload_id');
     });
 
-    test('requires a favicon file', function () {
+    test('rejects a token with a different purpose', function () {
+        $user = actingAsFaviconEditor();
+        $upload = completedChunkedUpload($user, 'company_logo', 'logo.svg', 'image/svg+xml', faviconSvg());
+
+        $this->postJson('/api/admin-settings/favicon', ['favicon_upload_id' => $upload->id])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('favicon_upload_id');
+    });
+
+    test('requires a favicon upload token', function () {
         actingAsFaviconEditor();
 
-        $this->post('/api/admin-settings/favicon', [], ['Accept' => 'application/json'])
+        $this->postJson('/api/admin-settings/favicon', [])
             ->assertStatus(422)
-            ->assertJsonValidationErrors('company_favicon');
+            ->assertJsonValidationErrors('favicon_upload_id');
     });
 
     test('replacement deletes the previous favicon file', function () {
-        Storage::fake(config('filesystems.default'));
-        actingAsFaviconEditor();
+        $user = actingAsFaviconEditor();
 
-        $disk = Storage::disk(config('filesystems.default'));
+        $disk = Storage::disk('local');
         $disk->put('branding/favicons/old.png', 'old');
         Setting::set('company_favicon_path', 'branding/favicons/old.png');
 
-        $this->post('/api/admin-settings/favicon', [
-            'company_favicon' => UploadedFile::fake()->image('favicon.png', 32, 32),
-        ], ['Accept' => 'application/json'])->assertOk();
+        $upload = completedChunkedUpload($user, 'company_favicon', 'favicon.png', 'image/png', faviconPngBytes());
+
+        $this->postJson('/api/admin-settings/favicon', ['favicon_upload_id' => $upload->id])->assertOk();
 
         $disk->assertMissing('branding/favicons/old.png');
     });
 
-    test('storage failure returns a localized 422 and keeps the previous favicon', function () {
-        $disk = Mockery::mock(FilesystemAdapter::class);
-        $disk->shouldReceive('putFile')->andThrow(new RuntimeException('Connection refused'));
-        Storage::shouldReceive('disk')->andReturn($disk);
+    test('promotion failure returns a localized 422, keeps the previous favicon and leaves the token reusable', function () {
+        $user = actingAsFaviconEditor();
 
         Setting::set('company_favicon_path', 'branding/favicons/previous.png');
-        actingAsFaviconEditor();
+        Storage::disk('local')->put('branding/favicons/previous.png', 'previous');
+        $upload = completedChunkedUpload($user, 'company_favicon', 'favicon.png', 'image/png', faviconPngBytes());
 
-        $this->post('/api/admin-settings/favicon', [
-            'company_favicon' => UploadedFile::fake()->image('favicon.png', 32, 32),
-        ], ['Accept' => 'application/json'])
+        // Paksa kegagalan SETELAH promosi (berkas sudah dipindah) lalu rollback.
+        $state = new class
+        {
+            public bool $fired = false;
+        };
+        // Setting::set memakai update() → pemicunya `updating`; gagal saat path favicon diset,
+        // yakni SETELAH promosi berkas ke folder permanen.
+        Setting::updating(function (Setting $setting) use ($state) {
+            if ($setting->key === 'company_favicon_path' && ! $state->fired) {
+                $state->fired = true;
+
+                throw new RuntimeException('forced failure after promote');
+            }
+        });
+
+        $this->postJson('/api/admin-settings/favicon', ['favicon_upload_id' => $upload->id])
             ->assertStatus(422)
             ->assertJsonPath('message', __('admin_settings.favicon_upload_failed'))
             ->assertJsonPath('errors.company_favicon.0', __('admin_settings.favicon_upload_failed'));
 
         expect(Setting::get('company_favicon_path'))->toBe('branding/favicons/previous.png');
+        expect(Storage::disk('local')->files('branding/favicons'))->toBe(['branding/favicons/previous.png']);
+        expect($upload->fresh()->status)->toBe(ChunkedUpload::STATUS_COMPLETED);
     });
 });
 
 describe('company favicon reset', function () {
     test('reset clears the favicon and falls back to the default', function () {
-        Storage::fake(config('filesystems.default'));
         actingAsFaviconEditor();
 
-        $disk = Storage::disk(config('filesystems.default'));
+        $disk = Storage::disk('local');
         $disk->put('branding/favicons/current.png', 'current');
         Setting::set('company_favicon_path', 'branding/favicons/current.png');
         Setting::set('company_favicon_version', '100');

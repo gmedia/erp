@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Http\Requests\Concerns\HasSupportedCurrencyRules;
 use App\Models\Account;
+use App\Support\Uploads\UploadTokenRule;
 use App\Theme\ThemePresets;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -36,12 +37,9 @@ class AdminSettingRequest extends AuthorizedFormRequest
             'company_address' => ['nullable', 'string', 'max:1000'],
             'company_phone' => ['nullable', 'string', 'max:50'],
             'company_email' => ['nullable', 'string', 'email', 'max:255'],
-            'company_logo' => [
-                'nullable',
-                'file',
-                'mimetypes:' . implode(',', self::LOGO_MIME_TYPES),
-                'max:' . self::LOGO_MAX_KB,
-            ],
+            // Logo diunggah sebagai token chunk upload (#835, U4); berkas dipromosikan
+            // ke folder permanen di dalam transaksi penyimpanan setting.
+            'logo_upload_id' => ['nullable', 'string', new UploadTokenRule('company_logo')],
             'company_logo_svg' => ['nullable', 'string', 'max:262144'],
             'theme_preset' => ['sometimes', 'required', 'string', Rule::in(ThemePresets::all())],
             'contextual_help_enabled' => ['nullable', 'boolean'],

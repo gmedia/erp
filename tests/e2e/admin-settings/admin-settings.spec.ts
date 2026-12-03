@@ -1,10 +1,28 @@
 import { expect, test, type Page, type Response } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { DEFAULT_E2E_EMAIL, expectResponseOk, login } from '../helpers';
+import {
+    CHUNKED_PHOTO_PNG,
+    waitForChunkedUploadComplete,
+} from '../vehicle-loans/helpers';
 
 const SETTINGS_VIEWER_EMAIL = 'settings-viewer@example.com';
 const SETTINGS_FULL_EMAIL = 'settings-full@example.com';
 const SETTINGS_FIXTURE_PASSWORD = 'password';
+
+const LOGO_SVG_FILE = {
+    name: 'logo.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 10 10"><rect width="10" height="10" fill="#f97316"/></svg>',
+    ),
+};
+
+const FAVICON_PNG_FILE = {
+    name: 'favicon.png',
+    mimeType: 'image/png',
+    buffer: CHUNKED_PHOTO_PNG,
+};
 
 function ensureAdminSettingFixtures(): void {
     const php = [
@@ -217,7 +235,7 @@ test.describe('Admin Settings', () => {
             page.getByRole('button', { name: /Select SVG Logo/i }),
         ).toBeVisible();
 
-        const logoInput = page.locator('input[name="company_logo"]');
+        const logoInput = page.locator('#company_logo');
         await expect(logoInput).toHaveAttribute('type', 'file');
         await expect(logoInput).toHaveAttribute('accept', '.svg,image/svg+xml');
 
@@ -238,9 +256,9 @@ test.describe('Admin Settings', () => {
         const existingLogo = page.locator('img[alt="Current company logo"]');
         await existingLogo.isVisible().catch(() => false);
 
-        // Upload a new logo
-        const logoInput = page.locator('input[name="company_logo"]');
-        await logoInput.setInputFiles('public/logo.svg');
+        const logoComplete = waitForChunkedUploadComplete(page);
+        await page.locator('#company_logo').setInputFiles(LOGO_SVG_FILE);
+        expect((await logoComplete).ok()).toBeTruthy();
 
         // Save settings
         const refreshResponse = waitForAdminSettingsRefresh(page);
@@ -269,9 +287,9 @@ test.describe('Admin Settings', () => {
     test('uploaded logo appears in app logo component', async ({ page }) => {
         await page.goto('/admin-settings');
 
-        // Upload a logo first
-        const logoInput = page.locator('input[name="company_logo"]');
-        await logoInput.setInputFiles('public/logo.svg');
+        const logoComplete = waitForChunkedUploadComplete(page);
+        await page.locator('#company_logo').setInputFiles(LOGO_SVG_FILE);
+        expect((await logoComplete).ok()).toBeTruthy();
 
         await saveAdminSettings(page, 'save-general-settings');
 
@@ -295,9 +313,8 @@ test.describe('Admin Settings', () => {
     test('only accepts SVG files for logo upload', async ({ page }) => {
         await page.goto('/admin-settings');
 
-        const logoInput = page.locator('input[name="company_logo"]');
+        const logoInput = page.locator('#company_logo');
 
-        // Verify accept attribute restricts file types
         const acceptAttr = await logoInput.getAttribute('accept');
         expect(acceptAttr).toBe('.svg,image/svg+xml');
     });
@@ -540,9 +557,9 @@ test.describe('Company favicon', () => {
         await expect(preview).toBeVisible();
         await expect(preview).toHaveAttribute('src', /favicon\.svg/);
 
-        await page
-            .locator('input[name="company_favicon"]')
-            .setInputFiles('public/apple-touch-icon.png');
+        const faviconComplete = waitForChunkedUploadComplete(page);
+        await page.locator('#company_favicon').setInputFiles(FAVICON_PNG_FILE);
+        expect((await faviconComplete).ok()).toBeTruthy();
 
         const uploadResponse = page.waitForResponse(
             (response) =>
@@ -576,24 +593,15 @@ test.describe('Company favicon', () => {
     }) => {
         await page.goto('/admin-settings');
 
-        await page.locator('input[name="company_favicon"]').setInputFiles({
+        const rejectedComplete = waitForChunkedUploadComplete(page);
+        await page.locator('#company_favicon').setInputFiles({
             name: 'favicon.txt',
             mimeType: 'text/plain',
             buffer: Buffer.from('not an image'),
         });
 
-        const uploadResponse = page.waitForResponse(
-            (response) =>
-                response.url().includes('/api/admin-settings/favicon') &&
-                response.request().method() === 'POST',
-        );
-        await page.getByTestId('upload-company-favicon').click();
-        const response = await uploadResponse;
-
-        expect(response.status()).toBe(422);
-        await expect(
-            page.getByText(/must be a PNG|tidak valid|does not contain/i),
-        ).toBeVisible();
+        expect((await rejectedComplete).status()).toBe(422);
+        await expect(page.getByTestId('upload-company-favicon')).toBeDisabled();
         await expect(
             page.getByTestId('company-favicon-preview'),
         ).toHaveAttribute('src', /favicon\.svg/);
@@ -679,4 +687,72 @@ async function faviconIconHrefs(page: Page): Promise<string> {
         );
 
     return hrefs.join(' ');
+}
+
+const BRANDING_VIEWPORTS = [
+    { label: '390', width: 390, height: 844 },
+    { label: '1280', width: 1280, height: 800 },
+];
+
+for (const viewport of BRANDING_VIEWPORTS) {
+    test.describe(`branding chunk upload @${viewport.label}`, () => {
+        test.beforeEach(async ({ page }) => {
+            await page.addInitScript(() =>
+                localStorage.setItem('app_locale', 'id'),
+            );
+            await page.setViewportSize({
+                width: viewport.width,
+                height: viewport.height,
+            });
+            await login(page, undefined, undefined, {
+                requireDashboard: false,
+            });
+            await resetCompanyFaviconIfPresent(page);
+        });
+
+        test('unggah logo SVG dan favicon PNG lewat chunk, pratinjau berubah', async ({
+            page,
+        }) => {
+            await page.goto('/admin-settings');
+
+            const logoComplete = waitForChunkedUploadComplete(page);
+            await page.locator('#company_logo').setInputFiles(LOGO_SVG_FILE);
+            expect((await logoComplete).ok()).toBeTruthy();
+
+            await saveAdminSettings(page, 'save-general-settings');
+
+            const logoPreview = page.locator('img[alt="Current company logo"]');
+            await expect(logoPreview).toBeVisible({ timeout: 15000 });
+            await expect
+                .poll(() =>
+                    logoPreview.evaluate(
+                        (img: HTMLImageElement) => img.naturalWidth,
+                    ),
+                )
+                .toBeGreaterThan(0);
+
+            const faviconComplete = waitForChunkedUploadComplete(page);
+            await page
+                .locator('#company_favicon')
+                .setInputFiles(FAVICON_PNG_FILE);
+            expect((await faviconComplete).ok()).toBeTruthy();
+
+            const uploadResponse = page.waitForResponse(
+                (response) =>
+                    response.url().includes('/api/admin-settings/favicon') &&
+                    response.request().method() === 'POST',
+            );
+            await page.getByTestId('upload-company-favicon').click();
+            await expectResponseOk(await uploadResponse);
+
+            await expect(
+                page.getByTestId('company-favicon-preview'),
+            ).toHaveAttribute('src', /branding\/favicons/);
+
+            await page.screenshot({
+                path: `${process.env.HOME}/.erp-agent/shots-835/admin-settings-logo-favicon-${viewport.label}-id.png`,
+                fullPage: false,
+            });
+        });
+    });
 }
