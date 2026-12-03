@@ -191,6 +191,55 @@ test('token kedaluwarsa tidak dapat dipindahkan atau divalidasi', function () {
     expect($failed)->toBeTrue();
 });
 
+/**
+ * Membuat upload rilis APK dengan ukuran $bytes (batas init masih normal), lalu
+ * menurunkan max_kb purpose ke $maxKb sebelum complete. Penegakan batas di complete
+ * (CompleteChunkedUploadAction) adalah yang diuji; init tidak menolak karena batas
+ * init sudah diturunkan setelah token dibuat.
+ */
+function apkCompleteWithLimit(string $bytes, int $maxKb): TestResponse
+{
+    $created = postJson('/api/uploads', [
+        'purpose' => 'mobile_app_release_apk',
+        'file_name' => 'app-release.apk',
+        'file_size' => strlen($bytes),
+    ])->assertCreated()->json('data');
+    $upload = $created['upload_id'];
+
+    $chunkSize = (int) config('uploads.chunk_size');
+    for ($index = 0; $index < $created['total_chunks']; $index++) {
+        $part = substr($bytes, $index * $chunkSize, $chunkSize);
+        putJson("/api/uploads/{$upload}/chunks/{$index}", ['chunk' => chunkFile($index, $part)])->assertOk();
+    }
+
+    config()->set('uploads.purposes.mobile_app_release_apk.max_kb', $maxKb);
+
+    return postJson("/api/uploads/{$upload}/complete");
+}
+
+test('complete rilis APK melebihi max_kb ditolak 422 dan tidak meninggalkan berkas permanen', function () {
+    // 1025 byte melebihi batas 1 KB (1024 byte) walau MIME-nya APK/ZIP yang diizinkan.
+    $bytes = "PK\x03\x04" . str_repeat("\0", 1025 - 4);
+
+    $response = apkCompleteWithLimit($bytes, 1);
+
+    $response->assertUnprocessable()->assertJsonValidationErrors(['upload']);
+
+    expect(Storage::disk('local')->allFiles('mobile-app-releases'))->toBe([]);
+    expect(ChunkedUpload::query()->where('purpose', 'mobile_app_release_apk')->value('status'))
+        ->not->toBe(ChunkedUpload::STATUS_COMPLETED);
+});
+
+test('complete rilis APK tepat pada max_kb berhasil', function () {
+    // Tepat 1024 byte = batas 1 KB; tidak melebihi, sehingga lolos.
+    $bytes = "PK\x03\x04" . str_repeat("\0", 1024 - 4);
+
+    $response = apkCompleteWithLimit($bytes, 1);
+
+    $response->assertOk()->assertJsonPath('data.status', 'completed');
+    expect(Storage::disk('local')->exists('tmp/uploads/' . $response->json('data.upload_id')))->toBeTrue();
+});
+
 test('perintah cleanup menghapus potongan dan record kedaluwarsa, tidak menyentuh yang masih berlaku', function () {
     $expired = ChunkedUpload::factory()->expired()->create(['user_id' => $this->user->id]);
     $active = ChunkedUpload::factory()->create(['user_id' => $this->user->id]);

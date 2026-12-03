@@ -5,6 +5,7 @@ use App\Models\MobileAppRelease;
 use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 
@@ -12,6 +13,8 @@ use function Pest\Laravel\get;
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\patchJson;
 use function Pest\Laravel\post;
+use function Pest\Laravel\postJson;
+use function Pest\Laravel\putJson;
 
 uses(RefreshDatabase::class)->group('mobile-app');
 
@@ -45,6 +48,41 @@ function mobileAppTestApkContent(array $omit = []): string
     @unlink($path);
 
     return $content;
+}
+
+/**
+ * APK minimal yang panjangnya kelipatan 1024 byte. Komentar ZIP (di luar entri dan
+ * di luar pemeriksaan struktur) dipakai sebagai pengisi; diulang sampai pas.
+ */
+function mobileAppTestApkContentPaddedToKb(int $kb): string
+{
+    $content = mobileAppTestApkContent();
+    $target = $kb * 1024;
+
+    // Panjang komentar ZIP dicari sampai total berkas tepat $target byte; libzip
+    // memperbarui EOCD setiap kali komentar diubah, jadi ukuran akhir diukur ulang.
+    $comment = max(0, $target - strlen($content) - 22);
+
+    for ($attempt = 0; $attempt < 8; $attempt++) {
+        $path = tempnam(sys_get_temp_dir(), 'apk-pad');
+        file_put_contents($path, $content);
+
+        $zip = new ZipArchive;
+        $zip->open($path);
+        $zip->setArchiveComment(str_repeat('x', $comment));
+        $zip->close();
+
+        $padded = (string) file_get_contents($path);
+        @unlink($path);
+
+        if (strlen($padded) === $target) {
+            return $padded;
+        }
+
+        $comment += $target - strlen($padded);
+    }
+
+    throw new RuntimeException('Unable to pad the test APK to the requested size.');
 }
 
 /**
@@ -241,6 +279,67 @@ it('rejects a file whose content is not an apk package', function () {
     post('/api/mobile-app-releases', mobileAppTestPayload($upload->id), ['Accept' => 'application/json'])
         ->assertUnprocessable()
         ->assertJsonValidationErrors('apk_upload_id');
+});
+
+it('rejects an apk that exceeds the purpose size limit at complete and stores no permanent file', function () {
+    config()->set('uploads.chunk_size', 4);
+    Sanctum::actingAs($this->admin, ['*']);
+
+    // APK 1 KB+ (komentar ZIP sebagai pengisi) agar melebihi batas 1 KB di bawah.
+    $bytes = mobileAppTestApkContentPaddedToKb(2);
+    $created = postJson('/api/uploads', [
+        'purpose' => 'mobile_app_release_apk',
+        'file_name' => 'app-release.apk',
+        'file_size' => strlen($bytes),
+    ])->assertCreated()->json('data');
+    $upload = $created['upload_id'];
+
+    $chunkSize = (int) config('uploads.chunk_size');
+    for ($index = 0; $index < $created['total_chunks']; $index++) {
+        putJson("/api/uploads/{$upload}/chunks/{$index}", [
+            'chunk' => UploadedFile::fake()->createWithContent("chunk-{$index}", substr($bytes, $index * $chunkSize, $chunkSize)),
+        ])->assertOk();
+    }
+
+    // Batas 1 KB di bawah ukuran APK (2 KB): complete harus menolak sebelum promosi.
+    config()->set('uploads.purposes.mobile_app_release_apk.max_kb', 1);
+
+    postJson("/api/uploads/{$upload}/complete")
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['upload']);
+
+    expect(Storage::disk('local')->allFiles('mobile-app-releases'))->toBe([])
+        ->and(MobileAppRelease::query()->count())->toBe(0);
+});
+
+it('accepts an apk exactly at the purpose size limit through complete and store', function () {
+    config()->set('uploads.chunk_size', 4096);
+    Sanctum::actingAs($this->admin, ['*']);
+
+    // APK tepat 1 KB (1024 byte) dengan batas max_kb = 1: harus lolos.
+    $bytes = mobileAppTestApkContentPaddedToKb(1);
+    config()->set('uploads.purposes.mobile_app_release_apk.max_kb', 1);
+
+    $created = postJson('/api/uploads', [
+        'purpose' => 'mobile_app_release_apk',
+        'file_name' => 'app-release.apk',
+        'file_size' => strlen($bytes),
+    ])->assertCreated()->json('data');
+    $upload = $created['upload_id'];
+
+    $chunkSize = (int) config('uploads.chunk_size');
+    for ($index = 0; $index < $created['total_chunks']; $index++) {
+        putJson("/api/uploads/{$upload}/chunks/{$index}", [
+            'chunk' => UploadedFile::fake()->createWithContent("chunk-{$index}", substr($bytes, $index * $chunkSize, $chunkSize)),
+        ])->assertOk();
+    }
+
+    postJson("/api/uploads/{$upload}/complete")->assertOk();
+
+    post('/api/mobile-app-releases', mobileAppTestPayload($upload), ['Accept' => 'application/json'])
+        ->assertCreated();
+
+    expect(MobileAppRelease::query()->count())->toBe(1);
 });
 
 it('requires the version code to be greater than the active release', function () {
