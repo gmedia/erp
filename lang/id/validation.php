@@ -161,7 +161,6 @@ return [
     'timezone' => 'Kolom :attribute harus berupa zona waktu yang valid.',
     'unique' => ':attribute sudah digunakan.',
     'uploaded' => 'Kolom :attribute gagal diunggah.',
-    'upload_token_invalid' => 'Berkas unggahan tidak valid, kedaluwarsa, atau sudah dipakai. Silakan unggah ulang.',
     'uppercase' => 'Kolom :attribute harus huruf besar.',
     'url' => 'Kolom :attribute harus berupa URL yang valid.',
     'ulid' => 'Kolom :attribute harus berupa ULID yang valid.',
