@@ -853,6 +853,7 @@
     "supplier_return.already_cancelled": "This supplier return is already cancelled.",
     "supplier_return.delete_not_draft": "Only a draft supplier return can be deleted. Cancel a confirmed return instead.",
     "supplier_return.invalid_transition": "This status change is not allowed for the supplier return.",
+    "upload.file_too_large": "The file may not be greater than :mb MB.",
     "upload.token_invalid": "The uploaded file is invalid, expired, or already used. Please upload it again.",
     "supplier_return.items_locked": "Items and quantities cannot change after the supplier return is confirmed. Cancel it and create a new return instead.",
     "asset_depreciation_run.journal_description": "Depreciation Run for :period",
@@ -3988,7 +3989,7 @@
             "request_placeholder": "Select a request",
             "select_first_hint": "Select a request first.",
             "selfie_button": "Take Selfie",
-            "selfie_hint": "JPG/PNG format, maximum 20 MB. Make sure the face and license are clearly visible.",
+            "selfie_hint": "JPG/PNG format, maximum {mb} MB. Make sure the face and license are clearly visible.",
             "selfie_label": "Selfie photo",
             "submit_button": "Submit Pickup",
             "title": "Vehicle Pickup",
@@ -4043,7 +4044,7 @@
             "description": "Select the pickup, upload the handover and condition photos, then record any incident.",
             "evidence_heading": "Evidence & Condition",
             "handover_photo_button": "Take Handover Photo",
-            "handover_photo_hint": "Photo with the security officer when returning the key. JPG/PNG, max 20 MB.",
+            "handover_photo_hint": "Photo with the security officer when returning the key. JPG/PNG, max {mb} MB.",
             "handover_photo_label": "Handover photo with the security officer",
             "incident_label": "There was an incident during the loan",
             "incident_note_label": "Incident details",
@@ -4690,6 +4691,9 @@
         "cancel": "Cancel",
         "ready": "Ready: {name}",
         "remove": "Remove",
-        "failed": "Upload failed: {message}"
+        "failed": "Upload failed: {message}",
+        "choose": "Choose file",
+        "too_large": "The file may not be greater than {mb} MB.",
+        "hint_max": "Max {mb} MB"
     }
 }

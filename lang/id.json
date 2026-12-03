@@ -858,6 +858,7 @@
     "supplier_return.already_cancelled": "Retur supplier ini sudah dibatalkan.",
     "supplier_return.delete_not_draft": "Hanya retur supplier draft yang bisa dihapus. Batalkan retur yang sudah confirmed.",
     "supplier_return.invalid_transition": "Perubahan status ini tidak diizinkan untuk retur supplier.",
+    "upload.file_too_large": "Ukuran berkas maksimal :mb MB.",
     "upload.token_invalid": "Berkas unggahan tidak valid, kedaluwarsa, atau sudah dipakai. Silakan unggah ulang.",
     "supplier_return.items_locked": "Item dan qty tidak bisa diubah setelah retur supplier dikonfirmasi. Batalkan lalu buat retur baru.",
     "asset_depreciation_run.journal_description": "Run Penyusutan untuk :period",
@@ -3996,7 +3997,7 @@
             "request_placeholder": "Pilih permintaan",
             "select_first_hint": "Pilih permintaan terlebih dahulu.",
             "selfie_button": "Ambil Selfie",
-            "selfie_hint": "Format JPG/PNG, maksimal 20 MB. Pastikan wajah dan SIM terlihat jelas.",
+            "selfie_hint": "Format JPG/PNG, maksimal {mb} MB. Pastikan wajah dan SIM terlihat jelas.",
             "selfie_label": "Foto selfie",
             "submit_button": "Kirim Pengambilan",
             "title": "Pengambilan Kendaraan",
@@ -4051,7 +4052,7 @@
             "description": "Pilih pengambilan, unggah bukti serah terima dan kondisi kendaraan, lalu catat insiden bila ada.",
             "evidence_heading": "Bukti & Kondisi",
             "handover_photo_button": "Ambil Foto Serah Terima",
-            "handover_photo_hint": "Foto bersama petugas keamanan saat mengembalikan kunci. Format JPG/PNG, maksimal 20 MB.",
+            "handover_photo_hint": "Foto bersama petugas keamanan saat mengembalikan kunci. Format JPG/PNG, maksimal {mb} MB.",
             "handover_photo_label": "Foto bukti serah terima dengan petugas keamanan",
             "incident_label": "Ada insiden selama peminjaman",
             "incident_note_label": "Keterangan insiden",
@@ -4698,6 +4699,9 @@
         "cancel": "Batal",
         "ready": "Siap: {name}",
         "remove": "Hapus",
-        "failed": "Unggahan gagal: {message}"
+        "failed": "Unggahan gagal: {message}",
+        "choose": "Pilih berkas",
+        "too_large": "Ukuran berkas maksimal {mb} MB.",
+        "hint_max": "Maks. {mb} MB"
     }
 }

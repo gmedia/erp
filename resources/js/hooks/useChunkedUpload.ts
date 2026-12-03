@@ -227,9 +227,18 @@ function delay(ms: number, signal: AbortSignal): Promise<void> {
 
 function extractMessage(caught: unknown): string {
     if (isAxiosError(caught)) {
-        const data = caught.response?.data as { message?: string } | undefined;
+        const data = caught.response?.data as
+            | {
+                  message?: string;
+                  errors?: Record<string, string[] | undefined>;
+              }
+            | undefined;
 
-        return data?.message ?? caught.message;
+        const firstField = Object.values(data?.errors ?? {}).find(
+            (messages) => messages?.[0],
+        );
+
+        return firstField?.[0] ?? data?.message ?? caught.message;
     }
 
     return caught instanceof Error ? caught.message : String(caught);

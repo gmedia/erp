@@ -6,6 +6,7 @@ import {
     VEHICLE_LOAN_SECURITY_PATH,
     apiRequest,
     seedApprovedLoan,
+    uploadPhotoToken,
 } from './helpers';
 
 const enLang = JSON.parse(
@@ -38,6 +39,11 @@ test.describe('Vehicle Loans awaiting key handover', () => {
     }) => {
         const loanId = await seedApprovedLoan(page);
 
+        const selfieUploadId = await uploadPhotoToken(
+            page,
+            'vehicle_loan_selfie',
+            PNG,
+        );
         const pickup = await apiRequest(
             page,
             'post',
@@ -45,7 +51,7 @@ test.describe('Vehicle Loans awaiting key handover', () => {
             {
                 multipart: {
                     photo_mode: 'with_driver',
-                    selfie_photo: PNG,
+                    selfie_upload_id: selfieUploadId,
                 },
             },
         );

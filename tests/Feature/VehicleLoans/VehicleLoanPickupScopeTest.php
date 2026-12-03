@@ -2,7 +2,6 @@
 
 use App\Models\VehicleLoan;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
@@ -141,14 +140,20 @@ it('keeps the pickup queue aligned with the pickup action authorization', functi
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.id', $ownApproved->id);
 
+    $ownSelfie = completedChunkedUpload($requester, 'vehicle_loan_selfie', 'selfie.jpg');
+
     postJson("/api/vehicle-loans/{$ownApproved->id}/pickups", [
         'photo_mode' => 'with_driver',
-        'selfie_photo' => UploadedFile::fake()->image('selfie.jpg'),
+        'selfie_upload_id' => $ownSelfie->id,
     ])->assertCreated();
+
+    // Token baru milik requester yang login (token pertama sudah dipakai). Validasi token
+    // lolos, lalu pemeriksaan pemilik loan (403) yang menolak.
+    $freshSelfie = completedChunkedUpload($requester, 'vehicle_loan_selfie', 'selfie.jpg');
 
     postJson("/api/vehicle-loans/{$otherApproved->id}/pickups", [
         'photo_mode' => 'with_driver',
-        'selfie_photo' => UploadedFile::fake()->image('selfie.jpg'),
+        'selfie_upload_id' => $freshSelfie->id,
     ])
         ->assertStatus(403)
         ->assertJsonPath('error_code', 'vehicle_loan.only_requester_can_perform_action');

@@ -67,8 +67,9 @@ return [
     */
 
     'photo_disk' => env('VEHICLE_LOAN_PHOTO_DISK', 'local'),
-    'photo_max_mb' => 20,
-    'photo_mimes' => ['jpg', 'jpeg', 'png'],
+    // Satu sumber batas foto (#826). config/uploads.php memakai env yang sama
+    // untuk purpose vehicle_loan_*; ubah di sini hanya lewat env VEHICLE_LOAN_PHOTO_MAX_MB.
+    'photo_max_mb' => (int) env('VEHICLE_LOAN_PHOTO_MAX_MB', 20),
     'photo_retention_days' => (int) env('VEHICLE_LOAN_PHOTO_RETENTION_DAYS', 365),
     'draft_expiry_days' => (int) env('VEHICLE_LOAN_DRAFT_EXPIRY_DAYS', 7),
 

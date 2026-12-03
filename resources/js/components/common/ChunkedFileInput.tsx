@@ -6,7 +6,8 @@ import {
     useChunkedUpload,
     type ChunkedUploadResult,
 } from '@/hooks/useChunkedUpload';
-import { memo, useRef, type ChangeEvent } from 'react';
+import { Paperclip } from 'lucide-react';
+import { memo, useRef, useState, type ChangeEvent } from 'react';
 
 /**
  * Input berkas berbasis chunk upload (#813). Setelah berkas dipilih, komponen
@@ -18,12 +19,16 @@ export interface ChunkedFileInputProps {
     purpose: string;
     /** Ukuran potongan dalam byte. Harus sama dengan `uploads.chunk_size` backend. */
     chunkSize?: number;
+    maxMb?: number;
     /** Dipanggil saat unggahan selesai (token siap) atau dibatalkan (`null`). */
     onChange: (result: ChunkedUploadResult | null) => void;
     /** Token saat ini untuk menampilkan status; dikosongkan oleh parent. */
     value?: ChunkedUploadResult | null;
     accept?: string;
+    buttonLabel?: string;
+    hint?: string;
     disabled?: boolean;
+    capture?: boolean;
     id?: string;
 }
 
@@ -34,19 +39,31 @@ export const ChunkedFileInput = memo<ChunkedFileInputProps>(
     function ChunkedFileInput({
         purpose,
         chunkSize = DEFAULT_CHUNK_SIZE,
+        maxMb,
         onChange,
         value,
         accept,
+        buttonLabel,
+        hint,
         disabled = false,
+        capture = false,
         id,
     }) {
         const { t } = useTranslation();
         const inputRef = useRef<HTMLInputElement>(null);
+        const [tooLarge, setTooLarge] = useState(false);
         const { upload, cancel, reset, status, progress, error } =
             useChunkedUpload({ purpose });
 
         const isBusy = status === 'uploading';
         const hasToken = status === 'completed' && value != null;
+        const maxBytes = maxMb ? maxMb * 1024 * 1024 : null;
+
+        const clearInput = () => {
+            if (inputRef.current) {
+                inputRef.current.value = '';
+            }
+        };
 
         const handleFileChange = async (
             event: ChangeEvent<HTMLInputElement>,
@@ -56,6 +73,16 @@ export const ChunkedFileInput = memo<ChunkedFileInputProps>(
                 return;
             }
 
+            if (maxBytes !== null && file.size > maxBytes) {
+                reset();
+                clearInput();
+                onChange(null);
+                setTooLarge(true);
+
+                return;
+            }
+
+            setTooLarge(false);
             const result = await upload(file, chunkSize);
             onChange(result);
         };
@@ -63,30 +90,56 @@ export const ChunkedFileInput = memo<ChunkedFileInputProps>(
         const handleClear = () => {
             reset();
             onChange(null);
-            if (inputRef.current) {
-                inputRef.current.value = '';
-            }
+            clearInput();
         };
 
         const handleCancel = () => {
             cancel();
             onChange(null);
-            if (inputRef.current) {
-                inputRef.current.value = '';
-            }
+            clearInput();
         };
 
         return (
             <div className="space-y-2">
-                <Input
-                    ref={inputRef}
-                    id={id}
-                    type="file"
-                    accept={accept}
-                    disabled={disabled || isBusy}
-                    aria-invalid={status === 'error' || undefined}
-                    onChange={handleFileChange}
-                />
+                <div className="flex flex-wrap items-center gap-2">
+                    <Input
+                        ref={inputRef}
+                        id={id}
+                        type="file"
+                        accept={accept}
+                        capture={capture ? 'environment' : undefined}
+                        disabled={disabled || isBusy}
+                        aria-invalid={
+                            status === 'error' || tooLarge || undefined
+                        }
+                        className="hidden"
+                        onChange={handleFileChange}
+                    />
+                    <Button
+                        type="button"
+                        variant="outline"
+                        disabled={disabled || isBusy}
+                        onClick={() => inputRef.current?.click()}
+                    >
+                        <Paperclip className="size-4" aria-hidden="true" />
+                        {buttonLabel ?? t('chunkedUpload.choose')}
+                    </Button>
+                </div>
+
+                {hint && !hasToken && !isBusy && (
+                    <p className="text-xs text-muted-foreground">{hint}</p>
+                )}
+
+                {tooLarge && maxMb && (
+                    <p
+                        role="alert"
+                        className="text-xs text-destructive-foreground"
+                    >
+                        {t('chunkedUpload.too_large', {
+                            mb: String(maxMb),
+                        })}
+                    </p>
+                )}
 
                 {isBusy && (
                     <div className="space-y-1" aria-live="polite">
