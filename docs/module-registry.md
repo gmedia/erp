@@ -773,6 +773,15 @@ Semua modul simple CRUD memiliki konfigurasi E2E yang identik kecuali nama:
   tests:
     - tests/e2e/income-statement-report/income-statement-report.spec.ts
 
+- slug: profit-loss-by-department
+  route: /reports/profit-loss-by-department
+  api: /api/reports/profit-loss-by-department
+  view_type: page
+  note: "Financial report: P&L per department (pivot, departemen sebagai kolom). Izin income_statement_report; invarian Total == Laba Rugi."
+  tests:
+    - tests/Feature/Reports/ProfitLossByDepartmentReportTest.php
+    - tests/e2e/profit-loss-by-department/profit-loss-by-department.spec.ts
+
 - slug: trial-balance-report
   route: /reports/trial-balance
   api: /api/reports/trial-balance

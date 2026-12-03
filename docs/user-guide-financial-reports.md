@@ -10,6 +10,7 @@ data diambil dari jurnal yang sudah diposting, bukan dari input langsung di hala
 |---|---|---|
 | Laporan Neraca | `/reports/balance-sheet` | Aset, liabilitas, dan ekuitas pada satu tahun fiskal |
 | Laporan Laba Rugi | `/reports/income-statement` | Pendapatan, beban, dan laba bersih |
+| Laporan Laba Rugi per Departemen | `/reports/profit-loss-by-department` | Pendapatan dan beban per departemen dalam satu tabel |
 | Laporan Arus Kas | `/reports/cash-flow` | Arus kas operasi, investasi, dan pendanaan |
 | Laporan Perbandingan | `/reports/comparative` | Posisi dan kinerja dua tahun fiskal berdampingan |
 | Laporan Neraca Saldo | `/reports/trial-balance` | Total debit dan kredit per akun |
@@ -22,6 +23,7 @@ data diambil dari jurnal yang sudah diposting, bukan dari input langsung di hala
 |---|---|
 | Laporan Neraca | `balance_sheet_report` |
 | Laporan Laba Rugi | `income_statement_report` |
+| Laporan Laba Rugi per Departemen | `income_statement_report` |
 | Laporan Arus Kas | `cash_flow_report` |
 | Laporan Perbandingan | `comparative_report` |
 | Laporan Neraca Saldo | `trial_balance_report` |
@@ -37,6 +39,7 @@ Semua laporan berada di grup **Laporan** pada sidebar:
 
 - **Laporan > Laporan Neraca**
 - **Laporan > Laporan Laba Rugi**
+- **Laporan > Laba Rugi per Departemen**
 - **Laporan > Laporan Arus Kas**
 - **Laporan > Laporan Perbandingan**
 - **Laporan > Laporan Neraca Saldo**
@@ -89,6 +92,30 @@ aktif.
 Lencana **Laba** muncul bila laba bersih nol atau positif; **Rugi** muncul bila negatif. Saat
 perbandingan aktif, ringkasan juga menampilkan **Laba Bersih (Pembanding)** dan **Perubahan Laba
 Bersih** beserta persentasenya.
+
+## 2a. Laporan Laba Rugi per Departemen
+
+Menampilkan pendapatan dan beban per departemen dalam satu tahun fiskal. Setiap departemen menjadi
+satu kolom, sehingga Anda dapat membandingkan kinerja antar departemen pada akun yang sama.
+
+Kolom tabel:
+
+- **Kode** dan **Nama Akun** (tetap terlihat saat tabel digeser ke kanan di ponsel).
+- Satu kolom per departemen yang punya transaksi pada tahun fiskal tersebut. Departemen tanpa
+  transaksi tidak ditampilkan.
+- **Tanpa Departemen**: baris jurnal yang tidak punya departemen. Tidak ada alokasi otomatis.
+- **Total**: jumlah semua kolom di atas.
+
+1. Pilih **Tahun Fiskal** dan, bila perlu, **Cabang**.
+2. Baca tabel **Pendapatan** dan **Beban**. Baris mengikuti struktur akun Laba Rugi.
+3. Baris **Laba Bersih** di bawah tabel Beban menunjukkan laba atau rugi per kolom.
+
+Bila ada lebih dari delapan departemen, gunakan tombol **Kolom** untuk memilih departemen yang
+ditampilkan. Menyembunyikan kolom tidak mengubah angka **Total**.
+
+Angka **Total** dan **Laba Bersih** Total sama dengan **Laporan Laba Rugi** untuk tahun fiskal dan
+cabang yang sama. Laporan ini tidak memiliki filter periode dan tidak membandingkan tahun lalu;
+gunakan **Laporan Laba Rugi** untuk perbandingan.
 
 ## 3. Laporan Arus Kas
 

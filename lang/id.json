@@ -561,6 +561,13 @@
                 "net_income_change": "Perubahan Laba Bersih",
                 "summary": "Ringkasan Laba Rugi"
             },
+            "profit_loss_by_department": {
+                "empty": "Tidak ada mutasi pendapatan atau beban untuk tahun fiskal yang dipilih.",
+                "pick_columns": "Kolom",
+                "subtotal_revenue": "Total Pendapatan",
+                "subtotal_expense": "Total Beban",
+                "net_income": "Laba Bersih"
+            },
             "compare_none": "Bandingkan: Tidak Ada",
             "compare_with": "Bandingkan: {year}",
             "none": "Tidak Ada",
@@ -1140,6 +1147,7 @@
         "goods_receipt": "Penerimaan Barang",
         "goods_receipt_report": "Laporan Penerimaan Barang",
         "income_statement_report": "Laporan Laba Rugi",
+        "profit_loss_by_department_report": "Laba Rugi per Departemen",
         "inventory": "Persediaan",
         "inventory_stocktake": "Stok Opname Persediaan",
         "inventory_stocktake_variance_report": "Selisih Stok Opname Persediaan",
@@ -1979,6 +1987,9 @@
         },
         "income_statement": {
             "description": "Pendapatan dan beban dalam satu periode untuk menunjukkan laba bersih."
+        },
+        "profit_loss_by_department": {
+            "description": "Laba rugi per departemen: setiap kolom adalah satu departemen, dengan kolom Tanpa Departemen dan total."
         },
         "cash_flow": {
             "description": "Pergerakan kas dikelompokkan menjadi aktivitas operasi, investasi, dan pendanaan."

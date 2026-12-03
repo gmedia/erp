@@ -561,6 +561,13 @@
                 "net_income_change": "Net Income Change",
                 "summary": "Income Summary"
             },
+            "profit_loss_by_department": {
+                "empty": "No revenue or expense movements for the selected fiscal year.",
+                "pick_columns": "Columns",
+                "subtotal_revenue": "Total Revenue",
+                "subtotal_expense": "Total Expense",
+                "net_income": "Net Income"
+            },
             "compare_none": "Compare: None",
             "compare_with": "Compare: {year}",
             "none": "None",
@@ -1135,6 +1142,7 @@
         "goods_receipt": "Goods Receipts",
         "goods_receipt_report": "Goods Receipt",
         "income_statement_report": "Income Statement",
+        "profit_loss_by_department_report": "P&L by Department",
         "inventory": "Inventory",
         "inventory_stocktake": "Inventory Stocktakes",
         "inventory_stocktake_variance_report": "Inventory Stocktake Variance",
@@ -1971,6 +1979,9 @@
         },
         "income_statement": {
             "description": "Revenue and expenses over a period to show net income."
+        },
+        "profit_loss_by_department": {
+            "description": "Income statement per department: each column is one department, with a Without Department column and a total."
         },
         "cash_flow": {
             "description": "Cash movements grouped into operating, investing, and financing activities."

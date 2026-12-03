@@ -157,6 +157,9 @@ const Comparative = lazy(() => import('./pages/reports/comparative/index'));
 const IncomeStatement = lazy(
     () => import('./pages/reports/income-statement/index'),
 );
+const ProfitLossByDepartment = lazy(
+    () => import('./pages/reports/profit-loss-by-department/index'),
+);
 const TrialBalance = lazy(() => import('./pages/reports/trial-balance/index'));
 const GeneralLedger = lazy(
     () => import('./pages/reports/general-ledger/index'),
@@ -934,6 +937,14 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <IncomeStatement />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/reports/profit-loss-by-department"
+                    element={
+                        <P>
+                            <ProfitLossByDepartment />
                         </P>
                     }
                 />
