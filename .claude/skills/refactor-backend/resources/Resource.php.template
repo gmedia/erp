@@ -25,6 +25,7 @@ class {{Feature}}Resource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'ulid' => $this->ulid, // URL publik (#817); FK tetap id numerik
             'name' => $this->name,
             // Add other fields here
             

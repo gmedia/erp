@@ -509,8 +509,111 @@ submit({ name, photo_upload_id: photo?.uploadId ?? '' });
 - Fitur baru menambah tes yang membuktikan token ditolak untuk pengguna lain, purpose salah, dan token yang sudah dipakai.
 
 ---
+## Kunci URL publik (ULID)
 
+> **WAJIB (#817/#819).** Entitas baru yang punya route API atau halaman detail memakai kolom publik `ulid` sebagai route key. PK `bigint` tetap untuk FK dan relasi. Keputusan cakupan dan transisi: #817 (komentar `<!-- decision -->`).
+
+### Cakupan
+
+- URL API dan SPA memakai `ulid`. JSON tetap memuat `id` dan `ulid`.
+- Tetap numerik: FK di payload, AsyncSelect, impor/ekspor, laporan.
+- Tabel internal/pivot tanpa route dan route non-model (`{slug}`, unduhan backup `{id}`) dikecualikan.
+- ULID **bukan** kontrol akses. `show`, `update`, dan `destroy` tetap diotorisasi permission dan cabang.
+
+### Model
+
+Pola acuan: `app/Models/Asset.php`. Setelah fondasi #818 masuk, pakai trait `HasPublicUlid` (sama seperti pola ini, tanpa duplikasi di tiap model).
+
+```php
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
+
+class Xxx extends Model
+{
+    use HasFactory, HasUlids;
+
+    /** @var list<string> */
+    protected $fillable = ['ulid', /* ... */];
+
+    public function uniqueIds(): array
+    {
+        return ['ulid'];
+    }
+
+    public function getRouteKeyName(): string
+    {
+        return 'ulid';
+    }
+}
+```
+
+### Migrasi tabel baru
+
+```php
+$table->id();
+$table->ulid('ulid')->unique();
+```
+
+Kolom `ulid` wajib `unique`. Jangan menaruh `ulid` sebagai PK.
+
+### Resource (API)
+
+```php
+return [
+    'id' => $this->id,
+    'ulid' => $this->ulid,
+    // FK tetap numerik, contoh: 'branch_id' => $this->branch_id
+];
+```
+
+### Tipe dan URL frontend
+
+```ts
+export interface Xxx {
+    id: number;
+    ulid: string;
+    // ...
+}
+```
+
+```tsx
+// Benar
+navigate(`/xxx/${item.ulid}`);
+<a href={`/xxx/${item.ulid}`} />;
+
+// DILARANG
+navigate(`/xxx/${item.id}`);
+```
+
+- Kolom `viewPath` di Columns memakai `item.ulid` (lihat `.claude/skills/refactor-frontend/resources/Columns.tsx.template`).
+- `targetUrl` notifikasi memakai URL ulid. Pengiriman ke AsyncSelect tetap `value: item.id`.
+
+### Test Pest
+
+```php
+it('memakai ulid di route dan menolak id numerik acak', function () {
+    Sanctum::actingAs($user);
+    $xxx = Xxx::factory()->create();
+
+    $this->getJson("/api/xxx/{$xxx->ulid}")->assertOk();
+    $this->getJson("/api/xxx/{$xxx->id}")->assertNotFound();
+    $this->getJson('/api/xxx/'.Str::ulid())->assertNotFound();
+});
+```
+
+Tambahkan juga tes izin: pengguna tanpa permission atau dari cabang lain tetap ditolak meskipun ulid benar.
+
+### Test E2E
+
+- Assert URL setelah navigasi memakai pola ulid (26 karakter), bukan id numerik.
+- Contoh: `await expect(page).toHaveURL(new RegExp('/xxx/[0-9A-HJKMNP-TV-Z]{26}$'));`
+
+### Transisi tautan lama
+
+Mengikuti keputusan #817: route binding menerima ulid atau id numerik selama 1–2 rilis, URL SPA numerik dialihkan ke URL ulid, dan akses numerik dicatat di log. Fallback numerik dimatikan setelah rilis APK ber-ulid. Jangan menambah fallback numerik baru di luar jalur transisi ini.
+
+---
 ## Checklist: Membuat Module Baru
+
 
 ### Frontend
 
@@ -524,6 +627,7 @@ submit({ name, photo_upload_id: photo?.uploadId ?? '' });
 ### Backend
 
 - [ ] Model: `@use HasFactory`, `@var list<string>`, `@var array<string, string>`, no redundant timestamp casts
+- [ ] Entitas dengan route/halaman detail: kolom `ulid` (unique), route key `ulid`, Resource mengekspos `ulid` (lihat **Kunci URL publik (ULID)**)
 - [ ] Controller: `destroyModel()` di `destroy()`, `loadResourceRelations()` di `show()`
 - [ ] Export: `ShouldAutoSize`, typed `$filters`, `columns()` pattern
 - [ ] Request/Resource/Collection sesuai family (SimpleCrud\* atau custom)

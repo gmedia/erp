@@ -69,3 +69,4 @@ resources/js/
 - ❌ Adding `react-helmet-async` to package.json dependencies
 - ❌ Adding a menu icon name without importing and registering it in `lib/icon-map.ts`
 - ❌ Non-lazy route imports in app-routes.tsx
+- ❌ Membangun URL SPA/tautan dari `item.id` (`navigate`, `href`, `targetUrl`); pakai `item.ulid` (lihat root #10 dan `docs/development-patterns.md` → **Kunci URL publik (ULID)**)
