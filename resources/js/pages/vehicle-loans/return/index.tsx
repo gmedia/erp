@@ -164,7 +164,7 @@ export default function VehicleLoanReturnPage() {
             <Helmet>
                 <title>{tPage('return.title', 'Pengembalian Kendaraan')}</title>
             </Helmet>
-            <div className="mx-auto max-w-2xl space-y-4 p-4 md:p-6">
+            <div className="mx-auto w-full max-w-2xl space-y-4 p-4 md:p-6">
                 <PageHeader
                     title={tPage('return.title', 'Pengembalian Kendaraan')}
                     description={tPage(
