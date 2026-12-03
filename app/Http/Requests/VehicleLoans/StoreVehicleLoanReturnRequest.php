@@ -20,4 +20,15 @@ class StoreVehicleLoanReturnRequest extends AuthorizedFormRequest
             'odometer_end' => ['nullable', 'integer', 'min:0', 'gte:odometer_start'],
         ];
     }
+
+    /**
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return [
+            'handover_photo' => __('validation.attributes.handover_photo'),
+            'condition_photo' => __('validation.attributes.condition_photo'),
+        ];
+    }
 }

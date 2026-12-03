@@ -16,4 +16,14 @@ class StoreVehicleLoanPickupRequest extends AuthorizedFormRequest
             'selfie_photo' => ['required', 'file', 'mimes:jpg,jpeg,png', 'max:5120'],
         ];
     }
+
+    /**
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return [
+            'selfie_photo' => __('validation.attributes.selfie_photo'),
+        ];
+    }
 }
