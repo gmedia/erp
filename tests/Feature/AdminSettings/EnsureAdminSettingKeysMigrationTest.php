@@ -24,7 +24,8 @@ function runEnsureAdminSettingKeysMigration(): void
  */
 function persistedAdminSettingKeys(): array
 {
-    $skip = ['company_logo', 'company_logo_svg', 'test_email'];
+    // Token chunk upload (#835) dan input non-setting tidak disimpan sebagai key settings.
+    $skip = ['company_logo', 'company_logo_svg', 'logo_upload_id', 'test_email'];
 
     return array_values(array_diff(array_keys((new AdminSettingRequest)->rules()), $skip));
 }

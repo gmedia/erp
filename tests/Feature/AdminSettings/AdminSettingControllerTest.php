@@ -1,12 +1,12 @@
 <?php
 
 use App\Mail\TestSmtpMail;
+use App\Models\ChunkedUpload;
 use App\Models\Setting;
 use Database\Seeders\AuthenticationSettingSeeder;
 use Database\Seeders\SettingSampleDataSeeder;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
@@ -241,40 +241,113 @@ describe('AdminSettingController@update', function () {
         expect(Setting::get('company_phone'))->toBe('111');
     });
 
-    test('user can upload company logo svg', function () {
-        Storage::fake(config('filesystems.default'));
+    test('user can upload company logo svg via chunk upload token', function () {
+        Storage::fake('local');
+        config()->set('uploads.disk', 'local');
 
         $user = createTestUserWithPermissions(['admin_setting', 'admin_setting.edit']);
-
         Sanctum::actingAs($user, ['*']);
+
+        $upload = completedChunkedUpload($user, 'company_logo', 'logo.svg', 'image/svg+xml', '<svg xmlns="http://www.w3.org/2000/svg"/>');
+
         $response = $this->putJson('/api/admin-settings', [
-            'company_logo' => UploadedFile::fake()->create('logo.svg', 10, 'image/svg+xml'),
+            'logo_upload_id' => $upload->id,
         ]);
 
         $response->assertOk();
 
         $storedPath = Setting::get('company_logo_path');
-        expect($storedPath)->toBeString();
+        expect($storedPath)->toStartWith('branding/logos/')
+            ->and($storedPath)->toEndWith('.svg');
 
-        Storage::disk(config('filesystems.default'))->assertExists($storedPath);
+        Storage::disk('local')->assertExists($storedPath);
+        Storage::disk('local')->assertMissing('tmp/uploads/' . $upload->id);
+        expect($upload->fresh()->status)->toBe(ChunkedUpload::STATUS_USED);
     });
 
-    test('user can upload company logo svg via multipart post request', function () {
-        Storage::fake(config('filesystems.default'));
+    test('logo token from another user is rejected and keeps the previous logo', function () {
+        Storage::fake('local');
+        config()->set('uploads.disk', 'local');
+        Setting::set('company_logo_path', 'branding/logos/previous.svg');
+
+        $other = createTestUserWithPermissions(['admin_setting']);
+        $upload = completedChunkedUpload($other, 'company_logo', 'logo.svg', 'image/svg+xml', '<svg xmlns="http://www.w3.org/2000/svg"/>');
 
         $user = createTestUserWithPermissions(['admin_setting', 'admin_setting.edit']);
-
         Sanctum::actingAs($user, ['*']);
-        $response = $this->post('/api/admin-settings', [
-            'company_logo' => UploadedFile::fake()->create('logo.svg', 10, 'image/svg+xml'),
-        ]);
 
-        $response->assertOk();
+        $this->putJson('/api/admin-settings', ['logo_upload_id' => $upload->id])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('logo_upload_id');
 
-        $storedPath = Setting::get('company_logo_path');
-        expect($storedPath)->toBeString();
+        expect(Setting::get('company_logo_path'))->toBe('branding/logos/previous.svg');
+    });
 
-        Storage::disk(config('filesystems.default'))->assertExists($storedPath);
+    test('logo token with a different purpose is rejected with 422', function () {
+        Storage::fake('local');
+        config()->set('uploads.disk', 'local');
+
+        $user = createTestUserWithPermissions(['admin_setting', 'admin_setting.edit']);
+        Sanctum::actingAs($user, ['*']);
+
+        $upload = completedChunkedUpload($user, 'company_favicon', 'favicon.png', 'image/png', 'png-bytes');
+
+        $this->putJson('/api/admin-settings', ['logo_upload_id' => $upload->id])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('logo_upload_id');
+    });
+
+    test('logo token promotion failure rolls back settings and leaves no permanent logo', function () {
+        Storage::fake('local');
+        config()->set('uploads.disk', 'local');
+        Setting::set('company_name', 'Initial Company');
+        Setting::set('company_logo_path', 'branding/logos/previous.svg');
+        Storage::disk('local')->put('branding/logos/previous.svg', 'previous');
+
+        $user = createTestUserWithPermissions(['admin_setting', 'admin_setting.edit']);
+        Sanctum::actingAs($user, ['*']);
+
+        $upload = completedChunkedUpload($user, 'company_logo', 'logo.svg', 'image/svg+xml', '<svg xmlns="http://www.w3.org/2000/svg"/>');
+
+        $state = new class
+        {
+            public bool $fired = false;
+        };
+        // Setting::set memakai update() pada baris yang sudah ada → pemicunya `updating`.
+        // Gagal hanya saat `company_logo_path` diset, yakni SETELAH promosi berkas.
+        Setting::updating(function (Setting $setting) use ($state) {
+            if ($setting->key === 'company_logo_path' && ! $state->fired) {
+                $state->fired = true;
+
+                throw new RuntimeException('forced failure after promote');
+            }
+        });
+
+        $this->putJson('/api/admin-settings', [
+            'company_name' => 'Changed Company',
+            'logo_upload_id' => $upload->id,
+        ])
+            ->assertStatus(422)
+            ->assertJsonPath('message', __('admin_settings.logo_upload_failed'));
+
+        expect(Setting::get('company_name'))->toBe('Initial Company')
+            ->and(Setting::get('company_logo_path'))->toBe('branding/logos/previous.svg')
+            ->and(Storage::disk('local')->files('branding/logos'))->toBe(['branding/logos/previous.svg'])
+            ->and($upload->fresh()->status)->toBe(ChunkedUpload::STATUS_COMPLETED);
+    });
+
+    test('keeps the previous logo when no new logo token is sent', function () {
+        Storage::fake('local');
+        Setting::set('company_logo_path', 'branding/logos/previous.svg');
+        Storage::disk('local')->put('branding/logos/previous.svg', 'previous');
+
+        $user = createTestUserWithPermissions(['admin_setting', 'admin_setting.edit']);
+        Sanctum::actingAs($user, ['*']);
+
+        $this->putJson('/api/admin-settings', ['company_name' => 'Renamed'])->assertOk();
+
+        expect(Setting::get('company_logo_path'))->toBe('branding/logos/previous.svg');
+        Storage::disk('local')->assertExists('branding/logos/previous.svg');
     });
 
     test('user can upload company logo svg content via json payload', function () {
@@ -362,16 +435,21 @@ describe('AdminSettingController@update logo write failures', function () {
         string $method,
         bool $throws,
     ) {
-        mockLogoDiskWriteFailure($method, $throws ? new RuntimeException('Connection refused') : null);
+        Storage::fake('local');
+        config()->set('uploads.disk', 'local');
 
         $user = createTestUserWithPermissions(['admin_setting', 'admin_setting.edit']);
         Sanctum::actingAs($user, ['*']);
 
         $svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">'
             . '<rect width="10" height="10" fill="#f97316"/></svg>';
-        $logoPayload = $upload === 'file'
-            ? ['company_logo' => UploadedFile::fake()->create('logo.svg', 10, 'image/svg+xml')]
+
+        // Token dibuat DULU (sebelum disk ditiru gagal), lalu promosi gagal → 422.
+        $logoPayload = $upload === 'token'
+            ? ['logo_upload_id' => completedChunkedUpload($user, 'company_logo', 'logo.svg', 'image/svg+xml', $svg)->id]
             : ['company_logo_svg' => $svg];
+
+        mockLogoDiskWriteFailure($method, $throws ? new RuntimeException('Connection refused') : null);
 
         $response = $this->post('/api/admin-settings', array_merge(
             ['company_name' => 'Changed Company'],
@@ -385,8 +463,7 @@ describe('AdminSettingController@update logo write failures', function () {
         expect(Setting::get('company_name'))->toBe('Initial Company');
         expect(Setting::get('company_logo_path'))->toBe('branding/logos/previous.svg');
     })->with([
-        'file write returns false' => ['file', 'putFileAs', false],
-        'file write throws' => ['file', 'putFileAs', true],
+        'token promote move throws' => ['token', 'move', true],
         'svg write returns false' => ['svg', 'put', false],
         'svg write throws' => ['svg', 'put', true],
     ]);

@@ -83,6 +83,22 @@ return [
             'mimes' => ['image/jpeg', 'image/png'],
             'max_kb' => (int) env('VEHICLE_LOAN_PHOTO_MAX_MB', 20) * 1024,
         ],
+
+        // Logo & favicon perusahaan (#835, U4). Folder dan batas ukuran sama dengan
+        // unggahan multipart sebelumnya (AdminSettingRequest::LOGO_MAX_KB,
+        // CompanyFaviconRequest::MAX_KB) agar berkas lama tetap terbaca.
+        'company_logo' => [
+            'folder' => 'branding/logos',
+            'extensions' => ['svg'],
+            'mimes' => ['image/svg+xml', 'text/plain'],
+            'max_kb' => 2048,
+        ],
+        'company_favicon' => [
+            'folder' => 'branding/favicons',
+            'extensions' => ['png', 'ico', 'svg', 'webp'],
+            'mimes' => ['image/png', 'image/x-icon', 'image/vnd.microsoft.icon', 'image/svg+xml', 'image/webp'],
+            'max_kb' => 512,
+        ],
     ],
 
 ];
