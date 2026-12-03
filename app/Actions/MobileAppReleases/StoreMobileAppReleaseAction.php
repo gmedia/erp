@@ -4,6 +4,7 @@ namespace App\Actions\MobileAppReleases;
 
 use App\Http\Requests\MobileAppReleases\StoreMobileAppReleaseRequest;
 use App\Models\MobileAppRelease;
+use App\Services\MobileApp\ApkStructureInspector;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\ValidationException;
 
@@ -18,6 +19,18 @@ class StoreMobileAppReleaseAction
         'application/x-zip-compressed',
         'application/octet-stream',
     ];
+
+    /**
+     * @var array<string, string>
+     */
+    private const STRUCTURE_MESSAGE_KEYS = [
+        ApkStructureInspector::PROBLEM_NOT_ZIP => 'mobile_app_release.apk_not_zip',
+        ApkStructureInspector::PROBLEM_MISSING_MANIFEST => 'mobile_app_release.apk_missing_manifest',
+        ApkStructureInspector::PROBLEM_MISSING_DEX => 'mobile_app_release.apk_missing_dex',
+        ApkStructureInspector::PROBLEM_MISSING_SIGNATURE => 'mobile_app_release.apk_missing_signature',
+    ];
+
+    public function __construct(private readonly ApkStructureInspector $apkStructureInspector) {}
 
     public function execute(StoreMobileAppReleaseRequest $request): MobileAppRelease
     {
@@ -76,6 +89,14 @@ class StoreMobileAppReleaseAction
         if ($magic !== 'PK') {
             throw ValidationException::withMessages([
                 'file' => 'The uploaded file is not a valid Android package.',
+            ]);
+        }
+
+        $problems = $this->apkStructureInspector->inspect($file->getRealPath());
+
+        if ($problems !== []) {
+            throw ValidationException::withMessages([
+                'file' => __(self::STRUCTURE_MESSAGE_KEYS[$problems[0]] ?? 'mobile_app_release.apk_not_zip'),
             ]);
         }
     }

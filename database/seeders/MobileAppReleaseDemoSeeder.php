@@ -188,6 +188,8 @@ class MobileAppReleaseDemoSeeder extends Seeder
                 'META-INF/release-info.txt',
                 sprintf("ERP mobile release\nVersion %s (%d).", $versionName, $versionCode),
             );
+            $zip->addFromString('classes.dex', "dex\n035\0");
+            $zip->addFromString('META-INF/CERT.RSA', 'demo-placeholder-signature');
             $zip->addFromString('assets/payload.bin', $this->deterministicPadding($versionCode));
             $zip->setCompressionName('assets/payload.bin', ZipArchive::CM_STORE);
             $zip->close();

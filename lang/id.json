@@ -4678,6 +4678,10 @@
         "settings_label": "Tampilkan tombol bantuan halaman",
         "settings_description": "Tampilkan tombol bantuan di samping judul setiap halaman. Pengguna dapat menyembunyikannya sendiri."
     },
+    "mobile_app_release.apk_not_zip": "Berkas bukan APK yang valid: strukturnya bukan arsip ZIP.",
+    "mobile_app_release.apk_missing_manifest": "Berkas APK tidak valid: AndroidManifest.xml tidak ditemukan.",
+    "mobile_app_release.apk_missing_dex": "Berkas APK tidak valid: classes.dex tidak ditemukan.",
+    "mobile_app_release.apk_missing_signature": "Berkas APK tidak valid: APK belum ditandatangani (META-INF RSA/DSA/EC atau APK Signing Block).",
     "pull_to_refresh": {
         "pull": "Tarik untuk memuat ulang",
         "release": "Lepas untuk memuat ulang",
