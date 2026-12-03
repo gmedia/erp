@@ -1,9 +1,78 @@
 import { expect, test, type Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+import {
+    apiGet,
+    firstId,
+    getFiscalYearId,
+    sendJson,
+} from '../business-flows/helpers';
 import { expectResponseOk, login } from '../helpers';
 
 const PAGE_PATH = '/reports/profit-loss-by-department';
 const API_PATH = '/api/reports/profit-loss-by-department';
 const SHOT_DIR = process.env.P114_SHOT_DIR;
+
+type ReportAccount = { id: number; parent_id: number | null };
+
+function firstLeafAccountId(accounts: ReportAccount[]): number {
+    const parentIds = new Set(
+        accounts.map((account) => account.parent_id).filter(Boolean),
+    );
+    const leaf = accounts.find((account) => !parentIds.has(account.id));
+    if (!leaf) {
+        throw new Error('laporan tidak memuat akun detail (leaf)');
+    }
+
+    return leaf.id;
+}
+
+async function seedPostedProfitLossMovements(page: Page) {
+    const fiscalYearId = await getFiscalYearId(page);
+    const fiscalYears = await apiGet<{
+        data: { id: number; start_date: string }[];
+    }>(page, '/api/fiscal-years?per_page=50');
+    const fiscalYear = fiscalYears.data.find((row) => row.id === fiscalYearId);
+    if (!fiscalYear) {
+        throw new Error(`tahun fiskal ${fiscalYearId} tidak ditemukan`);
+    }
+
+    const departmentId = await firstId(page, '/api/departments?per_page=5');
+    const report = await apiGet<{
+        report: {
+            revenues: ReportAccount[];
+            expenses: ReportAccount[];
+        };
+    }>(page, `${API_PATH}?fiscal_year_id=${fiscalYearId}`);
+    const revenueAccountId = firstLeafAccountId(report.report.revenues);
+    const expenseAccountId = firstLeafAccountId(report.report.expenses);
+    const amount = 1000000;
+    const reference = `P114-${randomUUID().slice(0, 8)}`;
+
+    const response = await sendJson(page, 'POST', '/api/journal-entries', {
+        entry_date: fiscalYear.start_date.slice(0, 10),
+        reference,
+        description: `Laba rugi departemen ${reference}`,
+        status: 'posted',
+        lines: [
+            {
+                account_id: expenseAccountId,
+                department_id: departmentId,
+                debit: amount,
+                credit: 0,
+            },
+            {
+                account_id: revenueAccountId,
+                department_id: departmentId,
+                debit: 0,
+                credit: amount,
+            },
+        ],
+    });
+    expect(
+        response.status,
+        `seed jurnal laba rugi gagal: ${JSON.stringify(response.json)}`,
+    ).toBeLessThan(400);
+}
 
 async function openReport(page: Page) {
     await page.addInitScript(() => {
@@ -30,21 +99,25 @@ async function openReport(page: Page) {
 }
 
 async function measureTotalColumn(page: Page) {
-    return page.evaluate(() => {
-        const sections = Array.from(document.querySelectorAll('table'));
+    const sections = await page.evaluate(() => {
+        const tables = Array.from(
+            document.querySelectorAll<HTMLTableElement>(
+                '[data-slot="table-container"] table',
+            ),
+        );
 
-        return sections.map((table) => {
-            const headers = Array.from(table.querySelectorAll('thead th'));
-            const totalIndex = headers.findIndex(
-                (th) => th.textContent?.trim() === 'Total',
-            );
+        return tables.map((table) => {
             const scroller = table.parentElement as HTMLElement;
-            const row = table.querySelector('tfoot tr');
-            const cell = row?.children[totalIndex] as HTMLElement | undefined;
+            const headers = Array.from(table.querySelectorAll('thead th'));
+            const totalHeader = headers.at(-1);
+            const totalRow = table.querySelector('tfoot tr:last-child');
+            const cell = totalRow?.lastElementChild as HTMLElement | null;
             const box = scroller.getBoundingClientRect();
             const cellBox = cell?.getBoundingClientRect();
 
             return {
+                headerText: totalHeader?.textContent?.trim() ?? '',
+                hasTotalRow: Boolean(totalRow),
                 scrollable: scroller.scrollWidth > scroller.clientWidth,
                 fullyVisible:
                     !!cellBox &&
@@ -54,6 +127,21 @@ async function measureTotalColumn(page: Page) {
             };
         });
     });
+
+    for (const [index, section] of sections.entries()) {
+        if (section.headerText !== 'Total') {
+            throw new Error(
+                `tabel ${index}: kolom terakhir harus "Total", ditemukan "${section.headerText}"`,
+            );
+        }
+        if (!section.hasTotalRow) {
+            throw new Error(
+                `tabel ${index}: baris Total (tfoot) tidak ada; laporan kosong atau tidak memiliki mutasi`,
+            );
+        }
+    }
+
+    return sections;
 }
 
 async function expectTotalReachableByScroll(page: Page) {
@@ -82,6 +170,7 @@ test.describe('Laba Rugi per Departemen (desktop)', () => {
 
     test.beforeEach(async ({ page }) => {
         await login(page, undefined, undefined, { requireDashboard: false });
+        await seedPostedProfitLossMovements(page);
     });
 
     test('menampilkan judul, tabel pendapatan dan beban, serta laba bersih', async ({
@@ -215,6 +304,7 @@ test.describe('Laba Rugi per Departemen (ponsel 390)', () => {
 
     test.beforeEach(async ({ page }) => {
         await login(page, undefined, undefined, { requireDashboard: false });
+        await seedPostedProfitLossMovements(page);
     });
 
     test('tetap tabel dan bergulir horizontal tanpa melebar keluar layar', async ({
