@@ -277,7 +277,7 @@ export default function VehicleLoanReturnPage() {
                                 )}
                                 hint={tPage(
                                     'return.handover_photo_hint',
-                                    'Foto bersama petugas keamanan saat mengembalikan kunci. Format JPG/PNG, maksimal 5 MB.',
+                                    'Foto bersama petugas keamanan saat mengembalikan kunci. Format JPG/PNG, maksimal 20 MB.',
                                 )}
                                 capture
                             />

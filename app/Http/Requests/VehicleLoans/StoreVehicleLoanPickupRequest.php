@@ -13,7 +13,7 @@ class StoreVehicleLoanPickupRequest extends AuthorizedFormRequest
     {
         return [
             'photo_mode' => ['required', 'in:without_driver,with_driver'],
-            'selfie_photo' => ['required', 'file', 'mimes:jpg,jpeg,png', 'max:5120'],
+            'selfie_photo' => ['required', 'file', 'mimes:jpg,jpeg,png', 'max:20480'],
         ];
     }
 

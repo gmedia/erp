@@ -12,8 +12,8 @@ class StoreVehicleLoanReturnRequest extends AuthorizedFormRequest
     public function rules(): array
     {
         return [
-            'handover_photo' => ['required', 'file', 'mimes:jpg,jpeg,png', 'max:5120'],
-            'condition_photo' => ['required', 'file', 'mimes:jpg,jpeg,png', 'max:5120'],
+            'handover_photo' => ['required', 'file', 'mimes:jpg,jpeg,png', 'max:20480'],
+            'condition_photo' => ['required', 'file', 'mimes:jpg,jpeg,png', 'max:20480'],
             'incident' => ['required', 'boolean'],
             'incident_note' => ['required_if:incident,true', 'nullable', 'string', 'max:2000'],
             'odometer_start' => ['nullable', 'integer', 'min:0'],

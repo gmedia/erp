@@ -51,11 +51,24 @@ function createPickupForReturnValidation(User $requester): VehicleLoanPickup
     ]);
 }
 
-it('rejects a return handover photo above 5 MB with a 422 naming the photo attribute', function () {
+it('accepts a 19 MB return handover photo (limit raised to 20 MB)', function () {
     $pickup = createPickupForReturnValidation($this->user);
 
     $response = postJson("/api/vehicle-loans/pickups/{$pickup->id}/returns", [
-        'handover_photo' => UploadedFile::fake()->create('handover.jpg', 5121, 'image/jpeg'),
+        'handover_photo' => UploadedFile::fake()->create('handover.jpg', 19 * 1024, 'image/jpeg'),
+        'condition_photo' => UploadedFile::fake()->create('condition.jpg', 19 * 1024, 'image/jpeg'),
+        'incident' => false,
+    ], ['X-Locale' => 'en']);
+
+    expect($response->json('errors.handover_photo'))->toBeNull();
+    expect($response->status())->not->toBe(422);
+});
+
+it('rejects a return handover photo above 20 MB with a 422 naming the photo attribute', function () {
+    $pickup = createPickupForReturnValidation($this->user);
+
+    $response = postJson("/api/vehicle-loans/pickups/{$pickup->id}/returns", [
+        'handover_photo' => UploadedFile::fake()->create('handover.jpg', 20481, 'image/jpeg'),
         'condition_photo' => UploadedFile::fake()->image('condition.jpg'),
         'incident' => false,
     ], ['X-Locale' => 'en']);
@@ -63,14 +76,14 @@ it('rejects a return handover photo above 5 MB with a 422 naming the photo attri
     $response->assertUnprocessable();
     expect($response->json('errors.handover_photo.0'))
         ->toContain('handover photo')
-        ->toContain('5120');
+        ->toContain('20480');
 });
 
 it('uses the indonesian photo attribute name for an oversized return photo with X-Locale id', function () {
     $pickup = createPickupForReturnValidation($this->user);
 
     $response = postJson("/api/vehicle-loans/pickups/{$pickup->id}/returns", [
-        'handover_photo' => UploadedFile::fake()->create('handover.jpg', 5121, 'image/jpeg'),
+        'handover_photo' => UploadedFile::fake()->create('handover.jpg', 20481, 'image/jpeg'),
         'condition_photo' => UploadedFile::fake()->image('condition.jpg'),
         'incident' => false,
     ], ['X-Locale' => 'id']);

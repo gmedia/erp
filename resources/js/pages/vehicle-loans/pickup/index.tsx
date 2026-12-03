@@ -245,7 +245,7 @@ export default function VehicleLoanPickupPage() {
                                 )}
                                 hint={tPage(
                                     'pickup.selfie_hint',
-                                    'Format JPG/PNG, maksimal 5 MB. Pastikan wajah dan SIM terlihat jelas.',
+                                    'Format JPG/PNG, maksimal 20 MB. Pastikan wajah dan SIM terlihat jelas.',
                                 )}
                                 capture
                             />
