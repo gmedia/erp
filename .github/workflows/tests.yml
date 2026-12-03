@@ -301,14 +301,20 @@ jobs:
           fi
 
   pest:
-    name: Pest & Sonar via Sail
+    name: Pest shard ${{ matrix.shard }}/4 via Sail
     needs: changes
     # Always run: a failed/empty `changes` output must fall back to the full suite.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 45
     # Runs next to Quality. When Quality pushes autofixes, the `ci` job fails this run
     # and the follow-up run re-tests the new commit.
+    # Sharded (issue #820): each shard has its own Sail stack and DB `testing`; coverage
+    # per shard is merged by job `pest-sonar` (name kept for branch protection).
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     permissions:
       contents: read
       packages: read
@@ -398,14 +404,16 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Run tests with coverage
-        if: ${{ needs.changes.outputs.pest_mode != 'none' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+        if: ${{ needs.changes.outputs.pest_mode != 'none' && (needs.changes.outputs.pest_mode == 'full' || matrix.shard == 1) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
         env:
           PEST_MODE: ${{ needs.changes.outputs.pest_mode }}
           PEST_GROUPS: ${{ needs.changes.outputs.pest_groups }}
+          SHARD: ${{ matrix.shard }}
         run: |
           set +e
           set -uo pipefail
-          ARGS=(--colors=always --coverage-clover=coverage.xml)
+          ARGS=(--colors=always --coverage-php="coverage-shard-${SHARD}.cov")
+          if [ "${PEST_MODE:-}" = "full" ]; then ARGS+=(--shard="${SHARD}/4"); fi
           AFFECTED=0
           if [ "${PEST_MODE:-}" = "affected" ]; then
             AFFECTED=1
@@ -449,14 +457,16 @@ jobs:
           fi
 
       - name: Run tests
-        if: ${{ needs.changes.outputs.pest_mode != 'none' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+        if: ${{ needs.changes.outputs.pest_mode != 'none' && (needs.changes.outputs.pest_mode == 'full' || matrix.shard == 1) && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
         env:
           PEST_MODE: ${{ needs.changes.outputs.pest_mode }}
           PEST_GROUPS: ${{ needs.changes.outputs.pest_groups }}
+          SHARD: ${{ matrix.shard }}
         run: |
           set +e
           set -uo pipefail
           ARGS=(--colors=always)
+          if [ "${PEST_MODE:-}" = "full" ]; then ARGS+=(--shard="${SHARD}/4"); fi
           AFFECTED=0
           if [ "${PEST_MODE:-}" = "affected" ]; then
             AFFECTED=1
@@ -499,6 +509,106 @@ jobs:
             exit 1
           fi
 
+      - name: Upload Pest coverage shard
+        if: ${{ always() && needs.changes.outputs.pest_mode != 'none' && (needs.changes.outputs.pest_mode == 'full' || matrix.shard == 1) }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        continue-on-error: true
+        with:
+          name: pest-coverage-shard-${{ matrix.shard }}
+          path: coverage-shard-*.cov
+          if-no-files-found: ignore
+          retention-days: 1
+
+      - name: Upload failure logs
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        continue-on-error: true
+        with:
+          name: laravel-logs-${{ github.run_id }}-shard-${{ matrix.shard }}
+          path: storage/logs
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Record Pest mode
+        if: always()
+        id: mode
+        run: echo "pest_mode=${{ needs.changes.outputs.pest_mode || 'full' }}" >> "$GITHUB_OUTPUT"
+
+      - name: Stop Sail
+        if: always()
+        run: |
+          if [ -x ./vendor/bin/sail ]; then
+            ./vendor/bin/sail down -v
+          fi
+
+  pest-sonar:
+    name: Pest & Sonar via Sail
+    needs: [changes, pest]
+    if: ${{ !cancelled() && needs.pest.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
+      pull-requests: read
+
+    steps:
+      - name: Checkout source branch
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          repository: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ github.event_name == 'pull_request' && github.head_ref || github.ref_name }}
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@d59004228537ca90c8dca680592a08a675bf52b6 # v2
+        with:
+          php-version: 8.4
+          tools: composer:v2
+          coverage: none
+
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          sed -i "s/^WWWUSER=.*/WWWUSER=$(id -u)/" .env
+          sed -i "s/^WWWGROUP=.*/WWWGROUP=$(id -g)/" .env
+          mkdir -p storage/tmp
+          chmod -R u+rwX,g+rwX,o-rwx storage/tmp
+
+      - name: Bootstrap Sail dependencies
+        run: composer install --no-interaction --prefer-dist --optimize-autoloader
+
+      - name: Pull CI Sail image
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          bash scripts/ci/pull-sail-image.sh
+
+      - name: Start Sail
+        run: |
+          docker volume rm erp_sail-mariadb 2>/dev/null || true
+          ./vendor/bin/sail up -d --wait
+
+      - name: Download Pest coverage shards
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: pest-coverage-shard-*
+          path: coverage-shards
+          merge-multiple: true
+
+      - name: Merge Pest coverage shards into coverage.xml
+        run: |
+          shopt -s nullglob
+          FILES=(coverage-shards/coverage-shard-*.cov)
+          if [ "${#FILES[@]}" -eq 0 ]; then
+            echo "pest_mode=none: no coverage shards; Sonar runs on empty coverage"
+            exit 0
+          fi
+          cp coverage-shards/coverage-shard-*.cov .
+          ./vendor/bin/sail php scripts/ci/merge-pest-coverage.php coverage.xml coverage-shard-*.cov
+          ls -la coverage.xml
+
       - name: Setup Java for Sonar scanner
         if: ${{ success() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
         uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4.8.0
@@ -519,21 +629,6 @@ jobs:
             -Dproject.settings=.sonarcloud.properties
             -Dsonar.organization=gmedia
             -Dsonar.projectKey=gmedia_erp
-
-      - name: Upload failure logs
-        if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        continue-on-error: true
-        with:
-          name: laravel-logs-${{ github.run_id }}
-          path: storage/logs
-          if-no-files-found: ignore
-          retention-days: 7
-
-      - name: Record Pest mode
-        if: always()
-        id: mode
-        run: echo "pest_mode=${{ needs.changes.outputs.pest_mode || 'full' }}" >> "$GITHUB_OUTPUT"
 
       - name: Stop Sail
         if: always()
@@ -801,7 +896,7 @@ jobs:
 
   ci:
     name: Test suite via Sail
-    needs: [quality, pest, e2e, mobile_android]
+    needs: [quality, pest, pest-sonar, e2e, mobile_android]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -817,6 +912,7 @@ jobs:
 
           quality_result="${{ needs.quality.result }}"
           pest_result="${{ needs.pest.result }}"
+          if [[ "${{ needs.pest-sonar.result }}" != "success" ]]; then pest_result="${{ needs.pest-sonar.result }}"; fi
           e2e_result="${{ needs.e2e.result }}"
           mobile_result="${{ needs.mobile_android.result }}"
 
