@@ -75,7 +75,7 @@ export function FilterModal({
                 <ScrollArea
                     type={isMobile ? 'always' : 'hover'}
                     className={cn(
-                        'flex min-h-0 flex-1 flex-col px-6',
+                        'flex min-h-0 flex-1 flex-col pl-1',
                         '[&_[data-slot=scroll-area-viewport]]:h-auto',
                         '[&_[data-slot=scroll-area-viewport]]:min-h-0',
                         '[&_[data-slot=scroll-area-viewport]]:flex-1',
@@ -84,7 +84,7 @@ export function FilterModal({
                 >
                     <div
                         className={cn(
-                            'grid gap-4 py-4 pr-6',
+                            'grid gap-4 py-4 pr-6 pl-5',
                             'max-sm:[&_input:not([type=checkbox]):not([type=radio])]:min-h-11',
                             'max-sm:[&_[data-slot=select-trigger]]:min-h-11',
                             'max-sm:[&_[role=combobox]]:min-h-11',
