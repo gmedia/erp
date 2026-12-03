@@ -4670,6 +4670,10 @@
         "settings_label": "Show page help button",
         "settings_description": "Show the help button next to each page title. Users can hide it for themselves."
     },
+    "mobile_app_release.apk_not_zip": "The file is not a valid APK: its structure is not a ZIP archive.",
+    "mobile_app_release.apk_missing_manifest": "The APK file is invalid: AndroidManifest.xml was not found.",
+    "mobile_app_release.apk_missing_dex": "The APK file is invalid: classes.dex was not found.",
+    "mobile_app_release.apk_missing_signature": "The APK file is invalid: the APK is not signed (META-INF RSA/DSA/EC or APK Signing Block).",
     "pull_to_refresh": {
         "pull": "Pull to refresh",
         "release": "Release to refresh",

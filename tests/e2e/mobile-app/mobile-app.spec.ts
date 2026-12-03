@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Response } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { expectResponseOk, login } from '../helpers';
+import { buildMinimalApk } from '../mobile-app-apk';
 
 const NO_ACCESS_EMAIL = 'mobile-app-none@example.com';
 const FIXTURE_PASSWORD = 'password';
@@ -46,14 +47,15 @@ test.describe('Mobile App', () => {
     }) => {
         const versionName = `9.9.${Date.now().toString().slice(-6)}`;
         const versionCode = Math.floor(Date.now() / 1000);
-        const apk = Buffer.from([
-            0x50, 0x4b, 0x05, 0x06, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        ]);
+        const apk = buildMinimalApk();
 
         await login(page);
 
-        const listResponse = waitForApi(page, '/api/mobile-app-releases', 'GET');
+        const listResponse = waitForApi(
+            page,
+            '/api/mobile-app-releases',
+            'GET',
+        );
         await page.goto('/mobile-app-releases');
         await expectResponseOk(await listResponse);
         await expect(
@@ -80,7 +82,11 @@ test.describe('Mobile App', () => {
             .locator('textarea[name="notes"]')
             .fill('Catatan rilis pengujian otomatis.');
 
-        const createResponse = waitForApi(page, '/api/mobile-app-releases', 'POST');
+        const createResponse = waitForApi(
+            page,
+            '/api/mobile-app-releases',
+            'POST',
+        );
         await page.getByTestId('mobile-app-upload-submit').click();
         await expectResponseOk(await createResponse);
         await expect(dialog).not.toBeVisible({ timeout: 15000 });
@@ -106,7 +112,9 @@ test.describe('Mobile App', () => {
         await expect(
             page.getByRole('heading', { name: 'Download App' }),
         ).toBeVisible();
-        await expect(page.getByText(versionName, { exact: true })).toBeVisible();
+        await expect(
+            page.getByText(versionName, { exact: true }),
+        ).toBeVisible();
         await expect(page.getByTestId('mobile-app-qr')).toBeVisible();
         await expect(
             page.getByTestId('mobile-app-qr').locator('svg'),

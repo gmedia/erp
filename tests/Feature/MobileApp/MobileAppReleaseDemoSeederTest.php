@@ -2,6 +2,7 @@
 
 use App\Models\MobileAppRelease;
 use App\Models\User;
+use App\Services\MobileApp\ApkStructureInspector;
 use Database\Seeders\MobileAppReleaseDemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -52,6 +53,13 @@ it('seeds demo releases with a single active latest version in the local environ
         @unlink($tmpPath);
 
         expect($opened)->toBeTrue();
+
+        $tmpPath = (string) tempnam(sys_get_temp_dir(), 'mobile-app-release-structure');
+        file_put_contents($tmpPath, $contents);
+
+        expect(app(ApkStructureInspector::class)->inspect($tmpPath))->toBe([]);
+
+        @unlink($tmpPath);
     }
 
     $releaseTimes = $releases
