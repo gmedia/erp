@@ -4046,7 +4046,7 @@
         "return": {
             "breadcrumb": "Pengembalian",
             "condition_photo_button": "Ambil Foto Kondisi",
-            "condition_photo_hint": "Ambil satu foto yang menunjukkan kondisi keseluruhan kendaraan.",
+            "condition_photo_hint": "Ambil satu foto yang menunjukkan kondisi keseluruhan kendaraan. Format JPG/PNG, maksimal {mb} MB.",
             "condition_photo_label": "Foto kondisi kendaraan",
             "data_heading": "Data Pengembalian",
             "description": "Pilih pengambilan, unggah bukti serah terima dan kondisi kendaraan, lalu catat insiden bila ada.",

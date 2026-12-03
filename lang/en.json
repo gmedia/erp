@@ -4038,7 +4038,7 @@
         "return": {
             "breadcrumb": "Return",
             "condition_photo_button": "Take Condition Photo",
-            "condition_photo_hint": "Take one photo showing the overall condition of the vehicle.",
+            "condition_photo_hint": "Take one photo showing the overall condition of the vehicle. JPG/PNG, max {mb} MB.",
             "condition_photo_label": "Vehicle condition photo",
             "data_heading": "Return Details",
             "description": "Select the pickup, upload the handover and condition photos, then record any incident.",

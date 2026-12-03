@@ -312,7 +312,8 @@ export default function VehicleLoanReturnPage() {
                                 )}
                                 hint={tPage(
                                     'return.condition_photo_hint',
-                                    'Ambil satu foto yang menunjukkan kondisi keseluruhan kendaraan.',
+                                    `Ambil satu foto yang menunjukkan kondisi keseluruhan kendaraan. Format JPG/PNG, maksimal ${photoMaxMb} MB.`,
+                                    { mb: String(photoMaxMb) },
                                 )}
                                 capture
                             />
