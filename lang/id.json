@@ -858,6 +858,7 @@
     "supplier_return.already_cancelled": "Retur supplier ini sudah dibatalkan.",
     "supplier_return.delete_not_draft": "Hanya retur supplier draft yang bisa dihapus. Batalkan retur yang sudah confirmed.",
     "supplier_return.invalid_transition": "Perubahan status ini tidak diizinkan untuk retur supplier.",
+    "upload.token_invalid": "Berkas unggahan tidak valid, kedaluwarsa, atau sudah dipakai. Silakan unggah ulang.",
     "supplier_return.items_locked": "Item dan qty tidak bisa diubah setelah retur supplier dikonfirmasi. Batalkan lalu buat retur baru.",
     "asset_depreciation_run.journal_description": "Run Penyusutan untuk :period",
     "asset_depreciation_run.memo_expense": "Beban Penyusutan",
@@ -4690,5 +4691,13 @@
         "pull": "Tarik untuk memuat ulang",
         "release": "Lepas untuk memuat ulang",
         "refreshing": "Memuat ulang..."
+    },
+    "chunkedUpload": {
+        "progress_label": "Progres unggahan",
+        "uploading": "Mengunggah... {percent}%",
+        "cancel": "Batal",
+        "ready": "Siap: {name}",
+        "remove": "Hapus",
+        "failed": "Unggahan gagal: {message}"
     }
 }

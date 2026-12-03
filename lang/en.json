@@ -853,6 +853,7 @@
     "supplier_return.already_cancelled": "This supplier return is already cancelled.",
     "supplier_return.delete_not_draft": "Only a draft supplier return can be deleted. Cancel a confirmed return instead.",
     "supplier_return.invalid_transition": "This status change is not allowed for the supplier return.",
+    "upload.token_invalid": "The uploaded file is invalid, expired, or already used. Please upload it again.",
     "supplier_return.items_locked": "Items and quantities cannot change after the supplier return is confirmed. Cancel it and create a new return instead.",
     "asset_depreciation_run.journal_description": "Depreciation Run for :period",
     "asset_depreciation_run.memo_expense": "Depreciation Expense",
@@ -4682,5 +4683,13 @@
         "pull": "Pull to refresh",
         "release": "Release to refresh",
         "refreshing": "Refreshing..."
+    },
+    "chunkedUpload": {
+        "progress_label": "Upload progress",
+        "uploading": "Uploading... {percent}%",
+        "cancel": "Cancel",
+        "ready": "Ready: {name}",
+        "remove": "Remove",
+        "failed": "Upload failed: {message}"
     }
 }

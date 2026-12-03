@@ -4,6 +4,7 @@ use App\Actions\Approvals\RepairMissingApprovalStepsAction;
 use App\Actions\AuditLog\PruneAuditLogAction;
 use App\Actions\RecurringJournals\ExecuteRecurringJournalAction;
 use App\Actions\SecurityLogs\PruneSecurityLogsAction;
+use App\Actions\Uploads\CleanupChunkedUploadsAction;
 use App\Actions\VehicleLoans\CleanupVehicleLoansAction;
 use App\Actions\VehicleLoans\NotifyOverdueVehicleLoansAction;
 use App\Console\Commands\CleanupSocialLoginTickets;
@@ -116,6 +117,24 @@ Artisan::command('vehicle-loans:notify-overdue {--dry-run : Audit only without w
 
     return Command::SUCCESS;
 })->purpose('Notify requesters about overdue vehicle loans');
+
+Artisan::command('uploads:cleanup {--dry-run : Audit only without deleting data}', function () {
+    $stats = app(CleanupChunkedUploadsAction::class)->execute((bool) $this->option('dry-run'));
+
+    $this->info(sprintf(
+        'Expired uploads removed: %d (chunk dirs: %d, temp files: %d)%s',
+        $stats['uploads_deleted'],
+        $stats['chunk_dirs_deleted'],
+        $stats['temp_files_deleted'],
+        $this->option('dry-run') ? ' (dry run)' : '',
+    ));
+
+    return Command::SUCCESS;
+})->purpose('Delete chunk uploads and temp files older than 24 hours');
+
+Schedule::command('uploads:cleanup')
+    ->hourly()
+    ->name('cleanup-chunked-uploads');
 
 Schedule::command('vehicle-loans:cleanup')->dailyAt('02:00');
 Schedule::command('vehicle-loans:notify-overdue')->everyThirtyMinutes();

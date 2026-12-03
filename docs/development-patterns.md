@@ -427,6 +427,89 @@ class XxxExport implements FromQuery, ShouldAutoSize, WithHeadings, WithMapping,
 
 ---
 
+## Unggah berkas
+
+> **WAJIB (#813/#812).** Setiap fitur baru yang menerima berkas memakai chunk upload lewat backend. Alur: klien → API Laravel (potongan) → disk object storage aplikasi (`tmp/uploads/{ulid}`) → token → saat submit, backend memvalidasi token dan memindahkan berkas ke folder permanen (sekali pakai).
+
+### Yang DILARANG
+
+- `'file'`, `'mimes:…'`, atau `'max:…'` multipart langsung di FormRequest baru.
+- Presigned URL atau unggah langsung dari klien ke object storage.
+- Menerima berkas di body form submit selain token `upload_id`.
+
+### Izin (permission)
+
+- Endpoint upload generik (`POST api/uploads`, `PUT api/uploads/{upload}/chunks/{index}`, `POST api/uploads/{upload}/complete`) **dikecualikan** dari `NonGetRoutePermissionScanTest` dengan alasan: *unggah potongan milik akun sendiri; izin fitur ditegakkan saat token dipakai (UploadTokenRule) di endpoint ber-permission.* Sumber daya upload dibatasi `user_id` (`ownedUpload`), dan pengguna lain menerima 404 (`tests/Feature/Uploads/ChunkedUploadApiTest.php`).
+- Karena itu, **endpoint bisnis yang menerima token `upload_id` WAJIB ber-permission** (`permission:{resource}.create|edit`). Izin tidak boleh hanya diandalkan pada endpoint upload.
+- Jangan menambahkan permission palsu ke endpoint upload untuk lolos scan.
+
+### Daftarkan purpose
+
+Setiap purpose ditambahkan di `config/uploads.php` (`purposes`): `folder` tujuan permanen, `extensions`, `mimes` (dibaca dari isi berkas via `finfo`, bukan nama/klien), dan `max_kb`. Purpose awal hanya `test`; purpose modul ditambahkan di issue migrasi masing-masing.
+
+### Backend: validasi token + pindah ke permanen
+
+```php
+// app/Http/Requests/Xxx/StoreXxxRequest.php
+use App\Http\Requests\AuthorizedFormRequest;
+use App\Support\Uploads\UploadTokenRule;
+
+class StoreXxxRequest extends AuthorizedFormRequest
+{
+    public function rules(): array
+    {
+        return [
+            'name' => ['required', 'string', 'max:255'],
+            // Token dari POST /api/uploads/{id}/complete. Bukan berkas.
+            'photo_upload_id' => ['required', 'string', new UploadTokenRule('xxx-photo')],
+        ];
+    }
+}
+```
+
+```php
+// app/Actions/Xxx/StoreXxxAction.php — di dalam transaksi bisnis yang sama
+use App\Actions\Uploads\PromoteChunkedUploadAction;
+
+DB::transaction(function () use ($data, $promote) {
+    $xxx = Xxx::create([...]);
+    $path = $promote->execute($data['photo_upload_id'], 'xxx-photo'); // sekali pakai, lockForUpdate
+    $xxx->update(['photo_path' => $path]);
+});
+```
+
+Jika transaksi gagal, status token tidak berubah dan pengguna bisa mencoba lagi. Cleanup terjadwal (`uploads:cleanup`, per jam) menghapus potongan dan token kedaluwarsa (>24 jam).
+
+### Frontend: `ChunkedFileInput` (primitives shadcn)
+
+```tsx
+import { ChunkedFileInput } from '@/components/common/ChunkedFileInput';
+import { useState } from 'react';
+
+const [photo, setPhoto] = useState<ChunkedUploadResult | null>(null);
+
+<ChunkedFileInput
+    purpose="xxx-photo"
+    accept="image/jpeg,image/png"
+    value={photo}
+    onChange={setPhoto}
+/>;
+
+// Saat submit: kirim token, bukan berkas
+submit({ name, photo_upload_id: photo?.uploadId ?? '' });
+```
+
+- Komponen memakai `Input`, `Button`, dan `Progress` dari `components/ui/`; teks lewat `useTranslation` (`chunkedUpload.*` di `lang/en.json` dan `lang/id.json`).
+- Logika unggah (init, potongan berurutan, retry 5xx/jaringan, resume lewat `received_indexes`, batal) ada di hook `useChunkedUpload`. Jangan menulis ulang logika itu di komponen.
+- `chunkSize` harus sama dengan `uploads.chunk_size` (default 1 MB).
+
+### Testing
+
+- Pest group `uploads` (`tests/Feature/Uploads/ChunkedUploadApiTest.php`) mencakup init, chunk idempoten, resume, complete dengan MIME isi, kepemilikan, purpose, token sekali pakai, dan kedaluwarsa.
+- Fitur baru menambah tes yang membuktikan token ditolak untuk pengguna lain, purpose salah, dan token yang sudah dipakai.
+
+---
+
 ## Checklist: Membuat Module Baru
 
 ### Frontend
