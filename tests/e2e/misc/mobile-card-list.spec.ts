@@ -332,6 +332,7 @@ test.describe('Issue #690: daftar kartu di ponsel 390px locale id', () => {
                     parsed.searchParams.get('search') === value
                 );
             };
+            // Nilai identik dengan search aktif tidak memicu request baru, jadi waitForResponse timeout.
             const intermediate = `${searchTerm}x`;
             await searchAndWaitForApi(
                 page,
@@ -345,6 +346,8 @@ test.describe('Issue #690: daftar kartu di ponsel 390px locale id', () => {
                 });
                 throw error;
             });
+            const activeBeforeTarget = searchParamOf(lastListUrl());
+            expect(activeBeforeTarget).toBe(intermediate);
             await searchAndWaitForApi(
                 page,
                 searchInput,
