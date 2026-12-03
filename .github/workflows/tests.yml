@@ -301,7 +301,7 @@ jobs:
           fi
 
   pest:
-    name: Pest shard ${{ matrix.shard }}/4 via Sail
+    name: Pest shard ${{ matrix.shard }}/6 via Sail
     needs: changes
     # Always run: a failed/empty `changes` output must fall back to the full suite.
     if: ${{ !cancelled() }}
@@ -309,12 +309,13 @@ jobs:
     timeout-minutes: 45
     # Runs next to Quality. When Quality pushes autofixes, the `ci` job fails this run
     # and the follow-up run re-tests the new commit.
-    # Sharded (issue #820): each shard has its own Sail stack and DB `testing`; coverage
-    # per shard is merged by job `pest-sonar` (name kept for branch protection).
+    # Sharded (issue #820): 6 time-balanced shards. Each shard has its own Sail stack
+    # and DB `testing`; `tests/.pest/shards.json` holds CI-measured per-class timings.
+    # Coverage per shard is merged by job `pest-sonar` (name kept for branch protection).
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     permissions:
       contents: read
       packages: read
@@ -413,7 +414,7 @@ jobs:
           set +e
           set -uo pipefail
           ARGS=(--colors=always --coverage-php="coverage-shard-${SHARD}.cov")
-          if [ "${PEST_MODE:-}" = "full" ]; then ARGS+=(--shard="${SHARD}/4"); fi
+          if [ "${PEST_MODE:-}" = "full" ]; then ARGS+=(--shard="${SHARD}/6"); fi
           AFFECTED=0
           if [ "${PEST_MODE:-}" = "affected" ]; then
             AFFECTED=1
@@ -466,7 +467,7 @@ jobs:
           set +e
           set -uo pipefail
           ARGS=(--colors=always)
-          if [ "${PEST_MODE:-}" = "full" ]; then ARGS+=(--shard="${SHARD}/4"); fi
+          if [ "${PEST_MODE:-}" = "full" ]; then ARGS+=(--shard="${SHARD}/6"); fi
           AFFECTED=0
           if [ "${PEST_MODE:-}" = "affected" ]; then
             AFFECTED=1
