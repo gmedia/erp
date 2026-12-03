@@ -3,6 +3,8 @@
 namespace App\Actions\Uploads;
 
 use App\Models\ChunkedUpload;
+use App\Support\ExportStorage;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -19,6 +21,17 @@ use RuntimeException;
  */
 class PromoteChunkedUploadAction
 {
+    /**
+     * Disk tujuan permanen per purpose. `export` mengikuti disk ekspor aplikasi
+     * (ExportStorage) agar berkas yang dipromosikan bisa diunduh lewat URL yang sama.
+     */
+    public static function diskFor(string $purpose): string
+    {
+        return config('uploads.purposes.' . $purpose . '.disk') === 'export'
+            ? ExportStorage::diskName()
+            : (string) config('uploads.disk');
+    }
+
     /**
      * @return string path permanen pada disk aplikasi
      */
@@ -49,16 +62,19 @@ class PromoteChunkedUploadAction
         $extension = pathinfo($upload->original_name, PATHINFO_EXTENSION);
         $target = trim($folder, '/') . '/' . Str::ulid() . ($extension !== '' ? '.' . strtolower($extension) : '');
 
-        $disk = Storage::disk(config('uploads.disk'));
+        $sourceName = (string) config('uploads.disk');
+        $targetName = self::diskFor($purpose);
+        $sourceDisk = Storage::disk($sourceName);
+        $targetDisk = Storage::disk($targetName);
         $source = (string) $upload->stored_path;
-        $disk->move($source, $target);
+        $this->transfer($sourceDisk, $source, $targetDisk, $target, $sourceName === $targetName);
 
         // Kompensasi didaftarkan di level transaksi bisnis (BUKAN di DB::transaction
         // bersarang yang di-commit: callback rollback pada level itu ikut hilang).
         // Jika bisnis rollback, berkas dikembalikan ke temp dan token kembali completed.
-        DB::afterRollBack(function () use ($disk, $source, $target) {
-            if ($disk->exists($target) && ! $disk->exists($source)) {
-                $disk->move($target, $source);
+        DB::afterRollBack(function () use ($sourceDisk, $source, $targetDisk, $target, $sourceName, $targetName) {
+            if ($targetDisk->exists($target) && ! $sourceDisk->exists($source)) {
+                $this->transfer($targetDisk, $target, $sourceDisk, $source, $sourceName === $targetName);
             }
         });
 
@@ -69,5 +85,32 @@ class PromoteChunkedUploadAction
         ]);
 
         return $target;
+    }
+
+    /**
+     * Pindahkan berkas antar disk. Disk sama memakai move atomik; disk berbeda
+     * menyalin dulu lalu menghapus sumber, sehingga sumber tidak hilang bila salin gagal.
+     */
+    private function transfer(Filesystem $from, string $fromPath, Filesystem $to, string $toPath, bool $sameDisk): void
+    {
+        if ($sameDisk) {
+            $from->move($fromPath, $toPath);
+
+            return;
+        }
+
+        $stream = $from->readStream($fromPath);
+
+        if (! is_resource($stream)) {
+            throw new RuntimeException('Upload source file is missing.');
+        }
+
+        try {
+            $to->writeStream($toPath, $stream);
+        } finally {
+            fclose($stream);
+        }
+
+        $from->delete($fromPath);
     }
 }

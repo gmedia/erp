@@ -6,8 +6,9 @@ use App\Models\Asset;
 use App\Models\AssetLocation;
 use App\Models\AssetMovement;
 use App\Models\Branch;
+use App\Models\ChunkedUpload;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
@@ -15,20 +16,19 @@ use function Pest\Laravel\actingAs;
 use function Pest\Laravel\assertDatabaseHas;
 use function Pest\Laravel\deleteJson;
 use function Pest\Laravel\getJson;
-use function Pest\Laravel\post;
 use function Pest\Laravel\postJson;
 use function Pest\Laravel\putJson;
 
 uses(RefreshDatabase::class)->group('asset-movements');
 
 beforeEach(function () {
-    $user = createTestUserWithPermissions([
+    $this->user = createTestUserWithPermissions([
         'asset_movement',
         'asset_movement.create',
         'asset_movement.edit',
         'asset_movement.delete',
     ]);
-    actingAs($user);
+    actingAs($this->user);
 });
 
 test('it returns asset movement index', function () {
@@ -95,53 +95,95 @@ test('it deletes asset movement', function () {
 });
 
 test('it stores a supporting document with the movement', function () {
+    Storage::fake('local');
     Storage::fake('public');
+    config()->set('uploads.disk', 'local');
 
     $asset = Asset::factory()->create();
-    $file = UploadedFile::fake()->create('movement-proof.pdf', 128, 'application/pdf');
+    $upload = completedChunkedUpload($this->user, 'asset_movement_document', 'movement-proof.pdf', 'application/pdf', '%PDF-1.4 proof');
 
-    $response = post('/api/asset-movements', [
+    $response = postJson('/api/asset-movements', [
         'asset_id' => $asset->id,
         'movement_type' => 'adjustment',
         'moved_at' => now()->format('Y-m-d H:i:s'),
-        'document' => $file,
+        'document_upload_id' => $upload->id,
     ]);
 
     $response->assertStatus(201)
         ->assertJsonPath('data.document_name', 'movement-proof.pdf');
 
     $path = AssetMovement::latest('id')->value('document_path');
-    expect($path)->not->toBeNull();
+    expect($path)->toStartWith('asset-movements/documents/');
     Storage::disk('public')->assertExists($path);
+    expect($upload->refresh()->used_at)->not->toBeNull();
 });
 
-test('it rejects unsupported document types', function () {
-    Storage::fake('public');
+test('it rejects a document token that belongs to another user', function () {
+    Storage::fake('local');
+    config()->set('uploads.disk', 'local');
 
     $asset = Asset::factory()->create();
+    $foreign = completedChunkedUpload(User::factory()->create(), 'asset_movement_document', 'proof.pdf', 'application/pdf');
 
-    post('/api/asset-movements', [
+    postJson('/api/asset-movements', [
         'asset_id' => $asset->id,
         'movement_type' => 'adjustment',
         'moved_at' => now()->format('Y-m-d H:i:s'),
-        'document' => UploadedFile::fake()->create('malware.exe', 128),
-    ], ['Accept' => 'application/json'])->assertStatus(422)
-        ->assertJsonValidationErrors('document');
+        'document_upload_id' => $foreign->id,
+    ])->assertStatus(422)
+        ->assertJsonValidationErrors(['document_upload_id']);
+
+    expect(AssetMovement::count())->toBe(0);
+});
+
+test('it rejects a document token issued for a different purpose', function () {
+    Storage::fake('local');
+    config()->set('uploads.disk', 'local');
+
+    $asset = Asset::factory()->create();
+    $wrong = completedChunkedUpload($this->user, 'vehicle_loan_selfie', 'selfie.jpg');
+
+    postJson('/api/asset-movements', [
+        'asset_id' => $asset->id,
+        'movement_type' => 'adjustment',
+        'moved_at' => now()->format('Y-m-d H:i:s'),
+        'document_upload_id' => $wrong->id,
+    ])->assertStatus(422)
+        ->assertJsonValidationErrors(['document_upload_id']);
+});
+
+test('it rejects a document token that is not a completed upload', function () {
+    Storage::fake('local');
+    config()->set('uploads.disk', 'local');
+
+    $asset = Asset::factory()->create();
+    $upload = completedChunkedUpload($this->user, 'asset_movement_document', 'proof.pdf', 'application/pdf');
+    $upload->update(['status' => ChunkedUpload::STATUS_USED, 'used_at' => now()]);
+
+    postJson('/api/asset-movements', [
+        'asset_id' => $asset->id,
+        'movement_type' => 'adjustment',
+        'moved_at' => now()->format('Y-m-d H:i:s'),
+        'document_upload_id' => $upload->id,
+    ])->assertStatus(422)
+        ->assertJsonValidationErrors(['document_upload_id']);
 });
 
 test('it replaces an existing document on update', function () {
+    Storage::fake('local');
     Storage::fake('public');
+    config()->set('uploads.disk', 'local');
 
     $movement = AssetMovement::factory()->create([
         'document_path' => 'asset-movements/documents/old.pdf',
         'document_name' => 'old.pdf',
     ]);
     Storage::disk('public')->put('asset-movements/documents/old.pdf', 'old');
+    $upload = completedChunkedUpload($this->user, 'asset_movement_document', 'replacement.pdf', 'application/pdf', '%PDF-1.4 new');
 
-    $response = post("/api/asset-movements/{$movement->id}", [
-        '_method' => 'PUT',
+    $response = putJson("/api/asset-movements/{$movement->id}", [
         'moved_at' => now()->format('Y-m-d H:i:s'),
-        'document' => UploadedFile::fake()->create('replacement.pdf', 128, 'application/pdf'),
+        'document_upload_id' => $upload->id,
     ]);
 
     $response->assertStatus(200)
@@ -154,14 +196,17 @@ test('it replaces an existing document on update', function () {
     expect($movement->fresh()->document_path)->toContain('asset-movements/documents/');
 });
 
-test('it keeps the old document when the update fails to save', function () {
+test('it keeps the old document and the token when the update fails to save', function () {
+    Storage::fake('local');
     Storage::fake('public');
+    config()->set('uploads.disk', 'local');
 
     $movement = AssetMovement::factory()->create([
         'document_path' => 'asset-movements/documents/old.pdf',
         'document_name' => 'old.pdf',
     ]);
     Storage::disk('public')->put('asset-movements/documents/old.pdf', 'old');
+    $upload = completedChunkedUpload($this->user, 'asset_movement_document', 'replacement.pdf', 'application/pdf');
 
     AssetMovement::updating(function () {
         throw new RuntimeException('database unavailable');
@@ -170,10 +215,9 @@ test('it keeps the old document when the update fails to save', function () {
     $this->withoutExceptionHandling();
 
     try {
-        expect(fn () => post("/api/asset-movements/{$movement->id}", [
-            '_method' => 'PUT',
+        expect(fn () => putJson("/api/asset-movements/{$movement->id}", [
             'moved_at' => now()->format('Y-m-d H:i:s'),
-            'document' => UploadedFile::fake()->create('replacement.pdf', 128, 'application/pdf'),
+            'document_upload_id' => $upload->id,
         ]))->toThrow(RuntimeException::class, 'database unavailable');
     } finally {
         AssetMovement::getEventDispatcher()->forget('eloquent.updating: ' . AssetMovement::class);
@@ -182,12 +226,16 @@ test('it keeps the old document when the update fails to save', function () {
     Storage::disk('public')->assertExists('asset-movements/documents/old.pdf');
     expect($movement->fresh()->document_path)->toBe('asset-movements/documents/old.pdf');
     expect(Storage::disk('public')->allFiles('asset-movements/documents'))->toHaveCount(1);
+    expect($upload->refresh()->used_at)->toBeNull();
 });
 
-test('it removes the newly stored document when the store fails to save', function () {
+test('it keeps the document token reusable and leaves no permanent file when the store fails to save', function () {
+    Storage::fake('local');
     Storage::fake('public');
+    config()->set('uploads.disk', 'local');
 
     $asset = Asset::factory()->create();
+    $upload = completedChunkedUpload($this->user, 'asset_movement_document', 'movement-proof.pdf', 'application/pdf');
 
     AssetMovement::creating(function () {
         throw new RuntimeException('database unavailable');
@@ -196,18 +244,37 @@ test('it removes the newly stored document when the store fails to save', functi
     $this->withoutExceptionHandling();
 
     try {
-        expect(fn () => post('/api/asset-movements', [
+        expect(fn () => postJson('/api/asset-movements', [
             'asset_id' => $asset->id,
             'movement_type' => 'adjustment',
             'moved_at' => now()->format('Y-m-d H:i:s'),
-            'document' => UploadedFile::fake()->create('movement-proof.pdf', 128, 'application/pdf'),
+            'document_upload_id' => $upload->id,
         ]))->toThrow(RuntimeException::class, 'database unavailable');
     } finally {
         AssetMovement::getEventDispatcher()->forget('eloquent.creating: ' . AssetMovement::class);
     }
 
     expect(Storage::disk('public')->allFiles('asset-movements/documents'))->toBeEmpty();
+    expect(Storage::disk('local')->exists('tmp/uploads/' . $upload->id))->toBeTrue();
+    expect($upload->refresh()->used_at)->toBeNull();
     expect(AssetMovement::count())->toBe(0);
+});
+
+test('it still serves a legacy document that was stored before chunked uploads', function () {
+    Storage::fake('public');
+
+    $movement = AssetMovement::factory()->create([
+        'document_path' => 'asset-movements/documents/legacy.pdf',
+        'document_name' => 'legacy.pdf',
+    ]);
+    Storage::disk('public')->put('asset-movements/documents/legacy.pdf', '%PDF-1.4 legacy');
+
+    getJson("/api/asset-movements/{$movement->id}")
+        ->assertStatus(200)
+        ->assertJsonPath('data.document_name', 'legacy.pdf')
+        ->assertJsonPath('data.document_url', fn ($url) => str_contains((string) $url, 'asset-movements/documents/legacy.pdf'));
+
+    Storage::disk('public')->assertExists('asset-movements/documents/legacy.pdf');
 });
 
 test('it exposes a null document url when no document is attached', function () {
