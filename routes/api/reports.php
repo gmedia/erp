@@ -34,6 +34,10 @@ Route::prefix('reports')->group(function () {
         ->middleware('permission:income_statement_report');
     Route::post('income-statement/export', [ReportController::class, 'exportIncomeStatement'])
         ->middleware('permission:income_statement_report');
+    Route::get('profit-loss-by-department', [ReportController::class, 'profitLossByDepartment'])
+        ->middleware('permission:income_statement_report');
+    Route::post('profit-loss-by-department/export', [ReportController::class, 'exportProfitLossByDepartment'])
+        ->middleware('permission:income_statement_report');
     Route::get('cash-flow', [ReportController::class, 'cashFlow'])
         ->middleware('permission:cash_flow_report');
     Route::post('cash-flow/export', [ReportController::class, 'exportCashFlow'])

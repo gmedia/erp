@@ -13,6 +13,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use stdClass;
 
 class FinancialReportService
 {
@@ -439,6 +441,109 @@ class FinancialReportService
         ];
     }
 
+    /**
+     * Laba Rugi per departemen (pivot): satu kolom per departemen yang punya mutasi,
+     * ditambah kolom "tanpa departemen" (department_id NULL) dan total.
+     *
+     * Saldo per (akun, departemen) memakai aturan saldo yang sama dengan getIncomeStatement,
+     * sehingga total per akun dan total laba bersih sama dengan Laba Rugi biasa untuk
+     * tahun fiskal & cabang yang sama. Tidak ada roll-up parent (cermin collectAccountBuckets).
+     *
+     * @return array{
+     *     departments: list<array{key: string, id: ?int, name: ?string}>,
+     *     revenues: list<array<string, mixed>>,
+     *     expenses: list<array<string, mixed>>,
+     *     totals: array<string, array{by_department: array<string, float>, total: float}>,
+     * }
+     */
+    public function getProfitLossByDepartment(int $fiscalYearId, ?int $branchId = null): array
+    {
+        $coaVersion = $this->resolveRequiredCoaVersion($fiscalYearId);
+
+        if (! $coaVersion) {
+            return $this->emptyProfitLossByDepartmentReport();
+        }
+
+        /** @var Collection<int, Account> $accounts */
+        $accounts = Account::query()
+            ->where('accounts.coa_version_id', $coaVersion->id)
+            ->whereIn('accounts.type', ['revenue', 'expense'])
+            ->orderBy('accounts.code')
+            ->get();
+
+        $netsByAccountAndDepartment = $this->netsByAccountAndDepartment($coaVersion->id, $fiscalYearId, $branchId);
+
+        $departmentRows = $this->departmentsWithMovement($coaVersion->id, $fiscalYearId, $branchId);
+
+        $departments = $departmentRows->map(fn (stdClass $row): array => [
+            'key' => (string) $row->department_key,
+            'id' => $row->department_id !== null ? (int) $row->department_id : null,
+            'name' => $row->department_name,
+        ])->values()->all();
+
+        $columnKeys = array_map(fn (array $department): string => $department['key'], $departments);
+
+        $revenues = [];
+        $expenses = [];
+        $totals = [
+            'revenue' => ['by_department' => [], 'total' => 0.0],
+            'expense' => ['by_department' => [], 'total' => 0.0],
+            'net_income' => ['by_department' => [], 'total' => 0.0],
+        ];
+
+        foreach ($columnKeys as $key) {
+            $totals['revenue']['by_department'][$key] = 0.0;
+            $totals['expense']['by_department'][$key] = 0.0;
+        }
+
+        foreach ($accounts as $account) {
+            $normalBalance = $this->effectiveNormalBalance($account);
+            $byDepartment = [];
+            $accountTotal = 0.0;
+
+            foreach ($columnKeys as $key) {
+                $net = $netsByAccountAndDepartment[$account->id][$key] ?? ['debit' => 0.0, 'credit' => 0.0];
+                $balance = $this->computeAccountBalance($normalBalance, $net['debit'], $net['credit']);
+                $byDepartment[$key] = $balance;
+                $accountTotal += $balance;
+                $totals[$account->type]['by_department'][$key] += $balance;
+            }
+
+            $totals[$account->type]['total'] += $accountTotal;
+
+            $row = [
+                'id' => $account->id,
+                'code' => $account->code,
+                'name' => $account->name,
+                'type' => $account->type,
+                'normal_balance' => $account->normal_balance,
+                'level' => $account->level,
+                'parent_id' => $account->parent_id,
+                'by_department' => $byDepartment,
+                'total' => $accountTotal,
+            ];
+
+            if ($account->type === 'revenue') {
+                $revenues[] = $row;
+            } else {
+                $expenses[] = $row;
+            }
+        }
+
+        foreach ($columnKeys as $key) {
+            $totals['net_income']['by_department'][$key] =
+                $totals['revenue']['by_department'][$key] - $totals['expense']['by_department'][$key];
+        }
+        $totals['net_income']['total'] = $totals['revenue']['total'] - $totals['expense']['total'];
+
+        return [
+            'departments' => $departments,
+            'revenues' => $revenues,
+            'expenses' => $expenses,
+            'totals' => $totals,
+        ];
+    }
+
     public function getComparativeReport(
         int $fiscalYearId,
         ?int $comparisonFiscalYearId = null,
@@ -518,6 +623,93 @@ class FinancialReportService
                 'change_percentage_equity' => 0,
             ],
         ];
+    }
+
+    private function emptyProfitLossByDepartmentReport(): array
+    {
+        return [
+            'departments' => [],
+            'revenues' => [],
+            'expenses' => [],
+            'totals' => [
+                'revenue' => ['by_department' => [], 'total' => 0.0],
+                'expense' => ['by_department' => [], 'total' => 0.0],
+                'net_income' => ['by_department' => [], 'total' => 0.0],
+            ],
+        ];
+    }
+
+    /**
+     * Mutasi posted pendapatan/beban per (akun, departemen). Kunci departemen 'none' untuk
+     * baris tanpa departemen. Scope identik dengan accountsWithPostedSums (tanpa filter
+     * saldo awal) agar sejajar dengan getIncomeStatement.
+     *
+     * @return array<int, array<string, array{debit: float, credit: float}>>
+     */
+    private function netsByAccountAndDepartment(int $coaVersionId, int $fiscalYearId, ?int $branchId): array
+    {
+        $rows = $this->profitLossLineQuery($coaVersionId, $fiscalYearId, $branchId)
+            ->groupBy('journal_entry_lines.account_id', 'journal_entry_lines.department_id')
+            ->select('journal_entry_lines.account_id', 'journal_entry_lines.department_id')
+            ->selectRaw('SUM(journal_entry_lines.debit) as debit_sum')
+            ->selectRaw('SUM(journal_entry_lines.credit) as credit_sum')
+            ->get();
+
+        $nets = [];
+
+        foreach ($rows as $row) {
+            $key = $row->department_id === null ? FinancialReportDepartmentFilter::NONE : (string) $row->department_id;
+            $nets[(int) $row->account_id][$key] = [
+                'debit' => (float) $row->debit_sum,
+                'credit' => (float) $row->credit_sum,
+            ];
+        }
+
+        return $nets;
+    }
+
+    /**
+     * Departemen yang punya mutasi pada akun pendapatan/beban, plus 'none' bila ada baris
+     * tanpa departemen. Departemen tanpa transaksi tidak ikut.
+     *
+     * @return Collection<int, stdClass>
+     */
+    private function departmentsWithMovement(int $coaVersionId, int $fiscalYearId, ?int $branchId): Collection
+    {
+        $rows = $this->profitLossLineQuery($coaVersionId, $fiscalYearId, $branchId)
+            ->leftJoin('departments', 'departments.id', '=', 'journal_entry_lines.department_id')
+            ->groupBy('journal_entry_lines.department_id', 'departments.name')
+            ->select('journal_entry_lines.department_id', 'departments.name as department_name')
+            ->orderByRaw('journal_entry_lines.department_id IS NULL')
+            ->orderBy('departments.name')
+            ->orderBy('journal_entry_lines.department_id')
+            ->get();
+
+        return $rows->map(function (stdClass $row): stdClass {
+            $isWithoutDepartment = $row->department_id === null;
+
+            $row->department_key = $isWithoutDepartment ? FinancialReportDepartmentFilter::NONE : (string) $row->department_id;
+            $row->department_name = $isWithoutDepartment ? null : (string) $row->department_name;
+            $row->department_id = $isWithoutDepartment ? null : (int) $row->department_id;
+
+            return $row;
+        });
+    }
+
+    /**
+     * Basis baris jurnal Laba Rugi: posted, tahun fiskal, cabang opsional, akun pendapatan/beban
+     * dari versi CoA tahun tersebut.
+     */
+    private function profitLossLineQuery(int $coaVersionId, int $fiscalYearId, ?int $branchId): QueryBuilder
+    {
+        return DB::table('journal_entry_lines')
+            ->join('journal_entries', 'journal_entries.id', '=', 'journal_entry_lines.journal_entry_id')
+            ->join('accounts', 'accounts.id', '=', 'journal_entry_lines.account_id')
+            ->where('journal_entries.fiscal_year_id', $fiscalYearId)
+            ->where('journal_entries.status', 'posted')
+            ->where('accounts.coa_version_id', $coaVersionId)
+            ->whereIn('accounts.type', ['revenue', 'expense'])
+            ->when($branchId !== null, fn ($q) => $q->where('journal_entry_lines.branch_id', $branchId));
     }
 
     private function emptyIncomeStatementReport(): array

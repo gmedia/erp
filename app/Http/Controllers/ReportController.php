@@ -8,12 +8,15 @@ use App\Actions\Reports\ExportBalanceSheetReportAction;
 use App\Actions\Reports\ExportCashFlowReportAction;
 use App\Actions\Reports\ExportComparativeReportAction;
 use App\Actions\Reports\ExportIncomeStatementReportAction;
+use App\Actions\Reports\ExportProfitLossByDepartmentReportAction;
 use App\Actions\Reports\ExportTrialBalanceFinancialReportAction;
+use App\Actions\Reports\GetProfitLossByDepartmentAction;
 use App\Http\Controllers\Concerns\InteractsWithFinancialReportRequest;
 use App\Http\Requests\Reports\BalanceSheetReportRequest;
 use App\Http\Requests\Reports\CashFlowReportRequest;
 use App\Http\Requests\Reports\ComparativeReportRequest;
 use App\Http\Requests\Reports\IncomeStatementReportRequest;
+use App\Http\Requests\Reports\ProfitLossByDepartmentReportRequest;
 use App\Http\Requests\Reports\TrialBalanceFinancialReportRequest;
 use App\Models\ReportConfiguration;
 use App\Services\FinancialReportService;
@@ -135,6 +138,35 @@ class ReportController extends Controller
             'configuration' => $config,
             'computed_sections' => $computedSections,
         ]);
+    }
+
+    public function profitLossByDepartment(Request $request, GetProfitLossByDepartmentAction $action): JsonResponse
+    {
+        [
+            'fiscalYears' => $fiscalYears,
+            'selectedYearId' => $selectedYearId,
+        ] = $this->resolveFiscalYearContext($request);
+
+        $report = [];
+
+        if ($selectedYearId) {
+            $reportRequest = ProfitLossByDepartmentReportRequest::createFrom($request);
+            $reportRequest->merge(['fiscal_year_id' => $selectedYearId]);
+            $report = $action->execute($reportRequest);
+        }
+
+        return response()->json([
+            'fiscalYears' => $fiscalYears,
+            'selectedYearId' => (int) $selectedYearId,
+            'report' => $report,
+        ]);
+    }
+
+    public function exportProfitLossByDepartment(
+        ProfitLossByDepartmentReportRequest $request,
+        ExportProfitLossByDepartmentReportAction $action,
+    ): JsonResponse {
+        return $action->execute($request->validated());
     }
 
     public function cashFlow(Request $request): JsonResponse
