@@ -1,11 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import {
-    apiGet,
-    firstId,
-    getFiscalYearId,
-    sendJson,
-} from '../business-flows/helpers';
+import { apiGet, firstId, sendJson } from '../business-flows/helpers';
 import { expectResponseOk, login } from '../helpers';
 
 const PAGE_PATH = '/reports/profit-loss-by-department';
@@ -27,29 +22,49 @@ function firstLeafAccountId(accounts: ReportAccount[]): number {
 }
 
 async function seedPostedProfitLossMovements(page: Page) {
-    const fiscalYearId = await getFiscalYearId(page);
     const fiscalYears = await apiGet<{
         data: { id: number; start_date: string }[];
     }>(page, '/api/fiscal-years?per_page=50');
-    const fiscalYear = fiscalYears.data.find((row) => row.id === fiscalYearId);
-    if (!fiscalYear) {
-        throw new Error(`tahun fiskal ${fiscalYearId} tidak ditemukan`);
+
+    let target: {
+        fiscalYearId: number;
+        startDate: string;
+        revenueAccountId: number;
+        expenseAccountId: number;
+    } | null = null;
+    for (const row of fiscalYears.data) {
+        const report = await apiGet<{
+            report: {
+                revenues: ReportAccount[];
+                expenses: ReportAccount[];
+            };
+        }>(page, `${API_PATH}?fiscal_year_id=${row.id}`);
+        if (
+            report.report.revenues.length > 0 &&
+            report.report.expenses.length > 0
+        ) {
+            target = {
+                fiscalYearId: row.id,
+                startDate: row.start_date,
+                revenueAccountId: firstLeafAccountId(report.report.revenues),
+                expenseAccountId: firstLeafAccountId(report.report.expenses),
+            };
+            break;
+        }
+    }
+    if (!target) {
+        throw new Error(
+            'tidak ada tahun fiskal dengan akun pendapatan dan beban untuk laporan laba rugi',
+        );
     }
 
+    const { startDate, revenueAccountId, expenseAccountId } = target;
     const departmentId = await firstId(page, '/api/departments?per_page=5');
-    const report = await apiGet<{
-        report: {
-            revenues: ReportAccount[];
-            expenses: ReportAccount[];
-        };
-    }>(page, `${API_PATH}?fiscal_year_id=${fiscalYearId}`);
-    const revenueAccountId = firstLeafAccountId(report.report.revenues);
-    const expenseAccountId = firstLeafAccountId(report.report.expenses);
     const amount = 1000000;
     const reference = `P114-${randomUUID().slice(0, 8)}`;
 
     const response = await sendJson(page, 'POST', '/api/journal-entries', {
-        entry_date: fiscalYear.start_date.slice(0, 10),
+        entry_date: startDate.slice(0, 10),
         reference,
         description: `Laba rugi departemen ${reference}`,
         status: 'posted',
