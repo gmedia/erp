@@ -194,10 +194,7 @@ function candidates(string $slug): array
 }
 
 /**
- * @return array{full_pest:bool,full_e2e:bool,pest_groups:array,e2e_dirs:array,ignored:array,reasons:array}
- */
-/**
- * @return array{full_pest:bool,full_e2e:bool,tier:string,pest_groups:array,e2e_dirs:array,ignored:array,reasons:array}
+ * @return array{full_pest:bool,full_e2e:bool,tier:string,e2e_mode:string,pest_groups:array,e2e_dirs:array,ignored:array,reasons:array}
  */
 function mapFiles(string $root, array $files, array $groups, array $e2eDirs): array
 {

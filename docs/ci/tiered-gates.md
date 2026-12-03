@@ -58,9 +58,14 @@ disinkronkan ke berkas itu (hanya `visual-audit`). Karantina per-spec
 (`misc/mobile-card-list.spec.ts`) tetap mengeluarkan satu spec tersebut dari gate
 dan hanya dijalankan job karantina non-blocking.
 
-## Nightly (belum dikerjakan)
+## Nightly
 
-Workflow nightly (`.github/workflows/nightly.yml`: Pest penuh, semua direktori E2E,
-karantina) TIDAK termasuk PR ini. Lingkupnya besar (duplikasi job Pest 4 shard dan
-E2E 6 shard) dan perlu issue terpisah agar `tests.yml` tidak berubah dua kali.
-Issue #827 masih terbuka untuk butir ini.
+`.github/workflows/nightly.yml` berjalan setiap hari 18:00 UTC (dan `workflow_dispatch`),
+TIDAK memblokir PR:
+
+- `pest`: Pest penuh, 6 shard (`sail test --shard=N/6`).
+- `e2e`: Playwright penuh, 6 shard, daftar dari `e2e-select.sh --mode full`
+  (direktori excluded dibuang, spec karantina dibuang).
+- `quarantine`: spec karantina, `continue-on-error: true`.
+
+`tests.yml` tidak diubah oleh nightly. Setup Sail di nightly menyalin langkah gate.
