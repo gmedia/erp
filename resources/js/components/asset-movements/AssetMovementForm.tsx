@@ -7,13 +7,14 @@ import { useForm } from 'react-hook-form';
 import * as z from 'zod';
 
 import AsyncSelectField from '@/components/common/AsyncSelectField';
+import { ChunkedFileInput } from '@/components/common/ChunkedFileInput';
 import { DatePickerField } from '@/components/common/DatePickerField';
 import EntityForm from '@/components/common/EntityForm';
-import { FileUploadInput } from '@/components/common/FileUploadInput';
 import { InputField } from '@/components/common/InputField';
 import SelectField from '@/components/common/SelectField';
 import { TextareaField } from '@/components/common/TextareaField';
 import { useTranslation } from '@/contexts/i18n-context';
+import type { ChunkedUploadResult } from '@/hooks/useChunkedUpload';
 import { Asset, AssetMovement } from '@/types/asset';
 
 import { toDateInputValue } from '@/utils/date-format';
@@ -40,6 +41,9 @@ const toOptionalSelectValue = (value: string | number | null | undefined) => {
 };
 
 type MovementFieldLabeler = (key: string, fallback: string) => string;
+
+/** Sinkron dengan `uploads.purposes.asset_movement_document.max_kb` (5120 KB). */
+const DOCUMENT_MAX_MB = 5;
 
 const getMovementTypeOptions = (fl: MovementFieldLabeler) => [
     {
@@ -151,7 +155,8 @@ export const AssetMovementForm = memo<AssetMovementFormProps>(
             defaultValues,
         });
 
-        const [documentFile, setDocumentFile] = useState<File | null>(null);
+        const [documentUpload, setDocumentUpload] =
+            useState<ChunkedUploadResult | null>(null);
         const [pickedAssetStatus, setPickedAssetStatus] = useState<
             Asset['status'] | null
         >(null);
@@ -174,7 +179,7 @@ export const AssetMovementForm = memo<AssetMovementFormProps>(
         useEffect(() => {
             if (open) {
                 form.reset(defaultValues);
-                setDocumentFile(null);
+                setDocumentUpload(null);
             }
         }, [open, form, defaultValues]);
 
@@ -210,8 +215,9 @@ export const AssetMovementForm = memo<AssetMovementFormProps>(
                 formData.append('sale_account_id', data.sale_account_id ?? '');
             }
 
-            if (documentFile) {
-                formData.append('document', documentFile);
+            // Token chunk upload (#834); berkas tidak lagi dikirim multipart.
+            if (documentUpload) {
+                formData.append('document_upload_id', documentUpload.uploadId);
             }
 
             onSubmit(formData);
@@ -418,11 +424,17 @@ export const AssetMovementForm = memo<AssetMovementFormProps>(
                                 >
                                     {fl('document', 'Supporting Document')}
                                 </label>
-                                <FileUploadInput
+                                <ChunkedFileInput
                                     id="movement-document"
-                                    value={documentFile}
-                                    onChange={setDocumentFile}
+                                    purpose="asset_movement_document"
+                                    value={documentUpload}
+                                    onChange={setDocumentUpload}
+                                    maxMb={DOCUMENT_MAX_MB}
                                     accept=".pdf,.jpg,.jpeg,.png"
+                                    hint={fl(
+                                        'document_hint',
+                                        'Format PDF/JPG/PNG, maksimal {mb} MB.',
+                                    ).replace('{mb}', String(DOCUMENT_MAX_MB))}
                                 />
                                 {entity?.document_name && (
                                     <p className="text-xs text-muted-foreground">
