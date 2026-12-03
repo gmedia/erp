@@ -427,7 +427,187 @@ class XxxExport implements FromQuery, ShouldAutoSize, WithHeadings, WithMapping,
 
 ---
 
+## Unggah berkas
+
+> **WAJIB (#813/#812).** Setiap fitur baru yang menerima berkas memakai chunk upload lewat backend. Alur: klien → API Laravel (potongan) → disk object storage aplikasi (`tmp/uploads/{ulid}`) → token → saat submit, backend memvalidasi token dan memindahkan berkas ke folder permanen (sekali pakai).
+
+### Yang DILARANG
+
+- `'file'`, `'mimes:…'`, atau `'max:…'` multipart langsung di FormRequest baru.
+- Presigned URL atau unggah langsung dari klien ke object storage.
+- Menerima berkas di body form submit selain token `upload_id`.
+
+### Izin (permission)
+
+- Endpoint upload generik (`POST api/uploads`, `PUT api/uploads/{upload}/chunks/{index}`, `POST api/uploads/{upload}/complete`) **dikecualikan** dari `NonGetRoutePermissionScanTest` dengan alasan: *unggah potongan milik akun sendiri; izin fitur ditegakkan saat token dipakai (UploadTokenRule) di endpoint ber-permission.* Sumber daya upload dibatasi `user_id` (`ownedUpload`), dan pengguna lain menerima 404 (`tests/Feature/Uploads/ChunkedUploadApiTest.php`).
+- Karena itu, **endpoint bisnis yang menerima token `upload_id` WAJIB ber-permission** (`permission:{resource}.create|edit`). Izin tidak boleh hanya diandalkan pada endpoint upload.
+- Jangan menambahkan permission palsu ke endpoint upload untuk lolos scan.
+
+### Daftarkan purpose
+
+Setiap purpose ditambahkan di `config/uploads.php` (`purposes`): `folder` tujuan permanen, `extensions`, `mimes` (dibaca dari isi berkas via `finfo`, bukan nama/klien), dan `max_kb`. Purpose awal hanya `test`; purpose modul ditambahkan di issue migrasi masing-masing.
+
+### Backend: validasi token + pindah ke permanen
+
+```php
+// app/Http/Requests/Xxx/StoreXxxRequest.php
+use App\Http\Requests\AuthorizedFormRequest;
+use App\Support\Uploads\UploadTokenRule;
+
+class StoreXxxRequest extends AuthorizedFormRequest
+{
+    public function rules(): array
+    {
+        return [
+            'name' => ['required', 'string', 'max:255'],
+            // Token dari POST /api/uploads/{id}/complete. Bukan berkas.
+            'photo_upload_id' => ['required', 'string', new UploadTokenRule('xxx-photo')],
+        ];
+    }
+}
+```
+
+```php
+// app/Actions/Xxx/StoreXxxAction.php — di dalam transaksi bisnis yang sama
+use App\Actions\Uploads\PromoteChunkedUploadAction;
+
+DB::transaction(function () use ($data, $promote) {
+    $xxx = Xxx::create([...]);
+    $path = $promote->execute($data['photo_upload_id'], 'xxx-photo'); // sekali pakai, lockForUpdate
+    $xxx->update(['photo_path' => $path]);
+});
+```
+
+Jika transaksi gagal, status token tidak berubah dan pengguna bisa mencoba lagi. Cleanup terjadwal (`uploads:cleanup`, per jam) menghapus potongan dan token kedaluwarsa (>24 jam).
+
+### Frontend: `ChunkedFileInput` (primitives shadcn)
+
+```tsx
+import { ChunkedFileInput } from '@/components/common/ChunkedFileInput';
+import { useState } from 'react';
+
+const [photo, setPhoto] = useState<ChunkedUploadResult | null>(null);
+
+<ChunkedFileInput
+    purpose="xxx-photo"
+    accept="image/jpeg,image/png"
+    value={photo}
+    onChange={setPhoto}
+/>;
+
+// Saat submit: kirim token, bukan berkas
+submit({ name, photo_upload_id: photo?.uploadId ?? '' });
+```
+
+- Komponen memakai `Input`, `Button`, dan `Progress` dari `components/ui/`; teks lewat `useTranslation` (`chunkedUpload.*` di `lang/en.json` dan `lang/id.json`).
+- Logika unggah (init, potongan berurutan, retry 5xx/jaringan, resume lewat `received_indexes`, batal) ada di hook `useChunkedUpload`. Jangan menulis ulang logika itu di komponen.
+- `chunkSize` harus sama dengan `uploads.chunk_size` (default 1 MB).
+
+### Testing
+
+- Pest group `uploads` (`tests/Feature/Uploads/ChunkedUploadApiTest.php`) mencakup init, chunk idempoten, resume, complete dengan MIME isi, kepemilikan, purpose, token sekali pakai, dan kedaluwarsa.
+- Fitur baru menambah tes yang membuktikan token ditolak untuk pengguna lain, purpose salah, dan token yang sudah dipakai.
+
+---
+## Kunci URL publik (ULID)
+
+> **WAJIB (#817/#819).** Entitas baru yang punya route API atau halaman detail memakai kolom publik `ulid` sebagai route key. PK `bigint` tetap untuk FK dan relasi. Keputusan cakupan dan transisi: #817 (komentar `<!-- decision -->`).
+
+### Cakupan
+
+- URL API dan SPA memakai `ulid`. JSON tetap memuat `id` dan `ulid`.
+- Tetap numerik: FK di payload, AsyncSelect, impor/ekspor, laporan.
+- Tabel internal/pivot tanpa route dan route non-model (`{slug}`, unduhan backup `{id}`) dikecualikan.
+- ULID **bukan** kontrol akses. `show`, `update`, dan `destroy` tetap diotorisasi permission dan cabang.
+
+### Model
+
+Pakai trait `App\Models\Concerns\HasPublicUlid` (pola acuan: `app/Models/Asset.php`). Trait ini sudah mencakup `HasUlids`, `uniqueIds(): ['ulid']`, dan `getRouteKeyName(): 'ulid'`, sehingga tidak perlu diduplikasi di tiap model.
+
+```php
+use App\Models\Concerns\HasPublicUlid;
+
+class Xxx extends Model
+{
+    use HasFactory, HasPublicUlid;
+
+    /** @var list<string> */
+    protected $fillable = ['ulid', /* ... */];
+}
+```
+
+Transisi (#818): route binding menerima ulid. Id numerik masih diterima selama `config('ulid.numeric_route_fallback')` aktif (env `ULID_NUMERIC_ROUTE_FALLBACK`), dan setiap pemakaian dicatat ke log `ulid.numeric_route_fallback` sekali per request. Nilai bukan ulid dan bukan numerik menghasilkan 404.
+
+Entitas lama yang belum punya kolom `ulid` dimigrasikan dengan `App\Support\Database\PublicUlidColumn::add('tabel')` di dalam migrasi (kolom nullable, backfill per chunk berdasar `created_at`, lalu unique dan not null).
+
+### Migrasi tabel baru
+
+```php
+$table->id();
+$table->ulid('ulid')->unique();
+```
+
+Kolom `ulid` wajib `unique`. Jangan menaruh `ulid` sebagai PK.
+
+### Resource (API)
+
+```php
+return [
+    'id' => $this->id,
+    'ulid' => $this->ulid,
+    // FK tetap numerik, contoh: 'branch_id' => $this->branch_id
+];
+```
+
+### Tipe dan URL frontend
+
+```ts
+export interface Xxx {
+    id: number;
+    ulid: string;
+    // ...
+}
+```
+
+```tsx
+// Benar
+navigate(`/xxx/${item.ulid}`);
+<a href={`/xxx/${item.ulid}`} />;
+
+// DILARANG
+navigate(`/xxx/${item.id}`);
+```
+
+- Kolom `viewPath` di Columns memakai `item.ulid` (lihat `.claude/skills/refactor-frontend/resources/Columns.tsx.template`).
+- `targetUrl` notifikasi memakai URL ulid. Pengiriman ke AsyncSelect tetap `value: item.id`.
+
+### Test Pest
+
+```php
+it('memakai ulid di route dan menolak id numerik acak', function () {
+    Sanctum::actingAs($user);
+    $xxx = Xxx::factory()->create();
+
+    $this->getJson("/api/xxx/{$xxx->ulid}")->assertOk();
+    $this->getJson("/api/xxx/{$xxx->id}")->assertNotFound();
+    $this->getJson('/api/xxx/'.Str::ulid())->assertNotFound();
+});
+```
+
+Tambahkan juga tes izin: pengguna tanpa permission atau dari cabang lain tetap ditolak meskipun ulid benar.
+
+### Test E2E
+
+- Assert URL setelah navigasi memakai pola ulid (26 karakter), bukan id numerik.
+- Contoh: `await expect(page).toHaveURL(new RegExp('/xxx/[0-9A-HJKMNP-TV-Z]{26}$'));`
+
+### Transisi tautan lama
+
+Mengikuti keputusan #817: route binding menerima ulid atau id numerik selama 1–2 rilis, URL SPA numerik dialihkan ke URL ulid, dan akses numerik dicatat di log. Fallback numerik dimatikan setelah rilis APK ber-ulid. Jangan menambah fallback numerik baru di luar jalur transisi ini.
+
+---
 ## Checklist: Membuat Module Baru
+
 
 ### Frontend
 
@@ -441,6 +621,7 @@ class XxxExport implements FromQuery, ShouldAutoSize, WithHeadings, WithMapping,
 ### Backend
 
 - [ ] Model: `@use HasFactory`, `@var list<string>`, `@var array<string, string>`, no redundant timestamp casts
+- [ ] Entitas dengan route/halaman detail: kolom `ulid` (unique), route key `ulid`, Resource mengekspos `ulid` (lihat **Kunci URL publik (ULID)**)
 - [ ] Controller: `destroyModel()` di `destroy()`, `loadResourceRelations()` di `show()`
 - [ ] Export: `ShouldAutoSize`, typed `$filters`, `columns()` pattern
 - [ ] Request/Resource/Collection sesuai family (SimpleCrud\* atau custom)

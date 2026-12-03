@@ -1,5 +1,5 @@
+import { ChunkedFileInput } from '@/components/common/ChunkedFileInput';
 import { PageHeader } from '@/components/common/PageHeader';
-import { PhotoInput } from '@/components/common/PhotoInput';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -17,7 +17,9 @@ import { RequiredLabel } from '@/components/vehicle-loans/RequiredLabel';
 import { VehicleLoanQrPanel } from '@/components/vehicle-loans/VehicleLoanQrPanel';
 import { VehicleLoanSummaryCard } from '@/components/vehicle-loans/VehicleLoanSummaryCard';
 import { submitVehicleLoanFormData } from '@/components/vehicle-loans/submitVehicleLoanFormData';
+import { useVehicleLoanMobileConfig } from '@/components/vehicle-loans/useVehicleLoanMobileConfig';
 import { useVehicleLoanPageText } from '@/components/vehicle-loans/useVehicleLoanPageText';
+import type { ChunkedUploadResult } from '@/hooks/useChunkedUpload';
 import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
 import { useToastTranslator } from '@/utils/i18nFallback';
@@ -40,8 +42,10 @@ interface PickupOption {
 export default function VehicleLoanReturnPage() {
     const [pickups, setPickups] = useState<PickupOption[]>([]);
     const [pickupId, setPickupId] = useState('');
-    const [handoverPhoto, setHandoverPhoto] = useState<File | null>(null);
-    const [conditionPhoto, setConditionPhoto] = useState<File | null>(null);
+    const [handoverPhoto, setHandoverPhoto] =
+        useState<ChunkedUploadResult | null>(null);
+    const [conditionPhoto, setConditionPhoto] =
+        useState<ChunkedUploadResult | null>(null);
     const [incident, setIncident] = useState(false);
     const [incidentNote, setIncidentNote] = useState('');
     const [odometerEnd, setOdometerEnd] = useState('');
@@ -49,6 +53,8 @@ export default function VehicleLoanReturnPage() {
     const [loaded, setLoaded] = useState(false);
     const tToast = useToastTranslator('vehicle_loan_toast');
     const tPage = useVehicleLoanPageText();
+    const { data: mobileConfig } = useVehicleLoanMobileConfig();
+    const photoMaxMb = mobileConfig?.photo_max_mb ?? 20;
 
     async function loadPickups() {
         setLoading(true);
@@ -119,8 +125,8 @@ export default function VehicleLoanReturnPage() {
         }
 
         const body = new FormData();
-        body.append('handover_photo', handoverPhoto);
-        body.append('condition_photo', conditionPhoto);
+        body.append('handover_upload_id', handoverPhoto.uploadId);
+        body.append('condition_upload_id', conditionPhoto.uploadId);
         body.append('incident', incident ? '1' : '0');
         if (incident) body.append('incident_note', incidentNote);
         if (odometerEnd) body.append('odometer_end', odometerEnd);
@@ -267,17 +273,21 @@ export default function VehicleLoanReturnPage() {
                                     'Foto bukti serah terima dengan petugas keamanan',
                                 )}
                             </RequiredLabel>
-                            <PhotoInput
+                            <ChunkedFileInput
                                 id="handover"
+                                purpose="vehicle_loan_handover_photo"
                                 value={handoverPhoto}
                                 onChange={setHandoverPhoto}
+                                maxMb={photoMaxMb}
+                                accept="image/jpeg,image/png"
                                 buttonLabel={tPage(
                                     'return.handover_photo_button',
                                     'Ambil Foto Serah Terima',
                                 )}
                                 hint={tPage(
                                     'return.handover_photo_hint',
-                                    'Foto bersama petugas keamanan saat mengembalikan kunci. Format JPG/PNG, maksimal 5 MB.',
+                                    `Foto bersama petugas keamanan saat mengembalikan kunci. Format JPG/PNG, maksimal ${photoMaxMb} MB.`,
+                                    { mb: String(photoMaxMb) },
                                 )}
                                 capture
                             />
@@ -289,17 +299,21 @@ export default function VehicleLoanReturnPage() {
                                     'Foto kondisi kendaraan',
                                 )}
                             </RequiredLabel>
-                            <PhotoInput
+                            <ChunkedFileInput
                                 id="condition"
+                                purpose="vehicle_loan_condition_photo"
                                 value={conditionPhoto}
                                 onChange={setConditionPhoto}
+                                maxMb={photoMaxMb}
+                                accept="image/jpeg,image/png"
                                 buttonLabel={tPage(
                                     'return.condition_photo_button',
                                     'Ambil Foto Kondisi',
                                 )}
                                 hint={tPage(
                                     'return.condition_photo_hint',
-                                    'Ambil satu foto yang menunjukkan kondisi keseluruhan kendaraan.',
+                                    `Ambil satu foto yang menunjukkan kondisi keseluruhan kendaraan. Format JPG/PNG, maksimal ${photoMaxMb} MB.`,
+                                    { mb: String(photoMaxMb) },
                                 )}
                                 capture
                             />

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicUlid;
 use Database\Factories\BudgetFactory;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -40,7 +41,7 @@ use Illuminate\Support\Carbon;
 class Budget extends Model
 {
     /** @use HasFactory<BudgetFactory> */
-    use HasFactory;
+    use HasFactory, HasPublicUlid;
 
     /**
      * @var list<string>

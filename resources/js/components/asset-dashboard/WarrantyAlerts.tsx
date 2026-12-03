@@ -96,7 +96,7 @@ export function WarrantyAlerts({
                                 >
                                     <div className="mb-1 flex items-start justify-between">
                                         <Link
-                                            to={`/assets/${asset.id}`}
+                                            to={`/assets/${asset.ulid}`}
                                             className="line-clamp-1 pr-2 text-sm leading-tight font-medium text-foreground hover:text-primary hover:underline"
                                         >
                                             {asset.name}

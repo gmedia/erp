@@ -15,12 +15,30 @@ use function Pest\Laravel\post;
 
 uses(RefreshDatabase::class)->group('mobile-app');
 
-function mobileAppTestApkContent(): string
+/**
+ * Membangun isi APK minimal di temp. Entri dapat dikurangi lewat $omit agar
+ * setiap kasus negatif menguji satu syarat struktur saja.
+ *
+ * @param  list<string>  $omit  entri yang tidak disertakan: AndroidManifest.xml, classes.dex, signature
+ */
+function mobileAppTestApkContent(array $omit = []): string
 {
     $path = tempnam(sys_get_temp_dir(), 'apk');
     $zip = new ZipArchive;
     $zip->open($path, ZipArchive::OVERWRITE);
-    $zip->addFromString('AndroidManifest.xml', '<manifest package="com.example.app" />');
+
+    if (! in_array('AndroidManifest.xml', $omit, true)) {
+        $zip->addFromString('AndroidManifest.xml', '<manifest package="com.example.app" />');
+    }
+
+    if (! in_array('classes.dex', $omit, true)) {
+        $zip->addFromString('classes.dex', "dex\n035\0");
+    }
+
+    if (! in_array('signature', $omit, true)) {
+        $zip->addFromString('META-INF/CERT.RSA', 'test-signature');
+    }
+
     $zip->close();
 
     $content = (string) file_get_contents($path);
@@ -81,11 +99,106 @@ it('uploads a valid apk and stores metadata', function () {
     Storage::disk('local')->assertExists($release->file_path);
 });
 
+/**
+ * Membangun APK v2/v3 minimal: ZIP berisi manifest dan dex, lalu blok
+ * "APK Sig Block 42" disisipkan tepat sebelum central directory. Offset
+ * central directory di EOCD diperbarui agar sesuai dengan layout APK sungguhan.
+ */
+function mobileAppTestApkV2Content(): string
+{
+    $path = tempnam(sys_get_temp_dir(), 'apk-v2');
+    $zip = new ZipArchive;
+    $zip->open($path, ZipArchive::OVERWRITE);
+    $zip->addFromString('AndroidManifest.xml', '<manifest package="com.example.app" />');
+    $zip->addFromString('classes.dex', "dex\n035\0");
+    $zip->close();
+
+    $bytes = (string) file_get_contents($path);
+    @unlink($path);
+
+    $eocd = strrpos($bytes, "PK\x05\x06");
+    $cdOffset = unpack('V', substr($bytes, $eocd + 16, 4))[1];
+    $magic = 'APK Sig Block 42';
+    $pairs = pack('V', 0) . 'FAKE-SIGNATURE-V2';
+    $sizeOfBlock = strlen($pairs) + 8 + strlen($magic);
+    $signingBlock = pack('P', $sizeOfBlock) . $pairs . pack('P', $sizeOfBlock) . $magic;
+
+    $patched = substr($bytes, 0, $cdOffset) . $signingBlock . substr($bytes, $cdOffset);
+    $newCdOffset = $cdOffset + strlen($signingBlock);
+    $eocdNew = strrpos($patched, "PK\x05\x06");
+
+    return substr_replace($patched, pack('V', $newCdOffset), $eocdNew + 16, 4);
+}
+
+it('accepts an apk signed with the v2 APK Signing Block', function () {
+    Sanctum::actingAs($this->admin, ['*']);
+
+    post('/api/mobile-app-releases', [
+        'file' => UploadedFile::fake()->createWithContent('app-release.apk', mobileAppTestApkV2Content()),
+        'version_name' => '1.0.0',
+        'version_code' => 1,
+        'min_supported_version_code' => 1,
+    ], ['Accept' => 'application/json'])
+        ->assertCreated();
+});
+
+it('rejects an apk without classes.dex', function () {
+    Sanctum::actingAs($this->admin, ['*']);
+
+    post('/api/mobile-app-releases', [
+        'file' => UploadedFile::fake()->createWithContent('app-release.apk', mobileAppTestApkContent(['classes.dex'])),
+        'version_name' => '1.0.0',
+        'version_code' => 1,
+        'min_supported_version_code' => 1,
+    ], ['Accept' => 'application/json'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('file');
+});
+
+it('rejects an apk without any signature', function () {
+    Sanctum::actingAs($this->admin, ['*']);
+
+    post('/api/mobile-app-releases', [
+        'file' => UploadedFile::fake()->createWithContent('app-release.apk', mobileAppTestApkContent(['signature'])),
+        'version_name' => '1.0.0',
+        'version_code' => 1,
+        'min_supported_version_code' => 1,
+    ], ['Accept' => 'application/json'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('file');
+});
+
+it('rejects an apk without an AndroidManifest.xml', function () {
+    Sanctum::actingAs($this->admin, ['*']);
+
+    post('/api/mobile-app-releases', [
+        'file' => UploadedFile::fake()->createWithContent('app-release.apk', mobileAppTestApkContent(['AndroidManifest.xml'])),
+        'version_name' => '1.0.0',
+        'version_code' => 1,
+        'min_supported_version_code' => 1,
+    ], ['Accept' => 'application/json'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('file');
+});
+
 it('rejects a file without the apk extension', function () {
     Sanctum::actingAs($this->admin, ['*']);
 
     post('/api/mobile-app-releases', [
         'file' => UploadedFile::fake()->createWithContent('app-release.txt', mobileAppTestApkContent()),
+        'version_name' => '1.0.0',
+        'version_code' => 1,
+        'min_supported_version_code' => 1,
+    ], ['Accept' => 'application/json'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('file');
+});
+
+it('rejects an apk file that is not a zip archive', function () {
+    Sanctum::actingAs($this->admin, ['*']);
+
+    post('/api/mobile-app-releases', [
+        'file' => UploadedFile::fake()->createWithContent('app-release.apk', str_repeat('X', 64)),
         'version_name' => '1.0.0',
         'version_code' => 1,
         'min_supported_version_code' => 1,

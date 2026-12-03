@@ -33,6 +33,7 @@ tests/
 - **Pest serial & ber-timeout** — never run two Pest processes at once (DB `testing` locks); wrap with `timeout`. Tests needing seed call the specific seeder (`$this->seed(CoaSeeder::class)`). Read-only tests that need the full demo dataset use `Tests\Concerns\RefreshDatabaseSeededOnce`, which seeds `DatabaseSeeder` once per process (not per test) and wraps each test in a rollback.
 - **E2E lokal ramping** — only specs you changed/added (+ max one affected spec), once + `--last-failed`; full folders/suite run in CI.
 - **Run by module** — `sail test --group {slug}` or `npx playwright test <changed-spec>`
+- **URL ULID di tes** — tes route entitas baru memakai `->ulid` di path, dan menguji bahwa `->id` serta ulid acak mengembalikan 404 (root #10 dan `docs/development-patterns.md` → **Kunci URL publik (ULID)**). Assert URL E2E memakai pola 26 karakter.
 
 ## WHERE TO LOOK
 

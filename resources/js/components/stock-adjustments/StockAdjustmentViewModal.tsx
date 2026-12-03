@@ -24,6 +24,22 @@ interface StockAdjustmentViewModalProps {
     item: StockAdjustment | null;
 }
 
+function translateItemReason(
+    reason: string | null | undefined,
+    translate: LabelTranslator,
+): string {
+    if (!reason) return '-';
+
+    if (reason === 'stocktake_result') {
+        return translate(
+            'form_fields.stock_adjustments.adjustment_type_stocktake_result',
+            'Stocktake Result',
+        );
+    }
+
+    return reason;
+}
+
 function createStockAdjustmentItemColumns(
     translate: LabelTranslator,
 ): ViewModalItemsTableColumn<StockAdjustmentItem>[] {
@@ -71,7 +87,7 @@ function createStockAdjustmentItemColumns(
         {
             key: 'reason',
             header: translate('column.reason', 'Reason'),
-            render: (item) => item.reason || '-',
+            render: (item) => translateItemReason(item.reason, translate),
         },
     ];
 }

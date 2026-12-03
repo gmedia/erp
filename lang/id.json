@@ -865,6 +865,8 @@
     "supplier_return.already_cancelled": "Retur supplier ini sudah dibatalkan.",
     "supplier_return.delete_not_draft": "Hanya retur supplier draft yang bisa dihapus. Batalkan retur yang sudah confirmed.",
     "supplier_return.invalid_transition": "Perubahan status ini tidak diizinkan untuk retur supplier.",
+    "upload.file_too_large": "Ukuran berkas maksimal :mb MB.",
+    "upload.token_invalid": "Berkas unggahan tidak valid, kedaluwarsa, atau sudah dipakai. Silakan unggah ulang.",
     "supplier_return.items_locked": "Item dan qty tidak bisa diubah setelah retur supplier dikonfirmasi. Batalkan lalu buat retur baru.",
     "asset_depreciation_run.journal_description": "Run Penyusutan untuk :period",
     "asset_depreciation_run.memo_expense": "Beban Penyusutan",
@@ -951,6 +953,10 @@
     "profile.name_required": "Kolom nama wajib diisi.",
     "profile.name_string": "Nama harus berupa teks.",
     "profile.name_max": "Nama tidak boleh lebih dari 255 karakter.",
+    "vehicle_loan.photo_max": "Ukuran :attribute maksimal :mb MB.",
+    "vehicle_loan.attribute.selfie_photo": "foto selfie",
+    "vehicle_loan.attribute.handover_photo": "foto serah terima",
+    "vehicle_loan.attribute.condition_photo": "foto kondisi kendaraan",
     "profile": {
         "title": "Informasi profil",
         "description": "Perbarui nama Anda. Alamat email dikelola oleh administrator.",
@@ -4002,7 +4008,7 @@
             "request_placeholder": "Pilih permintaan",
             "select_first_hint": "Pilih permintaan terlebih dahulu.",
             "selfie_button": "Ambil Selfie",
-            "selfie_hint": "Format JPG/PNG, maksimal 5 MB. Pastikan wajah dan SIM terlihat jelas.",
+            "selfie_hint": "Format JPG/PNG, maksimal {mb} MB. Pastikan wajah dan SIM terlihat jelas.",
             "selfie_label": "Foto selfie",
             "submit_button": "Kirim Pengambilan",
             "title": "Pengambilan Kendaraan",
@@ -4051,13 +4057,13 @@
         "return": {
             "breadcrumb": "Pengembalian",
             "condition_photo_button": "Ambil Foto Kondisi",
-            "condition_photo_hint": "Ambil satu foto yang menunjukkan kondisi keseluruhan kendaraan.",
+            "condition_photo_hint": "Ambil satu foto yang menunjukkan kondisi keseluruhan kendaraan. Format JPG/PNG, maksimal {mb} MB.",
             "condition_photo_label": "Foto kondisi kendaraan",
             "data_heading": "Data Pengembalian",
             "description": "Pilih pengambilan, unggah bukti serah terima dan kondisi kendaraan, lalu catat insiden bila ada.",
             "evidence_heading": "Bukti & Kondisi",
             "handover_photo_button": "Ambil Foto Serah Terima",
-            "handover_photo_hint": "Foto bersama petugas keamanan saat mengembalikan kunci. Format JPG/PNG, maksimal 5 MB.",
+            "handover_photo_hint": "Foto bersama petugas keamanan saat mengembalikan kunci. Format JPG/PNG, maksimal {mb} MB.",
             "handover_photo_label": "Foto bukti serah terima dengan petugas keamanan",
             "incident_label": "Ada insiden selama peminjaman",
             "incident_note_label": "Keterangan insiden",
@@ -4689,9 +4695,24 @@
         "settings_label": "Tampilkan tombol bantuan halaman",
         "settings_description": "Tampilkan tombol bantuan di samping judul setiap halaman. Pengguna dapat menyembunyikannya sendiri."
     },
+    "mobile_app_release.apk_not_zip": "Berkas bukan APK yang valid: strukturnya bukan arsip ZIP.",
+    "mobile_app_release.apk_missing_manifest": "Berkas APK tidak valid: AndroidManifest.xml tidak ditemukan.",
+    "mobile_app_release.apk_missing_dex": "Berkas APK tidak valid: classes.dex tidak ditemukan.",
+    "mobile_app_release.apk_missing_signature": "Berkas APK tidak valid: APK belum ditandatangani (META-INF RSA/DSA/EC atau APK Signing Block).",
     "pull_to_refresh": {
         "pull": "Tarik untuk memuat ulang",
         "release": "Lepas untuk memuat ulang",
         "refreshing": "Memuat ulang..."
+    },
+    "chunkedUpload": {
+        "progress_label": "Progres unggahan",
+        "uploading": "Mengunggah... {percent}%",
+        "cancel": "Batal",
+        "ready": "Siap: {name}",
+        "remove": "Hapus",
+        "failed": "Unggahan gagal: {message}",
+        "choose": "Pilih berkas",
+        "too_large": "Ukuran berkas maksimal {mb} MB.",
+        "hint_max": "Maks. {mb} MB"
     }
 }

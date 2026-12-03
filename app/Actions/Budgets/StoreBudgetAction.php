@@ -13,7 +13,7 @@ class StoreBudgetAction
         $lines = $data['lines'];
         unset($data['lines']);
 
-        $data['ulid'] = Str::ulid()->toBase32();
+        $data['ulid'] = strtolower(Str::ulid()->toBase32());
         $data['created_by'] = auth()->id();
         $data['status'] = 'draft';
         $data['total_amount'] = collect($lines)->sum(fn (array $line): float => (float) $line['allocated_amount']);

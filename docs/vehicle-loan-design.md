@@ -69,7 +69,7 @@ return [
 
     // Upload foto — JANGAN 'public' untuk SIM.
     'photo_disk' => env('VEHICLE_LOAN_PHOTO_DISK', 'local'), // privat + signed URL
-    'photo_max_kb' => (int) env('VEHICLE_LOAN_PHOTO_MAX_KB', 5120),
+    'photo_max_mb' => 20, // batas ukuran foto dalam MB; rule max & pesan validasi memakai nilai ini
     // Samakan dengan AbstractAssetMovementRequest.php:18 (jpg,jpeg,png); webp perlu justifikasi.
     'photo_mimes' => ['jpg', 'jpeg', 'png'],
     'photo_retention_days' => (int) env('VEHICLE_LOAN_PHOTO_RETENTION_DAYS', 365),

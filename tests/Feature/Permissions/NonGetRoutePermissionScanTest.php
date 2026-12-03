@@ -22,6 +22,7 @@ function nonGetPermissionExemptions(): array
 {
     $ownAccount = 'Endpoint milik akun sendiri; hanya memakai sesi login.';
     $approver = 'Alur approver; hak ditentukan penugasan approval, bukan izin modul.';
+    $ownUpload = 'Unggah potongan milik akun sendiri; izin fitur ditegakkan saat token dipakai (UploadTokenRule) di endpoint ber-permission.';
 
     return [
         'POST api/login' => 'Publik sebelum login.',
@@ -42,6 +43,9 @@ function nonGetPermissionExemptions(): array
         'POST api/vehicle-loans/{vehicle_loan}/review-assignment' => $approver,
         'POST api/entity-states/{entityType}/{entityId}/transition' => 'Endpoint entity-states; '
             . 'izin dicek middleware entity-state-permission.',
+        'POST api/uploads' => $ownUpload,
+        'POST api/uploads/{upload}/complete' => $ownUpload,
+        'PUT api/uploads/{upload}/chunks/{index}' => $ownUpload,
     ];
 }
 

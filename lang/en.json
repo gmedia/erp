@@ -860,6 +860,8 @@
     "supplier_return.already_cancelled": "This supplier return is already cancelled.",
     "supplier_return.delete_not_draft": "Only a draft supplier return can be deleted. Cancel a confirmed return instead.",
     "supplier_return.invalid_transition": "This status change is not allowed for the supplier return.",
+    "upload.file_too_large": "The file may not be greater than :mb MB.",
+    "upload.token_invalid": "The uploaded file is invalid, expired, or already used. Please upload it again.",
     "supplier_return.items_locked": "Items and quantities cannot change after the supplier return is confirmed. Cancel it and create a new return instead.",
     "asset_depreciation_run.journal_description": "Depreciation Run for :period",
     "asset_depreciation_run.memo_expense": "Depreciation Expense",
@@ -946,6 +948,10 @@
     "profile.name_required": "The name field is required.",
     "profile.name_string": "The name must be text.",
     "profile.name_max": "The name may not be greater than 255 characters.",
+    "vehicle_loan.photo_max": "The :attribute may not be greater than :mb MB.",
+    "vehicle_loan.attribute.selfie_photo": "selfie photo",
+    "vehicle_loan.attribute.handover_photo": "handover photo",
+    "vehicle_loan.attribute.condition_photo": "condition photo",
     "profile": {
         "title": "Profile information",
         "description": "Update your name. Your email address is managed by an administrator.",
@@ -3994,7 +4000,7 @@
             "request_placeholder": "Select a request",
             "select_first_hint": "Select a request first.",
             "selfie_button": "Take Selfie",
-            "selfie_hint": "JPG/PNG format, maximum 5 MB. Make sure the face and license are clearly visible.",
+            "selfie_hint": "JPG/PNG format, maximum {mb} MB. Make sure the face and license are clearly visible.",
             "selfie_label": "Selfie photo",
             "submit_button": "Submit Pickup",
             "title": "Vehicle Pickup",
@@ -4043,13 +4049,13 @@
         "return": {
             "breadcrumb": "Return",
             "condition_photo_button": "Take Condition Photo",
-            "condition_photo_hint": "Take one photo showing the overall condition of the vehicle.",
+            "condition_photo_hint": "Take one photo showing the overall condition of the vehicle. JPG/PNG, max {mb} MB.",
             "condition_photo_label": "Vehicle condition photo",
             "data_heading": "Return Details",
             "description": "Select the pickup, upload the handover and condition photos, then record any incident.",
             "evidence_heading": "Evidence & Condition",
             "handover_photo_button": "Take Handover Photo",
-            "handover_photo_hint": "Photo with the security officer when returning the key. JPG/PNG, max 5 MB.",
+            "handover_photo_hint": "Photo with the security officer when returning the key. JPG/PNG, max {mb} MB.",
             "handover_photo_label": "Handover photo with the security officer",
             "incident_label": "There was an incident during the loan",
             "incident_note_label": "Incident details",
@@ -4681,9 +4687,24 @@
         "settings_label": "Show page help button",
         "settings_description": "Show the help button next to each page title. Users can hide it for themselves."
     },
+    "mobile_app_release.apk_not_zip": "The file is not a valid APK: its structure is not a ZIP archive.",
+    "mobile_app_release.apk_missing_manifest": "The APK file is invalid: AndroidManifest.xml was not found.",
+    "mobile_app_release.apk_missing_dex": "The APK file is invalid: classes.dex was not found.",
+    "mobile_app_release.apk_missing_signature": "The APK file is invalid: the APK is not signed (META-INF RSA/DSA/EC or APK Signing Block).",
     "pull_to_refresh": {
         "pull": "Pull to refresh",
         "release": "Release to refresh",
         "refreshing": "Refreshing..."
+    },
+    "chunkedUpload": {
+        "progress_label": "Upload progress",
+        "uploading": "Uploading... {percent}%",
+        "cancel": "Cancel",
+        "ready": "Ready: {name}",
+        "remove": "Remove",
+        "failed": "Upload failed: {message}",
+        "choose": "Choose file",
+        "too_large": "The file may not be greater than {mb} MB.",
+        "hint_max": "Max {mb} MB"
     }
 }

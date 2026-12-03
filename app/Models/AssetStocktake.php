@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicUlid;
 use Database\Factories\AssetStocktakeFactory;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -47,7 +47,7 @@ use Illuminate\Support\Carbon;
 class AssetStocktake extends Model
 {
     /** @use HasFactory<AssetStocktakeFactory> */
-    use HasFactory, HasUlids;
+    use HasFactory, HasPublicUlid;
 
     /**
      * The attributes that are mass assignable.
@@ -87,15 +87,5 @@ class AssetStocktake extends Model
     public function items(): HasMany
     {
         return $this->hasMany(AssetStocktakeItem::class);
-    }
-
-    public function getRouteKeyName(): string
-    {
-        return 'ulid';
-    }
-
-    public function uniqueIds(): array
-    {
-        return ['ulid'];
     }
 }

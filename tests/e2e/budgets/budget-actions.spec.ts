@@ -93,7 +93,9 @@ test.describe('Budget actions (approve/lock)', () => {
                 r.url().includes('/approve') && r.request().method() === 'POST',
         );
         await dialog.getByRole('button', { name: 'Yes, approve' }).click();
-        expect((await approveResponse).status()).toBeLessThan(400);
+        const approved = await approveResponse;
+        expect(approved.status()).toBeLessThan(400);
+        expect(approved.url()).toMatch(/\/api\/budgets\/[0-9a-hjkmnp-tv-z]{26}\/approve$/i);
         await expect(dialog).toBeHidden();
         await expect(row).toContainText('Approved');
 
@@ -108,7 +110,9 @@ test.describe('Budget actions (approve/lock)', () => {
             (r) => r.url().includes('/lock') && r.request().method() === 'POST',
         );
         await lockDialog.getByRole('button', { name: 'Yes, lock' }).click();
-        expect((await lockResponse).status()).toBeLessThan(400);
+        const locked = await lockResponse;
+        expect(locked.status()).toBeLessThan(400);
+        expect(locked.url()).toMatch(/\/api\/budgets\/[0-9a-hjkmnp-tv-z]{26}\/lock$/i);
         await expect(lockDialog).toBeHidden();
         await expect(row).toContainText('Locked');
     });

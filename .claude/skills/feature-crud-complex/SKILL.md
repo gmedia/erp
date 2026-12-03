@@ -1462,9 +1462,12 @@ Before marking complete:
 - [ ] Export uses correct filter key names (without `_id`)
 - [ ] Controller uses Actions for index/export
 - [ ] Routes created in `routes/api/{feature}.php`
+- [ ] URL publik ULID: kolom `ulid` (unique), route key `ulid`, Resource mengekspos `ulid`, URL frontend/notifikasi pakai `ulid` (root #10, `docs/development-patterns.md` → **Kunci URL publik (ULID)**)
+- [ ] Jika ada berkas: **chunk upload wajib** (#813). Tidak ada `'file'`/`mimes:`/`max:` multipart di FormRequest; validasi `upload_id` dengan `new UploadTokenRule('{purpose}')`; pindah ke permanen dengan `PromoteChunkedUploadAction` di dalam transaksi; purpose didaftarkan di `config/uploads.php`. Detail: `docs/development-patterns.md` → **Unggah berkas**
 
 **Frontend:**
 - [ ] Page uses `createEntityCrudPage(config)`
+- [ ] Jika ada berkas: pakai `ChunkedFileInput` (bukan `<input type="file">`), kirim `*_upload_id` saat submit, bukan berkas
 - [ ] Form uses `AsyncSelectField` for FKs
 - [ ] Form has section render functions
 - [ ] Filters use `create{Feature}FilterFields()`

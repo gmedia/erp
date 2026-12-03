@@ -13,6 +13,8 @@ import {
     VEHICLE_LOAN_SECURITY_PATH,
     apiRequest,
     submitVehicleLoanRequest,
+    uploadPhotoToken,
+    waitForChunkedUploadComplete,
 } from './helpers';
 
 const enLang = JSON.parse(
@@ -144,7 +146,9 @@ test.describe('Vehicle loan full flow', () => {
         await expectResponseOk(await queueResponse);
         await page.locator('#loan').click();
         await page.getByRole('option', { name: new RegExp(code) }).click();
+        const selfieComplete = waitForChunkedUploadComplete(page);
         await page.locator('#selfie').setInputFiles(PNG);
+        await expectResponseOk(await selfieComplete);
         const pickupResponse = page.waitForResponse(
             (r) =>
                 r.url().includes(`/api/vehicle-loans/${id}/pickups`) &&
@@ -200,10 +204,14 @@ test.describe('Vehicle loan full flow', () => {
         await expectResponseOk(await loadResponse);
         await page.locator('#pickup').click();
         await page.getByRole('option', { name: new RegExp(code) }).click();
+        const handoverComplete = waitForChunkedUploadComplete(page);
         await page.locator('#handover').setInputFiles(PNG);
+        await expectResponseOk(await handoverComplete);
+        const conditionComplete = waitForChunkedUploadComplete(page);
         await page
             .locator('#condition')
             .setInputFiles({ ...PNG, name: 'kondisi.png' });
+        await expectResponseOk(await conditionComplete);
         const returnResponse = page.waitForResponse(
             (r) =>
                 r.url().includes('/returns') && r.request().method() === 'POST',
@@ -237,6 +245,11 @@ test.describe('Vehicle loan full flow', () => {
         };
         expect((body.data ?? []).map((item) => item.code)).not.toContain(code);
 
+        const selfieUploadId = await uploadPhotoToken(
+            page,
+            'vehicle_loan_selfie',
+            PNG,
+        );
         const pickup = await page
             .context()
             .request.post(`/api/vehicle-loans/${id}/pickups`, {
@@ -244,7 +257,10 @@ test.describe('Vehicle loan full flow', () => {
                     Accept: 'application/json',
                     Authorization: `Bearer ${await page.evaluate(() => localStorage.getItem('api_token'))}`,
                 },
-                multipart: { photo_mode: 'without_driver', selfie_photo: PNG },
+                multipart: {
+                    photo_mode: 'without_driver',
+                    selfie_upload_id: selfieUploadId,
+                },
             });
         expect(pickup.status()).toBe(403);
     });

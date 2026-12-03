@@ -14,7 +14,6 @@ use App\Models\VehicleLoanActivityLog;
 use App\Models\VehicleUnit;
 use App\Notifications\GenericAppNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
@@ -160,9 +159,11 @@ it('completes pickup, key handover and return', function () {
         'status' => 'approved',
     ]);
 
+    $selfie = completedChunkedUpload($this->user, 'vehicle_loan_selfie', 'selfie.jpg');
+
     postJson("/api/vehicle-loans/{$loan->id}/pickups", [
         'photo_mode' => 'with_driver',
-        'selfie_photo' => UploadedFile::fake()->image('selfie.jpg'),
+        'selfie_upload_id' => $selfie->id,
     ])->assertCreated();
 
     $pickup = $loan->fresh()->pickup;
@@ -197,9 +198,12 @@ it('completes pickup, key handover and return', function () {
 
     Sanctum::actingAs($this->user, ['*']);
 
+    $handover = completedChunkedUpload($this->user, 'vehicle_loan_handover_photo', 'handover.jpg');
+    $condition = completedChunkedUpload($this->user, 'vehicle_loan_condition_photo', 'condition.jpg');
+
     postJson("/api/vehicle-loans/pickups/{$pickup->id}/returns", [
-        'handover_photo' => UploadedFile::fake()->image('handover.jpg'),
-        'condition_photo' => UploadedFile::fake()->image('condition.jpg'),
+        'handover_upload_id' => $handover->id,
+        'condition_upload_id' => $condition->id,
         'incident' => false,
         'odometer_start' => 12000,
         'odometer_end' => 12345,

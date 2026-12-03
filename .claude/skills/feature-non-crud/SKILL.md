@@ -1229,6 +1229,8 @@ Gunakan `./vendor/bin/sail artisan route:list --path=api/{slug}` untuk verify ro
 - [ ] Controller dengan 3 methods (index, get, update)
 - [ ] Routes dengan nested API endpoints
 - [ ] Resource untuk response formatting
+- [ ] Entitas baru dengan route/halaman detail: URL publik **ulid** (kolom `ulid` unique, route key `ulid`, bukan `id`). Detail: `docs/development-patterns.md` → **Kunci URL publik (ULID)**
+- [ ] Jika ada berkas: **chunk upload wajib** (#813). Tidak ada `'file'`/`mimes:`/`max:` multipart di FormRequest; validasi `upload_id` dengan `new UploadTokenRule('{purpose}')`; pindah ke permanen dengan `PromoteChunkedUploadAction` di dalam `DB::transaction`; purpose di `config/uploads.php`. Detail: `docs/development-patterns.md` → **Unggah berkas**
 
 ### Backend - Pattern B (Matrix/Bulk)
 
@@ -1241,6 +1243,7 @@ Gunakan `./vendor/bin/sail artisan route:list --path=api/{slug}` untuk verify ro
 - [ ] Custom hook untuk state management
 - [ ] Reusable components
 - [ ] Error handling
+- [ ] Jika ada berkas: pakai `ChunkedFileInput` + `useChunkedUpload` (bukan `<input type="file">`), kirim token `*_upload_id` saat submit
 - [ ] Loading states
 - [ ] Conditional UI
 - [ ] Teks UI memakai `useTranslation` + kunci di `lang/en.json` & `lang/id.json` (English default tidak berubah)

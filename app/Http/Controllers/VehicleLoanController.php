@@ -6,7 +6,6 @@ use App\Actions\VehicleLoans\ExportVehicleLoansAction;
 use App\Actions\VehicleLoans\GenerateVehicleLoanCodeAction;
 use App\Actions\VehicleLoans\HandoverVehicleLoanKeyAction;
 use App\Actions\VehicleLoans\ReviewVehicleLoanAssignmentAction;
-use App\Actions\VehicleLoans\StoreVehicleLoanPhotoAction;
 use App\Actions\VehicleLoans\StoreVehicleLoanPickupAction;
 use App\Actions\VehicleLoans\StoreVehicleLoanReturnAction;
 use App\Actions\VehicleLoans\SubmitVehicleLoanAction;
@@ -145,6 +144,7 @@ class VehicleLoanController extends Controller
         return response()->json([
             'public_base_url' => config('vehicle_loan.public_base_url'),
             'qr_paths' => config('vehicle_loan.qr_paths'),
+            'photo_max_mb' => (int) config('vehicle_loan.photo_max_mb'),
         ]);
     }
 
@@ -245,17 +245,10 @@ class VehicleLoanController extends Controller
         StoreVehicleLoanPickupRequest $request,
         VehicleLoan $vehicleLoan,
         StoreVehicleLoanPickupAction $action,
-        StoreVehicleLoanPhotoAction $photos,
     ): JsonResponse {
         $this->authorizeRequester($vehicleLoan);
 
-        $photo = $photos->execute($request->file('selfie_photo'), 'vehicle-loans/pickups');
-
-        $pickup = $this->businessRule(fn () => $action->execute($vehicleLoan, [
-            ...$request->validated(),
-            'selfie_photo_path' => $photo['path'],
-            'selfie_photo_name' => $photo['name'],
-        ]));
+        $pickup = $this->businessRule(fn () => $action->execute($vehicleLoan, $request->validated()));
 
         return response()->json($pickup, 201);
     }
@@ -274,20 +267,10 @@ class VehicleLoanController extends Controller
         StoreVehicleLoanReturnRequest $request,
         VehicleLoanPickup $vehicleLoanPickup,
         StoreVehicleLoanReturnAction $action,
-        StoreVehicleLoanPhotoAction $photos,
     ): JsonResponse {
         $this->authorizeRequester($vehicleLoanPickup->loan);
 
-        $handover = $photos->execute($request->file('handover_photo'), 'vehicle-loans/returns');
-        $condition = $photos->execute($request->file('condition_photo'), 'vehicle-loans/returns');
-
-        $return = $this->businessRule(fn () => $action->execute($vehicleLoanPickup, [
-            ...$request->validated(),
-            'handover_photo_path' => $handover['path'],
-            'handover_photo_name' => $handover['name'],
-            'condition_photo_path' => $condition['path'],
-            'condition_photo_name' => $condition['name'],
-        ]));
+        $return = $this->businessRule(fn () => $action->execute($vehicleLoanPickup, $request->validated()));
 
         return response()->json($return, 201);
     }

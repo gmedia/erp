@@ -6,6 +6,7 @@ import {
     VEHICLE_LOAN_SECURITY_PATH,
     apiRequest,
     seedApprovedLoan,
+    uploadPhotoToken,
 } from './helpers';
 
 const enLang = JSON.parse(
@@ -45,6 +46,11 @@ interface SecurityQueueItem {
 async function seedReadyLoan(page: Page): Promise<ReadyLoan> {
     const loanId = await seedApprovedLoan(page);
 
+    const selfieUploadId = await uploadPhotoToken(
+        page,
+        'vehicle_loan_selfie',
+        PNG,
+    );
     const pickup = await apiRequest(
         page,
         'post',
@@ -52,7 +58,7 @@ async function seedReadyLoan(page: Page): Promise<ReadyLoan> {
         {
             multipart: {
                 photo_mode: 'with_driver',
-                selfie_photo: PNG,
+                selfie_upload_id: selfieUploadId,
             },
         },
     );
