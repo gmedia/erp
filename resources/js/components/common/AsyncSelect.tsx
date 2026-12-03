@@ -225,17 +225,15 @@ export function AsyncSelect<T extends object = Record<string, unknown>>({
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                         />
+                        {loading && (
+                            <Loader2 className="ml-2 h-4 w-4 shrink-0 animate-spin text-muted-foreground" />
+                        )}
                     </div>
                     <ScrollArea className="max-h-[200px]">
+                        {/* #821: opsi lama tetap di DOM saat memuat agar locator
+                            tidak terlepas (detached) dan aria-busy dapat ditunggu. */}
                         <ul className="p-1" aria-busy={loading}>
-                            {loading && (
-                                <li className="list-none p-4">
-                                    <div className="flex items-center justify-center">
-                                        <Loader2 className="h-4 w-4 animate-spin" />
-                                    </div>
-                                </li>
-                            )}
-                            {!loading && leadingOption && !search && (
+                            {leadingOption && !search && (
                                 <li className="list-none">
                                     <button
                                         type="button"
@@ -275,41 +273,35 @@ export function AsyncSelect<T extends object = Record<string, unknown>>({
                                     No results found.
                                 </li>
                             )}
-                            {!loading &&
-                                items.map((item) => {
-                                    const itemValue = valueFn(item);
-                                    const itemLabel = labelFn(item);
-                                    return (
-                                        <li
-                                            key={itemValue}
-                                            className="list-none"
+                            {items.map((item) => {
+                                const itemValue = valueFn(item);
+                                const itemLabel = labelFn(item);
+                                return (
+                                    <li key={itemValue} className="list-none">
+                                        <button
+                                            type="button"
+                                            aria-pressed={itemValue === value}
+                                            className={cn(
+                                                'relative flex w-full cursor-pointer items-center rounded-sm px-2 py-1.5 text-left text-sm outline-none select-none hover:bg-accent hover:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+                                                itemValue === value
+                                                    ? 'bg-accent text-accent-foreground'
+                                                    : '',
+                                            )}
+                                            onClick={() => selectItem(item)}
                                         >
-                                            <button
-                                                type="button"
-                                                aria-pressed={
-                                                    itemValue === value
-                                                }
+                                            <Check
                                                 className={cn(
-                                                    'relative flex w-full cursor-pointer items-center rounded-sm px-2 py-1.5 text-left text-sm outline-none select-none hover:bg-accent hover:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
-                                                    itemValue === value
-                                                        ? 'bg-accent text-accent-foreground'
-                                                        : '',
+                                                    'mr-2 h-4 w-4',
+                                                    value === itemValue
+                                                        ? 'opacity-100'
+                                                        : 'opacity-0',
                                                 )}
-                                                onClick={() => selectItem(item)}
-                                            >
-                                                <Check
-                                                    className={cn(
-                                                        'mr-2 h-4 w-4',
-                                                        value === itemValue
-                                                            ? 'opacity-100'
-                                                            : 'opacity-0',
-                                                    )}
-                                                />
-                                                {itemLabel}
-                                            </button>
-                                        </li>
-                                    );
-                                })}
+                                            />
+                                            {itemLabel}
+                                        </button>
+                                    </li>
+                                );
+                            })}
                         </ul>
                     </ScrollArea>
                 </div>
