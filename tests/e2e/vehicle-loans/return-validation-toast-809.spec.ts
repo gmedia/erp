@@ -1,8 +1,16 @@
 import { expect, test } from '@playwright/test';
 import { login } from '../helpers';
-import { VEHICLE_LOAN_RETURN_PATH } from './helpers';
+import {
+    VEHICLE_LOAN_RETURN_PATH,
+    waitForChunkedUploadComplete,
+} from './helpers';
 
 const SERVER_VALIDATION_MESSAGE = 'Ukuran foto serah terima maksimal 20 MB.';
+
+const PNG_BYTES = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    'base64',
+);
 
 const PICKUP_LOAN = {
     id: 809001,
@@ -66,16 +74,21 @@ test('return 422 shows the server validation message in the toast (locale id, 39
         .getByRole('option', { name: new RegExp(PICKUP_LOAN.plate_number) })
         .click();
 
+    const handoverComplete = waitForChunkedUploadComplete(page);
     await page.locator('#handover').setInputFiles({
-        name: 'handover.jpg',
-        mimeType: 'image/jpeg',
-        buffer: Buffer.alloc(1024, 1),
+        name: 'handover.png',
+        mimeType: 'image/png',
+        buffer: PNG_BYTES,
     });
+    expect((await handoverComplete).ok()).toBeTruthy();
+
+    const conditionComplete = waitForChunkedUploadComplete(page);
     await page.locator('#condition').setInputFiles({
-        name: 'condition.jpg',
-        mimeType: 'image/jpeg',
-        buffer: Buffer.alloc(1024, 1),
+        name: 'condition.png',
+        mimeType: 'image/png',
+        buffer: PNG_BYTES,
     });
+    expect((await conditionComplete).ok()).toBeTruthy();
 
     const returnResponse = page.waitForResponse(
         (response) =>

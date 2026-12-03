@@ -1,5 +1,5 @@
+import { ChunkedFileInput } from '@/components/common/ChunkedFileInput';
 import { PageHeader } from '@/components/common/PageHeader';
-import { PhotoInput } from '@/components/common/PhotoInput';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
@@ -14,7 +14,9 @@ import { RequiredLabel } from '@/components/vehicle-loans/RequiredLabel';
 import { VehicleLoanQrPanel } from '@/components/vehicle-loans/VehicleLoanQrPanel';
 import { VehicleLoanSummaryCard } from '@/components/vehicle-loans/VehicleLoanSummaryCard';
 import { submitVehicleLoanFormData } from '@/components/vehicle-loans/submitVehicleLoanFormData';
+import { useVehicleLoanMobileConfig } from '@/components/vehicle-loans/useVehicleLoanMobileConfig';
 import { useVehicleLoanPageText } from '@/components/vehicle-loans/useVehicleLoanPageText';
+import type { ChunkedUploadResult } from '@/hooks/useChunkedUpload';
 import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
 import { useToastTranslator } from '@/utils/i18nFallback';
@@ -38,11 +40,13 @@ export default function VehicleLoanPickupPage() {
     const [loans, setLoans] = useState<Loan[]>([]);
     const [loanId, setLoanId] = useState('');
     const [photoMode, setPhotoMode] = useState('with_driver');
-    const [photo, setPhoto] = useState<File | null>(null);
+    const [selfie, setSelfie] = useState<ChunkedUploadResult | null>(null);
     const [loading, setLoading] = useState(false);
     const [loaded, setLoaded] = useState(false);
     const tToast = useToastTranslator('vehicle_loan_toast');
     const tPage = useVehicleLoanPageText();
+    const { data: mobileConfig } = useVehicleLoanMobileConfig();
+    const photoMaxMb = mobileConfig?.photo_max_mb ?? 20;
 
     async function loadApproved() {
         setLoading(true);
@@ -64,7 +68,7 @@ export default function VehicleLoanPickupPage() {
     const selected = loans.find((loan) => String(loan.id) === loanId);
 
     async function submit() {
-        if (!loanId || !photo) {
+        if (!loanId || !selfie) {
             toast.error(
                 tToast(
                     'pickup_select_required',
@@ -76,7 +80,7 @@ export default function VehicleLoanPickupPage() {
 
         const body = new FormData();
         body.append('photo_mode', photoMode);
-        body.append('selfie_photo', photo);
+        body.append('selfie_upload_id', selfie.uploadId);
 
         await submitVehicleLoanFormData({
             url: `/api/vehicle-loans/${loanId}/pickups`,
@@ -92,7 +96,7 @@ export default function VehicleLoanPickupPage() {
             ),
             onSuccess: () => {
                 setLoanId('');
-                setPhoto(null);
+                setSelfie(null);
             },
         });
     }
@@ -235,24 +239,28 @@ export default function VehicleLoanPickupPage() {
                             <RequiredLabel htmlFor="selfie">
                                 {tPage('pickup.selfie_label', 'Foto selfie')}
                             </RequiredLabel>
-                            <PhotoInput
+                            <ChunkedFileInput
                                 id="selfie"
-                                value={photo}
-                                onChange={setPhoto}
+                                purpose="vehicle_loan_selfie"
+                                value={selfie}
+                                onChange={setSelfie}
+                                maxMb={photoMaxMb}
+                                accept="image/jpeg,image/png"
                                 buttonLabel={tPage(
                                     'pickup.selfie_button',
                                     'Ambil Selfie',
                                 )}
                                 hint={tPage(
                                     'pickup.selfie_hint',
-                                    'Format JPG/PNG, maksimal 20 MB. Pastikan wajah dan SIM terlihat jelas.',
+                                    `Format JPG/PNG, maksimal ${photoMaxMb} MB. Pastikan wajah dan SIM terlihat jelas.`,
+                                    { mb: String(photoMaxMb) },
                                 )}
                                 capture
                             />
                         </div>
                         <Button
                             onClick={() => void submit()}
-                            disabled={loading || !loanId || !photo}
+                            disabled={loading || !loanId || !selfie}
                             className="min-h-11 w-full"
                         >
                             {tPage('pickup.submit_button', 'Kirim Pengambilan')}
@@ -265,7 +273,7 @@ export default function VehicleLoanPickupPage() {
                                 )}
                             </p>
                         )}
-                        {loanId && !photo && (
+                        {loanId && !selfie && (
                             <p className="text-center text-xs text-muted-foreground">
                                 {tPage(
                                     'pickup.upload_first_hint',

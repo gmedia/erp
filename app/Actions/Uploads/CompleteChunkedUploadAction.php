@@ -56,7 +56,9 @@ class CompleteChunkedUploadAction
             }
 
             if ($size > $purpose['max_kb'] * 1024) {
-                throw new InvalidArgumentException('File is larger than the allowed size.');
+                throw new InvalidArgumentException(__('upload.file_too_large', [
+                    'mb' => (int) floor($purpose['max_kb'] / 1024),
+                ]));
             }
 
             $stream = fopen($tmpFile, 'rb');

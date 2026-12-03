@@ -1,8 +1,10 @@
 <?php
 
+use App\Models\ChunkedUpload;
 use App\Models\Employee;
 use App\Models\Permission;
 use App\Models\User;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /*
@@ -45,6 +47,33 @@ expect()->extend('toBeOne', function () {
 */
 
 /**
+ * Chunk upload yang sudah complete milik pengguna, dengan isi berkas nyata di disk
+ * fake (token siap dipakai promote). Dibuat per pemanggilan agar test tetap mandiri.
+ */
+function completedChunkedUpload(
+    User $owner,
+    string $purpose,
+    string $originalName = 'foto.jpg',
+    string $mimeType = 'image/jpeg',
+    string $bytes = 'image-bytes',
+): ChunkedUpload {
+    $upload = ChunkedUpload::factory()->completed($mimeType)->create([
+        'user_id' => $owner->id,
+        'purpose' => $purpose,
+        'original_name' => $originalName,
+        'total_size' => strlen($bytes),
+        'total_chunks' => 1,
+        'received_chunks' => 1,
+    ]);
+
+    $path = 'tmp/uploads/' . $upload->id;
+    Storage::disk('local')->put($path, $bytes);
+    $upload->update(['stored_path' => $path]);
+
+    return $upload;
+}
+
+/**
  * Create a test user with specific permissions.
  *
  * @param  array<string>  $permissionNames
@@ -71,4 +100,4 @@ function createTestUserWithPermissions(array $permissionNames = []): User
 }
 
 // Helper akuntansi bersama (COA + periode untuk jurnal GR, Issue #416).
-require_once __DIR__.'/Support/AccountingFixtures.php';
+require_once __DIR__ . '/Support/AccountingFixtures.php';

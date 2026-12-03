@@ -3,7 +3,6 @@
 use App\Models\User;
 use App\Models\VehicleLoan;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
@@ -39,42 +38,39 @@ function createApprovedLoanForPickupPhotoLimit(User $requester): VehicleLoan
     ]);
 }
 
-it('accepts a 19 MB pickup selfie photo (limit raised to 20 MB)', function () {
+it('accepts a 19 MB pickup selfie token (the 20 MB limit applies at chunk init)', function () {
     $loan = createApprovedLoanForPickupPhotoLimit($this->user);
+    $upload = completedChunkedUpload($this->user, 'vehicle_loan_selfie', 'selfie.jpg', 'image/jpeg', str_repeat('x', 19 * 1024 * 1024));
 
     $response = postJson("/api/vehicle-loans/{$loan->id}/pickups", [
         'photo_mode' => 'with_driver',
-        'selfie_photo' => UploadedFile::fake()->create('selfie.jpg', 19 * 1024, 'image/jpeg'),
+        'selfie_upload_id' => $upload->id,
     ]);
 
-    expect($response->json('errors.selfie_photo'))->toBeNull();
-    expect($response->status())->not->toBe(422);
+    $response->assertCreated();
+    expect($response->json('errors.selfie_upload_id'))->toBeNull();
 });
 
-it('rejects a pickup selfie photo above 20 MB with a 422 naming the photo attribute', function () {
-    $loan = createApprovedLoanForPickupPhotoLimit($this->user);
-
-    $response = postJson("/api/vehicle-loans/{$loan->id}/pickups", [
-        'photo_mode' => 'with_driver',
-        'selfie_photo' => UploadedFile::fake()->create('selfie.jpg', 20481, 'image/jpeg'),
+it('rejects a pickup selfie init above 20 MB with an MB message (chunk init, not multipart)', function () {
+    $response = postJson('/api/uploads', [
+        'purpose' => 'vehicle_loan_selfie',
+        'file_name' => 'selfie.jpg',
+        'file_size' => 20 * 1024 * 1024 + 1,
     ], ['X-Locale' => 'en']);
 
     $response->assertUnprocessable();
-    expect($response->json('errors.selfie_photo.0'))
-        ->toContain('selfie photo')
-        ->toContain('20 MB')
+    expect($response->json('errors.file_size.0'))
+        ->toBe('The file may not be greater than 20 MB.')
         ->not->toContain('kilobyte');
 });
 
-it('shows the 20 MB limit message in indonesian for an oversized pickup selfie photo', function () {
-    $loan = createApprovedLoanForPickupPhotoLimit($this->user);
-
-    $response = postJson("/api/vehicle-loans/{$loan->id}/pickups", [
-        'photo_mode' => 'with_driver',
-        'selfie_photo' => UploadedFile::fake()->create('selfie.jpg', 20481, 'image/jpeg'),
+it('shows the 20 MB limit message in indonesian for an oversized pickup selfie init', function () {
+    $response = postJson('/api/uploads', [
+        'purpose' => 'vehicle_loan_selfie',
+        'file_name' => 'selfie.jpg',
+        'file_size' => 20 * 1024 * 1024 + 1,
     ], ['X-Locale' => 'id']);
 
     $response->assertUnprocessable();
-    expect($response->json('errors.selfie_photo.0'))
-        ->toBe('Ukuran foto selfie maksimal 20 MB.');
+    expect($response->json('errors.file_size.0'))->toBe('Ukuran berkas maksimal 20 MB.');
 });

@@ -24,6 +24,23 @@ class InitChunkedUploadRequest extends AuthorizedFormRequest
         ];
     }
 
+    /**
+     * Pesan ukuran dalam MB (bukan kilobyte bawaan Laravel). Sumber batas: max_kb purpose.
+     *
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'file_size.max' => __('upload.file_too_large', ['mb' => $this->maxMegabytesForPurpose()]),
+        ];
+    }
+
+    private function maxMegabytesForPurpose(): int
+    {
+        return max(1, (int) floor($this->maxBytesForPurpose() / 1024 / 1024));
+    }
+
     private function maxBytesForPurpose(): int
     {
         $purpose = (string) $this->input('purpose');

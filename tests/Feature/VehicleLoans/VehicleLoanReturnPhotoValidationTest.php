@@ -4,7 +4,6 @@ use App\Models\User;
 use App\Models\VehicleLoan;
 use App\Models\VehicleLoanPickup;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
@@ -52,46 +51,43 @@ function createPickupForReturnValidation(User $requester): VehicleLoanPickup
     ]);
 }
 
-it('accepts a 19 MB return handover photo (limit raised to 20 MB)', function () {
+it('accepts return handover and condition tokens (the 20 MB limit applies at chunk init)', function () {
     $pickup = createPickupForReturnValidation($this->user);
+    $handover = completedChunkedUpload($this->user, 'vehicle_loan_handover_photo', 'handover.jpg');
+    $condition = completedChunkedUpload($this->user, 'vehicle_loan_condition_photo', 'condition.jpg');
 
     $response = postJson("/api/vehicle-loans/pickups/{$pickup->id}/returns", [
-        'handover_photo' => UploadedFile::fake()->create('handover.jpg', 19 * 1024, 'image/jpeg'),
-        'condition_photo' => UploadedFile::fake()->create('condition.jpg', 19 * 1024, 'image/jpeg'),
+        'handover_upload_id' => $handover->id,
+        'condition_upload_id' => $condition->id,
         'incident' => false,
     ], ['X-Locale' => 'en']);
 
-    expect($response->json('errors.handover_photo'))->toBeNull();
-    expect($response->status())->not->toBe(422);
+    $response->assertCreated();
+    expect($response->json('errors.handover_upload_id'))->toBeNull();
 });
 
-it('rejects a return handover photo above 20 MB with a 422 naming the photo attribute', function () {
-    $pickup = createPickupForReturnValidation($this->user);
-
-    $response = postJson("/api/vehicle-loans/pickups/{$pickup->id}/returns", [
-        'handover_photo' => UploadedFile::fake()->create('handover.jpg', 20481, 'image/jpeg'),
-        'condition_photo' => UploadedFile::fake()->image('condition.jpg'),
-        'incident' => false,
+it('rejects a return handover init above 20 MB with an MB message in english', function () {
+    $response = postJson('/api/uploads', [
+        'purpose' => 'vehicle_loan_handover_photo',
+        'file_name' => 'handover.jpg',
+        'file_size' => 20 * 1024 * 1024 + 1,
     ], ['X-Locale' => 'en']);
 
     $response->assertUnprocessable();
-    expect($response->json('errors.handover_photo.0'))
-        ->toContain('handover photo')
-        ->toContain('20 MB')
+    expect($response->json('errors.file_size.0'))
+        ->toBe('The file may not be greater than 20 MB.')
         ->not->toContain('kilobyte');
 });
 
-it('uses the indonesian photo attribute name for an oversized return photo with X-Locale id', function () {
-    $pickup = createPickupForReturnValidation($this->user);
-
-    $response = postJson("/api/vehicle-loans/pickups/{$pickup->id}/returns", [
-        'handover_photo' => UploadedFile::fake()->create('handover.jpg', 20481, 'image/jpeg'),
-        'condition_photo' => UploadedFile::fake()->image('condition.jpg'),
-        'incident' => false,
+it('shows the 20 MB limit message in indonesian for an oversized return handover init', function () {
+    $response = postJson('/api/uploads', [
+        'purpose' => 'vehicle_loan_handover_photo',
+        'file_name' => 'handover.jpg',
+        'file_size' => 20 * 1024 * 1024 + 1,
     ], ['X-Locale' => 'id']);
 
     $response->assertUnprocessable();
-    expect($response->json('errors.handover_photo.0'))
-        ->toBe('Ukuran foto serah terima maksimal 20 MB.')
+    expect($response->json('errors.file_size.0'))
+        ->toBe('Ukuran berkas maksimal 20 MB.')
         ->not->toContain('kilobyte');
 });

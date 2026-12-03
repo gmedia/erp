@@ -62,9 +62,69 @@ export async function submitVehicleLoanRequest(
     return id;
 }
 
+export const CHUNKED_PHOTO_PNG = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    'base64',
+);
+
+export const CHUNKED_PHOTO_VIEWPORTS = [
+    { label: '390', width: 390, height: 844 },
+    { label: '1280', width: 1280, height: 800 },
+];
+
+export function waitForChunkedUploadComplete(page: Page) {
+    return page.waitForResponse(
+        (response) =>
+            /\/api\/uploads\/[^/]+\/complete$/.test(response.url()) &&
+            response.request().method() === 'POST',
+    );
+}
+
+export async function uploadPhotoToken(
+    page: Page,
+    purpose: string,
+    photo: { name: string; mimeType: string; buffer: Buffer },
+): Promise<string> {
+    const init = await apiRequest(page, 'post', '/api/uploads', {
+        data: {
+            purpose,
+            file_name: photo.name,
+            file_size: photo.buffer.length,
+        },
+    });
+    expect(init.ok()).toBeTruthy();
+    const uploadId = ((await init.json()) as { data: { upload_id: string } })
+        .data.upload_id;
+
+    const chunk = await apiRequest(
+        page,
+        'put',
+        `/api/uploads/${uploadId}/chunks/0`,
+        {
+            multipart: {
+                chunk: {
+                    name: photo.name,
+                    mimeType: photo.mimeType,
+                    buffer: photo.buffer,
+                },
+            },
+        },
+    );
+    expect(chunk.ok()).toBeTruthy();
+
+    const complete = await apiRequest(
+        page,
+        'post',
+        `/api/uploads/${uploadId}/complete`,
+    );
+    expect(complete.ok()).toBeTruthy();
+
+    return uploadId;
+}
+
 export async function apiRequest(
     page: Page,
-    method: 'get' | 'post',
+    method: 'get' | 'post' | 'put',
     path: string,
     options: Record<string, unknown> = {},
 ): Promise<Awaited<ReturnType<APIRequestContext['get']>>> {
@@ -78,9 +138,10 @@ export async function apiRequest(
     };
 
     const request = page.context().request;
-    return method === 'get'
-        ? request.get(path, { ...options, headers })
-        : request.post(path, { ...options, headers });
+    if (method === 'get') return request.get(path, { ...options, headers });
+    if (method === 'put') return request.put(path, { ...options, headers });
+
+    return request.post(path, { ...options, headers });
 }
 
 export async function seedApprovedLoan(page: Page): Promise<number> {
@@ -236,6 +297,7 @@ export async function submitVehicleLoanPickup(page: Page): Promise<void> {
     await expect(loanSelect).toContainText(/VL-/);
     await expect(page.getByText(`${enPage.detail.purpose}:`)).toBeVisible();
 
+    const selfieComplete = waitForChunkedUploadComplete(page);
     await page.locator('#selfie').setInputFiles({
         name: 'selfie.png',
         mimeType: 'image/png',
@@ -244,6 +306,7 @@ export async function submitVehicleLoanPickup(page: Page): Promise<void> {
             'base64',
         ),
     });
+    await expectResponseOk(await selfieComplete);
 
     const responsePromise = page.waitForResponse(
         (response) =>
@@ -281,6 +344,11 @@ export async function seedHandedOverPickup(page: Page): Promise<number> {
     const loanId = loanPayload.data?.[0]?.id;
     if (!loanId) throw new Error('No approved loan available for pickup seed');
 
+    const selfieUploadId = await uploadPhotoToken(
+        page,
+        'vehicle_loan_selfie',
+        png,
+    );
     const pickup = await apiRequest(
         page,
         'post',
@@ -288,7 +356,7 @@ export async function seedHandedOverPickup(page: Page): Promise<number> {
         {
             multipart: {
                 photo_mode: 'with_driver',
-                selfie_photo: png,
+                selfie_upload_id: selfieUploadId,
             },
         },
     );
@@ -338,10 +406,15 @@ export async function submitVehicleLoanReturn(page: Page): Promise<void> {
             'base64',
         ),
     };
+    const handoverComplete = waitForChunkedUploadComplete(page);
     await page.locator('#handover').setInputFiles(png);
+    await expectResponseOk(await handoverComplete);
+
+    const conditionComplete = waitForChunkedUploadComplete(page);
     await page
         .locator('#condition')
         .setInputFiles({ ...png, name: 'kondisi.png' });
+    await expectResponseOk(await conditionComplete);
 
     const responsePromise = page.waitForResponse(
         (response) =>
