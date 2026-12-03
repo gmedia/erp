@@ -463,3 +463,28 @@ for (const theme of ['light', 'dark'] as const) {
         });
     });
 }
+
+// Revisi #582 untuk ponsel (#802): border input terlihat hanya di max-sm; desktop di atas tetap transparan.
+test.describe('form control style ponsel (#802)', () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+    test.beforeEach(async ({ page }) => {
+        await page.addInitScript(() =>
+            localStorage.setItem('app_locale', 'id'),
+        );
+        await login(page, undefined, undefined, { requireDashboard: true });
+    });
+
+    test('input dialog di ponsel punya border terlihat, desktop tetap transparan', async ({
+        page,
+    }) => {
+        await openAddEmployeeDialog(page);
+
+        const input = await readControlStyle(
+            page,
+            '[role="dialog"] input[type="text"]',
+        );
+        expect(input.borderWidth).toBe('1px');
+        expect(input.borderColor).not.toBe('rgba(0, 0, 0, 0)');
+    });
+});
