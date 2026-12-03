@@ -34,7 +34,7 @@ class StoreVehicleLoanPickupRequest extends AuthorizedFormRequest
     public function attributes(): array
     {
         return [
-            'selfie_photo' => __('validation.attributes.selfie_photo'),
+            'selfie_photo' => __('vehicle_loan.attribute.selfie_photo'),
         ];
     }
 }

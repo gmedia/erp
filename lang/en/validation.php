@@ -195,10 +195,6 @@ return [
     |
     */
 
-    'attributes' => [
-        'handover_photo' => 'handover photo',
-        'condition_photo' => 'condition photo',
-        'selfie_photo' => 'selfie photo',
-    ],
+    'attributes' => [],
 
 ];

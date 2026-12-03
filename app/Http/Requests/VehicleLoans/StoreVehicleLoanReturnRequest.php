@@ -38,8 +38,8 @@ class StoreVehicleLoanReturnRequest extends AuthorizedFormRequest
     public function attributes(): array
     {
         return [
-            'handover_photo' => __('validation.attributes.handover_photo'),
-            'condition_photo' => __('validation.attributes.condition_photo'),
+            'handover_photo' => __('vehicle_loan.attribute.handover_photo'),
+            'condition_photo' => __('vehicle_loan.attribute.condition_photo'),
         ];
     }
 }

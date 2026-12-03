@@ -940,6 +940,9 @@
     "profile.name_string": "The name must be text.",
     "profile.name_max": "The name may not be greater than 255 characters.",
     "vehicle_loan.photo_max": "The :attribute may not be greater than :mb MB.",
+    "vehicle_loan.attribute.selfie_photo": "selfie photo",
+    "vehicle_loan.attribute.handover_photo": "handover photo",
+    "vehicle_loan.attribute.condition_photo": "condition photo",
     "profile": {
         "title": "Profile information",
         "description": "Update your name. Your email address is managed by an administrator.",
