@@ -73,6 +73,7 @@ test('uploads a supporting document with an asset movement', async ({ page }) =>
     mimeType: 'application/pdf',
     buffer: Buffer.from('%PDF-1.4 test document'),
   });
+  await expect(dialog.getByText(/movement-proof\.pdf/)).toBeVisible({ timeout: 15000 });
 
   const responsePromise = page.waitForResponse(
     (response) =>

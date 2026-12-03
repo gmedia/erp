@@ -48,7 +48,9 @@ return [
     | Purpose
     |--------------------------------------------------------------------------
     |
-    | `folder` = folder permanen pada disk yang sama (dengan nama berkas acak).
+    | `folder` = folder permanen pada disk tujuan (dengan nama berkas acak).
+    | `disk` (opsional) = `export` untuk memakai disk ekspor (`ExportStorage`);
+    |   tanpa `disk` memakai `uploads.disk`.
     | `extensions` dan `mimes` adalah whitelist; MIME dibaca dari isi berkas.
     | `max_kb` adalah ukuran maksimum dalam kilobyte.
     |
@@ -82,6 +84,17 @@ return [
             'extensions' => ['jpg', 'jpeg', 'png'],
             'mimes' => ['image/jpeg', 'image/png'],
             'max_kb' => (int) env('VEHICLE_LOAN_PHOTO_MAX_MB', 20) * 1024,
+        ],
+
+        // Dokumen pendukung mutasi aset (#834, U2). Aturan ekstensi dan batas 5 MB
+        // sama dengan aturan multipart lama. Folder dan disk sama dengan
+        // ExportStorage agar berkas lama dan baru dibaca dari tempat yang sama.
+        'asset_movement_document' => [
+            'folder' => 'asset-movements/documents',
+            'disk' => 'export',
+            'extensions' => ['pdf', 'jpg', 'jpeg', 'png'],
+            'mimes' => ['application/pdf', 'image/jpeg', 'image/png'],
+            'max_kb' => 5120,
         ],
     ],
 
