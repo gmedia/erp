@@ -54,7 +54,7 @@ export function FilterModal({
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent
                 mobileFullscreen
-                className="flex max-h-[90vh] flex-col overflow-hidden border-border bg-background p-0 text-foreground max-sm:max-h-dvh sm:max-w-[425px]"
+                className="flex max-h-[90vh] flex-col overflow-hidden border-border bg-background p-0 text-foreground max-sm:max-h-dvh max-sm:pt-0 sm:max-w-[425px]"
             >
                 <div className="shrink-0 p-6 pb-2 max-sm:pt-[calc(var(--safe-area-top)+1rem)] max-sm:pr-14">
                     <DialogHeader>
