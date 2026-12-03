@@ -19,13 +19,9 @@ $opts = getopt('', ['files:', 'self-test', 'repo:']);
 
 $root = rtrim($opts['repo'] ?? getcwd(), '/');
 
-// E2E dirs currently excluded from full CI (so selective mirrors full CI).
-const E2E_EXCLUDED = [
-    'aging-dashboard', 'ap-aging-report', 'ap-outstanding-report', 'ap-payment-history-report',
-    'ar-aging-report', 'ar-outstanding-report', 'budget-variance-report', 'budgets',
-    'customer-statement-report', 'financial-dashboard', 'fiscal-year-auto-select', 'misc',
-    'per-branch-financial-reports', 'social-login', 'vehicle-loans', 'visual-audit',
-];
+// Fallback only when .github/ci/e2e-excluded.txt is missing. That file is the
+// source of truth (CI reads it), so this list must mirror it: currently just visual-audit.
+const E2E_EXCLUDED = ['visual-audit'];
 
 const IGNORE_PATTERNS = [
     '#^(docs/|\.omo/)#',

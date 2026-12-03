@@ -49,7 +49,18 @@ bash scripts/ci/e2e-select.sh --mode full | wc -l
 bash scripts/ci/e2e-select.sh --mode quarantine
 ```
 
-## Nightly
+## Direktori `misc`
 
-Workflow nightly (Pest penuh, semua direktori E2E, karantina) adalah cakupan
-issue terpisah dan belum ada dalam PR ini.
+`misc` TIDAK dikecualikan dari gate. `.github/ci/e2e-excluded.txt` hanya memuat
+`visual-audit`, dan CI membacanya langsung, jadi 36 spec di `tests/e2e/misc/` ikut
+berjalan seperti di `main`. Konstanta fallback di `affected-tests.php` sudah
+disinkronkan ke berkas itu (hanya `visual-audit`). Karantina per-spec
+(`misc/mobile-card-list.spec.ts`) tetap mengeluarkan satu spec tersebut dari gate
+dan hanya dijalankan job karantina non-blocking.
+
+## Nightly (belum dikerjakan)
+
+Workflow nightly (`.github/workflows/nightly.yml`: Pest penuh, semua direktori E2E,
+karantina) TIDAK termasuk PR ini. Lingkupnya besar (duplikasi job Pest 4 shard dan
+E2E 6 shard) dan perlu issue terpisah agar `tests.yml` tidak berubah dua kali.
+Issue #827 masih terbuka untuk butir ini.
