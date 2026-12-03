@@ -23,12 +23,19 @@ import {
  */
 
 const API_URL = process.env.E2E_ANDROID_API_URL ?? '';
-const BUILD_VERSION_CODE = Number.parseInt(process.env.E2E_ANDROID_APP_VERSION_CODE ?? '', 10);
+const BUILD_VERSION_CODE = Number.parseInt(
+    process.env.E2E_ANDROID_APP_VERSION_CODE ?? '',
+    10,
+);
 const ADB_SERIAL = process.env.ANDROID_SERIAL ?? 'emulator-5554';
 const ADB_BIN =
     process.env.ADB_BIN ??
-    (process.env.ANDROID_HOME ? join(process.env.ANDROID_HOME, 'platform-tools', 'adb') : 'adb');
-const SHOT_DIR = process.env.E2E_ANDROID_SHOT_DIR ?? join('e2e', 'test-results-android', 'shots');
+    (process.env.ANDROID_HOME
+        ? join(process.env.ANDROID_HOME, 'platform-tools', 'adb')
+        : 'adb');
+const SHOT_DIR =
+    process.env.E2E_ANDROID_SHOT_DIR ??
+    join('e2e', 'test-results-android', 'shots');
 
 const APK_BYTES = buildMinimalApk();
 
@@ -54,7 +61,10 @@ const createdReleaseIds: number[] = [];
 const latestStatuses: number[] = [];
 
 // Kode versi harus unik dan lebih besar dari versi build + rilis aktif sebelumnya.
-let versionCodeCursor = Math.max(BUILD_VERSION_CODE, Math.floor(Date.now() / 1000));
+let versionCodeCursor = Math.max(
+    BUILD_VERSION_CODE,
+    Math.floor(Date.now() / 1000),
+);
 
 function nextVersionCode(): number {
     versionCodeCursor += 1;
@@ -91,9 +101,12 @@ async function adminToken(): Promise<string> {
 }
 
 async function listReleases(token: string): Promise<ReleaseRow[]> {
-    const response = await fetch(`${API_URL}/api/mobile-app-releases?per_page=100`, {
-        headers: apiHeaders(token),
-    });
+    const response = await fetch(
+        `${API_URL}/api/mobile-app-releases?per_page=100`,
+        {
+            headers: apiHeaders(token),
+        },
+    );
 
     expect(response.status, 'daftar rilis tidak bisa dibaca').toBe(200);
     const body = (await response.json()) as { data?: ReleaseRow[] };
@@ -102,10 +115,13 @@ async function listReleases(token: string): Promise<ReleaseRow[]> {
 }
 
 async function deactivateRelease(token: string, id: number): Promise<void> {
-    const response = await fetch(`${API_URL}/api/mobile-app-releases/${id}/deactivate`, {
-        method: 'PATCH',
-        headers: apiHeaders(token),
-    });
+    const response = await fetch(
+        `${API_URL}/api/mobile-app-releases/${id}/deactivate`,
+        {
+            method: 'PATCH',
+            headers: apiHeaders(token),
+        },
+    );
 
     expect(response.status, `deaktivasi rilis ${id} gagal`).toBe(200);
 }
@@ -118,13 +134,25 @@ async function deactivateAllReleases(token: string): Promise<void> {
     }
 }
 
-async function createRelease(token: string, draft: ReleaseDraft): Promise<ReleaseRow> {
+async function createRelease(
+    token: string,
+    draft: ReleaseDraft,
+): Promise<ReleaseRow> {
     const form = new FormData();
     form.set('version_name', draft.versionName);
     form.set('version_code', String(draft.versionCode));
-    form.set('min_supported_version_code', String(draft.minSupportedVersionCode));
+    form.set(
+        'min_supported_version_code',
+        String(draft.minSupportedVersionCode),
+    );
     form.set('notes', 'Rilis uji E2E Android (issue #636).');
-    form.set('file', new Blob([APK_BYTES], { type: 'application/vnd.android.package-archive' }), 'e2e-android.apk');
+    form.set(
+        'file',
+        new Blob([APK_BYTES], {
+            type: 'application/vnd.android.package-archive',
+        }),
+        'e2e-android.apk',
+    );
 
     const response = await fetch(`${API_URL}/api/mobile-app-releases`, {
         method: 'POST',
@@ -133,7 +161,9 @@ async function createRelease(token: string, draft: ReleaseDraft): Promise<Releas
     });
 
     if (!response.ok) {
-        throw new Error(`unggah rilis uji gagal (${response.status}): ${await response.text()}`);
+        throw new Error(
+            `unggah rilis uji gagal (${response.status}): ${await response.text()}`,
+        );
     }
 
     const body = (await response.json()) as { data: ReleaseRow };
@@ -143,10 +173,13 @@ async function createRelease(token: string, draft: ReleaseDraft): Promise<Releas
 }
 
 async function activateRelease(token: string, id: number): Promise<void> {
-    const response = await fetch(`${API_URL}/api/mobile-app-releases/${id}/activate`, {
-        method: 'PATCH',
-        headers: apiHeaders(token),
-    });
+    const response = await fetch(
+        `${API_URL}/api/mobile-app-releases/${id}/activate`,
+        {
+            method: 'PATCH',
+            headers: apiHeaders(token),
+        },
+    );
 
     expect(response.status, `aktivasi rilis ${id} gagal`).toBe(200);
 }
@@ -164,7 +197,8 @@ async function activateCurrentRelease(token: string): Promise<ReleaseRow> {
 }
 
 function releaseDraft(kind: ReleaseKind): ReleaseDraft {
-    const versionCode = kind === 'current' ? BUILD_VERSION_CODE : nextVersionCode();
+    const versionCode =
+        kind === 'current' ? BUILD_VERSION_CODE : nextVersionCode();
     const labels: Record<ReleaseKind, string> = {
         current: '0',
         optional: '1',
@@ -189,7 +223,9 @@ async function settleForCapture(page: Page): Promise<void> {
         .evaluate(
             () =>
                 new Promise<void>((resolve) => {
-                    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+                    requestAnimationFrame(() =>
+                        requestAnimationFrame(() => resolve()),
+                    );
                 }),
         )
         .catch(() => null);
@@ -198,9 +234,13 @@ async function settleForCapture(page: Page): Promise<void> {
 
 function captureScreenshot(name: string): void {
     mkdirSync(SHOT_DIR, { recursive: true });
-    const png = execFileSync(ADB_BIN, ['-s', ADB_SERIAL, 'exec-out', 'screencap', '-p'], {
-        maxBuffer: 64 * 1024 * 1024,
-    });
+    const png = execFileSync(
+        ADB_BIN,
+        ['-s', ADB_SERIAL, 'exec-out', 'screencap', '-p'],
+        {
+            maxBuffer: 64 * 1024 * 1024,
+        },
+    );
     writeFileSync(join(SHOT_DIR, `${name}.png`), png);
 }
 
@@ -218,14 +258,22 @@ function trackUpdateCheck(page: Page): void {
  * request (header X-Locale). Setel sebelum login supaya `/api/me` yang dipicu
  * login mengembalikan terjemahan Indonesia tanpa perlu reload WebView.
  */
-async function launchInIndonesian(device: Parameters<typeof launchApp>[0]): Promise<AppSession> {
+async function launchInIndonesian(
+    device: Parameters<typeof launchApp>[0],
+): Promise<AppSession> {
     const session = await launchApp(device);
-    await (await currentPage(session)).evaluate(() => localStorage.setItem('app_locale', 'id'));
+    await (
+        await currentPage(session)
+    ).evaluate(() => localStorage.setItem('app_locale', 'id'));
 
     return session;
 }
 
-async function gotoInApp(session: AppSession, path: string, apiPath: string): Promise<void> {
+async function gotoInApp(
+    session: AppSession,
+    path: string,
+    apiPath: string,
+): Promise<void> {
     await expect
         .poll(
             async () => {
@@ -285,12 +333,18 @@ test('tanpa rilis aktif tidak ada banner pembaruan', async () => {
 
     try {
         await loginInWebView(session);
-        await expect.poll(() => latestStatuses.length, { timeout: 90000 }).toBeGreaterThan(0);
-        expect(latestStatuses[0], 'tanpa rilis aktif endpoint harus 404').toBe(404);
+        await expect
+            .poll(() => latestStatuses.length, { timeout: 90000 })
+            .toBeGreaterThan(0);
+        expect(latestStatuses[0], 'tanpa rilis aktif endpoint harus 404').toBe(
+            404,
+        );
 
         const page = await currentPage(session);
         await expect(page.getByTestId('mobile-update-banner')).toHaveCount(0);
-        await expect(page.getByTestId('mobile-update-mandatory-dialog')).toHaveCount(0);
+        await expect(
+            page.getByTestId('mobile-update-mandatory-dialog'),
+        ).toHaveCount(0);
     } finally {
         await device.shell(`am force-stop ${APP_PKG}`);
     }
@@ -313,8 +367,12 @@ test('rilis opsional menampilkan banner yang bisa ditutup', async () => {
         const page = await currentPage(session);
         const banner = page.getByTestId('mobile-update-banner');
         await expect(banner).toBeVisible({ timeout: 90000 });
-        await expect(banner.getByText(`Versi baru ${draft.versionName} tersedia`)).toBeVisible();
-        await expect(page.getByTestId('mobile-update-mandatory-dialog')).toHaveCount(0);
+        await expect(
+            banner.getByText(`Versi baru ${draft.versionName} tersedia`),
+        ).toBeVisible();
+        await expect(
+            page.getByTestId('mobile-update-mandatory-dialog'),
+        ).toHaveCount(0);
 
         await settleForCapture(page);
         captureScreenshot('android-update-banner');
@@ -345,7 +403,9 @@ test('versi minimum lebih tinggi memunculkan dialog pembaruan wajib tanpa tombol
         await expect(dialog).toBeVisible({ timeout: 90000 });
         await expect(dialog.getByText('Pembaruan wajib')).toBeVisible();
         await expect(
-            dialog.getByText(`Perbarui ke ${draft.versionName} untuk melanjutkan.`),
+            dialog.getByText(
+                `Perbarui ke ${draft.versionName} untuk melanjutkan.`,
+            ),
         ).toBeVisible();
         await expect(page.getByTestId('mobile-update-banner')).toHaveCount(0);
         // Hanya tombol aksi; tidak ada tombol tutup pada dialog wajib.
@@ -375,14 +435,26 @@ test('halaman Unduh Aplikasi tampil lengkap tanpa kartu QR di layar ponsel', asy
         await gotoInApp(session, '/mobile-app', '/api/mobile-app');
 
         const page = await currentPage(session);
-        await expect(page.getByRole('heading', { name: 'Unduh Aplikasi' })).toBeVisible({
+        await expect(
+            page.getByRole('heading', { name: 'Unduh Aplikasi' }),
+        ).toBeVisible({
             timeout: 60000,
         });
-        await expect(page.getByText(release.version_name, { exact: true })).toBeVisible();
-        await expect(page.getByText(`${release.file_size} B`).first()).toBeVisible();
-        await expect(page.getByTestId('download-sha256-value')).toHaveText(release.sha256);
-        await expect(page.getByTestId('mobile-app-download-button')).toBeVisible();
-        await expect(page.getByTestId('mobile-app-download-button')).toHaveText(/Unduh APK/);
+        await expect(
+            page.getByText(release.version_name, { exact: true }),
+        ).toBeVisible();
+        await expect(
+            page.getByText(`${release.file_size} B`).first(),
+        ).toBeVisible();
+        await expect(page.getByTestId('download-sha256-value')).toHaveText(
+            release.sha256,
+        );
+        await expect(
+            page.getByTestId('mobile-app-download-button'),
+        ).toBeVisible();
+        await expect(page.getByTestId('mobile-app-download-button')).toHaveText(
+            /Unduh APK/,
+        );
         // Kartu QR hanya untuk layar lebar (`hidden md:block`) — di ponsel tidak tampil.
         await expect(page.getByTestId('mobile-app-qr-card')).toBeHidden();
         await expect(page.getByTestId('mobile-app-qr')).toBeHidden();
