@@ -8,12 +8,18 @@ import { expectResponseOk, login } from '../helpers';
 
 const LOCALE_KEY = 'app_locale';
 
-async function apiJson(
+type ListResponse = { data: Array<{ id: number }> };
+type StocktakeResponse = { data: { id: number } };
+type StocktakeDetailResponse = {
+    data: { stock_adjustment_draft: { adjustment_number: string } };
+};
+
+async function apiJson<T>(
     request: APIRequestContext,
     token: string,
     path: string,
     init: { method?: 'GET' | 'POST' | 'PUT'; data?: unknown } = {},
-): Promise<any> {
+): Promise<T> {
     const response = await request.fetch(path, {
         method: init.method ?? 'GET',
         data: init.data,
@@ -27,7 +33,7 @@ async function apiJson(
         `${init.method ?? 'GET'} ${path} should succeed`,
     ).toBeTruthy();
 
-    return response.json();
+    return (await response.json()) as T;
 }
 
 async function createStocktakeDraftAdjustment(page: Page): Promise<string> {
@@ -35,22 +41,26 @@ async function createStocktakeDraftAdjustment(page: Page): Promise<string> {
     expect(token).toBeTruthy();
 
     const bearer = token as string;
-    const warehouses = await apiJson(
+    const warehouses = await apiJson<ListResponse>(
         page.request,
         bearer,
         '/api/warehouses?per_page=1',
     );
-    const products = await apiJson(
+    const products = await apiJson<ListResponse>(
         page.request,
         bearer,
         '/api/products?per_page=1',
     );
-    const units = await apiJson(page.request, bearer, '/api/units?per_page=1');
+    const units = await apiJson<ListResponse>(
+        page.request,
+        bearer,
+        '/api/units?per_page=1',
+    );
 
     const warehouseId = warehouses.data[0].id;
     const productId = products.data[0].id;
     const unitId = units.data[0].id;
-    const created = await apiJson(
+    const created = await apiJson<StocktakeResponse>(
         page.request,
         bearer,
         '/api/inventory-stocktakes',
@@ -72,7 +82,7 @@ async function createStocktakeDraftAdjustment(page: Page): Promise<string> {
         },
     );
 
-    await apiJson(
+    await apiJson<StocktakeResponse>(
         page.request,
         bearer,
         `/api/inventory-stocktakes/${created.data.id}`,
@@ -82,13 +92,13 @@ async function createStocktakeDraftAdjustment(page: Page): Promise<string> {
         },
     );
 
-    const detail = await apiJson(
+    const detail = await apiJson<StocktakeDetailResponse>(
         page.request,
         bearer,
         `/api/inventory-stocktakes/${created.data.id}`,
     );
 
-    return detail.data.stock_adjustment_draft.adjustment_number as string;
+    return detail.data.stock_adjustment_draft.adjustment_number;
 }
 
 test.describe('Dialog View penyesuaian hasil stok opname (locale id)', () => {
