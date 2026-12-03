@@ -2,6 +2,7 @@ import { _android as android, expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { buildMinimalApk } from '../e2e/mobile-app-apk';
 import {
     ADMIN_EMAIL,
     ADMIN_PASSWORD,
@@ -29,11 +30,7 @@ const ADB_BIN =
     (process.env.ANDROID_HOME ? join(process.env.ANDROID_HOME, 'platform-tools', 'adb') : 'adb');
 const SHOT_DIR = process.env.E2E_ANDROID_SHOT_DIR ?? join('e2e', 'test-results-android', 'shots');
 
-// APK uji minimal: End Of Central Directory sebuah zip kosong (magic "PK").
-const APK_BYTES = new Uint8Array([
-    0x50, 0x4b, 0x05, 0x06, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00,
-]);
+const APK_BYTES = buildMinimalApk();
 
 interface ReleaseRow {
     id: number;
