@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { login, searchAndWaitForApi } from '../helpers';
 
 const MIN_TOUCH_TARGET = 44;
@@ -17,6 +17,44 @@ const PILOT_PAGES: PilotPage[] = [
     { route: '/journal-entries', apiPath: '/api/journal-entries' },
     { route: '/assets', apiPath: '/api/assets', opensProfile: true },
 ];
+
+function trackLastListRequest(page: Page, apiPath: string): () => string {
+    let lastUrl = '';
+    page.on('request', (request) => {
+        const url = new URL(request.url());
+        if (
+            request.method() === 'GET' &&
+            url.pathname.replace(/\/+$/, '') === apiPath
+        ) {
+            lastUrl = request.url();
+        }
+    });
+    return () => lastUrl;
+}
+
+function searchParamOf(url: string): string | null {
+    if (!url) return null;
+    return new URL(url).searchParams.get('search');
+}
+
+async function attachSearchDiagnostics(
+    testInfo: TestInfo,
+    lastRequestUrl: string,
+    detail: { activeSearch: string | null; searchTerm: string },
+) {
+    await testInfo.attach('search-diagnostics', {
+        body: JSON.stringify(
+            {
+                lastListRequestUrl: lastRequestUrl || null,
+                activeSearch: detail.activeSearch,
+                searchTerm: detail.searchTerm,
+            },
+            null,
+            2,
+        ),
+        contentType: 'application/json',
+    });
+}
 
 async function openCards(page: Page, route: string, apiPath: string) {
     const responsePromise = page.waitForResponse(
@@ -230,7 +268,10 @@ test.describe('Issue #690: daftar kartu di ponsel 390px locale id', () => {
             await expect(page.getByRole('menu')).not.toBeVisible();
         });
 
-        test(`${route}: cari dan paginasi bekerja`, async ({ page }) => {
+        test(`${route}: cari dan paginasi bekerja`, async ({
+            page,
+        }, testInfo) => {
+            const lastListUrl = trackLastListRequest(page, apiPath);
             await openCards(page, route, apiPath);
 
             // #781: baca judul dari daftar stabil sebelum paginasi; judul dari
@@ -284,31 +325,38 @@ test.describe('Issue #690: daftar kartu di ponsel 390px locale id', () => {
 
             // Nilai perantara memastikan query key berubah sebelum kata kunci target.
             const searchInput = page.getByTestId('search-input');
-            const searchMatches = (url: string) => {
+            const searchMatches = (value: string) => (url: string) => {
                 const parsed = new URL(url);
                 return (
                     parsed.pathname.replace(/\/+$/, '') === apiPath &&
-                    parsed.searchParams.get('search') === searchTerm
+                    parsed.searchParams.get('search') === value
                 );
             };
+            const intermediate = `${searchTerm}x`;
             await searchAndWaitForApi(
                 page,
                 searchInput,
-                `${searchTerm}x`,
-                (url: string) => {
-                    const parsed = new URL(url);
-                    return (
-                        parsed.pathname.replace(/\/+$/, '') === apiPath &&
-                        parsed.searchParams.get('search') === `${searchTerm}x`
-                    );
-                },
-            );
+                intermediate,
+                searchMatches(intermediate),
+            ).catch(async (error) => {
+                await attachSearchDiagnostics(testInfo, lastListUrl(), {
+                    activeSearch: searchParamOf(lastListUrl()),
+                    searchTerm: intermediate,
+                });
+                throw error;
+            });
             await searchAndWaitForApi(
                 page,
                 searchInput,
                 searchTerm,
-                searchMatches,
-            );
+                searchMatches(searchTerm),
+            ).catch(async (error) => {
+                await attachSearchDiagnostics(testInfo, lastListUrl(), {
+                    activeSearch: searchParamOf(lastListUrl()),
+                    searchTerm,
+                });
+                throw error;
+            });
             await expect(page.getByTestId('mobile-card').first()).toBeVisible();
             await expect(page.locator('table')).toHaveCount(0);
         });
