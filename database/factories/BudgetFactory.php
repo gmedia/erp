@@ -21,7 +21,7 @@ class BudgetFactory extends Factory
     public function definition(): array
     {
         return [
-            'ulid' => Str::ulid()->toBase32(),
+            'ulid' => strtolower(Str::ulid()->toBase32()),
             'fiscal_year_id' => FiscalYear::factory(),
             'name' => fake()->words(3, true) . ' Budget',
             'description' => fake()->optional()->sentence(),

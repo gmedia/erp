@@ -107,7 +107,7 @@ class GetAssetDashboardDataAction
 
         $thirtyDaysFromNow = Carbon::now()->addDays(30);
         $warrantyAlerts = $this->scopeBranch(Asset::query(), $branchId)
-            ->select('id', 'asset_code', 'name', 'warranty_end_date', 'status')
+            ->select('id', 'ulid', 'asset_code', 'name', 'warranty_end_date', 'status')
             ->where('status', 'active')
             ->whereNotNull('warranty_end_date')
             ->where('warranty_end_date', '>=', Carbon::now()->toDateString())
@@ -118,6 +118,7 @@ class GetAssetDashboardDataAction
             ->map(function ($asset) {
                 return [
                     'id' => $asset->id,
+                    'ulid' => $asset->ulid,
                     'asset_code' => $asset->asset_code,
                     'name' => $asset->name,
                     'warranty_end_date' => Carbon::parse($asset->warranty_end_date)->toISOString(),

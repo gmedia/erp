@@ -3,11 +3,11 @@
 namespace App\Models;
 
 use App\Models\Concerns\BuildsAttributeCasts;
+use App\Models\Concerns\HasPublicUlid;
 use App\Models\Concerns\HasSupplierRelation;
 use App\Traits\HasPipeline;
 use Database\Factories\AssetFactory;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -114,7 +114,7 @@ use Illuminate\Support\Carbon;
 class Asset extends Model
 {
     /** @use HasFactory<AssetFactory> */
-    use BuildsAttributeCasts, HasFactory, HasPipeline, HasSupplierRelation, HasUlids, SoftDeletes;
+    use BuildsAttributeCasts, HasFactory, HasPipeline, HasPublicUlid, HasSupplierRelation, SoftDeletes;
 
     /**
      * Single definition of an asset that still carries value on the books
@@ -218,16 +218,6 @@ class Asset extends Model
     public function depreciationLines(): HasMany
     {
         return $this->hasMany(AssetDepreciationLine::class);
-    }
-
-    public function getRouteKeyName(): string
-    {
-        return 'ulid';
-    }
-
-    public function uniqueIds(): array
-    {
-        return ['ulid'];
     }
 
     protected function casts(): array

@@ -13,6 +13,7 @@ interface UseEntityStatusActionOptions<T, A extends string> {
     failedMessage: string;
     onSuccess?: (item: T) => void;
     request?: (action: A, id: number | string) => ActionRequest;
+    routeKey?: string;
 }
 
 interface ActionRequest {
@@ -42,6 +43,7 @@ export function useEntityStatusAction<
     failedMessage,
     onSuccess,
     request,
+    routeKey = 'id',
 }: UseEntityStatusActionOptions<T, A>) {
     const queryClient = useQueryClient();
     const [processing, setProcessing] = useState(false);
@@ -49,9 +51,12 @@ export function useEntityStatusAction<
     const run = async (item: T, action: A): Promise<boolean> => {
         setProcessing(true);
         try {
-            const { method, url, body } = request?.(action, item.id) ?? {
+            const routeValue = (item as Record<string, unknown>)[routeKey] as
+                | number
+                | string;
+            const { method, url, body } = request?.(action, routeValue) ?? {
                 method: 'post' as const,
-                url: `${endpoint}/${item.id}/${action}`,
+                url: `${endpoint}/${routeValue}/${action}`,
             };
             const response = await axiosInstance.request<{ data: T }>({
                 method,
