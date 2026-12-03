@@ -1,0 +1,24 @@
+# E2E quarantine (issue #827): spec flaky yang TIDAK menahan gate PR.
+#
+# Format: satu path spec relatif per baris, lalu komentar `# issue N` (issue
+# terbuka yang melacak perbaikannya). Setiap entri WAJIB punya issue terbuka;
+# job `E2E quarantine guard` gagal bila issue tertutup.
+#
+# Perilaku:
+# - Gate PR (`e2e`) membuang spec karantina dari daftar yang dijalankan.
+# - Job `E2E quarantine (non-blocking)` menjalankan entri yang masih ada di disk
+#   dengan `continue-on-error: true` agar hasilnya tetap terlihat.
+# - Nightly juga menjalankannya.
+#
+# Hubungan dengan .github/ci/e2e-excluded.txt:
+# - e2e-excluded.txt mengecualikan SELURUH direktori dari gate dan nightly
+#   (mis. `misc`). Itu tidak berubah.
+# - Entri `misc/...` di bawah HANYA berarti sesuatu untuk job karantina
+#   non-blocking, karena job itu memakai daftar spec eksplisit dan tidak
+#   memakai e2e-excluded.txt. Gate tidak pernah menjalankan direktori `misc`.
+#
+# Menambah entri: wajib menyertakan issue terbuka. Menghapus entri: setelah
+# spec stabil atau dihapus dari repo.
+
+tests/e2e/ar-receipts/allocation-selects.spec.ts # issue #821
+tests/e2e/misc/mobile-card-list.spec.ts # issue #821

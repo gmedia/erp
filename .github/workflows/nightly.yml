@@ -1,0 +1,309 @@
+name: Nightly (full suite)
+
+# Issue #827 (butir 3): suite penuh setiap malam. Tidak memblokir PR.
+#   - Pest penuh, 6 shard (`sail test --shard=N/6`, tanpa pemetaan affected).
+#   - Playwright E2E penuh, 6 shard, daftar spec dari scripts/ci/e2e-select.sh --mode full
+#     (direktori .github/ci/e2e-excluded.txt dikecualikan; spec karantina dibuang).
+#   - Spec karantina (.github/ci/e2e-quarantine.txt), non-blocking.
+# Gate PR tetap di tests.yml. Workflow ini tidak mengubah tests.yml.
+
+on:
+  schedule:
+    - cron: '0 18 * * *' # 18:00 UTC setiap hari
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+env:
+  CI_SAIL_IMAGE: ghcr.io/${{ github.repository }}/ci-sail:8.4
+
+jobs:
+  pest:
+    name: Nightly Pest shard ${{ matrix.shard }}/6 via Sail
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@d59004228537ca90c8dca680592a08a675bf52b6 # v2
+        with:
+          php-version: 8.4
+          tools: composer:v2
+          coverage: none
+
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          sed -i "s/^WWWUSER=.*/WWWUSER=$(id -u)/" .env
+          sed -i "s/^WWWGROUP=.*/WWWGROUP=$(id -g)/" .env
+          echo "DISABLE_RATE_LIMITING=true" >> .env
+          mkdir -p storage/tmp
+          chmod -R u+rwX,g+rwX,o-rwx storage/tmp
+
+      - name: Bootstrap Sail dependencies
+        run: composer install --no-interaction --prefer-dist --optimize-autoloader
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@9780b0c442fbb1117ed29e0efdff1e18412f7567 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull CI Sail image
+        shell: bash
+        timeout-minutes: 5
+        run: bash scripts/ci/pull-sail-image.sh
+
+      - name: Start Sail
+        run: |
+          docker volume rm erp_sail-mariadb 2>/dev/null || true
+          ./vendor/bin/sail up -d --wait
+
+      - name: Generate Application Key
+        run: ./vendor/bin/sail artisan key:generate --force
+
+      - name: Clear configuration cache
+        run: ./vendor/bin/sail artisan config:clear
+
+      - name: Run Pest shard
+        run: |
+          set -o pipefail
+          ./vendor/bin/sail test --colors=always --shard="${{ matrix.shard }}/6" 2>&1 | tee /tmp/pest.log
+
+      - name: Stop Sail
+        if: always()
+        run: ./vendor/bin/sail down -v || true
+
+  e2e:
+    name: Nightly E2E shard ${{ matrix.shard }}/6 via Sail
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    permissions:
+      contents: read
+      packages: read
+    env:
+      PLAYWRIGHT_USE_SAIL: '1'
+      PLAYWRIGHT_BASE_URL: http://localhost:82
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@d59004228537ca90c8dca680592a08a675bf52b6 # v2
+        with:
+          php-version: 8.4
+          tools: composer:v2
+          coverage: none
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '20'
+
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          sed -i "s/^WWWUSER=.*/WWWUSER=$(id -u)/" .env
+          sed -i "s/^WWWGROUP=.*/WWWGROUP=$(id -g)/" .env
+          echo "DISABLE_RATE_LIMITING=true" >> .env
+          sed -i "s/^AWS_SECRET_ACCESS_KEY=.*/AWS_SECRET_ACCESS_KEY=password/" .env
+          mkdir -p storage/tmp
+          chmod -R u+rwX,g+rwX,o-rwx storage/tmp
+
+      - name: Bootstrap Sail dependencies
+        run: composer install --no-interaction --prefer-dist --optimize-autoloader
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@9780b0c442fbb1117ed29e0efdff1e18412f7567 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull CI Sail image
+        shell: bash
+        timeout-minutes: 5
+        run: bash scripts/ci/pull-sail-image.sh
+
+      - name: Start Sail
+        run: |
+          docker volume rm erp_sail-mariadb 2>/dev/null || true
+          ./vendor/bin/sail up -d --wait
+
+      - name: Install npm dependencies on runner
+        run: npm ci --prefer-offline --no-audit --fund=false
+
+      - name: Generate application key
+        run: ./vendor/bin/sail artisan key:generate
+
+      - name: Run database migrations and seed
+        run: ./vendor/bin/sail artisan migrate:fresh --seed --force
+
+      - name: Configure MinIO bucket
+        run: |
+          ./vendor/bin/sail exec -T minio mc alias set myminio http://localhost:9000 sail password
+          ./vendor/bin/sail exec -T minio mc mb myminio/local || true
+          ./vendor/bin/sail exec -T minio mc anonymous set download myminio/local || true
+
+      - name: Install Playwright browsers
+        run: bash scripts/ci-install-playwright.sh
+
+      - name: Select full E2E specs (quarantine removed)
+        run: |
+          set -uo pipefail
+          bash scripts/ci/e2e-select.sh --mode full > /tmp/e2e-specs.txt
+          N=$(grep -c . /tmp/e2e-specs.txt || true)
+          echo "Nightly E2E specs: ${N}"
+          if [ "$N" -eq 0 ]; then echo "::error::nightly E2E selection is empty"; exit 1; fi
+
+      - name: Run Playwright E2E shard
+        run: |
+          mapfile -t SPECS < /tmp/e2e-specs.txt
+          npx playwright test "${SPECS[@]}" --shard=${{ matrix.shard }}/6 --reporter=line --retries=1
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: nightly-playwright-report-shard-${{ matrix.shard }}
+          path: playwright-report/
+          retention-days: 7
+
+      - name: Stop Sail
+        if: always()
+        run: ./vendor/bin/sail down -v || true
+
+  quarantine:
+    name: Nightly E2E quarantine (non-blocking)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # Informational: spec karantina dilaporkan, tidak pernah menggagalkan nightly.
+    continue-on-error: true
+    permissions:
+      contents: read
+      packages: read
+    env:
+      PLAYWRIGHT_USE_SAIL: '1'
+      PLAYWRIGHT_BASE_URL: http://localhost:82
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Select quarantined specs
+        id: select
+        run: |
+          set -uo pipefail
+          bash scripts/ci/e2e-select.sh --mode quarantine > /tmp/quarantine-specs.txt
+          N=$(grep -c . /tmp/quarantine-specs.txt || true)
+          echo "count=${N}" >> "$GITHUB_OUTPUT"
+          echo "Nightly quarantined specs on disk: ${N}"
+
+      - name: Setup PHP
+        if: steps.select.outputs.count != '0'
+        uses: shivammathur/setup-php@d59004228537ca90c8dca680592a08a675bf52b6 # v2
+        with:
+          php-version: 8.4
+          tools: composer:v2
+          coverage: none
+
+      - name: Setup Node.js
+        if: steps.select.outputs.count != '0'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '20'
+
+      - name: Prepare environment
+        if: steps.select.outputs.count != '0'
+        run: |
+          cp .env.example .env
+          sed -i "s/^WWWUSER=.*/WWWUSER=$(id -u)/" .env
+          sed -i "s/^WWWGROUP=.*/WWWGROUP=$(id -g)/" .env
+          echo "DISABLE_RATE_LIMITING=true" >> .env
+          sed -i "s/^AWS_SECRET_ACCESS_KEY=.*/AWS_SECRET_ACCESS_KEY=password/" .env
+          mkdir -p storage/tmp
+          chmod -R u+rwX,g+rwX,o-rwx storage/tmp
+
+      - name: Bootstrap Sail dependencies
+        if: steps.select.outputs.count != '0'
+        run: composer install --no-interaction --prefer-dist --optimize-autoloader
+
+      - name: Login to GitHub Container Registry
+        if: steps.select.outputs.count != '0'
+        uses: docker/login-action@9780b0c442fbb1117ed29e0efdff1e18412f7567 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull CI Sail image
+        if: steps.select.outputs.count != '0'
+        shell: bash
+        timeout-minutes: 5
+        run: bash scripts/ci/pull-sail-image.sh
+
+      - name: Start Sail
+        if: steps.select.outputs.count != '0'
+        run: |
+          docker volume rm erp_sail-mariadb 2>/dev/null || true
+          ./vendor/bin/sail up -d --wait
+
+      - name: Install npm dependencies on runner
+        if: steps.select.outputs.count != '0'
+        run: npm ci --prefer-offline --no-audit --fund=false
+
+      - name: Generate application key
+        if: steps.select.outputs.count != '0'
+        run: ./vendor/bin/sail artisan key:generate
+
+      - name: Run database migrations and seed
+        if: steps.select.outputs.count != '0'
+        run: ./vendor/bin/sail artisan migrate:fresh --seed --force
+
+      - name: Configure MinIO bucket
+        if: steps.select.outputs.count != '0'
+        run: |
+          ./vendor/bin/sail exec -T minio mc alias set myminio http://localhost:9000 sail password
+          ./vendor/bin/sail exec -T minio mc mb myminio/local || true
+          ./vendor/bin/sail exec -T minio mc anonymous set download myminio/local || true
+
+      - name: Install Playwright browsers
+        if: steps.select.outputs.count != '0'
+        run: bash scripts/ci-install-playwright.sh
+
+      - name: Run quarantined specs
+        if: steps.select.outputs.count != '0'
+        run: |
+          mapfile -t SPECS < /tmp/quarantine-specs.txt
+          npx playwright test "${SPECS[@]}" --reporter=line --retries=1
+
+      - name: Stop Sail
+        if: always() && steps.select.outputs.count != '0'
+        run: ./vendor/bin/sail down -v || true

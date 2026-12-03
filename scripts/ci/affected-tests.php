@@ -19,13 +19,9 @@ $opts = getopt('', ['files:', 'self-test', 'repo:']);
 
 $root = rtrim($opts['repo'] ?? getcwd(), '/');
 
-// E2E dirs currently excluded from full CI (so selective mirrors full CI).
-const E2E_EXCLUDED = [
-    'aging-dashboard', 'ap-aging-report', 'ap-outstanding-report', 'ap-payment-history-report',
-    'ar-aging-report', 'ar-outstanding-report', 'budget-variance-report', 'budgets',
-    'customer-statement-report', 'financial-dashboard', 'fiscal-year-auto-select', 'misc',
-    'per-branch-financial-reports', 'social-login', 'vehicle-loans', 'visual-audit',
-];
+// Fallback only when .github/ci/e2e-excluded.txt is missing. That file is the
+// source of truth (CI reads it), so this list must mirror it: currently just visual-audit.
+const E2E_EXCLUDED = ['visual-audit'];
 
 const IGNORE_PATTERNS = [
     '#^(docs/|\.omo/)#',
@@ -198,7 +194,7 @@ function candidates(string $slug): array
 }
 
 /**
- * @return array{full_pest:bool,full_e2e:bool,pest_groups:array,e2e_dirs:array,ignored:array,reasons:array}
+ * @return array{full_pest:bool,full_e2e:bool,tier:string,e2e_mode:string,pest_groups:array,e2e_dirs:array,ignored:array,reasons:array}
  */
 function mapFiles(string $root, array $files, array $groups, array $e2eDirs): array
 {
@@ -208,6 +204,7 @@ function mapFiles(string $root, array $files, array $groups, array $e2eDirs): ar
     $e2e = [];
     $ignored = [];
     $reasons = [];
+    $considered = 0;
 
     foreach ($files as $path) {
         // Strip only a leading "./" prefix; ltrim($path, './') also removed
@@ -305,14 +302,50 @@ function mapFiles(string $root, array $files, array $groups, array $e2eDirs): ar
     sort($pestGroups);
     sort($e2eDirsSelected);
 
+    $tier = tierOf($fullPest, $fullE2e, $pestGroups, $e2eDirsSelected);
+
     return [
         'full_pest' => $fullPest,
         'full_e2e' => $fullE2e,
+        'tier' => $tier,
+        'e2e_mode' => e2eModeOf($tier),
         'pest_groups' => $pestGroups,
         'e2e_dirs' => $e2eDirsSelected,
         'ignored' => $ignored,
         'reasons' => array_values(array_unique($reasons)),
     ];
+}
+
+/**
+ * Summary tier for the gate (issue #827). Derived from the mapper result;
+ * full_pest/full_e2e stay the source of truth.
+ *  - core:   any full flag, or code changed but no E2E dir resolves (conservative: full E2E)
+ *  - docs:   nothing resolves to a Pest group or E2E dir (docs, excluded dirs, non-code files)
+ *  - module: only affected Pest groups and E2E dirs
+ */
+function tierOf(bool $fullPest, bool $fullE2e, array $pestGroups, array $e2eDirs): string
+{
+    if ($fullPest || $fullE2e) {
+        return 'core';
+    }
+    if ($pestGroups === [] && $e2eDirs === []) {
+        return 'docs';
+    }
+    if ($e2eDirs === []) {
+        return 'core';
+    }
+
+    return 'module';
+}
+
+/** E2E blocking mode per tier: none (docs), full (core), selective (module dirs only). */
+function e2eModeOf(string $tier): string
+{
+    return match ($tier) {
+        'docs' => 'none',
+        'module' => 'selective',
+        default => 'full',
+    };
 }
 
 function runSelfTest(string $root): int
@@ -356,6 +389,12 @@ function runSelfTest(string $root): int
         ['resources/js/pages/dashboards/index.tsx', ['pest_has' => 'dashboard', 'e2e_has' => 'dashboards']],
         ['tests/e2e/social-login/x.spec.ts', ['full_e2e' => false]],
         ['app/Console/Commands/Foo.php', ['full_pest' => true, 'full_e2e' => true]],
+        // Tier summary (issue #827): docs / module / core.
+        ['docs/ci/x.md', ['tier' => 'docs', 'e2e_mode' => 'none']],
+        ['app/Actions/Accounts/CreateAccount.php', ['tier' => 'module', 'e2e_mode' => 'selective']],
+        ['app/Support/Foo.php', ['tier' => 'core', 'e2e_mode' => 'full']],
+        // Code change that resolves to no E2E dir escalates to core (conservative).
+        ['app/Models/Unknown.php', ['tier' => 'core', 'e2e_mode' => 'full']],
     ];
 
     foreach ($cases as [$file, $expect]) {
