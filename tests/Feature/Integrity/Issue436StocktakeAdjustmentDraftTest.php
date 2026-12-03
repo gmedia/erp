@@ -159,6 +159,16 @@ test('stocktake yang langsung dibuat completed juga membuat draft penyesuaian', 
     expect(StockAdjustment::where('inventory_stocktake_id', $response->json('data.id'))->count())->toBe(1);
 });
 
+test('baris draft stocktake menyimpan kode stabil stocktake_result sebagai alasan', function () {
+    $stocktake = issue436OpenStocktake();
+
+    issue436CompleteStocktake($stocktake);
+
+    $adjustment = StockAdjustment::where('inventory_stocktake_id', $stocktake->id)->firstOrFail();
+
+    $adjustment->items()->get()->each(fn ($line) => expect($line->reason)->toBe('stocktake_result'));
+});
+
 test('stocktake tanpa selisih tidak membuat draft penyesuaian', function () {
     $stocktake = issue436OpenStocktake();
     $stocktake->items()->update(['counted_quantity' => 0, 'variance' => 0, 'result' => 'match']);
