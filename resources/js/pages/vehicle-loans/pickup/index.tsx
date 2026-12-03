@@ -113,7 +113,7 @@ export default function VehicleLoanPickupPage() {
             <Helmet>
                 <title>{tPage('pickup.title', 'Pengambilan Kendaraan')}</title>
             </Helmet>
-            <div className="mx-auto max-w-2xl space-y-4 p-4 md:p-6">
+            <div className="mx-auto w-full max-w-2xl space-y-4 p-4 md:p-6">
                 <PageHeader
                     title={tPage('pickup.title', 'Pengambilan Kendaraan')}
                     description={tPage(
