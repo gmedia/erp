@@ -86,6 +86,27 @@ test('return 422 shows the server validation message in the toast (locale id, 39
     await page.getByRole('button', { name: 'Kirim Pengembalian' }).click();
 
     expect((await returnResponse).status()).toBe(422);
-    await expect(page.getByText(SERVER_VALIDATION_MESSAGE)).toBeVisible();
+    const toast = page.locator('[data-sonner-toast]').filter({
+        hasText: SERVER_VALIDATION_MESSAGE,
+    });
+    await expect(toast).toBeVisible();
     await expect(page.getByText('Gagal mencatat pengembalian.')).toHaveCount(0);
+
+    const submitButton = page.getByRole('button', {
+        name: 'Kirim Pengembalian',
+    });
+    const [toastBox, buttonBox] = await Promise.all([
+        toast.boundingBox(),
+        submitButton.boundingBox(),
+    ]);
+    expect(toastBox).not.toBeNull();
+    expect(buttonBox).not.toBeNull();
+    if (toastBox && buttonBox) {
+        const overlaps =
+            toastBox.x < buttonBox.x + buttonBox.width &&
+            toastBox.x + toastBox.width > buttonBox.x &&
+            toastBox.y < buttonBox.y + buttonBox.height &&
+            toastBox.y + toastBox.height > buttonBox.y;
+        expect(overlaps).toBe(false);
+    }
 });

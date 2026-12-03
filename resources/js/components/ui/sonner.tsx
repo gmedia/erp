@@ -1,18 +1,14 @@
 import { Toaster as Sonner, type ToasterProps } from 'sonner';
 
-/**
- * Toaster global (shadcn sonner). Warna memakai token tema (success/destructive)
- * agar toast error jelas di tema terang, gelap, dan ketujuh theme_preset.
- * Di ponsel toast tampil di atas dan memakai safe area, supaya tidak menutupi
- * tombol aksi di bagian bawah layar (mis. "Kirim Pengembalian").
- */
+const HEADER_HEIGHT = '4rem';
+
 const Toaster = (props: ToasterProps) => {
     return (
         <Sonner
             position="top-center"
             closeButton
-            offset={{ top: 'calc(env(safe-area-inset-top, 0px) + 16px)' }}
-            mobileOffset={{ top: 'calc(env(safe-area-inset-top, 0px) + 12px)' }}
+            offset={{ top: `calc(${HEADER_HEIGHT} + env(safe-area-inset-top, 0px) + 8px)` }}
+            mobileOffset={{ top: `calc(${HEADER_HEIGHT} + env(safe-area-inset-top, 0px) + 8px)` }}
             toastOptions={{
                 classNames: {
                     toast: 'border border-border bg-popover text-popover-foreground shadow-lg',
