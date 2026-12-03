@@ -16,12 +16,22 @@ async function gotoList(page: Page, path: string, apiPath: string) {
     await expectResponseOk(await listResponse);
 }
 
-async function waitForDialogSettled(dialog: Locator): Promise<void> {
+async function waitForDialogSettled(
+    page: Page,
+    dialog: Locator,
+): Promise<void> {
     await dialog.evaluate(async (element) => {
         await Promise.all(
-            element.getAnimations().map((animation) => animation.finished),
+            element
+                .getAnimations({ subtree: true })
+                .map((animation) => animation.finished),
         );
     });
+    await page.waitForFunction(() =>
+        document
+            .getAnimations()
+            .every((animation) => animation.playState !== 'running'),
+    );
 }
 
 async function centerY(locator: Locator, label: string): Promise<number> {
@@ -96,7 +106,7 @@ for (const viewport of [
 
             const dialog = page.getByRole('dialog');
             await expect(dialog).toBeVisible();
-            await waitForDialogSettled(dialog);
+            await waitForDialogSettled(page, dialog);
             await page.addStyleTag({
                 content: `:root{--safe-area-top:${SAFE_AREA_TOP_PX}px}`,
             });
@@ -126,7 +136,7 @@ for (const viewport of [
 
             const dialog = page.getByRole('dialog');
             await expect(dialog).toBeVisible();
-            await waitForDialogSettled(dialog);
+            await waitForDialogSettled(page, dialog);
             await page.addStyleTag({
                 content: `:root{--safe-area-top:${SAFE_AREA_TOP_PX}px}`,
             });
@@ -151,7 +161,7 @@ for (const viewport of [
 
             const dialog = page.getByRole('dialog');
             await expect(dialog).toBeVisible();
-            await waitForDialogSettled(dialog);
+            await waitForDialogSettled(page, dialog);
             await page.addStyleTag({
                 content: `:root{--safe-area-top:${SAFE_AREA_TOP_PX}px}`,
             });
