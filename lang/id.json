@@ -4682,5 +4682,13 @@
         "pull": "Tarik untuk memuat ulang",
         "release": "Lepas untuk memuat ulang",
         "refreshing": "Memuat ulang..."
+    },
+    "chunkedUpload": {
+        "progress_label": "Progres unggahan",
+        "uploading": "Mengunggah... {percent}%",
+        "cancel": "Batal",
+        "ready": "Siap: {name}",
+        "remove": "Hapus",
+        "failed": "Unggahan gagal: {message}"
     }
 }

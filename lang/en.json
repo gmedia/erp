@@ -4674,5 +4674,13 @@
         "pull": "Pull to refresh",
         "release": "Release to refresh",
         "refreshing": "Refreshing..."
+    },
+    "chunkedUpload": {
+        "progress_label": "Upload progress",
+        "uploading": "Uploading... {percent}%",
+        "cancel": "Cancel",
+        "ready": "Ready: {name}",
+        "remove": "Remove",
+        "failed": "Upload failed: {message}"
     }
 }
