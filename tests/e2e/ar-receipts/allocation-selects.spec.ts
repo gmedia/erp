@@ -224,6 +224,8 @@ test.describe('AR Receipt allocation selects', () => {
         const listed = page.waitForResponse((r) => r.url().includes('/api/customers') && r.ok());
         await page.getByPlaceholder('Search...').fill('');
         await listed;
+        const customerList = page.locator('ul[aria-busy]:visible').last();
+        await expect(customerList).toHaveAttribute('aria-busy', 'false');
 
         const otherCustomerName = await page.evaluate(async (currentId) => {
             const token = localStorage.getItem('api_token') || '';

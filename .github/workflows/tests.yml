@@ -618,6 +618,8 @@ jobs:
           merge-multiple: true
 
       - name: Merge Pest coverage shards into coverage.xml
+        env:
+          BASE_REF: ${{ github.base_ref || 'main' }}
         run: |
           shopt -s nullglob
           FILES=(coverage-shards/coverage-shard-*.cov)
@@ -626,7 +628,21 @@ jobs:
             exit 0
           fi
           cp coverage-shards/coverage-shard-*.cov .
-          ./vendor/bin/sail php scripts/ci/merge-pest-coverage.php coverage.xml coverage-shard-*.cov
+          MERGE_SCRIPT=scripts/ci/merge-pest-coverage.php
+          BASE_REF="${BASE_REF:-main}"
+          if [ ! -f "$MERGE_SCRIPT" ]; then
+            echo "::notice::$MERGE_SCRIPT tidak ada di checkout; mengambil dari origin/$BASE_REF"
+            if ! git fetch --no-tags origin "$BASE_REF" >/dev/null 2>&1; then
+              echo "::error::Gagal fetch origin/$BASE_REF; tidak bisa mengambil $MERGE_SCRIPT"
+              exit 1
+            fi
+            if ! git show "origin/$BASE_REF:$MERGE_SCRIPT" > "$MERGE_SCRIPT" 2>/dev/null || [ ! -s "$MERGE_SCRIPT" ]; then
+              echo "::error::$MERGE_SCRIPT tidak ada (atau kosong) di origin/$BASE_REF; coverage tidak bisa digabung"
+              exit 1
+            fi
+          fi
+          ./vendor/bin/sail php "$MERGE_SCRIPT" coverage.xml coverage-shard-*.cov
+          test -s coverage.xml || { echo "::error::coverage.xml tidak terbentuk atau kosong"; exit 1; }
           ls -la coverage.xml
 
       - name: Setup Java for Sonar scanner

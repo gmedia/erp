@@ -20,5 +20,4 @@
 # Menambah entri: wajib menyertakan issue terbuka. Menghapus entri: setelah
 # spec stabil atau dihapus dari repo.
 
-tests/e2e/ar-receipts/allocation-selects.spec.ts # issue #821
-tests/e2e/misc/mobile-card-list.spec.ts # issue #821
+tests/e2e/misc/mobile-card-list.spec.ts # issue #837
