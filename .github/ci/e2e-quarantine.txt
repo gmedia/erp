@@ -19,5 +19,9 @@
 #
 # Menambah entri: wajib menyertakan issue terbuka. Menghapus entri: setelah
 # spec stabil atau dihapus dari repo.
+#
+# Aturan rujukan: rujuk issue pelacak yang tetap terbuka; jangan issue PR
+# perbaikan. Issue PR perbaikan ditutup otomatis saat PR di-merge, sehingga
+# job `E2E quarantine guard` ikut gagal (lihat #839).
 
-tests/e2e/misc/mobile-card-list.spec.ts # issue #837
+tests/e2e/misc/mobile-card-list.spec.ts # issue #833
