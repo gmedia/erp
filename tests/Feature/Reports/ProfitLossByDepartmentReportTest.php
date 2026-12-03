@@ -281,6 +281,41 @@ test('endpoint pivot menjawab 200 dengan izin dan 403 tanpa izin', function () {
         ->assertForbidden();
 });
 
+test('tanpa akun beban: expenses kosong tetapi totals.net_income tetap objek bernilai nol', function () {
+    // Kondisi CI: COA tanpa akun beban sama sekali -> daftar expenses kosong.
+    Account::query()->where('coa_version_id', $this->coa->id)->where('type', 'expense')->delete();
+
+    $entry = JournalEntry::factory()->create([
+        'fiscal_year_id' => $this->fiscalYear->id,
+        'status' => 'posted',
+        'branch_id' => null,
+    ]);
+    JournalEntryLine::factory()->create([
+        'journal_entry_id' => $entry->id,
+        'account_id' => $this->revenue->id,
+        'debit' => 0,
+        'credit' => 500,
+        'branch_id' => null,
+        'department_id' => $this->deptA->id,
+    ]);
+
+    $report = pivotReport($this->fiscalYear->id);
+
+    // Laba bersih = pendapatan - beban (beban 0) = 500; objek tetap ada walau beban kosong.
+    expect($report['expenses'])->toBe([]);
+    expect($report['totals']['net_income'])->toHaveKeys(['by_department', 'total']);
+    expect((float) $report['totals']['net_income']['total'])->toBe(500.0);
+    expect(array_keys($report['totals']['net_income']['by_department']))
+        ->toEqual(departmentKeys($report));
+
+    Sanctum::actingAs($this->user);
+    $this->getJson("/api/reports/profit-loss-by-department?fiscal_year_id={$this->fiscalYear->id}")
+        ->assertOk()
+        ->assertJsonPath('report.expenses', [])
+        ->assertJsonPath('report.totals.net_income.total', 500)
+        ->assertJsonStructure(['report' => ['totals' => ['net_income' => ['by_department', 'total']]]]);
+});
+
 test('endpoint pivot mengembalikan kolom dan total yang konsisten dengan service', function () {
     seedPnlJournal($this);
 
