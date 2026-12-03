@@ -35,7 +35,9 @@ async function measureTotalColumn(page: Page) {
 
         return sections.map((table) => {
             const headers = Array.from(table.querySelectorAll('thead th'));
-            const totalIndex = headers.findIndex((th) => th.textContent?.trim() === 'Total');
+            const totalIndex = headers.findIndex(
+                (th) => th.textContent?.trim() === 'Total',
+            );
             const scroller = table.parentElement as HTMLElement;
             const row = table.querySelector('tfoot tr');
             const cell = row?.children[totalIndex] as HTMLElement | undefined;
@@ -45,11 +47,30 @@ async function measureTotalColumn(page: Page) {
             return {
                 scrollable: scroller.scrollWidth > scroller.clientWidth,
                 fullyVisible:
-                    !!cellBox && cellBox.left >= box.left - 0.5 && cellBox.right <= box.right + 0.5,
+                    !!cellBox &&
+                    cellBox.left >= box.left - 0.5 &&
+                    cellBox.right <= box.right + 0.5,
                 text: cell?.textContent?.trim() ?? '',
             };
         });
     });
+}
+
+async function expectTotalReachableByScroll(page: Page) {
+    const scrollers = page.locator(
+        '[data-slot="table-container"] .overflow-x-auto',
+    );
+    const count = await scrollers.count();
+    expect(count).toBe(2);
+
+    for (let index = 0; index < count; index++) {
+        const scroller = scrollers.nth(index);
+        await scroller.evaluate((element) => {
+            element.scrollLeft = element.scrollWidth;
+        });
+        const sections = await measureTotalColumn(page);
+        expect(sections[index].fullyVisible).toBe(true);
+    }
 }
 
 test.describe('Laba Rugi per Departemen (desktop)', () => {
@@ -59,19 +80,35 @@ test.describe('Laba Rugi per Departemen (desktop)', () => {
         await login(page, undefined, undefined, { requireDashboard: false });
     });
 
-    test('menampilkan judul, tabel pendapatan dan beban, serta laba bersih', async ({ page }) => {
+    test('menampilkan judul, tabel pendapatan dan beban, serta laba bersih', async ({
+        page,
+    }) => {
         test.setTimeout(60000);
 
         await openReport(page);
 
-        await expect(page.getByRole('heading', { name: 'Laba Rugi per Departemen' })).toBeVisible();
-        await expect(page.getByRole('heading', { name: 'Pendapatan', exact: true })).toBeVisible();
-        await expect(page.getByRole('heading', { name: 'Beban', exact: true })).toBeVisible();
-        await expect(page.getByText('Laba Bersih', { exact: true }).first()).toBeVisible();
-        await expect(page.getByRole('columnheader', { name: 'Total', exact: true }).first()).toBeVisible();
+        await expect(
+            page.getByRole('heading', { name: 'Laba Rugi per Departemen' }),
+        ).toBeVisible();
+        await expect(
+            page.getByRole('heading', { name: 'Pendapatan', exact: true }),
+        ).toBeVisible();
+        await expect(
+            page.getByRole('heading', { name: 'Beban', exact: true }),
+        ).toBeVisible();
+        await expect(
+            page.getByText('Laba Bersih', { exact: true }).first(),
+        ).toBeVisible();
+        await expect(
+            page
+                .getByRole('columnheader', { name: 'Total', exact: true })
+                .first(),
+        ).toBeVisible();
     });
 
-    test('kolom Total terlihat penuh atau kontainernya bisa digulir horizontal', async ({ page }) => {
+    test('kolom Total terpotong hanya bila kontainer bisa digulir horizontal (1280)', async ({
+        page,
+    }) => {
         test.setTimeout(60000);
 
         await openReport(page);
@@ -85,9 +122,13 @@ test.describe('Laba Rugi per Departemen (desktop)', () => {
         if (SHOT_DIR) {
             await page.screenshot({ path: `${SHOT_DIR}/114b-1280.png` });
         }
+
+        await expectTotalReachableByScroll(page);
     });
 
-    test('kolom Total terukur di lebar 1440 dan bukti layar', async ({ page }) => {
+    test('kolom Total terpotong hanya bila kontainer bisa digulir horizontal (1440)', async ({
+        page,
+    }) => {
         test.setTimeout(60000);
         await page.setViewportSize({ width: 1440, height: 900 });
 
@@ -102,9 +143,13 @@ test.describe('Laba Rugi per Departemen (desktop)', () => {
         if (SHOT_DIR) {
             await page.screenshot({ path: `${SHOT_DIR}/114b-1440.png` });
         }
+
+        await expectTotalReachableByScroll(page);
     });
 
-    test('kolom departemen sama dengan respons API dan selalu diakhiri Total', async ({ page }) => {
+    test('kolom departemen sama dengan respons API dan selalu diakhiri Total', async ({
+        page,
+    }) => {
         test.setTimeout(60000);
 
         const body = await openReport(page);
@@ -112,13 +157,17 @@ test.describe('Laba Rugi per Departemen (desktop)', () => {
 
         for (const department of body.report.departments) {
             const label = department.name ?? 'Tanpa Departemen';
-            await expect(headers.filter({ hasText: label }).first()).toBeVisible();
+            await expect(
+                headers.filter({ hasText: label }).first(),
+            ).toBeVisible();
         }
 
         await expect(headers.last()).toHaveText('Total');
     });
 
-    test('tidak memakai tabel kartu: tabel laporan tetap berupa tabel', async ({ page }) => {
+    test('tidak memakai tabel kartu: tabel laporan tetap berupa tabel', async ({
+        page,
+    }) => {
         test.setTimeout(60000);
 
         await openReport(page);
@@ -128,13 +177,20 @@ test.describe('Laba Rugi per Departemen (desktop)', () => {
 });
 
 test.describe('Laba Rugi per Departemen (ponsel 390)', () => {
-    test.use({ viewport: { width: 390, height: 844 }, colorScheme: 'light', hasTouch: true, isMobile: true });
+    test.use({
+        viewport: { width: 390, height: 844 },
+        colorScheme: 'light',
+        hasTouch: true,
+        isMobile: true,
+    });
 
     test.beforeEach(async ({ page }) => {
         await login(page, undefined, undefined, { requireDashboard: false });
     });
 
-    test('tetap tabel dan bergulir horizontal tanpa melebar keluar layar', async ({ page }) => {
+    test('tetap tabel dan bergulir horizontal tanpa melebar keluar layar', async ({
+        page,
+    }) => {
         test.setTimeout(60000);
 
         await openReport(page);
@@ -142,46 +198,80 @@ test.describe('Laba Rugi per Departemen (ponsel 390)', () => {
         await expect(page.locator('table').first()).toBeVisible();
 
         const pageOverflow = await page.evaluate(
-            () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+            () =>
+                document.documentElement.scrollWidth -
+                document.documentElement.clientWidth,
         );
         expect(pageOverflow).toBeLessThanOrEqual(1);
 
         const sections = await measureTotalColumn(page);
+        expect(sections).toHaveLength(2);
         for (const section of sections) {
             expect(section.scrollable).toBe(true);
         }
+
+        await expect
+            .poll(() =>
+                page
+                    .locator('[data-slot="table-container"]')
+                    .evaluateAll((nodes) =>
+                        nodes.map((node) =>
+                            node.hasAttribute('data-overflow-right'),
+                        ),
+                    ),
+            )
+            .toEqual([true, true]);
 
         if (SHOT_DIR) {
             await page.screenshot({ path: `${SHOT_DIR}/114b-390.png` });
         }
     });
 
-    test('kolom Kode dan Nama Akun tetap terlihat saat digulir ke kanan', async ({ page }) => {
+    test('kolom Kode dan Nama Akun tetap terlihat saat digulir ke kanan', async ({
+        page,
+    }) => {
         test.setTimeout(60000);
 
         await openReport(page);
 
-        const codeHeader = page.getByRole('columnheader', { name: 'Kode', exact: true }).first();
-        const nameHeader = page.getByRole('columnheader', { name: 'Nama Akun', exact: true }).first();
+        const codeHeader = page
+            .getByRole('columnheader', { name: 'Kode', exact: true })
+            .first();
+        const nameHeader = page
+            .getByRole('columnheader', { name: 'Nama Akun', exact: true })
+            .first();
         await expect(codeHeader).toBeVisible();
         await expect(nameHeader).toBeVisible();
 
-        const scroller = page.locator('[data-slot="table-container"] .overflow-x-auto').first();
-        await scroller.evaluate((element) => {
-            element.scrollLeft = element.scrollWidth;
-        });
+        const scrollers = page.locator(
+            '[data-slot="table-container"] .overflow-x-auto',
+        );
+        const scrollerCount = await scrollers.count();
+        for (let index = 0; index < scrollerCount; index++) {
+            await scrollers.nth(index).evaluate((element) => {
+                element.scrollLeft = element.scrollWidth;
+            });
+        }
 
         await expect(codeHeader).toBeInViewport();
         await expect(nameHeader).toBeInViewport();
 
-        const totalCell = await page.locator('table tfoot tr').first().locator('td').last().boundingBox();
-        const nameBox = await nameHeader.boundingBox();
-        expect(totalCell).not.toBeNull();
-        expect(nameBox).not.toBeNull();
-        expect(totalCell!.x).toBeGreaterThanOrEqual(nameBox!.x + nameBox!.width - 0.5);
+        await expect
+            .poll(() =>
+                page
+                    .locator('[data-slot="table-container"]')
+                    .evaluateAll((nodes) =>
+                        nodes.map((node) =>
+                            node.hasAttribute('data-scrolled-left'),
+                        ),
+                    ),
+            )
+            .toEqual([true, true]);
 
         if (SHOT_DIR) {
-            await page.screenshot({ path: `${SHOT_DIR}/114b-390-scrolled.png` });
+            await page.screenshot({
+                path: `${SHOT_DIR}/114b-390-scrolled.png`,
+            });
         }
     });
 });

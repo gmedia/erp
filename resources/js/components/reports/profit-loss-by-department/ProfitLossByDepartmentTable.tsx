@@ -32,9 +32,10 @@ const CODE_WIDTH_CLASS = 'w-[64px] min-w-[64px] md:w-[88px] md:min-w-[88px]';
 const NAME_WIDTH_CLASS =
     'w-[152px] min-w-[152px] md:w-[200px] md:min-w-[200px]';
 const AMOUNT_WIDTH_CLASS =
-    'w-[128px] min-w-[128px] md:w-[116px] md:min-w-[116px]';
-const SCROLLER_CLASS = 'md:[scrollbar-width:auto]';
-const TABLE_MIN_WIDTH_CLASS = 'min-w-[720px] md:min-w-[900px]';
+    'w-[144px] min-w-[144px] md:w-[156px] md:min-w-[156px]';
+const SCROLLER_CLASS =
+    'md:[scrollbar-width:auto] shadow-[inset_-12px_0_12px_-12px_color-mix(in_oklab,var(--foreground)_22%,transparent)]';
+const TABLE_MIN_WIDTH_CLASS = 'min-w-[760px] md:min-w-[1000px]';
 
 const NUMERIC_CELL_CLASS =
     'px-3 md:pl-4 text-right tabular-nums whitespace-nowrap';
