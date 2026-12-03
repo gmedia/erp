@@ -34,6 +34,7 @@ const IDENTITY_EDGE_SHADOW = [
 
 type TableProps = React.ComponentProps<"table"> & {
   edgeFade?: boolean
+  edgeFadeOnPhone?: boolean
   /** Kelas tambahan untuk kontainer scroll horizontal (mis. max-height ponsel). */
   scrollClassName?: string
 }
@@ -41,6 +42,7 @@ type TableProps = React.ComponentProps<"table"> & {
 function Table({
   className,
   edgeFade = true,
+  edgeFadeOnPhone = false,
   scrollClassName,
   ...props
 }: Readonly<TableProps>) {
@@ -89,7 +91,7 @@ function Table({
       className={cn(
         "relative @container w-full min-w-0",
         showEdgeFade && TABLE_EDGE_RIGHT,
-        showEdgeFade && MOBILE_EDGE_SHADOW,
+        showEdgeFade && !edgeFadeOnPhone && MOBILE_EDGE_SHADOW,
         showEdgeFade &&
           "[&_td:last-child]:pr-5 [&_th:last-child]:pr-5",
         showEdgeFade && ACTIONS_SHADOW,

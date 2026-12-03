@@ -1,10 +1,11 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { expectResponseOk, login } from '../helpers';
 
 const PAGE_PATH = '/reports/profit-loss-by-department';
 const API_PATH = '/api/reports/profit-loss-by-department';
+const SHOT_DIR = process.env.P114_SHOT_DIR;
 
-async function openReport(page: import('@playwright/test').Page) {
+async function openReport(page: Page) {
     await page.addInitScript(() => {
         localStorage.setItem('app_locale', 'id');
     });
@@ -28,6 +29,29 @@ async function openReport(page: import('@playwright/test').Page) {
     };
 }
 
+async function measureTotalColumn(page: Page) {
+    return page.evaluate(() => {
+        const sections = Array.from(document.querySelectorAll('table'));
+
+        return sections.map((table) => {
+            const headers = Array.from(table.querySelectorAll('thead th'));
+            const totalIndex = headers.findIndex((th) => th.textContent?.trim() === 'Total');
+            const scroller = table.parentElement as HTMLElement;
+            const row = table.querySelector('tfoot tr');
+            const cell = row?.children[totalIndex] as HTMLElement | undefined;
+            const box = scroller.getBoundingClientRect();
+            const cellBox = cell?.getBoundingClientRect();
+
+            return {
+                scrollable: scroller.scrollWidth > scroller.clientWidth,
+                fullyVisible:
+                    !!cellBox && cellBox.left >= box.left - 0.5 && cellBox.right <= box.right + 0.5,
+                text: cell?.textContent?.trim() ?? '',
+            };
+        });
+    });
+}
+
 test.describe('Laba Rugi per Departemen (desktop)', () => {
     test.use({ viewport: { width: 1280, height: 800 }, colorScheme: 'light' });
 
@@ -45,6 +69,39 @@ test.describe('Laba Rugi per Departemen (desktop)', () => {
         await expect(page.getByRole('heading', { name: 'Beban', exact: true })).toBeVisible();
         await expect(page.getByText('Laba Bersih', { exact: true }).first()).toBeVisible();
         await expect(page.getByRole('columnheader', { name: 'Total', exact: true }).first()).toBeVisible();
+    });
+
+    test('kolom Total terlihat penuh atau kontainernya bisa digulir horizontal', async ({ page }) => {
+        test.setTimeout(60000);
+
+        await openReport(page);
+
+        const sections = await measureTotalColumn(page);
+        expect(sections).toHaveLength(2);
+        for (const section of sections) {
+            expect(section.fullyVisible || section.scrollable).toBe(true);
+        }
+
+        if (SHOT_DIR) {
+            await page.screenshot({ path: `${SHOT_DIR}/114b-1280.png` });
+        }
+    });
+
+    test('kolom Total terukur di lebar 1440 dan bukti layar', async ({ page }) => {
+        test.setTimeout(60000);
+        await page.setViewportSize({ width: 1440, height: 900 });
+
+        await openReport(page);
+
+        const sections = await measureTotalColumn(page);
+        expect(sections).toHaveLength(2);
+        for (const section of sections) {
+            expect(section.fullyVisible || section.scrollable).toBe(true);
+        }
+
+        if (SHOT_DIR) {
+            await page.screenshot({ path: `${SHOT_DIR}/114b-1440.png` });
+        }
     });
 
     test('kolom departemen sama dengan respons API dan selalu diakhiri Total', async ({ page }) => {
@@ -88,6 +145,15 @@ test.describe('Laba Rugi per Departemen (ponsel 390)', () => {
             () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
         );
         expect(pageOverflow).toBeLessThanOrEqual(1);
+
+        const sections = await measureTotalColumn(page);
+        for (const section of sections) {
+            expect(section.scrollable).toBe(true);
+        }
+
+        if (SHOT_DIR) {
+            await page.screenshot({ path: `${SHOT_DIR}/114b-390.png` });
+        }
     });
 
     test('kolom Kode dan Nama Akun tetap terlihat saat digulir ke kanan', async ({ page }) => {
@@ -107,5 +173,15 @@ test.describe('Laba Rugi per Departemen (ponsel 390)', () => {
 
         await expect(codeHeader).toBeInViewport();
         await expect(nameHeader).toBeInViewport();
+
+        const totalCell = await page.locator('table tfoot tr').first().locator('td').last().boundingBox();
+        const nameBox = await nameHeader.boundingBox();
+        expect(totalCell).not.toBeNull();
+        expect(nameBox).not.toBeNull();
+        expect(totalCell!.x).toBeGreaterThanOrEqual(nameBox!.x + nameBox!.width - 0.5);
+
+        if (SHOT_DIR) {
+            await page.screenshot({ path: `${SHOT_DIR}/114b-390-scrolled.png` });
+        }
     });
 });
