@@ -32,6 +32,8 @@ jobs:
       pest_groups: ${{ steps.affected.outputs.pest_groups }}
       e2e_dirs: ${{ steps.affected.outputs.e2e_dirs }}
       pest_mode: ${{ steps.affected.outputs.pest_mode }}
+      tier: ${{ steps.affected.outputs.tier }}
+      e2e_mode: ${{ steps.affected.outputs.e2e_mode }}
     steps:
       - name: Checkout
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
@@ -61,10 +63,11 @@ jobs:
         run: |
           set -uo pipefail
           out() { echo "$1=$2" >> "$GITHUB_OUTPUT"; }
-          # Default to full so a failed/empty mapper step can never silently skip Pest.
+          # Default to full so a failed/empty mapper step can never silently skip Pest or E2E.
           out full_pest true; out full_e2e true; out pest_groups '[]'; out e2e_dirs '[]'; out pest_mode full
+          out tier core; out e2e_mode full
           full() {
-            out full_pest true; out full_e2e true; out pest_mode full
+            out full_pest true; out full_e2e true; out pest_mode full; out tier core; out e2e_mode full
             echo "Affected-tests: FULL ($1)" >> "$GITHUB_STEP_SUMMARY"
           }
           if [ "${FORCE_FULL:-}" = "1" ]; then full "CI_FORCE_FULL=1"; exit 0; fi
@@ -83,14 +86,30 @@ jobs:
             $fullPest = (bool) ($d["full_pest"] ?? true) || $forceLabel;
             $groups = is_array($d["pest_groups"] ?? null) ? $d["pest_groups"] : [];
             $mode = $fullPest ? "full" : (count($groups) > 0 ? "affected" : "none");
+            $fullE2e = (bool) ($d["full_e2e"] ?? true);
+            $e2eDirs = is_array($d["e2e_dirs"] ?? null) ? $d["e2e_dirs"] : [];
+            // Tier is a summary of the mapper result (issue #827). Older mappers
+            // without "tier" fall back to core, the conservative choice.
+            $tier = (string) ($d["tier"] ?? "core");
+            $e2eMode = $fullE2e ? "full" : ($tier === "docs" ? "none" : "selective");
+            // Selective E2E with no resolvable dir is not safe: escalate to core.
+            if ($e2eMode === "selective" && $e2eDirs === []) { $e2eMode = "full"; $tier = "core"; }
             echo "full_pest=" . ($fullPest ? "true" : "false") . "\n";
-            echo "full_e2e=" . (($d["full_e2e"] ?? false) ? "true" : "false") . "\n";
+            echo "full_e2e=" . ($fullE2e ? "true" : "false") . "\n";
             echo "pest_groups=" . json_encode($groups) . "\n";
-            echo "e2e_dirs=" . json_encode($d["e2e_dirs"] ?? []) . "\n";
+            echo "e2e_dirs=" . json_encode($e2eDirs) . "\n";
             echo "pest_mode=" . $mode . "\n";
+            echo "tier=" . $tier . "\n";
+            echo "e2e_mode=" . $e2eMode . "\n";
           ' | tee /tmp/affected-output.txt >> "$GITHUB_OUTPUT"
           MODE=$(sed -n 's/^pest_mode=//p' /tmp/affected-output.txt)
-          { echo "### Affected tests (shadow)"; echo "- pest_mode: **${MODE}**"; echo '```json'; cat /tmp/affected.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          TIER=$(sed -n 's/^tier=//p' /tmp/affected-output.txt)
+          E2E=$(sed -n 's/^e2e_mode=//p' /tmp/affected-output.txt)
+          {
+            echo "### Affected tests (shadow)"
+            echo "- tier: **${TIER}** → pest_mode: **${MODE}**, e2e_mode: **${E2E}**"
+            echo '```json'; cat /tmp/affected.json; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
   quality:
     name: Quality checks via Sail
@@ -640,6 +659,10 @@ jobs:
 
   e2e:
     name: Playwright E2E via Sail (shard ${{ matrix.shard }}/6)
+    needs: changes
+    # Runs for full/selective modes. docs tier (e2e_mode=none) skips E2E entirely.
+    # Quarantine (issue #827) is per spec and is excluded here, see quarantine job.
+    if: ${{ !cancelled() && needs.changes.outputs.e2e_mode != 'none' }}
     runs-on: ubuntu-latest
     timeout-minutes: 150
     # Parallel with Quality (option b, issue #162): autofixes are formatting-only;
@@ -752,12 +775,28 @@ jobs:
       - name: Install Playwright browsers
         run: bash scripts/ci-install-playwright.sh
 
+      - name: Select E2E specs
+        id: select
+        env:
+          E2E_MODE: ${{ needs.changes.outputs.e2e_mode }}
+          E2E_DIRS: ${{ join(fromJSON(needs.changes.outputs.e2e_dirs || '[]'), ' ') }}
+        run: |
+          set -uo pipefail
+          # Only an explicit "selective" narrows the run. Anything else (including an
+          # empty output from a failed `changes` job) falls back to the full suite.
+          if [ "$E2E_MODE" = "selective" ]; then MODE=selective; else MODE=full; fi
+          bash scripts/ci/e2e-select.sh --mode "$MODE" --dirs "$E2E_DIRS" > /tmp/e2e-specs.txt
+          N=$(grep -c . /tmp/e2e-specs.txt || true)
+          echo "E2E mode=${MODE} specs=${N}"
+          { echo "### E2E selection"; echo "- mode: **${MODE}** (tier: ${{ needs.changes.outputs.tier }})"; echo "- specs: ${N}"; } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$N" -eq 0 ]; then echo "::error::E2E selection is empty for mode=${MODE}"; exit 1; fi
+          echo "specs_file=/tmp/e2e-specs.txt" >> "$GITHUB_OUTPUT"
+
       - name: Run Playwright E2E
         run: |
-          mapfile -t DIRS < <(find tests/e2e -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort | grep -vxF -f .github/ci/e2e-excluded.txt | sed 's#^#tests/e2e/#')
-          if [ "${#DIRS[@]}" -eq 0 ]; then echo "No E2E dirs discovered"; exit 1; fi
-          echo "E2E dirs (${#DIRS[@]})"
-          npx playwright test "${DIRS[@]}" --shard=${{ matrix.shard }}/6 --reporter=line --retries=1
+          mapfile -t SPECS < /tmp/e2e-specs.txt
+          echo "E2E specs (${#SPECS[@]})"
+          npx playwright test "${SPECS[@]}" --shard=${{ matrix.shard }}/6 --reporter=line --retries=1
 
       - name: Upload Playwright report
         if: failure()
@@ -783,6 +822,145 @@ jobs:
 
       - name: Stop Sail
         if: always()
+        run: |
+          if [ -x ./vendor/bin/sail ]; then
+            ./vendor/bin/sail down -v
+          fi
+
+  quarantine_guard:
+    name: E2E quarantine guard (every entry needs an open issue)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify quarantine entries reference open issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/ci/check-e2e-quarantine.sh
+
+  quarantine:
+    name: E2E quarantine (non-blocking)
+    needs: [changes, quarantine_guard]
+    if: ${{ !cancelled() && needs.quarantine_guard.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # Informational only: flaky specs run and report, but never block the merge.
+    continue-on-error: true
+    permissions:
+      contents: read
+      packages: read
+    env:
+      PLAYWRIGHT_USE_SAIL: '1'
+      PLAYWRIGHT_BASE_URL: http://localhost:82
+
+    steps:
+      - name: Checkout source branch
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+          repository: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ github.event_name == 'pull_request' && github.head_ref || github.ref_name }}
+
+      - name: Select quarantined specs
+        id: select
+        run: |
+          set -uo pipefail
+          bash scripts/ci/e2e-select.sh --mode quarantine > /tmp/quarantine-specs.txt
+          N=$(grep -c . /tmp/quarantine-specs.txt || true)
+          echo "Quarantined specs on disk: ${N}"
+          { echo "### E2E quarantine (non-blocking)"; echo "- specs: ${N}"; } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$N" -eq 0 ]; then echo "No quarantined specs present; nothing to run."; fi
+          echo "count=${N}" >> "$GITHUB_OUTPUT"
+
+      - name: Setup PHP
+        if: steps.select.outputs.count != '0'
+        uses: shivammathur/setup-php@d59004228537ca90c8dca680592a08a675bf52b6 # v2
+        with:
+          php-version: 8.4
+          tools: composer:v2
+          coverage: none
+
+      - name: Setup Node.js
+        if: steps.select.outputs.count != '0'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '20'
+
+      - name: Login to GitHub Container Registry
+        if: steps.select.outputs.count != '0'
+        uses: docker/login-action@9780b0c442fbb1117ed29e0efdff1e18412f7567 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Prepare environment
+        if: steps.select.outputs.count != '0'
+        run: |
+          cp .env.example .env
+          sed -i "s/^WWWUSER=.*/WWWUSER=$(id -u)/" .env
+          sed -i "s/^WWWGROUP=.*/WWWGROUP=$(id -g)/" .env
+          echo "DISABLE_RATE_LIMITING=true" >> .env
+          sed -i "s/^AWS_SECRET_ACCESS_KEY=.*/AWS_SECRET_ACCESS_KEY=password/" .env
+          mkdir -p storage/tmp
+          chmod -R u+rwX,g+rwX,o-rwx storage/tmp
+
+      - name: Bootstrap Sail dependencies
+        if: steps.select.outputs.count != '0'
+        run: composer install --no-interaction --prefer-dist --optimize-autoloader
+
+      - name: Pull CI Sail image
+        if: steps.select.outputs.count != '0'
+        shell: bash
+        timeout-minutes: 5
+        run: bash scripts/ci/pull-sail-image.sh
+
+      - name: Start Sail
+        if: steps.select.outputs.count != '0'
+        run: |
+          docker volume rm erp_sail-mariadb 2>/dev/null || true
+          ./vendor/bin/sail up -d --wait
+
+      - name: Install npm dependencies on runner
+        if: steps.select.outputs.count != '0'
+        run: npm ci --prefer-offline --no-audit --fund=false
+
+      - name: Generate application key
+        if: steps.select.outputs.count != '0'
+        run: ./vendor/bin/sail artisan key:generate
+
+      - name: Run database migrations and seed
+        if: steps.select.outputs.count != '0'
+        run: ./vendor/bin/sail artisan migrate:fresh --seed --force
+
+      - name: Configure MinIO bucket
+        if: steps.select.outputs.count != '0'
+        run: |
+          ./vendor/bin/sail exec -T minio mc alias set myminio http://localhost:9000 sail password
+          ./vendor/bin/sail exec -T minio mc mb myminio/local || true
+          ./vendor/bin/sail exec -T minio mc anonymous set download myminio/local || true
+
+      - name: Install Playwright browsers
+        if: steps.select.outputs.count != '0'
+        run: bash scripts/ci-install-playwright.sh
+
+      - name: Run quarantined E2E specs (non-blocking)
+        if: steps.select.outputs.count != '0'
+        run: |
+          mapfile -t SPECS < /tmp/quarantine-specs.txt
+          npx playwright test "${SPECS[@]}" --reporter=line --retries=1
+
+      - name: Stop Sail
+        if: always() && steps.select.outputs.count != '0'
         run: |
           if [ -x ./vendor/bin/sail ]; then
             ./vendor/bin/sail down -v
@@ -897,7 +1075,7 @@ jobs:
 
   ci:
     name: Test suite via Sail
-    needs: [quality, pest, pest-sonar, e2e, mobile_android]
+    needs: [changes, quality, pest, pest-sonar, e2e, mobile_android]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -915,6 +1093,9 @@ jobs:
           pest_result="${{ needs.pest.result }}"
           if [[ "${{ needs.pest-sonar.result }}" != "success" ]]; then pest_result="${{ needs.pest-sonar.result }}"; fi
           e2e_result="${{ needs.e2e.result }}"
+          # e2e is skipped only for the docs tier (e2e_mode=none). Count that as a pass,
+          # otherwise the required aggregate check would fail every docs-only PR.
+          if [[ "$e2e_result" == "skipped" && "${{ needs.changes.outputs.e2e_mode }}" == "none" ]]; then e2e_result="success"; fi
           mobile_result="${{ needs.mobile_android.result }}"
 
           if [[ "$quality_result" == "success" ]]; then

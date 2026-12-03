@@ -1,0 +1,55 @@
+# Tiered CI gates (issue #827)
+
+Gate PR memilih pekerjaan Pest dan E2E dari perubahan yang di-merge. `full_pest`
+dan `full_e2e` dari `scripts/ci/affected-tests.php` tetap menjadi sumber kebenaran
+untuk modul. `tier` hanya merangkum hasil mapper.
+
+## Tier → job
+
+| Tier | Kondisi (mapper) | Pest | E2E blocking | Job karantina |
+|------|------------------|------|--------------|---------------|
+| `docs` | tidak ada Pest group dan tidak ada direktori E2E yang terdampak | dilewati | dilewati (`e2e_mode=none`) | tetap berjalan (non-blocking) |
+| `module` | hanya Pest group dan direktori E2E terdampak | group terdampak (`pest_mode=affected`) | hanya direktori terdampak (`selective`) | tetap berjalan (non-blocking) |
+| `core` | `full_pest` atau `full_e2e`, atau kode berubah tanpa direktori E2E yang bisa dipetakan | penuh (`pest_mode=full`) | penuh (`full`) | tetap berjalan (non-blocking) |
+
+Job karantina tidak bergantung pada tier: selalu memeriksa daftar karantina dan
+hanya menjalankan entri yang masih ada di disk. Hasilnya tidak menahan merge.
+
+Aturan eskalasi (konservatif):
+- Mode selektif tanpa direktori E2E yang terpetakan → `core`.
+- Mapper lama tanpa field `tier` → `core`.
+- `full_e2e=true` selalu berarti E2E penuh.
+
+Check agregat `Test suite via Sail` tetap dipertahankan untuk branch protection.
+
+## Karantina E2E per-spec
+
+- Berkas: `.github/ci/e2e-quarantine.txt`, satu path spec relatif per baris,
+  diikuti `# issue N` (issue terbuka yang melacak perbaikan).
+- Gate (`e2e`) membuang spec karantina dari daftar yang dijalankan. Filter berupa
+  daftar file eksplisit (`scripts/ci/e2e-select.sh`), tanpa `--grep`.
+- Job `quarantine` (non-blocking, `continue-on-error: true`) menjalankan entri yang
+  masih ada di disk.
+- Job `quarantine_guard` gagal bila entri tidak punya `# issue N` atau issue tertutup
+  (`scripts/ci/check-e2e-quarantine.sh`).
+- `.github/ci/e2e-excluded.txt` tetap mengecualikan direktori per direktori
+  (mis. `visual-audit`). Tidak ada perubahan pada daftar itu.
+
+Menambah entri: tambahkan path spec dan `# issue N` (issue terbuka).
+Menghapus entri: setelah spec stabil atau dihapus dari repo.
+
+## Verifikasi mapper
+
+```bash
+php scripts/ci/affected-tests.php --self-test
+printf 'docs/x.md\n' | php scripts/ci/affected-tests.php        # tier=docs
+printf 'app/Actions/Accounts/CreateAccount.php\n' | php scripts/ci/affected-tests.php   # tier=module
+printf 'app/Support/Foo.php\n' | php scripts/ci/affected-tests.php                        # tier=core
+bash scripts/ci/e2e-select.sh --mode full | wc -l
+bash scripts/ci/e2e-select.sh --mode quarantine
+```
+
+## Nightly
+
+Workflow nightly (Pest penuh, semua direktori E2E, karantina) adalah cakupan
+issue terpisah dan belum ada dalam PR ini.
