@@ -14,7 +14,7 @@ GitHub-only configuration: CI/CD workflows and issue templates. Agent rules, ski
 │   ├── ci-image.yml         # Docker CI image build
 │   ├── issue-lifecycle.yml  # Label status:* otomatis saat PR dibuka/merge
 │   ├── release.yml          # Release workflow
-│   └── tests.yml            # Test pipeline (Pest + Playwright E2E, 6 shard)
+│   └── tests.yml            # Test pipeline (Pest 6 shard + Pest & Sonar merge, Playwright E2E 6 shard)
 └── AGENTS.md
 ```
 
@@ -31,3 +31,5 @@ GitHub-only configuration: CI/CD workflows and issue templates. Agent rules, ski
 
 - Jangan menaruh konfigurasi agent (instructions, prompts, skills) di `.github/` lagi.
 - Saat menambah/menghapus direktori E2E, update daftar di step `Run Playwright E2E` (`tests.yml`) dan angka di root `AGENTS.md`.
+- Pest dipecah menjadi 6 job matrix (`pest`, `--shard=k/6`, `mode=full`); partisi seimbang memakai timing per kelas di `tests/.pest/shards.json` (Pest `--update-shards`, LPT). Tiap shard menyimpan `coverage-shard-k.cov`; job `Pest & Sonar via Sail` (`pest-sonar`) menggabungkannya lewat `scripts/ci/merge-pest-coverage.php` menjadi `coverage.xml` lalu menjalankan Sonar sekali. Nama check agregat `Pest & Sonar via Sail` dipertahankan untuk branch protection dan `ci`.
+- Mode `affected` tetap dijalankan oleh shard 1 saja (tanpa sharding), karena `--shard` dengan partisi kosong akan menjalankan seluruh suite.

@@ -9,6 +9,7 @@ use App\Models\CoaVersion;
 use App\Models\FiscalYear;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Sentry\ClientInterface;
 use Sentry\SentrySdk;
@@ -19,6 +20,18 @@ uses(RefreshDatabase::class)->group('inter-branch-clearing');
 
 beforeEach(function () {
     seed();
+
+    // Bersihkan jurnal multi-cabang sisa (mis. "Annual closing entry" dari
+    // DemoPeriodClosingSeeder) agar setiap tes mandiri dan tidak bergantung
+    // pada urutan kelas lain di proses yang sama. Hanya di dalam transaksi tes.
+    $leftoverIds = DB::table('journal_entry_lines')
+        ->whereNotNull('branch_id')
+        ->groupBy('journal_entry_id')
+        ->havingRaw('COUNT(DISTINCT branch_id) > 1')
+        ->pluck('journal_entry_id');
+
+    DB::table('journal_entry_lines')->whereIn('journal_entry_id', $leftoverIds)->delete();
+    DB::table('journal_entries')->whereIn('id', $leftoverIds)->delete();
 
     $this->fiscalYear = FiscalYear::where('status', 'open')->firstOrFail();
     /** @var CoaVersion $coaVersion */

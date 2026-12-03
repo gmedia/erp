@@ -200,9 +200,10 @@ Perkiraan bila hanya test terdampak dijalankan:
 | Pest terdampak + E2E penuh | ~12–13 menit | ~67% |
 | Pest terdampak + E2E terdampak | ~8–9 menit | ~77% |
 
-Bottleneck utama adalah Pest (38 menit), bukan E2E (shard paralel ~10 menit). Karena itu
-langkah 2 sebaiknya mengaktifkan Pest terdampak lebih dulu; E2E terdampak menyusul
-setelah recall stabil. Jumlah shard/worker tidak diubah (aturan #219).
+Bottleneck utama adalah Pest (sebelum perbaikan #820 ~38 menit; sekarang 6 shard seimbang
+±5–6 menit), bukan E2E (shard paralel ~10 menit). Karena itu langkah 2 sebaiknya
+mengaktifkan Pest terdampak lebih dulu; E2E terdampak menyusul setelah recall stabil.
+Jumlah worker E2E tidak diubah (aturan #219).
 
 ## Rekomendasi langkah 2
 
