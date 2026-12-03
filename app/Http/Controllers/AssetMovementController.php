@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\AccountingPosting\PostAssetDisposalJournalAction;
 use App\Actions\AccountingPosting\ReverseDocumentJournalAction;
 use App\Actions\AssetMovements\ExportAssetMovementsAction;
+use App\Actions\Uploads\PromoteChunkedUploadAction;
 use App\Domain\AssetMovements\AssetMovementFilterService;
 use App\Http\Requests\AssetMovements\ExportAssetMovementRequest;
 use App\Http\Requests\AssetMovements\StoreAssetMovementRequest;
@@ -12,23 +13,23 @@ use App\Http\Requests\AssetMovements\UpdateAssetMovementRequest;
 use App\Http\Resources\AssetMovements\AssetMovementResource;
 use App\Models\Asset;
 use App\Models\AssetMovement;
+use App\Models\ChunkedUpload;
 use App\Models\JournalEntry;
 use App\Support\ExportStorage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
-use Throwable;
 
 class AssetMovementController extends Controller
 {
     public function __construct(
         private PostAssetDisposalJournalAction $postAssetDisposalJournal,
         private ReverseDocumentJournalAction $reverseDisposalJournal,
+        private PromoteChunkedUploadAction $promote,
     ) {}
 
     public function index(Request $request, AssetMovementFilterService $filterService): AnonymousResourceCollection
@@ -66,62 +67,58 @@ class AssetMovementController extends Controller
 
     public function store(StoreAssetMovementRequest $request): JsonResponse
     {
-        $document = $this->storeDocument($request->file('document'));
+        // Token dokumen dipromosikan DI DALAM transaksi ini. Jika transaksi gagal,
+        // PromoteChunkedUploadAction mengembalikan berkas ke temp dan token tetap
+        // bisa dipakai ulang (#834, pola #826).
+        return DB::transaction(function () use ($request) {
+            $asset = Asset::whereKey($request->asset_id)->lockForUpdate()->firstOrFail();
 
-        try {
-            return DB::transaction(function () use ($request, $document) {
-                $asset = Asset::whereKey($request->asset_id)->lockForUpdate()->firstOrFail();
+            $this->assertMovementAllowed($asset, (string) $request->movement_type);
 
-                $this->assertMovementAllowed($asset, (string) $request->movement_type);
+            $validated = $request->validated();
+            $document = $this->promoteDocument($validated);
+            unset($validated['document_upload_id']);
 
-                $validated = $request->validated();
-                unset($validated['document']);
+            $movement = AssetMovement::create([
+                ...$validated,
+                'from_branch_id' => $asset->branch_id,
+                'from_location_id' => $asset->asset_location_id,
+                'from_department_id' => $asset->department_id,
+                'from_employee_id' => $asset->employee_id,
+                'created_by' => Auth::id(),
+                'document_path' => $document['path'] ?? null,
+                'document_name' => $document['name'] ?? null,
+                'status_before_disposal' => $request->movement_type === 'dispose' ? $asset->status : null,
+            ]);
 
-                $movement = AssetMovement::create([
-                    ...$validated,
-                    'from_branch_id' => $asset->branch_id,
-                    'from_location_id' => $asset->asset_location_id,
-                    'from_department_id' => $asset->department_id,
-                    'from_employee_id' => $asset->employee_id,
-                    'created_by' => Auth::id(),
-                    'document_path' => $document['path'] ?? null,
-                    'document_name' => $document['name'] ?? null,
-                    'status_before_disposal' => $request->movement_type === 'dispose' ? $asset->status : null,
-                ]);
+            // Update asset current state
+            $asset->update([
+                'branch_id' => $request->to_branch_id ?? $asset->branch_id,
+                'asset_location_id' => $request->to_location_id ?? $asset->asset_location_id,
+                'department_id' => $request->to_department_id ?? $asset->department_id,
+                'employee_id' => $request->to_employee_id ?? $asset->employee_id,
+                'status' => $request->movement_type === 'dispose' ? 'disposed' : $asset->status,
+            ]);
 
-                // Update asset current state
-                $asset->update([
-                    'branch_id' => $request->to_branch_id ?? $asset->branch_id,
-                    'asset_location_id' => $request->to_location_id ?? $asset->asset_location_id,
-                    'department_id' => $request->to_department_id ?? $asset->department_id,
-                    'employee_id' => $request->to_employee_id ?? $asset->employee_id,
-                    'status' => $request->movement_type === 'dispose' ? 'disposed' : $asset->status,
-                ]);
+            // Pelepasan tanpa hasil penjualan dijurnal pada tanggal pelepasan (#442).
+            if ($request->movement_type === 'dispose') {
+                $asset->refresh();
+                $this->postAssetDisposalJournal->execute(
+                    $asset,
+                    Carbon::parse($movement->moved_at)->toDateString(),
+                    $movement->sale_amount !== null ? (float) $movement->sale_amount : null,
+                    $movement->sale_account_id,
+                );
+            }
 
-                // Pelepasan tanpa hasil penjualan dijurnal pada tanggal pelepasan (#442).
-                if ($request->movement_type === 'dispose') {
-                    $asset->refresh();
-                    $this->postAssetDisposalJournal->execute(
-                        $asset,
-                        Carbon::parse($movement->moved_at)->toDateString(),
-                        $movement->sale_amount !== null ? (float) $movement->sale_amount : null,
-                        $movement->sale_account_id,
-                    );
-                }
-
-                return response()->json([
-                    'message' => __('asset_api.movement_recorded'),
-                    'data' => new AssetMovementResource($movement->load([
-                        'fromBranch', 'toBranch', 'fromLocation', 'toLocation',
-                        'fromDepartment', 'toDepartment', 'fromEmployee', 'toEmployee', 'createdBy',
-                    ])),
-                ], 201);
-            });
-        } catch (Throwable $e) {
-            $this->deleteDocument($document['path'] ?? null);
-
-            throw $e;
-        }
+            return response()->json([
+                'message' => __('asset_api.movement_recorded'),
+                'data' => new AssetMovementResource($movement->load([
+                    'fromBranch', 'toBranch', 'fromLocation', 'toLocation',
+                    'fromDepartment', 'toDepartment', 'fromEmployee', 'toEmployee', 'createdBy',
+                ])),
+            ], 201);
+        });
     }
 
     public function show(AssetMovement $asset_movement): JsonResponse
@@ -137,7 +134,6 @@ class AssetMovementController extends Controller
     public function update(UpdateAssetMovementRequest $request, AssetMovement $asset_movement): JsonResponse
     {
         $validated = $request->validated();
-        unset($validated['document']);
 
         // Aset dan tipe mutasi dikunci setelah dibuat: mengubahnya membuat status aset stale.
         $assetChanges = array_key_exists('asset_id', $validated)
@@ -158,23 +154,23 @@ class AssetMovementController extends Controller
         }
 
         $oldDocumentPath = $asset_movement->document_path;
-        $document = $this->storeDocument($request->file('document'));
 
-        if ($document) {
-            $validated['document_path'] = $document['path'];
-            $validated['document_name'] = $document['name'];
-        }
+        // Promosi token dan penyimpanan berada dalam satu transaksi (#834). Berkas lama
+        // dihapus hanya setelah transaksi commit, sehingga rollback tidak menghilangkannya.
+        DB::transaction(function () use ($asset_movement, &$validated): void {
+            $document = $this->promoteDocument($validated);
+            unset($validated['document_upload_id']);
 
-        try {
+            if ($document) {
+                $validated['document_path'] = $document['path'];
+                $validated['document_name'] = $document['name'];
+            }
+
             $asset_movement->update($validated);
-        } catch (Throwable $e) {
-            $this->deleteDocument($document['path'] ?? null);
+        });
 
-            throw $e;
-        }
-
-        // Hapus berkas lama hanya setelah perubahan tersimpan.
-        if ($document && $oldDocumentPath) {
+        // Hapus berkas lama hanya setelah perubahan tersimpan (sudah commit).
+        if (isset($validated['document_path']) && $oldDocumentPath) {
             $this->deleteDocument($oldDocumentPath);
         }
 
@@ -297,17 +293,26 @@ class AssetMovementController extends Controller
     }
 
     /**
+     * Mempromosikan token dokumen (jika ada) ke folder permanen. Harus dipanggil di
+     * dalam transaksi penyimpanan movement. Nama asli diambil dari token, bukan klien.
+     *
+     * @param  array<string, mixed>  $validated
      * @return array{path: string, name: string}|null
      */
-    private function storeDocument(?UploadedFile $file): ?array
+    private function promoteDocument(array $validated): ?array
     {
-        if (! $file) {
+        $uploadId = $validated['document_upload_id'] ?? null;
+
+        if (! is_string($uploadId) || $uploadId === '') {
             return null;
         }
 
+        $name = (string) ChunkedUpload::query()->whereKey($uploadId)->value('original_name');
+        $path = $this->promote->execute($uploadId, 'asset_movement_document');
+
         return [
-            'path' => $file->store('asset-movements/documents', ExportStorage::diskName()),
-            'name' => $file->getClientOriginalName(),
+            'path' => $path,
+            'name' => $name,
         ];
     }
 
