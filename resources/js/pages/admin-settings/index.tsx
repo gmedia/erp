@@ -1,6 +1,6 @@
 import { ThemePresetPicker } from '@/components/admin-settings/theme-preset-picker';
 import { AsyncSelect } from '@/components/common/AsyncSelect';
-import { FileUploadInput } from '@/components/common/FileUploadInput';
+import { ChunkedFileInput } from '@/components/common/ChunkedFileInput';
 import {
     SettingsRow,
     SettingsSaveButton,
@@ -23,6 +23,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/contexts/auth-context';
 import { useTranslation } from '@/contexts/i18n-context';
+import type { ChunkedUploadResult } from '@/hooks/useChunkedUpload';
 import { usePermissions } from '@/hooks/usePermissions';
 import AdminSettingsLayout from '@/layouts/admin-settings/layout';
 import AppLayout from '@/layouts/app-layout';
@@ -146,6 +147,10 @@ function formatAcceptedFormats(accept?: string): string {
         .join(', ');
 }
 
+function kbToMb(maxKb?: number): number | undefined {
+    return maxKb && maxKb > 0 ? maxKb / 1024 : undefined;
+}
+
 function formatMaxSize(maxKb?: number): string {
     if (!maxKb || maxKb <= 0) {
         return '';
@@ -235,8 +240,11 @@ function GeneralSettings({
     const [processing, setProcessing] = useState(false);
     const [recentlySuccessful, setRecentlySuccessful] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
-    const [logoFile, setLogoFile] = useState<File | null>(null);
-    const [faviconFile, setFaviconFile] = useState<File | null>(null);
+    const [logoUpload, setLogoUpload] = useState<ChunkedUploadResult | null>(
+        null,
+    );
+    const [faviconUpload, setFaviconUpload] =
+        useState<ChunkedUploadResult | null>(null);
     const [faviconProcessing, setFaviconProcessing] = useState(false);
     const [faviconMessage, setFaviconMessage] = useState<{
         tone: 'success' | 'error';
@@ -279,18 +287,17 @@ function GeneralSettings({
 
         try {
             const formData = new FormData(e.currentTarget);
-            const logoInput =
-                e.currentTarget.elements.namedItem('company_logo');
             const payload = Object.fromEntries(formData.entries()) as Record<
                 string,
                 FormDataEntryValue
             >;
 
-            delete payload.company_logo;
             delete payload.company_favicon;
 
-            if (logoInput instanceof HTMLInputElement && logoInput.files?.[0]) {
-                payload.company_logo_svg = await logoInput.files[0].text();
+            // Logo dikirim sebagai token chunk upload (#835); berkas sudah diunggah
+            // lebih dulu, form hanya membawa `logo_upload_id`.
+            if (logoUpload) {
+                payload.logo_upload_id = logoUpload.uploadId;
             }
 
             await axiosInstance.post('/api/admin-settings', payload);
@@ -336,31 +343,28 @@ function GeneralSettings({
     };
 
     const handleFaviconUpload = async () => {
-        if (!faviconFile) {
+        if (!faviconUpload) {
             return;
         }
 
         setErrors((previous) => {
             const next = { ...previous };
-            delete next.company_favicon;
+            delete next.favicon_upload_id;
 
             return next;
         });
 
         await runFaviconAction(async () => {
-            const formData = new FormData();
-            formData.append('company_favicon', faviconFile);
-
             const response = await axiosInstance.post(
                 '/api/admin-settings/favicon',
-                formData,
+                { favicon_upload_id: faviconUpload.uploadId },
             );
 
             applyBrowserFavicon(
                 response.data.company_favicon_url,
                 response.data.company_favicon_version,
             );
-            setFaviconFile(null);
+            setFaviconUpload(null);
         }, t('admin.faviconUploaded'));
     };
 
@@ -490,14 +494,15 @@ function GeneralSettings({
                             className="h-14 w-auto rounded-md bg-card object-contain p-2"
                         />
                     )}
-                    <FileUploadInput
+                    <ChunkedFileInput
                         id="company_logo"
-                        name="company_logo"
-                        value={logoFile}
-                        onChange={setLogoFile}
+                        purpose="company_logo"
+                        value={logoUpload}
+                        onChange={setLogoUpload}
+                        maxMb={kbToMb(logoLimit?.max_kb)}
                         accept=".svg,image/svg+xml"
                         buttonLabel={t('admin.selectLogo')}
-                        placeholder={t('admin.noFileSelected')}
+                        disabled={!canEdit}
                     />
                 </SettingsRow>
 
@@ -535,17 +540,17 @@ function GeneralSettings({
                                 : t('admin.faviconDefaultPreview')}
                         </span>
                     </div>
-                    <FileUploadInput
+                    <ChunkedFileInput
                         id="company_favicon"
-                        name="company_favicon"
-                        value={faviconFile}
-                        onChange={(file) => {
-                            setFaviconFile(file);
+                        purpose="company_favicon"
+                        value={faviconUpload}
+                        onChange={(upload) => {
+                            setFaviconUpload(upload);
                             setFaviconMessage(null);
                         }}
+                        maxMb={kbToMb(faviconLimit?.max_kb)}
                         accept={faviconLimit?.accept ?? '.png,.ico,.svg,.webp'}
                         buttonLabel={t('admin.selectFavicon')}
-                        placeholder={t('admin.noFileSelected')}
                         disabled={!canEdit || faviconProcessing}
                     />
                     {canEdit && (
@@ -554,7 +559,7 @@ function GeneralSettings({
                                 type="button"
                                 variant="secondary"
                                 onClick={handleFaviconUpload}
-                                disabled={!faviconFile || faviconProcessing}
+                                disabled={!faviconUpload || faviconProcessing}
                                 data-testid="upload-company-favicon"
                             >
                                 {faviconProcessing ? (

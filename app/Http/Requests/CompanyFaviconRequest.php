@@ -2,12 +2,15 @@
 
 namespace App\Http\Requests;
 
+use App\Models\ChunkedUpload;
+use App\Support\Uploads\UploadTokenRule;
 use Closure;
 use DOMDocument;
 use DOMElement;
 use DOMXPath;
 use Illuminate\Contracts\Validation\ValidationRule;
-use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Throwable;
 
 /**
  * Validates a company browser-favicon upload (issue #733).
@@ -48,14 +51,12 @@ class CompanyFaviconRequest extends AuthorizedFormRequest
     public function rules(): array
     {
         return [
-            'company_favicon' => [
+            'favicon_upload_id' => [
                 'required',
-                'file',
-                'max:' . self::MAX_KB,
+                'string',
+                new UploadTokenRule('company_favicon'),
                 function (string $attribute, mixed $value, Closure $fail): void {
-                    if (! $value instanceof UploadedFile) {
-                        $fail(__('admin_settings.favicon_invalid_file'));
-
+                    if (! is_string($value)) {
                         return;
                     }
 
@@ -70,29 +71,38 @@ class CompanyFaviconRequest extends AuthorizedFormRequest
     }
 
     /**
-     * Return a translated validation message when the file content is unsafe,
-     * or null when the file is an acceptable favicon.
+     * Pemeriksaan isi berkas temp (token completed). Dijalankan terhadap berkas
+     * yang sudah dirakit, sebelum promosi ke folder permanen.
      */
-    private function contentError(UploadedFile $file): ?string
+    private function contentError(string $uploadId): ?string
     {
-        $mimeType = $file->getMimeType();
-        $path = $file->getRealPath();
+        $upload = ChunkedUpload::query()->find($uploadId);
 
-        if (! is_string($path) || ! in_array($mimeType, self::MIME_TYPES, true)) {
+        if ($upload === null || ! is_string($upload->stored_path) || $upload->stored_path === '') {
+            return __('admin_settings.favicon_invalid_file');
+        }
+
+        $mimeType = $upload->mime_type;
+
+        if (! in_array($mimeType, self::MIME_TYPES, true)) {
             return __('admin_settings.favicon_invalid_type');
         }
 
-        if ($mimeType === 'image/svg+xml') {
-            $contents = file_get_contents($path);
-
-            if (! is_string($contents) || ! $this->isSafeSvg($contents)) {
-                return __('admin_settings.favicon_active_svg');
-            }
-
-            return null;
+        try {
+            $contents = Storage::disk(config('uploads.disk'))->get($upload->stored_path);
+        } catch (Throwable) {
+            return __('admin_settings.favicon_invalid_file');
         }
 
-        $imageInfo = @getimagesize($path);
+        if ($contents === null) {
+            return __('admin_settings.favicon_invalid_file');
+        }
+
+        if ($mimeType === 'image/svg+xml') {
+            return $this->isSafeSvg($contents) ? null : __('admin_settings.favicon_active_svg');
+        }
+
+        $imageInfo = $this->rasterInfo($contents);
 
         if ($imageInfo === false) {
             return __('admin_settings.favicon_invalid_content');
@@ -110,6 +120,28 @@ class CompanyFaviconRequest extends AuthorizedFormRequest
         }
 
         return null;
+    }
+
+    /**
+     * Dimensi raster dibaca dari isi berkas (berlaku untuk disk lokal maupun object storage).
+     *
+     * @return array{0: int, 1: int}|false
+     */
+    private function rasterInfo(string $contents): array|false
+    {
+        $temp = tempnam(sys_get_temp_dir(), 'favicon');
+
+        if ($temp === false) {
+            return false;
+        }
+
+        try {
+            file_put_contents($temp, $contents);
+
+            return @getimagesize($temp) ?: false;
+        } finally {
+            @unlink($temp);
+        }
     }
 
     /**

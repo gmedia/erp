@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Actions\Uploads\PromoteChunkedUploadAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AdminSettingRequest;
 use App\Http\Requests\CompanyFaviconRequest;
@@ -11,11 +12,11 @@ use App\Models\Setting;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -26,6 +27,8 @@ use Throwable;
  */
 class AdminSettingController extends Controller
 {
+    public function __construct(private readonly PromoteChunkedUploadAction $promote) {}
+
     /**
      * Display the admin settings page.
      */
@@ -61,9 +64,9 @@ class AdminSettingController extends Controller
     {
         $validated = $request->validated();
 
-        $uploadedLogo = $request->file('company_logo');
+        $logoUploadId = $validated['logo_upload_id'] ?? null;
         $uploadedLogoSvg = $validated['company_logo_svg'] ?? null;
-        unset($validated['company_logo']);
+        unset($validated['logo_upload_id']);
         unset($validated['company_logo_svg']);
 
         foreach (['social_login_allowed_domains', 'social_login_allowed_tenants'] as $listKey) {
@@ -79,28 +82,40 @@ class AdminSettingController extends Controller
             $validated[$listKey] = $items;
         }
 
-        $logoPath = null;
+        $previousLogoPath = Setting::get('company_logo_path');
+        $newLogoPath = null;
 
-        // Write the logo first: if the object storage rejects it, nothing is saved.
-        if ($uploadedLogo instanceof UploadedFile) {
-            $logoPath = $this->storeLogoFile($uploadedLogo);
-        } elseif (is_string($uploadedLogoSvg) && trim($uploadedLogoSvg) !== '') {
-            $logoPath = $this->storeLogoSvg($uploadedLogoSvg);
-        }
+        try {
+            DB::transaction(function () use ($validated, $logoUploadId, $uploadedLogoSvg, &$newLogoPath): void {
+                foreach ($validated as $key => $value) {
+                    Setting::set($key, $value ?? '');
+                }
 
-        if ($logoPath === false) {
+                // Token dipromosikan DI DALAM transaksi: rollback mengembalikan berkas ke temp.
+                if (is_string($logoUploadId) && $logoUploadId !== '') {
+                    $newLogoPath = $this->promote->execute($logoUploadId, 'company_logo');
+                    $this->markSvgContentType($newLogoPath);
+                } elseif (is_string($uploadedLogoSvg) && trim($uploadedLogoSvg) !== '') {
+                    $newLogoPath = $this->storeLogoSvg($uploadedLogoSvg);
+
+                    if ($newLogoPath === false) {
+                        throw new RuntimeException('Logo SVG could not be stored.');
+                    }
+                }
+
+                if (is_string($newLogoPath)) {
+                    Setting::set('company_logo_path', $newLogoPath);
+                }
+            });
+        } catch (Throwable $exception) {
+            report($exception);
+
             return $this->logoUploadFailedResponse();
         }
 
-        DB::transaction(function () use ($validated, $logoPath): void {
-            foreach ($validated as $key => $value) {
-                Setting::set($key, $value ?? '');
-            }
-
-            if (is_string($logoPath)) {
-                Setting::set('company_logo_path', $logoPath);
-            }
-        });
+        if (is_string($newLogoPath)) {
+            $this->deleteStoredFile($previousLogoPath, $newLogoPath);
+        }
 
         return response()->json([
             'message' => __('admin_setting_api.updated'),
@@ -113,25 +128,22 @@ class AdminSettingController extends Controller
      */
     public function uploadFavicon(CompanyFaviconRequest $request): JsonResponse
     {
-        $file = $request->file('company_favicon');
         $previousPath = Setting::get('company_favicon_path');
+        $path = null;
 
         try {
-            $path = Storage::disk(config('filesystems.default'))->putFile('branding/favicons', $file);
+            DB::transaction(function () use ($request, &$path): void {
+                // Token dipromosikan DI DALAM transaksi: rollback mengembalikan berkas ke temp.
+                $path = $this->promote->execute((string) $request->validated('favicon_upload_id'), 'company_favicon');
+
+                Setting::set('company_favicon_path', $path);
+                Setting::set('company_favicon_version', (string) now()->getTimestampMs());
+            });
         } catch (Throwable $exception) {
             report($exception);
 
             return $this->faviconUploadFailedResponse();
         }
-
-        if (! is_string($path)) {
-            return $this->faviconUploadFailedResponse();
-        }
-
-        DB::transaction(function () use ($path): void {
-            Setting::set('company_favicon_path', $path);
-            Setting::set('company_favicon_version', (string) now()->getTimestampMs());
-        });
 
         $this->deleteStoredFile($previousPath, $path);
         cache()->forget('app.favicon');
@@ -188,15 +200,20 @@ class AdminSettingController extends Controller
         }
     }
 
-    protected function storeLogoFile(UploadedFile $file): string|false
+    /**
+     * Chunk upload menyimpan berkas tanpa Content-Type; object storage (MinIO/S3)
+     * lalu melayani SVG sebagai application/octet-stream dan browser tidak
+     * merendernya sebagai logo. Metadata diperbaiki setelah promosi.
+     */
+    protected function markSvgContentType(string $path): void
     {
-        try {
-            return Storage::disk(config('filesystems.default'))->putFile('branding/logos', $file);
-        } catch (Throwable $exception) {
-            report($exception);
+        $disk = Storage::disk(config('uploads.disk'));
 
-            return false;
+        if (! str_ends_with(strtolower($path), '.svg')) {
+            return;
         }
+
+        $disk->put($path, $disk->get($path), ['ContentType' => 'image/svg+xml']);
     }
 
     protected function storeLogoSvg(string $svg): string|false
