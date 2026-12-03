@@ -191,8 +191,8 @@ function AccountSection({
                         ))
                     )}
                 </TableBody>
-                {accounts.length > 0 && (
-                    <TableFooter>
+                <TableFooter>
+                    {accounts.length > 0 && (
                         <TableRow>
                             <TableCell className={CODE_CELL_CLASS} />
                             <TableCell className={TOTAL_LABEL_CLASS}>
@@ -210,29 +210,27 @@ function AccountSection({
                                 className="font-semibold"
                             />
                         </TableRow>
-                        {netIncome && (
-                            <TableRow className="bg-muted/20 font-semibold">
-                                <TableCell className={CODE_CELL_CLASS} />
-                                <TableCell className={TOTAL_LABEL_CLASS}>
-                                    {t(
-                                        'reports.financial.profit_loss_by_department.net_income',
-                                    )}
-                                </TableCell>
-                                {columns.map((column) => (
-                                    <AmountCell
-                                        key={column.key}
-                                        value={
-                                            netIncome.by_department[
-                                                column.key
-                                            ] ?? 0
-                                        }
-                                    />
-                                ))}
-                                <AmountCell value={netIncome.total} />
-                            </TableRow>
-                        )}
-                    </TableFooter>
-                )}
+                    )}
+                    {netIncome && (
+                        <TableRow className="bg-muted/20 font-semibold">
+                            <TableCell className={CODE_CELL_CLASS} />
+                            <TableCell className={TOTAL_LABEL_CLASS}>
+                                {t(
+                                    'reports.financial.profit_loss_by_department.net_income',
+                                )}
+                            </TableCell>
+                            {columns.map((column) => (
+                                <AmountCell
+                                    key={column.key}
+                                    value={
+                                        netIncome.by_department[column.key] ?? 0
+                                    }
+                                />
+                            ))}
+                            <AmountCell value={netIncome.total} />
+                        </TableRow>
+                    )}
+                </TableFooter>
             </Table>
         </section>
     );

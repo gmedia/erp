@@ -165,6 +165,31 @@ test.describe('Laba Rugi per Departemen (desktop)', () => {
         await expect(headers.last()).toHaveText('Total');
     });
 
+    test('Laba Bersih tetap tampil walau tidak ada akun beban (mandiri, tanpa data seed)', async ({
+        page,
+    }) => {
+        test.setTimeout(60000);
+
+        await page.route(
+            (url) =>
+                url.pathname === API_PATH && !url.pathname.endsWith('/export'),
+            async (route) => {
+                const response = await route.fetch();
+                const json = (await response.json()) as {
+                    report: { expenses: unknown[] };
+                };
+                json.report.expenses = [];
+                await route.fulfill({ response, json });
+            },
+        );
+
+        await openReport(page);
+
+        await expect(
+            page.getByText('Laba Bersih', { exact: true }).first(),
+        ).toBeVisible();
+    });
+
     test('tidak memakai tabel kartu: tabel laporan tetap berupa tabel', async ({
         page,
     }) => {
