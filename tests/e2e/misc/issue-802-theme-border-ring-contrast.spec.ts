@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Response } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 
 import { expectResponseOk, login } from '../helpers';
@@ -9,8 +9,7 @@ import { expectResponseOk, login } from '../helpers';
  * viewport ScrollArea di dialog Filter. Desktop tidak berubah (dijaga #582).
  */
 
-  const EVIDENCE_DIR = 'e2e/e2e-full/issue-802-theme-border-ring-contrast';
-
+const EVIDENCE_DIR = 'e2e/e2e-full/issue-802-theme-border-ring-contrast';
 
 const THEMES = [
     'neutral',
@@ -23,8 +22,7 @@ const THEMES = [
 ] as const;
 
 const MOBILE = { width: 390, height: 844 };
-  const MIN_CONTRAST = 3;
-
+const MIN_CONTRAST = 3;
 
 async function setThemePreset(page: Page, preset: string): Promise<void> {
     const token = await page.evaluate(() => localStorage.getItem('api_token'));
@@ -87,29 +85,28 @@ async function contrastRatio(
     );
 }
 
-for (const preset of THEMES) {
-    test.describe(`border & ring ponsel #802 tema ${preset}`, () => {
-        test.use({ viewport: MOBILE, hasTouch: true });
+test.describe('border & ring ponsel #802', () => {
+    test.use({ viewport: MOBILE, hasTouch: true });
 
-        test.beforeEach(async ({ page }) => {
-            await page.addInitScript(() =>
-                localStorage.setItem('app_locale', 'id'),
-            );
-            await login(page, undefined, undefined, {
-                requireDashboard: false,
-            });
-            await setThemePreset(page, preset);
-        });
+    test.beforeEach(async ({ page }) => {
+        await page.addInitScript(() =>
+            localStorage.setItem('app_locale', 'id'),
+        );
+        await login(page, undefined, undefined, { requireDashboard: false });
+    });
 
-        test.afterEach(async ({ page }) => {
-            await setThemePreset(page, 'neutral').catch(() => undefined);
-        });
+    test.afterEach(async ({ page }) => {
+        await setThemePreset(page, 'neutral').catch(() => undefined);
+    });
 
-        test('input cari dan tombol outline punya border terlihat dan ring tidak terpotong', async ({
+    for (const preset of THEMES) {
+        test(`tema ${preset}: input cari dan tombol outline punya border terlihat dan ring tidak terpotong`, async ({
             page,
         }) => {
+            await page.goto('/employees', { waitUntil: 'domcontentloaded' });
+            await setThemePreset(page, preset);
             const listResponse = page.waitForResponse(
-                (r: Response) =>
+                (r) =>
                     r.url().includes('/api/employees') &&
                     r.request().method() === 'GET',
             );
@@ -170,7 +167,6 @@ for (const preset of THEMES) {
                 await contrastRatio(page, btn.color, btn.bg),
             ).toBeGreaterThanOrEqual(MIN_CONTRAST);
 
-            // Ring fokus harus berada di dalam viewport ScrollArea.
             await expect
                 .poll(async () =>
                     page.evaluate(() => {
@@ -179,10 +175,10 @@ for (const preset of THEMES) {
                             '[data-slot="filter-modal-scroll"] [data-slot="scroll-area-viewport"]',
                         ) as HTMLElement | null;
                         if (!el || !vp) return false;
-                        const r = el.getBoundingClientRect();
-                        const v = vp.getBoundingClientRect();
-                        const ringLeft = r.left - 2;
-                        return ringLeft >= v.left;
+                        return (
+                            el.getBoundingClientRect().left - 2 >=
+                            vp.getBoundingClientRect().left
+                        );
                     }),
                 )
                 .toBe(true);
@@ -192,5 +188,5 @@ for (const preset of THEMES) {
                 path: `${EVIDENCE_DIR}/filter-${preset}-${MOBILE.width}.png`,
             });
         });
-    });
-}
+    }
+});
