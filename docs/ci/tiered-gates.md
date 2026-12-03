@@ -22,6 +22,14 @@ Aturan eskalasi (konservatif):
 
 Check agregat `Test suite via Sail` tetap dipertahankan untuk branch protection.
 
+## Merge coverage (`pest-sonar`, issue #830)
+
+Job `pest-sonar` (nama check `Pest & Sonar via Sail`) menggabungkan
+`coverage-shard-*.cov` menjadi `coverage.xml` lewat `scripts/ci/merge-pest-coverage.php`.
+Checkout memakai head branch PR. Skrip yang belum ada di head (PR dibuat sebelum
+skrip masuk `main`) diambil dari `origin/<base_ref>` (default `main`); bila fetch
+atau pengambilan gagal, step gagal dengan pesan `::error::`. Tidak ada `|| true`.
+
 ## Karantina E2E per-spec
 
 - Berkas: `.github/ci/e2e-quarantine.txt`, satu path spec relatif per baris,
