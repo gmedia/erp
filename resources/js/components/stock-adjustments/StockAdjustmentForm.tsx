@@ -437,8 +437,14 @@ export const StockAdjustmentForm = memo<StockAdjustmentFormProps>(
                                                         0}
                                                 </TableCell>
                                                 <TableCell>
-                                                    {adjustmentItem.reason ||
-                                                        '-'}
+                                                    {adjustmentItem.reason ===
+                                                    'stocktake_result'
+                                                        ? fl(
+                                                              'adjustment_type_stocktake_result',
+                                                              'Stocktake Result',
+                                                          )
+                                                        : adjustmentItem.reason ||
+                                                          '-'}
                                                 </TableCell>
                                                 <EntityFormItemActionsCell
                                                     index={index}
