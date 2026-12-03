@@ -80,7 +80,8 @@ function DialogContent({
             "data-[state=open]:text-muted-foreground absolute top-4 right-4",
             "max-sm:top-2 max-sm:right-2 max-sm:flex max-sm:size-11",
             "max-sm:items-center max-sm:justify-center max-sm:rounded-md",
-            mobileFullscreen && "max-sm:top-[var(--safe-area-top)]",
+            mobileFullscreen &&
+              "max-sm:top-[calc(var(--safe-area-top)+0.25rem)]",
             "rounded-xs opacity-70 transition-opacity hover:opacity-100",
             "focus:ring-2 focus:ring-offset-2 focus:outline-hidden",
             "disabled:pointer-events-none [&_svg]:pointer-events-none",

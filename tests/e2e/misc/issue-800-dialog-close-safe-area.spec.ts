@@ -30,8 +30,12 @@ async function centerY(locator: Locator, label: string): Promise<number> {
     return box!.y + box!.height / 2;
 }
 
-async function expectCloseAlignedWithTitle(dialog: Locator, label: string) {
-    const close = dialog.locator('[data-slot="dialog-close"]');
+async function expectCloseAlignedWithTitle(
+    dialog: Locator,
+    label: string,
+    closeLocator: Locator = dialog.locator('[data-slot="dialog-close"]'),
+) {
+    const close = closeLocator;
     const title = dialog.locator('[data-slot="dialog-title"]');
     await expect(close).toBeVisible();
     await expect(title).toBeVisible();
@@ -97,7 +101,11 @@ for (const viewport of [
                 content: `:root{--safe-area-top:${SAFE_AREA_TOP_PX}px}`,
             });
 
-            await expectCloseAlignedWithTitle(dialog, 'Lihat');
+            const footerClose = dialog.getByRole('button', {
+                name: 'Tutup',
+                exact: true,
+            });
+            await expectCloseAlignedWithTitle(dialog, 'Lihat', footerClose);
 
             mkdirSync(EVIDENCE_DIR, { recursive: true });
             await page.screenshot({
