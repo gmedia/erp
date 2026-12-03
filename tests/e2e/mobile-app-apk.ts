@@ -95,8 +95,14 @@ export async function uploadApkChunked(
         );
     }
 
-    const { upload_id: uploadId, total_chunks: totalChunks } =
-        (await init.json()) as { upload_id: string; total_chunks: number };
+    const { data } = (await init.json()) as {
+        data: { upload_id: string; total_chunks: number };
+    };
+    const { upload_id: uploadId, total_chunks: totalChunks } = data;
+
+    if (!uploadId) {
+        throw new Error('init unggah APK tidak mengembalikan upload_id');
+    }
 
     for (let index = 0; index < totalChunks; index++) {
         const slice = apk.subarray(
@@ -122,10 +128,10 @@ export async function uploadApkChunked(
         }
     }
 
-    const complete = await fetch(
-        `${apiUrl}/api/uploads/${uploadId}/complete`,
-        { method: 'POST', headers },
-    );
+    const complete = await fetch(`${apiUrl}/api/uploads/${uploadId}/complete`, {
+        method: 'POST',
+        headers,
+    });
 
     if (!complete.ok) {
         throw new Error(
