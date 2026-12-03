@@ -220,8 +220,6 @@ function mapFiles(string $root, array $files, array $groups, array $e2eDirs): ar
             continue;
         }
 
-
-
         // Excluded E2E dirs are intentionally not run in CI.
         if (preg_match('#^tests/e2e/([^/]+)/#', $path, $ex) && in_array($ex[1], e2eExcluded($root), true)) {
             $ignored[] = $path;
