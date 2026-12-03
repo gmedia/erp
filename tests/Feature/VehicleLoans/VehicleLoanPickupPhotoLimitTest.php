@@ -62,5 +62,19 @@ it('rejects a pickup selfie photo above 20 MB with a 422 naming the photo attrib
     $response->assertUnprocessable();
     expect($response->json('errors.selfie_photo.0'))
         ->toContain('selfie photo')
-        ->toContain('20480');
+        ->toContain('20 MB')
+        ->not->toContain('kilobyte');
+});
+
+it('shows the 20 MB limit message in indonesian for an oversized pickup selfie photo', function () {
+    $loan = createApprovedLoanForPickupPhotoLimit($this->user);
+
+    $response = postJson("/api/vehicle-loans/{$loan->id}/pickups", [
+        'photo_mode' => 'with_driver',
+        'selfie_photo' => UploadedFile::fake()->create('selfie.jpg', 20481, 'image/jpeg'),
+    ], ['X-Locale' => 'id']);
+
+    $response->assertUnprocessable();
+    expect($response->json('errors.selfie_photo.0'))
+        ->toBe('Ukuran foto selfie maksimal 20 MB.');
 });

@@ -944,6 +944,7 @@
     "profile.name_required": "Kolom nama wajib diisi.",
     "profile.name_string": "Nama harus berupa teks.",
     "profile.name_max": "Nama tidak boleh lebih dari 255 karakter.",
+    "vehicle_loan.photo_max": "Ukuran :attribute maksimal :mb MB.",
     "profile": {
         "title": "Informasi profil",
         "description": "Perbarui nama Anda. Alamat email dikelola oleh administrator.",

@@ -2,8 +2,7 @@ import { expect, test } from '@playwright/test';
 import { login } from '../helpers';
 import { VEHICLE_LOAN_RETURN_PATH } from './helpers';
 
-const SERVER_VALIDATION_MESSAGE =
-    'Ukuran foto serah terima tidak boleh lebih dari 20480 kilobyte.';
+const SERVER_VALIDATION_MESSAGE = 'Ukuran foto serah terima maksimal 20 MB.';
 
 const PICKUP_LOAN = {
     id: 809001,
@@ -49,7 +48,7 @@ test('return 422 shows the server validation message in the toast (locale id, 39
                 contentType: 'application/json',
                 body: JSON.stringify({
                     message:
-                        'The handover photo field must not be greater than 20480 kilobytes.',
+                        'The handover photo may not be greater than 20 MB.',
                     errors: {
                         handover_photo: [SERVER_VALIDATION_MESSAGE],
                     },

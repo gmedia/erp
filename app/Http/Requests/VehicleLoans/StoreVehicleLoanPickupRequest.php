@@ -3,9 +3,12 @@
 namespace App\Http\Requests\VehicleLoans;
 
 use App\Http\Requests\AuthorizedFormRequest;
+use App\Http\Requests\VehicleLoans\Concerns\ValidatesVehiclePhotos;
 
 class StoreVehicleLoanPickupRequest extends AuthorizedFormRequest
 {
+    use ValidatesVehiclePhotos;
+
     /**
      * @return array<string, mixed>
      */
@@ -13,8 +16,16 @@ class StoreVehicleLoanPickupRequest extends AuthorizedFormRequest
     {
         return [
             'photo_mode' => ['required', 'in:without_driver,with_driver'],
-            'selfie_photo' => ['required', 'file', 'mimes:jpg,jpeg,png', 'max:20480'],
+            'selfie_photo' => $this->vehiclePhotoRules(),
         ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return $this->vehiclePhotoMessages(['selfie_photo']);
     }
 
     /**

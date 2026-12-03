@@ -48,6 +48,7 @@ function createPickupForReturnValidation(User $requester): VehicleLoanPickup
         'selfie_photo_path' => 'vehicle-loans/pickups/validation.jpg',
         'selfie_photo_name' => 'selfie.jpg',
         'picked_at' => now(),
+        'key_handover_at' => now(),
     ]);
 }
 
@@ -76,7 +77,8 @@ it('rejects a return handover photo above 20 MB with a 422 naming the photo attr
     $response->assertUnprocessable();
     expect($response->json('errors.handover_photo.0'))
         ->toContain('handover photo')
-        ->toContain('20480');
+        ->toContain('20 MB')
+        ->not->toContain('kilobyte');
 });
 
 it('uses the indonesian photo attribute name for an oversized return photo with X-Locale id', function () {
@@ -90,6 +92,6 @@ it('uses the indonesian photo attribute name for an oversized return photo with 
 
     $response->assertUnprocessable();
     expect($response->json('errors.handover_photo.0'))
-        ->toContain('foto serah terima')
-        ->not->toContain('handover photo');
+        ->toBe('Ukuran foto serah terima maksimal 20 MB.')
+        ->not->toContain('kilobyte');
 });
