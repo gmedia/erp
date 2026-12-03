@@ -155,11 +155,23 @@ jobs:
           docker volume rm erp_sail-mariadb 2>/dev/null || true
           ./vendor/bin/sail up -d --wait
 
-      - name: Install Node dependencies
-        run: npm ci
+      - name: Install npm dependencies on runner
+        run: npm ci --prefer-offline --no-audit --fund=false
 
-      - name: Build assets
-        run: npm run build
+      - name: Generate application key
+        run: ./vendor/bin/sail artisan key:generate
+
+      - name: Run database migrations and seed
+        run: ./vendor/bin/sail artisan migrate:fresh --seed --force
+
+      - name: Configure MinIO bucket
+        run: |
+          ./vendor/bin/sail exec -T minio mc alias set myminio http://localhost:9000 sail password
+          ./vendor/bin/sail exec -T minio mc mb myminio/local || true
+          ./vendor/bin/sail exec -T minio mc anonymous set download myminio/local || true
+
+      - name: Install Playwright browsers
+        run: bash scripts/ci-install-playwright.sh
 
       - name: Select full E2E specs (quarantine removed)
         run: |
@@ -263,13 +275,28 @@ jobs:
           docker volume rm erp_sail-mariadb 2>/dev/null || true
           ./vendor/bin/sail up -d --wait
 
-      - name: Install Node dependencies
+      - name: Install npm dependencies on runner
         if: steps.select.outputs.count != '0'
-        run: npm ci
+        run: npm ci --prefer-offline --no-audit --fund=false
 
-      - name: Build assets
+      - name: Generate application key
         if: steps.select.outputs.count != '0'
-        run: npm run build
+        run: ./vendor/bin/sail artisan key:generate
+
+      - name: Run database migrations and seed
+        if: steps.select.outputs.count != '0'
+        run: ./vendor/bin/sail artisan migrate:fresh --seed --force
+
+      - name: Configure MinIO bucket
+        if: steps.select.outputs.count != '0'
+        run: |
+          ./vendor/bin/sail exec -T minio mc alias set myminio http://localhost:9000 sail password
+          ./vendor/bin/sail exec -T minio mc mb myminio/local || true
+          ./vendor/bin/sail exec -T minio mc anonymous set download myminio/local || true
+
+      - name: Install Playwright browsers
+        if: steps.select.outputs.count != '0'
+        run: bash scripts/ci-install-playwright.sh
 
       - name: Run quarantined specs
         if: steps.select.outputs.count != '0'
