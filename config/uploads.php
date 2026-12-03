@@ -83,6 +83,21 @@ return [
             'mimes' => ['image/jpeg', 'image/png'],
             'max_kb' => (int) env('VEHICLE_LOAN_PHOTO_MAX_MB', 20) * 1024,
         ],
+
+        // Rilis APK aplikasi mobile (#836, U3). Folder permanen sama dengan sebelumnya
+        // agar rilis lama tetap dapat diunduh. Batas 150 MB mengikuti default lama
+        // `mobile_app_max_upload_mb`; tidak dinaikkan.
+        'mobile_app_release_apk' => [
+            'folder' => 'mobile-app-releases',
+            'extensions' => ['apk'],
+            'mimes' => [
+                'application/vnd.android.package-archive',
+                'application/zip',
+                'application/x-zip-compressed',
+                'application/octet-stream',
+            ],
+            'max_kb' => (int) env('MOBILE_APP_MAX_UPLOAD_MB', 150) * 1024,
+        ],
     ],
 
 ];

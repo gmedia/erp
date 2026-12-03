@@ -3,19 +3,21 @@
 namespace App\Http\Requests\MobileAppReleases;
 
 use App\Http\Requests\AuthorizedFormRequest;
-use App\Models\Setting;
+use App\Support\Uploads\UploadTokenRule;
 
 class StoreMobileAppReleaseRequest extends AuthorizedFormRequest
 {
     /**
-     * @return array<string, array<int, string>>
+     * APK dikirim sebagai token chunk upload (#836, U3), bukan berkas multipart.
+     * Token dipindah ke folder permanen di dalam transaksi rilis
+     * (lihat StoreMobileAppReleaseAction).
+     *
+     * @return array<string, array<int, mixed>>
      */
     public function rules(): array
     {
-        $maxUploadMb = (int) Setting::get('mobile_app_max_upload_mb', 150);
-
         return [
-            'file' => ['required', 'file', 'max:' . ($maxUploadMb * 1024)],
+            'apk_upload_id' => ['required', 'string', new UploadTokenRule('mobile_app_release_apk')],
             'version_name' => ['required', 'string', 'max:50'],
             'version_code' => ['required', 'integer', 'min:1', 'unique:mobile_app_releases,version_code'],
             'min_supported_version_code' => ['required', 'integer', 'min:1'],
@@ -29,7 +31,7 @@ class StoreMobileAppReleaseRequest extends AuthorizedFormRequest
     public function attributes(): array
     {
         return [
-            'file' => 'APK file',
+            'apk_upload_id' => 'APK file',
             'version_code' => 'version code',
             'min_supported_version_code' => 'minimum supported version code',
         ];

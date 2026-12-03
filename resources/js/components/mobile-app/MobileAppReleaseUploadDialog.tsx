@@ -1,4 +1,4 @@
-import { FileUploadInput } from '@/components/common/FileUploadInput';
+import { ChunkedFileInput } from '@/components/common/ChunkedFileInput';
 import { HelpHint } from '@/components/common/HelpHint';
 import { Button } from '@/components/ui/button';
 import {
@@ -11,9 +11,9 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Progress } from '@/components/ui/progress';
 import { Textarea } from '@/components/ui/textarea';
 import { useTranslation } from '@/contexts/i18n-context';
+import type { ChunkedUploadResult } from '@/hooks/useChunkedUpload';
 import { useCreateMobileAppRelease } from '@/hooks/useMobileAppReleases';
 import { mapFirstValidationErrors } from '@/utils/errorHandling';
 import { Loader2, Upload } from 'lucide-react';
@@ -34,20 +34,22 @@ interface FormErrors {
 
 const INITIAL_ERRORS: FormErrors = {};
 
+/** Sinkron dengan `mobile_app_release_apk.max_kb` di config/uploads.php (150 MB). */
+const APK_MAX_MB = 150;
+
 export function MobileAppReleaseUploadDialog({
     open,
     onOpenChange,
 }: Readonly<MobileAppReleaseUploadDialogProps>) {
     const { t } = useTranslation();
-    const [file, setFile] = useState<File | null>(null);
+    const [file, setFile] = useState<ChunkedUploadResult | null>(null);
     const [versionName, setVersionName] = useState('');
     const [versionCode, setVersionCode] = useState('');
     const [minVersionCode, setMinVersionCode] = useState('');
     const [notes, setNotes] = useState('');
     const [errors, setErrors] = useState<FormErrors>(INITIAL_ERRORS);
-    const [progress, setProgress] = useState(0);
 
-    const createRelease = useCreateMobileAppRelease(setProgress);
+    const createRelease = useCreateMobileAppRelease();
 
     useEffect(() => {
         if (open) return;
@@ -58,7 +60,6 @@ export function MobileAppReleaseUploadDialog({
         setMinVersionCode('');
         setNotes('');
         setErrors(INITIAL_ERRORS);
-        setProgress(0);
     }, [open]);
 
     const validate = (): FormErrors => {
@@ -68,7 +69,7 @@ export function MobileAppReleaseUploadDialog({
 
         if (!file) {
             next.file = t('mobileApp.file_required');
-        } else if (!file.name.toLowerCase().endsWith('.apk')) {
+        } else if (!file.fileName.toLowerCase().endsWith('.apk')) {
             next.file = t('mobileApp.file_invalid_extension');
         }
 
@@ -105,27 +106,23 @@ export function MobileAppReleaseUploadDialog({
 
         if (Object.keys(nextErrors).length > 0 || !file) return;
 
-        const payload = new FormData();
-        payload.append('file', file);
-        payload.append('version_name', versionName.trim());
-        payload.append('version_code', String(Number(versionCode)));
-        payload.append(
-            'min_supported_version_code',
-            String(Number(minVersionCode)),
+        createRelease.mutate(
+            {
+                apk_upload_id: file.uploadId,
+                version_name: versionName.trim(),
+                version_code: Number(versionCode),
+                min_supported_version_code: Number(minVersionCode),
+                ...(notes.trim() ? { notes: notes.trim() } : {}),
+            },
+            {
+                onSuccess: () => {
+                    onOpenChange(false);
+                },
+                onError: (error) => {
+                    setErrors(mapFirstValidationErrors(error));
+                },
+            },
         );
-        if (notes.trim()) {
-            payload.append('notes', notes.trim());
-        }
-
-        createRelease.mutate(payload, {
-            onSuccess: () => {
-                onOpenChange(false);
-            },
-            onError: (error) => {
-                setProgress(0);
-                setErrors(mapFirstValidationErrors(error));
-            },
-        });
     };
 
     const submitting = createRelease.isPending;
@@ -145,11 +142,13 @@ export function MobileAppReleaseUploadDialog({
                         <Label htmlFor="mobile_app_apk">
                             {t('mobileApp.field_file')}
                         </Label>
-                        <FileUploadInput
+                        <ChunkedFileInput
                             id="mobile_app_apk"
+                            purpose="mobile_app_release_apk"
                             accept=".apk,application/vnd.android.package-archive,application/zip"
                             value={file}
                             onChange={setFile}
+                            maxMb={APK_MAX_MB}
                             hint={t('mobileApp.field_file_hint')}
                             disabled={submitting}
                         />
@@ -257,17 +256,6 @@ export function MobileAppReleaseUploadDialog({
                             disabled={submitting}
                         />
                     </div>
-
-                    {submitting ? (
-                        <div className="space-y-1">
-                            <Progress value={progress} />
-                            <p className="text-xs text-muted-foreground">
-                                {t('mobileApp.upload_progress', {
-                                    percent: String(progress),
-                                })}
-                            </p>
-                        </div>
-                    ) : null}
                 </div>
 
                 <DialogFooter>

@@ -52,26 +52,27 @@ export function useActiveMobileAppRelease() {
     });
 }
 
-export function useCreateMobileAppRelease(
-    onProgress?: (percent: number) => void,
-) {
+export interface CreateMobileAppReleasePayload {
+    apk_upload_id: string;
+    version_name: string;
+    version_code: number;
+    min_supported_version_code: number;
+    notes?: string;
+}
+
+/**
+ * APK sudah diunggah per potongan (#836). Form hanya mengirim token
+ * `apk_upload_id`, bukan berkas multipart.
+ */
+export function useCreateMobileAppRelease() {
     const queryClient = useQueryClient();
     const { t } = useTranslation();
 
-    return useMutation<MobileAppRelease, Error, FormData>({
+    return useMutation<MobileAppRelease, Error, CreateMobileAppReleasePayload>({
         mutationFn: async (payload) => {
             const response = await axios.post(
                 '/api/mobile-app-releases',
                 payload,
-                {
-                    onUploadProgress: (event) => {
-                        if (!event.total) return;
-                        const percent = Math.round(
-                            (event.loaded / event.total) * 100,
-                        );
-                        onProgress?.(percent);
-                    },
-                },
             );
 
             return response.data as MobileAppRelease;
