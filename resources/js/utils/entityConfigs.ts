@@ -1864,6 +1864,7 @@ export const budgetConfig = createComplexEntityConfig<Budget>({
     permissionPrefix: 'budget',
     exportEndpoint: '/api/budgets/export',
     queryKey: ['budgets'],
+    identifierKey: 'ulid',
     titleKey: 'menu.budget',
     descriptionKey: 'page.budgets.description',
     breadcrumbs: [

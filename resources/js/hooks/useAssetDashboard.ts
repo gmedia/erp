@@ -38,6 +38,7 @@ export interface RecentMaintenanceItem {
 
 export interface WarrantyAlertItem {
     id: number;
+    ulid: string;
     asset_code: string;
     name: string;
     warranty_end_date: string;

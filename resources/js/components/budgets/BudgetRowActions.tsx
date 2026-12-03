@@ -19,6 +19,7 @@ export function BudgetRowActions(props: Readonly<RowActionHandlers<Budget>>) {
     const { run, processing } = useEntityStatusAction<Budget, BudgetAction>({
         endpoint: '/api/budgets',
         queryKey: 'budgets',
+        routeKey: 'ulid',
         successMessages: {
             approve: t('budgets.approved'),
             lock: t('budgets.locked'),

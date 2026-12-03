@@ -522,29 +522,23 @@ submit({ name, photo_upload_id: photo?.uploadId ?? '' });
 
 ### Model
 
-Pola acuan: `app/Models/Asset.php`. Setelah fondasi #818 masuk, pakai trait `HasPublicUlid` (sama seperti pola ini, tanpa duplikasi di tiap model).
+Pakai trait `App\Models\Concerns\HasPublicUlid` (pola acuan: `app/Models/Asset.php`). Trait ini sudah mencakup `HasUlids`, `uniqueIds(): ['ulid']`, dan `getRouteKeyName(): 'ulid'`, sehingga tidak perlu diduplikasi di tiap model.
 
 ```php
-use Illuminate\Database\Eloquent\Concerns\HasUlids;
+use App\Models\Concerns\HasPublicUlid;
 
 class Xxx extends Model
 {
-    use HasFactory, HasUlids;
+    use HasFactory, HasPublicUlid;
 
     /** @var list<string> */
     protected $fillable = ['ulid', /* ... */];
-
-    public function uniqueIds(): array
-    {
-        return ['ulid'];
-    }
-
-    public function getRouteKeyName(): string
-    {
-        return 'ulid';
-    }
 }
 ```
+
+Transisi (#818): route binding menerima ulid. Id numerik masih diterima selama `config('ulid.numeric_route_fallback')` aktif (env `ULID_NUMERIC_ROUTE_FALLBACK`), dan setiap pemakaian dicatat ke log `ulid.numeric_route_fallback` sekali per request. Nilai bukan ulid dan bukan numerik menghasilkan 404.
+
+Entitas lama yang belum punya kolom `ulid` dimigrasikan dengan `App\Support\Database\PublicUlidColumn::add('tabel')` di dalam migrasi (kolom nullable, backfill per chunk berdasar `created_at`, lalu unique dan not null).
 
 ### Migrasi tabel baru
 
