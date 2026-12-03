@@ -5,13 +5,12 @@ import { createRoot } from 'react-dom/client';
 import { HelmetProvider } from 'react-helmet-async';
 import { BrowserRouter } from 'react-router-dom';
 import AppRoutes from './app-routes';
+import { Toaster } from './components/ui/sonner';
 import { AuthProvider } from './contexts/auth-context';
 import { AppI18nProvider } from './contexts/i18n-context';
 import { initializeTheme } from './hooks/use-appearance';
 
 const queryClient = new QueryClient();
-
-import { Toaster } from 'sonner';
 
 // Initialize light / dark mode on load
 initializeTheme();

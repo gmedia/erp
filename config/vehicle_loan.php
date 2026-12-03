@@ -67,7 +67,7 @@ return [
     */
 
     'photo_disk' => env('VEHICLE_LOAN_PHOTO_DISK', 'local'),
-    'photo_max_kb' => (int) env('VEHICLE_LOAN_PHOTO_MAX_KB', 5120),
+    'photo_max_mb' => 20,
     'photo_mimes' => ['jpg', 'jpeg', 'png'],
     'photo_retention_days' => (int) env('VEHICLE_LOAN_PHOTO_RETENTION_DAYS', 365),
     'draft_expiry_days' => (int) env('VEHICLE_LOAN_DRAFT_EXPIRY_DAYS', 7),

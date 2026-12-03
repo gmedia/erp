@@ -12,7 +12,7 @@ class StoreVehicleLoanPhotoAction
      */
     public function execute(UploadedFile $file, string $folder): array
     {
-        $maxBytes = config('vehicle_loan.photo_max_kb', 5120) * 1024;
+        $maxBytes = (int) config('vehicle_loan.photo_max_mb') * 1024 * 1024;
 
         if ($file->getSize() > $maxBytes) {
             throw new InvalidArgumentException('Photo is too large.');
