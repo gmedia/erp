@@ -65,3 +65,73 @@ export function buildMinimalApk(): Buffer {
 
     return Buffer.concat([...locals, centralDirectory, eocd]);
 }
+
+const CHUNK_SIZE = 1024 * 1024;
+
+export async function uploadApkChunked(
+    apiUrl: string,
+    token: string,
+    apk: Buffer,
+    fileName = 'e2e-android.apk',
+): Promise<string> {
+    const headers = {
+        Accept: 'application/json',
+        Authorization: `Bearer ${token}`,
+    };
+
+    const init = await fetch(`${apiUrl}/api/uploads`, {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            purpose: 'mobile_app_release_apk',
+            file_name: fileName,
+            file_size: apk.length,
+        }),
+    });
+
+    if (init.status !== 201) {
+        throw new Error(
+            `init unggah APK gagal (${init.status}): ${await init.text()}`,
+        );
+    }
+
+    const { upload_id: uploadId, total_chunks: totalChunks } =
+        (await init.json()) as { upload_id: string; total_chunks: number };
+
+    for (let index = 0; index < totalChunks; index++) {
+        const slice = apk.subarray(
+            index * CHUNK_SIZE,
+            (index + 1) * CHUNK_SIZE,
+        );
+        const form = new FormData();
+        form.set(
+            'chunk',
+            new Blob([slice], { type: 'application/octet-stream' }),
+            `${index}.part`,
+        );
+
+        const chunk = await fetch(
+            `${apiUrl}/api/uploads/${uploadId}/chunks/${index}`,
+            { method: 'PUT', headers, body: form },
+        );
+
+        if (!chunk.ok) {
+            throw new Error(
+                `potongan ${index} gagal (${chunk.status}): ${await chunk.text()}`,
+            );
+        }
+    }
+
+    const complete = await fetch(
+        `${apiUrl}/api/uploads/${uploadId}/complete`,
+        { method: 'POST', headers },
+    );
+
+    if (!complete.ok) {
+        throw new Error(
+            `complete unggah APK gagal (${complete.status}): ${await complete.text()}`,
+        );
+    }
+
+    return uploadId;
+}
