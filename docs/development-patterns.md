@@ -437,6 +437,12 @@ class XxxExport implements FromQuery, ShouldAutoSize, WithHeadings, WithMapping,
 - Presigned URL atau unggah langsung dari klien ke object storage.
 - Menerima berkas di body form submit selain token `upload_id`.
 
+### Izin (permission)
+
+- Endpoint upload generik (`POST api/uploads`, `PUT api/uploads/{upload}/chunks/{index}`, `POST api/uploads/{upload}/complete`) **dikecualikan** dari `NonGetRoutePermissionScanTest` dengan alasan: *unggah potongan milik akun sendiri; izin fitur ditegakkan saat token dipakai (UploadTokenRule) di endpoint ber-permission.* Sumber daya upload dibatasi `user_id` (`ownedUpload`), dan pengguna lain menerima 404 (`tests/Feature/Uploads/ChunkedUploadApiTest.php`).
+- Karena itu, **endpoint bisnis yang menerima token `upload_id` WAJIB ber-permission** (`permission:{resource}.create|edit`). Izin tidak boleh hanya diandalkan pada endpoint upload.
+- Jangan menambahkan permission palsu ke endpoint upload untuk lolos scan.
+
 ### Daftarkan purpose
 
 Setiap purpose ditambahkan di `config/uploads.php` (`purposes`): `folder` tujuan permanen, `extensions`, `mimes` (dibaca dari isi berkas via `finfo`, bukan nama/klien), dan `max_kb`. Purpose awal hanya `test`; purpose modul ditambahkan di issue migrasi masing-masing.
