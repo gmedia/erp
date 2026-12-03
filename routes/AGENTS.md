@@ -31,6 +31,7 @@ routes/
 - **Action permissions** — `permission:{resource}.create`, `.edit`, `.delete` on the matching verbs.
 - **Thin controllers** — `[Controller::class, 'method']` array callables; delegate logic to `app/Actions`.
 - **Model binding** — default `{department}` binding; use `{id}` only when binding is intentionally bypassed.
+- **URL publik ULID** — entitas baru dengan route API memakai `{xxx}` ber-route key `ulid` (bukan `{id}`); aturan root #10 dan `docs/development-patterns.md` → **Kunci URL publik (ULID)**.
 
 ## ANTI-PATTERNS
 

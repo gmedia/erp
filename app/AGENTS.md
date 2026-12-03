@@ -56,6 +56,7 @@ app/
 - **Controller `destroy()`** — use `$this->destroyModel($model)` helper. Exception: soft-cancel pattern for transactions.
 - **Controller `show()`** — use `$this->loadResourceRelations($model)` via `LoadsResourceRelations` trait.
 - **DTOs** — typed value objects for complex store/update operations. Created from validated request data.
+- **Route key ULID** — model entitas baru memakai `HasUlids`/`HasPublicUlid` dengan `getRouteKeyName(): 'ulid'`; Resource mengekspos `ulid`. Aturan root #10 dan `docs/development-patterns.md` → **Kunci URL publik (ULID)**.
 - **Domain services** — `{Module}FilterService` handles search, filter, sort logic extracted from controllers.
 - **Model casts** — NEVER include `'created_at' => 'datetime'` (Eloquent handles automatically).
 

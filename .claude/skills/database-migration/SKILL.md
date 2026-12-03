@@ -88,6 +88,7 @@ Apa yang perlu dilakukan?
 ```php
 Schema::create('products', function (Blueprint $table) {
     $table->id();
+    $table->ulid('ulid')->unique(); // Entitas dengan route/halaman detail: URL publik (#817)
     $table->string('name');
     $table->text('description')->nullable();
     $table->decimal('price', 10, 2);
@@ -134,6 +135,7 @@ Schema::table('products', function (Blueprint $table) {
 - ✅ Cek schema via `./vendor/bin/sail artisan db:table {table}` sebelum buat migration
 - ✅ Test migration di local dulu
 - ✅ Gunakan `nullable()` untuk kolom baru
+- ✅ Tabel entitas dengan route/halaman detail wajib `$table->ulid('ulid')->unique()`; PK `id` tetap untuk FK. Detail: `docs/development-patterns.md` → **Kunci URL publik (ULID)**
 - ✅ Test rollback: `migrate:rollback` lalu `migrate` lagi
 
 ---

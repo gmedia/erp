@@ -29,6 +29,7 @@ database/
 - **Anonymous migration class** — `return new class extends Migration` with typed `up(): void` / `down(): void`.
 - **Foreign keys** — `foreignId('x_id')->constrained()->cascadeOnDelete()`; use `nullOnDelete()` for optional links. Add an explicit `$table->index(...)` for FK/filter columns.
 - **Timestamps** — always `$table->timestamps()`; soft deletes via `$table->softDeletes()` when the model uses the trait.
+- **Kolom ulid** — tabel entitas dengan route/halaman detail wajib `$table->ulid('ulid')->unique()` (PK tetap `id`). Detail: `docs/development-patterns.md` → **Kunci URL publik (ULID)**.
 - **Factories** — `definition(): array` returns relationships as `Model::factory()`, never hard-coded IDs. Keep the `@extends Factory<Model>` generic for PHPStan.
 - **Idempotent seeders** — use `firstOrCreate` / `updateOrCreate`; re-running `db:seed` must not duplicate rows.
 - **Naming** — sample/demo data seeders end in `SampleDataSeeder`.
