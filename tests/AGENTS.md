@@ -28,6 +28,7 @@ tests/
 - **E2E auth** — Bearer token injected to localStorage
 - **E2E structure** — `helpers.ts` (factories/utils) + `{module}.spec.ts`
 - **E2E standard** — 9-10 test cases per module (Search, Filters, Add, View, Edit, Export, Checkbox, Sorting, Delete, Import)
+- **E2E data mandiri (WAJIB, #845)** — spec menyiapkan datanya sendiri lewat API/factory (mis. `pickLeafAccounts`, `postJournalForReport` di `tests/e2e/fixtures/accounting.ts`). DILARANG mengambil data acuan (akun, nominal, id) dari respons endpoint yang sedang diuji. Spec harus lulus setelah `migrate:fresh --seed`, dan tidak boleh bergantung pada urutan atau data test lain.
 - **Factories** — 96 factories
 - **Coverage map** — 158 unique Pest groups; 80 Feature dirs, 13 Unit dirs
 - **Pest serial & ber-timeout** — never run two Pest processes at once (DB `testing` locks); wrap with `timeout`. Tests needing seed call the specific seeder (`$this->seed(CoaSeeder::class)`). Read-only tests that need the full demo dataset use `Tests\Concerns\RefreshDatabaseSeededOnce`, which seeds `DatabaseSeeder` once per process (not per test) and wraps each test in a rollback.

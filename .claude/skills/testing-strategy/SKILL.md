@@ -129,6 +129,7 @@ Trait ini men-seed `DatabaseSeeder` **sekali per proses** (bukan per test) di lu
 ## ✅ Verification
 
 - [ ] Entitas baru dengan route/halaman detail: tes route memakai `->ulid`; `->id` dan ulid acak ditolak 404; E2E assert URL 26 karakter (root #10, `docs/development-patterns.md` → **Kunci URL publik (ULID)**)
+- [ ] E2E menyiapkan datanya sendiri (API/factory, mis. `tests/e2e/fixtures/accounting.ts`); tidak mengambil akun/nominal acuan dari respons endpoint yang diuji; lulus setelah `migrate:fresh --seed` (#845)
 
 > **Pest:** satu proses saja (DB `testing` saling mengunci) dan selalu `timeout`; jalankan hanya grup/berkas terkait, bukan seluruh suite. **E2E:** lokal hanya spec yang diubah/ditambah (+ maks satu spec terdampak), sekali + `--last-failed`; pakai `bash scripts/e2e-full.sh <spec>` (bukan `sail npx playwright`). Suite penuh dijalankan CI.
 
