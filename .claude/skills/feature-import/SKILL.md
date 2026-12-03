@@ -16,6 +16,8 @@ Sebelum membuat file, pelajari modul target:
 
 ## 2. Struktur Backend
 
+> **Berkas import wajib chunk upload (#813/#812).** Jangan memakai `'file'`/`mimes:`/`max:` multipart di `Import{Module}Request`. Frontend memakai `ChunkedFileInput` (hasil berkas = `upload_id`), lalu endpoint import menerima token dengan `new UploadTokenRule('{module}-import')` dan memakai `PromoteChunkedUploadAction` bila berkas perlu disimpan permanen. Purpose `{module}-import` didaftarkan di `config/uploads.php` (`extensions` xlsx/csv, `mimes` sesuai isi berkas, `max_kb`). Detail: `docs/development-patterns.md` → **Unggah berkas**.
+
 Fitur import membutuhkan 4 komponen utama di backend:
 
 ### A. Importer Class (`app/Imports/{Module}Import.php`)
@@ -79,6 +81,7 @@ Memvalidasi file upload.
 - Test foreign key tidak valid (mengembalikan error _not found_ di baris).
 - Test duplicate / Upsert logic.
 - Test endpoint mereturn `422` jika bukan file valid.
+- Test token unggah: `upload_id` milik pengguna lain, purpose salah, sudah dipakai, dan kedaluwarsa ditolak (#813).
 - Import `Sanctum`, `Storage`, `Excel`, `Carbon`, dan model terkait di header file. Hindari FQCN seperti `\Laravel\Sanctum\Sanctum::actingAs(...)` atau `\Illuminate\Support\Facades\Storage::fake(...)` di body test.
 
 ### Playwright (`tests/e2e/{slug}/{module}.spec.ts`)
