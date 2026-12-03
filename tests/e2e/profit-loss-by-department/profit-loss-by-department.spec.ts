@@ -65,9 +65,13 @@ async function expectTotalReachableByScroll(page: Page) {
 
     for (let index = 0; index < count; index++) {
         const scroller = scrollers.nth(index);
-        await scroller.evaluate((element) => {
+        const maxScrollLeft = await scroller.evaluate((element) => {
             element.scrollLeft = element.scrollWidth;
+            return element.scrollWidth - element.clientWidth;
         });
+        await expect
+            .poll(() => scroller.evaluate((element) => element.scrollLeft))
+            .toBe(maxScrollLeft);
         const sections = await measureTotalColumn(page);
         expect(sections[index].fullyVisible).toBe(true);
     }
