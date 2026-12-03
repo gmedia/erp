@@ -751,7 +751,7 @@ for (const viewport of BRANDING_VIEWPORTS) {
 
             await page.screenshot({
                 path: `${process.env.HOME}/.erp-agent/shots-835/admin-settings-logo-favicon-${viewport.label}-id.png`,
-                fullPage: true,
+                fullPage: false,
             });
         });
     });
