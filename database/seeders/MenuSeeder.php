@@ -331,6 +331,14 @@ class MenuSeeder extends Seeder
                         'url' => 'vehicle-loans/security',
                         'child' => [],
                     ],
+                    [
+                        'name' => 'vehicle_loan_qr_codes',
+                        'display_name' => 'Form QR Codes',
+                        'permissions' => ['vehicle_loan', 'vehicle_loan.master'],
+                        'icon' => 'QrCode',
+                        'url' => 'vehicle-loans/qr-codes',
+                        'child' => [],
+                    ],
                 ],
             ],
             [

@@ -93,6 +93,7 @@ export interface Asset extends EntityWithId {
     depreciation_expense_account_id: number | null;
     accumulated_depr_account_id: number | null;
     qrcode_url?: string;
+    qrcode_deep_link?: string;
 
     // Relations
     category?: AssetCategory;

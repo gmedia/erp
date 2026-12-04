@@ -4,7 +4,7 @@ android {
     namespace = "com.example.erp"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.example.erp"
+        applicationId System.getenv("CAPACITOR_APP_ID") ?: "com.example.erp"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1

@@ -3,6 +3,9 @@ import { useQuery } from '@tanstack/react-query';
 
 export interface VehicleLoanMobileConfig {
     public_base_url: string;
+    deep_link_scheme: string;
+    deep_link_paths: Record<string, string>;
+    web_paths: Record<string, string>;
     qr_paths: Record<string, string>;
     photo_max_mb: number;
 }

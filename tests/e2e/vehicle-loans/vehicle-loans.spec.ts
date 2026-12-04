@@ -10,6 +10,7 @@ import {
 import {
     VEHICLE_LOAN_DASHBOARD_PATH,
     VEHICLE_LOAN_PICKUP_PATH,
+    VEHICLE_LOAN_QR_CODES_PATH,
     VEHICLE_LOAN_REQUEST_PATH,
     VEHICLE_LOAN_RETURN_PATH,
     VEHICLE_LOAN_SECURITY_PATH,
@@ -382,29 +383,49 @@ test.describe('Vehicle Loans', () => {
         ).toBeVisible();
     });
 
-    test('QR panels on all three forms point to the configured base URL', async ({
+    test('QR codes page shows web and deep link QR codes per form with a print button', async ({
         page,
     }) => {
-        const base = page.waitForResponse(
+        const config = page.waitForResponse(
             (r) =>
                 r.url().includes('/api/vehicle-loans/mobile-config') &&
                 r.request().method() === 'GET',
         );
-        await page.goto(VEHICLE_LOAN_REQUEST_PATH);
-        await expectResponseOk(await base);
+        await page.goto(VEHICLE_LOAN_QR_CODES_PATH);
+        await expectResponseOk(await config);
 
-        for (const path of [
+        await expect(
+            page.getByRole('button', { name: pageText.qr_print }),
+        ).toBeVisible();
+
+        for (const form of ['request', 'pickup', 'return', 'security'] as const) {
+            await expect(
+                page.getByText(pageText[`form_${form}`], { exact: true }),
+            ).toBeVisible();
+        }
+
+        await expect(
+            page.getByText(pageText.qr_web_label, { exact: true }),
+        ).toHaveCount(4);
+        await expect(
+            page.getByText(pageText.qr_deeplink_label, { exact: true }),
+        ).toHaveCount(4);
+        await expect(page.locator('svg[height="128"][width="128"]')).toHaveCount(8);
+    });
+
+    test('forms no longer render the QR panel', async ({ page }) => {
+        const formPaths = [
             VEHICLE_LOAN_REQUEST_PATH,
             VEHICLE_LOAN_PICKUP_PATH,
             VEHICLE_LOAN_RETURN_PATH,
-        ]) {
+        ];
+
+        for (const path of formPaths) {
             await page.goto(path);
             await expect(
-                page.getByText(pageText.qr_title, { exact: true }),
-            ).toBeVisible();
-            await expect(
-                page.locator('svg[height="88"][width="88"]').first(),
-            ).toBeVisible();
+                page.getByText(pageText.qr_title_page, { exact: true }),
+            ).toHaveCount(0);
+            await expect(page.locator('svg[height="128"][width="128"]')).toHaveCount(0);
         }
     });
 });

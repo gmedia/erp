@@ -14,7 +14,6 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { RequiredLabel } from '@/components/vehicle-loans/RequiredLabel';
-import { VehicleLoanQrPanel } from '@/components/vehicle-loans/VehicleLoanQrPanel';
 import { VehicleLoanSummaryCard } from '@/components/vehicle-loans/VehicleLoanSummaryCard';
 import { submitVehicleLoanFormData } from '@/components/vehicle-loans/submitVehicleLoanFormData';
 import { useVehicleLoanMobileConfig } from '@/components/vehicle-loans/useVehicleLoanMobileConfig';
@@ -412,12 +411,6 @@ export default function VehicleLoanReturnPage() {
                                 )}
                             </p>
                         )}
-                    </CardContent>
-                </Card>
-
-                <Card className="hidden sm:block">
-                    <CardContent className="pt-6">
-                        <VehicleLoanQrPanel form="return" />
                     </CardContent>
                 </Card>
             </div>

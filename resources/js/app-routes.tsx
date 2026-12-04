@@ -138,6 +138,7 @@ const VehicleLoanDashboard = lazy(
 );
 const VehicleLoanDetail = lazy(() => import('./pages/vehicle-loans/detail'));
 const VehicleLoanMy = lazy(() => import('./pages/vehicle-loans/my'));
+const VehicleLoanQrCodes = lazy(() => import('./pages/vehicle-loans/qr-codes'));
 
 // Users & Permissions
 const Users = lazy(() => import('./pages/users/index'));
@@ -836,6 +837,14 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <VehicleLoanMy />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/vehicle-loans/qr-codes"
+                    element={
+                        <P>
+                            <VehicleLoanQrCodes />
                         </P>
                     }
                 />
