@@ -305,6 +305,12 @@ export function ApprovalHistoryTimeline({
                                                                         )
                                                                     </span>
                                                                 )}
+                                                                {step.is_self_approval && (
+                                                                    <span className="text-muted-foreground">
+                                                                        {' '}
+                                                                        (self-approval)
+                                                                    </span>
+                                                                )}
                                                             </>
                                                         )}
                                                     </div>

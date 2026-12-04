@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Database\Factories\ApprovalRequestStepFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -74,6 +75,11 @@ class ApprovalRequestStep extends Model
         'acted_at' => 'datetime',
         'due_at' => 'datetime',
     ];
+
+    /**
+     * @var list<string>
+     */
+    protected $appends = ['is_self_approval'];
 
     /**
      * Active delegations to $userId grouped by delegator. A null document-type list means all types.
@@ -156,17 +162,17 @@ class ApprovalRequestStep extends Model
 
     /**
      * Steps the user can act on right now. Mirrors ResolveApprovalStepActorAction:
-     * the submitter never sees their own request, and delegated steps respect
-     * the delegation's document-type scope.
+     * the submitter may approve their own request when they are the step's approver
+     * (self-approval, issue #858), and delegated steps respect the delegation's
+     * document-type scope.
      */
     public function scopePendingInboxForUser(Builder $query, int $userId): Builder
     {
         $delegations = self::activeDelegationsFor($userId);
 
         return $query->where('status', 'pending')
-            ->whereHas('request', function (Builder $requestQuery) use ($userId) {
+            ->whereHas('request', function (Builder $requestQuery) {
                 $requestQuery->whereIn('status', ['pending', 'in_progress'])
-                    ->where('submitted_by', '!=', $userId)
                     ->whereColumn(
                         'approval_requests.current_step_order',
                         'approval_request_steps.step_order',
@@ -196,5 +202,16 @@ class ApprovalRequestStep extends Model
                     });
                 }
             });
+    }
+
+    protected function isSelfApproval(): Attribute
+    {
+        return Attribute::get(function (): bool {
+            if ($this->acted_by === null || ! $this->relationLoaded('request')) {
+                return false;
+            }
+
+            return (int) $this->acted_by === (int) $this->request->submitted_by;
+        });
     }
 }

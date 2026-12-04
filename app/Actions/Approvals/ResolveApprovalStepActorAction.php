@@ -12,8 +12,8 @@ use Illuminate\Database\Eloquent\Builder;
  * Decides whether a user may act on the current pending step of a request.
  *
  * Rules:
- * - The submitter may never act on their own request, even as a delegate.
- * - A direct approver (approver_type=user, approver_user_id) may act.
+ * - A direct approver (approver_type=user, approver_user_id) may act, including
+ *   when they are also the submitter (self-approval is allowed, issue #858).
  * - An active delegate may act on a step whose approver delegated to them,
  *   within the delegation date range and document scope. Delegations do not chain.
  */
@@ -24,10 +24,6 @@ class ResolveApprovalStepActorAction
      */
     public function execute(ApprovalRequest $approvalRequest, int $userId): ?ApprovalRequestStep
     {
-        if ((int) $approvalRequest->submitted_by === $userId) {
-            return null;
-        }
-
         /** @var ApprovalRequestStep|null $step */
         $step = $approvalRequest->steps()
             ->where('status', 'pending')
