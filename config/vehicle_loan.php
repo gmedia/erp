@@ -30,6 +30,26 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Deep link (aplikasi Android / Capacitor)
+    |--------------------------------------------------------------------------
+    |
+    | Scheme deep link = CAPACITOR_APP_ID, sama dengan applicationId build APK
+    | (capacitor.config.ts, android/app/build.gradle). Dengan begitu debug
+    | (com.example.erp) dan build per perusahaan otomatis cocok tanpa hardcode.
+    |
+    */
+
+    'deep_link_scheme' => env('CAPACITOR_APP_ID') ?: 'com.example.erp',
+
+    'deep_link_paths' => [
+        'request' => '/vehicle-loans/request',
+        'pickup' => '/vehicle-loans/pickup',
+        'return' => '/vehicle-loans/return',
+        'security' => '/vehicle-loans/security',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Approval flow
     |--------------------------------------------------------------------------
     |

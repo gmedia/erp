@@ -109,6 +109,45 @@ Pastikan:
 - CORS mengizinkan `http://localhost` dan `capacitor://localhost`.
 - `google-services.json` dan service account **tidak** di-commit.
 
+## Deep link QR (Vehicle Loan & Aset)
+
+QR cetak punya dua jenis: URL web dan deep link aplikasi. Keduanya dibentuk dari dua variabel yang **harus sama** antara server dan build APK:
+
+| Variabel | Dipakai di | Fungsi | Default | Contoh perusahaan |
+|---|---|---|---|---|
+| `FRONTEND_URL` | Laravel (`config/app.php`) | Base URL web untuk QR URL web | `APP_URL` | `https://<company-slug>.app.perusahaan.contoh` |
+| `CAPACITOR_APP_ID` | Laravel (`config/vehicle_loan.php`) dan Gradle/Capacitor (`applicationId`) | Scheme deep link `{appId}://…` | `com.example.erp` | `com.perusahaan.contoh.app_<company_slug>` |
+
+Aturan:
+
+- `CAPACITOR_APP_ID` di server **wajib** sama dengan `applicationId` APK. Jika tidak, deep link dari QR tidak membuka aplikasi.
+- Isi `CAPACITOR_APP_ID` di `.env` server **dan** di environment saat `npx cap sync` / `./gradlew assembleDebug` (keduanya membaca variabel yang sama).
+- Kosongkan tidak diizinkan: nilai kosong dianggap belum di-set dan memakai default `com.example.erp`.
+
+Bentuk tautan yang dihasilkan:
+
+- Vehicle Loan: `{appId}://vehicle-loans/{request|pickup|return|security}`
+- Aset: `{appId}://assets/{ulid}`
+
+### Dev lokal (`localhost:8082`)
+
+```dotenv
+FRONTEND_URL=http://localhost:8082
+CAPACITOR_APP_ID=com.example.erp
+```
+
+Halaman QR: `http://localhost:8082/vehicle-loans/qr-codes` (izin `vehicle_loan.master`).
+
+### Verifikasi QR di `app-debug.apk`
+
+1. Pasang `app-debug.apk` lalu buka sekali (agar intent-filter terdaftar).
+2. Dari halaman QR, pindai QR "Deep link aplikasi" memakai kamera ponsel, atau jalankan:
+   ```bash
+   adb shell am start -W -a android.intent.action.VIEW -d "com.example.erp://vehicle-loans/request"
+   ```
+3. Aplikasi harus terbuka di halaman Permintaan Peminjaman Kendaraan. Untuk aset, ganti host menjadi `assets` dan gunakan ULID aset.
+4. Jika tidak terbuka, cek `applicationId` APK (`adb shell pm list packages | grep erp`) dan bandingkan dengan `CAPACITOR_APP_ID` server.
+
 ## Firebase: per project atau shared?
 
 - **Per perusahaan (disarankan):** isolasi kredensial; setiap backend memakai service account project masing-masing.
