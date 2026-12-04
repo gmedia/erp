@@ -953,6 +953,7 @@
     "vehicle_loan.attribute.selfie_photo": "selfie photo",
     "vehicle_loan.attribute.handover_photo": "handover photo",
     "vehicle_loan.attribute.condition_photo": "condition photo",
+    "vehicle_loan.odometer_end_below_last_return": "The final odometer may not be less than :odometer km (last return).",
     "profile": {
         "title": "Profile information",
         "description": "Update your name. Your email address is managed by an administrator.",
