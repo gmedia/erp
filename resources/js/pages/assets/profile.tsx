@@ -383,7 +383,7 @@ export default function AssetProfile() {
                                         />
                                     </div>
                                     {item.qrcode_deep_link ? (
-                                        <div className="hidden rounded-md border bg-background p-1 sm:block">
+                                        <div className="rounded-md border bg-background p-1">
                                             <QRCodeSVG
                                                 value={item.qrcode_deep_link}
                                                 size={56}
