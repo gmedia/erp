@@ -4715,6 +4715,11 @@
         "remove": "Hapus",
         "failed": "Unggahan gagal: {message}",
         "choose": "Pilih berkas",
+        "take_photo": "Ambil foto",
+        "taking_photo": "Mengambil foto...",
+        "pick_gallery": "Pilih dari galeri",
+        "camera_denied": "Akses kamera ditolak. Izinkan kamera di pengaturan aplikasi, atau pilih dari galeri.",
+        "camera_failed": "Gagal mengambil foto. Coba lagi.",
         "too_large": "Ukuran berkas maksimal {mb} MB.",
         "hint_max": "Maks. {mb} MB"
     }

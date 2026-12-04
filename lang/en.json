@@ -4707,6 +4707,11 @@
         "remove": "Remove",
         "failed": "Upload failed: {message}",
         "choose": "Choose file",
+        "take_photo": "Take photo",
+        "taking_photo": "Taking photo...",
+        "pick_gallery": "Choose from gallery",
+        "camera_denied": "Camera access was denied. Allow camera access in app settings, or choose from gallery.",
+        "camera_failed": "Failed to take a photo. Try again.",
         "too_large": "The file may not be greater than {mb} MB.",
         "hint_max": "Max {mb} MB"
     }
