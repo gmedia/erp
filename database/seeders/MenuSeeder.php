@@ -719,6 +719,16 @@ class MenuSeeder extends Seeder
                         'child' => [],
                     ],
                     [
+                        'name' => 'profit_loss_by_department_report',
+                        'display_name' => 'P&L by Department',
+                        'permissions' => [
+                            'income_statement_report',
+                        ],
+                        'icon' => 'LayoutGrid',
+                        'url' => 'reports/profit-loss-by-department',
+                        'child' => [],
+                    ],
+                    [
                         'name' => 'cash_flow_report',
                         'display_name' => 'Cash Flow',
                         'permissions' => [

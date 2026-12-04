@@ -60,7 +60,7 @@ Index for agents and developers. Prefer these paths over inventing new status do
 |-----|--------|
 | [budget-management-design.md](./budget-management-design.md) | **Implemented** (2026-06-22); Pest OK; E2E #72 (CRUD) + #75 (variance report) |
 | [vehicle-loan-design.md](./vehicle-loan-design.md) | **Implemented** — modul `vehicle-loans` (lihat #568, #569) |
-| [profit-loss-by-department-design.md](./profit-loss-by-department-design.md) | Fase 1–2 merged (PR #546, #549); fase 3 **blocked** (#114, #563) |
+| [profit-loss-by-department-design.md](./profit-loss-by-department-design.md) | Fase 1–2 merged (PR #546, #549); fase 3 pivot per departemen **implemented** (#114) |
 | [visual-audit-plan.md](./visual-audit-plan.md) | **In progress** — wave berjalan, lihat [visual-audit/FINDINGS.md](./visual-audit/FINDINGS.md) & [BACKLOG.md](./visual-audit/BACKLOG.md) |
 | [database/\*_design.md](./database/) | Module design specs (see IMPLEMENTATION_STATUS) |
 
