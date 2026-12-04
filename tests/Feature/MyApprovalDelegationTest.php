@@ -113,6 +113,21 @@ it('marks a step as self-approval only when the submitter acted on it (#858)', f
     expect($otherStep->load('request')->is_self_approval)->toBeFalse();
 });
 
+it('flags self-approval on steps loaded via the history path without a preloaded request (#858)', function () {
+    $submitter = User::factory()->create();
+    ['request' => $request, 'step' => $step] = makeSingleStepRequest($submitter, $submitter);
+
+    Sanctum::actingAs($submitter, ['*']);
+    postJson("/api/my-approvals/{$request->id}/approve", ['comments' => 'self'])->assertSuccessful();
+
+    // Mirrors EntityApprovalHistoryController: steps eager-loaded without `request`.
+    $loaded = ApprovalRequest::with('steps')->findOrFail($request->id);
+    $actedStep = $loaded->steps->firstWhere('id', $step->id);
+
+    expect($actedStep->relationLoaded('request'))->toBeFalse();
+    expect($actedStep->is_self_approval)->toBeTrue();
+});
+
 it('keeps non-submitter actors out of another user\'s inbox step (#858)', function () {
     $approver = User::factory()->create();
     $submitter = User::factory()->create();

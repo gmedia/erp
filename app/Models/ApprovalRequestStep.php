@@ -207,10 +207,12 @@ class ApprovalRequestStep extends Model
     protected function isSelfApproval(): Attribute
     {
         return Attribute::get(function (): bool {
-            if ($this->acted_by === null || ! $this->relationLoaded('request')) {
+            if ($this->acted_by === null) {
                 return false;
             }
 
+            // Lazy-load the parent request when the caller did not eager-load it
+            // (e.g. the approval history endpoint), so the flag is correct everywhere.
             return (int) $this->acted_by === (int) $this->request->submitted_by;
         });
     }
