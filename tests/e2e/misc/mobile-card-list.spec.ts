@@ -1,4 +1,10 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import {
+    expect,
+    test,
+    type Page,
+    type Request,
+    type TestInfo,
+} from '@playwright/test';
 import { login, searchAndWaitForApi } from '../helpers';
 
 const MIN_TOUCH_TARGET = 44;
@@ -35,6 +41,56 @@ function trackLastListRequest(page: Page, apiPath: string): () => string {
 function searchParamOf(url: string): string | null {
     if (!url) return null;
     return new URL(url).searchParams.get('search');
+}
+
+function traceApiRequests(
+    page: Page,
+    apiPath: string,
+    startedAt: number,
+): void {
+    const sentAt = new Map<Request, number>();
+    const elapsed = () => `t=${Date.now() - startedAt}ms`;
+    const isListRequest = (request: Request) => {
+        const url = new URL(request.url());
+        return (
+            request.method() === 'GET' &&
+            url.pathname.replace(/\/+$/, '') === apiPath
+        );
+    };
+    console.log(`[833] listener-installed ${elapsed()} route=${apiPath}`);
+    page.on('request', (request) => {
+        if (!isListRequest(request)) return;
+        sentAt.set(request, Date.now());
+        const url = new URL(request.url());
+        console.log(
+            `[833] req ${elapsed()} search=${JSON.stringify(url.searchParams.get('search'))} page=${url.searchParams.get('page')} per_page=${url.searchParams.get('per_page')} url=${request.url()}`,
+        );
+    });
+    page.on('response', (response) => {
+        const request = response.request();
+        if (!isListRequest(request)) return;
+        const took = Date.now() - (sentAt.get(request) ?? Date.now());
+        console.log(
+            `[833] res ${elapsed()} status=${response.status()} took=${took}ms url=${response.url()}`,
+        );
+    });
+    page.on('requestfailed', (request) => {
+        if (!isListRequest(request)) return;
+        console.log(
+            `[833] reqfailed ${elapsed()} reason=${request.failure()?.errorText} url=${request.url()}`,
+        );
+    });
+}
+
+async function logSearchInput(
+    label: string,
+    searchInput: ReturnType<Page['getByTestId']>,
+    startedAt: number,
+): Promise<void> {
+    const value = await searchInput.inputValue().catch(() => '<unavailable>');
+    console.log(
+        `[833] input ${label} t=${Date.now() - startedAt}ms value=${JSON.stringify(value)}`,
+    );
 }
 
 async function attachSearchDiagnostics(
@@ -271,8 +327,11 @@ test.describe('Issue #690: daftar kartu di ponsel 390px locale id', () => {
         test(`${route}: cari dan paginasi bekerja`, async ({
             page,
         }, testInfo) => {
+            const startedAt = Date.now();
             const lastListUrl = trackLastListRequest(page, apiPath);
+            traceApiRequests(page, apiPath, startedAt);
             await openCards(page, route, apiPath);
+            console.log(`[833] opened ${route} t=${Date.now() - startedAt}ms`);
 
             // #781: baca judul dari daftar stabil sebelum paginasi; judul dari
             // render transisi bisa kosong sehingga query tidak berubah dan
@@ -325,6 +384,7 @@ test.describe('Issue #690: daftar kartu di ponsel 390px locale id', () => {
 
             // Nilai perantara memastikan query key berubah sebelum kata kunci target.
             const searchInput = page.getByTestId('search-input');
+            await logSearchInput('before-intermediate', searchInput, startedAt);
             const searchMatches = (value: string) => (url: string) => {
                 const parsed = new URL(url);
                 return (
@@ -347,7 +407,11 @@ test.describe('Issue #690: daftar kartu di ponsel 390px locale id', () => {
                 throw error;
             });
             const activeBeforeTarget = searchParamOf(lastListUrl());
+            console.log(
+                `[833] intermediate-done t=${Date.now() - startedAt}ms activeSearch=${JSON.stringify(activeBeforeTarget)} input=${JSON.stringify(await searchInput.inputValue())}`,
+            );
             expect(activeBeforeTarget).toBe(intermediate);
+            await logSearchInput('before-target', searchInput, startedAt);
             await searchAndWaitForApi(
                 page,
                 searchInput,

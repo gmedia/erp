@@ -973,7 +973,7 @@ jobs:
         if: steps.select.outputs.count != '0'
         run: |
           mapfile -t SPECS < /tmp/quarantine-specs.txt
-          npx playwright test "${SPECS[@]}" --reporter=line --retries=1
+          npx playwright test "${SPECS[@]}" --reporter=line --retries=0 --repeat-each=30
 
       - name: Stop Sail
         if: always() && steps.select.outputs.count != '0'
