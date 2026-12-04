@@ -13,7 +13,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { RequiredLabel } from '@/components/vehicle-loans/RequiredLabel';
 import { useVehicleLoanPageText } from '@/components/vehicle-loans/useVehicleLoanPageText';
 import { VehicleLoanDateTimeFields } from '@/components/vehicle-loans/VehicleLoanDateTimeFields';
-import { VehicleLoanQrPanel } from '@/components/vehicle-loans/VehicleLoanQrPanel';
 import { usePermissions } from '@/hooks/usePermissions';
 import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
@@ -650,12 +649,6 @@ export default function VehicleLoanRequestPage() {
                                         'Boleh dikosongkan. Penyetuju dapat menetapkan pengemudi dan unit saat peninjauan.',
                                     )}
                                 </p>
-                            </CardContent>
-                        </Card>
-
-                        <Card className="hidden sm:block">
-                            <CardContent className="pt-6">
-                                <VehicleLoanQrPanel form="request" />
                             </CardContent>
                         </Card>
 

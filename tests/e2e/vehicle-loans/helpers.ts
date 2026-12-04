@@ -16,6 +16,7 @@ export const VEHICLE_LOAN_PICKUP_PATH = '/vehicle-loans/pickup';
 export const VEHICLE_LOAN_RETURN_PATH = '/vehicle-loans/return';
 export const VEHICLE_LOAN_SECURITY_PATH = '/vehicle-loans/security';
 export const VEHICLE_LOAN_DASHBOARD_PATH = '/vehicle-loans/dashboard';
+export const VEHICLE_LOAN_QR_CODES_PATH = '/vehicle-loans/qr-codes';
 
 /**
  * Fill and submit the vehicle-loan request form through the UI.
