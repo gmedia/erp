@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { resolveArtisanRunner } from '../../php-runner';
 
 /**
  * Data khusus satu run spec self-approval (#858). Setiap run membuat flow,
@@ -15,38 +15,8 @@ export type SelfApprovalFixture = {
     adminId: number;
 };
 
-function resolvePhpRunner(): { command: string; baseArgs: string[] } {
-    const candidates = [
-        process.env.PLAYWRIGHT_PHP_BINARY,
-        process.env.PHP_BINARY,
-        'php',
-        '/usr/bin/php',
-    ].filter((c): c is string => Boolean(c && c.trim()));
-
-    const unavailable: string[] = [];
-
-    for (const candidate of candidates) {
-        try {
-            execFileSync(candidate, ['-v'], { stdio: 'ignore' });
-            return { command: candidate, baseArgs: ['artisan'] };
-        } catch (error) {
-            unavailable.push(
-                `${candidate} (${error instanceof Error ? error.message : String(error)})`,
-            );
-        }
-    }
-
-    if (existsSync('vendor/bin/sail')) {
-        return { command: './vendor/bin/sail', baseArgs: ['artisan'] };
-    }
-
-    throw new Error(
-        `Unable to resolve artisan runner. Tried: ${unavailable.join('; ')}`,
-    );
-}
-
 function runArtisanTinker(php: string): string {
-    const runner = resolvePhpRunner();
+    const runner = resolveArtisanRunner();
     return execFileSync(
         runner.command,
         [...runner.baseArgs, 'tinker', `--execute=${php}`],
