@@ -308,6 +308,14 @@ class MenuSeeder extends Seeder
                         'child' => [],
                     ],
                     [
+                        'name' => 'vehicle_loan_my',
+                        'display_name' => 'My Loans',
+                        'permissions' => ['vehicle_loan', 'vehicle_loan.request'],
+                        'icon' => 'ClipboardList',
+                        'url' => 'vehicle-loans/my',
+                        'child' => [],
+                    ],
+                    [
                         'name' => 'vehicle_loan_dashboard',
                         'display_name' => 'Loan Dashboard',
                         'permissions' => ['vehicle_loan', 'vehicle_loan.report'],

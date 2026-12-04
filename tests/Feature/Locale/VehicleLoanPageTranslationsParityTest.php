@@ -29,7 +29,12 @@ test('vehicle_loan_page indonesian labels are translated, not copied from englis
     $id = localeVehicleLoanPageTranslations('id.json');
 
     // Pengecualian eksplisit: kata/satuan yang sama di kedua bahasa (bukan teks yang belum diterjemahkan).
-    $sameAcrossLocales = ['return.odometer_unit', 'detail_page.section_status'];
+    $sameAcrossLocales = [
+        'return.odometer_unit',
+        'detail_page.section_status',
+        'my.col_status',
+        'my.status_label',
+    ];
 
     foreach (array_keys($en) as $key) {
         if (in_array($key, $sameAcrossLocales, true)) {
@@ -44,6 +49,7 @@ test('vehicle loan page sources read vehicle_loan_page keys without raw ui text'
     $sources = [
         'pages/vehicle-loans/dashboard/index.tsx',
         'pages/vehicle-loans/detail/index.tsx',
+        'pages/vehicle-loans/my/index.tsx',
         'pages/vehicle-loans/pickup/index.tsx',
         'pages/vehicle-loans/request/index.tsx',
         'pages/vehicle-loans/return/index.tsx',
