@@ -863,6 +863,7 @@
     "supplier_return.invalid_transition": "This status change is not allowed for the supplier return.",
     "upload.file_too_large": "The file may not be greater than :mb MB.",
     "upload.token_invalid": "The uploaded file is invalid, expired, or already used. Please upload it again.",
+    "upload.import_one_source": "Send exactly one: a file or an upload_id, not both.",
     "supplier_return.items_locked": "Items and quantities cannot change after the supplier return is confirmed. Cancel it and create a new return instead.",
     "asset_depreciation_run.journal_description": "Depreciation Run for :period",
     "asset_depreciation_run.memo_expense": "Depreciation Expense",
