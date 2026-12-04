@@ -311,7 +311,7 @@ export default function VehicleLoanRequestPage() {
             setForm(emptyForm);
             setDraftId(null);
             setHydratedDraftId(null);
-            void navigate(`/vehicle-loans/${id}`);
+            void navigate(`/vehicle-loans/my?highlight=${id}`);
         } catch {
             toast.error(
                 tToast(

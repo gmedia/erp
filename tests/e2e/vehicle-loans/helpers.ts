@@ -274,7 +274,10 @@ export async function pickVehicleLoanTime(
 }
 
 /** Upload a tiny valid PNG via the file input, then submit the form. */
-export async function submitVehicleLoanPickup(page: Page): Promise<void> {
+export async function submitVehicleLoanPickup(
+    page: Page,
+    loanCode?: string,
+): Promise<void> {
     await page.goto(VEHICLE_LOAN_PICKUP_PATH);
 
     const loadResponse = page.waitForResponse(
@@ -292,9 +295,11 @@ export async function submitVehicleLoanPickup(page: Page): Promise<void> {
     const loanSelect = page.locator('#loan');
     await expect(loanSelect).toBeVisible();
     await loanSelect.click();
-    const firstOption = page.getByRole('option').first();
-    await expect(firstOption).toBeVisible();
-    await firstOption.click();
+    const option = loanCode
+        ? page.getByRole('option').filter({ hasText: loanCode }).first()
+        : page.getByRole('option').first();
+    await expect(option).toBeVisible();
+    await option.click();
     await expect(loanSelect).toContainText(/VL-/);
     await expect(page.getByText(`${enPage.detail.purpose}:`)).toBeVisible();
 
@@ -324,15 +329,6 @@ export async function submitVehicleLoanPickup(page: Page): Promise<void> {
 export async function seedHandedOverPickup(page: Page): Promise<number> {
     await seedApprovedLoan(page);
 
-    const png = {
-        name: 'selfie.png',
-        mimeType: 'image/png',
-        buffer: Buffer.from(
-            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
-            'base64',
-        ),
-    };
-
     const loans = await apiRequest(
         page,
         'get',
@@ -344,6 +340,22 @@ export async function seedHandedOverPickup(page: Page): Promise<number> {
     };
     const loanId = loanPayload.data?.[0]?.id;
     if (!loanId) throw new Error('No approved loan available for pickup seed');
+
+    return seedHandedOverPickupForLoan(page, loanId);
+}
+
+export async function seedHandedOverPickupForLoan(
+    page: Page,
+    loanId: number,
+): Promise<number> {
+    const png = {
+        name: 'selfie.png',
+        mimeType: 'image/png',
+        buffer: Buffer.from(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+            'base64',
+        ),
+    };
 
     const selfieUploadId = await uploadPhotoToken(
         page,

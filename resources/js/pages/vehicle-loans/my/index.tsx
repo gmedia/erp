@@ -28,9 +28,11 @@ import {
     vehicleLoanDisplayStatus,
 } from '@/utils/vehicle-loan-status';
 import { useQuery } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+
+const HIGHLIGHT_DURATION_MS = 4000;
 
 interface MyLoan {
     id: number;
@@ -60,6 +62,31 @@ export default function VehicleLoanMyPage() {
     const tPage = useVehicleLoanPageText();
     const [status, setStatus] = useState<StatusFilter>('all');
     const [search, setSearch] = useState('');
+    const [searchParams] = useSearchParams();
+    const highlightParam = searchParams.get('highlight');
+    const [highlightId, setHighlightId] = useState<string | null>(
+        highlightParam,
+    );
+    const highlightNodeRef = useRef<HTMLElement | null>(null);
+
+    useEffect(() => {
+        setHighlightId(highlightParam);
+    }, [highlightParam]);
+
+    useEffect(() => {
+        if (!highlightId) return;
+
+        const timer = window.setTimeout(
+            () => setHighlightId(null),
+            HIGHLIGHT_DURATION_MS,
+        );
+
+        return () => window.clearTimeout(timer);
+    }, [highlightId]);
+
+    function clearHighlight() {
+        setHighlightId(null);
+    }
 
     const { data, isLoading } = useQuery({
         queryKey: ['vehicle-loans', 'mine'],
@@ -83,6 +110,31 @@ export default function VehicleLoanMyPage() {
             return loan.code.toLowerCase().includes(term);
         });
     }, [loans, status, search]);
+
+    useEffect(() => {
+        if (!highlightId || !highlightNodeRef.current) return;
+
+        highlightNodeRef.current.scrollIntoView({
+            behavior: 'smooth',
+            block: 'center',
+        });
+    }, [highlightId, filtered]);
+
+    function highlightProps(loanId: number) {
+        const isHighlighted = highlightId === String(loanId);
+
+        return {
+            ref: isHighlighted
+                ? (node: HTMLElement | null) => {
+                      highlightNodeRef.current = node;
+                  }
+                : undefined,
+            'data-highlighted': isHighlighted ? 'true' : undefined,
+            className: isHighlighted
+                ? 'bg-accent outline-2 -outline-offset-2 outline-primary/60 transition-colors'
+                : 'transition-colors',
+        };
+    }
 
     function actionFor(loan: MyLoan) {
         const displayStatus = vehicleLoanDisplayStatus(loan);
@@ -121,7 +173,11 @@ export default function VehicleLoanMyPage() {
             <Helmet>
                 <title>{tPage('my.title_tag', 'Peminjaman Saya')}</title>
             </Helmet>
-            <div className="mx-auto w-full max-w-7xl space-y-4 p-4 md:p-6">
+            <div
+                className="mx-auto w-full max-w-7xl space-y-4 p-4 md:p-6"
+                onPointerDown={clearHighlight}
+                onKeyDown={clearHighlight}
+            >
                 <PageHeader
                     title={tPage('my.title', 'Peminjaman Saya')}
                     description={tPage(
@@ -217,8 +273,16 @@ export default function VehicleLoanMyPage() {
                         <div className="grid gap-3 md:hidden">
                             {filtered.map((loan) => {
                                 const action = actionFor(loan);
+                                const highlight = highlightProps(loan.id);
                                 return (
-                                    <Card key={loan.id}>
+                                    <Card
+                                        key={loan.id}
+                                        ref={highlight.ref}
+                                        data-highlighted={
+                                            highlight['data-highlighted']
+                                        }
+                                        className={highlight.className}
+                                    >
                                         <CardContent className="flex flex-col gap-3 pt-4">
                                             <div className="flex items-start justify-between gap-2">
                                                 <div className="min-w-0">
@@ -311,8 +375,22 @@ export default function VehicleLoanMyPage() {
                                     <TableBody>
                                         {filtered.map((loan) => {
                                             const action = actionFor(loan);
+                                            const highlight = highlightProps(
+                                                loan.id,
+                                            );
                                             return (
-                                                <TableRow key={loan.id}>
+                                                <TableRow
+                                                    key={loan.id}
+                                                    ref={highlight.ref}
+                                                    data-highlighted={
+                                                        highlight[
+                                                            'data-highlighted'
+                                                        ]
+                                                    }
+                                                    className={
+                                                        highlight.className
+                                                    }
+                                                >
                                                     <TableCell className="font-medium">
                                                         {loan.code}
                                                     </TableCell>

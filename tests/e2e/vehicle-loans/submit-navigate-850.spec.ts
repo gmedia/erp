@@ -13,10 +13,10 @@ const enLang = JSON.parse(
 ) as {
     vehicle_loan_page: Record<string, Record<string, string>>;
 };
-const detailText = enLang.vehicle_loan_page.detail_page;
 const requestText = enLang.vehicle_loan_page.request;
+const myText = enLang.vehicle_loan_page.my;
 
-test.describe('Vehicle Loans submit navigates to I-01 (#850)', () => {
+test.describe('Vehicle Loans submit kembali ke Peminjaman Saya (#850, #859)', () => {
     test.use({ locale: 'en-US' });
 
     test.beforeEach(async ({ page }) => {
@@ -25,7 +25,7 @@ test.describe('Vehicle Loans submit navigates to I-01 (#850)', () => {
         });
     });
 
-    test('submitting a new request moves to the I-01 detail page with print action', async ({
+    test('submit permintaan baru pindah ke Peminjaman Saya dan menyorot baris', async ({
         page,
     }) => {
         await page.goto(VEHICLE_LOAN_REQUEST_PATH);
@@ -52,16 +52,20 @@ test.describe('Vehicle Loans submit navigates to I-01 (#850)', () => {
         const id = /\/vehicle-loans\/(\d+)\/submit/.exec(response.url())?.[1];
         if (!id) throw new Error('Submit response URL has no loan id');
 
-        await expect(page).toHaveURL(new RegExp(`/vehicle-loans/${id}$`));
-        await expect(page.getByRole('heading', { level: 1 })).toContainText(
-            detailText.title_prefix.split(' ')[0],
+        await expect(page).toHaveURL(
+            new RegExp(`/vehicle-loans/my\\?highlight=${id}$`),
         );
         await expect(
-            page.getByText(detailText.section_borrower, { exact: true }),
+            page.getByRole('heading', { name: myText.title }),
         ).toBeVisible();
-        await expect(page.locator('#purpose')).toHaveCount(0);
+
+        const highlighted = page.locator('[data-highlighted="true"]:visible');
+        await expect(highlighted.first()).toBeVisible();
         await expect(
-            page.getByRole('button', { name: detailText.print, exact: true }),
-        ).toBeVisible();
+            highlighted
+                .first()
+                .getByRole('link', { name: myText.action_detail }),
+        ).toHaveAttribute('href', `/vehicle-loans/${id}`);
+        await expect(page.locator('#purpose')).toHaveCount(0);
     });
 });
