@@ -392,3 +392,16 @@
         @apply bg-background text-foreground;
     }
 }
+
+@media print {
+    [data-slot='sidebar'],
+    [data-sonner-toaster],
+    [data-slot='sidebar-inset'] > header {
+        display: none !important;
+    }
+
+    [data-slot='sidebar-inset'] {
+        margin-left: 0 !important;
+        width: 100% !important;
+    }
+}

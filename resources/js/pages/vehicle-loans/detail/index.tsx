@@ -288,7 +288,7 @@ export default function VehicleLoanDetailPage() {
                             'Detail permintaan, persetujuan, dan riwayat peminjaman.',
                         )}
                     />
-                    <div className="flex gap-2">
+                    <div className="flex gap-2 print:hidden">
                         <Button variant="outline" size="sm" asChild>
                             <Link to="/vehicle-loans/dashboard">
                                 {tPage('detail_page.back', 'Kembali ke daftar')}
@@ -539,7 +539,10 @@ export default function VehicleLoanDetailPage() {
                                             )}
                                         </dl>
                                         {action && (
-                                            <Button className="w-full" asChild>
+                                            <Button
+                                                className="w-full print:hidden"
+                                                asChild
+                                            >
                                                 <Link to={action.to}>
                                                     {action.label}
                                                 </Link>
