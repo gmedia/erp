@@ -854,12 +854,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
-          fetch-depth: 1
+          # Riwayat penuh agar `git merge-base` terhadap base PR tersedia (#844).
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Verify quarantine entries reference open issues
         env:
           GH_TOKEN: ${{ github.token }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          QUARANTINE_BASE_REF: ${{ github.base_ref }}
+          QUARANTINE_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: bash scripts/ci/check-e2e-quarantine.sh
 
   quarantine:
