@@ -4004,7 +4004,7 @@
             "col_action": "Aksi",
             "col_code": "Kode",
             "col_period": "Periode",
-            "col_status": "Keadaan",
+            "col_status": "Status",
             "col_vehicle": "Kendaraan",
             "description": "Pantau status permintaan peminjaman kendaraan Anda.",
             "empty_hint": "Ubah filter atau kata pencarian, atau buat permintaan baru.",
@@ -4014,7 +4014,7 @@
             "new_request": "Permintaan Baru",
             "search_label": "Cari",
             "search_placeholder": "Cari kode peminjaman",
-            "status_label": "Status Permintaan",
+            "status_label": "Status",
             "title": "Peminjaman Saya",
             "title_tag": "Peminjaman Saya"
         },
