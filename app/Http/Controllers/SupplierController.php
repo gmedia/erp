@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\Suppliers\ExportSuppliersAction;
 use App\Actions\Suppliers\ImportSuppliersAction;
 use App\Actions\Suppliers\IndexSuppliersAction;
+use App\Actions\Uploads\ConsumeImportSpreadsheetAction;
 use App\Domain\Suppliers\SupplierFilterService;
 use App\Http\Requests\Suppliers\ExportSupplierRequest;
 use App\Http\Requests\Suppliers\ImportSupplierRequest;
@@ -15,6 +16,7 @@ use App\Http\Resources\Suppliers\SupplierCollection;
 use App\Http\Resources\Suppliers\SupplierResource;
 use App\Models\Supplier;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\UploadedFile;
 
 class SupplierController extends Controller
 {
@@ -79,9 +81,12 @@ class SupplierController extends Controller
     /**
      * Import suppliers from an Excel file.
      */
-    public function import(ImportSupplierRequest $request): JsonResponse
+    public function import(ImportSupplierRequest $request, ConsumeImportSpreadsheetAction $consume): JsonResponse
     {
-        $summary = (new ImportSuppliersAction)->execute($request->file('file'));
+        $summary = $consume->executeFromRequest(
+            $request,
+            fn (UploadedFile $file): array => (new ImportSuppliersAction)->execute($file),
+        );
 
         return response()->json($summary);
     }

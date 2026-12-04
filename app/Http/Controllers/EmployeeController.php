@@ -7,6 +7,7 @@ use App\Actions\Employees\ExportEmployeesAction;
 use App\Actions\Employees\ImportEmployeesAction;
 use App\Actions\Employees\IndexEmployeesAction;
 use App\Actions\Employees\SyncEmployeePermissionsAction;
+use App\Actions\Uploads\ConsumeImportSpreadsheetAction;
 use App\Domain\Employees\EmployeeFilterService;
 use App\Http\Requests\Employees\CheckEmployeeImportStructureRequest;
 use App\Http\Requests\Employees\ExportEmployeeRequest;
@@ -19,6 +20,7 @@ use App\Http\Resources\Employees\EmployeeCollection;
 use App\Http\Resources\Employees\EmployeeResource;
 use App\Models\Employee;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\UploadedFile;
 
 /**
  * Controller for employee management operations.
@@ -110,9 +112,12 @@ class EmployeeController extends Controller
     /**
      * Import employees from Excel/CSV.
      */
-    public function import(ImportEmployeeRequest $request): JsonResponse
+    public function import(ImportEmployeeRequest $request, ConsumeImportSpreadsheetAction $consume): JsonResponse
     {
-        $summary = (new ImportEmployeesAction)->execute($request->file('file'));
+        $summary = $consume->executeFromRequest(
+            $request,
+            fn (UploadedFile $file): array => (new ImportEmployeesAction)->execute($file),
+        );
 
         return response()->json($summary);
     }
@@ -120,9 +125,14 @@ class EmployeeController extends Controller
     /**
      * Run an advisory CSV structure check without importing anything.
      */
-    public function checkImportStructure(CheckEmployeeImportStructureRequest $request): JsonResponse
-    {
-        $report = (new CheckEmployeeImportStructureAction)->execute($request->file('file'));
+    public function checkImportStructure(
+        CheckEmployeeImportStructureRequest $request,
+        ConsumeImportSpreadsheetAction $consume,
+    ): JsonResponse {
+        $report = $consume->readFromRequest(
+            $request,
+            fn (UploadedFile $file): array => (new CheckEmployeeImportStructureAction)->execute($file),
+        );
 
         return response()->json($report);
     }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\Assets\ExportAssetsAction;
 use App\Actions\Assets\ImportAssetsAction;
 use App\Actions\Assets\IndexAssetsAction;
+use App\Actions\Uploads\ConsumeImportSpreadsheetAction;
 use App\DTOs\Assets\UpdateAssetData;
 use App\Http\Requests\Assets\ExportAssetRequest;
 use App\Http\Requests\Assets\ImportAssetRequest;
@@ -137,12 +138,15 @@ class AssetController extends Controller
         return $action->execute($request);
     }
 
-    public function import(ImportAssetRequest $request, ImportAssetsAction $action): JsonResponse
-    {
-        /** @var UploadedFile $file */
-        $file = $request->file('file');
-
-        $summary = $action->execute($file);
+    public function import(
+        ImportAssetRequest $request,
+        ImportAssetsAction $action,
+        ConsumeImportSpreadsheetAction $consume,
+    ): JsonResponse {
+        $summary = $consume->executeFromRequest(
+            $request,
+            fn (UploadedFile $file): array => $action->execute($file),
+        );
 
         return response()->json($summary);
     }

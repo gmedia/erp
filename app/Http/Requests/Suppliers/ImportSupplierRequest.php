@@ -2,9 +2,9 @@
 
 namespace App\Http\Requests\Suppliers;
 
-use App\Http\Requests\ImportFileRequest;
+use App\Http\Requests\ImportSpreadsheetUploadRequest;
 
-class ImportSupplierRequest extends ImportFileRequest
+class ImportSupplierRequest extends ImportSpreadsheetUploadRequest
 {
     // Intentionally empty. Behavior is inherited from the base class.
 }

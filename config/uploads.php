@@ -127,6 +127,25 @@ return [
             'mimes' => ['application/pdf', 'image/jpeg', 'image/png'],
             'max_kb' => 5120,
         ],
+
+        // Spreadsheet import massal (#847, U5 PR 1). Ekstensi dan batas 10 MB sama dengan
+        // aturan multipart `ImportFileRequest` (mimes:xlsx,xls,csv,txt; max:10240).
+        // Berkas hanya dibaca sementara oleh importer dan dihapus setelah impor selesai.
+        'import_spreadsheet' => [
+            'folder' => 'imports/spreadsheets',
+            'extensions' => ['xlsx', 'xls', 'csv', 'txt'],
+            // finfo mendeteksi .xlsx sebagai kontainer ZIP dan .xls sebagai OLE (CFB).
+            // CSV/TXT terbaca sebagai text/plain atau text/csv.
+            'mimes' => [
+                'application/zip',
+                'application/vnd.ms-excel',
+                'application/x-ole-storage',
+                'application/CDFV2',
+                'text/csv',
+                'text/plain',
+            ],
+            'max_kb' => 10240,
+        ],
     ],
 
 ];
