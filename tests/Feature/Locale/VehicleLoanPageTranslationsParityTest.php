@@ -44,6 +44,7 @@ test('vehicle loan page sources read vehicle_loan_page keys without raw ui text'
     $sources = [
         'pages/vehicle-loans/dashboard/index.tsx',
         'pages/vehicle-loans/detail/index.tsx',
+        'pages/vehicle-loans/my/index.tsx',
         'pages/vehicle-loans/pickup/index.tsx',
         'pages/vehicle-loans/request/index.tsx',
         'pages/vehicle-loans/return/index.tsx',
