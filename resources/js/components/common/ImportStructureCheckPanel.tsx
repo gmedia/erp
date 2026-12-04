@@ -3,6 +3,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useTranslation } from '@/contexts/i18n-context';
+import type { ChunkedUploadResult } from '@/hooks/useChunkedUpload';
 import axios from '@/lib/axios';
 import type {
     EmployeeImportStructureIssue,
@@ -13,7 +14,7 @@ import { FileSearch, Loader2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 interface ImportStructureCheckPanelProps {
-    readonly file: File | null;
+    readonly upload: ChunkedUploadResult | null;
     readonly checkRoute: string;
 }
 
@@ -63,7 +64,7 @@ function validationMessage(data: unknown): string {
  * ImportDialog render it. It never disables the import action.
  */
 export function ImportStructureCheckPanel({
-    file,
+    upload,
     checkRoute,
 }: Readonly<ImportStructureCheckPanelProps>) {
     const { t } = useTranslation();
@@ -73,6 +74,7 @@ export function ImportStructureCheckPanel({
     );
     const [error, setError] = useState<StructureCheckError | null>(null);
     const abortRef = useRef<AbortController | null>(null);
+    const uploadId = upload?.uploadId ?? null;
 
     useEffect(() => {
         abortRef.current?.abort();
@@ -80,12 +82,12 @@ export function ImportStructureCheckPanel({
         setLoading(false);
         setReport(null);
         setError(null);
-    }, [file]);
+    }, [uploadId]);
 
     useEffect(() => () => abortRef.current?.abort(), []);
 
     const runCheck = async () => {
-        if (!file) {
+        if (!uploadId) {
             return;
         }
 
@@ -97,13 +99,12 @@ export function ImportStructureCheckPanel({
         setReport(null);
         setError(null);
 
-        const formData = new FormData();
-        formData.append('file', file);
-
         try {
-            const response = await axios.post(checkRoute, formData, {
-                signal: controller.signal,
-            });
+            const response = await axios.post(
+                checkRoute,
+                { upload_id: uploadId },
+                { signal: controller.signal },
+            );
             setReport(response.data as EmployeeImportStructureReport);
         } catch (caught: unknown) {
             if (rawAxios.isCancel(caught)) {
@@ -142,7 +143,7 @@ export function ImportStructureCheckPanel({
                     type="button"
                     variant="secondary"
                     onClick={runCheck}
-                    disabled={!file || loading}
+                    disabled={!uploadId || loading}
                     aria-busy={loading}
                     className="max-md:h-11 max-md:min-w-11"
                     data-testid="import-structure-check-button"

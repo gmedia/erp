@@ -114,6 +114,37 @@ async function fulfillJson(route: Route, body: unknown, status = 200) {
     });
 }
 
+const MOCK_UPLOAD_ID = '01JMOCKUPLOADIMPORT0000001';
+
+async function mockChunkUpload(page: Page) {
+    await page.route('**/api/uploads', (route) =>
+        fulfillJson(
+            route,
+            {
+                data: {
+                    upload_id: MOCK_UPLOAD_ID,
+                    total_chunks: 1,
+                    received_indexes: [],
+                },
+            },
+            201,
+        ),
+    );
+    await page.route(`**/api/uploads/${MOCK_UPLOAD_ID}/chunks/0`, (route) =>
+        fulfillJson(route, { data: { received_indexes: [0] } }),
+    );
+    await page.route(`**/api/uploads/${MOCK_UPLOAD_ID}/complete`, (route) =>
+        fulfillJson(route, {
+            data: {
+                upload_id: MOCK_UPLOAD_ID,
+                file_name: 'employees.csv',
+                file_size: Buffer.byteLength(csv),
+                mime_type: 'text/csv',
+            },
+        }),
+    );
+}
+
 async function openEmployeesImport(page: Page) {
     const listResponse = page.waitForResponse(
         (response) =>
@@ -135,12 +166,17 @@ async function openEmployeesImport(page: Page) {
 }
 
 async function selectCsv(page: Page) {
+    await mockChunkUpload(page);
     const dialog = page.getByRole('dialog');
+    const uploaded = page.waitForResponse((response) =>
+        response.url().includes(`/api/uploads/${MOCK_UPLOAD_ID}/complete`),
+    );
     await dialog.locator('input[type="file"]').setInputFiles({
         name: 'employees.csv',
         mimeType: 'text/csv',
         buffer: Buffer.from(csv),
     });
+    await uploaded;
     return dialog;
 }
 
@@ -187,8 +223,10 @@ test.describe('Employee import structure check', () => {
         );
 
         let importRequested = false;
+        let importUploadId: string | undefined;
         await page.route(IMPORT_ROUTE, async (route) => {
             importRequested = true;
+            importUploadId = route.request().postDataJSON()?.upload_id;
             await fulfillJson(route, {
                 imported: 0,
                 skipped: 0,
@@ -219,6 +257,7 @@ test.describe('Employee import structure check', () => {
         await importButton.click();
 
         await expect.poll(() => importRequested).toBe(true);
+        expect(importUploadId).toBe(MOCK_UPLOAD_ID);
         await expect(page.getByText('Import Completed')).toBeVisible({
             timeout: 10000,
         });

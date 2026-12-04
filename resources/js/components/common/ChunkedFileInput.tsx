@@ -40,6 +40,8 @@ export interface ChunkedFileInputProps {
     maxMb?: number;
     /** Dipanggil saat unggahan selesai (token siap) atau dibatalkan (`null`). */
     onChange: (result: ChunkedUploadResult | null) => void;
+    /** Berkas yang dipilih, sebelum diunggah. Dipakai bila pemanggil perlu mengunggah ulang. */
+    onFileSelect?: (file: File) => void;
     /** Token saat ini untuk menampilkan status; dikosongkan oleh parent. */
     value?: ChunkedUploadResult | null;
     accept?: string;
@@ -59,6 +61,7 @@ export const ChunkedFileInput = memo<ChunkedFileInputProps>(
         chunkSize = DEFAULT_CHUNK_SIZE,
         maxMb,
         onChange,
+        onFileSelect,
         value,
         accept,
         buttonLabel,
@@ -98,6 +101,7 @@ export const ChunkedFileInput = memo<ChunkedFileInputProps>(
             }
 
             setTooLarge(false);
+            onFileSelect?.(file);
             const result = await upload(file, chunkSize);
             onChange(result);
         };

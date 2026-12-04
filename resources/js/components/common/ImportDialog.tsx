@@ -1,4 +1,4 @@
-import { FileUploadInput } from '@/components/common/FileUploadInput';
+import { ChunkedFileInput } from '@/components/common/ChunkedFileInput';
 import { ImportResultSummary } from '@/components/common/ImportResultSummary';
 import { ImportStructureCheckPanel } from '@/components/common/ImportStructureCheckPanel';
 import { Button } from '@/components/ui/button';
@@ -13,6 +13,10 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/contexts/i18n-context';
+import {
+    useChunkedUpload,
+    type ChunkedUploadResult,
+} from '@/hooks/useChunkedUpload';
 import { usePermissions } from '@/hooks/usePermissions';
 import axios from '@/lib/axios';
 import rawAxios from 'axios';
@@ -20,9 +24,24 @@ import { Download, Loader2, Upload } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
+const IMPORT_UPLOAD_PURPOSE = 'import_spreadsheet';
+const CHUNK_SIZE = 1024 * 1024;
+
 export interface ImportStructureCheckConfig {
     /** Advisory endpoint, e.g. `/api/employees/import/structure-check`. */
     route: string;
+}
+
+// Token impor sekali pakai: 422 pada `upload_id` = sudah dipakai atau kedaluwarsa.
+function isTokenRejected(error: unknown): boolean {
+    if (!rawAxios.isAxiosError(error) || error.response?.status !== 422) {
+        return false;
+    }
+
+    const errors = (error.response.data as { errors?: Record<string, unknown> })
+        ?.errors;
+
+    return Array.isArray(errors?.upload_id);
 }
 
 interface ImportDialogProps {
@@ -63,7 +82,9 @@ function ImportDialogContent({
     const dialogTitle = title ?? t('shell.import_title');
     const [open, setOpen] = useState(false);
     const [file, setFile] = useState<File | null>(null);
+    const [upload, setUpload] = useState<ChunkedUploadResult | null>(null);
     const [loading, setLoading] = useState(false);
+    const chunked = useChunkedUpload({ purpose: IMPORT_UPLOAD_PURPOSE });
     const [result, setResult] = useState<{
         imported: number;
         skipped: number;
@@ -121,33 +142,51 @@ function ImportDialogContent({
         link.remove();
     };
 
-    const handleFileChange = (selected: File | null) => {
-        if (selected) {
-            setFile(selected);
-            setResult(null);
-        }
+    const uploadChunked = (selected: File) =>
+        chunked.upload(selected, CHUNK_SIZE);
+
+    const handleFileChange = (next: ChunkedUploadResult | null) => {
+        setUpload(next);
+        setResult(null);
+    };
+
+    const postImport = async (uploadId: string) => {
+        const response = await axios.post(importRoute, {
+            upload_id: uploadId,
+        });
+
+        return response.data;
     };
 
     const handleImport = async () => {
-        if (!file) return;
+        if (!upload) return;
 
         setLoading(true);
-        const formData = new FormData();
-        formData.append('file', file);
 
         try {
-            const response = await axios.post(importRoute, formData);
+            let data;
+            try {
+                data = await postImport(upload.uploadId);
+            } catch (error: unknown) {
+                if (!isTokenRejected(error) || !file) throw error;
+
+                const retried = await uploadChunked(file);
+                if (!retried) throw error;
+                setUpload(retried);
+                data = await postImport(retried.uploadId);
+            }
+
             setLoading(false);
-            setResult(response.data);
-            if (response.data.imported > 0) {
+            setResult(data);
+            if (data.imported > 0) {
                 toast.success(t('shell.import_completed'), {
                     description: t('shell.import_success_rows', {
-                        count: String(response.data.imported),
+                        count: String(data.imported),
                     }),
                 });
                 if (onSuccess) onSuccess();
                 globalThis.location.reload();
-            } else if (response.data.errors.length > 0) {
+            } else if (data.errors.length > 0) {
                 toast.error(t('shell.import_finished_with_errors'), {
                     description: t('shell.import_check_errors'),
                 });
@@ -218,17 +257,20 @@ function ImportDialogContent({
 
                     <div className="grid w-full max-w-sm items-center gap-1.5">
                         <Label htmlFor="file">{t('shell.import_file')}</Label>
-                        <FileUploadInput
+                        <ChunkedFileInput
                             id="file"
-                            value={file}
+                            purpose={IMPORT_UPLOAD_PURPOSE}
+                            chunkSize={CHUNK_SIZE}
+                            value={upload}
                             accept=".csv, .xlsx, .xls"
+                            onFileSelect={setFile}
                             onChange={handleFileChange}
                         />
                     </div>
 
                     {structureCheck && (
                         <ImportStructureCheckPanel
-                            file={file}
+                            upload={upload}
                             checkRoute={structureCheck.route}
                         />
                     )}
@@ -250,7 +292,7 @@ function ImportDialogContent({
                     <Button
                         type="button"
                         onClick={handleImport}
-                        disabled={!file || loading}
+                        disabled={!upload || loading}
                         className="max-md:h-11"
                     >
                         {loading && (
