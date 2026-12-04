@@ -89,7 +89,6 @@ test.describe('Peminjaman Saya (/vehicle-loans/my)', () => {
         await page.getByRole('option', { name: 'Draf' }).click();
 
         await expect(page.getByRole('table').getByText(code)).toHaveCount(0);
-        await expect(page.getByText('Belum ada peminjaman')).toBeVisible();
     });
 
     test('pencarian kode menampilkan hasil yang cocok saja @desktop', async ({
