@@ -40,6 +40,16 @@ atau pengambilan gagal, step gagal dengan pesan `::error::`. Tidak ada `|| true`
   masih ada di disk.
 - Job `quarantine_guard` gagal bila entri tidak punya `# issue N` atau issue tertutup
   (`scripts/ci/check-e2e-quarantine.sh`).
+- Sumber aturan guard (#844): pada `pull_request`, berkas karantina dibaca dari
+  **merge base** (`git merge-base origin/<base_ref> <head_sha>`, lalu `git show
+  <base>:.github/ci/e2e-quarantine.txt`), bukan dari isi branch. Branch lama yang
+  belum memuat perbaikan karantina tidak lagi gagal sendiri dan tidak memaksa merge
+  `main` berulang. Pada `push`/`schedule`, berkas diambil dari commit itu sendiri.
+- Path spec diperiksa keberadaannya di HEAD. Spec yang hilang di HEAD hanya
+  `::notice::` (info), bukan kegagalan. Entri dengan issue tertutup tetap gagal.
+- Checkout job guard memakai `fetch-depth: 0` agar merge base tersedia. Logika guard
+  hanya ada di `scripts/ci/check-e2e-quarantine.sh`; workflow meneruskan
+  `GITHUB_EVENT_NAME`, `QUARANTINE_BASE_REF`, dan `QUARANTINE_HEAD_SHA`.
 - `.github/ci/e2e-excluded.txt` tetap mengecualikan direktori per direktori
   (mis. `visual-audit`). Tidak ada perubahan pada daftar itu.
 
