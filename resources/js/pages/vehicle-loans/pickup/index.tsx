@@ -21,6 +21,7 @@ import axios from '@/lib/axios';
 import { useToastTranslator } from '@/utils/i18nFallback';
 import { useState } from 'react';
 import { Helmet } from 'react-helmet-async';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
 interface Loan {
@@ -44,6 +45,7 @@ export default function VehicleLoanPickupPage() {
     const [loaded, setLoaded] = useState(false);
     const tToast = useToastTranslator('vehicle_loan_toast');
     const tPage = useVehicleLoanPageText();
+    const navigate = useNavigate();
     const { data: mobileConfig } = useVehicleLoanMobileConfig();
     const photoMaxMb = mobileConfig?.photo_max_mb ?? 20;
 
@@ -67,7 +69,8 @@ export default function VehicleLoanPickupPage() {
     const selected = loans.find((loan) => String(loan.id) === loanId);
 
     async function submit() {
-        if (!loanId || !selfie) {
+        const submittedLoanId = loanId;
+        if (!submittedLoanId || !selfie) {
             toast.error(
                 tToast(
                     'pickup_select_required',
@@ -82,7 +85,7 @@ export default function VehicleLoanPickupPage() {
         body.append('selfie_upload_id', selfie.uploadId);
 
         await submitVehicleLoanFormData({
-            url: `/api/vehicle-loans/${loanId}/pickups`,
+            url: `/api/vehicle-loans/${submittedLoanId}/pickups`,
             body,
             setLoading,
             successMessage: tToast(
@@ -96,6 +99,7 @@ export default function VehicleLoanPickupPage() {
             onSuccess: () => {
                 setLoanId('');
                 setSelfie(null);
+                void navigate(`/vehicle-loans/my?highlight=${submittedLoanId}`);
             },
         });
     }

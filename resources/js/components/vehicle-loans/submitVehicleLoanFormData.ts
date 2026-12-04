@@ -8,7 +8,7 @@ type SubmitOptions = {
     setLoading: (loading: boolean) => void;
     successMessage: string;
     failureMessage: string;
-    onSuccess: () => void;
+    onSuccess: (responseData: unknown) => void;
 };
 
 /**
@@ -41,9 +41,9 @@ export async function submitVehicleLoanFormData({
 }: SubmitOptions): Promise<void> {
     setLoading(true);
     try {
-        await axios.post(url, body);
+        const response = await axios.post(url, body);
         toast.success(successMessage);
-        onSuccess();
+        onSuccess(response.data);
     } catch (error) {
         toast.error(validationMessageOr(error, failureMessage));
     } finally {

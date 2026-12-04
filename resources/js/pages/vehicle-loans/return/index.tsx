@@ -24,6 +24,7 @@ import axios from '@/lib/axios';
 import { useToastTranslator } from '@/utils/i18nFallback';
 import { useState } from 'react';
 import { Helmet } from 'react-helmet-async';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
 interface PickupOption {
@@ -52,6 +53,7 @@ export default function VehicleLoanReturnPage() {
     const [loaded, setLoaded] = useState(false);
     const tToast = useToastTranslator('vehicle_loan_toast');
     const tPage = useVehicleLoanPageText();
+    const navigate = useNavigate();
     const { data: mobileConfig } = useVehicleLoanMobileConfig();
     const photoMaxMb = mobileConfig?.photo_max_mb ?? 20;
 
@@ -103,6 +105,7 @@ export default function VehicleLoanReturnPage() {
     const selected = pickups.find((pickup) => String(pickup.id) === pickupId);
 
     async function submit() {
+        const submittedPickup = selected;
         if (!pickupId || !handoverPhoto || !conditionPhoto) {
             toast.error(
                 tToast(
@@ -149,6 +152,9 @@ export default function VehicleLoanReturnPage() {
                 setIncident(false);
                 setIncidentNote('');
                 setOdometerEnd('');
+                void navigate(
+                    `/vehicle-loans/my${submittedPickup ? `?highlight=${submittedPickup.vehicle_loan_id}` : ''}`,
+                );
             },
         });
     }
