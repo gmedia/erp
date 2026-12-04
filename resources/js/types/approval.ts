@@ -66,6 +66,7 @@ export interface ApprovalRequestStep {
     delegated_from: number | null;
     /** True when the viewer may act on this step only through a delegation. */
     is_delegated?: boolean;
+    is_self_approval?: boolean;
     action: 'approve' | 'reject' | 'skip' | 'auto_approve' | null;
     comments: string | null;
     acted_at: string | null;

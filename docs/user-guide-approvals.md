@@ -176,6 +176,9 @@ sesuai filter.
 - **Persetujuan berurutan**: langkah berikutnya baru dapat diproses setelah langkah sebelumnya
   selesai.
 - **Penolakan menghentikan alur** dan mengembalikan dokumen kepada pengaju untuk diperbaiki.
+- **Pengaju boleh menyetujui permintaannya sendiri** bila ia adalah penyetuju pada langkah tersebut
+  (langsung atau lewat delegasi). Tindakan ini ditandai sebagai *persetujuan mandiri* pada riwayat
+  dan jejak audit.
 - **Ekspor jejak audit** memuat data pribadi. Simpan berkas di tempat aman dan bagikan seperlunya.
 
 ## Tanya jawab singkat

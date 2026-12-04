@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { type CommandRunner, resolveArtisanRunner } from './php-runner';
 
 const AUTH_STATE_PATH = 'e2e/.auth/admin.json';
 const DEFAULT_BASE_URL = 'http://localhost:80';
@@ -14,36 +15,6 @@ const BUILD_IGNORE_DIRS = new Set(['node_modules', '.git', 'vendor', 'storage', 
 type LoginResponse = {
     token?: string;
 };
-
-type CommandRunner = {
-    command: string;
-    baseArgs: string[];
-    label: string;
-};
-
-function tryLocalPhpBinary(): string | null {
-    const candidates = [
-        process.env.PLAYWRIGHT_PHP_BINARY,
-        process.env.PHP_BINARY,
-        'php',
-        '/usr/bin/php',
-        '/usr/local/bin/php',
-    ].filter((candidate): candidate is string => Boolean(candidate && candidate.trim()));
-
-    for (const candidate of candidates) {
-        try {
-            execFileSync(candidate, ['-v'], {
-                stdio: 'ignore',
-            });
-
-            return candidate;
-        } catch {
-            // Try the next candidate.
-        }
-    }
-
-    return null;
-}
 
 function tryLocalNpmBinary(): string | null {
     const candidates = [
@@ -182,34 +153,6 @@ function ensureFreshBuild(): void {
     execFileSync(npm.command, [...npm.baseArgs, 'run', 'build'], {
         stdio: 'inherit',
     });
-}
-
-function resolveArtisanRunner(): CommandRunner {
-    const forceSail = process.env.PLAYWRIGHT_USE_SAIL === '1';
-
-    if (! forceSail) {
-        const phpBinary = tryLocalPhpBinary();
-        if (phpBinary) {
-            return {
-                command: phpBinary,
-                baseArgs: ['artisan'],
-                label: `local PHP (${phpBinary})`,
-            };
-        }
-    }
-
-    if (existsSync(SAIL_BINARY_PATH)) {
-        return {
-            command: SAIL_BINARY_PATH.startsWith('/') ? SAIL_BINARY_PATH : `./${SAIL_BINARY_PATH}`,
-            baseArgs: ['artisan'],
-            label: 'Sail (./vendor/bin/sail)',
-        };
-    }
-
-    throw new Error(
-        'Unable to resolve artisan runner. Install PHP locally, set PLAYWRIGHT_PHP_BINARY/PHP_BINARY, '
-            + 'or ensure vendor/bin/sail exists (run `composer install`).',
-    );
 }
 
 function disableViteHotFile(): void {

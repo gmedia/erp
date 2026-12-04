@@ -43,26 +43,101 @@ function makeSingleStepRequest(User $approver, User $submitter): array
     return ['request' => $request, 'step' => $step];
 }
 
-it('forbids the submitter from approving their own request step', function () {
+it('lets the submitter approve their own request step when they are the approver (#858)', function () {
     $submitter = User::factory()->create();
     ['request' => $request, 'step' => $step] = makeSingleStepRequest($submitter, $submitter);
 
     Sanctum::actingAs($submitter, ['*']);
     postJson("/api/my-approvals/{$request->id}/approve", ['comments' => 'self'])
-        ->assertStatus(403);
+        ->assertSuccessful();
 
-    expect($step->fresh()->status)->toBe('pending');
+    $step->refresh();
+    expect($step->status)->toBe('approved');
+    expect($step->acted_by)->toBe($submitter->id);
+    expect($step->delegated_from)->toBeNull();
+    assertDatabaseHas('approval_audit_logs', [
+        'approval_request_id' => $request->id,
+        'event' => 'step_approved',
+        'actor_user_id' => $submitter->id,
+    ]);
 });
 
-it('forbids the submitter from rejecting their own request step', function () {
+it('lets the submitter reject their own request step when they are the approver (#858)', function () {
     $submitter = User::factory()->create();
     ['request' => $request, 'step' => $step] = makeSingleStepRequest($submitter, $submitter);
 
     Sanctum::actingAs($submitter, ['*']);
     postJson("/api/my-approvals/{$request->id}/reject", ['comments' => 'self'])
-        ->assertStatus(403);
+        ->assertSuccessful();
 
-    expect($step->fresh()->status)->toBe('pending');
+    $step->refresh();
+    expect($step->status)->toBe('rejected');
+    expect($step->acted_by)->toBe($submitter->id);
+});
+
+it('shows a self-submitted pending step in the approver inbox (#858)', function () {
+    $submitter = User::factory()->create();
+    ['step' => $step] = makeSingleStepRequest($submitter, $submitter);
+
+    Sanctum::actingAs($submitter, ['*']);
+    $response = getJson('/api/my-approvals')->assertOk();
+
+    expect($response->json('pending'))->toHaveCount(1);
+    expect($response->json('pending.0.id'))->toBe($step->id);
+    expect($response->json('pending.0.is_self_approval'))->toBeFalse();
+});
+
+it('marks a step as self-approval only when the submitter acted on it (#858)', function () {
+    $submitter = User::factory()->create();
+    $other = User::factory()->create();
+    ['request' => $request, 'step' => $step] = makeSingleStepRequest($submitter, $submitter);
+
+    Sanctum::actingAs($submitter, ['*']);
+    postJson("/api/my-approvals/{$request->id}/approve", ['comments' => 'self'])->assertSuccessful();
+
+    $step->refresh()->load('request');
+    expect($step->is_self_approval)->toBeTrue();
+
+    $otherRequest = ApprovalRequest::factory()->create([
+        'status' => 'approved',
+        'submitted_by' => $submitter->id,
+    ]);
+    $otherStep = ApprovalRequestStep::factory()->create([
+        'approval_request_id' => $otherRequest->id,
+        'approval_flow_step_id' => $step->approval_flow_step_id,
+        'step_order' => 1,
+        'status' => 'approved',
+        'acted_by' => $other->id,
+    ]);
+
+    expect($otherStep->load('request')->is_self_approval)->toBeFalse();
+});
+
+it('flags self-approval on steps loaded via the history path without a preloaded request (#858)', function () {
+    $submitter = User::factory()->create();
+    ['request' => $request, 'step' => $step] = makeSingleStepRequest($submitter, $submitter);
+
+    Sanctum::actingAs($submitter, ['*']);
+    postJson("/api/my-approvals/{$request->id}/approve", ['comments' => 'self'])->assertSuccessful();
+
+    // Mirrors EntityApprovalHistoryController: steps eager-loaded without `request`.
+    $loaded = ApprovalRequest::with('steps')->findOrFail($request->id);
+    $actedStep = $loaded->steps->firstWhere('id', $step->id);
+
+    expect($actedStep->relationLoaded('request'))->toBeFalse();
+    expect($actedStep->is_self_approval)->toBeTrue();
+});
+
+it('keeps non-submitter actors out of another user\'s inbox step (#858)', function () {
+    $approver = User::factory()->create();
+    $submitter = User::factory()->create();
+    $outsider = User::factory()->create();
+    ['request' => $request] = makeSingleStepRequest($approver, $submitter);
+
+    Sanctum::actingAs($outsider, ['*']);
+    postJson("/api/my-approvals/{$request->id}/approve", ['comments' => 'nope'])
+        ->assertStatus(403);
+    expect(getJson('/api/my-approvals')->assertOk()->json('pending'))->toBeEmpty();
 });
 
 it('lets an active delegate act on a step delegated to them within the date range', function () {
@@ -177,7 +252,7 @@ it('does not let a delegate act on a document type outside the delegation scope'
     expect($step->fresh()->status)->toBe('pending');
 });
 
-it('forbids a delegate who is also the submitter of the request', function () {
+it('lets a delegate who is also the submitter act on the delegated step (#858)', function () {
     $approver = User::factory()->create();
     $delegate = User::factory()->create();
     ['request' => $request, 'step' => $step] = makeSingleStepRequest($approver, $delegate);
@@ -193,9 +268,12 @@ it('forbids a delegate who is also the submitter of the request', function () {
 
     Sanctum::actingAs($delegate, ['*']);
     postJson("/api/my-approvals/{$request->id}/approve", ['comments' => 'self via delegate'])
-        ->assertStatus(403);
+        ->assertSuccessful();
 
-    expect($step->fresh()->status)->toBe('pending');
+    $step->refresh();
+    expect($step->status)->toBe('approved');
+    expect($step->acted_by)->toBe($delegate->id);
+    expect($step->delegated_from)->toBe($approver->id);
 });
 
 it('does not chain delegations: a delegate of a delegate cannot act', function () {
@@ -275,7 +353,7 @@ it('flags a pending step as delegated only for the delegate, not the direct appr
     expect($approverResponse->json('pending.0.is_delegated'))->toBeFalse();
 });
 
-it('omits a delegated step from the inbox when the delegate is its submitter', function () {
+it('shows a delegated step in the inbox even when the delegate is its submitter (#858)', function () {
     $approver = User::factory()->create();
     $delegate = User::factory()->create();
     makeSingleStepRequest($approver, $delegate);
@@ -292,7 +370,8 @@ it('omits a delegated step from the inbox when the delegate is its submitter', f
     Sanctum::actingAs($delegate, ['*']);
     $response = getJson('/api/my-approvals')->assertOk();
 
-    expect($response->json('pending'))->toBeEmpty();
+    expect($response->json('pending'))->toHaveCount(1);
+    expect($response->json('pending.0.is_delegated'))->toBeTrue();
 });
 
 it('omits a delegated step from the inbox when the delegation covers another document type', function () {

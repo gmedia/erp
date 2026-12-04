@@ -181,8 +181,8 @@ export function ApprovalHistoryTimeline({
                         {history.map((request, reqIndex) => (
                             <div key={request.id} className="relative">
                                 {/* Request Header */}
-                                <div className="mb-6 flex items-center justify-between rounded-lg border border-border/50 bg-muted/30 p-4">
-                                    <div className="flex flex-col gap-1">
+                                <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/50 bg-muted/30 p-4">
+                                    <div className="flex min-w-0 flex-col gap-1">
                                         <div className="flex items-center gap-2">
                                             <Send className="h-4 w-4 text-muted-foreground" />
                                             <span className="text-sm font-semibold">
@@ -235,7 +235,7 @@ export function ApprovalHistoryTimeline({
                                                 </span>
 
                                                 <div className="flex flex-col gap-1.5">
-                                                    <div className="flex items-center justify-between gap-4">
+                                                    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                                                         <div className="flex flex-wrap items-center gap-2">
                                                             <span className="text-sm font-semibold">
                                                                 Step{' '}
@@ -303,6 +303,12 @@ export function ApprovalHistoryTimeline({
                                                                                 .delegated_from_user
                                                                                 ?.name}
                                                                         )
+                                                                    </span>
+                                                                )}
+                                                                {step.is_self_approval && (
+                                                                    <span className="text-muted-foreground">
+                                                                        {' '}
+                                                                        (self-approval)
                                                                     </span>
                                                                 )}
                                                             </>
