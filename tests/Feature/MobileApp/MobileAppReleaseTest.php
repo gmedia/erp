@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\ChunkedUpload;
 use App\Models\MobileAppRelease;
 use App\Models\Setting;
 use App\Models\User;
@@ -12,6 +13,8 @@ use function Pest\Laravel\get;
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\patchJson;
 use function Pest\Laravel\post;
+use function Pest\Laravel\postJson;
+use function Pest\Laravel\putJson;
 
 uses(RefreshDatabase::class)->group('mobile-app');
 
@@ -47,6 +50,66 @@ function mobileAppTestApkContent(array $omit = []): string
     return $content;
 }
 
+/**
+ * APK minimal yang panjangnya kelipatan 1024 byte. Komentar ZIP (di luar entri dan
+ * di luar pemeriksaan struktur) dipakai sebagai pengisi; diulang sampai pas.
+ */
+function mobileAppTestApkContentPaddedToKb(int $kb): string
+{
+    $content = mobileAppTestApkContent();
+    $target = $kb * 1024;
+
+    // Panjang komentar ZIP dicari sampai total berkas tepat $target byte; libzip
+    // memperbarui EOCD setiap kali komentar diubah, jadi ukuran akhir diukur ulang.
+    $comment = max(0, $target - strlen($content) - 22);
+
+    for ($attempt = 0; $attempt < 8; $attempt++) {
+        $path = tempnam(sys_get_temp_dir(), 'apk-pad');
+        file_put_contents($path, $content);
+
+        $zip = new ZipArchive;
+        $zip->open($path);
+        $zip->setArchiveComment(str_repeat('x', $comment));
+        $zip->close();
+
+        $padded = (string) file_get_contents($path);
+        @unlink($path);
+
+        if (strlen($padded) === $target) {
+            return $padded;
+        }
+
+        $comment += $target - strlen($padded);
+    }
+
+    throw new RuntimeException('Unable to pad the test APK to the requested size.');
+}
+
+/**
+ * Token chunk upload APK milik pengguna, berkas tersedia di temp (#836).
+ * Dibuat per pemanggilan agar setiap test mandiri.
+ */
+function mobileAppTestUpload(User $owner, string $bytes, string $originalName = 'app-release.apk', string $purpose = 'mobile_app_release_apk'): ChunkedUpload
+{
+    return completedChunkedUpload($owner, $purpose, $originalName, 'application/vnd.android.package-archive', $bytes);
+}
+
+/**
+ * Payload rilis dengan token APK. Metadata default valid; $overrides menimpa satu field.
+ *
+ * @param  array<string, mixed>  $overrides
+ * @return array<string, mixed>
+ */
+function mobileAppTestPayload(string $uploadId, array $overrides = []): array
+{
+    return array_merge([
+        'apk_upload_id' => $uploadId,
+        'version_name' => '1.0.0',
+        'version_code' => 1,
+        'min_supported_version_code' => 1,
+    ], $overrides);
+}
+
 function mobileAppTestRelease(int $versionCode, bool $active = false, string $versionName = '1.0.0'): MobileAppRelease
 {
     return MobileAppRelease::create([
@@ -63,6 +126,7 @@ function mobileAppTestRelease(int $versionCode, bool $active = false, string $ve
 
 beforeEach(function () {
     Storage::fake('local');
+    config()->set('uploads.disk', 'local');
 
     Setting::updateOrCreate(['key' => 'company_name'], [
         'group' => 'general',
@@ -75,17 +139,13 @@ beforeEach(function () {
 
 it('uploads a valid apk and stores metadata', function () {
     $content = mobileAppTestApkContent();
-    $file = UploadedFile::fake()->createWithContent('app-release.apk', $content);
+    $upload = mobileAppTestUpload($this->admin, $content);
 
     Sanctum::actingAs($this->admin, ['*']);
 
-    post('/api/mobile-app-releases', [
-        'file' => $file,
-        'version_name' => '1.0.0',
-        'version_code' => 1,
-        'min_supported_version_code' => 1,
+    post('/api/mobile-app-releases', mobileAppTestPayload($upload->id, [
         'notes' => 'Rilis perdana',
-    ], ['Accept' => 'application/json'])
+    ]), ['Accept' => 'application/json'])
         ->assertCreated()
         ->assertJsonPath('data.version_name', '1.0.0')
         ->assertJsonPath('data.version_code', 1)
@@ -94,9 +154,11 @@ it('uploads a valid apk and stores metadata', function () {
     $release = MobileAppRelease::query()->firstOrFail();
 
     expect($release->sha256)->toBe(hash('sha256', $content))
-        ->and($release->file_size)->toBe(strlen($content));
+        ->and($release->file_size)->toBe(strlen($content))
+        ->and($release->file_path)->toStartWith('mobile-app-releases/');
 
     Storage::disk('local')->assertExists($release->file_path);
+    expect($upload->fresh()->status)->toBe(ChunkedUpload::STATUS_USED);
 });
 
 /**
@@ -133,111 +195,151 @@ function mobileAppTestApkV2Content(): string
 it('accepts an apk signed with the v2 APK Signing Block', function () {
     Sanctum::actingAs($this->admin, ['*']);
 
-    post('/api/mobile-app-releases', [
-        'file' => UploadedFile::fake()->createWithContent('app-release.apk', mobileAppTestApkV2Content()),
-        'version_name' => '1.0.0',
-        'version_code' => 1,
-        'min_supported_version_code' => 1,
-    ], ['Accept' => 'application/json'])
+    $upload = mobileAppTestUpload($this->admin, mobileAppTestApkV2Content());
+
+    post('/api/mobile-app-releases', mobileAppTestPayload($upload->id), ['Accept' => 'application/json'])
         ->assertCreated();
 });
 
-it('rejects an apk without classes.dex', function () {
+it('rejects an apk without classes.dex and keeps no permanent file', function () {
     Sanctum::actingAs($this->admin, ['*']);
 
-    post('/api/mobile-app-releases', [
-        'file' => UploadedFile::fake()->createWithContent('app-release.apk', mobileAppTestApkContent(['classes.dex'])),
-        'version_name' => '1.0.0',
-        'version_code' => 1,
-        'min_supported_version_code' => 1,
-    ], ['Accept' => 'application/json'])
+    $upload = mobileAppTestUpload($this->admin, mobileAppTestApkContent(['classes.dex']));
+    $before = MobileAppRelease::query()->count();
+
+    post('/api/mobile-app-releases', mobileAppTestPayload($upload->id), ['Accept' => 'application/json'])
         ->assertUnprocessable()
-        ->assertJsonValidationErrors('file');
+        ->assertJsonValidationErrors('apk_upload_id');
+
+    expect(MobileAppRelease::query()->count())->toBe($before);
+    expect(Storage::disk('local')->allFiles('mobile-app-releases'))->toBe([]);
+    expect($upload->fresh()->used_at)->toBeNull();
 });
 
 it('rejects an apk without any signature', function () {
     Sanctum::actingAs($this->admin, ['*']);
 
-    post('/api/mobile-app-releases', [
-        'file' => UploadedFile::fake()->createWithContent('app-release.apk', mobileAppTestApkContent(['signature'])),
-        'version_name' => '1.0.0',
-        'version_code' => 1,
-        'min_supported_version_code' => 1,
-    ], ['Accept' => 'application/json'])
+    $upload = mobileAppTestUpload($this->admin, mobileAppTestApkContent(['signature']));
+
+    post('/api/mobile-app-releases', mobileAppTestPayload($upload->id), ['Accept' => 'application/json'])
         ->assertUnprocessable()
-        ->assertJsonValidationErrors('file');
+        ->assertJsonValidationErrors('apk_upload_id');
+
+    expect(Storage::disk('local')->allFiles('mobile-app-releases'))->toBe([]);
 });
 
 it('rejects an apk without an AndroidManifest.xml', function () {
     Sanctum::actingAs($this->admin, ['*']);
 
-    post('/api/mobile-app-releases', [
-        'file' => UploadedFile::fake()->createWithContent('app-release.apk', mobileAppTestApkContent(['AndroidManifest.xml'])),
-        'version_name' => '1.0.0',
-        'version_code' => 1,
-        'min_supported_version_code' => 1,
-    ], ['Accept' => 'application/json'])
+    $upload = mobileAppTestUpload($this->admin, mobileAppTestApkContent(['AndroidManifest.xml']));
+
+    post('/api/mobile-app-releases', mobileAppTestPayload($upload->id), ['Accept' => 'application/json'])
         ->assertUnprocessable()
-        ->assertJsonValidationErrors('file');
+        ->assertJsonValidationErrors('apk_upload_id');
+
+    expect(Storage::disk('local')->allFiles('mobile-app-releases'))->toBe([]);
 });
 
-it('rejects a file without the apk extension', function () {
+it('rejects an upload token whose purpose does not match the apk release', function () {
     Sanctum::actingAs($this->admin, ['*']);
 
-    post('/api/mobile-app-releases', [
-        'file' => UploadedFile::fake()->createWithContent('app-release.txt', mobileAppTestApkContent()),
-        'version_name' => '1.0.0',
-        'version_code' => 1,
-        'min_supported_version_code' => 1,
-    ], ['Accept' => 'application/json'])
+    $upload = mobileAppTestUpload($this->admin, mobileAppTestApkContent(), 'app-release.apk', 'vehicle_loan_selfie');
+
+    post('/api/mobile-app-releases', mobileAppTestPayload($upload->id), ['Accept' => 'application/json'])
         ->assertUnprocessable()
-        ->assertJsonValidationErrors('file');
+        ->assertJsonValidationErrors('apk_upload_id');
 });
 
-it('rejects an apk file that is not a zip archive', function () {
+it('rejects an upload token that belongs to another user', function () {
+    $other = User::factory()->create();
+    $upload = mobileAppTestUpload($other, mobileAppTestApkContent());
+
     Sanctum::actingAs($this->admin, ['*']);
 
-    post('/api/mobile-app-releases', [
-        'file' => UploadedFile::fake()->createWithContent('app-release.apk', str_repeat('X', 64)),
-        'version_name' => '1.0.0',
-        'version_code' => 1,
-        'min_supported_version_code' => 1,
-    ], ['Accept' => 'application/json'])
+    post('/api/mobile-app-releases', mobileAppTestPayload($upload->id), ['Accept' => 'application/json'])
         ->assertUnprocessable()
-        ->assertJsonValidationErrors('file');
+        ->assertJsonValidationErrors('apk_upload_id');
+});
+
+it('rejects an upload token whose original name is not an apk', function () {
+    Sanctum::actingAs($this->admin, ['*']);
+
+    $upload = mobileAppTestUpload($this->admin, mobileAppTestApkContent(), 'app-release.txt');
+
+    post('/api/mobile-app-releases', mobileAppTestPayload($upload->id), ['Accept' => 'application/json'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('apk_upload_id');
 });
 
 it('rejects a file whose content is not an apk package', function () {
     Sanctum::actingAs($this->admin, ['*']);
 
-    post('/api/mobile-app-releases', [
-        'file' => UploadedFile::fake()->createWithContent('app-release.apk', 'not an android package'),
-        'version_name' => '1.0.0',
-        'version_code' => 1,
-        'min_supported_version_code' => 1,
-    ], ['Accept' => 'application/json'])
+    $upload = mobileAppTestUpload($this->admin, 'not an android package');
+
+    post('/api/mobile-app-releases', mobileAppTestPayload($upload->id), ['Accept' => 'application/json'])
         ->assertUnprocessable()
-        ->assertJsonValidationErrors('file');
+        ->assertJsonValidationErrors('apk_upload_id');
 });
 
-it('rejects an upload larger than the configured limit', function () {
-    Setting::create([
-        'group' => 'mobile_app',
-        'key' => 'mobile_app_max_upload_mb',
-        'value' => '1',
-        'type' => 'integer',
-    ]);
-
+it('rejects an apk that exceeds the purpose size limit at complete and stores no permanent file', function () {
+    config()->set('uploads.chunk_size', 4);
     Sanctum::actingAs($this->admin, ['*']);
 
-    post('/api/mobile-app-releases', [
-        'file' => UploadedFile::fake()->create('app-release.apk', 2048),
-        'version_name' => '1.0.0',
-        'version_code' => 1,
-        'min_supported_version_code' => 1,
-    ], ['Accept' => 'application/json'])
+    // APK 1 KB+ (komentar ZIP sebagai pengisi) agar melebihi batas 1 KB di bawah.
+    $bytes = mobileAppTestApkContentPaddedToKb(2);
+    $created = postJson('/api/uploads', [
+        'purpose' => 'mobile_app_release_apk',
+        'file_name' => 'app-release.apk',
+        'file_size' => strlen($bytes),
+    ])->assertCreated()->json('data');
+    $upload = $created['upload_id'];
+
+    $chunkSize = (int) config('uploads.chunk_size');
+    for ($index = 0; $index < $created['total_chunks']; $index++) {
+        putJson("/api/uploads/{$upload}/chunks/{$index}", [
+            'chunk' => UploadedFile::fake()->createWithContent("chunk-{$index}", substr($bytes, $index * $chunkSize, $chunkSize)),
+        ])->assertOk();
+    }
+
+    // Batas 1 KB di bawah ukuran APK (2 KB): complete harus menolak sebelum promosi.
+    config()->set('uploads.purposes.mobile_app_release_apk.max_kb', 1);
+
+    postJson("/api/uploads/{$upload}/complete")
         ->assertUnprocessable()
-        ->assertJsonValidationErrors('file');
+        ->assertJsonValidationErrors(['upload']);
+
+    expect(Storage::disk('local')->allFiles('mobile-app-releases'))->toBe([])
+        ->and(MobileAppRelease::query()->count())->toBe(0);
+});
+
+it('accepts an apk exactly at the purpose size limit through complete and store', function () {
+    config()->set('uploads.chunk_size', 4096);
+    Sanctum::actingAs($this->admin, ['*']);
+
+    // APK tepat 1 KB (1024 byte) dengan batas max_kb = 1: harus lolos.
+    $bytes = mobileAppTestApkContentPaddedToKb(1);
+    config()->set('uploads.purposes.mobile_app_release_apk.max_kb', 1);
+
+    $created = postJson('/api/uploads', [
+        'purpose' => 'mobile_app_release_apk',
+        'file_name' => 'app-release.apk',
+        'file_size' => strlen($bytes),
+    ])->assertCreated()->json('data');
+    $upload = $created['upload_id'];
+
+    $chunkSize = (int) config('uploads.chunk_size');
+    for ($index = 0; $index < $created['total_chunks']; $index++) {
+        putJson("/api/uploads/{$upload}/chunks/{$index}", [
+            'chunk' => UploadedFile::fake()->createWithContent("chunk-{$index}", substr($bytes, $index * $chunkSize, $chunkSize)),
+        ])->assertOk();
+    }
+
+    postJson("/api/uploads/{$upload}/complete")->assertOk();
+
+    post('/api/mobile-app-releases', mobileAppTestPayload($upload), ['Accept' => 'application/json'])
+        ->assertCreated();
+
+    expect(MobileAppRelease::query()->count())->toBe(1);
 });
 
 it('requires the version code to be greater than the active release', function () {
@@ -245,14 +347,15 @@ it('requires the version code to be greater than the active release', function (
 
     Sanctum::actingAs($this->admin, ['*']);
 
-    post('/api/mobile-app-releases', [
-        'file' => UploadedFile::fake()->createWithContent('app-release.apk', mobileAppTestApkContent()),
-        'version_name' => '1.0.0',
+    $upload = mobileAppTestUpload($this->admin, mobileAppTestApkContent());
+
+    post('/api/mobile-app-releases', mobileAppTestPayload($upload->id, [
         'version_code' => 10,
-        'min_supported_version_code' => 1,
-    ], ['Accept' => 'application/json'])
+    ]), ['Accept' => 'application/json'])
         ->assertUnprocessable()
         ->assertJsonValidationErrors('version_code');
+
+    expect($upload->fresh()->used_at)->toBeNull();
 });
 
 it('accepts a version code greater than the active release', function () {
@@ -260,12 +363,12 @@ it('accepts a version code greater than the active release', function () {
 
     Sanctum::actingAs($this->admin, ['*']);
 
-    post('/api/mobile-app-releases', [
-        'file' => UploadedFile::fake()->createWithContent('app-release.apk', mobileAppTestApkContent()),
+    $upload = mobileAppTestUpload($this->admin, mobileAppTestApkContent());
+
+    post('/api/mobile-app-releases', mobileAppTestPayload($upload->id, [
         'version_name' => '1.1.0',
         'version_code' => 11,
-        'min_supported_version_code' => 1,
-    ], ['Accept' => 'application/json'])
+    ]), ['Accept' => 'application/json'])
         ->assertCreated()
         ->assertJsonPath('data.version_code', 11);
 });
@@ -274,14 +377,12 @@ it('forbids release management without the mobile_app_release permission', funct
     $outsider = User::factory()->create();
     Sanctum::actingAs($outsider, ['*']);
 
+    $upload = mobileAppTestUpload($outsider, mobileAppTestApkContent());
+
     getJson('/api/mobile-app-releases')->assertForbidden();
 
-    post('/api/mobile-app-releases', [
-        'file' => UploadedFile::fake()->createWithContent('app-release.apk', mobileAppTestApkContent()),
-        'version_name' => '1.0.0',
-        'version_code' => 1,
-        'min_supported_version_code' => 1,
-    ], ['Accept' => 'application/json'])->assertForbidden();
+    post('/api/mobile-app-releases', mobileAppTestPayload($upload->id), ['Accept' => 'application/json'])
+        ->assertForbidden();
 });
 
 it('requires authentication to download the apk', function () {
@@ -377,7 +478,7 @@ it('validates the release index filters', function () {
         ->assertJsonValidationErrors('per_page');
 });
 
-it('requires the apk file on upload', function () {
+it('requires the apk upload token on upload', function () {
     Sanctum::actingAs($this->admin, ['*']);
 
     post('/api/mobile-app-releases', [
@@ -386,22 +487,7 @@ it('requires the apk file on upload', function () {
         'min_supported_version_code' => 1,
     ], ['Accept' => 'application/json'])
         ->assertUnprocessable()
-        ->assertJsonValidationErrors('file');
-});
-
-it('rejects an apk whose declared MIME type is not allowed', function () {
-    Sanctum::actingAs($this->admin, ['*']);
-
-    post('/api/mobile-app-releases', [
-        'file' => UploadedFile::fake()
-            ->createWithContent('app-release.apk', mobileAppTestApkContent())
-            ->mimeType('text/plain'),
-        'version_name' => '1.0.0',
-        'version_code' => 1,
-        'min_supported_version_code' => 1,
-    ], ['Accept' => 'application/json'])
-        ->assertUnprocessable()
-        ->assertJsonValidationErrors('file');
+        ->assertJsonValidationErrors('apk_upload_id');
 });
 
 it('rejects a duplicate version code', function () {
@@ -409,12 +495,11 @@ it('rejects a duplicate version code', function () {
 
     Sanctum::actingAs($this->admin, ['*']);
 
-    post('/api/mobile-app-releases', [
-        'file' => UploadedFile::fake()->createWithContent('app-release.apk', mobileAppTestApkContent()),
-        'version_name' => '1.0.0',
+    $upload = mobileAppTestUpload($this->admin, mobileAppTestApkContent());
+
+    post('/api/mobile-app-releases', mobileAppTestPayload($upload->id, [
         'version_code' => 5,
-        'min_supported_version_code' => 1,
-    ], ['Accept' => 'application/json'])
+    ]), ['Accept' => 'application/json'])
         ->assertUnprocessable()
         ->assertJsonValidationErrors('version_code');
 });

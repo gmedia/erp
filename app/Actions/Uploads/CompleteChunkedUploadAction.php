@@ -64,13 +64,19 @@ class CompleteChunkedUploadAction
             $stream = fopen($tmpFile, 'rb');
 
             if ($stream === false) {
-                throw new RuntimeException('Unable to read the merged file.');
+                throw new RuntimeException('Gagal membaca aliran berkas gabungan.');
             }
 
             try {
-                $targetDisk->writeStream($targetPath, $stream);
+                // Disk dengan throw=false mengembalikan false tanpa exception; wajib dicek.
+                $written = $targetDisk->writeStream($targetPath, $stream);
             } finally {
                 fclose($stream);
+            }
+
+            if ($written !== true || ! $targetDisk->exists($targetPath)) {
+                // Token TIDAK ditandai completed bila berkas tidak benar-benar tersimpan.
+                throw new RuntimeException('Berkas gagal disimpan ke penyimpanan tujuan.');
             }
 
             $upload->update([
@@ -111,10 +117,16 @@ class CompleteChunkedUploadAction
 
         try {
             for ($index = 0; $index < $totalChunks; $index++) {
-                $in = $disk->readStream($directory . '/' . $index);
+                $chunkPath = $directory . '/' . $index;
+
+                if (! $disk->exists($chunkPath)) {
+                    throw new InvalidArgumentException('Potongan ke-' . $index . ' tidak ditemukan di penyimpanan.');
+                }
+
+                $in = $disk->readStream($chunkPath);
 
                 if (! is_resource($in)) {
-                    throw new InvalidArgumentException('A chunk is missing from storage.');
+                    throw new RuntimeException('Gagal membaca aliran potongan ke-' . $index . '.');
                 }
 
                 try {

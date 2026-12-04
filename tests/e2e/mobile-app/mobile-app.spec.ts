@@ -66,11 +66,20 @@ test.describe('Mobile App', () => {
         const dialog = page.getByRole('dialog');
         await expect(dialog).toBeVisible();
 
+        const completeResponse = page.waitForResponse(
+            (response) =>
+                /\/api\/uploads\/[^/]+\/complete$/.test(response.url()) &&
+                response.request().method() === 'POST',
+        );
         await page.locator('#mobile_app_apk').setInputFiles({
             name: 'mobile-app-test.apk',
             mimeType: 'application/vnd.android.package-archive',
             buffer: apk,
         });
+        await expectResponseOk(await completeResponse);
+        await expect(
+            dialog.getByText('mobile-app-test.apk', { exact: false }),
+        ).toBeVisible();
         await dialog.locator('input[name="version_name"]').fill(versionName);
         await dialog
             .locator('input[name="version_code"]')

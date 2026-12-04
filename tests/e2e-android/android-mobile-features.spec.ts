@@ -2,7 +2,7 @@ import { _android as android, expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildMinimalApk } from '../e2e/mobile-app-apk';
+import { buildMinimalApk, uploadApkChunked } from '../e2e/mobile-app-apk';
 import {
     ADMIN_EMAIL,
     ADMIN_PASSWORD,
@@ -147,11 +147,8 @@ async function createRelease(
     );
     form.set('notes', 'Rilis uji E2E Android (issue #636).');
     form.set(
-        'file',
-        new Blob([APK_BYTES], {
-            type: 'application/vnd.android.package-archive',
-        }),
-        'e2e-android.apk',
+        'apk_upload_id',
+        await uploadApkChunked(API_URL, token, APK_BYTES),
     );
 
     const response = await fetch(`${API_URL}/api/mobile-app-releases`, {
