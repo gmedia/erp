@@ -6,8 +6,26 @@ import {
     useChunkedUpload,
     type ChunkedUploadResult,
 } from '@/hooks/useChunkedUpload';
-import { Paperclip } from 'lucide-react';
+import { takePhoto } from '@/lib/camera';
+import { Capacitor } from '@capacitor/core';
+import { Camera, Images, Paperclip } from 'lucide-react';
 import { memo, useRef, useState, type ChangeEvent } from 'react';
+
+type CameraFailure = 'denied' | 'cancelled' | 'failed';
+
+function classifyCameraError(error: unknown): CameraFailure {
+    const message = error instanceof Error ? error.message : String(error);
+
+    if (/denied|permission/i.test(message)) {
+        return 'denied';
+    }
+
+    if (/cancel/i.test(message)) {
+        return 'cancelled';
+    }
+
+    return 'failed';
+}
 
 /**
  * Input berkas berbasis chunk upload (#813). Setelah berkas dipilih, komponen
@@ -52,12 +70,16 @@ export const ChunkedFileInput = memo<ChunkedFileInputProps>(
         const { t } = useTranslation();
         const inputRef = useRef<HTMLInputElement>(null);
         const [tooLarge, setTooLarge] = useState(false);
+        const [cameraFailure, setCameraFailure] =
+            useState<CameraFailure | null>(null);
+        const [capturing, setCapturing] = useState(false);
         const { upload, cancel, reset, status, progress, error } =
             useChunkedUpload({ purpose });
 
         const isBusy = status === 'uploading';
         const hasToken = status === 'completed' && value != null;
         const maxBytes = maxMb ? maxMb * 1024 * 1024 : null;
+        const useNativeCamera = capture && Capacitor.isNativePlatform();
 
         const clearInput = () => {
             if (inputRef.current) {
@@ -65,14 +87,7 @@ export const ChunkedFileInput = memo<ChunkedFileInputProps>(
             }
         };
 
-        const handleFileChange = async (
-            event: ChangeEvent<HTMLInputElement>,
-        ) => {
-            const file = event.target.files?.[0];
-            if (!file) {
-                return;
-            }
-
+        const processFile = async (file: File) => {
             if (maxBytes !== null && file.size > maxBytes) {
                 reset();
                 clearInput();
@@ -85,6 +100,39 @@ export const ChunkedFileInput = memo<ChunkedFileInputProps>(
             setTooLarge(false);
             const result = await upload(file, chunkSize);
             onChange(result);
+        };
+
+        const handleFileChange = async (
+            event: ChangeEvent<HTMLInputElement>,
+        ) => {
+            const file = event.target.files?.[0];
+            if (!file) {
+                return;
+            }
+
+            setCameraFailure(null);
+            await processFile(file);
+        };
+
+        const handleTakePhoto = async () => {
+            setCapturing(true);
+            setCameraFailure(null);
+
+            let file: File | null = null;
+            try {
+                file = await takePhoto();
+            } catch (cameraError) {
+                const failure = classifyCameraError(cameraError);
+                if (failure !== 'cancelled') {
+                    setCameraFailure(failure);
+                }
+            } finally {
+                setCapturing(false);
+            }
+
+            if (file) {
+                await processFile(file);
+            }
         };
 
         const handleClear = () => {
@@ -104,10 +152,14 @@ export const ChunkedFileInput = memo<ChunkedFileInputProps>(
                 <div className="flex flex-wrap items-center gap-2">
                     <Input
                         ref={inputRef}
-                        id={id}
+                        id={useNativeCamera ? undefined : id}
                         type="file"
                         accept={accept}
-                        capture={capture ? 'environment' : undefined}
+                        capture={
+                            capture && !useNativeCamera
+                                ? 'environment'
+                                : undefined
+                        }
                         disabled={disabled || isBusy}
                         aria-invalid={
                             status === 'error' || tooLarge || undefined
@@ -115,16 +167,54 @@ export const ChunkedFileInput = memo<ChunkedFileInputProps>(
                         className="hidden"
                         onChange={handleFileChange}
                     />
-                    <Button
-                        type="button"
-                        variant="outline"
-                        disabled={disabled || isBusy}
-                        onClick={() => inputRef.current?.click()}
-                    >
-                        <Paperclip className="size-4" aria-hidden="true" />
-                        {buttonLabel ?? t('chunkedUpload.choose')}
-                    </Button>
+                    {useNativeCamera ? (
+                        <>
+                            <Button
+                                id={id}
+                                type="button"
+                                variant="outline"
+                                disabled={disabled || isBusy || capturing}
+                                onClick={() => void handleTakePhoto()}
+                            >
+                                <Camera className="size-4" aria-hidden="true" />
+                                {capturing
+                                    ? t('chunkedUpload.taking_photo')
+                                    : (buttonLabel ??
+                                      t('chunkedUpload.take_photo'))}
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                disabled={disabled || isBusy || capturing}
+                                onClick={() => inputRef.current?.click()}
+                            >
+                                <Images className="size-4" aria-hidden="true" />
+                                {t('chunkedUpload.pick_gallery')}
+                            </Button>
+                        </>
+                    ) : (
+                        <Button
+                            type="button"
+                            variant="outline"
+                            disabled={disabled || isBusy}
+                            onClick={() => inputRef.current?.click()}
+                        >
+                            <Paperclip className="size-4" aria-hidden="true" />
+                            {buttonLabel ?? t('chunkedUpload.choose')}
+                        </Button>
+                    )}
                 </div>
+
+                {cameraFailure && (
+                    <p
+                        role="alert"
+                        className="text-xs text-destructive-foreground"
+                    >
+                        {cameraFailure === 'denied'
+                            ? t('chunkedUpload.camera_denied')
+                            : t('chunkedUpload.camera_failed')}
+                    </p>
+                )}
 
                 {hint && !hasToken && !isBusy && (
                     <p className="text-xs text-muted-foreground">{hint}</p>
