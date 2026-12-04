@@ -21,7 +21,7 @@ function firstLeafAccountId(accounts: ReportAccount[]): number {
     return leaf.id;
 }
 
-async function seedPostedProfitLossMovements(page: Page) {
+async function seedPostedProfitLossMovements(page: Page): Promise<number> {
     const fiscalYears = await apiGet<{
         data: { id: number; start_date: string }[];
     }>(page, '/api/fiscal-years?per_page=50');
@@ -87,9 +87,11 @@ async function seedPostedProfitLossMovements(page: Page) {
         response.status,
         `seed jurnal laba rugi gagal: ${JSON.stringify(response.json)}`,
     ).toBeLessThan(400);
+
+    return target.fiscalYearId;
 }
 
-async function openReport(page: Page) {
+async function openReport(page: Page, fiscalYearId: number) {
     await page.addInitScript(() => {
         localStorage.setItem('app_locale', 'id');
     });
@@ -97,11 +99,12 @@ async function openReport(page: Page) {
     const reportResponse = page.waitForResponse(
         (response) =>
             response.url().includes(API_PATH) &&
+            response.url().includes(`fiscal_year_id=${fiscalYearId}`) &&
             !response.url().includes('/export') &&
             response.request().method() === 'GET',
         { timeout: 30000 },
     );
-    await page.goto(PAGE_PATH);
+    await page.goto(`${PAGE_PATH}?fiscal_year_id=${fiscalYearId}`);
     const response = await reportResponse;
     await expectResponseOk(response);
 
@@ -183,17 +186,14 @@ async function expectTotalReachableByScroll(page: Page) {
 test.describe('Laba Rugi per Departemen (desktop)', () => {
     test.use({ viewport: { width: 1280, height: 800 }, colorScheme: 'light' });
 
-    test.beforeEach(async ({ page }) => {
-        await login(page, undefined, undefined, { requireDashboard: false });
-        await seedPostedProfitLossMovements(page);
-    });
-
     test('menampilkan judul, tabel pendapatan dan beban, serta laba bersih', async ({
         page,
     }) => {
         test.setTimeout(60000);
 
-        await openReport(page);
+        await login(page, undefined, undefined, { requireDashboard: false });
+        const fiscalYearId = await seedPostedProfitLossMovements(page);
+        await openReport(page, fiscalYearId);
 
         await expect(
             page.getByRole('heading', { name: 'Laba Rugi per Departemen' }),
@@ -219,7 +219,9 @@ test.describe('Laba Rugi per Departemen (desktop)', () => {
     }) => {
         test.setTimeout(60000);
 
-        await openReport(page);
+        await login(page, undefined, undefined, { requireDashboard: false });
+        const fiscalYearId = await seedPostedProfitLossMovements(page);
+        await openReport(page, fiscalYearId);
 
         const sections = await measureTotalColumn(page);
         expect(sections).toHaveLength(2);
@@ -240,7 +242,9 @@ test.describe('Laba Rugi per Departemen (desktop)', () => {
         test.setTimeout(60000);
         await page.setViewportSize({ width: 1440, height: 900 });
 
-        await openReport(page);
+        await login(page, undefined, undefined, { requireDashboard: false });
+        const fiscalYearId = await seedPostedProfitLossMovements(page);
+        await openReport(page, fiscalYearId);
 
         const sections = await measureTotalColumn(page);
         expect(sections).toHaveLength(2);
@@ -260,7 +264,9 @@ test.describe('Laba Rugi per Departemen (desktop)', () => {
     }) => {
         test.setTimeout(60000);
 
-        const body = await openReport(page);
+        await login(page, undefined, undefined, { requireDashboard: false });
+        const fiscalYearId = await seedPostedProfitLossMovements(page);
+        const body = await openReport(page, fiscalYearId);
         const headers = page.getByRole('columnheader');
 
         for (const department of body.report.departments) {
@@ -291,7 +297,9 @@ test.describe('Laba Rugi per Departemen (desktop)', () => {
             },
         );
 
-        await openReport(page);
+        await login(page, undefined, undefined, { requireDashboard: false });
+        const fiscalYearId = await seedPostedProfitLossMovements(page);
+        await openReport(page, fiscalYearId);
 
         await expect(
             page.getByText('Laba Bersih', { exact: true }).first(),
@@ -303,7 +311,9 @@ test.describe('Laba Rugi per Departemen (desktop)', () => {
     }) => {
         test.setTimeout(60000);
 
-        await openReport(page);
+        await login(page, undefined, undefined, { requireDashboard: false });
+        const fiscalYearId = await seedPostedProfitLossMovements(page);
+        await openReport(page, fiscalYearId);
 
         await expect(page.locator('table').first()).toBeVisible();
     });
@@ -317,17 +327,14 @@ test.describe('Laba Rugi per Departemen (ponsel 390)', () => {
         isMobile: true,
     });
 
-    test.beforeEach(async ({ page }) => {
-        await login(page, undefined, undefined, { requireDashboard: false });
-        await seedPostedProfitLossMovements(page);
-    });
-
     test('tetap tabel dan bergulir horizontal tanpa melebar keluar layar', async ({
         page,
     }) => {
         test.setTimeout(60000);
 
-        await openReport(page);
+        await login(page, undefined, undefined, { requireDashboard: false });
+        const fiscalYearId = await seedPostedProfitLossMovements(page);
+        await openReport(page, fiscalYearId);
 
         await expect(page.locator('table').first()).toBeVisible();
 
@@ -366,7 +373,9 @@ test.describe('Laba Rugi per Departemen (ponsel 390)', () => {
     }) => {
         test.setTimeout(60000);
 
-        await openReport(page);
+        await login(page, undefined, undefined, { requireDashboard: false });
+        const fiscalYearId = await seedPostedProfitLossMovements(page);
+        await openReport(page, fiscalYearId);
 
         const codeHeader = page
             .getByRole('columnheader', { name: 'Kode', exact: true })
