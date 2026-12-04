@@ -4,6 +4,7 @@ use App\Actions\Uploads\PromoteChunkedUploadAction;
 use App\Models\ChunkedUpload;
 use App\Models\User;
 use App\Support\Uploads\UploadTokenRule;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -253,4 +254,65 @@ test('perintah cleanup menghapus potongan dan record kedaluwarsa, tidak menyentu
         ->and(ChunkedUpload::query()->whereKey($active->id)->exists())->toBeTrue()
         ->and(Storage::disk('local')->exists("chunks/{$expired->id}/0"))->toBeFalse()
         ->and(Storage::disk('local')->exists("chunks/{$active->id}/0"))->toBeTrue();
+});
+
+test('setelah complete berkas wajib ada di disk tujuan (uploads.disk) dan token completed', function () {
+    // Disk potongan dan disk tujuan dibuat berbeda agar bug lintas-disk terdeteksi.
+    config()->set('uploads.chunks_disk', 'chunks-test');
+    config()->set('uploads.disk', 'objects-test');
+    Storage::fake('chunks-test');
+    Storage::fake('objects-test');
+
+    $upload = postJson('/api/uploads', uploadPayload())->json('data.upload_id');
+
+    putJson("/api/uploads/{$upload}/chunks/0", ['chunk' => chunkFile(0, 'Halo')])->assertOk();
+    putJson("/api/uploads/{$upload}/chunks/1", ['chunk' => chunkFile(1, ' dun')])->assertOk();
+    putJson("/api/uploads/{$upload}/chunks/2", ['chunk' => chunkFile(2, 'ia')])->assertOk();
+
+    postJson("/api/uploads/{$upload}/complete")->assertOk();
+
+    $stored = ChunkedUpload::query()->findOrFail($upload)->stored_path;
+
+    expect($stored)->not->toBeNull()
+        ->and(Storage::disk(config('uploads.disk'))->exists($stored))->toBeTrue()
+        ->and(Storage::disk(config('uploads.disk'))->get($stored))->toBe('Halo dunia');
+});
+
+test('complete gagal jelas dan TIDAK menandai completed bila disk tujuan gagal menulis', function () {
+    config()->set('uploads.chunks_disk', 'chunks-test');
+    config()->set('uploads.disk', 'objects-test');
+    Storage::fake('chunks-test');
+    Storage::fake('objects-test');
+
+    // Disk tujuan yang menolak tulis: perilaku disk dengan throw=false (writeStream mengembalikan false, tanpa exception).
+    $failingTarget = Mockery::mock(Filesystem::class);
+    $failingTarget->shouldReceive('writeStream')->andReturnFalse();
+    Storage::set('objects-test', $failingTarget);
+
+    $upload = postJson('/api/uploads', uploadPayload())->json('data.upload_id');
+
+    putJson("/api/uploads/{$upload}/chunks/0", ['chunk' => chunkFile(0, 'Halo')])->assertOk();
+    putJson("/api/uploads/{$upload}/chunks/1", ['chunk' => chunkFile(1, ' dun')])->assertOk();
+    putJson("/api/uploads/{$upload}/chunks/2", ['chunk' => chunkFile(2, 'ia')])->assertOk();
+
+    postJson("/api/uploads/{$upload}/complete")
+        ->assertStatus(500)
+        ->assertJsonPath('message', 'Berkas gagal disimpan ke penyimpanan tujuan.');
+
+    expect(ChunkedUpload::query()->findOrFail($upload)->status)->not->toBe('completed');
+});
+
+test('complete membedakan berkas potongan tidak ada dari gagal membaca stream', function () {
+    $upload = postJson('/api/uploads', uploadPayload())->json('data.upload_id');
+
+    putJson("/api/uploads/{$upload}/chunks/0", ['chunk' => chunkFile(0, 'Halo')])->assertOk();
+    putJson("/api/uploads/{$upload}/chunks/1", ['chunk' => chunkFile(1, ' dun')])->assertOk();
+    putJson("/api/uploads/{$upload}/chunks/2", ['chunk' => chunkFile(2, 'ia')])->assertOk();
+
+    // Potongan 1 hilang dari disk potongan (bukan stream gagal).
+    Storage::disk('local')->delete("chunks/{$upload}/1");
+
+    postJson("/api/uploads/{$upload}/complete")
+        ->assertStatus(422)
+        ->assertJsonPath('errors.upload.0', 'Potongan ke-1 tidak ditemukan di penyimpanan.');
 });

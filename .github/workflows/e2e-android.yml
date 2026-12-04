@@ -94,6 +94,10 @@ jobs:
           sed -i "s/^WWWUSER=.*/WWWUSER=$(id -u)/" .env
           sed -i "s/^WWWGROUP=.*/WWWGROUP=$(id -g)/" .env
           echo "DISABLE_RATE_LIMITING=true" >> .env
+          # Disk upload dan potongan dieksplisit (jangan mewarisi FILESYSTEM_DISK=s3 dari
+          # .env.example). Potongan dan hasil akhir memakai disk lokal yang sama di CI.
+          echo "UPLOADS_DISK=local" >> .env
+          echo "UPLOADS_CHUNKS_DISK=local" >> .env
           sed -i "s/^AWS_SECRET_ACCESS_KEY=.*/AWS_SECRET_ACCESS_KEY=password/" .env
           mkdir -p storage/tmp
           chmod -R u+rwX,g+rwX,o-rwx storage/tmp

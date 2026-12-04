@@ -94,7 +94,10 @@ class PromoteChunkedUploadAction
     private function transfer(Filesystem $from, string $fromPath, Filesystem $to, string $toPath, bool $sameDisk): void
     {
         if ($sameDisk) {
-            $from->move($fromPath, $toPath);
+            // move() pada disk throw=false mengembalikan false tanpa exception; wajib dicek.
+            if ($from->move($fromPath, $toPath) !== true || ! $to->exists($toPath)) {
+                throw new RuntimeException('Gagal memindahkan berkas upload ke folder permanen.');
+            }
 
             return;
         }
@@ -102,13 +105,17 @@ class PromoteChunkedUploadAction
         $stream = $from->readStream($fromPath);
 
         if (! is_resource($stream)) {
-            throw new RuntimeException('Upload source file is missing.');
+            throw new RuntimeException('Berkas sumber upload tidak ditemukan.');
         }
 
         try {
-            $to->writeStream($toPath, $stream);
+            $written = $to->writeStream($toPath, $stream);
         } finally {
             fclose($stream);
+        }
+
+        if ($written !== true || ! $to->exists($toPath)) {
+            throw new RuntimeException('Gagal menyalin berkas upload ke folder permanen.');
         }
 
         $from->delete($fromPath);
