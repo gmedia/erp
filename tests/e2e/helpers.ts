@@ -204,16 +204,30 @@ export async function searchAndWaitForApi(
     matcher: ApiResponseMatcher,
     timeout = 10000,
 ): Promise<void> {
-    await waitForApiAfterAction(
-        page,
-        matcher,
-        async () => {
-            await searchInput.clear();
-            await searchInput.fill(value);
-            await searchInput.press('Enter');
-        },
-        timeout,
-    );
+    if ((await searchInput.inputValue()) === value) {
+        await searchInput.clear();
+        await searchInput.press('Enter');
+        await expect(searchInput).toHaveValue('');
+    }
+
+    const responsePromise = page
+        .waitForResponse(
+            (response) =>
+                response.request().method() === 'GET' &&
+                matchesApiUrl(response.url(), matcher),
+            { timeout },
+        )
+        .catch((error: unknown) => {
+            const reason = error instanceof Error ? error.message : String(error);
+            throw new Error(
+                `searchAndWaitForApi: tidak ada respons GET yang cocok setelah mencari "${value}" dalam ${timeout}ms. ${reason}`,
+            );
+        });
+
+    await searchInput.fill(value);
+    await searchInput.press('Enter');
+
+    await expectResponseOk(await responsePromise);
 }
 
 export async function expectImportDialogWithoutStructureCheck(

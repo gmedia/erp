@@ -37,6 +37,16 @@ function searchParamOf(url: string): string | null {
     return new URL(url).searchParams.get('search');
 }
 
+function searchMatches(apiPath: string, value: string) {
+    return (url: string) => {
+        const parsed = new URL(url);
+        return (
+            parsed.pathname.replace(/\/+$/, '') === apiPath &&
+            parsed.searchParams.get('search') === value
+        );
+    };
+}
+
 async function attachSearchDiagnostics(
     testInfo: TestInfo,
     lastRequestUrl: string,
@@ -325,20 +335,12 @@ test.describe('Issue #690: daftar kartu di ponsel 390px locale id', () => {
 
             // Nilai perantara memastikan query key berubah sebelum kata kunci target.
             const searchInput = page.getByTestId('search-input');
-            const searchMatches = (value: string) => (url: string) => {
-                const parsed = new URL(url);
-                return (
-                    parsed.pathname.replace(/\/+$/, '') === apiPath &&
-                    parsed.searchParams.get('search') === value
-                );
-            };
-            // Nilai identik dengan search aktif tidak memicu request baru, jadi waitForResponse timeout.
             const intermediate = `${searchTerm}x`;
             await searchAndWaitForApi(
                 page,
                 searchInput,
                 intermediate,
-                searchMatches(intermediate),
+                searchMatches(apiPath, intermediate),
             ).catch(async (error) => {
                 await attachSearchDiagnostics(testInfo, lastListUrl(), {
                     activeSearch: searchParamOf(lastListUrl()),
@@ -352,7 +354,7 @@ test.describe('Issue #690: daftar kartu di ponsel 390px locale id', () => {
                 page,
                 searchInput,
                 searchTerm,
-                searchMatches(searchTerm),
+                searchMatches(apiPath, searchTerm),
             ).catch(async (error) => {
                 await attachSearchDiagnostics(testInfo, lastListUrl(), {
                     activeSearch: searchParamOf(lastListUrl()),
