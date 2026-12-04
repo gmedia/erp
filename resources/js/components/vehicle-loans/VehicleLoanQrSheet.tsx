@@ -17,6 +17,19 @@ const FORM_TITLES: Record<QrForm, { key: string; fallback: string }> = {
     security: { key: 'form_security', fallback: 'Pos Keamanan' },
 };
 
+function splitUrlAtSeparators(value: string) {
+    return value.split(/([/:.\-?&=])/).map((part, index) =>
+        index % 2 === 1 ? (
+            <span key={index}>
+                {part}
+                <wbr />
+            </span>
+        ) : (
+            part
+        ),
+    );
+}
+
 function QrTile({
     label,
     value,
@@ -37,8 +50,11 @@ function QrTile({
                 </span>
             )}
             <p className="text-sm font-medium text-foreground">{label}</p>
-            <p className="font-mono text-[10px] break-all text-muted-foreground">
-                {value}
+            <p
+                className="max-w-full font-mono text-[10px] break-words text-muted-foreground"
+                title={value}
+            >
+                {splitUrlAtSeparators(value)}
             </p>
         </div>
     );

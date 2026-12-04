@@ -374,22 +374,36 @@ export default function AssetProfile() {
                         <>
                             {item.qrcode_url ? (
                                 <div className="flex items-center gap-2">
-                                    <div className="rounded-md border bg-background p-1">
-                                        <QRCodeSVG
-                                            value={item.qrcode_url || ''}
-                                            size={56}
-                                            level="H"
-                                            className="qr-code-svg h-14 w-14"
-                                        />
-                                    </div>
-                                    {item.qrcode_deep_link ? (
+                                    <div className="flex flex-col items-center gap-0.5">
                                         <div className="rounded-md border bg-background p-1">
                                             <QRCodeSVG
-                                                value={item.qrcode_deep_link}
+                                                value={item.qrcode_url || ''}
                                                 size={56}
-                                                level="M"
-                                                className="qr-code-deeplink-svg h-14 w-14"
+                                                level="H"
+                                                className="qr-code-svg h-14 w-14"
                                             />
+                                        </div>
+                                        <span className="text-[10px] leading-none text-muted-foreground">
+                                            {t('assets.profile.qr_web_label')}
+                                        </span>
+                                    </div>
+                                    {item.qrcode_deep_link ? (
+                                        <div className="flex flex-col items-center gap-0.5">
+                                            <div className="rounded-md border bg-background p-1">
+                                                <QRCodeSVG
+                                                    value={
+                                                        item.qrcode_deep_link
+                                                    }
+                                                    size={56}
+                                                    level="M"
+                                                    className="qr-code-deeplink-svg h-14 w-14"
+                                                />
+                                            </div>
+                                            <span className="text-[10px] leading-none text-muted-foreground">
+                                                {t(
+                                                    'assets.profile.qr_deeplink_label',
+                                                )}
+                                            </span>
                                         </div>
                                     ) : null}
                                     <Button

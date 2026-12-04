@@ -36,4 +36,6 @@ test('profil aset menampilkan QR URL web dan QR deep link', async ({ page }) => 
 
     await expect(page.locator('svg.qr-code-svg')).toHaveCount(1);
     await expect(page.locator('svg.qr-code-deeplink-svg')).toHaveCount(1);
+    await expect(page.getByText('Web', { exact: true })).toBeVisible();
+    await expect(page.getByText('Aplikasi', { exact: true })).toBeVisible();
 });
