@@ -80,6 +80,55 @@ for (const viewport of CHUNKED_PHOTO_VIEWPORTS) {
             expect(body).not.toContain('name="condition_photo"');
         });
 
+        test('odometer akhir terisi dan pengembalian berhasil dikirim (id, #848)', async ({
+            page,
+        }) => {
+            await page.route(
+                `**/api/vehicle-loans/pickups/${RETURN_PICKUP.pickup.id}/returns`,
+                (route) =>
+                    route.fulfill({
+                        status: 201,
+                        contentType: 'application/json',
+                        body: JSON.stringify({ id: 826301 }),
+                    }),
+            );
+
+            const handoverComplete = waitForChunkedUploadComplete(page);
+            await page.locator('#handover').setInputFiles({
+                name: 'serah-terima.png',
+                mimeType: 'image/png',
+                buffer: CHUNKED_PHOTO_PNG,
+            });
+            expect((await handoverComplete).ok()).toBeTruthy();
+
+            const conditionComplete = waitForChunkedUploadComplete(page);
+            await page.locator('#condition').setInputFiles({
+                name: 'kondisi.png',
+                mimeType: 'image/png',
+                buffer: CHUNKED_PHOTO_PNG,
+            });
+            expect((await conditionComplete).ok()).toBeTruthy();
+
+            await page.locator('#odometer').fill('100000');
+
+            const submit = page.waitForRequest(
+                (request) =>
+                    request.url().includes('/returns') &&
+                    request.method() === 'POST',
+            );
+            await page
+                .getByRole('button', { name: 'Kirim Pengembalian' })
+                .click();
+
+            const body = (await submit).postData() ?? '';
+            expect(body).toContain('odometer_end');
+            expect(body).toContain('100000');
+            expect(body).not.toContain('name="odometer_start"');
+            await expect(
+                page.getByText(/harus lebih besar atau sama|must be greater than or equal/),
+            ).toHaveCount(0);
+        });
+
         test('tombol kirim tetap nonaktif sampai kedua foto selesai diunggah (id)', async ({
             page,
         }) => {

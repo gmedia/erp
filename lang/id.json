@@ -958,6 +958,7 @@
     "vehicle_loan.attribute.selfie_photo": "foto selfie",
     "vehicle_loan.attribute.handover_photo": "foto serah terima",
     "vehicle_loan.attribute.condition_photo": "foto kondisi kendaraan",
+    "vehicle_loan.odometer_end_below_last_return": "Odometer akhir tidak boleh lebih kecil dari :odometer km (pengembalian terakhir).",
     "profile": {
         "title": "Informasi profil",
         "description": "Perbarui nama Anda. Alamat email dikelola oleh administrator.",
