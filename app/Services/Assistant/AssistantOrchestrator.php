@@ -44,6 +44,16 @@ class AssistantOrchestrator
 
     public const ERROR_TOOL_STEPS = 'assistant.tool_steps_exceeded';
 
+    /** Kunci payload tool yang berisi nama orang (bukan nama cabang/gudang/aset). */
+    private const PERSON_NAME_KEYS = [
+        'partner_name',
+        'customer_name',
+        'supplier_name',
+        'requester_name',
+        'driver_name',
+        'employee_name',
+    ];
+
     public function __construct(
         private readonly LlmClient $llm,
         private readonly ToolRegistry $tools,
@@ -52,6 +62,28 @@ class AssistantOrchestrator
         private readonly AssistantTurnStreamBuffer $buffer,
         private readonly KnowledgeSearch $knowledge,
     ) {}
+
+    /**
+     * Kumpulkan nama orang dari payload tool (allowlist kunci, rekursif).
+     * Nama entitas non-orang (cabang, gudang, aset) sengaja tidak termasuk.
+     *
+     * @param  array<mixed>  $data
+     * @return list<string>
+     */
+    private static function collectPersonNames(array $data): array
+    {
+        $names = [];
+
+        foreach ($data as $key => $value) {
+            if (is_array($value)) {
+                $names = [...$names, ...self::collectPersonNames($value)];
+            } elseif (is_string($value) && in_array($key, self::PERSON_NAME_KEYS, true)) {
+                $names[] = $value;
+            }
+        }
+
+        return $names;
+    }
 
     /**
      * Jalankan satu giliran untuk pesan asisten yang sudah berstatus `running`.
@@ -68,8 +100,12 @@ class AssistantOrchestrator
 
         $this->buffer->append($ulid, 'started', ['message_ulid' => $ulid]);
 
+        // Pseudonimisasi hanya hidup di memori satu giliran. Nonaktif = no-op.
+        $pseudonymizer = new PersonPseudonymizer(enabled: app(AssistantRuntimeConfig::class)->pseudonymizePeople());
+        $personNames = [(string) $user->name];
+
         try {
-            $messages = $this->buildMessages($assistantMessage, $conversation, $user);
+            $messages = $this->buildMessages($assistantMessage, $conversation, $user, $pseudonymizer);
             $toolDefinitions = $this->tools->toolsForUser($user);
             $deadline = $startedAt + max(1, (int) config('assistant.timeout_total', 90));
             $maxSteps = max(1, (int) config('assistant.max_tool_steps', 4));
@@ -91,7 +127,7 @@ class AssistantOrchestrator
                 $estimated = $estimated || $result->usage->estimated;
 
                 if ($result->toolCalls === []) {
-                    return $this->finishDone($assistantMessage, $result, $startedAt, $tokensIn, $tokensOut, $estimated);
+                    return $this->finishDone($assistantMessage, $result, $startedAt, $tokensIn, $tokensOut, $estimated, $pseudonymizer);
                 }
 
                 if ($steps >= $maxSteps) {
@@ -106,7 +142,7 @@ class AssistantOrchestrator
                         return $this->finishCancelled($assistantMessage, $startedAt, $tokensIn, $tokensOut, $estimated, $model);
                     }
 
-                    $messages[] = $this->invokeToolCall($assistantMessage, $user, $call->id, $call->name, $call->arguments);
+                    $messages[] = $this->invokeToolCall($assistantMessage, $user, $call->id, $call->name, $call->arguments, $pseudonymizer, $personNames);
                 }
             }
         } catch (LlmClientException $exception) {
@@ -123,7 +159,7 @@ class AssistantOrchestrator
      *
      * @return list<array<string, mixed>>
      */
-    private function buildMessages(AssistantMessage $assistantMessage, AssistantConversation $conversation, User $user): array
+    private function buildMessages(AssistantMessage $assistantMessage, AssistantConversation $conversation, User $user, PersonPseudonymizer $pseudonymizer): array
     {
         $messages = [['role' => 'system', 'content' => $this->systemPrompt((string) $conversation->locale)]];
 
@@ -149,13 +185,13 @@ class AssistantOrchestrator
         foreach ($history as $past) {
             $messages[] = [
                 'role' => $past->role,
-                'content' => $this->truncateContext((string) $past->content),
+                'content' => $pseudonymizer->mask($this->truncateContext((string) $past->content), [(string) $user->name]),
             ];
         }
 
         $messages[] = [
             'role' => 'user',
-            'content' => $this->truncateContext((string) $question?->content),
+            'content' => $pseudonymizer->mask($this->truncateContext((string) $question?->content), [(string) $user->name]),
         ];
 
         return $messages;
@@ -208,8 +244,15 @@ class AssistantOrchestrator
      * @param  array<string, mixed>  $arguments
      * @return array<string, mixed>
      */
-    private function invokeToolCall(AssistantMessage $assistantMessage, User $user, string $callId, string $name, array $arguments): array
-    {
+    private function invokeToolCall(
+        AssistantMessage $assistantMessage,
+        User $user,
+        string $callId,
+        string $name,
+        array $arguments,
+        PersonPseudonymizer $pseudonymizer,
+        array &$personNames,
+    ): array {
         $started = microtime(true);
         $status = 'ok';
         $deniedReason = null;
@@ -219,7 +262,12 @@ class AssistantOrchestrator
         try {
             $outcome = $this->tools->invoke($name, $user, $arguments);
             $rowCount = $outcome->rowCount;
-            $payload = ['ok' => true, 'row_count' => $outcome->rowCount, 'data' => $outcome->data];
+            $personNames = array_values(array_unique([...$personNames, ...self::collectPersonNames($outcome->data)]));
+            $payload = [
+                'ok' => true,
+                'row_count' => $outcome->rowCount,
+                'data' => $pseudonymizer->maskArray($outcome->data, $personNames),
+            ];
         } catch (ToolNotFoundException) {
             $status = 'not_found';
             $payload = ['ok' => false, 'error' => 'not_found'];
@@ -265,9 +313,17 @@ class AssistantOrchestrator
         return $this->lock->isCancelled($ulid);
     }
 
-    private function finishDone(AssistantMessage $assistantMessage, LlmResult $result, float $startedAt, int $tokensIn, int $tokensOut, bool $estimated): AssistantMessage
-    {
-        $content = (string) $result->content;
+    private function finishDone(
+        AssistantMessage $assistantMessage,
+        LlmResult $result,
+        float $startedAt,
+        int $tokensIn,
+        int $tokensOut,
+        bool $estimated,
+        PersonPseudonymizer $pseudonymizer,
+    ): AssistantMessage {
+        // Token P1/P2 dari model dipulihkan ke nama asli sebelum disimpan.
+        $content = $pseudonymizer->restore((string) $result->content);
 
         // Provider tanpa usage (estimated) atau tanpa angka: estimasi ceil(karakter / 4).
         if ($estimated && $tokensOut === 0 && $content !== '') {

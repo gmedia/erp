@@ -1,0 +1,375 @@
+<?php
+
+use App\Exceptions\ApiErrorException;
+use App\Models\Asset;
+use App\Models\AssistantConversation;
+use App\Models\AssistantMessage;
+use App\Models\Branch;
+use App\Models\Customer;
+use App\Models\CustomerInvoice;
+use App\Models\Employee;
+use App\Models\Employment;
+use App\Models\Permission;
+use App\Models\PurchaseOrder;
+use App\Models\Setting;
+use App\Models\StockMovement;
+use App\Models\Supplier;
+use App\Models\SupplierBill;
+use App\Models\User;
+use App\Models\VehicleLoan;
+use App\Models\Warehouse;
+use App\Services\Assistant\AssistantOrchestrator;
+use App\Services\Assistant\Llm\FakeLlmClient;
+use App\Services\Assistant\Llm\LlmClient;
+use App\Services\Assistant\Tools\AssistantTool;
+use App\Services\Assistant\Tools\ToolRegistry;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+
+uses(RefreshDatabase::class)->group('assistant');
+
+beforeEach(function () {
+    Cache::flush();
+    config(['assistant.lock_store' => '']);
+});
+
+/**
+ * Fixture matriks untuk SETIAP tool F1. Tool baru yang belum ada di sini
+ * membuat guard registrasi gagal, sehingga matriks tidak bisa terlewat.
+ *
+ * perm: izin yang dibutuhkan (null = auth-only). args: argumen minimal untuk invoke.
+ *
+ * @return array<string, array{perm: string|null, args: array<string, mixed>}>
+ */
+function matrixFixtures(): array
+{
+    return [
+        'report_link' => ['perm' => 'ar_outstanding_report', 'args' => ['report' => 'ar_outstanding']],
+        'search_user_guide' => ['perm' => null, 'args' => ['query' => 'panduan']],
+        'my_pending_approvals' => ['perm' => null, 'args' => []],
+        'my_vehicle_loans' => ['perm' => 'vehicle_loan', 'args' => []],
+        'stock_on_hand' => ['perm' => 'stock_monitor', 'args' => []],
+        'ar_aging_summary' => ['perm' => 'aging_dashboard', 'args' => ['as_of_date' => '2026-01-31']],
+        'ap_aging_summary' => ['perm' => 'aging_dashboard', 'args' => ['as_of_date' => '2026-01-31']],
+        'asset_lookup' => ['perm' => 'asset', 'args' => []],
+        'purchase_order_status' => ['perm' => 'purchase_order', 'args' => []],
+        'customer_outstanding' => ['perm' => 'ar_outstanding_report', 'args' => []],
+        'supplier_outstanding' => ['perm' => 'ap_outstanding_report', 'args' => []],
+    ];
+}
+
+/** Dataset Pest: satu baris per fixture tool. */
+function matrixToolNames(): array
+{
+    return array_map(fn (string $name): array => [$name], array_keys(matrixFixtures()));
+}
+
+/**
+ * Dataset Pest: tool dengan scopeMode tertentu. Dataset dibangun saat berkas dimuat
+ * (sebelum app bootstrap), jadi memakai peta statis. Test "peta scope" di bawah
+ * mengunci peta ini terhadap scopeMode() registry produksi.
+ */
+function matrixToolsWithScope(string $mode): array
+{
+    $byScope = [
+        'branch' => [
+            'stock_on_hand', 'ar_aging_summary', 'ap_aging_summary', 'asset_lookup',
+            'purchase_order_status', 'customer_outstanding', 'supplier_outstanding',
+        ],
+        'owner' => ['my_pending_approvals', 'my_vehicle_loans'],
+        'none' => ['report_link', 'search_user_guide'],
+    ];
+
+    return array_map(fn (string $name): array => [$name], $byScope[$mode]);
+}
+
+/**
+ * Penanda yang muncul di hasil tool untuk cabang A dan B. Tiap tool hanya
+ * memproyeksikan entitasnya sendiri, jadi penanda dipilih per tool.
+ *
+ * @return array{a: string, b: string}
+ */
+function matrixProbe(string $tool): array
+{
+    return match ($tool) {
+        'asset_lookup' => ['a' => 'MTX-A-001', 'b' => 'MTX-B-001'],
+        'purchase_order_status' => ['a' => 'PO-MTX-A', 'b' => 'PO-MTX-B'],
+        'stock_on_hand' => ['a' => 'Gudang Cabang A', 'b' => 'Gudang Cabang B'],
+        default => ['a' => 'Mitra Cabang A', 'b' => 'Mitra Cabang B'],
+    };
+}
+
+/**
+ * User dengan employee, izin (opsional), dan Employment aktif di $branch (opsional).
+ *
+ * @param  list<string>  $permissions
+ */
+function matrixUser(array $permissions = [], ?Branch $branch = null, bool $withEmployee = true): User
+{
+    $user = User::factory()->create();
+
+    if (! $withEmployee) {
+        return $user->refresh();
+    }
+
+    $employee = Employee::factory()->create(['user_id' => $user->id]);
+
+    if ($branch !== null) {
+        Employment::factory()->create([
+            'employee_id' => $employee->id,
+            'branch_id' => $branch->id,
+            'is_current' => true,
+            'employment_status' => 'active',
+        ]);
+    }
+
+    $ids = collect($permissions)
+        ->map(fn (string $name): int => Permission::firstOrCreate(
+            ['name' => $name],
+            ['display_name' => ucwords(str_replace('_', ' ', $name))],
+        )->id)
+        ->all();
+
+    if ($ids !== []) {
+        $employee->permissions()->sync($ids);
+    }
+
+    return $user->refresh();
+}
+
+/** Izin yang cukup untuk satu tool (kosong bila tool auth-only). */
+function matrixPermsFor(string $tool): array
+{
+    $perm = matrixFixtures()[$tool]['perm'];
+
+    return $perm === null ? [] : [$perm];
+}
+
+/**
+ * Dua cabang, masing-masing dengan aset, PO, gudang, faktur AR, dan tagihan AP
+ * yang berpenanda unik per cabang.
+ *
+ * @return array{a: Branch, b: Branch, whB: Warehouse}
+ */
+function matrixTwoBranches(): array
+{
+    $a = Branch::factory()->create();
+    $b = Branch::factory()->create();
+    $whA = Warehouse::factory()->create(['branch_id' => $a->id, 'name' => 'Gudang Cabang A']);
+    $whB = Warehouse::factory()->create(['branch_id' => $b->id, 'name' => 'Gudang Cabang B']);
+
+    Asset::factory()->create(['branch_id' => $a->id, 'asset_code' => 'MTX-A-001']);
+    Asset::factory()->create(['branch_id' => $b->id, 'asset_code' => 'MTX-B-001']);
+    PurchaseOrder::factory()->create(['warehouse_id' => $whA->id, 'po_number' => 'PO-MTX-A']);
+    PurchaseOrder::factory()->create(['warehouse_id' => $whB->id, 'po_number' => 'PO-MTX-B']);
+
+    foreach ([$whA, $whB] as $warehouse) {
+        StockMovement::factory()->create(['warehouse_id' => $warehouse->id, 'balance_after' => 10]);
+    }
+
+    foreach (['A' => $a, 'B' => $b] as $label => $branch) {
+        $partner = "Mitra Cabang {$label}";
+
+        // Tanggal tetap sebelum as_of_date fixture agar pasti masuk perhitungan aging.
+        CustomerInvoice::factory()->create([
+            'branch_id' => $branch->id,
+            'customer_id' => Customer::factory()->create(['name' => $partner])->id,
+            'invoice_date' => '2026-01-10',
+            'due_date' => '2026-01-20',
+            'status' => 'sent',
+        ]);
+        SupplierBill::factory()->create([
+            'branch_id' => $branch->id,
+            'supplier_id' => Supplier::factory()->create(['name' => $partner])->id,
+            'bill_date' => '2026-01-10',
+            'due_date' => '2026-01-20',
+            'status' => 'confirmed',
+        ]);
+    }
+
+    return ['a' => $a, 'b' => $b, 'whB' => $whB];
+}
+
+/** Semua pemanggilan memakai registry produksi: satu-satunya jalur eksekusi tool. */
+function matrixInvoke(string $tool, User $user, array $args = []): mixed
+{
+    return app(ToolRegistry::class)->invoke($tool, $user, $args);
+}
+
+/** Hasil tool sebagai string JSON, untuk asersi penanda. */
+function matrixOutput(string $tool, User $user): string
+{
+    return (string) json_encode(matrixInvoke($tool, $user, matrixFixtures()[$tool]['args'])->data, JSON_UNESCAPED_UNICODE);
+}
+
+/** Argumen cabang B: warehouse_id untuk tool yang menerimanya, selain itu branch_id. */
+function matrixForeignBranchArgs(string $tool, array $fixture): array
+{
+    return $tool === 'purchase_order_status'
+        ? ['warehouse_id' => $fixture['whB']->id]
+        : ['branch_id' => $fixture['b']->id];
+}
+
+// ---------------------------------------------------------------------------
+// Guard registrasi
+// ---------------------------------------------------------------------------
+
+test('registri berisi tepat tool F1 sesuai fixture matriks', function () {
+    $registered = array_keys(app(ToolRegistry::class)->all());
+    $expected = array_keys(matrixFixtures());
+
+    sort($registered);
+    sort($expected);
+
+    expect($registered)->toBe($expected)->and($registered)->toHaveCount(11);
+});
+
+test('setiap tool punya scopeMode valid dan izin atau auth-only', function (string $name) {
+    $tool = app(ToolRegistry::class)->get($name);
+
+    expect(ToolRegistry::SCOPE_MODES)->toContain($tool->scopeMode())
+        ->and($tool->permissionsAny() !== [] || $tool->requiresAuthOnly())->toBeTrue();
+})->with(matrixToolNames());
+
+test('peta scope dataset matriks sama dengan scopeMode() registry produksi', function () {
+    $actual = collect(app(ToolRegistry::class)->all())
+        ->map(fn (AssistantTool $tool): string => $tool->scopeMode())
+        ->all();
+
+    $expected = [];
+
+    foreach (['branch', 'owner', 'none'] as $mode) {
+        foreach (matrixToolsWithScope($mode) as [$name]) {
+            $expected[$name] = $mode;
+        }
+    }
+
+    ksort($expected);
+    ksort($actual);
+
+    expect($expected)->toBe($actual);
+});
+
+// ---------------------------------------------------------------------------
+// Invarian 1: unauthorized
+// ---------------------------------------------------------------------------
+
+test('user tanpa izin tidak melihat tool berizin di toolsForUser', function (string $name) {
+    $visible = collect(app(ToolRegistry::class)->toolsForUser(matrixUser()))->pluck('function.name')->all();
+
+    expect($visible)->not->toContain($name);
+})->with(array_values(array_filter(
+    matrixToolNames(),
+    fn (array $row): bool => matrixFixtures()[$row[0]]['perm'] !== null,
+)));
+
+test('user tanpa izin ditolak 403 oleh invoke (tool berizin)', function (string $name) {
+    matrixInvoke($name, matrixUser(), matrixFixtures()[$name]['args']);
+})->with(array_values(array_filter(
+    matrixToolNames(),
+    fn (array $row): bool => matrixFixtures()[$row[0]]['perm'] !== null,
+)))->throws(ApiErrorException::class);
+
+// ---------------------------------------------------------------------------
+// Invarian 2: branch scope
+// ---------------------------------------------------------------------------
+
+test('tool branch: user cabang A hanya mendapat data cabang A', function (string $name) {
+    $fixture = matrixTwoBranches();
+    $probe = matrixProbe($name);
+    $user = matrixUser(matrixPermsFor($name), $fixture['a']);
+
+    expect(matrixOutput($name, $user))->toContain($probe['a'])->not->toContain($probe['b']);
+})->with(matrixToolsWithScope('branch'));
+
+test('tool branch: branch_id atau warehouse_id cabang B ditolak 403', function (string $name) {
+    $fixture = matrixTwoBranches();
+    $user = matrixUser(matrixPermsFor($name), $fixture['a']);
+
+    matrixInvoke($name, $user, matrixForeignBranchArgs($name, $fixture));
+})->with(matrixToolsWithScope('branch'))->throws(ApiErrorException::class);
+
+// ---------------------------------------------------------------------------
+// Invarian 3: owner scope
+// ---------------------------------------------------------------------------
+
+test('tool owner: user A tidak pernah melihat data milik user B', function (string $name) {
+    $userA = matrixUser(matrixPermsFor($name));
+    $userB = matrixUser(matrixPermsFor($name));
+
+    VehicleLoan::factory()->create(['requester_id' => $userB->id, 'purpose' => 'MILIK-B']);
+
+    expect(matrixOutput($name, $userA))->not->toContain('MILIK-B');
+})->with(matrixToolsWithScope('owner'));
+
+// ---------------------------------------------------------------------------
+// Invarian 4: employee / Employment / view_all_branches (B3)
+// ---------------------------------------------------------------------------
+
+test('tool branch: user tanpa employee ditolak 403', function (string $name) {
+    matrixInvoke($name, matrixUser(matrixPermsFor($name), withEmployee: false), matrixFixtures()[$name]['args']);
+})->with(matrixToolsWithScope('branch'))->throws(ApiErrorException::class);
+
+test('tool branch: employee tanpa Employment aktif dan tanpa view_all_branches ditolak 403', function (string $name) {
+    matrixInvoke($name, matrixUser(matrixPermsFor($name)), matrixFixtures()[$name]['args']);
+})->with(matrixToolsWithScope('branch'))->throws(ApiErrorException::class);
+
+test('tool branch: view_all_branches sukses lintas cabang walau tanpa Employment aktif', function (string $name) {
+    matrixTwoBranches();
+    $probe = matrixProbe($name);
+    $user = matrixUser([...matrixPermsFor($name), 'view_all_branches']);
+
+    expect(matrixOutput($name, $user))->toContain($probe['a'])->toContain($probe['b']);
+})->with(matrixToolsWithScope('branch'));
+
+// ---------------------------------------------------------------------------
+// Invarian 6: queue worker tanpa Auth::user()
+// ---------------------------------------------------------------------------
+
+test('semua tool berhasil dipanggil saat Auth::user() null (queue worker)', function () {
+    $fixture = matrixTwoBranches();
+    $permissions = array_values(array_filter(array_column(matrixFixtures(), 'perm')));
+    $user = matrixUser([...$permissions, 'view_all_branches'], $fixture['a']);
+
+    Auth::logout();
+
+    expect(Auth::user())->toBeNull();
+
+    foreach (matrixFixtures() as $name => $row) {
+        expect(fn () => matrixInvoke($name, $user, $row['args']))->not->toThrow(Throwable::class);
+    }
+});
+
+// ---------------------------------------------------------------------------
+// PersonPseudonymizer di AssistantOrchestrator
+// ---------------------------------------------------------------------------
+
+test('pseudonimisasi aktif: LLM hanya menerima token P1 dan jawaban tersimpan dipulihkan', function () {
+    Setting::set('assistant_pseudonymize_people', true);
+
+    $user = User::factory()->create(['name' => 'Budi Santoso']);
+    $conversation = AssistantConversation::factory()->create(['user_id' => $user->id, 'locale' => 'id']);
+    AssistantMessage::factory()->fromUser()->create([
+        'conversation_id' => $conversation->id,
+        'content' => 'Tagihan untuk Budi Santoso mana?',
+        'status' => AssistantMessage::STATUS_DONE,
+    ]);
+    $message = AssistantMessage::factory()->fromAssistant()->create([
+        'conversation_id' => $conversation->id,
+        'status' => AssistantMessage::STATUS_RUNNING,
+    ]);
+
+    $llm = (new FakeLlmClient)->pushResponse('Tagihan P1 sudah siap, P1.');
+
+    app()->instance(LlmClient::class, $llm);
+
+    $result = app(AssistantOrchestrator::class)->run($message, $user);
+
+    $sent = json_encode($llm->recordedRequests()[0]['messages'], JSON_UNESCAPED_UNICODE);
+
+    expect($sent)->not->toContain('Budi Santoso')
+        ->and($sent)->toContain('P1')
+        ->and($result->status)->toBe(AssistantMessage::STATUS_DONE)
+        ->and($result->content)->toBe('Tagihan Budi Santoso sudah siap, Budi Santoso.');
+});
