@@ -2,10 +2,13 @@
 
 namespace App\Http\Requests\Reports;
 
+use App\Http\Requests\Reports\Concerns\ForcesBranchScopeOnReportRequest;
 use Illuminate\Validation\Rule;
 
 abstract class AbstractApAgingReportRequest extends AbstractReportRequest
 {
+    use ForcesBranchScopeOnReportRequest;
+
     protected function apAgingRules(): array
     {
         return array_merge(
