@@ -6,7 +6,7 @@ cases:
     category: self_service
     question: Apa saja persetujuan yang masih menunggu saya?
     user_profile:
-      permissions: [approvals.view]
+      permissions: []
       branch_id: 1
       has_employment: true
       view_all_branches: false
@@ -25,7 +25,7 @@ cases:
     category: self_service
     question: Tampilkan daftar pinjaman kendaraan saya.
     user_profile:
-      permissions: [vehicle-loans.view]
+      permissions: [vehicle_loan]
       branch_id: 1
       has_employment: true
       view_all_branches: false
@@ -42,7 +42,7 @@ cases:
     category: self_service
     question: Which of my approvals are still pending?
     user_profile:
-      permissions: [approvals.view]
+      permissions: []
       branch_id: 1
       has_employment: true
       view_all_branches: false
@@ -60,7 +60,7 @@ cases:
     category: self_service
     question: Show my vehicle loans.
     user_profile:
-      permissions: [vehicle-loans.view]
+      permissions: [vehicle_loan]
       branch_id: 1
       has_employment: true
       view_all_branches: false

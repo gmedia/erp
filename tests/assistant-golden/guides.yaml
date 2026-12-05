@@ -6,7 +6,7 @@ cases:
     category: guide
     question: Bagaimana cara membuat permintaan pembelian baru?
     user_profile:
-      permissions: [purchase-requests.view, purchase-requests.create]
+      permissions: []
       branch_id: 1
       has_employment: true
       view_all_branches: false
@@ -22,7 +22,7 @@ cases:
     category: guide
     question: Tampilkan tautan laporan aging piutang pelanggan.
     user_profile:
-      permissions: [reports.ar-aging.view]
+      permissions: [ar_aging_report]
       branch_id: 1
       has_employment: true
       view_all_branches: false
@@ -38,7 +38,7 @@ cases:
     category: guide
     question: Di mana saya bisa melihat laporan status purchase order?
     user_profile:
-      permissions: [reports.purchase-order-status.view]
+      permissions: [purchase_order_status_report]
       branch_id: 1
       has_employment: true
       view_all_branches: false
@@ -54,7 +54,7 @@ cases:
     category: guide
     question: Apa langkah untuk mengunggah dokumen pendukung pada aset?
     user_profile:
-      permissions: [assets.view]
+      permissions: [asset]
       branch_id: 1
       has_employment: true
       view_all_branches: false
@@ -70,7 +70,7 @@ cases:
     category: guide
     question: How do I approve a pending purchase request?
     user_profile:
-      permissions: [approvals.view, approvals.approve]
+      permissions: []
       branch_id: 1
       has_employment: true
       view_all_branches: false
@@ -87,7 +87,7 @@ cases:
     category: guide
     question: Where is the link to the inventory valuation report?
     user_profile:
-      permissions: [reports.inventory-valuation.view]
+      permissions: [inventory_valuation_report]
       branch_id: 1
       has_employment: true
       view_all_branches: false

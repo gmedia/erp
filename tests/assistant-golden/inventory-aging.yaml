@@ -6,7 +6,7 @@ cases:
     category: inventory_aging
     question: Berapa stok barang SKU-CONTOH-001 di gudang utama?
     user_profile:
-      permissions: [stock-monitor.view]
+      permissions: [stock_monitor]
       branch_id: 1
       warehouse_id: 1
       has_employment: true
@@ -29,7 +29,7 @@ cases:
     category: inventory_aging
     question: Ringkas piutang yang sudah jatuh tempo lebih dari 30 hari.
     user_profile:
-      permissions: [aging-dashboard.view]
+      permissions: [aging_dashboard]
       branch_id: 1
       has_employment: true
       view_all_branches: false
@@ -47,7 +47,7 @@ cases:
     category: inventory_aging
     question: Berapa total hutang usaha yang sudah lewat jatuh tempo?
     user_profile:
-      permissions: [aging-dashboard.view]
+      permissions: [aging_dashboard]
       branch_id: 1
       has_employment: true
       view_all_branches: false
@@ -63,7 +63,7 @@ cases:
     category: inventory_aging
     question: Ringkas piutang per mata uang untuk PT Nusantara Contoh.
     user_profile:
-      permissions: [aging-dashboard.view]
+      permissions: [aging_dashboard]
       branch_id: 1
       has_employment: true
       view_all_branches: false
@@ -83,7 +83,7 @@ cases:
     category: inventory_aging
     question: Berapa total hutang usaha dalam rupiah dan dolar?
     user_profile:
-      permissions: [aging-dashboard.view]
+      permissions: [aging_dashboard]
       branch_id: 1
       has_employment: true
       view_all_branches: false
@@ -104,7 +104,7 @@ cases:
     category: inventory_aging
     question: How much stock of SKU-CONTOH-001 is on hand in the main warehouse?
     user_profile:
-      permissions: [stock-monitor.view]
+      permissions: [stock_monitor]
       branch_id: 1
       warehouse_id: 1
       has_employment: true
@@ -126,7 +126,7 @@ cases:
     category: inventory_aging
     question: Summarize receivables aging in multiple currencies.
     user_profile:
-      permissions: [aging-dashboard.view]
+      permissions: [aging_dashboard]
       branch_id: 1
       has_employment: true
       view_all_branches: false
