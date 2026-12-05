@@ -8,13 +8,19 @@ use App\Models\Branch;
 use App\Models\Department;
 use App\Models\Employee;
 use App\Models\Supplier;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 
 uses(RefreshDatabase::class)->group('assets');
 
 beforeEach(function () {
+    config()->set('uploads.disk', 'local');
+    config()->set('uploads.chunks_disk', 'local');
+    Storage::fake('local');
+
     // Create user with necessary permissions
     $this->user = createTestUserWithPermissions(['asset', 'asset.create']);
     Sanctum::actingAs($this->user, ['*']);
@@ -41,6 +47,14 @@ beforeEach(function () {
     ]);
 });
 
+/**
+ * Impor lewat chunk upload: CSV dijadikan token completed milik pengguna, lalu dikirim sebagai upload_id.
+ */
+function assetImportToken(User $owner, string $name, string $csvContent): string
+{
+    return completedChunkedUpload($owner, 'import_spreadsheet', $name, 'text/plain', $csvContent)->id;
+}
+
 test('can import assets from csv file', function () {
     // Header + 1 row
     $csvContent = implode("\n", [
@@ -48,10 +62,8 @@ test('can import assets from csv file', function () {
         $this->csvRowValid,
     ]);
 
-    $file = UploadedFile::fake()->createWithContent('assets.csv', $csvContent);
-
     $response = $this->postJson('/api/assets/import', [
-        'file' => $file,
+        'upload_id' => assetImportToken($this->user, 'assets.csv', $csvContent),
     ]);
 
     $response->assertStatus(200)
@@ -86,10 +98,8 @@ test('returns validation errors for invalid rows', function () {
         ]),
     ]);
 
-    $file = UploadedFile::fake()->createWithContent('assets_invalid.csv', $csvContent);
-
     $response = $this->postJson('/api/assets/import', [
-        'file' => $file,
+        'upload_id' => assetImportToken($this->user, 'assets_invalid.csv', $csvContent),
     ]);
 
     $response->assertStatus(200)
@@ -114,10 +124,8 @@ test('returns errors for unknown foreign keys', function () {
         ]),
     ]);
 
-    $file = UploadedFile::fake()->createWithContent('assets_fk.csv', $csvContent);
-
     $response = $this->postJson('/api/assets/import', [
-        'file' => $file,
+        'upload_id' => assetImportToken($this->user, 'assets_fk.csv', $csvContent),
     ]);
 
     $response->assertStatus(200);
@@ -143,10 +151,8 @@ test('upserts existing asset by asset code', function () {
         ]),
     ]);
 
-    $file = UploadedFile::fake()->createWithContent('assets_upsert.csv', $csvContent);
-
     $response = $this->postJson('/api/assets/import', [
-        'file' => $file,
+        'upload_id' => assetImportToken($this->user, 'assets_upsert.csv', $csvContent),
     ]);
 
     $response->assertStatus(200)
@@ -169,10 +175,8 @@ test('reports duplicate asset code within one file instead of overwriting', func
         str_replace('Laptop Mac', 'Second Laptop', $this->csvRowValid),
     ]);
 
-    $file = UploadedFile::fake()->createWithContent('assets_dup.csv', $csvContent);
-
     $response = $this->postJson('/api/assets/import', [
-        'file' => $file,
+        'upload_id' => assetImportToken($this->user, 'assets_dup.csv', $csvContent),
     ]);
 
     $response->assertStatus(200)
@@ -191,15 +195,13 @@ test('reports duplicate asset code within one file instead of overwriting', func
     ]);
 })->group('assets');
 
-test('validates file type', function () {
-    $file = UploadedFile::fake()->create('document.pdf', 100);
-
+test('rejects a legacy multipart file without upload_id', function () {
     $response = $this->postJson('/api/assets/import', [
-        'file' => $file,
+        'file' => UploadedFile::fake()->create('document.pdf', 100),
     ]);
 
     $response->assertStatus(422)
-        ->assertJsonValidationErrors(['file']);
+        ->assertJsonValidationErrors(['upload_id']);
 })->group('assets');
 
 test('rejects rows with unsupported currency', function () {
@@ -208,10 +210,8 @@ test('rejects rows with unsupported currency', function () {
         str_replace(',IDR,', ',USD,', $this->csvRowValid),
     ]);
 
-    $file = UploadedFile::fake()->createWithContent('assets_usd.csv', $csvContent);
-
     $response = $this->postJson('/api/assets/import', [
-        'file' => $file,
+        'upload_id' => assetImportToken($this->user, 'assets_usd.csv', $csvContent),
     ]);
 
     $response->assertStatus(200)

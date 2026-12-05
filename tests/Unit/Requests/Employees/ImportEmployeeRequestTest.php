@@ -13,7 +13,6 @@ test('import employee request authorizes access', function () {
 test('import employee request returns correct validation rules', function () {
     $request = new ImportEmployeeRequest;
 
-    expect($request->rules())->toEqual([
-        'file' => ['required', 'file', 'mimes:xlsx,xls,csv,txt', 'max:10240'],
-    ]);
+    expect($request->rules())->toHaveKey('upload_id')
+        ->and($request->rules())->not->toHaveKey('file');
 });

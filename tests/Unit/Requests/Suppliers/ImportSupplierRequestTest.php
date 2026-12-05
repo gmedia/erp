@@ -13,7 +13,6 @@ test('import supplier request authorizes access', function () {
 test('import supplier request returns correct validation rules', function () {
     $request = new ImportSupplierRequest;
 
-    expect($request->rules())->toEqual([
-        'file' => ['required', 'file', 'mimes:xlsx,xls,csv,txt', 'max:10240'],
-    ]);
+    expect($request->rules())->toHaveKey('upload_id')
+        ->and($request->rules())->not->toHaveKey('file');
 });

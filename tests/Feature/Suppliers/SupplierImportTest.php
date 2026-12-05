@@ -3,12 +3,18 @@
 use App\Models\Branch;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class)->group('suppliers');
 
 beforeEach(function () {
+    config()->set('uploads.disk', 'local');
+    config()->set('uploads.chunks_disk', 'local');
+    Storage::fake('local');
+
     // Create user with necessary permissions
     $this->user = createTestUserWithPermissions(['supplier', 'supplier.create']);
     $this->actingAs($this->user);
@@ -17,6 +23,14 @@ beforeEach(function () {
     $this->branch = Branch::factory()->create(['name' => 'Head Office']);
 });
 
+/**
+ * Impor lewat chunk upload: CSV dijadikan token completed milik pengguna, lalu dikirim sebagai upload_id.
+ */
+function supplierImportToken(User $owner, string $name, string $csvContent): string
+{
+    return completedChunkedUpload($owner, 'import_spreadsheet', $name, 'text/plain', $csvContent)->id;
+}
+
 test('can import suppliers from csv file', function () {
     // Header + 1 row
     $csvContent = implode("\n", [
@@ -24,10 +38,8 @@ test('can import suppliers from csv file', function () {
         'Tech Supplier,tech@example.com,08123456789,123 Main St,Head Office,IT Equipment,active',
     ]);
 
-    $file = UploadedFile::fake()->createWithContent('suppliers.csv', $csvContent);
-
     $response = $this->postJson('/api/suppliers/import', [
-        'file' => $file,
+        'upload_id' => supplierImportToken($this->user, 'suppliers.csv', $csvContent),
     ]);
 
     $response->assertStatus(200)
@@ -56,10 +68,8 @@ test('returns validation errors for invalid rows', function () {
         'Invalid Status Supplier,inv@example.com,0812345,123 St,Head Office,IT Equipment,invalid_status',
     ]);
 
-    $file = UploadedFile::fake()->createWithContent('suppliers_invalid.csv', $csvContent);
-
     $response = $this->postJson('/api/suppliers/import', [
-        'file' => $file,
+        'upload_id' => supplierImportToken($this->user, 'suppliers_invalid.csv', $csvContent),
     ]);
 
     $response->assertStatus(200)
@@ -81,10 +91,8 @@ test('returns errors for unknown foreign keys', function () {
         'Supplier A,test@example.com,0812345,123 St,Head Office,Unknown Category,active',
     ]);
 
-    $file = UploadedFile::fake()->createWithContent('suppliers_fk.csv', $csvContent);
-
     $response = $this->postJson('/api/suppliers/import', [
-        'file' => $file,
+        'upload_id' => supplierImportToken($this->user, 'suppliers_fk.csv', $csvContent),
     ]);
 
     $response->assertStatus(200);
@@ -107,10 +115,8 @@ test('skips/upserts existing supplier by email', function () {
         'New Name,exist@example.com,0812345,123 St,Head Office,IT Equipment,active',
     ]);
 
-    $file = UploadedFile::fake()->createWithContent('suppliers_upsert.csv', $csvContent);
-
     $response = $this->postJson('/api/suppliers/import', [
-        'file' => $file,
+        'upload_id' => supplierImportToken($this->user, 'suppliers_upsert.csv', $csvContent),
     ]);
 
     $response->assertStatus(200)
@@ -138,10 +144,8 @@ test('upserts existing supplier by name if email is absent', function () {
         'Unique Supplier Name,,0812345,123 St,Head Office,IT Equipment,active',
     ]);
 
-    $file = UploadedFile::fake()->createWithContent('suppliers_upsert_name.csv', $csvContent);
-
     $response = $this->postJson('/api/suppliers/import', [
-        'file' => $file,
+        'upload_id' => supplierImportToken($this->user, 'suppliers_upsert_name.csv', $csvContent),
     ]);
 
     $response->assertStatus(200)
@@ -163,10 +167,8 @@ test('reports duplicate identity key within one file instead of overwriting', fu
         'Second Supplier,dup@example.com,0899999,456 St,Head Office,IT Equipment,inactive',
     ]);
 
-    $file = UploadedFile::fake()->createWithContent('suppliers_dup.csv', $csvContent);
-
     $response = $this->postJson('/api/suppliers/import', [
-        'file' => $file,
+        'upload_id' => supplierImportToken($this->user, 'suppliers_dup.csv', $csvContent),
     ]);
 
     $response->assertStatus(200)
@@ -186,13 +188,11 @@ test('reports duplicate identity key within one file instead of overwriting', fu
     ]);
 })->group('suppliers');
 
-test('validates file type', function () {
-    $file = UploadedFile::fake()->create('document.pdf', 100);
-
+test('rejects a legacy multipart file without upload_id', function () {
     $response = $this->postJson('/api/suppliers/import', [
-        'file' => $file,
+        'file' => UploadedFile::fake()->create('document.pdf', 100),
     ]);
 
     $response->assertStatus(422)
-        ->assertJsonValidationErrors(['file']);
+        ->assertJsonValidationErrors(['upload_id']);
 })->group('suppliers');
