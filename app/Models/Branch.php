@@ -44,6 +44,18 @@ class Branch extends Model
     protected $fillable = [
         'name',
         'company_id',
+        'npwp_16',
+        'nitku_22',
+        'is_pkp',
+        'tax_office_code',
+        'tax_address',
+    ];
+
+    /**
+     * @var array<string, string>
+     */
+    protected $casts = [
+        'is_pkp' => 'boolean',
     ];
 
     public function company(): BelongsTo

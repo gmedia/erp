@@ -60,6 +60,13 @@ class Customer extends Model
         'category_id',
         'status',
         'notes',
+        'npwp_16',
+        'nik',
+        'nitku_22',
+        'is_pkp',
+        'pkp_number',
+        'pkp_registered_at',
+        'tax_address',
     ];
 
     /**
@@ -68,6 +75,8 @@ class Customer extends Model
     protected $casts = [
         'branch_id' => 'integer',
         'category_id' => 'integer',
+        'is_pkp' => 'boolean',
+        'pkp_registered_at' => 'date',
     ];
 
     /**

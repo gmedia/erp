@@ -57,6 +57,13 @@ class Supplier extends Model
         'branch_id',
         'category_id',
         'status',
+        'npwp_16',
+        'nik',
+        'nitku_22',
+        'is_pkp',
+        'pkp_number',
+        'pkp_registered_at',
+        'tax_address',
     ];
 
     /**
@@ -65,6 +72,8 @@ class Supplier extends Model
     protected $casts = [
         'branch_id' => 'integer',
         'category_id' => 'integer',
+        'is_pkp' => 'boolean',
+        'pkp_registered_at' => 'date',
     ];
 
     public function branch(): BelongsTo
