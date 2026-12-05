@@ -8,8 +8,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
  * @property DocumentSequence $resource
- */
-/**
+ *
  * @mixin DocumentSequence
  */
 class DocumentSequenceResource extends JsonResource

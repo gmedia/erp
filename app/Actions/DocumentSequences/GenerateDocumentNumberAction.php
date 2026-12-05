@@ -12,8 +12,8 @@ use Illuminate\Support\Carbon;
  * Menghasilkan nomor dokumen berikutnya secara atomik.
  *
  * Urutan kunci: baris definisi (period_key = ALL) dikunci lebih dulu agar pembuatan
- * baris counter per periode terserialisasi. Ini menutup celah MariaDB yang tidak
- * menegakkan unique index saat branch_id NULL (urutan global).
+ * baris counter per periode terserialisasi. Keunikan definisi global (branch_id NULL)
+ * ditegakkan oleh indeks `doc_seq_number_unique` melalui kolom generated `branch_scope_key`.
  */
 class GenerateDocumentNumberAction
 {

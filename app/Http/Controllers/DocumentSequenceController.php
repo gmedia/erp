@@ -44,9 +44,11 @@ class DocumentSequenceController extends Controller
         $validated = $request->validated();
 
         // Operator ber-cabang hanya boleh membuat definisi untuk cabangnya sendiri (bukan global).
+        // Cast eksplisit: aturan `integer` menerima numeric string ("5") dan mempertahankannya sebagai string.
         $scopedBranchId = $this->resolveBranchScope(null);
+        $targetBranchId = isset($validated['branch_id']) ? (int) $validated['branch_id'] : null;
 
-        if ($scopedBranchId !== null && ($validated['branch_id'] ?? null) !== $scopedBranchId) {
+        if ($scopedBranchId !== null && $targetBranchId !== $scopedBranchId) {
             abort(403);
         }
 

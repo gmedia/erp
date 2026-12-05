@@ -367,6 +367,41 @@ describe('Skop cabang Document Sequence (#959)', function () {
         ])->assertCreated();
     });
 
+    test('branch-scoped user can create for own branch when branch_id is a numeric string', function () {
+        $branchA = Branch::factory()->create();
+
+        Sanctum::actingAs(CreatesBranchScopedUser::make($branchA->id, documentSequencePermissions()), ['*']);
+
+        postJson('/api/document-sequences', [
+            'branch_id' => (string) $branchA->id,
+            'document_type' => 'scope_string_branch',
+            'prefix' => 'SB',
+            'reset_policy' => 'yearly',
+        ])->assertCreated();
+    });
+
+    test('branch-scoped user gets 403 not 422 when the type exists in another branch or globally', function () {
+        $branchA = Branch::factory()->create();
+        $branchB = Branch::factory()->create();
+        makeDefinition(['document_type' => 'scope_dup_other', 'prefix' => 'DO', 'branch_id' => $branchB->id]);
+        makeDefinition(['document_type' => 'scope_dup_global', 'prefix' => 'DG']);
+
+        Sanctum::actingAs(CreatesBranchScopedUser::make($branchA->id, documentSequencePermissions()), ['*']);
+
+        postJson('/api/document-sequences', [
+            'branch_id' => $branchB->id,
+            'document_type' => 'scope_dup_other',
+            'prefix' => 'DO',
+            'reset_policy' => 'yearly',
+        ])->assertForbidden();
+
+        postJson('/api/document-sequences', [
+            'document_type' => 'scope_dup_global',
+            'prefix' => 'DG',
+            'reset_policy' => 'yearly',
+        ])->assertForbidden();
+    });
+
     test('branch-scoped user preview cannot probe another branch definition', function () {
         $branchA = Branch::factory()->create();
         $branchB = Branch::factory()->create();

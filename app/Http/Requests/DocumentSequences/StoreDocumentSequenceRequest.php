@@ -4,6 +4,7 @@ namespace App\Http\Requests\DocumentSequences;
 
 use App\Http\Requests\AuthorizedFormRequest;
 use App\Models\DocumentSequence;
+use App\Support\Access\BranchScopeResolver;
 use App\Support\DocumentSequences\SeqPlaceholderRule;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -25,8 +26,12 @@ class StoreDocumentSequenceRequest extends AuthorizedFormRequest
     }
 
     /**
-     * Index unik tidak menegakkan keunikan saat branch_id NULL (MariaDB),
-     * sehingga duplikat definisi global dicek di aplikasi.
+     * Indeks unik `doc_seq_number_unique` memakai kolom generated `branch_scope_key`
+     * (COALESCE(branch_id, 0)), sehingga duplikat definisi global sudah ditegakkan DB.
+     * Pengecekan di aplikasi tetap dilakukan agar pesan 422 ramah pengguna.
+     *
+     * Operator ber-cabang yang meminta cabang lain dilewati di sini (lihat langkah 1 di bawah),
+     * agar respons selalu 403 dari controller dan tidak membocorkan keberadaan definisi lintas cabang.
      */
     public function after(): array
     {
@@ -36,6 +41,17 @@ class StoreDocumentSequenceRequest extends AuthorizedFormRequest
                     return;
                 }
 
+                // 1) Skop cabang: cabang target harus sama dengan cabang operator, sebelum query duplikat.
+                $scopedBranchId = app(BranchScopeResolver::class)->resolve($this->user(), null);
+                $targetBranchId = $this->filled('branch_id') && is_numeric($this->input('branch_id'))
+                    ? (int) $this->input('branch_id')
+                    : null;
+
+                if ($scopedBranchId !== null && $targetBranchId !== $scopedBranchId) {
+                    return;
+                }
+
+                // 2) Cek duplikat di cabang target (atau global) untuk pesan 422.
                 $companyId = $this->input('company_id') ?? DocumentSequence::DEFAULT_COMPANY_ID;
 
                 $exists = DocumentSequence::query()
