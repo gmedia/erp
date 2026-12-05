@@ -1,4 +1,5 @@
 {
+    "product_price.effective_range_invalid": "The effective until date must be on or after the effective from date.",
     "common": {
         "save": "Save",
         "cancel": "Cancel",

@@ -239,3 +239,135 @@ describe('Resolver harga ProductPrice V2', function () {
         ]);
     });
 });
+
+describe('Batas tanggal, tie-breaker, dan validasi', function () {
+    test('batas inklusif: effective_from dan effective_until sama-sama berlaku', function () {
+        $product = makeProductWithCatalogPrice();
+        $row = ProductPrice::factory()->create(['product_id' => $product->id, 'customer_category_id' => null, 'price' => '900.00', 'effective_from' => '2026-03-01', 'effective_until' => '2026-03-31']);
+
+        expect(resolvePrice($product, null, null, '2026-03-01', '1')['product_price_id'])->toBe($row->id);
+        expect(resolvePrice($product, null, null, '2026-03-31', '1')['product_price_id'])->toBe($row->id);
+        expect(resolvePrice($product, null, null, '2026-02-28', '1')['price_source'])->toBe('catalog_default');
+        expect(resolvePrice($product, null, null, '2026-04-01', '1')['price_source'])->toBe('catalog_default');
+    });
+
+    test('tie-breaker: effective_from terbaru menang bila spesifisitas, min_qty, dan priority sama', function () {
+        $product = makeProductWithCatalogPrice();
+        ProductPrice::factory()->create(['product_id' => $product->id, 'customer_category_id' => null, 'price' => '950.00', 'effective_from' => '2026-01-01']);
+        $newer = ProductPrice::factory()->create(['product_id' => $product->id, 'customer_category_id' => null, 'price' => '900.00', 'effective_from' => '2026-02-01']);
+
+        expect(resolvePrice($product, null, null, '2026-06-01', '1')['product_price_id'])->toBe($newer->id);
+    });
+
+    test('tie-breaker: id terbaru menang bila semua kriteria lain sama', function () {
+        $product = makeProductWithCatalogPrice();
+        ProductPrice::factory()->create(['product_id' => $product->id, 'customer_category_id' => null, 'price' => '950.00', 'effective_from' => '2026-01-01']);
+        $latestId = ProductPrice::factory()->create(['product_id' => $product->id, 'customer_category_id' => null, 'price' => '900.00', 'effective_from' => '2026-01-01']);
+
+        expect(resolvePrice($product, null, null, '2026-06-01', '1')['product_price_id'])->toBe($latestId->id);
+    });
+
+    test('spesifisitas cabang mengalahkan kategori: branch match > category match', function () {
+        $product = makeProductWithCatalogPrice();
+        $branch = Branch::factory()->create();
+        $category = CustomerCategory::factory()->create();
+
+        // Kategori cocok, cabang wildcard, priority sangat tinggi: tetap kalah dari cabang cocok.
+        ProductPrice::factory()->create(['product_id' => $product->id, 'customer_category_id' => $category->id, 'branch_id' => null, 'price' => '700.00', 'priority' => 99, 'effective_from' => '2026-01-01']);
+        $branchRow = ProductPrice::factory()->create(['product_id' => $product->id, 'customer_category_id' => null, 'branch_id' => $branch->id, 'price' => '800.00', 'priority' => 0, 'effective_from' => '2026-01-01']);
+
+        expect(resolvePrice($product, $category->id, $branch->id, '2026-06-01', '1')['product_price_id'])->toBe($branchRow->id);
+    });
+});
+
+describe('Validasi ProductPrice (422) dan respons 201', function () {
+    beforeEach(function () {
+        Sanctum::actingAs(createTestUserWithPermissions([
+            'product_price', 'product_price.create', 'product_price.edit', 'product_price.delete',
+        ]), ['*']);
+    });
+
+    test('store: currency non-IDR ditolak 422', function () {
+        $product = makeProductWithCatalogPrice();
+
+        postJson('/api/product-prices', [
+            'product_id' => $product->id, 'price' => '900.00', 'effective_from' => '2026-01-01', 'currency' => 'USD',
+        ])->assertUnprocessable()->assertJsonValidationErrors('currency');
+    });
+
+    test('update: currency non-IDR ditolak 422', function () {
+        $price = ProductPrice::factory()->create(['product_id' => makeProductWithCatalogPrice()->id, 'customer_category_id' => null, 'effective_from' => '2026-01-01']);
+
+        putJson("/api/product-prices/{$price->id}", ['currency' => 'USD'])
+            ->assertUnprocessable()->assertJsonValidationErrors('currency');
+    });
+
+    test('store: min_qty, price, dan null eksplisit pada kolom NOT NULL ditolak 422', function () {
+        $product = makeProductWithCatalogPrice();
+        $base = ['product_id' => $product->id, 'price' => '900.00', 'effective_from' => '2026-01-01'];
+
+        postJson('/api/product-prices', [...$base, 'min_qty' => 0])->assertUnprocessable()->assertJsonValidationErrors('min_qty');
+        postJson('/api/product-prices', [...$base, 'price' => -1])->assertUnprocessable()->assertJsonValidationErrors('price');
+
+        foreach (['min_qty', 'currency', 'is_tax_inclusive', 'priority', 'is_active'] as $field) {
+            postJson('/api/product-prices', [...$base, $field => null])
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors($field);
+        }
+    });
+
+    test('update: explicit null pada kolom NOT NULL ditolak 422', function () {
+        $price = ProductPrice::factory()->create(['product_id' => makeProductWithCatalogPrice()->id, 'customer_category_id' => null, 'effective_from' => '2026-01-01']);
+
+        foreach (['min_qty', 'currency', 'is_active', 'priority'] as $field) {
+            putJson("/api/product-prices/{$price->id}", [$field => null])
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors($field);
+        }
+    });
+
+    test('partial PUT yang membuat effective_until < effective_from ditolak 422 (kedua arah)', function () {
+        $price = ProductPrice::factory()->create([
+            'product_id' => makeProductWithCatalogPrice()->id,
+            'customer_category_id' => null,
+            'effective_from' => '2026-03-01',
+            'effective_until' => '2026-03-31',
+        ]);
+
+        // Hanya effective_until dikirim, lebih awal dari effective_from tersimpan.
+        putJson("/api/product-prices/{$price->id}", ['effective_until' => '2026-02-15'])
+            ->assertUnprocessable()->assertJsonValidationErrors('effective_until');
+
+        // Hanya effective_from dikirim, melewati effective_until tersimpan.
+        putJson("/api/product-prices/{$price->id}", ['effective_from' => '2026-04-10'])
+            ->assertUnprocessable()->assertJsonValidationErrors('effective_until');
+    });
+
+    test('store: price 0 dan min_qty 0.01 diterima (batas valid)', function () {
+        $product = makeProductWithCatalogPrice();
+
+        postJson('/api/product-prices', [
+            'product_id' => $product->id, 'price' => '0', 'min_qty' => '0.01', 'effective_from' => '2026-01-01',
+        ])->assertCreated();
+    });
+
+    test('store tanpa field opsional menghasilkan 201 terhidrasi default (is_active, currency, company_id, min_qty)', function () {
+        $product = makeProductWithCatalogPrice();
+
+        postJson('/api/product-prices', [
+            'product_id' => $product->id, 'price' => '900.00', 'effective_from' => '2026-01-01',
+        ])
+            ->assertCreated()
+            ->assertJsonPath('data.is_active', true)
+            ->assertJsonPath('data.currency', 'IDR')
+            ->assertJsonPath('data.company_id', 1)
+            ->assertJsonPath('data.min_qty', '1.00');
+    });
+
+    test('resolve: quantity 0 ditolak 422 (min:0.01)', function () {
+        $product = makeProductWithCatalogPrice();
+
+        getJson("/api/product-prices/resolve?product_id={$product->id}&quantity=0")
+            ->assertUnprocessable()->assertJsonValidationErrors('quantity');
+    });
+});

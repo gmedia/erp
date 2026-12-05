@@ -29,14 +29,17 @@ class ResolveProductPriceAction
         Carbon $transactionDate,
         string $quantity,
     ): array {
+        // Perbandingan langsung pada string tanggal agar indeks pp_resolve_idx terpakai (sargable).
+        $date = $transactionDate->toDateString();
+
         $match = ProductPrice::query()
             ->where('product_id', $product->id)
             ->where('is_active', true)
             ->where('currency', 'IDR')
-            ->whereDate('effective_from', '<=', $transactionDate)
-            ->where(function ($q) use ($transactionDate) {
+            ->where('effective_from', '<=', $date)
+            ->where(function ($q) use ($date) {
                 $q->whereNull('effective_until')
-                    ->orWhereDate('effective_until', '>=', $transactionDate);
+                    ->orWhere('effective_until', '>=', $date);
             })
             ->where('min_qty', '<=', $quantity)
             ->where(function ($q) use ($branchId) {

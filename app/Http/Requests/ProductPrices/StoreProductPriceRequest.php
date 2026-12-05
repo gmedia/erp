@@ -3,9 +3,16 @@
 namespace App\Http\Requests\ProductPrices;
 
 use App\Http\Requests\AuthorizedFormRequest;
+use App\Http\Requests\Concerns\HasSupportedCurrencyRules;
 
 class StoreProductPriceRequest extends AuthorizedFormRequest
 {
+    use HasSupportedCurrencyRules;
+
+    /**
+     * Kolom NOT NULL di database memakai `sometimes` tanpa `nullable`: bila dikirim,
+     * nilainya wajib valid (null eksplisit ditolak 422). Bila absen, berlaku default kolom.
+     */
     public function rules(): array
     {
         return [
@@ -13,11 +20,11 @@ class StoreProductPriceRequest extends AuthorizedFormRequest
             'customer_category_id' => ['nullable', 'integer', 'exists:customer_categories,id'],
             'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
             'price' => ['required', 'numeric', 'min:0'],
-            'min_qty' => ['nullable', 'numeric', 'min:0.01'],
-            'currency' => ['nullable', 'string', 'size:3'],
-            'is_tax_inclusive' => ['nullable', 'boolean'],
-            'priority' => ['nullable', 'integer', 'min:0'],
-            'is_active' => ['nullable', 'boolean'],
+            'min_qty' => ['sometimes', 'numeric', 'min:0.01'],
+            'currency' => ['sometimes', ...$this->supportedCurrencyRules()],
+            'is_tax_inclusive' => ['sometimes', 'boolean'],
+            'priority' => ['sometimes', 'integer', 'min:0'],
+            'is_active' => ['sometimes', 'boolean'],
             'effective_from' => ['required', 'date'],
             'effective_until' => ['nullable', 'date', 'after_or_equal:effective_from'],
         ];
