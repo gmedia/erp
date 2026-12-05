@@ -15,7 +15,8 @@ const ASSISTANT_E2E_EMAIL = 'assistant-e2e@example.com';
 const ASSISTANT_E2E_PASSWORD = 'password';
 
 const CHAT_LINK_LABEL = 'Peminjaman Kendaraan';
-const INTERNAL_HREF = '/vehicle-loans?status=pickup_done';
+const INTERNAL_PATH = '/vehicle-loans/dashboard';
+const INTERNAL_HREF = `${INTERNAL_PATH}?status=pickup_done`;
 const EXTERNAL_URL = 'https://evil.example/phish';
 const EXTERNAL_LABEL = 'Tautan Luar';
 
@@ -376,9 +377,12 @@ test.describe('Asisten AI (menu, panduan, dan LLM)', () => {
             ).__assistantMarker = 'spa';
         });
         await internal.click();
+        await expect(page).toHaveURL(
+            new RegExp(`${INTERNAL_PATH}\\?status=pickup_done$`),
+        );
         await expect
             .poll(() => page.evaluate(() => window.location.pathname))
-            .not.toBe('/assistant');
+            .toBe(INTERNAL_PATH);
         expect(
             await page.evaluate(
                 () =>

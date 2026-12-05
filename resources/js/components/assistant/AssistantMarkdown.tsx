@@ -26,7 +26,7 @@ const markdownComponents = (onNavigate?: () => void): Components => ({
             <Link
                 to={safeHref}
                 onClick={onNavigate}
-                className="font-medium text-primary underline underline-offset-4 hover:text-primary/80"
+                className="font-medium text-info underline decoration-info/50 decoration-2 underline-offset-4 transition-colors hover:text-info/80 hover:decoration-info focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
                 {children}
             </Link>
