@@ -925,7 +925,6 @@
     "supplier_return.invalid_transition": "Perubahan status ini tidak diizinkan untuk retur supplier.",
     "upload.file_too_large": "Ukuran berkas maksimal :mb MB.",
     "upload.token_invalid": "Berkas unggahan tidak valid, kedaluwarsa, atau sudah dipakai. Silakan unggah ulang.",
-    "upload.import_one_source": "Kirim tepat satu: berkas (file) atau upload_id, tidak keduanya.",
     "supplier_return.items_locked": "Item dan qty tidak bisa diubah setelah retur supplier dikonfirmasi. Batalkan lalu buat retur baru.",
     "asset_depreciation_run.journal_description": "Run Penyusutan untuk :period",
     "asset_depreciation_run.memo_expense": "Beban Penyusutan",

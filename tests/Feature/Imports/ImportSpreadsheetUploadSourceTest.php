@@ -122,22 +122,20 @@ test('import rejects an upload_id that was already consumed', function () {
         ->assertJsonValidationErrors(['upload_id']);
 });
 
-test('import with both file and upload_id returns 422', function () {
-    $csv = importSourceEmployeeCsv('EMP-106', 'both@example.com');
-    $token = completedChunkedUpload($this->user, 'import_spreadsheet', 'employees.csv', 'text/plain', $csv);
+test('import rejects a multipart file without upload_id with 422', function () {
+    $csv = importSourceEmployeeCsv('EMP-106', 'multipart@example.com');
 
     postJson('/api/employees/import', [
         'file' => UploadedFile::fake()->createWithContent('employees.csv', $csv),
-        'upload_id' => $token->id,
     ])->assertUnprocessable()->assertJsonValidationErrors(['upload_id']);
 
-    expect($token->fresh()->used_at)->toBeNull();
+    expect(Employee::query()->where('email', 'multipart@example.com')->exists())->toBeFalse();
 });
 
 test('import with neither file nor upload_id returns 422', function () {
     postJson('/api/employees/import', [])
         ->assertUnprocessable()
-        ->assertJsonValidationErrors(['file']);
+        ->assertJsonValidationErrors(['upload_id']);
 });
 
 test('import with upload_id never accepts a file whose MIME failed the whitelist at complete', function () {
