@@ -816,6 +816,7 @@
     "admin_setting_api.updated": "Pengaturan berhasil diperbarui.",
     "admin_setting_api.favicon_updated": "Favicon diperbarui.",
     "admin_setting_api.favicon_reset": "Favicon direset ke bawaan.",
+  "admin_setting_api.update_failed": "Pengaturan tidak dapat disimpan. Tidak ada perubahan yang diterapkan. Silakan coba lagi.",
     "system_health.notice.recovered": "Pulih: {label}",
     "system_health.notice.degraded": "Peringatan: {label} ({status})",
     "system_health.check_completed": "Pemeriksaan kesehatan selesai.",

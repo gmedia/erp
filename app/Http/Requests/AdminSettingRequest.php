@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Assistant\AssistantSettings;
 use App\Http\Requests\Concerns\HasSupportedCurrencyRules;
 use App\Models\Account;
 use App\Support\Uploads\UploadTokenRule;
@@ -94,6 +95,28 @@ class AdminSettingRequest extends AuthorizedFormRequest
             'backup_keep_monthly_months' => ['nullable', 'integer', 'min:0', 'max:60'],
             'backup_keep_yearly_years' => ['nullable', 'integer', 'min:0', 'max:10'],
             'backup_max_storage_mb' => ['nullable', 'integer', 'min:100', 'max:100000'],
+
+            // Asisten AI (grup assistant). API key tidak pernah dikembalikan mentah.
+            'assistant_enabled' => ['nullable', 'boolean'],
+            'assistant_mode' => ['nullable', 'string', Rule::in([
+                AssistantSettings::MODE_OFF,
+                AssistantSettings::MODE_GUIDE_ONLY,
+                AssistantSettings::MODE_LLM,
+            ])],
+            'assistant_base_url' => ['nullable', 'string', 'url:http,https', 'max:255'],
+            'assistant_model' => ['nullable', 'string', 'max:255'],
+            AssistantSettings::API_KEY => ['nullable', 'string', 'max:512'],
+            AssistantSettings::API_KEY_CLEAR => ['sometimes', 'boolean'],
+            'assistant_supports_tools' => ['nullable', 'boolean'],
+            'assistant_supports_stream_usage' => ['nullable', 'boolean'],
+            'assistant_max_context_units' => ['nullable', 'integer', 'min:256', 'max:1000000'],
+            'assistant_max_output_units' => ['nullable', 'integer', 'min:1', 'max:100000'],
+            'assistant_daily_budget_units' => ['nullable', 'integer', 'min:0', 'max:1000000000'],
+            'assistant_timeout_connect' => ['nullable', 'integer', 'min:1', 'max:120'],
+            'assistant_timeout_total' => ['nullable', 'integer', 'min:1', 'max:600'],
+            'assistant_pseudonymize_people' => ['nullable', 'boolean'],
+            'assistant_price_input_per_million' => ['nullable', 'string', 'regex:/^\d{0,12}(\.\d{1,6})?$/', 'max:20'],
+            'assistant_price_output_per_million' => ['nullable', 'string', 'regex:/^\d{0,12}(\.\d{1,6})?$/', 'max:20'],
         ];
     }
 

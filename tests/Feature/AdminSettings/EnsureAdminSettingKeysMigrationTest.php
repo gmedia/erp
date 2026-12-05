@@ -1,5 +1,6 @@
 <?php
 
+use App\Assistant\AssistantSettings;
 use App\Http\Requests\AdminSettingRequest;
 use App\Models\Setting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -25,7 +26,12 @@ function runEnsureAdminSettingKeysMigration(): void
 function persistedAdminSettingKeys(): array
 {
     // Token chunk upload (#835) dan input non-setting tidak disimpan sebagai key settings.
-    $skip = ['company_logo', 'company_logo_svg', 'logo_upload_id', 'test_email'];
+    // Grup assistant punya migrasi sendiri (2026_12_05_000100) dan diuji terpisah.
+    $skip = [
+        'company_logo', 'company_logo_svg', 'logo_upload_id', 'test_email',
+        AssistantSettings::API_KEY_CLEAR,
+        ...AssistantSettings::keys(),
+    ];
 
     return array_values(array_diff(array_keys((new AdminSettingRequest)->rules()), $skip));
 }
@@ -58,6 +64,18 @@ test('setelah migrasi, semua key yang disimpan form Pengaturan Admin ada di tabe
 
     $missing = array_values(array_filter(
         persistedAdminSettingKeys(),
+        fn (string $key): bool => ! Setting::query()->where('key', $key)->exists(),
+    ));
+
+    expect($missing)->toBe([]);
+});
+
+test('setelah migrasi grup assistant, seluruh kunci assistant tersedia tanpa seeder', function () {
+    $migration = require database_path('migrations/2026_12_05_000100_add_assistant_settings.php');
+    $migration->up();
+
+    $missing = array_values(array_filter(
+        AssistantSettings::keys(),
         fn (string $key): bool => ! Setting::query()->where('key', $key)->exists(),
     ));
 
