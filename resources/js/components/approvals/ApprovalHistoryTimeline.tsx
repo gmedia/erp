@@ -190,7 +190,7 @@ export function ApprovalHistoryTimeline({
                                 {/* Request Header */}
                                 <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/50 bg-muted/30 p-4">
                                     <div className="flex min-w-0 flex-col gap-1">
-                                        <div className="flex items-center gap-2">
+                                        <div className="flex min-w-0 flex-wrap items-center gap-2">
                                             <Send className="h-4 w-4 text-muted-foreground" />
                                             <span className="text-sm font-semibold">
                                                 {t(
@@ -222,7 +222,7 @@ export function ApprovalHistoryTimeline({
                                         </div>
                                     </div>
                                     {request.completed_at && (
-                                        <div className="border-l border-border/50 pl-4 text-right text-xs text-muted-foreground">
+                                        <div className="border-l border-border/50 pl-4 text-left text-xs text-muted-foreground sm:text-right">
                                             {t('approval_history.completed_at')}
                                             <br />
                                             {formatDateTimeByRegionalSettings(
@@ -271,7 +271,7 @@ export function ApprovalHistoryTimeline({
                                                                     },
                                                                 )}
                                                             </span>
-                                                            <span className="mx-1 text-xs text-muted-foreground">
+                                                            <span className="mx-1 hidden text-xs text-muted-foreground sm:inline">
                                                                 &bull;
                                                             </span>
                                                             {getStatusBadge(
