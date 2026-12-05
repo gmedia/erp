@@ -8,13 +8,16 @@ use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Sleep;
-use stdClass;
 
 class OpenAiCompatibleClient implements LlmClient
 {
     private const CONNECTION_CHECK_PROMPT = 'Panggil tool ping sekarang.';
 
     private const MAX_ATTEMPTS = 2;
+
+    public function __construct(
+        private readonly AssistantUrlGuard $urlGuard,
+    ) {}
 
     /**
      * @return array<string, mixed>
@@ -33,10 +36,6 @@ class OpenAiCompatibleClient implements LlmClient
             ],
         ];
     }
-
-    public function __construct(
-        private readonly AssistantUrlGuard $urlGuard,
-    ) {}
 
     public function chat(array $messages, array $tools = [], array $options = []): LlmResult
     {
