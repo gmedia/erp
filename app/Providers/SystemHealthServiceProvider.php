@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Console\Commands\CleanupBackupsCommand;
 use App\Health\Checks\AppVersionCheck;
+use App\Health\Checks\AssistantProviderCheck;
 use App\Health\Checks\BackupFreshnessHealthCheck;
 use App\Health\Checks\ContainerResourcesCheck;
 use App\Health\Checks\DatabaseHealthCheck;
@@ -44,6 +45,7 @@ class SystemHealthServiceProvider extends ServiceProvider
             DatabaseHealthCheck::new()->name('database')->label('Database'),
             RedisHealthCheck::new()->name('redis')->label('Valkey / Redis'),
             ObjectStorageCheck::new()->name('object_storage')->label('Object storage'),
+            AssistantProviderCheck::new()->name('assistant_provider')->label('Asisten AI'),
             PendingMigrationsCheck::new()->name('migrations')->label('Migrations'),
             QueueCheck::new()->name('queue')->label('Queue')->onQueue('default'),
             SchedulerHeartbeatHealthCheck::new()->name('scheduler')->label('Scheduler'),

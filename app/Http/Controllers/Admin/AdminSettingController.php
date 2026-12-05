@@ -11,6 +11,7 @@ use App\Http\Requests\CompanyFaviconRequest;
 use App\Mail\TestSmtpMail;
 use App\Models\Account;
 use App\Models\Setting;
+use App\Services\Assistant\AssistantConnectionTester;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -205,6 +206,34 @@ class AdminSettingController extends Controller
                 'errors' => ['test_email' => [$message]],
             ], 422);
         }
+    }
+
+    /**
+     * Uji koneksi Asisten dengan satu tool dummy. Payload opsional menimpa base_url/model/api_key;
+     * kosong berarti memakai konfigurasi tersimpan atau .env. api_key tidak pernah dikembalikan.
+     */
+    public function testAssistant(Request $request, AssistantConnectionTester $tester): JsonResponse
+    {
+        $validated = $request->validate([
+            'base_url' => ['nullable', 'string', 'url:http,https', 'max:255'],
+            'model' => ['nullable', 'string', 'max:255'],
+            AssistantSettings::API_KEY => ['nullable', 'string', 'max:512'],
+        ]);
+
+        $result = $tester->test([
+            'base_url' => $validated['base_url'] ?? null,
+            'model' => $validated['model'] ?? null,
+            'api_key' => $validated[AssistantSettings::API_KEY] ?? null,
+        ]);
+
+        // Pesan dibentuk dari kode stabil (tanpa kunci terjemahan baru) agar lang/*.json tidak berubah.
+        $payload = $result->toArray() + [
+            'message' => $result->ok
+                ? ($result->supportsTools ? 'assistant.test.supports_tools' : 'assistant.test.no_tool_support')
+                : ($result->errorCode ?? 'assistant.connection_error'),
+        ];
+
+        return response()->json($payload, $result->ok ? 200 : 422);
     }
 
     /**
