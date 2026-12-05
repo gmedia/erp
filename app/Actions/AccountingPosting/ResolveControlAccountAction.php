@@ -5,6 +5,7 @@ namespace App\Actions\AccountingPosting;
 use App\Models\Account;
 use App\Models\AccountMapping;
 use App\Models\CoaVersion;
+use App\Models\Setting;
 use Illuminate\Validation\ValidationException;
 
 class ResolveControlAccountAction
@@ -37,6 +38,51 @@ class ResolveControlAccountAction
         if ($counterpart === null) {
             throw ValidationException::withMessages([
                 'account' => __('accounting_posting.control_account_missing', ['code' => $accountCode]),
+            ]);
+        }
+
+        return $counterpart;
+    }
+
+    /**
+     * Resolusi akun GL pajak (blueprint T1A §5.1) untuk jurnal pada $entryDate.
+     *
+     * Akun primer adalah `tax_rules.account_id` ($accountId). Bila akun itu tidak aktif di
+     * CoA yang berlaku, telusuri padanan lintas CoaVersion lewat resolveThroughMapping (satu-
+     * satunya jalur account_mappings yang diizinkan untuk pajak). Bila $accountId null, pakai
+     * Setting default ($settingKey). Tidak ada tebakan kode akun pajak di sini.
+     */
+    public function resolveTaxAccount(?int $accountId, string $settingKey, string $entryDate): Account
+    {
+        $coaVersion = $this->resolveVersion($entryDate);
+
+        if ($accountId === null) {
+            $accountId = (int) Setting::get($settingKey);
+        }
+
+        if ($accountId <= 0) {
+            throw ValidationException::withMessages([
+                'account' => __('accounting_posting.control_account_missing', ['code' => $settingKey]),
+            ]);
+        }
+
+        $primary = Account::query()->find($accountId);
+
+        if ($primary === null) {
+            throw ValidationException::withMessages([
+                'account' => __('accounting_posting.control_account_missing', ['code' => $settingKey]),
+            ]);
+        }
+
+        if ($primary->coa_version_id === $coaVersion->id && $primary->is_active) {
+            return $primary;
+        }
+
+        $counterpart = $this->resolveThroughMapping($primary->code, $coaVersion);
+
+        if ($counterpart === null) {
+            throw ValidationException::withMessages([
+                'account' => __('accounting_posting.control_account_missing', ['code' => $primary->code]),
             ]);
         }
 

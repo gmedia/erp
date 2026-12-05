@@ -2,21 +2,25 @@
 
 namespace App\Actions\AccountingPosting;
 
+use App\Actions\AccountingPosting\Concerns\PostsTaxDocumentLines;
 use App\Actions\Concerns\RoundsLineAmounts;
 use App\Actions\JournalEntries\CreateJournalEntryAction;
+use App\Models\Account;
 use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptItem;
 use App\Models\JournalEntry;
 use App\Models\JournalEntryLine;
 use App\Models\SupplierBill;
 use App\Models\SupplierBillItem;
+use App\Models\TaxDocumentLine;
 use App\Support\Accounting\DepartmentPostingRule;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class PostSupplierBillJournalAction
 {
-    use RoundsLineAmounts;
+    use PostsTaxDocumentLines, RoundsLineAmounts;
 
     public const AP_CONTROL_ACCOUNT_CODE = '21100';
 
@@ -60,6 +64,13 @@ class PostSupplierBillJournalAction
 
             $entryDate = $supplierBill->bill_date->format('Y-m-d');
             $apAccount = $this->resolveControlAccount->execute(self::AP_CONTROL_ACCOUNT_CODE, $entryDate);
+
+            /** @var EloquentCollection<int, TaxDocumentLine> $taxLines */
+            $taxLines = $supplierBill->taxDocumentLines()->get();
+
+            if ($taxLines->isNotEmpty()) {
+                return $this->postWithTaxLines($supplierBill, $apAccount, $entryDate, $taxLines);
+            }
 
             $debitLines = [];
             $expenseGrouped = [];
@@ -164,6 +175,145 @@ class PostSupplierBillJournalAction
 
             return $journalEntry;
         });
+    }
+
+    /**
+     * Mode Tax Engine (#967). Beban/GR-IR memakai base_amount komersial; PPN creditable
+     * didebit ke PPN masukan; PPN non-creditable dikapitalisasi ke beban item. AP = base + PPN
+     * non-withholding (sehingga debit = kredit).
+     *
+     * @param  EloquentCollection<int, TaxDocumentLine>  $taxLines
+     */
+    private function postWithTaxLines(SupplierBill $supplierBill, Account $apAccount, string $entryDate, EloquentCollection $taxLines): JournalEntry
+    {
+        $varianceAmount = 0.0;
+        $accountTypes = DepartmentPostingRule::accountTypesById($supplierBill->items->pluck('account_id'));
+        $expenseGrouped = [];
+
+        foreach ($supplierBill->items as $item) {
+            $baseAmount = $this->baseAmountForItem($taxLines, $item);
+            $itemTax = $this->nonCreditableTaxForItem($taxLines, $item);
+            $expenseValue = $this->roundLineAmount($baseAmount + $itemTax);
+
+            $grCreditAccountId = $item->goods_receipt_item_id !== null
+                ? $this->grCreditAccountIdFor($item)
+                : null;
+
+            if ($grCreditAccountId !== null) {
+                $grValue = $this->grValueForBillItem($item);
+                $grKey = $grCreditAccountId . '|';
+                $expenseGrouped[$grKey] = ($expenseGrouped[$grKey] ?? [
+                    'account_id' => $grCreditAccountId,
+                    'department_id' => null,
+                    'amount' => 0.0,
+                ]);
+                $expenseGrouped[$grKey]['amount'] += $grValue;
+                // Selisih harga dibandingkan pada basis base_amount bersih, bukan line_total bruto.
+                // PPN non-creditable item GR ikut ke selisih agar tetap dikapitalisasi ke beban.
+                $varianceAmount += $baseAmount + $itemTax - $grValue;
+
+                continue;
+            }
+
+            $accountId = (int) $item->account_id;
+            $departmentId = DepartmentPostingRule::resolve(
+                $supplierBill->department_id,
+                $accountTypes[$accountId] ?? null,
+            );
+            $key = $accountId . '|' . ($departmentId ?? '');
+            $expenseGrouped[$key] = ($expenseGrouped[$key] ?? [
+                'account_id' => $accountId,
+                'department_id' => $departmentId,
+                'amount' => 0.0,
+            ]);
+            $expenseGrouped[$key]['amount'] += $expenseValue;
+        }
+
+        $varianceAmount = $this->roundLineAmount($varianceAmount);
+
+        $debitLines = [];
+        foreach ($expenseGrouped as $group) {
+            if ($group['amount'] <= 0) {
+                continue;
+            }
+
+            $debitLines[] = [
+                'account_id' => $group['account_id'],
+                'department_id' => $group['department_id'],
+                'debit' => $this->roundLineAmount($group['amount']),
+                'credit' => 0,
+                'memo' => "Bill {$supplierBill->bill_number}",
+            ];
+        }
+
+        if ($varianceAmount !== 0.0) {
+            $varianceAccount = $this->resolveControlAccount->execute(self::PRICE_VARIANCE_ACCOUNT_CODE, $entryDate);
+            $debitLines[] = [
+                'account_id' => $varianceAccount->id,
+                'debit' => $varianceAmount > 0 ? $varianceAmount : 0,
+                'credit' => $varianceAmount < 0 ? -$varianceAmount : 0,
+                'memo' => "Selisih harga Bill {$supplierBill->bill_number}",
+            ];
+        }
+
+        $inputTaxLines = $this->taxAccountLines(
+            $taxLines,
+            $this->resolveControlAccount,
+            $entryDate,
+            'tax_ppn_input_default_account_id',
+            "Bill {$supplierBill->bill_number}",
+            asDebit: true,
+            onlyCreditable: true,
+        );
+        $debitLines = array_merge($debitLines, $inputTaxLines);
+
+        $creditTotal = $this->sumRoundedLineAmounts(array_map(
+            static fn (array $line): float => (float) $line['debit'] - (float) $line['credit'],
+            $debitLines,
+        ));
+
+        $creditLine = [
+            'account_id' => $apAccount->id,
+            'debit' => 0,
+            'credit' => $creditTotal,
+            'memo' => "Bill {$supplierBill->bill_number}",
+        ];
+
+        $journalEntry = $this->createJournalEntry->execute([
+            'entry_date' => $entryDate,
+            'reference' => $supplierBill->bill_number,
+            'description' => "Supplier Bill {$supplierBill->bill_number}",
+            'status' => 'posted',
+            'journal_type' => 'system',
+            'source_type' => SupplierBill::class,
+            'source_id' => $supplierBill->id,
+            'branch_id' => $supplierBill->branch_id,
+            'lines' => array_merge($debitLines, [$creditLine]),
+        ]);
+
+        $supplierBill->forceFill([
+            'journal_entry_id' => $journalEntry->id,
+        ])->save();
+
+        return $journalEntry;
+    }
+
+    /**
+     * PPN non-creditable satu item (dikapitalisasi ke beban item tersebut).
+     *
+     * @param  EloquentCollection<int, TaxDocumentLine>  $taxLines
+     */
+    private function nonCreditableTaxForItem(EloquentCollection $taxLines, SupplierBillItem $item): float
+    {
+        $amounts = $taxLines
+            ->where('is_withholding', false)
+            ->where('is_creditable', false)
+            ->filter(fn (TaxDocumentLine $line): bool => $line->taxable_item_type === $item->getMorphClass()
+                && (int) $line->taxable_item_id === (int) $item->getKey())
+            ->map(fn (TaxDocumentLine $line): float => (float) $line->tax_amount)
+            ->all();
+
+        return $this->sumRoundedLineAmounts($amounts);
     }
 
     /**
