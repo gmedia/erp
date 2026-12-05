@@ -8,6 +8,7 @@ import {
 } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useTranslation } from '@/contexts/i18n-context';
 import { useEntityApprovalHistory } from '@/hooks/useEntityApprovalHistory';
 import { formatDateTimeByRegionalSettings } from '@/utils/date-format';
 import {
@@ -30,6 +31,7 @@ export function ApprovalHistoryTimeline({
     entityType,
     entityId,
 }: Readonly<Props>) {
+    const { t } = useTranslation();
     const { history, loading, fetchHistory } = useEntityApprovalHistory({
         entityType,
         entityId,
@@ -65,9 +67,11 @@ export function ApprovalHistoryTimeline({
         return (
             <Card>
                 <CardHeader className="border-b border-border/50 pb-3">
-                    <CardTitle className="text-lg">Approval History</CardTitle>
+                    <CardTitle className="text-lg">
+                        {t('approval_history.title')}
+                    </CardTitle>
                     <CardDescription>
-                        No approval history available for this document.
+                        {t('approval_history.empty')}
                     </CardDescription>
                 </CardHeader>
             </Card>
@@ -105,7 +109,7 @@ export function ApprovalHistoryTimeline({
                         variant="outline"
                         className="border-success/20 bg-success/10 text-success"
                     >
-                        Approved
+                        {t('status.approved')}
                     </Badge>
                 );
             case 'rejected':
@@ -114,7 +118,7 @@ export function ApprovalHistoryTimeline({
                         variant="outline"
                         className="border-destructive/20 bg-destructive/10 text-destructive-foreground"
                     >
-                        Rejected
+                        {t('status.rejected')}
                     </Badge>
                 );
             case 'pending':
@@ -123,7 +127,7 @@ export function ApprovalHistoryTimeline({
                         variant="outline"
                         className="border-warning/20 bg-warning/10 text-warning"
                     >
-                        Pending
+                        {t('status.pending')}
                     </Badge>
                 );
             case 'skipped':
@@ -132,7 +136,7 @@ export function ApprovalHistoryTimeline({
                         variant="outline"
                         className="border-border bg-muted text-muted-foreground"
                     >
-                        Skipped
+                        {t('approval_history.status_skipped')}
                     </Badge>
                 );
             case 'cancelled':
@@ -141,7 +145,7 @@ export function ApprovalHistoryTimeline({
                         variant="outline"
                         className="border-border bg-muted text-muted-foreground"
                     >
-                        Cancelled
+                        {t('status.cancelled')}
                     </Badge>
                 );
             case 'in_progress':
@@ -150,7 +154,7 @@ export function ApprovalHistoryTimeline({
                         variant="outline"
                         className="border-info/20 bg-info/10 text-info"
                     >
-                        In Progress
+                        {t('status.in_progress')}
                     </Badge>
                 );
             default:
@@ -162,9 +166,11 @@ export function ApprovalHistoryTimeline({
         <Card>
             <CardHeader className="flex flex-row items-center justify-between border-b border-border/50 pb-3">
                 <div>
-                    <CardTitle className="text-lg">Approval History</CardTitle>
+                    <CardTitle className="text-lg">
+                        {t('approval_history.title')}
+                    </CardTitle>
                     <CardDescription>
-                        Timeline of approval requests and decisions
+                        {t('approval_history.subtitle')}
                     </CardDescription>
                 </div>
                 <Badge
@@ -172,7 +178,8 @@ export function ApprovalHistoryTimeline({
                     className="cursor-pointer font-normal"
                     onClick={fetchHistory}
                 >
-                    <RefreshCw className="mr-1 h-3 w-3" /> Refresh
+                    <RefreshCw className="mr-1 h-3 w-3" />{' '}
+                    {t('approval_history.refresh')}
                 </Badge>
             </CardHeader>
             <CardContent className="p-0">
@@ -183,35 +190,40 @@ export function ApprovalHistoryTimeline({
                                 {/* Request Header */}
                                 <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/50 bg-muted/30 p-4">
                                     <div className="flex min-w-0 flex-col gap-1">
-                                        <div className="flex items-center gap-2">
+                                        <div className="flex min-w-0 flex-wrap items-center gap-2">
                                             <Send className="h-4 w-4 text-muted-foreground" />
                                             <span className="text-sm font-semibold">
-                                                Approval Request #{request.id}
+                                                {t(
+                                                    'approval_history.request_title',
+                                                    { id: String(request.id) },
+                                                )}
                                             </span>
                                             {reqIndex === 0 && (
                                                 <Badge
                                                     variant="secondary"
                                                     className="ml-2"
                                                 >
-                                                    Latest
+                                                    {t(
+                                                        'approval_history.latest',
+                                                    )}
                                                 </Badge>
                                             )}
                                             {getStatusBadge(request.status)}
                                         </div>
                                         <div className="mt-1 text-xs text-muted-foreground">
-                                            Submitted by{' '}
+                                            {t('approval_history.submitted_by')}{' '}
                                             <span className="font-medium text-foreground">
                                                 {request.submitter?.name}
                                             </span>{' '}
-                                            on{' '}
+                                            {t('approval_history.submitted_on')}{' '}
                                             {formatDateTimeByRegionalSettings(
                                                 request.submitted_at,
                                             )}
                                         </div>
                                     </div>
                                     {request.completed_at && (
-                                        <div className="border-l border-border/50 pl-4 text-right text-xs text-muted-foreground">
-                                            Completed:
+                                        <div className="border-l border-border/50 pl-4 text-left text-xs text-muted-foreground sm:text-right">
+                                            {t('approval_history.completed_at')}
                                             <br />
                                             {formatDateTimeByRegionalSettings(
                                                 request.completed_at,
@@ -238,16 +250,28 @@ export function ApprovalHistoryTimeline({
                                                     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                                                         <div className="flex flex-wrap items-center gap-2">
                                                             <span className="text-sm font-semibold">
-                                                                Step{' '}
-                                                                {
-                                                                    step.step_order
-                                                                }
-                                                                :{' '}
-                                                                {step.flow_step
-                                                                    ?.name ||
-                                                                    `Approval Level ${step.step_order}`}
+                                                                {t(
+                                                                    'approval_history.step_title',
+                                                                    {
+                                                                        order: String(
+                                                                            step.step_order,
+                                                                        ),
+                                                                        name:
+                                                                            step
+                                                                                .flow_step
+                                                                                ?.name ||
+                                                                            t(
+                                                                                'approval_history.step_fallback',
+                                                                                {
+                                                                                    order: String(
+                                                                                        step.step_order,
+                                                                                    ),
+                                                                                },
+                                                                            ),
+                                                                    },
+                                                                )}
                                                             </span>
-                                                            <span className="mx-1 text-xs text-muted-foreground">
+                                                            <span className="mx-1 hidden text-xs text-muted-foreground sm:inline">
                                                                 &bull;
                                                             </span>
                                                             {getStatusBadge(
@@ -267,7 +291,9 @@ export function ApprovalHistoryTimeline({
                                                             </time>
                                                         ) : (
                                                             <span className="text-xs text-muted-foreground italic">
-                                                                No action yet
+                                                                {t(
+                                                                    'approval_history.no_action_yet',
+                                                                )}
                                                             </span>
                                                         )}
                                                     </div>
@@ -276,39 +302,50 @@ export function ApprovalHistoryTimeline({
                                                         {step.status ===
                                                         'pending' ? (
                                                             <span className="italic">
-                                                                Waiting for
-                                                                approval...
+                                                                {t(
+                                                                    'approval_history.waiting_for_approval',
+                                                                )}
                                                             </span>
                                                         ) : (
                                                             <>
-                                                                Action by{' '}
+                                                                {t(
+                                                                    'approval_history.acted_by_prefix',
+                                                                )}{' '}
                                                                 <span className="font-medium text-foreground">
                                                                     {step.actor
                                                                         ?.name ||
                                                                         step
                                                                             .acted_by_user
                                                                             ?.name ||
-                                                                        'System'}
+                                                                        t(
+                                                                            'approval_history.system',
+                                                                        )}
                                                                 </span>
                                                                 {(step.delegator ||
                                                                     step.delegated_from_user) && (
                                                                     <span className="text-muted-foreground">
                                                                         {' '}
-                                                                        (delegated
-                                                                        from{' '}
-                                                                        {step
-                                                                            .delegator
-                                                                            ?.name ||
-                                                                            step
-                                                                                .delegated_from_user
-                                                                                ?.name}
-                                                                        )
+                                                                        {t(
+                                                                            'approval_history.delegated_from',
+                                                                            {
+                                                                                name:
+                                                                                    step
+                                                                                        .delegator
+                                                                                        ?.name ||
+                                                                                    step
+                                                                                        .delegated_from_user
+                                                                                        ?.name ||
+                                                                                    '',
+                                                                            },
+                                                                        )}
                                                                     </span>
                                                                 )}
                                                                 {step.is_self_approval && (
                                                                     <span className="text-muted-foreground">
                                                                         {' '}
-                                                                        (self-approval)
+                                                                        {t(
+                                                                            'approval_history.self_approval',
+                                                                        )}
                                                                     </span>
                                                                 )}
                                                             </>
@@ -328,8 +365,7 @@ export function ApprovalHistoryTimeline({
                                         ))
                                     ) : (
                                         <div className="py-2 text-sm text-muted-foreground italic">
-                                            No steps configured for this
-                                            request.
+                                            {t('approval_history.no_steps')}
                                         </div>
                                     )}
                                 </div>

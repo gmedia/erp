@@ -346,6 +346,27 @@
         "submitted_by": "Diajukan oleh {name}",
         "unknown": "Tidak diketahui"
     },
+    "approval_history": {
+        "title": "Riwayat Persetujuan",
+        "subtitle": "Lini masa permintaan dan keputusan persetujuan",
+        "refresh": "Muat ulang",
+        "request_title": "Permintaan Persetujuan #{id}",
+        "latest": "Terbaru",
+        "submitted_by": "Diajukan oleh",
+        "submitted_on": "pada",
+        "completed_at": "Selesai:",
+        "step_title": "Langkah {order}: {name}",
+        "step_fallback": "Level Persetujuan {order}",
+        "acted_by_prefix": "Tindakan oleh",
+        "delegated_from": "(didelegasikan dari {name})",
+        "self_approval": "(menyetujui sendiri)",
+        "no_action_yet": "Belum ada tindakan",
+        "waiting_for_approval": "Menunggu persetujuan...",
+        "no_steps": "Belum ada langkah yang dikonfigurasi untuk permintaan ini.",
+        "empty": "Belum ada riwayat persetujuan untuk dokumen ini.",
+        "system": "Sistem",
+        "status_skipped": "Dilewati"
+    },
     "posted_document": {
         "title": "Dokumen terposting",
         "values_locked": "Dokumen sudah diposting. Item dan nilainya terkunci; gunakan batal atau void."

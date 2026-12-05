@@ -7,10 +7,8 @@ test.describe('Approval History', () => {
     const timestamp = Date.now();
     const assetName = `Asset For Approval ${timestamp}`;
 
-    // Create an asset
     await createAsset(page, { name: assetName });
 
-    // Navigate to the asset profile
     await page.goto('/assets');
     await searchAsset(page, assetName);
     
@@ -23,15 +21,16 @@ test.describe('Approval History', () => {
     const menuBtn = actionsCell.locator('button[aria-haspopup="menu"], button[role="button"]').first();
     await menuBtn.click();
     
-    // Click View
     const viewItem = page.getByRole('menuitem', { name: /View/i });
     await viewItem.click();
 
-    // Verify we are on the profile page
     await expect(page).toHaveURL(/\/assets\/\w+/);
 
+    await page.evaluate(() => localStorage.setItem('app_locale', 'id'));
+    await page.reload();
+
     // Click on Approvals tab
-    const approvalsTab = page.getByRole('tab', { name: /Approvals/i });
+    const approvalsTab = page.getByRole('tab', { name: /Persetujuan/i });
 
     const approvalsResponse = page.waitForResponse(
         r => r.url().includes('/api/entity-states/asset/') && r.url().includes('/approvals') && r.request().method() === 'GET'
@@ -40,15 +39,16 @@ test.describe('Approval History', () => {
     await expectResponseOk(await approvalsResponse);
 
     // Verify the tab panel is visible
-    const tabContent = page.getByRole('tabpanel', { name: /Approvals/i });
+    const tabContent = page.getByRole('tabpanel', { name: /Persetujuan/i });
     await expect(tabContent).toBeVisible();
 
-    // Verify the component renders its content
-    // Since we just created it, it might not have any history, so it'll show the empty state or an empty list.
-    // Let's verify that there's some text containing "Approval" or something that proves it didn't crash.
-    await expect(tabContent.locator('text=Approval').first()).toBeVisible();
+    await expect(
+      tabContent.getByText('Riwayat Persetujuan', { exact: true })
+    ).toBeVisible();
 
-    // Cleanup
+    // Cleanup: helper aset masih mengandalkan label English (placeholder & menu "Delete"),
+    // jadi kembalikan locale ke en sebelum menghapus.
+    await page.evaluate(() => localStorage.setItem('app_locale', 'en'));
     await page.goto('/assets');
     await deleteAsset(page, assetName);
   });
