@@ -72,6 +72,20 @@ return [
             'after_commit' => false,
         ],
 
+        // Antrean khusus Asisten AI (rancangan v4 §3.5, keputusan O1). retry_after
+        // (180) wajib lebih besar dari --timeout worker asisten (120 dtk) agar job
+        // LLM tidak pernah dijalankan dua kali. block_for=null aman untuk driver
+        // database maupun redis; kunci ini diabaikan oleh driver database.
+        'assistant' => [
+            'driver' => env('ASSISTANT_QUEUE_DRIVER', 'database'),
+            'connection' => env('DB_QUEUE_CONNECTION'),
+            'table' => env('DB_QUEUE_TABLE', 'jobs'),
+            'queue' => env('ASSISTANT_QUEUE', 'assistant'),
+            'retry_after' => (int) env('ASSISTANT_QUEUE_RETRY_AFTER', 180),
+            'block_for' => null,
+            'after_commit' => true,
+        ],
+
     ],
 
     /*
