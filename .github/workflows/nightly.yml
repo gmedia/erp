@@ -83,6 +83,26 @@ jobs:
       - name: Clear configuration cache
         run: ./vendor/bin/sail artisan config:clear
 
+      # Manifest Vite (public/build/manifest.json) wajib ada; tes merender @vite (#869).
+      - name: Cache npm dependencies
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-npm-${{ hashFiles('**/package-lock.json') }}
+          restore-keys: ${{ runner.os }}-npm-
+
+      - name: Install Node dependencies
+        run: ./vendor/bin/sail npm ci
+
+      - name: Configure MinIO bucket
+        run: |
+          ./vendor/bin/sail exec -T minio mc alias set myminio http://localhost:9000 sail password
+          ./vendor/bin/sail exec -T minio mc mb myminio/local || true
+          ./vendor/bin/sail exec -T minio mc anonymous set download myminio/local || true
+
+      - name: Build assets
+        run: ./vendor/bin/sail npm run build
+
       - name: Run Pest shard
         run: |
           set -o pipefail
