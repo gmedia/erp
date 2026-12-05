@@ -24,28 +24,14 @@ final class SupplierOutstandingTool extends AbstractOutstandingTool
         return ['ap_outstanding_report'];
     }
 
-    protected function documentTable(): string
+    protected function source(): array
     {
-        return 'supplier_bills';
-    }
-
-    protected function partnerForeignKey(): string
-    {
-        return 'supplier_id';
-    }
-
-    protected function partnerTable(): string
-    {
-        return 'suppliers';
-    }
-
-    protected function outstandingStatuses(): array
-    {
-        return ['confirmed', 'partially_paid', 'overdue'];
-    }
-
-    protected function countKey(): string
-    {
-        return 'bill_count';
+        return [
+            'document_table' => 'supplier_bills',
+            'partner_key' => 'supplier_id',
+            'partner_table' => 'suppliers',
+            'statuses' => ['confirmed', 'partially_paid', 'overdue'],
+            'count_key' => 'bill_count',
+        ];
     }
 }

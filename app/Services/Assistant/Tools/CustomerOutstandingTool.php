@@ -24,28 +24,14 @@ final class CustomerOutstandingTool extends AbstractOutstandingTool
         return ['ar_outstanding_report'];
     }
 
-    protected function documentTable(): string
+    protected function source(): array
     {
-        return 'customer_invoices';
-    }
-
-    protected function partnerForeignKey(): string
-    {
-        return 'customer_id';
-    }
-
-    protected function partnerTable(): string
-    {
-        return 'customers';
-    }
-
-    protected function outstandingStatuses(): array
-    {
-        return ['sent', 'partially_paid', 'overdue'];
-    }
-
-    protected function countKey(): string
-    {
-        return 'invoice_count';
+        return [
+            'document_table' => 'customer_invoices',
+            'partner_key' => 'customer_id',
+            'partner_table' => 'customers',
+            'statuses' => ['sent', 'partially_paid', 'overdue'],
+            'count_key' => 'invoice_count',
+        ];
     }
 }
