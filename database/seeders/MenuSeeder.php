@@ -28,6 +28,16 @@ class MenuSeeder extends Seeder
                 'child' => [],
             ],
             [
+                'name' => 'assistant',
+                'display_name' => 'AI Assistant',
+                'permissions' => [
+                    'assistant.use',
+                ],
+                'icon' => 'Bot',
+                'url' => 'assistant',
+                'child' => [],
+            ],
+            [
                 'name' => 'mobile_app_download',
                 'display_name' => 'Download App',
                 'permissions' => [],
