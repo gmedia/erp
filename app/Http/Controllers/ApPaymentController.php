@@ -11,6 +11,7 @@ use App\DTOs\ApPayments\UpdateApPaymentData;
 use App\Http\Controllers\Concerns\CancelsPostedDocuments;
 use App\Http\Controllers\Concerns\DeletesOnlyDraftDocuments;
 use App\Http\Controllers\Concerns\LoadsResourceRelations;
+use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Concerns\StoresItemsInTransaction;
 use App\Http\Requests\ApPayments\ExportApPaymentRequest;
 use App\Http\Requests\ApPayments\IndexApPaymentRequest;
@@ -29,10 +30,13 @@ class ApPaymentController extends Controller
     use CancelsPostedDocuments;
     use DeletesOnlyDraftDocuments;
     use LoadsResourceRelations;
+    use ResolvesBranchScope;
     use StoresItemsInTransaction;
 
     public function index(IndexApPaymentRequest $request, IndexApPaymentsAction $action): JsonResponse
     {
+        $this->applyBranchScopeToQuery($request);
+
         $apPayments = $action->execute($request);
 
         return (new ApPaymentCollection($apPayments))->response();
@@ -47,6 +51,10 @@ class ApPaymentController extends Controller
         $allocations = $validated['allocations'];
         unset($validated['allocations']);
 
+        // Branch-scoped operators may only create payments in their own branch.
+        $validated['branch_id'] = $this->resolveBranchScope(
+            isset($validated['branch_id']) ? (int) $validated['branch_id'] : null,
+        );
         $validated['created_by'] = Auth::id();
         $validated['total_allocated'] = 0;
         $validated['total_unallocated'] = $validated['total_amount'];
@@ -80,6 +88,8 @@ class ApPaymentController extends Controller
 
     public function show(ApPayment $apPayment): JsonResponse
     {
+        $this->abortUnlessBranchInScope($apPayment->branch_id);
+
         return (new ApPaymentResource($this->loadResourceRelations($apPayment)))->response();
     }
 
@@ -90,9 +100,16 @@ class ApPaymentController extends Controller
         PostApPaymentJournalAction $postJournal,
         ReverseDocumentJournalAction $reverseJournal,
     ): JsonResponse {
+        $this->abortUnlessBranchInScope($apPayment->branch_id);
+
         $validated = $request->validated();
         $allocations = $validated['allocations'] ?? null;
         unset($validated['allocations']);
+
+        // Branch-scoped operators cannot move a payment to another branch.
+        if ($this->resolveBranchScope(null) !== null) {
+            unset($validated['branch_id']);
+        }
 
         // Issue #375 (review #426 butir 5): payment terposting menurut status dibatalkan lewat jalur
         // ini walau jurnalnya kosong (data lama), supaya alokasi dilepas dan sisa bill dihitung ulang.
@@ -174,6 +191,8 @@ class ApPaymentController extends Controller
 
     public function destroy(ApPayment $apPayment, SyncApPaymentAllocationsAction $syncAllocations): JsonResponse
     {
+        $this->abortUnlessBranchInScope($apPayment->branch_id);
+
         return $this->destroyDraftDocument($apPayment, function () use ($apPayment, $syncAllocations): void {
             DB::transaction(function () use ($apPayment, $syncAllocations): void {
                 $billIds = $apPayment->allocations()->pluck('supplier_bill_id');
