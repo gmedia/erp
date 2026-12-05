@@ -17,10 +17,12 @@ use App\Actions\BankReconciliations\RemoveBankReconciliationItemAction;
 use App\Actions\BankReconciliations\StoreBankReconciliationAction;
 use App\Actions\BankReconciliations\UnmatchBankReconciliationItemAction;
 use App\Actions\BankReconciliations\UpdateBankReconciliationAction;
+use App\Actions\Uploads\ConsumeImportSpreadsheetAction;
 use App\Http\Controllers\Concerns\LoadsResourceRelations;
 use App\Http\Requests\BankReconciliations\AddBankReconciliationItemRequest;
 use App\Http\Requests\BankReconciliations\AssignBankReconciliationItemAccountRequest;
 use App\Http\Requests\BankReconciliations\ExportBankReconciliationRequest;
+use App\Http\Requests\BankReconciliations\ImportBankStatementPreviewRequest;
 use App\Http\Requests\BankReconciliations\ImportBankStatementRequest;
 use App\Http\Requests\BankReconciliations\IndexBankReconciliationRequest;
 use App\Http\Requests\BankReconciliations\MatchBankReconciliationItemRequest;
@@ -32,6 +34,7 @@ use App\Models\BankReconciliation;
 use App\Models\BankReconciliationItem;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 
 class BankReconciliationController extends Controller
 {
@@ -119,11 +122,18 @@ class BankReconciliationController extends Controller
         return response()->json(null, 204);
     }
 
-    public function importPreview(Request $request): JsonResponse
-    {
-        $request->validate(['file' => ['required', 'file', 'mimes:xlsx,xls,csv,txt', 'max:10240']]);
-
-        $result = (new PreviewBankStatementAction)->execute($request->file('file'));
+    /**
+     * Pratinjau header mutasi bank. Token `upload_id` dibaca tanpa dikonsumsi agar
+     * tetap bisa dipakai untuk impor berikutnya.
+     */
+    public function importPreview(
+        ImportBankStatementPreviewRequest $request,
+        ConsumeImportSpreadsheetAction $consume,
+    ): JsonResponse {
+        $result = $consume->readFromRequest(
+            $request,
+            fn (UploadedFile $file): array => (new PreviewBankStatementAction)->execute($file),
+        );
 
         return response()->json($result);
     }
@@ -131,11 +141,15 @@ class BankReconciliationController extends Controller
     public function importStatement(
         ImportBankStatementRequest $request,
         BankReconciliation $bankReconciliation,
+        ConsumeImportSpreadsheetAction $consume,
     ): JsonResponse {
-        $summary = (new ImportBankStatementAction)->execute(
-            $bankReconciliation,
-            $request->file('file'),
-            $request->validated('mapping')
+        $summary = $consume->executeFromRequest(
+            $request,
+            fn (UploadedFile $file): array => (new ImportBankStatementAction)->execute(
+                $bankReconciliation,
+                $file,
+                $request->validated('mapping'),
+            ),
         );
 
         return response()->json($summary);

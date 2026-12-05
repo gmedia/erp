@@ -200,6 +200,18 @@ async function sendChunkWithRetry(
     }
 }
 
+export function isUploadTokenRejected(caught: unknown): boolean {
+    if (!isAxiosError(caught) || caught.response?.status !== 422) {
+        return false;
+    }
+
+    const errors = (
+        caught.response.data as { errors?: Record<string, unknown> }
+    )?.errors;
+
+    return Array.isArray(errors?.upload_id);
+}
+
 /** Galat jaringan dan 5xx dicoba ulang; 4xx (validasi/kepemilikan) tidak. */
 function isRetryable(caught: unknown): boolean {
     if (!isAxiosError(caught)) {

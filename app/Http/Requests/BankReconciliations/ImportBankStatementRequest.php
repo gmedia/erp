@@ -2,9 +2,13 @@
 
 namespace App\Http\Requests\BankReconciliations;
 
-use App\Http\Requests\ImportFileRequest;
+use App\Http\Requests\ImportSpreadsheetUploadRequest;
 
-class ImportBankStatementRequest extends ImportFileRequest
+/**
+ * Impor mutasi bank (#847, U5 PR 3): berkas lewat `file` (multipart lama) atau `upload_id`
+ * (chunk upload, purpose import_spreadsheet). Mapping kolom tetap wajib di kedua jalur.
+ */
+class ImportBankStatementRequest extends ImportSpreadsheetUploadRequest
 {
     public function rules(): array
     {
