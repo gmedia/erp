@@ -4,6 +4,7 @@ namespace App\Http\Requests\DocumentSequences;
 
 use App\Http\Requests\AuthorizedFormRequest;
 use App\Models\DocumentSequence;
+use App\Support\DocumentSequences\SeqPlaceholderRule;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
@@ -16,7 +17,7 @@ class StoreDocumentSequenceRequest extends AuthorizedFormRequest
             'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
             'document_type' => ['required', 'string', 'max:64'],
             'prefix' => ['required', 'string', 'max:32'],
-            'format_pattern' => ['nullable', 'string', 'max:100'],
+            'format_pattern' => ['nullable', 'string', 'max:100', new SeqPlaceholderRule],
             'reset_policy' => ['required', 'string', Rule::in(['yearly', 'monthly', 'never'])],
             'padding' => ['nullable', 'integer', 'min:1', 'max:12'],
             'is_active' => ['nullable', 'boolean'],
@@ -35,8 +36,10 @@ class StoreDocumentSequenceRequest extends AuthorizedFormRequest
                     return;
                 }
 
+                $companyId = $this->input('company_id') ?? DocumentSequence::DEFAULT_COMPANY_ID;
+
                 $exists = DocumentSequence::query()
-                    ->where('company_id', $this->input('company_id', DocumentSequence::DEFAULT_COMPANY_ID))
+                    ->where('company_id', $companyId)
                     ->where('document_type', $this->input('document_type'))
                     ->where('period_key', DocumentSequence::PERIOD_ALL)
                     ->when(

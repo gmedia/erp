@@ -3,23 +3,34 @@
 namespace App\Http\Controllers;
 
 use App\Actions\DocumentSequences\GenerateDocumentNumberAction;
+use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Requests\DocumentSequences\PreviewDocumentNumberRequest;
 use App\Http\Requests\DocumentSequences\StoreDocumentSequenceRequest;
 use App\Http\Requests\DocumentSequences\UpdateDocumentSequenceRequest;
 use App\Http\Resources\DocumentSequences\DocumentSequenceResource;
 use App\Models\DocumentSequence;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 
 /**
  * Admin definisi nomor dokumen (document_sequences).
+ *
+ * Baris counter per periode (period_key selain ALL) hanya dibaca lewat pratinjau/generator;
+ * API tidak boleh mengubah atau menghapusnya.
  */
 class DocumentSequenceController extends Controller
 {
-    public function index(): JsonResponse
+    use ResolvesBranchScope;
+
+    public function index(Request $request): JsonResponse
     {
+        $scopedBranchId = $this->resolveBranchFromRequest($request);
+
         $sequences = DocumentSequence::query()
             ->where('period_key', DocumentSequence::PERIOD_ALL)
+            ->when($scopedBranchId !== null, fn (Builder $query) => $query->where('branch_id', $scopedBranchId))
             ->with('branch:id,name')
             ->orderBy('document_type')
             ->orderBy('branch_id')
@@ -31,6 +42,13 @@ class DocumentSequenceController extends Controller
     public function store(StoreDocumentSequenceRequest $request): JsonResponse
     {
         $validated = $request->validated();
+
+        // Operator ber-cabang hanya boleh membuat definisi untuk cabangnya sendiri (bukan global).
+        $scopedBranchId = $this->resolveBranchScope(null);
+
+        if ($scopedBranchId !== null && ($validated['branch_id'] ?? null) !== $scopedBranchId) {
+            abort(403);
+        }
 
         $sequence = DocumentSequence::create([
             ...$validated,
@@ -49,11 +67,15 @@ class DocumentSequenceController extends Controller
 
     public function show(DocumentSequence $documentSequence): JsonResponse
     {
+        $this->abortUnlessDefinition($documentSequence);
+
         return (new DocumentSequenceResource($documentSequence->load('branch:id,name')))->response();
     }
 
     public function update(UpdateDocumentSequenceRequest $request, DocumentSequence $documentSequence): JsonResponse
     {
+        $this->abortUnlessDefinition($documentSequence);
+
         $documentSequence->update($request->validated());
 
         return (new DocumentSequenceResource($documentSequence))->response();
@@ -61,6 +83,8 @@ class DocumentSequenceController extends Controller
 
     public function destroy(DocumentSequence $documentSequence): JsonResponse
     {
+        $this->abortUnlessDefinition($documentSequence);
+
         return $this->destroyModel($documentSequence);
     }
 
@@ -73,10 +97,20 @@ class DocumentSequenceController extends Controller
 
         $number = $action->preview(
             $validated['document_type'],
-            $validated['branch_id'] ?? null,
+            $this->resolveBranchScope($validated['branch_id'] ?? null),
             isset($validated['date']) ? Carbon::parse($validated['date']) : null,
         );
 
         return response()->json(['number' => $number]);
+    }
+
+    /**
+     * Hanya definisi (period_key = ALL) di dalam cabang yang diizinkan. Baris counter → 404; cabang lain → 404.
+     */
+    private function abortUnlessDefinition(DocumentSequence $documentSequence): void
+    {
+        abort_if($documentSequence->period_key !== DocumentSequence::PERIOD_ALL, 404);
+
+        $this->abortUnlessBranchInScope($documentSequence->branch_id);
     }
 }

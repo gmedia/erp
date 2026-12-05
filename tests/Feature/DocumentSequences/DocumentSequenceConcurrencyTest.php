@@ -4,8 +4,12 @@ use App\Actions\DocumentSequences\GenerateDocumentNumberAction;
 use App\Models\Branch;
 use App\Models\DocumentSequence;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Laravel\Sanctum\Sanctum;
+use Tests\Traits\CreatesBranchScopedUser;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\assertDatabaseHas;
@@ -227,4 +231,187 @@ describe('GenerateDocumentNumberAction', function () {
     test('throws when no active definition exists', function () {
         (new GenerateDocumentNumberAction)->execute('unknown_document');
     })->throws(ModelNotFoundException::class);
+});
+
+describe('Integritas baris counter dan skop cabang (#959)', function () {
+    test('database rejects a duplicate global definition even when branch_id is NULL', function () {
+        makeDefinition(['document_type' => 'sales_invoice', 'prefix' => 'SI']);
+
+        expect(fn () => makeDefinition(['document_type' => 'sales_invoice', 'prefix' => 'SI']))
+            ->toThrow(QueryException::class, '_number_unique');
+    });
+
+    test('creating a new period counter inside an outer transaction keeps numbering correct', function () {
+        makeDefinition(['prefix' => 'SO', 'reset_policy' => 'yearly']);
+        $action = new GenerateDocumentNumberAction;
+
+        $number = DB::transaction(fn () => $action->execute('sales_order', null, Carbon::parse('2026-08-01')));
+
+        expect($number)->toBe('SO-2026-0001')
+            ->and(DocumentSequence::query()->where('period_key', '2026')->value('last_number'))->toBe(1);
+    });
+
+    test('an explicit null company_id is treated as the default company and returns 422 on duplicate', function () {
+        actingAs(createTestUserWithPermissions(['document_sequence', 'document_sequence.create']));
+        makeDefinition(['document_type' => 'purchase_order', 'prefix' => 'PO']);
+
+        postJson('/api/document-sequences', [
+            'company_id' => null,
+            'document_type' => 'purchase_order',
+            'prefix' => 'PO',
+            'reset_policy' => 'yearly',
+        ])->assertUnprocessable()->assertJsonValidationErrors('document_type');
+    });
+
+    test('format_pattern without {SEQ} is rejected', function () {
+        actingAs(createTestUserWithPermissions(['document_sequence', 'document_sequence.create']));
+
+        postJson('/api/document-sequences', [
+            'document_type' => 'goods_receipt',
+            'prefix' => 'GR',
+            'reset_policy' => 'yearly',
+            'format_pattern' => '{PREFIX}-{YYYY}',
+        ])->assertUnprocessable()->assertJsonValidationErrors('format_pattern');
+    });
+
+    test('{BRANCH} falls back to the requested branch when a global definition is used', function () {
+        $branch = Branch::factory()->create();
+        makeDefinition([
+            'document_type' => 'stock_opname',
+            'prefix' => 'SO',
+            'format_pattern' => '{PREFIX}-{BRANCH}-{SEQ}',
+            'reset_policy' => 'never',
+        ]);
+
+        expect((new GenerateDocumentNumberAction)->preview('stock_opname', $branch->id))
+            ->toBe("SO-{$branch->id}-0001");
+    });
+});
+
+/**
+ * Daftar permission penuh untuk operator Document Sequence pada tes skop cabang.
+ *
+ * @return list<string>
+ */
+function documentSequencePermissions(): array
+{
+    return ['document_sequence', 'document_sequence.create', 'document_sequence.edit', 'document_sequence.delete'];
+}
+
+describe('Skop cabang Document Sequence (#959)', function () {
+    test('branch-scoped user lists only own branch and never global definitions', function () {
+        $branchA = Branch::factory()->create();
+        $branchB = Branch::factory()->create();
+        makeDefinition(['document_type' => 'scope_global', 'prefix' => 'GB']);
+        $own = makeDefinition(['document_type' => 'scope_own', 'prefix' => 'OW', 'branch_id' => $branchA->id]);
+        makeDefinition(['document_type' => 'scope_other', 'prefix' => 'OT', 'branch_id' => $branchB->id]);
+
+        Sanctum::actingAs(CreatesBranchScopedUser::make($branchA->id, documentSequencePermissions()), ['*']);
+
+        getJson('/api/document-sequences?branch_id=' . $branchB->id)
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.ulid', $own->ulid);
+    });
+
+    test('branch-scoped user cannot read, update or delete another branch or a global definition', function () {
+        $branchA = Branch::factory()->create();
+        $branchB = Branch::factory()->create();
+        $otherBranch = makeDefinition(['document_type' => 'scope_b', 'prefix' => 'B', 'branch_id' => $branchB->id]);
+        $global = makeDefinition(['document_type' => 'scope_g', 'prefix' => 'G']);
+
+        Sanctum::actingAs(CreatesBranchScopedUser::make($branchA->id, documentSequencePermissions()), ['*']);
+
+        foreach ([$otherBranch, $global] as $sequence) {
+            getJson("/api/document-sequences/{$sequence->ulid}")->assertNotFound();
+            putJson("/api/document-sequences/{$sequence->ulid}", ['padding' => 9])->assertNotFound();
+            deleteJson("/api/document-sequences/{$sequence->ulid}")->assertNotFound();
+        }
+
+        assertDatabaseHas('document_sequences', ['id' => $otherBranch->id, 'padding' => 4]);
+        assertDatabaseHas('document_sequences', ['id' => $global->id]);
+    });
+
+    test('branch-scoped user cannot create a definition for another branch or a global one', function () {
+        $branchA = Branch::factory()->create();
+        $branchB = Branch::factory()->create();
+
+        Sanctum::actingAs(CreatesBranchScopedUser::make($branchA->id, documentSequencePermissions()), ['*']);
+
+        postJson('/api/document-sequences', [
+            'branch_id' => $branchB->id,
+            'document_type' => 'scope_create',
+            'prefix' => 'SC',
+            'reset_policy' => 'yearly',
+        ])->assertForbidden();
+
+        postJson('/api/document-sequences', [
+            'document_type' => 'scope_create',
+            'prefix' => 'SC',
+            'reset_policy' => 'yearly',
+        ])->assertForbidden();
+
+        assertDatabaseMissing('document_sequences', ['document_type' => 'scope_create']);
+    });
+
+    test('branch-scoped user can create a definition for own branch', function () {
+        $branchA = Branch::factory()->create();
+
+        Sanctum::actingAs(CreatesBranchScopedUser::make($branchA->id, documentSequencePermissions()), ['*']);
+
+        postJson('/api/document-sequences', [
+            'branch_id' => $branchA->id,
+            'document_type' => 'scope_own_create',
+            'prefix' => 'OC',
+            'reset_policy' => 'yearly',
+        ])->assertCreated();
+    });
+
+    test('branch-scoped user preview cannot probe another branch definition', function () {
+        $branchA = Branch::factory()->create();
+        $branchB = Branch::factory()->create();
+        makeDefinition(['document_type' => 'scope_preview', 'prefix' => 'GL']);
+        makeDefinition([
+            'document_type' => 'scope_preview',
+            'prefix' => 'BB',
+            'branch_id' => $branchB->id,
+            'format_pattern' => '{PREFIX}-{SEQ}',
+            'reset_policy' => 'never',
+        ]);
+
+        Sanctum::actingAs(CreatesBranchScopedUser::make($branchA->id, documentSequencePermissions()), ['*']);
+
+        // Pratinjau untuk cabang B jatuh ke definisi global (cabang A tidak boleh melihat definisi cabang B).
+        postJson('/api/document-sequences/preview', [
+            'document_type' => 'scope_preview',
+            'branch_id' => $branchB->id,
+            'date' => '2026-01-01',
+        ])->assertOk()->assertJsonPath('number', 'GL-2026-0001');
+    });
+
+    test('user without edit permission receives 403 on update', function () {
+        $sequence = makeDefinition(['document_type' => 'perm_edit', 'prefix' => 'PE']);
+        Sanctum::actingAs(createTestUserWithPermissions(['document_sequence']), ['*']);
+
+        putJson("/api/document-sequences/{$sequence->ulid}", ['padding' => 8])->assertForbidden();
+    });
+
+    test('user without delete permission receives 403 on destroy', function () {
+        $sequence = makeDefinition(['document_type' => 'perm_delete', 'prefix' => 'PD']);
+        Sanctum::actingAs(createTestUserWithPermissions(['document_sequence']), ['*']);
+
+        deleteJson("/api/document-sequences/{$sequence->ulid}")->assertForbidden();
+        assertDatabaseHas('document_sequences', ['id' => $sequence->id]);
+    });
+
+    test('period counter rows cannot be shown, updated or deleted via the API', function () {
+        $counter = makeDefinition(['document_type' => 'counter_row', 'prefix' => 'CR', 'period_key' => '2026', 'last_number' => 3]);
+        actingAs(createTestUserWithPermissions(documentSequencePermissions()));
+
+        getJson("/api/document-sequences/{$counter->ulid}")->assertNotFound();
+        putJson("/api/document-sequences/{$counter->ulid}", ['padding' => 9])->assertNotFound();
+        deleteJson("/api/document-sequences/{$counter->ulid}")->assertNotFound();
+
+        assertDatabaseHas('document_sequences', ['id' => $counter->id, 'last_number' => 3, 'padding' => 4]);
+    });
 });
