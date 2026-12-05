@@ -59,6 +59,25 @@ services:
     networks:
       - erp-network
 
+  # Worker antrean Asisten AI (O1). Opsional: hanya berjalan bila profil
+  # "assistant" diaktifkan (mis. COMPOSE_PROFILES=assistant). Tanpa profil, 0
+  # kontainer. --tries=1 + --timeout=120 (< retry_after 180) mencegah job LLM
+  # dijalankan ulang; --max-time mendaur ulang worker tiap jam.
+  assistant-queue:
+    image: ${APP_IMAGE:-ghcr.io/gmedia/erp/app:latest}
+    profiles: ["assistant"]
+    env_file:
+      - .env.production
+    environment:
+      RUN_MIGRATIONS: "false"
+    command: php artisan queue:work assistant --queue=assistant --sleep=3 --tries=1 --timeout=120 --max-time=3600
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: any
+    networks:
+      - erp-network
+
   # mariadb:
   #   image: mariadb:10.11
   #   environment:
