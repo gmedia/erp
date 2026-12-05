@@ -36,7 +36,7 @@ describe('Kolom identitas pajak pada master', function () {
             'is_pkp' => true,
             'pkp_number' => 'PKP-0001',
             'pkp_registered_at' => '2024-03-15',
-            'tax_address' => 'Jl. Contoh No. 1',
+            'tax_address' => 'Jl. Sudirman No. 10',
         ])->fresh();
 
         expect($customer->npwp_16)->toBe('0123456789012345')
@@ -53,7 +53,7 @@ describe('Kolom identitas pajak pada master', function () {
             'is_pkp' => true,
             'pkp_number' => 'PKP-0002',
             'pkp_registered_at' => '2023-07-01',
-            'tax_address' => 'Jl. Contoh No. 2',
+            'tax_address' => 'Jl. Gatot Subroto No. 25',
         ])->fresh();
 
         expect($supplier->npwp_16)->toBe('0987654321098765')
@@ -78,7 +78,7 @@ describe('Kolom identitas pajak pada master', function () {
             'nitku_22' => '1122334455667788990011',
             'is_pkp' => true,
             'tax_office_code' => 'KPP-001',
-            'tax_address' => 'Jl. Contoh No. 3',
+            'tax_address' => 'Jl. Thamrin No. 3',
         ])->fresh();
 
         expect($branch->npwp_16)->toBe('1122334455667788')
@@ -208,7 +208,7 @@ describe('Scope effectiveOn dan active', function () {
         $belumDisetujui = makeTaxRuleForTest(['consultant_approved_at' => null]);
         $sudahDisetujui = makeTaxRuleForTest([
             'consultant_approved_at' => now(),
-            'consultant_approved_by_name' => 'Konsultan Contoh',
+            'consultant_approved_by_name' => 'Budi Santoso',
             'consultant_license_ref' => 'LIC-000001',
         ]);
 
@@ -348,7 +348,7 @@ describe('TaxRuleSeeder', function () {
 
         TaxRule::query()->where('code', 'PPH23-JASA-PAYABLE')->update([
             'consultant_approved_at' => '2026-06-01 09:00:00',
-            'consultant_approved_by_name' => 'Konsultan Contoh',
+            'consultant_approved_by_name' => 'Budi Santoso',
             'consultant_license_ref' => 'LIC-000777',
             'rate_percent' => '2.5000',
         ]);

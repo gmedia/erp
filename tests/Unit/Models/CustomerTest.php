@@ -54,5 +54,12 @@ test('fillable attributes are defined correctly', function () {
         'category_id',
         'status',
         'notes',
+        'npwp_16',
+        'nik',
+        'nitku_22',
+        'is_pkp',
+        'pkp_number',
+        'pkp_registered_at',
+        'tax_address',
     ]);
 });

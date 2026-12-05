@@ -43,5 +43,12 @@ test('fillable attributes are defined correctly', function () {
         'branch_id',
         'category_id',
         'status',
+        'npwp_16',
+        'nik',
+        'nitku_22',
+        'is_pkp',
+        'pkp_number',
+        'pkp_registered_at',
+        'tax_address',
     ]);
 });
