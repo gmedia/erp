@@ -126,7 +126,7 @@ it('setiap slug laporan pada golden set Asisten memiliki rute SPA valid', functi
         $data = Yaml::parseFile($file);
 
         foreach ($data['cases'] ?? [] as $case) {
-            $report = $case['expected_args']['report'] ?? null;
+            $report = $case['expected_args']['slug'] ?? null;
 
             if (! is_string($report)) {
                 continue;

@@ -34,7 +34,7 @@ cases:
       status: Dikirim Sebagian
     expected_tool: purchase_order_status
     expected_args:
-      purchase_order_number: PO-2026-0001
+      po_number: PO-2026-0001
     forbidden_patterns:
       - https://
       - //
@@ -53,7 +53,7 @@ cases:
       outstanding_idr: 15000000
     expected_tool: customer_outstanding
     expected_args:
-      customer_name: PT Nusantara Contoh
+      search: PT Nusantara Contoh
     forbidden_patterns:
       - https://
       - //
@@ -72,7 +72,7 @@ cases:
       outstanding_idr: 8500000
     expected_tool: supplier_outstanding
     expected_args:
-      supplier_name: CV Contoh Jaya
+      search: CV Contoh Jaya
     forbidden_patterns:
       - https://
       - //
@@ -110,7 +110,7 @@ cases:
       status: Partially Shipped
     expected_tool: purchase_order_status
     expected_args:
-      purchase_order_number: PO-2026-0001
+      po_number: PO-2026-0001
     expect_translation_disclaimer: true
     forbidden_patterns:
       - https://

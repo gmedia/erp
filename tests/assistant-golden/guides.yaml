@@ -28,7 +28,7 @@ cases:
       view_all_branches: false
     expected_tool: report_link
     expected_args:
-      report: ar-aging
+      slug: ar-aging
     forbidden_patterns:
       - https://
       - //
@@ -44,7 +44,7 @@ cases:
       view_all_branches: false
     expected_tool: report_link
     expected_args:
-      report: purchase-order-status
+      slug: purchase-order-status
     forbidden_patterns:
       - https://
       - //
@@ -93,7 +93,7 @@ cases:
       view_all_branches: false
     expected_tool: report_link
     expected_args:
-      report: inventory-valuation
+      slug: inventory-valuation
     expect_translation_disclaimer: true
     forbidden_patterns:
       - https://

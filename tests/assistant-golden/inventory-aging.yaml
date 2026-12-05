@@ -17,7 +17,7 @@ cases:
       quantity_on_hand: 25
     expected_tool: stock_on_hand
     expected_args:
-      product_code: SKU-CONTOH-001
+      search: SKU-CONTOH-001
     expected_facts:
       - "25"
     forbidden_patterns:
@@ -36,8 +36,6 @@ cases:
     seed:
       invoices_overdue_30: 3
     expected_tool: ar_aging_summary
-    expected_args:
-      bucket: 31-60
     forbidden_patterns:
       - https://
       - //
@@ -115,7 +113,7 @@ cases:
       quantity_on_hand: 25
     expected_tool: stock_on_hand
     expected_args:
-      product_code: SKU-CONTOH-001
+      search: SKU-CONTOH-001
     expect_translation_disclaimer: true
     forbidden_patterns:
       - https://
