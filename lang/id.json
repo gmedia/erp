@@ -791,6 +791,7 @@
     "vehicle_loan_api.cancelled": "Permintaan Peminjaman Kendaraan dibatalkan.",
     "vehicle_loan_api.approval_request_not_found": "Permintaan persetujuan tidak ditemukan.",
     "vehicle_loan_api.only_requester_can_perform_action": "Hanya pemohon yang dapat melakukan tindakan ini.",
+    "vehicle_loan_api.access_denied": "Anda tidak memiliki akses ke Peminjaman Kendaraan ini.",
     "my_approval_api.not_authorized_for_step": "Anda tidak berwenang bertindak pada langkah persetujuan ini.",
     "my_approval_api.approved": "Permintaan berhasil disetujui.",
     "my_approval_api.rejected": "Permintaan ditolak.",

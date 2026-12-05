@@ -779,6 +779,7 @@
     "vehicle_loan_api.cancelled": "Loan request cancelled.",
     "vehicle_loan_api.approval_request_not_found": "Approval request not found.",
     "vehicle_loan_api.only_requester_can_perform_action": "Only the requester can perform this action.",
+    "vehicle_loan_api.access_denied": "You do not have access to this vehicle loan.",
     "my_approval_api.not_authorized_for_step": "You are not authorized to act on this approval step.",
     "my_approval_api.approved": "Request approved successfully.",
     "my_approval_api.rejected": "Request rejected.",
