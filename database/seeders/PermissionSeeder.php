@@ -1226,6 +1226,64 @@ class PermissionSeeder extends Seeder
                     ],
                 ],
             ],
+            [
+                'name' => 'tax_master',
+                'display_name' => 'Master Pajak',
+                'child' => [
+                    [
+                        'name' => 'tax_master.create',
+                        'display_name' => 'Buat Master Pajak',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'tax_master.edit',
+                        'display_name' => 'Ubah Master Pajak',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'tax_master.delete',
+                        'display_name' => 'Hapus Master Pajak',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'tax_master.approve_u6',
+                        'display_name' => 'Setujui Aturan Pajak (U6)',
+                        'child' => [],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'tax_report',
+                'display_name' => 'Laporan Pajak',
+                'child' => [
+                    [
+                        'name' => 'tax_report.create',
+                        'display_name' => 'Buat Laporan Pajak',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'tax_report.edit',
+                        'display_name' => 'Ubah Laporan Pajak',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'tax_report.delete',
+                        'display_name' => 'Hapus Laporan Pajak',
+                        'child' => [],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'coretax_export',
+                'display_name' => 'Ekspor Coretax',
+                'child' => [
+                    [
+                        'name' => 'coretax_export.create',
+                        'display_name' => 'Buat Ekspor Coretax',
+                        'child' => [],
+                    ],
+                ],
+            ],
         ];
 
         $this->createPermissions($permissions);

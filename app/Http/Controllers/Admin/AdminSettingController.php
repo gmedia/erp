@@ -49,6 +49,10 @@ class AdminSettingController extends Controller
             'asset_disposal_gain_account_id',
             'asset_disposal_loss_account_id',
             'inventory_in_transit_account_id',
+            'tax_ppn_output_default_account_id',
+            'tax_ppn_input_default_account_id',
+            'tax_pph_prepaid_default_account_id',
+            'tax_pph_payable_default_account_id',
         ];
 
         foreach ($accountKeys as $key) {

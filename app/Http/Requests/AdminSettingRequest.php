@@ -78,6 +78,13 @@ class AdminSettingRequest extends AuthorizedFormRequest
             // Akun persediaan dalam perjalanan (#495): akun daun aktif di COA aktif.
             'inventory_in_transit_account_id' => ['nullable', 'integer', $this->postableAccountRule()],
 
+            // Default akun GL pajak (T1A-PR2, blueprint §5.1): akun daun aktif di COA aktif.
+            // Mapping pajak TIDAK disimpan di account_mappings.
+            'tax_ppn_output_default_account_id' => ['nullable', 'integer', $this->postableAccountRule()],
+            'tax_ppn_input_default_account_id' => ['nullable', 'integer', $this->postableAccountRule()],
+            'tax_pph_prepaid_default_account_id' => ['nullable', 'integer', $this->postableAccountRule()],
+            'tax_pph_payable_default_account_id' => ['nullable', 'integer', $this->postableAccountRule()],
+
             // Kesehatan sistem: ambang pemeriksaan (grup system_health) dan alamat admin notifikasi.
             'system_health_disk_warning_percent' => ['nullable', 'integer', 'min:1', 'max:100'],
             'system_health_disk_failed_percent' => ['nullable', 'integer', 'min:1', 'max:100'],
