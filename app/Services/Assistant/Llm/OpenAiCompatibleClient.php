@@ -61,6 +61,15 @@ class OpenAiCompatibleClient implements LlmClient
             $payload['tools'] = $tools;
         }
 
+        // Batas keluaran & suhu bersifat opsional; hanya dikirim bila diminta pemanggil.
+        if (isset($options['max_tokens']) && is_int($options['max_tokens'])) {
+            $payload['max_tokens'] = $options['max_tokens'];
+        }
+
+        if (isset($options['temperature']) && is_numeric($options['temperature'])) {
+            $payload['temperature'] = (float) $options['temperature'];
+        }
+
         $hasExecutedTools = ($options['has_executed_tools'] ?? false) === true;
         $startedAt = microtime(true);
         $response = $this->send($runtime, $payload, $hasExecutedTools);

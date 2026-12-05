@@ -1,3 +1,4 @@
+import { AssistantConnectionTestPanel } from '@/components/admin-settings/AssistantConnectionTestPanel';
 import {
     SettingsRow,
     SettingsSaveButton,
@@ -312,256 +313,276 @@ export function AssistantSettingsSection({
     };
 
     return (
-        <form
-            id={FORM_ID}
-            onSubmit={handleSubmit}
-            className="space-y-12"
-            data-testid="assistant-settings-form"
-        >
-            <SettingsSection
-                title={t('admin.assistant.title')}
-                description={t('admin.assistant.description')}
-                actions={
-                    <SettingsSaveButton
-                        formId={FORM_ID}
-                        processing={processing}
-                        recentlySuccessful={recentlySuccessful}
-                        testId="save-assistant-settings"
-                        hidden={!canEdit}
-                    />
-                }
+        <>
+            <form
+                id={FORM_ID}
+                onSubmit={handleSubmit}
+                className="space-y-12"
+                data-testid="assistant-settings-form"
             >
-                <ToggleRow
-                    id="assistant_enabled"
-                    name="assistant_enabled"
-                    label={t('admin.assistant.enabled')}
-                    description={t('admin.assistant.enabled_hint')}
-                    checked={enabled}
-                    onCheckedChange={setEnabled}
-                    disabled={disabled}
-                    error={errors.assistant_enabled}
-                    testId="assistant-enabled"
-                />
-
-                <SettingsRow
-                    label={t('admin.assistant.mode')}
-                    htmlFor="assistant_mode"
-                    description={t('admin.assistant.mode_hint')}
-                    error={errors.assistant_mode}
-                >
-                    <Select
-                        value={mode}
-                        onValueChange={(value) =>
-                            setMode(value as AssistantMode)
-                        }
-                        disabled={disabled}
-                    >
-                        <SelectTrigger
-                            id="assistant_mode"
-                            data-testid="assistant-mode"
-                        >
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {MODES.map((value) => (
-                                <SelectItem key={value} value={value}>
-                                    {t(`admin.assistant.modes.${value}`)}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                    <input type="hidden" name="assistant_mode" value={mode} />
-                </SettingsRow>
-            </SettingsSection>
-
-            {isLlm && (
                 <SettingsSection
-                    title={t('admin.assistant.provider_title')}
-                    description={t('admin.assistant.provider_description')}
+                    title={t('admin.assistant.title')}
+                    description={t('admin.assistant.description')}
+                    actions={
+                        <SettingsSaveButton
+                            formId={FORM_ID}
+                            processing={processing}
+                            recentlySuccessful={recentlySuccessful}
+                            testId="save-assistant-settings"
+                            hidden={!canEdit}
+                        />
+                    }
                 >
-                    <div data-testid="assistant-provider-fields">
-                        <SettingsRow
-                            label={t('admin.assistant.base_url')}
-                            htmlFor="assistant_base_url"
-                            description={t('admin.assistant.base_url_hint')}
-                            error={errors.assistant_base_url}
-                        >
-                            <Input
-                                id="assistant_base_url"
-                                name="assistant_base_url"
-                                type="url"
-                                defaultValue={
-                                    settings?.assistant_base_url ?? ''
-                                }
-                                placeholder={t(
-                                    'admin.assistant.base_url_placeholder',
-                                )}
-                                disabled={disabled}
-                            />
-                        </SettingsRow>
-                        <SettingsRow
-                            label={t('admin.assistant.model')}
-                            htmlFor="assistant_model"
-                            description={t('admin.assistant.model_hint')}
-                            error={errors.assistant_model}
-                        >
-                            <Input
-                                id="assistant_model"
-                                name="assistant_model"
-                                defaultValue={settings?.assistant_model ?? ''}
-                                placeholder={t(
-                                    'admin.assistant.model_placeholder',
-                                )}
-                                disabled={disabled}
-                            />
-                        </SettingsRow>
-                        <AssistantApiKeyField
-                            status={settings?.assistant_api_key}
-                            clearRequested={clearApiKey}
-                            onClearRequestedChange={setClearApiKey}
-                            error={errors.assistant_api_key}
-                            disabled={disabled}
-                        />
-                        <NumberRow
-                            id="assistant_timeout_connect"
-                            label={t('admin.assistant.timeout_connect')}
-                            description={t(
-                                'admin.assistant.timeout_connect_hint',
-                            )}
-                            defaultValue={
-                                settings?.assistant_timeout_connect ?? 5
+                    <ToggleRow
+                        id="assistant_enabled"
+                        name="assistant_enabled"
+                        label={t('admin.assistant.enabled')}
+                        description={t('admin.assistant.enabled_hint')}
+                        checked={enabled}
+                        onCheckedChange={setEnabled}
+                        disabled={disabled}
+                        error={errors.assistant_enabled}
+                        testId="assistant-enabled"
+                    />
+
+                    <SettingsRow
+                        label={t('admin.assistant.mode')}
+                        htmlFor="assistant_mode"
+                        description={t('admin.assistant.mode_hint')}
+                        error={errors.assistant_mode}
+                    >
+                        <Select
+                            value={mode}
+                            onValueChange={(value) =>
+                                setMode(value as AssistantMode)
                             }
-                            min={1}
-                            max={120}
                             disabled={disabled}
-                            error={errors.assistant_timeout_connect}
+                        >
+                            <SelectTrigger
+                                id="assistant_mode"
+                                data-testid="assistant-mode"
+                            >
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {MODES.map((value) => (
+                                    <SelectItem key={value} value={value}>
+                                        {t(`admin.assistant.modes.${value}`)}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        <input
+                            type="hidden"
+                            name="assistant_mode"
+                            value={mode}
                         />
-                        <NumberRow
-                            id="assistant_timeout_total"
-                            label={t('admin.assistant.timeout_total')}
-                            description={t(
-                                'admin.assistant.timeout_total_hint',
-                            )}
-                            defaultValue={
-                                settings?.assistant_timeout_total ?? 90
-                            }
-                            min={1}
-                            max={600}
-                            disabled={disabled}
-                            error={errors.assistant_timeout_total}
-                        />
-                        <ToggleRow
-                            id="assistant_supports_tools"
-                            name="assistant_supports_tools"
-                            label={t('admin.assistant.supports_tools')}
-                            description={t(
-                                'admin.assistant.supports_tools_hint',
-                            )}
-                            checked={supportsTools}
-                            onCheckedChange={setSupportsTools}
-                            disabled={disabled}
-                            error={errors.assistant_supports_tools}
-                            testId="assistant-supports-tools"
-                        />
-                        <ToggleRow
-                            id="assistant_supports_stream_usage"
-                            name="assistant_supports_stream_usage"
-                            label={t('admin.assistant.supports_stream_usage')}
-                            description={t(
-                                'admin.assistant.supports_stream_usage_hint',
-                            )}
-                            checked={supportsStreamUsage}
-                            onCheckedChange={setSupportsStreamUsage}
-                            disabled={disabled}
-                            error={errors.assistant_supports_stream_usage}
-                            testId="assistant-supports-stream-usage"
-                        />
-                    </div>
+                    </SettingsRow>
                 </SettingsSection>
+
+                {isLlm && (
+                    <SettingsSection
+                        title={t('admin.assistant.provider_title')}
+                        description={t('admin.assistant.provider_description')}
+                    >
+                        <div data-testid="assistant-provider-fields">
+                            <SettingsRow
+                                label={t('admin.assistant.base_url')}
+                                htmlFor="assistant_base_url"
+                                description={t('admin.assistant.base_url_hint')}
+                                error={errors.assistant_base_url}
+                            >
+                                <Input
+                                    id="assistant_base_url"
+                                    name="assistant_base_url"
+                                    type="url"
+                                    defaultValue={
+                                        settings?.assistant_base_url ?? ''
+                                    }
+                                    placeholder={t(
+                                        'admin.assistant.base_url_placeholder',
+                                    )}
+                                    disabled={disabled}
+                                />
+                            </SettingsRow>
+                            <SettingsRow
+                                label={t('admin.assistant.model')}
+                                htmlFor="assistant_model"
+                                description={t('admin.assistant.model_hint')}
+                                error={errors.assistant_model}
+                            >
+                                <Input
+                                    id="assistant_model"
+                                    name="assistant_model"
+                                    defaultValue={
+                                        settings?.assistant_model ?? ''
+                                    }
+                                    placeholder={t(
+                                        'admin.assistant.model_placeholder',
+                                    )}
+                                    disabled={disabled}
+                                />
+                            </SettingsRow>
+                            <AssistantApiKeyField
+                                status={settings?.assistant_api_key}
+                                clearRequested={clearApiKey}
+                                onClearRequestedChange={setClearApiKey}
+                                error={errors.assistant_api_key}
+                                disabled={disabled}
+                            />
+                            <NumberRow
+                                id="assistant_timeout_connect"
+                                label={t('admin.assistant.timeout_connect')}
+                                description={t(
+                                    'admin.assistant.timeout_connect_hint',
+                                )}
+                                defaultValue={
+                                    settings?.assistant_timeout_connect ?? 5
+                                }
+                                min={1}
+                                max={120}
+                                disabled={disabled}
+                                error={errors.assistant_timeout_connect}
+                            />
+                            <NumberRow
+                                id="assistant_timeout_total"
+                                label={t('admin.assistant.timeout_total')}
+                                description={t(
+                                    'admin.assistant.timeout_total_hint',
+                                )}
+                                defaultValue={
+                                    settings?.assistant_timeout_total ?? 90
+                                }
+                                min={1}
+                                max={600}
+                                disabled={disabled}
+                                error={errors.assistant_timeout_total}
+                            />
+                            <ToggleRow
+                                id="assistant_supports_tools"
+                                name="assistant_supports_tools"
+                                label={t('admin.assistant.supports_tools')}
+                                description={t(
+                                    'admin.assistant.supports_tools_hint',
+                                )}
+                                checked={supportsTools}
+                                onCheckedChange={setSupportsTools}
+                                disabled={disabled}
+                                error={errors.assistant_supports_tools}
+                                testId="assistant-supports-tools"
+                            />
+                            <ToggleRow
+                                id="assistant_supports_stream_usage"
+                                name="assistant_supports_stream_usage"
+                                label={t(
+                                    'admin.assistant.supports_stream_usage',
+                                )}
+                                description={t(
+                                    'admin.assistant.supports_stream_usage_hint',
+                                )}
+                                checked={supportsStreamUsage}
+                                onCheckedChange={setSupportsStreamUsage}
+                                disabled={disabled}
+                                error={errors.assistant_supports_stream_usage}
+                                testId="assistant-supports-stream-usage"
+                            />
+                        </div>
+                    </SettingsSection>
+                )}
+
+                <SettingsSection
+                    title={t('admin.assistant.limits_title')}
+                    description={t('admin.assistant.limits_description')}
+                >
+                    <NumberRow
+                        id="assistant_max_context_units"
+                        label={t('admin.assistant.max_context')}
+                        description={t('admin.assistant.max_context_hint')}
+                        defaultValue={
+                            settings?.assistant_max_context_units ?? 16000
+                        }
+                        min={256}
+                        max={1000000}
+                        disabled={disabled}
+                        error={errors.assistant_max_context_units}
+                    />
+                    <NumberRow
+                        id="assistant_max_output_units"
+                        label={t('admin.assistant.max_output')}
+                        description={t('admin.assistant.max_output_hint')}
+                        defaultValue={
+                            settings?.assistant_max_output_units ?? 2048
+                        }
+                        min={1}
+                        max={100000}
+                        disabled={disabled}
+                        error={errors.assistant_max_output_units}
+                    />
+                    <NumberRow
+                        id="assistant_daily_budget_units"
+                        label={t('admin.assistant.daily_budget')}
+                        description={t('admin.assistant.daily_budget_hint')}
+                        defaultValue={
+                            settings?.assistant_daily_budget_units ?? 100000
+                        }
+                        min={0}
+                        max={1000000000}
+                        disabled={disabled}
+                        error={errors.assistant_daily_budget_units}
+                    />
+                    <ToggleRow
+                        id="assistant_pseudonymize_people"
+                        name="assistant_pseudonymize_people"
+                        label={t('admin.assistant.pseudonymize')}
+                        description={t('admin.assistant.pseudonymize_hint')}
+                        checked={pseudonymize}
+                        onCheckedChange={setPseudonymize}
+                        disabled={disabled}
+                        error={errors.assistant_pseudonymize_people}
+                        testId="assistant-pseudonymize"
+                    />
+                </SettingsSection>
+
+                <SettingsSection
+                    title={t('admin.assistant.pricing_title')}
+                    description={t('admin.assistant.pricing_description')}
+                >
+                    <NumberRow
+                        id="assistant_price_input_per_million"
+                        label={t('admin.assistant.price_input')}
+                        description={t('admin.assistant.price_hint')}
+                        defaultValue={
+                            settings?.assistant_price_input_per_million ?? ''
+                        }
+                        min={0}
+                        step="any"
+                        placeholder={t('admin.assistant.price_placeholder')}
+                        disabled={disabled}
+                        error={errors.assistant_price_input_per_million}
+                    />
+                    <NumberRow
+                        id="assistant_price_output_per_million"
+                        label={t('admin.assistant.price_output')}
+                        description={t('admin.assistant.price_hint')}
+                        defaultValue={
+                            settings?.assistant_price_output_per_million ?? ''
+                        }
+                        min={0}
+                        step="any"
+                        placeholder={t('admin.assistant.price_placeholder')}
+                        disabled={disabled}
+                        error={errors.assistant_price_output_per_million}
+                    />
+                </SettingsSection>
+            </form>
+            {isLlm && (
+                <div className="mt-12 space-y-12">
+                    <AssistantConnectionTestPanel
+                        formId={FORM_ID}
+                        onSaved={onSaved}
+                    />
+                </div>
             )}
-
-            <SettingsSection
-                title={t('admin.assistant.limits_title')}
-                description={t('admin.assistant.limits_description')}
-            >
-                <NumberRow
-                    id="assistant_max_context_units"
-                    label={t('admin.assistant.max_context')}
-                    description={t('admin.assistant.max_context_hint')}
-                    defaultValue={
-                        settings?.assistant_max_context_units ?? 16000
-                    }
-                    min={256}
-                    max={1000000}
-                    disabled={disabled}
-                    error={errors.assistant_max_context_units}
-                />
-                <NumberRow
-                    id="assistant_max_output_units"
-                    label={t('admin.assistant.max_output')}
-                    description={t('admin.assistant.max_output_hint')}
-                    defaultValue={settings?.assistant_max_output_units ?? 2048}
-                    min={1}
-                    max={100000}
-                    disabled={disabled}
-                    error={errors.assistant_max_output_units}
-                />
-                <NumberRow
-                    id="assistant_daily_budget_units"
-                    label={t('admin.assistant.daily_budget')}
-                    description={t('admin.assistant.daily_budget_hint')}
-                    defaultValue={
-                        settings?.assistant_daily_budget_units ?? 100000
-                    }
-                    min={0}
-                    max={1000000000}
-                    disabled={disabled}
-                    error={errors.assistant_daily_budget_units}
-                />
-                <ToggleRow
-                    id="assistant_pseudonymize_people"
-                    name="assistant_pseudonymize_people"
-                    label={t('admin.assistant.pseudonymize')}
-                    description={t('admin.assistant.pseudonymize_hint')}
-                    checked={pseudonymize}
-                    onCheckedChange={setPseudonymize}
-                    disabled={disabled}
-                    error={errors.assistant_pseudonymize_people}
-                    testId="assistant-pseudonymize"
-                />
-            </SettingsSection>
-
-            <SettingsSection
-                title={t('admin.assistant.pricing_title')}
-                description={t('admin.assistant.pricing_description')}
-            >
-                <NumberRow
-                    id="assistant_price_input_per_million"
-                    label={t('admin.assistant.price_input')}
-                    description={t('admin.assistant.price_hint')}
-                    defaultValue={
-                        settings?.assistant_price_input_per_million ?? ''
-                    }
-                    min={0}
-                    step="any"
-                    placeholder={t('admin.assistant.price_placeholder')}
-                    disabled={disabled}
-                    error={errors.assistant_price_input_per_million}
-                />
-                <NumberRow
-                    id="assistant_price_output_per_million"
-                    label={t('admin.assistant.price_output')}
-                    description={t('admin.assistant.price_hint')}
-                    defaultValue={
-                        settings?.assistant_price_output_per_million ?? ''
-                    }
-                    min={0}
-                    step="any"
-                    placeholder={t('admin.assistant.price_placeholder')}
-                    disabled={disabled}
-                    error={errors.assistant_price_output_per_million}
-                />
-            </SettingsSection>
-        </form>
+        </>
     );
 }

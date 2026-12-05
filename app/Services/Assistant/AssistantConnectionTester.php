@@ -21,6 +21,12 @@ class AssistantConnectionTester
 
     public const CACHE_KEY_PREFIX = 'assistant.provider_probe.';
 
+    public const CHAT_TEST_SYSTEM_PROMPT = 'Anda adalah asisten uji konfigurasi ERP. Jawab singkat dan jelas dalam bahasa yang sama dengan pengguna.';
+
+    public const CHAT_TEST_MAX_TOKENS = 256;
+
+    public const CHAT_TEST_TEMPERATURE = 0.2;
+
     public function __construct(private readonly LlmClient $client) {}
 
     /**
@@ -70,6 +76,57 @@ class AssistantConnectionTester
             self::CACHE_TTL_SECONDS,
             fn (): AssistantConnectionTestResult => $this->runProbe($connection),
         );
+    }
+
+    /**
+     * Uji coba chat: satu prompt singkat tanpa tools dan tanpa menyimpan percakapan.
+     * Override form menang; kosong jatuh ke setting tersimpan lalu .env (lihat resolveConnection).
+     *
+     * @param  array<string, mixed>  $overrides  base_url, model, api_key (opsional)
+     */
+    public function testChat(string $prompt, array $overrides = []): AssistantChatTestResult
+    {
+        $connection = $this->resolveConnection($overrides);
+        $apiKey = $connection['api_key'];
+        $startedAt = microtime(true);
+
+        try {
+            $result = $this->client->chat(
+                [
+                    ['role' => 'system', 'content' => self::CHAT_TEST_SYSTEM_PROMPT],
+                    ['role' => 'user', 'content' => $prompt],
+                ],
+                [],
+                [
+                    'runtime_overrides' => [
+                        'base_url' => $connection['base_url'],
+                        'model' => $connection['model'],
+                        'api_key' => $apiKey,
+                    ],
+                    'max_tokens' => self::CHAT_TEST_MAX_TOKENS,
+                    'temperature' => self::CHAT_TEST_TEMPERATURE,
+                ],
+            );
+
+            return AssistantChatTestResult::fromResult($result, $apiKey);
+        } catch (LlmClientException $exception) {
+            // Hanya kode stabil yang keluar; pesan exception bisa memuat rahasia.
+            return AssistantChatTestResult::failed(
+                AssistantChatTestResult::knownErrorCode($exception),
+                (int) round((microtime(true) - $startedAt) * 1000),
+                $connection['model'],
+                $apiKey,
+            );
+        } catch (Throwable $exception) {
+            Log::warning('assistant.chat_test_exception', ['exception' => class_basename($exception)]);
+
+            return AssistantChatTestResult::failed(
+                LlmClientException::CONNECTION_ERROR,
+                (int) round((microtime(true) - $startedAt) * 1000),
+                $connection['model'],
+                $apiKey,
+            );
+        }
     }
 
     /**
