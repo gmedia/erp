@@ -6,6 +6,9 @@ use App\Contracts\FcmAccessTokenProvider;
 use App\Contracts\PushSender;
 use App\Models\Setting;
 use App\Models\User;
+use App\Services\Assistant\Llm\FakeLlmClient;
+use App\Services\Assistant\Llm\LlmClient;
+use App\Services\Assistant\Llm\OpenAiCompatibleClient;
 use App\Services\Push\FcmPushSender;
 use App\Services\Push\GoogleServiceAccountTokenProvider;
 use App\Services\Push\LogPushSender;
@@ -33,6 +36,14 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(FcmAccessTokenProvider::class, GoogleServiceAccountTokenProvider::class);
 
         $this->app->scoped(DocumentNumberResolver::class);
+
+        $this->app->singleton(LlmClient::class, function ($app): LlmClient {
+            if ($app->environment('testing') || config('assistant.driver') === 'fake') {
+                return new FakeLlmClient;
+            }
+
+            return $app->make(OpenAiCompatibleClient::class);
+        });
 
         $this->app->bind(PushSender::class, function ($app): PushSender {
             return match (config('notifications.push.driver', 'log')) {
