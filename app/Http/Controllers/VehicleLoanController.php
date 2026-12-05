@@ -30,6 +30,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
@@ -77,6 +78,8 @@ class VehicleLoanController extends Controller
 
     public function show(VehicleLoan $vehicleLoan): JsonResponse
     {
+        $this->authorizeLoan('view', $vehicleLoan);
+
         return (new VehicleLoanResource($vehicleLoan->load([
             'requester', 'department', 'branch', 'company', 'driver.employee', 'vehicleUnit.asset',
             'pickup', 'returns', 'approvalRequests.steps.flowStep.user', 'activityLogs.actor',
@@ -85,6 +88,8 @@ class VehicleLoanController extends Controller
 
     public function update(UpdateVehicleLoanRequest $request, VehicleLoan $vehicleLoan): JsonResponse
     {
+        $this->authorizeLoan('update', $vehicleLoan);
+
         if ($vehicleLoan->status !== 'draft') {
             throw ApiErrorException::translated(
                 422,
@@ -100,6 +105,8 @@ class VehicleLoanController extends Controller
 
     public function destroy(VehicleLoan $vehicleLoan): JsonResponse
     {
+        $this->authorizeLoan('delete', $vehicleLoan);
+
         if (! in_array($vehicleLoan->status, ['draft', 'rejected'], true)) {
             throw ApiErrorException::translated(
                 422,
@@ -261,6 +268,8 @@ class VehicleLoanController extends Controller
         VehicleLoanPickup $vehicleLoanPickup,
         HandoverVehicleLoanKeyAction $action,
     ): JsonResponse {
+        $this->authorizePickupBranch($vehicleLoanPickup);
+
         $this->businessRule(fn () => $action->execute($vehicleLoanPickup));
 
         return response()->json($vehicleLoanPickup->fresh());
@@ -292,6 +301,42 @@ class VehicleLoanController extends Controller
             return $callback();
         } catch (InvalidArgumentException $exception) {
             throw ValidationException::withMessages(['business_rule' => $exception->getMessage()]);
+        }
+    }
+
+    /**
+     * Security hanya boleh menyerahkan kunci untuk pickup di cabangnya sendiri
+     * (pola yang sama dengan securityQueue via ResolvesBranchScope).
+     */
+    private function authorizePickupBranch(VehicleLoanPickup $pickup): void
+    {
+        $scopedBranchId = $this->resolveBranchScope(null);
+
+        if ($scopedBranchId === null) {
+            return;
+        }
+
+        if ($pickup->loan->branch_id !== $scopedBranchId) {
+            throw ApiErrorException::translated(
+                403,
+                'vehicle_loan.access_denied',
+                'vehicle_loan_api.access_denied',
+            );
+        }
+    }
+
+    /**
+     * Memanggil VehicleLoanPolicy dan merespons 403 dengan error_code yang
+     * konsisten dengan authorizeRequester (bukan respons default AuthorizationException).
+     */
+    private function authorizeLoan(string $ability, VehicleLoan $loan): void
+    {
+        if (Gate::forUser(Auth::user())->denies($ability, $loan)) {
+            throw ApiErrorException::translated(
+                403,
+                'vehicle_loan.access_denied',
+                'vehicle_loan_api.access_denied',
+            );
         }
     }
 
