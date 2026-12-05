@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Actions\Uploads\PromoteChunkedUploadAction;
+use App\Assistant\AssistantSettings;
+use App\Exceptions\LogoUploadException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AdminSettingRequest;
 use App\Http\Requests\CompanyFaviconRequest;
@@ -35,6 +37,9 @@ class AdminSettingController extends Controller
     public function index(Request $request): JsonResponse
     {
         $settings = Setting::getGrouped();
+        $settings[AssistantSettings::GROUP][AssistantSettings::API_KEY] = $this->maskedSecret(
+            Setting::get(AssistantSettings::API_KEY),
+        );
         $settings['general']['company_logo_url'] = $this->getCompanyLogoUrl();
         $settings['general']['company_favicon_url'] = $this->getCompanyFaviconUrl();
         $settings['general']['branding_limits'] = $this->brandingLimits();
@@ -82,6 +87,10 @@ class AdminSettingController extends Controller
             $validated[$listKey] = $items;
         }
 
+        $clearApiKey = (bool) ($validated[AssistantSettings::API_KEY_CLEAR] ?? false);
+        unset($validated[AssistantSettings::API_KEY_CLEAR]);
+        $this->resolveApiKeyInput($validated, $clearApiKey);
+
         $previousLogoPath = Setting::get('company_logo_path');
         $newLogoPath = null;
 
@@ -91,26 +100,24 @@ class AdminSettingController extends Controller
                     Setting::set($key, $value ?? '');
                 }
 
-                // Token dipromosikan DI DALAM transaksi: rollback mengembalikan berkas ke temp.
-                if (is_string($logoUploadId) && $logoUploadId !== '') {
-                    $newLogoPath = $this->promote->execute($logoUploadId, 'company_logo');
-                    $this->markSvgContentType($newLogoPath);
-                } elseif (is_string($uploadedLogoSvg) && trim($uploadedLogoSvg) !== '') {
-                    $newLogoPath = $this->storeLogoSvg($uploadedLogoSvg);
-
-                    if ($newLogoPath === false) {
-                        throw new RuntimeException('Logo SVG could not be stored.');
-                    }
-                }
+                // Hanya langkah logo (promosi + menulis path logo) yang dibungkus LogoUploadException.
+                // Kegagalan Setting::set() untuk key lain tetap jatuh ke error umum (500).
+                $newLogoPath = $this->promoteLogo($logoUploadId, $uploadedLogoSvg);
 
                 if (is_string($newLogoPath)) {
-                    Setting::set('company_logo_path', $newLogoPath);
+                    $this->persistLogoPath($newLogoPath);
                 }
             });
-        } catch (Throwable $exception) {
+        } catch (LogoUploadException $exception) {
             report($exception);
 
             return $this->logoUploadFailedResponse();
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return response()->json([
+                'message' => __('admin_setting_api.update_failed'),
+            ], 500);
         }
 
         if (is_string($newLogoPath)) {
@@ -198,6 +205,91 @@ class AdminSettingController extends Controller
                 'errors' => ['test_email' => [$message]],
             ], 422);
         }
+    }
+
+    /**
+     * Mempromosikan logo (chunk upload atau SVG langsung). Setiap kegagalan di sini
+     * dibungkus LogoUploadException agar catch logo tidak menangkap error simpan setting.
+     */
+    protected function promoteLogo(mixed $logoUploadId, mixed $uploadedLogoSvg): ?string
+    {
+        try {
+            if (is_string($logoUploadId) && $logoUploadId !== '') {
+                // Token dipromosikan DI DALAM transaksi: rollback mengembalikan berkas ke temp.
+                $path = $this->promote->execute($logoUploadId, 'company_logo');
+                $this->markSvgContentType($path);
+
+                return $path;
+            }
+
+            if (is_string($uploadedLogoSvg) && trim($uploadedLogoSvg) !== '') {
+                $path = $this->storeLogoSvg($uploadedLogoSvg);
+
+                if ($path === false) {
+                    throw new RuntimeException('Logo SVG could not be stored.');
+                }
+
+                return $path;
+            }
+        } catch (Throwable $exception) {
+            throw new LogoUploadException($exception->getMessage(), previous: $exception);
+        }
+
+        return null;
+    }
+
+    /**
+     * Path logo yang baru dipromosikan harus ikut tersimpan; gagal di sini tetap
+     * dihitung sebagai kegagalan logo (berkas sudah dipindahkan, transaksi di-rollback).
+     */
+    protected function persistLogoPath(string $path): void
+    {
+        try {
+            Setting::set('company_logo_path', $path);
+        } catch (Throwable $exception) {
+            throw new LogoUploadException($exception->getMessage(), previous: $exception);
+        }
+    }
+
+    /**
+     * API key tidak pernah ikut disimpan lewat jalur umum:
+     * - clear=true menghapus kunci;
+     * - kosong/null berarti "tidak diubah" dan dibuang agar kunci lama tidak tertimpa.
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    protected function resolveApiKeyInput(array &$validated, bool $clearApiKey): void
+    {
+        if ($clearApiKey) {
+            $validated[AssistantSettings::API_KEY] = null;
+
+            return;
+        }
+
+        if (! array_key_exists(AssistantSettings::API_KEY, $validated)) {
+            return;
+        }
+
+        $value = $validated[AssistantSettings::API_KEY];
+
+        if ($value === null || $value === '') {
+            unset($validated[AssistantSettings::API_KEY]);
+        }
+    }
+
+    /**
+     * Bentuk aman untuk rahasia: hanya status terisi dan 4 karakter terakhir.
+     *
+     * @return array{is_set: bool, last4: string|null}
+     */
+    protected function maskedSecret(mixed $plain): array
+    {
+        $plain = is_string($plain) ? $plain : '';
+
+        return [
+            'is_set' => $plain !== '',
+            'last4' => strlen($plain) >= 4 ? substr($plain, -4) : null,
+        ];
     }
 
     /**

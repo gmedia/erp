@@ -1128,6 +1128,22 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'assistant',
+                'display_name' => 'Asisten AI',
+                'child' => [
+                    [
+                        'name' => 'assistant.use',
+                        'display_name' => 'Gunakan Asisten AI',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'assistant.admin',
+                        'display_name' => 'Monitoring Asisten AI',
+                        'child' => [],
+                    ],
+                ],
+            ],
+            [
                 'name' => 'view_all_branches',
                 'display_name' => 'View All Branches (Cross-Branch Admin)',
                 'child' => [],

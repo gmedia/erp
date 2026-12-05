@@ -803,6 +803,7 @@
     "admin_setting_api.updated": "Settings updated successfully.",
     "admin_setting_api.favicon_updated": "Favicon updated.",
     "admin_setting_api.favicon_reset": "Favicon reset to default.",
+  "admin_setting_api.update_failed": "Settings could not be saved. No changes were applied. Please try again.",
     "system_health.notice.recovered": "Recovered: {label}",
     "system_health.notice.degraded": "Warning: {label} ({status})",
     "system_health.check_completed": "Health check completed.",

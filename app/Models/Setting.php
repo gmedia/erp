@@ -5,9 +5,11 @@ namespace App\Models;
 use App\Models\Concerns\LogsFinancialActivity;
 use App\Services\SocialAuth\SocialLoginPolicy;
 use Database\Factories\SettingFactory;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Crypt;
 use InvalidArgumentException;
 
 /**
@@ -135,6 +137,7 @@ class Setting extends Model
             'integer' => (int) $value,
             'boolean' => filter_var($value, FILTER_VALIDATE_BOOLEAN),
             'json' => json_decode($value, true),
+            'encrypted' => static::decryptValue($value),
             default => $value,
         };
     }
@@ -151,8 +154,39 @@ class Setting extends Model
         return match ($type) {
             'boolean' => $value ? '1' : '0',
             'json' => json_encode($value),
+            'encrypted' => static::encryptValue($value),
             default => (string) $value,
         };
+    }
+
+    /**
+     * String kosong dinormalisasi menjadi null: tidak pernah dienkripsi, dan tidak
+     * didekripsi (Crypt::decryptString('') melempar DecryptException).
+     */
+    protected static function encryptValue(mixed $value): ?string
+    {
+        $plain = (string) $value;
+
+        return $plain === '' ? null : Crypt::encryptString($plain);
+    }
+
+    /**
+     * Nilai terenkripsi yang tidak bisa didekripsi (APP_KEY berubah, data rusak) dibaca
+     * sebagai null, bukan melempar exception ke halaman.
+     */
+    protected static function decryptValue(string $value): ?string
+    {
+        if ($value === '') {
+            return null;
+        }
+
+        try {
+            return Crypt::decryptString($value);
+        } catch (DecryptException $exception) {
+            report($exception);
+
+            return null;
+        }
     }
 
     /**
