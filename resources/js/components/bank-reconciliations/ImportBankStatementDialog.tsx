@@ -1,4 +1,4 @@
-import { FileUploadInput } from '@/components/common/FileUploadInput';
+import { ChunkedFileInput } from '@/components/common/ChunkedFileInput';
 import { ImportResultSummary } from '@/components/common/ImportResultSummary';
 import { memo, useState } from 'react';
 
@@ -29,6 +29,11 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import {
+    isUploadTokenRejected,
+    useChunkedUpload,
+    type ChunkedUploadResult,
+} from '@/hooks/useChunkedUpload';
 import axios from '@/lib/axios';
 import { useToastTranslator } from '@/utils/i18nFallback';
 import { useQueryClient } from '@tanstack/react-query';
@@ -71,6 +76,9 @@ interface ColumnMapping {
 
 type AmountMode = 'single' | 'separate';
 
+const IMPORT_UPLOAD_PURPOSE = 'import_spreadsheet';
+const CHUNK_SIZE = 1024 * 1024;
+
 export const ImportBankStatementDialog = memo<ImportBankStatementDialogProps>(
     function ImportBankStatementDialog({
         bankReconciliationId,
@@ -82,7 +90,9 @@ export const ImportBankStatementDialog = memo<ImportBankStatementDialogProps>(
         const [open, setOpen] = useState(false);
         const [step, setStep] = useState<1 | 2 | 3>(1);
         const [file, setFile] = useState<File | null>(null);
+        const [upload, setUpload] = useState<ChunkedUploadResult | null>(null);
         const [loading, setLoading] = useState(false);
+        const chunked = useChunkedUpload({ purpose: IMPORT_UPLOAD_PURPOSE });
         const [previewData, setPreviewData] = useState<PreviewData | null>(
             null,
         );
@@ -100,6 +110,7 @@ export const ImportBankStatementDialog = memo<ImportBankStatementDialogProps>(
         const resetDialog = () => {
             setStep(1);
             setFile(null);
+            setUpload(null);
             setPreviewData(null);
             setMapping({
                 date: '',
@@ -113,25 +124,37 @@ export const ImportBankStatementDialog = memo<ImportBankStatementDialogProps>(
             setResult(null);
         };
 
-        const handleFileChange = (selected: File | null) => {
-            if (selected) {
-                setFile(selected);
-            }
+        const handleFileChange = (next: ChunkedUploadResult | null) => {
+            setUpload(next);
+        };
+
+        const postPreview = async (uploadId: string) => {
+            const response = await axios.post<PreviewData>(
+                '/api/bank-reconciliations/import-preview',
+                { upload_id: uploadId },
+            );
+
+            return response.data;
         };
 
         const handleNextToMapping = async () => {
-            if (!file) return;
+            if (!upload) return;
 
             setLoading(true);
-            const formData = new FormData();
-            formData.append('file', file);
 
             try {
-                const response = await axios.post<PreviewData>(
-                    '/api/bank-reconciliations/import-preview',
-                    formData,
-                );
-                setPreviewData(response.data);
+                let data: PreviewData;
+                try {
+                    data = await postPreview(upload.uploadId);
+                } catch (error: unknown) {
+                    if (!isUploadTokenRejected(error) || !file) throw error;
+
+                    const retried = await chunked.upload(file, CHUNK_SIZE);
+                    if (!retried) throw error;
+                    setUpload(retried);
+                    data = await postPreview(retried.uploadId);
+                }
+                setPreviewData(data);
                 setStep(2);
             } catch (error: unknown) {
                 if (
@@ -168,28 +191,34 @@ export const ImportBankStatementDialog = memo<ImportBankStatementDialogProps>(
                     : mapping.debit && mapping.credit),
             );
 
-        const buildImportFormData = (selectedFile: File) => {
-            const formData = new FormData();
-            formData.append('file', selectedFile);
-            formData.append('mapping[date]', mapping.date);
-            formData.append('mapping[description]', mapping.description);
+        const buildImportPayload = (uploadId: string) => {
+            const payload: {
+                upload_id: string;
+                mapping: Partial<ColumnMapping>;
+            } = {
+                upload_id: uploadId,
+                mapping: {
+                    date: mapping.date,
+                    description: mapping.description,
+                },
+            };
 
             if (amountMode === 'single' && mapping.amount) {
-                formData.append('mapping[amount]', mapping.amount);
+                payload.mapping.amount = mapping.amount;
             } else {
                 if (mapping.debit) {
-                    formData.append('mapping[debit]', mapping.debit);
+                    payload.mapping.debit = mapping.debit;
                 }
                 if (mapping.credit) {
-                    formData.append('mapping[credit]', mapping.credit);
+                    payload.mapping.credit = mapping.credit;
                 }
             }
 
             if (mapping.reference) {
-                formData.append('mapping[reference]', mapping.reference);
+                payload.mapping.reference = mapping.reference;
             }
 
-            return formData;
+            return payload;
         };
 
         const handleImportError = (error: unknown) => {
@@ -213,8 +242,17 @@ export const ImportBankStatementDialog = memo<ImportBankStatementDialogProps>(
             });
         };
 
+        const postImport = async (uploadId: string) => {
+            const response = await axios.post<ImportResult>(
+                `/api/bank-reconciliations/${bankReconciliationId}/import-statement`,
+                buildImportPayload(uploadId),
+            );
+
+            return response.data;
+        };
+
         const handleImport = async () => {
-            if (!file) return;
+            if (!upload) return;
 
             if (!isMappingValid()) {
                 toast.error(
@@ -232,21 +270,28 @@ export const ImportBankStatementDialog = memo<ImportBankStatementDialogProps>(
             setLoading(true);
 
             try {
-                const response = await axios.post<ImportResult>(
-                    `/api/bank-reconciliations/${bankReconciliationId}/import-statement`,
-                    buildImportFormData(file),
-                );
-                setResult(response.data);
+                let data: ImportResult;
+                try {
+                    data = await postImport(upload.uploadId);
+                } catch (error: unknown) {
+                    if (!isUploadTokenRejected(error) || !file) throw error;
+
+                    const retried = await chunked.upload(file, CHUNK_SIZE);
+                    if (!retried) throw error;
+                    setUpload(retried);
+                    data = await postImport(retried.uploadId);
+                }
+                setResult(data);
                 setStep(3);
 
-                if (response.data.imported > 0) {
+                if (data.imported > 0) {
                     toast.success(
                         tToast('import_completed', 'Import Completed'),
                         {
                             description: tToast(
                                 'import_success_count',
-                                `Successfully imported ${response.data.imported} transactions.`,
-                                { count: String(response.data.imported) },
+                                `Successfully imported ${data.imported} transactions.`,
+                                { count: String(data.imported) },
                             ),
                         },
                     );
@@ -254,7 +299,7 @@ export const ImportBankStatementDialog = memo<ImportBankStatementDialogProps>(
                         queryKey: ['bank-reconciliations'],
                     });
                     if (onSuccess) onSuccess();
-                } else if (response.data.errors.length > 0) {
+                } else if (data.errors.length > 0) {
                     toast.error(
                         tToast(
                             'import_finished_with_errors',
@@ -288,10 +333,13 @@ export const ImportBankStatementDialog = memo<ImportBankStatementDialogProps>(
                             <Label htmlFor="statement-file">
                                 Bank Statement File
                             </Label>
-                            <FileUploadInput
+                            <ChunkedFileInput
                                 id="statement-file"
-                                value={file}
+                                purpose={IMPORT_UPLOAD_PURPOSE}
+                                chunkSize={CHUNK_SIZE}
+                                value={upload}
                                 accept=".csv, .xlsx, .xls"
+                                onFileSelect={setFile}
                                 onChange={handleFileChange}
                             />
                             <p className="text-xs text-muted-foreground">
@@ -662,7 +710,7 @@ export const ImportBankStatementDialog = memo<ImportBankStatementDialogProps>(
                                 <Button
                                     type="button"
                                     onClick={handleNextToMapping}
-                                    disabled={!file || loading}
+                                    disabled={!upload || loading}
                                 >
                                     {loading ? (
                                         <>
