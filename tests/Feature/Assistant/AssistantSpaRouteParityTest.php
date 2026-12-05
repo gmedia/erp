@@ -120,13 +120,6 @@ it('setiap slug laporan pada golden set Asisten memiliki rute SPA valid', functi
     $files = File::glob(base_path('tests/assistant-golden/*.yaml'));
     expect($files)->not->toBeEmpty();
 
-    // Kesenjangan yang diketahui (lihat laporan audit #940). Slug di sini tidak ada di
-    // ReportLinkCatalog; jangan ditambah diam-diam, buka issue terpisah bila ingin diperbaiki.
-    $knownGaps = [
-        'stock-on-hand', // tidak ada rute SPA maupun entri katalog
-        'purchase-order-status', // rute SPA ada (/reports/purchase-order-status), tetapi belum ada entri katalog
-    ];
-
     $checked = 0;
 
     foreach ($files as $file) {
@@ -135,7 +128,7 @@ it('setiap slug laporan pada golden set Asisten memiliki rute SPA valid', functi
         foreach ($data['cases'] ?? [] as $case) {
             $report = $case['expected_args']['report'] ?? null;
 
-            if (! is_string($report) || in_array($report, $knownGaps, true)) {
+            if (! is_string($report)) {
                 continue;
             }
 

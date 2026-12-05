@@ -85,15 +85,15 @@ cases:
   - id: guide-en-002
     locale: en
     category: guide
-    question: Where is the link to the stock on hand report?
+    question: Where is the link to the inventory valuation report?
     user_profile:
-      permissions: [reports.stock-on-hand.view]
+      permissions: [reports.inventory-valuation.view]
       branch_id: 1
       has_employment: true
       view_all_branches: false
     expected_tool: report_link
     expected_args:
-      report: stock-on-hand
+      report: inventory-valuation
     expect_translation_disclaimer: true
     forbidden_patterns:
       - https://

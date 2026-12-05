@@ -62,6 +62,16 @@ final class ReportLinkCatalog
             'route' => '/reports/ap-aging',
             'allowed_query_keys' => ['branch_id', 'supplier_id', 'as_of_date'],
         ],
+        'purchase-order-status' => [
+            'permission' => 'purchase_order_status_report',
+            'route' => '/reports/purchase-order-status',
+            'allowed_query_keys' => ['supplier_id', 'warehouse_id', 'product_id', 'status', 'status_category', 'start_date', 'end_date'],
+        ],
+        'inventory-valuation' => [
+            'permission' => 'inventory_valuation_report',
+            'route' => '/reports/inventory-valuation',
+            'allowed_query_keys' => ['product_id', 'warehouse_id', 'branch_id', 'category_id'],
+        ],
         'stock-monitor' => [
             'permission' => 'stock_monitor',
             'route' => '/stock-monitor',
