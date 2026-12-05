@@ -53,9 +53,7 @@ class ArReceiptController extends Controller
         unset($validated['allocations']);
 
         // Branch-scoped operators may only create receipts in their own branch.
-        $validated['branch_id'] = $this->resolveBranchScope(
-            isset($validated['branch_id']) ? (int) $validated['branch_id'] : null,
-        );
+        $this->enforceBranchOnStore($validated);
         $validated['created_by'] = Auth::id();
 
         $isConfirmedOnCreate = ($validated['status'] ?? null) === 'confirmed';
@@ -108,9 +106,7 @@ class ArReceiptController extends Controller
         unset($validated['allocations']);
 
         // Branch-scoped operators cannot move a receipt to another branch.
-        if ($this->resolveBranchScope(null) !== null) {
-            unset($validated['branch_id']);
-        }
+        $this->stripBranchIfScoped($validated);
 
         // Issue #375 (review #426 butir 5): receipt terposting menurut status dibatalkan lewat jalur
         // ini walau jurnalnya kosong (data lama), supaya alokasi dilepas dan sisa invoice dihitung ulang.

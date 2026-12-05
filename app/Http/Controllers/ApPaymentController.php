@@ -52,9 +52,7 @@ class ApPaymentController extends Controller
         unset($validated['allocations']);
 
         // Branch-scoped operators may only create payments in their own branch.
-        $validated['branch_id'] = $this->resolveBranchScope(
-            isset($validated['branch_id']) ? (int) $validated['branch_id'] : null,
-        );
+        $this->enforceBranchOnStore($validated);
         $validated['created_by'] = Auth::id();
         $validated['total_allocated'] = 0;
         $validated['total_unallocated'] = $validated['total_amount'];
@@ -107,9 +105,7 @@ class ApPaymentController extends Controller
         unset($validated['allocations']);
 
         // Branch-scoped operators cannot move a payment to another branch.
-        if ($this->resolveBranchScope(null) !== null) {
-            unset($validated['branch_id']);
-        }
+        $this->stripBranchIfScoped($validated);
 
         // Issue #375 (review #426 butir 5): payment terposting menurut status dibatalkan lewat jalur
         // ini walau jurnalnya kosong (data lama), supaya alokasi dilepas dan sisa bill dihitung ulang.

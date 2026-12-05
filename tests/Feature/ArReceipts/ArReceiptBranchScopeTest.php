@@ -5,15 +5,13 @@ use App\Models\ArReceipt;
 use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\CustomerInvoice;
-use App\Models\Employee;
-use App\Models\Employment;
 use App\Models\FiscalYear;
-use App\Models\Permission;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Maatwebsite\Excel\Facades\Excel;
+use Tests\Traits\CreatesBranchScopedUser;
 
 use function Pest\Laravel\deleteJson;
 use function Pest\Laravel\getJson;
@@ -27,25 +25,7 @@ uses(RefreshDatabase::class)->group('ar-receipts');
  */
 function makeArReceiptScopeUser(?int $branchId, array $permissions = []): User
 {
-    $user = User::factory()->create();
-    $employee = Employee::factory()->create(['user_id' => $user->id]);
-    Employment::factory()->create([
-        'employee_id' => $employee->id,
-        'branch_id' => $branchId,
-        'department_id' => null,
-        'position_id' => null,
-    ]);
-
-    $ids = [];
-    foreach (array_merge(['ar_receipt', 'ar_receipt.edit', 'ar_receipt.delete'], $permissions) as $name) {
-        $ids[] = Permission::firstOrCreate(
-            ['name' => $name],
-            ['display_name' => ucwords(str_replace(['.', '-'], ' ', $name))],
-        )->id;
-    }
-    $employee->permissions()->sync($ids);
-
-    return $user;
+    return CreatesBranchScopedUser::make($branchId, ['ar_receipt', 'ar_receipt.edit', 'ar_receipt.delete'], $permissions);
 }
 
 function makeArReceiptForBranch(Branch $branch, array $overrides = []): ArReceipt

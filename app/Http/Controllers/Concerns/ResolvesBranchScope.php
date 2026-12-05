@@ -120,6 +120,32 @@ trait ResolvesBranchScope
     }
 
     /**
+     * Store counterpart: forces branch_id into the validated payload so a
+     * branch-scoped operator can only create records in their own branch.
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    protected function enforceBranchOnStore(array &$validated): void
+    {
+        $validated['branch_id'] = $this->resolveBranchScope(
+            isset($validated['branch_id']) ? (int) $validated['branch_id'] : null,
+        );
+    }
+
+    /**
+     * Update counterpart: drops branch_id from the validated payload when the
+     * caller is branch-scoped, so an existing record cannot be moved elsewhere.
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    protected function stripBranchIfScoped(array &$validated): void
+    {
+        if ($this->resolveBranchScope(null) !== null) {
+            unset($validated['branch_id']);
+        }
+    }
+
+    /**
      * Abort with 404 when a record belongs to a branch outside the caller's scope.
      * 404 (not 403) is used so other branches' record IDs are not disclosed.
      */

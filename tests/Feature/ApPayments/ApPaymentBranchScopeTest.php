@@ -3,10 +3,7 @@
 use App\Models\Account;
 use App\Models\ApPayment;
 use App\Models\Branch;
-use App\Models\Employee;
-use App\Models\Employment;
 use App\Models\FiscalYear;
-use App\Models\Permission;
 use App\Models\Supplier;
 use App\Models\SupplierBill;
 use App\Models\User;
@@ -14,6 +11,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Maatwebsite\Excel\Facades\Excel;
+use Tests\Traits\CreatesBranchScopedUser;
 
 use function Pest\Laravel\deleteJson;
 use function Pest\Laravel\getJson;
@@ -27,25 +25,7 @@ uses(RefreshDatabase::class)->group('ap-payments');
  */
 function makeApPaymentScopeUser(?int $branchId, array $permissions = []): User
 {
-    $user = User::factory()->create();
-    $employee = Employee::factory()->create(['user_id' => $user->id]);
-    Employment::factory()->create([
-        'employee_id' => $employee->id,
-        'branch_id' => $branchId,
-        'department_id' => null,
-        'position_id' => null,
-    ]);
-
-    $ids = [];
-    foreach (array_merge(['ap_payment', 'ap_payment.edit', 'ap_payment.delete'], $permissions) as $name) {
-        $ids[] = Permission::firstOrCreate(
-            ['name' => $name],
-            ['display_name' => ucwords(str_replace(['.', '-'], ' ', $name))],
-        )->id;
-    }
-    $employee->permissions()->sync($ids);
-
-    return $user;
+    return CreatesBranchScopedUser::make($branchId, ['ap_payment', 'ap_payment.edit', 'ap_payment.delete'], $permissions);
 }
 
 function makeApPaymentForBranch(Branch $branch, array $overrides = []): ApPayment
