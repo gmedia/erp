@@ -7,7 +7,9 @@ use App\Actions\PurchaseOrders\IndexPurchaseOrdersAction;
 use App\Actions\PurchaseOrders\ListPurchaseOrderItemOptionsAction;
 use App\Actions\PurchaseOrders\SyncPurchaseOrderItemsAction;
 use App\DTOs\PurchaseOrders\UpdatePurchaseOrderData;
+use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\LoadsResourceRelations;
+use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Concerns\StoresItemsInTransaction;
 use App\Http\Requests\PurchaseOrders\ExportPurchaseOrderRequest;
 use App\Http\Requests\PurchaseOrders\IndexPurchaseOrderRequest;
@@ -22,12 +24,14 @@ use Illuminate\Support\Facades\Auth;
 
 class PurchaseOrderController extends Controller
 {
+    use EnforcesBranchRecordScope;
     use LoadsResourceRelations;
+    use ResolvesBranchScope;
     use StoresItemsInTransaction;
 
     public function index(IndexPurchaseOrderRequest $request, IndexPurchaseOrdersAction $action): JsonResponse
     {
-        $purchaseOrders = $action->execute($request);
+        $purchaseOrders = $action->execute($request, $this->resolveBranchFromRequest($request));
 
         return (new PurchaseOrderCollection($purchaseOrders))->response();
     }
@@ -35,6 +39,8 @@ class PurchaseOrderController extends Controller
     public function store(StorePurchaseOrderRequest $request, SyncPurchaseOrderItemsAction $syncItems): JsonResponse
     {
         $validated = $request->validated();
+        $this->ensureWarehouseInAllowedBranch($validated['warehouse_id'] ?? null, $this->resolveBranchScope(null));
+
         $items = $validated['items'];
         unset($validated['items']);
 
@@ -59,6 +65,8 @@ class PurchaseOrderController extends Controller
 
     public function show(PurchaseOrder $purchaseOrder): JsonResponse
     {
+        $this->ensurePurchaseOrderInAllowedBranch($purchaseOrder, $this->resolveBranchScope(null));
+
         return (new PurchaseOrderResource($this->loadResourceRelations($purchaseOrder)))->response();
     }
 
@@ -67,7 +75,11 @@ class PurchaseOrderController extends Controller
         PurchaseOrder $purchaseOrder,
         SyncPurchaseOrderItemsAction $syncItems
     ): JsonResponse {
+        $this->ensurePurchaseOrderInAllowedBranch($purchaseOrder, $this->resolveBranchScope(null));
+
         $validated = $request->validated();
+        $this->ensureWarehouseInAllowedBranch($validated['warehouse_id'] ?? null, $this->resolveBranchScope(null));
+
         $items = $validated['items'] ?? null;
         unset($validated['items']);
 
@@ -93,6 +105,8 @@ class PurchaseOrderController extends Controller
 
     public function destroy(PurchaseOrder $purchaseOrder): JsonResponse
     {
+        $this->ensurePurchaseOrderInAllowedBranch($purchaseOrder, $this->resolveBranchScope(null));
+
         return $this->destroyModel($purchaseOrder);
     }
 
@@ -111,7 +125,7 @@ class PurchaseOrderController extends Controller
 
     public function export(ExportPurchaseOrderRequest $request, ExportPurchaseOrdersAction $action): JsonResponse
     {
-        return $action->execute($request);
+        return $action->executeForBranch($request, $this->resolveBranchFromRequest($request));
     }
 
     protected function resourceRelations(): array

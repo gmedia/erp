@@ -7,6 +7,8 @@ use App\Actions\Assets\ImportAssetsAction;
 use App\Actions\Assets\IndexAssetsAction;
 use App\Actions\Uploads\ConsumeImportSpreadsheetAction;
 use App\DTOs\Assets\UpdateAssetData;
+use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
+use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Requests\Assets\ExportAssetRequest;
 use App\Http\Requests\Assets\ImportAssetRequest;
 use App\Http\Requests\Assets\IndexAssetRequest;
@@ -21,16 +23,22 @@ use Illuminate\Http\UploadedFile;
 
 class AssetController extends Controller
 {
+    use EnforcesBranchRecordScope;
+    use ResolvesBranchScope;
+
     public function index(IndexAssetRequest $request, IndexAssetsAction $action): AssetCollection
     {
-        $assets = $action->execute($request);
+        $assets = $action->execute($request, true, $this->resolveBranchFromRequest($request));
 
         return new AssetCollection($assets);
     }
 
     public function store(StoreAssetRequest $request): JsonResponse
     {
-        $asset = Asset::create($request->validated());
+        $validated = $request->validated();
+        $this->ensureTargetBranchAllowed($validated['branch_id'] ?? null, $this->resolveBranchScope(null));
+
+        $asset = Asset::create($validated);
 
         AssetMovement::create([
             'asset_id' => $asset->id,
@@ -52,6 +60,8 @@ class AssetController extends Controller
 
     public function show(Asset $asset): AssetResource
     {
+        $this->ensureRecordInAllowedBranch($asset->branch_id, $this->resolveBranchScope(null));
+
         return new AssetResource($asset->load([
             'category',
             'model',
@@ -65,7 +75,13 @@ class AssetController extends Controller
 
     public function update(UpdateAssetRequest $request, Asset $asset): JsonResponse
     {
-        $data = UpdateAssetData::fromArray($request->validated());
+        $allowedBranchId = $this->resolveBranchScope(null);
+        $this->ensureRecordInAllowedBranch($asset->branch_id, $allowedBranchId);
+
+        $validated = $request->validated();
+        $this->ensureTargetBranchAllowed($validated['branch_id'] ?? null, $allowedBranchId);
+
+        $data = UpdateAssetData::fromArray($validated);
         $asset->update($data->toArray());
 
         $asset->refresh();
@@ -94,6 +110,8 @@ class AssetController extends Controller
 
     public function destroy(Asset $asset): JsonResponse
     {
+        $this->ensureRecordInAllowedBranch($asset->branch_id, $this->resolveBranchScope(null));
+
         $asset->delete();
 
         return response()->json([
@@ -135,7 +153,7 @@ class AssetController extends Controller
 
     public function export(ExportAssetRequest $request, ExportAssetsAction $action): JsonResponse
     {
-        return $action->execute($request);
+        return $action->executeForBranch($request, $this->resolveBranchFromRequest($request));
     }
 
     public function import(

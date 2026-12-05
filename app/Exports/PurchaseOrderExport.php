@@ -18,6 +18,14 @@ class PurchaseOrderExport extends BaseExport implements WithColumnFormatting
     {
         $query = PurchaseOrder::query()->with(['supplier', 'warehouse']);
 
+        // Batas cabang (dipaksa controller) berlaku terlepas dari filter request.
+        if (! empty($this->filters['branch_id'])) {
+            $query->whereHas(
+                'warehouse',
+                fn (Builder $warehouse) => $warehouse->where('branch_id', (int) $this->filters['branch_id']),
+            );
+        }
+
         $statuses = array_filter((array) ($this->filters['status'] ?? []));
 
         if ($statuses !== []) {

@@ -16,10 +16,10 @@ class IndexAssetsAction
 
     private const SEARCH_FIELDS = ['name', 'asset_code', 'serial_number', 'barcode'];
 
-    private const PRIMARY_FILTER_KEYS = [
+    /** Filter request selain branch_id. */
+    private const FILTER_KEYS = [
         'asset_category_id',
         'asset_model_id',
-        'branch_id',
         'asset_location_id',
         'department_id',
         'employee_id',
@@ -36,10 +36,16 @@ class IndexAssetsAction
     /**
      * Total nilai perolehan untuk SELURUH hasil filter (bukan hanya halaman aktif).
      *
+     * Laporan memakai branch_id dari request. Controller Aset membatasi cabang dengan
+     * $enforceBranch = true dan $forcedBranchId (null = tanpa batasan, view_all_branches).
+     *
      * @return array{as_of_date: string, totals: array<string, string>}
      */
-    public function summarize(IndexAssetRequest $request): array
-    {
+    public function summarize(
+        IndexAssetRequest $request,
+        bool $enforceBranch = false,
+        ?int $forcedBranchId = null,
+    ): array {
         $query = Asset::query();
 
         if ($request->filled('search')) {
@@ -51,15 +57,22 @@ class IndexAssetsAction
         } else {
             $this->filterService->applyAdvancedFilters(
                 $query,
-                $this->primaryFilters($request),
+                $this->primaryFilters($request, $enforceBranch, $forcedBranchId),
             );
         }
 
         return $this->buildReportSummary($query, ['purchase_cost']);
     }
 
-    public function execute(IndexAssetRequest $request): LengthAwarePaginator
-    {
+    /**
+     * Daftar aset. Dengan $enforceBranch = true, branch_id request diabaikan dan
+     * cabang dipaksa ke $forcedBranchId (null = tanpa batasan).
+     */
+    public function execute(
+        IndexAssetRequest $request,
+        bool $enforceBranch = false,
+        ?int $forcedBranchId = null,
+    ): LengthAwarePaginator {
         $query = Asset::query()->with([
             'category',
             'model',
@@ -70,12 +83,19 @@ class IndexAssetsAction
             'supplier',
         ]);
 
+        // Cabang paksa diterapkan di luar jalur search maupun filter request.
+        if ($enforceBranch && $forcedBranchId !== null) {
+            $query->where('branch_id', $forcedBranchId);
+        }
+
+        $filterKeys = $enforceBranch ? self::FILTER_KEYS : [...self::FILTER_KEYS, 'branch_id'];
+
         return $this->handleSearchOrPrimaryIndexRequest(
             $request,
             $query,
             $this->filterService,
             self::SEARCH_FIELDS,
-            self::PRIMARY_FILTER_KEYS,
+            $filterKeys,
             [],
             'created_at',
             [
@@ -97,16 +117,20 @@ class IndexAssetsAction
     }
 
     /**
-     * Sama persis dengan extractRequestFilters() pada jalur daftar agar total selalu cocok.
+     * Sama persis dengan jalur daftar agar total selalu cocok.
      *
      * @return array<string, mixed>
      */
-    private function primaryFilters(IndexAssetRequest $request): array
+    private function primaryFilters(IndexAssetRequest $request, bool $enforceBranch, ?int $forcedBranchId): array
     {
         $filters = [];
 
-        foreach (self::PRIMARY_FILTER_KEYS as $filterKey) {
+        foreach ([...self::FILTER_KEYS, 'branch_id'] as $filterKey) {
             $filters[$filterKey] = $request->get($filterKey);
+        }
+
+        if ($enforceBranch) {
+            $filters['branch_id'] = $forcedBranchId;
         }
 
         return $filters;

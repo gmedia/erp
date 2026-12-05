@@ -3,10 +3,14 @@
 namespace App\Actions\PurchaseOrders;
 
 use App\Actions\Concerns\ConfiguredTransactionExportAction;
+use App\Actions\Concerns\ForcesBranchOnExport;
 use App\Exports\PurchaseOrderExport;
+use Illuminate\Support\Str;
 
 class ExportPurchaseOrdersAction extends ConfiguredTransactionExportAction
 {
+    use ForcesBranchOnExport;
+
     /**
      * @return array<string, mixed>
      */
@@ -28,6 +32,11 @@ class ExportPurchaseOrdersAction extends ConfiguredTransactionExportAction
     protected function filenamePrefix(): string
     {
         return 'purchase_orders';
+    }
+
+    protected function exportFilename(): string
+    {
+        return $this->filenamePrefix() . '_export_' . now()->format('Y-m-d_H-i-s') . '_' . Str::ulid() . '.xlsx';
     }
 
     /**
