@@ -4738,6 +4738,9 @@
     "mobile_app_release.apk_missing_manifest": "Berkas APK tidak valid: AndroidManifest.xml tidak ditemukan.",
     "mobile_app_release.apk_missing_dex": "Berkas APK tidak valid: classes.dex tidak ditemukan.",
     "mobile_app_release.apk_missing_signature": "Berkas APK tidak valid: APK belum ditandatangani (META-INF RSA/DSA/EC atau APK Signing Block).",
+    "assistant.no_employee": "Pengguna tidak memiliki data karyawan.",
+    "assistant.no_active_employment": "Pengguna tidak memiliki penempatan aktif.",
+    "assistant.branch_forbidden": "Anda tidak memiliki akses ke cabang yang diminta.",
     "pull_to_refresh": {
         "pull": "Tarik untuk memuat ulang",
         "release": "Lepas untuk memuat ulang",

@@ -4730,6 +4730,9 @@
     "mobile_app_release.apk_missing_manifest": "The APK file is invalid: AndroidManifest.xml was not found.",
     "mobile_app_release.apk_missing_dex": "The APK file is invalid: classes.dex was not found.",
     "mobile_app_release.apk_missing_signature": "The APK file is invalid: the APK is not signed (META-INF RSA/DSA/EC or APK Signing Block).",
+    "assistant.no_employee": "User has no associated employee record.",
+    "assistant.no_active_employment": "User has no active employment.",
+    "assistant.branch_forbidden": "You do not have access to the requested branch.",
     "pull_to_refresh": {
         "pull": "Pull to refresh",
         "release": "Release to refresh",
