@@ -31,7 +31,7 @@ Sebelum menyusun prioritas Fase 1–4, hasil audit empiris terhadap repositori p
 3. **`journal_entry_id` Inventory/Purchasing & Auto-Posting AR/AP Sudah Tersedia:**
    - Kolom `journal_entry_id` (nullable FK ke `journal_entries`) sudah hadir di keempat tabel & model: `GoodsReceipt`, `SupplierReturn`, `StockAdjustment`, dan `StockTransfer`.
    - Auto-posting jurnal AR/AP sudah berjalan melalui `PostCustomerInvoiceJournalAction`, `PostArReceiptJournalAction`, `PostCreditNoteJournalAction`, `PostSupplierBillJournalAction`, dan `PostApPaymentJournalAction` (memakai `ResolveControlAccountAction` dan `AccountMapping`; teruji di `tests/Feature/AccountingPosting/ArJournalPostingTest.php` dan `tests/Feature/AccountingPosting/ApJournalPostingTest.php`).
-   - Perilaku saat ini memposting `item->line_total` yang sudah inklusif `tax_percent` langsung ke akun item terhadap akun kontrol AR `11200` / AP `21100` tanpa memisahkan baris PPN/PPh terpisah. Pemisahan baris jurnal DPP vs PPN/PPh ditambahkan secara aditif di **Fase 1 Track 1A** dengan tetap menjaga kompatibilitas dokumen lama.
+   - Perilaku saat ini memposting `item->line_total` yang sudah inklusif `tax_percent` langsung ke akun item terhadap akun kontrol AR `11200` / AP `21100` tanpa memisahkan baris PPN/PPh terpisah. Pemisahan baris jurnal nilai dasar komersial (`base_amount`, bukan `dpp_amount` saat `DPP Nilai Lain`) vs PPN/PPh ditambahkan secara aditif di **Fase 1 Track 1A** dengan tetap menjaga kompatibilitas dokumen lama.
 4. **`document_sequences` Masih Terbuka:**
    Belum ada migrasi `document_sequences` maupun model `DocumentSequence` di `database/migrations/` dan `app/Models/`. Kebutuhan penomoran dokumen terpusat (per cabang, prefix, periode, reset tahunan/bulanan, aman konkurensi) masuk sebagai prasyarat fondasi di **Fase 1 Track 1B**.
 5. **Status Aktual 5 Model Stub V2 (`0` Hit Controller/Route/UI):**
@@ -68,12 +68,12 @@ Penentuan urutan modul di seluruh Fase 1–4 menggunakan model evaluasi berbobot
 | Modul | Fase | K1 Bisnis (25%) | K2 Legal ID (25%) | K3 Fondasi (20%) | K4 Leverage (15%) | K5 Efisiensi (15%) | Skor Total | Band Ukuran PR (`<=300 LOC / <=12 files`) |
 |---|---|---|---|---|---|---|---|---|
 | **Tax Engine & Coretax** | Fase 1 (1A) | 5 | 5 | 5 | 4 | 2 | **4.40** | **Band L** (`8` PR atomik: `T1A-PR1`–`T1A-PR8`) |
-| **Order-to-Cash (O2C)** | Fase 1 (1B) | 5 | 4 | 5 | 5 | 2 | **4.30** | **Band L** (`7–8` PR atomik; bagian dari Track 1B `T1B-PR1`–`T1B-PR8` termasuk integrasi jalur jasa) |
-| **Document Sequences** | Fase 1 (1B) | 4 | 3 | 5 | 4 | 5 | **4.10** | **Band S** (`1–2` PR atomik) |
-| **Product Pricing V2** | Fase 1 (1B) | 5 | 2 | 4 | 5 | 5 | **4.05** | **Band S** (`2` PR atomik di atas tabel `product_prices`) |
+| **Order-to-Cash (O2C)** | Fase 1 (1B) | 5 | 4 | 5 | 5 | 2 | **4.30** | **Band L** (amplop gabungan Track 1B: `8` PR atomik `T1B-PR1`–`T1B-PR8`; inti O2C menempati `T1B-PR4`–`T1B-PR8` termasuk jalur jasa) |
+| **Document Sequences** | Fase 1 (1B) | 4 | 3 | 5 | 4 | 5 | **4.10** | **Band S** (`1` PR atomik: `T1B-PR1` dalam amplop Track 1B) |
+| **Product Pricing V2** | Fase 1 (1B) | 5 | 2 | 4 | 5 | 5 | **4.05** | **Band S** (`2` PR atomik: `T1B-PR2`–`T1B-PR3` di atas tabel `product_prices` dalam amplop Track 1B) |
 | **WMS Lanjutan** | Fase 2 | 5 | 2 | 3 | 4 | 2 | **3.25** | **Band L** (`7–8` PR atomik aditif atas `stock_movements`) |
 | **Multi-Currency FX (H3-Wave2)** | Fase 2 | 4 | 4 | 3 | 3 | 3 | **3.50** | **Band M** (`5–6` PR atomik: Kurs Pajak KMK + PSAK 10) |
-| **Asisten AI Gelombang 2** | Fase 2 | 4 | 3 | 2 | 5 | 4 | **3.50** | **Band M** (`4–5` PR atomik di atas F0–F1 eksisting) |
+| **Asisten AI Gelombang 2** | Fase 2 | 4 | 3 | 2 | 5 | 4 | **3.50** | **Band M** (`4–6` PR atomik di atas F0–F1 eksisting: Pilar 1A `2` PR + Pilar 1B `4` PR) |
 | **CRM Pipeline** | Fase 2 | 4 | 1 | 2 | 4 | 4 | **2.85** | **Band M** (`4` PR atomik memanfaatkan `Pipeline`) |
 | **HRM & Payroll Indonesia** | Fase 3 | 4 | 5 | 2 | 3 | 1 | **3.25** | **Band XL** (`9–11` PR atomik: PPh 21 TER, BPJS, ESS, UU PDP) |
 | **Expense Petty Cash & Cash Flow Forecast** | Fase 3 | 4 | 2 | 2 | 4 | 4 | **3.10** | **Band M** (`4–5` PR atomik di atas GL & `1999-IBC`) |

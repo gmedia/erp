@@ -116,7 +116,7 @@ Kelima entitas berikut saat ini berstatus **`🔨 Partial` (DB Schema & Model V2
 
 | Layer | Status | Files |
 |-------|--------|-------|
-| Migration | ✅ | `2026_01_30_000000_create_coa_tables.php` |
+| Migration | ✅ | `2026_01_30_000000_create_coa_tables.php`, `2026_05_11_000000_add_journal_type_and_source_to_journal_entries.php` |
 | Model | ✅ | `FiscalYear`, `CoaVersion`, `Account`, `AccountMapping`, `JournalEntry`, `JournalEntryLine` |
 | Controller | ✅ | `FiscalYearController`, `CoaVersionController`, `AccountController`, `AccountMappingController`, `JournalEntryController`, `PostingJournalController` |
 | Frontend | ✅ | `pages/fiscal-years/`, `pages/coa-versions/`, `pages/accounts/`, `pages/account-mappings/`, `pages/journal-entries/`, `pages/posting-journals/` |
@@ -125,7 +125,7 @@ Kelima entitas berikut saat ini berstatus **`🔨 Partial` (DB Schema & Model V2
 | Seeder | ✅ | `CoaSeeder` |
 
 **Known gaps vs design:**
-- Kolom `journal_type` dan `source_type/source_id` (dari `17_general_ledger_design.md`) belum ditambahkan
+- None identified *(kolom `journal_type` dan `source_type/source_id` pada `journal_entries` sudah terimplementasi via `database/migrations/2026_05_11_000000_add_journal_type_and_source_to_journal_entries.php` dan `app/Models/JournalEntry.php`, serta diisi aktif oleh `Post*JournalAction`)*
 
 ---
 

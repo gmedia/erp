@@ -67,13 +67,13 @@ Seluruh perubahan skema wajib mematuhi **Aturan Ekstensi Aditif `v1.4.0`** dan *
 
 #### A. `tax_groups (planned)` — Pengelompokan Pajak Produk/Jasa
 - **Model:** `app/Models/TaxGroup.php (planned)`
-- **Kolom inti:** `id`, `code` (unique, mis. `PPN-STD`, `PPN-NILAI-LAIN`, `JASA-PPH23`), `name`, `tax_category` (`vat` | `withholding` | `composite`), `description` (nullable), `is_active` (`boolean`, default `true`), `created_at`, `updated_at`.
+- **Kolom inti:** `id`, `company_id` (`nullable()->default(1)`, FK `companies`), `code` (unique, mis. `PPN-STD`, `PPN-NILAI-LAIN`, `JASA-PPH23`), `name`, `tax_category` (`vat` | `withholding` | `composite`), `description` (nullable), `is_active` (`boolean`, default `true`), `created_at`, `updated_at`.
 - **Relasi:** `hasMany(TaxRule::class)`. (Catatan: penautan opsional ke produk/jasa dan item O2C melalui `tax_group_id` nullable di tabel produk/item diaktifkan secara aditif tanpa memaksa baris lama memiliki `tax_group_id`).
 
 #### B. `tax_rules (planned)` — Aturan Tarif, Formula DPP & Akun GL Bertanggal Efektif
 - **Model:** `app/Models/TaxRule.php (planned)`
 - **Kolom inti:**
-  - `id`, `tax_group_id` (FK ke `tax_groups (planned)`), `code` (`string(64)`), `name` (`string(150)`),
+  - `id`, `company_id` (`nullable()->default(1)`, FK `companies`), `tax_group_id` (FK ke `tax_groups (planned)`), `code` (`string(64)`), `name` (`string(150)`),
   - `tax_type` (`ppn_output` | `ppn_input` | `pph_23` | `pph_4_2` | `pph_22` | `ppnbm`),
   - `tax_object_code` (`string(32)` nullable — kode objek pajak DJP dari data master),
   - `rate_percent` (`decimal(8,4)` — tarif persentase dari tabel, bukan konstanta kode),
@@ -153,7 +153,7 @@ Seluruh perubahan skema wajib mematuhi **Aturan Ekstensi Aditif `v1.4.0`** dan *
 - **Kolom inti `coretax_export_batches (planned)`:** `id`, `branch_id` (FK `branches`), `company_id` (`nullable()->default(1)`, FK `companies`), `batch_number` (`string(64)` unique), `export_type` (`vat_output_xml` | `vat_input_csv` | `nota_retur_xml` | `withholding_bupot_xml` | `withholding_bupot_csv`), `coretax_export_template_id` (FK), `schema_version` (`string(50)`), `tax_period_month`, `tax_period_year`, `is_simulation` (`boolean` default `false`), `record_count` (`unsignedInteger`), `total_dpp_idr` (`decimal(18,2)`), `total_tax_idr` (`decimal(18,2)`), `status` (`queued` | `processing` | `completed` | `failed`), `storage_disk` (`string(32)`), `storage_path` (`string(255)` nullable), `checksum_sha256` (`string(64)` nullable), `consultant_signoff_ref` (`string(100)` nullable), `error_message` (`text` nullable), `requested_by`, `completed_at`, `created_at`, `updated_at`.
 - **Stateless Laravel Octane, Queue `queue:work` & Cache Valkey:**
   - Job `app/Jobs/GenerateCoretaxExportBatchJob.php (planned)` memproses batch XML/CSV secara asinkron di `queue:work` dan mengunggah hasil langsung ke object storage **MinIO** (`Storage::disk(...)`), tanpa menulis berkas persisten di worker atau menyimpan state di memori PHP antar-request sehingga aman penuh untuk **Laravel Octane**.
-  - Lookup aturan pajak aktif (`TaxRuleRepository (planned)` / `TaxRuleLookupService (planned)`) di-cache di **Valkey** dengan kunci terparameter `(branch/group, tax_date)` dan diinvalidasi atomik melalui `TaxRuleObserver (planned)` / `TaxGroupObserver (planned)` setiap kali data aturan berubah atau mendapat persetujuan `U6`.
+  - Lookup aturan pajak aktif (`TaxRuleRepository (planned)` / `TaxRuleLookupService (planned)`) di-cache di **Valkey** dengan kunci terparameter `(branch/group, tax_date)` dan diinvalidasi atomik melalui `TaxRuleObserver (planned)` serta `TaxGroupController (planned)` setiap kali data aturan atau grup pajak berubah maupun mendapat persetujuan `U6`.
 
 ---
 
@@ -216,7 +216,7 @@ Urutan resolusi akun GL pajak (PPN Masukan, PPN Keluaran, Prepaid/Piutang PPh, U
   - `tax_master`, `tax_master.create`, `tax_master.edit`, `tax_master.delete`, `tax_master.approve_u6` (otorisasi persetujuan konsultan `U6`).
   - `tax_report`, `tax_report.create`, `tax_report.edit`, `tax_report.delete` (mencakup Faktur Pajak, Faktur Pengganti, Nota Retur, Bukti Potong PPh, dan Laporan SPT Masa).
   - `coretax_export`, `coretax_export.create` (antrean & unduh batch XML/CSV Coretax).
-  - Seluruh `permissionPrefix` di `resources/js/utils/entityConfigs.ts` dan middleware route di `routes/api/` wajib sinkron dan lolos `npm run check:permission-prefixes`.
+  - Seluruh `permissionPrefix` di `resources/js/utils/entityConfigs.ts` dan middleware route di `routes/api/` (`routes/api/tax-master.php (planned)`, `routes/api/tax-invoices.php (planned)` termasuk grup endpoint `withholding-tax-slips`, dan `routes/api/coretax-exports.php (planned)`) wajib sinkron dan lolos `npm run check:permission-prefixes`.
 - **Menu Sidebar di `database/seeders/MenuSeeder.php` & `resources/js/lib/icon-map.ts`:**
   - Tambah grup/anak menu `Tax & Coretax` (`Tax Groups`, `Tax Rules`, `Tax Invoices`, `Withholding Slips`, `Coretax Exports`, `Tax Reconciliation Report`) dengan nama ikon Lucide valid (mis. `Receipt`, `FileCheck2`, `Scale`, `FileSpreadsheet`, `Download`, `ShieldCheck`).
   - Setiap ikon baru yang belum terdaftar (mis. `Receipt`, `FileCheck2`, `FileSpreadsheet`) **wajib** ditambahkan ke **dua tempat** di `resources/js/lib/icon-map.ts`: daftar `import { ... } from 'lucide-react'` dan objek `iconMap`. Dilarang mengandalkan fallback `CircleHelp`; wajib lolos `npm run check:menu-icons` (`0 missing`).
@@ -245,7 +245,7 @@ Setiap kartu PR dibatasi ketat **`<=300 LOC / <=12 files`** (tidak termasuk berk
 | **T1A-PR2** | Backend API Master Tax Group & Tax Rule (`U6`), Setting GL Pajak & Cache Valkey | `T1A-PR1` | `<=290 LOC / <=10 files` |
 | **T1A-PR3** | Kalkulator Pajak Data-Driven (`DPP Nilai Lain`), `tax_document_lines` & Dual-Mode Jurnal `v1.4.0` | `T1A-PR1`, `T1A-PR2` | `<=295 LOC / <=12 files` |
 | **T1A-PR4** | Backend Faktur Pajak, Faktur Pengganti, Nota Retur, Kurs Pajak KMK & `PeriodClosing` Lock | `T1A-PR2`, `T1A-PR3` | `<=290 LOC / <=10 files` |
-| **T1A-PR5** | Backend Bukti Potong PPh (`withholding_tax_slips`) & Alokasi Kredit Potong Pelunasan `ArReceipt`/`ApPayment` | `T1A-PR3` | `<=295 LOC / <=12 files` |
+| **T1A-PR5** | Backend Bukti Potong PPh (`withholding_tax_slips`) & Alokasi Kredit Potong Pelunasan `ArReceipt`/`ApPayment` | `T1A-PR3`, `T1A-PR4` | `<=295 LOC / 12 files` |
 | **T1A-PR6** | Backend Generator XML/CSV Coretax Native (Queue + MinIO), Laporan SPT & Gerbang `U6` | `T1A-PR4`, `T1A-PR5` | `<=295 LOC / <=11 files` |
 | **T1A-PR7** | Frontend UI Master Pajak (`TaxGroup`/`TaxRule`/`U6`), Menu, Ikon & Identitas Pajak Customer/Supplier/Branch | `T1A-PR2` | `<=295 LOC / <=11 files` |
 | **T1A-PR8** | Frontend UI Faktur Pajak, Bukti Potong, Ekspor Coretax, Laporan SPT & User Guide | `T1A-PR4`, `T1A-PR5`, `T1A-PR6`, `T1A-PR7` | `<=295 LOC / <=10 files` |
@@ -321,7 +321,7 @@ Setiap kartu PR dibatasi ketat **`<=300 LOC / <=12 files`** (tidak termasuk berk
   - `app/Actions/Tax/ReplaceTaxInvoiceAction.php (planned)` (Faktur Pengganti)
   - `app/Actions/Tax/CreateNotaReturAction.php (planned)` (Nota Retur + `AssertPeriodOpenForPostingAction`)
   - `app/Http/Controllers/Tax/TaxInvoiceController.php (planned)`
-  - `routes/api/tax-invoices.php (planned)`
+  - `routes/api/tax-invoices.php (planned)` *(juga menjadi host grup endpoint `withholding-tax-slips` yang ditambahkan pada `T1A-PR5`)*
   - `routes/api.php` (registrasi `require __DIR__ . '/api/tax-invoices.php';`)
   - `tests/Feature/Tax/TaxInvoiceLifecycleTest.php (planned)` (`->group('tax-invoices')`)
 - **`Must-NOT-Have`:**
@@ -329,24 +329,25 @@ Setiap kartu PR dibatasi ketat **`<=300 LOC / <=12 files`** (tidak termasuk berk
   - Dilarang mencampur `tax_exchange_rate` (Kurs Pajak KMK) ke dalam kurs komersial PSAK 10.
 
 ### Kartu `T1A-PR5` — Backend Bukti Potong PPh (`withholding_tax_slips`) & Alokasi Kredit Potong Pelunasan `ArReceipt`/`ApPayment`
-- **`blocked_by`:** `T1A-PR3`
-- **Estimasi:** `<=295 LOC / <=12 files`
+- **`blocked_by`:** `T1A-PR3`, `T1A-PR4`
+- **Estimasi:** `<=295 LOC / 12 files` (`<=12 files`)
 - **Daftar Path Terkait:**
   - `database/migrations/2026_12_10_000006_create_withholding_tax_slips_table.php (planned)`
   - `app/Models/WithholdingTaxSlip.php (planned)`
+  - `app/Models/ArReceiptAllocation.php` (tambah `withholding_amount` & `withholding_tax_slip_id` ke `$fillable` untuk `$relation->createMany(...)`)
+  - `app/Models/ApPaymentAllocation.php` (tambah `withholding_amount` & `withholding_tax_slip_id` ke `$fillable` untuk `$relation->createMany(...)`)
   - `app/Actions/ArReceipts/SyncArReceiptAllocationsAction.php`
   - `app/Actions/ApPayments/SyncApPaymentAllocationsAction.php`
-  - `app/Models/CustomerInvoice.php` (inklusif `withholding_tax_amount` pada `updatePaymentStatus`)
-  - `app/Models/SupplierBill.php` (inklusif `withholding_tax_amount` pada `updatePaymentStatus`)
+  - `app/Models/CustomerInvoice.php` (inklusif `withholding_tax_amount` pada `$fillable` & `updatePaymentStatus`)
+  - `app/Models/SupplierBill.php` (inklusif `withholding_tax_amount` pada `$fillable` & `updatePaymentStatus`)
   - `app/Actions/AccountingPosting/PostArReceiptJournalAction.php` (Additive Guard: `withholding_tax_slip_id IS NOT NULL` AND `withholding_amount > 0`)
   - `app/Actions/AccountingPosting/PostApPaymentJournalAction.php` (Additive Guard: `withholding_tax_slip_id IS NOT NULL` AND `withholding_amount > 0`)
-  - `app/Http/Controllers/Tax/WithholdingTaxSlipController.php (planned)`
-  - `routes/api/withholding-tax-slips.php (planned)`
-  - `routes/api.php` (registrasi `require __DIR__ . '/api/withholding-tax-slips.php';`)
+  - `app/Http/Controllers/Tax/WithholdingTaxSlipController.php (planned)` *(endpoint `withholding-tax-slips` dipasang pada grup rute faktur pajak `T1A-PR4` yang sudah terhubung ke `routes/api.php`)*
   - `tests/Feature/Tax/WithholdingTaxSettlementTest.php (planned)` (`->group('withholding-tax')`)
 - **`Must-NOT-Have`:**
   - Dilarang membiarkan `CustomerInvoice` / `SupplierBill` yang lunas dengan kombinasi kas + kredit potong PPh tetap berstatus `partially_paid`.
   - Dilarang mengubah perilaku jurnal `ArReceipt`/`ApPayment` saat `withholding_tax_slip_id IS NULL` atau `withholding_amount == 0`.
+  - Dilarang membuat berkas rute terpisah untuk bukti potong PPh; pasang endpoint `WithholdingTaxSlip` ke dalam `routes/api/tax-invoices.php (planned)` yang sudah dibuat dan didaftarkan ke `routes/api.php` oleh `T1A-PR4`.
 
 ### Kartu `T1A-PR6` — Backend Generator XML/CSV Coretax Native (Queue + MinIO), Laporan SPT & Gerbang `U6`
 - **`blocked_by`:** `T1A-PR4`, `T1A-PR5`
