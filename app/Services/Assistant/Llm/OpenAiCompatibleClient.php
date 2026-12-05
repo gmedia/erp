@@ -2,6 +2,7 @@
 
 namespace App\Services\Assistant\Llm;
 
+use App\Services\Assistant\AssistantRuntimeConfig;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
@@ -14,6 +15,12 @@ class OpenAiCompatibleClient implements LlmClient
     private const CONNECTION_CHECK_PROMPT = 'Panggil tool ping sekarang.';
 
     private const MAX_ATTEMPTS = 2;
+
+    /**
+     * Kunci `$options` yang dipakai sebagai override konfigurasi, bukan bagian body HTTP.
+     * Disaring sebelum payload dibangun agar api_key tidak pernah ikut terkirim ke body JSON.
+     */
+    private const RUNTIME_OPTION_KEYS = ['runtime_overrides', 'base_url', 'model', 'api_key', 'timeout_connect', 'timeout_total', 'allow_cloud'];
 
     public function __construct(
         private readonly AssistantUrlGuard $urlGuard,
@@ -39,10 +46,11 @@ class OpenAiCompatibleClient implements LlmClient
 
     public function chat(array $messages, array $tools = [], array $options = []): LlmResult
     {
-        $baseUrl = $this->resolveBaseUrl();
-        $this->urlGuard->assertAllowed($baseUrl, (bool) config('assistant.allow_cloud'));
+        $runtime = $this->resolveRuntime($options);
 
-        $model = (string) ($options['model'] ?? config('assistant.model') ?? '');
+        $this->urlGuard->assertAllowed($runtime['base_url'], $runtime['allow_cloud']);
+
+        $model = $runtime['model'];
         $payload = ['messages' => $messages];
 
         if ($model !== '') {
@@ -55,7 +63,7 @@ class OpenAiCompatibleClient implements LlmClient
 
         $hasExecutedTools = ($options['has_executed_tools'] ?? false) === true;
         $startedAt = microtime(true);
-        $response = $this->send($baseUrl, $payload, $hasExecutedTools);
+        $response = $this->send($runtime, $payload, $hasExecutedTools);
 
         $latencyMs = (int) round((microtime(true) - $startedAt) * 1000);
 
@@ -94,15 +102,71 @@ class OpenAiCompatibleClient implements LlmClient
         );
     }
 
-    private function resolveBaseUrl(): string
+    /**
+     * Membangun konfigurasi untuk satu panggilan. Urutan prioritas:
+     * `$options` override > Setting DB (lewat AssistantRuntimeConfig) > config('assistant.*').
+     * AssistantRuntimeConfig dibuat baru per panggilan agar memo DB tidak basi di Octane.
+     * `allow_cloud` selalu dari config/.env (O5); override `allow_cloud` diabaikan.
+     *
+     * @param  array<string, mixed>  $options
+     * @return array{base_url: string, model: string, api_key: ?string, timeout_connect: int, timeout_total: int, allow_cloud: bool}
+     */
+    private function resolveRuntime(array $options): array
     {
-        return rtrim((string) config('assistant.base_url', ''), '/');
+        $overrides = $this->runtimeOverrides($options);
+        $config = new AssistantRuntimeConfig;
+
+        return [
+            'base_url' => rtrim($this->stringOverride($overrides, 'base_url') ?? $config->baseUrl(), '/'),
+            'model' => $this->stringOverride($overrides, 'model') ?? $config->model(),
+            'api_key' => $this->stringOverride($overrides, 'api_key') ?? $config->apiKey(),
+            'timeout_connect' => $this->intOverride($overrides, 'timeout_connect') ?? $config->timeoutConnect(),
+            'timeout_total' => $this->intOverride($overrides, 'timeout_total') ?? $config->timeoutTotal(),
+            'allow_cloud' => $config->allowCloud(),
+        ];
     }
 
     /**
+     * Gabungkan `runtime_overrides` (array) dengan kunci datar di `$options`.
+     *
+     * @param  array<string, mixed>  $options
+     * @return array<string, mixed>
+     */
+    private function runtimeOverrides(array $options): array
+    {
+        $nested = is_array($options['runtime_overrides'] ?? null) ? $options['runtime_overrides'] : [];
+        $flat = array_intersect_key($options, array_flip(self::RUNTIME_OPTION_KEYS));
+
+        unset($flat['runtime_overrides'], $flat['allow_cloud']);
+
+        return array_merge($flat, $nested);
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     */
+    private function stringOverride(array $overrides, string $key): ?string
+    {
+        $value = $overrides[$key] ?? null;
+
+        return is_string($value) && trim($value) !== '' ? trim($value) : null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     */
+    private function intOverride(array $overrides, string $key): ?int
+    {
+        $value = $overrides[$key] ?? null;
+
+        return is_int($value) || (is_string($value) && is_numeric($value)) ? (int) $value : null;
+    }
+
+    /**
+     * @param  array{base_url: string, model: string, api_key: ?string, timeout_connect: int, timeout_total: int, allow_cloud: bool}  $runtime
      * @param  array<string, mixed>  $payload
      */
-    private function send(string $baseUrl, array $payload, bool $hasExecutedTools): Response
+    private function send(array $runtime, array $payload, bool $hasExecutedTools): Response
     {
         $attempt = 0;
 
@@ -110,7 +174,7 @@ class OpenAiCompatibleClient implements LlmClient
             $attempt++;
 
             try {
-                $response = $this->request()->post($baseUrl . '/chat/completions', $payload);
+                $response = $this->request($runtime)->post($runtime['base_url'] . '/chat/completions', $payload);
             } catch (ConnectionException $e) {
                 if ($attempt < self::MAX_ATTEMPTS && ! $hasExecutedTools) {
                     $this->backoff();
@@ -149,17 +213,18 @@ class OpenAiCompatibleClient implements LlmClient
         }
     }
 
-    private function request(): PendingRequest
+    /**
+     * @param  array{base_url: string, model: string, api_key: ?string, timeout_connect: int, timeout_total: int, allow_cloud: bool}  $runtime
+     */
+    private function request(array $runtime): PendingRequest
     {
         $request = Http::acceptJson()
             ->asJson()
-            ->connectTimeout((int) config('assistant.timeout_connect', 5))
-            ->timeout((int) config('assistant.timeout_total', 90));
+            ->connectTimeout($runtime['timeout_connect'])
+            ->timeout($runtime['timeout_total']);
 
-        $apiKey = (string) config('assistant.api_key', '');
-
-        if ($apiKey !== '') {
-            $request = $request->withToken($apiKey);
+        if ($runtime['api_key'] !== null && $runtime['api_key'] !== '') {
+            $request = $request->withToken($runtime['api_key']);
         }
 
         return $request;

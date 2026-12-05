@@ -2,7 +2,6 @@
 
 namespace App\Services\Assistant;
 
-use App\Assistant\AssistantSettings;
 use App\Models\Setting;
 use App\Services\Assistant\Llm\LlmClient;
 use App\Services\Assistant\Llm\LlmClientException;
@@ -79,40 +78,31 @@ class AssistantConnectionTester
      */
     public function resolveConnection(array $overrides): array
     {
-        $baseUrl = $this->stringOverride($overrides, 'base_url')
-            ?? (string) (Setting::get('assistant_base_url') ?? '');
-        $model = $this->stringOverride($overrides, 'model')
-            ?? (string) (Setting::get('assistant_model') ?? '');
-        $apiKey = $this->stringOverride($overrides, 'api_key')
-            ?? (string) (Setting::get(AssistantSettings::API_KEY) ?? '');
+        $config = new AssistantRuntimeConfig;
 
         return [
-            'base_url' => $baseUrl !== '' ? $baseUrl : (string) config('assistant.base_url', ''),
-            'model' => $model !== '' ? $model : (string) config('assistant.model', ''),
-            'api_key' => $apiKey !== '' ? $apiKey : (string) config('assistant.api_key', ''),
+            'base_url' => $this->stringOverride($overrides, 'base_url') ?? $config->baseUrl(),
+            'model' => $this->stringOverride($overrides, 'model') ?? $config->model(),
+            'api_key' => $this->stringOverride($overrides, 'api_key') ?? (string) $config->apiKey(),
         ];
     }
 
     /**
+     * Override koneksi dikirim langsung lewat $options ke LlmClient; config() global
+     * tidak pernah dimutasi sehingga aman untuk Octane (worker berumur panjang).
+     *
      * @param  array{base_url: string, model: string, api_key: string}  $connection
      */
     private function runProbe(array $connection): AssistantConnectionTestResult
     {
-        $previous = [
-            'assistant.base_url' => config('assistant.base_url'),
-            'assistant.model' => config('assistant.model'),
-            'assistant.api_key' => config('assistant.api_key'),
-        ];
-
-        // Konfigurasi sementara hanya untuk satu panggilan; tidak ditulis ke config/DB.
-        config([
-            'assistant.base_url' => $connection['base_url'],
-            'assistant.model' => $connection['model'],
-            'assistant.api_key' => $connection['api_key'],
-        ]);
-
         try {
-            $check = $this->client->testToolCall();
+            $check = $this->client->testToolCall([
+                'runtime_overrides' => [
+                    'base_url' => $connection['base_url'],
+                    'model' => $connection['model'],
+                    'api_key' => $connection['api_key'],
+                ],
+            ]);
         } catch (Throwable $exception) {
             // Pesan exception mentah bisa memuat kunci: hanya nama kelasnya yang dicatat.
             Log::warning('assistant.connection_test_exception', ['exception' => class_basename($exception)]);
@@ -124,8 +114,6 @@ class AssistantConnectionTester
                 latencyMs: 0,
                 model: null,
             );
-        } finally {
-            config($previous);
         }
 
         return AssistantConnectionTestResult::fromCheck($check, $connection['api_key']);

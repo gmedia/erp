@@ -1,13 +1,16 @@
 <?php
 
+use App\Assistant\AssistantSettings;
+use App\Models\Setting;
 use App\Services\Assistant\Llm\AssistantUrlGuard;
 use App\Services\Assistant\Llm\LlmClientException;
 use App\Services\Assistant\Llm\LlmToolCall;
 use App\Services\Assistant\Llm\OpenAiCompatibleClient;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
 
-uses()->group('assistant');
+uses(RefreshDatabase::class)->group('assistant');
 
 const ASSISTANT_TEST_BASE_URL = 'http://127.0.0.1:8080/v1';
 
@@ -24,6 +27,24 @@ beforeEach(function () {
 function assistantClient(): OpenAiCompatibleClient
 {
     return new OpenAiCompatibleClient(new AssistantUrlGuard);
+}
+
+/**
+ * Siapkan baris Setting Asisten agar test mandiri (Setting::set melempar bila kunci belum ada).
+ */
+function ensureAssistantSettingRows(): void
+{
+    foreach (['assistant_base_url', 'assistant_model'] as $key) {
+        Setting::query()->updateOrCreate(
+            ['key' => $key],
+            ['group' => AssistantSettings::GROUP, 'value' => null, 'type' => 'string'],
+        );
+    }
+
+    Setting::query()->updateOrCreate(
+        ['key' => AssistantSettings::API_KEY],
+        ['group' => AssistantSettings::GROUP, 'value' => null, 'type' => 'encrypted'],
+    );
 }
 
 function completionBody(array $message, array $extra = []): array
@@ -251,6 +272,97 @@ it('testToolCall reports supportsTools false when the model answers without tool
 
     expect($check->ok)->toBeTrue()
         ->and($check->supportsTools)->toBeFalse();
+});
+
+it('reads base_url, model and api_key from saved settings without mutating config', function () {
+    ensureAssistantSettingRows();
+    Setting::set('assistant_base_url', 'http://127.0.0.1:9000/v1/');
+    Setting::set('assistant_model', 'model-db');
+    Setting::set(AssistantSettings::API_KEY, 'rahasia-db-789');
+
+    Http::fake([
+        '*/chat/completions' => Http::response(completionBody(['role' => 'assistant', 'content' => 'ok']), 200),
+    ]);
+
+    assistantClient()->chat([['role' => 'user', 'content' => 'x']]);
+
+    Http::assertSent(fn ($request) => $request->url() === 'http://127.0.0.1:9000/v1/chat/completions'
+        && $request->hasHeader('Authorization', 'Bearer rahasia-db-789')
+        && ($request->data()['model'] ?? null) === 'model-db');
+
+    expect(config('assistant.base_url'))->toBe(ASSISTANT_TEST_BASE_URL)
+        ->and(config('assistant.model'))->toBe('model-contoh')
+        ->and(config('assistant.api_key'))->toBeNull();
+});
+
+it('applies per-call runtime overrides without mutating config and never sends them in the body', function () {
+    Http::fake([
+        '*/chat/completions' => Http::response(completionBody(['role' => 'assistant', 'content' => 'ok']), 200),
+    ]);
+
+    assistantClient()->chat(
+        [['role' => 'user', 'content' => 'x']],
+        [],
+        [
+            'runtime_overrides' => [
+                'base_url' => 'http://127.0.0.1:7000/v1',
+                'model' => 'model-override',
+                'api_key' => 'rahasia-override-321',
+            ],
+        ],
+    );
+
+    Http::assertSent(function ($request) {
+        $body = $request->data();
+
+        return $request->url() === 'http://127.0.0.1:7000/v1/chat/completions'
+            && $request->hasHeader('Authorization', 'Bearer rahasia-override-321')
+            && $body['model'] === 'model-override'
+            && ! array_key_exists('api_key', $body)
+            && ! array_key_exists('base_url', $body)
+            && ! array_key_exists('runtime_overrides', $body)
+            && ! str_contains(json_encode($body), 'rahasia-override-321');
+    });
+
+    expect(config('assistant.base_url'))->toBe(ASSISTANT_TEST_BASE_URL)
+        ->and(config('assistant.model'))->toBe('model-contoh')
+        ->and(config('assistant.api_key'))->toBeNull();
+});
+
+it('keeps allow_cloud locked to config even when the db base_url is a public host', function () {
+    ensureAssistantSettingRows();
+    config()->set('assistant.allow_cloud', false);
+    Setting::set('assistant_base_url', 'https://api.example.com/v1');
+
+    Http::fake();
+
+    try {
+        assistantClient()->chat([['role' => 'user', 'content' => 'x']]);
+        $this->fail('Exception diharapkan');
+    } catch (LlmClientException $e) {
+        expect($e->errorCode)->toBe(LlmClientException::CLOUD_DISABLED);
+    }
+
+    Http::assertNothingSent();
+});
+
+it('ignores an allow_cloud override and keeps the config lock', function () {
+    config()->set('assistant.allow_cloud', false);
+
+    Http::fake();
+
+    expect(fn () => assistantClient()->chat(
+        [['role' => 'user', 'content' => 'x']],
+        [],
+        [
+            'runtime_overrides' => [
+                'base_url' => 'https://api.example.com/v1',
+                'allow_cloud' => true,
+            ],
+        ],
+    ))->toThrow(LlmClientException::class);
+
+    Http::assertNothingSent();
 });
 
 it('testToolCall fails safely with an error code and no api key leakage', function () {
