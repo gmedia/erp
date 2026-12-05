@@ -781,8 +781,8 @@
             "max_context_hint": "Maximum tokens sent to the provider in one request.",
             "max_output": "Output limit (tokens)",
             "max_output_hint": "Maximum tokens the provider may return in one answer.",
-            "daily_budget": "Daily quota (tokens)",
-            "daily_budget_hint": "Total tokens allowed per day across all users. 0 blocks LLM calls.",
+            "daily_budget": "Daily quota (tokens, 0 = unlimited)",
+            "daily_budget_hint": "Total tokens allowed per day across all users. 0 means unlimited.",
             "pseudonymize": "Pseudonymize people",
             "pseudonymize_hint": "Replace employee and customer names with placeholders before sending data to the provider.",
             "pricing_title": "Cost estimate (optional)",
@@ -4830,5 +4830,83 @@
         "camera_failed": "Failed to take a photo. Try again.",
         "too_large": "The file may not be greater than {mb} MB.",
         "hint_max": "Max {mb} MB"
+    },
+    "assistant": {
+        "page": {
+            "title": "AI Assistant",
+            "description": "Ask about the ERP. Your conversation history is kept here.",
+            "tab_chat": "Conversations",
+            "tab_usage": "Usage & Statistics",
+            "history": "History",
+            "new": "New conversation",
+            "no_history": "No conversations yet.",
+            "untitled": "Untitled conversation",
+            "delete": "Delete conversation",
+            "delete_title": "Delete conversation?",
+            "delete_message": "The contents of this conversation will be permanently deleted and cannot be recovered.",
+            "disabled": "The AI Assistant is currently disabled.",
+            "no_access": "You do not have permission to use the AI Assistant."
+        },
+        "drawer": {
+            "open": "Ask Assistant",
+            "title": "AI Assistant",
+            "description": "Answers based on the guides and data you are allowed to access.",
+            "close": "Close",
+            "full_history": "Full history"
+        },
+        "chat": {
+            "placeholder": "Type your question... (Enter to send, Shift+Enter for a new line)",
+            "send": "Send",
+            "cancel": "Cancel",
+            "thinking": "Processing...",
+            "cancelled": "Cancelled.",
+            "you": "You",
+            "assistant": "Assistant",
+            "suggestions": "Suggested questions",
+            "empty": "No suggested questions for your account yet.",
+            "loading": "Loading..."
+        },
+        "feedback": {
+            "helpful": "This answer helped",
+            "not_helpful": "This answer did not help"
+        },
+        "quota": {
+            "label": "Daily quota",
+            "remaining": "{remaining} of {total} tokens left",
+            "unlimited": "Unlimited"
+        },
+        "guide": {
+            "intro": "Search the ERP usage guides. The conversation assistant is not active, so results come from the built-in guides.",
+            "placeholder": "Example: how to create a purchase order",
+            "search": "Search",
+            "open": "Open guide",
+            "no_results": "No matching guides. Try different keywords.",
+            "too_short": "Enter at least 2 characters."
+        },
+        "errors": {
+            "generic": "Something went wrong. Please try again.",
+            "load_failed": "History could not be loaded. Reload the page.",
+            "rate_limited": "Too many requests. Wait a moment and try again.",
+            "quota_exceeded": "The daily AI Assistant quota has been used up. Try again tomorrow.",
+            "turn_in_progress": "An answer is still being processed. Wait until it finishes.",
+            "installation_busy": "The AI Assistant is busy. Try again shortly.",
+            "llm_unavailable": "Conversation mode is not available yet. Contact your administrator."
+        },
+        "usage": {
+            "requests": "Requests",
+            "tokens_in": "Input tokens",
+            "tokens_out": "Output tokens",
+            "estimated_cost": "Estimated cost",
+            "daily_title": "Daily usage (last {days} days)",
+            "date": "Date",
+            "tools_title": "Tool statistics",
+            "tool": "Tool",
+            "total": "Total",
+            "ok": "OK",
+            "denied": "Denied",
+            "error": "Error",
+            "avg_duration": "Average duration",
+            "no_tools": "No tool calls yet."
+        }
     }
 }

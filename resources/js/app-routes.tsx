@@ -221,6 +221,7 @@ const TrialBalanceDetailed = lazy(
     () => import('./pages/reports/trial-balance-detailed/index'),
 );
 const UserGuide = lazy(() => import('./pages/user-guide/index'));
+const AssistantPage = lazy(() => import('./pages/assistant/index'));
 
 // Mobile App
 const MobileAppReleases = lazy(
@@ -1150,6 +1151,16 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <UserGuide />
+                        </P>
+                    }
+                />
+
+                {/* Asisten AI (izin assistant.use dijaga di halaman & API) */}
+                <Route
+                    path="/assistant"
+                    element={
+                        <P>
+                            <AssistantPage />
                         </P>
                     }
                 />

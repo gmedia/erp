@@ -7,6 +7,10 @@ import { getToken } from '@/lib/token-storage';
  * Memakai `fetch` (bukan axios) agar `AbortSignal` dan header `Retry-After`
  * dapat dibaca langsung. Auth dan locale mengikuti `lib/axios.ts`: Bearer dari
  * `token-storage`, `X-Locale` dari `locale-storage`.
+ *
+ * Bentuk tipe di bawah mengikuti resource backend F0b-2b apa adanya
+ * (`AssistantStatusService`, `Assistant*Resource`, `AssistantTurnController`,
+ * `AssistantAdminUsageService`). Jangan mengubah nama field tanpa mengubah backend.
  */
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '';
@@ -15,7 +19,8 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '';
 // Tipe
 // ---------------------------------------------------------------------------
 
-export type AssistantMode = 'guide' | 'llm';
+/** Nilai `assistant_mode` di Setting; `off` berarti asisten tidak ditampilkan. */
+export type AssistantMode = 'off' | 'guide_only' | 'llm';
 
 export type AssistantMessageStatus =
     | 'queued'
@@ -27,25 +32,31 @@ export type AssistantMessageStatus =
 export type AssistantMessageRole = 'user' | 'assistant';
 
 export interface AssistantQuota {
-    daily_limit: number;
+    /** 0 = tanpa batas (lihat `AssistantUsageTracker::hasExceededDailyBudget`). */
+    daily_budget_units: number;
     used_today: number;
-    remaining: number;
+    /** `null` bila tanpa batas. */
+    remaining: number | null;
+    exceeded: boolean;
+    installation_used_today: number;
 }
 
 export interface AssistantSuggestedPrompt {
-    id: string;
+    key: string;
+    category: string;
     label: string;
-    prompt: string;
 }
 
 export interface AssistantStatusResponse {
     enabled: boolean;
     mode: AssistantMode;
-    quota: AssistantQuota | null;
+    supports_tools: boolean;
+    quota: AssistantQuota;
     suggested_prompts: AssistantSuggestedPrompt[];
 }
 
 export interface AssistantGuideHit {
+    /** Slug panduan (`source` di backend). */
     source: string;
     anchor: string | null;
     heading: string;
@@ -53,20 +64,31 @@ export interface AssistantGuideHit {
     url: string;
 }
 
+export interface AssistantGuideSearchResponse {
+    query: string;
+    results: AssistantGuideHit[];
+}
+
 export interface AssistantConversation {
     id: number;
     ulid: string;
     title: string | null;
     locale: string;
+    page_context: { route: string } | null;
     last_message_at: string | null;
-    created_at: string;
-    updated_at: string;
+    content_purged_at: string | null;
+    created_at: string | null;
+}
+
+export interface AssistantConversationListMeta {
+    current_page: number;
+    last_page: number;
+    total: number;
 }
 
 export interface AssistantMessage {
     id: number;
     ulid: string;
-    conversation_id: number;
     role: AssistantMessageRole;
     content: string | null;
     status: AssistantMessageStatus;
@@ -75,8 +97,7 @@ export interface AssistantMessage {
     tokens_in: number | null;
     tokens_out: number | null;
     tokens_estimated: boolean;
-    created_at: string;
-    updated_at: string;
+    created_at: string | null;
 }
 
 export type AssistantStreamEventType =
@@ -84,54 +105,93 @@ export type AssistantStreamEventType =
     | 'delta'
     | 'tool'
     | 'guide'
+    | 'cancelled'
     | 'done'
     | 'error';
 
 export interface AssistantStreamEvent {
     seq: number;
     type: AssistantStreamEventType;
-    data: {
-        status?: AssistantMessageStatus;
-        text?: string;
-        tool?: string;
-        guide?: AssistantGuideHit;
-        error_code?: string;
-    };
+    data: Record<string, unknown>;
 }
 
+/**
+ * Respons `GET /api/assistant/messages/{ulid}/stream`. `content` terisi penuh
+ * saat pesan sudah terminal; selama `queued`/`running` klien membangun teks dari `delta`.
+ */
 export interface AssistantStreamResponse {
     message_ulid: string;
     status: AssistantMessageStatus;
+    content: string | null;
+    finish_reason: string | null;
+    error_code: string | null;
+    tokens_in: number | null;
+    tokens_out: number | null;
+    tokens_estimated: boolean;
     /** Seq terakhir yang dikirim; klien memakainya sebagai `after` berikutnya. */
     last_seq: number;
     events: AssistantStreamEvent[];
     finished: boolean;
 }
 
+export interface AssistantSendMessageResponse {
+    message_ulid: string;
+    conversation_ulid: string;
+    user_message: AssistantMessage;
+    assistant_message: AssistantMessage;
+}
+
+export interface AssistantCancelResponse {
+    message_ulid: string;
+    /** `cancelled`, `cancelling` (sedang berjalan), atau status terminal lain. */
+    status: AssistantMessageStatus | 'cancelling';
+}
+
 export type AssistantFeedbackRating = -1 | 1;
 
-export interface AssistantAdminUsageDaily {
-    date: string;
-    requests: number;
-    tokens_in: number;
-    tokens_out: number;
+export interface AssistantFeedbackResponse {
+    message_ulid: string;
+    rating: AssistantFeedbackRating;
+    comment: string | null;
 }
 
 export interface AssistantAdminUsageResponse {
+    range: { from: string; to: string; days: number };
     totals: {
         requests: number;
         tokens_in: number;
         tokens_out: number;
-        estimated_messages: number;
+        active_users: number;
+        /** `null` bila harga belum diset di Pengaturan. */
+        estimated_cost: number | null;
     };
-    daily: AssistantAdminUsageDaily[];
-    tools: { tool: string; calls: number; denied: number }[];
+    daily: {
+        date: string;
+        requests: number;
+        tokens_in: number;
+        tokens_out: number;
+        estimated_cost: number | null;
+    }[];
+    tools: {
+        tool: string;
+        total: number;
+        ok: number;
+        denied: number;
+        error: number;
+        avg_duration_ms: number | null;
+    }[];
+    pricing: {
+        input_per_million: number | null;
+        output_per_million: number | null;
+    };
 }
 
 export interface AssistantApiError {
     status: number;
     code: string | null;
     message: string;
+    /** Detik dari header `Retry-After` pada respons galat (mis. 429), bila ada. */
+    retryAfterSeconds: number | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -176,6 +236,16 @@ function buildHeaders(extra?: HeadersInit): Headers {
     return headers;
 }
 
+function parseRetryAfter(raw: string | null): number | null {
+    if (raw === null) {
+        return null;
+    }
+
+    const parsed = Number.parseInt(raw, 10);
+
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
 async function toApiError(response: Response): Promise<AssistantApiError> {
     let code: string | null = null;
     let message = response.statusText || `HTTP ${response.status}`;
@@ -195,7 +265,12 @@ async function toApiError(response: Response): Promise<AssistantApiError> {
         // Body bukan JSON; pakai statusText.
     }
 
-    return { status: response.status, code, message };
+    return {
+        status: response.status,
+        code,
+        message,
+        retryAfterSeconds: parseRetryAfter(response.headers.get('Retry-After')),
+    };
 }
 
 async function request<T>(
@@ -243,22 +318,20 @@ export function getAssistantStatus(
 export function searchAssistantGuides(
     query: string,
     signal?: AbortSignal,
-): Promise<{ data: AssistantGuideHit[] }> {
+): Promise<AssistantGuideSearchResponse> {
     const params = new URLSearchParams({ q: query });
 
-    return request<{ data: AssistantGuideHit[] }>(
+    return request<AssistantGuideSearchResponse>(
         `/api/assistant/guides/search?${params.toString()}`,
         { method: 'GET', signal },
     );
 }
 
-export function listAssistantConversations(
-    signal?: AbortSignal,
-): Promise<{ data: AssistantConversation[] }> {
-    return request<{ data: AssistantConversation[] }>(
-        '/api/assistant/conversations',
-        { method: 'GET', signal },
-    );
+export function listAssistantConversations(signal?: AbortSignal): Promise<{
+    data: AssistantConversation[];
+    meta: AssistantConversationListMeta;
+}> {
+    return request('/api/assistant/conversations', { method: 'GET', signal });
 }
 
 export function createAssistantConversation(
@@ -299,8 +372,8 @@ export function sendAssistantMessage(
     content: string,
     pageContext?: { route: string } | null,
     signal?: AbortSignal,
-): Promise<{ message_ulid: string }> {
-    return request<{ message_ulid: string }>(
+): Promise<AssistantSendMessageResponse> {
+    return request<AssistantSendMessageResponse>(
         `/api/assistant/conversations/${encodeURIComponent(conversationUlid)}/messages`,
         {
             method: 'POST',
@@ -311,8 +384,9 @@ export function sendAssistantMessage(
 }
 
 /**
- * Satu kali polling stream. Bila server mengirim `Retry-After`, nilainya
- * dikembalikan agar pemanggil bisa meneruskannya ke `computeAssistantPollDelayMs`.
+ * Satu kali polling stream. `retryAfterSeconds` dari header `Retry-After`
+ * (backend mengirim `1` selama belum terminal) diteruskan ke
+ * `computeAssistantPollDelayMs`.
  */
 export async function pollAssistantStream(
     messageUlid: string,
@@ -335,24 +409,19 @@ export async function pollAssistantStream(
         throw await toApiError(response);
     }
 
-    const retryAfterRaw = response.headers.get('Retry-After');
-    const parsedRetryAfter =
-        retryAfterRaw !== null ? Number.parseInt(retryAfterRaw, 10) : NaN;
-    const retryAfterSeconds =
-        Number.isFinite(parsedRetryAfter) && parsedRetryAfter > 0
-            ? parsedRetryAfter
-            : null;
-
     const stream = (await response.json()) as AssistantStreamResponse;
 
-    return { stream, retryAfterSeconds };
+    return {
+        stream,
+        retryAfterSeconds: parseRetryAfter(response.headers.get('Retry-After')),
+    };
 }
 
 export function cancelAssistantMessage(
     messageUlid: string,
     signal?: AbortSignal,
-): Promise<void> {
-    return request<void>(
+): Promise<AssistantCancelResponse> {
+    return request<AssistantCancelResponse>(
         `/api/assistant/messages/${encodeURIComponent(messageUlid)}/cancel`,
         { method: 'POST', json: {}, signal },
     );
@@ -363,8 +432,8 @@ export function submitAssistantFeedback(
     rating: AssistantFeedbackRating,
     comment?: string | null,
     signal?: AbortSignal,
-): Promise<void> {
-    return request<void>(
+): Promise<AssistantFeedbackResponse> {
+    return request<AssistantFeedbackResponse>(
         `/api/assistant/messages/${encodeURIComponent(messageUlid)}/feedback`,
         {
             method: 'POST',
@@ -375,10 +444,13 @@ export function submitAssistantFeedback(
 }
 
 export function getAssistantAdminUsage(
+    days = 30,
     signal?: AbortSignal,
 ): Promise<AssistantAdminUsageResponse> {
-    return request<AssistantAdminUsageResponse>('/api/assistant/admin/usage', {
-        method: 'GET',
-        signal,
-    });
+    const params = new URLSearchParams({ days: String(days) });
+
+    return request<AssistantAdminUsageResponse>(
+        `/api/assistant/admin/usage?${params.toString()}`,
+        { method: 'GET', signal },
+    );
 }

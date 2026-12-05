@@ -1,3 +1,4 @@
+import { AssistantDrawerTrigger } from '@/components/assistant/AssistantDrawerTrigger';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
@@ -19,9 +20,12 @@ export function AppSidebarHeader({
                 'group-has-data-[collapsible=icon]/sidebar-wrapper:h-[calc(3rem_+_var(--safe-area-top))]',
             )}
         >
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
                 <SidebarTrigger className="-ml-1" />
                 <Breadcrumbs breadcrumbs={breadcrumbs} />
+            </div>
+            <div className="ml-auto flex shrink-0 items-center gap-2">
+                <AssistantDrawerTrigger />
             </div>
         </header>
     );

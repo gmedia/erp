@@ -136,6 +136,116 @@ describe('assistantMarkdownUrlTransform', () => {
     });
 });
 
+describe('pollAssistantStream (kontrak Retry-After F0b-2b)', () => {
+    const realFetch = globalThis.fetch;
+    const hadLocalStorage = 'localStorage' in globalThis;
+    const realLocalStorage = globalThis.localStorage;
+
+    before(() => {
+        // buildHeaders membaca locale & token dari localStorage; di Node tidak ada.
+        const store = new Map();
+        globalThis.localStorage = {
+            getItem: (key) => (store.has(key) ? store.get(key) : null),
+            setItem: (key, value) => store.set(key, String(value)),
+            removeItem: (key) => store.delete(key),
+            clear: () => store.clear(),
+        };
+    });
+
+    after(() => {
+        globalThis.fetch = realFetch;
+        if (hadLocalStorage) {
+            globalThis.localStorage = realLocalStorage;
+        } else {
+            delete globalThis.localStorage;
+        }
+    });
+
+    it('membaca Retry-After dan body stream apa adanya', async () => {
+        const body = {
+            message_ulid: '01JTESTULID000000000000000',
+            status: 'running',
+            content: null,
+            finish_reason: null,
+            error_code: null,
+            tokens_in: null,
+            tokens_out: null,
+            tokens_estimated: false,
+            last_seq: 2,
+            events: [{ seq: 2, type: 'delta', data: { text: 'Halo' } }],
+            finished: false,
+        };
+
+        globalThis.fetch = async (url) => {
+            assert.match(
+                String(url),
+                /\/api\/assistant\/messages\/.+\/stream\?after=1$/,
+            );
+
+            return new Response(JSON.stringify(body), {
+                status: 200,
+                headers: {
+                    'Retry-After': '1',
+                    'Content-Type': 'application/json',
+                },
+            });
+        };
+
+        const { stream, retryAfterSeconds } =
+            await apiModule.pollAssistantStream(body.message_ulid, 1);
+
+        assert.equal(retryAfterSeconds, 1);
+        assert.equal(stream.last_seq, 2);
+        assert.equal(stream.finished, false);
+        assert.equal(stream.events[0].data.text, 'Halo');
+    });
+
+    it('mengembalikan retryAfterSeconds null bila header tidak ada', async () => {
+        globalThis.fetch = async () =>
+            new Response(
+                JSON.stringify({
+                    message_ulid: 'x',
+                    status: 'done',
+                    content: 'ok',
+                    finish_reason: 'stop',
+                    error_code: null,
+                    tokens_in: 1,
+                    tokens_out: 1,
+                    tokens_estimated: false,
+                    last_seq: 3,
+                    events: [],
+                    finished: true,
+                }),
+                { status: 200 },
+            );
+
+        const { stream, retryAfterSeconds } =
+            await apiModule.pollAssistantStream('x', 3);
+
+        assert.equal(retryAfterSeconds, null);
+        assert.equal(stream.finished, true);
+    });
+
+    it('melempar galat berisi error_code dan Retry-After untuk 429', async () => {
+        globalThis.fetch = async () =>
+            new Response(
+                JSON.stringify({
+                    message: 'Masih ada giliran Asisten yang berjalan.',
+                    error_code: 'assistant.turn_in_progress',
+                }),
+                { status: 429, headers: { 'Retry-After': '7' } },
+            );
+
+        await assert.rejects(
+            apiModule.pollAssistantStream('x', 0),
+            (error) =>
+                error.status === 429 &&
+                error.code === 'assistant.turn_in_progress' &&
+                error.retryAfterSeconds === 7,
+        );
+    });
+});
+
 describe('computeAssistantPollDelayMs', () => {
     const delay = (elapsed, retry) =>
         apiModule.computeAssistantPollDelayMs(elapsed, retry);
