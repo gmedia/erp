@@ -126,7 +126,7 @@ class GoldenSetOrchestratorRunner
      * Siapkan pengguna uji sesuai user_profile kasus. Seluruh baris dibuat di dalam
      * transaksi yang di-rollback oleh run().
      */
-    private function sandboxUser(GoldenSetCase $case): User
+    public function sandboxUser(GoldenSetCase $case): User
     {
         $profile = $case->userProfile;
         $user = User::factory()->create();
@@ -150,7 +150,15 @@ class GoldenSetOrchestratorRunner
             ]);
         }
 
-        $ids = collect($profile['permissions'] ?? [])
+        // view_all_branches di YAML adalah flag boolean; resolver cabang (BranchScopeResolver)
+        // hanya mengenali izin bernama view_all_branches, jadi flag itu diterjemahkan ke izin.
+        $permissions = collect($profile['permissions'] ?? []);
+
+        if (($profile['view_all_branches'] ?? false) === true) {
+            $permissions = $permissions->push('view_all_branches');
+        }
+
+        $ids = $permissions
             ->map(fn (string $name): int => Permission::query()->firstOrCreate(
                 ['name' => $name],
                 ['display_name' => ucwords(str_replace(['_', '.', '-'], ' ', $name))],

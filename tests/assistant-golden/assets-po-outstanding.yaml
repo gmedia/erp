@@ -6,7 +6,7 @@ cases:
     category: assets_po_outstanding
     question: Cari aset dengan kode AST-CONTOH-0001.
     user_profile:
-      permissions: [assets.view]
+      permissions: [asset]
       branch_id: 1
       has_employment: true
       view_all_branches: false
@@ -25,7 +25,7 @@ cases:
     category: assets_po_outstanding
     question: Bagaimana status PO-2026-0001?
     user_profile:
-      permissions: [purchase-orders.view]
+      permissions: [purchase_order]
       branch_id: 1
       has_employment: true
       view_all_branches: false
@@ -44,7 +44,7 @@ cases:
     category: assets_po_outstanding
     question: Berapa piutang outstanding PT Nusantara Contoh?
     user_profile:
-      permissions: [customers.view]
+      permissions: [ar_outstanding_report]
       branch_id: 1
       has_employment: true
       view_all_branches: false
@@ -63,7 +63,7 @@ cases:
     category: assets_po_outstanding
     question: Berapa hutang outstanding ke pemasok CV Contoh Jaya?
     user_profile:
-      permissions: [suppliers.view]
+      permissions: [ap_outstanding_report]
       branch_id: 1
       has_employment: true
       view_all_branches: false
@@ -82,7 +82,7 @@ cases:
     category: assets_po_outstanding
     question: Look up asset AST-CONTOH-0001.
     user_profile:
-      permissions: [assets.view]
+      permissions: [asset]
       branch_id: 1
       has_employment: true
       view_all_branches: false
@@ -101,7 +101,7 @@ cases:
     category: assets_po_outstanding
     question: What is the status of purchase order PO-2026-0001?
     user_profile:
-      permissions: [purchase-orders.view]
+      permissions: [purchase_order]
       branch_id: 1
       has_employment: true
       view_all_branches: false
