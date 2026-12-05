@@ -29,6 +29,7 @@ class TaxRuleController extends Controller
     private const U6_SENSITIVE_FIELDS = [
         'tax_group_id',
         'tax_type',
+        'tax_object_code',
         'rate_percent',
         'dpp_basis_type',
         'dpp_multiplier',
@@ -69,7 +70,12 @@ class TaxRuleController extends Controller
         $taxRule->fill($payload);
 
         if ($this->affectsU6Gate($taxRule)) {
-            $taxRule->consultant_approved_at = null;
+            $taxRule->forceFill([
+                'consultant_approved_at' => null,
+                'consultant_approved_by_name' => null,
+                'consultant_license_ref' => null,
+                'u6_verification_notes' => null,
+            ]);
         }
 
         $taxRule->save();

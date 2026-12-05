@@ -4,6 +4,7 @@ namespace App\Services\Tax;
 
 use App\Models\TaxRule;
 use DateTimeInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -34,6 +35,8 @@ class TaxRuleLookupService
         /** @var Collection<int, TaxRule> $rules */
         $rules = Cache::remember($key, self::TTL_SECONDS, fn (): Collection => TaxRule::query()
             ->active()
+            // Grup induk nonaktif menghentikan seluruh aturan anaknya, termasuk yang masih cache lama.
+            ->whereHas('taxGroup', fn (Builder $query): Builder => $query->where('is_active', true))
             ->effectiveOn($day)
             ->where('tax_group_id', $taxGroupId)
             ->when($taxType !== null, fn ($query) => $query->where('tax_type', $taxType))
@@ -49,14 +52,20 @@ class TaxRuleLookupService
      */
     public function invalidateCache(): void
     {
-        // add() bersifat atomik (SET NX): menjamin kunci ada sebelum increment() tanpa race.
-        Cache::add(self::VERSION_KEY, 1);
-        Cache::increment(self::VERSION_KEY);
+        // increment() adalah satu INCRBY atomik di Valkey/Redis. Hanya pada cold key (atau driver
+        // non-Redis yang mengembalikan false) kunci dibuat lebih dulu dengan add() (SET NX).
+        if (Cache::increment(self::VERSION_KEY) !== false) {
+            return;
+        }
+
+        if (! Cache::add(self::VERSION_KEY, 1, now()->addYears(10))) {
+            Cache::increment(self::VERSION_KEY);
+        }
     }
 
     private function cacheKey(int $taxGroupId, string $day, ?string $taxType): string
     {
-        $version = (int) Cache::get(self::VERSION_KEY, 1);
+        $version = (int) Cache::get(self::VERSION_KEY, 0);
 
         return sprintf(
             'tax_rules:v%d:group:%d:type:%s:date:%s',

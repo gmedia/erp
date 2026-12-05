@@ -380,6 +380,11 @@ describe('TaxRuleLookupService cache & invalidasi', function () {
 
         $this->putJson("/api/tax-groups/{$group->ulid}", ['name' => 'Grup Berubah'])->assertOk();
 
+        // Cold cache (kunci belum ada) menjadi 1 setelah satu mutasi; tiap mutasi berikutnya +1.
+        expect((int) Cache::get(TaxRuleLookupService::VERSION_KEY))->toBe(1);
+
+        $this->putJson("/api/tax-groups/{$group->ulid}", ['name' => 'Grup Berubah Lagi'])->assertOk();
+
         expect((int) Cache::get(TaxRuleLookupService::VERSION_KEY))->toBe(2);
     });
 
@@ -403,6 +408,121 @@ describe('TaxRuleLookupService cache & invalidasi', function () {
         $rules = app(TaxRuleLookupService::class)->activeRulesFor($group->id, '2026-03-15', 'pph_23');
 
         expect($rules)->toHaveCount(0);
+    });
+});
+
+describe('Input tanggal tidak valid & partial PUT', function () {
+    it('mengembalikan 422 (bukan 500) untuk effective_from non-tanggal atau array', function (mixed $badValue) {
+        actingAsTaxUser(['tax_master', 'tax_master.create', 'tax_master.edit']);
+        $group = TaxGroup::factory()->create();
+        $account = Account::factory()->create();
+
+        $this->postJson('/api/tax-rules', validTaxRulePayload($group, $account, [
+            'effective_from' => $badValue,
+        ]))->assertUnprocessable()->assertJsonValidationErrors(['effective_from']);
+
+        $rule = TaxRule::factory()->create([
+            'tax_group_id' => $group->id,
+            'account_id' => $account->id,
+            'effective_from' => '2026-01-01',
+            'effective_to' => null,
+        ]);
+
+        $this->putJson("/api/tax-rules/{$rule->ulid}", ['effective_from' => $badValue])
+            ->assertUnprocessable()->assertJsonValidationErrors(['effective_from']);
+    })->with([
+        'string tidak valid' => ['not-a-date'],
+        'array' => [['2026-01-01']],
+    ]);
+
+    it('menghapus effective_to: null lewat partial PUT yang memicu overlap menghasilkan 422', function () {
+        actingAsTaxUser(['tax_master', 'tax_master.edit']);
+        $group = TaxGroup::factory()->create();
+        $account = Account::factory()->create();
+        $bounded = TaxRule::factory()->create([
+            'tax_group_id' => $group->id,
+            'tax_type' => 'ppn_output',
+            'account_id' => $account->id,
+            'effective_from' => '2026-01-01',
+            'effective_to' => '2026-06-30',
+            'is_active' => true,
+        ]);
+        TaxRule::factory()->create([
+            'tax_group_id' => $group->id,
+            'tax_type' => 'ppn_output',
+            'account_id' => $account->id,
+            'effective_from' => '2026-07-01',
+            'effective_to' => '2026-12-31',
+            'is_active' => true,
+        ]);
+
+        $this->putJson("/api/tax-rules/{$bounded->ulid}", ['effective_to' => null])
+            ->assertUnprocessable()->assertJsonValidationErrors(['effective_from']);
+    });
+
+    it('menolak reaktivasi is_active: true yang memicu overlap (422)', function () {
+        actingAsTaxUser(['tax_master', 'tax_master.edit']);
+        $group = TaxGroup::factory()->create();
+        $account = Account::factory()->create();
+        $inactive = TaxRule::factory()->create([
+            'tax_group_id' => $group->id,
+            'tax_type' => 'ppn_output',
+            'account_id' => $account->id,
+            'effective_from' => '2026-01-01',
+            'effective_to' => null,
+            'is_active' => false,
+        ]);
+        TaxRule::factory()->create([
+            'tax_group_id' => $group->id,
+            'tax_type' => 'ppn_output',
+            'account_id' => $account->id,
+            'effective_from' => '2026-03-01',
+            'effective_to' => null,
+            'is_active' => true,
+        ]);
+
+        $this->putJson("/api/tax-rules/{$inactive->ulid}", ['is_active' => true])
+            ->assertUnprocessable()->assertJsonValidationErrors(['effective_from']);
+    });
+});
+
+describe('Pembersihan U6 & invalidasi parent', function () {
+    it('mereset keempat kolom U6 saat tax_object_code berubah', function () {
+        actingAsTaxUser(['tax_master', 'tax_master.edit']);
+        $rule = TaxRule::factory()->consultantApproved()->create([
+            'tax_object_code' => 'OBJ-LAMA',
+            'u6_verification_notes' => 'Catatan lama.',
+        ]);
+
+        $this->putJson("/api/tax-rules/{$rule->ulid}", ['tax_object_code' => 'OBJ-BARU'])->assertOk();
+
+        $fresh = $rule->fresh();
+        expect($fresh->consultant_approved_at)->toBeNull()
+            ->and($fresh->consultant_approved_by_name)->toBeNull()
+            ->and($fresh->consultant_license_ref)->toBeNull()
+            ->and($fresh->u6_verification_notes)->toBeNull();
+    });
+
+    it('menonaktifkan TaxGroup menginvalidasi cache dan menghentikan aturan anaknya', function () {
+        actingAsTaxUser(['tax_master', 'tax_master.edit']);
+        $group = TaxGroup::factory()->create(['is_active' => true]);
+        TaxRule::factory()->create([
+            'tax_group_id' => $group->id,
+            'tax_type' => 'pph_22',
+            'effective_from' => '2026-01-01',
+            'effective_to' => null,
+            'is_active' => true,
+        ]);
+
+        $lookup = app(TaxRuleLookupService::class);
+        $date = Carbon::parse('2026-03-15');
+
+        // Isi cache: aturan aktif terlihat.
+        expect($lookup->activeRulesFor($group->id, $date, 'pph_22'))->toHaveCount(1);
+
+        $this->putJson("/api/tax-groups/{$group->ulid}", ['is_active' => false])->assertOk();
+
+        expect($lookup->activeRulesFor($group->id, $date, 'pph_22'))->toHaveCount(0);
     });
 });
 

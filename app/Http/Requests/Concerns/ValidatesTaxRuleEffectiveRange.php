@@ -20,6 +20,11 @@ trait ValidatesTaxRuleEffectiveRange
 
     protected function validateTaxRuleEffectiveRange(Validator $validator): void
     {
+        // Bila field dasar sudah gagal validasi, nilainya tidak aman dipakai untuk cek rentang/overlap.
+        if ($validator->errors()->hasAny(['tax_group_id', 'tax_type', 'is_active', 'effective_from', 'effective_to'])) {
+            return;
+        }
+
         $existing = $this->taxRuleForValidation();
 
         $groupId = $this->input('tax_group_id', $existing?->tax_group_id);
@@ -55,7 +60,11 @@ trait ValidatesTaxRuleEffectiveRange
         if ($this->has($key)) {
             $value = $this->input($key);
 
-            return $value === null || $value === '' ? null : Carbon::parse((string) $value)->startOfDay();
+            if (! is_scalar($value)) {
+                return null;
+            }
+
+            return $value === '' ? null : Carbon::parse((string) $value)->startOfDay();
         }
 
         return $fallback instanceof Carbon ? $fallback->copy()->startOfDay() : null;
