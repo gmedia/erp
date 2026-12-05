@@ -53,6 +53,7 @@ Route::middleware('auth:sanctum')->group(function () {
     require __DIR__ . '/api/asset-movements.php';
     require __DIR__ . '/api/asset-stocktakes.php';
     require __DIR__ . '/api/assets.php';
+    require __DIR__ . '/api/assistant.php';
     require __DIR__ . '/api/bank-reconciliations.php';
     require __DIR__ . '/api/branches.php';
     require __DIR__ . '/api/budgets.php';
