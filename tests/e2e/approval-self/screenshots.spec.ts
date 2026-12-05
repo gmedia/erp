@@ -139,7 +139,9 @@ test.describe('Bukti visual self-approval (#858)', () => {
             } else {
                 await page.getByRole('tab', { name: /^Persetujuan/ }).click();
             }
-            await expect(page.getByText('(self-approval)')).toBeVisible();
+            await expect(
+                page.getByText('(menyetujui sendiri)', { exact: true }),
+            ).toBeVisible();
             await page.screenshot({
                 path: `${SHOTS_DIR}/riwayat-persetujuan-${label}-self-approval.png`,
                 fullPage: true,

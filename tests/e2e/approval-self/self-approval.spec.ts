@@ -185,6 +185,11 @@ test.describe('Self-approval (#858)', () => {
             name: 'Persetujuan',
             exact: true,
         });
-        await expect(panel.getByText('(self-approval)')).toBeVisible();
+        await expect(
+            panel.getByText('Riwayat Persetujuan', { exact: true }),
+        ).toBeVisible();
+        await expect(
+            panel.getByText('(menyetujui sendiri)', { exact: true }),
+        ).toBeVisible();
     });
 });

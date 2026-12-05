@@ -346,6 +346,27 @@
         "submitted_by": "Submitted by {name}",
         "unknown": "Unknown"
     },
+    "approval_history": {
+        "title": "Approval History",
+        "subtitle": "Timeline of approval requests and decisions",
+        "refresh": "Refresh",
+        "request_title": "Approval Request #{id}",
+        "latest": "Latest",
+        "submitted_by": "Submitted by",
+        "submitted_on": "on",
+        "completed_at": "Completed:",
+        "step_title": "Step {order}: {name}",
+        "step_fallback": "Approval Level {order}",
+        "acted_by_prefix": "Action by",
+        "delegated_from": "(delegated from {name})",
+        "self_approval": "(self-approval)",
+        "no_action_yet": "No action yet",
+        "waiting_for_approval": "Waiting for approval...",
+        "no_steps": "No steps configured for this request.",
+        "empty": "No approval history available for this document.",
+        "system": "System",
+        "status_skipped": "Skipped"
+    },
     "posted_document": {
         "title": "Posted document",
         "values_locked": "This document is already posted. Its items and amounts are locked; use cancel or void instead."
