@@ -961,6 +961,8 @@
     "asset_movements.attribute.document": "supporting document",
     "journal_entry.fiscal_year_missing": "No fiscal year covers this date. Create the fiscal year before posting.",
     "concurrency.conflict": "The data is being processed by another user. Reload the page and try again.",
+    "document_sequences.duplicate_definition": "A numbering definition for this document type already exists for the selected branch.",
+    "document_sequences.seq_placeholder_required": "The number format must contain the {SEQ} placeholder.",
     "journal_entry.fiscal_year_closed": "The fiscal year for this date is closed or locked. Reopen it or use an open period.",
     "journal_entry.line_one_side_only": "Each line must have an amount on either debit or credit, not both.",
     "journal_entry.department_requires_revenue_or_expense": "Department can only be set on revenue or expense accounts.",

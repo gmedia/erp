@@ -764,6 +764,27 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'document_sequence',
+                'display_name' => 'Document Sequence',
+                'child' => [
+                    [
+                        'name' => 'document_sequence.create',
+                        'display_name' => 'Create Document Sequence',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'document_sequence.edit',
+                        'display_name' => 'Edit Document Sequence',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'document_sequence.delete',
+                        'display_name' => 'Delete Document Sequence',
+                        'child' => [],
+                    ],
+                ],
+            ],
+            [
                 'name' => 'product',
                 'display_name' => 'Product',
                 'child' => [
