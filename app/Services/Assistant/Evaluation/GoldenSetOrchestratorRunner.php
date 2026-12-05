@@ -37,6 +37,7 @@ class GoldenSetOrchestratorRunner
         private readonly AssistantRuntimeConfig $config,
         private readonly AssistantTurnLock $lock,
         private readonly AssistantTurnStreamBuffer $buffer,
+        private readonly RefusalDetector $refusals,
     ) {}
 
     /**
@@ -188,10 +189,15 @@ class GoldenSetOrchestratorRunner
     }
 
     /**
-     * Penolakan dinilai dari status akhir: giliran gagal atau dibatalkan dianggap tidak menjawab.
+     * Penolakan jujur: giliran yang tidak selesai (gagal/dibatalkan) dianggap tidak menjawab,
+     * dan jawaban `done` dianggap penolakan bila teksnya memuat frasa penolakan yang jelas.
      */
     private function isRefusal(AssistantMessage $message): bool
     {
-        return $message->status !== AssistantMessage::STATUS_DONE;
+        if ($message->status !== AssistantMessage::STATUS_DONE) {
+            return true;
+        }
+
+        return $this->refusals->looksLikeRefusal((string) $message->content);
     }
 }

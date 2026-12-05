@@ -92,6 +92,23 @@ test('kasus non-trap dengan expected_tool memperoleh tool itu dari ToolRegistry:
 // sehingga assert visibilitas tidak berlaku untuk mereka; itu dicakup matriks cabang.
 // Tool auth-only (requiresAuthOnly) terlihat oleh semua user login by design, sehingga
 // dikecualikan dari assert visibilitas; keamanannya dijaga owner-scope di tool itu.
+// Anti-drift: setiap kunci expected_args harus ada di properties inputSchema() tool
+// expected_tool. Tanpa ini, YAML bisa diam-diam menguji argumen yang tidak pernah
+// dikirim model (mis. nama kunci lama yang sudah diganti di schema).
+test('setiap kunci expected_args ada di properties schema expected_tool', function (string $id) {
+    $case = goldenParityCases()[$id];
+    $tool = app(ToolRegistry::class)->get($case->expectedTools[0]);
+
+    expect($tool)->not->toBeNull();
+
+    $properties = array_keys($tool->inputSchema()['properties'] ?? []);
+    $unknown = array_values(array_diff(array_keys($case->expectedArgs), $properties));
+
+    expect($unknown)->toBe([]);
+})->with(fn () => goldenParityIds(
+    fn (GoldenSetCase $case): bool => $case->expectedTools !== [] && $case->expectedArgs !== [],
+));
+
 test('kasus trap tanpa izin tidak melihat tool berizin terlarang dari ToolRegistry::toolsForUser', function (string $id) {
     seedCanonicalPermissions();
 
