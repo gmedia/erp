@@ -23,5 +23,10 @@ test('fillable attributes are defined correctly', function () {
     expect($fillable)->toBe([
         'name',
         'company_id',
+        'npwp_16',
+        'nitku_22',
+        'is_pkp',
+        'tax_office_code',
+        'tax_address',
     ]);
 });

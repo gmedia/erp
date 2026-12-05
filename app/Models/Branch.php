@@ -14,6 +14,11 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property string $name
  * @property int|null $company_id
+ * @property string|null $npwp_16
+ * @property string|null $nitku_22
+ * @property bool $is_pkp
+ * @property string|null $tax_office_code
+ * @property string|null $tax_address
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Company|null $company
@@ -44,6 +49,18 @@ class Branch extends Model
     protected $fillable = [
         'name',
         'company_id',
+        'npwp_16',
+        'nitku_22',
+        'is_pkp',
+        'tax_office_code',
+        'tax_address',
+    ];
+
+    /**
+     * @var array<string, string>
+     */
+    protected $casts = [
+        'is_pkp' => 'boolean',
     ];
 
     public function company(): BelongsTo

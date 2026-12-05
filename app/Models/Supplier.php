@@ -17,6 +17,13 @@ use Illuminate\Support\Carbon;
  * @property int|null $branch_id
  * @property int $category_id
  * @property string $status
+ * @property string|null $npwp_16
+ * @property string|null $nik
+ * @property string|null $nitku_22
+ * @property bool $is_pkp
+ * @property string|null $pkp_number
+ * @property Carbon|null $pkp_registered_at
+ * @property string|null $tax_address
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Branch|null $branch
@@ -57,6 +64,13 @@ class Supplier extends Model
         'branch_id',
         'category_id',
         'status',
+        'npwp_16',
+        'nik',
+        'nitku_22',
+        'is_pkp',
+        'pkp_number',
+        'pkp_registered_at',
+        'tax_address',
     ];
 
     /**
@@ -65,6 +79,8 @@ class Supplier extends Model
     protected $casts = [
         'branch_id' => 'integer',
         'category_id' => 'integer',
+        'is_pkp' => 'boolean',
+        'pkp_registered_at' => 'date',
     ];
 
     public function branch(): BelongsTo
