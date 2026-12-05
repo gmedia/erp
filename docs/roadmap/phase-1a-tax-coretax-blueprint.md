@@ -49,7 +49,7 @@ Seluruh implementasi Track 1A wajib mematuhi empat aturan kepatuhan non-negosiab
 
 ## 3. Spesifikasi Skema & Ekstensi Aditif
 
-Seluruh perubahan skema wajib mematuhi **Aturan Ekstensi Aditif `v1.4.0`** dan **Kontrak Evolusi Skema Task 4** pada [module-priority-roadmap.md](./module-priority-roadmap.md):
+Seluruh perubahan skema wajib mematuhi **Aturan Ekstensi Aditif `v1.4.0`** dan **Kontrak Evolusi Skema (§5)** pada [module-priority-roadmap.md](./module-priority-roadmap.md):
 - Setiap tabel transaksi dan batch baru wajib memiliki `branch_id` (referensi ke `branches`, non-null pada transaksi operasional agar kompatibel dengan kliring antar-cabang `1999-IBC`) serta kolom cadangan `company_id` (`nullable()->default(1)`, indeks/FK ke `companies`, otomatis diisi dari `branch.company_id` atau default `1`).
 - Semua berkas migrasi, model, tabel, dan kelas baru di bawah ini bertanda **`(planned)`**.
 
@@ -244,8 +244,8 @@ Setiap kartu PR dibatasi ketat **`<=300 LOC / <=12 files`** (tidak termasuk berk
 | **T1A-PR1** | Fondasi Skema Pajak, Identitas Pajak Master & Setting GL Default | `-` | `<=280 LOC / <=11 files` |
 | **T1A-PR2** | Backend API Master Tax Group & Tax Rule (`U6`), Setting GL Pajak & Cache Valkey | `T1A-PR1` | `<=290 LOC / <=10 files` |
 | **T1A-PR3** | Kalkulator Pajak Data-Driven (`DPP Nilai Lain`), `tax_document_lines` & Dual-Mode Jurnal `v1.4.0` | `T1A-PR1`, `T1A-PR2` | `<=295 LOC / <=12 files` |
-| **T1A-PR4** | Backend Faktur Pajak, Faktur Pengganti, Nota Retur, Kurs Pajak KMK & `PeriodClosing` Lock | `T1A-PR2`, `T1A-PR3` | `<=290 LOC / <=10 files` |
-| **T1A-PR5** | Backend Bukti Potong PPh (`withholding_tax_slips`) & Alokasi Kredit Potong Pelunasan `ArReceipt`/`ApPayment` | `T1A-PR3`, `T1A-PR4` | `<=295 LOC / 12 files` |
+| **T1A-PR4** | Backend Faktur Pajak, Faktur Pengganti, Nota Retur, Kurs Pajak KMK, `PeriodClosing` Lock & Skema `withholding_tax_slips` | `T1A-PR2`, `T1A-PR3` | `<=290 LOC / 12 files` |
+| **T1A-PR5** | Backend Bukti Potong PPh (`WithholdingTaxSlipController`) & Alokasi Kredit Potong Pelunasan `ArReceipt`/`ApPayment` | `T1A-PR3`, `T1A-PR4` | `<=295 LOC / 11 files` |
 | **T1A-PR6** | Backend Generator XML/CSV Coretax Native (Queue + MinIO), Laporan SPT & Gerbang `U6` | `T1A-PR4`, `T1A-PR5` | `<=295 LOC / <=11 files` |
 | **T1A-PR7** | Frontend UI Master Pajak (`TaxGroup`/`TaxRule`/`U6`), Menu, Ikon & Identitas Pajak Customer/Supplier/Branch | `T1A-PR2` | `<=295 LOC / <=11 files` |
 | **T1A-PR8** | Frontend UI Faktur Pajak, Bukti Potong, Ekspor Coretax, Laporan SPT & User Guide | `T1A-PR4`, `T1A-PR5`, `T1A-PR6`, `T1A-PR7` | `<=295 LOC / <=10 files` |
@@ -310,13 +310,15 @@ Setiap kartu PR dibatasi ketat **`<=300 LOC / <=12 files`** (tidak termasuk berk
   - Dilarang mengubah perilaku atau hasil jurnal dokumen tanpa `tax_document_lines` (regresi `ArJournalPostingTest` & `ApJournalPostingTest` harus 0).
   - Dilarang memakai `dpp_amount` (`DPP Nilai Lain`) pada baris pendapatan/beban/GR-variance/retur GL atau melakukan *double-counting* dari `line_total` bruto (baris GL wajib memakai `base_amount`).
 
-### Kartu `T1A-PR4` — Backend Faktur Pajak, Faktur Pengganti, Nota Retur, Kurs Pajak KMK & `PeriodClosing` Lock
+### Kartu `T1A-PR4` — Backend Faktur Pajak, Faktur Pengganti, Nota Retur, Kurs Pajak KMK, `PeriodClosing` Lock & Skema `withholding_tax_slips`
 - **`blocked_by`:** `T1A-PR2`, `T1A-PR3`
-- **Estimasi:** `<=290 LOC / <=10 files`
+- **Estimasi:** `<=290 LOC / 12 files` (`<=12 files`)
 - **Daftar Path Terkait:**
   - `database/migrations/2026_12_10_000005_create_tax_invoices_table.php (planned)`
   - `app/Models/TaxInvoice.php (planned)`
   - `database/factories/TaxInvoiceFactory.php (planned)`
+  - `database/migrations/2026_12_10_000006_create_withholding_tax_slips_table.php (planned)`
+  - `app/Models/WithholdingTaxSlip.php (planned)`
   - `app/Actions/Tax/CreateTaxInvoiceAction.php (planned)`
   - `app/Actions/Tax/ReplaceTaxInvoiceAction.php (planned)` (Faktur Pengganti)
   - `app/Actions/Tax/CreateNotaReturAction.php (planned)` (Nota Retur + `AssertPeriodOpenForPostingAction`)
@@ -327,13 +329,12 @@ Setiap kartu PR dibatasi ketat **`<=300 LOC / <=12 files`** (tidak termasuk berk
 - **`Must-NOT-Have`:**
   - Dilarang menghapus atau menimpa baris Faktur Pajak asal saat membuat Faktur Pengganti (`replaced` harus dipertahankan demi audit 10 tahun UU KUP).
   - Dilarang mencampur `tax_exchange_rate` (Kurs Pajak KMK) ke dalam kurs komersial PSAK 10.
+  - Dilarang mengimplementasikan logika alokasi/pelunasan bukti potong AR/AP (`ArReceipt`/`ApPayment`) maupun `WithholdingTaxSlipController` pada PR ini (PR ini hanya menyiapkan skema `withholding_tax_slips` & model `WithholdingTaxSlip`; alokasi & controller dikerjakan di `T1A-PR5`).
 
-### Kartu `T1A-PR5` — Backend Bukti Potong PPh (`withholding_tax_slips`) & Alokasi Kredit Potong Pelunasan `ArReceipt`/`ApPayment`
+### Kartu `T1A-PR5` — Backend Bukti Potong PPh (`WithholdingTaxSlipController`) & Alokasi Kredit Potong Pelunasan `ArReceipt`/`ApPayment`
 - **`blocked_by`:** `T1A-PR3`, `T1A-PR4`
-- **Estimasi:** `<=295 LOC / 12 files` (`<=12 files`)
+- **Estimasi:** `<=295 LOC / 11 files` (`<=11 files`)
 - **Daftar Path Terkait:**
-  - `database/migrations/2026_12_10_000006_create_withholding_tax_slips_table.php (planned)`
-  - `app/Models/WithholdingTaxSlip.php (planned)`
   - `app/Models/ArReceiptAllocation.php` (tambah `withholding_amount` & `withholding_tax_slip_id` ke `$fillable` untuk `$relation->createMany(...)`)
   - `app/Models/ApPaymentAllocation.php` (tambah `withholding_amount` & `withholding_tax_slip_id` ke `$fillable` untuk `$relation->createMany(...)`)
   - `app/Actions/ArReceipts/SyncArReceiptAllocationsAction.php`
@@ -343,6 +344,7 @@ Setiap kartu PR dibatasi ketat **`<=300 LOC / <=12 files`** (tidak termasuk berk
   - `app/Actions/AccountingPosting/PostArReceiptJournalAction.php` (Additive Guard: `withholding_tax_slip_id IS NOT NULL` AND `withholding_amount > 0`)
   - `app/Actions/AccountingPosting/PostApPaymentJournalAction.php` (Additive Guard: `withholding_tax_slip_id IS NOT NULL` AND `withholding_amount > 0`)
   - `app/Http/Controllers/Tax/WithholdingTaxSlipController.php (planned)` *(endpoint `withholding-tax-slips` dipasang pada grup rute faktur pajak `T1A-PR4` yang sudah terhubung ke `routes/api.php`)*
+  - `routes/api/tax-invoices.php (planned)` *(penambahan grup endpoint `withholding-tax-slips` pada berkas rute yang sudah didaftarkan ke `routes/api.php` oleh `T1A-PR4`)*
   - `tests/Feature/Tax/WithholdingTaxSettlementTest.php (planned)` (`->group('withholding-tax')`)
 - **`Must-NOT-Have`:**
   - Dilarang membiarkan `CustomerInvoice` / `SupplierBill` yang lunas dengan kombinasi kas + kredit potong PPh tetap berstatus `partially_paid`.
