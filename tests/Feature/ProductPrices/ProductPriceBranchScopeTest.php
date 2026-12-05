@@ -137,9 +137,37 @@ it('scoped user boleh memindahkan baris cabang sendiri hanya ke cabang sendiri (
     Sanctum::actingAs(priceScopeUser($own), ['*']);
 
     putJson("/api/product-prices/{$ownRow->id}", ['branch_id' => $other->id])->assertForbidden();
+    putJson("/api/product-prices/{$ownRow->id}", ['branch_id' => null])->assertForbidden();
     putJson("/api/product-prices/{$ownRow->id}", ['price' => '850.00'])
         ->assertOk()
         ->assertJsonPath('data.price', '850.00');
+});
+
+it('scoped user tidak bisa menghapus baris cabang lain (404)', function () {
+    $own = Branch::factory()->create();
+    $other = Branch::factory()->create();
+    $product = Product::factory()->create(['selling_price' => '1000.00']);
+
+    $otherRow = priceRowFor($product, $other);
+
+    Sanctum::actingAs(priceScopeUser($own), ['*']);
+
+    deleteJson("/api/product-prices/{$otherRow->id}")->assertNotFound();
+
+    expect(ProductPrice::query()->whereKey($otherRow->id)->exists())->toBeTrue();
+});
+
+it('migrasi izin product_price: down() lalu up() tidak melempar exception', function () {
+    $migration = require database_path('migrations/2026_12_10_000012_add_product_price_permissions.php');
+
+    $migration->down();
+    expect(Permission::query()->where('name', 'product_price')->exists())->toBeFalse();
+
+    $migration->up();
+    $parent = Permission::query()->where('name', 'product_price')->first();
+
+    expect($parent)->not->toBeNull()
+        ->and(Permission::query()->where('parent_id', $parent->id)->count())->toBe(3);
 });
 
 it('resolve: scoped user yang meminta cabang lain ditolak 403; tanpa branch_id memakai cabang sendiri', function () {

@@ -39,9 +39,10 @@ return new class extends Migration
             ->whereIn('name', ['product_price.create', 'product_price.edit', 'product_price.delete'])
             ->delete();
 
-        Permission::query()
-            ->where('name', 'product_price')
-            ->whereDoesntHave('children')
-            ->delete();
+        $parentId = Permission::query()->where('name', 'product_price')->value('id');
+
+        if ($parentId !== null && ! Permission::query()->where('parent_id', $parentId)->exists()) {
+            Permission::query()->whereKey($parentId)->delete();
+        }
     }
 };
