@@ -785,6 +785,27 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'product_price',
+                'display_name' => 'Product Price',
+                'child' => [
+                    [
+                        'name' => 'product_price.create',
+                        'display_name' => 'Create Product Price',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'product_price.edit',
+                        'display_name' => 'Edit Product Price',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'product_price.delete',
+                        'display_name' => 'Delete Product Price',
+                        'child' => [],
+                    ],
+                ],
+            ],
+            [
                 'name' => 'fiscal_year',
                 'display_name' => 'Fiscal Year',
                 'child' => [
