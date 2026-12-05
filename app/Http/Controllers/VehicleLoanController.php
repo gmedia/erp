@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\VehicleLoans\ExportVehicleLoansAction;
 use App\Actions\VehicleLoans\GenerateVehicleLoanCodeAction;
 use App\Actions\VehicleLoans\HandoverVehicleLoanKeyAction;
+use App\Actions\VehicleLoans\ListMyVehicleLoansAction;
 use App\Actions\VehicleLoans\ReviewVehicleLoanAssignmentAction;
 use App\Actions\VehicleLoans\StoreVehicleLoanPickupAction;
 use App\Actions\VehicleLoans\StoreVehicleLoanReturnAction;
@@ -197,14 +198,9 @@ class VehicleLoanController extends Controller
         return (new VehicleLoanResource($vehicleLoan->fresh()))->response();
     }
 
-    public function my(): AnonymousResourceCollection
+    public function my(Request $request, ListMyVehicleLoansAction $action): AnonymousResourceCollection
     {
-        $loans = VehicleLoan::where('requester_id', Auth::id())
-            ->with(['requester', 'driver.employee', 'vehicleUnit.asset', 'pickup', 'returns'])
-            ->orderByDesc('id')
-            ->paginate(15);
-
-        return VehicleLoanResource::collection($loans);
+        return VehicleLoanResource::collection($action->execute($request->user()));
     }
 
     public function securityQueue(Request $request): AnonymousResourceCollection
