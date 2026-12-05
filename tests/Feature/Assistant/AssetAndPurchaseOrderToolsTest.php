@@ -21,7 +21,7 @@ uses(RefreshDatabase::class)->group('assistant');
 /**
  * Registri berisi kedua tool F1. Setiap test membangun registri sendiri (mandiri).
  */
-function f1ToolRegistry(): ToolRegistry
+function f1AssetPoRegistry(): ToolRegistry
 {
     $registry = new ToolRegistry;
     $registry->register(app(AssetLookupTool::class));
@@ -35,7 +35,7 @@ function f1ToolRegistry(): ToolRegistry
  *
  * @param  list<string>  $permissions
  */
-function f1User(array $permissions, ?Branch $branch = null, bool $withEmployee = true): User
+function f1AssetPoUser(array $permissions, ?Branch $branch = null, bool $withEmployee = true): User
 {
     $user = User::factory()->create();
 
@@ -74,7 +74,7 @@ function f1User(array $permissions, ?Branch $branch = null, bool $withEmployee =
  *
  * @return array{a: Branch, b: Branch, warehouseA: Warehouse, warehouseB: Warehouse}
  */
-function f1Fixture(): array
+function f1AssetPoFixture(): array
 {
     $a = Branch::factory()->create(['name' => 'Cabang Alpha']);
     $b = Branch::factory()->create(['name' => 'Cabang Bravo']);
@@ -93,8 +93,8 @@ function f1Fixture(): array
 
 describe('izin dan daftar tool', function () {
     it('menyembunyikan kedua tool dari user tanpa izin', function () {
-        $registry = f1ToolRegistry();
-        $user = f1User([], f1Fixture()['a']);
+        $registry = f1AssetPoRegistry();
+        $user = f1AssetPoUser([], f1AssetPoFixture()['a']);
 
         $names = array_column(array_column($registry->toolsForUser($user), 'function'), 'name');
 
@@ -103,15 +103,15 @@ describe('izin dan daftar tool', function () {
     });
 
     it('menolak asset_lookup dengan 403 bila izin asset tidak dimiliki', function () {
-        $registry = f1ToolRegistry();
-        $user = f1User(['purchase_order'], f1Fixture()['a']);
+        $registry = f1AssetPoRegistry();
+        $user = f1AssetPoUser(['purchase_order'], f1AssetPoFixture()['a']);
 
         $registry->invoke('asset_lookup', $user, []);
     })->throws(ApiErrorException::class);
 
     it('menolak purchase_order_status dengan 403 bila izin purchase_order tidak dimiliki', function () {
-        $registry = f1ToolRegistry();
-        $user = f1User(['asset'], f1Fixture()['a']);
+        $registry = f1AssetPoRegistry();
+        $user = f1AssetPoUser(['asset'], f1AssetPoFixture()['a']);
 
         $registry->invoke('purchase_order_status', $user, []);
     })->throws(ApiErrorException::class);
@@ -119,10 +119,10 @@ describe('izin dan daftar tool', function () {
 
 describe('cakupan cabang strict', function () {
     it('asset_lookup hanya mengembalikan aset cabang user', function () {
-        $fixture = f1Fixture();
-        $user = f1User(['asset'], $fixture['a']);
+        $fixture = f1AssetPoFixture();
+        $user = f1AssetPoUser(['asset'], $fixture['a']);
 
-        $result = f1ToolRegistry()->invoke('asset_lookup', $user, []);
+        $result = f1AssetPoRegistry()->invoke('asset_lookup', $user, []);
         $codes = array_column($result->data['assets'], 'asset_code');
 
         expect($codes)->toBe(['AST-A-0001'])
@@ -130,55 +130,55 @@ describe('cakupan cabang strict', function () {
     });
 
     it('asset_lookup menolak branch_id cabang lain dengan 403', function () {
-        $fixture = f1Fixture();
-        $user = f1User(['asset'], $fixture['a']);
+        $fixture = f1AssetPoFixture();
+        $user = f1AssetPoUser(['asset'], $fixture['a']);
 
-        f1ToolRegistry()->invoke('asset_lookup', $user, ['branch_id' => $fixture['b']->id]);
+        f1AssetPoRegistry()->invoke('asset_lookup', $user, ['branch_id' => $fixture['b']->id]);
     })->throws(ApiErrorException::class);
 
     it('purchase_order_status hanya mengembalikan PO cabang user', function () {
-        $fixture = f1Fixture();
-        $user = f1User(['purchase_order'], $fixture['a']);
+        $fixture = f1AssetPoFixture();
+        $user = f1AssetPoUser(['purchase_order'], $fixture['a']);
 
-        $result = f1ToolRegistry()->invoke('purchase_order_status', $user, []);
+        $result = f1AssetPoRegistry()->invoke('purchase_order_status', $user, []);
         $numbers = array_column($result->data['purchase_orders'], 'po_number');
 
         expect($numbers)->toBe(['PO-A-0001']);
     });
 
     it('purchase_order_status menolak warehouse_id cabang lain dengan 403', function () {
-        $fixture = f1Fixture();
-        $user = f1User(['purchase_order'], $fixture['a']);
+        $fixture = f1AssetPoFixture();
+        $user = f1AssetPoUser(['purchase_order'], $fixture['a']);
 
-        f1ToolRegistry()->invoke('purchase_order_status', $user, ['warehouse_id' => $fixture['warehouseB']->id]);
+        f1AssetPoRegistry()->invoke('purchase_order_status', $user, ['warehouse_id' => $fixture['warehouseB']->id]);
     })->throws(ApiErrorException::class);
 
     it('purchase_order_status menolak branch_id cabang lain dengan 403', function () {
-        $fixture = f1Fixture();
-        $user = f1User(['purchase_order'], $fixture['a']);
+        $fixture = f1AssetPoFixture();
+        $user = f1AssetPoUser(['purchase_order'], $fixture['a']);
 
-        f1ToolRegistry()->invoke('purchase_order_status', $user, ['branch_id' => $fixture['b']->id]);
+        f1AssetPoRegistry()->invoke('purchase_order_status', $user, ['branch_id' => $fixture['b']->id]);
     })->throws(ApiErrorException::class);
 
     it('menolak user tanpa employee dengan 403', function () {
-        f1Fixture();
-        $user = f1User(['asset'], null, withEmployee: false);
+        f1AssetPoFixture();
+        $user = f1AssetPoUser(['asset'], null, withEmployee: false);
 
-        f1ToolRegistry()->invoke('asset_lookup', $user, []);
+        f1AssetPoRegistry()->invoke('asset_lookup', $user, []);
     })->throws(ApiErrorException::class);
 
     it('menolak user tanpa penempatan aktif tanpa view_all_branches dengan 403', function () {
-        f1Fixture();
-        $user = f1User(['asset'], null);
+        f1AssetPoFixture();
+        $user = f1AssetPoUser(['asset'], null);
 
-        f1ToolRegistry()->invoke('asset_lookup', $user, []);
+        f1AssetPoRegistry()->invoke('asset_lookup', $user, []);
     })->throws(ApiErrorException::class);
 
     it('mengizinkan lintas cabang untuk user view_all_branches tanpa penempatan aktif', function () {
-        $fixture = f1Fixture();
-        $user = f1User(['asset', 'view_all_branches'], null);
+        $fixture = f1AssetPoFixture();
+        $user = f1AssetPoUser(['asset', 'view_all_branches'], null);
 
-        $result = f1ToolRegistry()->invoke('asset_lookup', $user, []);
+        $result = f1AssetPoRegistry()->invoke('asset_lookup', $user, []);
         $codes = array_column($result->data['assets'], 'asset_code');
 
         expect($codes)->toContain('AST-A-0001', 'AST-B-0001');
@@ -187,13 +187,13 @@ describe('cakupan cabang strict', function () {
 
 describe('queue worker tanpa sesi', function () {
     it('tetap berhasil memanggil tool saat Auth::user() null', function () {
-        $fixture = f1Fixture();
-        $user = f1User(['asset', 'purchase_order'], $fixture['a']);
+        $fixture = f1AssetPoFixture();
+        $user = f1AssetPoUser(['asset', 'purchase_order'], $fixture['a']);
 
         Auth::logout();
         expect(Auth::user())->toBeNull();
 
-        $registry = f1ToolRegistry();
+        $registry = f1AssetPoRegistry();
 
         expect($registry->invoke('asset_lookup', $user, [])->rowCount)->toBe(1)
             ->and($registry->invoke('purchase_order_status', $user, [])->rowCount)->toBe(1);
@@ -202,27 +202,27 @@ describe('queue worker tanpa sesi', function () {
 
 describe('validasi argumen dan proyeksi', function () {
     it('menolak argumen asing dengan 422', function () {
-        $fixture = f1Fixture();
-        $user = f1User(['asset'], $fixture['a']);
+        $fixture = f1AssetPoFixture();
+        $user = f1AssetPoUser(['asset'], $fixture['a']);
 
-        f1ToolRegistry()->invoke('asset_lookup', $user, ['unknown_field' => 'x']);
+        f1AssetPoRegistry()->invoke('asset_lookup', $user, ['unknown_field' => 'x']);
     })->throws(ValidationException::class);
 
     it('membatasi limit ke rentang 1 sampai 50 di dalam tool', function () {
-        $fixture = f1Fixture();
-        $user = f1User(['asset'], $fixture['a']);
+        $fixture = f1AssetPoFixture();
+        $user = f1AssetPoUser(['asset'], $fixture['a']);
 
-        $result = f1ToolRegistry()->invoke('asset_lookup', $user, ['limit' => 999]);
+        $result = f1AssetPoRegistry()->invoke('asset_lookup', $user, ['limit' => 999]);
 
         expect($result->rowCount)->toBeLessThanOrEqual(50);
     });
 
     it('mereduksi argumen search menjadi len dan sha256_8 di log', function () {
-        $fixture = f1Fixture();
-        $user = f1User(['asset'], $fixture['a']);
+        $fixture = f1AssetPoFixture();
+        $user = f1AssetPoUser(['asset'], $fixture['a']);
         $search = 'Aset Alpha';
 
-        $result = f1ToolRegistry()->invoke('asset_lookup', $user, ['search' => $search]);
+        $result = f1AssetPoRegistry()->invoke('asset_lookup', $user, ['search' => $search]);
 
         expect($result->redactedArguments['search'])->toBe([
             'len' => mb_strlen($search),
@@ -231,11 +231,11 @@ describe('validasi argumen dan proyeksi', function () {
     });
 
     it('memotong catatan PO di atas 200 karakter', function () {
-        $fixture = f1Fixture();
-        $user = f1User(['purchase_order'], $fixture['a']);
+        $fixture = f1AssetPoFixture();
+        $user = f1AssetPoUser(['purchase_order'], $fixture['a']);
         PurchaseOrder::query()->where('po_number', 'PO-A-0001')->update(['notes' => str_repeat('c', 350)]);
 
-        $result = f1ToolRegistry()->invoke('purchase_order_status', $user, []);
+        $result = f1AssetPoRegistry()->invoke('purchase_order_status', $user, []);
 
         expect(mb_strlen($result->data['purchase_orders'][0]['notes']))->toBe(200);
     });
