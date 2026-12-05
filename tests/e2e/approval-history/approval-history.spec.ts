@@ -4,14 +4,11 @@ import { expectResponseOk } from '../helpers';
 
 test.describe('Approval History', () => {
   test('displays approval history tab on asset profile', async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('app_locale', 'id'));
     const timestamp = Date.now();
     const assetName = `Asset For Approval ${timestamp}`;
 
-    // Create an asset
     await createAsset(page, { name: assetName });
 
-    // Navigate to the asset profile
     await page.goto('/assets');
     await searchAsset(page, assetName);
     
@@ -24,12 +21,13 @@ test.describe('Approval History', () => {
     const menuBtn = actionsCell.locator('button[aria-haspopup="menu"], button[role="button"]').first();
     await menuBtn.click();
     
-    // Click View
-    const viewItem = page.getByRole('menuitem', { name: /Lihat/i });
+    const viewItem = page.getByRole('menuitem', { name: /View/i });
     await viewItem.click();
 
-    // Verify we are on the profile page
     await expect(page).toHaveURL(/\/assets\/\w+/);
+
+    await page.evaluate(() => localStorage.setItem('app_locale', 'id'));
+    await page.reload();
 
     // Click on Approvals tab
     const approvalsTab = page.getByRole('tab', { name: /Persetujuan/i });
@@ -48,7 +46,9 @@ test.describe('Approval History', () => {
       tabContent.getByText('Riwayat Persetujuan', { exact: true })
     ).toBeVisible();
 
-    // Cleanup
+    // Cleanup: helper aset masih mengandalkan label English (placeholder & menu "Delete"),
+    // jadi kembalikan locale ke en sebelum menghapus.
+    await page.evaluate(() => localStorage.setItem('app_locale', 'en'));
     await page.goto('/assets');
     await deleteAsset(page, assetName);
   });
