@@ -205,6 +205,8 @@ class AppServiceProvider extends ServiceProvider
         $this->registerRateLimiter('imports', 10, $isTesting);
         $this->registerRateLimiter('exports', 10, $isTesting);
         $this->registerRateLimiter('api', 60, $isTesting);
+        $this->registerRateLimiter('assistant', 6, $isTesting);
+        $this->registerRateLimiter('assistant-stream', 120, $isTesting);
     }
 
     /**
