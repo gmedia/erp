@@ -23,6 +23,18 @@ Index for agents and developers. Prefer these paths over inventing new status do
 | [user-guide-pipeline-dashboard.md](./user-guide-pipeline-dashboard.md) | Dasbor sebaran status dan entitas stale |
 | [user-guide-pipeline-audit-trail.md](./user-guide-pipeline-audit-trail.md) | Riwayat perpindahan status pipeline |
 
+## Roadmap & Analisis Kompetitif
+
+| Dokumen | Peran |
+|---------|-------|
+| [database/IMPLEMENTATION_STATUS.md](./database/IMPLEMENTATION_STATUS.md) | Sumber kebenaran status implementasi aktual repositori (`v1.4.0`, baseline audit & stub V2) |
+| [roadmap/erp-competitive-analysis.md](./roadmap/erp-competitive-analysis.md) | Analisis kompetitif 11 domain terhadap 5 ERP pembanding serta kesiapan regulasi Indonesia |
+| [roadmap/module-priority-roadmap.md](./roadmap/module-priority-roadmap.md) | Peta jalan kanonis Fase 1–4, matriks skor prioritas berbobot, graf DAG, kontrak `company_id`, & Non-Goals |
+| [roadmap/platform-differentiation-strategy.md](./roadmap/platform-differentiation-strategy.md) | Strategi diferensiasi on-premise Fase 2–4: Asisten AI (optimasi token/SSE/F2), Mobile Barcode/Offline, & Hub Fase 4 |
+| [roadmap/phase-1a-tax-coretax-blueprint.md](./roadmap/phase-1a-tax-coretax-blueprint.md) | Cetak biru teknis Track 1A: Tax Engine data-driven, dual-mode jurnal `v1.4.0`, Faktur Pajak/Bupot, & ekspor Coretax DJP (`T1A-PR1`–`T1A-PR8`) |
+| [roadmap/phase-1b-o2c-pricing-blueprint.md](./roadmap/phase-1b-o2c-pricing-blueprint.md) | Cetak biru teknis Track 1B: `document_sequences`, `ProductPrice` V2, & Order-to-Cash barang/jasa (`T1B-PR1`–`T1B-PR8`) |
+| [roadmap/phase-1-rollout-and-operations.md](./roadmap/phase-1-rollout-and-operations.md) | Panduan operasional on-premise: Setup klien (`U4`), IT Ops & Octane (`U5`), Audit/Sign-off Pajak (`U6`), & tata kelola UU PDP/UU KUP |
+
 ## Deployment
 
 | Doc | Role |

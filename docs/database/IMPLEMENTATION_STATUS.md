@@ -1,6 +1,8 @@
 # Implementation Status — Database Modules
 
-> **Last updated:** 2026-11-28
+> **Last updated:** 2026-12-05
+>
+> **Empirical repo baseline:** `HEAD a57cc6bc` — `74` API route files (`routes/api/*.php`), `107` menu entries (`MenuSeeder`), `62` user guides (`docs/user-guide-*.md`), `109` top-level models (`app/Models/*.php`), `157` migrations (`database/migrations/*.php`).
 >
 > **Purpose:** Referensi cepat untuk AI agent dan developer tentang status implementasi setiap modul database. Dokumen ini adalah satu-satunya sumber kebenaran untuk status implementasi — jangan duplikasi informasi ini di file desain individual.
 >
@@ -13,7 +15,7 @@
 | Icon | Status | Penjelasan |
 |------|--------|------------|
 | ✅ | Implemented | Migration, Model, Controller, Frontend, Factory, Tests — semua ada |
-| 🔨 | Partial | Sebagian komponen sudah ada, sisanya pending |
+| 🔨 | Partial | Sebagian komponen sudah ada (mis. DB schema & model saja), sisanya pending |
 | 📐 | Designed Only | Design doc ada, belum ada implementasi |
 | 🚧 | In Progress | Sedang dikerjakan |
 
@@ -23,15 +25,16 @@
 
 | # | Module | Design Doc | Status | Catatan |
 |---|--------|-----------|--------|---------|
-| 00 | Products & Manufacturing | `00_products_design.md` | ✅ Implemented | V2 schema migrated |
+| 00A | Products / Categories / Units | `00_products_design.md` | ✅ Implemented | CRUD `Product`, `ProductCategory`, `Unit`, factory, Pest & E2E lengkap |
+| 00B | Products V2 Stubs (Pricing / BOM / Production / Subscriptions) | `00_products_design.md` | 🔨 Partial | DB Schema & Model V2 Only — 0 Controller/Route/UI (`ProductPrice`, `BillOfMaterial`, `ProductionOrder`, `SubscriptionPlan`, `CustomerSubscription`); lihat [module-priority-roadmap.md](../roadmap/module-priority-roadmap.md) & [phase-1b-o2c-pricing-blueprint.md](../roadmap/phase-1b-o2c-pricing-blueprint.md) |
 | 01 | Chart of Accounts & Journal | `01_chart_of_accounts_design.md` | ✅ Implemented | |
 | 10 | Pipeline (State Machine) | `10_pipeline_design.md` | ✅ Implemented | |
 | 11 | Approval System | `11_approval_design.md` | ✅ Implemented | |
 | 12 | Asset Management | `12_asset_management_design.md` | ✅ Implemented | |
 | 13 | Purchasing (PR/PO/GR/SR) | `13_purchasing_design.md` | ✅ Implemented | |
 | 14 | Inventory (Warehouse/Transfer/Opname) | `14_inventory_design.md` | ✅ Implemented | |
-| 15 | Accounts Payable | `15_accounts_payable_design.md` | ✅ Implemented | PR #10 |
-| 16 | Accounts Receivable | `16_accounts_receivable_design.md` | ✅ Implemented | PR #11 |
+| 15 | Accounts Payable | `15_accounts_payable_design.md` | ✅ Implemented | PR #10 + auto-posting jurnal AP |
+| 16 | Accounts Receivable | `16_accounts_receivable_design.md` | ✅ Implemented | PR #11 + auto-posting jurnal AR |
 | 17 | General Ledger (Extended) | `17_general_ledger_design.md` | ✅ Implemented | PR #12 |
 | 18 | Financial Reports | `18_financial_reports_design.md` | ✅ Implemented | PR #13 |
 | 19 | Budget Management | `docs/budget-management-design.md` | ✅ Implemented | Pest OK; E2E #72 CRUD (`tests/e2e/budgets/`) + #75 variance report (`tests/e2e/budget-variance-report/`) |
@@ -42,33 +45,68 @@
 | 24 | Vehicle Loans | `docs/vehicle-loan-design.md` | ✅ Implemented | Request/pickup/return/security/dashboard/detail; approval + notifikasi (#568, #569) |
 | 25 | System Health | — | ✅ Implemented | Endpoint `/api/system-health` + `/run`; backup & object storage health check |
 | 26 | Security Logs | — | ✅ Implemented | Read-only + export; recording, retensi, dan alert |
-| 27 | Audit Logs | — | ✅ Implemented | Read-only + export; recording perubahan entitas |
+| 27 | Audit Logs | — | ✅ Implemented | Read-only + export (`AuditLogController`); recording perubahan entitas |
 | 28 | Notifications | — | ✅ Implemented | In-app + push FCM; device token API |
 | 29 | Device Tokens | — | ✅ Implemented | Registrasi/penghapusan token perangkat (push notification) |
-| 30 | User Guide | — | ✅ Implemented | API `/api/user-guide` untuk halaman Panduan Pengguna |
+| 30 | User Guide | — | ✅ Implemented | API `/api/user-guide` untuk halaman Panduan Pengguna (62 user guide) |
 | 31 | Social Login | `docs/social-login-design.md` | ✅ Implemented | OAuth state, policy, 2FA, ticket cleanup |
 | 32 | Backup | — | ✅ Implemented | Scheduler `backup:run`/`clean`, hanya database (lihat `routes/console.php`, #694) |
+| 33 | Asisten AI (F0 + F1) | `docs/ai-assistant-design.md` | ✅ Implemented | `routes/api/assistant.php`, 55 files di `app/Services/Assistant/`, 11 read-only F1 tools, local `KnowledgeSearch`; user chat (`AssistantChatPanel`), guide-only O2, & admin usage statistics (`AssistantUsagePanel`, gated `assistant.admin`) di `pages/assistant/`; admin connection & chat test UI (`AssistantSettingsSection` / `AssistantConnectionTestPanel`) di `pages/admin-settings/` |
+| 34 | Inter-Branch Clearing (`1999-IBC`) | `docs/user-guide-inter-branch-clearing.md` | ✅ Implemented | Per-line `branch_id` pada jurnal; auto-insert baris balancing Due From (asset) / Due To (liability) via akun `1999-IBC` |
+| 35 | Currency Policy (IDR-Only Enforcement) | `docs/user-guide-multi-currency.md` | ✅ Implemented (IDR-Only) | Enforced IDR-only pada PO, Supplier Bill, Customer Invoice, AP Payment, AR Receipt, dan Asset (form manual & Excel import); full multi-currency FX deferred ke H3-Wave2 / [module-priority-roadmap.md](../roadmap/module-priority-roadmap.md) |
+| 36 | Chunked Uploads | — | ✅ Implemented | `routes/api/uploads.php`, `app/Models/ChunkedUpload.php` (#813) |
+| 37 | Mobile App (Capacitor Android Multi-Company Build) | `docs/mobile-multi-company-build.md`, `docs/capacitor-mobile-implementation-plan.md` | ✅ Implemented | Capacitor v8 Android-first plan (v3.6) & build guide multi-company netral (`<MOBILE_APP_ID_PREFIX>.app_<company_slug>`, template `com.example.erp`) |
+| 38 | Company (Single-Company Multi-Branch Stub) | — | 🔨 Partial | `app/Models/Company.php` (`id, name, created_at, updated_at`); `0` direct controller/route/UI imports; hanya direferensikan oleh `Branch`, `Employment`, `VehicleLoan`, `EmployeeImport`. Multi-Company deferred ke Phase 4 ([module-priority-roadmap.md](../roadmap/module-priority-roadmap.md)) |
 
 ---
 
 ## Detail per Module
 
-### ✅ Products & Manufacturing (V2 Implemented)
+### ✅ Products / Categories / Units (Core V2 Implemented)
 
 **Design doc:** `00_products_design.md`
 
 | Layer | Status | Files |
 |-------|--------|-------|
-| Migration | ✅ V2 | V1 creates (`2026_01_29_114411` — `114422`) + V2 aligns (`2026_05_02_000001`, `2026_05_02_000002`) |
-| Model | ✅ V2 | `Product`, `ProductCategory`, `Unit`, `ProductStock`, `ProductPrice`, `BillOfMaterial`, `ProductionOrder`, `ProductionOrderItem`, `ProductDependency`, `SubscriptionPlan`, `CustomerSubscription`, `SubscriptionBillingRecord` |
+| Migration | ✅ V2 | `2026_01_29_114411` — `114413`, align V2 (`2026_05_02_000001`), dan `2026_05_24_000929_drop_product_stocks_table.php` (men-drop `product_stocks`) |
+| Model | ✅ V2 | `Product`, `ProductCategory`, `Unit` (plus model skema V2 pendukung `ProductDependency`, `ProductionOrderItem`, `SubscriptionBillingRecord`) |
 | Controller | ✅ | `ProductController`, `ProductCategoryController`, `UnitController` |
 | Frontend | ✅ V2 | `pages/products/`, `pages/product-categories/`, `pages/units/` |
-| Factory | ✅ V2 | All product-related factories aligned to V2 schema |
+| Factory | ✅ V2 | `ProductFactory`, `ProductCategoryFactory`, `UnitFactory` aligned to V2 schema |
 | Tests | ✅ V2 | 54 Pest tests passed, E2E helpers aligned |
 | Seeder | ✅ V2 | `ProductCategorySeeder`, `UnitSeeder`, `ProductSampleDataSeeder` |
 
-**Remaining gap:**
-- `product_stocks.branch_id` belum diubah ke `warehouse_id` (menunggu Inventory integration)
+**Resolved gap:**
+- `product_stocks.branch_id -> warehouse_id` sudah **✅ Resolved / Superseded** — tabel `product_stocks` telah di-drop di `2026_05_24_000929_drop_product_stocks_table.php` dan digantikan oleh `stock_movements` berbasis `warehouse_id`.
+
+---
+
+### 🔨 Products V2 Stubs: Pricing, BOM, Production Orders & Subscriptions (DB Schema & Model V2 Only)
+
+**Design doc:** `00_products_design.md`
+**Roadmap & Blueprint:** [module-priority-roadmap.md](../roadmap/module-priority-roadmap.md) & [phase-1b-o2c-pricing-blueprint.md](../roadmap/phase-1b-o2c-pricing-blueprint.md)
+
+Kelima entitas berikut saat ini berstatus **`🔨 Partial` (DB Schema & Model V2 Only — 0 Controller/Route/UI)** pada `HEAD a57cc6bc` (`ProductPrice` V2 diaktifkan pada Phase 1 Track 1B; `BillOfMaterial`, `ProductionOrder`, `SubscriptionPlan`, dan `CustomerSubscription` tetap pasif hingga Phase 4):
+
+| Model | Model & Migration Files | Verified Columns (`actual_columns`) | Controller / Route / UI Hits |
+|-------|---------------------------|-------------------------------------|------------------------------|
+| `ProductPrice` | `app/Models/ProductPrice.php`<br>`2026_01_29_114414_create_product_prices_table.php`<br>`2026_05_02_000001_align_products_core_to_v2.php` | `id`, `product_id`, `customer_category_id`, `price`, `effective_from`, `effective_until`, `created_at`, `updated_at` | `0` |
+| `BillOfMaterial` | `app/Models/BillOfMaterial.php`<br>`2026_01_29_114416_create_bill_of_materials_table.php`<br>`2026_05_02_000001_align_products_core_to_v2.php` | `id`, `finished_product_id`, `raw_material_id`, `quantity`, `waste_percentage`, `unit_id`, `notes`, `created_at`, `updated_at` | `0` |
+| `ProductionOrder` | `app/Models/ProductionOrder.php`<br>`2026_01_29_114417_create_production_orders_table.php`<br>`2026_05_02_000001_align_products_core_to_v2.php` | `id`, `order_number`, `product_id`, `branch_id`, `quantity`, `unit_id`, `planned_start_date`, `planned_end_date`, `actual_start_date`, `actual_end_date`, `status`, `total_cost`, `notes`, `created_by`, `created_at`, `updated_at` | `0` |
+| `SubscriptionPlan` | `app/Models/SubscriptionPlan.php`<br>`2026_01_29_114420_create_subscription_plans_table.php`<br>`2026_05_02_000002_align_subscription_tables_to_v2.php` | `id`, `product_id`, `name`, `billing_interval`, `price`, `setup_fee`, `trial_period_days`, `is_active`, `created_at`, `updated_at` | `0` |
+| `CustomerSubscription` | `app/Models/CustomerSubscription.php`<br>`2026_01_29_114421_create_customer_subscriptions_table.php`<br>`2026_05_02_000002_align_subscription_tables_to_v2.php` | `id`, `customer_id`, `subscription_plan_id`, `start_date`, `end_date`, `next_billing_date`, `status`, `notes`, `created_at`, `updated_at` | `0` |
+
+---
+
+### 🔨 Company (Single-Company Multi-Branch Stub)
+
+**Roadmap:** [module-priority-roadmap.md](../roadmap/module-priority-roadmap.md) (Multi-Company deferred to Phase 4)
+
+| Layer | Status | Details |
+|-------|--------|---------|
+| Migration | ✅ | `database/migrations/2026_07_10_000000_create_companies_table.php` (`id`, `name`, `created_at`, `updated_at`) |
+| Model | 🔨 Stub | `app/Models/Company.php` — direferensikan hanya oleh `Branch`, `Employment`, `VehicleLoan`, dan `EmployeeImport` |
+| Controller / Route / UI | — | `0` direct controller/route/UI imports (referensi di `AdminSettingController.php`, `auth-context.tsx`, `admin-settings/index.tsx`, `entityConfigs.ts` berupa metadata/setting company, bukan CRUD `Company` multi-tenant) |
 
 ---
 
@@ -78,7 +116,7 @@
 
 | Layer | Status | Files |
 |-------|--------|-------|
-| Migration | ✅ | `2026_01_30_000000_create_coa_tables.php` |
+| Migration | ✅ | `2026_01_30_000000_create_coa_tables.php`, `2026_05_11_000000_add_journal_type_and_source_to_journal_entries.php` |
 | Model | ✅ | `FiscalYear`, `CoaVersion`, `Account`, `AccountMapping`, `JournalEntry`, `JournalEntryLine` |
 | Controller | ✅ | `FiscalYearController`, `CoaVersionController`, `AccountController`, `AccountMappingController`, `JournalEntryController`, `PostingJournalController` |
 | Frontend | ✅ | `pages/fiscal-years/`, `pages/coa-versions/`, `pages/accounts/`, `pages/account-mappings/`, `pages/journal-entries/`, `pages/posting-journals/` |
@@ -87,7 +125,7 @@
 | Seeder | ✅ | `CoaSeeder` |
 
 **Known gaps vs design:**
-- Kolom `journal_type` dan `source_type/source_id` (dari `17_general_ledger_design.md`) belum ditambahkan
+- None identified *(kolom `journal_type` dan `source_type/source_id` pada `journal_entries` sudah terimplementasi via `database/migrations/2026_05_11_000000_add_journal_type_and_source_to_journal_entries.php` dan `app/Models/JournalEntry.php`, serta diisi aktif oleh `Post*JournalAction`)*
 
 ---
 
@@ -151,7 +189,7 @@
 
 | Layer | Status | Files |
 |-------|--------|-------|
-| Migration | ✅ | `2026_03_05_150000` — `2026_03_06_010100` (8 files) |
+| Migration | ✅ | `2026_03_05_150000` — `2026_03_06_010100` (8 files), `2026_05_23_131914_add_journal_entry_id_to_goods_receipts_and_supplier_returns.php` |
 | Model | ✅ | `PurchaseRequest`, `PurchaseRequestItem`, `PurchaseOrder`, `PurchaseOrderItem`, `GoodsReceipt`, `GoodsReceiptItem`, `SupplierReturn`, `SupplierReturnItem` |
 | Controller | ✅ | `PurchaseRequestController`, `PurchaseOrderController`, `GoodsReceiptController`, `SupplierReturnController`, `PurchaseOrderStatusReportController`, `PurchaseHistoryReportController`, `GoodsReceiptReportController` |
 | Frontend | ✅ | `pages/purchase-requests/`, `pages/purchase-orders/`, `pages/goods-receipts/`, `pages/supplier-returns/` |
@@ -160,8 +198,8 @@
 | Seeder | ✅ | `PurchasingSampleDataSeeder` |
 
 **Known gaps vs design:**
-- `document_sequences` table belum dibuat sebagai tabel terpisah (penomoran mungkin di-handle di application level)
-- Integrasi akuntansi (`journal_entry_id` di GR/SR) — Decision Required di design doc
+- `document_sequences` table: **⏳ Open** (`0` migrasi/model di `database/migrations/` & `app/Models/`; diteruskan ke [phase-1b-o2c-pricing-blueprint.md](../roadmap/phase-1b-o2c-pricing-blueprint.md)).
+- Integrasi akuntansi (`journal_entry_id` di GR/SR): **✅ Resolved** (nullable FK `nullOnDelete()` hadir di `goods_receipts` & `supplier_returns` via `2026_05_23_131914` serta model `GoodsReceipt` & `SupplierReturn`).
 
 ---
 
@@ -171,7 +209,7 @@
 
 | Layer | Status | Files |
 |-------|--------|-------|
-| Migration | ✅ | `2026_02_25_000000` (warehouses), `2026_02_25_010000-010001` (transfers), `2026_02_26_000000-000001` (stocktakes), `2026_02_27_050000-050001` (adjustments), `2026_03_03_000000` (stock_movements), `2026_02_27_042222` (warehouse branch/code) |
+| Migration | ✅ | `2026_02_25_000000` (warehouses), `2026_02_25_010000-010001` (transfers), `2026_02_26_000000-000001` (stocktakes), `2026_02_27_050000-050001` (adjustments), `2026_03_03_000000` (stock_movements), `2026_02_27_042222` (warehouse branch/code), `2026_05_24_000929` (drop `product_stocks`), `2026_11_23_100000-100100` (`source_line_id` & reversal types), `2026_11_23_110000` (`journal_entry_id` on `stock_transfers`) |
 | Model | ✅ | `Warehouse`, `StockTransfer`, `StockTransferItem`, `InventoryStocktake`, `InventoryStocktakeItem`, `StockAdjustment`, `StockAdjustmentItem`, `StockMovement` |
 | Controller | ✅ | `WarehouseController`, `StockTransferController`, `StockTransferItemController`, `InventoryStocktakeController`, `InventoryStocktakeItemController`, `StockAdjustmentController`, `StockAdjustmentItemController`, `StockMovementController`, `StockMonitorController`, `InventoryValuationReportController`, `StockMovementReportController`, `InventoryStocktakeVarianceReportController`, `StockAdjustmentReportController` |
 | Frontend | ✅ | `pages/warehouses/`, `pages/stock-transfers/`, `pages/inventory-stocktakes/`, `pages/stock-adjustments/`, `pages/stock-movements/`, `pages/stock-monitor/` |
@@ -179,9 +217,9 @@
 | Tests | ✅ | Feature, Unit, E2E directories exist |
 | Seeder | ✅ | `WarehouseSeeder`, `StockTransferSampleDataSeeder`, `InventoryStocktakeSampleDataSeeder`, `StockAdjustmentSampleDataSeeder`, `StockMovementSampleDataSeeder` |
 
-**Known gaps vs design:**
-- `product_stocks.branch_id → warehouse_id` migration belum dilakukan (Section 8 design doc)
-- Integrasi akuntansi (`journal_entry_id` di adjustments) — Decision Required di design doc
+**Resolved gaps vs design:**
+- `product_stocks.branch_id -> warehouse_id`: **✅ Resolved / Superseded** (`product_stocks` di-drop di `2026_05_24_000929`; `stock_movements` melacak `warehouse_id`, `balance_after`, `average_cost_after` pada 15 `movement_type` enum).
+- Integrasi akuntansi (`journal_entry_id` di `stock_adjustments` & `stock_transfers`): **✅ Resolved** (nullable FK `nullOnDelete()` hadir di tabel & model `StockAdjustment` dan `StockTransfer`).
 
 ---
 
@@ -194,15 +232,16 @@
 | Migration | ✅ | `2026_05_10_000000` — `2026_05_10_000300` (4 files) |
 | Model | ✅ | `SupplierBill`, `SupplierBillItem`, `ApPayment`, `ApPaymentAllocation` |
 | Controller | ✅ | `SupplierBillController`, `ApPaymentController`, `ApAgingReportController`, `ApOutstandingReportController`, `ApPaymentHistoryReportController` |
+| Actions | ✅ | `PostSupplierBillJournalAction`, `PostApPaymentJournalAction` (via `ResolveControlAccountAction` & `AccountMapping`) |
 | Frontend | ✅ | `pages/supplier-bills/`, `pages/ap-payments/`, `pages/reports/ap-aging-report/`, `pages/reports/ap-outstanding-report/`, `pages/reports/ap-payment-history-report/` |
 | Factory | ✅ | `SupplierBillFactory`, `SupplierBillItemFactory`, `ApPaymentFactory`, `ApPaymentAllocationFactory` |
-| Tests | ✅ | 31 Pest tests passed (180 assertions) |
+| Tests | ✅ | 31 Pest tests passed (180 assertions) + `ApJournalPostingTest` |
 | Seeder | ✅ | Pipeline: `supplier_bill_lifecycle` (7 states, 10 transitions), `ap_payment_lifecycle` (6 states, 7 transitions) |
 
 **Dependencies:** COA (✅), Purchasing (✅), Suppliers (✅)
 
 **Known gaps vs design:**
-- Journal auto-posting on bill confirm / payment confirm belum diimplementasi (akan ditambahkan saat GL Extended selesai)
+- Journal auto-posting: **✅ Resolved** (`PostSupplierBillJournalAction`, `PostApPaymentJournalAction`); memposting `line_total` (termasuk `tax_percent`) ke akun item / GR-IR + `51000` price variance terhadap kontrol AP `21100`. Pemisahan baris jurnal PPN/PPh terpisah direncanakan di Phase 1 Track 1A ([module-priority-roadmap.md](../roadmap/module-priority-roadmap.md) & [phase-1a-tax-coretax-blueprint.md](../roadmap/phase-1a-tax-coretax-blueprint.md)).
 - Three-way matching (PO ↔ GR ↔ Bill) belum diimplementasi (opsional per design doc)
 - Overdue detection menggunakan computed on-the-fly (bukan scheduler)
 
@@ -217,15 +256,16 @@
 | Migration | ✅ | `2026_05_10_100000` — `2026_05_10_100300` (4 files) |
 | Model | ✅ | `CustomerInvoice`, `CustomerInvoiceItem`, `ArReceipt`, `ArReceiptAllocation`, `CreditNote`, `CreditNoteItem` |
 | Controller | ✅ | `CustomerInvoiceController`, `ArReceiptController`, `CreditNoteController`, `ArAgingReportController`, `ArOutstandingReportController`, `ArReceiptHistoryReportController` |
+| Actions | ✅ | `PostCustomerInvoiceJournalAction`, `PostArReceiptJournalAction`, `PostCreditNoteJournalAction` (via `ResolveControlAccountAction` & `AccountMapping`) |
 | Frontend | ✅ | `pages/customer-invoices/`, `pages/ar-receipts/`, `pages/credit-notes/`, `pages/reports/ar-aging-report/`, `pages/reports/ar-outstanding-report/`, `pages/reports/ar-receipt-history-report/` |
 | Factory | ✅ | `CustomerInvoiceFactory`, `CustomerInvoiceItemFactory`, `ArReceiptFactory`, `ArReceiptAllocationFactory`, `CreditNoteFactory`, `CreditNoteItemFactory` |
-| Tests | ✅ | 39 Pest tests passed, 27 E2E tests |
+| Tests | ✅ | 39 Pest tests passed, 27 E2E tests + `ArJournalPostingTest` |
 | Seeder | ✅ | Pipeline: `customer_invoice_lifecycle`, `ar_receipt_lifecycle`, `credit_note_lifecycle` |
 
 **Dependencies:** COA (✅), Customers (✅), Products (✅)
 
 **Known gaps vs design:**
-- Journal auto-posting on invoice confirm / receipt confirm belum diimplementasi (akan ditambahkan saat GL Extended selesai)
+- Journal auto-posting: **✅ Resolved** (`PostCustomerInvoiceJournalAction`, `PostArReceiptJournalAction`, `PostCreditNoteJournalAction`); memposting `line_total` (termasuk `tax_percent`) terhadap kontrol AR `11200`. Pemisahan baris jurnal PPN/PPh terpisah direncanakan di Phase 1 Track 1A ([module-priority-roadmap.md](../roadmap/module-priority-roadmap.md) & [phase-1a-tax-coretax-blueprint.md](../roadmap/phase-1a-tax-coretax-blueprint.md)).
 - Overdue detection menggunakan computed on-the-fly (bukan scheduler)
 
 ---
@@ -249,7 +289,7 @@
 **Known gaps vs design:**
 - Recurring journal scheduler (auto-execution via cron) not yet implemented — manual execute action available
 - Bank reconciliation CSV/Excel import for bank statements not yet implemented
-- Journal auto-posting integration from AP/AR modules pending (will connect when those modules add journal_entry_id)
+- Journal auto-posting integration from AP/AR modules: **✅ Resolved** (lihat `Post*JournalAction` di AP/AR)
 
 **Note:** Sebagian fitur GL dasar (journal entries, posting) sudah ada di COA module. Dokumen ini menambahkan fitur lanjutan.
 
@@ -276,13 +316,26 @@
 
 ---
 
+### ✅ Asisten AI (F0 + F1) & Modul Baru sejak 2026-11-28
+
+| Module | Design / Guide Doc | Key Artifacts | Status |
+|--------|--------------------|---------------|--------|
+| Asisten AI (F0 + F1) | `docs/ai-assistant-design.md` | `routes/api/assistant.php`, 55 files di `app/Services/Assistant/` (Orchestrator, StreamBuffer, Guard `TurnLock`/`UsageTracker`, Knowledge `GuideParser`/`KnowledgeSearch`, LLM `OpenAiCompatibleClient`/`FakeLlmClient`/`AssistantUrlGuard`, Evaluation `GoldenSetEvaluator`, `PersonPseudonymizer`, 11 read-only F1 tools), `app/Http/Controllers/Assistant/`, `resources/js/pages/assistant/` (user chat `AssistantChatPanel`, guide-only O2, & admin usage statistics `AssistantUsagePanel` gated `assistant.admin`), serta `resources/js/pages/admin-settings/` via `AssistantSettingsSection` & `AssistantConnectionTestPanel` (admin connection & chat test UI via `POST admin-settings/test-assistant` & `POST admin-settings/test-assistant-chat` di `routes/api/admin-settings.php` & `AdminSettingController`) | ✅ Implemented |
+| Inter-Branch Clearing (`1999-IBC`) | `docs/user-guide-inter-branch-clearing.md` | Per-line `branch_id` pada baris jurnal; multi-branch journal entry otomatis menyisipkan baris balancing Due From (asset) / Due To (liability) via akun kliring `1999-IBC` | ✅ Implemented |
+| Currency Policy (IDR-Only Enforcement) | `docs/user-guide-multi-currency.md` | Enforced IDR-only across PO, Supplier Bill, Customer Invoice, AP Payment, AR Receipt, dan Asset (form manual & Excel import); full multi-currency FX deferred ke H3-Wave2 / [module-priority-roadmap.md](../roadmap/module-priority-roadmap.md) | ✅ Implemented (IDR-Only) |
+| Chunked Uploads | — | `routes/api/uploads.php`, `app/Models/ChunkedUpload.php` (#813; `POST /`, `GET {upload}`, `PUT {upload}/chunks/{index}`, `POST {upload}/complete`; status `uploading`/`completed`/`used`) | ✅ Implemented |
+| Mobile App (Capacitor Android Multi-Company Build) | `docs/mobile-multi-company-build.md`, `docs/capacitor-mobile-implementation-plan.md` | Capacitor v8 Android-first plan (v3.6) & panduan build multi-company netral (`<MOBILE_APP_ID_PREFIX>.app_<company_slug>`, Firebase/FCM build-time injection, default template `com.example.erp`) | ✅ Implemented |
+
+---
+
 ## Supporting Modules (Tidak Ada Design Doc Terpisah)
 
-Modul-modul berikut sudah diimplementasi sebagai master data pendukung:
+Modul-modul berikut sudah diimplementasi sebagai master data pendukung (kecuali `Company` yang masih berstatus single-company multi-branch stub):
 
 | Module | Migration | Model | Controller | Frontend | Tests |
 |--------|-----------|-------|------------|----------|-------|
 | Branches | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Company (Stub) | ✅ | 🔨 Stub (`id, name`) | — (`0` direct hits) | — (`0` direct hits) | — |
 | Departments | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Positions | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Employees | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -300,70 +353,26 @@ Modul-modul berikut sudah diimplementasi sebagai master data pendukung:
 
 ## Roadmap Implementasi
 
-### Fase 1 — Accounts Payable & Receivable (paralel)
+Roadmap fase historis (`Fase 1–4` untuk AP, AR, GL Extended, Financial Reports, dan gap integrasi awal) telah **retired** karena seluruh modul inti tersebut beserta auto-posting jurnalnya telah selesai diimplementasikan.
 
-Kedua modul ini bisa dikerjakan paralel karena tidak saling bergantung.
-
-**1A. Accounts Payable (15) — ✅ COMPLETE**
-
-Implemented in PR #10 (`feature/accounts-payable`). 110 files, +7303 lines, 31 Pest tests (180 assertions).
-
-Dependencies: COA (✅), Purchasing (✅), Suppliers (✅)
-Design doc: `15_accounts_payable_design.md`
-Pending decision: `journal_entry_id` di GR/SR (lihat Pending Decisions #2)
-
-**1B. Accounts Receivable (16) — ✅ COMPLETE**
-
-Implemented in PR #11 (`feature/accounts-receivable`). 39 Pest tests, 27 E2E tests. Sonar new-code duplication 1.2%.
-
-Dependencies: COA (✅), Customers (✅), Products (✅)
-Design doc: `16_accounts_receivable_design.md`
-
-### Fase 2 — General Ledger Extended (17)
-
-Harus menunggu AP + AR selesai karena GL Extended mengintegrasikan journal entries dari kedua modul.
-
-| Step | Scope | Skill | Estimasi |
-|------|-------|-------|----------|
-| 1 | Migration: `account_balances`, `recurring_journals`, `recurring_journal_lines`, `bank_reconciliations`, `bank_reconciliation_items`, `period_closings` | `database-migration` | 30m |
-| 2 | Extend existing JournalEntry model: tambah `journal_type`, `source_type/source_id` | `refactor-backend` | 1h |
-| 3 | Backend: Controllers, Requests, Resources, Actions | `feature-crud-complex` + `feature-non-crud` | 4h |
-| 4 | Frontend: Pages (recurring journals, bank recon, period closing) | `feature-crud-complex` + `feature-non-crud` | 4h |
-| 5 | Factories, Seeders, Tests | `testing-strategy` | 3h |
-
-Dependencies: COA (✅), AP (✅ Fase 1A), AR (✅ Fase 1B)
-Design doc: `17_general_ledger_design.md`
-Note: Sebagian fitur GL dasar (journal entries, posting) sudah ada di COA module. Fase ini menambahkan fitur lanjutan.
-
-### Fase 3 — Financial Reports (18) — ✅ COMPLETE
-
-Implemented in PR #13 (`feature/financial-reports`). 42 files / +2453 / −42, 36 Pest financial-reports tests, 12 Pest reports tests, 7 E2E `report-configurations` tests.
-
-Dependencies: GL Extended (✅ Fase 2), AP (✅ Fase 1A), AR (✅ Fase 1B)
-Design doc: `18_financial_reports_design.md`
-Note: Tabel `report_configurations` dan `report_sections` dengan hierarchical `parent_id`, enum `section_type` (header/detail/subtotal/total/separator), dan enum `sign_convention` (normal/reversed). `ReportController` diperluas dengan key `configuration` (additive, non-breaking).
-
-### Fase 4 — Integration & Remaining Gaps
-
-Task-task ini bisa dikerjakan kapan saja, tidak harus menunggu Fase 1-3.
-
-| # | Task | Context | Blocked By | Estimasi |
-|---|------|---------|------------|----------|
-| 1 | `product_stocks.branch_id → warehouse_id` | `14_inventory_design.md` Section 8 | Pending Decision #1 | 2h |
-| 2 | `journal_entry_id` di GR/SR | `13_purchasing_design.md` Section 6 | AP (Fase 1A) | 1h |
-| 3 | `journal_entry_id` di stock adjustments | `14_inventory_design.md` Section 7 | GL Extended (Fase 2) | 1h |
-| 4 | Subscription frontend (CRUD pages) | `00_products_design.md` Section 5.D | — | 4h |
+Lihat roadmap kanonis terbaru dan prioritas pengembangan berikutnya di:
+- **[module-priority-roadmap.md](../roadmap/module-priority-roadmap.md)** — Roadmap prioritas modul kompetitif (Phase 1–4: Track 1A Tax Split PPN/PPh, Track 1B O2C / `ProductPrice` V2 / `document_sequences`, Phase 2 Multi-Currency FX `H3-Wave2`, serta Phase 4 Manufacturing/MRP, Subscriptions `SubscriptionPlan` & `CustomerSubscription`, dan Multi-Company Consolidation).
+- **[phase-1a-tax-coretax-blueprint.md](../roadmap/phase-1a-tax-coretax-blueprint.md)** — Blueprint teknis Track 1A untuk Tax Engine data-driven, dual-mode jurnal `v1.4.0`, Faktur Pajak/Bukti Potong, & ekspor Coretax DJP (`T1A-PR1`–`T1A-PR8`).
+- **[phase-1b-o2c-pricing-blueprint.md](../roadmap/phase-1b-o2c-pricing-blueprint.md)** — Blueprint teknis Track 1B untuk O2C, Pricing (`ProductPrice` V2), dan `document_sequences` (`T1B-PR1`–`T1B-PR8`).
+- **[phase-1-rollout-and-operations.md](../roadmap/phase-1-rollout-and-operations.md)** — Panduan rollout on-premise (`U4`), IT Ops & Laravel Octane (`U5`), Audit/Sign-off Pajak (`U6`), & tata kelola UU PDP/UU KUP.
+- **[erp-competitive-analysis.md](../roadmap/erp-competitive-analysis.md)** & **[platform-differentiation-strategy.md](../roadmap/platform-differentiation-strategy.md)** — Analisis kompetitif dan strategi diferensiasi Asisten AI, Mobile Barcode/Offline, & Hub Fase 4.
 
 ---
 
 ## Pending Decisions
 
-| # | Decision | Context | Impact | Status |
-|---|----------|---------|--------|--------|
-| 1 | `product_stocks.branch_id → warehouse_id` | `14_inventory_design.md` Section 8 | Products + Inventory integration | ⏳ Open |
-| 2 | `journal_entry_id` di GR/SR | `13_purchasing_design.md` Section 6 | Purchasing ↔ Accounting integration | ⏳ Open |
-| 3 | `journal_entry_id` di stock adjustments | `14_inventory_design.md` Section 7 | Inventory ↔ Accounting integration | ⏳ Open |
-| 4 | ~~Products V1→V2 migration timing~~ | `archive/migration_plan_v1_to_v2.md` | — | ✅ Resolved |
+| # | Decision | Context | Impact / Evidence | Status |
+|---|----------|---------|-------------------|--------|
+| 1 | `product_stocks.branch_id -> warehouse_id` | `14_inventory_design.md` Section 8 | `2026_05_24_000929_drop_product_stocks_table.php` men-drop `product_stocks`; `stock_movements` (`App\Models\StockMovement`) melacak `warehouse_id`, `balance_after`, `average_cost_after` pada 15 `movement_type` enum (`goods_receipt`, `supplier_return`, `transfer_out`, `transfer_in`, `adjustment_in`, `adjustment_out`, `production_consume`, `production_output`, `sales`, `sales_return`, `goods_receipt_reversal`, `supplier_return_reversal`, `adjustment_reversal`, `transfer_out_reversal`, `transfer_in_reversal`). | ✅ Resolved / Superseded |
+| 2 | `journal_entry_id` pada GR, SR, Stock Adjustments & Stock Transfers | `13_purchasing_design.md` Section 6 & `14_inventory_design.md` Section 7 | Nullable FK `foreignId('journal_entry_id')->constrained('journal_entries')->nullOnDelete()` hadir di keempat tabel & model (`GoodsReceipt`, `SupplierReturn`, `StockAdjustment`, `StockTransfer` via `2026_05_23_131914`, `2026_02_27_050000`, `2026_11_23_110000`). | ✅ Resolved |
+| 3 | AR/AP journal auto-posting | `15_accounts_payable_design.md`, `16_accounts_receivable_design.md`, `17_general_ledger_design.md` | `PostCustomerInvoiceJournalAction`, `PostArReceiptJournalAction`, `PostCreditNoteJournalAction`, `PostSupplierBillJournalAction`, `PostApPaymentJournalAction` (via `ResolveControlAccountAction`, `AccountMapping`; diuji di `ArJournalPostingTest` & `ApJournalPostingTest`). Memposting `line_total` (inklusif `tax_percent`) terhadap kontrol AR `11200` / AP `21100`; pemisahan baris jurnal PPN/PPh terpisah direncanakan di Phase 1 Track 1A ([module-priority-roadmap.md](../roadmap/module-priority-roadmap.md) & [phase-1a-tax-coretax-blueprint.md](../roadmap/phase-1a-tax-coretax-blueprint.md)). | ✅ Resolved |
+| 4 | ~~Products V1→V2 migration timing~~ | `archive/migration_plan_v1_to_v2.md` | Migrasi V2 core selesai; 5 tabel/model non-core dicatat sebagai stub `🔨 Partial` di atas. | ✅ Resolved |
+| 5 | `document_sequences` table | `13_purchasing_design.md` | `0` migrasi di `database/migrations/` dan `0` model di `app/Models/`; diteruskan ke [phase-1b-o2c-pricing-blueprint.md](../roadmap/phase-1b-o2c-pricing-blueprint.md). | ⏳ Open |
 
 ---
 
@@ -393,6 +402,7 @@ Task-task ini bisa dikerjakan kapan saja, tidak harus menunggu Fase 1-3.
 
 | Date | Milestone |
 |------|-----------|
+| 2026-12-05 | Reconcile `IMPLEMENTATION_STATUS.md` dengan baseline `HEAD a57cc6bc` (74 API route files, 107 menu entries, 62 user guides, 109 top-level models, 157 migrations); tambah Asisten AI F0+F1, Inter-Branch Clearing (`1999-IBC`), IDR-Only Currency Policy, Chunked Uploads, Capacitor Mobile Multi-Company Build; audit jujur 5 model stub V2 + `Company` stub; rekonsiliasi Pending Decisions #1–#3 & retire legacy `Fase 1–4` ke `docs/roadmap/module-priority-roadmap.md` |
 | 2026-11-28 | Status modul baru: vehicle-loans, system-health, security-logs, audit-logs, notifications, device-tokens, user-guide, social-login, backup |
 | 2026-08-05 | Budget variance report E2E on PR #75 (`tests/e2e/budget-variance-report/`) |
 | 2026-08-05 | Budget design + status: E2E suite on PR #72 (`tests/e2e/budgets/`) |
@@ -412,6 +422,6 @@ Task-task ini bisa dikerjakan kapan saja, tidak harus menunggu Fase 1-3.
 
 1. Baca issue yang diklaim di https://github.com/gmedia/erp/issues (`gh issue view N --comments`, marker `<!-- checkpoint -->`; fallback: `gh api repos/gmedia/erp/issues/N/comments --jq '.[] | .body'`) untuk status handoff aktif. `task.md` deprecated.
 2. Jalankan `/continue-progress` (`.claude/commands/continue-progress.md`) untuk workflow standar.
-3. Pilih task dari Roadmap di atas berdasarkan prioritas bisnis.
-4. Gunakan skill yang sesuai dari `.claude/skills/` (lihat kolom Skill di roadmap).
+3. Pilih task dari [module-priority-roadmap.md](../roadmap/module-priority-roadmap.md) berdasarkan prioritas bisnis.
+4. Gunakan skill yang sesuai dari `.claude/skills/`.
 5. Setelah selesai, update dokumen ini dan tulis checkpoint ke issue tersebut (`/checkpoint-progress`).
