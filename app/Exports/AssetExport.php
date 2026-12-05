@@ -27,6 +27,11 @@ class AssetExport extends BaseExport implements WithColumnFormatting
 
         $filterService = app(AssetFilterService::class);
 
+        // Batas cabang (dipaksa controller) berlaku di jalur search maupun non-search.
+        if (! empty($this->filters['branch_id'])) {
+            $query->where('branch_id', (int) $this->filters['branch_id']);
+        }
+
         if (! empty($this->filters['search'])) {
             $filterService->applySearch(
                 $query,
@@ -37,7 +42,6 @@ class AssetExport extends BaseExport implements WithColumnFormatting
             $filterService->applyAdvancedFilters($query, [
                 'asset_category_id' => $this->filters['asset_category_id'] ?? null,
                 'asset_model_id' => $this->filters['asset_model_id'] ?? null,
-                'branch_id' => $this->filters['branch_id'] ?? null,
                 'asset_location_id' => $this->filters['asset_location_id'] ?? null,
                 'department_id' => $this->filters['department_id'] ?? null,
                 'employee_id' => $this->filters['employee_id'] ?? null,

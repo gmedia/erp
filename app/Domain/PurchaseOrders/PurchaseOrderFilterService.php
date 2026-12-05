@@ -36,4 +36,17 @@ class PurchaseOrderFilterService
             ],
         );
     }
+
+    /**
+     * Purchase Order tidak punya kolom branch_id; cabangnya berasal dari warehouse.
+     * Null = tanpa batasan (view_all_branches / tanpa cabang).
+     */
+    public function scopeToBranch(Builder $query, ?int $branchId): void
+    {
+        if ($branchId === null) {
+            return;
+        }
+
+        $query->whereHas('warehouse', fn (Builder $warehouse) => $warehouse->where('branch_id', $branchId));
+    }
 }

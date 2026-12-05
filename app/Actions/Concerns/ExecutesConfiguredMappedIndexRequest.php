@@ -2,7 +2,9 @@
 
 namespace App\Actions\Concerns;
 
+use Closure;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -21,14 +23,20 @@ trait ExecutesConfiguredMappedIndexRequest
      *      allowed_sorts: array<int, string>,
      *      sort_map: array<string, string>
      *  }  $configuration
+     * @param  (Closure(Builder): void)|null  $scope  batas wajib (mis. cabang) yang diterapkan sebelum filter request
      */
     protected function executeConfiguredMappedIndexRequest(
         FormRequest $request,
         object $filterService,
-        array $configuration
+        array $configuration,
+        ?Closure $scope = null
     ): LengthAwarePaginator {
         $modelClass = $configuration['model_class'];
         $query = $modelClass::query()->with($configuration['with']);
+
+        if ($scope !== null) {
+            $scope($query);
+        }
 
         return $this->handleMappedIndexRequest(
             $request,

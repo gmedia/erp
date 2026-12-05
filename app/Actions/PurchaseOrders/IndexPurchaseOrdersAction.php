@@ -16,12 +16,16 @@ class IndexPurchaseOrdersAction
         private PurchaseOrderFilterService $filterService
     ) {}
 
-    public function execute(IndexPurchaseOrderRequest $request): LengthAwarePaginator
+    /**
+     * @param  int|null  $allowedBranchId  null = tanpa batasan cabang (view_all_branches)
+     */
+    public function execute(IndexPurchaseOrderRequest $request, ?int $allowedBranchId = null): LengthAwarePaginator
     {
         return $this->executeConfiguredMappedIndexRequest(
             $request,
             $this->filterService,
             TransactionMappedIndexConfigurations::for('purchase_orders'),
+            fn ($query) => $this->filterService->scopeToBranch($query, $allowedBranchId),
         );
     }
 }

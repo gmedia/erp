@@ -3,10 +3,13 @@
 namespace App\Actions\Assets;
 
 use App\Actions\Concerns\ConfiguredXlsxExportAction;
+use App\Actions\Concerns\ForcesBranchOnExport;
 use App\Exports\AssetExport;
 
 class ExportAssetsAction extends ConfiguredXlsxExportAction
 {
+    use ForcesBranchOnExport;
+
     /**
      * @param  array<string, mixed>  $validated
      * @return array<string, mixed>
@@ -19,6 +22,11 @@ class ExportAssetsAction extends ConfiguredXlsxExportAction
     protected function includeUlidInFilename(): bool
     {
         return true;
+    }
+
+    protected function exportFilename(): string
+    {
+        return $this->buildFilename();
     }
 
     protected function filenamePrefix(): string
