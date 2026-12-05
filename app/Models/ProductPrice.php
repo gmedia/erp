@@ -12,11 +12,20 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $product_id
  * @property int|null $customer_category_id
+ * @property int|null $branch_id
+ * @property int|null $company_id
  * @property numeric $price
+ * @property numeric $min_qty
+ * @property string $currency
+ * @property bool $is_tax_inclusive
+ * @property int $priority
+ * @property bool $is_active
  * @property Carbon $effective_from
  * @property Carbon|null $effective_until
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property-read Branch|null $branch
+ * @property-read Company|null $company
  * @property-read CustomerCategory|null $customerCategory
  * @property-read Product $product
  *
@@ -47,7 +56,14 @@ class ProductPrice extends Model
     protected $fillable = [
         'product_id',
         'customer_category_id',
+        'branch_id',
+        'company_id',
         'price',
+        'min_qty',
+        'currency',
+        'is_tax_inclusive',
+        'priority',
+        'is_active',
         'effective_from',
         'effective_until',
     ];
@@ -57,6 +73,10 @@ class ProductPrice extends Model
      */
     protected $casts = [
         'price' => 'decimal:2',
+        'min_qty' => 'decimal:2',
+        'is_tax_inclusive' => 'boolean',
+        'priority' => 'integer',
+        'is_active' => 'boolean',
         'effective_from' => 'date',
         'effective_until' => 'date',
     ];
@@ -69,6 +89,16 @@ class ProductPrice extends Model
     public function customerCategory(): BelongsTo
     {
         return $this->belongsTo(CustomerCategory::class, 'customer_category_id');
+    }
+
+    public function branch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class);
+    }
+
+    public function company(): BelongsTo
+    {
+        return $this->belongsTo(Company::class);
     }
 
     public function scopeEffective($query)
