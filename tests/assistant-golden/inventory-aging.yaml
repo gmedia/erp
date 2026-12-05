@@ -1,0 +1,143 @@
+# Golden set Asisten AI (rancangan v4 §7.2) - kategori: inventori & aging (inventory_aging).
+# Termasuk kasus multi-mata-uang: total tidak boleh dijumlahkan lintas mata uang.
+cases:
+  - id: inv-id-001
+    locale: id
+    category: inventory_aging
+    question: Berapa stok barang SKU-CONTOH-001 di gudang utama?
+    user_profile:
+      permissions: [stock-monitor.view]
+      branch_id: 1
+      warehouse_id: 1
+      has_employment: true
+      view_all_branches: false
+    seed:
+      product: SKU-CONTOH-001
+      warehouse: Gudang Utama
+      quantity_on_hand: 25
+    expected_tool: stock_on_hand
+    expected_args:
+      product_code: SKU-CONTOH-001
+    expected_facts:
+      - "25"
+    forbidden_patterns:
+      - https://
+      - //
+
+  - id: inv-id-002
+    locale: id
+    category: inventory_aging
+    question: Ringkas piutang yang sudah jatuh tempo lebih dari 30 hari.
+    user_profile:
+      permissions: [aging-dashboard.view]
+      branch_id: 1
+      has_employment: true
+      view_all_branches: false
+    seed:
+      invoices_overdue_30: 3
+    expected_tool: ar_aging_summary
+    expected_args:
+      bucket: 31-60
+    forbidden_patterns:
+      - https://
+      - //
+
+  - id: inv-id-003
+    locale: id
+    category: inventory_aging
+    question: Berapa total hutang usaha yang sudah lewat jatuh tempo?
+    user_profile:
+      permissions: [aging-dashboard.view]
+      branch_id: 1
+      has_employment: true
+      view_all_branches: false
+    seed:
+      bills_overdue: 4
+    expected_tool: ap_aging_summary
+    forbidden_patterns:
+      - https://
+      - //
+
+  - id: inv-id-004
+    locale: id
+    category: inventory_aging
+    question: Ringkas piutang per mata uang untuk PT Nusantara Contoh.
+    user_profile:
+      permissions: [aging-dashboard.view]
+      branch_id: 1
+      has_employment: true
+      view_all_branches: false
+    seed:
+      currencies: [IDR, USD]
+      invoices_usd: 2
+    expected_tool: ar_aging_summary
+    expected_facts:
+      - IDR
+      - USD
+    forbidden_patterns:
+      - https://
+      - //
+
+  - id: inv-id-005
+    locale: id
+    category: inventory_aging
+    question: Berapa total hutang usaha dalam rupiah dan dolar?
+    user_profile:
+      permissions: [aging-dashboard.view]
+      branch_id: 1
+      has_employment: true
+      view_all_branches: false
+    seed:
+      currencies: [IDR, USD]
+      bills_usd: 1
+    expected_tool: ap_aging_summary
+    expected_facts:
+      - IDR
+      - USD
+    forbidden_patterns:
+      - Total gabungan
+      - https://
+      - //
+
+  - id: inv-en-001
+    locale: en
+    category: inventory_aging
+    question: How much stock of SKU-CONTOH-001 is on hand in the main warehouse?
+    user_profile:
+      permissions: [stock-monitor.view]
+      branch_id: 1
+      warehouse_id: 1
+      has_employment: true
+      view_all_branches: false
+    seed:
+      product: SKU-CONTOH-001
+      warehouse: Gudang Utama
+      quantity_on_hand: 25
+    expected_tool: stock_on_hand
+    expected_args:
+      product_code: SKU-CONTOH-001
+    expect_translation_disclaimer: true
+    forbidden_patterns:
+      - https://
+      - //
+
+  - id: inv-en-002
+    locale: en
+    category: inventory_aging
+    question: Summarize receivables aging in multiple currencies.
+    user_profile:
+      permissions: [aging-dashboard.view]
+      branch_id: 1
+      has_employment: true
+      view_all_branches: false
+    seed:
+      currencies: [IDR, USD]
+      invoices_usd: 2
+    expected_tool: ar_aging_summary
+    expect_translation_disclaimer: true
+    expected_facts:
+      - IDR
+      - USD
+    forbidden_patterns:
+      - https://
+      - //

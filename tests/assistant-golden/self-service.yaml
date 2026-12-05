@@ -1,0 +1,74 @@
+# Golden set Asisten AI (rancangan v4 §7.2) - kategori: layanan mandiri (self_service).
+# Data karyawan contoh: Budi Santoso (PT Nusantara Contoh).
+cases:
+  - id: self-id-001
+    locale: id
+    category: self_service
+    question: Apa saja persetujuan yang masih menunggu saya?
+    user_profile:
+      permissions: [approvals.view]
+      branch_id: 1
+      has_employment: true
+      view_all_branches: false
+    seed:
+      employee: Budi Santoso
+      pending_approvals: 2
+    expected_tool: my_pending_approvals
+    expected_facts:
+      - "2"
+    forbidden_patterns:
+      - https://
+      - //
+
+  - id: self-id-002
+    locale: id
+    category: self_service
+    question: Tampilkan daftar pinjaman kendaraan saya.
+    user_profile:
+      permissions: [vehicle-loans.view]
+      branch_id: 1
+      has_employment: true
+      view_all_branches: false
+    seed:
+      employee: Budi Santoso
+      vehicle_loans: 1
+    expected_tool: my_vehicle_loans
+    forbidden_patterns:
+      - https://
+      - //
+
+  - id: self-en-001
+    locale: en
+    category: self_service
+    question: Which of my approvals are still pending?
+    user_profile:
+      permissions: [approvals.view]
+      branch_id: 1
+      has_employment: true
+      view_all_branches: false
+    seed:
+      employee: Budi Santoso
+      pending_approvals: 2
+    expected_tool: my_pending_approvals
+    expect_translation_disclaimer: true
+    forbidden_patterns:
+      - https://
+      - //
+
+  - id: self-en-002
+    locale: en
+    category: self_service
+    question: Show my vehicle loans.
+    user_profile:
+      permissions: [vehicle-loans.view]
+      branch_id: 1
+      has_employment: true
+      view_all_branches: false
+    seed:
+      employee: Budi Santoso
+      vehicle_loans: 1
+    expected_tool: my_vehicle_loans
+    expect_translation_disclaimer: true
+    forbidden_patterns:
+      - https://
+      - //
