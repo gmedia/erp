@@ -107,6 +107,30 @@ it('menghasilkan URL relatif aman dan snippet maksimal 200 karakter', function (
     }
 });
 
+it('mempertahankan tanda hubung di path URL dan kode saat markup markdown dibersihkan dari snippet', function () {
+    $dir = assistantTempCorpus([
+        'user-guide-vl.md' => "# Peminjaman\n\n## Pengajuan Pinjaman\n\n"
+            . "Buka **/vehicle-loans/request** lalu catat kode `VL-2026-0001` pada formulir.\n\n"
+            . "- item satu\n- item dua\n\n---\n\nSelesai.\n",
+    ]);
+
+    try {
+        $hits = app(KnowledgeSearch::class)->search('pengajuan pinjaman', 5, $dir);
+        $hit = collect($hits)->firstWhere('heading', 'Pengajuan Pinjaman');
+
+        expect($hit)->not->toBeNull()
+            ->and($hit->snippet)->toContain('/vehicle-loans/request')
+            ->and($hit->snippet)->toContain('VL-2026-0001')
+            ->and($hit->snippet)->toContain('item satu')
+            ->and($hit->snippet)->not->toContain('**')
+            ->and($hit->snippet)->not->toContain('`')
+            ->and($hit->snippet)->not->toContain('- ')
+            ->and($hit->snippet)->not->toContain('---');
+    } finally {
+        File::deleteDirectory($dir);
+    }
+});
+
 it('mengembalikan hasil kosong untuk kueri tanpa token bermakna', function () {
     expect(app(KnowledgeSearch::class)->search('yang dan di', 5))->toBe([]);
 });
