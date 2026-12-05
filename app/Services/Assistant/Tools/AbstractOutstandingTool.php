@@ -67,7 +67,7 @@ abstract class AbstractOutstandingTool extends AbstractAssistantTool
             strict: true,
         );
 
-        $limit = $this->resolveLimit($args);
+        $limit = $this->resolveRowLimit($args);
         $search = trim((string) ($args['search'] ?? ''));
 
         $partners = [];
@@ -136,7 +136,7 @@ abstract class AbstractOutstandingTool extends AbstractAssistantTool
     /**
      * @param  array<string, mixed>  $args
      */
-    private function resolveLimit(array $args): int
+    private function resolveRowLimit(array $args): int
     {
         $limit = $args['limit'] ?? self::DEFAULT_LIMIT;
 
