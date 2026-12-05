@@ -185,6 +185,65 @@ describe('POST /api/admin-settings/test-assistant', function () {
     });
 });
 
+describe('AssistantConnectionTester tanpa mutasi config global', function () {
+    test('override uji tidak mengubah config assistant sebelum atau sesudah panggilan', function () {
+        seedAssistantConnection();
+        config()->set('assistant.base_url', 'http://config.internal:1111/v1');
+        config()->set('assistant.model', 'model-config');
+        config()->set('assistant.api_key', 'kunci-config-999');
+
+        $fake = bindFakeAssistantClient(new FakeLlmClient);
+        $fake->setConnectionCheckResult(new LlmConnectionCheckResult(true, true, null, 3, 'model-uji'));
+
+        $result = app(AssistantConnectionTester::class)->test([
+            'base_url' => 'http://uji.internal:2222/v1',
+            'model' => 'model-uji-override',
+            'api_key' => ASSISTANT_TEST_SECRET,
+        ]);
+
+        expect($result->ok)->toBeTrue()
+            ->and(json_encode($result->toArray()))->not->toContain(ASSISTANT_TEST_SECRET)
+            ->and(config('assistant.base_url'))->toBe('http://config.internal:1111/v1')
+            ->and(config('assistant.model'))->toBe('model-config')
+            ->and(config('assistant.api_key'))->toBe('kunci-config-999');
+
+        $recorded = collect($fake->recordedRequests())
+            ->first(fn (array $r): bool => ($r['options']['connection_check'] ?? false) === true);
+
+        expect($recorded['options']['runtime_overrides']['base_url'] ?? null)->toBe('http://uji.internal:2222/v1')
+            ->and($recorded['options']['runtime_overrides']['api_key'] ?? null)->toBe(ASSISTANT_TEST_SECRET);
+    });
+
+    test('exception saat uji dengan override tetap memulihkan config dan tidak membocorkan api key', function () {
+        seedAssistantConnection();
+        config()->set('assistant.base_url', 'http://config.internal:1111/v1');
+        config()->set('assistant.api_key', 'kunci-config-999');
+
+        app()->instance(LlmClient::class, new class implements LlmClient
+        {
+            public function chat(array $messages, array $tools = [], array $options = []): LlmResult
+            {
+                throw new RuntimeException('tidak dipakai');
+            }
+
+            public function testToolCall(array $options = []): LlmConnectionCheckResult
+            {
+                throw new RuntimeException('bocor: ' . ASSISTANT_TEST_SECRET);
+            }
+        });
+
+        $result = app(AssistantConnectionTester::class)->test([
+            'base_url' => 'http://uji.internal:2222/v1',
+            'api_key' => ASSISTANT_TEST_SECRET,
+        ]);
+
+        expect($result->ok)->toBeFalse()
+            ->and(json_encode($result->toArray()))->not->toContain(ASSISTANT_TEST_SECRET)
+            ->and(config('assistant.base_url'))->toBe('http://config.internal:1111/v1')
+            ->and(config('assistant.api_key'))->toBe('kunci-config-999');
+    });
+});
+
 describe('assistant_provider health check', function () {
     test('does not call the llm when assistant is disabled', function () {
         seedAssistantConnection(AssistantSettings::MODE_LLM, enabled: false);
