@@ -1,3 +1,7 @@
+import {
+    AssistantSettingsSection,
+    type AssistantSettingsData,
+} from '@/components/admin-settings/AssistantSettingsSection';
 import { ThemePresetPicker } from '@/components/admin-settings/theme-preset-picker';
 import { AsyncSelect } from '@/components/common/AsyncSelect';
 import { ChunkedFileInput } from '@/components/common/ChunkedFileInput';
@@ -106,6 +110,7 @@ interface SettingsData {
     };
     system_health?: Record<string, string | number | null | undefined>;
     backup?: Record<string, string | number | null | undefined>;
+    assistant?: AssistantSettingsData;
 }
 
 function getBreadcrumbs(t: (key: string) => string): BreadcrumbItem[] {
@@ -1664,6 +1669,12 @@ export default function AdminSettings() {
                 )}
                 {currentGroup === 'backup' && (
                     <BackupSettings settings={data?.settings?.backup} />
+                )}
+                {currentGroup === 'assistant' && (
+                    <AssistantSettingsSection
+                        settings={data?.settings?.assistant}
+                        onSaved={handleGeneralSettingsSaved}
+                    />
                 )}
             </AdminSettingsLayout>
         </AppLayout>
