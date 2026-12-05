@@ -63,6 +63,80 @@ trait ResolvesBranchScope
     }
 
     /**
+     * Force the resolved branch scope into the request query bag, so every
+     * downstream reader (`get`, `input`, `query`) sees the same branch.
+     * `merge()` is not used: a `branch_id` already present in the query string
+     * would win over the merged input value.
+     */
+    protected function applyBranchScopeToQuery(Request $request): void
+    {
+        $scopedBranchId = $this->resolveBranchFromRequest($request);
+
+        if ($scopedBranchId === null) {
+            $request->query->remove('branch_id');
+
+            return;
+        }
+
+        $request->query->set('branch_id', (string) $scopedBranchId);
+    }
+
+    /**
+     * Export counterpart of {@see applyBranchScopeToQuery()}: writes the resolved
+     * scope into the validated filter array under the export's `branch` key.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    protected function scopeExportBranchFilter(array $validated): array
+    {
+        $validated['branch'] = $this->resolveBranchScope(
+            isset($validated['branch_id']) ? (int) $validated['branch_id'] : null,
+        );
+
+        return $validated;
+    }
+
+    /**
+     * Store counterpart: forces branch_id into the validated payload so a
+     * branch-scoped operator can only create records in their own branch.
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    protected function enforceBranchOnStore(array &$validated): void
+    {
+        $validated['branch_id'] = $this->resolveBranchScope(
+            isset($validated['branch_id']) ? (int) $validated['branch_id'] : null,
+        );
+    }
+
+    /**
+     * Update counterpart: drops branch_id from the validated payload when the
+     * caller is branch-scoped, so an existing record cannot be moved elsewhere.
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    protected function stripBranchIfScoped(array &$validated): void
+    {
+        if ($this->resolveBranchScope(null) !== null) {
+            unset($validated['branch_id']);
+        }
+    }
+
+    /**
+     * Abort with 404 when a record belongs to a branch outside the caller's scope.
+     * 404 (not 403) is used so other branches' record IDs are not disclosed.
+     */
+    protected function abortUnlessBranchInScope(?int $recordBranchId): void
+    {
+        $scopedBranchId = $this->resolveBranchScope(null);
+
+        if ($scopedBranchId !== null && $recordBranchId !== $scopedBranchId) {
+            abort(404);
+        }
+    }
+
+    /**
      * Apply branch scope to a query, accounting for models where the
      * branch_id column has been moved to a related table (e.g. Employee).
      *

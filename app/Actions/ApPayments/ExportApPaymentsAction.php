@@ -3,10 +3,13 @@
 namespace App\Actions\ApPayments;
 
 use App\Actions\Concerns\ConfiguredTransactionExportAction;
+use App\Actions\Concerns\ScopesTransactionExportByBranch;
 use App\Exports\ApPaymentExport;
 
 class ExportApPaymentsAction extends ConfiguredTransactionExportAction
 {
+    use ScopesTransactionExportByBranch;
+
     /**
      * @return array<string, mixed>
      */

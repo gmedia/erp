@@ -11,6 +11,7 @@ use App\DTOs\ArReceipts\UpdateArReceiptData;
 use App\Http\Controllers\Concerns\CancelsPostedDocuments;
 use App\Http\Controllers\Concerns\DeletesOnlyDraftDocuments;
 use App\Http\Controllers\Concerns\LoadsResourceRelations;
+use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Concerns\StoresItemsInTransaction;
 use App\Http\Requests\ArReceipts\ExportArReceiptRequest;
 use App\Http\Requests\ArReceipts\IndexArReceiptRequest;
@@ -30,10 +31,13 @@ class ArReceiptController extends Controller
     use CancelsPostedDocuments;
     use DeletesOnlyDraftDocuments;
     use LoadsResourceRelations;
+    use ResolvesBranchScope;
     use StoresItemsInTransaction;
 
     public function index(IndexArReceiptRequest $request, IndexArReceiptsAction $action): JsonResponse
     {
+        $this->applyBranchScopeToQuery($request);
+
         $arReceipts = $action->execute($request);
 
         return (new ArReceiptCollection($arReceipts))->response();
@@ -48,6 +52,8 @@ class ArReceiptController extends Controller
         $allocations = $validated['allocations'];
         unset($validated['allocations']);
 
+        // Branch-scoped operators may only create receipts in their own branch.
+        $this->enforceBranchOnStore($validated);
         $validated['created_by'] = Auth::id();
 
         $isConfirmedOnCreate = ($validated['status'] ?? null) === 'confirmed';
@@ -81,6 +87,8 @@ class ArReceiptController extends Controller
 
     public function show(ArReceipt $arReceipt): JsonResponse
     {
+        $this->abortUnlessBranchInScope($arReceipt->branch_id);
+
         return (new ArReceiptResource($this->loadResourceRelations($arReceipt)))->response();
     }
 
@@ -91,9 +99,14 @@ class ArReceiptController extends Controller
         PostArReceiptJournalAction $postJournal,
         ReverseDocumentJournalAction $reverseJournal,
     ): JsonResponse {
+        $this->abortUnlessBranchInScope($arReceipt->branch_id);
+
         $validated = $request->validated();
         $allocations = $validated['allocations'] ?? null;
         unset($validated['allocations']);
+
+        // Branch-scoped operators cannot move a receipt to another branch.
+        $this->stripBranchIfScoped($validated);
 
         // Issue #375 (review #426 butir 5): receipt terposting menurut status dibatalkan lewat jalur
         // ini walau jurnalnya kosong (data lama), supaya alokasi dilepas dan sisa invoice dihitung ulang.
@@ -172,6 +185,8 @@ class ArReceiptController extends Controller
 
     public function destroy(ArReceipt $arReceipt): JsonResponse
     {
+        $this->abortUnlessBranchInScope($arReceipt->branch_id);
+
         return $this->destroyDraftDocument($arReceipt, function () use ($arReceipt): void {
             DB::transaction(function () use ($arReceipt): void {
                 /** @var ArReceiptAllocation $allocation */

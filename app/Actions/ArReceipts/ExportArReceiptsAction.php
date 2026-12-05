@@ -3,10 +3,13 @@
 namespace App\Actions\ArReceipts;
 
 use App\Actions\Concerns\ConfiguredTransactionExportAction;
+use App\Actions\Concerns\ScopesTransactionExportByBranch;
 use App\Exports\ArReceiptExport;
 
 class ExportArReceiptsAction extends ConfiguredTransactionExportAction
 {
+    use ScopesTransactionExportByBranch;
+
     /**
      * @return array<string, mixed>
      */
