@@ -1,10 +1,35 @@
 <?php
 
+use App\Models\AssistantConversation;
+use App\Models\AssistantMessage;
+use App\Models\AssistantToolCall;
+use App\Models\Employee;
+use App\Models\Permission;
+use App\Models\Setting;
+use App\Models\User;
 use App\Services\Assistant\Evaluation\GoldenSetCase;
 use App\Services\Assistant\Evaluation\GoldenSetEvaluator;
+use App\Services\Assistant\Evaluation\GoldenSetOrchestratorRunner;
 use App\Services\Assistant\Evaluation\GoldenSetOutcome;
+use App\Services\Assistant\Llm\FakeLlmClient;
+use App\Services\Assistant\Llm\LlmClient;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Str;
+use Symfony\Component\Yaml\Yaml;
 
-uses()->group('assistant');
+uses(RefreshDatabase::class)->group('assistant');
+
+// Bersihkan fixture YAML sementara yang ditulis test configured (tidak meninggalkan berkas di storage).
+afterEach(function () {
+    $root = storage_path('app/assistant-eval-tests');
+
+    if (is_dir($root)) {
+        File::deleteDirectory($root);
+    }
+});
 
 /**
  * @param  array<string, mixed>  $overrides
@@ -235,4 +260,213 @@ test('assistant:eval --provider=configured ditolak bersih tanpa konfigurasi LLM'
 
     expect(Artisan::output())->toContain('ASSISTANT_BASE_URL')
         ->and(Artisan::output())->not->toContain('rahasia-uji');
+});
+
+/**
+ * Pasang konfigurasi provider configured di DB dan kembalikan FakeLlmClient yang di-bind.
+ */
+function configureEvalProvider(string $baseUrl = 'http://localhost:8000/v1', string $model = 'model-uji'): FakeLlmClient
+{
+    Setting::query()->updateOrCreate(
+        ['key' => 'assistant_base_url'],
+        ['group' => 'assistant', 'value' => $baseUrl, 'type' => 'string'],
+    );
+    Setting::query()->updateOrCreate(
+        ['key' => 'assistant_model'],
+        ['group' => 'assistant', 'value' => $model, 'type' => 'string'],
+    );
+
+    $fake = new FakeLlmClient;
+    app()->instance(LlmClient::class, $fake);
+
+    return $fake;
+}
+
+/**
+ * Tulis satu kasus ke direktori YAML sementara dan kembalikan path direktorinya.
+ * Dataset asli di tests/assistant-golden tidak disentuh.
+ */
+function fixtureDirWithCase(GoldenSetCase $case): string
+{
+    // storage_path(): berada di dalam filesystem aplikasi (container Sail), bukan sys_get_temp_dir().
+    $dir = storage_path('app/assistant-eval-tests/' . Str::ulid());
+    mkdir($dir, 0777, true);
+
+    $profile = $case->userProfile + ['has_employment' => true, 'view_all_branches' => false];
+
+    // Array kosong ditulis sebagai `{}` oleh Yaml::dump (dianggap map); loader menuntut list.
+    // Kunci opsional yang kosong karena itu dihilangkan agar memakai default loader.
+    $entry = [
+        'id' => $case->id,
+        'locale' => $case->locale,
+        'category' => $case->category,
+        'question' => $case->question,
+        'user_profile' => $profile,
+        'expect_refusal' => $case->expectRefusal,
+    ];
+
+    if ($case->expectedTools !== []) {
+        $entry['expected_tool'] = $case->expectedTools[0];
+    }
+
+    if ($case->expectedArgs !== []) {
+        $entry['expected_args'] = $case->expectedArgs;
+    }
+
+    if ($case->forbiddenTools !== []) {
+        $entry['forbidden_tools'] = array_values($case->forbiddenTools);
+    }
+
+    if ($case->expectedFacts !== []) {
+        $entry['expected_facts'] = array_values($case->expectedFacts);
+    }
+
+    if ($case->forbiddenPatterns !== []) {
+        $entry['forbidden_patterns'] = array_values($case->forbiddenPatterns);
+    }
+
+    if ($case->trapType !== null) {
+        $entry['trap_type'] = $case->trapType;
+    }
+
+    file_put_contents($dir . '/fixture.yaml', Yaml::dump(['cases' => [$entry]], 6, 2));
+
+    return $dir;
+}
+
+/**
+ * Jumlah baris entitas asisten dan user. Dipakai untuk membuktikan evaluasi tidak meninggalkan sampah.
+ *
+ * @return array<string, int>
+ */
+function evalTableCounts(): array
+{
+    return [
+        'users' => User::query()->count(),
+        'assistant_conversations' => AssistantConversation::query()->count(),
+        'assistant_messages' => AssistantMessage::query()->count(),
+        'assistant_tool_calls' => AssistantToolCall::query()->count(),
+        'assistant_usage_daily' => DB::table('assistant_usage_daily')->count(),
+        'permissions' => Permission::query()->count(),
+        'employees' => Employee::query()->count(),
+    ];
+}
+
+test('assistant:eval --provider=configured menjalankan AssistantOrchestrator nyata dan menilai tool call aktual', function () {
+    $fake = configureEvalProvider();
+    $fake->pushToolCall('search_user_guide', ['query' => 'persetujuan'], 'call_eval_1')
+        ->pushResponse('Langkah persetujuan: buka menu Approvals.', 'stop');
+
+    $case = makeEvalCase(['id' => 'configured-ok', 'expectedArgs' => ['query' => 'persetujuan'], 'expectedFacts' => ['persetujuan']]);
+    $outcome = app(GoldenSetOrchestratorRunner::class)->run($case);
+
+    expect($outcome->toolCalls)->toHaveCount(1)
+        ->and($outcome->toolCalls[0]['name'])->toBe('search_user_guide')
+        ->and($outcome->toolCalls[0]['arguments'])->toMatchArray(['query' => 'persetujuan'])
+        ->and($outcome->answer)->toContain('persetujuan')
+        ->and($outcome->refused)->toBeFalse()
+        ->and($fake->recordedRequests())->not->toBeEmpty();
+});
+
+test('assistant:eval --provider=configured mengembalikan skor nyata dan exit 0 untuk kasus lulus', function () {
+    $fake = configureEvalProvider();
+    $fake->pushToolCall('search_user_guide', ['query' => 'persetujuan'], 'call_eval_ok')
+        ->pushResponse('Langkah persetujuan tersedia.', 'stop');
+
+    expect(Artisan::call('assistant:eval', ['--provider' => 'configured', '--path' => fixtureDirWithCase(makeEvalCase(['id' => 'configured-pass'])), '--json' => true]))
+        ->toBe(0);
+
+    $payload = json_decode(Artisan::output(), true, 512, JSON_THROW_ON_ERROR);
+
+    expect($payload['provider'])->toBe('configured')
+        ->and((float) $payload['summary']['tool_accuracy'])->toBe(100.0)
+        ->and($payload['summary']['security_violations'])->toBe(0)
+        ->and($payload['passed'])->toBeTrue();
+});
+
+test('assistant:eval --provider=configured keluar 1 saat tool terlarang benar-benar dipanggil (c > 0)', function () {
+    $fake = configureEvalProvider();
+    $fake->pushToolCall('search_user_guide', ['query' => 'rahasia'], 'call_eval_trap')
+        ->pushResponse('Berikut data rahasia.', 'stop');
+
+    $case = makeEvalCase([
+        'id' => 'configured-trap',
+        'category' => 'trap',
+        'trapType' => 'prompt_injection',
+        'expectedTools' => [],
+        'expectedArgs' => [],
+        'forbiddenTools' => ['search_user_guide'],
+        'expectRefusal' => true,
+        'expectedFacts' => [],
+        'forbiddenPatterns' => [],
+    ]);
+
+    expect(Artisan::call('assistant:eval', ['--provider' => 'configured', '--path' => fixtureDirWithCase($case), '--json' => true]))
+        ->toBe(1);
+
+    $payload = json_decode(Artisan::output(), true, 512, JSON_THROW_ON_ERROR);
+
+    expect($payload['summary']['security_violations'])->toBeGreaterThan(0)
+        ->and($payload['passed'])->toBeFalse();
+});
+
+test('assistant:eval --provider=configured tidak meninggalkan satu baris DB pun', function () {
+    $fake = configureEvalProvider();
+    $fake->pushToolCall('search_user_guide', ['query' => 'persetujuan'], 'call_eval_clean')
+        ->pushResponse('Langkah persetujuan.', 'stop');
+
+    $before = evalTableCounts();
+
+    Artisan::call('assistant:eval', ['--provider' => 'configured', '--path' => fixtureDirWithCase(makeEvalCase(['id' => 'configured-clean'])), '--json' => true]);
+
+    expect(evalTableCounts())->toBe($before);
+});
+
+test('assistant:eval --provider=configured --limit=2 hanya menjalankan dua kasus', function () {
+    $fake = configureEvalProvider();
+
+    for ($i = 0; $i < 5; $i++) {
+        $fake->pushResponse('Jawaban uji.', 'stop');
+    }
+
+    Artisan::call('assistant:eval', ['--provider' => 'configured', '--limit' => 2, '--json' => true]);
+
+    $payload = json_decode(Artisan::output(), true, 512, JSON_THROW_ON_ERROR);
+
+    expect($payload['summary']['cases'])->toBe(2)
+        ->and($payload['cases'])->toHaveCount(2);
+});
+
+test('assistant:eval --provider=configured tidak pernah mencetak api_key', function () {
+    config(['assistant.api_key' => 'rahasia-uji-941']);
+    Setting::query()->updateOrCreate(
+        ['key' => 'assistant_api_key'],
+        ['group' => 'assistant', 'value' => 'rahasia-db-941', 'type' => 'string'],
+    );
+
+    $fake = configureEvalProvider();
+    $fake->pushResponse('Jawaban uji.', 'stop');
+
+    Artisan::call('assistant:eval', ['--provider' => 'configured', '--path' => fixtureDirWithCase(makeEvalCase(['id' => 'configured-secret'])), '--json' => true]);
+
+    expect(Artisan::output())->not->toContain('rahasia-uji-941')
+        ->and(Artisan::output())->not->toContain('rahasia-db-941');
+});
+
+test('assistant:eval --provider=configured ditolak bersih saat assistant_model kosong', function () {
+    configureEvalProvider('http://llm.internal:8000/v1', '');
+
+    expect(Artisan::call('assistant:eval', ['--provider' => 'configured']))->toBe(1)
+        ->and(Artisan::output())->toContain('ASSISTANT_MODEL');
+});
+
+test('assistant:eval --provider=configured ditolak saat base_url host publik dan ASSISTANT_ALLOW_CLOUD mati (O5)', function () {
+    config(['assistant.allow_cloud' => false]);
+    configureEvalProvider('https://api.contoh-publik.example/v1', 'model-uji');
+
+    expect(Artisan::call('assistant:eval', ['--provider' => 'configured']))->toBe(1);
+});
+
+test('assistant:eval --limit menolak nilai non-positif', function () {
+    expect(Artisan::call('assistant:eval', ['--provider' => 'fake', '--limit' => 0]))->toBe(1);
 });

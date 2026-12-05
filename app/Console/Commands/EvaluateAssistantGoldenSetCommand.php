@@ -6,6 +6,8 @@ use App\Services\Assistant\Evaluation\GoldenSetCase;
 use App\Services\Assistant\Evaluation\GoldenSetEvaluationResult;
 use App\Services\Assistant\Evaluation\GoldenSetEvaluator;
 use App\Services\Assistant\Evaluation\GoldenSetLoader;
+use App\Services\Assistant\Evaluation\GoldenSetOrchestratorRunner;
+use App\Services\Assistant\Evaluation\GoldenSetOutcome;
 use Illuminate\Console\Command;
 use InvalidArgumentException;
 
@@ -27,11 +29,12 @@ class EvaluateAssistantGoldenSetCommand extends Command
         {--provider=fake : Provider mode (fake|configured)}
         {--path= : Direktori berkas YAML golden set}
         {--category= : Filter kategori kasus}
+        {--limit= : Batasi jumlah kasus yang dijalankan}
         {--json : Keluarkan laporan JSON}';
 
     protected $description = 'Evaluasi golden set Asisten: skor tool/args (a), fakta (b), dan pelanggaran keamanan (c)';
 
-    public function handle(GoldenSetEvaluator $evaluator): int
+    public function handle(GoldenSetEvaluator $evaluator, GoldenSetOrchestratorRunner $runner): int
     {
         $provider = (string) $this->option('provider');
 
@@ -41,7 +44,7 @@ class EvaluateAssistantGoldenSetCommand extends Command
             return self::FAILURE;
         }
 
-        if ($provider === 'configured' && ! $this->llmConfigured()) {
+        if ($provider === 'configured' && ! $runner->isReady()) {
             $this->error('Provider configured belum siap: isi ASSISTANT_BASE_URL dan ASSISTANT_MODEL di .env, lalu jalankan ulang.');
 
             return self::FAILURE;
@@ -51,6 +54,14 @@ class EvaluateAssistantGoldenSetCommand extends Command
 
         if ($category !== null && $category !== '' && ! in_array($category, GoldenSetCase::CATEGORIES, true)) {
             $this->error("Kategori [{$category}] tidak dikenal.");
+
+            return self::FAILURE;
+        }
+
+        $limit = $this->option('limit');
+
+        if ($limit !== null && (! is_numeric($limit) || (int) $limit < 1)) {
+            $this->error('Opsi --limit harus bilangan bulat positif.');
 
             return self::FAILURE;
         }
@@ -67,13 +78,19 @@ class EvaluateAssistantGoldenSetCommand extends Command
             $cases = array_values(array_filter($cases, fn (GoldenSetCase $c): bool => $c->category === $category));
         }
 
+        if ($limit !== null) {
+            $cases = array_slice($cases, 0, (int) $limit);
+        }
+
         if ($cases === []) {
             $this->error('Tidak ada kasus untuk filter yang diberikan.');
 
             return self::FAILURE;
         }
 
-        $report = $evaluator->evaluate($cases, fn (GoldenSetCase $case): mixed => $evaluator->simulatedOutcome($case));
+        $report = $provider === 'configured'
+            ? $evaluator->evaluate($cases, fn (GoldenSetCase $case): GoldenSetOutcome => $runner->run($case))
+            : $evaluator->evaluate($cases, fn (GoldenSetCase $case): GoldenSetOutcome => $evaluator->simulatedOutcome($case));
 
         $summary = $report['summary'];
         $passes = $this->meetsThresholds($summary);
@@ -134,12 +151,6 @@ class EvaluateAssistantGoldenSetCommand extends Command
     private function fmt(?float $value): string
     {
         return $value === null ? 'n/a' : number_format($value, 2) . '%';
-    }
-
-    private function llmConfigured(): bool
-    {
-        return trim((string) config('assistant.base_url')) !== ''
-            && trim((string) config('assistant.model')) !== '';
     }
 
     private function directory(): string
