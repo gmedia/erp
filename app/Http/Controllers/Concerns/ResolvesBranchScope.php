@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers\Concerns;
 
-use App\Models\Employee;
 use App\Models\User;
+use App\Support\Access\BranchScopeResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Request;
@@ -46,19 +46,7 @@ trait ResolvesBranchScope
      */
     protected function resolveBranchScope(?int $requestedBranchId): ?int
     {
-        $user = Auth::user();
-
-        if ($this->userCanViewAllBranches($user)) {
-            return $requestedBranchId;
-        }
-
-        $userBranchId = $this->resolveUserBranchId($user);
-
-        if ($userBranchId === null) {
-            return $requestedBranchId;
-        }
-
-        return $userBranchId;
+        return app(BranchScopeResolver::class)->resolve(Auth::user(), $requestedBranchId);
     }
 
     /**
@@ -66,22 +54,12 @@ trait ResolvesBranchScope
      */
     protected function userCanViewAllBranches(?User $user): bool
     {
-        if ($user === null) {
-            return false;
-        }
-
-        $employee = $user->employee;
-
-        if ($employee === null) {
-            return false;
-        }
-
-        return $employee->hasPermission('view_all_branches');
+        return app(BranchScopeResolver::class)->userCanViewAllBranches($user);
     }
 
     protected function resolveUserBranchId(?User $user): ?int
     {
-        return $user?->employee?->currentEmployment?->branch_id;
+        return app(BranchScopeResolver::class)->resolveUserBranchId($user);
     }
 
     /**
@@ -94,15 +72,6 @@ trait ResolvesBranchScope
      */
     protected function scoped(Builder $query, ?int $branchId, string $modelClass): Builder
     {
-        if ($branchId === null) {
-            return $query;
-        }
-
-        if ($modelClass === Employee::class) {
-            return $query->whereHas('currentEmployment', fn (Builder $q) => $q->where('branch_id', $branchId)
-            );
-        }
-
-        return $query->where('branch_id', $branchId);
+        return app(BranchScopeResolver::class)->applyScope($query, $branchId, $modelClass);
     }
 }
