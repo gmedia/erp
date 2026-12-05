@@ -1,13 +1,19 @@
 <?php
 
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 
 uses(RefreshDatabase::class)->group('employees');
 
 beforeEach(function () {
+    config()->set('uploads.disk', 'local');
+    config()->set('uploads.chunks_disk', 'local');
+    Storage::fake('local');
+
     $this->user = createTestUserWithPermissions(['employee', 'employee.create']);
     $this->tempDir = storage_path('framework/testing/employee-import-structure-' . uniqid());
     config(['employee_import.structure_check.temp_dir' => $this->tempDir]);
@@ -19,19 +25,29 @@ afterEach(function () {
     }
 });
 
+/**
+ * Structure check memakai chunk upload (upload_id). Token dibuat per pemanggilan agar test mandiri.
+ */
+function structureCheckToken(User $owner, string $name, string $csvContent): string
+{
+    return completedChunkedUpload($owner, 'import_spreadsheet', $name, 'text/plain', $csvContent)->id;
+}
+
 test('requires authentication', function () {
     $response = $this->postJson('/api/employees/import/structure-check', [
-        'file' => UploadedFile::fake()->createWithContent('employees.csv', 'employee_id,name'),
+        'upload_id' => '01JABCDEFGHJKMNPQRSTVWXYZ0',
     ]);
 
     $response->assertUnauthorized();
 });
 
 test('forbids users without the employee create permission', function () {
-    Sanctum::actingAs(createTestUserWithPermissions(['employee']));
+    $limited = createTestUserWithPermissions(['employee']);
+    Sanctum::actingAs($limited);
 
     $response = $this->postJson('/api/employees/import/structure-check', [
-        'file' => UploadedFile::fake()->createWithContent(
+        'upload_id' => structureCheckToken(
+            $limited,
             'employees.csv',
             "employee_id,name,email,department,position,branch,hire_date,employment_status\n"
         ),
@@ -40,25 +56,25 @@ test('forbids users without the employee create permission', function () {
     $response->assertForbidden();
 });
 
-test('validates that a file is present', function () {
+test('validates that an upload_id is present', function () {
     Sanctum::actingAs($this->user);
 
     $this->postJson('/api/employees/import/structure-check', [])
         ->assertStatus(422)
-        ->assertJsonValidationErrors(['file']);
+        ->assertJsonValidationErrors(['upload_id']);
 });
 
-test('rejects unsupported upload types', function () {
+test('rejects a legacy multipart file without upload_id', function () {
     Sanctum::actingAs($this->user);
 
     $this->postJson('/api/employees/import/structure-check', [
-        'file' => UploadedFile::fake()->create('document.pdf', 100),
+        'file' => UploadedFile::fake()->createWithContent('employees.csv', 'employee_id,name'),
     ])
         ->assertStatus(422)
-        ->assertJsonValidationErrors(['file']);
+        ->assertJsonValidationErrors(['upload_id']);
 });
 
-test('reports a valid csv as ok and cleans up the staged file', function () {
+test('reports a valid csv as ok and does not consume the token', function () {
     Sanctum::actingAs($this->user);
 
     $content = implode("\n", [
@@ -66,9 +82,10 @@ test('reports a valid csv as ok and cleans up the staged file', function () {
         'EMP-001,John Doe,john@example.com,0812,IT,Developer,Head Office,5000000,2023-01-01,regular,',
         'EMP-002,Jane Doe,jane@example.com,0813,IT,Developer,Head Office,6000000,2023-02-01,regular,',
     ]);
+    $token = completedChunkedUpload($this->user, 'import_spreadsheet', 'employees.csv', 'text/plain', $content);
 
     $response = $this->postJson('/api/employees/import/structure-check', [
-        'file' => UploadedFile::fake()->createWithContent('employees.csv', $content),
+        'upload_id' => $token->id,
     ]);
 
     $response->assertOk()
@@ -87,7 +104,8 @@ test('reports a valid csv as ok and cleans up the staged file', function () {
         ->assertJsonPath('rows.columns_consistent', true)
         ->assertJsonPath('issues', []);
 
-    expect(File::files($this->tempDir))->toBeEmpty();
+    expect($token->fresh()->used_at)->toBeNull();
+    expect(File::isDirectory($this->tempDir) ? File::files($this->tempDir) : [])->toBeEmpty();
 });
 
 test('returns advisory warnings for header mismatch and malformed rows', function () {
@@ -100,7 +118,7 @@ test('returns advisory warnings for header mismatch and malformed rows', functio
     ]);
 
     $response = $this->postJson('/api/employees/import/structure-check', [
-        'file' => UploadedFile::fake()->createWithContent('employees.csv', $content),
+        'upload_id' => structureCheckToken($this->user, 'employees.csv', $content),
     ]);
 
     $response->assertOk()
@@ -128,7 +146,7 @@ test('reports truncation when the row limit is reached', function () {
     }
 
     $response = $this->postJson('/api/employees/import/structure-check', [
-        'file' => UploadedFile::fake()->createWithContent('employees.csv', implode("\n", $lines)),
+        'upload_id' => structureCheckToken($this->user, 'employees.csv', implode("\n", $lines)),
     ]);
 
     $response->assertOk()
@@ -146,11 +164,11 @@ test('throttles structure check requests per user', function () {
 
     for ($i = 0; $i < 10; $i++) {
         $this->postJson('/api/employees/import/structure-check', [
-            'file' => UploadedFile::fake()->createWithContent("employees-{$i}.csv", $header),
+            'upload_id' => structureCheckToken($this->user, "employees-{$i}.csv", $header),
         ])->assertOk();
     }
 
     $this->postJson('/api/employees/import/structure-check', [
-        'file' => UploadedFile::fake()->createWithContent('employees-11.csv', $header),
+        'upload_id' => structureCheckToken($this->user, 'employees-11.csv', $header),
     ])->assertStatus(429);
 });

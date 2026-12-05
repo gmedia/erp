@@ -7,10 +7,15 @@ use App\Models\Position;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class)->group('employees');
 
 beforeEach(function () {
+    config()->set('uploads.disk', 'local');
+    config()->set('uploads.chunks_disk', 'local');
+    Storage::fake('local');
+
     // Create user with necessary permissions using the helper function
     $this->user = createTestUserWithPermissions(['employee', 'employee.create']);
     $this->actingAs($this->user);
@@ -20,6 +25,14 @@ beforeEach(function () {
     $this->branch = Branch::factory()->create(['name' => 'Head Office']);
 });
 
+/**
+ * Impor lewat chunk upload: CSV dijadikan token completed milik pengguna, lalu dikirim sebagai upload_id.
+ */
+function employeeImportToken(User $owner, string $name, string $csvContent): string
+{
+    return completedChunkedUpload($owner, 'import_spreadsheet', $name, 'text/plain', $csvContent)->id;
+}
+
 test('can import employees from csv file', function () {
     // Header + 1 row
     $csvContent = implode("\n", [
@@ -27,10 +40,8 @@ test('can import employees from csv file', function () {
         'EMP-001,John Doe,john@example.com,08123456789,IT,Developer,Head Office,10000000,2023-01-01,regular',
     ]);
 
-    $file = UploadedFile::fake()->createWithContent('employees.csv', $csvContent);
-
     $response = $this->postJson('/api/employees/import', [
-        'file' => $file,
+        'upload_id' => employeeImportToken($this->user, 'employees.csv', $csvContent),
     ]);
 
     $response->assertStatus(200)
@@ -62,10 +73,8 @@ test('returns validation errors for invalid rows', function () {
         'EMP-004,Invalid Date,inv@example.com,0812345,IT,Developer,Head Office,5000000,not-a-date,regular',
     ]);
 
-    $file = UploadedFile::fake()->createWithContent('employees_invalid.csv', $csvContent);
-
     $response = $this->postJson('/api/employees/import', [
-        'file' => $file,
+        'upload_id' => employeeImportToken($this->user, 'employees_invalid.csv', $csvContent),
     ]);
 
     $response->assertStatus(200)
@@ -92,10 +101,8 @@ test('returns errors for unknown foreign keys', function () {
         'EMP-005,Unknown Dept,test@example.com,0812345,Unknown,Developer,Head Office,5000000,2023-01-01,regular',
     ]);
 
-    $file = UploadedFile::fake()->createWithContent('employees_fk.csv', $csvContent);
-
     $response = $this->postJson('/api/employees/import', [
-        'file' => $file,
+        'upload_id' => employeeImportToken($this->user, 'employees_fk.csv', $csvContent),
     ]);
 
     $response->assertStatus(200);
@@ -118,10 +125,8 @@ test('skips/upserts existing email', function () {
         'EMP-123,New Name,exist@example.com,0812345,IT,Developer,Head Office,9000000,2023-01-01,regular',
     ]);
 
-    $file = UploadedFile::fake()->createWithContent('employees_upsert.csv', $csvContent);
-
     $response = $this->postJson('/api/employees/import', [
-        'file' => $file,
+        'upload_id' => employeeImportToken($this->user, 'employees_upsert.csv', $csvContent),
     ]);
 
     $response->assertStatus(200)
@@ -144,10 +149,8 @@ test('reports duplicate email within one file instead of overwriting', function 
         'EMP-011,Second Person,dup@example.com,0812345,IT,Developer,Head Office,6000000,2023-01-01,regular',
     ]);
 
-    $file = UploadedFile::fake()->createWithContent('employees_dup.csv', $csvContent);
-
     $response = $this->postJson('/api/employees/import', [
-        'file' => $file,
+        'upload_id' => employeeImportToken($this->user, 'employees_dup.csv', $csvContent),
     ]);
 
     $response->assertStatus(200)
@@ -166,13 +169,18 @@ test('reports duplicate email within one file instead of overwriting', function 
     ]);
 })->group('employees');
 
-test('validates file type', function () {
-    $file = UploadedFile::fake()->create('document.pdf', 100);
+test('rejects a legacy multipart file without upload_id', function () {
+    $csvContent = implode("\n", [
+        'employee_id,name,email,phone,department,position,branch,salary,hire_date,employment_status',
+        'EMP-020,Legacy Person,legacy@example.com,0812345,IT,Developer,Head Office,5000000,2023-01-01,regular',
+    ]);
 
     $response = $this->postJson('/api/employees/import', [
-        'file' => $file,
+        'file' => UploadedFile::fake()->createWithContent('employees.csv', $csvContent),
     ]);
 
     $response->assertStatus(422)
-        ->assertJsonValidationErrors(['file']);
+        ->assertJsonValidationErrors(['upload_id']);
+
+    $this->assertDatabaseMissing('employees', ['email' => 'legacy@example.com']);
 })->group('employees');

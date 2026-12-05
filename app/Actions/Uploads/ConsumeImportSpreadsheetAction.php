@@ -14,9 +14,10 @@ use RuntimeException;
  * Mengonsumsi token spreadsheet import (#847): mempromosikan berkas temp ke
  * folder proses dalam transaksi, lalu mengembalikannya sebagai UploadedFile
  * sementara untuk importer yang sudah ada. Token ditandai `used` sehingga tidak
- * bisa diputar ulang. Berkas proses dihapus oleh caller setelah impor selesai
- * (lihat `cleanup()`), karena spreadsheet hanya dibaca sekali dan tidak
- * disimpan sebagai dokumen.
+ * bisa diputar ulang. Berkas proses dihapus setelah commit (DB::afterCommit),
+ * karena spreadsheet hanya dibaca sekali dan tidak disimpan sebagai dokumen.
+ * Satu-satunya sumber berkas impor adalah `upload_id`; multipart `file` ditolak
+ * di FormRequest (ImportSpreadsheetUploadRequest).
  */
 class ConsumeImportSpreadsheetAction
 {
@@ -51,8 +52,8 @@ class ConsumeImportSpreadsheetAction
     }
 
     /**
-     * Sumber berkas impor: `upload_id` (chunk upload, token dikonsumsi) atau `file` (multipart
-     * lama, tidak diubah). Request memastikan tepat satu terkirim.
+     * Sumber berkas impor dari `upload_id` (chunk upload, token dikonsumsi). Request
+     * (ImportSpreadsheetUploadRequest) sudah memastikan token valid.
      *
      * @template T
      *
@@ -61,11 +62,7 @@ class ConsumeImportSpreadsheetAction
      */
     public function executeFromRequest(Request $request, callable $process): mixed
     {
-        if ($request->filled('upload_id')) {
-            return $this->execute($request->string('upload_id')->toString(), $process);
-        }
-
-        return $process($request->file('file'));
+        return $this->execute($request->string('upload_id')->toString(), $process);
     }
 
     /**
@@ -78,11 +75,7 @@ class ConsumeImportSpreadsheetAction
      */
     public function readFromRequest(Request $request, callable $process): mixed
     {
-        if ($request->filled('upload_id')) {
-            return $this->withTempFile($request->string('upload_id')->toString(), $process);
-        }
-
-        return $process($request->file('file'));
+        return $this->withTempFile($request->string('upload_id')->toString(), $process);
     }
 
     /**

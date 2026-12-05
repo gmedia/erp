@@ -239,62 +239,7 @@ test('removing a reconciled item recalculates the reconciliation difference', fu
 
 // ─── Import Preview ───────────────────────────────────────────────────────────
 
-test('it can preview a bank statement file', function () {
-    $csvContent = "date,description,amount\n2026-01-15,Deposit from client,5000\n2026-01-16,Bank charge,-50\n";
-    $file = UploadedFile::fake()->createWithContent('statement.csv', $csvContent);
-
-    postJson('/api/bank-reconciliations/import-preview', ['file' => $file])
-        ->assertOk()
-        ->assertJsonStructure(['headers', 'preview_rows'])
-        ->assertJsonPath('headers.0', 'date')
-        ->assertJsonPath('headers.1', 'description')
-        ->assertJsonPath('headers.2', 'amount');
-});
-
-test('import preview requires a file', function () {
-    postJson('/api/bank-reconciliations/import-preview', [])
-        ->assertUnprocessable()
-        ->assertJsonValidationErrors('file');
-});
-
-// ─── Import Statement ─────────────────────────────────────────────────────────
-
-test('it can import a bank statement with column mapping', function () {
-    $reconciliation = BankReconciliation::factory()->create();
-
-    $csvContent = "date,description,amount,reference\n2026-01-15,Deposit from client,5000,REF-001\n2026-01-16,Bank charge,-50,REF-002\n";
-    $file = UploadedFile::fake()->createWithContent('statement.csv', $csvContent);
-
-    postJson("/api/bank-reconciliations/{$reconciliation->id}/import-statement", [
-        'file' => $file,
-        'mapping' => [
-            'date' => 'date',
-            'description' => 'description',
-            'amount' => 'amount',
-            'reference' => 'reference',
-        ],
-    ])->assertOk()->assertJsonStructure(['imported', 'skipped', 'errors']);
-
-    assertDatabaseHas('bank_reconciliation_items', [
-        'bank_reconciliation_id' => $reconciliation->id,
-        'description' => 'Deposit from client',
-        'reference' => 'REF-001',
-    ]);
-});
-
-test('it validates mapping requires date and description columns', function () {
-    $reconciliation = BankReconciliation::factory()->create();
-    $file = UploadedFile::fake()->createWithContent('statement.csv', "col1,col2\nval1,val2\n");
-
-    postJson("/api/bank-reconciliations/{$reconciliation->id}/import-statement", [
-        'file' => $file,
-        'mapping' => [
-            'amount' => 'col1',
-        ],
-    ])->assertUnprocessable()->assertJsonValidationErrors(['mapping.date', 'mapping.description']);
-});
-
-// ─── Import via chunk upload token (#847, U5 PR 3) ──────────────────────────────
+// ─── Import via chunk upload token (#847, U5 PR 3–4) ────────────────────────────
 
 /**
  * CSV mutasi bank minimal yang valid. Dibuat per test agar mandiri.
@@ -303,6 +248,29 @@ function bankStatementUploadCsv(string $reference = 'REF-TOKEN-1'): string
 {
     return "date,description,amount,reference\n2026-01-15,Deposit from client,5000,{$reference}\n";
 }
+
+test('import preview rejects a legacy multipart file without upload_id', function () {
+    postJson('/api/bank-reconciliations/import-preview', [
+        'file' => UploadedFile::fake()->createWithContent('statement.csv', bankStatementUploadCsv()),
+    ])->assertUnprocessable()->assertJsonValidationErrors(['upload_id']);
+});
+
+test('import preview requires an upload_id', function () {
+    postJson('/api/bank-reconciliations/import-preview', [])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('upload_id');
+});
+
+test('statement import rejects a legacy multipart file without upload_id', function () {
+    $reconciliation = BankReconciliation::factory()->create();
+
+    postJson("/api/bank-reconciliations/{$reconciliation->id}/import-statement", [
+        'file' => UploadedFile::fake()->createWithContent('statement.csv', bankStatementUploadCsv('REF-LEGACY')),
+        'mapping' => ['date' => 'date', 'description' => 'description', 'amount' => 'amount'],
+    ])->assertUnprocessable()->assertJsonValidationErrors(['upload_id']);
+
+    assertDatabaseMissing('bank_reconciliation_items', ['reference' => 'REF-LEGACY']);
+});
 
 test('bank statement preview accepts upload_id and does not consume the token', function () {
     $token = completedChunkedUpload($this->user, 'import_spreadsheet', 'statement.csv', 'text/plain', bankStatementUploadCsv());
@@ -387,19 +355,6 @@ test('bank statement preview rejects an upload_id with a different purpose', fun
         ->assertJsonValidationErrors(['upload_id']);
 });
 
-test('bank statement import with both file and upload_id returns 422 and keeps the token', function () {
-    $reconciliation = BankReconciliation::factory()->create();
-    $token = completedChunkedUpload($this->user, 'import_spreadsheet', 'statement.csv', 'text/plain', bankStatementUploadCsv('REF-BOTH'));
-
-    postJson("/api/bank-reconciliations/{$reconciliation->id}/import-statement", [
-        'file' => UploadedFile::fake()->createWithContent('statement.csv', bankStatementUploadCsv('REF-BOTH')),
-        'upload_id' => $token->id,
-        'mapping' => ['date' => 'date', 'description' => 'description', 'amount' => 'amount'],
-    ])->assertUnprocessable()->assertJsonValidationErrors(['upload_id']);
-
-    expect($token->fresh()->used_at)->toBeNull();
-});
-
 test('bank statement import via upload_id still requires the mapping', function () {
     $reconciliation = BankReconciliation::factory()->create();
     $token = completedChunkedUpload($this->user, 'import_spreadsheet', 'statement.csv', 'text/plain', bankStatementUploadCsv());
@@ -409,27 +364,12 @@ test('bank statement import via upload_id still requires the mapping', function 
     ])->assertUnprocessable()->assertJsonValidationErrors(['mapping.date', 'mapping.description']);
 });
 
-test('bank statement import via legacy file still rejects a non-spreadsheet extension', function () {
-    $reconciliation = BankReconciliation::factory()->create();
-
-    postJson("/api/bank-reconciliations/{$reconciliation->id}/import-statement", [
-        'file' => UploadedFile::fake()->create('statement.pdf', 10, 'application/pdf'),
-        'mapping' => ['date' => 'date', 'description' => 'description', 'amount' => 'amount'],
-    ])->assertUnprocessable()->assertJsonValidationErrors(['file']);
-});
-
-test('bank statement preview via legacy file still rejects a file over 10 MB', function () {
-    postJson('/api/bank-reconciliations/import-preview', [
-        'file' => UploadedFile::fake()->create('statement.csv', 10241, 'text/csv'),
-    ])->assertUnprocessable()->assertJsonValidationErrors(['file']);
-});
-
 test('it validates mapping requires amount or debit+credit columns', function () {
     $reconciliation = BankReconciliation::factory()->create();
-    $file = UploadedFile::fake()->createWithContent('statement.csv', "date,description\n2026-01-01,Test\n");
+    $token = completedChunkedUpload($this->user, 'import_spreadsheet', 'statement.csv', 'text/plain', "date,description\n2026-01-01,Test\n");
 
     postJson("/api/bank-reconciliations/{$reconciliation->id}/import-statement", [
-        'file' => $file,
+        'upload_id' => $token->id,
         'mapping' => [
             'date' => 'date',
             'description' => 'description',
