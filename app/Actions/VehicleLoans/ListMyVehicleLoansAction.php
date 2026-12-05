@@ -14,10 +14,11 @@ use Illuminate\Pagination\LengthAwarePaginator;
  */
 class ListMyVehicleLoansAction
 {
-    public function execute(User $user, int $perPage = 15): LengthAwarePaginator
+    public function execute(User $user, int $perPage = 15, ?string $status = null): LengthAwarePaginator
     {
         return VehicleLoan::where('requester_id', $user->id)
-            ->with(['requester', 'driver.employee', 'vehicleUnit.asset', 'pickup', 'returns'])
+            ->when($status !== null, fn ($query) => $query->where('status', $status))
+            ->with(['requester', 'branch', 'driver.employee', 'vehicleUnit.asset', 'pickup', 'returns'])
             ->orderByDesc('id')
             ->paginate($perPage);
     }

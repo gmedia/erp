@@ -3,6 +3,8 @@
 namespace App\Services\Assistant\Tools;
 
 use App\Models\User;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Base opsional: authorize() default memakai requiresAuthOnly() atau salah satu
@@ -39,5 +41,25 @@ abstract class AbstractAssistantTool implements AssistantTool
         }
 
         return false;
+    }
+
+    /**
+     * Validasi argumen 'limit' opsional (integer 1..$max) dan kembalikan nilainya.
+     *
+     * @param  array<string, mixed>  $args
+     *
+     * @throws ValidationException bila limit di luar rentang
+     */
+    protected function resolveLimit(array $args, int $default = 10, int $max = 50): int
+    {
+        $validator = Validator::make($args, [
+            'limit' => ['sometimes', 'integer', 'min:1', 'max:' . $max],
+        ]);
+
+        if ($validator->fails()) {
+            throw new ValidationException($validator);
+        }
+
+        return (int) ($args['limit'] ?? $default);
     }
 }
