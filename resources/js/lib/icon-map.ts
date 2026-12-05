@@ -8,6 +8,7 @@ import {
     BarChart3,
     Book,
     BookOpen,
+    Bot,
     Box,
     Briefcase,
     Building2,
@@ -80,6 +81,7 @@ import {
 
 const iconMap: Record<string, LucideIcon> = {
     Banknote,
+    Bot,
     BookOpen,
     CarFront,
     ChartNoAxesCombined,

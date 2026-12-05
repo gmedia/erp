@@ -1172,6 +1172,7 @@
         }
     },
     "menu": {
+        "assistant": "AI Assistant",
         "mobile_app_download": "Download App",
         "mobile_app_release": "Mobile App Release",
         "account_mapping": "Account Mappings",
