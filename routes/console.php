@@ -88,6 +88,10 @@ Schedule::command(PruneStaleDeviceTokens::class)
     ->daily()
     ->name('prune-stale-device-tokens');
 
+Schedule::command('assistant:prune')
+    ->daily()
+    ->name('prune-assistant-history');
+
 Schedule::command('journals:detect-cross-branch', ['--posted-only'])
     ->weekly()
     ->mondays()

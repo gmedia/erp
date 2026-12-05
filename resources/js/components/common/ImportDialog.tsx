@@ -14,6 +14,7 @@ import {
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/contexts/i18n-context';
 import {
+    isUploadTokenRejected,
     useChunkedUpload,
     type ChunkedUploadResult,
 } from '@/hooks/useChunkedUpload';
@@ -30,18 +31,6 @@ const CHUNK_SIZE = 1024 * 1024;
 export interface ImportStructureCheckConfig {
     /** Advisory endpoint, e.g. `/api/employees/import/structure-check`. */
     route: string;
-}
-
-// Token impor sekali pakai: 422 pada `upload_id` = sudah dipakai atau kedaluwarsa.
-function isTokenRejected(error: unknown): boolean {
-    if (!rawAxios.isAxiosError(error) || error.response?.status !== 422) {
-        return false;
-    }
-
-    const errors = (error.response.data as { errors?: Record<string, unknown> })
-        ?.errors;
-
-    return Array.isArray(errors?.upload_id);
 }
 
 interface ImportDialogProps {
@@ -168,7 +157,7 @@ function ImportDialogContent({
             try {
                 data = await postImport(upload.uploadId);
             } catch (error: unknown) {
-                if (!isTokenRejected(error) || !file) throw error;
+                if (!isUploadTokenRejected(error) || !file) throw error;
 
                 const retried = await uploadChunked(file);
                 if (!retried) throw error;

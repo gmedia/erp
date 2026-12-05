@@ -54,14 +54,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Lock store
+    | Lock store (F0b-3, temuan B2)
     |--------------------------------------------------------------------------
     |
-    | Null = pakai default cache store runtime (Cache::getDefaultDriver()).
+    | Kosong = ikuti cache store default aplikasi (CACHE_STORE). Default
+    | .env.example adalah "database", sehingga tidak ada hardcode store.
+    | Set ke "redis" hanya bila Valkey/Redis dikonfigurasi di cache.stores.
+    | Null/kosong sama-sama memakai default cache store runtime
+    | (Cache::getDefaultDriver()).
     |
     */
 
-    'lock_store' => env('ASSISTANT_LOCK_STORE'),
+    'lock_store' => env('ASSISTANT_LOCK_STORE', ''),
 
     /*
     |--------------------------------------------------------------------------
@@ -84,7 +88,15 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Retention (hari)
+    | Slot instalasi lock giliran (minimum 4)
+    |--------------------------------------------------------------------------
+    */
+
+    'max_installation_slots' => (int) env('ASSISTANT_MAX_INSTALLATION_SLOTS', 4),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Retention percakapan (hari, assistant:prune, temuan B11)
     |--------------------------------------------------------------------------
     */
 
