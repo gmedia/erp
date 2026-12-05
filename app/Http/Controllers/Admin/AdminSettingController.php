@@ -237,6 +237,35 @@ class AdminSettingController extends Controller
     }
 
     /**
+     * Uji coba chat Asisten: satu prompt tanpa tools dan tanpa menyimpan percakapan.
+     * Payload opsional menimpa base_url/model/api_key; api_key tidak pernah dikembalikan.
+     */
+    public function testAssistantChat(Request $request, AssistantConnectionTester $tester): JsonResponse
+    {
+        $validated = $request->validate([
+            'prompt' => ['required', 'string', 'min:1', 'max:500'],
+            'base_url' => ['nullable', 'string', 'url:http,https', 'max:255'],
+            'model' => ['nullable', 'string', 'max:255'],
+            AssistantSettings::API_KEY => ['nullable', 'string', 'max:512'],
+        ]);
+
+        $result = $tester->testChat($validated['prompt'], [
+            'base_url' => $validated['base_url'] ?? null,
+            'model' => $validated['model'] ?? null,
+            'api_key' => $validated[AssistantSettings::API_KEY] ?? null,
+        ]);
+
+        // Pesan memakai kode stabil (kunci terjemahan ada di lang/*.json) agar klien memetakannya.
+        $payload = $result->toArray() + [
+            'message' => $result->ok
+                ? 'assistant.test_chat.success'
+                : ($result->errorCode ?? 'assistant.connection_error'),
+        ];
+
+        return response()->json($payload, $result->ok ? 200 : 422);
+    }
+
+    /**
      * Mempromosikan logo (chunk upload atau SVG langsung). Setiap kegagalan di sini
      * dibungkus LogoUploadException agar catch logo tidak menangkap error simpan setting.
      */
