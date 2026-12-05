@@ -14,7 +14,7 @@ import {
     getAssistantStatus,
 } from '@/lib/assistant-api';
 import { cn } from '@/lib/utils';
-import { Bot, X } from 'lucide-react';
+import { Bot } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -114,12 +114,13 @@ export function AssistantDrawerTrigger() {
                     side="right"
                     data-testid="assistant-drawer"
                     className={cn(
-                        'flex w-full flex-col gap-0 p-0 sm:max-w-lg',
+                        'flex h-full w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-lg',
                         isPhone &&
                             'h-dvh max-h-dvh w-screen max-w-none pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]',
                     )}
                 >
-                    <SheetHeader className="flex-row items-start justify-between gap-2 border-b border-border p-4">
+                    {/* Tombol tutup tunggal: SheetContent sudah merender X bawaan di pojok kanan atas. */}
+                    <SheetHeader className="flex-row items-start justify-between gap-2 border-b border-border p-4 pe-12">
                         <div className="flex min-w-0 flex-col gap-1">
                             <SheetTitle className="flex items-center gap-2">
                                 <Bot className="size-4 text-primary" />
@@ -129,21 +130,9 @@ export function AssistantDrawerTrigger() {
                                 {t('assistant.drawer.description')}
                             </SheetDescription>
                         </div>
-                        {isPhone && (
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                onClick={close}
-                                aria-label={t('assistant.drawer.close')}
-                                data-testid="assistant-drawer-close"
-                            >
-                                <X className="size-4" />
-                            </Button>
-                        )}
                     </SheetHeader>
 
-                    <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
+                    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
                         <AssistantChatPanel
                             status={status}
                             conversationUlid={conversationUlid}
@@ -152,7 +141,7 @@ export function AssistantDrawerTrigger() {
                         />
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 border-t border-border p-4">
+                    <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border bg-background p-4">
                         <Link
                             to="/assistant"
                             onClick={close}

@@ -4858,7 +4858,7 @@
         "drawer": {
             "open": "Tanya Asisten",
             "title": "Asisten AI",
-            "description": "Jawaban berdasarkan panduan dan data yang Anda izinkan.",
+            "description": "Jawaban berdasarkan panduan dan data sesuai izin Anda.",
             "close": "Tutup",
             "full_history": "Riwayat penuh"
         },

@@ -255,7 +255,7 @@ export default function AssistantPage() {
                                                                     }
                                                                     className="h-auto min-w-0 flex-1 flex-col items-start gap-0 px-2 py-1 text-left whitespace-normal"
                                                                 >
-                                                                    <span className="block w-full truncate text-sm font-medium text-foreground">
+                                                                    <span className="block w-full min-w-0 flex-1 truncate text-sm font-medium text-foreground">
                                                                         {conversation.title ??
                                                                             t(
                                                                                 'assistant.page.untitled',

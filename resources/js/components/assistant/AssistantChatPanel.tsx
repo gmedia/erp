@@ -19,6 +19,7 @@ import {
     submitAssistantFeedback,
 } from '@/lib/assistant-api';
 import { cn } from '@/lib/utils';
+import { formatNumberByRegionalSettings } from '@/utils/number-format';
 import { Send, Square, ThumbsDown, ThumbsUp } from 'lucide-react';
 import {
     type FormEvent,
@@ -523,7 +524,7 @@ function QuotaBadge({
     status: AssistantStatusResponse;
     quotaExceeded: boolean;
 }) {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     const { quota } = status;
 
     // budget 0 = tanpa batas (AssistantUsageTracker::hasExceededDailyBudget).
@@ -533,14 +534,17 @@ function QuotaBadge({
         );
     }
 
+    const formatCount = (value: number) =>
+        formatNumberByRegionalSettings(value, { locale });
+
     return (
         <Badge
             variant={quotaExceeded ? 'destructive' : 'secondary'}
             data-testid="assistant-quota"
         >
             {t('assistant.quota.remaining', {
-                remaining: String(quota.remaining ?? 0),
-                total: String(quota.daily_budget_units),
+                remaining: formatCount(quota.remaining ?? 0),
+                total: formatCount(quota.daily_budget_units),
             })}
         </Badge>
     );
