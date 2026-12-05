@@ -1,0 +1,696 @@
+import { AssistantGuidePanel } from '@/components/assistant/AssistantGuidePanel';
+import { AssistantMarkdown } from '@/components/assistant/AssistantMarkdown';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Textarea } from '@/components/ui/textarea';
+import { useTranslation } from '@/contexts/i18n-context';
+import {
+    type AssistantApiError,
+    type AssistantMessage,
+    type AssistantStatusResponse,
+    type AssistantStreamEvent,
+    cancelAssistantMessage,
+    computeAssistantPollDelayMs,
+    createAssistantConversation,
+    getAssistantConversation,
+    pollAssistantStream,
+    sendAssistantMessage,
+    submitAssistantFeedback,
+} from '@/lib/assistant-api';
+import { cn } from '@/lib/utils';
+import { formatNumberByRegionalSettings } from '@/utils/number-format';
+import { Send, Square, ThumbsDown, ThumbsUp } from 'lucide-react';
+import {
+    type FormEvent,
+    type KeyboardEvent,
+    useCallback,
+    useEffect,
+    useRef,
+    useState,
+} from 'react';
+
+interface AssistantChatPanelProps {
+    status: AssistantStatusResponse;
+    /** Percakapan aktif (ULID). `null` berarti belum ada yang dipilih. */
+    conversationUlid: string | null;
+    /** Dipanggil saat percakapan baru dibuat agar induk bisa menyegarkan daftar. */
+    onConversationCreated?: (conversationUlid: string) => void;
+    /** Dipanggil setelah tautan dalam jawaban/panduan diklik. */
+    onNavigate?: () => void;
+    /** Dipanggil setelah giliran selesai agar daftar riwayat ikut diperbarui. */
+    onTurnSettled?: () => void;
+}
+
+type PendingState = 'idle' | 'sending' | 'streaming';
+
+const MAX_MESSAGE_LENGTH = 4000;
+
+/** Pesan lokal setelah digabung dengan hasil stream. */
+interface ChatMessage extends AssistantMessage {
+    /** Teks yang dibangun dari event `delta` selama stream berjalan. */
+    liveText?: string;
+}
+
+/** Galat yang sudah diterjemahkan dari `error_code` backend. */
+function errorMessageKey(error: AssistantApiError): string {
+    switch (error.code) {
+        case 'assistant.quota_exceeded':
+            return 'assistant.errors.quota_exceeded';
+        case 'assistant.turn_in_progress':
+            return 'assistant.errors.turn_in_progress';
+        case 'assistant.installation_busy':
+            return 'assistant.errors.installation_busy';
+        case 'assistant.llm_unavailable':
+            return 'assistant.errors.llm_unavailable';
+        default:
+            return error.status === 429
+                ? 'assistant.errors.rate_limited'
+                : 'assistant.errors.generic';
+    }
+}
+
+/** Teks yang sedang ditampilkan untuk satu pesan: hasil akhir atau delta berjalan. */
+function displayText(message: ChatMessage): string {
+    if (message.content !== null && message.content !== '') {
+        return message.content;
+    }
+
+    return message.liveText ?? '';
+}
+
+function appendDeltas(events: AssistantStreamEvent[]): string {
+    return events
+        .filter((event) => event.type === 'delta')
+        .map((event) =>
+            typeof event.data.text === 'string' ? event.data.text : '',
+        )
+        .join('');
+}
+
+export function AssistantChatPanel({
+    status,
+    conversationUlid,
+    onConversationCreated,
+    onNavigate,
+    onTurnSettled,
+}: AssistantChatPanelProps) {
+    const { t } = useTranslation();
+
+    if (status.mode === 'guide_only') {
+        return <AssistantGuidePanel onNavigate={onNavigate} />;
+    }
+
+    return (
+        <LlmChatPanel
+            status={status}
+            conversationUlid={conversationUlid}
+            onConversationCreated={onConversationCreated}
+            onNavigate={onNavigate}
+            onTurnSettled={onTurnSettled}
+            emptyLabel={t('assistant.chat.empty')}
+        />
+    );
+}
+
+interface LlmChatPanelProps extends AssistantChatPanelProps {
+    emptyLabel: string;
+}
+
+function LlmChatPanel({
+    status,
+    conversationUlid,
+    onConversationCreated,
+    onNavigate,
+    onTurnSettled,
+    emptyLabel,
+}: LlmChatPanelProps) {
+    const { t } = useTranslation();
+    const [messages, setMessages] = useState<ChatMessage[]>([]);
+    const [draft, setDraft] = useState('');
+    const [pending, setPending] = useState<PendingState>('idle');
+    const [activeMessageUlid, setActiveMessageUlid] = useState<string | null>(
+        null,
+    );
+    const [error, setError] = useState<string | null>(null);
+    const [quotaExceeded, setQuotaExceeded] = useState(status.quota.exceeded);
+    const [loadError, setLoadError] = useState<string | null>(null);
+    const [isLoadingHistory, setIsLoadingHistory] = useState(false);
+    const [feedbackByMessage, setFeedbackByMessage] = useState<
+        Record<string, 1 | -1>
+    >({});
+
+    // Satu controller per siklus hidup: diganti saat ganti percakapan, dibatalkan saat unmount.
+    const streamAbortRef = useRef<AbortController | null>(null);
+    const historyAbortRef = useRef<AbortController | null>(null);
+    const conversationRef = useRef<string | null>(conversationUlid);
+    const scrollRef = useRef<HTMLDivElement | null>(null);
+
+    const stopStream = useCallback(() => {
+        streamAbortRef.current?.abort();
+        streamAbortRef.current = null;
+    }, []);
+
+    // Ganti percakapan: hentikan polling lama, lalu muat riwayat baru.
+    useEffect(() => {
+        // Percakapan baru yang dibuat dari dalam panel sudah memegang pesannya
+        // sendiri; jangan dikosongkan lagi saat induk menyinkronkan ULID-nya.
+        if (
+            conversationUlid !== null &&
+            conversationUlid === conversationRef.current
+        ) {
+            return;
+        }
+
+        conversationRef.current = conversationUlid;
+        stopStream();
+        historyAbortRef.current?.abort();
+        setMessages([]);
+        setActiveMessageUlid(null);
+        setPending('idle');
+        setError(null);
+        setLoadError(null);
+
+        if (conversationUlid === null) {
+            return;
+        }
+
+        const controller = new AbortController();
+        historyAbortRef.current = controller;
+        setIsLoadingHistory(true);
+
+        getAssistantConversation(conversationUlid, controller.signal)
+            .then((response) => {
+                if (controller.signal.aborted) {
+                    return;
+                }
+                setMessages(response.messages);
+            })
+            .catch(() => {
+                if (controller.signal.aborted) {
+                    return;
+                }
+                setLoadError(t('assistant.errors.load_failed'));
+            })
+            .finally(() => {
+                if (!controller.signal.aborted) {
+                    setIsLoadingHistory(false);
+                }
+            });
+
+        return () => controller.abort();
+        // `t` stabil per locale; percakapan adalah pemicu utama.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [conversationUlid, stopStream]);
+
+    // Batalkan polling saat unmount.
+    useEffect(() => {
+        return () => {
+            streamAbortRef.current?.abort();
+            historyAbortRef.current?.abort();
+        };
+    }, []);
+
+    // Gulir ke bawah setiap daftar pesan berubah.
+    useEffect(() => {
+        const node = scrollRef.current;
+        if (node) {
+            node.scrollTop = node.scrollHeight;
+        }
+    }, [messages]);
+
+    /**
+     * Polling stream untuk satu pesan asisten sampai terminal. Memakai `after`
+     * berdasarkan `last_seq` agar event tidak dikirim ulang, dan backoff 1->2->3 dtk.
+     */
+    const followStream = useCallback(
+        (messageUlid: string, conversationAtStart: string) => {
+            stopStream();
+            const controller = new AbortController();
+            streamAbortRef.current = controller;
+            const startedAt = Date.now();
+            let after = 0;
+            let liveText = '';
+
+            const tick = async (): Promise<void> => {
+                try {
+                    const { stream, retryAfterSeconds } =
+                        await pollAssistantStream(
+                            messageUlid,
+                            after,
+                            controller.signal,
+                        );
+
+                    if (controller.signal.aborted) {
+                        return;
+                    }
+
+                    if (conversationRef.current !== conversationAtStart) {
+                        return;
+                    }
+
+                    after = stream.last_seq;
+                    liveText += appendDeltas(stream.events);
+
+                    setMessages((prev) =>
+                        prev.map((message) =>
+                            message.ulid === messageUlid
+                                ? {
+                                      ...message,
+                                      status: stream.status,
+                                      content: stream.content,
+                                      finish_reason: stream.finish_reason,
+                                      error_code: stream.error_code,
+                                      tokens_in: stream.tokens_in,
+                                      tokens_out: stream.tokens_out,
+                                      tokens_estimated: stream.tokens_estimated,
+                                      liveText,
+                                  }
+                                : message,
+                        ),
+                    );
+
+                    if (stream.finished) {
+                        setPending('idle');
+                        setActiveMessageUlid(null);
+                        streamAbortRef.current = null;
+                        onTurnSettled?.();
+                        return;
+                    }
+
+                    const delay = computeAssistantPollDelayMs(
+                        Date.now() - startedAt,
+                        retryAfterSeconds,
+                    );
+
+                    await new Promise<void>((resolve, reject) => {
+                        const timer = window.setTimeout(resolve, delay);
+                        controller.signal.addEventListener('abort', () => {
+                            window.clearTimeout(timer);
+                            reject(new DOMException('Aborted', 'AbortError'));
+                        });
+                    });
+
+                    await tick();
+                } catch (caught) {
+                    if (controller.signal.aborted) {
+                        return;
+                    }
+
+                    const apiError = caught as AssistantApiError;
+                    setPending('idle');
+                    setActiveMessageUlid(null);
+                    setError(t(errorMessageKey(apiError)));
+                }
+            };
+
+            void tick();
+        },
+        [onTurnSettled, stopStream, t],
+    );
+
+    const handleSend = async (event?: FormEvent<HTMLFormElement>) => {
+        event?.preventDefault();
+
+        const content = draft.trim();
+
+        if (content === '' || pending !== 'idle' || quotaExceeded) {
+            return;
+        }
+
+        setError(null);
+        setPending('sending');
+
+        let targetConversation = conversationRef.current;
+
+        try {
+            if (targetConversation === null) {
+                const created = await createAssistantConversation();
+                targetConversation = created.ulid;
+                conversationRef.current = created.ulid;
+                onConversationCreated?.(created.ulid);
+            }
+
+            const response = await sendAssistantMessage(
+                targetConversation,
+                content,
+                null,
+            );
+
+            if (conversationRef.current !== targetConversation) {
+                return;
+            }
+
+            setDraft('');
+            setMessages((prev) => [
+                ...prev,
+                { ...response.user_message },
+                { ...response.assistant_message, liveText: '' },
+            ]);
+            setActiveMessageUlid(response.message_ulid);
+            setPending('streaming');
+            followStream(response.message_ulid, targetConversation);
+        } catch (caught) {
+            const apiError = caught as AssistantApiError;
+            setPending('idle');
+            if (apiError.code === 'assistant.quota_exceeded') {
+                setQuotaExceeded(true);
+            }
+            setError(t(errorMessageKey(apiError)));
+        }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+        if (event.key === 'Enter' && !event.shiftKey) {
+            event.preventDefault();
+            void handleSend();
+        }
+    };
+
+    const handleCancel = async () => {
+        if (activeMessageUlid === null) {
+            return;
+        }
+
+        const messageUlid = activeMessageUlid;
+
+        try {
+            await cancelAssistantMessage(messageUlid);
+        } catch {
+            setError(t('assistant.errors.generic'));
+            return;
+        }
+
+        // Polling berikutnya akan membawa status terminal `cancelled`/`done`.
+    };
+
+    const handleFeedback = async (messageUlid: string, rating: 1 | -1) => {
+        try {
+            await submitAssistantFeedback(messageUlid, rating);
+            setFeedbackByMessage((prev) => ({
+                ...prev,
+                [messageUlid]: rating,
+            }));
+        } catch {
+            setError(t('assistant.errors.generic'));
+        }
+    };
+
+    const isBusy = pending !== 'idle';
+    const canCancel = pending === 'streaming' && activeMessageUlid !== null;
+
+    return (
+        <div
+            className="flex min-h-0 flex-1 flex-col gap-3"
+            data-testid="assistant-llm-panel"
+        >
+            <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                <span>{t('assistant.quota.label')}</span>
+                <QuotaBadge status={status} quotaExceeded={quotaExceeded} />
+            </div>
+
+            <ScrollArea className="min-h-0 flex-1 rounded-md border border-border">
+                <div
+                    ref={scrollRef}
+                    className="flex flex-col gap-3 p-3"
+                    data-testid="assistant-message-list"
+                >
+                    {isLoadingHistory && (
+                        <p className="text-sm text-muted-foreground">
+                            {t('assistant.chat.loading')}
+                        </p>
+                    )}
+
+                    {loadError && (
+                        <p role="alert" className="text-sm text-destructive">
+                            {loadError}
+                        </p>
+                    )}
+
+                    {!isLoadingHistory &&
+                        !loadError &&
+                        messages.length === 0 &&
+                        conversationUlid === null && (
+                            <SuggestedPrompts
+                                prompts={status.suggested_prompts}
+                                disabled={isBusy || quotaExceeded}
+                                onPick={(prompt) => setDraft(prompt)}
+                                heading={t('assistant.chat.suggestions')}
+                                empty={emptyLabel}
+                            />
+                        )}
+
+                    {messages.map((message) => (
+                        <MessageBubble
+                            key={message.ulid}
+                            message={message}
+                            onNavigate={onNavigate}
+                            feedback={feedbackByMessage[message.ulid]}
+                            onFeedback={handleFeedback}
+                            labels={{
+                                user: t('assistant.chat.you'),
+                                assistant: t('assistant.chat.assistant'),
+                                running: t('assistant.chat.thinking'),
+                                cancelled: t('assistant.chat.cancelled'),
+                                failed: t('assistant.errors.generic'),
+                                helpful: t('assistant.feedback.helpful'),
+                                notHelpful: t('assistant.feedback.not_helpful'),
+                            }}
+                        />
+                    ))}
+                </div>
+            </ScrollArea>
+
+            {error && (
+                <p
+                    role="alert"
+                    className="text-sm text-destructive"
+                    data-testid="assistant-error"
+                >
+                    {error}
+                </p>
+            )}
+
+            {quotaExceeded && (
+                <p className="text-sm text-warning">
+                    {t('assistant.errors.quota_exceeded')}
+                </p>
+            )}
+
+            <form onSubmit={handleSend} className="flex flex-col gap-2">
+                <Textarea
+                    value={draft}
+                    onChange={(event) => setDraft(event.target.value)}
+                    onKeyDown={handleKeyDown}
+                    placeholder={t('assistant.chat.placeholder')}
+                    aria-label={t('assistant.chat.placeholder')}
+                    maxLength={MAX_MESSAGE_LENGTH}
+                    rows={2}
+                    disabled={isBusy || quotaExceeded}
+                    data-testid="assistant-chat-input"
+                />
+                <div className="flex items-center justify-end gap-2">
+                    {canCancel && (
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => void handleCancel()}
+                            data-testid="assistant-cancel"
+                        >
+                            <Square className="size-4" />
+                            {t('assistant.chat.cancel')}
+                        </Button>
+                    )}
+                    <Button
+                        type="submit"
+                        disabled={
+                            isBusy || quotaExceeded || draft.trim() === ''
+                        }
+                        data-testid="assistant-send"
+                    >
+                        <Send className="size-4" />
+                        {t('assistant.chat.send')}
+                    </Button>
+                </div>
+            </form>
+        </div>
+    );
+}
+
+function QuotaBadge({
+    status,
+    quotaExceeded,
+}: {
+    status: AssistantStatusResponse;
+    quotaExceeded: boolean;
+}) {
+    const { t, locale } = useTranslation();
+    const { quota } = status;
+
+    // budget 0 = tanpa batas (AssistantUsageTracker::hasExceededDailyBudget).
+    if (quota.daily_budget_units <= 0) {
+        return (
+            <Badge variant="secondary">{t('assistant.quota.unlimited')}</Badge>
+        );
+    }
+
+    const formatCount = (value: number) =>
+        formatNumberByRegionalSettings(value, { locale });
+
+    return (
+        <Badge
+            variant={quotaExceeded ? 'destructive' : 'secondary'}
+            data-testid="assistant-quota"
+        >
+            {t('assistant.quota.remaining', {
+                remaining: formatCount(quota.remaining ?? 0),
+                total: formatCount(quota.daily_budget_units),
+            })}
+        </Badge>
+    );
+}
+
+function SuggestedPrompts({
+    prompts,
+    disabled,
+    onPick,
+    heading,
+    empty,
+}: {
+    prompts: AssistantStatusResponse['suggested_prompts'];
+    disabled: boolean;
+    onPick: (prompt: string) => void;
+    heading: string;
+    empty: string;
+}) {
+    if (prompts.length === 0) {
+        return <p className="text-sm text-muted-foreground">{empty}</p>;
+    }
+
+    return (
+        <div
+            className="flex flex-col gap-2"
+            data-testid="assistant-suggestions"
+        >
+            <p className="text-sm font-medium text-foreground">{heading}</p>
+            <div className="flex flex-wrap gap-2">
+                {prompts.map((item) => (
+                    <Button
+                        key={item.key}
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={disabled}
+                        onClick={() => onPick(item.label)}
+                    >
+                        {item.label}
+                    </Button>
+                ))}
+            </div>
+        </div>
+    );
+}
+
+interface MessageLabels {
+    user: string;
+    assistant: string;
+    running: string;
+    cancelled: string;
+    failed: string;
+    helpful: string;
+    notHelpful: string;
+}
+
+function MessageBubble({
+    message,
+    onNavigate,
+    feedback,
+    onFeedback,
+    labels,
+}: {
+    message: ChatMessage;
+    onNavigate?: () => void;
+    feedback: 1 | -1 | undefined;
+    onFeedback: (messageUlid: string, rating: 1 | -1) => void;
+    labels: MessageLabels;
+}) {
+    const isUser = message.role === 'user';
+    const text = displayText(message);
+    const isDone = message.status === 'done';
+    const isWaiting =
+        message.status === 'queued' || message.status === 'running';
+
+    return (
+        <div
+            className={cn(
+                'flex flex-col gap-1',
+                isUser ? 'items-end' : 'items-start',
+            )}
+            data-testid={`assistant-message-${message.role}`}
+        >
+            <span className="text-xs text-muted-foreground">
+                {isUser ? labels.user : labels.assistant}
+            </span>
+            <div
+                className={cn(
+                    'max-w-[90%] rounded-lg px-3 py-2',
+                    isUser
+                        ? 'bg-primary text-primary-foreground'
+                        : 'border border-border bg-card',
+                )}
+            >
+                {isUser ? (
+                    <p className="text-sm break-words whitespace-pre-wrap">
+                        {message.content}
+                    </p>
+                ) : text !== '' ? (
+                    <AssistantMarkdown content={text} onNavigate={onNavigate} />
+                ) : isWaiting ? (
+                    <p className="text-sm text-muted-foreground">
+                        {labels.running}
+                    </p>
+                ) : null}
+
+                {!isUser && message.status === 'cancelled' && (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                        {labels.cancelled}
+                    </p>
+                )}
+                {!isUser && message.status === 'failed' && (
+                    <p className="mt-1 text-xs text-destructive">
+                        {labels.failed}
+                    </p>
+                )}
+            </div>
+
+            {!isUser && isDone && (
+                <div className="flex items-center gap-1">
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label={labels.helpful}
+                        aria-pressed={feedback === 1}
+                        onClick={() => onFeedback(message.ulid, 1)}
+                        data-testid="assistant-feedback-up"
+                    >
+                        <ThumbsUp className="size-4" />
+                    </Button>
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label={labels.notHelpful}
+                        aria-pressed={feedback === -1}
+                        onClick={() => onFeedback(message.ulid, -1)}
+                        data-testid="assistant-feedback-down"
+                    >
+                        <ThumbsDown className="size-4" />
+                    </Button>
+                </div>
+            )}
+        </div>
+    );
+}
+
+export default AssistantChatPanel;

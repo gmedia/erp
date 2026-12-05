@@ -786,8 +786,8 @@
             "max_context_hint": "Jumlah token maksimum yang dikirim ke penyedia dalam satu permintaan.",
             "max_output": "Batas keluaran (token)",
             "max_output_hint": "Jumlah token maksimum yang boleh dikembalikan penyedia dalam satu jawaban.",
-            "daily_budget": "Kuota harian (token)",
-            "daily_budget_hint": "Total token yang diizinkan per hari untuk seluruh pengguna. 0 memblokir panggilan LLM.",
+            "daily_budget": "Kuota harian (token, 0 = tanpa batas)",
+            "daily_budget_hint": "Total token yang diizinkan per hari untuk seluruh pengguna. 0 berarti tanpa batas.",
             "pseudonymize": "Samarkan nama orang",
             "pseudonymize_hint": "Ganti nama karyawan dan pelanggan dengan placeholder sebelum data dikirim ke penyedia.",
             "pricing_title": "Estimasi biaya (opsional)",
@@ -4838,5 +4838,83 @@
         "camera_failed": "Gagal mengambil foto. Coba lagi.",
         "too_large": "Ukuran berkas maksimal {mb} MB.",
         "hint_max": "Maks. {mb} MB"
+    },
+    "assistant": {
+        "page": {
+            "title": "Asisten AI",
+            "description": "Tanyakan hal seputar ERP. Riwayat percakapan tersimpan di sini.",
+            "tab_chat": "Percakapan",
+            "tab_usage": "Pemakaian & Statistik",
+            "history": "Riwayat",
+            "new": "Percakapan baru",
+            "no_history": "Belum ada percakapan.",
+            "untitled": "Percakapan tanpa judul",
+            "delete": "Hapus percakapan",
+            "delete_title": "Hapus percakapan?",
+            "delete_message": "Isi percakapan ini akan dihapus permanen dan tidak bisa dikembalikan.",
+            "disabled": "Asisten AI sedang nonaktif.",
+            "no_access": "Anda tidak memiliki izin menggunakan Asisten AI."
+        },
+        "drawer": {
+            "open": "Tanya Asisten",
+            "title": "Asisten AI",
+            "description": "Jawaban berdasarkan panduan dan data sesuai izin Anda.",
+            "close": "Tutup",
+            "full_history": "Riwayat penuh"
+        },
+        "chat": {
+            "placeholder": "Tulis pertanyaan Anda... (Enter untuk kirim, Shift+Enter untuk baris baru)",
+            "send": "Kirim",
+            "cancel": "Batalkan",
+            "thinking": "Sedang memproses...",
+            "cancelled": "Dibatalkan.",
+            "you": "Anda",
+            "assistant": "Asisten",
+            "suggestions": "Saran pertanyaan",
+            "empty": "Belum ada saran pertanyaan untuk akun Anda.",
+            "loading": "Memuat..."
+        },
+        "feedback": {
+            "helpful": "Jawaban ini membantu",
+            "not_helpful": "Jawaban ini tidak membantu"
+        },
+        "quota": {
+            "label": "Kuota harian",
+            "remaining": "Sisa {remaining} dari {total} token",
+            "unlimited": "Tanpa batas"
+        },
+        "guide": {
+            "intro": "Cari panduan penggunaan ERP. Asisten percakapan belum aktif, jadi hasil berasal dari panduan bawaan.",
+            "placeholder": "Contoh: cara membuat purchase order",
+            "search": "Cari",
+            "open": "Buka panduan",
+            "no_results": "Tidak ada panduan yang cocok. Coba kata kunci lain.",
+            "too_short": "Masukkan minimal 2 karakter."
+        },
+        "errors": {
+            "generic": "Terjadi kendala. Silakan coba lagi.",
+            "load_failed": "Riwayat belum bisa dimuat. Muat ulang halaman.",
+            "rate_limited": "Terlalu banyak permintaan. Tunggu sebentar lalu coba lagi.",
+            "quota_exceeded": "Kuota harian Asisten AI sudah habis. Coba lagi besok.",
+            "turn_in_progress": "Masih ada jawaban yang sedang diproses. Tunggu hingga selesai.",
+            "installation_busy": "Asisten AI sedang sibuk. Coba lagi sebentar.",
+            "llm_unavailable": "Mode percakapan belum tersedia. Hubungi administrator."
+        },
+        "usage": {
+            "requests": "Permintaan",
+            "tokens_in": "Token masuk",
+            "tokens_out": "Token keluar",
+            "estimated_cost": "Estimasi biaya",
+            "daily_title": "Pemakaian harian ({days} hari terakhir)",
+            "date": "Tanggal",
+            "tools_title": "Statistik tool",
+            "tool": "Tool",
+            "total": "Total",
+            "ok": "Berhasil",
+            "denied": "Ditolak",
+            "error": "Galat",
+            "avg_duration": "Rata-rata durasi",
+            "no_tools": "Belum ada pemanggilan tool."
+        }
     }
 }
