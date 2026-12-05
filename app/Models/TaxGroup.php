@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicUlid;
 use App\Models\Concerns\LogsFinancialActivity;
 use Database\Factories\TaxGroupFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -14,6 +15,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property string $ulid
  * @property int|null $company_id
  * @property string $code
  * @property string $name
@@ -36,12 +38,13 @@ use Illuminate\Support\Carbon;
 class TaxGroup extends Model
 {
     /** @use HasFactory<TaxGroupFactory> */
-    use HasFactory, LogsFinancialActivity;
+    use HasFactory, HasPublicUlid, LogsFinancialActivity;
 
     /**
      * @var list<string>
      */
     protected $fillable = [
+        'ulid',
         'company_id',
         'code',
         'name',

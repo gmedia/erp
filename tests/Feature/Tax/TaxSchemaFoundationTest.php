@@ -2,6 +2,7 @@
 
 use App\Models\Account;
 use App\Models\Branch;
+use App\Models\CoaVersion;
 use App\Models\Company;
 use App\Models\Customer;
 use App\Models\Setting;
@@ -10,6 +11,7 @@ use App\Models\TaxGroup;
 use App\Models\TaxRule;
 use Database\Seeders\TaxRuleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 
 use function Pest\Laravel\assertDatabaseCount;
 use function Pest\Laravel\assertDatabaseHas;
@@ -283,5 +285,147 @@ describe('TaxRuleSeeder', function () {
         seed(TaxRuleSeeder::class);
 
         assertDatabaseCount('account_mappings', 0);
+    });
+
+    it('melewati akun dari COA draft atau archived dan tidak mengaitkan aturan ke sana', function () {
+        foreach (['draft', 'archived'] as $status) {
+            $coa = CoaVersion::factory()->state(['status' => $status])->create();
+            Account::factory()->create([
+                'coa_version_id' => $coa->id,
+                'code' => '21300',
+                'is_active' => true,
+            ]);
+        }
+
+        seed(TaxRuleSeeder::class);
+
+        expect(TaxRule::query()->count())->toBe(0);
+    });
+
+    it('memilih akun dari COA active walaupun COA draft lebih baru ada', function () {
+        $coaActive = CoaVersion::factory()->state(['status' => 'active'])->create();
+        $akunAktif = Account::factory()->create([
+            'coa_version_id' => $coaActive->id,
+            'code' => '21300',
+            'is_active' => true,
+        ]);
+
+        $coaDraft = CoaVersion::factory()->state(['status' => 'draft'])->create();
+        Account::factory()->create([
+            'coa_version_id' => $coaDraft->id,
+            'code' => '21300',
+            'is_active' => true,
+        ]);
+
+        seed(TaxRuleSeeder::class);
+
+        $rule = TaxRule::query()->where('code', 'PPN-STD-OUT')->firstOrFail();
+
+        expect($rule->account_id)->toBe($akunAktif->id);
+    });
+
+    it('tidak menghasilkan dua aturan aktif dengan (tax_group_id, tax_type) yang sama', function () use ($siapkanAkunCoa) {
+        $siapkanAkunCoa();
+
+        seed(TaxRuleSeeder::class);
+
+        $duplikat = TaxRule::query()
+            ->select('tax_group_id', 'tax_type')
+            ->where('is_active', true)
+            ->groupBy('tax_group_id', 'tax_type')
+            ->havingRaw('COUNT(*) > 1')
+            ->count();
+
+        expect($duplikat)->toBe(0)
+            ->and(TaxGroup::query()->where('code', 'JASA-PPH23-PAYABLE')->exists())->toBeTrue()
+            ->and(TaxGroup::query()->where('code', 'JASA-PPH23-PREPAID')->exists())->toBeTrue();
+    });
+
+    it('re-seed mempertahankan persetujuan U6 dan tarif yang sudah diubah', function () use ($siapkanAkunCoa) {
+        $siapkanAkunCoa();
+
+        seed(TaxRuleSeeder::class);
+
+        TaxRule::query()->where('code', 'PPH23-JASA-PAYABLE')->update([
+            'consultant_approved_at' => '2026-06-01 09:00:00',
+            'consultant_approved_by_name' => 'Konsultan Contoh',
+            'consultant_license_ref' => 'LIC-000777',
+            'rate_percent' => '2.5000',
+        ]);
+
+        seed(TaxRuleSeeder::class);
+
+        $rule = TaxRule::query()->where('code', 'PPH23-JASA-PAYABLE')->firstOrFail();
+
+        expect($rule->consultant_approved_at)->not->toBeNull()
+            ->and($rule->consultant_approved_at->toDateTimeString())->toBe('2026-06-01 09:00:00')
+            ->and($rule->consultant_license_ref)->toBe('LIC-000777')
+            ->and($rule->rate_percent)->toBe('2.5000');
+    });
+
+    it('mengisi company_id dari perusahaan pertama (id terkecil) bila tersedia', function () use ($siapkanAkunCoa) {
+        $siapkanAkunCoa();
+        Company::query()->delete();
+        $perusahaanPertama = Company::factory()->create();
+        Company::factory()->create();
+
+        seed(TaxRuleSeeder::class);
+
+        expect(TaxGroup::query()->where('code', 'PPN-STD')->value('company_id'))->toBe($perusahaanPertama->id);
+    });
+
+    it('membiarkan company_id null bila tabel companies kosong', function () use ($siapkanAkunCoa) {
+        $siapkanAkunCoa();
+        Company::query()->delete();
+
+        seed(TaxRuleSeeder::class);
+
+        expect(TaxGroup::query()->where('code', 'PPN-STD')->value('company_id'))->toBeNull();
+    });
+});
+
+describe('Identifier publik ULID', function () {
+    it('membuat ulid 26 karakter otomatis dan memakainya sebagai route key', function () {
+        $group = TaxGroup::factory()->create();
+        $rule = makeTaxRuleForTest(['tax_group_id' => $group->id]);
+
+        expect($group->ulid)->toHaveLength(26)
+            ->and($group->getRouteKeyName())->toBe('ulid')
+            ->and($rule->ulid)->toHaveLength(26)
+            ->and($rule->getRouteKeyName())->toBe('ulid')
+            ->and($rule->getRouteKey())->toBe($rule->ulid);
+    });
+});
+
+describe('effectiveOn pada batas tanggal', function () {
+    it('tidak berlaku sehari sebelum effective_from dan berlaku pada effective_from', function () {
+        $group = TaxGroup::factory()->create();
+        $rule = makeTaxRuleForTest([
+            'tax_group_id' => $group->id,
+            'effective_from' => '2025-03-01',
+            'effective_to' => null,
+        ]);
+
+        $sebelum = TaxRule::query()->effectiveOn('2025-02-28')->pluck('id')->all();
+        $mulai = TaxRule::query()->effectiveOn('2025-03-01')->pluck('id')->all();
+
+        expect($sebelum)->not->toContain($rule->id)
+            ->and($mulai)->toContain($rule->id);
+    });
+
+    it('menerima objek Carbon sebagai tanggal tax point', function () {
+        $group = TaxGroup::factory()->create();
+        $rule = makeTaxRuleForTest([
+            'tax_group_id' => $group->id,
+            'effective_from' => '2025-07-01',
+            'effective_to' => '2025-07-31',
+        ]);
+
+        $hasil = TaxRule::query()
+            ->effectiveOn(Carbon::parse('2025-07-15'))
+            ->pluck('id')
+            ->all();
+
+        expect($hasil)->toContain($rule->id);
     });
 });

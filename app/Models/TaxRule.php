@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicUlid;
 use App\Models\Concerns\LogsFinancialActivity;
 use Database\Factories\TaxRuleFactory;
 use DateTimeInterface;
@@ -16,6 +17,7 @@ use Illuminate\Support\Carbon;
  * Tarif, faktor DPP, dan akun GL dibaca dari baris ini, tidak dari konstanta kode.
  *
  * @property int $id
+ * @property string $ulid
  * @property int|null $company_id
  * @property int $tax_group_id
  * @property string $code
@@ -55,12 +57,13 @@ use Illuminate\Support\Carbon;
 class TaxRule extends Model
 {
     /** @use HasFactory<TaxRuleFactory> */
-    use HasFactory, LogsFinancialActivity;
+    use HasFactory, HasPublicUlid, LogsFinancialActivity;
 
     /**
      * @var list<string>
      */
     protected $fillable = [
+        'ulid',
         'company_id',
         'tax_group_id',
         'code',
@@ -138,10 +141,10 @@ class TaxRule extends Model
         $day = Carbon::parse($date)->toDateString();
 
         return $query
-            ->whereDate('effective_from', '<=', $day)
-            ->where(function (Builder $inner) use ($day): void {
-                $inner->whereNull('effective_to')
-                    ->orWhereDate('effective_to', '>=', $day);
+            ->where($query->qualifyColumn('effective_from'), '<=', $day)
+            ->where(function (Builder $inner) use ($query, $day): void {
+                $inner->whereNull($query->qualifyColumn('effective_to'))
+                    ->orWhere($query->qualifyColumn('effective_to'), '>=', $day);
             });
     }
 

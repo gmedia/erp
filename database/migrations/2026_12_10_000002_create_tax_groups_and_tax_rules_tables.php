@@ -14,6 +14,7 @@ return new class extends Migration
     {
         Schema::create('tax_groups', function (Blueprint $table): void {
             $table->id();
+            $table->char('ulid', 26)->unique();
             $table->foreignId('company_id')->nullable()->default(1)->constrained('companies')->nullOnDelete();
             $table->string('code', 64)->unique();
             $table->string('name', 150);
@@ -25,6 +26,7 @@ return new class extends Migration
 
         Schema::create('tax_rules', function (Blueprint $table): void {
             $table->id();
+            $table->char('ulid', 26)->unique();
             $table->foreignId('company_id')->nullable()->default(1)->constrained('companies')->nullOnDelete();
             $table->foreignId('tax_group_id')->constrained('tax_groups')->cascadeOnDelete();
             $table->string('code', 64);
