@@ -17,6 +17,7 @@
         "lint": "eslint . --fix",
         "lint:check": "eslint . --max-warnings=0",
         "types": "tsc --noEmit",
+        "test:frontend-unit": "node --test tests/frontend-unit/",
         "mobile:sync": "npm run build:mobile && npx cap sync android",
         "e2e:prepare-assets": "rm -f public/hot && npm run build",
         "test:e2e": "npm run e2e:prepare-assets && sh ./scripts/e2e-with-lock.sh npx playwright test",
