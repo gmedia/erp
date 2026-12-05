@@ -248,7 +248,12 @@ final class KnowledgeSearch
 
     private function snippet(string $content): string
     {
-        $plain = (string) preg_replace('/\s+/u', ' ', strip_tags(preg_replace('/[#*_`>|\-]+/', ' ', $content) ?? ''));
+        // `-` hanya dianggap markup bila berdiri sendiri: bullet di awal baris (`- item`)
+        // atau garis pemisah/separator tabel (`---`). Tanda hubung di tengah kata, path
+        // URL (`/vehicle-loans/request`), dan kode (`VL-2026-0001`) dipertahankan.
+        $withoutBullets = (string) preg_replace('/^[ \t]*[-*+][ \t]+/m', ' ', $content);
+        $withoutRules = (string) preg_replace('/(?:^|(?<=\s))-{2,}(?=\s|$)/m', ' ', $withoutBullets);
+        $plain = (string) preg_replace('/\s+/u', ' ', strip_tags((string) preg_replace('/[#*_`>|]+/', ' ', $withoutRules)));
         $plain = trim($plain);
 
         if (mb_strlen($plain) <= KnowledgeHit::SNIPPET_MAX_LENGTH) {
