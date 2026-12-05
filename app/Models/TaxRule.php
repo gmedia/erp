@@ -4,8 +4,10 @@ namespace App\Models;
 
 use App\Models\Concerns\HasPublicUlid;
 use App\Models\Concerns\LogsFinancialActivity;
+use App\Observers\TaxRuleObserver;
 use Database\Factories\TaxRuleFactory;
 use DateTimeInterface;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -54,6 +56,7 @@ use Illuminate\Support\Carbon;
  *
  * @mixin \Eloquent
  */
+#[ObservedBy(TaxRuleObserver::class)]
 class TaxRule extends Model
 {
     /** @use HasFactory<TaxRuleFactory> */
