@@ -66,7 +66,7 @@ tersedia sebagai profil Compose `background`:
 ./vendor/bin/sail artisan backup:run
 
 # menghentikan worker tanpa mematikan aplikasi
-./vendor/bin/sail --profile background stop scheduler queue
+./vendor/bin/sail --profile background stop scheduler queue assistant-queue
 
 # atau menghentikan seluruh stack, termasuk worker
 ./vendor/bin/sail --profile background down

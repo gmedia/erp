@@ -31,6 +31,17 @@ it('mendefinisikan layanan assistant-queue opsional dengan profil assistant', fu
         ->and($services['assistant-queue']['deploy']['replicas'])->toBe(1);
 });
 
+it('menyediakan worker assistant di profil background pada compose dev tanpa ikut sail up biasa', function () {
+    $services = Yaml::parseFile(base_path('docker-compose.yml'))['services'] ?? [];
+
+    expect($services)->toHaveKey('assistant-queue')
+        ->and($services['assistant-queue']['profiles'])->toBe(['background'])
+        ->and($services['assistant-queue']['image'])->toBe($services['queue']['image'])
+        ->and($services['assistant-queue']['restart'])->toBe('unless-stopped')
+        ->and($services['assistant-queue']['command'])->toContain('queue:work assistant')
+        ->and($services['assistant-queue']['command'])->toContain('--queue=assistant');
+});
+
 it('menjalankan worker assistant dengan --tries=1 dan --timeout=120 di bawah retry_after', function () {
     $services = Yaml::parseFile(base_path('docker-compose.dist.yml'))['services'] ?? [];
     $command = $services['assistant-queue']['command'] ?? '';
