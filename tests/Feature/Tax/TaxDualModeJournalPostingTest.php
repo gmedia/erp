@@ -833,7 +833,7 @@ test('komposit PPN inklusif 11% + PPh 23 2%: PPh dari base pra-PPN, tanpa tax-on
         'is_inclusive' => true,
     ]);
     taxEngineRule($group, $coa['ppn_out'], [
-        'tax_type' => 'pph23',
+        'tax_type' => 'pph_23',
         'rate_percent' => 2,
         'is_withholding' => true,
         'is_creditable' => false,

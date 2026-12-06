@@ -102,6 +102,7 @@ const ReportConfigurations = lazy(
 
 // AR Module (Accounts Receivable)
 const CustomerInvoices = lazy(() => import('./pages/customer-invoices/index'));
+const SalesQuotations = lazy(() => import('./pages/sales-quotations/index'));
 const ArReceipts = lazy(() => import('./pages/ar-receipts/index'));
 const CreditNotes = lazy(() => import('./pages/credit-notes/index'));
 
@@ -661,6 +662,16 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <PostingJournals />
+                        </P>
+                    }
+                />
+
+                {/* Sales (O2C) */}
+                <Route
+                    path="/sales-quotations"
+                    element={
+                        <P>
+                            <SalesQuotations />
                         </P>
                     }
                 />

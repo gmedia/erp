@@ -4,10 +4,12 @@ import { InputField } from '@/components/common/InputField';
 
 interface ItemPricingFieldsProps {
     includeDiscount?: boolean;
+    hideTaxPercent?: boolean;
 }
 
 export function ItemPricingFields({
     includeDiscount = true,
+    hideTaxPercent = false,
 }: Readonly<ItemPricingFieldsProps>) {
     return (
         <>
@@ -46,17 +48,19 @@ export function ItemPricingFields({
                     />
                 )}
             </div>
-            <div className="grid grid-cols-1 gap-4">
-                <InputField
-                    name="tax_percent"
-                    label="Tax %"
-                    type="number"
-                    min={0}
-                    max={100}
-                    step={0.01}
-                    placeholder="0"
-                />
-            </div>
+            {!hideTaxPercent && (
+                <div className="grid grid-cols-1 gap-4">
+                    <InputField
+                        name="tax_percent"
+                        label="Tax %"
+                        type="number"
+                        min={0}
+                        max={100}
+                        step={0.01}
+                        placeholder="0"
+                    />
+                </div>
+            )}
         </>
     );
 }
