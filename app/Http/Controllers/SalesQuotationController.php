@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\SalesQuotations\ConvertSalesQuotationToOrderAction;
 use App\Actions\SalesQuotations\StoreSalesQuotationAction;
 use App\Actions\SalesQuotations\TransitionSalesQuotationStatusAction;
 use App\Http\Controllers\Concerns\DeletesOnlyDraftDocuments;
@@ -9,6 +10,7 @@ use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Requests\SalesQuotations\StoreSalesQuotationRequest;
 use App\Http\Requests\SalesQuotations\UpdateSalesQuotationRequest;
+use App\Http\Resources\SalesOrderResource;
 use App\Http\Resources\SalesQuotationResource;
 use App\Models\SalesQuotation;
 use Illuminate\Http\JsonResponse;
@@ -161,6 +163,20 @@ class SalesQuotationController extends Controller
         $action->execute($sales_quotation, SalesQuotation::STATUS_APPROVED);
 
         return $this->present($sales_quotation->refresh());
+    }
+
+    /**
+     * Konversi penawaran menjadi pesanan penjualan draft. Cakupan cabang diperiksa sebelum aksi berjalan.
+     */
+    public function convertToOrder(SalesQuotation $sales_quotation, ConvertSalesQuotationToOrderAction $action): JsonResponse
+    {
+        $this->ensureRecordInAllowedBranch($sales_quotation->branch_id, $this->resolveBranchScope(null));
+
+        $order = $action->execute($sales_quotation, request()->user()?->id);
+
+        return (new SalesOrderResource($order->load(SalesOrderResource::RELATIONS)))
+            ->response()
+            ->setStatusCode(201);
     }
 
     private function present(SalesQuotation $quotation, int $status = 200): JsonResponse
