@@ -107,6 +107,14 @@ class CustomerInvoiceItem extends Model
         return $this->belongsTo(SalesOrderItem::class);
     }
 
+    /**
+     * Baris surat jalan asal (null untuk baris yang tidak berasal dari pengiriman).
+     */
+    public function deliveryOrderItem(): BelongsTo
+    {
+        return $this->belongsTo(DeliveryOrderItem::class);
+    }
+
     protected function casts(): array
     {
         return [

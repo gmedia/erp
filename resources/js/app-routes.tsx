@@ -113,6 +113,7 @@ const CustomerInvoices = lazy(() => import('./pages/customer-invoices/index'));
 const SalesQuotations = lazy(() => import('./pages/sales-quotations/index'));
 const SalesOrders = lazy(() => import('./pages/sales-orders/index'));
 const DeliveryOrders = lazy(() => import('./pages/delivery-orders/index'));
+const SalesReturns = lazy(() => import('./pages/sales-returns/index'));
 const ArReceipts = lazy(() => import('./pages/ar-receipts/index'));
 const CreditNotes = lazy(() => import('./pages/credit-notes/index'));
 
@@ -722,6 +723,14 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <DeliveryOrders />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/sales-returns"
+                    element={
+                        <P>
+                            <SalesReturns />
                         </P>
                     }
                 />

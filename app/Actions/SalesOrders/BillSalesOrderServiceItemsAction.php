@@ -38,12 +38,6 @@ class BillSalesOrderServiceItemsAction
         SalesOrder::STATUS_PARTIALLY_BILLED,
     ];
 
-    private const QUANTITY_SCALE = 2;
-
-    private const MONEY_SCALE = 2;
-
-    private const RATIO_SCALE = 8;
-
     public function execute(SalesOrder $salesOrder, ?int $createdBy): CustomerInvoice
     {
         return TransactionRetrier::run(function () use ($salesOrder, $createdBy): CustomerInvoice {
@@ -158,73 +152,5 @@ class BillSalesOrderServiceItemsAction
         $remaining = bcsub((string) $item->quantity, (string) $item->billed_quantity, self::QUANTITY_SCALE);
 
         return bccomp($remaining, '0', self::QUANTITY_SCALE) > 0 ? $remaining : '0';
-    }
-
-    /**
-     * Subtotal (DPP) dan pajak untuk sisa kuantitas baris, proporsional terhadap nilai tersimpan.
-     *
-     * @return array{0: string, 1: string} [subtotal, tax]
-     */
-    private function billedLineAmounts(SalesOrderItem $item, string $remaining): array
-    {
-        $fullLine = bccomp((string) $item->quantity, $remaining, self::QUANTITY_SCALE) === 0
-            && bccomp((string) $item->billed_quantity, '0', self::QUANTITY_SCALE) === 0;
-
-        if ($fullLine) {
-            $lineTotal = (string) $item->line_total;
-            $tax = (string) $item->tax_amount;
-
-            return [bcsub($lineTotal, $tax, self::MONEY_SCALE), $tax];
-        }
-
-        $isLastBilling = bccomp(
-            bcadd((string) $item->billed_quantity, $remaining, self::QUANTITY_SCALE),
-            (string) $item->quantity,
-            self::QUANTITY_SCALE,
-        ) === 0;
-
-        if ($isLastBilling) {
-            // Sisa exact: total baris tersimpan dikurangi bagian yang sudah pernah ditagih (tidak ada
-            // akumulasi pembulatan). Pajak juga sisa exact.
-            $billedLineTotal = $this->proportion((string) $item->line_total, (string) $item->billed_quantity, (string) $item->quantity);
-            $billedTax = $this->proportion((string) $item->tax_amount, (string) $item->billed_quantity, (string) $item->quantity);
-            $lineTotal = bcsub((string) $item->line_total, $billedLineTotal, self::MONEY_SCALE);
-            $tax = bcsub((string) $item->tax_amount, $billedTax, self::MONEY_SCALE);
-
-            return [bcsub($lineTotal, $tax, self::MONEY_SCALE), $tax];
-        }
-
-        $lineTotal = $this->proportion((string) $item->line_total, $remaining, (string) $item->quantity);
-        $tax = $this->proportion((string) $item->tax_amount, $remaining, (string) $item->quantity);
-
-        return [bcsub($lineTotal, $tax, self::MONEY_SCALE), $tax];
-    }
-
-    /**
-     * nilai * bagian / total, dibulatkan ke 2 desimal (bcmath).
-     */
-    private function proportion(string $value, string $part, string $whole): string
-    {
-        if (bccomp($whole, '0', self::QUANTITY_SCALE) <= 0) {
-            return '0.00';
-        }
-
-        return bcdiv(bcmul($value, $part, self::RATIO_SCALE), $whole, self::MONEY_SCALE);
-    }
-
-    /**
-     * Akun pendapatan baris jasa. Tanpa akun, penagihan ditolak agar jurnal AR tidak memakai akun tebakan.
-     *
-     * @throws ValidationException 422
-     */
-    private function revenueAccountId(SalesOrderItem $item): int
-    {
-        if ($item->account_id === null) {
-            throw ValidationException::withMessages([
-                'items' => [__('sales_orders.revenue_account_required')],
-            ]);
-        }
-
-        return (int) $item->account_id;
     }
 }
