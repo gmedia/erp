@@ -84,6 +84,15 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `wms.reorder_mixed_branches` | 422 | `POST /api/warehouse-reorder-points/generate-purchase-request` | All reorder points must belong to the same branch to create a single purchase request. |
 | `wms.reorder_product_unit_missing` | 422 | `POST /api/warehouse-reorder-points/generate-purchase-request` | One or more products have no unit of measure and cannot be purchased. |
 | `wms.warehouse_branch_missing` | 422 | `POST /api/warehouse-reorder-points`, `PUT /api/warehouse-reorder-points/{warehouseReorderPoint}` | The selected warehouse is not assigned to a branch. |
+| `wms.landed_cost_not_draft` | 422 | `PUT /api/landed-costs/{landedCost}`, `DELETE /api/landed-costs/{landedCost}`, `POST /api/landed-costs/{landedCost}/post` | Only draft landed costs can be changed or posted. |
+| `wms.landed_cost_not_posted` | 422 | `POST /api/landed-costs/{landedCost}/cancel` | Only posted landed costs can be cancelled. |
+| `wms.landed_cost_gr_not_confirmed` | 422 | `POST /api/landed-costs/{landedCost}/post` | The linked goods receipt must be confirmed before posting landed cost. |
+| `wms.landed_cost_empty_lines` | 422 | `POST /api/landed-costs/{landedCost}/post` | Landed cost needs at least one cost line with a value greater than zero. |
+| `wms.landed_cost_no_gr_items` | 422 | `POST /api/landed-costs/{landedCost}/post` | The linked goods receipt has no accepted items to allocate cost to. |
+| `wms.landed_cost_gr_not_found` | 422 | `POST /api/landed-costs`, `PUT /api/landed-costs/{landedCost}` | The selected goods receipt was not found. |
+| `wms.landed_cost_field_immutable` | 422 | `PUT /api/landed-costs/{landedCost}` | This field cannot be changed after the landed cost is created. |
+| `wms.landed_cost_fx_idr_must_be_one` | 422 | `POST /api/landed-costs` | The exchange rate for IDR must be exactly 1. |
+| `wms.landed_cost_fx_rate_invalid` | 422 | `POST /api/landed-costs` | The exchange rate must be greater than zero. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 
