@@ -1652,7 +1652,9 @@
         "withholding_tax_slips": "Bukti Potong PPh",
         "coretax_exports": "Ekspor Coretax",
         "tax_reconciliation_report": "Rekonsiliasi Pajak",
-        "reorder_points": "Titik Pemesanan Ulang"
+        "reorder_points": "Titik Pemesanan Ulang",
+        "product_lots": "Lot & Kedaluwarsa",
+        "product_serials": "Nomor Seri"
     },
     "column": {
         "delivery_number": "Nomor Surat Jalan",
@@ -1954,7 +1956,13 @@
         "sales_return_number": "Nomor Retur",
         "return_qty": "Qty Retur",
         "credit_note": "Nota Kredit",
-        "nota_retur": "Nota Retur"
+        "nota_retur": "Nota Retur",
+        "available_quantity": "Tersedia",
+        "days_left": "Sisa Hari",
+        "expiry_date": "Tanggal Kedaluwarsa",
+        "lot_number": "Nomor Lot",
+        "serial_number": "Nomor Seri",
+        "warranty_end_date": "Garansi Hingga"
     },
     "movement_type": {
         "transfer": "Pemindahan",
@@ -2700,6 +2708,43 @@
             "preferred_supplier": "Pemasok Preferensi",
             "max_qty": "Max Qty",
             "reorder_qty": "Reorder Qty"
+        },
+        "product_lots": {
+            "title": "Lot & Kedaluwarsa",
+            "description": "Batch produk yang dilacak dengan tanggal kedaluwarsa, kuantitas, dan riwayat pergerakan stok.",
+            "tab_all": "Semua Lot",
+            "tab_expiring": "Segera Kedaluwarsa",
+            "search_placeholder": "Cari lot, produk, atau gudang...",
+            "status_active": "Aktif",
+            "status_quarantine": "Karantina",
+            "status_expired": "Kedaluwarsa",
+            "status_depleted": "Habis",
+            "window_30": "30 hari",
+            "window_60": "60 hari",
+            "window_90": "90 hari"
+        },
+        "product_serials": {
+            "title": "Nomor Seri",
+            "description": "Unit yang dilacak per item dengan status, garansi, dan riwayat pergerakan stok.",
+            "search_placeholder": "Cari nomor seri, produk, atau gudang...",
+            "status_in_stock": "Tersedia",
+            "status_reserved": "Dipesan",
+            "status_dispatched": "Dikirim",
+            "status_returned": "Dikembalikan",
+            "status_scrapped": "Dihapus"
+        },
+        "lot_serial": {
+            "barcode_button": "Pencarian Barcode",
+            "barcode_title": "Pencarian Barcode Gudang",
+            "barcode_description": "Pindai atau ketik nomor seri, nomor lot, atau kode produk.",
+            "barcode_code": "Kode",
+            "barcode_search": "Cari",
+            "barcode_failed": "Pencarian barcode gagal.",
+            "match_serial": "Nomor Seri",
+            "match_lot": "Lot",
+            "match_product": "Produk",
+            "trace_description": "Pergerakan stok yang tercatat untuk item ini, terbaru di atas.",
+            "trace_empty": "Belum ada pergerakan stok yang tercatat."
         }
     },
     "stock_monitor_summary": {
@@ -2864,7 +2909,9 @@
         "month_9": "September",
         "month_10": "Oktober",
         "month_11": "November",
-        "month_12": "Desember"
+        "month_12": "Desember",
+        "all_lots": "Semua lot",
+        "all_products": "Semua produk"
     },
     "form_fields": {
         "withholding_tax_slips": {
@@ -4230,6 +4277,27 @@
             "is_active": "Aktif",
             "notes": "Catatan",
             "notes_placeholder": "Catatan tambahan (opsional)"
+        },
+        "product_lots": {
+            "add_title": "Tambah Lot",
+            "edit_title": "Ubah Lot",
+            "product": "Produk",
+            "product_placeholder": "Pilih produk",
+            "warehouse": "Gudang",
+            "warehouse_placeholder": "Pilih gudang",
+            "lot_number": "Nomor Lot",
+            "lot_number_placeholder": "contoh: LOT-2026-0001",
+            "manufacture_date": "Tanggal Produksi",
+            "expiry_date": "Tanggal Kedaluwarsa",
+            "status": "Status",
+            "notes": "Catatan",
+            "notes_placeholder": "Catatan tambahan (opsional)"
+        },
+        "product_serials": {
+            "edit_title": "Ubah Nomor Seri",
+            "warranty_end_date": "Garansi Hingga",
+            "notes": "Catatan",
+            "notes_placeholder": "Catatan tambahan (opsional)"
         }
     },
     "validation": {
@@ -4693,6 +4761,13 @@
             "type_required": "Pilih jenis ekspor.",
             "template_required": "Pilih templat ekspor Coretax.",
             "period_required": "Pilih masa pajak (bulan dan tahun)."
+        },
+        "product_lot": {
+            "product_required": "Produk wajib dipilih.",
+            "warehouse_required": "Gudang wajib dipilih.",
+            "lot_number_required": "Nomor lot wajib diisi.",
+            "lot_number_max": "Nomor lot tidak boleh lebih dari 64 karakter.",
+            "expiry_before_manufacture": "Tanggal kedaluwarsa harus sama dengan atau setelah tanggal produksi."
         }
     },
     "item_dialog": {
