@@ -34,22 +34,27 @@ function sqUser(?Branch $branch, array $actions = []): User
 }
 
 /**
- * Definisi nomor `sales_quotation` (prefix SQ) untuk tes ini saja, agar nomor otomatis berjalan.
+ * Definisi nomor `sales_quotation` (prefix SQ) yang sama dengan seed migrasi (padding 6).
+ * Idempoten: migrasi sudah menanamnya, jadi tes hanya memastikan barisnya ada.
  */
 function sqDefinition(): DocumentSequence
 {
-    return DocumentSequence::create([
-        'company_id' => DocumentSequence::DEFAULT_COMPANY_ID,
-        'branch_id' => null,
-        'document_type' => 'sales_quotation',
-        'prefix' => 'SQ',
-        'format_pattern' => '{PREFIX}-{YYYY}-{SEQ}',
-        'period_key' => DocumentSequence::PERIOD_ALL,
-        'reset_policy' => 'yearly',
-        'padding' => 4,
-        'last_number' => 0,
-        'is_active' => true,
-    ]);
+    return DocumentSequence::query()->firstOrCreate(
+        [
+            'company_id' => DocumentSequence::DEFAULT_COMPANY_ID,
+            'branch_id' => null,
+            'document_type' => 'sales_quotation',
+            'period_key' => DocumentSequence::PERIOD_ALL,
+        ],
+        [
+            'prefix' => 'SQ',
+            'format_pattern' => '{PREFIX}-{YYYY}-{SEQ}',
+            'reset_policy' => 'yearly',
+            'padding' => 6,
+            'last_number' => 0,
+            'is_active' => true,
+        ],
+    );
 }
 
 /**
@@ -86,7 +91,7 @@ test('pembuatan penawaran menghasilkan nomor otomatis dari GenerateDocumentNumbe
 
     $number = $response->json('data.quotation_number');
     expect($number)->toStartWith('SQ-' . Carbon::today()->format('Y') . '-')
-        ->and($number)->toMatch('/^SQ-\d{4}-\d{4}$/');
+        ->and($number)->toMatch('/^SQ-\d{4}-\d{6}$/');
 });
 
 test('penawaran dibuat dengan ulid publik dan dibaca lewat ulid, bukan id', function () {
@@ -359,4 +364,20 @@ test('kolom ulid menjadi route key model penawaran', function () {
 
     expect($quotation->getRouteKeyName())->toBe('ulid')
         ->and($quotation->ulid)->toHaveLength(26);
+});
+
+test('migrasi menanam definisi nomor sales_quotation SQ secara default tanpa dibuat tes', function () {
+    $definition = DocumentSequence::query()
+        ->where('company_id', DocumentSequence::DEFAULT_COMPANY_ID)
+        ->whereNull('branch_id')
+        ->where('document_type', 'sales_quotation')
+        ->where('period_key', DocumentSequence::PERIOD_ALL)
+        ->first();
+
+    expect($definition)->not->toBeNull()
+        ->and($definition->prefix)->toBe('SQ')
+        ->and($definition->format_pattern)->toBe('{PREFIX}-{YYYY}-{SEQ}')
+        ->and($definition->reset_policy)->toBe('yearly')
+        ->and($definition->padding)->toBe(6)
+        ->and($definition->is_active)->toBeTrue();
 });

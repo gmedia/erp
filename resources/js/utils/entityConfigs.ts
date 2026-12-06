@@ -1617,12 +1617,12 @@ export const customerInvoiceConfig = createComplexEntityConfig<CustomerInvoice>(
 );
 
 export const salesQuotationConfig = createComplexEntityConfig<SalesQuotation>({
-    entityName: 'Sales Quotation',
+    entityName: 'Sales Quotations',
     entityNameKey: 'menu.sales_quotation',
     entityNamePlural: 'Sales Quotations',
     description: 'Priced offers sent to customers before a sales order.',
     apiEndpoint: '/api/sales-quotations',
-    exportEndpoint: '/api/sales-quotations/export',
+    exportEndpoint: '',
     queryKey: ['sales-quotations'],
     identifierKey: 'ulid',
     loadDetailOnEdit: true,
