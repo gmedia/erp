@@ -1708,6 +1708,7 @@
         "performed_by": "Performed By",
         "rate": "Rate (%)",
         "tax_type": "Tax type",
+        "department": "Department",
         "u6_status": "U6"
     },
     "movement_type": {

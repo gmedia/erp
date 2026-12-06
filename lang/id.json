@@ -1713,6 +1713,7 @@
         "performed_by": "Dilakukan Oleh",
         "rate": "Tarif (%)",
         "tax_type": "Jenis pajak",
+        "department": "Departemen",
         "u6_status": "U6"
     },
     "movement_type": {
@@ -3241,13 +3242,13 @@
             "customer": "Pelanggan",
             "customer_placeholder": "Pilih Pelanggan",
             "branch": "Cabang",
+            "branch_placeholder": "Pilih Cabang",
             "default_warehouse": "Gudang Default",
             "default_warehouse_placeholder": "Pilih gudang default",
             "revenue_account": "Akun Pendapatan",
             "revenue_account_placeholder": "Pilih akun pendapatan",
             "warehouse": "Gudang",
             "warehouse_placeholder": "Pilih gudang",
-            "branch_placeholder": "Pilih Cabang",
             "order_date": "Tanggal Pesanan",
             "expected_delivery_date": "Perkiraan Pengiriman",
             "billing_mode": "Mode Penagihan",
