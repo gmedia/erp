@@ -49,6 +49,18 @@ class TaxRuleFactory extends Factory
     }
 
     /**
+     * Aturan pemotongan PPh (is_withholding = true). Tarif tetap acak (data uji).
+     */
+    public function withholding(): static
+    {
+        return $this->state(fn (): array => [
+            'tax_type' => 'pph_23',
+            'is_withholding' => true,
+            'is_creditable' => false,
+        ]);
+    }
+
+    /**
      * Aturan yang sudah lolos gerbang U6 (persetujuan konsultan).
      */
     public function consultantApproved(): static

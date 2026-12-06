@@ -2,14 +2,18 @@
 
 namespace App\Actions\AccountingPosting;
 
+use App\Actions\AccountingPosting\Concerns\PostsWithholdingSlipLines;
 use App\Actions\JournalEntries\CreateJournalEntryAction;
 use App\Models\ArReceipt;
+use App\Models\ArReceiptAllocation;
 use App\Models\JournalEntry;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class PostArReceiptJournalAction
 {
+    use PostsWithholdingSlipLines;
+
     public const AR_CONTROL_ACCOUNT_CODE = '11200';
 
     public const AR_DISCOUNT_ACCOUNT_CODE = '41900';
@@ -46,6 +50,20 @@ class PostArReceiptJournalAction
 
             // Issue #437: diskon alokasi dijurnal ke akun diskon; AR dikredit sebesar kas + diskon.
             $discount = round((float) $arReceipt->allocations()->sum('discount_given'), 2);
+            $withholding = $this->withholdingLinesFor(
+                $this->withholdingRowsFromAllocations(
+                    ArReceiptAllocation::query()
+                        ->where('ar_receipt_id', $arReceipt->id)
+                        ->whereNotNull('withholding_tax_slip_id')
+                        ->where('withholding_amount', '>', 0)
+                        ->with('withholdingTaxSlip')
+                        ->get(),
+                ),
+                $this->resolveControlAccount,
+                $entryDate,
+                'tax_pph_prepaid_default_account_id',
+            );
+            $withholdingTotal = $this->sumWithholding($withholding);
             $lines = [
                 [
                     'account_id' => (int) $arReceipt->bank_account_id,
@@ -56,7 +74,7 @@ class PostArReceiptJournalAction
                 [
                     'account_id' => $arAccount->id,
                     'debit' => 0,
-                    'credit' => round($amount + $discount, 2),
+                    'credit' => round($amount + $discount + $withholdingTotal, 2),
                     'memo' => "Receipt {$arReceipt->receipt_number}",
                 ],
             ];
@@ -68,6 +86,16 @@ class PostArReceiptJournalAction
                     'debit' => $discount,
                     'credit' => 0,
                     'memo' => "Discount {$arReceipt->receipt_number}",
+                ];
+            }
+
+            // T1A-PR5: hanya bila ada alokasi berslip (withholding > 0). Mode legacy tidak berubah.
+            foreach ($withholding as $line) {
+                $lines[] = [
+                    'account_id' => $line['account_id'],
+                    'debit' => $line['amount'],
+                    'credit' => 0,
+                    'memo' => "Withholding {$arReceipt->receipt_number}",
                 ];
             }
 

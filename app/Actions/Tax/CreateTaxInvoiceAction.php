@@ -72,27 +72,6 @@ class CreateTaxInvoiceAction
     }
 
     /**
-     * Periode pajak eksplisit (bulan & tahun) yang berbeda dari tax_date juga harus terbuka.
-     *
-     * @param  array<string, mixed>  $payload
-     */
-    private function assertPeriodOpenFor(array $payload, Carbon $taxDate): void
-    {
-        if (! isset($payload['tax_period_month'], $payload['tax_period_year'])) {
-            return;
-        }
-
-        $periodYear = (int) $payload['tax_period_year'];
-        $periodMonth = (int) $payload['tax_period_month'];
-
-        if ($periodYear === $taxDate->year && $periodMonth === $taxDate->month) {
-            return;
-        }
-
-        $this->assertTaxDateOpen(Carbon::create($periodYear, $periodMonth, 1));
-    }
-
-    /**
      * @param  array<string, mixed>  $payload
      */
     private function resolveSource(array $payload): CustomerInvoice|SupplierBill
