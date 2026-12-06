@@ -49,6 +49,13 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `sales_return.not_cancellable` | 422 | `POST /api/sales-returns/{sales_return}/cancel` | Only draft or confirmed sales returns can be cancelled. |
 | `sales_return.credit_note_applied` | 422 | `POST /api/sales-returns/{sales_return}/cancel` | The credit note has already been applied and the sales return cannot be cancelled. |
 | `sales_return.tax_invoice_locked` | 422 | `POST /api/sales-returns/{sales_return}/cancel` | The related tax invoice has been exported or reported and the sales return cannot be cancelled. |
+| `crm.lead_already_converted` | 422 | `PUT /api/crm/leads/{lead}`, `DELETE /api/crm/leads/{lead}`, `POST /api/crm/leads/{lead}/convert` | This lead has already been converted. |
+| `crm.lead_unqualified` | 422 | `POST /api/crm/leads/{lead}/convert` | Unqualified leads cannot be converted. |
+| `crm.lead_email_required` | 422 | `POST /api/crm/leads/{lead}/convert` | The lead needs an email address to create a customer. |
+| `crm.customer_not_found` | 422 | `POST /api/crm/leads/{lead}/convert` | Customer not found. |
+| `crm.customer_branch_mismatch` | 422 | `POST /api/crm/leads/{lead}/convert` | The selected customer belongs to a different branch than the lead. |
+| `crm.customer_email_taken` | 422 | `POST /api/crm/leads/{lead}/convert` | A customer with this email already exists. Select the existing customer instead. |
+| `crm.customer_category_missing` | 422 | `POST /api/crm/leads/{lead}/convert` | No customer category is available. Create one before converting the lead. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 
