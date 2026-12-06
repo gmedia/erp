@@ -30,7 +30,7 @@ class UpdateTaxInvoiceAction
                 ]);
             }
 
-            $this->assertTaxDateOpen($locked->tax_date);
+            $this->assertTaxInvoicePeriodOpen($locked);
 
             $newTaxDate = isset($payload['tax_date']) ? Carbon::parse($payload['tax_date']) : null;
 
@@ -62,7 +62,11 @@ class UpdateTaxInvoiceAction
             ]);
         }
 
-        $original = $locked->replacedTaxInvoice;
+        // Kunci faktur asal agar edit Nota Retur serentak terhadap faktur yang sama saling menunggu.
+        $original = TaxInvoice::query()
+            ->whereKey($locked->replaced_tax_invoice_id)
+            ->lockForUpdate()
+            ->first();
 
         if ($original === null) {
             return;

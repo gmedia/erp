@@ -29,7 +29,7 @@ class DeleteTaxInvoiceAction
                 ]);
             }
 
-            $this->assertTaxDateOpen($locked->tax_date);
+            $this->assertTaxInvoicePeriodOpen($locked);
 
             if ($locked->replacements()->exists()) {
                 throw ValidationException::withMessages([

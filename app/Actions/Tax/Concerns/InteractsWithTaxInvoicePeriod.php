@@ -45,6 +45,27 @@ trait InteractsWithTaxInvoicePeriod
     }
 
     /**
+     * Penguncian periode untuk dokumen yang sudah ada: tax_date DAN masa pajak eksplisit
+     * (tax_period_year/month) harus sama-sama terbuka. Dengan begitu faktur bertanggal Maret
+     * tetapi masa pajak April yang tertutup tetap ditolak.
+     */
+    protected function assertTaxInvoicePeriodOpen(TaxInvoice $taxInvoice): void
+    {
+        $this->assertTaxDateOpen($taxInvoice->tax_date);
+
+        $periodYear = (int) $taxInvoice->tax_period_year;
+        $periodMonth = (int) $taxInvoice->tax_period_month;
+
+        if ($periodYear === 0 || $periodMonth === 0) {
+            return;
+        }
+
+        if ($periodYear !== (int) $taxInvoice->tax_date->year || $periodMonth !== (int) $taxInvoice->tax_date->month) {
+            $this->assertTaxDateOpen(Carbon::create($periodYear, $periodMonth, 1));
+        }
+    }
+
+    /**
      * Batas kumulatif Nota Retur (DPP, PPN, PPnBM) terhadap Faktur Pajak asal, memakai bcmath.
      * Nota Retur hanya untuk faktur keluaran dengan DPP > 0; `$excludeId` mengecualikan dokumen
      * yang sedang diedit agar tidak dihitung dua kali.

@@ -43,9 +43,9 @@ class TaxInvoiceController extends Controller
         $query = $this->scoped($query, $allowedBranchId, TaxInvoice::class);
 
         $query
-            ->when($request->query('direction'), fn ($q, $v) => $q->where('direction', $v))
-            ->when($request->query('document_kind'), fn ($q, $v) => $q->where('document_kind', $v))
-            ->when($request->query('status'), fn ($q, $v) => $q->where('status', $v))
+            ->when(is_string($request->query('direction')) && $request->query('direction') !== '', fn ($q) => $q->where('direction', $request->query('direction')))
+            ->when(is_string($request->query('document_kind')) && $request->query('document_kind') !== '', fn ($q) => $q->where('document_kind', $request->query('document_kind')))
+            ->when(is_string($request->query('status')) && $request->query('status') !== '', fn ($q) => $q->where('status', $request->query('status')))
             ->when($request->query('tax_period_year'), fn ($q, $v) => $q->where('tax_period_year', (int) $v))
             ->when($request->query('tax_period_month'), fn ($q, $v) => $q->where('tax_period_month', (int) $v))
             ->when(is_string($request->query('search')) && $request->query('search') !== '', function ($q) use ($request): void {

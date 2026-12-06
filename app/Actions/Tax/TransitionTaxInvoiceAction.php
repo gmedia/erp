@@ -26,7 +26,7 @@ class TransitionTaxInvoiceAction
                 throw $this->invalidTransition($locked);
             }
 
-            $this->assertTaxDateOpen($locked->tax_date);
+            $this->assertTaxInvoicePeriodOpen($locked);
 
             $locked->forceFill(['status' => TaxInvoice::STATUS_READY_TO_EXPORT])->save();
 
@@ -43,7 +43,7 @@ class TransitionTaxInvoiceAction
                 throw $this->invalidTransition($locked);
             }
 
-            $this->assertTaxDateOpen($locked->tax_date);
+            $this->assertTaxInvoicePeriodOpen($locked);
 
             $locked->forceFill(['status' => TaxInvoice::STATUS_CANCELLED])->save();
 

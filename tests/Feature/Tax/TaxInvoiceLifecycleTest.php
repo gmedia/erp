@@ -375,7 +375,7 @@ describe('Penguncian periode PeriodClosing', function () {
         $creditNote = CreditNote::factory()->create([
             'branch_id' => $branch->id,
             'fiscal_year_id' => $fiscalYear->id,
-            'customer_id' => Customer::factory()->create(['branch_id' => $branch->id])->id,
+            'customer_id' => $original->source->customer_id,
         ]);
         taxInvoiceCloseMonth($fiscalYear, 'monthly', 3, 'closed');
         Sanctum::actingAs(taxInvoiceUser($branch, taxInvoiceFullPermissions()), ['*']);
@@ -583,11 +583,11 @@ describe('Review PR #975: keunikan nomor, batas nota retur, kunci periode, zero 
         $invoice->taxDocumentLines()->createMany([
             [...$lineBase, 'tax_type' => 'ppn_output', 'is_withholding' => false, 'dpp_amount' => '1000.00', 'tax_amount' => '110.00'],
             [...$lineBase, 'tax_type' => 'ppnbm', 'is_withholding' => false, 'dpp_amount' => '1000.00', 'tax_amount' => '0.01'],
-            [...$lineBase, 'tax_type' => 'pph23', 'is_withholding' => true, 'dpp_amount' => '1000.00', 'tax_amount' => '20.00'],
+            [...$lineBase, 'tax_type' => 'pph_23', 'is_withholding' => true, 'dpp_amount' => '1000.00', 'tax_amount' => '20.00'],
         ]);
         Sanctum::actingAs(taxInvoiceUser($branch, taxInvoiceFullPermissions()), ['*']);
 
-        // Kurs Pajak KMK pecahan: 15750.5. Baris withholding (pph23 = 20.00) TIDAK ikut dihitung.
+        // Kurs Pajak KMK pecahan: 15750.5. Baris withholding (pph_23 = 20.00) TIDAK ikut dihitung.
         // dpp   = 1000.00 * 15750.5        = 15750500.00
         // ppn   = 110.00  * 15750.5        = 1732555.00
         // ppnbm = 0.01    * 15750.5        = 157.505 -> half-up 157.51
@@ -610,22 +610,77 @@ describe('Review PR #975: keunikan nomor, batas nota retur, kunci periode, zero 
 
     it('menolak Nota Retur untuk faktur masukan dan faktur draft dengan 422', function () {
         $branch = Branch::factory()->create();
-        taxInvoiceFiscalYear('2026');
+        $fiscalYear = taxInvoiceFiscalYear('2026');
         $draftOutput = taxInvoiceOutput($branch, ['status' => TaxInvoice::STATUS_DRAFT]);
+        $readyInput = TaxInvoice::factory()->input()->ready()->create(['branch_id' => $branch->id]);
         $creditNote = CreditNote::factory()->create([
             'branch_id' => $branch->id,
-            'fiscal_year_id' => taxInvoiceFiscalYear('2026')->id,
+            'fiscal_year_id' => $fiscalYear->id,
             'customer_id' => Customer::factory()->create(['branch_id' => $branch->id])->id,
         ]);
         Sanctum::actingAs(taxInvoiceUser($branch, taxInvoiceFullPermissions()), ['*']);
 
-        $this->postJson("/api/tax-invoices/{$draftOutput->ulid}/nota-retur", [
+        $payload = [
             'credit_note_id' => $creditNote->id,
             'tax_invoice_number' => '020-26.00000030',
             'tax_date' => '2026-03-25',
             'dpp_idr' => '100000.00',
             'ppn_idr' => '11000.00',
-        ])->assertUnprocessable();
+        ];
+
+        // Faktur masukan yang sudah ready_to_export: ditolak karena arah bukan keluaran.
+        $this->postJson("/api/tax-invoices/{$readyInput->ulid}/nota-retur", $payload)->assertUnprocessable();
+        // Faktur keluaran berstatus draft: ditolak karena belum diterbitkan.
+        $this->postJson("/api/tax-invoices/{$draftOutput->ulid}/nota-retur", $payload)->assertUnprocessable();
+    });
+
+    it('UpdateTaxInvoiceAction menolak Nota Retur dengan dpp_idr nol dan melewati batas kumulatif ppnbm', function () {
+        $branch = Branch::factory()->create();
+        $fiscalYear = taxInvoiceFiscalYear('2026');
+        $original = taxInvoiceOutput($branch, ['ppnbm_idr' => '100.00']);
+        $creditNote = CreditNote::factory()->create([
+            'branch_id' => $branch->id,
+            'fiscal_year_id' => $fiscalYear->id,
+            'customer_id' => $original->source->customer_id,
+        ]);
+        $nota = TaxInvoice::factory()->create([
+            'branch_id' => $branch->id,
+            'direction' => TaxInvoice::DIRECTION_OUTPUT,
+            'document_kind' => TaxInvoice::KIND_NOTA_RETUR,
+            'source_type' => CreditNote::class,
+            'source_id' => $creditNote->id,
+            'replaced_tax_invoice_id' => $original->id,
+            'replacement_sequence' => 0,
+            'dpp_idr' => '1000.00',
+            'ppn_idr' => '110.00',
+            'ppnbm_idr' => '60.00',
+            'status' => TaxInvoice::STATUS_DRAFT,
+        ]);
+        Sanctum::actingAs(taxInvoiceUser($branch, taxInvoiceFullPermissions()), ['*']);
+
+        // dpp_idr = 0 wajib ditolak untuk Nota Retur.
+        $this->putJson("/api/tax-invoices/{$nota->ulid}", ['dpp_idr' => '0.00'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['dpp_idr']);
+
+        // Kumulatif PPnBM: 60 (nota ini) + 60 (nota lain) = 120 > 100 asal -> ditolak.
+        TaxInvoice::factory()->create([
+            'branch_id' => $branch->id,
+            'direction' => TaxInvoice::DIRECTION_OUTPUT,
+            'document_kind' => TaxInvoice::KIND_NOTA_RETUR,
+            'source_type' => CreditNote::class,
+            'source_id' => $creditNote->id,
+            'replaced_tax_invoice_id' => $original->id,
+            'replacement_sequence' => 0,
+            'dpp_idr' => '1000.00',
+            'ppn_idr' => '110.00',
+            'ppnbm_idr' => '60.00',
+            'status' => TaxInvoice::STATUS_READY_TO_EXPORT,
+        ]);
+
+        $this->putJson("/api/tax-invoices/{$nota->ulid}", ['ppnbm_idr' => '60.00'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['dpp_idr']);
     });
 
     it('menolak credit_note_id yang tidak ada dan milik cabang lain dengan 404 yang sama', function () {
@@ -716,6 +771,58 @@ describe('Review PR #975: keunikan nomor, batas nota retur, kunci periode, zero 
         $this->postJson('/api/tax-invoices', taxInvoiceCreatePayload($invoice, ['tax_period_month' => 3]))
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['tax_period_year']);
+    });
+
+    it('menjawab 404 untuk source_id cabang lain meski nomor faktur bertabrakan di cabang itu', function () {
+        $branchA = Branch::factory()->create();
+        $branchB = Branch::factory()->create();
+        $fiscalYear = taxInvoiceFiscalYear('2026');
+        $foreignInvoice = CustomerInvoice::factory()->create([
+            'branch_id' => $branchB->id,
+            'customer_id' => Customer::factory()->create(['branch_id' => $branchB->id])->id,
+            'fiscal_year_id' => $fiscalYear->id,
+        ]);
+        taxInvoiceOutput($branchB, ['tax_invoice_number' => '010-26.00000077']);
+        Sanctum::actingAs(taxInvoiceUser($branchA, taxInvoiceFullPermissions()), ['*']);
+
+        $this->postJson('/api/tax-invoices', taxInvoiceCreatePayload($foreignInvoice, [
+            'tax_invoice_number' => '010-26.00000077',
+        ]))->assertNotFound();
+    });
+
+    it('menolak update, ready, cancel, dan destroy bila masa pajak April tertutup meski tax_date Maret terbuka', function () {
+        $branch = Branch::factory()->create();
+        $fiscalYear = taxInvoiceFiscalYear('2026');
+        taxInvoiceCloseMonth($fiscalYear, 'monthly', 4, 'closed');
+        Sanctum::actingAs(taxInvoiceUser($branch, taxInvoiceFullPermissions()), ['*']);
+
+        $draft = taxInvoiceOutput($branch, [
+            'status' => TaxInvoice::STATUS_DRAFT,
+            'tax_date' => '2026-03-15',
+            'tax_period_month' => 4,
+            'tax_period_year' => 2026,
+        ]);
+        $readyDraft = taxInvoiceOutput($branch, [
+            'status' => TaxInvoice::STATUS_DRAFT,
+            'tax_date' => '2026-03-15',
+            'tax_period_month' => 4,
+            'tax_period_year' => 2026,
+        ]);
+        $readyToCancel = taxInvoiceOutput($branch, [
+            'status' => TaxInvoice::STATUS_READY_TO_EXPORT,
+            'tax_date' => '2026-03-15',
+            'tax_period_month' => 4,
+            'tax_period_year' => 2026,
+        ]);
+
+        $this->putJson("/api/tax-invoices/{$draft->ulid}", ['dpp_idr' => '5000000.00'])->assertUnprocessable();
+        $this->postJson("/api/tax-invoices/{$readyDraft->ulid}/ready")->assertUnprocessable();
+        $this->postJson("/api/tax-invoices/{$readyToCancel->ulid}/cancel")->assertUnprocessable();
+        $this->deleteJson("/api/tax-invoices/{$draft->ulid}")->assertUnprocessable();
+
+        expect(TaxInvoice::query()->whereKey($draft->id)->exists())->toBeTrue();
+        expect($readyDraft->fresh()->status)->toBe(TaxInvoice::STATUS_DRAFT);
+        expect($readyToCancel->fresh()->status)->toBe(TaxInvoice::STATUS_READY_TO_EXPORT);
     });
 
     it('menolak create pada FiscalYear yang berstatus closed meski belum ada PeriodClosing', function () {

@@ -46,7 +46,11 @@ class StoreTaxInvoiceRequest extends TaxInvoiceRequest
             default => null,
         };
 
-        if ($branchId === null) {
+        // Cabang sumber di luar cabang caller diperlakukan sama dengan source tidak ada (404 dari controller),
+        // sehingga pengecekan uniqueness tidak menjadi oracle lintas cabang.
+        $allowedBranchId = $this->resolveBranchScope(null);
+
+        if ($branchId === null || ($allowedBranchId !== null && (int) $branchId !== $allowedBranchId)) {
             return null;
         }
 
