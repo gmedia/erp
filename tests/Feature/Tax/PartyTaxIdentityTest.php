@@ -3,7 +3,6 @@
 use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\CustomerCategory;
-use App\Models\Supplier;
 use App\Models\SupplierCategory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;

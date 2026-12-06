@@ -126,11 +126,19 @@ export function createTaxRuleColumns({
             mobile: 'title',
             description: (row) => row.name,
         }),
-        createTextColumn<TaxRule>({
-            accessorKey: 'tax_type',
-            label: { key: 'column.tax_type', fallback: 'Tax type' },
-            mobile: 'detail',
-        }),
+        {
+            ...createTextColumn<TaxRule>({
+                accessorKey: 'tax_type',
+                label: { key: 'column.tax_type', fallback: 'Tax type' },
+                mobile: 'detail',
+            }),
+            cell: ({ row }) => (
+                <TranslatedText
+                    k={`form_fields.tax_rules.tax_type_${row.original.tax_type}`}
+                    fallback={row.original.tax_type}
+                />
+            ),
+        },
         createTextColumn<TaxRule>({
             accessorKey: 'rate_percent',
             label: { key: 'column.rate', fallback: 'Rate (%)' },

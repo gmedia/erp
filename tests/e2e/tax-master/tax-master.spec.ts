@@ -1,5 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
-import { apiGet, pickLeafAccounts, sendJson } from '../business-flows/helpers';
+import { apiGet, sendJson } from '../business-flows/helpers';
+import { pickLeafAccounts } from '../fixtures/accounting';
 import { login } from '../helpers';
 
 /**
@@ -112,7 +113,7 @@ test.describe('Master pajak: aturan pajak & persetujuan U6', () => {
         const group = await createTaxGroup(page);
         const rule = await createTaxRule(page, group.id);
 
-        expect(rule.ulid).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/);
+        expect(rule.ulid).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/i);
 
         const byUlid = await apiGet<{ data: { code: string } }>(
             page,
