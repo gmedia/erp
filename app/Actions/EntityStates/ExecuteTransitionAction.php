@@ -22,6 +22,9 @@ class ExecuteTransitionAction
     /**
      * Execute a transition for a given entity state.
      *
+     * @param  bool  $checkPermission  Bila false, `required_permission` transisi tidak diperiksa.
+     *                                 Hanya untuk pemanggil yang sudah mengotorisasi aksinya sendiri
+     *                                 lewat izin rute (mis. konversi CRM ke penawaran).
      * @return PipelineEntityState The updated entity state
      *
      * @throws ValidationException If transition is invalid
@@ -31,7 +34,8 @@ class ExecuteTransitionAction
         PipelineTransition $transition,
         Model $entity,
         ?string $comment = null,
-        array $metadata = []
+        array $metadata = [],
+        bool $checkPermission = true,
     ): PipelineEntityState {
         // 1. Validate the transition belongs to the entity's current pipeline schema
         if ($transition->pipeline_id !== $entityState->pipeline_id) {
@@ -49,7 +53,8 @@ class ExecuteTransitionAction
 
         // 3. Check specific permission if defined
         if (
-            $transition->required_permission
+            $checkPermission
+            && $transition->required_permission
             && ! auth()->user()?->employee?->hasPermission(
                 $transition->required_permission,
             )
