@@ -20,6 +20,14 @@ class DocumentFxSnapshotService
     ) {}
 
     /**
+     * Mata uang IDR tidak memerlukan lookup kurs: dipakai untuk melewati jalur valas sepenuhnya.
+     */
+    public static function isBase(?string $currency): bool
+    {
+        return strtoupper(trim((string) ($currency ?? Currency::BASE_IDR))) === Currency::BASE_IDR;
+    }
+
+    /**
      * Kurs dokumen untuk header dokumen (exchange_rate saja).
      */
     public function resolveRate(
@@ -71,13 +79,5 @@ class DocumentFxSnapshotService
             'exchange_rate' => $rate,
             'base_amount' => $this->fx->toBaseAmount($amount, $rate),
         ];
-    }
-
-    /**
-     * Mata uang IDR tidak memerlukan lookup kurs: dipakai untuk melewati jalur valas sepenuhnya.
-     */
-    public static function isBase(?string $currency): bool
-    {
-        return strtoupper(trim((string) ($currency ?? Currency::BASE_IDR))) === Currency::BASE_IDR;
     }
 }

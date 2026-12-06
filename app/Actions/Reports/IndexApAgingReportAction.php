@@ -53,7 +53,9 @@ class IndexApAgingReportAction
             ? Carbon::parse($request->string('as_of_date')->toString())->toDateString()
             : Carbon::today()->toDateString();
         $boundaries = $this->agingBoundaries($asOfDate);
-        $dueSql = $this->historicalApDueSql('sb', $asOfDate);
+        $dueSql = $this->isBaseCurrencyMode($this->resolveCurrencyMode($request->input('currency_mode')))
+            ? $this->historicalApDueBaseSql('sb', $asOfDate)
+            : $this->historicalApDueSql('sb', $asOfDate);
 
         $query = $this->buildBaseSupplierBillQuery(
             extraSelectColumns: [

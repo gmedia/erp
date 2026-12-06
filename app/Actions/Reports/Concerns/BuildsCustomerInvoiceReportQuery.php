@@ -3,6 +3,7 @@
 namespace App\Actions\Reports\Concerns;
 
 use App\Actions\Concerns\AssertsSingleCurrency;
+use App\Actions\Concerns\ResolvesReportCurrencyMode;
 use App\Models\CustomerInvoice;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Http\FormRequest;
@@ -10,6 +11,7 @@ use Illuminate\Foundation\Http\FormRequest;
 trait BuildsCustomerInvoiceReportQuery
 {
     use AssertsSingleCurrency;
+    use ResolvesReportCurrencyMode;
 
     /**
      * Build base customer invoice report query with common joins and columns.
@@ -97,7 +99,11 @@ trait BuildsCustomerInvoiceReportQuery
             $query->where('status', $status);
         }
 
-        $this->assertSingleCurrency($query, $context);
+        $this->assertSingleCurrencyUnlessBase(
+            $this->resolveCurrencyMode($request->input('currency_mode')),
+            $query,
+            $context,
+        );
     }
 
     /**

@@ -18,12 +18,17 @@ class AgingDashboardController extends Controller
         Request $request,
         GetAgingDashboardDataAction $action,
     ): JsonResponse {
+        $request->validate([
+            'currency_mode' => ['nullable', 'string', 'in:original,base'],
+        ]);
+
         $asOfDate = $this->resolveAsOfDate($request->query('as_of_date'));
         $branchId = $this->resolveBranchFromRequest($request);
+        $currencyMode = $request->query('currency_mode') === 'base' ? 'base' : 'original';
 
         $branches = Branch::orderBy('name')->get(['id', 'name']);
 
-        $data = $action->execute($asOfDate, $branchId);
+        $data = $action->execute($asOfDate, $branchId, $currencyMode);
 
         return response()->json([
             'as_of_date' => $asOfDate,

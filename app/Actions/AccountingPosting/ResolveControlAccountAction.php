@@ -133,13 +133,6 @@ class ResolveControlAccountAction
         return $counterpart;
     }
 
-    private function fxAccountNotConfigured(string $settingKey): ApiErrorException
-    {
-        return ApiErrorException::translated(422, 'fx.gl_account_not_configured', 'fx.gl_account_not_configured', [
-            'setting' => $settingKey,
-        ]);
-    }
-
     /**
      * COA version aktif yang berlaku untuk tanggal jurnal. Dipakai juga oleh
      * validasi baris jurnal agar seluruh akun berasal dari COA yang sama.
@@ -174,6 +167,13 @@ class ResolveControlAccountAction
         }
 
         throw $this->ambiguous($entryDate);
+    }
+
+    private function fxAccountNotConfigured(string $settingKey): ApiErrorException
+    {
+        return ApiErrorException::translated(422, 'fx.gl_account_not_configured', 'fx.gl_account_not_configured', [
+            'setting' => $settingKey,
+        ]);
     }
 
     /**

@@ -23,7 +23,10 @@ class IndexArAgingReportAction
     {
         $this->guardCustomerInvoiceCurrency($request, 'AR Aging Report');
 
-        $query = $this->buildQuery($this->resolveAsOfDate($request));
+        $query = $this->buildQuery(
+            $this->resolveAsOfDate($request),
+            $this->resolveCurrencyMode($request->input('currency_mode')),
+        );
 
         $this->applyBaseCustomerInvoiceFilters($request, $query);
         $this->applyRequestSorting(
@@ -47,7 +50,10 @@ class IndexArAgingReportAction
     public function summarize(FormRequest $request): array
     {
         $asOfDate = $this->resolveAsOfDate($request);
-        $query = $this->buildQuery($asOfDate);
+        $query = $this->buildQuery(
+            $asOfDate,
+            $this->resolveCurrencyMode($request->input('currency_mode')),
+        );
 
         $this->applyBaseCustomerInvoiceFilters($request, $query);
 
@@ -75,18 +81,25 @@ class IndexArAgingReportAction
             : Carbon::today()->toDateString();
     }
 
-    protected function buildQuery(?string $asOfDate = null): Builder
+    protected function buildQuery(?string $asOfDate = null, string $currencyMode = 'original'): Builder
     {
         $asOfDate ??= Carbon::today()->toDateString();
         $boundaries = $this->agingBoundaries($asOfDate);
-        $dueSql = $this->historicalArDueSql('ci', $asOfDate);
+        $isBase = $this->isBaseCurrencyMode($currencyMode);
+        $dueSql = $isBase
+            ? $this->historicalArDueBaseSql('ci', $asOfDate)
+            : $this->historicalArDueSql('ci', $asOfDate);
 
         return $this->buildBaseCustomerInvoiceQuery(
             [$this->agingBucketSelectSql('ci', $dueSql)],
             $this->agingBucketBindings($boundaries),
             $dueSql,
-            $this->historicalReceivedSql('ci', $asOfDate),
-            $this->historicalCreditNoteSql('ci', $asOfDate),
+            $isBase
+                ? $this->scaleToBaseReportSql($this->historicalReceivedSql('ci', $asOfDate))
+                : $this->historicalReceivedSql('ci', $asOfDate),
+            $isBase
+                ? $this->scaleToBaseReportSql($this->historicalCreditNoteSql('ci', $asOfDate))
+                : $this->historicalCreditNoteSql('ci', $asOfDate),
         )
             // Draft/cancelled/void tidak ikut. Paid tetap tampil bila sisa historis
             // pada as_of > 0 (lunas setelah as_of); sisa 0 disaring di bawah.

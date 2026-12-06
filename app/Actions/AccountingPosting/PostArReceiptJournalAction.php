@@ -157,10 +157,11 @@ class PostArReceiptJournalAction
             $withholdingBase = bcadd($withholdingBase, $this->baseOf((string) $line['amount'], $payRate), 2);
         }
 
-        // Dr kas + Dr rugi = Cr AR + Cr diskon + Cr PPh + Cr laba  =>  kas = sisi kredit + laba - rugi.
+        // Diskon & PPh adalah Dr (beban/aset pajak), laba kurs Cr, rugi kurs Dr:
+        // Dr kas + Dr diskon + Dr PPh + Dr rugi = Cr AR + Cr laba  =>  kas = AR + laba - rugi - diskon - PPh.
         $gain = bccomp($realized, '0', 2) > 0 ? $realized : '0.00';
         $loss = bccomp($realized, '0', 2) < 0 ? bcmul($realized, '-1', 2) : '0.00';
-        $cashBase = bcsub(bcadd(bcadd(bcadd($arCredit, $discountBase, 2), $withholdingBase, 2), $gain, 2), $loss, 2);
+        $cashBase = bcsub(bcsub(bcsub(bcadd($arCredit, $gain, 2), $loss, 2), $discountBase, 2), $withholdingBase, 2);
 
         $arAccount = $this->resolveControlAccount->execute(self::AR_CONTROL_ACCOUNT_CODE, $entryDate);
         $memo = "Receipt {$arReceipt->receipt_number}";

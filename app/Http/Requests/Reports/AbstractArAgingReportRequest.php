@@ -22,6 +22,7 @@ abstract class AbstractArAgingReportRequest extends AbstractReportRequest
                 'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
                 'status' => ['nullable', 'string', Rule::in(self::STATUS_VALUES)],
                 'as_of_date' => ['nullable', 'date'],
+                'currency_mode' => ['nullable', 'string', 'in:original,base'],
             ],
             $this->dateRangeRules(),
             $this->sortByEnumRules([

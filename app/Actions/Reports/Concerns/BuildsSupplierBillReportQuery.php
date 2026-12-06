@@ -3,6 +3,7 @@
 namespace App\Actions\Reports\Concerns;
 
 use App\Actions\Concerns\AssertsSingleCurrency;
+use App\Actions\Concerns\ResolvesReportCurrencyMode;
 use App\Models\SupplierBill;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Http\FormRequest;
@@ -11,6 +12,7 @@ trait BuildsSupplierBillReportQuery
 {
     use AssertsSingleCurrency;
     use HandlesReportQuery;
+    use ResolvesReportCurrencyMode;
 
     /**
      * @param  array<int, string>  $extraSelectColumns
@@ -88,7 +90,11 @@ trait BuildsSupplierBillReportQuery
             $query->where('status', $status);
         }
 
-        $this->assertSingleCurrency($query, $context);
+        $this->assertSingleCurrencyUnlessBase(
+            $this->resolveCurrencyMode($request->input('currency_mode')),
+            $query,
+            $context,
+        );
     }
 
     /**
