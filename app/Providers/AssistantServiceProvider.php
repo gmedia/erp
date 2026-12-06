@@ -6,6 +6,7 @@ use App\Services\Assistant\Tools\ApAgingSummaryTool;
 use App\Services\Assistant\Tools\ArAgingSummaryTool;
 use App\Services\Assistant\Tools\AssetLookupTool;
 use App\Services\Assistant\Tools\AssistantTool;
+use App\Services\Assistant\Tools\CrmPipelineSummaryTool;
 use App\Services\Assistant\Tools\CustomerOutstandingTool;
 use App\Services\Assistant\Tools\DraftPurchaseRequestTool;
 use App\Services\Assistant\Tools\DraftSalesOrderTool;
@@ -15,9 +16,11 @@ use App\Services\Assistant\Tools\MyPendingApprovalsTool;
 use App\Services\Assistant\Tools\MyVehicleLoansTool;
 use App\Services\Assistant\Tools\PurchaseOrderStatusTool;
 use App\Services\Assistant\Tools\ReportLinkTool;
+use App\Services\Assistant\Tools\SalesOrderStatusTool;
 use App\Services\Assistant\Tools\SearchUserGuideTool;
 use App\Services\Assistant\Tools\StockOnHandTool;
 use App\Services\Assistant\Tools\SupplierOutstandingTool;
+use App\Services\Assistant\Tools\TaxComplianceSummaryTool;
 use App\Services\Assistant\Tools\ToolRegistry;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\ServiceProvider;
@@ -41,6 +44,9 @@ class AssistantServiceProvider extends ServiceProvider
         PurchaseOrderStatusTool::class,
         CustomerOutstandingTool::class,
         SupplierOutstandingTool::class,
+        SalesOrderStatusTool::class,
+        TaxComplianceSummaryTool::class,
+        CrmPipelineSummaryTool::class,
     ];
 
     /**

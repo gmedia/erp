@@ -15,8 +15,6 @@ final class PersonPseudonymizer
 {
     private const MIN_NAME_LENGTH = 2;
 
-    private const TOKEN_PATTERN = '/(?<![\pL\pN_])P([1-9]\d*)(?![\pL\pN_])/u';
-
     /**
      * @var array<string, string> nama asli => token
      */
@@ -27,7 +25,14 @@ final class PersonPseudonymizer
      */
     private array $nameByToken = [];
 
-    public function __construct(private readonly bool $enabled = true) {}
+    /**
+     * @param  string  $prefix  awalan token (default 'P'). Tool yang memakai peta sendiri harus memakai
+     *                          awalan unik (mis. 'CRM_P') agar tidak bertabrakan dengan token 'P' orkestrator.
+     */
+    public function __construct(
+        private readonly bool $enabled = true,
+        private readonly string $prefix = 'P',
+    ) {}
 
     public function isEnabled(): bool
     {
@@ -80,8 +85,8 @@ final class PersonPseudonymizer
         }
 
         return (string) preg_replace_callback(
-            self::TOKEN_PATTERN,
-            fn (array $match): string => $this->nameByToken['P' . $match[1]] ?? $match[0],
+            $this->tokenPattern(),
+            fn (array $match): string => $this->nameByToken[$this->prefix . $match[1]] ?? $match[0],
             $text,
         );
     }
@@ -115,7 +120,7 @@ final class PersonPseudonymizer
                 continue;
             }
 
-            $token = 'P' . (count($this->tokenByName) + 1);
+            $token = $this->prefix . (count($this->tokenByName) + 1);
             $this->tokenByName[$name] = $token;
             $this->nameByToken[$token] = $name;
         }
@@ -146,5 +151,13 @@ final class PersonPseudonymizer
         $pattern = '/(?<![\pL\pN_])' . preg_quote($name, '/') . '(?![\pL\pN_])/u';
 
         return (string) preg_replace($pattern, $token, $text);
+    }
+
+    /**
+     * Regex token untuk restore(): awalan + angka tanpa nol di depan, dibatasi karakter kata.
+     */
+    private function tokenPattern(): string
+    {
+        return '/(?<![\pL\pN_])' . preg_quote($this->prefix, '/') . '([1-9]\d*)(?![\pL\pN_])/u';
     }
 }

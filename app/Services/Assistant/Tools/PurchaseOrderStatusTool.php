@@ -79,28 +79,23 @@ final class PurchaseOrderStatusTool extends AbstractBranchListTool
 
     protected function filterProperties(): array
     {
-        return [
-            'search' => [
-                'type' => 'string',
-                'description' => 'Free-text search over PO number, supplier name or warehouse name.',
+        return array_merge(
+            $this->searchStatusProperties(
+                'Free-text search over PO number, supplier name or warehouse name.',
+                'Purchase order status filter, for example draft or approved.',
+            ),
+            [
+                'po_number' => [
+                    'type' => 'string',
+                    'description' => 'Exact purchase order number.',
+                ],
+                'branch_id' => $this->branchIdProperty(),
+                'warehouse_id' => [
+                    'type' => 'integer',
+                    'description' => 'Warehouse to filter by. Must belong to the user\'s own branch unless the user can view all branches.',
+                ],
             ],
-            'po_number' => [
-                'type' => 'string',
-                'description' => 'Exact purchase order number.',
-            ],
-            'status' => [
-                'type' => 'string',
-                'description' => 'Purchase order status filter, for example draft or approved.',
-            ],
-            'branch_id' => [
-                'type' => 'integer',
-                'description' => 'Branch to filter by. Must be the user\'s own branch unless the user can view all branches.',
-            ],
-            'warehouse_id' => [
-                'type' => 'integer',
-                'description' => 'Warehouse to filter by. Must belong to the user\'s own branch unless the user can view all branches.',
-            ],
-        ];
+        );
     }
 
     /**
