@@ -182,7 +182,12 @@ export interface NotaReturFormData {
 
 export type WithholdingTaxDirection = 'receivable_credit' | 'payable_withheld';
 
-export type WithholdingTaxSlipStatus = 'draft' | 'issued' | 'void';
+export type WithholdingTaxSlipStatus =
+    | 'draft'
+    | 'issued'
+    | 'allocated'
+    | 'exported'
+    | 'void';
 
 export interface WithholdingTaxSlip extends BaseEntity {
     ulid: string;

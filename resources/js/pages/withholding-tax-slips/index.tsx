@@ -13,7 +13,10 @@ import {
 } from '@/components/tax/taxPeriodOptions';
 import { WithholdingTaxSlipDetailDialog } from '@/components/tax/WithholdingTaxSlipDetailDialog';
 import { WithholdingTaxSlipFormDialog } from '@/components/tax/WithholdingTaxSlipFormDialog';
-import { type BadgeVariant } from '@/components/ui/badge';
+import {
+    canDeleteWithholdingTaxSlip,
+    canEditWithholdingTaxSlip,
+} from '@/components/tax/withholdingTaxSlipStatusRules';
 import { useTranslation } from '@/contexts/i18n-context';
 import { useCrudPage } from '@/hooks/useCrudPage';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -36,12 +39,6 @@ import { Helmet } from 'react-helmet-async';
 
 const ENDPOINT = '/api/withholding-tax-slips';
 const QUERY_KEY = ['withholding-tax-slips'];
-
-const WITHHOLDING_STATUS_VARIANTS: Record<string, BadgeVariant> = {
-    draft: 'outline',
-    issued: 'default',
-    void: 'secondary',
-};
 
 export default function WithholdingTaxSlipsPage() {
     const { t } = useTranslation();
@@ -102,13 +99,16 @@ export default function WithholdingTaxSlipsPage() {
                 accessorKey: 'status',
                 label: { key: 'column.status', fallback: 'Status' },
                 mobile: 'badge',
-                variantMap: WITHHOLDING_STATUS_VARIANTS,
             }),
             createActionsColumn<WithholdingTaxSlip>({
                 onView: setDetailTarget,
+                onEdit: canEdit ? crud.handleEdit : undefined,
+                onDelete: canDelete ? crud.handleDelete : undefined,
+                canEdit: canEditWithholdingTaxSlip,
+                canDelete: canDeleteWithholdingTaxSlip,
             }),
         ],
-        [],
+        [canEdit, canDelete, crud.handleEdit, crud.handleDelete],
     );
 
     const filterFields: FieldDescriptor[] = [
@@ -150,8 +150,6 @@ export default function WithholdingTaxSlipsPage() {
                         entityName={pageTitle}
                         exportEndpoint=""
                         onAdd={canCreate ? crud.handleAdd : undefined}
-                        onEdit={canEdit ? crud.handleEdit : undefined}
-                        onDelete={canDelete ? crud.handleDelete : undefined}
                         onView={setDetailTarget}
                     />
                 </div>

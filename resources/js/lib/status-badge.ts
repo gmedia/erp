@@ -48,6 +48,7 @@ export function statusBadgeVariant(
         case 'auto_approved':
         case 'applied':
         case 'issued':
+        case 'allocated':
         case 'exported':
         case 'reported':
             return POSITIVE;

@@ -1,5 +1,6 @@
 'use client';
 
+import { StatusText } from '@/components/common/StatusBadgeLabel';
 import { TranslatedText } from '@/components/common/TranslatedText';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -11,6 +12,7 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import { statusBadgeVariant } from '@/lib/status-badge';
 import { formatCurrency, formatNumber } from '@/utils/formatters';
 import { type ReactNode } from 'react';
 
@@ -87,8 +89,8 @@ export function TaxReconciliationStatusCounts({
     return (
         <div className="flex flex-wrap gap-2">
             {entries.map(([status, total]) => (
-                <Badge key={status} variant="outline">
-                    {status}: {formatNumber(total)}
+                <Badge key={status} variant={statusBadgeVariant(status)}>
+                    <StatusText status={status} />: {formatNumber(total)}
                 </Badge>
             ))}
         </div>
@@ -189,8 +191,18 @@ export function TaxReconciliationWithholdingTable({
                 ) : (
                     rows.map((row) => (
                         <TableRow key={`${row.direction}-${row.tax_type}`}>
-                            <TableCell>{row.direction}</TableCell>
-                            <TableCell>{row.tax_type}</TableCell>
+                            <TableCell>
+                                <TranslatedText
+                                    k={`tax_reconciliation.direction.${row.direction}`}
+                                    fallback={row.direction}
+                                />
+                            </TableCell>
+                            <TableCell>
+                                <TranslatedText
+                                    k={`tax_reconciliation.tax_type.${row.tax_type}`}
+                                    fallback={row.tax_type}
+                                />
+                            </TableCell>
                             <TableCell className="text-right tabular-nums">
                                 {formatNumber(row.slip_count)}
                             </TableCell>

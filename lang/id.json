@@ -877,13 +877,12 @@
 "status.ready": "Siap",
 "status.ready_to_export": "Siap Diekspor",
 "status.issued": "Diterbitkan",
+"status.allocated": "Dialokasikan",
 "status.exported": "Diekspor",
 "status.reported": "Dilaporkan",
 "status.replaced": "Diganti",
 "status.queued": "Antrean",
 "status.processing": "Diproses",
-"status.cancelled": "Dibatalkan",
-"status.void": "Batal",
 "tax_invoices.action_failed": "Gagal memperbarui faktur pajak.",
 "column.tax_invoice_number": "Nomor faktur pajak",
 "column.counterparty": "Lawan transaksi",
@@ -901,7 +900,7 @@
 "tax_invoices.ppnbm": "PPnBM",
 "tax_invoices.npwp": "NPWP",
 "tax_invoices.summary_total": "Total dokumen",
-"tax_invoices.delete_message": "Tindakan ini tidak dapat dibatalkan. Faktur :number akan dihapus permanen.",
+"tax_invoices.delete_message": "Tindakan ini tidak dapat dibatalkan. Faktur {number} akan dihapus permanen.",
 "tax_invoices.kind_faktur_pajak": "Faktur pajak",
 "tax_invoices.kind_faktur_pengganti": "Faktur pengganti",
 "tax_invoices.kind_nota_retur": "Nota retur",
@@ -921,6 +920,7 @@
 "form_fields.tax_invoices.tax_date": "Tanggal pajak",
 "form_fields.tax_invoices.tax_period_month": "Bulan masa pajak",
 "form_fields.tax_invoices.tax_period_year": "Tahun masa pajak",
+"form_fields.tax_invoices.tax_exchange_rate": "Kurs pajak (KMK)",
 "form_fields.tax_invoices.dpp_idr": "DPP (IDR)",
 "form_fields.tax_invoices.ppn_idr": "PPN (IDR)",
 "form_fields.tax_invoices.ppnbm_idr": "PPnBM (IDR)",
@@ -965,7 +965,7 @@
 "withholding_tax_slips.withholding": "PPh dipotong (IDR)",
 "withholding_tax_slips.npwp": "NPWP",
 "withholding_tax_slips.action_failed": "Gagal memperbarui Bukti Potong PPh.",
-"withholding_tax_slips.delete_message": "Tindakan ini tidak dapat dibatalkan. Bukti potong :number akan dihapus permanen.",
+"withholding_tax_slips.delete_message": "Tindakan ini tidak dapat dibatalkan. Bukti potong {number} akan dihapus permanen.",
 "page.tax_reconciliation.title": "Rekonsiliasi Pajak",
 "tax_reconciliation.card.output_ppn": "PPN Keluaran",
 "tax_reconciliation.card.input_ppn": "PPN Masukan",
@@ -984,6 +984,14 @@
 "tax_reconciliation.row.variance_input": "Selisih PPN Masukan",
 "tax_reconciliation.col.direction": "Arah",
 "tax_reconciliation.col.tax_type": "Jenis pajak",
+"tax_reconciliation.direction.receivable_credit": "Kredit dipotong pihak lain",
+"tax_reconciliation.direction.payable_withheld": "Dipotong perusahaan",
+"tax_reconciliation.tax_type.ppn_output": "PPN keluaran",
+"tax_reconciliation.tax_type.ppn_input": "PPN masukan",
+"tax_reconciliation.tax_type.pph_23": "PPh 23",
+"tax_reconciliation.tax_type.pph_4_2": "PPh 4(2)",
+"tax_reconciliation.tax_type.pph_22": "PPh 22",
+"tax_reconciliation.tax_type.ppnbm": "PPnBM",
 "tax_reconciliation.col.slip_count": "Jumlah",
 "tax_reconciliation.col.dpp": "DPP",
 "tax_reconciliation.col.withholding": "PPh dipotong",
@@ -2675,7 +2683,7 @@
             "counterparty_nitku_22": "NITKU lawan transaksi (22 digit)"
         },
         "coretax_export_batches": {
-            "add_title": "Buat Batch Ekspor Coretax",
+            "add_title": "Tambah Batch Ekspor Coretax",
             "branch": "Cabang",
             "branch_placeholder": "Pilih cabang",
             "export_type": "Jenis ekspor",
@@ -4344,7 +4352,9 @@
             "source_required": "Pilih dokumen sumber.",
             "number_required": "Nomor faktur pajak wajib diisi.",
             "date_required": "Tanggal pajak wajib diisi.",
-            "credit_note_required": "Pilih nota kredit."
+            "credit_note_required": "Pilih nota kredit.",
+            "dpp_required": "Jumlah DPP wajib diisi.",
+            "ppn_required": "Jumlah PPN wajib diisi."
         },
         "tax_group": {
             "code_required": "Kode grup pajak wajib diisi.",
@@ -4364,6 +4374,21 @@
             "effective_range_invalid": "Tanggal berlaku sampai harus sama atau setelah tanggal berlaku dari.",
             "u6_name_required": "Nama konsultan minimal 2 karakter.",
             "u6_license_required": "Referensi lisensi konsultan minimal 2 karakter."
+        },
+        "withholding_tax": {
+            "direction_required": "Pilih arah pemotongan.",
+            "number_required": "Nomor Bukti Potong PPh wajib diisi.",
+            "date_required": "Tanggal bukti potong wajib diisi.",
+            "rule_required": "Pilih aturan pajak pemotongan.",
+            "dpp_required": "Jumlah DPP wajib diisi.",
+            "counterparty_required": "Nama lawan transaksi wajib diisi.",
+            "period_pair_required": "Isi bulan dan tahun masa pajak, atau kosongkan keduanya."
+        },
+        "coretax_export": {
+            "branch_required": "Pilih cabang.",
+            "type_required": "Pilih jenis ekspor.",
+            "template_required": "Pilih templat ekspor Coretax.",
+            "period_required": "Pilih masa pajak (bulan dan tahun)."
         }
     },
     "item_dialog": {

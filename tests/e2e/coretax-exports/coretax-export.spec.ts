@@ -14,6 +14,7 @@ import { login } from '../helpers';
 
 const TEMPLATE_GATED = 'CTX-VAT-IN-CSV-2026';
 const TEMPLATE_APPROVE = 'CTX-BUPOT-PPH-CSV-2026';
+const CURRENT_YEAR = new Date().getFullYear();
 
 interface TemplateRow {
     ulid: string;
@@ -74,7 +75,7 @@ test.describe('Ekspor Coretax: gerbang U6', () => {
                 export_type: template.export_type,
                 coretax_export_template_id: template.ulid,
                 tax_period_month: 1,
-                tax_period_year: 2026,
+                tax_period_year: CURRENT_YEAR,
                 is_simulation: false,
             },
         );
@@ -92,6 +93,9 @@ test.describe('Ekspor Coretax: gerbang U6', () => {
         await page.getByRole('button', { name: 'Tambah' }).first().click();
         const dialog = page.getByRole('dialog').first();
         await expect(dialog).toBeVisible();
+
+        await dialog.getByRole('combobox', { name: 'Jenis ekspor' }).click();
+        await page.getByRole('option', { name: 'PPN masukan (CSV)' }).click();
 
         await dialog.getByRole('combobox', { name: 'Templat ekspor' }).click();
         await page
@@ -132,7 +136,7 @@ test.describe('Ekspor Coretax: batch simulasi', () => {
                 export_type: template.export_type,
                 coretax_export_template_id: template.ulid,
                 tax_period_month: 2,
-                tax_period_year: 2026,
+                tax_period_year: CURRENT_YEAR,
                 is_simulation: true,
             },
         );
@@ -141,6 +145,82 @@ test.describe('Ekspor Coretax: batch simulasi', () => {
         expect((json.data as { is_simulation: boolean }).is_simulation).toBe(
             true,
         );
+    });
+
+    test('switch simulasi terkunci aktif saat templat belum U6', async ({
+        page,
+    }) => {
+        await loginIndonesian(page);
+        await page.goto('/coretax-exports');
+
+        await page.getByRole('button', { name: 'Tambah' }).first().click();
+        const dialog = page.getByRole('dialog').first();
+        await expect(dialog).toBeVisible();
+
+        await dialog.getByRole('combobox', { name: 'Jenis ekspor' }).click();
+        await page.getByRole('option', { name: 'PPN masukan (CSV)' }).click();
+
+        await dialog.getByRole('combobox', { name: 'Templat ekspor' }).click();
+        await page
+            .getByRole('listitem')
+            .getByRole('button', { name: /Faktur Pajak Masukan \(CSV\)/ })
+            .first()
+            .click();
+
+        const simulationSwitch = dialog.getByRole('switch', {
+            name: 'Simulasi',
+        });
+        await expect(simulationSwitch).toBeChecked();
+        await expect(simulationSwitch).toBeDisabled();
+    });
+
+    test('batch simulasi dibuat lewat dialog UI dan muncul di daftar', async ({
+        page,
+    }) => {
+        await loginIndonesian(page);
+        await page.goto('/coretax-exports');
+
+        await page.getByRole('button', { name: 'Tambah' }).first().click();
+        const dialog = page.getByRole('dialog').first();
+        await expect(dialog).toBeVisible();
+
+        await dialog.getByRole('combobox', { name: 'Cabang' }).click();
+        await page.getByRole('listitem').first().getByRole('button').click();
+
+        await dialog.getByRole('combobox', { name: 'Jenis ekspor' }).click();
+        await page.getByRole('option', { name: 'PPN masukan (CSV)' }).click();
+
+        await dialog.getByRole('combobox', { name: 'Templat ekspor' }).click();
+        await page
+            .getByRole('listitem')
+            .getByRole('button', { name: /Faktur Pajak Masukan \(CSV\)/ })
+            .first()
+            .click();
+
+        await dialog
+            .getByRole('combobox', { name: 'Bulan masa pajak' })
+            .click();
+        await page.getByRole('option').first().click();
+
+        await dialog
+            .getByRole('combobox', { name: 'Tahun masa pajak' })
+            .click();
+        await page
+            .getByRole('option', { name: String(CURRENT_YEAR), exact: true })
+            .click();
+
+        const createResponse = page.waitForResponse(
+            (response) =>
+                response.url().includes('/api/coretax-exports') &&
+                response.request().method() === 'POST',
+        );
+        await dialog
+            .getByRole('button', { name: 'Tambah', exact: true })
+            .click();
+
+        const response = await createResponse;
+        expect(response.status()).toBe(202);
+        await expect(dialog).toBeHidden();
     });
 });
 

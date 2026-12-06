@@ -19,6 +19,7 @@ import { type TaxInvoice } from '@/types/tax';
 import { formatRupiah } from '@/utils/formatters';
 
 export interface TaxInvoiceDetailActions {
+    canCreate: boolean;
     canEdit: boolean;
     canDelete: boolean;
     onEdit: (invoice: TaxInvoice) => void;
@@ -70,7 +71,7 @@ function TaxInvoiceDetailFooter({
                     />
                 </Button>
             )}
-            {actions.canEdit && canReplaceTaxInvoice(invoice) && (
+            {actions.canCreate && canReplaceTaxInvoice(invoice) && (
                 <Button
                     type="button"
                     variant="outline"
@@ -82,7 +83,7 @@ function TaxInvoiceDetailFooter({
                     />
                 </Button>
             )}
-            {actions.canEdit && canCreateNotaRetur(invoice) && (
+            {actions.canCreate && canCreateNotaRetur(invoice) && (
                 <Button
                     type="button"
                     variant="outline"

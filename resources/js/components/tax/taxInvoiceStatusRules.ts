@@ -13,6 +13,12 @@ const REPLACEABLE_STATUSES: readonly TaxInvoiceStatus[] = [
     'reported',
 ];
 
+const NOTA_RETUR_STATUSES: readonly TaxInvoiceStatus[] = [
+    'ready_to_export',
+    'exported',
+    'reported',
+];
+
 export function canMarkTaxInvoiceReady(
     invoice: Pick<TaxInvoice, 'status'>,
 ): boolean {
@@ -46,6 +52,6 @@ export function canCreateNotaRetur(
     return (
         invoice.direction === 'output' &&
         invoice.document_kind !== 'nota_retur' &&
-        invoice.status !== 'draft'
+        NOTA_RETUR_STATUSES.includes(invoice.status)
     );
 }

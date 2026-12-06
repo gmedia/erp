@@ -399,35 +399,61 @@ const taxAmountField = z
     })
     .or(z.literal(''));
 
-export const taxInvoiceFormSchema = z.object({
-    source_type: z
-        .string()
-        .min(1, { message: 'validation.tax_invoice.source_required' }),
-    source_id: z
-        .string()
-        .min(1, { message: 'validation.tax_invoice.source_required' }),
-    tax_invoice_number: z
-        .string()
-        .min(1, { message: 'validation.tax_invoice.number_required' })
-        .max(64),
-    transaction_code: z.string().max(16).or(z.literal('')),
-    tax_date: z
-        .string()
-        .min(1, { message: 'validation.tax_invoice.date_required' }),
-    tax_period_month: z.string().or(z.literal('')),
-    tax_period_year: z.string().or(z.literal('')),
-    tax_exchange_rate: z.string().or(z.literal('')),
-    dpp_idr: taxAmountField,
-    ppn_idr: taxAmountField,
-    ppnbm_idr: taxAmountField,
-    counterparty_npwp_16: taxIdentityRules.npwp_16,
-    counterparty_nik: z
-        .string()
-        .regex(/^\d{16}$/, { message: 'validation.tax.nik_16_digits' })
-        .or(z.literal('')),
-    counterparty_nitku_22: taxIdentityRules.nitku_22,
-    counterparty_address: z.string().or(z.literal('')),
-});
+const taxExchangeRateField = z
+    .string()
+    .regex(/^\d{1,8}(\.\d{1,6})?$/, {
+        message: 'validation.tax.amount_invalid',
+    })
+    .or(z.literal(''));
+
+export const taxInvoiceFormSchema = z
+    .object({
+        source_type: z
+            .string()
+            .min(1, { message: 'validation.tax_invoice.source_required' }),
+        source_id: z
+            .string()
+            .min(1, { message: 'validation.tax_invoice.source_required' }),
+        tax_invoice_number: z
+            .string()
+            .min(1, { message: 'validation.tax_invoice.number_required' })
+            .max(64),
+        transaction_code: z.string().max(16).or(z.literal('')),
+        tax_date: z
+            .string()
+            .min(1, { message: 'validation.tax_invoice.date_required' }),
+        tax_period_month: z.string().or(z.literal('')),
+        tax_period_year: z.string().or(z.literal('')),
+        tax_exchange_rate: taxExchangeRateField,
+        dpp_idr: z
+            .string()
+            .min(1, { message: 'validation.tax_invoice.dpp_required' })
+            .regex(/^\d{1,16}(\.\d{1,2})?$/, {
+                message: 'validation.tax.amount_invalid',
+            }),
+        ppn_idr: z
+            .string()
+            .min(1, { message: 'validation.tax_invoice.ppn_required' })
+            .regex(/^\d{1,16}(\.\d{1,2})?$/, {
+                message: 'validation.tax.amount_invalid',
+            }),
+        ppnbm_idr: taxAmountField,
+        counterparty_npwp_16: taxIdentityRules.npwp_16,
+        counterparty_nik: z
+            .string()
+            .regex(/^\d{16}$/, { message: 'validation.tax.nik_16_digits' })
+            .or(z.literal('')),
+        counterparty_nitku_22: taxIdentityRules.nitku_22,
+        counterparty_address: z.string().or(z.literal('')),
+    })
+    .refine(
+        (data) =>
+            (data.tax_period_month === '') === (data.tax_period_year === ''),
+        {
+            message: 'validation.withholding_tax.period_pair_required',
+            path: ['tax_period_year'],
+        },
+    );
 
 export type TaxInvoiceFormSchemaData = z.infer<typeof taxInvoiceFormSchema>;
 

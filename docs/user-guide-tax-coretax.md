@@ -24,7 +24,10 @@ ilustrasi. Sesuaikan dengan data perusahaan Anda.
 |---|---|
 | `tax_master` | Melihat dan mengelola Master Pajak (TaxGroup dan TaxRule) |
 | `tax_master.approve_u6` | Menyetujui U6 untuk aturan pajak dan template ekspor Coretax (eksklusif) |
-| `tax_report` | Melihat dan mengelola Faktur Pajak, Bukti Potong PPh, dan Laporan Rekonsiliasi SPT |
+| `tax_report` | Melihat Faktur Pajak, Bukti Potong PPh, dan Laporan Rekonsiliasi SPT |
+| `tax_report.create` | Membuat Faktur Pajak dan Bukti Potong PPh, serta membuat Faktur Pengganti dan Nota Retur |
+| `tax_report.edit` | Mengubah, menyiapkan (ready), membatalkan, menerbitkan, dan membatalkan (void) dokumen |
+| `tax_report.delete` | Menghapus dokumen berstatus draft |
 | `coretax_export` | Melihat Ekspor Coretax dan mengunduh berkas |
 | `coretax_export.create` | Membuat batch Ekspor Coretax |
 
@@ -104,8 +107,9 @@ pembelian). Setiap faktur memiliki arah **Output** (keluaran, penjualan) atau **
 | **Faktur Pengganti** | Mengganti faktur yang sudah terbit karena kesalahan data |
 | **Nota Retur** | Mengurangi DPP dan PPN atas retur atau potongan harga |
 
-Nota Retur hanya dapat dibuat dari Faktur Pajak keluaran yang sudah terbit (bukan draft). Jumlah
-retur kumulatif tidak boleh melebihi nilai faktur asal.
+Nota Retur hanya dapat dibuat dari Faktur Pajak keluaran yang berstatus `ready_to_export`,
+`exported`, atau `reported`. Faktur berstatus draft, diganti, atau dibatalkan tidak dapat dipakai.
+Jumlah retur kumulatif tidak boleh melebihi nilai faktur asal.
 
 ### Status
 
@@ -145,8 +149,9 @@ Langkah:
 3. Isi DPP dan nilai PPh yang dipotong. Nilai PPh dihitung dari tarif aturan yang berlaku.
 4. Simpan, lalu pilih **Issue** untuk menerbitkan.
 
-Bukti yang sudah diterbitkan tidak dapat diubah. Gunakan **Void** untuk membatalkan dengan
-alasan yang tercatat.
+Bukti yang sudah diterbitkan tidak dapat diubah. Gunakan **Void** untuk membatalkan bukti
+tersebut. Void tidak meminta alasan tertulis di layar; catat alasan pembatalan di dokumen
+pendukung internal perusahaan.
 
 ## 5. Ekspor Coretax dan Gerbang U6
 
@@ -155,7 +160,7 @@ berstatus **ready_to_export**.
 
 Langkah:
 
-1. Buka **Coretax Exports** lalu pilih **Buat Ekspor**.
+1. Buka **Coretax Exports** lalu pilih **Tambah**.
 2. Pilih periode dan cabang. Sistem hanya mengambil dokumen yang sudah siap.
 3. Periksa daftar dokumen dan jumlah yang akan diekspor.
 4. Unduh berkas setelah ekspor selesai.
@@ -197,4 +202,3 @@ Catatan:
 - Selisih GL yang tidak nol berarti PPN faktur belum sama dengan jurnal. Periksa dokumen
   sumbernya sebelum menyampaikan SPT.
 - Angka uang mengikuti format dan mata uang yang diatur pada Pengaturan perusahaan.
-</content>

@@ -1,6 +1,6 @@
 'use client';
 
-import { memo } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import { useFormContext } from 'react-hook-form';
 
 import AsyncSelectField from '@/components/common/AsyncSelectField';
@@ -102,10 +102,18 @@ const getTaxInvoiceFormDefaults = (
 
 function TaxInvoiceSourceFields() {
     const { ft } = useTaxFormText(FORM_PREFIX);
-    const { watch } = useFormContext<TaxInvoiceFormData>();
+    const { watch, setValue } = useFormContext<TaxInvoiceFormData>();
     const sourceType = watch('source_type') ?? '';
     const endpoint = SOURCE_ENDPOINTS[sourceType];
     const numberField = SOURCE_NUMBER_FIELDS[sourceType];
+    const previousSourceType = useRef(sourceType);
+
+    useEffect(() => {
+        if (previousSourceType.current !== sourceType) {
+            previousSourceType.current = sourceType;
+            setValue('source_id', '', { shouldValidate: false });
+        }
+    }, [sourceType, setValue]);
 
     const sourceTypeOptions: Option[] = [
         {
@@ -175,15 +183,24 @@ function TaxInvoiceFormFields({
                 name="tax_date"
                 label={ft('tax_date', 'Tax date')}
             />
-            <SelectField
-                name="tax_period_month"
-                label={ft('tax_period_month', 'Tax period month')}
-                options={PERIOD_MONTH_OPTIONS}
-            />
-            <SelectField
-                name="tax_period_year"
-                label={ft('tax_period_year', 'Tax period year')}
-                options={PERIOD_YEAR_OPTIONS}
+            {!entity && (
+                <>
+                    <SelectField
+                        name="tax_period_month"
+                        label={ft('tax_period_month', 'Tax period month')}
+                        options={PERIOD_MONTH_OPTIONS}
+                    />
+                    <SelectField
+                        name="tax_period_year"
+                        label={ft('tax_period_year', 'Tax period year')}
+                        options={PERIOD_YEAR_OPTIONS}
+                    />
+                </>
+            )}
+            <InputField
+                name="tax_exchange_rate"
+                label={ft('tax_exchange_rate', 'Tax exchange rate (KMK)')}
+                inputMode="decimal"
             />
             <InputField
                 name="dpp_idr"

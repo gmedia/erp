@@ -204,17 +204,33 @@ type ActionCellOptions<T> = {
     onDelete?: (item: T) => void;
     extraActionItems?: React.ReactNode[];
     viewPath?: (item: T) => string;
+    canEdit?: (item: T) => boolean;
+    canDelete?: (item: T) => boolean;
 };
 
 function createActionsCell<T>(options: ActionCellOptions<T>) {
-    const { onView, onEdit, onDelete, extraActionItems, viewPath } = options;
+    const {
+        onView,
+        onEdit,
+        onDelete,
+        extraActionItems,
+        viewPath,
+        canEdit,
+        canDelete,
+    } = options;
 
     return ({ row }: { row: { original: T } }) => (
         <GenericActions<T>
             item={row.original}
             onView={onView}
-            onEdit={onEdit}
-            onDelete={onDelete}
+            onEdit={
+                onEdit && (canEdit?.(row.original) ?? true) ? onEdit : undefined
+            }
+            onDelete={
+                onDelete && (canDelete?.(row.original) ?? true)
+                    ? onDelete
+                    : undefined
+            }
             extraItems={extraActionItems}
             viewUrl={viewPath ? viewPath(row.original) : undefined}
         />
@@ -403,16 +419,17 @@ export function DataTable<T>({
         }
         return columns.map((col) => {
             if (col.id === 'actions') {
-                const viewPath = (col.meta as CustomTableMeta<T> | undefined)
-                    ?.viewPath;
+                const meta = col.meta as CustomTableMeta<T> | undefined;
                 return {
                     ...col,
                     cell: createActionsCell<T>({
                         onView,
-                        onEdit,
-                        onDelete,
+                        onEdit: onEdit ?? meta?.onEdit,
+                        onDelete: onDelete ?? meta?.onDelete,
                         extraActionItems,
-                        viewPath,
+                        viewPath: meta?.viewPath,
+                        canEdit: meta?.canEdit,
+                        canDelete: meta?.canDelete,
                     }),
                 };
             }

@@ -26,6 +26,7 @@ import { useCrudPage } from '@/hooks/useCrudPage';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useTaxInvoiceActions } from '@/hooks/useTaxInvoiceActions';
 import AppLayout from '@/layouts/app-layout';
+import { statusBadgeVariant } from '@/lib/status-badge';
 import {
     type NotaReturFormData,
     type ReplaceTaxInvoiceFormData,
@@ -52,7 +53,7 @@ function TaxInvoiceStatusBadge({
     status,
 }: Readonly<{ status: TaxInvoice['status'] }>) {
     return (
-        <Badge variant="outline">
+        <Badge variant={statusBadgeVariant(status)}>
             <StatusText status={status} />
         </Badge>
     );
@@ -136,9 +137,13 @@ export default function TaxInvoicesPage() {
             },
             createActionsColumn<TaxInvoice>({
                 onView: setDetailTarget,
+                onEdit: canEdit ? crud.handleEdit : undefined,
+                onDelete: canDelete ? crud.handleDelete : undefined,
+                canEdit: (invoice) => invoice.status === 'draft',
+                canDelete: (invoice) => invoice.status === 'draft',
             }),
         ],
-        [],
+        [canEdit, canDelete, crud.handleEdit, crud.handleDelete],
     );
 
     const filterFields: FieldDescriptor[] = [
@@ -200,8 +205,6 @@ export default function TaxInvoicesPage() {
                         entityName={pageTitle}
                         exportEndpoint=""
                         onAdd={canCreate ? crud.handleAdd : undefined}
-                        onEdit={canEdit ? crud.handleEdit : undefined}
-                        onDelete={canDelete ? crud.handleDelete : undefined}
                         onView={setDetailTarget}
                     />
                 </div>
@@ -220,6 +223,7 @@ export default function TaxInvoicesPage() {
                 onClose={() => setDetailTarget(null)}
                 invoice={detailTarget}
                 actions={{
+                    canCreate,
                     canEdit,
                     canDelete,
                     onEdit: (invoice) => {
