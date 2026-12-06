@@ -242,22 +242,6 @@ test('faktur dari surat jalan mengisi sales_order_id, delivery_order_id, dan del
         ->and((float) $line->quantity)->toBe(4.0);
 });
 
-test('faktur dari surat jalan menulis tax_document_lines bila grup pajak terpasang pada baris SO', function () {
-    $fiscalYear = sotFiscalYear();
-    $accounts = sotAccounts($fiscalYear);
-    $base = sotDispatchedDelivery($fiscalYear, $accounts['revenue'], '4.00');
-
-    // Grup pajak pada baris SO memicu SyncDocumentTaxLinesAction (Track 1A). Tanpa aturan pajak aktif,
-    // sinkronisasi tidak menulis baris; tes ini memastikan jalur tidak gagal dan faktur tetap konsisten.
-    $base['soItem']->forceFill(['tax_percent' => '11.00', 'tax_amount' => '44000.00', 'line_total' => '444000.00'])->save();
-
-    $invoice = app(GenerateInvoiceFromSalesOrderAction::class)->execute($base['order']->refresh(), null, $base['do']);
-
-    expect($invoice->sales_order_id)->toBe($base['order']->id)
-        ->and($invoice->delivery_order_id)->toBe($base['do']->id)
-        ->and(CustomerInvoiceItem::query()->where('customer_invoice_id', $invoice->id)->count())->toBe(1);
-});
-
 test('faktur dari surat jalan ditolak 422 bila kuantitas yang ditagih melebihi sisa terkirim', function () {
     $fiscalYear = sotFiscalYear();
     $accounts = sotAccounts($fiscalYear);
@@ -805,6 +789,23 @@ test('split delivery 1/3 + 2/3 (DO terpisah, explicit) mencapai completed dan ti
         ->pluck('delivery_order_item_id')->unique()->all())->each->toBeInt();
 });
 
+test('tanpa surat jalan eksplisit (null): penagihan mencakup sisa terkirim lintas kedua DO hingga completed', function () {
+    $fiscalYear = sotFiscalYear();
+    $accounts = sotAccounts($fiscalYear);
+    ['order' => $order, 'first' => $first, 'second' => $second] = sotSplitDeliveries($fiscalYear, $accounts['revenue']);
+
+    $invoice = app(GenerateInvoiceFromSalesOrderAction::class)->execute($order, null, null);
+
+    $order->refresh();
+    expect((string) $order->billed_amount)->toBe('1000000.00')
+        ->and($order->status)->toBe(SalesOrder::STATUS_COMPLETED)
+        ->and((string) $invoice->refresh()->grand_total)->toBe('1000000.00')
+        ->and($invoice->delivery_order_id)->toBe($second->id);
+
+    // Tidak ada DO yang dikorbankan: qty kedua DO tertagih penuh (10 = 3.33 + 6.67).
+    expect((string) SalesOrderItem::query()->where('sales_order_id', $order->id)->value('billed_quantity'))->toBe('10.00');
+});
+
 test('faktur dari DO eksplisit membatasi kuantitas ke DO itu (cegah over-billing lintas DO)', function () {
     $fiscalYear = sotFiscalYear();
     $accounts = sotAccounts($fiscalYear);
@@ -902,6 +903,66 @@ test('pajak nyata tax-inclusive: Nota Retur mendapat ppn_idr > 0 dari TaxDocumen
         ->and((float) $nota->dpp_idr)->toBe((float) $confirmed->subtotal)
         ->and((float) $nota->ppn_idr)->toBe((float) $confirmed->tax_amount)
         ->and(TaxDocumentLine::query()->where('taxable_type', CreditNote::class)->count())->toBeGreaterThan(0);
+
+    // Header Nota Retur (credit_notes) konsisten: subtotal bersih + PPN = grand total, dan cocok dengan retur.
+    $creditNote = CreditNote::query()->where('sales_return_id', $confirmed->id)->firstOrFail();
+
+    expect((string) $creditNote->subtotal)->toBe((string) $confirmed->subtotal)
+        ->and(round((float) $creditNote->subtotal + (float) $creditNote->tax_amount, 2))->toBe(round((float) $creditNote->grand_total, 2));
+});
+
+test('pajak nyata tax-exclusive: Nota Retur menulis TaxDocumentLine dengan dpp_idr dan ppn_idr eksak', function () {
+    $fiscalYear = sotFiscalYear();
+    $accounts = sotAccounts($fiscalYear);
+    $group = TaxGroup::factory()->create(['is_active' => true]);
+    TaxRule::factory()->create([
+        'tax_group_id' => $group->id,
+        'tax_type' => 'ppn_output',
+        'rate_percent' => '11.0000',
+        'dpp_multiplier' => '1.0000',
+        'is_inclusive' => false,
+        'is_withholding' => false,
+        'effective_from' => '2025-01-01',
+        'is_active' => true,
+    ]);
+
+    ['order' => $order, 'first' => $first, 'firstItem' => $firstItem] = sotSplitDeliveries($fiscalYear, $accounts['revenue'], $group->id);
+
+    $invoice = app(GenerateInvoiceFromSalesOrderAction::class)->execute($order, null, $first);
+
+    TaxInvoice::factory()->create([
+        'source_type' => CustomerInvoice::class,
+        'source_id' => $invoice->id,
+        'direction' => TaxInvoice::DIRECTION_OUTPUT,
+        'document_kind' => TaxInvoice::KIND_FAKTUR_PAJAK,
+        'status' => TaxInvoice::STATUS_READY_TO_EXPORT,
+        'branch_id' => $first->branch_id,
+        'dpp_idr' => '333000.00',
+        'ppn_idr' => '36630.00',
+    ]);
+
+    // Retur 1 unit @ 100.000 (tax-exclusive): DPP = 100.000, PPN 11% = 11.000.
+    $draft = app(SaveSalesReturnDraftAction::class)->create($first, sotReturnHeader(), [
+        ['delivery_order_item_id' => $firstItem->id, 'quantity' => '1.00'],
+    ], null);
+
+    $confirmed = app(ConfirmSalesReturnAction::class)->execute($draft, null);
+
+    $creditNote = CreditNote::query()->where('sales_return_id', $confirmed->id)->firstOrFail();
+    $nota = TaxInvoice::query()->findOrFail($confirmed->tax_invoice_id);
+
+    expect((float) $nota->dpp_idr)->toBe(100000.0)
+        ->and((float) $nota->ppn_idr)->toBe(11000.0)
+        ->and((float) $nota->ppn_idr)->toBeGreaterThan(0.0)
+        ->and((string) $creditNote->subtotal)->toBe('100000.00')
+        ->and((string) $creditNote->tax_amount)->toBe('11000.00')
+        ->and((string) $creditNote->grand_total)->toBe('111000.00');
+
+    // Baris pajak CN: satu baris PPN per item, base = nilai baris (tax-exclusive).
+    $cnLines = TaxDocumentLine::query()->where('taxable_type', CreditNote::class)->where('taxable_id', $creditNote->id)->get();
+    expect($cnLines)->toHaveCount(1)
+        ->and((float) $cnLines->first()->base_amount)->toBe(100000.0)
+        ->and((float) $cnLines->first()->tax_amount)->toBe(11000.0);
 });
 
 test('create-invoice menerima delivery_order_id (ULID) dan menolak surat jalan milik SO lain dengan 404', function () {

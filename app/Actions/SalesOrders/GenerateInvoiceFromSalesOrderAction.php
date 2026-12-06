@@ -32,12 +32,6 @@ class GenerateInvoiceFromSalesOrderAction
     use CreatesSalesOrderDraftInvoice;
     use ResolvesSalesOrderBilledStatus;
 
-    private const QUANTITY_SCALE = 2;
-
-    private const MONEY_SCALE = 2;
-
-    private const RATIO_SCALE = 8;
-
     /** @var list<string> */
     private const STOCK_BILLABLE_DO_STATUSES = [
         DeliveryOrder::STATUS_DISPATCHED,
@@ -106,7 +100,10 @@ class GenerateInvoiceFromSalesOrderAction
                 ]);
             }
 
-            $sourceDeliveryOrderId = $this->resolveSourceDeliveryOrderId($order, $deliveryOrder);
+            // Tautan header (DO terbaru bila tidak dipilih) dipisah dari pembatasan eksplisit.
+            // Tanpa DO eksplisit, penagihan mencakup seluruh sisa terkirim lintas semua DO.
+            $headerDeliveryOrderId = $this->resolveSourceDeliveryOrderId($order, $deliveryOrder);
+            $explicitDeliveryOrderId = $deliveryOrder !== null ? $headerDeliveryOrderId : null;
 
             /** @var Collection<int, SalesOrderItem> $items */
             $items = SalesOrderItem::query()
@@ -128,7 +125,7 @@ class GenerateInvoiceFromSalesOrderAction
                 'grand_total' => '0.00',
                 'amount_due' => '0.00',
                 'sales_order_id' => $order->id,
-                'delivery_order_id' => $sourceDeliveryOrderId,
+                'delivery_order_id' => $headerDeliveryOrderId,
             ], $createdBy);
 
             $subtotal = '0';
@@ -136,13 +133,13 @@ class GenerateInvoiceFromSalesOrderAction
 
             foreach ($items as $item) {
                 /** @var SalesOrderItem $item */
-                $remaining = $this->billableQuantityFor($item, $sourceDeliveryOrderId);
+                $remaining = $this->billableQuantityFor($item, $explicitDeliveryOrderId);
 
                 if (bccomp($remaining, '0', self::QUANTITY_SCALE) <= 0) {
                     continue;
                 }
 
-                [$lineSubtotal, $lineTax] = $this->deliveredLineAmounts($item, $remaining);
+                [$lineSubtotal, $lineTax] = $this->billedLineAmounts($item, $remaining);
 
                 $subtotal = bcadd($subtotal, $lineSubtotal, self::MONEY_SCALE);
                 $tax = bcadd($tax, $lineTax, self::MONEY_SCALE);
@@ -150,7 +147,7 @@ class GenerateInvoiceFromSalesOrderAction
                 CustomerInvoiceItem::query()->create([
                     'customer_invoice_id' => $invoice->id,
                     'sales_order_item_id' => $item->id,
-                    'delivery_order_item_id' => $this->deliveryOrderItemIdFor($order, $item, $sourceDeliveryOrderId),
+                    'delivery_order_item_id' => $this->deliveryOrderItemIdFor($order, $item, $explicitDeliveryOrderId),
                     'product_id' => $item->product_id,
                     'account_id' => $this->revenueAccountId($item),
                     'description' => $item->description,
@@ -295,64 +292,5 @@ class GenerateInvoiceFromSalesOrderAction
             )
             ->orderByDesc('id')
             ->value('id');
-    }
-
-    /**
-     * Subtotal (DPP) dan pajak untuk kuantitas TERKIRIM yang belum ditagih, proporsional terhadap
-     * nilai baris SO tersimpan (line_total & tax_amount untuk seluruh quantity pesanan).
-     *
-     * @return array{0: string, 1: string} [subtotal, tax]
-     */
-    private function deliveredLineAmounts(SalesOrderItem $item, string $remaining): array
-    {
-        // Penagihan terakhir (billed + remaining == quantity): sisa-eksak dari nilai tersimpan, tanpa
-        // akumulasi pembulatan. Pola sama dengan BillSalesOrderServiceItemsAction::billedLineAmounts.
-        $isLastBilling = bccomp(
-            bcadd((string) $item->billed_quantity, $remaining, self::QUANTITY_SCALE),
-            (string) $item->quantity,
-            self::QUANTITY_SCALE,
-        ) === 0;
-
-        if ($isLastBilling) {
-            $billedLineTotal = $this->proportion((string) $item->line_total, (string) $item->billed_quantity, (string) $item->quantity);
-            $billedTax = $this->proportion((string) $item->tax_amount, (string) $item->billed_quantity, (string) $item->quantity);
-            $lineTotal = bcsub((string) $item->line_total, $billedLineTotal, self::MONEY_SCALE);
-            $tax = bcsub((string) $item->tax_amount, $billedTax, self::MONEY_SCALE);
-
-            return [bcsub($lineTotal, $tax, self::MONEY_SCALE), $tax];
-        }
-
-        $lineTotal = $this->proportion((string) $item->line_total, $remaining, (string) $item->quantity);
-        $tax = $this->proportion((string) $item->tax_amount, $remaining, (string) $item->quantity);
-
-        return [bcsub($lineTotal, $tax, self::MONEY_SCALE), $tax];
-    }
-
-    /**
-     * nilai * bagian / total, dibulatkan ke 2 desimal (bcmath).
-     */
-    private function proportion(string $value, string $part, string $whole): string
-    {
-        if (bccomp($whole, '0', self::QUANTITY_SCALE) <= 0) {
-            return '0.00';
-        }
-
-        return bcdiv(bcmul($value, $part, self::RATIO_SCALE), $whole, self::MONEY_SCALE);
-    }
-
-    /**
-     * Akun pendapatan baris stok. Tanpa akun, penagihan ditolak agar jurnal AR tidak memakai akun tebakan.
-     *
-     * @throws ValidationException 422
-     */
-    private function revenueAccountId(SalesOrderItem $item): int
-    {
-        if ($item->account_id === null) {
-            throw ValidationException::withMessages([
-                'items' => [__('sales_orders.revenue_account_required')],
-            ]);
-        }
-
-        return (int) $item->account_id;
     }
 }

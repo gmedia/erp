@@ -16,11 +16,12 @@ use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Simpan (buat / ubah) retur penjualan berstatus `draft` (T1B-PR8).
+ * Simpan (buat / ubah) retur penjualan berstatus `draft` (T1B-PR8). Retur `confirmed` diperlakukan
+ * sama saat dihitung sebagai pengurang kuantitas yang masih bisa diretur (draft + confirmed).
  *
  * - Retur hanya dari surat jalan yang sudah dikirim (`dispatched`/`delivered`).
  * - Setiap baris merujuk baris DO; qty retur tidak boleh melebihi qty terkirim dikurangi retur
- *   `confirmed` lain (pengecekan final ulang di ConfirmSalesReturnAction dengan kunci baris).
+ *   draft + confirmed lain (pengecekan final ulang di ConfirmSalesReturnAction dengan kunci baris).
  * - Tahun fiskal tanggal retur harus terbuka.
  */
 class SaveSalesReturnDraftAction

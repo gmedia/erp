@@ -48,7 +48,7 @@ class GenerateDefaultDocumentNumberAction
             branchId: $branchId,
         );
 
-        if ($existingModel !== null && $resolvedCompanyId !== null) {
+        if ($existingModel !== null) {
             $this->syncCounter->execute(
                 companyId: $resolvedCompanyId,
                 documentType: $documentType,

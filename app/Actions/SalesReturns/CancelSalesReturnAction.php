@@ -82,7 +82,7 @@ class CancelSalesReturnAction
         }
 
         if ($salesReturn->tax_invoice_id !== null) {
-            $taxInvoice = TaxInvoice::query()->whereKey($salesReturn->tax_invoice_id)->first();
+            $taxInvoice = TaxInvoice::query()->whereKey($salesReturn->tax_invoice_id)->lockForUpdate()->first();
 
             if ($taxInvoice !== null && in_array($taxInvoice->status, self::LOCKED_TAX_STATUSES, true)) {
                 throw ApiErrorException::translated(422, 'sales_return.tax_invoice_locked', 'sales_returns.tax_invoice_locked');

@@ -202,7 +202,7 @@ class ConfirmSalesReturnAction
 
         if ($taxGroupId !== null) {
             $lines = $this->syncTaxLines->execute($creditNote, $taxGroupId, $salesReturn->return_date->toDateString());
-            $this->applyTaxTotals($salesReturn, $lines, $creditNoteItemToReturnItem);
+            $this->applyTaxTotals($salesReturn, $creditNote, $lines, $creditNoteItemToReturnItem);
         }
 
         return $creditNote->refresh();
@@ -242,10 +242,13 @@ class ConfirmSalesReturnAction
      * @param  EloquentCollection<int, TaxDocumentLine>  $lines
      * @param  array<int, int>  $creditNoteItemToReturnItem  CreditNoteItem.id => SalesReturnItem.id
      */
-    private function applyTaxTotals(SalesReturn $salesReturn, EloquentCollection $lines, array $creditNoteItemToReturnItem): void
+    private function applyTaxTotals(SalesReturn $salesReturn, CreditNote $creditNote, EloquentCollection $lines, array $creditNoteItemToReturnItem): void
     {
         $netByReturnItem = [];
         $taxByReturnItem = [];
+
+        // Sifat inklusif ada di TaxRule: muat satu kali untuk seluruh baris (hindari N+1).
+        $lines->loadMissing('taxRule');
 
         foreach ($lines->where('is_withholding', false) as $line) {
             /** @var TaxDocumentLine $line */
@@ -255,8 +258,15 @@ class ConfirmSalesReturnAction
                 continue;
             }
 
-            // Tax-inclusive: base_amount sudah pra-PPN. Tax-exclusive: base_amount = nilai baris (sama).
-            $netByReturnItem[$returnItemId] = ($netByReturnItem[$returnItemId] ?? 0.0) + (float) $line->base_amount;
+            // Base bersih per item DITETAPKAN SEKALI (bukan dijumlah lintas aturan: PPN+PPnBM akan
+            // menggandakan base). Mengikuti SyncDocumentTaxLinesAction: baris inklusif menang bila ada.
+            $isInclusive = (bool) $line->taxRule->is_inclusive;
+
+            if ($isInclusive || ! isset($netByReturnItem[$returnItemId])) {
+                $netByReturnItem[$returnItemId] = (float) $line->base_amount;
+            }
+
+            // Pajak dijumlahkan lintas seluruh aturan non-withholding (PPN + PPnBM, dst.).
             $taxByReturnItem[$returnItemId] = ($taxByReturnItem[$returnItemId] ?? 0.0) + (float) $line->tax_amount;
         }
 
@@ -282,6 +292,12 @@ class ConfirmSalesReturnAction
             'subtotal' => round($subtotal, 2),
             'tax_amount' => round($tax, 2),
             'grand_total' => round($subtotal + $tax, 2),
+        ])->save();
+
+        // Selaraskan header Nota Retur dengan retur: subtotal bersih (pra-PPN) agar
+        // credit_notes.subtotal + tax_amount = grand_total dan cocok dengan sales_returns.subtotal.
+        $creditNote->forceFill([
+            'subtotal' => round($subtotal, 2),
         ])->save();
     }
 

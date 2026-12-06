@@ -10,6 +10,7 @@ use App\Models\CustomerInvoice;
 use App\Models\DocumentSequence;
 use App\Models\FiscalYear;
 use App\Models\SalesOrder;
+use App\Models\SalesOrderItem;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 
@@ -33,6 +34,12 @@ trait CreatesSalesOrderDraftInvoice
     private const INVOICE_PADDING = 6;
 
     private const DEFAULT_PAYMENT_TERMS_DAYS = 30;
+
+    private const QUANTITY_SCALE = 2;
+
+    private const MONEY_SCALE = 2;
+
+    private const RATIO_SCALE = 8;
 
     /**
      * @param  array<string, mixed>  $overrides  Kolom tambahan (mis. FK milestone / sales_order_id, total, catatan).
@@ -84,6 +91,8 @@ trait CreatesSalesOrderDraftInvoice
     {
         $companyId = (int) ($order->company_id ?? DocumentSequence::DEFAULT_COMPANY_ID);
 
+        // Definisi default dibuat tanpa startingNumber: sinkron di bawah yang menaikkan counter
+        // ke nomor tertinggi yang sudah ada. Dengan begitu customer_invoices hanya dipindai sekali.
         $resolvedCompanyId = app(EnsureDefaultDocumentSequenceAction::class)->execute(
             documentType: self::INVOICE_DOCUMENT_TYPE,
             companyId: $companyId,
@@ -92,7 +101,6 @@ trait CreatesSalesOrderDraftInvoice
             padding: self::INVOICE_PADDING,
             resetPolicy: 'yearly',
             branchId: null,
-            startingNumber: $this->highestExistingInvoiceSequence($invoiceDate),
         );
 
         $this->syncYearlyInvoiceCounter($resolvedCompanyId, $invoiceDate);
@@ -105,7 +113,74 @@ trait CreatesSalesOrderDraftInvoice
         );
     }
 
-    private function syncYearlyInvoiceCounter(int $companyId, Carbon $invoiceDate): void
+    /**
+     * Subtotal (DPP) dan pajak untuk kuantitas yang ditagih. Penagihan terakhir (billed + remaining == quantity)
+     * memakai sisa-eksak dari nilai tersimpan, tanpa akumulasi pembulatan. Dipakai jalur jasa & stok.
+     *
+     * @return array{0: string, 1: string} [subtotal, tax]
+     */
+    protected function billedLineAmounts(SalesOrderItem $item, string $remaining): array
+    {
+        // Seluruh qty sekali tagih (belum pernah ditagih): nilai tersimpan langsung, tanpa proporsi.
+        $fullLine = bccomp((string) $item->quantity, $remaining, self::QUANTITY_SCALE) === 0
+            && bccomp((string) $item->billed_quantity, '0', self::QUANTITY_SCALE) === 0;
+
+        if ($fullLine) {
+            $tax = (string) $item->tax_amount;
+
+            return [bcsub((string) $item->line_total, $tax, self::MONEY_SCALE), $tax];
+        }
+
+        $isLastBilling = bccomp(
+            bcadd((string) $item->billed_quantity, $remaining, self::QUANTITY_SCALE),
+            (string) $item->quantity,
+            self::QUANTITY_SCALE,
+        ) === 0;
+
+        if ($isLastBilling) {
+            $billedLineTotal = $this->proportion((string) $item->line_total, (string) $item->billed_quantity, (string) $item->quantity);
+            $billedTax = $this->proportion((string) $item->tax_amount, (string) $item->billed_quantity, (string) $item->quantity);
+            $lineTotal = bcsub((string) $item->line_total, $billedLineTotal, self::MONEY_SCALE);
+            $tax = bcsub((string) $item->tax_amount, $billedTax, self::MONEY_SCALE);
+
+            return [bcsub($lineTotal, $tax, self::MONEY_SCALE), $tax];
+        }
+
+        $lineTotal = $this->proportion((string) $item->line_total, $remaining, (string) $item->quantity);
+        $tax = $this->proportion((string) $item->tax_amount, $remaining, (string) $item->quantity);
+
+        return [bcsub($lineTotal, $tax, self::MONEY_SCALE), $tax];
+    }
+
+    /**
+     * nilai * bagian / total, dibulatkan ke 2 desimal (bcmath).
+     */
+    protected function proportion(string $value, string $part, string $whole): string
+    {
+        if (bccomp($whole, '0', self::QUANTITY_SCALE) <= 0) {
+            return '0.00';
+        }
+
+        return bcdiv(bcmul($value, $part, self::RATIO_SCALE), $whole, self::MONEY_SCALE);
+    }
+
+    /**
+     * Akun pendapatan baris SO. Tanpa akun, penagihan ditolak agar jurnal AR tidak memakai akun tebakan.
+     *
+     * @throws ValidationException 422
+     */
+    protected function revenueAccountId(SalesOrderItem $item): int
+    {
+        if ($item->account_id === null) {
+            throw ValidationException::withMessages([
+                'items' => [__('sales_orders.revenue_account_required')],
+            ]);
+        }
+
+        return (int) $item->account_id;
+    }
+
+    private function syncYearlyInvoiceCounter(?int $companyId, Carbon $invoiceDate): void
     {
         app(SyncYearlyDocumentCounterAction::class)->execute(
             companyId: $companyId,
@@ -116,16 +191,6 @@ trait CreatesSalesOrderDraftInvoice
             date: $invoiceDate,
             modelClass: CustomerInvoice::class,
             numberColumn: 'invoice_number',
-        );
-    }
-
-    private function highestExistingInvoiceSequence(Carbon $invoiceDate): int
-    {
-        return app(SyncYearlyDocumentCounterAction::class)->highestExisting(
-            CustomerInvoice::class,
-            'invoice_number',
-            self::INVOICE_PREFIX,
-            $invoiceDate->format('Y'),
         );
     }
 }
