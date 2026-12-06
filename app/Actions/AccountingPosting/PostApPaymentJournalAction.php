@@ -51,7 +51,7 @@ class PostApPaymentJournalAction
             // Issue #437: diskon alokasi dijurnal ke akun diskon; AP didebit sebesar kas + diskon.
             $discount = round((float) $apPayment->allocations()->sum('discount_taken'), 2);
             $withholding = $this->withholdingLinesFor(
-                $this->withholdingRowsFromPayment(
+                $this->withholdingRowsFromAllocations(
                     ApPaymentAllocation::query()
                         ->where('ap_payment_id', $apPayment->id)
                         ->whereNotNull('withholding_tax_slip_id')

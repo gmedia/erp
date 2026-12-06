@@ -4,11 +4,14 @@ use App\Actions\AccountingPosting\PostApPaymentJournalAction;
 use App\Actions\AccountingPosting\PostArReceiptJournalAction;
 use App\Actions\ApPayments\SyncApPaymentAllocationsAction;
 use App\Actions\ArReceipts\SyncArReceiptAllocationsAction;
+use App\Actions\CreditNotes\ApplyCreditNoteAction;
 use App\Models\Account;
 use App\Models\ApPayment;
 use App\Models\ArReceipt;
 use App\Models\Branch;
 use App\Models\CoaVersion;
+use App\Models\CreditNote;
+use App\Models\CreditNoteItem;
 use App\Models\Customer;
 use App\Models\CustomerInvoice;
 use App\Models\Employee;
@@ -36,7 +39,7 @@ uses(RefreshDatabase::class)->group('withholding-tax');
  * User ber-izin faktur pajak yang terikat ke satu cabang (pola TaxInvoiceLifecycleTest).
  * Scope cabang berasal dari Employment->branch_id, bukan kolom users.
  */
-function whtUser(?Branch $branch): User
+function whtUser(?Branch $branch, array $extraPermissions = []): User
 {
     $user = User::factory()->create();
     $employee = Employee::factory()->create(['user_id' => $user->id]);
@@ -48,7 +51,8 @@ function whtUser(?Branch $branch): User
     ]);
 
     $ids = [];
-    foreach (['tax_report', 'tax_report.create', 'tax_report.edit', 'tax_report.delete'] as $name) {
+    $names = ['tax_report', 'tax_report.create', 'tax_report.edit', 'tax_report.delete', ...$extraPermissions];
+    foreach ($names as $name) {
         $ids[] = Permission::firstOrCreate(
             ['name' => $name],
             ['display_name' => ucwords(str_replace(['.', '_'], ' ', $name))],
@@ -231,7 +235,7 @@ test('a closed fiscal year blocks slip creation', function () {
     postJson('/api/withholding-tax-slips', [
         ...whtSlipPayload($fixture),
         'branch_id' => $fixture['branch']->id,
-    ])->assertUnprocessable();
+    ])->assertUnprocessable()->assertJsonValidationErrors(['tax_date']);
 });
 
 test('receivable slip must link to a customer invoice from the same branch', function () {
@@ -398,6 +402,8 @@ test('withholding without a slip is rejected with 422', function () {
         'customer_id' => $customer->id,
         'fiscal_year_id' => $fixture['fiscal_year']->id,
         'status' => 'draft',
+        'confirmed_at' => null,
+        'confirmed_by' => null,
     ]);
 
     expect(fn () => app(SyncArReceiptAllocationsAction::class)->execute($receipt, [[
@@ -427,6 +433,8 @@ test('a draft slip cannot be used to settle a receipt', function () {
         'customer_id' => $customer->id,
         'fiscal_year_id' => $fixture['fiscal_year']->id,
         'status' => 'draft',
+        'confirmed_at' => null,
+        'confirmed_by' => null,
     ]);
 
     expect(fn () => app(SyncArReceiptAllocationsAction::class)->execute($receipt, [[
@@ -456,6 +464,8 @@ test('a payable slip cannot settle a receivable receipt (wrong direction)', func
         'customer_id' => $customer->id,
         'fiscal_year_id' => $fixture['fiscal_year']->id,
         'status' => 'draft',
+        'confirmed_at' => null,
+        'confirmed_by' => null,
     ]);
 
     expect(fn () => app(SyncArReceiptAllocationsAction::class)->execute($receipt, [[
@@ -566,4 +576,400 @@ test('removing a settled allocation releases the slip and restores the invoice a
     $invoice->refresh();
     expect((float) $invoice->amount_due)->toBe(11100000.0)
         ->and($invoice->status)->not->toBe('paid');
+});
+
+/**
+ * Draft AR dengan satu alokasi berslip, siap dikonfirmasi lewat PUT status-only.
+ *
+ * @return array{receipt: ArReceipt, invoice: CustomerInvoice, slip: WithholdingTaxSlip}
+ */
+function whtDraftReceiptWithSlip(array $fixture, float $withholding = 200000): array
+{
+    $customer = Customer::factory()->create();
+    $invoice = CustomerInvoice::factory()->sent()->create([
+        'branch_id' => $fixture['branch']->id,
+        'customer_id' => $customer->id,
+        'fiscal_year_id' => $fixture['fiscal_year']->id,
+        'grand_total' => 11100000,
+        'amount_received' => 0,
+        'amount_due' => 11100000,
+    ]);
+    $slip = WithholdingTaxSlip::factory()->issued()->create([
+        'branch_id' => $fixture['branch']->id,
+        'direction' => WithholdingTaxSlip::DIRECTION_RECEIVABLE_CREDIT,
+        'customer_invoice_id' => $invoice->id,
+        'account_id' => $fixture['accounts']['prepaid_pph']->id,
+        'withholding_amount' => $withholding,
+        'withholding_amount_idr' => $withholding,
+        'dpp_amount' => 10000000,
+    ]);
+    $receipt = ArReceipt::factory()->create([
+        'branch_id' => $fixture['branch']->id,
+        'customer_id' => $customer->id,
+        'fiscal_year_id' => $fixture['fiscal_year']->id,
+        'receipt_number' => 'RCPT-2026-' . fake()->unique()->numerify('####'),
+        'receipt_date' => '2026-03-20',
+        'bank_account_id' => $fixture['accounts']['bank']->id,
+        'status' => 'draft',
+        'confirmed_at' => null,
+        'confirmed_by' => null,
+        'total_amount' => 10900000,
+    ]);
+
+    // Alokasi tersimpan lewat sync draft (tanpa konfirmasi): slip belum allocated.
+    app(SyncArReceiptAllocationsAction::class)->execute($receipt, [[
+        'customer_invoice_id' => $invoice->id,
+        'allocated_amount' => 10900000,
+        'withholding_amount' => $withholding,
+        'withholding_tax_slip_id' => $slip->id,
+    ]]);
+
+    return ['receipt' => $receipt->refresh(), 'invoice' => $invoice, 'slip' => $slip];
+}
+
+test('confirming a draft receipt with status-only PUT allocates the slip and sets ar_receipt_id', function () {
+    $fixture = whtFixture();
+    Sanctum::actingAs(whtUser($fixture['branch'], ['ar_receipt', 'ar_receipt.edit', 'ap_payment', 'ap_payment.edit', 'customer_invoice', 'customer_invoice.edit']));
+    ['receipt' => $receipt, 'slip' => $slip] = whtDraftReceiptWithSlip($fixture);
+
+    putJson("/api/ar-receipts/{$receipt->id}", ['status' => 'confirmed'])->assertOk();
+
+    expect($slip->refresh()->status)->toBe(WithholdingTaxSlip::STATUS_ALLOCATED)
+        ->and((int) $slip->ar_receipt_id)->toBe((int) $receipt->id);
+});
+
+test('confirming two drafts that claim the same slip is rejected with 422 on the second', function () {
+    $fixture = whtFixture();
+    Sanctum::actingAs(whtUser($fixture['branch'], ['ar_receipt', 'ar_receipt.edit', 'ap_payment', 'ap_payment.edit', 'customer_invoice', 'customer_invoice.edit']));
+    $slip = WithholdingTaxSlip::factory()->issued()->create([
+        'branch_id' => $fixture['branch']->id,
+        'direction' => WithholdingTaxSlip::DIRECTION_RECEIVABLE_CREDIT,
+        'account_id' => $fixture['accounts']['prepaid_pph']->id,
+        'withholding_amount' => 200000,
+        'withholding_amount_idr' => 200000,
+        'dpp_amount' => 10000000,
+    ]);
+    $customer = Customer::factory()->create();
+    // Satu invoice bersama: slip terikat ke invoice ini, dan dua draft sama-sama mengklaim slip tsb.
+    $invoice = CustomerInvoice::factory()->sent()->create([
+        'branch_id' => $fixture['branch']->id,
+        'customer_id' => $customer->id,
+        'fiscal_year_id' => $fixture['fiscal_year']->id,
+        'invoice_date' => '2026-03-01',
+        'grand_total' => 11100000,
+        'amount_due' => 11100000,
+    ]);
+    $slip->update(['customer_invoice_id' => $invoice->id]);
+
+    $makeDraft = function () use ($fixture, $customer, $slip, $invoice): ArReceipt {
+        $receipt = ArReceipt::factory()->create([
+            'branch_id' => $fixture['branch']->id,
+            'customer_id' => $customer->id,
+            'fiscal_year_id' => $fixture['fiscal_year']->id,
+            'receipt_number' => 'RCPT-2026-' . fake()->unique()->numerify('####'),
+            'receipt_date' => '2026-03-20',
+            'bank_account_id' => $fixture['accounts']['bank']->id,
+            'status' => 'draft',
+            'confirmed_at' => null,
+            'confirmed_by' => null,
+            'total_amount' => 10900000,
+        ]);
+        app(SyncArReceiptAllocationsAction::class)->execute($receipt, [[
+            'customer_invoice_id' => $invoice->id,
+            'allocated_amount' => 10900000,
+            'withholding_amount' => 200000,
+            'withholding_tax_slip_id' => $slip->id,
+        ]]);
+
+        return $receipt->refresh();
+    };
+
+    $first = $makeDraft();
+    $second = $makeDraft();
+
+    putJson("/api/ar-receipts/{$first->id}", ['status' => 'confirmed'])->assertOk();
+    putJson("/api/ar-receipts/{$second->id}", ['status' => 'confirmed'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['allocations']);
+});
+
+test('confirming a draft whose slip was voided after drafting is rejected with 422', function () {
+    $fixture = whtFixture();
+    Sanctum::actingAs(whtUser($fixture['branch'], ['ar_receipt', 'ar_receipt.edit', 'ap_payment', 'ap_payment.edit', 'customer_invoice', 'customer_invoice.edit']));
+    ['receipt' => $receipt, 'slip' => $slip] = whtDraftReceiptWithSlip($fixture);
+
+    $slip->update(['status' => WithholdingTaxSlip::STATUS_VOID]);
+
+    putJson("/api/ar-receipts/{$receipt->id}", ['status' => 'confirmed'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['allocations']);
+});
+
+test('cancelling a posted receipt releases the slip back to issued and clears ar_receipt_id', function () {
+    $fixture = whtFixture();
+    Sanctum::actingAs(whtUser($fixture['branch'], ['ar_receipt', 'ar_receipt.edit', 'ap_payment', 'ap_payment.edit', 'customer_invoice', 'customer_invoice.edit']));
+    ['receipt' => $receipt, 'slip' => $slip] = whtDraftReceiptWithSlip($fixture);
+
+    putJson("/api/ar-receipts/{$receipt->id}", ['status' => 'confirmed'])->assertOk();
+    expect($slip->refresh()->status)->toBe(WithholdingTaxSlip::STATUS_ALLOCATED);
+
+    putJson("/api/ar-receipts/{$receipt->id}", ['status' => 'cancelled'])->assertOk();
+
+    expect($slip->refresh()->status)->toBe(WithholdingTaxSlip::STATUS_ISSUED)
+        ->and($slip->ar_receipt_id)->toBeNull();
+});
+
+test('posted AP payment cancel releases its slip and clears ap_payment_id', function () {
+    $fixture = whtFixture();
+    Sanctum::actingAs(whtUser($fixture['branch'], ['ar_receipt', 'ar_receipt.edit', 'ap_payment', 'ap_payment.edit', 'customer_invoice', 'customer_invoice.edit']));
+    $supplier = Supplier::factory()->create();
+    $bill = SupplierBill::factory()->confirmed()->create([
+        'branch_id' => $fixture['branch']->id,
+        'supplier_id' => $supplier->id,
+        'fiscal_year_id' => $fixture['fiscal_year']->id,
+        'grand_total' => 11100000,
+        'amount_paid' => 0,
+        'amount_due' => 11100000,
+    ]);
+    $slip = WithholdingTaxSlip::factory()->payable()->issued()->create([
+        'branch_id' => $fixture['branch']->id,
+        'supplier_bill_id' => $bill->id,
+        'account_id' => $fixture['accounts']['payable_pph']->id,
+        'withholding_amount' => 200000,
+        'withholding_amount_idr' => 200000,
+        'dpp_amount' => 10000000,
+    ]);
+    $payment = ApPayment::factory()->create([
+        'branch_id' => $fixture['branch']->id,
+        'supplier_id' => $supplier->id,
+        'fiscal_year_id' => $fixture['fiscal_year']->id,
+        'payment_number' => 'PAY-2026-0001',
+        'payment_date' => '2026-03-20',
+        'bank_account_id' => $fixture['accounts']['bank']->id,
+        'status' => 'draft',
+        'confirmed_at' => null,
+        'confirmed_by' => null,
+        'total_amount' => 10900000,
+    ]);
+    app(SyncApPaymentAllocationsAction::class)->execute($payment, [[
+        'supplier_bill_id' => $bill->id,
+        'allocated_amount' => 10900000,
+        'withholding_amount' => 200000,
+        'withholding_tax_slip_id' => $slip->id,
+    ]]);
+
+    putJson("/api/ap-payments/{$payment->id}", ['status' => 'confirmed'])->assertOk();
+    expect($slip->refresh()->status)->toBe(WithholdingTaxSlip::STATUS_ALLOCATED)
+        ->and((int) $slip->ap_payment_id)->toBe((int) $payment->id);
+
+    putJson("/api/ap-payments/{$payment->id}", ['status' => 'void'])->assertOk();
+
+    expect($slip->refresh()->status)->toBe(WithholdingTaxSlip::STATUS_ISSUED)
+        ->and($slip->ap_payment_id)->toBeNull();
+});
+
+test('receipt and invoice API resources expose withholding fields', function () {
+    $fixture = whtFixture();
+    Sanctum::actingAs(whtUser($fixture['branch'], ['ar_receipt', 'ar_receipt.edit', 'ap_payment', 'ap_payment.edit', 'customer_invoice', 'customer_invoice.edit']));
+    ['receipt' => $receipt, 'invoice' => $invoice, 'slip' => $slip] = whtDraftReceiptWithSlip($fixture);
+
+    getJson("/api/ar-receipts/{$receipt->id}")
+        ->assertOk()
+        ->assertJsonPath('data.allocations.0.withholding_amount', '200000.00')
+        ->assertJsonPath('data.allocations.0.withholding_tax_slip_id', $slip->id);
+
+    getJson("/api/customer-invoices/{$invoice->id}")
+        ->assertOk()
+        ->assertJsonStructure(['data' => ['withholding_tax_amount']]);
+});
+
+test('posted receipt lock rejects a PUT that drops withholding from an allocation', function () {
+    $fixture = whtFixture();
+    Sanctum::actingAs(whtUser($fixture['branch'], ['ar_receipt', 'ar_receipt.edit', 'ap_payment', 'ap_payment.edit', 'customer_invoice', 'customer_invoice.edit']));
+    ['receipt' => $receipt] = whtDraftReceiptWithSlip($fixture);
+    putJson("/api/ar-receipts/{$receipt->id}", ['status' => 'confirmed'])->assertOk();
+
+    $allocation = $receipt->refresh()->allocations()->firstOrFail();
+
+    putJson("/api/ar-receipts/{$receipt->id}", [
+        'allocations' => [[
+            'customer_invoice_id' => $allocation->customer_invoice_id,
+            'allocated_amount' => (float) $allocation->allocated_amount,
+            'discount_given' => 0,
+        ]],
+    ])->assertUnprocessable();
+
+    expect((float) $allocation->refresh()->withholding_amount)->toBe(200000.0);
+});
+
+test('credit note apply keeps invoice amount due net of withheld tax', function () {
+    $fixture = whtFixture();
+    $invoice = CustomerInvoice::factory()->sent()->create([
+        'branch_id' => $fixture['branch']->id,
+        'grand_total' => 1000000,
+        'amount_received' => 0,
+        'credit_note_amount' => 0,
+        'withholding_tax_amount' => 20000,
+        'amount_due' => 980000,
+    ]);
+    $creditNote = CreditNote::factory()->confirmed()->create([
+        'customer_invoice_id' => $invoice->id,
+        'branch_id' => $fixture['branch']->id,
+        'credit_note_number' => 'CN-2026-0001',
+        'credit_note_date' => '2026-03-20',
+        'grand_total' => 100000,
+    ]);
+    // Posting credit note menolak dokumen tanpa item; satu baris dengan akun pendapatan fixture.
+    CreditNoteItem::factory()->create([
+        'credit_note_id' => $creditNote->id,
+        'account_id' => $fixture['accounts']['ar_discount']->id,
+        'quantity' => 1,
+        'unit_price' => 100000,
+        'tax_percent' => 0,
+        'line_total' => 100000,
+    ]);
+
+    app(ApplyCreditNoteAction::class)->execute($creditNote);
+
+    // 1.000.000 - 0 diterima - 100.000 retur - 20.000 PPh dipotong = 880.000
+    expect((float) $invoice->refresh()->amount_due)->toBe(880000.0);
+});
+
+test('multi-slip posting with two PPh accounts balances and splits lines per account', function () {
+    $fixture = whtFixture();
+    $customer = Customer::factory()->create();
+    // Skema: satu alokasi per (receipt, invoice), jadi dua slip memakai dua invoice berbeda.
+    $invoice = CustomerInvoice::factory()->sent()->create([
+        'branch_id' => $fixture['branch']->id,
+        'customer_id' => $customer->id,
+        'fiscal_year_id' => $fixture['fiscal_year']->id,
+        'grand_total' => 5550000,
+        'amount_due' => 5550000,
+    ]);
+    $invoiceB = CustomerInvoice::factory()->sent()->create([
+        'branch_id' => $fixture['branch']->id,
+        'customer_id' => $customer->id,
+        'fiscal_year_id' => $fixture['fiscal_year']->id,
+        'grand_total' => 5550000,
+        'amount_due' => 5550000,
+    ]);
+    $slipExplicit = WithholdingTaxSlip::factory()->issued()->create([
+        'branch_id' => $fixture['branch']->id,
+        'customer_invoice_id' => $invoice->id,
+        'account_id' => $fixture['accounts']['payable_pph']->id,
+        'withholding_amount' => 100000,
+        'withholding_amount_idr' => 100000,
+        'dpp_amount' => 5000000,
+    ]);
+    // Kolom account_id slip NOT NULL di skema, jadi dua slip diuji dengan dua akun PPh berbeda.
+    $slipNull = WithholdingTaxSlip::factory()->issued()->create([
+        'branch_id' => $fixture['branch']->id,
+        'customer_invoice_id' => $invoiceB->id,
+        'account_id' => $fixture['accounts']['prepaid_pph']->id,
+        'withholding_amount' => 100000,
+        'withholding_amount_idr' => 100000,
+        'dpp_amount' => 5000000,
+    ]);
+    $receipt = ArReceipt::factory()->confirmed()->create([
+        'branch_id' => $fixture['branch']->id,
+        'customer_id' => $customer->id,
+        'fiscal_year_id' => $fixture['fiscal_year']->id,
+        'receipt_date' => '2026-03-20',
+        'bank_account_id' => $fixture['accounts']['bank']->id,
+        'total_amount' => 10900000,
+    ]);
+
+    app(SyncArReceiptAllocationsAction::class)->execute($receipt, [
+        ['customer_invoice_id' => $invoice->id, 'allocated_amount' => 5450000, 'withholding_amount' => 100000, 'withholding_tax_slip_id' => $slipExplicit->id],
+        ['customer_invoice_id' => $invoiceB->id, 'allocated_amount' => 5450000, 'withholding_amount' => 100000, 'withholding_tax_slip_id' => $slipNull->id],
+    ]);
+
+    $journal = app(PostArReceiptJournalAction::class)->execute($receipt->refresh());
+    $debit = (float) $journal->lines()->sum('debit');
+    $credit = (float) $journal->lines()->sum('credit');
+
+    expect(round($debit, 2))->toBe(round($credit, 2))
+        ->and((float) $journal->lines()->where('account_id', $fixture['accounts']['payable_pph']->id)->sum('debit'))->toBe(100000.0)
+        ->and((float) $journal->lines()->where('account_id', $fixture['accounts']['prepaid_pph']->id)->sum('debit'))->toBe(100000.0);
+});
+
+test('partial PUT keeps stored tax period and rejects a closed target period', function () {
+    $fixture = whtFixture();
+    Sanctum::actingAs(whtUser($fixture['branch']));
+    $slip = WithholdingTaxSlip::factory()->create([
+        'branch_id' => $fixture['branch']->id,
+        'slip_date' => '2026-03-15',
+        'tax_period_month' => 3,
+        'tax_period_year' => 2026,
+    ]);
+
+    putJson("/api/withholding-tax-slips/{$slip->ulid}", ['counterparty_name' => 'PT Baru Sentosa'])
+        ->assertOk()
+        ->assertJsonPath('data.tax_period_month', 3)
+        ->assertJsonPath('data.tax_period_year', 2026);
+
+    FiscalYear::query()->whereKey($fixture['fiscal_year']->id)->update(['status' => 'closed']);
+
+    putJson("/api/withholding-tax-slips/{$slip->ulid}", ['counterparty_name' => 'PT Lain'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['tax_date']);
+});
+
+test('partial PUT rejects invalid NPWP, NIK and NITKU with 422 instead of 500', function () {
+    $fixture = whtFixture();
+    Sanctum::actingAs(whtUser($fixture['branch']));
+    $slip = WithholdingTaxSlip::factory()->create(['branch_id' => $fixture['branch']->id]);
+
+    putJson("/api/withholding-tax-slips/{$slip->ulid}", ['counterparty_npwp_16' => '123'])
+        ->assertUnprocessable()->assertJsonValidationErrors(['counterparty_npwp_16']);
+    putJson("/api/withholding-tax-slips/{$slip->ulid}", ['counterparty_nik' => str_repeat('1', 17)])
+        ->assertUnprocessable()->assertJsonValidationErrors(['counterparty_nik']);
+    putJson("/api/withholding-tax-slips/{$slip->ulid}", ['counterparty_nitku_22' => str_repeat('1', 23)])
+        ->assertUnprocessable()->assertJsonValidationErrors(['counterparty_nitku_22']);
+});
+
+test('partial PUT can change the tax rule to another withholding rate without a false 422', function () {
+    $fixture = whtFixture();
+    Sanctum::actingAs(whtUser($fixture['branch']));
+    $slip = WithholdingTaxSlip::factory()->create([
+        'branch_id' => $fixture['branch']->id,
+        'dpp_amount' => 10000000,
+    ]);
+    $otherRule = TaxRule::factory()->withholding()->create(['rate_percent' => '4.0000']);
+
+    putJson("/api/withholding-tax-slips/{$slip->ulid}", ['tax_rule_id' => $otherRule->id])
+        ->assertOk()
+        ->assertJsonPath('data.tax_rule_id', $otherRule->id);
+});
+
+test('partial PUT rejects a direction change that collides with an existing slip number', function () {
+    $fixture = whtFixture();
+    Sanctum::actingAs(whtUser($fixture['branch']));
+    $slip = WithholdingTaxSlip::factory()->create(['branch_id' => $fixture['branch']->id, 'slip_number' => 'BP-PPH23-2026-0001']);
+    WithholdingTaxSlip::factory()->payable()->create([
+        'branch_id' => $fixture['branch']->id,
+        'slip_number' => 'BP-PPH23-2026-0001',
+    ]);
+
+    putJson("/api/withholding-tax-slips/{$slip->ulid}", ['direction' => WithholdingTaxSlip::DIRECTION_PAYABLE_WITHHELD])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['slip_number']);
+});
+
+test('an unbound withholding slip can be created with a null customer invoice', function () {
+    $fixture = whtFixture();
+    Sanctum::actingAs(whtUser($fixture['branch']));
+
+    postJson('/api/withholding-tax-slips', [
+        ...whtSlipPayload($fixture, ['customer_invoice_id' => null]),
+        'branch_id' => $fixture['branch']->id,
+    ])->assertCreated()->assertJsonPath('data.customer_invoice_id', null);
+});
+
+test('withholding slip query guard ignores array tax period filters', function () {
+    $fixture = whtFixture();
+    Sanctum::actingAs(whtUser($fixture['branch']));
+    WithholdingTaxSlip::factory()->create(['branch_id' => $fixture['branch']->id]);
+
+    getJson('/api/withholding-tax-slips?tax_period_year[]=2026')->assertOk();
 });

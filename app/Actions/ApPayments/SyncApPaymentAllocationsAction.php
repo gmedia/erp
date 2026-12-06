@@ -54,7 +54,6 @@ class SyncApPaymentAllocationsAction
 
             $this->syncSlipStatuses(
                 [...$previousSlipIds, ...collect($normalized)->pluck('withholding_tax_slip_id')->all()],
-                in_array($apPayment->status, self::POSTED_STATUSES, true) ? (int) $apPayment->id : null,
                 'ap_payment_id',
                 $this->postedSlipQuery(),
             );
@@ -113,16 +112,52 @@ class SyncApPaymentAllocationsAction
     }
 
     /**
-     * Confirm without an allocations payload: re-check the stored allocations so an
-     * overflowing draft cannot be confirmed by a status-only PUT.
+     * Confirm draft tanpa payload allocations (status-only PUT): validasi ulang alokasi tersimpan
+     * (termasuk kredit potong & slip) terhadap kuota posted, lalu tandai slip sebagai allocated.
      */
-    public function assertStoredWithinOutstanding(ApPayment $apPayment): void
+    public function confirmStoredAllocations(ApPayment $apPayment): void
     {
-        $stored = $apPayment->allocations()
-            ->get(['supplier_bill_id', 'allocated_amount', 'discount_taken'])
-            ->toArray();
+        DB::transaction(function () use ($apPayment): void {
+            $stored = $apPayment->allocations()
+                ->get(['supplier_bill_id', 'allocated_amount', 'discount_taken', 'withholding_amount', 'withholding_tax_slip_id'])
+                ->map(fn ($row) => $row->toArray())
+                ->all();
 
-        $this->assertWithinOutstanding($apPayment, $stored);
+            $this->assertWithholdingRows(
+                $stored,
+                (int) $apPayment->branch_id,
+                WithholdingTaxSlip::DIRECTION_PAYABLE_WITHHELD,
+                'supplier_bill_id',
+                'supplier_bill_id',
+            );
+            $this->assertWithinOutstanding($apPayment, $stored);
+            $this->assertSlipCapacity($stored, $this->postedOtherSlipQuery($apPayment));
+
+            $this->syncSlipStatuses(
+                collect($stored)->pluck('withholding_tax_slip_id')->all(),
+                'ap_payment_id',
+                $this->postedSlipQuery(),
+            );
+
+            $this->refreshBills(collect($stored)->pluck('supplier_bill_id'));
+        });
+    }
+
+    /**
+     * Posted cancel/void: lepas semua kredit potong (slip kembali issued), lalu refresh bill.
+     */
+    public function releaseAllocations(ApPayment $apPayment): void
+    {
+        DB::transaction(function () use ($apPayment): void {
+            $allocations = $apPayment->allocations()->get(['supplier_bill_id', 'withholding_tax_slip_id']);
+            $slipIds = $allocations->pluck('withholding_tax_slip_id')->all();
+            $billIds = $allocations->pluck('supplier_bill_id')->all();
+
+            $apPayment->allocations()->delete();
+
+            $this->syncSlipStatuses($slipIds, 'ap_payment_id', $this->postedSlipQuery());
+            $this->refreshBills($billIds);
+        });
     }
 
     /**

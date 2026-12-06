@@ -15,6 +15,12 @@ use Illuminate\Database\Eloquent\Model;
  */
 trait LocksPostedDocumentValues
 {
+    /** Default nilai field kredit potong bila key tidak dikirim. */
+    private const WITHHOLDING_DEFAULTS = [
+        'withholding_amount' => 0,
+        'withholding_tax_slip_id' => null,
+    ];
+
     /** @return array<int, string> field nilai yang dibandingkan dengan data tersimpan */
     protected function lockedValueFields(): array
     {
@@ -134,8 +140,14 @@ trait LocksPostedDocumentValues
     private function rowMatches(Model $storedRow, array $row): bool
     {
         foreach ($this->lockedRowFields() as $key) {
+            // Kredit potong: key yang di-omit diperlakukan sebagai 0/null agar tidak lolos lock
+            // ketika baris tersimpan memiliki withholding non-zero atau slip terisi.
             if (! array_key_exists($key, $row)) {
-                continue;
+                if (array_key_exists($key, self::WITHHOLDING_DEFAULTS)) {
+                    $row[$key] = self::WITHHOLDING_DEFAULTS[$key];
+                } else {
+                    continue;
+                }
             }
 
             if (! $this->scalarEquals($row[$key], $storedRow->getAttribute($key))) {

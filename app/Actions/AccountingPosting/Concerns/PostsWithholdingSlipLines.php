@@ -17,12 +17,13 @@ use App\Models\WithholdingTaxSlip;
 trait PostsWithholdingSlipLines
 {
     /**
-     * Baris kredit potong berslip dari alokasi AR (hanya withholding > 0 dengan slip).
+     * Baris kredit potong berslip dari alokasi (AR atau AP). Hanya alokasi ber-slip yang diambil;
+     * `account_id` slip wajib (NOT NULL di skema), jadi nilainya langsung dipakai sebagai akun primer.
      *
-     * @param  iterable<ArReceiptAllocation>  $allocations
-     * @return list<array{account_id: int|null, amount: string}>
+     * @param  iterable<ArReceiptAllocation|ApPaymentAllocation>  $allocations
+     * @return list<array{account_id: int, amount: string}>
      */
-    private function withholdingRowsFromReceipt(iterable $allocations): array
+    private function withholdingRowsFromAllocations(iterable $allocations): array
     {
         $rows = [];
 
@@ -30,7 +31,10 @@ trait PostsWithholdingSlipLines
             $slip = $allocation->withholdingTaxSlip;
 
             if ($slip instanceof WithholdingTaxSlip) {
-                $rows[] = ['account_id' => (int) $slip->account_id, 'amount' => (string) $allocation->withholding_amount];
+                $rows[] = [
+                    'account_id' => (int) $slip->account_id,
+                    'amount' => (string) $allocation->withholding_amount,
+                ];
             }
         }
 
@@ -38,30 +42,10 @@ trait PostsWithholdingSlipLines
     }
 
     /**
-     * Baris kredit potong berslip dari alokasi AP (hanya withholding > 0 dengan slip).
+     * Jumlah per akun CoA yang sudah diresolusikan (bcmath). Dua slip dengan akun sama digabung
+     * setelah resolusi, sehingga fallback null dan akun eksplisit yang sama tidak menjadi baris ganda.
      *
-     * @param  iterable<ApPaymentAllocation>  $allocations
-     * @return list<array{account_id: int|null, amount: string}>
-     */
-    private function withholdingRowsFromPayment(iterable $allocations): array
-    {
-        $rows = [];
-
-        foreach ($allocations as $allocation) {
-            $slip = $allocation->withholdingTaxSlip;
-
-            if ($slip instanceof WithholdingTaxSlip) {
-                $rows[] = ['account_id' => (int) $slip->account_id, 'amount' => (string) $allocation->withholding_amount];
-            }
-        }
-
-        return $rows;
-    }
-
-    /**
-     * Jumlah per akun slip (bcmath) lalu diresolusikan ke akun CoA yang berlaku.
-     *
-     * @param  list<array{account_id: int|null, amount: string}>  $rows
+     * @param  list<array{account_id: int, amount: string}>  $rows
      * @return list<array{account_id: int, amount: float}>
      */
     private function withholdingLinesFor(
@@ -73,17 +57,13 @@ trait PostsWithholdingSlipLines
         $perAccount = [];
 
         foreach ($rows as $row) {
-            $key = (string) ($row['account_id'] ?? 'default');
-            $perAccount[$key] = [
-                'account_id' => $row['account_id'],
-                'amount' => bcadd($perAccount[$key]['amount'] ?? '0', $row['amount'], 2),
-            ];
+            $account = $resolver->resolveTaxAccount($row['account_id'], $settingKey, $entryDate);
+            $perAccount[$account->id] = bcadd($perAccount[$account->id] ?? '0', $row['amount'], 2);
         }
 
         $lines = [];
-        foreach ($perAccount as $row) {
-            $account = $resolver->resolveTaxAccount($row['account_id'], $settingKey, $entryDate);
-            $lines[] = ['account_id' => $account->id, 'amount' => (float) $row['amount']];
+        foreach ($perAccount as $accountId => $amount) {
+            $lines[] = ['account_id' => (int) $accountId, 'amount' => (float) $amount];
         }
 
         return $lines;

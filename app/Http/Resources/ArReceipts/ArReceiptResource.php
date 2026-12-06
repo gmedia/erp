@@ -43,6 +43,8 @@ class ArReceiptResource extends JsonResource
                     'invoice_number' => $allocation->customerInvoice->invoice_number,
                     'allocated_amount' => (string) $allocation->allocated_amount,
                     'discount_given' => (string) $allocation->discount_given,
+                    'withholding_amount' => (string) $allocation->withholding_amount,
+                    'withholding_tax_slip_id' => $allocation->withholding_tax_slip_id,
                     'notes' => $allocation->notes,
                 ])
                 ->values()

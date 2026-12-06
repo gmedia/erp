@@ -52,22 +52,23 @@ trait SyncsWithholdingAllocations
         string $targetColumn,
     ): void {
         foreach ($allocations as $row) {
-            $amount = (float) ($row['withholding_amount'] ?? 0);
+            $amount = $this->normalizeWithholdingAmount($row);
             $slipId = $this->normalizeWithholdingSlipId($row);
 
             if ($slipId === null) {
-                if ($amount > 0) {
+                if (bccomp($amount, '0', 2) > 0) {
                     $this->rejectWithholding(__('withholding_tax.slip_required'));
                 }
 
                 continue;
             }
 
-            if ($amount <= 0) {
+            if (bccomp($amount, '0', 2) <= 0) {
                 $this->rejectWithholding(__('withholding_tax.amount_required'));
             }
 
-            $slip = WithholdingTaxSlip::query()->whereKey($slipId)->first();
+            // Kunci baris slip (current read) agar status/kapasitas tidak berubah di antara validasi dan simpan.
+            $slip = WithholdingTaxSlip::query()->whereKey($slipId)->lockForUpdate()->first();
 
             // Slip cabang lain dan slip yang tidak ada memakai pesan sama (zero oracle lintas cabang).
             if ($slip === null || (int) $slip->branch_id !== $parentBranchId) {
@@ -109,8 +110,12 @@ trait SyncsWithholdingAllocations
             $requested[$slipId] = bcadd($requested[$slipId] ?? '0', $this->normalizeWithholdingAmount($row), 2);
         }
 
+        // Kunci berurutan (ascending) agar dua transaksi paralel tidak deadlock.
+        ksort($requested);
+
         foreach ($requested as $slipId => $amount) {
-            $slip = WithholdingTaxSlip::query()->whereKey($slipId)->first();
+            // Current read (lockForUpdate): REPEATABLE READ tidak boleh membaca snapshot basi.
+            $slip = WithholdingTaxSlip::query()->whereKey($slipId)->lockForUpdate()->first();
 
             if ($slip === null) {
                 continue;
@@ -118,6 +123,7 @@ trait SyncsWithholdingAllocations
 
             $used = (string) (clone $postedOtherAllocations)
                 ->where('withholding_tax_slip_id', $slipId)
+                ->lockForUpdate()
                 ->sum('withholding_amount');
 
             $max = bcsub((string) $slip->withholding_amount, $used, 2);
@@ -130,23 +136,32 @@ trait SyncsWithholdingAllocations
 
     /**
      * Sinkron status slip terhadap alokasi posted: allocated bila masih terpakai, issued bila tidak.
+     * Parent yang tersimpan diambil dari alokasi posted aktual (bukan dari parent yang sedang diproses).
      *
      * @param  array<int, int>  $slipIds
      */
-    protected function syncSlipStatuses(array $slipIds, ?int $parentId, string $parentColumn, Builder $postedAllocations): void
+    protected function syncSlipStatuses(array $slipIds, string $parentColumn, Builder $postedAllocations): void
     {
-        foreach (array_unique(array_filter($slipIds)) as $slipId) {
-            $slip = WithholdingTaxSlip::query()->whereKey((int) $slipId)->lockForUpdate()->first();
+        $ids = array_map('intval', array_unique(array_filter($slipIds)));
+        sort($ids);
+
+        foreach ($ids as $slipId) {
+            $slip = WithholdingTaxSlip::query()->whereKey($slipId)->lockForUpdate()->first();
 
             if ($slip === null || ! in_array($slip->status, [WithholdingTaxSlip::STATUS_ISSUED, WithholdingTaxSlip::STATUS_ALLOCATED], true)) {
                 continue;
             }
 
-            $stillUsed = (clone $postedAllocations)->where('withholding_tax_slip_id', (int) $slipId)->exists();
+            $activeParentId = (clone $postedAllocations)
+                ->where('withholding_tax_slip_id', $slipId)
+                ->where('withholding_amount', '>', 0)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->value($parentColumn);
 
             $slip->forceFill([
-                $parentColumn => $stillUsed ? $parentId : null,
-                'status' => $stillUsed ? WithholdingTaxSlip::STATUS_ALLOCATED : WithholdingTaxSlip::STATUS_ISSUED,
+                $parentColumn => $activeParentId !== null ? (int) $activeParentId : null,
+                'status' => $activeParentId !== null ? WithholdingTaxSlip::STATUS_ALLOCATED : WithholdingTaxSlip::STATUS_ISSUED,
             ])->save();
         }
     }

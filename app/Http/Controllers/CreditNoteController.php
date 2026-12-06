@@ -127,7 +127,10 @@ class CreditNoteController extends Controller
                     $invoice->update([
                         'credit_note_amount' => (string) $creditNoteAmount,
                         'amount_due' => (string) (
-                            (float) $invoice->grand_total - (float) $invoice->amount_received - $creditNoteAmount
+                            (float) $invoice->grand_total
+                            - (float) $invoice->amount_received
+                            - $creditNoteAmount
+                            - (float) $invoice->withholding_tax_amount
                         ),
                     ]);
                     $invoice->updatePaymentStatus();

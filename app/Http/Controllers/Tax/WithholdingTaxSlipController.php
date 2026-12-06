@@ -6,6 +6,7 @@ use App\Actions\Tax\WithholdingTaxSlipAction;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Tax\Concerns\AppliesTaxDocumentFilters;
 use App\Http\Requests\Tax\StoreWithholdingTaxSlipRequest;
 use App\Http\Requests\Tax\UpdateWithholdingTaxSlipRequest;
 use App\Http\Resources\Tax\WithholdingTaxSlipResource;
@@ -20,6 +21,7 @@ use Illuminate\Validation\ValidationException;
  */
 class WithholdingTaxSlipController extends Controller
 {
+    use AppliesTaxDocumentFilters;
     use EnforcesBranchRecordScope;
     use ResolvesBranchScope;
 
@@ -32,15 +34,10 @@ class WithholdingTaxSlipController extends Controller
 
         $query
             ->when(is_string($request->query('direction')) && $request->query('direction') !== '', fn ($q) => $q->where('direction', $request->query('direction')))
-            ->when(is_string($request->query('status')) && $request->query('status') !== '', fn ($q) => $q->where('status', $request->query('status')))
-            ->when($request->query('tax_period_year'), fn ($q, $v) => $q->where('tax_period_year', (int) $v))
-            ->when($request->query('tax_period_month'), fn ($q, $v) => $q->where('tax_period_month', (int) $v))
-            ->when(is_string($request->query('search')) && $request->query('search') !== '', function ($q) use ($request): void {
-                $term = '%' . addcslashes((string) $request->query('search'), '%_\\') . '%';
-                $q->where(fn ($inner) => $inner
-                    ->where('slip_number', 'like', $term)
-                    ->orWhere('counterparty_name', 'like', $term));
-            });
+            ->when(is_string($request->query('status')) && $request->query('status') !== '', fn ($q) => $q->where('status', $request->query('status')));
+
+        $query = $this->applyTaxPeriodFilters($query, $request);
+        $query = $this->applyTaxSearchFilter($query, $request, 'slip_number', 'counterparty_name');
 
         return WithholdingTaxSlipResource::collection($query->paginate(15))->response();
     }

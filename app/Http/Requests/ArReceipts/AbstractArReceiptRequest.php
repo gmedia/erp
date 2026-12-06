@@ -46,7 +46,7 @@ abstract class AbstractArReceiptRequest extends AuthorizedFormRequest
             'allocations.*.customer_invoice_id' => $this->requiredIntegerItemRule('exists:customer_invoices,id'),
             'allocations.*.allocated_amount' => $this->requiredNumericItemRule('gt:0'),
             'allocations.*.discount_given' => ['nullable', 'numeric', 'min:0'],
-            'allocations.*.withholding_amount' => ['nullable', 'numeric', 'min:0', 'max:9999999999999999.99'],
+            'allocations.*.withholding_amount' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999999999.99'],
             'allocations.*.withholding_tax_slip_id' => ['nullable', 'integer', 'min:1'],
             'allocations.*.notes' => $this->nullableStringItemRule(),
         ];

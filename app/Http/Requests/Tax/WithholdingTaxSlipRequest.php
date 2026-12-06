@@ -2,88 +2,33 @@
 
 namespace App\Http\Requests\Tax;
 
-use App\Http\Controllers\Concerns\ResolvesBranchScope;
-use App\Http\Requests\AuthorizedFormRequest;
 use App\Models\WithholdingTaxSlip;
-use Illuminate\Contracts\Validation\Validator;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Aturan input Bukti Potong PPh bersama (create & update).
  *
- * `authorize()` memeriksa cabang record `{withholding_tax_slip}` SEBELUM rules() berjalan,
- * sehingga payload tidak valid dari cabang lain tetap 404 (bukan 422) tanpa membocorkan keberadaan.
+ * Authorize, after(), uniqueness, dan format NPWP/NIK/NITKU diwarisi dari AbstractTaxDocumentRequest.
  */
-abstract class WithholdingTaxSlipRequest extends AuthorizedFormRequest
+abstract class WithholdingTaxSlipRequest extends AbstractTaxDocumentRequest
 {
-    use ResolvesBranchScope;
-
-    public function authorize(): bool
+    protected function taxDocumentRouteKey(): string
     {
-        $slip = $this->route('withholding_tax_slip');
-
-        if ($slip instanceof WithholdingTaxSlip) {
-            $allowedBranchId = $this->resolveBranchScope(null);
-
-            if ($allowedBranchId !== null && (int) $slip->branch_id !== $allowedBranchId) {
-                throw new NotFoundHttpException;
-            }
-        }
-
-        return true;
+        return 'withholding_tax_slip';
     }
 
-    /**
-     * @return array<int, callable(Validator): void>
-     */
-    public function after(): array
+    protected function numberField(): string
     {
-        return [
-            function (Validator $validator): void {
-                if ($validator->errors()->isNotEmpty()) {
-                    return;
-                }
-
-                $this->validateNumberUniqueness($validator);
-            },
-        ];
+        return 'slip_number';
     }
 
-    /**
-     * Nomor bukti potong unik per (cabang, arah). Dicek di sini agar cabang & arah sudah diketahui.
-     */
-    protected function validateNumberUniqueness(Validator $validator): void
+    protected function documentModelClass(): string
     {
-        $number = $this->input('slip_number');
-
-        if (! is_string($number) || $number === '') {
-            return;
-        }
-
-        $scope = $this->scopeForNumberUniqueness();
-
-        if ($scope === null) {
-            return;
-        }
-
-        $exists = WithholdingTaxSlip::query()
-            ->where('branch_id', $scope['branch_id'])
-            ->where('direction', $scope['direction'])
-            ->where('slip_number', $number)
-            ->when($scope['ignore_id'] !== null, fn ($query) => $query->whereKeyNot($scope['ignore_id']))
-            ->exists();
-
-        if ($exists) {
-            $validator->errors()->add('slip_number', __('withholding_tax.slip_number_taken'));
-        }
+        return WithholdingTaxSlip::class;
     }
 
-    /**
-     * @return array{branch_id: int, direction: string, ignore_id: int|null}|null
-     */
-    protected function scopeForNumberUniqueness(): ?array
+    protected function numberTakenMessage(): string
     {
-        return null;
+        return __('withholding_tax.slip_number_taken');
     }
 
     /**
@@ -94,8 +39,9 @@ abstract class WithholdingTaxSlipRequest extends AuthorizedFormRequest
         return [
             'slip_number' => ['required', 'string', 'max:64'],
             'slip_date' => ['required', 'date'],
-            'tax_period_month' => ['nullable', 'integer', 'between:1,12'],
-            'tax_period_year' => ['nullable', 'integer', 'between:2000,2100'],
+            // Masa pajak harus berpasangan: bulan tanpa tahun (atau sebaliknya) ambigu.
+            'tax_period_month' => ['nullable', 'integer', 'between:1,12', 'required_with:tax_period_year'],
+            'tax_period_year' => ['nullable', 'integer', 'between:2000,2100', 'required_with:tax_period_month'],
             'tax_rule_id' => ['required', 'integer', 'min:1', 'exists:tax_rules,id'],
             'account_id' => ['nullable', 'integer', 'min:1', 'exists:accounts,id'],
             'rate_percent_snapshot' => ['nullable', 'numeric', 'min:0', 'max:9999.9999', 'decimal:0,4'],
@@ -103,9 +49,9 @@ abstract class WithholdingTaxSlipRequest extends AuthorizedFormRequest
             'currency' => ['nullable', 'string', 'size:3'],
             'tax_exchange_rate' => ['nullable', 'numeric', 'gt:0', 'max:999999999999.999999', 'decimal:0,6'],
             'counterparty_name' => ['required', 'string', 'max:255'],
-            'counterparty_npwp_16' => ['nullable', 'string'],
-            'counterparty_nik' => ['nullable', 'string'],
-            'counterparty_nitku_22' => ['nullable', 'string'],
+            'counterparty_npwp_16' => ['nullable', 'string', 'max:16'],
+            'counterparty_nik' => ['nullable', 'string', 'max:16'],
+            'counterparty_nitku_22' => ['nullable', 'string', 'max:22'],
             'customer_invoice_id' => ['nullable', 'integer', 'min:1'],
             'supplier_bill_id' => ['nullable', 'integer', 'min:1'],
         ];

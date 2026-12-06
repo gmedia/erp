@@ -24,9 +24,12 @@ class WithholdingTaxSlipFactory extends Factory
     public function definition(): array
     {
         $slipDate = Carbon::today()->subDays(fake()->numberBetween(1, 30));
-        $rule = TaxRule::factory()->withholding()->create();
         $dpp = fake()->randomFloat(2, 1_000_000, 50_000_000);
-        $withholding = round($dpp * (float) $rule->rate_percent / 100, 2);
+        // Lazy + satu kali: TaxRule dibuat saat atribut pertama diminta, lalu dipakai ulang.
+        $ruleCache = null;
+        $rule = function () use (&$ruleCache): TaxRule {
+            return $ruleCache ??= TaxRule::factory()->withholding()->create();
+        };
 
         return [
             'branch_id' => Branch::factory(),
@@ -36,8 +39,8 @@ class WithholdingTaxSlipFactory extends Factory
             'slip_date' => $slipDate->toDateString(),
             'tax_period_month' => (int) $slipDate->month,
             'tax_period_year' => (int) $slipDate->year,
-            'tax_rule_id' => $rule->getKey(),
-            'account_id' => $rule->account_id,
+            'tax_rule_id' => fn () => $rule()->getKey(),
+            'account_id' => fn () => $rule()->account_id,
             'customer_invoice_id' => null,
             'supplier_bill_id' => null,
             'ar_receipt_id' => null,
@@ -47,11 +50,11 @@ class WithholdingTaxSlipFactory extends Factory
             'counterparty_nik' => null,
             'counterparty_nitku_22' => null,
             'dpp_amount' => $dpp,
-            'rate_percent_snapshot' => $rule->rate_percent,
-            'withholding_amount' => $withholding,
+            'rate_percent_snapshot' => fn () => $rule()->rate_percent,
+            'withholding_amount' => fn () => round($dpp * (float) $rule()->rate_percent / 100, 2),
             'currency' => 'IDR',
             'tax_exchange_rate' => '1.000000',
-            'withholding_amount_idr' => $withholding,
+            'withholding_amount_idr' => fn () => round($dpp * (float) $rule()->rate_percent / 100, 2),
             'status' => WithholdingTaxSlip::STATUS_DRAFT,
             'coretax_export_batch_id' => null,
             'created_by' => null,

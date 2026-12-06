@@ -54,7 +54,6 @@ class SyncArReceiptAllocationsAction
 
             $this->syncSlipStatuses(
                 [...$previousSlipIds, ...collect($normalized)->pluck('withholding_tax_slip_id')->all()],
-                in_array($arReceipt->status, self::POSTED_STATUSES, true) ? (int) $arReceipt->id : null,
                 'ar_receipt_id',
                 $this->postedSlipQuery(),
             );
@@ -116,16 +115,52 @@ class SyncArReceiptAllocationsAction
     }
 
     /**
-     * Confirm without an allocations payload: re-check the stored allocations so an
-     * overflowing draft cannot be confirmed by a status-only PUT.
+     * Confirm draft tanpa payload allocations (status-only PUT): validasi ulang alokasi tersimpan
+     * (termasuk kredit potong & slip) terhadap kuota posted, lalu tandai slip sebagai allocated.
      */
-    public function assertStoredWithinOutstanding(ArReceipt $arReceipt): void
+    public function confirmStoredAllocations(ArReceipt $arReceipt): void
     {
-        $stored = $arReceipt->allocations()
-            ->get(['customer_invoice_id', 'allocated_amount', 'discount_given'])
-            ->toArray();
+        DB::transaction(function () use ($arReceipt) {
+            $stored = $arReceipt->allocations()
+                ->get(['customer_invoice_id', 'allocated_amount', 'discount_given', 'withholding_amount', 'withholding_tax_slip_id'])
+                ->map(fn ($row) => $row->toArray())
+                ->all();
 
-        $this->assertWithinOutstanding($arReceipt, $stored);
+            $this->assertWithholdingRows(
+                $stored,
+                (int) $arReceipt->branch_id,
+                WithholdingTaxSlip::DIRECTION_RECEIVABLE_CREDIT,
+                'customer_invoice_id',
+                'customer_invoice_id',
+            );
+            $this->assertWithinOutstanding($arReceipt, $stored);
+            $this->assertSlipCapacity($stored, $this->postedOtherSlipQuery($arReceipt));
+
+            $this->syncSlipStatuses(
+                collect($stored)->pluck('withholding_tax_slip_id')->all(),
+                'ar_receipt_id',
+                $this->postedSlipQuery(),
+            );
+
+            $this->refreshInvoices(collect($stored)->pluck('customer_invoice_id'));
+        });
+    }
+
+    /**
+     * Posted cancel/void: lepas semua kredit potong (slip kembali issued), lalu refresh invoice.
+     */
+    public function releaseAllocations(ArReceipt $arReceipt): void
+    {
+        DB::transaction(function () use ($arReceipt) {
+            $allocations = $arReceipt->allocations()->get(['customer_invoice_id', 'withholding_tax_slip_id']);
+            $slipIds = $allocations->pluck('withholding_tax_slip_id')->all();
+            $invoiceIds = $allocations->pluck('customer_invoice_id')->all();
+
+            $arReceipt->allocations()->delete();
+
+            $this->syncSlipStatuses($slipIds, 'ar_receipt_id', $this->postedSlipQuery());
+            $this->refreshInvoices($invoiceIds);
+        });
     }
 
     /**

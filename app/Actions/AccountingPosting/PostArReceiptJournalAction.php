@@ -51,7 +51,7 @@ class PostArReceiptJournalAction
             // Issue #437: diskon alokasi dijurnal ke akun diskon; AR dikredit sebesar kas + diskon.
             $discount = round((float) $arReceipt->allocations()->sum('discount_given'), 2);
             $withholding = $this->withholdingLinesFor(
-                $this->withholdingRowsFromReceipt(
+                $this->withholdingRowsFromAllocations(
                     ArReceiptAllocation::query()
                         ->where('ar_receipt_id', $arReceipt->id)
                         ->whereNotNull('withholding_tax_slip_id')

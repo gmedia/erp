@@ -64,27 +64,35 @@ class WithholdingTaxSlipAction
             $locked = WithholdingTaxSlip::query()->whereKey($slip->getKey())->lockForUpdate()->firstOrFail();
 
             $this->assertDraft($locked);
+            // Periode lama (tersimpan) harus terbuka; PUT tidak boleh memindahkan slip dari periode tertutup.
             $this->assertSlipPeriodOpen($locked);
 
             $slipDate = isset($payload['slip_date']) ? Carbon::parse($payload['slip_date']) : Carbon::parse($locked->slip_date);
-            if (isset($payload['slip_date'])) {
-                $this->assertTaxDateOpen($slipDate);
-            }
+            $this->assertTaxDateOpen($slipDate);
 
-            $rule = $this->withholdingRuleFor((int) ($payload['tax_rule_id'] ?? $locked->tax_rule_id));
-            $merged = [...$this->snapshotPayload($locked), ...$payload];
+            $snapshot = $this->snapshotPayload($locked);
+            // Tarif & akun lama hanya dibawa bila rule tidak berubah; rule baru dihitung ulang dari master
+            // (kecuali payload mengirim rate/akun eksplisit, yang tetap divalidasi terhadap rule baru).
+            if (isset($payload['tax_rule_id']) && (int) $payload['tax_rule_id'] !== (int) $locked->tax_rule_id) {
+                unset($snapshot['rate_percent_snapshot'], $snapshot['account_id']);
+            }
+            $merged = [...$snapshot, ...$payload];
+            // Periode baru (tanggal + masa pajak eksplisit) juga harus terbuka.
+            $this->assertPeriodOpenFor($merged, $slipDate);
+
+            $rule = $this->withholdingRuleFor((int) $merged['tax_rule_id']);
             $attributes = $this->amountsFor($merged, $rule);
             $this->assertLinkForDirection($merged, (int) $locked->branch_id);
 
             $locked->update([
                 ...$this->linkAttributes($merged),
-                'direction' => (string) ($merged['direction'] ?? $locked->direction),
-                'slip_number' => (string) ($merged['slip_number'] ?? $locked->slip_number),
+                'direction' => (string) $merged['direction'],
+                'slip_number' => (string) $merged['slip_number'],
                 'slip_date' => $slipDate->toDateString(),
                 ...$this->taxPeriodFor($slipDate, $merged),
                 'tax_rule_id' => $rule->getKey(),
                 ...$attributes,
-                'counterparty_name' => (string) ($merged['counterparty_name'] ?? $locked->counterparty_name),
+                'counterparty_name' => (string) $merged['counterparty_name'],
                 'counterparty_npwp_16' => $merged['counterparty_npwp_16'] ?? null,
                 'counterparty_nik' => $merged['counterparty_nik'] ?? null,
                 'counterparty_nitku_22' => $merged['counterparty_nitku_22'] ?? null,
@@ -166,25 +174,6 @@ class WithholdingTaxSlipAction
     }
 
     /**
-     * @param  array<string, mixed>  $payload
-     */
-    private function assertPeriodOpenFor(array $payload, Carbon $slipDate): void
-    {
-        if (! isset($payload['tax_period_month'], $payload['tax_period_year'])) {
-            return;
-        }
-
-        $periodYear = (int) $payload['tax_period_year'];
-        $periodMonth = (int) $payload['tax_period_month'];
-
-        if ($periodYear === $slipDate->year && $periodMonth === $slipDate->month) {
-            return;
-        }
-
-        $this->assertTaxDateOpen(Carbon::create($periodYear, $periodMonth, 1));
-    }
-
-    /**
      * Aturan pajak harus berstatus pemotongan PPh (is_withholding = true).
      */
     private function withholdingRuleFor(int $taxRuleId): TaxRule
@@ -225,14 +214,14 @@ class WithholdingTaxSlipAction
             ]);
         }
 
-        $exchangeRate = (string) ($payload['tax_exchange_rate'] ?? '1.000000');
-        if (bccomp($this->plainDecimal($exchangeRate), '0', 6) <= 0) {
+        $exchangeRate = $this->plainDecimal($payload['tax_exchange_rate'] ?? '1.000000');
+        if (bccomp($exchangeRate, '0', 6) <= 0) {
             throw ValidationException::withMessages([
                 'tax_exchange_rate' => __('withholding_tax.exchange_rate_invalid'),
             ]);
         }
 
-        $dpp = $this->plainDecimal((string) $payload['dpp_amount']);
+        $dpp = $this->plainDecimal($payload['dpp_amount']);
         $withholding = $this->roundHalfUpDecimal(bcdiv(bcmul($dpp, $ratePercent, 8), '100', 8));
 
         return [
@@ -255,23 +244,33 @@ class WithholdingTaxSlipAction
     private function assertLinkForDirection(array $payload, int $branchId): void
     {
         $direction = (string) ($payload['direction'] ?? '');
+        $isReceivable = $direction === WithholdingTaxSlip::DIRECTION_RECEIVABLE_CREDIT;
+        $oppositeField = $isReceivable ? 'supplier_bill_id' : 'customer_invoice_id';
 
-        if ($direction === WithholdingTaxSlip::DIRECTION_RECEIVABLE_CREDIT) {
-            $this->assertBranchOwned(CustomerInvoice::class, 'customer_invoice_id', $payload['customer_invoice_id'] ?? null, $branchId);
+        // FK arah berlawanan tidak boleh diisi (422, bukan diam-diam).
+        if (($payload[$oppositeField] ?? null) !== null && ($payload[$oppositeField] ?? '') !== '') {
+            throw ValidationException::withMessages([
+                $oppositeField => __('withholding_tax.slip_target_invalid'),
+            ]);
+        }
 
+        // Target aktif boleh null (Bukti Potong belum terikat dokumen); bila terisi harus milik cabang ini.
+        $targetId = $payload[$isReceivable ? 'customer_invoice_id' : 'supplier_bill_id'] ?? null;
+
+        if ($targetId === null || $targetId === '') {
             return;
         }
 
-        $this->assertBranchOwned(SupplierBill::class, 'supplier_bill_id', $payload['supplier_bill_id'] ?? null, $branchId);
+        $modelClass = $isReceivable ? CustomerInvoice::class : SupplierBill::class;
+        $field = $isReceivable ? 'customer_invoice_id' : 'supplier_bill_id';
+        $this->assertBranchOwned($modelClass, $field, $targetId, $branchId);
     }
 
     private function assertBranchOwned(string $modelClass, string $field, mixed $id, int $branchId): void
     {
-        $ownerBranch = $id === null || $id === ''
-            ? null
-            : $modelClass::query()->whereKey((int) $id)->value('branch_id');
+        $ownerBranch = $modelClass::query()->whereKey((int) $id)->value('branch_id');
 
-        // Tidak ada, cabang lain, atau kosong: pesan sama (zero oracle lintas cabang).
+        // Tidak ada atau cabang lain: pesan sama (zero oracle lintas cabang).
         if ($ownerBranch === null || (int) $ownerBranch !== $branchId) {
             throw ValidationException::withMessages([
                 $field => __('withholding_tax.slip_target_invalid'),
@@ -280,14 +279,22 @@ class WithholdingTaxSlipAction
     }
 
     /**
+     * FK target sesuai arah; FK arah berlawanan selalu null (dibersihkan bila direction berubah).
+     *
      * @param  array<string, mixed>  $payload
      * @return array<string, int|null>
      */
     private function linkAttributes(array $payload): array
     {
+        $isReceivable = ($payload['direction'] ?? null) === WithholdingTaxSlip::DIRECTION_RECEIVABLE_CREDIT;
+
         return [
-            'customer_invoice_id' => isset($payload['customer_invoice_id']) ? (int) $payload['customer_invoice_id'] : null,
-            'supplier_bill_id' => isset($payload['supplier_bill_id']) ? (int) $payload['supplier_bill_id'] : null,
+            'customer_invoice_id' => $isReceivable && isset($payload['customer_invoice_id'])
+                ? (int) $payload['customer_invoice_id']
+                : null,
+            'supplier_bill_id' => ! $isReceivable && isset($payload['supplier_bill_id'])
+                ? (int) $payload['supplier_bill_id']
+                : null,
         ];
     }
 
@@ -301,11 +308,15 @@ class WithholdingTaxSlipAction
         return [
             'direction' => $slip->direction,
             'slip_number' => $slip->slip_number,
+            'slip_date' => $slip->slip_date->toDateString(),
+            'tax_period_month' => (int) $slip->tax_period_month,
+            'tax_period_year' => (int) $slip->tax_period_year,
             'tax_rule_id' => $slip->tax_rule_id,
             'customer_invoice_id' => $slip->customer_invoice_id,
             'supplier_bill_id' => $slip->supplier_bill_id,
             'dpp_amount' => $slip->dpp_amount,
             'rate_percent_snapshot' => $slip->rate_percent_snapshot,
+            'account_id' => $slip->account_id,
             'tax_exchange_rate' => $slip->tax_exchange_rate,
             'currency' => $slip->currency,
             'counterparty_name' => $slip->counterparty_name,

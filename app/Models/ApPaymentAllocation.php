@@ -22,6 +22,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  * @property-read ApPayment $payment
  * @property-read SupplierBill $supplierBill
+ * @property-read WithholdingTaxSlip|null $withholdingTaxSlip
  *
  * @method static \Database\Factories\ApPaymentAllocationFactory factory($count = null, $state = [])
  * @method static \Illuminate\Database\Eloquent\Builder<static>|ApPaymentAllocation newModelQuery()
