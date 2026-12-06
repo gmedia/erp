@@ -33,6 +33,13 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `entity_state.state_not_found` | 404 | `POST /api/entity-states/{entityType}/{entityId}/transition` | Entity state not found. |
 | `entity_state.transition_forbidden` | 403 | `POST /api/entity-states/{entityType}/{entityId}/transition` | Transition not allowed for your role. |
 | `entity_state.entity_not_found` | 404 | entity state endpoints | Entity not found. |
+| `fx.base_currency_cannot_deactivate` | 422 | `PUT /api/currencies/{currency}` | The base currency cannot be deactivated. |
+| `fx.global_rate_forbidden` | 403 | `POST /api/exchange-rates`, `PUT/DELETE /api/exchange-rates/{exchange_rate}` (user ber-cabang) | Only users without a branch restriction can manage global exchange rates. |
+| `fx.same_currency` | 422 | `POST/PUT /api/exchange-rates` (kunci pesan validasi pada `to_currency`) | The source and target currency must be different. |
+| `fx.effective_to_before_from` | 422 | `POST/PUT /api/exchange-rates` (kunci pesan validasi pada `effective_to`) | The effective end date must be on or after the effective start date. |
+| `fx.rate_overlap` | 422 | `POST/PUT /api/exchange-rates` (kunci pesan validasi pada `effective_from`) | An exchange rate for this currency pair and rate type already covers part of this period. |
+| `fx.rate_not_found` | 422 | `GET /api/exchange-rates/resolve` | No exchange rate for :from to :to on :date. |
+| `fx.rate_invalid` | 422 | `GET /api/exchange-rates/resolve` | The exchange rate for :from to :to on :date is zero or negative. |
 | `permission.denied` | 403 | rute `permission:...,true` (`CheckPermission`) dan `entity-state-permission` | You do not have permission to perform this action. |
 | `coretax_export.template_type_mismatch` | 422 | `POST /api/coretax-exports` | The export type does not match the selected template. |
 | `coretax_export.batch_not_completed` | 422 | `GET /api/coretax-exports/{coretax_export_batch}/download` | The export batch has not finished processing. |

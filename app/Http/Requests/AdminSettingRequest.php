@@ -85,6 +85,12 @@ class AdminSettingRequest extends AuthorizedFormRequest
             'tax_pph_prepaid_default_account_id' => ['nullable', 'integer', $this->postableAccountRule()],
             'tax_pph_payable_default_account_id' => ['nullable', 'integer', $this->postableAccountRule()],
 
+            // Default akun GL selisih kurs (T2A-PR2, #1004): akun daun aktif di COA aktif.
+            'fx_realized_gain_account_id' => ['nullable', 'integer', $this->postableAccountRule()],
+            'fx_realized_loss_account_id' => ['nullable', 'integer', $this->postableAccountRule()],
+            'fx_unrealized_gain_account_id' => ['nullable', 'integer', $this->postableAccountRule()],
+            'fx_unrealized_loss_account_id' => ['nullable', 'integer', $this->postableAccountRule()],
+
             // Kesehatan sistem: ambang pemeriksaan (grup system_health) dan alamat admin notifikasi.
             'system_health_disk_warning_percent' => ['nullable', 'integer', 'min:1', 'max:100'],
             'system_health_disk_failed_percent' => ['nullable', 'integer', 'min:1', 'max:100'],
