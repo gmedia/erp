@@ -933,7 +933,7 @@
     "admin_setting_api.updated": "Pengaturan berhasil diperbarui.",
     "admin_setting_api.favicon_updated": "Favicon diperbarui.",
     "admin_setting_api.favicon_reset": "Favicon direset ke bawaan.",
-  "admin_setting_api.update_failed": "Pengaturan tidak dapat disimpan. Tidak ada perubahan yang diterapkan. Silakan coba lagi.",
+    "admin_setting_api.update_failed": "Pengaturan tidak dapat disimpan. Tidak ada perubahan yang diterapkan. Silakan coba lagi.",
     "system_health.notice.recovered": "Pulih: {label}",
     "system_health.notice.degraded": "Peringatan: {label} ({status})",
     "system_health.check_completed": "Pemeriksaan kesehatan selesai.",
@@ -1218,6 +1218,8 @@
         }
     },
     "menu": {
+        "product_price": "Harga Produk",
+        "document_sequence": "Urutan Dokumen",
         "assistant": "Asisten AI",
         "mobile_app_download": "Unduh Aplikasi",
         "mobile_app_release": "Rilis Aplikasi Mobile",
@@ -1328,6 +1330,12 @@
         "master.data": "Data Master"
     },
     "column": {
+        "min_qty": "Min. Qty",
+        "effective_from": "Berlaku Dari",
+        "effective_until": "Berlaku Sampai",
+        "format_pattern": "Format",
+        "reset_policy": "Reset",
+        "document_type": "Jenis Dokumen",
         "po_number": "No. PO",
         "supplier": "Pemasok",
         "warehouse": "Gudang",
@@ -1676,6 +1684,16 @@
         "low": "Rendah"
     },
     "page": {
+        "product_prices": {
+            "title": "Harga Produk",
+            "description": "Aturan harga per produk, kategori pelanggan, cabang, dan jumlah minimum.",
+            "search_placeholder": "Cari harga produk..."
+        },
+        "document_sequences": {
+            "title": "Urutan Dokumen",
+            "description": "Aturan penomoran dokumen otomatis, dengan pratinjau nomor berikutnya.",
+            "search_placeholder": "Cari urutan dokumen..."
+        },
         "approval_flows": {
             "title": "Alur Persetujuan",
             "description": "Definisi persetujuan dengan langkah berurutan dan approver.",
@@ -2399,6 +2417,46 @@
         "month_12": "Desember"
     },
     "form_fields": {
+        "product_prices": {
+            "add_title": "Tambah Harga Produk",
+            "edit_title": "Ubah Harga Produk",
+            "product": "Produk",
+            "product_placeholder": "Pilih produk",
+            "category": "Kategori Pelanggan",
+            "all_categories": "Semua kategori",
+            "branch": "Cabang",
+            "all_branches": "Semua cabang",
+            "price": "Harga",
+            "min_qty": "Jumlah Minimum",
+            "effective_from": "Berlaku Dari",
+            "effective_until": "Berlaku Sampai",
+            "priority": "Prioritas",
+            "currency_locked": "Mata uang: IDR (terkunci)",
+            "is_tax_inclusive": "Harga sudah termasuk pajak",
+            "is_active": "Aktif"
+        },
+        "document_sequences": {
+            "add_title": "Tambah Urutan Dokumen",
+            "edit_title": "Ubah Urutan Dokumen",
+            "document_type": "Jenis Dokumen",
+            "prefix": "Awalan",
+            "format_pattern": "Format Nomor",
+            "format_hint": "Wajib memuat {SEQ}. Placeholder: {PREFIX}, {YYYY}, {MM}, {SEQ}.",
+            "reset_policy": "Kebijakan Reset",
+            "reset_yearly": "Tahunan",
+            "reset_monthly": "Bulanan",
+            "reset_never": "Tidak Pernah",
+            "padding": "Jumlah Digit",
+            "branch": "Cabang",
+            "all_branches": "Semua cabang",
+            "is_active": "Aktif",
+            "preview_title": "Pratinjau Nomor",
+            "preview_hint": "Tidak menaikkan penghitung nomor.",
+            "preview_after_save": "Simpan definisi terlebih dahulu untuk melihat pratinjau nomornya.",
+            "preview_button": "Pratinjau Nomor",
+            "preview_result": "Pratinjau",
+            "preview": "Pratinjau nomor"
+        },
         "asset_depreciation_runs": {
             "calculate_title": "Hitung Penyusutan",
             "calculate_description": "Pilih tahun fiskal dan periode untuk menghitung penyusutan aset.",
@@ -3501,6 +3559,19 @@
         }
     },
     "validation": {
+        "product_price": {
+            "product_required": "Produk wajib dipilih",
+            "price_required": "Harga wajib diisi",
+            "min_qty_required": "Jumlah minimum wajib diisi",
+            "effective_from_required": "Tanggal mulai berlaku wajib diisi",
+            "priority_invalid": "Prioritas harus bilangan bulat 0 atau lebih"
+        },
+        "document_sequence": {
+            "document_type_required": "Jenis dokumen wajib diisi",
+            "prefix_required": "Awalan wajib diisi",
+            "format_required": "Format nomor wajib diisi",
+            "padding_range": "Padding harus bilangan bulat 1 sampai 12"
+        },
         "common": {
             "email_invalid": "Masukkan alamat email yang valid.",
             "phone_min_10": "Nomor telepon minimal 10 digit.",

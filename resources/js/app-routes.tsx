@@ -45,6 +45,10 @@ const ProductCategories = lazy(
     () => import('./pages/product-categories/index'),
 );
 const Units = lazy(() => import('./pages/units/index'));
+const ProductPrices = lazy(() => import('./pages/product-prices/index'));
+const DocumentSequences = lazy(
+    () => import('./pages/document-sequences/index'),
+);
 const Warehouses = lazy(() => import('./pages/warehouses/index'));
 const StockMonitor = lazy(() => import('./pages/stock-monitor/index'));
 const StockTransfers = lazy(() => import('./pages/stock-transfers/index'));
@@ -397,6 +401,22 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <Units />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/product-prices"
+                    element={
+                        <P>
+                            <ProductPrices />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/document-sequences"
+                    element={
+                        <P>
+                            <DocumentSequences />
                         </P>
                     }
                 />

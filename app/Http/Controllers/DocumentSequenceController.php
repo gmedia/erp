@@ -28,13 +28,26 @@ class DocumentSequenceController extends Controller
     {
         $scopedBranchId = $this->resolveBranchFromRequest($request);
 
+        $perPage = min(max((int) $request->integer('per_page', 15), 1), 100);
+        $search = trim((string) $request->string('search'));
+
         $sequences = DocumentSequence::query()
             ->where('period_key', DocumentSequence::PERIOD_ALL)
             ->when($scopedBranchId !== null, fn (Builder $query) => $query->where('branch_id', $scopedBranchId))
+            ->when($search !== '', function (Builder $query) use ($search) {
+                $term = '%' . addcslashes($search, '%_\\') . '%';
+
+                $query->where(function (Builder $inner) use ($term) {
+                    $inner->where('document_type', 'like', $term)
+                        ->orWhere('prefix', 'like', $term)
+                        ->orWhere('format_pattern', 'like', $term);
+                });
+            })
+            ->when($request->filled('is_active'), fn (Builder $query) => $query->where('is_active', $request->boolean('is_active')))
             ->with('branch:id,name')
             ->orderBy('document_type')
             ->orderBy('branch_id')
-            ->paginate(15);
+            ->paginate($perPage);
 
         return DocumentSequenceResource::collection($sequences)->response();
     }
