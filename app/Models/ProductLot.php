@@ -69,16 +69,21 @@ class ProductLot extends Model
     ];
 
     /**
+     * Nilai mentah kuantitas sebagai string numerik; null/kosong/non-numerik menjadi '0.00'.
+     */
+    private static function decimalOrZero(mixed $raw): string
+    {
+        return is_numeric($raw) ? (string) $raw : '0.00';
+    }
+
+    /**
      * Kuantitas yang bisa dialokasikan = on hand - reserved (bcmath, presisi 2 desimal).
      */
     public function availableQuantity(): string
     {
-        $onHand = $this->qty_on_hand;
-        $reserved = $this->qty_reserved;
-
         return bcsub(
-            $onHand === null || $onHand === '' ? '0.00' : (string) $onHand,
-            $reserved === null || $reserved === '' ? '0.00' : (string) $reserved,
+            self::decimalOrZero($this->attributes['qty_on_hand'] ?? null),
+            self::decimalOrZero($this->attributes['qty_reserved'] ?? null),
             2,
         );
     }
