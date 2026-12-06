@@ -35,11 +35,13 @@ import {
     FolderTree,
     GitBranch,
     GitMerge,
+    Handshake,
     HeartPulse,
     History,
     Hourglass,
     IdCard,
     Inbox,
+    Kanban,
     Layers,
     LayoutGrid,
     LayoutList,
@@ -76,6 +78,7 @@ import {
     User,
     UserCircle,
     UserPlus,
+    UserRoundSearch,
     Users,
     Warehouse,
     Wrench,
@@ -161,6 +164,9 @@ const iconMap: Record<string, LucideIcon> = {
     Receipt,
     RotateCcw,
     ClipboardPenLine,
+    Handshake,
+    Kanban,
+    UserRoundSearch,
 };
 
 export function getIcon(name: string | null): LucideIcon | undefined {
