@@ -1046,15 +1046,39 @@
     "sales_orders.milestones_must_total_full": "Persentase termin harus berjumlah 100% atau nominal termin harus sama dengan total pesanan.",
     "sales_orders.milestones_required": "Pesanan dengan mode termin wajib memiliki minimal satu termin.",
     "sales_orders.not_milestone_mode": "Pesanan ini tidak menggunakan mode penagihan termin.",
-  "sales_orders.not_standard_mode": "Pesanan ini memakai penagihan termin. Tagih melalui termin.",
-  "sales_orders.customer_outside_branch": "Pelanggan tidak termasuk dalam cabang yang diizinkan.",
-  "sales_orders.quotation_outside_branch": "Penawaran penjualan tidak termasuk dalam cabang yang diizinkan.",
-  "sales_orders.delivery_before_order_date": "Tanggal pengiriman yang diharapkan harus sama atau setelah tanggal pesanan.",
+    "sales_orders.not_standard_mode": "Pesanan ini memakai penagihan termin. Tagih melalui termin.",
+    "sales_orders.customer_outside_branch": "Pelanggan tidak termasuk dalam cabang yang diizinkan.",
+    "sales_orders.quotation_outside_branch": "Penawaran penjualan tidak termasuk dalam cabang yang diizinkan.",
+    "sales_orders.delivery_before_order_date": "Tanggal pengiriman yang diharapkan harus sama atau setelah tanggal pesanan.",
     "sales_orders.nothing_billable": "Tidak ada sisa kuantitas jasa atau non-stok yang dapat ditagihkan.",
+    "sales_orders.not_billable_status": "Pesanan penjualan dengan status ini tidak dapat ditagihkan.",
+    "sales_orders.delivery_order_not_billable": "Surat jalan yang dipilih bukan milik pesanan penjualan ini atau belum dikirim.",
     "sales_orders.only_draft_editable": "Hanya pesanan penjualan berstatus draft yang dapat diubah.",
     "sales_orders.quotation_not_convertible": "Hanya penawaran yang disetujui, terkirim, atau diterima yang dapat dikonversi menjadi pesanan penjualan.",
     "sales_orders.revenue_account_required": "Setiap baris yang ditagihkan wajib memiliki akun pendapatan.",
     "sales_orders.status_not_billable": "Status pesanan penjualan ini tidak mengizinkan penagihan.",
+    "page.sales_returns.action_confirm": "Konfirmasi",
+    "page.sales_returns.confirm_title": "Konfirmasi retur penjualan ini?",
+    "page.sales_returns.confirm_description": "Retur penjualan {number} akan dikonfirmasi. Stok, HPP, dan nota kredit akan diposting.",
+    "page.sales_returns.confirm_yes": "Ya, konfirmasi",
+    "page.sales_returns.action_cancel": "Batalkan",
+    "page.sales_returns.cancel_title": "Batalkan retur penjualan ini?",
+    "page.sales_returns.cancel_description": "Retur penjualan {number} akan dibatalkan.",
+    "page.sales_returns.cancel_description_reversal": "Retur penjualan {number} akan dibatalkan. Stok dan HPP akan dibalik.",
+    "page.sales_returns.cancel_yes": "Ya, batalkan",
+    "sales_returns.only_draft_editable": "Hanya retur penjualan berstatus draf yang dapat diubah.",
+    "sales_returns.only_draft_confirmable": "Hanya retur penjualan berstatus draf yang dapat dikonfirmasi.",
+    "sales_returns.delivery_not_dispatched": "Surat jalan harus sudah dikirim sebelum retur penjualan dibuat.",
+    "sales_returns.fiscal_year_not_open": "Tahun fiskal untuk tanggal retur tidak terbuka.",
+    "sales_returns.items_required": "Retur penjualan harus memuat minimal satu item.",
+    "sales_returns.item_not_in_delivery_order": "Item yang diretur tidak termasuk dalam surat jalan ini.",
+    "sales_returns.over_return": "Kuantitas retur melebihi kuantitas terkirim dikurangi kuantitas yang sudah diretur.",
+    "sales_returns.quantity_invalid": "Kuantitas retur harus lebih besar dari 0.",
+    "sales_returns.not_cancellable": "Hanya retur penjualan berstatus draf atau terkonfirmasi yang dapat dibatalkan.",
+    "sales_returns.credit_note_applied": "Nota kredit sudah diaplikasikan sehingga retur penjualan tidak dapat dibatalkan.",
+    "sales_returns.tax_invoice_locked": "Faktur pajak terkait sudah diekspor atau dilaporkan sehingga retur penjualan tidak dapat dibatalkan.",
+    "sales_returns.revenue_account_missing": "Baris yang diretur tidak memiliki akun pendapatan untuk dibalik.",
+    "sales_returns.cancel_forbidden": "Anda tidak memiliki izin untuk membatalkan retur penjualan dengan status ini.",
     "journal_entry.fiscal_year_closed": "Tahun fiskal untuk tanggal ini sudah ditutup atau dikunci. Buka kembali atau gunakan periode yang terbuka.",
     "journal_entry.line_one_side_only": "Setiap baris hanya boleh berisi nilai di debit atau kredit, tidak keduanya.",
     "journal_entry.department_requires_revenue_or_expense": "Departemen hanya dapat diisi pada akun pendapatan atau beban.",
@@ -1560,6 +1584,7 @@
         "master.data": "Data Master",
         "tax_coretax": "Pajak & Coretax",
         "tax_rules": "Aturan Pajak",
+        "sales_return": "Retur Penjualan",
         "tax_invoices": "Faktur Pajak",
         "withholding_tax_slips": "Bukti Potong PPh",
         "coretax_exports": "Ekspor Coretax",
@@ -1861,7 +1886,11 @@
         "rate": "Tarif (%)",
         "tax_type": "Jenis pajak",
         "department": "Departemen",
-        "u6_status": "U6"
+        "u6_status": "U6",
+        "sales_return_number": "Nomor Retur",
+        "return_qty": "Qty Retur",
+        "credit_note": "Nota Kredit",
+        "nota_retur": "Nota Retur"
     },
     "movement_type": {
         "transfer": "Pemindahan",
@@ -2568,6 +2597,12 @@
             "description": "Grup pajak, aturan pajak, dan gerbang persetujuan konsultan U6.",
             "tab_rules": "Aturan Pajak",
             "tab_groups": "Grup Pajak"
+        },
+        "sales_returns": {
+            "search_placeholder": "Cari retur penjualan...",
+            "description": "Retur pelanggan atas surat jalan, dengan posting stok, HPP, dan nota kredit.",
+            "view_title": "Detail Retur Penjualan",
+            "view_description": "Lihat barang diretur, nota kredit, dan nota retur"
         }
     },
     "stock_monitor_summary": {
@@ -4065,6 +4100,22 @@
             "category_composite": "Gabungan",
             "description": "Deskripsi",
             "is_active": "Aktif"
+        },
+        "sales_returns": {
+            "add_title": "Tambah Retur Penjualan",
+            "edit_title": "Ubah Retur Penjualan",
+            "delivery_order": "Surat Jalan",
+            "delivery_order_placeholder": "Pilih Surat Jalan",
+            "return_date": "Tanggal Retur",
+            "reason": "Alasan",
+            "notes": "Catatan",
+            "default_reason": "Retur pelanggan",
+            "items_title": "Barang Diretur",
+            "items_empty": "Pilih surat jalan untuk memuat barang yang dapat diretur.",
+            "returnable": "Dapat diretur",
+            "quantity": "Qty Retur",
+            "unit_price": "Harga Satuan",
+            "remove_item": "Hapus barang"
         }
     },
     "validation": {
@@ -4506,6 +4557,14 @@
             "u6_name_required": "Nama konsultan minimal 2 karakter.",
             "u6_license_required": "Referensi lisensi konsultan minimal 2 karakter."
         },
+        "sales_return": {
+            "delivery_order_required": "Surat jalan wajib dipilih.",
+            "return_date_required": "Tanggal retur wajib diisi.",
+            "reason_required": "Alasan retur wajib diisi.",
+            "quantity_invalid": "Qty retur harus lebih dari nol.",
+            "unit_price_invalid": "Harga satuan tidak boleh negatif.",
+            "items_min_one": "Retur penjualan harus memuat minimal satu barang."
+        },
         "withholding_tax": {
             "direction_required": "Pilih arah pemotongan.",
             "number_required": "Nomor Bukti Potong PPh wajib diisi.",
@@ -4586,7 +4645,8 @@
         "period_closing": "Penutupan Periode",
         "budget": "Anggaran",
         "stock_adjustment": "Penyesuaian Stok",
-        "goods_receipt": "Penerimaan Barang"
+        "goods_receipt": "Penerimaan Barang",
+        "sales_return": "Retur Penjualan"
     },
     "accounts_toast": {
         "coa_versions_fetch_failed": "Gagal memuat versi bagan akun",

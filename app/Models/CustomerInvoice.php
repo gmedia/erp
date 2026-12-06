@@ -184,6 +184,14 @@ class CustomerInvoice extends Model
     }
 
     /**
+     * Surat jalan asal (null untuk faktur tanpa pengiriman barang).
+     */
+    public function deliveryOrder(): BelongsTo
+    {
+        return $this->belongsTo(DeliveryOrder::class);
+    }
+
+    /**
      * Termin milestone yang ditagih faktur ini (null bila bukan penagihan milestone).
      */
     public function salesOrderMilestone(): BelongsTo
