@@ -95,6 +95,7 @@ class DatabaseSeeder extends Seeder
             UnitSeeder::class,
             CoaSeeder::class,
             AssetCategorySeeder::class,
+            CurrencySeeder::class,
         ]);
 
         $branchId = Branch::query()->value('id');

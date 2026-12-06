@@ -878,6 +878,7 @@
     "coretax_export.template_u6_required": "The export template has not been approved by the external tax consultant (U6) for production.",
     "coretax_export.tax_rule_u6_required": "A tax rule on a document in this batch has not been approved by the external tax consultant (U6).",
     "coretax_export.no_eligible_records": "No documents are eligible for this period.",
+  "fx.rate_not_found": "No exchange rate for :from to :to on :date.",
     "coretax_export.template_inactive": "The Coretax export template is inactive.",
     "coretax_export.template_type_mismatch": "The export type does not match the selected template.",
     "coretax_export.batch_not_completed": "The export batch has not finished processing.",
