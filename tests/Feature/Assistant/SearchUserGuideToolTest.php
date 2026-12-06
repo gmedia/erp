@@ -70,7 +70,7 @@ it('mengembalikan hasil relevan dengan URL internal yang aman dan allowlist fiel
         expect(array_keys($row))->toBe(['title', 'section', 'snippet', 'url'])
             ->and($row['url'])->toStartWith('/user-guide?slug=')
             ->and($row['url'])->toMatch('/^\/(?!\/)[a-zA-Z0-9_\-\/?=&#]*$/')
-            ->and(mb_strlen($row['snippet']))->toBeLessThanOrEqual(200);
+            ->and(mb_strlen($row['snippet']))->toBeLessThanOrEqual(140);
     }
 });
 
@@ -94,7 +94,7 @@ it('menolak argumen di luar schema dan locale di luar enum dengan 422', function
     'locale tidak dikenal' => [['query' => 'PO', 'locale' => 'fr']],
 ]);
 
-it('membatasi limit ke rentang 1..10 dengan default 5', function (?int $limit, int $expectedMax) {
+it('membatasi limit ke rentang 1..5 dengan default 3', function (?int $limit, int $expectedMax) {
     $args = ['query' => 'laporan'];
 
     if ($limit !== null) {
@@ -105,10 +105,15 @@ it('membatasi limit ke rentang 1..10 dengan default 5', function (?int $limit, i
 
     expect($result->rowCount)->toBeLessThanOrEqual($expectedMax);
 })->with([
-    'default' => [null, 5],
+    'default' => [null, 3],
     'di bawah minimum' => [0, 1],
-    'di atas maksimum' => [50, 10],
+    'di atas maksimum' => [50, 5],
 ]);
+
+it('menerapkan konstanta DEFAULT_LIMIT=3 dan MAX_LIMIT=5', function () {
+    expect(SearchUserGuideTool::DEFAULT_LIMIT)->toBe(3)
+        ->and(SearchUserGuideTool::MAX_LIMIT)->toBe(5);
+});
 
 it('meredaksi query di redactedArguments menjadi len dan sha256_8 tanpa teks mentah', function () {
     $raw = 'cara membuat tagihan pemasok';
