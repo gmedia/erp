@@ -72,7 +72,7 @@ class WithholdingTaxSlipController extends Controller
 
         $slip = $action->create($validated, $branchId, $request->user()?->id);
 
-        return (new WithholdingTaxSlipResource($slip))->response()->setStatusCode(201);
+        return (new WithholdingTaxSlipResource($slip->load(self::RESOURCE_RELATIONS)))->response()->setStatusCode(201);
     }
 
     public function update(UpdateWithholdingTaxSlipRequest $request, WithholdingTaxSlip $withholdingTaxSlip, WithholdingTaxSlipAction $action): JsonResponse
@@ -88,14 +88,14 @@ class WithholdingTaxSlipController extends Controller
     {
         $this->ensureRecordInAllowedBranch($withholdingTaxSlip->branch_id, $this->resolveBranchScope(null));
 
-        return (new WithholdingTaxSlipResource($action->issue($withholdingTaxSlip)))->response();
+        return (new WithholdingTaxSlipResource($action->issue($withholdingTaxSlip)->load(self::RESOURCE_RELATIONS)))->response();
     }
 
     public function void(WithholdingTaxSlip $withholdingTaxSlip, WithholdingTaxSlipAction $action): JsonResponse
     {
         $this->ensureRecordInAllowedBranch($withholdingTaxSlip->branch_id, $this->resolveBranchScope(null));
 
-        return (new WithholdingTaxSlipResource($action->void($withholdingTaxSlip)))->response();
+        return (new WithholdingTaxSlipResource($action->void($withholdingTaxSlip)->load(self::RESOURCE_RELATIONS)))->response();
     }
 
     public function destroy(WithholdingTaxSlip $withholdingTaxSlip, WithholdingTaxSlipAction $action): JsonResponse

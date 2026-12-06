@@ -2680,7 +2680,9 @@
             "counterparty_name": "Counterparty name",
             "counterparty_npwp_16": "Counterparty NPWP (16 digits)",
             "counterparty_nik": "Counterparty NIK (16 digits)",
-            "counterparty_nitku_22": "Counterparty NITKU (22 digits)"
+            "counterparty_nitku_22": "Counterparty NITKU (22 digits)",
+            "branch": "Branch",
+            "branch_placeholder": "Select a branch"
         },
         "coretax_export_batches": {
             "add_title": "Create Coretax Export Batch",

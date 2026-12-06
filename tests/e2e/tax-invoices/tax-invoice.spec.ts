@@ -131,7 +131,7 @@ async function fillMinimalWithholdingSlip(
     await page
         .getByRole('option', { name: 'Dipotong (pembayaran pemasok)' })
         .click();
-    await dialog.getByRole('combobox', { name: 'Branch' }).click();
+    await dialog.getByRole('combobox', { name: 'Cabang' }).click();
     await page.getByRole('listitem').first().getByRole('button').click();
     await dialog
         .getByRole('textbox', { name: 'Nomor bukti potong' })

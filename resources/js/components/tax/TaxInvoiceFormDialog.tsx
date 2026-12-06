@@ -261,6 +261,22 @@ function TaxInvoiceFormInner({
         entity,
     });
 
+    // Edit: omit kosong agar nilai tersimpan tidak tertimpa atau memicu 422.
+    const handleSubmit = (data: TaxInvoiceFormData) => {
+        if (!entity) {
+            onSubmit(data);
+            return;
+        }
+        const payload: Partial<TaxInvoiceFormData> = { ...data };
+        if (payload.tax_exchange_rate === '') {
+            delete payload.tax_exchange_rate;
+        }
+        if (payload.ppnbm_idr === '') {
+            delete payload.ppnbm_idr;
+        }
+        onSubmit(payload as TaxInvoiceFormData);
+    };
+
     return (
         <TaxEntityFormShell<TaxInvoiceFormData>
             form={form}
@@ -271,7 +287,7 @@ function TaxInvoiceFormInner({
                     ? tf('edit_title', 'Edit Tax Invoice')
                     : tf('add_title', 'Add Tax Invoice')
             }
-            onSubmit={onSubmit}
+            onSubmit={handleSubmit}
             isLoading={isLoading}
         >
             <TaxInvoiceFormFields entity={entity} />

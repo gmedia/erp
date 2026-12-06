@@ -2680,7 +2680,9 @@
             "counterparty_name": "Nama lawan transaksi",
             "counterparty_npwp_16": "NPWP lawan transaksi (16 digit)",
             "counterparty_nik": "NIK lawan transaksi (16 digit)",
-            "counterparty_nitku_22": "NITKU lawan transaksi (22 digit)"
+            "counterparty_nitku_22": "NITKU lawan transaksi (22 digit)",
+            "branch": "Cabang",
+            "branch_placeholder": "Pilih cabang"
         },
         "coretax_export_batches": {
             "add_title": "Tambah Batch Ekspor Coretax",

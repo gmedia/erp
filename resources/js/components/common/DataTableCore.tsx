@@ -423,7 +423,7 @@ export function DataTable<T>({
                 return {
                     ...col,
                     cell: createActionsCell<T>({
-                        onView,
+                        onView: onView ?? meta?.onView,
                         onEdit: onEdit ?? meta?.onEdit,
                         onDelete: onDelete ?? meta?.onDelete,
                         extraActionItems,
@@ -528,8 +528,11 @@ export function DataTable<T>({
     const actionsColumn = columnsWithActions.find(
         (column) => column.id === 'actions',
     );
-    const viewPath = (actionsColumn?.meta as CustomTableMeta<T> | undefined)
-        ?.viewPath;
+    const actionsMeta = actionsColumn?.meta as CustomTableMeta<T> | undefined;
+    const viewPath = actionsMeta?.viewPath;
+    const mobileOnEdit = onEdit ?? actionsMeta?.onEdit;
+    const mobileOnDelete = onDelete ?? actionsMeta?.onDelete;
+    const mobileOnView = onView ?? actionsMeta?.onView;
     const hasMobileTitle = table
         .getVisibleLeafColumns()
         .some(
@@ -755,14 +758,22 @@ export function DataTable<T>({
                     table={table}
                     isLoading={isLoading}
                     emptyState={emptyState}
-                    onView={onView}
+                    onView={mobileOnView}
                     viewPath={viewPath}
                     renderActions={(item) => (
                         <GenericActions<T>
                             item={item}
-                            onView={onView}
-                            onEdit={onEdit}
-                            onDelete={onDelete}
+                            onView={mobileOnView}
+                            onEdit={
+                                (actionsMeta?.canEdit?.(item) ?? true)
+                                    ? mobileOnEdit
+                                    : undefined
+                            }
+                            onDelete={
+                                (actionsMeta?.canDelete?.(item) ?? true)
+                                    ? mobileOnDelete
+                                    : undefined
+                            }
                             extraItems={extraActionItems}
                             viewUrl={viewPath ? viewPath(item) : undefined}
                         />

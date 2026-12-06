@@ -132,7 +132,7 @@ describe('TaxRule CRUD via ULID', function () {
             'account_id' => $account->id,
             'is_withholding' => true,
         ]);
-        TaxRule::factory()->create([
+        $nonWithholding = TaxRule::factory()->create([
             'tax_group_id' => $group->id,
             'account_id' => $account->id,
             'is_withholding' => false,
@@ -142,6 +142,11 @@ describe('TaxRule CRUD via ULID', function () {
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.ulid', $withholding->ulid);
+
+        $this->getJson('/api/tax-rules?is_withholding=0')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.ulid', $nonWithholding->ulid);
     });
 
     it('membuat aturan dan mengembalikan 201 dengan default DB terhidrasi', function () {

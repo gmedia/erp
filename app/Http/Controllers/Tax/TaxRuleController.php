@@ -63,8 +63,8 @@ class TaxRuleController extends Controller
             $request,
         );
 
-        if ($request->boolean('is_withholding')) {
-            $query->where('is_withholding', true);
+        if ($request->filled('is_withholding') && is_scalar($request->query('is_withholding'))) {
+            $query->where('is_withholding', $request->boolean('is_withholding'));
         }
 
         return TaxRuleResource::collection($query->paginate($this->taxMasterPerPage($request)))->response();
