@@ -24,6 +24,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 
 uses(RefreshDatabase::class)->group('assistant');
@@ -112,10 +113,11 @@ function draftProduct(string $code, string $name, ?Branch $branch, string $selli
 /** Pelanggan dengan nama dan PII eksplisit (untuk uji kebocoran). */
 function draftCustomer(string $name, Branch $branch): Customer
 {
+    // Email unik per pemanggilan: dua pelanggan dalam satu test tidak boleh bertabrakan di customers_email_unique.
     return Customer::factory()->create([
         'name' => $name,
         'branch_id' => $branch->id,
-        'email' => 'budi.santoso@example.com',
+        'email' => 'budi.santoso+' . Str::random(8) . '@example.com',
         'phone' => '081234567890',
         'address' => 'Jl. Melati No. 12',
         'nik' => '3271010101010001',
@@ -582,6 +584,20 @@ test('halaman formulir terkait disertai niat membuat memilih draft tool', functi
     expect(draftSelectedNames('buat baru', '/purchase-requests'))->toContain('draft_purchase_request');
 });
 
+test('halaman /sales-quotations dan /sales-orders memilih draft yang sesuai bila ada niat membuat', function () {
+    expect(draftSelectedNames('buat baru', '/sales-quotations'))->toContain('draft_sales_quotation')
+        ->and(draftSelectedNames('buat baru', '/sales-orders'))->toContain('draft_sales_order');
+});
+
+test('prompt campuran banyak kata kunci read-only tetap memasukkan draft sebelum kuota habis', function () {
+    $names = draftSelectedNames(
+        'buatkan pesanan penjualan pelanggan Budi atas barang stok di gudang, cek piutang, faktur, aset, persetujuan, utang pemasok, dan stok lainnya',
+    );
+
+    expect($names)->toContain('draft_sales_order')
+        ->and(count($names))->toBeLessThanOrEqual(ContextualToolSelector::MAX_TOOLS_PER_TURN);
+});
+
 test('halaman terkait tanpa niat membuat tidak memilih draft tool', function () {
     expect(draftSelectedNames('ringkasan permintaan pembelian bulan ini', '/purchase-requests'))
         ->not->toContain('draft_purchase_request');
@@ -639,4 +655,169 @@ test('AssistantMessage menyimpan dan membaca draft_actions sebagai array', funct
     $message->forceFill(['draft_actions' => [['type' => 'sales_order', 'title' => 'x', 'target_route' => '/sales-orders', 'prefill' => []]]])->save();
 
     expect($message->refresh()->draft_actions[0]['type'])->toBe('sales_order');
+});
+
+test('migrasi draft_actions aman di-up dua kali tanpa error (idempoten)', function () {
+    $migration = require database_path('migrations/2026_12_20_000060_add_draft_actions_to_assistant_messages_table.php');
+
+    // Kolom sudah ada dari migrasi utama: up() kedua harus no-op dan tidak melempar.
+    $migration->up();
+    $migration->up();
+
+    expect(Schema::hasColumn('assistant_messages', 'draft_actions'))->toBeTrue();
+});
+
+// ---------------------------------------------------------------------------
+// 9. Regresi audit #1010: tanggal tidak valid, notes non-string, cap, LIKE, cabang kendaraan
+// ---------------------------------------------------------------------------
+
+test('tanggal tidak valid (besok, 2027-02-30, ISO datetime) tidak crash dan menghasilkan warning', function (string $badDate) {
+    $branch = Branch::factory()->create();
+    $user = draftUser(['sales_order.create'], $branch);
+    $customer = draftCustomer('Pelanggan Tanggal', $branch);
+
+    $data = draftInvoke('draft_sales_order', $user, [
+        'customer_query' => $customer->name,
+        'delivery_date' => $badDate,
+    ]);
+
+    expect($data['draft_action']['prefill']['expected_delivery_date'])->toBeNull()
+        ->and($data['draft_action']['warnings'])->not->toBeEmpty();
+})->with(['besok', '2027-02-30', '2027-04-01T08:00:00']);
+
+test('notes item non-string dan item non-array tidak memicu TypeError', function () {
+    $branch = Branch::factory()->create();
+    $user = draftUser(['purchase_request.create'], $branch);
+    draftProduct('PRD-NOTE-001', 'Pulpen Gel', $branch);
+
+    $data = draftInvoke('draft_purchase_request', $user, [
+        'items' => [
+            ['product_query' => 'PRD-NOTE-001', 'quantity' => 1, 'notes' => 123],
+            'not-an-array',
+        ],
+    ]);
+
+    expect($data['draft_action']['prefill']['items'])->toHaveCount(1)
+        ->and($data['draft_action']['prefill']['items'][0]['notes'])->toBeNull();
+});
+
+test('cap MAX_DRAFT_ACTIONS: enam panggilan draft hanya menyimpan lima', function () {
+    $branch = Branch::factory()->create();
+    $user = draftUser(['sales_order.create', 'assistant.use'], $branch);
+    draftCustomer('Pelanggan Cap', $branch);
+    $message = draftTurn($user, 'buat pesanan penjualan');
+
+    // Tiap pushToolCall = satu langkah; naikkan batas langkah agar 6 draft benar-benar dieksekusi.
+    config(['assistant.max_tool_steps' => 10]);
+
+    $llm = new FakeLlmClient;
+
+    for ($i = 1; $i <= 6; $i++) {
+        $llm->pushToolCall('draft_sales_order', ['customer_query' => 'Pelanggan Cap'], 'call_cap_' . $i);
+    }
+
+    $llm->pushResponse('Selesai.', 'stop');
+
+    app()->instance(LlmClient::class, $llm);
+    app(AssistantOrchestrator::class)->run($message, $user);
+
+    $message->refresh();
+
+    expect(AssistantOrchestrator::MAX_DRAFT_ACTIONS)->toBe(5)
+        ->and($message->draft_actions)->toHaveCount(5);
+});
+
+test('wildcard LIKE (%, _, \\) di kueri pelanggan di-escape dan tidak mencocokkan semua baris', function () {
+    $branch = Branch::factory()->create();
+    $user = draftUser(['sales_order.create'], $branch);
+    draftCustomer('Budi Santoso', $branch);
+    draftCustomer('Siti Aminah', $branch);
+
+    $data = draftInvoke('draft_sales_order', $user, ['customer_query' => '%']);
+    expect($data['draft_action']['prefill']['customer_id'])->toBeNull();
+
+    $data = draftInvoke('draft_sales_order', $user, ['customer_query' => '_']);
+    expect($data['draft_action']['prefill']['customer_id'])->toBeNull();
+
+    $data = draftInvoke('draft_sales_order', $user, ['customer_query' => '\\']);
+    expect($data['draft_action']['prefill']['customer_id'])->toBeNull();
+});
+
+test('draft_vehicle_loan: user cabang A tidak menemukan kendaraan ber-Asset cabang B', function () {
+    $branchA = Branch::factory()->create();
+    $branchB = Branch::factory()->create();
+    $user = draftUser(['vehicle_loan.request'], $branchA);
+    $assetB = Asset::factory()->create(['branch_id' => $branchB->id, 'name' => 'Honda Brio']);
+    VehicleUnit::factory()->create(['asset_id' => $assetB->id, 'plate_number' => 'D 7777 BRI', 'is_active' => true]);
+
+    $data = draftInvoke('draft_vehicle_loan', $user, ['vehicle_query' => 'D 7777 BRI']);
+
+    expect($data['draft_action']['prefill']['vehicle_unit_id'])->toBeNull()
+        ->and($data['draft_action']['warnings'])->not->toBeEmpty();
+});
+
+test('draft_vehicle_loan: user view_all_branches menemukan kendaraan cabang mana pun', function () {
+    $branchA = Branch::factory()->create();
+    $branchB = Branch::factory()->create();
+    $user = draftUser(['vehicle_loan.request', 'view_all_branches'], $branchA);
+    $assetB = Asset::factory()->create(['branch_id' => $branchB->id, 'name' => 'Honda Brio']);
+    $unitB = VehicleUnit::factory()->create(['asset_id' => $assetB->id, 'plate_number' => 'D 8888 BRI', 'is_active' => true]);
+
+    $data = draftInvoke('draft_vehicle_loan', $user, ['vehicle_query' => 'D 8888 BRI']);
+
+    expect($data['draft_action']['prefill']['vehicle_unit_id'])->toBe($unitB->id);
+});
+
+test('draft_vehicle_loan: plat persis diutamakan dan tidak menjadi ambigu oleh prefix', function () {
+    $branch = Branch::factory()->create();
+    $user = draftUser(['vehicle_loan.request'], $branch);
+    // Satu Asset hanya boleh punya satu VehicleUnit (unique asset_id): pakai dua Asset.
+    $assetExact = Asset::factory()->create(['branch_id' => $branch->id, 'name' => 'Toyota Innova']);
+    $assetPrefix = Asset::factory()->create(['branch_id' => $branch->id, 'name' => 'Toyota Avanza']);
+    $exact = VehicleUnit::factory()->create(['asset_id' => $assetExact->id, 'plate_number' => 'B 12 AB', 'is_active' => true]);
+    VehicleUnit::factory()->create(['asset_id' => $assetPrefix->id, 'plate_number' => 'B 12 ABC', 'is_active' => true]);
+
+    $data = draftInvoke('draft_vehicle_loan', $user, ['vehicle_query' => 'B 12 AB']);
+
+    expect($data['draft_action']['prefill']['vehicle_unit_id'])->toBe($exact->id);
+});
+
+test('draft_vehicle_loan: tanggal selesai sebelum mulai menghasilkan warning', function () {
+    $branch = Branch::factory()->create();
+    $user = draftUser(['vehicle_loan.request'], $branch);
+
+    $data = draftInvoke('draft_vehicle_loan', $user, [
+        'start_date' => '2027-04-05',
+        'end_date' => '2027-04-01',
+        'purpose' => 'Uji rentang tanggal',
+        'destination' => 'Bekasi',
+        'notes' => 'Bawa STNK',
+    ]);
+
+    expect($data['draft_action']['warnings'])->toContain('Tanggal selesai harus setelah tanggal mulai. Periksa kembali di formulir.')
+        ->and($data['draft_action']['prefill']['destination'])->toBe('Bekasi')
+        ->and($data['draft_action']['prefill']['notes'])->toBe('Bawa STNK');
+});
+
+test('pemanggilan tool draft yang gagal (giliran failed) tidak meninggalkan event draft_action yatim', function () {
+    $branch = Branch::factory()->create();
+    $user = draftUser(['sales_order.create', 'assistant.use'], $branch);
+    draftCustomer('Pelanggan Yatim', $branch);
+    $message = draftTurn($user, 'buat pesanan penjualan');
+
+    // Tool sukses (draft tersimpan di memori giliran) lalu provider gagal -> finishFailed.
+    $llm = (new FakeLlmClient)
+        ->pushToolCall('draft_sales_order', ['customer_query' => 'Pelanggan Yatim'], 'call_orphan')
+        ->pushFailure('provider_unavailable', 'Simulasi gagal.');
+
+    app()->instance(LlmClient::class, $llm);
+    app(AssistantOrchestrator::class)->run($message, $user);
+
+    $message->refresh();
+    $events = app(AssistantTurnStreamBuffer::class)->since((string) $message->ulid);
+    $draftEvents = array_values(array_filter($events, fn (array $event): bool => $event['type'] === 'draft_action'));
+
+    expect($message->status)->toBe(AssistantMessage::STATUS_FAILED)
+        ->and($message->draft_actions)->toBeNull()
+        ->and($draftEvents)->toBeEmpty();
 });

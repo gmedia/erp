@@ -332,7 +332,7 @@ class AssistantOrchestrator
             $outcome = $this->tools->invoke($name, $user, $arguments);
             $rowCount = $outcome->rowCount;
             $personNames = array_values(array_unique([...$personNames, ...self::collectPersonNames($outcome->data)]));
-            $draftActions = $this->collectDraftAction($outcome->data, $draftActions, (string) $assistantMessage->ulid);
+            $draftActions = $this->collectDraftAction($outcome->data, $draftActions);
             $payload = [
                 'ok' => true,
                 'row_count' => $outcome->rowCount,
@@ -377,13 +377,15 @@ class AssistantOrchestrator
     }
 
     /**
-     * Ambil `draft_action` valid dari hasil tool, simpan ke daftar giliran (maks MAX_DRAFT_ACTIONS),
-     * dan pancarkan event `draft_action` ke buffer. Draft tidak pernah menyentuh tabel bisnis.
+     * Ambil `draft_action` valid dari hasil tool dan simpan ke daftar giliran (maks MAX_DRAFT_ACTIONS).
+     * Event stream `draft_action` TIDAK dipancarkan di sini: dipancarkan di finishDone() setelah
+     * persistensi berhasil, agar giliran failed/cancelled tidak meninggalkan event yatim.
      *
      * @param  array<string, mixed>  $data
      * @param  list<array<string, mixed>>  $draftActions
+     * @return list<array<string, mixed>>
      */
-    private function collectDraftAction(array $data, array $draftActions, string $ulid): array
+    private function collectDraftAction(array $data, array $draftActions): array
     {
         $draft = $data['draft_action'] ?? null;
 
@@ -392,8 +394,6 @@ class AssistantOrchestrator
         }
 
         $draftActions[] = $draft;
-
-        $this->buffer->append($ulid, 'draft_action', $draft);
 
         return $draftActions;
     }
@@ -454,6 +454,12 @@ class AssistantOrchestrator
 
         if ($updated) {
             $this->touchConversation($assistantMessage);
+
+            // Event draft dipancarkan setelah persistensi DB berhasil, sebelum 'done'.
+            foreach ($draftActions as $draft) {
+                $this->buffer->append((string) $assistantMessage->ulid, 'draft_action', $draft);
+            }
+
             $this->buffer->append((string) $assistantMessage->ulid, 'done', ['finish_reason' => $result->finishReason]);
             $this->usage->recordTurn((int) $assistantMessage->user_id, $tokensIn, $tokensOut);
         }

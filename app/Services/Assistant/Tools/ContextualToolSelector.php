@@ -166,13 +166,9 @@ final class ContextualToolSelector
 
         $tokens = $this->tokenize($question);
 
-        foreach (self::KEYWORD_TOOLS as $name => $keywords) {
-            if ($tokens !== [] && array_intersect($keywords, $tokens) !== []) {
-                $this->take($name, $available, $selected);
-            }
-        }
-
-        // 2b. Tool draft F2: hanya bila ada niat membuat/draft DAN (domain cocok ATAU halaman terkait).
+        // 2a. Tool draft F2 DIDAHULUKAN sebelum keyword read-only (anti-starvation): prompt campuran
+        //     dengan banyak kata kunci stok/piutang tidak boleh menghabiskan kuota sebelum draft masuk.
+        //     Hanya bila ada niat membuat/draft DAN (domain cocok ATAU halaman terkait).
         if ($tokens !== [] && array_intersect(self::DRAFT_INTENT, $tokens) !== []) {
             foreach (self::DRAFT_TOOLS as $name => $keywords) {
                 if (array_intersect($keywords, $tokens) !== []) {
@@ -181,6 +177,12 @@ final class ContextualToolSelector
             }
 
             foreach (self::DRAFT_PAGES[$pageKey] ?? [] as $name) {
+                $this->take($name, $available, $selected);
+            }
+        }
+
+        foreach (self::KEYWORD_TOOLS as $name => $keywords) {
+            if ($tokens !== [] && array_intersect($keywords, $tokens) !== []) {
                 $this->take($name, $available, $selected);
             }
         }
@@ -240,7 +242,7 @@ final class ContextualToolSelector
         ));
 
         foreach ($segments as $segment) {
-            if (isset(self::PAGE_TOOLS[$segment])) {
+            if (isset(self::PAGE_TOOLS[$segment]) || isset(self::DRAFT_PAGES[$segment])) {
                 return $segment;
             }
         }

@@ -70,17 +70,26 @@ final class DraftVehicleLoanTool extends AbstractDraftActionTool
             $warnings[] = 'Tanggal selesai tidak valid (format Y-m-d). Isi tanggal selesai di formulir.';
         }
 
-        $purpose = ToolInvocationResult::truncateUntrustedText($args['purpose'] ?? null, self::PURPOSE_MAX);
+        if ($startDate !== null && $endDate !== null && $endDate <= $startDate) {
+            $warnings[] = 'Tanggal selesai harus setelah tanggal mulai. Periksa kembali di formulir.';
+        }
+
+        $purpose = ToolInvocationResult::truncateUntrustedText($this->stringArg($args, 'purpose'), self::PURPOSE_MAX);
 
         if ($purpose === '') {
             $warnings[] = 'Tujuan peminjaman belum diisi. Lengkapi di formulir.';
         }
+
+        $destination = ToolInvocationResult::truncateUntrustedText($this->stringArg($args, 'destination'), self::NOTES_MAX);
+        $notes = ToolInvocationResult::truncateUntrustedText($this->stringArg($args, 'notes'), self::NOTES_MAX);
 
         $prefill = [
             'vehicle_unit_id' => $vehicle['item']['id'] ?? null,
             'start_at' => $startDate,
             'end_at' => $endDate,
             'purpose' => $purpose !== '' ? $purpose : null,
+            'destination' => $destination !== '' ? $destination : null,
+            'notes' => $notes !== '' ? $notes : null,
         ];
 
         $summaryLines = array_values(array_filter([
@@ -88,6 +97,8 @@ final class DraftVehicleLoanTool extends AbstractDraftActionTool
             $startDate !== null ? 'Mulai: ' . $startDate : null,
             $endDate !== null ? 'Selesai: ' . $endDate : null,
             $purpose !== '' ? 'Tujuan: ' . $purpose : null,
+            $destination !== '' ? 'Tujuan perjalanan: ' . $destination : null,
+            $notes !== '' ? 'Catatan: ' . $notes : null,
         ]));
 
         return $this->draftResult($prefill, $summaryLines, $warnings, $args);
@@ -109,6 +120,16 @@ final class DraftVehicleLoanTool extends AbstractDraftActionTool
     }
 
     /**
+     * Argumen teks opsional: non-string diperlakukan sebagai kosong (tidak melempar TypeError).
+     *
+     * @param  array<string, mixed>  $args
+     */
+    private function stringArg(array $args, string $key): ?string
+    {
+        return is_string($args[$key] ?? null) ? $args[$key] : null;
+    }
+
+    /**
      * Unit kendaraan aktif dalam cabang efektif, dicocokkan dengan nomor plat atau nama aset.
      *
      * @return array{status: 'found'|'missing'|'ambiguous', item: array{id: int, label: string}|null}
@@ -119,19 +140,26 @@ final class DraftVehicleLoanTool extends AbstractDraftActionTool
             return ['status' => 'missing', 'item' => null];
         }
 
+        // whereHas('asset') selalu aktif: Asset soft-deleted (dan cabang di luar izin) tidak ikut cocok,
+        // walau $branchId null (view_all_branches).
         $base = VehicleUnit::query()
             ->select(['id', 'plate_number', 'asset_id'])
             ->with('asset:id,name')
             ->where('is_active', true)
-            ->when($branchId !== null, fn (Builder $q) => $q->whereHas('asset', fn (Builder $a) => $a->where('branch_id', $branchId)));
+            ->whereHas('asset', fn (Builder $a) => $a->when($branchId !== null, fn (Builder $b) => $b->where('branch_id', $branchId)));
 
-        $pattern = $this->likePattern($query);
-        $matches = (clone $base)
-            ->where(fn (Builder $q) => $q->where('plate_number', $query)->orWhere('plate_number', 'like', $pattern)
-                ->orWhereHas('asset', fn (Builder $a) => $a->where('name', 'like', $pattern)))
-            ->orderBy('id')
-            ->limit(2)
-            ->get();
+        // Kecocokan persis plat lebih dulu (seperti matchRows); LIKE hanya bila persis kosong.
+        $matches = (clone $base)->where('plate_number', $query)->orderBy('id')->limit(2)->get();
+
+        if ($matches->isEmpty()) {
+            $pattern = $this->likePattern($query);
+            $matches = (clone $base)
+                ->where(fn (Builder $q) => $q->where('plate_number', 'like', $pattern)
+                    ->orWhereHas('asset', fn (Builder $a) => $a->where('name', 'like', $pattern)))
+                ->orderBy('id')
+                ->limit(2)
+                ->get();
+        }
 
         if ($matches->isEmpty()) {
             return ['status' => 'missing', 'item' => null];

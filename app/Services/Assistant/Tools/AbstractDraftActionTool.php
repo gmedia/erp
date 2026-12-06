@@ -8,7 +8,7 @@ use App\Models\Department;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\Assistant\Tools\Concerns\ResolvesAssistantBranchScope;
-use Carbon\CarbonImmutable;
+use DateTimeImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
@@ -165,13 +165,14 @@ abstract class AbstractDraftActionTool extends AbstractAssistantTool
      */
     protected function sanitizeDate(mixed $value): ?string
     {
-        if (! is_string($value) || $value === '') {
+        if (! is_string($value) || preg_match('/^\d{4}-\d{2}-\d{2}\z/', $value) !== 1) {
             return null;
         }
 
-        $date = CarbonImmutable::createFromFormat('!Y-m-d', $value);
+        // DateTimeImmutable::createFromFormat tidak melempar exception (Carbon 3 melempar pada input tidak valid).
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
 
-        return $date instanceof CarbonImmutable && $date->format('Y-m-d') === $value ? $value : null;
+        return $date instanceof DateTimeImmutable && $date->format('Y-m-d') === $value ? $value : null;
     }
 
     /**
@@ -283,7 +284,8 @@ abstract class AbstractDraftActionTool extends AbstractAssistantTool
                 $row['unit_price'] = $price;
             } else {
                 $row['estimated_unit_price'] = $price;
-                $row['notes'] = ToolInvocationResult::truncateUntrustedText($raw['notes'] ?? null, self::NOTES_MAX) ?: null;
+                $rawNotes = is_string($raw['notes'] ?? null) ? $raw['notes'] : null;
+                $row['notes'] = ToolInvocationResult::truncateUntrustedText($rawNotes, self::NOTES_MAX) ?: null;
             }
 
             $items[] = $row;
