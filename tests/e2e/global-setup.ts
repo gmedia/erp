@@ -243,6 +243,11 @@ export default async function globalSetup() {
     execFileSync(runner.command, [...runner.baseArgs, 'db:seed', '--force'], {
         stdio: 'inherit',
     });
+    execFileSync(
+        runner.command,
+        [...runner.baseArgs, 'db:seed', '--class=CoretaxExportTemplateSeeder', '--force'],
+        { stdio: 'inherit' },
+    );
 
     // Ensure the public storage symlink exists so /storage/exports/*.xlsx
     // download URLs returned by Storage::disk('public')->url(...) resolve to
