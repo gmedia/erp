@@ -71,6 +71,11 @@ class StockPostingService
      */
     public function rebuildBalances(?array $scopes = null): void
     {
+        // Scope kosong berarti tidak ada yang perlu dihitung ulang; jangan jatuh ke full-table scan.
+        if ($scopes === []) {
+            return;
+        }
+
         $query = StockMovement::query();
 
         if ($scopes !== null) {
@@ -514,11 +519,23 @@ class StockPostingService
     {
         $landedCost->loadMissing('allocations');
         $scopes = [];
+        $costStart = $landedCost->cost_date->copy()->startOfDay();
 
         foreach ($landedCost->allocations as $allocation) {
             if (bccomp((string) $allocation->inventory_amount, '0', 2) <= 0) {
                 continue;
             }
+
+            // Kronologis: adjustment tidak boleh mendahului movement terakhir di scope (GR/DO), agar
+            // tidak mengubah unit_cost DO historis atau mendahului penerimaan (cost_date < receipt_date).
+            $latestMovedAt = StockMovement::query()
+                ->where('product_id', (int) $allocation->product_id)
+                ->where('warehouse_id', (int) $allocation->warehouse_id)
+                ->max('moved_at');
+            $latestMovedAt = $latestMovedAt !== null ? Carbon::parse($latestMovedAt) : null;
+            $movedAt = $latestMovedAt !== null && $latestMovedAt->gt($costStart)
+                ? $latestMovedAt->copy()
+                : $costStart;
 
             $this->record([
                 'movement_type' => 'landed_cost_adjustment',
@@ -532,14 +549,16 @@ class StockPostingService
                 'quantity_out' => 0,
                 'unit_cost' => $allocation->inventory_amount,
                 'notes' => $landedCost->notes,
-                'moved_at' => $landedCost->cost_date->copy()->startOfDay(),
+                'moved_at' => $movedAt,
                 'created_by' => $landedCost->posted_by ?? Auth::id(),
             ]);
 
             $scopes[] = [(int) $allocation->product_id, (int) $allocation->warehouse_id];
         }
 
-        $this->rebuildBalances($scopes);
+        if ($scopes !== []) {
+            $this->rebuildBalances($scopes);
+        }
     }
 
     /**
@@ -590,7 +609,9 @@ class StockPostingService
             $scopes[] = [(int) $original->product_id, (int) $original->warehouse_id];
         }
 
-        $this->rebuildBalances($scopes);
+        if ($scopes !== []) {
+            $this->rebuildBalances($scopes);
+        }
     }
 
     /**

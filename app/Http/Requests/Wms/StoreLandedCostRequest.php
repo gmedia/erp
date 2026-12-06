@@ -39,33 +39,7 @@ class StoreLandedCostRequest extends AuthorizedFormRequest
         return [
             fn (Validator $validator) => $this->assertGoodsReceiptVisible($validator, $this->input('goods_receipt_id')),
             fn (Validator $validator) => $this->assertFxRateConsistent($validator),
+            fn (Validator $validator) => $this->assertTotalsWithinLimit($validator),
         ];
-    }
-
-    /**
-     * IDR wajib kurs tepat 1. Mata uang asing: kurs (bila dikirim) harus desimal polos positif.
-     */
-    protected function assertFxRateConsistent(Validator $validator): void
-    {
-        if ($validator->errors()->hasAny(['currency', 'exchange_rate'])) {
-            return;
-        }
-
-        $currency = strtoupper((string) $this->input('currency', 'IDR'));
-        $rate = $this->input('exchange_rate');
-
-        if ($rate === null || $rate === '' || ! is_string($rate)) {
-            return;
-        }
-
-        if ($currency === 'IDR' && bccomp($rate, '1', 6) !== 0) {
-            $validator->errors()->add('exchange_rate', __('wms.landed_cost_fx_idr_must_be_one'));
-
-            return;
-        }
-
-        if (bccomp($rate, '0', 6) <= 0) {
-            $validator->errors()->add('exchange_rate', __('wms.landed_cost_fx_rate_invalid'));
-        }
     }
 }

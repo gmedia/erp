@@ -12,6 +12,7 @@ use App\Http\Requests\Wms\StoreLandedCostRequest;
 use App\Http\Requests\Wms\UpdateLandedCostRequest;
 use App\Http\Resources\Wms\LandedCostResource;
 use App\Models\LandedCost;
+use App\Support\Database\TransactionRetrier;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -41,7 +42,7 @@ class LandedCostController extends Controller
             ->orderByDesc('cost_date')
             ->orderByDesc('id');
 
-        return LandedCostResource::collection($query->paginate(min(max((int) $request->query('per_page', 15), 1), 100)))->response();
+        return LandedCostResource::collection($query->paginate(min(max($this->intQuery($request, 'per_page') ?? 15, 1), 100)))->response();
     }
 
     public function store(StoreLandedCostRequest $request, CreateLandedCostAction $action): JsonResponse
@@ -71,11 +72,19 @@ class LandedCostController extends Controller
     {
         $this->ensureInAllowedBranch($landedCost);
 
-        if ($landedCost->status !== LandedCost::STATUS_DRAFT) {
-            throw ApiErrorException::translated(422, 'wms.landed_cost_not_draft', 'wms.landed_cost_not_draft');
-        }
+        // Status dicek ulang di bawah kunci baris agar tidak ada TOCTOU dengan post/cancel paralel.
+        TransactionRetrier::run(function () use ($landedCost): void {
+            /** @var LandedCost $locked */
+            $locked = LandedCost::query()->whereKey($landedCost->getKey())->lockForUpdate()->firstOrFail();
 
-        return $this->destroyModel($landedCost);
+            if ($locked->status !== LandedCost::STATUS_DRAFT) {
+                throw ApiErrorException::translated(422, 'wms.landed_cost_not_draft', 'wms.landed_cost_not_draft');
+            }
+
+            $locked->delete();
+        }, 'concurrency.conflict');
+
+        return response()->json(null, 204);
     }
 
     public function post(LandedCost $landedCost, PostLandedCostAction $action): JsonResponse

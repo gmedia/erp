@@ -75,6 +75,7 @@ class CancelLandedCostAction
             ->where('source_type', LandedCost::class)
             ->where('source_id', $landedCost->id)
             ->where('status', 'posted')
+            ->orderBy('id')
             ->value('id');
 
         if ($journalEntryId === null) {

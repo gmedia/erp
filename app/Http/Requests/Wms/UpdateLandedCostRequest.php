@@ -11,24 +11,19 @@ use Illuminate\Validation\Validator;
  * Ubah landed cost draft (T2B-PR7, #1015).
  *
  * Field identitas (`landed_cost_number`, `status`, `branch_id`) dan dokumen (`goods_receipt_id`)
- * tidak boleh diubah: dikirim pun ditolak 422. Cabang asal diperiksa di controller (404) sebelum
- * validasi ini dijalankan lewat authorize().
+ * tidak boleh diubah: adanya kunci di payload (walau null) ditolak 422 via aturan `missing`.
+ * Cabang asal diperiksa di authorize() (404) sebelum validasi ini dijalankan.
  */
 class UpdateLandedCostRequest extends AuthorizedFormRequest
 {
     use ValidatesLandedCostPayload;
-
-    /**
-     * Field yang tidak boleh diubah setelah dibuat. Adanya kunci (termasuk null) ditolak.
-     */
-    private const IMMUTABLE_FIELDS = ['landed_cost_number', 'status', 'branch_id', 'goods_receipt_id'];
 
     public function authorize(): bool
     {
         $landedCost = $this->route('landedCost');
 
         if ($landedCost instanceof LandedCost) {
-            $this->ensureLandedCostInAllowedBranch($landedCost);
+            $this->ensureBranchInAllowedScope($landedCost->branch_id);
         }
 
         return parent::authorize();
@@ -39,7 +34,31 @@ class UpdateLandedCostRequest extends AuthorizedFormRequest
      */
     public function rules(): array
     {
-        return $this->landedCostRules(partial: true);
+        $rules = $this->landedCostRules(partial: true);
+
+        unset($rules['branch_id'], $rules['goods_receipt_id']);
+
+        return $rules + [
+            'landed_cost_number' => ['missing'],
+            'branch_id' => ['missing'],
+            'goods_receipt_id' => ['missing'],
+            'status' => ['missing'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        $immutable = __('wms.landed_cost_field_immutable');
+
+        return [
+            'landed_cost_number.missing' => $immutable,
+            'branch_id.missing' => $immutable,
+            'goods_receipt_id.missing' => $immutable,
+            'status.missing' => $immutable,
+        ];
     }
 
     /**
@@ -47,29 +66,12 @@ class UpdateLandedCostRequest extends AuthorizedFormRequest
      */
     public function after(): array
     {
+        $landedCost = $this->route('landedCost');
+        $current = $landedCost instanceof LandedCost ? $landedCost : null;
+
         return [
-            fn (Validator $validator) => $this->rejectImmutableFields($validator),
+            fn (Validator $validator) => $this->assertFxRateConsistent($validator, $current),
+            fn (Validator $validator) => $this->assertTotalsWithinLimit($validator),
         ];
-    }
-
-    /**
-     * Kunci identitas yang muncul di payload (walau null/kosong) ditolak 422, agar tidak
-     * menembus ke kolom NOT NULL (HTTP 500 `1048`).
-     */
-    protected function rejectImmutableFields(Validator $validator): void
-    {
-        foreach (self::IMMUTABLE_FIELDS as $field) {
-            if ($this->exists($field)) {
-                $validator->errors()->add($field, __('wms.landed_cost_field_immutable'));
-            }
-        }
-    }
-
-    /**
-     * 404 seragam bila landed cost berada di luar cabang user.
-     */
-    private function ensureLandedCostInAllowedBranch(LandedCost $landedCost): void
-    {
-        $this->ensureBranchInAllowedScope($landedCost->branch_id);
     }
 }

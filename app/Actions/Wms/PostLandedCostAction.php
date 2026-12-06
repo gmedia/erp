@@ -75,17 +75,30 @@ class PostLandedCostAction
             }
 
             $warehouseId = (int) $locked->goodsReceipt->warehouse_id;
-            $allocated = $this->allocate($items, (string) $locked->base_total_cost, (string) $locked->allocation_method);
+            // Total alokasi diturunkan dari baris (bukan header) agar debit GL alokasi selalu sama dengan kredit GL baris.
+            $totalCost = $locked->lines->reduce(
+                fn (string $carry, $line): string => bcadd($carry, (string) $line->base_amount, self::SCALE),
+                '0.00',
+            );
+            $allocated = $this->allocate($items, $totalCost, (string) $locked->allocation_method);
 
             $locked->allocations()->delete();
 
+            // Pool saldo berjalan per produk+gudang: satu GR bisa memuat beberapa baris dengan kunci sama.
+            $availableByKey = [];
+
             foreach ($items as $index => $item) {
                 /** @var GoodsReceiptItem $item */
+                $key = "{$item->product_id}:{$warehouseId}";
+                $availableByKey[$key] ??= $this->onHandQuantity((int) $item->product_id, $warehouseId);
+
                 $split = $this->splitAllocation(
                     allocatedAmount: $allocated[$index],
                     originalQty: (string) $item->quantity_accepted,
-                    onHandQty: $this->onHandQuantity((int) $item->product_id, $warehouseId),
+                    onHandQty: $availableByKey[$key],
                 );
+
+                $availableByKey[$key] = bcsub($availableByKey[$key], $split['remaining_qty'], self::SCALE);
 
                 LandedCostAllocation::query()->create([
                     'landed_cost_id' => $locked->id,

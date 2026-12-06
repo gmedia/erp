@@ -7,6 +7,7 @@ use App\Http\Requests\Concerns\HasSupportedCurrencyRules;
 use App\Models\GoodsReceipt;
 use App\Models\LandedCost;
 use App\Models\LandedCostLine;
+use App\Models\SupplierBill;
 use App\Support\Access\BranchScopeResolver;
 use Closure;
 use Illuminate\Support\Facades\Auth;
@@ -19,11 +20,15 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * UpdateLandedCostRequest agar aturan tidak terduplikasi (SonarCloud).
  *
  * Anti-bypass: ID wajib bilangan bulat positif polos (`positiveIntRule`), menolak `true`, `"+2"`,
- * `2.0`, dan array. Cabang & gudang diperiksa di authorize() (404) SEBELUM aturan lain.
+ * `2.0`, array, dan string berlebih digit. Cabang & gudang diperiksa di authorize() (404) SEBELUM
+ * aturan lain. Aturan ID diberi `bail` agar array tidak pernah mencapai `Rule::exists`.
  */
 trait ValidatesLandedCostPayload
 {
     use HasSometimesArrayRules, HasSupportedCurrencyRules;
+
+    /** Batas aman `decimal(15,2)` downstream (stock_movements.unit_cost, journal lines). */
+    private const MAX_DECIMAL_TOTAL = '999999999999.99';
 
     protected function usesSometimes(): bool
     {
@@ -35,28 +40,30 @@ trait ValidatesLandedCostPayload
      */
     protected function landedCostRules(bool $partial): array
     {
-        $required = $partial ? 'sometimes' : 'required';
+        // Partial (PUT): kolom NOT NULL hanya divalidasi bila dikirim, tetapi tidak boleh null/kosong.
+        $required = $partial ? ['sometimes', 'required'] : ['required'];
 
         return [
-            'branch_id' => [$required, $this->positiveIntRule(), Rule::exists('branches', 'id')],
-            'goods_receipt_id' => [$required, $this->positiveIntRule(), Rule::exists('goods_receipts', 'id')],
-            'cost_date' => [$required, 'date_format:Y-m-d'],
-            'allocation_method' => [$required, 'string', Rule::in(LandedCost::ALLOCATION_METHODS)],
+            'branch_id' => ['bail', ...$required, $this->positiveIntRule(), Rule::exists('branches', 'id')],
+            'goods_receipt_id' => ['bail', ...$required, $this->positiveIntRule()],
+            'cost_date' => [...$required, 'date_format:Y-m-d'],
+            'allocation_method' => [...$required, 'string', Rule::in(LandedCost::ALLOCATION_METHODS)],
             'currency' => [$partial ? 'sometimes' : 'nullable', ...$this->supportedCurrencyRules()],
-            'exchange_rate' => ['nullable', 'regex:/^\d{1,12}(\.\d{1,6})?$/'],
+            'exchange_rate' => ['nullable', 'bail', 'regex:/\A\d{1,12}(\.\d{1,6})?\z/'],
             'notes' => ['nullable', 'string', 'max:1000'],
-            'lines' => [$required, 'array', 'min:1'],
+            'lines' => [...$required, 'array', 'min:1'],
             'lines.*.cost_type' => ['required', 'string', Rule::in(LandedCostLine::COST_TYPES)],
             'lines.*.description' => ['required', 'string', 'max:255'],
-            'lines.*.amount' => ['required', 'regex:/^\d{1,16}(\.\d{1,2})?$/'],
-            'lines.*.credit_account_id' => ['required', $this->positiveIntRule(), $this->postableAccountRule()],
-            'lines.*.supplier_id' => ['nullable', $this->positiveIntRule(), Rule::exists('suppliers', 'id')],
-            'lines.*.supplier_bill_id' => ['nullable', $this->positiveIntRule(), Rule::exists('supplier_bills', 'id')],
+            'lines.*.amount' => ['bail', 'required', 'string', 'regex:/\A\d{1,12}(\.\d{1,2})?\z/'],
+            'lines.*.credit_account_id' => ['bail', 'required', $this->positiveIntRule(), $this->postableAccountRule()],
+            'lines.*.supplier_id' => ['bail', 'nullable', $this->positiveIntRule(), Rule::exists('suppliers', 'id')],
+            'lines.*.supplier_bill_id' => ['bail', 'nullable', $this->positiveIntRule(), $this->supplierBillExistsRule()],
         ];
     }
 
     /**
-     * Integer positif polos: `^[1-9]\d*$` pada string, atau int > 0. Menolak bool, float, array, notasi.
+     * Integer positif polos: `^[1-9]\d*$` pada string (maks. 19 digit, tidak overflow), atau int > 0.
+     * Menolak bool, float, array, dan notasi.
      */
     protected function positiveIntRule(): Closure
     {
@@ -65,11 +72,34 @@ trait ValidatesLandedCostPayload
                 return;
             }
 
-            if (is_string($value) && preg_match('/\A[1-9]\d*\z/', $value) === 1) {
+            if (is_string($value)
+                && preg_match('/\A[1-9]\d*\z/', $value) === 1
+                && filter_var($value, FILTER_VALIDATE_INT) !== false
+                && (int) $value > 0) {
                 return;
             }
 
             $fail(__('wms.landed_cost_id_invalid'));
+        };
+    }
+
+    /**
+     * Supplier bill harus berada di cabang yang diizinkan user (scope sama dengan cabang payload).
+     */
+    protected function supplierBillExistsRule(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            $allowedBranchId = app(BranchScopeResolver::class)->resolve(Auth::user(), null);
+
+            $query = SupplierBill::query()->whereKey($value);
+
+            if ($allowedBranchId !== null) {
+                $query->where('branch_id', $allowedBranchId);
+            }
+
+            if (! $query->exists()) {
+                $fail(__('wms.landed_cost_supplier_bill_not_found'));
+            }
         };
     }
 
@@ -94,11 +124,16 @@ trait ValidatesLandedCostPayload
     }
 
     /**
-     * Gudang GR harus berada di cabang yang diizinkan. Gudang di luar cabang user menghasilkan
-     * 422 `wms.landed_cost_gr_not_found` yang seragam dengan GR yang tidak ada (tanpa oracle).
+     * Gudang GR harus berada di cabang yang diizinkan. Satu-satunya pengecekan keberadaan GR:
+     * GR asing / tidak ada keduanya menghasilkan 422 `wms.landed_cost_gr_not_found` yang seragam.
+     * Dilewati bila `goods_receipt_id` sudah gagal validasi dasar (menghindari error ganda).
      */
     protected function assertGoodsReceiptVisible(Validator $validator, mixed $goodsReceiptId): void
     {
+        if ($validator->errors()->has('goods_receipt_id')) {
+            return;
+        }
+
         if (! is_string($goodsReceiptId) && ! is_int($goodsReceiptId)) {
             return;
         }
@@ -111,6 +146,73 @@ trait ValidatesLandedCostPayload
 
         if (! $visible) {
             $validator->errors()->add('goods_receipt_id', __('wms.landed_cost_gr_not_found'));
+        }
+    }
+
+    /**
+     * Kurs (POST & PUT). Mata uang efektif: payload, lalu kurs/mata uang tersimpan (PUT), lalu IDR.
+     * IDR wajib kurs tepat 1; mata uang asing wajib kurs > 0. Int/float JSON dinormalisasi ke string.
+     */
+    protected function assertFxRateConsistent(Validator $validator, ?LandedCost $current = null): void
+    {
+        if ($validator->errors()->hasAny(['currency', 'exchange_rate'])) {
+            return;
+        }
+
+        $storedCurrency = $current instanceof LandedCost ? $current->currency : null;
+        $currency = strtoupper((string) ($this->input('currency') ?? $storedCurrency ?? 'IDR'));
+        $rate = $this->input('exchange_rate');
+
+        if ($rate === null || $rate === '') {
+            return;
+        }
+
+        if (is_int($rate) || is_float($rate)) {
+            $rate = number_format((float) $rate, 6, '.', '');
+        }
+
+        if (! is_string($rate) || preg_match('/\A\d{1,12}(\.\d{1,6})?\z/', $rate) !== 1) {
+            $validator->errors()->add('exchange_rate', __('wms.landed_cost_fx_rate_invalid'));
+
+            return;
+        }
+
+        if ($currency === 'IDR' && bccomp($rate, '1', 6) !== 0) {
+            $validator->errors()->add('exchange_rate', __('wms.landed_cost_fx_idr_must_be_one'));
+
+            return;
+        }
+
+        if (bccomp($rate, '0', 6) <= 0) {
+            $validator->errors()->add('exchange_rate', __('wms.landed_cost_fx_rate_invalid'));
+        }
+    }
+
+    /**
+     * Total biaya header (`total_cost` & `base_total_cost`) harus muat di `decimal(15,2)` downstream.
+     */
+    protected function assertTotalsWithinLimit(Validator $validator): void
+    {
+        if ($validator->errors()->hasAny(['lines', 'lines.*.amount'])) {
+            return;
+        }
+
+        $lines = $this->input('lines');
+
+        if (! is_array($lines)) {
+            return;
+        }
+
+        $total = '0.00';
+
+        foreach ($lines as $line) {
+            if (is_array($line) && is_string($line['amount'] ?? null)) {
+                $total = bcadd($total, $line['amount'], 2);
+            }
+        }
+
+        if (bccomp($total, self::MAX_DECIMAL_TOTAL, 2) > 0) {
+            $validator->errors()->add('lines', __('wms.landed_cost_total_exceeds_limit'));
         }
     }
 }

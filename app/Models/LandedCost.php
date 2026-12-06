@@ -67,18 +67,10 @@ class LandedCost extends Model
      * Relasi yang dimuat pada respons detail/ubah (satu sumber untuk controller & resource).
      */
     public const RESOURCE_RELATIONS = [
-        'company',
         'branch',
         'goodsReceipt',
-        'lines.supplier',
-        'lines.supplierBill',
-        'lines.creditAccount',
-        'allocations.goodsReceiptItem',
-        'allocations.product',
-        'allocations.warehouse',
-        'poster',
-        'canceller',
-        'creator',
+        'lines',
+        'allocations',
     ];
 
     /**

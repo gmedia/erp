@@ -1257,6 +1257,8 @@
     "wms.landed_cost_fx_idr_must_be_one": "The exchange rate for IDR must be exactly 1.",
     "wms.landed_cost_fx_rate_invalid": "The exchange rate must be greater than zero.",
     "wms.landed_cost_id_invalid": "The identifier must be a positive whole number.",
+    "wms.landed_cost_total_exceeds_limit": "The total landed cost exceeds the maximum allowed amount.",
+    "wms.landed_cost_supplier_bill_not_found": "The selected supplier bill was not found.",
     "crm.lead_already_converted": "This lead has already been converted.",
     "crm.lead_unqualified": "Unqualified leads cannot be converted.",
     "crm.lead_email_required": "The lead needs an email address to create a customer.",

@@ -28,6 +28,9 @@ class UpdateLandedCostAction
      */
     public function execute(LandedCost $landedCost, array $validated): LandedCost
     {
+        // Defense-in-depth: field identitas tidak pernah diubah walau lolos validasi.
+        unset($validated['landed_cost_number'], $validated['branch_id'], $validated['goods_receipt_id'], $validated['status']);
+
         return TransactionRetrier::run(function () use ($landedCost, $validated): LandedCost {
             /** @var LandedCost $locked */
             $locked = LandedCost::query()->whereKey($landedCost->getKey())->lockForUpdate()->firstOrFail();

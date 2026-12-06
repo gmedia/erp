@@ -1103,6 +1103,8 @@
     "wms.landed_cost_fx_idr_must_be_one": "Kurs untuk IDR harus tepat 1.",
     "wms.landed_cost_fx_rate_invalid": "Kurs harus lebih besar dari nol.",
     "wms.landed_cost_id_invalid": "Identifikasi harus berupa bilangan bulat positif.",
+    "wms.landed_cost_total_exceeds_limit": "Total biaya landed cost melebihi batas maksimum yang diizinkan.",
+    "wms.landed_cost_supplier_bill_not_found": "Tagihan supplier yang dipilih tidak ditemukan.",
     "crm.lead_already_converted": "Prospek ini sudah dikonversi.",
     "crm.lead_unqualified": "Prospek yang tidak lolos kualifikasi tidak dapat dikonversi.",
     "crm.lead_email_required": "Prospek harus memiliki alamat email untuk membuat pelanggan.",
