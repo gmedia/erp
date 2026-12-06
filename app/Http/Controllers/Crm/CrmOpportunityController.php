@@ -24,6 +24,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Peluang CRM (T2C-PR3, #1009). URL publik memakai `ulid` (Rule 10).
@@ -207,15 +208,18 @@ class CrmOpportunityController extends Controller
     {
         $this->ensureRecordInAllowedBranch($opportunity->branch_id, $this->resolveBranchScope(null));
 
-        if ($opportunity->status !== CrmOpportunity::STATUS_OPEN || $opportunity->sales_quotation_id !== null || $opportunity->salesQuotations()->exists()) {
-            throw ApiErrorException::translated(422, 'crm.opportunity_cannot_delete', 'crm.opportunity_cannot_delete');
-        }
-
         return DB::transaction(function () use ($opportunity): JsonResponse {
-            $opportunity->activities()->delete();
-            $opportunity->pipelineEntityState()->delete();
+            /** @var CrmOpportunity $locked */
+            $locked = CrmOpportunity::query()->whereKey($opportunity->id)->lockForUpdate()->firstOrFail();
 
-            return $this->destroyModel($opportunity);
+            if ($locked->status !== CrmOpportunity::STATUS_OPEN || $locked->sales_quotation_id !== null || $locked->salesQuotations()->exists()) {
+                throw ApiErrorException::translated(422, 'crm.opportunity_cannot_delete', 'crm.opportunity_cannot_delete');
+            }
+
+            $locked->activities()->delete();
+            $locked->pipelineEntityState()->delete();
+
+            return $this->destroyModel($locked);
         });
     }
 
@@ -246,6 +250,7 @@ class CrmOpportunityController extends Controller
         $this->ensureRecordInAllowedBranch($opportunity->branch_id, $this->resolveBranchScope(null));
 
         $payload = $this->validateCrmPayload($request, (new ConvertCrmOpportunityRequest)->rules());
+        $this->assertValidUntilOnOrAfterQuotationDate($payload);
 
         $result = $this->convertToQuotation->execute(
             $opportunity,
@@ -265,6 +270,27 @@ class CrmOpportunityController extends Controller
                 ],
             ],
         ], 201);
+    }
+
+    /**
+     * `valid_until` tidak boleh lebih awal dari tanggal efektif penawaran: `quotation_date` bila
+     * dikirim, selain itu hari ini (default ConvertOpportunityToQuotationAction).
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private function assertValidUntilOnOrAfterQuotationDate(array $payload): void
+    {
+        if (! isset($payload['valid_until'])) {
+            return;
+        }
+
+        $quotationDate = $payload['quotation_date'] ?? Carbon::today()->toDateString();
+
+        if (Carbon::parse((string) $payload['valid_until'])->lt(Carbon::parse((string) $quotationDate))) {
+            throw ValidationException::withMessages([
+                'valid_until' => __('Valid until must be on or after the quotation date.'),
+            ]);
+        }
     }
 
     /**
@@ -291,16 +317,16 @@ class CrmOpportunityController extends Controller
 
         if (isset($payload['customer_id'])) {
             $customerBranch = Customer::query()->whereKey((int) $payload['customer_id'])->value('branch_id');
-            $this->assertLinkBranch($customerBranch, $branchId, $scoped, 'crm.customer_not_found', 'crm.customer_branch_mismatch', 'customer_id', (int) $payload['customer_id']);
+            $this->assertLinkBranch($customerBranch, $branchId, $scoped, 'crm.customer_not_found', 'crm.customer_branch_mismatch');
         }
 
         if (isset($payload['crm_lead_id'])) {
             $leadBranch = CrmLead::query()->whereKey((int) $payload['crm_lead_id'])->value('branch_id');
-            $this->assertLinkBranch($leadBranch, $branchId, $scoped, 'crm.lead_not_found', 'crm.lead_branch_mismatch', 'crm_lead_id', (int) $payload['crm_lead_id']);
+            $this->assertLinkBranch($leadBranch, $branchId, $scoped, 'crm.lead_not_found', 'crm.lead_branch_mismatch');
         }
     }
 
-    private function assertLinkBranch(mixed $linkBranch, int $branchId, bool $scoped, string $notFoundCode, string $mismatchCode, string $field, int $linkId): void
+    private function assertLinkBranch(mixed $linkBranch, int $branchId, bool $scoped, string $notFoundCode, string $mismatchCode): void
     {
         if ($linkBranch === null) {
             throw ApiErrorException::translated(422, $notFoundCode, $notFoundCode);

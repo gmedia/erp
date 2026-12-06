@@ -3,6 +3,7 @@
 use App\Models\Branch;
 use App\Models\Company;
 use App\Models\CrmActivity;
+use App\Models\CrmLead;
 use App\Models\CrmOpportunity;
 use App\Models\Customer;
 use App\Models\CustomerCategory;
@@ -12,6 +13,7 @@ use App\Models\SalesQuotation;
 use App\Models\User;
 use Database\Seeders\CrmPipelineSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
 use Tests\Traits\CreatesBranchScopedUser;
 
@@ -56,6 +58,19 @@ function crmOpportunityPayload(int $branchId, array $overrides = []): array
         'expected_amount' => '15000000.00',
         'currency' => 'IDR',
     ], $overrides);
+}
+
+/**
+ * POST dengan body JSON mentah (`$rawJson` sudah berbentuk string JSON lengkap).
+ * Dipakai bila nilai float seperti `2.0` harus tetap float: `postJson` memakai json_encode biasa,
+ * yang menulisnya sebagai integer `2` sehingga tes tidak benar-benar menguji float.
+ */
+function crmPostRawJson(string $uri, string $rawJson): TestResponse
+{
+    return test()->call('POST', $uri, [], [], [], [
+        'CONTENT_TYPE' => 'application/json',
+        'HTTP_ACCEPT' => 'application/json',
+    ], $rawJson);
 }
 
 function crmOpportunityCategory(): CustomerCategory
@@ -327,12 +342,48 @@ describe('isolasi cabang & anti-bypass', function () {
 
     it('tidak membocorkan keberadaan prospek lintas cabang untuk pemanggil branch-scoped', function () {
         $own = Branch::factory()->create();
+        $foreign = Branch::factory()->create();
+        $foreignLead = CrmLead::factory()->create(['branch_id' => $foreign->id]);
+        $missingId = $foreignLead->id + 999;
         Sanctum::actingAs(crmOpportunityBranchUser($own->id));
 
-        postJson('/api/crm-opportunities', crmOpportunityPayload($own->id, ['crm_lead_id' => 987654]))
-            ->assertStatus(422)
-            ->assertJsonPath('error_code', 'crm.lead_not_found');
+        $foreignResponse = postJson('/api/crm-opportunities', crmOpportunityPayload($own->id, ['crm_lead_id' => $foreignLead->id]));
+        $missingResponse = postJson('/api/crm-opportunities', crmOpportunityPayload($own->id, ['crm_lead_id' => $missingId]));
+
+        $foreignResponse->assertStatus(422)->assertJsonPath('error_code', 'crm.lead_not_found');
+        $missingResponse->assertStatus(422)->assertJsonPath('error_code', 'crm.lead_not_found');
+        expect($foreignResponse->json('message'))->toBe($missingResponse->json('message'));
     });
+
+    it('memberi crm.lead_branch_mismatch untuk prospek cabang lain hanya bagi pemanggil unscoped', function () {
+        $own = Branch::factory()->create();
+        $foreign = Branch::factory()->create();
+        $foreignLead = CrmLead::factory()->create(['branch_id' => $foreign->id]);
+        Sanctum::actingAs(crmOpportunityFullUser());
+
+        postJson('/api/crm-opportunities', crmOpportunityPayload($own->id, ['crm_lead_id' => $foreignLead->id]))
+            ->assertStatus(422)
+            ->assertJsonPath('error_code', 'crm.lead_branch_mismatch');
+    });
+
+    it('menolak branch_id anti-bypass (true, "+2", 2.0) dengan 422 dan tidak membuat peluang di cabang asing', function (string $rawBranchId) {
+        $own = Branch::factory()->create();
+        $foreign = Branch::factory()->create();
+        Sanctum::actingAs(crmOpportunityBranchUser($own->id));
+
+        // Cabang asing nyata: id-nya dikirim sebagai nilai manipulasi (true/"+2"/2.0), bukan integer.
+        $rawJson = '{"title":"Peluang","branch_id":' . str_replace('FOREIGN', (string) $foreign->id, $rawBranchId) . '}';
+
+        crmPostRawJson('/api/crm-opportunities', $rawJson)
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('branch_id');
+
+        expect(CrmOpportunity::query()->where('branch_id', $foreign->id)->exists())->toBeFalse();
+    })->with([
+        'boolean true' => ['true'],
+        'plus sign' => ['"+FOREIGN"'],
+        'float 2.0' => ['FOREIGN.0'],
+    ]);
 
     it('tidak menghasilkan 500 saat parameter index berupa array', function () {
         $own = Branch::factory()->create();
@@ -658,11 +709,150 @@ describe('isolasi cabang transisi & konversi', function () {
 
     it('mengizinkan user dengan crm_opportunity.edit saja menjalankan transisi bila pipeline di-seed', function () {
         $this->seed(CrmPipelineSeeder::class);
-        $opportunity = crmQualificationOpportunity();
-        $user = CreatesBranchScopedUser::make($opportunity->branch_id, ['crm_opportunity'], ['crm_opportunity.edit']);
-        Sanctum::actingAs($user);
+        $branch = Branch::factory()->create();
+        // Pembuatan peluang butuh izin create; yang diuji tetap hanya crm_opportunity.edit untuk transisi.
+        Sanctum::actingAs(crmOpportunityFullUser());
+        $created = postJson('/api/crm-opportunities', crmOpportunityPayload($branch->id))->assertCreated();
+        $ulid = $created->json('data.ulid');
+        $opportunity = CrmOpportunity::query()->where('ulid', $ulid)->firstOrFail();
 
-        postJson("/api/crm-opportunities/{$opportunity->ulid}/transition", ['to_stage' => CrmOpportunity::STAGE_NEEDS_ANALYSIS])
-            ->assertOk();
+        Sanctum::actingAs(CreatesBranchScopedUser::make($branch->id, ['crm_opportunity'], ['crm_opportunity.edit']));
+
+        postJson("/api/crm-opportunities/{$ulid}/transition", ['to_stage' => CrmOpportunity::STAGE_NEEDS_ANALYSIS])
+            ->assertOk()
+            ->assertJsonPath('data.stage', CrmOpportunity::STAGE_NEEDS_ANALYSIS);
+
+        $state = PipelineEntityState::query()
+            ->where('entity_type', CrmOpportunity::class)
+            ->where('entity_id', $opportunity->id)
+            ->with('currentState')
+            ->firstOrFail();
+
+        expect($state->currentState->code)->toBe(CrmOpportunity::STAGE_NEEDS_ANALYSIS);
+        expect(PipelineStateLog::query()->where('entity_type', CrmOpportunity::class)->where('entity_id', $opportunity->id)->exists())->toBeTrue();
+    });
+});
+
+describe('auto-advance & otorisasi konversi', function () {
+    it('memajukan needs_analysis ke proposal tanpa izin crm_opportunity.edit saat convert', function () {
+        $this->seed(CrmPipelineSeeder::class);
+        $branch = Branch::factory()->create();
+        $customer = crmOpportunityCustomer($branch->id);
+
+        // Pembuat peluang (izin penuh) hanya untuk membuat record via API.
+        Sanctum::actingAs(crmOpportunityFullUser());
+        $created = postJson('/api/crm-opportunities', crmOpportunityPayload($branch->id, ['customer_id' => $customer->id]))
+            ->assertCreated();
+        $ulid = $created->json('data.ulid');
+        $opportunity = CrmOpportunity::query()->where('ulid', $ulid)->firstOrFail();
+        postJson("/api/crm-opportunities/{$ulid}/transition", ['to_stage' => CrmOpportunity::STAGE_NEEDS_ANALYSIS])->assertOk();
+
+        // Pemanggil hanya memiliki izin convert + pembuatan penawaran, tanpa edit peluang.
+        $converter = CreatesBranchScopedUser::make($branch->id, ['crm_opportunity', 'sales_quotation'], [
+            'crm_opportunity.convert', 'sales_quotation.create',
+        ]);
+        Sanctum::actingAs($converter);
+
+        postJson("/api/crm-opportunities/{$ulid}/convert-to-quotation", ['items' => crmOpportunityLine()])
+            ->assertCreated();
+
+        expect($opportunity->fresh()->stage)->toBe(CrmOpportunity::STAGE_PROPOSAL);
+
+        $state = PipelineEntityState::query()
+            ->where('entity_type', CrmOpportunity::class)
+            ->where('entity_id', $opportunity->id)
+            ->with('currentState')
+            ->firstOrFail();
+
+        expect($state->currentState->code)->toBe(CrmOpportunity::STAGE_PROPOSAL);
+        expect(PipelineStateLog::query()
+            ->where('entity_type', CrmOpportunity::class)
+            ->where('entity_id', $opportunity->id)
+            ->where('to_state_id', $state->current_state_id)
+            ->exists())->toBeTrue();
+    });
+
+    it('menolak valid_until sebelum quotation_date dengan 422', function () {
+        $branch = Branch::factory()->create();
+        $customer = crmOpportunityCustomer($branch->id);
+        $opportunity = crmQualificationOpportunity(['branch_id' => $branch->id, 'customer_id' => $customer->id]);
+        Sanctum::actingAs(crmOpportunityFullUser());
+
+        postJson("/api/crm-opportunities/{$opportunity->ulid}/convert-to-quotation", [
+            'items' => crmOpportunityLine(),
+            'quotation_date' => '2026-12-10',
+            'valid_until' => '2026-12-09',
+        ])->assertStatus(422)->assertJsonValidationErrors('valid_until');
+
+        expect($opportunity->fresh()->sales_quotation_id)->toBeNull();
+    });
+
+    it('menolak valid_until sebelum hari ini saat quotation_date tidak dikirim', function () {
+        $branch = Branch::factory()->create();
+        $customer = crmOpportunityCustomer($branch->id);
+        $opportunity = crmQualificationOpportunity(['branch_id' => $branch->id, 'customer_id' => $customer->id]);
+        Sanctum::actingAs(crmOpportunityFullUser());
+
+        postJson("/api/crm-opportunities/{$opportunity->ulid}/convert-to-quotation", [
+            'items' => crmOpportunityLine(),
+            'valid_until' => now()->subDay()->toDateString(),
+        ])->assertStatus(422)->assertJsonValidationErrors('valid_until');
+    });
+
+    it('mengisi valid_until = quotation_date + 14 hari bila tidak dikirim', function () {
+        $branch = Branch::factory()->create();
+        $customer = crmOpportunityCustomer($branch->id);
+        $opportunity = crmQualificationOpportunity(['branch_id' => $branch->id, 'customer_id' => $customer->id]);
+        Sanctum::actingAs(crmOpportunityFullUser());
+
+        $response = postJson("/api/crm-opportunities/{$opportunity->ulid}/convert-to-quotation", [
+            'items' => crmOpportunityLine(),
+            'quotation_date' => '2030-03-01',
+        ])->assertCreated();
+
+        $quotation = SalesQuotation::query()->findOrFail($response->json('data.sales_quotation.id'));
+        expect($quotation->quotation_date->toDateString())->toBe('2030-03-01');
+        expect($quotation->valid_until->toDateString())->toBe('2030-03-15');
+    });
+
+    it('menolak customer_id bernilai bool, float, atau berprefiks + dengan 422', function (string $rawCustomerId) {
+        $branch = Branch::factory()->create();
+        $opportunity = crmQualificationOpportunity(['branch_id' => $branch->id, 'customer_id' => null]);
+        Sanctum::actingAs(crmOpportunityFullUser());
+
+        $rawJson = '{"customer_id":' . $rawCustomerId . ',"items":' . json_encode(crmOpportunityLine(), JSON_THROW_ON_ERROR) . '}';
+
+        crmPostRawJson("/api/crm-opportunities/{$opportunity->ulid}/convert-to-quotation", $rawJson)
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('customer_id');
+    })->with([
+        'boolean true' => ['true'],
+        'float 2.0' => ['2.0'],
+        'plus sign' => ['"+2"'],
+    ]);
+});
+
+describe('alasan kalah pada riwayat pipeline', function () {
+    it('mengisi pipeline_state_logs.comment dengan lost_reason bila comment kosong', function () {
+        $this->seed(CrmPipelineSeeder::class);
+        $branch = Branch::factory()->create();
+        Sanctum::actingAs(crmOpportunityFullUser());
+
+        $created = postJson('/api/crm-opportunities', crmOpportunityPayload($branch->id))->assertCreated();
+        $ulid = $created->json('data.ulid');
+        $opportunity = CrmOpportunity::query()->where('ulid', $ulid)->firstOrFail();
+
+        postJson("/api/crm-opportunities/{$ulid}/transition", [
+            'to_stage' => CrmOpportunity::STAGE_LOST,
+            'lost_reason' => 'Pelanggan memilih vendor lain',
+        ])->assertOk();
+
+        $log = PipelineStateLog::query()
+            ->where('entity_type', CrmOpportunity::class)
+            ->where('entity_id', $opportunity->id)
+            ->latest('id')
+            ->firstOrFail();
+
+        expect($log->comment)->toBe('Pelanggan memilih vendor lain');
     });
 });

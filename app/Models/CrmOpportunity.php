@@ -130,7 +130,6 @@ class CrmOpportunity extends Model
      */
     public const RESOURCE_RELATIONS = [
         'branch:id,name',
-        'company:id,name',
         'lead:id,ulid,lead_number,company_name',
         'customer:id,name',
         'owner:id,name',

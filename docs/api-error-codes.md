@@ -65,7 +65,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `crm.opportunity_already_quoted` | 422 | `POST /api/crm-opportunities/{opportunity}/convert-to-quotation` | This opportunity already has a linked sales quotation. |
 | `crm.opportunity_customer_required` | 422 | `POST /api/crm-opportunities/{opportunity}/convert-to-quotation` | A customer is required to create a sales quotation from this opportunity. |
 | `crm.opportunity_cannot_delete` | 422 | `DELETE /api/crm-opportunities/{opportunity}` | This opportunity cannot be deleted because it is closed or already linked to a sales quotation. |
-| `crm.lead_not_found` | 422 | `POST /api/crm-opportunities`, `PUT /api/crm-opportunities/{opportunity}`, `POST /api/crm-opportunities/{opportunity}/convert-to-quotation` | Lead not found. For branch-scoped callers, a lead in another branch returns the same response. |
+| `crm.lead_not_found` | 422 | `POST /api/crm-opportunities`, `PUT /api/crm-opportunities/{opportunity}` | Lead not found. For branch-scoped callers, a lead in another branch returns the same response. |
 | `crm.lead_branch_mismatch` | 422 | `POST /api/crm-opportunities`, `PUT /api/crm-opportunities/{opportunity}` | The selected lead belongs to a different branch than the opportunity. Returned only to unscoped callers. |
 | `wms.reorder_point_inactive` | 422 | `POST /api/warehouse-reorder-points/generate-purchase-request` | One or more reorder points are inactive and cannot be used to create a purchase request. |
 | `wms.reorder_mixed_branches` | 422 | `POST /api/warehouse-reorder-points/generate-purchase-request` | All reorder points must belong to the same branch to create a single purchase request. |

@@ -25,6 +25,8 @@ class TransitionCrmOpportunityStageAction
 
     /**
      * @param  int|null  $probability  Probabilitas eksplisit untuk tahap non-final (opsional).
+     * @param  bool  $enforcePipelinePermission  false hanya bila pemanggil sudah mengotorisasi
+     *                                           perpindahan tahap lewat izin rutenya sendiri.
      */
     public function execute(
         CrmOpportunity $opportunity,
@@ -32,8 +34,9 @@ class TransitionCrmOpportunityStageAction
         ?string $lostReason = null,
         ?string $comment = null,
         ?int $probability = null,
+        bool $enforcePipelinePermission = true,
     ): CrmOpportunity {
-        return TransactionRetrier::run(function () use ($opportunity, $toStage, $lostReason, $comment, $probability): CrmOpportunity {
+        return TransactionRetrier::run(function () use ($opportunity, $toStage, $lostReason, $comment, $probability, $enforcePipelinePermission): CrmOpportunity {
             /** @var CrmOpportunity $locked */
             $locked = CrmOpportunity::query()->whereKey($opportunity->id)->lockForUpdate()->firstOrFail();
 
@@ -45,7 +48,12 @@ class TransitionCrmOpportunityStageAction
 
             $reason = $toStage === CrmOpportunity::STAGE_LOST ? $this->resolveLostReason($lostReason, $comment) : null;
 
-            $this->runPipelineTransition($locked, $toStage, $comment);
+            // Riwayat pipeline selalu membawa alasan kalah bila komentar kosong (tidak NULL).
+            $pipelineComment = $toStage === CrmOpportunity::STAGE_LOST
+                ? ($comment !== null && trim($comment) !== '' ? trim($comment) : $reason)
+                : $comment;
+
+            $this->runPipelineTransition($locked, $toStage, $pipelineComment, $enforcePipelinePermission);
 
             $locked->forceFill($this->attributesFor($toStage, $reason, $probability))->save();
 
@@ -73,7 +81,7 @@ class TransitionCrmOpportunityStageAction
         return mb_substr($reason, 0, 255);
     }
 
-    private function runPipelineTransition(CrmOpportunity $opportunity, string $toStage, ?string $comment): void
+    private function runPipelineTransition(CrmOpportunity $opportunity, string $toStage, ?string $comment, bool $checkPermission): void
     {
         /** @var PipelineEntityState|null $entityState */
         $entityState = $opportunity->pipelineEntityState()->first();
@@ -93,7 +101,13 @@ class TransitionCrmOpportunityStageAction
             return;
         }
 
-        $this->executeTransition->execute($entityState, $transition, $opportunity, $comment);
+        $this->executeTransition->execute(
+            $entityState,
+            $transition,
+            $opportunity,
+            $comment,
+            checkPermission: $checkPermission,
+        );
     }
 
     /**

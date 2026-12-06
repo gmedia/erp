@@ -32,7 +32,7 @@ class ConvertCrmOpportunityRequest extends AuthorizedFormRequest
         );
 
         return [
-            'customer_id' => ['nullable', 'integer', 'min:1'],
+            'customer_id' => ['nullable', SaveCrmOpportunityRequest::positiveIntRule()],
             ...$rules,
             // Default: tanggal hari ini (ConvertOpportunityToQuotationAction); bila dikirim tetap divalidasi.
             'quotation_date' => ['sometimes', 'nullable', 'date'],

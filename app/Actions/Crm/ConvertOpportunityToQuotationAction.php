@@ -41,7 +41,7 @@ class ConvertOpportunityToQuotationAction
                 throw ApiErrorException::translated(422, 'crm.opportunity_closed', 'crm.opportunity_closed');
             }
 
-            if ($locked->sales_quotation_id !== null) {
+            if ($locked->sales_quotation_id !== null || $locked->salesQuotations()->exists()) {
                 throw ApiErrorException::translated(422, 'crm.opportunity_already_quoted', 'crm.opportunity_already_quoted');
             }
 
@@ -86,20 +86,15 @@ class ConvertOpportunityToQuotationAction
         /** @var Customer|null $customer */
         $customer = Customer::query()->whereKey($customerId)->first();
 
-        if ($allowedBranchId !== null) {
-            if ($customer === null || $customer->branch_id !== $opportunity->branch_id) {
-                throw ApiErrorException::translated(422, 'crm.customer_not_found', 'crm.customer_not_found');
-            }
-
-            return $customerId;
-        }
+        // Branch-scoped: tidak ada dan lintas-cabang sama-sama `not_found` (tanpa oracle).
+        $code = $allowedBranchId !== null ? 'crm.customer_not_found' : 'crm.customer_branch_mismatch';
 
         if ($customer === null) {
             throw ApiErrorException::translated(422, 'crm.customer_not_found', 'crm.customer_not_found');
         }
 
         if ($customer->branch_id !== $opportunity->branch_id) {
-            throw ApiErrorException::translated(422, 'crm.customer_branch_mismatch', 'crm.customer_branch_mismatch');
+            throw ApiErrorException::translated(422, $code, $code);
         }
 
         return $customerId;
@@ -111,19 +106,24 @@ class ConvertOpportunityToQuotationAction
      */
     private function quotationAttributes(CrmOpportunity $opportunity, int $customerId, array $payload): array
     {
-        $today = Carbon::today();
+        $quotationDate = isset($payload['quotation_date']) ? Carbon::parse((string) $payload['quotation_date']) : Carbon::today();
 
-        return array_filter([
-            'branch_id' => $opportunity->branch_id,
-            'company_id' => $opportunity->company_id,
-            'customer_id' => $customerId,
-            'crm_opportunity_id' => $opportunity->id,
+        // company_id di luar array_filter: null tidak boleh jatuh ke DEFAULT 1 (FK 1452).
+        $optional = array_filter([
             'department_id' => $payload['department_id'] ?? null,
-            'quotation_date' => $payload['quotation_date'] ?? $today->toDateString(),
-            'valid_until' => $payload['valid_until'] ?? $today->copy()->addDays(self::DEFAULT_VALID_DAYS)->toDateString(),
             'payment_terms' => $payload['payment_terms'] ?? null,
             'notes' => $payload['notes'] ?? $opportunity->notes,
         ], fn ($value) => $value !== null);
+
+        return [
+            ...$optional,
+            'branch_id' => $opportunity->branch_id,
+            'company_id' => $opportunity->company_id ?? $opportunity->branch->company_id,
+            'customer_id' => $customerId,
+            'crm_opportunity_id' => $opportunity->id,
+            'quotation_date' => $quotationDate->toDateString(),
+            'valid_until' => $payload['valid_until'] ?? $quotationDate->copy()->addDays(self::DEFAULT_VALID_DAYS)->toDateString(),
+        ];
     }
 
     /**
@@ -131,12 +131,22 @@ class ConvertOpportunityToQuotationAction
      */
     private function advanceToProposal(CrmOpportunity $opportunity): void
     {
+        // Izin rute crm_opportunity.convert + sales_quotation.create sudah memberi otorisasi;
+        // izin edit pipeline tidak diminta lagi untuk langkah otomatis ini.
         if ($opportunity->stage === CrmOpportunity::STAGE_QUALIFICATION) {
-            $opportunity = $this->transitionStage->execute($opportunity, CrmOpportunity::STAGE_NEEDS_ANALYSIS);
+            $opportunity = $this->transitionStage->execute(
+                $opportunity,
+                CrmOpportunity::STAGE_NEEDS_ANALYSIS,
+                enforcePipelinePermission: false,
+            );
         }
 
         if ($opportunity->stage === CrmOpportunity::STAGE_NEEDS_ANALYSIS) {
-            $this->transitionStage->execute($opportunity, CrmOpportunity::STAGE_PROPOSAL);
+            $this->transitionStage->execute(
+                $opportunity,
+                CrmOpportunity::STAGE_PROPOSAL,
+                enforcePipelinePermission: false,
+            );
         }
     }
 }
