@@ -12,6 +12,7 @@ import {
 import { type ColumnDef } from '@tanstack/react-table';
 
 import { type TaxGroup, type TaxRule } from '@/types/tax';
+import { formatPercent } from '@/utils/formatters';
 
 export function isTaxRuleU6Approved(
     rule: Pick<TaxRule, 'consultant_approved_at'>,
@@ -139,11 +140,21 @@ export function createTaxRuleColumns({
                 />
             ),
         },
-        createTextColumn<TaxRule>({
-            accessorKey: 'rate_percent',
-            label: { key: 'column.rate', fallback: 'Rate (%)' },
-            mobile: 'detail',
-        }),
+        {
+            ...createTextColumn<TaxRule>({
+                accessorKey: 'rate_percent',
+                label: { key: 'column.rate', fallback: 'Rate (%)' },
+                mobile: 'detail',
+            }),
+            cell: ({ row }) => (
+                <span className="tabular-nums">
+                    {formatPercent(row.original.rate_percent, {
+                        minimumFractionDigits: 0,
+                        maximumFractionDigits: 2,
+                    })}
+                </span>
+            ),
+        },
         createDateColumn<TaxRule>({
             accessorKey: 'effective_from',
             label: { key: 'column.effective_from', fallback: 'Effective from' },

@@ -1314,7 +1314,9 @@
         "vehicle_loan_request": "New Request",
         "vehicle_loan_security": "Security Queue",
         "warehouse": "Warehouse",
-        "master.data": "Master Data"
+        "master.data": "Master Data",
+        "tax_coretax": "Tax & Coretax",
+        "tax_rules": "Tax Rules"
     },
     "column": {
         "po_number": "PO Number",
@@ -3504,7 +3506,7 @@
             "tax_group": "Tax group",
             "tax_group_placeholder": "Select a tax group",
             "code": "Code",
-            "code_placeholder": "e.g., PPN-OUT-11",
+            "code_placeholder": "PPN-OUT-11",
             "name": "Name",
             "name_placeholder": "Rule name",
             "tax_type": "Tax type",

@@ -1319,7 +1319,9 @@
         "vehicle_loan_request": "Permintaan",
         "vehicle_loan_security": "Antrean Keamanan",
         "warehouse": "Gudang",
-        "master.data": "Data Master"
+        "master.data": "Data Master",
+        "tax_coretax": "Pajak & Coretax",
+        "tax_rules": "Aturan Pajak"
     },
     "column": {
         "po_number": "No. PO",
@@ -3509,7 +3511,7 @@
             "tax_group": "Grup pajak",
             "tax_group_placeholder": "Pilih grup pajak",
             "code": "Kode",
-            "code_placeholder": "contoh: PPN-OUT-11",
+            "code_placeholder": "PPN-OUT-11",
             "name": "Nama",
             "name_placeholder": "Nama aturan",
             "tax_type": "Jenis pajak",

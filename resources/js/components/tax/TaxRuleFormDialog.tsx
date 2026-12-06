@@ -132,7 +132,7 @@ export const TaxRuleFormDialog = memo<TaxRuleFormDialogProps>(
                 <InputField
                     name="code"
                     label={ft('code', 'Code')}
-                    placeholder={ft('code_placeholder', 'e.g., PPN-OUT-11')}
+                    placeholder={ft('code_placeholder', 'PPN-OUT-11')}
                 />
                 <NameField
                     name="name"
