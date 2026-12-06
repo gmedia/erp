@@ -3,9 +3,14 @@
 import { useCrudFilters, type FilterState } from '@/hooks/useCrudFilters';
 import { useCrudMutations } from '@/hooks/useCrudMutations';
 import { useCrudQuery } from '@/hooks/useCrudQuery';
+import {
+    useConsumeAssistantDraftPrefill,
+    type AssistantDraftType,
+    type DraftActionItem,
+} from '@/lib/assistant-draft-prefill';
 import axios from '@/lib/axios';
 import { handleApiError, type ApiError } from '@/utils/errorHandling';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 export interface CrudPageConfig<
     T extends object,
@@ -36,6 +41,9 @@ export interface CrudPageConfig<
 
     // Custom formatting for delete message
     getDeleteMessage?: (item: T) => string;
+
+    // Draf Asisten AI: bila ada, dialog Tambah dibuka dengan nilai ter-prefill
+    draftPrefillType?: AssistantDraftType;
 }
 
 export interface CrudPageState<T, FormData, FilterType extends FilterState> {
@@ -43,6 +51,7 @@ export interface CrudPageState<T, FormData, FilterType extends FilterState> {
     // State
     isFormOpen: boolean;
     selectedItem: T | null;
+    draftPrefill: DraftActionItem | null;
     itemToDelete: T | null;
     isViewModalOpen: boolean;
     viewItem: T | null;
@@ -110,6 +119,11 @@ export function useCrudPage<
     const [itemToDelete, setItemToDelete] = useState<T | null>(null);
     const [isViewModalOpen, setIsViewModalOpen] = useState(false);
     const [viewItem, setViewItem] = useState<T | null>(null);
+    const consumedDraftPrefill = useConsumeAssistantDraftPrefill(
+        config.draftPrefillType ?? null,
+    );
+    const [activeDraftPrefill, setActiveDraftPrefill] =
+        useState<DraftActionItem | null>(null);
 
     // Filter and pagination management
     const {
@@ -157,9 +171,18 @@ export function useCrudPage<
         filters,
     });
 
+    useEffect(() => {
+        if (consumedDraftPrefill !== null) {
+            setActiveDraftPrefill(consumedDraftPrefill);
+            setSelectedItem(null);
+            setIsFormOpen(true);
+        }
+    }, [consumedDraftPrefill]);
+
     // Event handlers
     const handleAdd = useCallback(() => {
         setSelectedItem(null);
+        setActiveDraftPrefill(null);
         setIsFormOpen(true);
     }, []);
 
@@ -233,6 +256,7 @@ export function useCrudPage<
                     onSuccess: () => {
                         setIsFormOpen(false);
                         setSelectedItem(null);
+                        setActiveDraftPrefill(null);
                         config.onCreateSuccess?.();
                     },
                 });
@@ -265,6 +289,7 @@ export function useCrudPage<
         setIsFormOpen(open);
         if (!open) {
             setSelectedItem(null);
+            setActiveDraftPrefill(null);
         }
     }, []);
 
@@ -319,6 +344,7 @@ export function useCrudPage<
         // State
         isFormOpen,
         selectedItem,
+        draftPrefill: activeDraftPrefill,
         itemToDelete,
         isViewModalOpen,
         viewItem,

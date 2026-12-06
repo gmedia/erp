@@ -101,6 +101,26 @@ export function parseAssistantDraftAction(
     };
 }
 
+export function prefillId(value: unknown): string {
+    if (typeof value === 'number' && Number.isFinite(value)) {
+        return String(value);
+    }
+
+    return typeof value === 'string' ? value : '';
+}
+
+export function prefillString(value: unknown): string | null {
+    return typeof value === 'string' && value !== '' ? value : null;
+}
+
+export function prefillArray(value: unknown): Record<string, unknown>[] {
+    return Array.isArray(value)
+        ? value.filter((item): item is Record<string, unknown> =>
+              isPlainObject(item),
+          )
+        : [];
+}
+
 /** True hanya untuk rute internal yang tercantum di whitelist (tanpa query/hash/URL eksternal). */
 export function isAllowedDraftRoute(route: string): boolean {
     return ASSISTANT_DRAFT_ROUTE_WHITELIST.includes(route);
@@ -201,13 +221,13 @@ export function consumeAssistantDraftPrefill(
  * kali (yang sudah kosong) dan menimpa hasil pembacaan pertama dengan `null`.
  */
 export function useConsumeAssistantDraftPrefill(
-    type: AssistantDraftType,
+    type: AssistantDraftType | null,
 ): DraftActionItem | null {
     const [action, setAction] = useState<DraftActionItem | null>(null);
     const consumedTypeRef = useRef<AssistantDraftType | null>(null);
 
     useEffect(() => {
-        if (consumedTypeRef.current === type) {
+        if (type === null || consumedTypeRef.current === type) {
             return;
         }
 

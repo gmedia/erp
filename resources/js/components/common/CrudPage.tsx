@@ -13,6 +13,7 @@ import {
     type CrudPageConfig as BaseCrudPageConfig,
 } from '@/hooks/useCrudPage';
 import AppLayout from '@/layouts/app-layout';
+import { type DraftActionItem } from '@/lib/assistant-draft-prefill';
 import { type BreadcrumbItem } from '@/types';
 import { translateOr } from '@/utils/i18nFallback';
 
@@ -101,6 +102,7 @@ export interface CrudPageConfig<
         item?: T | null;
         onSubmit: (data: FormData) => void;
         isLoading: boolean;
+        draftPrefill: DraftActionItem | null;
     }) => Record<string, unknown>;
 }
 
@@ -138,6 +140,7 @@ export function CrudPage<
         getDeleteMessage: config.getDeleteMessage,
         loadDetailOnEdit: config.loadDetailOnEdit,
         detailLoadErrorMessage: config.detailLoadErrorMessage,
+        draftPrefillType: config.draftPrefillType,
     });
 
     const translate = (key: string | undefined, fallback: string) => {
@@ -211,6 +214,7 @@ export function CrudPage<
                 item: crudState.selectedItem,
                 onSubmit: crudState.handleFormSubmit,
                 isLoading: crudState.isCreating || crudState.isUpdating,
+                draftPrefill: crudState.draftPrefill,
             }),
         [
             config,
@@ -220,6 +224,7 @@ export function CrudPage<
             crudState.handleFormSubmit,
             crudState.isCreating,
             crudState.isUpdating,
+            crudState.draftPrefill,
         ],
     );
 

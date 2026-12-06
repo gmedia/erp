@@ -2,8 +2,12 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useTranslation } from '@/contexts/i18n-context';
 import { Sparkles } from 'lucide-react';
 
+interface DraftPrefillBannerProps {
+    warnings?: readonly string[];
+}
+
 /** Banner di atas formulir yang diisi dari draf Asisten AI. */
-export function DraftPrefillBanner() {
+export function DraftPrefillBanner({ warnings = [] }: DraftPrefillBannerProps) {
     const { t } = useTranslation();
 
     return (
@@ -16,6 +20,21 @@ export function DraftPrefillBanner() {
             <AlertTitle>{t('assistant.draft.prefill_banner.title')}</AlertTitle>
             <AlertDescription>
                 {t('assistant.draft.prefill_banner.description')}
+                {warnings.length > 0 && (
+                    <span
+                        className="mt-2 block"
+                        data-testid="assistant-draft-prefill-warnings"
+                    >
+                        <span className="font-medium">
+                            {t('assistant.draft.warnings_title')}
+                        </span>
+                        <ul className="list-disc pl-5">
+                            {warnings.map((warning) => (
+                                <li key={warning}>{warning}</li>
+                            ))}
+                        </ul>
+                    </span>
+                )}
             </AlertDescription>
         </Alert>
     );

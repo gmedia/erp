@@ -5,6 +5,7 @@ import {
 } from '@/components/common/filters';
 import { type TranslatableLabel } from '@/components/common/TranslatedText';
 import { type FilterState } from '@/hooks/useCrudFilters';
+import { type AssistantDraftType } from '@/lib/assistant-draft-prefill';
 import { type BreadcrumbItem } from '@/types';
 import { type Branch } from '@/types/branch';
 import {
@@ -60,6 +61,7 @@ export interface CustomEntityConfig<
     readonly defaultColumnVisibility?: Record<string, boolean>;
     // Urutan awal sama dengan default backend (indikator sort aktif di header)
     readonly defaultSorting?: SortingState;
+    readonly draftPrefillType?: AssistantDraftType;
     // Opt-in: saat Edit, muat detail (GET /:id) sebelum form dibuka. Default off;
     // hanya entity yang item-nya tidak ada di respons list (mis. stock transfer).
     readonly loadDetailOnEdit?: boolean;
@@ -223,6 +225,7 @@ export interface ComplexEntityConfigOptions<T = Record<string, unknown>> {
     viewModalComponent?: React.ComponentType<any>;
     defaultColumnVisibility?: Record<string, boolean>;
     defaultSorting?: SortingState;
+    draftPrefillType?: AssistantDraftType;
     loadDetailOnEdit?: boolean;
     detailLoadErrorMessage?: string;
     permissionPrefix?: string;
@@ -322,6 +325,7 @@ function createComplexEntityConfig<T = Record<string, unknown>>(
         viewModalComponent: options.viewModalComponent,
         defaultColumnVisibility: options.defaultColumnVisibility,
         defaultSorting: options.defaultSorting,
+        draftPrefillType: options.draftPrefillType,
         loadDetailOnEdit: options.loadDetailOnEdit,
         detailLoadErrorMessage: options.detailLoadErrorMessage,
         permissionPrefix: options.permissionPrefix,
@@ -655,6 +659,7 @@ export const purchaseRequestConfig = createComplexEntityConfig<PurchaseRequest>(
         apiEndpoint: '/api/purchase-requests',
         exportEndpoint: '/api/purchase-requests/export',
         queryKey: ['purchase-requests'],
+        draftPrefillType: 'purchase_request',
         titleKey: 'page.purchase_requests.title',
         descriptionKey: 'page.purchase_requests.description',
         breadcrumbs: [
@@ -1728,6 +1733,7 @@ export const salesQuotationConfig = createComplexEntityConfig<SalesQuotation>({
     apiEndpoint: '/api/sales-quotations',
     exportEndpoint: '',
     queryKey: ['sales-quotations'],
+    draftPrefillType: 'sales_quotation',
     identifierKey: 'ulid',
     loadDetailOnEdit: true,
     detailLoadErrorMessage:
@@ -1770,6 +1776,7 @@ export const salesOrderConfig = createComplexEntityConfig<SalesOrder>({
     apiEndpoint: '/api/sales-orders',
     exportEndpoint: '',
     queryKey: ['sales-orders'],
+    draftPrefillType: 'sales_order',
     identifierKey: 'ulid',
     loadDetailOnEdit: true,
     detailLoadErrorMessage:
