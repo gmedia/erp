@@ -49,6 +49,13 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `sales_return.not_cancellable` | 422 | `POST /api/sales-returns/{sales_return}/cancel` | Only draft or confirmed sales returns can be cancelled. |
 | `sales_return.credit_note_applied` | 422 | `POST /api/sales-returns/{sales_return}/cancel` | The credit note has already been applied and the sales return cannot be cancelled. |
 | `sales_return.tax_invoice_locked` | 422 | `POST /api/sales-returns/{sales_return}/cancel` | The related tax invoice has been exported or reported and the sales return cannot be cancelled. |
+| `wms.lot_allocation_required` | 422 | posting GR/DO/retur/transfer/adjustment untuk produk `tracking_mode` lot atau serial (`StockPostingService`) | Lot or serial allocation is required for this tracked product. |
+| `wms.lot_insufficient` | 422 | posting pengeluaran/pembalik untuk produk lot (`StockPostingService`) | Insufficient lot quantity available for this movement. |
+| `wms.lot_expired` | 422 | posting pengeluaran lot kedaluwarsa tanpa `overrideExpired` (`StockPostingService`) | The selected lot has expired. |
+| `wms.lot_quarantined` | 422 | posting pengeluaran dari lot berstatus karantina (`StockPostingService`) | The selected lot is in quarantine and cannot be used. |
+| `wms.serial_insufficient` | 422 | posting pengeluaran serial atau pembalik serial (`StockPostingService`) | Not enough serial numbers in stock for this movement. |
+| `wms.serial_already_in_stock` | 422 | posting masuk serial yang masih `in_stock` (`StockPostingService`) | This serial number is already in stock. |
+| `wms.serial_quantity_must_be_integer` | 422 | posting produk berserial dengan kuantitas pecahan (`StockPostingService`) | The quantity of serialized products must be a whole number. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 

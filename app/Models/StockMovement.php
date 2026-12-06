@@ -93,6 +93,9 @@ class StockMovement extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    /**
+     * @return HasMany<StockMovementLot, $this>
+     */
     public function lotAllocations(): HasMany
     {
         return $this->hasMany(StockMovementLot::class);
