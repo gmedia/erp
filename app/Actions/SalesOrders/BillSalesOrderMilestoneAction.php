@@ -3,6 +3,7 @@
 namespace App\Actions\SalesOrders;
 
 use App\Actions\SalesOrders\Concerns\CreatesSalesOrderDraftInvoice;
+use App\Actions\SalesOrders\Concerns\ResolvesSalesOrderBilledStatus;
 use App\Models\CustomerInvoice;
 use App\Models\CustomerInvoiceItem;
 use App\Models\SalesOrder;
@@ -25,6 +26,7 @@ use Illuminate\Validation\ValidationException;
 class BillSalesOrderMilestoneAction
 {
     use CreatesSalesOrderDraftInvoice;
+    use ResolvesSalesOrderBilledStatus;
 
     /** @var list<string> */
     private const BILLABLE_STATUSES = [
@@ -68,7 +70,7 @@ class BillSalesOrderMilestoneAction
 
             $order->forceFill([
                 'billed_amount' => $newBilled,
-                'status' => $this->nextStatus($order, $newBilled),
+                'status' => $this->nextBilledStatus($order, $newBilled),
             ])->save();
 
             return $invoice;
@@ -97,30 +99,6 @@ class BillSalesOrderMilestoneAction
                 'milestone' => [__('sales_orders.milestone_already_billed')],
             ]);
         }
-    }
-
-    /**
-     * SO `completed` hanya bila semua total tertagih dan tidak ada barang stok yang belum dikirim.
-     */
-    private function nextStatus(SalesOrder $order, string $newBilled): string
-    {
-        $fullyBilled = bccomp($newBilled, (string) $order->grand_total, self::MONEY_SCALE) === 0;
-
-        if (! $fullyBilled) {
-            return SalesOrder::STATUS_PARTIALLY_BILLED;
-        }
-
-        return $this->hasUndeliveredStock($order)
-            ? SalesOrder::STATUS_PARTIALLY_BILLED
-            : SalesOrder::STATUS_COMPLETED;
-    }
-
-    private function hasUndeliveredStock(SalesOrder $order): bool
-    {
-        return $order->items()
-            ->where('item_type', 'stockable')
-            ->whereColumn('delivered_quantity', '<', 'quantity')
-            ->exists();
     }
 
     private function createDraftInvoice(SalesOrder $order, SalesOrderBillingMilestone $milestone, ?int $createdBy): CustomerInvoice

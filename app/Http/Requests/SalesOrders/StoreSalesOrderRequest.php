@@ -5,8 +5,10 @@ namespace App\Http\Requests\SalesOrders;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Requests\AuthorizedFormRequest;
 use App\Http\Requests\Concerns\HasSupportedCurrencyRules;
+use App\Models\Customer;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
+use App\Models\SalesQuotation;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
@@ -15,6 +17,9 @@ use Illuminate\Validation\Validator;
  *
  * Cakupan cabang diperiksa di authorize() (sebelum validasi rules()): payload yang memindahkan
  * SO ke cabang lain untuk user ber-scope mendapat 403, tanpa membocorkan detail validasi.
+ *
+ * Angka: `decimal:0,2` + `max` mencegah notasi ilmiah (`1e5`) yang akan memicu ValueError PHP 8 (500).
+ * Milestone hanya divalidasi saat billing_mode = milestone (efektif, termasuk nilai tersimpan pada PUT).
  */
 class StoreSalesOrderRequest extends AuthorizedFormRequest
 {
@@ -33,6 +38,8 @@ class StoreSalesOrderRequest extends AuthorizedFormRequest
         SalesOrder::BILLING_MODE_STANDARD,
         SalesOrder::BILLING_MODE_MILESTONE,
     ];
+
+    private const MAX_AMOUNT = '999999999999.99';
 
     /**
      * Urutan: (1) record rute di luar cabang -> 404 (tanpa oracle), (2) payload ke cabang lain -> 403.
@@ -90,34 +97,96 @@ class StoreSalesOrderRequest extends AuthorizedFormRequest
             'items.*.unit_id' => ['nullable', 'integer', 'exists:units,id'],
             'items.*.account_id' => ['nullable', 'integer', 'exists:accounts,id'],
             'items.*.description' => ['required_without:items.*.product_id', 'nullable', 'string', 'max:500'],
-            'items.*.quantity' => ['required', 'numeric', 'gt:0'],
-            'items.*.unit_price' => ['sometimes', 'nullable', 'numeric', 'min:0'],
-            'items.*.discount_percent' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100'],
+            'items.*.quantity' => ['required', 'numeric', 'gt:0', 'decimal:0,2', 'max:' . self::MAX_AMOUNT],
+            'items.*.unit_price' => ['sometimes', 'nullable', 'numeric', 'min:0', 'decimal:0,2', 'max:' . self::MAX_AMOUNT],
+            'items.*.discount_percent' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100', 'decimal:0,2'],
             'items.*.tax_group_id' => ['sometimes', 'nullable', 'integer', 'exists:tax_groups,id'],
             'items.*.tax_rule_id' => ['sometimes', 'nullable', 'integer', 'exists:tax_rules,id'],
             'items.*.sort_order' => ['sometimes', 'nullable', 'integer', 'min:0'],
             'items.*.price_source' => ['sometimes', 'nullable', 'string', 'in:price_list,catalog_default,manual_override'],
             'items.*.is_tax_inclusive' => ['sometimes', 'boolean'],
 
-            'milestones' => ['sometimes', 'nullable', 'array'],
+            ...$this->milestoneRules(),
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'milestones.required' => __('sales_orders.milestones_required'),
+            'milestones.min' => __('sales_orders.milestones_required'),
+        ];
+    }
+
+    /**
+     * Kepemilikan customer & penawaran dicek terhadap cabang yang diizinkan (cegah probe lintas cabang).
+     */
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator): void {
+            $this->assertRecordsInAllowedBranch($validator);
+        });
+    }
+
+    /**
+     * Aturan termin hanya berlaku bila billing_mode efektif = milestone. Mode standar mengabaikan
+     * `milestones` sepenuhnya (tidak ada validasi, tidak disimpan).
+     *
+     * @return array<string, mixed>
+     */
+    private function milestoneRules(): array
+    {
+        if ($this->effectiveBillingMode() !== SalesOrder::BILLING_MODE_MILESTONE) {
+            return [];
+        }
+
+        return [
+            'milestones' => ['required', 'array', 'min:1'],
             'milestones.*.sequence' => ['sometimes', 'integer', 'min:1'],
             'milestones.*.name' => ['required', 'string', 'max:150'],
-            'milestones.*.percentage' => ['required', 'numeric', 'gt:0', 'max:100'],
-            'milestones.*.amount' => ['required', 'numeric', 'min:0'],
+            'milestones.*.percentage' => ['required', 'numeric', 'gt:0', 'max:100', 'decimal:0,2'],
+            'milestones.*.amount' => ['required', 'numeric', 'min:0', 'decimal:0,2', 'max:' . self::MAX_AMOUNT],
             'milestones.*.due_condition' => ['sometimes', 'nullable', 'string', 'max:255'],
         ];
     }
 
     /**
-     * Mode milestone wajib membawa jadwal; mode standar mengabaikan `milestones`.
+     * Billing mode efektif: nilai request, atau nilai tersimpan pada PUT, atau standard.
      */
-    public function withValidator(Validator $validator): void
+    private function effectiveBillingMode(): string
     {
-        $validator->after(function (Validator $validator): void {
-            if ($this->input('billing_mode') === SalesOrder::BILLING_MODE_MILESTONE
-                && empty($this->input('milestones'))) {
-                $validator->errors()->add('milestones', __('sales_orders.milestones_required'));
-            }
-        });
+        $stored = $this->route('sales_order');
+        $fallback = $stored instanceof SalesOrder ? (string) $stored->billing_mode : SalesOrder::BILLING_MODE_STANDARD;
+
+        return (string) $this->input('billing_mode', $fallback);
+    }
+
+    /**
+     * Customer dan penawaran asal harus berada dalam cabang yang diizinkan user (scope), bila user ber-scope.
+     */
+    private function assertRecordsInAllowedBranch(Validator $validator): void
+    {
+        $allowed = $this->resolveBranchScope(null);
+
+        if ($allowed === null) {
+            return;
+        }
+
+        $customerId = $this->input('customer_id');
+
+        if (is_numeric($customerId)
+            && Customer::query()->whereKey((int) $customerId)->where('branch_id', '!=', $allowed)->exists()) {
+            $validator->errors()->add('customer_id', __('sales_orders.customer_outside_branch'));
+        }
+
+        $quotationId = $this->input('sales_quotation_id');
+
+        if (is_numeric($quotationId)
+            && SalesQuotation::query()->whereKey((int) $quotationId)->where('branch_id', '!=', $allowed)->exists()) {
+            $validator->errors()->add('sales_quotation_id', __('sales_orders.quotation_outside_branch'));
+        }
     }
 }

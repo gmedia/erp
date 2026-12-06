@@ -460,3 +460,241 @@ test('index memfilter status dengan is_string dan membatasi cabang user ber-scop
 
     getJson('/api/sales-orders?status[]=confirmed')->assertOk();
 });
+
+/**
+ * SO jasa mode standar dengan diskon dan PPN yang sudah tersimpan pada baris (sama seperti hasil store).
+ */
+function soServiceWithTax(Branch $branch, array $fixtures, string $quantity, string $unitPrice, string $discountPercent, string $taxPercent, bool $inclusive): SalesOrder
+{
+    $gross = bcmul($quantity, $unitPrice, 2);
+    $base = bcsub($gross, bcdiv(bcmul($gross, $discountPercent, 4), '100', 2), 2);
+
+    if ($inclusive) {
+        $tax = bcdiv(bcmul($base, $taxPercent, 4), bcadd('100', $taxPercent, 4), 2);
+        $lineTotal = $base;
+    } else {
+        $tax = bcdiv(bcmul($base, $taxPercent, 4), '100', 2);
+        $lineTotal = bcadd($base, $tax, 2);
+    }
+
+    $order = SalesOrder::factory()->create([
+        'customer_id' => $fixtures['customer']->id,
+        'branch_id' => $branch->id,
+        'billing_mode' => 'standard',
+        'status' => SalesOrder::STATUS_CONFIRMED,
+        'subtotal' => $gross,
+        'tax_amount' => $tax,
+        'grand_total' => $lineTotal,
+        'billed_amount' => '0.00',
+        'order_date' => Carbon::today()->toDateString(),
+    ]);
+
+    SalesOrderItem::query()->create([
+        'sales_order_id' => $order->id,
+        'product_id' => $fixtures['service']->id,
+        'item_type' => SalesOrderItem::ITEM_TYPE_SERVICE,
+        'account_id' => $fixtures['account']->id,
+        'description' => 'Jasa instalasi',
+        'quantity' => $quantity,
+        'unit_price' => $unitPrice,
+        'price_source' => SalesOrderItem::PRICE_SOURCE_MANUAL_OVERRIDE,
+        'discount_percent' => $discountPercent,
+        'tax_percent' => $taxPercent,
+        'is_tax_inclusive' => $inclusive,
+        'tax_amount' => $tax,
+        'line_total' => $lineTotal,
+        'sort_order' => 0,
+    ]);
+
+    return $order->refresh();
+}
+
+test('tagih jasa dengan diskon & PPN eksklusif: tax_amount dan grand_total faktur akurat, SO completed', function () {
+    soDefinition();
+    soFiscalYear();
+    $branch = Branch::factory()->create();
+    $fixtures = soFixtures($branch);
+    // 2 x 100.000 - diskon 10% = 180.000; PPN 11% = 19.800; total 199.800.
+    $order = soServiceWithTax($branch, $fixtures, '2.00', '100000.00', '10.00', '11.00', false);
+    Sanctum::actingAs(soUser($branch, ['sales_order.edit']));
+
+    $response = postJson("/api/sales-orders/{$order->ulid}/create-invoice")->assertCreated();
+
+    $invoice = CustomerInvoice::query()->findOrFail($response->json('data.id'));
+    expect((string) $invoice->subtotal)->toBe('180000.00')
+        ->and((string) $invoice->tax_amount)->toBe('19800.00')
+        ->and((string) $invoice->grand_total)->toBe('199800.00');
+
+    expect($order->refresh()->status)->toBe(SalesOrder::STATUS_COMPLETED)
+        ->and((string) $order->billed_amount)->toBe('199800.00');
+});
+
+test('tagih jasa dengan PPN inklusif: total baris tetap dan pajak dipisahkan dari DPP', function () {
+    soDefinition();
+    soFiscalYear();
+    $branch = Branch::factory()->create();
+    $fixtures = soFixtures($branch);
+    // Harga 110.000 inklusif PPN 10%: DPP 100.000, PPN 10.000, total 110.000.
+    $order = soServiceWithTax($branch, $fixtures, '1.00', '110000.00', '0.00', '10.00', true);
+    Sanctum::actingAs(soUser($branch, ['sales_order.edit']));
+
+    $response = postJson("/api/sales-orders/{$order->ulid}/create-invoice")->assertCreated();
+
+    $invoice = CustomerInvoice::query()->findOrFail($response->json('data.id'));
+    expect((string) $invoice->subtotal)->toBe('100000.00')
+        ->and((string) $invoice->tax_amount)->toBe('10000.00')
+        ->and((string) $invoice->grand_total)->toBe('110000.00');
+});
+
+test('create-invoice pada SO milestone ditolak 422', function () {
+    soDefinition();
+    soFiscalYear();
+    $branch = Branch::factory()->create();
+    $fixtures = soFixtures($branch);
+    Sanctum::actingAs(soUser($branch, ['sales_order.create', 'sales_order.edit']));
+
+    $created = postJson('/api/sales-orders', soPayload($branch, $fixtures, [
+        'billing_mode' => 'milestone',
+        'milestones' => [
+            ['sequence' => 1, 'name' => 'Termin Penuh', 'percentage' => 100, 'amount' => 200000],
+        ],
+    ]))->assertCreated();
+    SalesOrder::query()->where('ulid', $created->json('data.ulid'))->update(['status' => SalesOrder::STATUS_CONFIRMED]);
+
+    postJson("/api/sales-orders/{$created->json('data.ulid')}/create-invoice")->assertUnprocessable();
+});
+
+test('jadwal milestone [50,50]% dengan nominal tidak sama dengan grand_total ditolak 422', function () {
+    soDefinition();
+    soFiscalYear();
+    $branch = Branch::factory()->create();
+    $fixtures = soFixtures($branch);
+    Sanctum::actingAs(soUser($branch, ['sales_order.create']));
+
+    postJson('/api/sales-orders', soPayload($branch, $fixtures, [
+        'billing_mode' => 'milestone',
+        'milestones' => [
+            ['sequence' => 1, 'name' => 'Termin A', 'percentage' => 50, 'amount' => 900000],
+            ['sequence' => 2, 'name' => 'Termin B', 'percentage' => 50, 'amount' => 900000],
+        ],
+    ]))->assertUnprocessable();
+});
+
+test('PUT parsial hanya mengubah notes, kosongkan notes dan expected_delivery_date ke null, baris tetap', function () {
+    soDefinition();
+    soFiscalYear();
+    $branch = Branch::factory()->create();
+    $fixtures = soFixtures($branch);
+    Sanctum::actingAs(soUser($branch, ['sales_order.create', 'sales_order.edit']));
+
+    $created = postJson('/api/sales-orders', soPayload($branch, $fixtures, [
+        'notes' => 'Catatan awal',
+        'expected_delivery_date' => Carbon::today()->addDays(7)->toDateString(),
+    ]))->assertCreated();
+    $ulid = $created->json('data.ulid');
+
+    putJson("/api/sales-orders/{$ulid}", ['notes' => 'Catatan baru'])->assertOk();
+    putJson("/api/sales-orders/{$ulid}", ['notes' => null, 'expected_delivery_date' => null])
+        ->assertOk()
+        ->assertJsonPath('data.notes', null)
+        ->assertJsonPath('data.expected_delivery_date', null)
+        ->assertJsonPath('data.order_date', Carbon::today()->toDateString());
+
+    expect(SalesOrderItem::query()->where('sales_order_id', $created->json('data.id'))->count())->toBe(1);
+});
+
+test('PUT dengan milestone tidak valid tidak mengubah header SO (atomik)', function () {
+    soDefinition();
+    soFiscalYear();
+    $branch = Branch::factory()->create();
+    $fixtures = soFixtures($branch);
+    Sanctum::actingAs(soUser($branch, ['sales_order.create', 'sales_order.edit']));
+
+    $created = postJson('/api/sales-orders', soPayload($branch, $fixtures, [
+        'notes' => 'Asli',
+    ]))->assertCreated();
+    $ulid = $created->json('data.ulid');
+
+    putJson("/api/sales-orders/{$ulid}", soPayload($branch, $fixtures, [
+        'notes' => 'Diubah',
+        'billing_mode' => 'milestone',
+        'milestones' => [
+            ['sequence' => 1, 'name' => 'Salah', 'percentage' => 50, 'amount' => 50000],
+        ],
+    ]))->assertUnprocessable();
+
+    expect(SalesOrder::query()->where('ulid', $ulid)->firstOrFail()->notes)->toBe('Asli');
+});
+
+test('nilai notasi ilmiah 1e5 pada quantity dan unit_price ditolak 422, bukan 500', function () {
+    soDefinition();
+    soFiscalYear();
+    $branch = Branch::factory()->create();
+    $fixtures = soFixtures($branch);
+    Sanctum::actingAs(soUser($branch, ['sales_order.create']));
+
+    postJson('/api/sales-orders', soPayload($branch, $fixtures, [
+        'items' => [[
+            'item_type' => 'service',
+            'product_id' => $fixtures['service']->id,
+            'account_id' => $fixtures['account']->id,
+            'description' => 'Jasa',
+            'quantity' => '1e5',
+            'unit_price' => '1e5',
+        ]],
+    ]))->assertUnprocessable();
+});
+
+test('tagih jasa ditolak 422 bila tahun fiskal tanggal faktur sudah ditutup', function () {
+    soDefinition();
+    FiscalYear::factory()->create([
+        'status' => 'closed',
+        'start_date' => Carbon::today()->startOfYear()->toDateString(),
+        'end_date' => Carbon::today()->endOfYear()->toDateString(),
+    ]);
+    $branch = Branch::factory()->create();
+    $fixtures = soFixtures($branch);
+    $order = soConfirmedService($branch, $fixtures);
+    Sanctum::actingAs(soUser($branch, ['sales_order.edit']));
+
+    postJson("/api/sales-orders/{$order->ulid}/create-invoice")->assertUnprocessable();
+});
+
+test('pembatalan SO partially_billed ditolak 422', function () {
+    soDefinition();
+    soFiscalYear();
+    $branch = Branch::factory()->create();
+    $fixtures = soFixtures($branch);
+    $order = soConfirmedService($branch, $fixtures);
+    Sanctum::actingAs(soUser($branch, ['sales_order.edit']));
+
+    postJson("/api/sales-orders/{$order->ulid}/create-invoice")->assertCreated();
+    expect($order->refresh()->status)->toBe(SalesOrder::STATUS_COMPLETED);
+
+    $partial = soConfirmedService($branch, $fixtures, '2.00', '100000.00');
+    $partial->forceFill(['status' => SalesOrder::STATUS_PARTIALLY_BILLED, 'billed_amount' => '50000.00'])->save();
+
+    postJson("/api/sales-orders/{$partial->ulid}/cancel")->assertUnprocessable();
+});
+
+test('pembatalan SO tanpa tagihan menandai termin pending menjadi cancelled', function () {
+    soDefinition();
+    soFiscalYear();
+    $branch = Branch::factory()->create();
+    $fixtures = soFixtures($branch);
+    Sanctum::actingAs(soUser($branch, ['sales_order.create', 'sales_order.edit']));
+
+    $created = postJson('/api/sales-orders', soPayload($branch, $fixtures, [
+        'billing_mode' => 'milestone',
+        'milestones' => [
+            ['sequence' => 1, 'name' => 'Termin Penuh', 'percentage' => 100, 'amount' => 200000],
+        ],
+    ]))->assertCreated();
+    $ulid = $created->json('data.ulid');
+    SalesOrder::query()->where('ulid', $ulid)->update(['status' => SalesOrder::STATUS_CONFIRMED]);
+
+    postJson("/api/sales-orders/{$ulid}/cancel")->assertOk()->assertJsonPath('data.status', SalesOrder::STATUS_CANCELLED);
+
+    $milestone = SalesOrderBillingMilestone::query()->where('sales_order_id', $created->json('data.id'))->firstOrFail();
+    expect($milestone->status)->toBe(SalesOrderBillingMilestone::STATUS_CANCELLED);
+});

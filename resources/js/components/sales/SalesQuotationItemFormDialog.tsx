@@ -27,6 +27,7 @@ interface SalesQuotationItemFormDialogProps {
     readonly branchId: string;
     readonly transactionDate: string;
     readonly customerCategoryId?: string;
+    readonly showOrderFields?: boolean;
 }
 
 const ITEM_TYPE_VALUES = ['stockable', 'service', 'non_stock'] as const;
@@ -39,6 +40,7 @@ export function SalesQuotationItemFormDialog({
     branchId,
     transactionDate,
     customerCategoryId,
+    showOrderFields = false,
 }: SalesQuotationItemFormDialogProps) {
     const { t } = useTranslation();
     const fl = (key: string, fallback: string) => {
@@ -244,6 +246,30 @@ export function SalesQuotationItemFormDialog({
                     form.setValue('tax_percent', 0, { shouldDirty: true });
                 }}
             />
+            {showOrderFields ? (
+                <>
+                    <AsyncSelectField
+                        name="account_id"
+                        label={fl('revenue_account', 'Revenue Account')}
+                        placeholder={fl(
+                            'revenue_account_placeholder',
+                            'Select revenue account',
+                        )}
+                        url="/api/accounts"
+                        initialLabel={defaultValues.account_label}
+                    />
+                    <AsyncSelectField
+                        name="warehouse_id"
+                        label={fl('warehouse', 'Warehouse')}
+                        placeholder={fl(
+                            'warehouse_placeholder',
+                            'Select warehouse',
+                        )}
+                        url="/api/warehouses"
+                        initialLabel={defaultValues.warehouse_label}
+                    />
+                </>
+            ) : null}
         </ItemFormDialogShell>
     );
 }

@@ -18,6 +18,8 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Pesanan penjualan O2C (T1B-PR6). URL publik memakai `ulid` (Rule 10).
@@ -35,10 +37,22 @@ class SalesOrderController extends Controller
     use EnforcesBranchRecordScope;
     use ResolvesBranchScope;
 
+    /** Kolom NOT NULL: tidak boleh dikosongkan lewat PUT (nilai null dibuang, bukan ditimpa). */
+    private const NON_NULLABLE_COLUMNS = [
+        'order_number',
+        'company_id',
+        'billing_mode',
+        'currency',
+        'customer_id',
+        'branch_id',
+        'order_date',
+    ];
+
     public function index(Request $request): JsonResponse
     {
-        $perPage = min(max((int) $request->integer('per_page', 15), 1), 100);
-        $scopedBranchId = $this->resolveBranchScope($request->integer('branch_id') ?: null);
+        $perPage = min(max($this->queryInt($request, 'per_page') ?? 15, 1), 100);
+        $scopedBranchId = $this->resolveBranchScope($this->queryInt($request, 'branch_id'));
+        $customerId = $this->queryInt($request, 'customer_id');
 
         $status = $request->query('status');
         $search = $request->query('search');
@@ -47,7 +61,7 @@ class SalesOrderController extends Controller
             ->with(SalesOrderResource::RELATIONS)
             ->when($scopedBranchId !== null, fn ($q) => $q->where('branch_id', $scopedBranchId))
             ->when(is_string($status) && $status !== '', fn ($q) => $q->where('status', $status))
-            ->when($request->integer('customer_id'), fn ($q, $id) => $q->where('customer_id', (int) $id))
+            ->when($customerId !== null, fn ($q) => $q->where('customer_id', $customerId))
             ->when(is_string($search) && $search !== '', function ($q) use ($search) {
                 $term = '%' . addcslashes($search, '%_\\') . '%';
                 $q->where(fn ($sub) => $sub
@@ -84,16 +98,18 @@ class SalesOrderController extends Controller
         return $this->present($sales_order);
     }
 
+    /**
+     * Ubah SO draft secara atomik: header dan baris/termin diperbarui dalam SATU transaksi dengan
+     * kunci baris, lalu status dicek ulang di dalam transaksi (cegah race dengan konfirmasi).
+     *
+     * Partial PUT aman: kolom NOT NULL yang tidak dikirim tidak ditimpa; kolom nullable boleh dikosongkan.
+     */
     public function update(UpdateSalesOrderRequest $request, SalesOrder $sales_order, StoreSalesOrderAction $action): JsonResponse
     {
         $this->ensureRecordInAllowedBranch($sales_order->branch_id, $this->resolveBranchScope(null));
 
-        if ($sales_order->status !== SalesOrder::STATUS_DRAFT) {
-            return response()->json(['message' => __('sales_orders.only_draft_editable')], 422);
-        }
-
         $validated = $request->validated();
-        $items = $validated['items'];
+        $items = $validated['items'] ?? null;
         $milestones = $validated['milestones'] ?? [];
         unset($validated['items'], $validated['milestones']);
 
@@ -102,9 +118,29 @@ class SalesOrderController extends Controller
             $validated['branch_id'] = (int) $validated['branch_id'];
         }
 
-        $sales_order->update(array_filter($validated, static fn ($value) => $value !== null));
+        // Hanya kolom NOT NULL yang di-strip bila null; kolom nullable (notes, payment_terms, dst.) boleh dikosongkan.
+        $validated = array_filter(
+            $validated,
+            static fn ($value, $key) => $value !== null || ! in_array($key, self::NON_NULLABLE_COLUMNS, true),
+            ARRAY_FILTER_USE_BOTH,
+        );
 
-        $action->replaceDraftLines($sales_order, $items, $milestones);
+        DB::transaction(function () use ($sales_order, $validated, $items, $milestones, $action): void {
+            /** @var SalesOrder $locked */
+            $locked = SalesOrder::query()->whereKey($sales_order->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($locked->status !== SalesOrder::STATUS_DRAFT) {
+                throw ValidationException::withMessages([
+                    'status' => [__('sales_orders.only_draft_editable')],
+                ]);
+            }
+
+            $locked->update($validated);
+
+            if (is_array($items)) {
+                $action->replaceDraftLines($locked, $items, $milestones);
+            }
+        });
 
         return $this->present($sales_order->refresh());
     }
@@ -191,6 +227,23 @@ class SalesOrderController extends Controller
             ],
             'sales_order' => (new SalesOrderResource($sales_order->refresh()->load(SalesOrderResource::RELATIONS)))->resolve(),
         ], 201);
+    }
+
+    /**
+     * Query integer yang aman: hanya skalar numerik yang diterima. Array (`?customer_id[]=999`) atau
+     * teks non-numerik menghasilkan null, bukan hasil cast yang menyesatkan.
+     */
+    private function queryInt(Request $request, string $key): ?int
+    {
+        $value = $request->query($key);
+
+        if (! is_scalar($value) || ! is_numeric($value)) {
+            return null;
+        }
+
+        $int = (int) $value;
+
+        return $int > 0 ? $int : null;
     }
 
     private function userMayOverrideCredit(): bool

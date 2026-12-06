@@ -108,6 +108,7 @@ export interface SalesOrderFormData {
     customer_id: string;
     branch_id: string;
     department_id?: string;
+    default_warehouse_id?: string;
     order_date: string;
     expected_delivery_date?: string;
     billing_mode: SalesOrderBillingMode;

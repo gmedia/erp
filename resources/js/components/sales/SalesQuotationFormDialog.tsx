@@ -11,6 +11,10 @@ import { EntityFormItemSectionHeader } from '@/components/common/EntityFormItemT
 import { InputField } from '@/components/common/InputField';
 import { TextareaField } from '@/components/common/TextareaField';
 import { TransactionLineItemsTable } from '@/components/common/TransactionLineItemsTable';
+import {
+    customerCategoryIdOf,
+    mapSalesItemsToFormDefaults,
+} from '@/components/sales/sales-document-helpers';
 import { SalesQuotationItemFormDialog } from '@/components/sales/SalesQuotationItemFormDialog';
 import { useTranslation } from '@/contexts/i18n-context';
 import { useEntityFormItemDialog } from '@/hooks/useEntityFormItemDialog';
@@ -32,20 +36,6 @@ interface SalesQuotationFormDialogProps {
     onSubmit: (data: SalesQuotationFormData) => void;
     isLoading?: boolean;
 }
-
-type CustomerCategoryCarrier = {
-    category?: { id?: number | null } | null;
-    category_id?: number | null;
-};
-
-const customerCategoryIdOf = (
-    quotation?: { customer?: CustomerCategoryCarrier | null } | null,
-): string => {
-    const id =
-        quotation?.customer?.category?.id ?? quotation?.customer?.category_id;
-
-    return id ? String(id) : '';
-};
 
 const getSalesQuotationFormDefaults = (
     quotation?: SalesQuotation | null,
@@ -79,22 +69,7 @@ const getSalesQuotationFormDefaults = (
             : '',
         payment_terms: quotation.payment_terms || '',
         notes: quotation.notes || '',
-        items: (quotation.items || []).map((it) => ({
-            item_type: it.item_type,
-            product_id: it.product_id ? String(it.product_id) : '',
-            product_label: it.product?.name ?? '',
-            unit_id: it.unit_id ? String(it.unit_id) : '',
-            unit_label: it.unit?.name ?? '',
-            description: it.description || '',
-            quantity: Number(it.quantity || 0),
-            unit_price: Number(it.unit_price || 0),
-            price_source: it.price_source,
-            is_tax_inclusive: Boolean(it.is_tax_inclusive),
-            discount_percent: Number(it.discount_percent || 0),
-            tax_group_id: it.tax_group_id ? String(it.tax_group_id) : '',
-            tax_group_label: it.tax_group?.name ?? '',
-            tax_percent: Number(it.tax_percent || 0),
-        })),
+        items: mapSalesItemsToFormDefaults(quotation.items),
     };
 };
 
@@ -180,7 +155,7 @@ export const SalesQuotationFormDialog = memo<SalesQuotationFormDialogProps>(
                     className="sm:max-w-[1100px]"
                 >
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <AsyncSelectField<CustomerCategoryCarrier>
+                        <AsyncSelectField
                             name="customer_id"
                             label={fl('customer', 'Customer')}
                             placeholder={fl(

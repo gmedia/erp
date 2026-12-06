@@ -4,7 +4,6 @@ namespace App\Actions\SalesQuotations;
 
 use App\Actions\DocumentSequences\EnsureDefaultDocumentSequenceAction;
 use App\Actions\DocumentSequences\GenerateDocumentNumberAction;
-use App\Actions\ProductPrices\ResolveProductPriceAction;
 use App\Actions\Sales\CalculatesSalesDocumentLines;
 use App\Models\DocumentSequence;
 use App\Models\Product;
@@ -33,7 +32,6 @@ class StoreSalesQuotationAction
 
     public function __construct(
         private readonly GenerateDocumentNumberAction $numbers,
-        private readonly ResolveProductPriceAction $prices,
         private readonly CalculatesSalesDocumentLines $lines,
         private readonly EnsureDefaultDocumentSequenceAction $defaults,
     ) {}
@@ -132,7 +130,14 @@ class StoreSalesQuotationAction
         foreach ($items as $index => $row) {
             $product = isset($row['product_id']) ? Product::query()->find((int) $row['product_id']) : null;
             $quantity = (string) $row['quantity'];
-            $resolved = $this->resolveUnitPrice($row, $product, $quotation, $quotationDate, $quantity);
+            $resolved = $this->lines->resolveUnitPrice(
+                $row,
+                $product,
+                $quotation->customer->category_id,
+                $quotation->branch_id,
+                $quotationDate,
+                $quantity,
+            );
             $calc = $this->lines->calculateLine($row, $resolved, $quantity, $quotationDate);
 
             SalesQuotationItem::query()->create([
@@ -166,58 +171,6 @@ class StoreSalesQuotationAction
             'discount_amount' => $discount,
             'tax_amount' => $tax,
             'grand_total' => $grand,
-        ];
-    }
-
-    /**
-     * @param  array<string, mixed>  $row
-     * @return array{unit_price: string, price_source: string, is_tax_inclusive: bool}
-     */
-    private function resolveUnitPrice(array $row, ?Product $product, SalesQuotation $quotation, Carbon $date, string $quantity): array
-    {
-        $priceSource = $row['price_source'] ?? null;
-        $explicitInclusive = array_key_exists('is_tax_inclusive', $row) ? (bool) $row['is_tax_inclusive'] : null;
-
-        if (isset($row['unit_price']) && $row['unit_price'] !== '') {
-            // Harga dari price list (payload UI: unit_price + price_source=price_list) tanpa flag eksplisit:
-            // flag diambil dari price list secara otoritatif agar pajak tidak dihitung ganda / terlewat.
-            if ($explicitInclusive === null && $product !== null && $priceSource === SalesQuotationItem::PRICE_SOURCE_PRICE_LIST) {
-                $explicitInclusive = (bool) $this->prices->execute(
-                    product: $product,
-                    customerCategoryId: $quotation->customer->category_id,
-                    branchId: $quotation->branch_id,
-                    transactionDate: $date,
-                    quantity: $quantity,
-                )['is_tax_inclusive'];
-            }
-
-            return [
-                'unit_price' => (string) $row['unit_price'],
-                'price_source' => $priceSource ?? SalesQuotationItem::PRICE_SOURCE_MANUAL_OVERRIDE,
-                'is_tax_inclusive' => $explicitInclusive ?? false,
-            ];
-        }
-
-        if ($product === null) {
-            return [
-                'unit_price' => '0',
-                'price_source' => SalesQuotationItem::PRICE_SOURCE_MANUAL_OVERRIDE,
-                'is_tax_inclusive' => $explicitInclusive ?? false,
-            ];
-        }
-
-        $resolved = $this->prices->execute(
-            product: $product,
-            customerCategoryId: $quotation->customer->category_id,
-            branchId: $quotation->branch_id,
-            transactionDate: $date,
-            quantity: $quantity,
-        );
-
-        return [
-            'unit_price' => $resolved['unit_price'],
-            'price_source' => $resolved['price_source'],
-            'is_tax_inclusive' => $resolved['is_tax_inclusive'],
         ];
     }
 }

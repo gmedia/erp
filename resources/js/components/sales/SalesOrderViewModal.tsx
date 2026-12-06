@@ -56,10 +56,18 @@ export const SalesOrderViewModal = React.memo(
 
             return translated === key ? fallback : translated;
         };
+        const [liveOrder, setLiveOrder] = React.useState<SalesOrder | null>(
+            item,
+        );
 
-        if (!item) return null;
+        React.useEffect(() => {
+            setLiveOrder(item);
+        }, [item]);
 
-        const formatAmount = createAmountFormatter(item.currency);
+        if (!liveOrder) return null;
+
+        const order = liveOrder;
+        const formatAmount = createAmountFormatter(order.currency);
         const itemColumns = createSalesOrderItemColumns(formatAmount, tr);
 
         return (
@@ -80,20 +88,20 @@ export const SalesOrderViewModal = React.memo(
                     <div className="grid grid-cols-2 gap-4">
                         <ViewField
                             label={tr('column.order_number', 'Order Number')}
-                            value={item.order_number || '-'}
+                            value={order.order_number || '-'}
                         />
                         <ViewField
                             label={tr('column.customer', 'Customer')}
-                            value={item.customer?.name || '-'}
+                            value={order.customer?.name || '-'}
                         />
                         <ViewField
                             label={tr('column.branch', 'Branch')}
-                            value={item.branch?.name || '-'}
+                            value={order.branch?.name || '-'}
                         />
                         <ViewField
                             label={tr('column.order_date', 'Order Date')}
                             value={formatDateByRegionalSettings(
-                                item.order_date,
+                                order.order_date,
                                 {
                                     locale: FORMAT_LOCALE,
                                 },
@@ -102,26 +110,26 @@ export const SalesOrderViewModal = React.memo(
                         <ViewField
                             label={tr('column.billing_mode', 'Billing Mode')}
                             value={tr(
-                                `column.billing_mode_${item.billing_mode}`,
-                                item.billing_mode,
+                                `column.billing_mode_${order.billing_mode}`,
+                                order.billing_mode,
                             )}
                         />
                         <ViewField
                             label={tr('column.status', 'Status')}
-                            value={<StatusBadgeLabel status={item.status} />}
+                            value={<StatusBadgeLabel status={order.status} />}
                         />
                         <ViewField
                             label={tr('column.grand_total', 'Grand Total')}
-                            value={formatAmount(item.grand_total)}
+                            value={formatAmount(order.grand_total)}
                         />
                         <ViewField
                             label={tr('column.billed_amount', 'Billed Amount')}
-                            value={formatAmount(item.billed_amount)}
+                            value={formatAmount(order.billed_amount)}
                         />
                     </div>
 
                     <ViewModalItemsTable
-                        items={item.items ?? []}
+                        items={order.items ?? []}
                         columns={itemColumns}
                         minWidthClassName="min-w-[860px]"
                         title={tr(
@@ -130,10 +138,11 @@ export const SalesOrderViewModal = React.memo(
                         )}
                     />
 
-                    {item.billing_mode === 'milestone' ? (
+                    {order.billing_mode === 'milestone' ? (
                         <SalesOrderMilestoneBillingList
-                            salesOrder={item}
+                            salesOrder={order}
                             formatAmount={formatAmount}
+                            onOrderUpdate={setLiveOrder}
                         />
                     ) : null}
                 </div>

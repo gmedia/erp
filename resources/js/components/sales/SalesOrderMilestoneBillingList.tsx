@@ -1,5 +1,13 @@
 import { StatusBadgeLabel } from '@/components/common/StatusBadgeLabel';
 import { Button } from '@/components/ui/button';
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { useTranslation } from '@/contexts/i18n-context';
 import { useEntityStatusAction } from '@/hooks/useEntityStatusAction';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -12,15 +20,26 @@ import React from 'react';
 interface SalesOrderMilestoneBillingListProps {
     readonly salesOrder: SalesOrder;
     readonly formatAmount: (value: string) => string;
+    readonly onOrderUpdate?: (order: SalesOrder) => void;
 }
 
 type MilestoneAction = 'bill';
 
+interface BillMilestoneResponse {
+    sales_order?: SalesOrder;
+}
+
 /**
  * Daftar termin milestone dengan aksi tagih. URL memakai `ulid` termin dan SO (Rule 10).
+ * Setelah tagih berhasil, SO terbaru dari respons diteruskan ke parent agar status termin dan
+ * nominal tertagih langsung berubah tanpa menutup modal.
  */
 export const SalesOrderMilestoneBillingList = React.memo(
-    ({ salesOrder, formatAmount }: SalesOrderMilestoneBillingListProps) => {
+    ({
+        salesOrder,
+        formatAmount,
+        onOrderUpdate,
+    }: SalesOrderMilestoneBillingListProps) => {
         const { t } = useTranslation();
         const tr = (key: string, fallback: string) => {
             const translated = t(key);
@@ -49,10 +68,18 @@ export const SalesOrderMilestoneBillingList = React.memo(
                 method: 'post',
                 url: `/api/sales-orders/${salesOrder.ulid}/milestones/${milestoneUlid}/bill`,
             }),
+            onResponse: (body) => {
+                const updated = (body as BillMilestoneResponse).sales_order;
+
+                if (updated && onOrderUpdate) {
+                    onOrderUpdate(updated);
+                }
+            },
         });
 
         const canBill =
             can('sales_order.edit') &&
+            salesOrder.billing_mode === 'milestone' &&
             (salesOrder.status === 'confirmed' ||
                 salesOrder.status === 'partially_billed' ||
                 salesOrder.status === 'partially_delivered' ||
@@ -69,53 +96,51 @@ export const SalesOrderMilestoneBillingList = React.memo(
                     )}
                 </h3>
                 <div className="overflow-x-auto rounded-md border">
-                    <table className="w-full text-sm">
-                        <thead className="bg-muted text-muted-foreground">
-                            <tr>
-                                <th className="px-3 py-2 text-left">
+                    <Table>
+                        <TableHeader className="bg-muted text-muted-foreground">
+                            <TableRow>
+                                <TableHead>
                                     {tr(
                                         'form_fields.sales_orders.milestone_name',
                                         'Milestone',
                                     )}
-                                </th>
-                                <th className="px-3 py-2 text-right">
+                                </TableHead>
+                                <TableHead className="text-right">
                                     {tr(
                                         'form_fields.sales_orders.milestone_percentage',
                                         'Percentage',
                                     )}
-                                </th>
-                                <th className="px-3 py-2 text-right">
+                                </TableHead>
+                                <TableHead className="text-right">
                                     {tr(
                                         'form_fields.sales_orders.milestone_amount',
                                         'Amount',
                                     )}
-                                </th>
-                                <th className="px-3 py-2 text-left">
+                                </TableHead>
+                                <TableHead>
                                     {tr('column.status', 'Status')}
-                                </th>
-                                <th className="px-3 py-2 text-right">
+                                </TableHead>
+                                <TableHead className="text-right">
                                     {tr('column.actions', 'Actions')}
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody>
+                                </TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
                             {milestones.map((milestone) => (
-                                <tr key={milestone.id} className="border-t">
-                                    <td className="px-3 py-2">
-                                        {milestone.name}
-                                    </td>
-                                    <td className="px-3 py-2 text-right">
+                                <TableRow key={milestone.id}>
+                                    <TableCell>{milestone.name}</TableCell>
+                                    <TableCell className="text-right">
                                         {milestone.percentage}%
-                                    </td>
-                                    <td className="px-3 py-2 text-right">
+                                    </TableCell>
+                                    <TableCell className="text-right">
                                         {formatAmount(milestone.amount)}
-                                    </td>
-                                    <td className="px-3 py-2">
+                                    </TableCell>
+                                    <TableCell>
                                         <StatusBadgeLabel
                                             status={milestone.status}
                                         />
-                                    </td>
-                                    <td className="px-3 py-2 text-right">
+                                    </TableCell>
+                                    <TableCell className="text-right">
                                         {canBill &&
                                         milestone.status === 'pending' ? (
                                             <Button
@@ -133,11 +158,11 @@ export const SalesOrderMilestoneBillingList = React.memo(
                                                 )}
                                             </Button>
                                         ) : null}
-                                    </td>
-                                </tr>
+                                    </TableCell>
+                                </TableRow>
                             ))}
-                        </tbody>
-                    </table>
+                        </TableBody>
+                    </Table>
                 </div>
             </div>
         );

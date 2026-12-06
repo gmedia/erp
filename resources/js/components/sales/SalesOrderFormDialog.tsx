@@ -12,6 +12,10 @@ import { InputField } from '@/components/common/InputField';
 import SelectField from '@/components/common/SelectField';
 import { TextareaField } from '@/components/common/TextareaField';
 import { TransactionLineItemsTable } from '@/components/common/TransactionLineItemsTable';
+import {
+    customerCategoryIdOf,
+    mapSalesItemsToFormDefaults,
+} from '@/components/sales/sales-document-helpers';
 import { SalesOrderMilestoneSection } from '@/components/sales/SalesOrderMilestoneSection';
 import { SalesQuotationItemFormDialog } from '@/components/sales/SalesQuotationItemFormDialog';
 import { useTranslation } from '@/contexts/i18n-context';
@@ -32,19 +36,6 @@ interface SalesOrderFormDialogProps {
     isLoading?: boolean;
 }
 
-type CustomerCategoryCarrier = {
-    category?: { id?: number | null } | null;
-    category_id?: number | null;
-};
-
-const customerCategoryIdOf = (
-    order?: { customer?: CustomerCategoryCarrier | null } | null,
-): string => {
-    const id = order?.customer?.category?.id ?? order?.customer?.category_id;
-
-    return id ? String(id) : '';
-};
-
 const getSalesOrderFormDefaults = (
     order?: SalesOrder | null,
 ): SalesOrderFormData => {
@@ -53,6 +44,7 @@ const getSalesOrderFormDefaults = (
             customer_id: '',
             branch_id: '',
             department_id: '',
+            default_warehouse_id: '',
             order_date: toDateInputValue(new Date()),
             expected_delivery_date: '',
             billing_mode: 'standard',
@@ -67,6 +59,9 @@ const getSalesOrderFormDefaults = (
         customer_id: order.customer?.id ? String(order.customer.id) : '',
         branch_id: order.branch?.id ? String(order.branch.id) : '',
         department_id: order.department?.id ? String(order.department.id) : '',
+        default_warehouse_id: order.default_warehouse?.id
+            ? String(order.default_warehouse.id)
+            : '',
         order_date: order.order_date
             ? toDateInputValue(order.order_date)
             : toDateInputValue(new Date()),
@@ -76,22 +71,7 @@ const getSalesOrderFormDefaults = (
         billing_mode: order.billing_mode,
         payment_terms: order.payment_terms || '',
         notes: order.notes || '',
-        items: (order.items || []).map((it) => ({
-            item_type: it.item_type,
-            product_id: it.product_id ? String(it.product_id) : '',
-            product_label: it.product?.name ?? '',
-            unit_id: it.unit_id ? String(it.unit_id) : '',
-            unit_label: '',
-            description: it.description || '',
-            quantity: Number(it.quantity || 0),
-            unit_price: Number(it.unit_price || 0),
-            price_source: it.price_source,
-            is_tax_inclusive: Boolean(it.is_tax_inclusive),
-            discount_percent: Number(it.discount_percent || 0),
-            tax_group_id: it.tax_group_id ? String(it.tax_group_id) : '',
-            tax_group_label: it.tax_group?.name ?? '',
-            tax_percent: Number(it.tax_percent || 0),
-        })),
+        items: mapSalesItemsToFormDefaults(order.items),
         milestones: (order.billing_milestones || []).map((m) => ({
             name: m.name,
             percentage: Number(m.percentage),
@@ -168,7 +148,11 @@ export const SalesOrderFormDialog = memo<SalesOrderFormDialogProps>(
         useResetFormOnDefaultValues(form, defaultValues, { enabled: open });
 
         const handleFormSubmit = (data: SalesOrderFormData) => {
-            onSubmit(data);
+            onSubmit({
+                ...data,
+                milestones:
+                    data.billing_mode === 'milestone' ? data.milestones : [],
+            });
         };
 
         return (
@@ -187,7 +171,7 @@ export const SalesOrderFormDialog = memo<SalesOrderFormDialogProps>(
                     className="sm:max-w-[1100px]"
                 >
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <AsyncSelectField<CustomerCategoryCarrier>
+                        <AsyncSelectField
                             name="customer_id"
                             label={fl('customer', 'Customer')}
                             placeholder={fl(
@@ -211,6 +195,16 @@ export const SalesOrderFormDialog = memo<SalesOrderFormDialogProps>(
                             )}
                             url="/api/branches"
                             initialLabel={active?.branch?.name}
+                        />
+                        <AsyncSelectField
+                            name="default_warehouse_id"
+                            label={fl('default_warehouse', 'Default Warehouse')}
+                            placeholder={fl(
+                                'default_warehouse_placeholder',
+                                'Select default warehouse',
+                            )}
+                            url="/api/warehouses"
+                            initialLabel={active?.default_warehouse?.name}
                         />
                         <DatePickerField
                             name="order_date"
@@ -286,6 +280,7 @@ export const SalesOrderFormDialog = memo<SalesOrderFormDialogProps>(
                     branchId={branchId}
                     transactionDate={orderDate}
                     customerCategoryId={customerCategoryId}
+                    showOrderFields
                 />
             </>
         );

@@ -21,8 +21,12 @@ class SalesOrderResource extends JsonResource
     public const RELATIONS = [
         'customer.category',
         'branch',
+        'company',
+        'department',
+        'creator',
         'defaultWarehouse',
         'items.product',
+        'items.unit',
         'items.taxGroup',
         'billingMilestones',
         'stockReservations',
@@ -86,6 +90,8 @@ class SalesOrderResource extends JsonResource
                     'line_total' => $item->line_total,
                     'sort_order' => $item->sort_order,
                     'product' => $this->simple($item->product?->only(['id', 'name'])),
+                    'unit' => $this->simple($item->unit?->only(['id', 'name'])),
+                    'unit_label' => $item->unit?->name,
                     'tax_group' => $this->simple($item->taxGroup?->only(['id', 'ulid', 'code', 'name'])),
                 ])->values()->all()
                 : null,

@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/contexts/i18n-context';
 import { type SalesOrderFormData } from '@/types/sales-order';
 import { Trash2 } from 'lucide-react';
-import { useFieldArray, type Control } from 'react-hook-form';
+import { useFieldArray, useFormState, type Control } from 'react-hook-form';
 
 interface SalesOrderMilestoneSectionProps {
     readonly control: Control<SalesOrderFormData>;
@@ -19,6 +19,10 @@ export function SalesOrderMilestoneSection({
         control,
         name: 'milestones',
     });
+    const { errors } = useFormState({ control, name: 'milestones' });
+    const milestoneErrorKey =
+        errors.milestones?.root?.message ?? errors.milestones?.message;
+    const milestoneError = milestoneErrorKey ? t(milestoneErrorKey) : undefined;
 
     return (
         <div className="space-y-3">
@@ -42,6 +46,12 @@ export function SalesOrderMilestoneSection({
                     {t('form_fields.sales_orders.add_milestone')}
                 </Button>
             </div>
+
+            {milestoneError ? (
+                <p role="alert" className="text-sm text-destructive">
+                    {milestoneError}
+                </p>
+            ) : null}
 
             {fields.map((field, index) => (
                 <div

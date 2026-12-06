@@ -1525,6 +1525,10 @@ export const salesQuotationItemSchema = z
         product_label: z.string().optional(),
         unit_id: z.string().optional(),
         unit_label: z.string().optional(),
+        account_id: z.string().optional(),
+        account_label: z.string().optional(),
+        warehouse_id: z.string().optional(),
+        warehouse_label: z.string().optional(),
         description: z.string().optional(),
         quantity: z.coerce.number().gt(0, {
             message: 'validation.sales_quotation.quantity_gt_zero',
@@ -1594,9 +1598,14 @@ export const salesOrderMilestoneSchema = z.object({
     name: z.string().min(1, {
         message: 'validation.sales_order.milestone_name_required',
     }),
-    percentage: z.coerce.number().gt(0, {
-        message: 'validation.sales_order.milestone_percentage_gt_zero',
-    }),
+    percentage: z.coerce
+        .number()
+        .gt(0, {
+            message: 'validation.sales_order.milestone_percentage_gt_zero',
+        })
+        .max(100, {
+            message: 'validation.sales_order.milestone_percentage_gt_zero',
+        }),
     amount: z.coerce.number().min(0, {
         message: 'validation.sales_order.milestone_amount_min_zero',
     }),

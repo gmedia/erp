@@ -110,6 +110,7 @@ class CustomerInvoiceItem extends Model
     protected function casts(): array
     {
         return [
+            'sales_order_item_id' => 'integer',
             ...$this->decimalCasts([
                 'quantity',
                 'unit_price',

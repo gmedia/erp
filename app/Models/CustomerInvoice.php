@@ -260,6 +260,8 @@ class CustomerInvoice extends Model
     protected function casts(): array
     {
         return [
+            'sales_order_id' => 'integer',
+            'sales_order_milestone_id' => 'integer',
             ...$this->dateCasts([
                 'invoice_date',
                 'due_date',

@@ -2,7 +2,6 @@
 
 namespace App\Actions\SalesOrders;
 
-use App\Actions\ProductPrices\ResolveProductPriceAction;
 use App\Actions\Sales\CalculatesSalesDocumentLines;
 use App\Models\DocumentSequence;
 use App\Models\Product;
@@ -29,7 +28,6 @@ class StoreSalesOrderAction
 
     public function __construct(
         private readonly GenerateSalesOrderNumberAction $numbers,
-        private readonly ResolveProductPriceAction $prices,
         private readonly CalculatesSalesDocumentLines $lines,
     ) {}
 
@@ -112,7 +110,14 @@ class StoreSalesOrderAction
         foreach ($items as $index => $row) {
             $product = isset($row['product_id']) ? Product::query()->find((int) $row['product_id']) : null;
             $quantity = (string) $row['quantity'];
-            $resolved = $this->resolveUnitPrice($row, $product, $order, $orderDate, $quantity);
+            $resolved = $this->lines->resolveUnitPrice(
+                $row,
+                $product,
+                $order->customer->category_id,
+                $order->branch_id,
+                $orderDate,
+                $quantity,
+            );
             $calc = $this->lines->calculateLine($row, $resolved, $quantity, $orderDate);
 
             SalesOrderItem::query()->create([
@@ -151,45 +156,6 @@ class StoreSalesOrderAction
     }
 
     /**
-     * @param  array<string, mixed>  $row
-     * @return array{unit_price: string, price_source: string, is_tax_inclusive: bool}
-     */
-    private function resolveUnitPrice(array $row, ?Product $product, SalesOrder $order, Carbon $date, string $quantity): array
-    {
-        $explicitInclusive = array_key_exists('is_tax_inclusive', $row) ? (bool) $row['is_tax_inclusive'] : null;
-
-        if (isset($row['unit_price']) && $row['unit_price'] !== '') {
-            return [
-                'unit_price' => (string) $row['unit_price'],
-                'price_source' => $row['price_source'] ?? SalesOrderItem::PRICE_SOURCE_MANUAL_OVERRIDE,
-                'is_tax_inclusive' => $explicitInclusive ?? false,
-            ];
-        }
-
-        if ($product === null) {
-            return [
-                'unit_price' => '0',
-                'price_source' => SalesOrderItem::PRICE_SOURCE_MANUAL_OVERRIDE,
-                'is_tax_inclusive' => $explicitInclusive ?? false,
-            ];
-        }
-
-        $resolved = $this->prices->execute(
-            product: $product,
-            customerCategoryId: $order->customer->category_id,
-            branchId: $order->branch_id,
-            transactionDate: $date,
-            quantity: $quantity,
-        );
-
-        return [
-            'unit_price' => $resolved['unit_price'],
-            'price_source' => $resolved['price_source'],
-            'is_tax_inclusive' => $resolved['is_tax_inclusive'],
-        ];
-    }
-
-    /**
      * @param  list<array<string, mixed>>  $milestones
      *
      * @throws ValidationException
@@ -218,8 +184,10 @@ class StoreSalesOrderAction
     }
 
     /**
-     * Jadwal valid bila total persentase = 100.00 ATAU total nominal = grand_total (bcmath).
-     * Nilai yang tidak menutup keduanya ditolak agar SO tidak pernah tertagih melebihi/kurang dari total.
+     * Jadwal valid bila total persentase = 100.00 DAN total nominal = grand_total (bcmath, skala 2).
+     * Keduanya wajib cocok agar `percentage` dan `amount` tidak pernah saling bertentangan
+     * (mis. [50,50]% dengan nominal [900000,900000] pada grand_total 1.000.000 ditolak).
+     * `amount` wajib dikirim (lihat StoreSalesOrderRequest), sehingga tidak ada nominal yang diturunkan diam-diam.
      *
      * @param  list<array<string, mixed>>  $milestones
      *
@@ -239,12 +207,19 @@ class StoreSalesOrderAction
         foreach ($milestones as $row) {
             $percentSum = bcadd($percentSum, (string) $row['percentage'], self::MONEY_SCALE);
             $amountSum = bcadd($amountSum, (string) $row['amount'], self::MONEY_SCALE);
+
+            if (bccomp($grandTotal, '0', self::MONEY_SCALE) > 0
+                && bccomp((string) $row['amount'], '0', self::MONEY_SCALE) <= 0) {
+                throw ValidationException::withMessages([
+                    'milestones' => [__('sales_orders.milestones_must_total_full')],
+                ]);
+            }
         }
 
         $percentOk = bccomp($percentSum, self::FULL_PERCENTAGE, self::MONEY_SCALE) === 0;
         $amountOk = bccomp($amountSum, $grandTotal, self::MONEY_SCALE) === 0;
 
-        if (! $percentOk && ! $amountOk) {
+        if (! $percentOk || ! $amountOk) {
             throw ValidationException::withMessages([
                 'milestones' => [__('sales_orders.milestones_must_total_full')],
             ]);
