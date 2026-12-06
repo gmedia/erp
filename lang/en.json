@@ -990,6 +990,18 @@
     "sales_orders.reservation_quantity_invalid": "The reservation fulfillment quantity must be greater than zero.",
     "sales_orders.reservation_over_fulfillment": "The fulfillment quantity exceeds the remaining reservation.",
   "sales_orders.reservation_not_active": "The reservation is no longer active and cannot be fulfilled.",
+  "delivery_orders.fiscal_year_not_open": "The fiscal year for the delivery date is missing or closed.",
+  "delivery_orders.item_not_stockable": "Only stockable items can be included in a delivery order.",
+  "delivery_orders.items_required": "A delivery order must contain at least one item.",
+  "delivery_orders.only_dispatched_deliverable": "Only dispatched delivery orders can be marked as delivered.",
+  "delivery_orders.only_draft_dispatchable": "Only draft delivery orders can be dispatched.",
+  "delivery_orders.only_draft_editable": "Only draft delivery orders can be edited.",
+  "delivery_orders.over_delivery": "The delivered quantity exceeds the remaining quantity on the sales order.",
+  "delivery_orders.reversal_description": "Reversal of delivery order :number (COGS)",
+  "delivery_orders.reversal_memo": "Reversal: :memo",
+  "delivery_orders.reversal_no_lines": "The original COGS journal has no lines to reverse.",
+  "delivery_orders.sales_order_not_deliverable": "The sales order must be confirmed or partially delivered.",
+  "delivery_orders.status_not_cancellable": "Delivered or cancelled delivery orders cannot be cancelled.",
   "sales_orders.reservation_expired": "The reservation has expired and cannot be fulfilled.",
   "sales_orders.product_required_for_stockable": "A product is required for stockable item lines.",
   "sales_orders.quantity_must_be_positive": "The quantity of a stockable item line must be greater than zero.",
@@ -1254,6 +1266,7 @@
         "accounts_receivable": "Accounts Receivable",
         "sales": "Sales",
         "sales_quotation": "Sales Quotations",
+        "delivery_order": "Delivery Orders",
         "admin": "Admin",
         "admin_setting": "Settings",
         "system_health": "System Health",
@@ -1355,6 +1368,10 @@
         "master.data": "Master Data"
     },
     "column": {
+        "delivery_number": "Delivery Number",
+        "delivery_date": "Delivery Date",
+        "quantity_delivered": "Delivered Qty",
+        "cogs_amount": "COGS",
         "item_type": "Item Type",
         "item_type_stockable": "Stockable Goods",
         "item_type_service": "Service",
@@ -1713,6 +1730,12 @@
         "low": "Low"
     },
     "page": {
+        "delivery_orders": {
+            "description": "Goods issued from a warehouse against a sales order, with COGS posting.",
+            "search_placeholder": "Search delivery number, driver, or tracking...",
+            "view_title": "Delivery Order Details",
+            "view_description": "View delivery order details, stock issue, and COGS"
+        },
         "product_prices": {
             "title": "Product Prices",
             "description": "Price rules per product, customer category, branch, and minimum quantity.",
@@ -2443,6 +2466,24 @@
         "month_12": "December"
     },
     "form_fields": {
+        "delivery_orders": {
+            "add_title": "Add Delivery Order",
+            "edit_title": "Edit Delivery Order",
+            "sales_order": "Sales Order",
+            "sales_order_placeholder": "Select Sales Order",
+            "warehouse": "Warehouse",
+            "warehouse_placeholder": "Select Warehouse",
+            "delivery_date": "Delivery Date",
+            "driver_name": "Driver",
+            "vehicle_number": "Vehicle Number",
+            "tracking_number": "Tracking Number",
+            "shipping_address": "Shipping Address",
+            "notes": "Notes",
+            "items_title": "Delivery Items",
+            "items_empty": "Select a sales order to load its stockable items.",
+            "remaining": "Remaining",
+            "quantity_delivered": "Delivered Qty"
+        },
         "product_prices": {
             "add_title": "Add New Product Price",
             "edit_title": "Edit Product Price",
@@ -3585,6 +3626,13 @@
         }
     },
     "validation": {
+        "delivery_order": {
+            "sales_order_required": "A sales order is required.",
+            "warehouse_required": "A warehouse is required.",
+            "delivery_date_required": "A delivery date is required.",
+            "quantity_invalid": "The delivered quantity must be greater than zero.",
+            "items_min_one": "A delivery order must contain at least one item."
+        },
         "product_price": {
             "product_required": "Product is required",
             "price_required": "Price is required",

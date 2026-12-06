@@ -1,0 +1,201 @@
+<?php
+
+namespace App\Actions\DeliveryOrders;
+
+use App\Models\DeliveryOrder;
+use App\Models\DeliveryOrderItem;
+use App\Models\FiscalYear;
+use App\Models\SalesOrder;
+use App\Models\SalesOrderItem;
+use App\Support\Database\TransactionRetrier;
+use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Simpan (buat / ubah) surat jalan berstatus `draft` (T1B-PR7).
+ *
+ * Aturan:
+ * - SO harus `confirmed` atau `partially_delivered`.
+ * - Hanya baris `stockable` yang boleh masuk DO (`service`/`non_stock` ditolak 422).
+ * - Total `quantity_delivered` (termasuk DO non-cancelled lain) <= `sales_order_item.quantity`.
+ * - Tahun fiskal tanggal pengiriman harus ada dan terbuka.
+ */
+class SaveDeliveryOrderDraftAction
+{
+    private const ALLOWED_SO_STATUSES = [
+        SalesOrder::STATUS_CONFIRMED,
+        SalesOrder::STATUS_PARTIALLY_DELIVERED,
+    ];
+
+    public function __construct(
+        private readonly GenerateDeliveryOrderNumberAction $numbers,
+    ) {}
+
+    /**
+     * @param  array<string, mixed>  $header
+     * @param  list<array{sales_order_item_id:int, quantity_delivered:string|int|float, unit_id?:int|null, notes?:string|null}>  $items
+     */
+    public function create(SalesOrder $salesOrder, array $header, array $items, ?int $createdBy): DeliveryOrder
+    {
+        return TransactionRetrier::run(function () use ($salesOrder, $header, $items, $createdBy): DeliveryOrder {
+            /** @var SalesOrder $order */
+            $order = SalesOrder::query()->whereKey($salesOrder->getKey())->lockForUpdate()->firstOrFail();
+
+            $this->assertSalesOrderOpen($order);
+
+            $deliveryDate = Carbon::parse((string) $header['delivery_date']);
+            $fiscalYearId = $this->fiscalYearIdFor($deliveryDate);
+
+            $delivery = DeliveryOrder::query()->create([
+                'delivery_number' => $this->numbers->execute($order->branch_id, $deliveryDate, $order->company_id),
+                'sales_order_id' => $order->id,
+                'customer_id' => $order->customer_id,
+                'branch_id' => $order->branch_id,
+                'warehouse_id' => (int) $header['warehouse_id'],
+                'company_id' => $order->company_id,
+                'fiscal_year_id' => $fiscalYearId,
+                'delivery_date' => $deliveryDate->toDateString(),
+                'shipping_address' => $header['shipping_address'] ?? null,
+                'driver_name' => $header['driver_name'] ?? null,
+                'vehicle_number' => $header['vehicle_number'] ?? null,
+                'tracking_number' => $header['tracking_number'] ?? null,
+                'notes' => $header['notes'] ?? null,
+                'status' => DeliveryOrder::STATUS_DRAFT,
+                'created_by' => $createdBy,
+            ]);
+
+            $this->syncItems($delivery, $order, $items);
+
+            return $delivery->refresh();
+        }, 'concurrency.conflict');
+    }
+
+    /**
+     * @param  array<string, mixed>  $header
+     * @param  list<array{sales_order_item_id:int, quantity_delivered:string|int|float, unit_id?:int|null, notes?:string|null}>|null  $items
+     */
+    public function update(DeliveryOrder $deliveryOrder, array $header, ?array $items): DeliveryOrder
+    {
+        return TransactionRetrier::run(function () use ($deliveryOrder, $header, $items): DeliveryOrder {
+            /** @var DeliveryOrder $locked */
+            $locked = DeliveryOrder::query()->whereKey($deliveryOrder->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($locked->status !== DeliveryOrder::STATUS_DRAFT) {
+                throw ValidationException::withMessages([
+                    'status' => [__('delivery_orders.only_draft_editable')],
+                ]);
+            }
+
+            /** @var SalesOrder $order */
+            $order = SalesOrder::query()->whereKey($locked->sales_order_id)->lockForUpdate()->firstOrFail();
+            $this->assertSalesOrderOpen($order);
+
+            $deliveryDate = isset($header['delivery_date'])
+                ? Carbon::parse((string) $header['delivery_date'])
+                : Carbon::parse($locked->delivery_date);
+
+            $locked->forceFill(array_filter([
+                'warehouse_id' => isset($header['warehouse_id']) ? (int) $header['warehouse_id'] : null,
+                'delivery_date' => $deliveryDate->toDateString(),
+                'fiscal_year_id' => $this->fiscalYearIdFor($deliveryDate),
+                'shipping_address' => $header['shipping_address'] ?? $locked->shipping_address,
+                'driver_name' => $header['driver_name'] ?? $locked->driver_name,
+                'vehicle_number' => $header['vehicle_number'] ?? $locked->vehicle_number,
+                'tracking_number' => $header['tracking_number'] ?? $locked->tracking_number,
+                'notes' => $header['notes'] ?? $locked->notes,
+            ], static fn ($value): bool => $value !== null))->save();
+
+            if ($items !== null) {
+                $locked->items()->delete();
+                $this->syncItems($locked, $order, $items);
+            }
+
+            return $locked->refresh();
+        }, 'concurrency.conflict');
+    }
+
+    private function assertSalesOrderOpen(SalesOrder $order): void
+    {
+        if (! in_array($order->status, self::ALLOWED_SO_STATUSES, true)) {
+            throw ValidationException::withMessages([
+                'sales_order_id' => [__('delivery_orders.sales_order_not_deliverable')],
+            ])->status(422);
+        }
+    }
+
+    private function fiscalYearIdFor(Carbon $date): int
+    {
+        $fiscalYear = FiscalYear::query()
+            ->where('start_date', '<=', $date->toDateString())
+            ->where('end_date', '>=', $date->toDateString())
+            ->first();
+
+        if ($fiscalYear === null || ! $fiscalYear->isOpen()) {
+            throw ValidationException::withMessages([
+                'delivery_date' => [__('delivery_orders.fiscal_year_not_open')],
+            ])->status(422);
+        }
+
+        return (int) $fiscalYear->id;
+    }
+
+    /**
+     * @param  list<array{sales_order_item_id:int, quantity_delivered:string|int|float, unit_id?:int|null, notes?:string|null}>  $items
+     */
+    private function syncItems(DeliveryOrder $delivery, SalesOrder $order, array $items): void
+    {
+        if ($items === []) {
+            throw ValidationException::withMessages([
+                'items' => [__('delivery_orders.items_required')],
+            ])->status(422);
+        }
+
+        foreach ($items as $row) {
+            /** @var SalesOrderItem $soItem */
+            $soItem = SalesOrderItem::query()
+                ->with('product')
+                ->whereKey((int) $row['sales_order_item_id'])
+                ->where('sales_order_id', $order->id)
+                ->firstOrFail();
+
+            if (! $soItem->isStockable()) {
+                throw ValidationException::withMessages([
+                    'items' => [__('delivery_orders.item_not_stockable')],
+                ])->status(422);
+            }
+
+            $quantity = (string) $row['quantity_delivered'];
+            $alreadyDelivered = $this->deliveredQtyExcluding($soItem->id, $delivery->id);
+            $remaining = bcsub((string) $soItem->quantity, $alreadyDelivered, 2);
+
+            if (bccomp($quantity, '0', 2) <= 0 || bccomp($quantity, $remaining, 2) > 0) {
+                throw ValidationException::withMessages([
+                    'items' => [__('delivery_orders.over_delivery')],
+                ])->status(422);
+            }
+
+            DeliveryOrderItem::query()->create([
+                'delivery_order_id' => $delivery->id,
+                'sales_order_item_id' => $soItem->id,
+                'product_id' => (int) $soItem->product_id,
+                'unit_id' => $row['unit_id'] ?? $soItem->unit_id,
+                'quantity_ordered' => (string) $soItem->quantity,
+                'quantity_delivered' => $quantity,
+                'unit_cost' => 0,
+                'cogs_amount' => 0,
+                'notes' => $row['notes'] ?? null,
+            ]);
+        }
+    }
+
+    private function deliveredQtyExcluding(int $salesOrderItemId, ?int $exceptDeliveryId): string
+    {
+        $sum = DeliveryOrderItem::query()
+            ->where('sales_order_item_id', $salesOrderItemId)
+            ->when($exceptDeliveryId !== null, fn ($q) => $q->where('delivery_order_id', '!=', $exceptDeliveryId))
+            ->whereHas('deliveryOrder', fn ($query) => $query->where('status', '!=', DeliveryOrder::STATUS_CANCELLED))
+            ->sum('quantity_delivered');
+
+        return number_format((float) $sum, 2, '.', '');
+    }
+}

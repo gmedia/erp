@@ -837,6 +837,32 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'delivery_order',
+                'display_name' => 'Delivery Order',
+                'child' => [
+                    [
+                        'name' => 'delivery_order.create',
+                        'display_name' => 'Create Delivery Order',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'delivery_order.edit',
+                        'display_name' => 'Edit Delivery Order',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'delivery_order.delete',
+                        'display_name' => 'Delete Delivery Order',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'delivery_order.dispatch',
+                        'display_name' => 'Dispatch Delivery Order',
+                        'child' => [],
+                    ],
+                ],
+            ],
+            [
                 'name' => 'product_price',
                 'display_name' => 'Product Price',
                 'child' => [

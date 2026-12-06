@@ -49,7 +49,7 @@ function crudEntityNameLookup(string $file, string $key): array
 test('every crud entity config declares an entityNameKey', function () {
     $entries = crudEntityNameKeysFromConfigs();
 
-    expect(count($entries))->toBe(46);
+    expect(count($entries))->toBe(47);
 });
 
 test('entity name keys resolve in both english and indonesian locales', function () {
