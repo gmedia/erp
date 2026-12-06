@@ -131,7 +131,9 @@ test.describe('Reorder Points', () => {
         ).toBeVisible();
 
         await page.getByRole('button', { name: 'Tambah' }).first().click();
-        const createDialog = page.getByRole('dialog');
+        const createDialog = page.getByRole('dialog', {
+            name: 'Tambah Titik Pemesanan Ulang',
+        });
 
         await createDialog.getByRole('combobox', { name: 'Gudang' }).click();
         await page.getByPlaceholder('Search...').last().fill(warehouse.name);
@@ -172,7 +174,9 @@ test.describe('Reorder Points', () => {
         await row.getByRole('button', { name: 'Aksi' }).click();
         await page.getByRole('menuitem', { name: 'Edit' }).click();
 
-        const editDialog = page.getByRole('dialog');
+        const editDialog = page.getByRole('dialog', {
+            name: 'Ubah Titik Pemesanan Ulang',
+        });
         await expect(
             editDialog.getByRole('combobox', { name: 'Produk' }),
         ).toContainText(product.name);
@@ -188,6 +192,7 @@ test.describe('Reorder Points', () => {
             .getByRole('button', { name: 'Perbarui', exact: true })
             .click();
         expect((await updatePromise).status()).toBe(200);
+        await expect(editDialog).toBeHidden();
 
         await row.getByRole('button', { name: 'Aksi' }).click();
         await page.getByRole('menuitem', { name: 'Delete' }).click();
