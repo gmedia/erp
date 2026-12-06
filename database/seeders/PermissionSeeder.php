@@ -894,6 +894,32 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'sales_return',
+                'display_name' => 'Sales Return',
+                'child' => [
+                    [
+                        'name' => 'sales_return.create',
+                        'display_name' => 'Create Sales Return',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'sales_return.edit',
+                        'display_name' => 'Edit Sales Return',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'sales_return.delete',
+                        'display_name' => 'Delete Sales Return',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'sales_return.confirm',
+                        'display_name' => 'Confirm Sales Return',
+                        'child' => [],
+                    ],
+                ],
+            ],
+            [
                 'name' => 'product_price',
                 'display_name' => 'Product Price',
                 'child' => [

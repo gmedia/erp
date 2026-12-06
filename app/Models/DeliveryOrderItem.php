@@ -58,6 +58,9 @@ class DeliveryOrderItem extends Model
         return $this->belongsTo(DeliveryOrder::class);
     }
 
+    /**
+     * @return BelongsTo<SalesOrderItem, $this>
+     */
     public function salesOrderItem(): BelongsTo
     {
         return $this->belongsTo(SalesOrderItem::class);
