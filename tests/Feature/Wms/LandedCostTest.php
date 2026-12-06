@@ -1211,6 +1211,119 @@ it('B7: total biaya di atas batas decimal(15,2) ditolak 422 (anti overflow downs
     ]))->assertStatus(422);
 });
 
+/**
+ * Setup mandiri untuk tes batas valas: GR, akun, mata uang USD, dan kurs komersial 16000.
+ *
+ * @return array{branch: Branch, receipt: GoodsReceipt, accounts: array<string, Account>}
+ */
+function lcFxLimitFixture(bool $withAutoRate = false): array
+{
+    $fiscalYear = lcFiscalYear();
+    $branch = Branch::factory()->create();
+    $warehouse = lcBranchWarehouse($branch);
+    $receipt = lcConfirmedReceipt($warehouse, [['10.00', '100.00']]);
+    $accounts = lcAccounts($fiscalYear);
+
+    Currency::query()->firstOrCreate(['code' => 'USD'], ['name' => 'US Dollar', 'symbol' => '$', 'is_active' => true]);
+    config(['app.supported_transaction_currencies' => ['IDR', 'USD']]);
+
+    if ($withAutoRate) {
+        ExchangeRate::factory()->create([
+            'from_currency' => 'USD',
+            'to_currency' => Currency::BASE_IDR,
+            'rate_type' => ExchangeRate::TYPE_COMMERCIAL_PSAK10,
+            'rate' => '16000.000000',
+            'effective_from' => '2026-01-01',
+            'effective_to' => null,
+            'company_id' => null,
+            'branch_id' => null,
+        ]);
+    }
+
+    Sanctum::actingAs(lcUser($branch));
+
+    return ['branch' => $branch, 'receipt' => $receipt, 'accounts' => $accounts];
+}
+
+it('B7 regresi: POST valas kurs eksplisit 16000 x 1000000000.00 ditolak 422 pada lines', function () {
+    ['branch' => $branch, 'receipt' => $receipt, 'accounts' => $accounts] = lcFxLimitFixture();
+
+    postJson('/api/landed-costs', lcPayload($branch, $receipt, $accounts['payable'], [
+        'currency' => 'USD',
+        'exchange_rate' => '16000',
+        'lines' => [[
+            'cost_type' => 'freight',
+            'description' => 'Freight USD',
+            'credit_account_id' => $accounts['payable']->id,
+            'amount' => '1000000000.00',
+        ]],
+    ]))->assertStatus(422)->assertJsonValidationErrors(['lines']);
+
+    expect(LandedCost::query()->count())->toBe(0);
+});
+
+it('B7 regresi: POST valas kurs auto-resolved 16000 x 1000000000.00 ditolak 422 pada lines', function () {
+    ['branch' => $branch, 'receipt' => $receipt, 'accounts' => $accounts] = lcFxLimitFixture(withAutoRate: true);
+
+    postJson('/api/landed-costs', lcPayload($branch, $receipt, $accounts['payable'], [
+        'currency' => 'USD',
+        'lines' => [[
+            'cost_type' => 'freight',
+            'description' => 'Freight USD',
+            'credit_account_id' => $accounts['payable']->id,
+            'amount' => '1000000000.00',
+        ]],
+    ]))->assertStatus(422)->assertJsonValidationErrors(['lines']);
+
+    expect(LandedCost::query()->count())->toBe(0);
+});
+
+it('B7 regresi: partial PUT mengubah kurs tanpa lines hingga base_total_cost melebihi batas ditolak 422 dan draft utuh', function () {
+    ['branch' => $branch, 'receipt' => $receipt, 'accounts' => $accounts] = lcFxLimitFixture();
+
+    $landedCost = LandedCost::factory()->create([
+        'branch_id' => $branch->id,
+        'goods_receipt_id' => $receipt->id,
+        'currency' => 'USD',
+        'exchange_rate' => '15000.000000',
+        'status' => LandedCost::STATUS_DRAFT,
+        'total_cost' => '1000000000.00',
+        'base_total_cost' => '15000000000000.00',
+    ]);
+    LandedCostLine::factory()->create([
+        'landed_cost_id' => $landedCost->id,
+        'credit_account_id' => $accounts['payable']->id,
+        'amount' => '1000000000.00',
+        'base_amount' => '15000000000000.00',
+    ]);
+
+    putJson("/api/landed-costs/{$landedCost->ulid}", [
+        'exchange_rate' => '100000000',
+    ])->assertStatus(422)->assertJsonValidationErrors(['lines']);
+
+    $landedCost->refresh();
+
+    expect($landedCost->exchange_rate)->toEqual('15000.000000')
+        ->and($landedCost->status)->toBe(LandedCost::STATUS_DRAFT)
+        ->and($landedCost->lines()->count())->toBe(1);
+});
+
+it('B7 regresi: PUT IDR dengan kurs selain 1 ditolak 422', function () {
+    ['branch' => $branch, 'receipt' => $receipt] = lcFxLimitFixture();
+
+    $landedCost = LandedCost::factory()->create([
+        'branch_id' => $branch->id,
+        'goods_receipt_id' => $receipt->id,
+        'currency' => 'IDR',
+        'exchange_rate' => '1.000000',
+        'status' => LandedCost::STATUS_DRAFT,
+    ]);
+
+    putJson("/api/landed-costs/{$landedCost->ulid}", [
+        'exchange_rate' => '15000',
+    ])->assertStatus(422)->assertJsonValidationErrors(['exchange_rate']);
+});
+
 it('B8: destroy menolak landed cost non-draft di bawah kunci dengan 422', function () {
     $branch = Branch::factory()->create();
     $warehouse = lcBranchWarehouse($branch);

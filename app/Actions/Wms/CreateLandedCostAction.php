@@ -11,6 +11,7 @@ use App\Models\LandedCostLine;
 use App\Support\Database\TransactionRetrier;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Buat landed cost `draft` beserta baris biaya (T2B-PR7, #1015).
@@ -24,6 +25,9 @@ class CreateLandedCostAction
     private const SCALE = 2;
 
     private const RATE_SCALE = 6;
+
+    /** Batas aman `decimal(15,2)` downstream (stock_movements.unit_cost, journal lines). */
+    private const MAX_DECIMAL_TOTAL = '999999999999.99';
 
     public function __construct(
         private readonly GenerateDefaultDocumentNumberAction $numbers,
@@ -83,9 +87,15 @@ class CreateLandedCostAction
     public function normalizeLines(array $rawLines, string $rate): array
     {
         $normalized = [];
+        $amountTotal = '0';
+        $baseTotal = '0';
 
         foreach ($rawLines as $line) {
             $amount = bcadd((string) $line['amount'], '0', self::SCALE);
+            $baseAmount = $this->roundHalfUp(bcmul($amount, $rate, self::RATE_SCALE));
+
+            $amountTotal = bcadd($amountTotal, $amount, self::SCALE);
+            $baseTotal = bcadd($baseTotal, $baseAmount, self::SCALE);
 
             $normalized[] = [
                 'cost_type' => (string) $line['cost_type'],
@@ -94,8 +104,16 @@ class CreateLandedCostAction
                 'supplier_bill_id' => isset($line['supplier_bill_id']) ? (int) $line['supplier_bill_id'] : null,
                 'credit_account_id' => (int) $line['credit_account_id'],
                 'amount' => $amount,
-                'base_amount' => $this->roundHalfUp(bcmul($amount, $rate, self::RATE_SCALE)),
+                'base_amount' => $baseAmount,
             ];
+        }
+
+        // Defense-in-depth: kurs auto-resolved (ResolveExchangeRateAction) hanya diketahui di sini.
+        if (bccomp($amountTotal, self::MAX_DECIMAL_TOTAL, self::SCALE) > 0
+            || bccomp($baseTotal, self::MAX_DECIMAL_TOTAL, self::SCALE) > 0) {
+            throw ValidationException::withMessages([
+                'lines' => [__('wms.landed_cost_total_exceeds_limit')],
+            ])->status(422);
         }
 
         return $normalized;

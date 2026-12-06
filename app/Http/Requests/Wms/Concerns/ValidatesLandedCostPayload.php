@@ -190,29 +190,87 @@ trait ValidatesLandedCostPayload
 
     /**
      * Total biaya header (`total_cost` & `base_total_cost`) harus muat di `decimal(15,2)` downstream.
+     * Partial PUT tanpa `lines` memakai nominal baris tersimpan; kurs efektif ikut dipertimbangkan
+     * agar `base_total_cost` (decimal(18,2)) dan `unit_cost`/jurnal (decimal(15,2)) tidak overflow.
      */
-    protected function assertTotalsWithinLimit(Validator $validator): void
+    protected function assertTotalsWithinLimit(Validator $validator, ?LandedCost $current = null): void
     {
-        if ($validator->errors()->hasAny(['lines', 'lines.*.amount'])) {
+        if ($validator->errors()->hasAny(['lines', 'lines.*.amount', 'currency', 'exchange_rate'])) {
             return;
         }
 
-        $lines = $this->input('lines');
+        $amounts = $this->effectiveLineAmounts($current);
 
-        if (! is_array($lines)) {
+        if ($amounts === []) {
             return;
         }
+
+        $storedCurrency = $current instanceof LandedCost ? $current->currency : null;
+        $currency = strtoupper((string) ($this->input('currency') ?? $storedCurrency ?? 'IDR'));
+        $rate = $this->effectiveFxRate($currency, $current);
 
         $total = '0.00';
+        $baseTotal = '0.00';
 
-        foreach ($lines as $line) {
-            if (is_array($line) && is_string($line['amount'] ?? null)) {
-                $total = bcadd($total, $line['amount'], 2);
+        foreach ($amounts as $amount) {
+            $total = bcadd($total, $amount, 2);
+
+            if ($rate !== null) {
+                $baseTotal = bcadd($baseTotal, bcadd(bcmul($amount, $rate, 6), '0.005', 2), 2);
             }
         }
 
-        if (bccomp($total, self::MAX_DECIMAL_TOTAL, 2) > 0) {
+        $exceedsTotal = bccomp($total, self::MAX_DECIMAL_TOTAL, 2) > 0;
+        $exceedsBase = $rate !== null && bccomp($baseTotal, self::MAX_DECIMAL_TOTAL, 2) > 0;
+
+        if ($exceedsTotal || $exceedsBase) {
             $validator->errors()->add('lines', __('wms.landed_cost_total_exceeds_limit'));
         }
+    }
+
+    /**
+     * Nominal baris: dari payload `lines` bila dikirim, atau dari baris tersimpan (partial PUT).
+     *
+     * @return list<string>
+     */
+    private function effectiveLineAmounts(?LandedCost $current): array
+    {
+        $lines = $this->input('lines');
+
+        if (is_array($lines)) {
+            return collect($lines)
+                ->pluck('amount')
+                ->filter(fn (mixed $amount): bool => is_string($amount))
+                ->values()
+                ->all();
+        }
+
+        if (! $current instanceof LandedCost) {
+            return [];
+        }
+
+        return $current->lines()->pluck('amount')->map(fn (mixed $amount): string => (string) $amount)->values()->all();
+    }
+
+    /**
+     * Kurs efektif untuk pengecekan batas. Null bila di-resolve otomatis di Action (dicek ulang di sana).
+     */
+    private function effectiveFxRate(string $currency, ?LandedCost $current): ?string
+    {
+        if ($currency === 'IDR') {
+            return '1.000000';
+        }
+
+        $rate = $this->input('exchange_rate');
+
+        if ($rate !== null && $rate !== '') {
+            return bcadd((string) $rate, '0', 6);
+        }
+
+        if ($current instanceof LandedCost && $currency === $current->currency) {
+            return bcadd((string) $current->exchange_rate, '0', 6);
+        }
+
+        return null;
     }
 }

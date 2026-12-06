@@ -71,7 +71,7 @@ class UpdateLandedCostRequest extends AuthorizedFormRequest
 
         return [
             fn (Validator $validator) => $this->assertFxRateConsistent($validator, $current),
-            fn (Validator $validator) => $this->assertTotalsWithinLimit($validator),
+            fn (Validator $validator) => $this->assertTotalsWithinLimit($validator, $current),
         ];
     }
 }
