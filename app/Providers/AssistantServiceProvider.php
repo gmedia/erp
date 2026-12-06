@@ -7,6 +7,10 @@ use App\Services\Assistant\Tools\ArAgingSummaryTool;
 use App\Services\Assistant\Tools\AssetLookupTool;
 use App\Services\Assistant\Tools\AssistantTool;
 use App\Services\Assistant\Tools\CustomerOutstandingTool;
+use App\Services\Assistant\Tools\DraftPurchaseRequestTool;
+use App\Services\Assistant\Tools\DraftSalesOrderTool;
+use App\Services\Assistant\Tools\DraftSalesQuotationTool;
+use App\Services\Assistant\Tools\DraftVehicleLoanTool;
 use App\Services\Assistant\Tools\MyPendingApprovalsTool;
 use App\Services\Assistant\Tools\MyVehicleLoansTool;
 use App\Services\Assistant\Tools\PurchaseOrderStatusTool;
@@ -39,12 +43,24 @@ class AssistantServiceProvider extends ServiceProvider
         SupplierOutstandingTool::class,
     ];
 
+    /**
+     * Tool draft F2 (T2D-PR4, #1010): hanya membaca master dan membentuk prefill; tidak menulis DB.
+     *
+     * @var list<class-string<AssistantTool>>
+     */
+    public const F2_DRAFT_TOOLS = [
+        DraftVehicleLoanTool::class,
+        DraftPurchaseRequestTool::class,
+        DraftSalesQuotationTool::class,
+        DraftSalesOrderTool::class,
+    ];
+
     public function register(): void
     {
         $this->app->singleton(ToolRegistry::class, function (Application $app): ToolRegistry {
             $registry = new ToolRegistry;
 
-            foreach (self::F1_TOOLS as $tool) {
+            foreach ([...self::F1_TOOLS, ...self::F2_DRAFT_TOOLS] as $tool) {
                 $registry->register($app->make($tool));
             }
 

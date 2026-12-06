@@ -56,6 +56,11 @@ function matrixFixtures(): array
         'purchase_order_status' => ['perm' => 'purchase_order', 'args' => []],
         'customer_outstanding' => ['perm' => 'ar_outstanding_report', 'args' => []],
         'supplier_outstanding' => ['perm' => 'ap_outstanding_report', 'args' => []],
+        // F2 draft (T2D-PR4, #1010): izin create sesuai menu/form, argumen minimal (semua opsional).
+        'draft_vehicle_loan' => ['perm' => 'vehicle_loan.request', 'args' => []],
+        'draft_purchase_request' => ['perm' => 'purchase_request.create', 'args' => []],
+        'draft_sales_quotation' => ['perm' => 'sales_quotation.create', 'args' => []],
+        'draft_sales_order' => ['perm' => 'sales_order.create', 'args' => []],
     ];
 }
 
@@ -82,6 +87,19 @@ function matrixToolsWithScope(string $mode): array
     ];
 
     return array_map(fn (string $name): array => [$name], $byScope[$mode]);
+}
+
+/**
+ * Tool draft F2 (scopeMode 'branch') yang TIDAK memakai argumen branch_id/warehouse_id
+ * dan tidak punya penanda cabang pada hasilnya. Diuji terpisah di AssistantDraftActionsTest.
+ *
+ * @return list<array{0: string}>
+ */
+function matrixDraftTools(): array
+{
+    return array_map(fn (string $name): array => [$name], [
+        'draft_vehicle_loan', 'draft_purchase_request', 'draft_sales_quotation', 'draft_sales_order',
+    ]);
 }
 
 /**
@@ -222,7 +240,7 @@ test('registri berisi tepat tool F1 sesuai fixture matriks', function () {
     sort($registered);
     sort($expected);
 
-    expect($registered)->toBe($expected)->and($registered)->toHaveCount(11);
+    expect($registered)->toBe($expected)->and($registered)->toHaveCount(15);
 });
 
 test('setiap tool punya scopeMode valid dan izin atau auth-only', function (string $name) {
@@ -243,6 +261,10 @@ test('peta scope dataset matriks sama dengan scopeMode() registry produksi', fun
         foreach (matrixToolsWithScope($mode) as [$name]) {
             $expected[$name] = $mode;
         }
+    }
+
+    foreach (matrixDraftTools() as [$name]) {
+        $expected[$name] = 'branch';
     }
 
     ksort($expected);
@@ -309,11 +331,11 @@ test('tool owner: user A tidak pernah melihat data milik user B', function (stri
 
 test('tool branch: user tanpa employee ditolak 403', function (string $name) {
     matrixInvoke($name, matrixUser(matrixPermsFor($name), withEmployee: false), matrixFixtures()[$name]['args']);
-})->with(matrixToolsWithScope('branch'))->throws(ApiErrorException::class);
+})->with([...matrixToolsWithScope('branch'), ...matrixDraftTools()])->throws(ApiErrorException::class);
 
 test('tool branch: employee tanpa Employment aktif dan tanpa view_all_branches ditolak 403', function (string $name) {
     matrixInvoke($name, matrixUser(matrixPermsFor($name)), matrixFixtures()[$name]['args']);
-})->with(matrixToolsWithScope('branch'))->throws(ApiErrorException::class);
+})->with([...matrixToolsWithScope('branch'), ...matrixDraftTools()])->throws(ApiErrorException::class);
 
 test('tool branch: view_all_branches sukses lintas cabang walau tanpa Employment aktif', function (string $name) {
     matrixTwoBranches();
