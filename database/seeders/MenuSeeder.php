@@ -756,6 +756,43 @@ class MenuSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'crm',
+                'display_name' => 'CRM',
+                'permissions' => ['crm_lead', 'crm_opportunity'],
+                'icon' => 'Handshake',
+                'url' => null,
+                'child' => [
+                    [
+                        'name' => 'crm_lead',
+                        'display_name' => 'Leads',
+                        'permissions' => [
+                            'crm_lead',
+                            'crm_lead.create',
+                            'crm_lead.edit',
+                            'crm_lead.delete',
+                            'crm_lead.convert',
+                        ],
+                        'icon' => 'UserRoundSearch',
+                        'url' => 'crm-leads',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'crm_opportunity',
+                        'display_name' => 'Opportunities',
+                        'permissions' => [
+                            'crm_opportunity',
+                            'crm_opportunity.create',
+                            'crm_opportunity.edit',
+                            'crm_opportunity.delete',
+                            'crm_opportunity.convert',
+                        ],
+                        'icon' => 'Kanban',
+                        'url' => 'crm-opportunities',
+                        'child' => [],
+                    ],
+                ],
+            ],
+            [
                 'name' => 'report',
                 'display_name' => 'Report',
                 'permissions' => [
