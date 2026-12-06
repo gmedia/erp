@@ -13,6 +13,9 @@ use Illuminate\Support\Carbon;
 /**
  * @property int $id
  * @property string|null $gr_number
+ * @property string $currency
+ * @property numeric $exchange_rate
+ * @property numeric|null $base_total_cost
  * @property int $purchase_order_id
  * @property int $warehouse_id
  * @property Carbon $receipt_date
@@ -73,6 +76,9 @@ class GoodsReceipt extends Model
         'warehouse_id',
         'receipt_date',
         'supplier_delivery_note',
+        'currency',
+        'exchange_rate',
+        'base_total_cost',
         'status',
         'notes',
         'journal_entry_id',
@@ -88,6 +94,8 @@ class GoodsReceipt extends Model
     protected $casts = [
         'receipt_date' => 'date',
         'confirmed_at' => 'datetime',
+        'exchange_rate' => 'decimal:6',
+        'base_total_cost' => 'decimal:2',
     ];
 
     public function purchaseOrder(): BelongsTo
