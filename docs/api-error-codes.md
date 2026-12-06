@@ -51,6 +51,14 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `sales_return.not_cancellable` | 422 | `POST /api/sales-returns/{sales_return}/cancel` | Only draft or confirmed sales returns can be cancelled. |
 | `sales_return.credit_note_applied` | 422 | `POST /api/sales-returns/{sales_return}/cancel` | The credit note has already been applied and the sales return cannot be cancelled. |
 | `sales_return.tax_invoice_locked` | 422 | `POST /api/sales-returns/{sales_return}/cancel` | The related tax invoice has been exported or reported and the sales return cannot be cancelled. |
+| `crm.lead_already_converted` | 422 | `PUT /api/crm-leads/{lead}`, `DELETE /api/crm-leads/{lead}`, `POST /api/crm-leads/{lead}/convert` | This lead has already been converted. |
+| `crm.lead_unqualified` | 422 | `POST /api/crm-leads/{lead}/convert` | Unqualified leads cannot be converted. |
+| `crm.lead_email_required` | 422 | `POST /api/crm-leads/{lead}/convert` | The lead needs an email address to create a customer. |
+| `crm.customer_not_found` | 422 | `POST /api/crm-leads/{lead}/convert` | Customer not found. For branch-scoped callers, a customer in another branch returns the same response. |
+| `crm.customer_branch_mismatch` | 422 | `POST /api/crm-leads/{lead}/convert` | The selected customer belongs to a different branch than the lead. Returned only to unscoped callers. |
+| `crm.customer_email_taken` | 422 | `POST /api/crm-leads/{lead}/convert` | A customer with this email already exists. Select the existing customer instead. |
+| `crm.customer_category_missing` | 422 | `POST /api/crm-leads/{lead}/convert` | No customer category is available. Create one before converting the lead. |
+| `crm.activity_cancelled` | 422 | `POST /api/crm-activities/{activity}/complete` | A cancelled activity cannot be completed. |
 | `wms.reorder_point_inactive` | 422 | `POST /api/warehouse-reorder-points/generate-purchase-request` | One or more reorder points are inactive and cannot be used to create a purchase request. |
 | `wms.reorder_mixed_branches` | 422 | `POST /api/warehouse-reorder-points/generate-purchase-request` | All reorder points must belong to the same branch to create a single purchase request. |
 | `wms.reorder_product_unit_missing` | 422 | `POST /api/warehouse-reorder-points/generate-purchase-request` | One or more products have no unit of measure and cannot be purchased. |

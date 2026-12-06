@@ -7,6 +7,7 @@ use App\Models\ArReceipt;
 use App\Models\Asset;
 use App\Models\AssetDepreciationRun;
 use App\Models\BankReconciliation;
+use App\Models\CrmOpportunity;
 use App\Models\CustomerInvoice;
 use App\Models\GoodsReceipt;
 use App\Models\PeriodClosing;
@@ -32,6 +33,7 @@ class BranchResolverRegistry
         ApPayment::class => BranchResolutionStrategy::Direct,
         ArReceipt::class => BranchResolutionStrategy::Direct,
         Asset::class => BranchResolutionStrategy::Direct,
+        CrmOpportunity::class => BranchResolutionStrategy::Direct,
         CustomerInvoice::class => BranchResolutionStrategy::Direct,
         PurchaseRequest::class => BranchResolutionStrategy::Direct,
         SupplierBill::class => BranchResolutionStrategy::Direct,

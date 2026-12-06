@@ -77,6 +77,13 @@ class CrmActivity extends Model
     ];
 
     /**
+     * Relasi yang dimuat sebelum resource dikembalikan (cegah N+1).
+     *
+     * @var list<string>
+     */
+    public const RESOURCE_RELATIONS = ['branch:id,name', 'company:id,name', 'assignee:id,name', 'creator:id,name', 'subject:id,ulid'];
+
+    /**
      * @var list<string>
      */
     protected $fillable = [

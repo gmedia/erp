@@ -61,6 +61,8 @@ Route::middleware('auth:sanctum')->group(function () {
     require __DIR__ . '/api/customer-categories.php';
     require __DIR__ . '/api/customers.php';
     require __DIR__ . '/api/customer-invoices.php';
+    require __DIR__ . '/api/crm-leads.php';
+    require __DIR__ . '/api/crm-activities.php';
     require __DIR__ . '/api/ar-receipts.php';
     require __DIR__ . '/api/credit-notes.php';
     require __DIR__ . '/api/dashboard.php';
