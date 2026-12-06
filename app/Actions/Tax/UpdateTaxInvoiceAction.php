@@ -1,0 +1,76 @@
+<?php
+
+namespace App\Actions\Tax;
+
+use App\Actions\Tax\Concerns\InteractsWithTaxInvoicePeriod;
+use App\Models\TaxInvoice;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Ubah Faktur Pajak berstatus draft. Penguncian periode dicek pada tax_date lama DAN baru,
+ * agar dokumen tidak bisa dipindahkan keluar/ke dalam periode yang sudah ditutup.
+ */
+class UpdateTaxInvoiceAction
+{
+    use InteractsWithTaxInvoicePeriod;
+
+    /**
+     * @param  array<string, mixed>  $payload  Hanya field yang dikirim (partial).
+     */
+    public function execute(TaxInvoice $taxInvoice, array $payload): TaxInvoice
+    {
+        return DB::transaction(function () use ($taxInvoice, $payload): TaxInvoice {
+            $locked = TaxInvoice::query()->whereKey($taxInvoice->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($locked->status !== TaxInvoice::STATUS_DRAFT) {
+                throw ValidationException::withMessages([
+                    'status' => __('tax_invoices.only_draft_editable'),
+                ]);
+            }
+
+            $this->assertTaxDateOpen($locked->tax_date);
+
+            $newTaxDate = isset($payload['tax_date']) ? Carbon::parse($payload['tax_date']) : null;
+
+            if ($newTaxDate !== null) {
+                $this->assertTaxDateOpen($newTaxDate);
+            }
+
+            $locked->fill($this->editableAttributes($payload, $newTaxDate));
+            $locked->save();
+
+            return $locked->refresh();
+        });
+    }
+
+    /**
+     * Hanya kolom dokumen yang boleh diubah; kolom relasi dan status dibuang.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    private function editableAttributes(array $payload, ?Carbon $newTaxDate): array
+    {
+        $attributes = array_intersect_key($payload, array_flip([
+            'tax_invoice_number',
+            'transaction_code',
+            'tax_exchange_rate',
+            'dpp_idr',
+            'ppn_idr',
+            'ppnbm_idr',
+            'counterparty_npwp_16',
+            'counterparty_nik',
+            'counterparty_nitku_22',
+            'counterparty_address',
+        ]));
+
+        if ($newTaxDate !== null) {
+            $attributes['tax_date'] = $newTaxDate->toDateString();
+            $attributes += $this->taxPeriodFor($newTaxDate, $payload);
+        }
+
+        return $attributes;
+    }
+}
