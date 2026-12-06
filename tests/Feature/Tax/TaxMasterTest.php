@@ -631,6 +631,16 @@ describe('Tax Master listing (search, per_page, is_active, relasi)', function ()
             ->assertJsonPath('meta.per_page', 1);
     });
 
+    it('mengabaikan search array, is_active kosong, dan per_page non-numerik tanpa error', function () {
+        actingAsTaxUser(['tax_master']);
+        TaxGroup::factory()->create(['code' => 'GUARD-AKTIF', 'is_active' => true]);
+        TaxGroup::factory()->create(['code' => 'GUARD-NONAKTIF', 'is_active' => false]);
+
+        $this->getJson('/api/tax-groups?search[]=foo')->assertOk()->assertJsonCount(2, 'data');
+        $this->getJson('/api/tax-groups?is_active=')->assertOk()->assertJsonCount(2, 'data');
+        $this->getJson('/api/tax-groups?per_page=abc')->assertOk()->assertJsonPath('meta.per_page', 15);
+    });
+
     it('menyaring grup pajak is_active memakai nilai 1 dan 0', function () {
         actingAsTaxUser(['tax_master']);
         TaxGroup::factory()->create(['code' => 'AKTIF-A1', 'is_active' => true]);

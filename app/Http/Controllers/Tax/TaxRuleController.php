@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Tax;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Tax\Concerns\AppliesTaxMasterIndexFilters;
 use App\Http\Requests\Tax\ApproveTaxRuleU6Request;
 use App\Http\Requests\Tax\StoreTaxRuleRequest;
 use App\Http\Requests\Tax\UpdateTaxRuleRequest;
@@ -22,6 +23,8 @@ use Illuminate\Support\Arr;
  */
 class TaxRuleController extends Controller
 {
+    use AppliesTaxMasterIndexFilters;
+
     /**
      * Relasi yang dibutuhkan TaxRuleResource (label AsyncSelect di form edit).
      *
@@ -52,24 +55,15 @@ class TaxRuleController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $query = TaxRule::query()->with(self::RESOURCE_RELATIONS)->orderBy('code');
+        $query = $this->applyTaxMasterActiveFilter(
+            $this->applyTaxMasterSearchFilter(
+                TaxRule::query()->with(self::RESOURCE_RELATIONS)->orderBy('code'),
+                $request,
+            ),
+            $request,
+        );
 
-        $search = trim((string) $request->input('search', ''));
-        if ($search !== '') {
-            $escaped = addcslashes($search, '%_\\');
-            $query->where(function ($inner) use ($escaped): void {
-                $inner->where('code', 'like', "%{$escaped}%")
-                    ->orWhere('name', 'like', "%{$escaped}%");
-            });
-        }
-
-        if ($request->has('is_active')) {
-            $query->where('is_active', $request->boolean('is_active'));
-        }
-
-        $perPage = min(max((int) $request->integer('per_page', 15), 1), 100);
-
-        return TaxRuleResource::collection($query->paginate($perPage))->response();
+        return TaxRuleResource::collection($query->paginate($this->taxMasterPerPage($request)))->response();
     }
 
     public function store(StoreTaxRuleRequest $request): JsonResponse

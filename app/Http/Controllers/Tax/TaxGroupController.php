@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Tax;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Tax\Concerns\AppliesTaxMasterIndexFilters;
 use App\Http\Requests\Tax\StoreTaxGroupRequest;
 use App\Http\Resources\Tax\TaxGroupResource;
 use App\Models\TaxGroup;
@@ -15,28 +16,18 @@ use Illuminate\Http\Request;
  */
 class TaxGroupController extends Controller
 {
+    use AppliesTaxMasterIndexFilters;
+
     public function __construct(private readonly TaxRuleLookupService $lookup) {}
 
     public function index(Request $request): JsonResponse
     {
-        $query = TaxGroup::query()->orderBy('code');
+        $query = $this->applyTaxMasterActiveFilter(
+            $this->applyTaxMasterSearchFilter(TaxGroup::query()->orderBy('code'), $request),
+            $request,
+        );
 
-        $search = trim((string) $request->input('search', ''));
-        if ($search !== '') {
-            $escaped = addcslashes($search, '%_\\');
-            $query->where(function ($inner) use ($escaped): void {
-                $inner->where('code', 'like', "%{$escaped}%")
-                    ->orWhere('name', 'like', "%{$escaped}%");
-            });
-        }
-
-        if ($request->has('is_active')) {
-            $query->where('is_active', $request->boolean('is_active'));
-        }
-
-        $perPage = min(max((int) $request->integer('per_page', 15), 1), 100);
-
-        return TaxGroupResource::collection($query->paginate($perPage))->response();
+        return TaxGroupResource::collection($query->paginate($this->taxMasterPerPage($request)))->response();
     }
 
     public function store(StoreTaxGroupRequest $request): JsonResponse
