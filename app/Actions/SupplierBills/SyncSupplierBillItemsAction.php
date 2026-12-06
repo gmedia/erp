@@ -4,12 +4,14 @@ namespace App\Actions\SupplierBills;
 
 use App\Actions\Concerns\CalculatesTransactionLineTotals;
 use App\Actions\Concerns\RecreatesItems;
+use App\Actions\Concerns\SnapshotsDocumentFx;
 use App\Models\SupplierBill;
 
 class SyncSupplierBillItemsAction
 {
     use CalculatesTransactionLineTotals;
     use RecreatesItems;
+    use SnapshotsDocumentFx;
 
     public function execute(SupplierBill $supplierBill, array $items): void
     {
@@ -37,6 +39,12 @@ class SyncSupplierBillItemsAction
 
         $supplierBill->update(array_merge($totals, [
             'amount_due' => (string) ((float) $totals['grand_total'] - (float) $supplierBill->amount_paid),
-        ]));
+        ], $this->fxSnapshot(
+            $supplierBill,
+            $totals['subtotal'],
+            $totals['tax_amount'],
+            $totals['grand_total'],
+            'bill_date',
+        )));
     }
 }

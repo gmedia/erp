@@ -4,12 +4,14 @@ namespace App\Actions\CreditNotes;
 
 use App\Actions\Concerns\CalculatesTransactionLineTotals;
 use App\Actions\Concerns\RecreatesItems;
+use App\Actions\Concerns\SnapshotsDocumentFx;
 use App\Models\CreditNote;
 
 class SyncCreditNoteItemsAction
 {
     use CalculatesTransactionLineTotals;
     use RecreatesItems;
+    use SnapshotsDocumentFx;
 
     public function execute(CreditNote $creditNote, array $items): void
     {
@@ -40,6 +42,7 @@ class SyncCreditNoteItemsAction
             'subtotal' => (string) $subtotal,
             'tax_amount' => (string) $taxAmount,
             'grand_total' => (string) $grandTotal,
+            ...$this->fxSnapshot($creditNote, $subtotal, $taxAmount, $grandTotal, 'credit_note_date'),
         ]);
     }
 }

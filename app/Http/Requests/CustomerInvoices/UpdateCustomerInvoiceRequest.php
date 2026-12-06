@@ -21,6 +21,7 @@ class UpdateCustomerInvoiceRequest extends AbstractCustomerInvoiceRequest
             $document = $this->route('customer_invoice');
             $this->validateResultStatusTransition($validator, $document?->status);
             $this->validatePostedDocumentLock($validator, $document);
+            $this->validateDocumentExchangeRate($validator);
         });
     }
 

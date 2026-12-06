@@ -6,7 +6,9 @@ use App\Actions\ArReceipts\SyncArReceiptAllocationsAction;
 use App\Http\Requests\AuthorizedFormRequest;
 use App\Http\Requests\Concerns\HasBankPaymentRules;
 use App\Http\Requests\Concerns\HasSometimesArrayRules;
+use App\Http\Requests\Concerns\ValidatesAllocationCurrencyMatch;
 use App\Http\Requests\Concerns\ValidatesAllocationOverflow;
+use App\Http\Requests\Concerns\ValidatesDocumentExchangeRate;
 use App\Models\ArReceiptAllocation;
 use App\Models\CustomerInvoice;
 use Illuminate\Contracts\Validation\Validator;
@@ -15,11 +17,14 @@ abstract class AbstractArReceiptRequest extends AuthorizedFormRequest
 {
     use HasBankPaymentRules;
     use HasSometimesArrayRules;
+    use ValidatesAllocationCurrencyMatch;
     use ValidatesAllocationOverflow;
+    use ValidatesDocumentExchangeRate;
 
     public function rules(): array
     {
         return [
+            ...$this->documentExchangeRateRules(),
             'receipt_number' => $this->withSometimes([
                 'nullable',
                 'string',
@@ -58,6 +63,16 @@ abstract class AbstractArReceiptRequest extends AuthorizedFormRequest
             $receiptId = $this->route('ar_receipt')?->id;
 
             $this->validateAllocationCustomerMatch($validator);
+            $this->validateDocumentExchangeRate($validator);
+            $this->validateAllocationCurrencies(
+                $validator,
+                (string) ($this->input('currency') ?? $this->storedCurrency('ar_receipt')),
+                collect($this->input('allocations', []))
+                    ->map(fn ($row) => $row['customer_invoice_id'] ?? null)
+                    ->filter(fn ($id) => is_numeric($id)),
+                fn (int $invoiceId): ?string => CustomerInvoice::query()->whereKey($invoiceId)->value('currency'),
+                'allocations',
+            );
 
             $this->validateAllocationOverflow(
                 $validator,

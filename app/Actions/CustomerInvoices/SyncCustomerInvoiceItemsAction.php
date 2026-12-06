@@ -4,12 +4,14 @@ namespace App\Actions\CustomerInvoices;
 
 use App\Actions\Concerns\CalculatesTransactionLineTotals;
 use App\Actions\Concerns\RecreatesItems;
+use App\Actions\Concerns\SnapshotsDocumentFx;
 use App\Models\CustomerInvoice;
 
 class SyncCustomerInvoiceItemsAction
 {
     use CalculatesTransactionLineTotals;
     use RecreatesItems;
+    use SnapshotsDocumentFx;
 
     public function execute(CustomerInvoice $customerInvoice, array $items): void
     {
@@ -50,6 +52,7 @@ class SyncCustomerInvoiceItemsAction
             'tax_amount' => (string) $taxAmount,
             'grand_total' => (string) $grandTotal,
             'amount_due' => (string) $amountDue,
+            ...$this->fxSnapshot($customerInvoice, $subtotal, $taxAmount, $grandTotal),
         ]);
     }
 }

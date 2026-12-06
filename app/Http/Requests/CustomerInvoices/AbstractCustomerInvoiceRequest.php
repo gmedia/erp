@@ -4,14 +4,18 @@ namespace App\Http\Requests\CustomerInvoices;
 
 use App\Http\Requests\AuthorizedFormRequest;
 use App\Http\Requests\Concerns\HasInvoiceLikeRules;
+use App\Http\Requests\Concerns\ValidatesDocumentExchangeRate;
+use Illuminate\Contracts\Validation\Validator;
 
 abstract class AbstractCustomerInvoiceRequest extends AuthorizedFormRequest
 {
     use HasInvoiceLikeRules;
+    use ValidatesDocumentExchangeRate;
 
     public function rules(): array
     {
         return [
+            ...$this->documentExchangeRateRules(),
             'invoice_number' => $this->withSometimes([
                 'nullable',
                 'string',
@@ -36,6 +40,13 @@ abstract class AbstractCustomerInvoiceRequest extends AuthorizedFormRequest
             ...$this->invoiceLikeItemRules(),
             'items.*.unit_id' => ['nullable', 'integer', 'exists:units,id'],
         ];
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function ($validator): void {
+            $this->validateDocumentExchangeRate($validator);
+        });
     }
 
     abstract protected function invoiceNumberUniqueRule(): string|object;

@@ -6,6 +6,8 @@ use App\Actions\ApPayments\SyncApPaymentAllocationsAction;
 use App\Http\Requests\AuthorizedFormRequest;
 use App\Http\Requests\Concerns\HasBankPaymentRules;
 use App\Http\Requests\Concerns\HasSometimesArrayRules;
+use App\Http\Requests\Concerns\ValidatesAllocationCurrencyMatch;
+use App\Http\Requests\Concerns\ValidatesDocumentExchangeRate;
 use App\Models\ApPaymentAllocation;
 use App\Models\SupplierBill;
 use Illuminate\Contracts\Validation\Validator;
@@ -14,10 +16,13 @@ abstract class AbstractApPaymentRequest extends AuthorizedFormRequest
 {
     use HasBankPaymentRules;
     use HasSometimesArrayRules;
+    use ValidatesAllocationCurrencyMatch;
+    use ValidatesDocumentExchangeRate;
 
     public function rules(): array
     {
         return [
+            ...$this->documentExchangeRateRules(),
             'payment_number' => $this->withSometimes([
                 'nullable',
                 'string',
@@ -56,6 +61,17 @@ abstract class AbstractApPaymentRequest extends AuthorizedFormRequest
             $allocations = $this->input('allocations', []);
             $paymentId = $this->route('apPayment')?->id;
             $supplierId = (int) ($this->input('supplier_id') ?? $this->route('apPayment')?->supplier_id);
+
+            $this->validateDocumentExchangeRate($validator);
+            $this->validateAllocationCurrencies(
+                $validator,
+                (string) ($this->input('currency') ?? $this->storedCurrency('apPayment')),
+                collect($allocations)
+                    ->map(fn ($row) => $row['supplier_bill_id'] ?? null)
+                    ->filter(fn ($id) => is_numeric($id)),
+                fn (int $billId): ?string => SupplierBill::query()->whereKey($billId)->value('currency'),
+                'allocations',
+            );
 
             foreach ($allocations as $index => $allocation) {
                 if (empty($allocation['supplier_bill_id']) || empty($allocation['allocated_amount'])) {

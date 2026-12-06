@@ -21,6 +21,7 @@ class UpdateSupplierBillRequest extends AbstractSupplierBillRequest
             $document = $this->route('supplierBill');
             $this->validateResultStatusTransition($validator, $document?->status);
             $this->validatePostedDocumentLock($validator, $document);
+            $this->validateDocumentExchangeRate($validator);
         });
     }
 
