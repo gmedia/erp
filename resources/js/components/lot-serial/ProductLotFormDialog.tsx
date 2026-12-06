@@ -19,6 +19,12 @@ interface ProductLotFormDialogProps {
     isLoading?: boolean;
 }
 
+const IMMUTABLE_LOT_FIELDS: readonly string[] = [
+    'product_id',
+    'warehouse_id',
+    'lot_number',
+];
+
 const getDefaults = (entity?: ProductLot | null): ProductLotFormData => ({
     product_id: entity?.product ? String(entity.product.id) : '',
     warehouse_id: entity?.warehouse ? String(entity.warehouse.id) : '',
@@ -46,13 +52,29 @@ export function ProductLotFormDialog({
         ? 'form_fields.product_lots.edit_title'
         : 'form_fields.product_lots.add_title';
 
+    const handleSubmit = (data: ProductLotFormData) => {
+        if (!entity) {
+            onSubmit(data);
+
+            return;
+        }
+        // Identitas lot (produk, gudang, nomor) immutable setelah dibuat; server menolaknya.
+        onSubmit(
+            Object.fromEntries(
+                Object.entries(data).filter(
+                    ([key]) => !IMMUTABLE_LOT_FIELDS.includes(key),
+                ),
+            ) as ProductLotFormData,
+        );
+    };
+
     return (
         <EntityForm
             form={form}
             open={open}
             onOpenChange={onOpenChange}
             title={t(titleKey)}
-            onSubmit={onSubmit}
+            onSubmit={handleSubmit}
             isLoading={isLoading}
             className="sm:max-w-[600px]"
         >

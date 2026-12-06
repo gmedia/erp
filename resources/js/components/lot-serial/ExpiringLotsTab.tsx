@@ -1,13 +1,14 @@
 'use client';
 
 import { DataTable } from '@/components/common/DataTableCore';
+import { createTextFilterField } from '@/components/common/filters';
 import { LabelText } from '@/components/common/TranslatedText';
 import { Button } from '@/components/ui/button';
 import api from '@/lib/axios';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
-import { createProductLotColumns, type ProductLot } from './ProductLotColumns';
 import { EXPIRING_WINDOW_DAYS } from './lot-serial-helpers';
+import { createProductLotColumns, type ProductLot } from './ProductLotColumns';
 
 export function ExpiringLotsTab() {
     const [days, setDays] = useState<number>(EXPIRING_WINDOW_DAYS[0]);
@@ -30,6 +31,20 @@ export function ExpiringLotsTab() {
                 onEdit: () => undefined,
                 onTrace: () => undefined,
             }),
+        [],
+    );
+
+    const filterFields = useMemo(
+        () => [
+            createTextFilterField(
+                'search',
+                { key: 'column.search', fallback: 'Search' },
+                {
+                    key: 'page.product_lots.search_placeholder',
+                    fallback: 'Search lot, product, or warehouse...',
+                },
+            ),
+        ],
         [],
     );
 
@@ -71,6 +86,7 @@ export function ExpiringLotsTab() {
                 isLoading={query.isLoading}
                 onFilterChange={() => undefined}
                 onResetFilters={() => undefined}
+                filterFields={filterFields}
                 exportEndpoint=""
                 entityName="Product Lot"
             />
