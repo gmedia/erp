@@ -102,4 +102,19 @@ return [
 
     'retention_days' => (int) env('ASSISTANT_RETENTION_DAYS', 90),
 
+    /*
+    |--------------------------------------------------------------------------
+    | SSE streaming (opt-in, F0d / T2D-PR3)
+    |--------------------------------------------------------------------------
+    |
+    | Default false: klien tetap memakai JSON polling. Saat diaktifkan, hold
+    | SSE di-clamp ke 1..3 detik dan interval poll ke 50..1000 ms oleh
+    | AssistantSseStreamResponder, agar worker Octane tidak pernah tertahan lama.
+    |
+    */
+
+    'sse_enabled' => (bool) env('ASSISTANT_SSE_ENABLED', false),
+    'sse_max_hold_seconds' => (int) env('ASSISTANT_SSE_MAX_HOLD_SECONDS', 3),
+    'sse_poll_interval_ms' => (int) env('ASSISTANT_SSE_POLL_INTERVAL_MS', 150),
+
 ];

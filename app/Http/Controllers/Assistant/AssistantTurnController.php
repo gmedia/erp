@@ -13,6 +13,7 @@ use App\Jobs\Assistant\RunAssistantTurnJob;
 use App\Models\AssistantConversation;
 use App\Models\AssistantMessage;
 use App\Models\Setting;
+use App\Services\Assistant\AssistantSseStreamResponder;
 use App\Services\Assistant\AssistantTurnStreamBuffer;
 use App\Services\Assistant\Guard\AssistantTurnLock;
 use App\Services\Assistant\Guard\AssistantUsageTracker;
@@ -20,6 +21,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 /**
@@ -37,6 +39,7 @@ class AssistantTurnController extends Controller
         private readonly AssistantTurnLock $lock,
         private readonly AssistantUsageTracker $usage,
         private readonly AssistantTurnStreamBuffer $buffer,
+        private readonly AssistantSseStreamResponder $sseResponder,
     ) {}
 
     public function store(StoreAssistantMessageRequest $request, AssistantConversation $conversation): JsonResponse
@@ -110,11 +113,16 @@ class AssistantTurnController extends Controller
         ], 202);
     }
 
-    public function stream(AssistantStreamRequest $request, AssistantMessage $message): JsonResponse
+    public function stream(AssistantStreamRequest $request, AssistantMessage $message): JsonResponse|StreamedResponse
     {
         $this->authorizeAssistantMessage($message);
 
         $after = $request->afterSeq();
+
+        if ($request->wantsSse()) {
+            return $this->sseResponder->respond($message, $after);
+        }
+
         $events = $this->buffer->since((string) $message->ulid, $after);
         $finished = $this->isTerminal($message->status);
 
