@@ -404,6 +404,7 @@ const taxExchangeRateField = z
     .regex(/^\d{1,12}(\.\d{1,6})?$/, {
         message: 'validation.tax.amount_invalid',
     })
+    .or(z.literal(''))
     .refine((v) => v === '' || Number(v) > 0, {
         message: 'validation.tax.amount_invalid',
     });
