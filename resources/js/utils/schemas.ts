@@ -431,6 +431,89 @@ export const taxInvoiceFormSchema = z.object({
 
 export type TaxInvoiceFormSchemaData = z.infer<typeof taxInvoiceFormSchema>;
 
+const withholdingAmountField = z
+    .string()
+    .regex(/^\d{1,16}(\.\d{1,4})?$/, {
+        message: 'validation.tax.amount_invalid',
+    })
+    .or(z.literal(''));
+
+export const withholdingTaxSlipFormSchema = z
+    .object({
+        direction: z.enum(['receivable_credit', 'payable_withheld'], {
+            message: 'validation.withholding_tax.direction_required',
+        }),
+        slip_number: z
+            .string()
+            .min(1, { message: 'validation.withholding_tax.number_required' })
+            .max(64),
+        slip_date: z
+            .string()
+            .min(1, { message: 'validation.withholding_tax.date_required' }),
+        tax_period_month: z.string().or(z.literal('')),
+        tax_period_year: z.string().or(z.literal('')),
+        tax_rule_id: z
+            .string()
+            .min(1, { message: 'validation.withholding_tax.rule_required' }),
+        branch_id: z.string().or(z.literal('')),
+        customer_invoice_id: z.string().or(z.literal('')),
+        supplier_bill_id: z.string().or(z.literal('')),
+        dpp_amount: z
+            .string()
+            .min(1, { message: 'validation.withholding_tax.dpp_required' })
+            .regex(/^\d{1,16}(\.\d{1,2})?$/, {
+                message: 'validation.tax.amount_invalid',
+            }),
+        rate_percent_snapshot: withholdingAmountField,
+        counterparty_name: z
+            .string()
+            .min(1, {
+                message: 'validation.withholding_tax.counterparty_required',
+            })
+            .max(255),
+        counterparty_npwp_16: taxIdentityRules.npwp_16,
+        counterparty_nik: z
+            .string()
+            .regex(/^\d{16}$/, { message: 'validation.tax.nik_16_digits' })
+            .or(z.literal('')),
+        counterparty_nitku_22: taxIdentityRules.nitku_22,
+    })
+    .refine(
+        (data) =>
+            (data.tax_period_month === '') === (data.tax_period_year === ''),
+        {
+            message: 'validation.withholding_tax.period_pair_required',
+            path: ['tax_period_year'],
+        },
+    );
+
+export type WithholdingTaxSlipFormSchemaData = z.infer<
+    typeof withholdingTaxSlipFormSchema
+>;
+
+export const coretaxExportBatchFormSchema = z.object({
+    branch_id: z
+        .string()
+        .min(1, { message: 'validation.coretax_export.branch_required' }),
+    export_type: z
+        .string()
+        .min(1, { message: 'validation.coretax_export.type_required' }),
+    coretax_export_template_id: z
+        .string()
+        .min(1, { message: 'validation.coretax_export.template_required' }),
+    tax_period_month: z
+        .string()
+        .min(1, { message: 'validation.coretax_export.period_required' }),
+    tax_period_year: z
+        .string()
+        .min(1, { message: 'validation.coretax_export.period_required' }),
+    is_simulation: z.boolean(),
+});
+
+export type CoretaxExportBatchFormSchemaData = z.infer<
+    typeof coretaxExportBatchFormSchema
+>;
+
 export const replaceTaxInvoiceFormSchema = z.object({
     tax_invoice_number: z
         .string()
