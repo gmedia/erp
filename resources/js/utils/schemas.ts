@@ -1447,3 +1447,76 @@ export const budgetFormSchema = z.object({
 
 export type BudgetLineFormData = z.infer<typeof budgetLineFormSchema>;
 export type BudgetFormData = z.infer<typeof budgetFormSchema>;
+
+export const salesQuotationItemSchema = z
+    .object({
+        item_type: z.enum(['stockable', 'service', 'non_stock'], {
+            message: 'validation.sales_quotation.item_type_required',
+        }),
+        product_id: z.string().optional(),
+        product_label: z.string().optional(),
+        unit_id: z.string().optional(),
+        unit_label: z.string().optional(),
+        description: z.string().optional(),
+        quantity: z.coerce.number().gt(0, {
+            message: 'validation.sales_quotation.quantity_gt_zero',
+        }),
+        unit_price: z.coerce.number().min(0, {
+            message: 'validation.sales_quotation.unit_price_min_zero',
+        }),
+        price_source: z
+            .enum(['price_list', 'catalog_default', 'manual_override'])
+            .optional(),
+        discount_percent: percentField(),
+        tax_group_id: z.string().optional(),
+        tax_group_label: z.string().optional(),
+        notes: z.string().optional(),
+    })
+    .superRefine((item, ctx) => {
+        // Baris tanpa produk (jasa/non-stok deskriptif) wajib berdeskripsi.
+        if (!item.product_id && !item.description?.trim()) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: ['description'],
+                message: 'validation.sales_quotation.description_required',
+            });
+        }
+    });
+
+export const salesQuotationFormSchema = z
+    .object({
+        customer_id: z.string().min(1, {
+            message: 'validation.sales_quotation.customer_required',
+        }),
+        branch_id: z.string().min(1, {
+            message: 'validation.sales_quotation.branch_required',
+        }),
+        department_id: z.string().optional(),
+        quotation_date: z.string().min(1, {
+            message: 'validation.sales_quotation.quotation_date_required',
+        }),
+        valid_until: z.string().optional(),
+        payment_terms: z.string().optional(),
+        notes: z.string().optional(),
+        items: z
+            .array(salesQuotationItemSchema)
+            .min(1, { message: 'validation.sales_quotation.items_min_one' }),
+    })
+    .superRefine((form, ctx) => {
+        // Batas berlaku tidak boleh sebelum tanggal penawaran (hanya bila keduanya terisi).
+        if (
+            form.valid_until &&
+            form.quotation_date &&
+            form.valid_until < form.quotation_date
+        ) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: ['valid_until'],
+                message: 'validation.sales_quotation.valid_until_before_date',
+            });
+        }
+    });
+
+export type SalesQuotationFormSchemaData = z.infer<
+    typeof salesQuotationFormSchema
+>;
