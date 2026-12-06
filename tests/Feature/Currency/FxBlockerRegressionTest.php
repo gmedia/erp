@@ -2,6 +2,7 @@
 
 use App\Actions\AccountingPosting\PostApPaymentJournalAction;
 use App\Actions\AccountingPosting\PostArReceiptJournalAction;
+use App\Actions\AccountingPosting\PostCreditNoteJournalAction;
 use App\Actions\CreditNotes\SyncCreditNoteItemsAction;
 use App\Models\Account;
 use App\Models\ApPayment;
@@ -14,6 +15,7 @@ use App\Models\CreditNote;
 use App\Models\Currency;
 use App\Models\Customer;
 use App\Models\CustomerInvoice;
+use App\Models\CustomerInvoiceItem;
 use App\Models\Employee;
 use App\Models\Employment;
 use App\Models\ExchangeRate;
@@ -717,4 +719,373 @@ test('B7 konversi base dari float mempertahankan presisi (tanpa cast string floa
 
     expect($fx->toBaseAmount(0.1, '15500.000000'))->toBe('1550.00')
         ->and($fx->toBaseAmount(1.0E-6, '15500.000000'))->toBe('0.02');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Blocker #1 — Urutan PUT draft -> confirmed (AR Receipt & AP Payment)
+|--------------------------------------------------------------------------
+*/
+
+test('Blocker #1 AR receipt status-only draft->confirmed (base_amount null) menghitung base dan jurnal seimbang', function () {
+    Sanctum::actingAs(createTestUserWithPermissions(['ar_receipt', 'ar_receipt.edit']), ['*']);
+    Currency::query()->firstOrCreate(['code' => 'USD'], ['name' => 'US Dollar', 'symbol' => '$', 'is_active' => true]);
+    $chart = fxbChart();
+    $invoice = fxbInvoice($chart, '100.00', '15500.000000');
+    fxbRateUsd();
+
+    $receipt = fxbReceipt($chart, '100.00', '1.000000');
+    $receipt->forceFill(['status' => 'draft', 'confirmed_at' => null, 'base_amount' => null, 'journal_entry_id' => null])->save();
+    ArReceiptAllocation::factory()->create([
+        'ar_receipt_id' => $receipt->id,
+        'customer_invoice_id' => $invoice->id,
+        'allocated_amount' => '100.00',
+    ]);
+
+    putJson("/api/ar-receipts/{$receipt->id}", ['status' => 'confirmed'])->assertOk();
+
+    $receipt->refresh();
+
+    expect($receipt->journal_entry_id)->not->toBeNull()
+        ->and((float) $receipt->base_amount)->toBe(1600000.0)
+        ->and(fxbDiff(JournalEntry::query()->findOrFail($receipt->journal_entry_id)))->toBe(0.0);
+});
+
+test('Blocker #1 AR receipt status-only confirmed dengan exchange_rate 16000 memposting jurnal dan base_amount pas', function () {
+    Sanctum::actingAs(createTestUserWithPermissions(['ar_receipt', 'ar_receipt.edit']), ['*']);
+    Currency::query()->firstOrCreate(['code' => 'USD'], ['name' => 'US Dollar', 'symbol' => '$', 'is_active' => true]);
+    $chart = fxbChart();
+    $invoice = fxbInvoice($chart, '100.00', '15500.000000');
+
+    $receipt = fxbReceipt($chart, '100.00', '1.000000');
+    $receipt->forceFill(['status' => 'draft', 'confirmed_at' => null, 'base_amount' => null, 'journal_entry_id' => null])->save();
+    ArReceiptAllocation::factory()->create([
+        'ar_receipt_id' => $receipt->id,
+        'customer_invoice_id' => $invoice->id,
+        'allocated_amount' => '100.00',
+    ]);
+
+    putJson("/api/ar-receipts/{$receipt->id}", ['status' => 'confirmed', 'exchange_rate' => '16000'])->assertOk();
+
+    $receipt->refresh();
+
+    expect((float) $receipt->exchange_rate)->toBe(16000.0)
+        ->and((float) $receipt->base_amount)->toBe(1600000.0)
+        ->and($receipt->journal_entry_id)->not->toBeNull()
+        ->and(fxbDiff(JournalEntry::query()->findOrFail($receipt->journal_entry_id)))->toBe(0.0);
+});
+
+test('Blocker #1 AP payment status-only draft->confirmed memposting jurnal dengan base_amount terhitung', function () {
+    Sanctum::actingAs(createTestUserWithPermissions(['ap_payment', 'ap_payment.edit']), ['*']);
+    Currency::query()->firstOrCreate(['code' => 'USD'], ['name' => 'US Dollar', 'symbol' => '$', 'is_active' => true]);
+    $chart = fxbChart();
+    $bill = fxbBill($chart, '100.00', '15000.000000');
+    fxbRateUsd();
+
+    $payment = fxbPayment($chart, '100.00', '1.000000');
+    $payment->forceFill(['status' => 'draft', 'confirmed_at' => null, 'base_amount' => null, 'journal_entry_id' => null])->save();
+    ApPaymentAllocation::factory()->create([
+        'ap_payment_id' => $payment->id,
+        'supplier_bill_id' => $bill->id,
+        'allocated_amount' => '100.00',
+    ]);
+
+    putJson("/api/ap-payments/{$payment->id}", ['status' => 'confirmed', 'exchange_rate' => '16000'])->assertOk();
+
+    $payment->refresh();
+
+    expect((float) $payment->exchange_rate)->toBe(16000.0)
+        ->and((float) $payment->base_amount)->toBe(1600000.0)
+        ->and($payment->journal_entry_id)->not->toBeNull()
+        ->and(fxbDiff(JournalEntry::query()->findOrFail($payment->journal_entry_id)))->toBe(0.0);
+});
+
+/*
+|--------------------------------------------------------------------------
+| Blocker #2 — Atomik PUT header + FX; ganti mata uang dengan items/allocations
+|--------------------------------------------------------------------------
+*/
+
+test('Blocker #2a PUT draft->sent Invoice USD tanpa items memakai snapshot PSAK 10 dan jurnal IDR', function () {
+    Sanctum::actingAs(fxbUser(null, ['customer_invoice', 'customer_invoice.edit']), ['*']);
+    Currency::query()->firstOrCreate(['code' => 'USD'], ['name' => 'US Dollar', 'symbol' => '$', 'is_active' => true]);
+    $chart = fxbChart();
+    fxbRateUsd();
+    $invoice = CustomerInvoice::factory()->create([
+        'fiscal_year_id' => $chart['fiscalYear']->id,
+        'currency' => 'IDR',
+        'exchange_rate' => '1.000000',
+        'status' => 'draft',
+        'sent_at' => null,
+        'sent_by' => null,
+        'journal_entry_id' => null,
+        'invoice_date' => '2026-03-01',
+        'grand_total' => '100.00',
+        'amount_due' => '100.00',
+        'base_grand_total' => '100.00',
+    ]);
+
+    // Jurnal faktur wajib punya item (PostCustomerInvoiceJournalAction); fixture menyediakannya.
+    CustomerInvoiceItem::factory()->create([
+        'customer_invoice_id' => $invoice->id,
+        'account_id' => $chart['expense']->id,
+        'quantity' => 1,
+        'unit_price' => '100.00',
+        'discount_percent' => 0,
+        'tax_percent' => 0,
+        'line_total' => '100.00',
+    ]);
+
+    putJson("/api/customer-invoices/{$invoice->id}", ['status' => 'sent', 'currency' => 'USD'])->assertOk();
+
+    $invoice->refresh();
+
+    expect((float) $invoice->exchange_rate)->toBe(16000.0)
+        ->and((float) $invoice->base_grand_total)->toBe(1600000.0)
+        ->and($invoice->journal_entry_id)->not->toBeNull()
+        ->and(fxbDiff($invoice->journalEntry()->firstOrFail()))->toBe(0.0);
+});
+
+test('Blocker #2a PUT draft->confirmed SupplierBill USD tanpa items memakai snapshot PSAK 10 dan jurnal IDR', function () {
+    Sanctum::actingAs(fxbUser(null, ['supplier_bill', 'supplier_bill.edit']), ['*']);
+    Currency::query()->firstOrCreate(['code' => 'USD'], ['name' => 'US Dollar', 'symbol' => '$', 'is_active' => true]);
+    $chart = fxbChart();
+    fxbRateUsd();
+    $bill = SupplierBill::factory()->create([
+        'fiscal_year_id' => $chart['fiscalYear']->id,
+        'currency' => 'IDR',
+        'exchange_rate' => '1.000000',
+        'status' => 'draft',
+        'bill_date' => '2026-03-01',
+        'grand_total' => '100.00',
+        'amount_due' => '100.00',
+        'base_grand_total' => '100.00',
+    ]);
+    SupplierBillItem::factory()->create([
+        'supplier_bill_id' => $bill->id,
+        'account_id' => $chart['expense']->id,
+        'quantity' => 1,
+        'unit_price' => '100.00',
+        'discount_percent' => 0,
+        'tax_percent' => 0,
+        'line_total' => '100.00',
+    ]);
+
+    putJson("/api/supplier-bills/{$bill->id}", ['status' => 'confirmed', 'currency' => 'USD'])->assertOk();
+
+    $bill->refresh();
+
+    expect((float) $bill->exchange_rate)->toBe(16000.0)
+        ->and($bill->journal_entry_id)->not->toBeNull()
+        ->and(fxbDiff($bill->journalEntry()->firstOrFail()))->toBe(0.0);
+});
+
+test('Blocker #2b PUT ganti mata uang ke EUR tanpa kurs EUR -> 422 fx.rate_not_found dan DB tetap IDR (atomik)', function () {
+    Sanctum::actingAs(fxbUser(null, ['customer_invoice', 'customer_invoice.edit']), ['*']);
+    Currency::query()->firstOrCreate(['code' => 'EUR'], ['name' => 'Euro', 'symbol' => '€', 'is_active' => true]);
+    $chart = fxbChart();
+    $invoice = CustomerInvoice::factory()->create([
+        'fiscal_year_id' => $chart['fiscalYear']->id,
+        'currency' => 'IDR',
+        'exchange_rate' => '1.000000',
+        'status' => 'draft',
+        'invoice_date' => '2026-03-01',
+        'grand_total' => '100.00',
+        'amount_due' => '100.00',
+        'base_grand_total' => '100.00',
+    ]);
+
+    putJson("/api/customer-invoices/{$invoice->id}", ['status' => 'sent', 'currency' => 'EUR'])
+        ->assertStatus(422)
+        ->assertJsonFragment(['error_code' => 'fx.rate_not_found']);
+
+    $invoice->refresh();
+
+    expect($invoice->currency)->toBe('IDR')
+        ->and((float) $invoice->exchange_rate)->toBe(1.0)
+        ->and($invoice->journal_entry_id)->toBeNull();
+});
+
+test('Blocker #2c ganti mata uang USD -> IDR bersama items tanpa exchange_rate sukses dengan rate 1.000000', function () {
+    Sanctum::actingAs(fxbUser(null, ['customer_invoice', 'customer_invoice.edit']), ['*']);
+    Currency::query()->firstOrCreate(['code' => 'USD'], ['name' => 'US Dollar', 'symbol' => '$', 'is_active' => true]);
+    $chart = fxbChart();
+    $invoice = CustomerInvoice::factory()->create([
+        'fiscal_year_id' => $chart['fiscalYear']->id,
+        'currency' => 'USD',
+        'exchange_rate' => '15500.000000',
+        'status' => 'draft',
+        'invoice_date' => '2026-03-01',
+        'grand_total' => '100.00',
+        'amount_due' => '100.00',
+        'base_grand_total' => '1550000.00',
+    ]);
+
+    putJson("/api/customer-invoices/{$invoice->id}", [
+        'currency' => 'IDR',
+        'items' => [[
+            'account_id' => $chart['expense']->id,
+            'description' => 'Jasa',
+            'quantity' => 1,
+            'unit_price' => 100,
+            'tax_percent' => 0,
+        ]],
+    ])->assertOk();
+
+    $invoice->refresh();
+
+    expect($invoice->currency)->toBe('IDR')
+        ->and((float) $invoice->exchange_rate)->toBe(1.0)
+        ->and((float) $invoice->base_grand_total)->toBe(100.0);
+});
+
+test('Blocker #2c ganti mata uang USD -> EUR bersama items tanpa exchange_rate memakai kurs EUR, bukan kurs USD lama', function () {
+    Sanctum::actingAs(fxbUser(null, ['customer_invoice', 'customer_invoice.edit']), ['*']);
+    Currency::query()->firstOrCreate(['code' => 'USD'], ['name' => 'US Dollar', 'symbol' => '$', 'is_active' => true]);
+    Currency::query()->firstOrCreate(['code' => 'EUR'], ['name' => 'Euro', 'symbol' => '€', 'is_active' => true]);
+    $chart = fxbChart();
+    ExchangeRate::factory()->create([
+        'company_id' => null,
+        'from_currency' => 'EUR',
+        'to_currency' => 'IDR',
+        'rate_type' => ExchangeRate::TYPE_COMMERCIAL_PSAK10,
+        'rate' => '17000.000000',
+        'effective_from' => '2026-01-01',
+        'effective_to' => null,
+    ]);
+    $invoice = CustomerInvoice::factory()->create([
+        'fiscal_year_id' => $chart['fiscalYear']->id,
+        'currency' => 'IDR',
+        'exchange_rate' => '1.000000',
+        'status' => 'draft',
+        'sent_at' => null,
+        'sent_by' => null,
+        'journal_entry_id' => null,
+        'invoice_date' => '2026-03-01',
+        'grand_total' => '100.00',
+        'amount_due' => '100.00',
+        'base_grand_total' => '100.00',
+    ]);
+
+    putJson("/api/customer-invoices/{$invoice->id}", [
+        'currency' => 'EUR',
+        'items' => [[
+            'account_id' => $chart['expense']->id,
+            'description' => 'Jasa',
+            'quantity' => 1,
+            'unit_price' => 100,
+            'tax_percent' => 0,
+        ]],
+    ])->assertOk();
+
+    $invoice->refresh();
+
+    expect($invoice->currency)->toBe('EUR')
+        ->and((float) $invoice->exchange_rate)->toBe(17000.0);
+});
+
+/*
+|--------------------------------------------------------------------------
+| Blocker #3 — Guard bccomp untuk notasi ilmiah & normalisasi 6 desimal
+|--------------------------------------------------------------------------
+*/
+
+test('Blocker #3 PUT dokumen terposting dengan exchange_rate 1e5 ditolak 422 (bukan HTTP 500)', function () {
+    Sanctum::actingAs(fxbUser(null, ['customer_invoice', 'customer_invoice.edit']), ['*']);
+    $chart = fxbChart();
+    $invoice = CustomerInvoice::factory()->sent()->create([
+        'fiscal_year_id' => $chart['fiscalYear']->id,
+        'currency' => 'USD',
+        'exchange_rate' => '15500.000000',
+        'journal_entry_id' => JournalEntry::factory()->create()->id,
+        'grand_total' => '100.00',
+        'amount_due' => '100.00',
+    ]);
+
+    putJson("/api/customer-invoices/{$invoice->id}", ['exchange_rate' => '1e5'])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['exchange_rate']);
+});
+
+test('Blocker #3 PUT posted dengan exchange_rate 15500 vs 15500.000000 diterima (normalisasi 6 desimal)', function () {
+    Sanctum::actingAs(fxbUser(null, ['customer_invoice', 'customer_invoice.edit']), ['*']);
+    $chart = fxbChart();
+    $invoice = CustomerInvoice::factory()->sent()->create([
+        'fiscal_year_id' => $chart['fiscalYear']->id,
+        'currency' => 'USD',
+        'exchange_rate' => '15500.000000',
+        'journal_entry_id' => JournalEntry::factory()->create()->id,
+        'grand_total' => '100.00',
+        'amount_due' => '100.00',
+    ]);
+
+    putJson("/api/customer-invoices/{$invoice->id}", ['exchange_rate' => '15500'])->assertOk();
+});
+
+/*
+|--------------------------------------------------------------------------
+| Blocker #4 — Mata uang credit note: tidak ada bypass currency input & CN standalone
+|--------------------------------------------------------------------------
+*/
+
+test('Blocker #4 credit note milik invoice IDR menolak {currency: USD, exchange_rate: 15000} dengan 422', function () {
+    Sanctum::actingAs(fxbUser(null, ['credit_note', 'credit_note.create']), ['*']);
+    $chart = fxbChart();
+    $invoice = fxbInvoice($chart, '100.00', '1.000000', 'IDR');
+
+    postJson('/api/credit-notes', [
+        'customer_id' => $invoice->customer_id,
+        'customer_invoice_id' => $invoice->id,
+        'branch_id' => $invoice->branch_id,
+        'fiscal_year_id' => $chart['fiscalYear']->id,
+        'credit_note_date' => '2026-03-20',
+        'reason' => 'return',
+        'status' => 'draft',
+        'currency' => 'USD',
+        'exchange_rate' => '15000',
+    ])->assertStatus(422)->assertJsonValidationErrors(['exchange_rate']);
+});
+
+test('Blocker #4 credit note standalone menolak {exchange_rate: 15000} dengan 422 (mata uang IDR)', function () {
+    Sanctum::actingAs(fxbUser(null, ['credit_note', 'credit_note.create']), ['*']);
+    $chart = fxbChart();
+    $customer = Customer::factory()->create();
+    $branch = Branch::factory()->create();
+
+    postJson('/api/credit-notes', [
+        'customer_id' => $customer->id,
+        'branch_id' => $branch->id,
+        'fiscal_year_id' => $chart['fiscalYear']->id,
+        'credit_note_date' => '2026-03-20',
+        'reason' => 'return',
+        'status' => 'draft',
+        'exchange_rate' => '15000',
+    ])->assertStatus(422)->assertJsonValidationErrors(['exchange_rate']);
+});
+
+test('Blocker #4 PostCreditNoteJournalAction pada CN USD memposting jurnal IDR yang seimbang', function () {
+    $chart = fxbChart();
+    fxbRateUsd();
+    $invoice = fxbInvoice($chart, '100.00', '16000.000000');
+    $creditNote = CreditNote::factory()->create([
+        'branch_id' => $invoice->branch_id,
+        'customer_id' => $invoice->customer_id,
+        'customer_invoice_id' => $invoice->id,
+        'fiscal_year_id' => $chart['fiscalYear']->id,
+        'credit_note_date' => '2026-03-20',
+        'status' => 'confirmed',
+        'exchange_rate' => '16000.000000',
+    ]);
+
+    app(SyncCreditNoteItemsAction::class)->execute($creditNote, [[
+        'account_id' => $chart['arDiscount']->id,
+        'description' => 'Retur valas',
+        'quantity' => 1,
+        'unit_price' => 10,
+        'tax_percent' => 0,
+    ]]);
+
+    $journal = app(PostCreditNoteJournalAction::class)->execute($creditNote->refresh());
+
+    expect(fxbDiff($journal))->toBe(0.0);
 });

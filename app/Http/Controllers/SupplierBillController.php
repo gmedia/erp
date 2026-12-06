@@ -21,6 +21,7 @@ use App\Http\Resources\SupplierBills\SupplierBillResource;
 use App\Models\SupplierBill;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class SupplierBillController extends Controller
 {
@@ -129,27 +130,31 @@ class SupplierBillController extends Controller
         // B4: dihitung sebelum update() karena setelahnya mata uang tersimpan sudah berubah.
         $currencyChanged = $syncItems->currencyChangesWithoutRate($supplierBill, $validated);
 
-        $this->updateWithSyncedItems(
-            model: $supplierBill,
-            attributes: $validated,
-            items: $items,
-            payloadResolver: static function (array $attributes): array {
-                return UpdateSupplierBillData::fromArray($attributes)->toArray();
-            },
-            syncItems: function (SupplierBill $supplierBill, array $items) use ($syncItems): void {
-                $syncItems->execute($supplierBill, $items);
-            },
-            afterCommit: $isNewlyConfirmed
-                ? function (SupplierBill $supplierBill) use ($postJournal): void {
-                    $postJournal->execute($supplierBill->refresh());
-                }
-            : null,
-        );
+        // Blocker #2b: header, FX, dan jurnal dalam SATU transaksi (atomik terhadap 422 fx.rate_not_found).
+        DB::transaction(function () use ($supplierBill, $validated, $items, $syncItems, $postJournal, $isNewlyConfirmed, $currencyChanged): void {
+            $this->updateWithSyncedItems(
+                model: $supplierBill,
+                attributes: $validated,
+                items: $items,
+                payloadResolver: static function (array $attributes): array {
+                    return UpdateSupplierBillData::fromArray($attributes)->toArray();
+                },
+                syncItems: function (SupplierBill $supplierBill, array $items) use ($syncItems, $validated, $currencyChanged): void {
+                    $syncItems->resetRateBeforeSync($supplierBill, $validated, $currencyChanged);
+                    $syncItems->execute($supplierBill, $items);
+                },
+                afterCommit: null,
+            );
 
-        // B4: draft PUT tanpa items (mata uang/kurs/tanggal/total berubah) -> ulang kurs & base_*.
-        if ($items === null && ! $isNewlyConfirmed) {
-            $syncItems->refreshHeaderFx($supplierBill->refresh(), $validated, $currencyChanged);
-        }
+            // B4 + Blocker #2a: PUT tanpa items (termasuk saat status ikut confirmed) -> ulang kurs & base_*.
+            if ($items === null) {
+                $syncItems->refreshHeaderFx($supplierBill->refresh(), $validated, $currencyChanged);
+            }
+
+            if ($isNewlyConfirmed) {
+                $postJournal->execute($supplierBill->refresh());
+            }
+        });
 
         return (new SupplierBillResource($this->loadResourceRelations($supplierBill)))->response();
     }

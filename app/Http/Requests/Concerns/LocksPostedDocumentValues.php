@@ -99,9 +99,15 @@ trait LocksPostedDocumentValues
 
         // Kurs dibandingkan pada 6 desimal: "1.5" dan "1.500000" dianggap sama.
         if ($field === 'exchange_rate') {
-            return is_numeric($incoming)
-                && is_numeric($stored)
-                && bccomp((string) $incoming, (string) $stored, 6) === 0;
+            // Notasi ilmiah ("1e5") lolos is_numeric() tetapi melempar ValueError di bccomp() (PHP 8.4).
+            $pattern = '/\A\d{1,12}(\.\d{1,6})?\z/';
+            $in = is_string($incoming) ? $incoming : (is_int($incoming) ? (string) $incoming : null);
+            $st = is_string($stored) ? $stored : (is_int($stored) ? (string) $stored : null);
+
+            return $in !== null && $st !== null
+                && preg_match($pattern, $in) === 1
+                && preg_match($pattern, $st) === 1
+                && bccomp($in, $st, 6) === 0;
         }
 
         return $this->scalarEquals($incoming, $stored);

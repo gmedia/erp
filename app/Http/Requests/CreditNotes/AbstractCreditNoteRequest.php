@@ -7,6 +7,7 @@ use App\Http\Requests\Concerns\HasSometimesArrayRules;
 use App\Http\Requests\Concerns\ValidatesAllocationCurrencyMatch;
 use App\Http\Requests\Concerns\ValidatesDocumentExchangeRate;
 use App\Models\CreditNote;
+use App\Models\Currency;
 use App\Models\CustomerInvoice;
 use Illuminate\Contracts\Validation\Validator;
 
@@ -63,13 +64,36 @@ abstract class AbstractCreditNoteRequest extends AuthorizedFormRequest
     public function withValidator(Validator $validator): void
     {
         $validator->after(function ($validator): void {
-            $this->validateDocumentExchangeRate($validator, $this->invoiceCurrency());
+            // Blocker #4: `currency` dari input diabaikan (CN tidak punya kolom currency).
+            $this->validateDocumentExchangeRate($validator, $this->resolvedCreditNoteCurrency(), useInputCurrency: false);
         });
     }
 
     /**
      * Mata uang credit note = mata uang invoice asal (credit_notes tidak punya kolom currency).
-     * Invoice di luar cabang user dianggap tidak ada (null), tanpa membocorkan keberadaannya.
+     *
+     * - customer_invoice_id dikirim -> mata uang invoice tsb; null bila di luar cabang/tidak ada
+     *   (zero cross-branch oracle, tanpa membocorkan keberadaan invoice).
+     * - tidak dikirim, tapi tersimpan invoice -> mata uang invoice tersimpan.
+     * - credit note standalone -> IDR.
+     */
+    protected function resolvedCreditNoteCurrency(): ?string
+    {
+        if ($this->has('customer_invoice_id') && $this->input('customer_invoice_id') !== null) {
+            return $this->invoiceCurrency();
+        }
+
+        $stored = $this->route('creditNote');
+
+        if ($stored instanceof CreditNote && $stored->customer_invoice_id !== null) {
+            return $this->storedInvoiceCurrency($stored);
+        }
+
+        return Currency::BASE_IDR;
+    }
+
+    /**
+     * Mata uang invoice asal. Invoice di luar cabang user dianggap tidak ada (null).
      */
     protected function invoiceCurrency(): ?string
     {
@@ -85,7 +109,7 @@ abstract class AbstractCreditNoteRequest extends AuthorizedFormRequest
     }
 
     /**
-     * PUT tanpa customer_invoice_id: pakai invoice yang tersimpan pada credit note.
+     * Mata uang invoice tersimpan pada credit note.
      */
     protected function storedInvoiceCurrency(?CreditNote $document): ?string
     {

@@ -29,6 +29,23 @@ trait SnapshotsDocumentFx
     }
 
     /**
+     * Reset kurs di dalam transaksi SEBELUM items/allocations disinkron (Blocker #2c): ganti mata uang
+     * bersama items/allocations tanpa exchange_rate harus memakai resolusi ulang, bukan kurs lama.
+     * Dipanggil dari callback sync (setelah update() payload), sehingga forceFill tersimpan.
+     *
+     * @param  array<string, mixed>  $changes
+     */
+    public function resetRateBeforeSync(Model $document, array $changes, bool $currencyChanged): void
+    {
+        if (! $currencyChanged || array_key_exists('exchange_rate', $changes)) {
+            return;
+        }
+
+        $this->clearRateForCurrencyChange($document, $changes, true);
+        $document->save();
+    }
+
+    /**
      * @return array{exchange_rate: string, base_subtotal: string, base_tax_amount: string, base_grand_total: string}
      */
     protected function fxSnapshot(
@@ -110,8 +127,10 @@ trait SnapshotsDocumentFx
      */
     protected function clearRateForCurrencyChange(Model $document, array $changes, bool $currencyChanged): void
     {
+        // Kolom exchange_rate NOT NULL (default 1): "kosong" = 1.000000, yang oleh fxExplicitRate()
+        // diperlakukan sebagai tidak-eksplisit untuk valas sehingga resolusi PSAK 10 berlaku.
         if ($currencyChanged && ! array_key_exists('exchange_rate', $changes)) {
-            $document->forceFill(['exchange_rate' => null]);
+            $document->forceFill(['exchange_rate' => '1.000000']);
         }
     }
 
@@ -141,6 +160,11 @@ trait SnapshotsDocumentFx
      */
     protected function refreshInvoiceLikeFx(Model $document, array $changes, string $dateAttribute, bool $currencyChanged): void
     {
+        // Dokumen sudah dijurnal atau dibatalkan/void tidak boleh menyentuh snapshot base_* (Blocker #2d).
+        if (! $this->shouldRefreshInvoiceLikeFx($document)) {
+            return;
+        }
+
         if (! $this->prepareFxRefresh($changes, ['grand_total', 'subtotal', 'tax_amount', 'exchange_rate', $dateAttribute], $currencyChanged)) {
             return;
         }
@@ -154,6 +178,16 @@ trait SnapshotsDocumentFx
             (string) $document->getAttribute('grand_total'),
             $dateAttribute,
         ));
+    }
+
+    /**
+     * Snapshot header hanya untuk dokumen belum dijurnal dan tidak dibatalkan/void (Blocker #2d).
+     * Dipakai bersama oleh invoice-like dan credit note agar aturan tidak diduplikasi.
+     */
+    protected function shouldRefreshInvoiceLikeFx(Model $document): bool
+    {
+        return $document->getAttribute('journal_entry_id') === null
+            && ! in_array($document->getAttribute('status'), ['cancelled', 'void'], true);
     }
 
     /**

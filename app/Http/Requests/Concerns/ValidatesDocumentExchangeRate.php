@@ -45,8 +45,11 @@ trait ValidatesDocumentExchangeRate
      * Pada PUT tanpa `currency`, mata uang tersimpan ($storedCurrency) dipakai agar kurs
      * 15000 tidak lolos untuk dokumen IDR.
      */
-    protected function validateDocumentExchangeRate(Validator $validator, ?string $storedCurrency = null): void
-    {
+    protected function validateDocumentExchangeRate(
+        Validator $validator,
+        ?string $storedCurrency = null,
+        bool $useInputCurrency = true,
+    ): void {
         if ($validator->errors()->has('exchange_rate') || $validator->errors()->has('currency')) {
             return;
         }
@@ -56,7 +59,8 @@ trait ValidatesDocumentExchangeRate
         }
 
         $rate = $this->input('exchange_rate');
-        $rawCurrency = $this->input('currency', $storedCurrency);
+        // Credit note tidak punya kolom currency: input `currency` tidak boleh mem-bypass aturan IDR (Blocker #4).
+        $rawCurrency = $useInputCurrency ? $this->input('currency', $storedCurrency) : $storedCurrency;
 
         if ($rate === null || ! is_string($rate) || ! is_string($rawCurrency)) {
             return;

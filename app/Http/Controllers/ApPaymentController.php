@@ -163,30 +163,32 @@ class ApPaymentController extends Controller
                 payloadResolver: static function (array $attributes): array {
                     return UpdateApPaymentData::fromArray($attributes)->toArray();
                 },
-                syncItems: function (ApPayment $apPayment, array $allocations) use ($syncAllocations): void {
+                syncItems: function (ApPayment $apPayment, array $allocations) use ($syncAllocations, $validated, $currencyChanged): void {
+                    // Blocker #2c: ganti mata uang bersama allocations tanpa kurs -> kurs direset sebelum sync.
+                    $syncAllocations->resetRateBeforeSync($apPayment, $validated, $currencyChanged);
                     $syncAllocations->execute($apPayment, $allocations);
                 },
-                afterCommit: $isNewlyConfirmed
-                    ? function (ApPayment $apPayment) use ($postJournal): void {
-                        $postJournal->execute($apPayment->refresh());
-                    }
-                : null,
+                afterCommit: null,
             );
 
-            // B4: draft PUT tanpa allocations (mata uang/kurs/tanggal/total berubah) -> ulang kurs & base.
-            if ($allocations === null && ! $isNewlyConfirmed) {
+            // Urutan atomik (Blocker #1): FX/snapshot -> konfirmasi alokasi -> jurnal paling akhir.
+            if ($allocations === null) {
+                // B4: PUT tanpa allocations -> ulang kurs & base, termasuk saat status ikut confirmed.
                 $syncAllocations->refreshDocumentFx($apPayment->refresh(), $validated, $currencyChanged);
             }
 
-            // Confirm status-only: validasi ulang alokasi tersimpan, kunci slip, tandai allocated.
             if ($allocations === null && $isNewlyConfirmed) {
+                // Confirm status-only: validasi ulang alokasi tersimpan, kunci slip, tandai allocated.
                 $syncAllocations->confirmStoredAllocations($apPayment->refresh());
             }
 
-            // Status-only change (e.g. cancel/void) must still release bill balances
-            // that were counted from this payment.
             if ($allocations === null && ! $isNewlyConfirmed) {
+                // Status-only change (e.g. cancel/void) must still release bill balances counted from this payment.
                 $syncAllocations->refreshBills($apPayment->allocations()->pluck('supplier_bill_id'));
+            }
+
+            if ($isNewlyConfirmed) {
+                $postJournal->execute($apPayment->refresh());
             }
         });
 

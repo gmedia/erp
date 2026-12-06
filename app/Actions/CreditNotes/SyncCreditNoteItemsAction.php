@@ -55,6 +55,11 @@ class SyncCreditNoteItemsAction
      */
     public function refreshHeaderFx(CreditNote $creditNote, array $changes, bool $invoiceChanged): void
     {
+        // Blocker #2d: CN terposting/batal tidak boleh menyentuh base_*.
+        if (! $this->shouldRefreshInvoiceLikeFx($creditNote)) {
+            return;
+        }
+
         if (! $this->prepareFxRefresh($changes, ['grand_total', 'subtotal', 'tax_amount', 'exchange_rate', 'credit_note_date'], $invoiceChanged)) {
             return;
         }

@@ -18,7 +18,8 @@ class UpdateCreditNoteRequest extends AbstractCreditNoteRequest
             $document = $this->route('creditNote');
             $this->validateResultStatusTransition($validator, $document?->status);
             $this->validatePostedDocumentLock($validator, $document);
-            $this->validateDocumentExchangeRate($validator, $this->invoiceCurrency() ?? $this->storedInvoiceCurrency($document));
+            // Blocker #4: mata uang CN diturunkan dari invoice (input/tersimpan), bukan dari input `currency`.
+            $this->validateDocumentExchangeRate($validator, $this->resolvedCreditNoteCurrency(), useInputCurrency: false);
         });
     }
 
