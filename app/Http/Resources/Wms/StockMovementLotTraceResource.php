@@ -43,6 +43,11 @@ class StockMovementLotTraceResource extends JsonResource
                     'name' => $movement->warehouse->name,
                 ],
             ],
+            'lot' => $this->whenLoaded('lot', fn (): ?array => $this->resource->lot === null ? null : [
+                'id' => $this->resource->lot->id,
+                'ulid' => $this->resource->lot->ulid,
+                'lot_number' => $this->resource->lot->lot_number,
+            ]),
             'serial' => $this->whenLoaded('serial', fn (): ?array => $this->resource->serial === null ? null : [
                 'id' => $this->resource->serial->id,
                 'ulid' => $this->resource->serial->ulid,

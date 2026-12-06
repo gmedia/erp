@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Wms;
 
 use App\Exceptions\ApiErrorException;
-use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Wms\Concerns\ResolvesWmsScope;
 use App\Http\Resources\Wms\ProductLotResource;
@@ -25,7 +24,6 @@ use Illuminate\Validation\ValidationException;
  */
 class WmsBarcodeLookupController extends Controller
 {
-    use ResolvesBranchScope;
     use ResolvesWmsScope;
 
     private const ALLOWED_PERMISSIONS = [
@@ -47,7 +45,7 @@ class WmsBarcodeLookupController extends Controller
 
         $validator = Validator::make($request->all(), [
             'code' => ['required', 'string', 'max:120'],
-            'warehouse_id' => ['nullable', $this->positiveIntRule(), 'exists:warehouses,id'],
+            'warehouse_id' => ['bail', 'nullable', $this->positiveIntRule(), 'exists:warehouses,id'],
         ]);
 
         $validator->after(function ($v) use ($request): void {
@@ -129,16 +127,18 @@ class WmsBarcodeLookupController extends Controller
             ->where('serial_number', $code)
             ->when($branchId !== null, fn ($q) => $q->where('branch_id', $branchId))
             ->when($warehouseId !== null, fn ($q) => $q->where('warehouse_id', $warehouseId))
+            ->orderBy('id')
             ->first();
     }
 
     /**
      * @return Collection<int, ProductLot>
      */
-    private function findLots(string $code, ?int $branchId, ?int $warehouseId)
+    private function findLots(string $code, ?int $branchId, ?int $warehouseId): Collection
     {
         return ProductLot::query()
-            ->with(['product:id,code,name,tracking_mode,picking_strategy,shelf_life_days', 'warehouse:id,code,name'])
+            ->with(['branch:id,name', 'product:id,code,name,tracking_mode,picking_strategy,shelf_life_days', 'warehouse:id,code,name'])
+            ->withCount('serials')
             ->where('lot_number', $code)
             ->when($branchId !== null, fn ($q) => $q->where('branch_id', $branchId))
             ->when($warehouseId !== null, fn ($q) => $q->where('warehouse_id', $warehouseId))
@@ -165,7 +165,7 @@ class WmsBarcodeLookupController extends Controller
      *
      * @return Collection<int, ProductLot>
      */
-    private function availableLotsFor(Product $product, ?int $branchId, ?int $warehouseId)
+    private function availableLotsFor(Product $product, ?int $branchId, ?int $warehouseId): Collection
     {
         $query = ProductLot::query()
             ->with(['branch:id,name', 'product:id,code,name,tracking_mode,picking_strategy', 'warehouse:id,code,name'])
@@ -186,7 +186,7 @@ class WmsBarcodeLookupController extends Controller
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array<string, mixed>|null
      */
     private function productPayload(?Product $product): ?array
     {

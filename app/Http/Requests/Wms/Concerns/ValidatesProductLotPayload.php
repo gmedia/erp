@@ -4,7 +4,6 @@ namespace App\Http\Requests\Wms\Concerns;
 
 use App\Http\Controllers\Wms\Concerns\ResolvesWmsScope;
 use App\Models\Product;
-use App\Models\Warehouse;
 use Illuminate\Validation\Validator;
 
 /**
@@ -68,28 +67,6 @@ trait ValidatesProductLotPayload
 
         if ($trackingMode === Product::TRACKING_NONE) {
             $validator->errors()->add('product_id', __('wms.product_not_lot_tracked'));
-        }
-    }
-
-    /**
-     * Gudang harus terhubung ke cabang (422 bila tidak).
-     */
-    protected function assertWarehouseHasBranch(Validator $validator): void
-    {
-        if ($validator->errors()->has('warehouse_id')) {
-            return;
-        }
-
-        $warehouseId = $this->parsePositiveId($this->input('warehouse_id'));
-
-        if ($warehouseId === null) {
-            return;
-        }
-
-        $branchId = Warehouse::query()->whereKey($warehouseId)->value('branch_id');
-
-        if ($branchId === null) {
-            $validator->errors()->add('warehouse_id', __('wms.warehouse_branch_missing'));
         }
     }
 }

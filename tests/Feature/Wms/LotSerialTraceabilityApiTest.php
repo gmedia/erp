@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Branch;
+use App\Models\Company;
 use App\Models\DocumentLotAllocation;
 use App\Models\Product;
 use App\Models\ProductLot;
@@ -39,11 +40,13 @@ function lotSerialWarehouse(Branch $branch): Warehouse
 
 function lotSerialProduct(string $trackingMode = Product::TRACKING_LOT): Product
 {
+    // Produk global (branch_id null): factory mengisi branch acak, yang akan memicu 404 lintas cabang.
     return Product::factory()->create([
         'unit_id' => Unit::factory()->create()->id,
         'status' => 'active',
         'tracking_mode' => $trackingMode,
         'picking_strategy' => Product::PICKING_FIFO,
+        'branch_id' => null,
     ]);
 }
 
@@ -203,7 +206,11 @@ test('lot create stores zeroed stock and derives branch and company from the war
 });
 
 test('lot create takes company_id from the branch, not from a hardcoded company id', function () {
-    $branch = lotSerialBranch();
+    // Perusahaan dengan ID eksplisit != 1 agar test gagal bila company_id di-hardcode ke 1.
+    $company = Company::factory()->create(['id' => 2001]);
+    expect($company->id)->toBe(2001);
+
+    $branch = Branch::factory()->create(['company_id' => $company->id]);
     $warehouse = lotSerialWarehouse($branch);
     $product = lotSerialProduct();
 
@@ -217,7 +224,8 @@ test('lot create takes company_id from the branch, not from a hardcoded company 
 
     $lot = ProductLot::query()->where('lot_number', 'FK-SAFE-001')->firstOrFail();
 
-    expect($lot->company_id)->toBe(Branch::query()->whereKey($branch->id)->value('company_id'));
+    expect($lot->company_id)->toBe($company->id)
+        ->and($lot->company_id)->not->toBe(1);
 });
 
 test('lot create rejects products that are not lot tracked with 422', function () {
@@ -663,20 +671,24 @@ test('lot show update and trace return 404 for another branch before validation'
     Sanctum::actingAs(lotSerialUser($branch, ['product_lot.edit']));
 
     $this->getJson("/api/product-lots/{$lot->ulid}")->assertNotFound();
-    $this->putJson("/api/product-lots/{$lot->ulid}", [])->assertNotFound();
+    $this->putJson("/api/product-lots/{$lot->ulid}", ['status' => 'invalid', 'lot_number' => 'HACKED'])->assertNotFound();
     $this->getJson("/api/product-lots/{$lot->ulid}/trace")->assertNotFound();
+
+    expect($lot->fresh()->lot_number)->toBe('FOREIGN-LOT');
 });
 
 test('serial show update and trace return 404 for another branch before validation', function () {
     $branch = lotSerialBranch();
     $otherBranch = lotSerialBranch();
-    $serial = lotSerialSerial($otherBranch, lotSerialWarehouse($otherBranch), lotSerialProduct(Product::TRACKING_SERIAL));
+    $serial = lotSerialSerial($otherBranch, lotSerialWarehouse($otherBranch), lotSerialProduct(Product::TRACKING_SERIAL), ['serial_number' => 'SN-FOREIGN-PV']);
 
     Sanctum::actingAs(lotSerialUser($branch, ['product_serial.edit']));
 
     $this->getJson("/api/product-serials/{$serial->ulid}")->assertNotFound();
-    $this->putJson("/api/product-serials/{$serial->ulid}", [])->assertNotFound();
+    $this->putJson("/api/product-serials/{$serial->ulid}", ['warranty_end_date' => 'not-a-date', 'serial_number' => 'HACKED'])->assertNotFound();
     $this->getJson("/api/product-serials/{$serial->ulid}/trace")->assertNotFound();
+
+    expect($serial->fresh()->serial_number)->toBe('SN-FOREIGN-PV');
 });
 
 test('lot create with a foreign warehouse and invalid payload returns 404 not 422', function () {
@@ -694,35 +706,262 @@ test('lot create with a foreign warehouse and invalid payload returns 404 not 42
     ])->assertNotFound();
 });
 
-test('lot create rejects non-positive and non-digit warehouse_id and product_id with 422', function (mixed $value) {
+/**
+ * Nilai anti-bypass untuk ID (bool, float, plus, nol, negatif, array, teks). Dipakai bersama
+ * oleh tes POST lot dan barcode lookup agar cakupannya identik.
+ *
+ * @return array<string, array{0: mixed}>
+ */
+function antiBypassIdValues(): array
+{
+    return [
+        'boolean true' => [true],
+        'boolean false' => [false],
+        'float 2.0' => [2.0],
+        'plus-prefixed digits' => ['+2'],
+        'decimal string' => ['2.0'],
+        'zero' => [0],
+        'negative' => [-1],
+        'single-element array' => [[1]],
+        'nested array' => [[[1], [2]]],
+        'non-digit text' => ['abc'],
+    ];
+}
+
+test('lot create rejects non-positive and non-digit warehouse_id with 422 and no oracle', function (mixed $value) {
     $branch = lotSerialBranch();
+    $product = lotSerialProduct();
+
+    Sanctum::actingAs(lotSerialUser($branch, ['product_lot.create']));
+
+    $response = $this->postJson('/api/product-lots', [
+        'product_id' => $product->id,
+        'warehouse_id' => $value,
+        'lot_number' => 'ANTI-BYPASS',
+    ])->assertStatus(422);
+
+    expect($response->json('message'))->not->toBe('validation.integer')
+        ->and(ProductLot::query()->where('lot_number', 'ANTI-BYPASS')->exists())->toBeFalse();
+})->with(antiBypassIdValues());
+
+test('lot create rejects non-positive and non-digit product_id with 422 and no oracle', function (mixed $value) {
+    $branch = lotSerialBranch();
+    $warehouse = lotSerialWarehouse($branch);
+
+    Sanctum::actingAs(lotSerialUser($branch, ['product_lot.create']));
+
+    $response = $this->postJson('/api/product-lots', [
+        'product_id' => $value,
+        'warehouse_id' => $warehouse->id,
+        'lot_number' => 'ANTI-BYPASS-P',
+    ])->assertStatus(422);
+
+    expect($response->json('message'))->not->toBe('validation.integer')
+        ->and(ProductLot::query()->where('lot_number', 'ANTI-BYPASS-P')->exists())->toBeFalse();
+})->with(antiBypassIdValues());
+
+test('barcode lookup rejects non-positive and non-digit warehouse_id with 422 and no oracle', function (mixed $value) {
+    $branch = lotSerialBranch();
+
+    Sanctum::actingAs(lotSerialUser($branch));
+
+    $query = http_build_query(['code' => 'ANY', 'warehouse_id' => $value]);
+    $response = $this->getJson("/api/wms/barcode-lookup?{$query}");
+
+    expect($response->status())->toBe(422)
+        ->and($response->json('message'))->not->toBe('validation.integer');
+})->with(antiBypassIdValues());
+
+test('lot create rejects a product_id that does not exist with 422, not 500', function () {
+    $branch = lotSerialBranch();
+    $warehouse = lotSerialWarehouse($branch);
+
+    Sanctum::actingAs(lotSerialUser($branch, ['product_lot.create']));
+
+    $this->postJson('/api/product-lots', [
+        'product_id' => 999999999,
+        'warehouse_id' => $warehouse->id,
+        'lot_number' => 'NO-PRODUCT',
+    ])->assertStatus(422)->assertJsonValidationErrors(['product_id']);
+});
+
+test('lot create rejects lot_number of 65 characters with 422, not 500', function () {
+    $branch = lotSerialBranch();
+    $warehouse = lotSerialWarehouse($branch);
     $product = lotSerialProduct();
 
     Sanctum::actingAs(lotSerialUser($branch, ['product_lot.create']));
 
     $this->postJson('/api/product-lots', [
         'product_id' => $product->id,
-        'warehouse_id' => $value,
-        'lot_number' => 'ANTI-BYPASS',
-    ])->assertStatus(422);
-})->with([
-    'boolean true' => [true],
-    'plus-prefixed digits' => ['+2'],
-    'decimal string' => ['2.0'],
-    'zero' => [0],
-    'negative' => [-1],
-    'array value' => [[1]],
-    'non-digit text' => ['abc'],
-]);
+        'warehouse_id' => $warehouse->id,
+        'lot_number' => str_repeat('L', 65),
+    ])->assertStatus(422)->assertJsonValidationErrors(['lot_number']);
 
-test('lot index treats array query parameters as no filter without a 500', function () {
+    $this->postJson('/api/product-lots', [
+        'product_id' => $product->id,
+        'warehouse_id' => $warehouse->id,
+        'lot_number' => str_repeat('L', 64),
+    ])->assertCreated();
+});
+
+test('lot create with a foreign warehouse_id and invalid payload still returns 404 for a private foreign product', function () {
     $branch = lotSerialBranch();
+    $otherBranch = lotSerialBranch();
+    $warehouse = lotSerialWarehouse($branch);
+    $foreignPrivateProduct = lotSerialProduct();
+    $foreignPrivateProduct->update(['branch_id' => $otherBranch->id]);
+
+    Sanctum::actingAs(lotSerialUser($branch, ['product_lot.create']));
+
+    $this->postJson('/api/product-lots', [
+        'product_id' => $foreignPrivateProduct->id,
+        'warehouse_id' => $warehouse->id,
+        'lot_number' => 'FOREIGN-PRODUCT',
+    ])->assertNotFound();
+
+    expect(ProductLot::query()->where('lot_number', 'FOREIGN-PRODUCT')->exists())->toBeFalse();
+});
+
+test('lot create with a warehouse that has no branch returns 422 wms.warehouse_branch_missing', function () {
+    $branch = lotSerialBranch();
+    $orphanWarehouse = Warehouse::factory()->create(['branch_id' => null]);
+    $product = lotSerialProduct();
+
+    Sanctum::actingAs(lotSerialUser($branch, ['product_lot.create']));
+
+    $this->postJson('/api/product-lots', [
+        'product_id' => $product->id,
+        'warehouse_id' => $orphanWarehouse->id,
+        'lot_number' => 'NO-BRANCH-WH',
+    ])->assertStatus(422)->assertJsonPath('error_code', 'wms.warehouse_branch_missing');
+});
+
+test('lot and serial endpoints return 403 without their module permission', function () {
+    $branch = lotSerialBranch();
+    $warehouse = lotSerialWarehouse($branch);
+    $product = lotSerialProduct();
+    $lot = lotSerialLot($branch, $warehouse, $product, ['lot_number' => 'RBAC-LOT']);
+    $serial = lotSerialSerial($branch, $warehouse, lotSerialProduct(Product::TRACKING_SERIAL), ['serial_number' => 'SN-RBAC-001']);
+
+    // Pengguna cabang yang sama tetapi tanpa izin product_lot / product_serial.
+    Sanctum::actingAs(CreatesBranchScopedUser::make($branch->id, ['purchase_request']));
+
+    $this->getJson('/api/product-lots')->assertForbidden();
+    $this->postJson('/api/product-lots', [
+        'product_id' => $product->id,
+        'warehouse_id' => $warehouse->id,
+        'lot_number' => 'RBAC-NEW',
+    ])->assertForbidden();
+    $this->getJson("/api/product-lots/{$lot->ulid}")->assertForbidden();
+    $this->getJson("/api/product-lots/{$lot->ulid}/trace")->assertForbidden();
+
+    $this->getJson('/api/product-serials')->assertForbidden();
+    $this->getJson("/api/product-serials/{$serial->ulid}")->assertForbidden();
+    $this->putJson("/api/product-serials/{$serial->ulid}", ['notes' => 'x'])->assertForbidden();
+});
+
+test('lot update with null or empty status returns 422', function () {
+    $branch = lotSerialBranch();
+    $warehouse = lotSerialWarehouse($branch);
+    $product = lotSerialProduct();
+    $lot = lotSerialLot($branch, $warehouse, $product, ['lot_number' => 'STATUS-NULL', 'status' => ProductLot::STATUS_ACTIVE]);
+
+    Sanctum::actingAs(lotSerialUser($branch, ['product_lot.edit']));
+
+    $this->putJson("/api/product-lots/{$lot->ulid}", ['status' => null])
+        ->assertStatus(422)->assertJsonValidationErrors(['status']);
+    $this->putJson("/api/product-lots/{$lot->ulid}", ['status' => ''])
+        ->assertStatus(422)->assertJsonValidationErrors(['status']);
+
+    expect($lot->fresh()->status)->toBe(ProductLot::STATUS_ACTIVE);
+});
+
+test('lot trace orders multiple movements by moved_at then id', function () {
+    $branch = lotSerialBranch();
+    $warehouse = lotSerialWarehouse($branch);
+    $product = lotSerialProduct();
+    $lot = lotSerialLot($branch, $warehouse, $product, ['lot_number' => 'ORDER-LOT']);
+
+    $sameTime = now()->subDay()->startOfSecond();
+    $late = StockMovement::factory()->create([
+        'product_id' => $product->id,
+        'warehouse_id' => $warehouse->id,
+        'movement_type' => 'transfer_in',
+        'quantity_in' => '1.00',
+        'quantity_out' => 0,
+        'balance_after' => '3.00',
+        'moved_at' => now()->subHours(1),
+    ]);
+    $first = StockMovement::factory()->create([
+        'product_id' => $product->id,
+        'warehouse_id' => $warehouse->id,
+        'movement_type' => 'goods_receipt',
+        'quantity_in' => '1.00',
+        'quantity_out' => 0,
+        'balance_after' => '1.00',
+        'moved_at' => now()->subDays(3),
+    ]);
+    $tieA = StockMovement::factory()->create([
+        'product_id' => $product->id,
+        'warehouse_id' => $warehouse->id,
+        'movement_type' => 'goods_receipt',
+        'quantity_in' => '1.00',
+        'quantity_out' => 0,
+        'balance_after' => '2.00',
+        'moved_at' => $sameTime,
+    ]);
+    $tieB = StockMovement::factory()->create([
+        'product_id' => $product->id,
+        'warehouse_id' => $warehouse->id,
+        'movement_type' => 'goods_receipt',
+        'quantity_in' => '1.00',
+        'quantity_out' => 0,
+        'balance_after' => '3.00',
+        'moved_at' => $sameTime,
+    ]);
+
+    // Urutan insert sengaja diacak terhadap moved_at agar ORDER BY benar-benar diuji.
+    // Untuk moved_at yang sama, id baris pivot mengikuti urutan insert: tieB dulu, lalu tieA.
+    foreach ([$late, $tieB, $first, $tieA] as $movement) {
+        StockMovementLot::query()->create([
+            'stock_movement_id' => $movement->id,
+            'product_lot_id' => $lot->id,
+            'quantity' => '1.00',
+            'unit_cost' => '0.00',
+        ]);
+    }
 
     Sanctum::actingAs(lotSerialUser($branch));
 
-    $this->getJson('/api/product-lots?search[]=x&branch_id[]=1&product_id[]=1&status[]=active&sort[]=x')
+    $timeline = collect($this->getJson("/api/product-lots/{$lot->ulid}/trace")->assertOk()->json('data.timeline'));
+
+    expect($timeline->pluck('stock_movement_id')->all())
+        ->toBe([$first->id, $tieB->id, $tieA->id, $late->id]);
+});
+
+test('product-lots expiring accepts array params and isolates branches', function () {
+    $branch = lotSerialBranch();
+    $otherBranch = lotSerialBranch();
+    $product = lotSerialProduct();
+
+    lotSerialLot($branch, lotSerialWarehouse($branch), $product, [
+        'lot_number' => 'EXP-OWN',
+        'expiry_date' => now()->addDays(5)->toDateString(),
+    ]);
+    lotSerialLot($otherBranch, lotSerialWarehouse($otherBranch), lotSerialProduct(), [
+        'lot_number' => 'EXP-OTHER',
+        'expiry_date' => now()->addDays(5)->toDateString(),
+    ]);
+
+    Sanctum::actingAs(lotSerialUser($branch));
+
+    $this->getJson('/api/product-lots/expiring?days[]=7&product_id[]=1&warehouse_id[]=1&include_expired[]=1')
         ->assertOk();
-    $this->getJson('/api/wms/barcode-lookup?code[]=x')->assertStatus(422);
+
+    $numbers = collect($this->getJson('/api/product-lots/expiring?days=30')->assertOk()->json('data'))->pluck('lot_number');
+
+    expect($numbers)->toContain('EXP-OWN')->not->toContain('EXP-OTHER');
 });
 
 test('serial index treats array query parameters as no filter without a 500', function () {

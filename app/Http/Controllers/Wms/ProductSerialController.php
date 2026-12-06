@@ -3,14 +3,12 @@
 namespace App\Http\Controllers\Wms;
 
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
-use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Wms\Concerns\ResolvesWmsScope;
 use App\Http\Requests\Wms\ProductSerialUpdateRequest;
 use App\Http\Resources\Wms\ProductSerialResource;
 use App\Http\Resources\Wms\StockMovementLotTraceResource;
 use App\Models\ProductSerial;
-use App\Models\StockMovementLot;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -25,7 +23,6 @@ use Illuminate\Validation\ValidationException;
 class ProductSerialController extends Controller
 {
     use EnforcesBranchRecordScope;
-    use ResolvesBranchScope;
     use ResolvesWmsScope;
 
     private const SORTABLE = ['serial_number', 'status', 'warranty_end_date', 'created_at'];
@@ -52,33 +49,24 @@ class ProductSerialController extends Controller
     public function index(Request $request): JsonResponse
     {
         $scopedBranchId = $this->resolveBranchFromRequest($request);
-        $search = $this->stringParam($request, 'search');
-        $term = '%' . addcslashes($search, '%_\\') . '%';
-        $sort = is_string($request->input('sort')) && in_array($request->input('sort'), self::SORTABLE, true)
-            ? (string) $request->input('sort')
-            : 'created_at';
-        $direction = $request->input('direction') === 'asc' ? 'asc' : 'desc';
-        $perPage = min(max($this->parseNonNegativeInt($request->input('per_page')) ?? 15, 1), 100);
+        $filters = $this->parseListFilters($request, self::SORTABLE, self::STATUSES);
         $productId = $this->parsePositiveId($request->input('product_id'));
         $warehouseId = $this->parsePositiveId($request->input('warehouse_id'));
         $lotId = $this->parsePositiveId($request->input('product_lot_id'));
-        $status = is_string($request->input('status')) && in_array($request->input('status'), self::STATUSES, true)
-            ? (string) $request->input('status')
-            : null;
 
         $serials = ProductSerial::query()
             ->with(['branch:id,name', 'product:id,code,name,tracking_mode', 'warehouse:id,code,name', 'lot:id,ulid,lot_number,expiry_date'])
             ->when($scopedBranchId !== null, fn ($q) => $q->where('branch_id', $scopedBranchId))
-            ->when($search !== '', fn ($q) => $q->where(fn ($sub) => $sub
-                ->where('serial_number', 'like', $term)
-                ->orWhereHas('product', fn ($p) => $p->where('code', 'like', $term)->orWhere('name', 'like', $term))))
+            ->when($filters['search'] !== '', fn ($q) => $q->where(fn ($sub) => $sub
+                ->where('serial_number', 'like', $filters['term'])
+                ->orWhereHas('product', fn ($p) => $p->where('code', 'like', $filters['term'])->orWhere('name', 'like', $filters['term']))))
             ->when($productId !== null, fn ($q) => $q->where('product_id', $productId))
             ->when($warehouseId !== null, fn ($q) => $q->where('warehouse_id', $warehouseId))
             ->when($lotId !== null, fn ($q) => $q->where('product_lot_id', $lotId))
-            ->when($status !== null, fn ($q) => $q->where('status', $status))
-            ->orderBy($sort, $direction)
-            ->orderBy('id', $direction)
-            ->paginate($perPage);
+            ->when($filters['status'] !== null, fn ($q) => $q->where('status', $filters['status']))
+            ->orderBy($filters['sort'], $filters['direction'])
+            ->orderBy('id', $filters['direction'])
+            ->paginate($filters['per_page']);
 
         return ProductSerialResource::collection($serials)->response();
     }
@@ -116,23 +104,16 @@ class ProductSerialController extends Controller
         return $this->present($productSerial);
     }
 
-    public function trace(ProductSerial $productSerial): JsonResponse
+    public function trace(Request $request, ProductSerial $productSerial): JsonResponse
     {
         $this->ensureRecordInAllowedBranch($productSerial->branch_id, $this->resolveBranchScope(null));
 
-        $timeline = StockMovementLot::query()
-            ->where('stock_movement_lots.product_serial_id', $productSerial->id)
-            ->join('stock_movements', 'stock_movements.id', '=', 'stock_movement_lots.stock_movement_id')
-            ->orderBy('stock_movements.moved_at')
-            ->orderBy('stock_movement_lots.id')
-            ->select('stock_movement_lots.*')
-            ->with(['stockMovement.warehouse:id,code,name', 'lot:id,ulid,lot_number'])
-            ->get();
+        $timeline = $this->traceTimeline('product_serial_id', $productSerial->id, 'lot:id,ulid,lot_number');
 
         return response()->json([
             'data' => [
-                'serial' => (new ProductSerialResource($this->loadRelations($productSerial)))->toArray(request()),
-                'timeline' => StockMovementLotTraceResource::collection($timeline)->toArray(request()),
+                'serial' => (new ProductSerialResource($this->loadRelations($productSerial)))->toArray($request),
+                'timeline' => StockMovementLotTraceResource::collection($timeline)->toArray($request),
             ],
         ]);
     }

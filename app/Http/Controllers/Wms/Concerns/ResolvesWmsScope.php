@@ -4,9 +4,12 @@ namespace App\Http\Controllers\Wms\Concerns;
 
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Models\Branch;
+use App\Models\Product;
+use App\Models\StockMovementLot;
 use App\Models\Warehouse;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -49,7 +52,7 @@ trait ResolvesWmsScope
                     return;
                 }
 
-                $fail('validation.integer');
+                $fail('validation.integer')->translate();
             }
 
             private function isPositiveIdentifier(mixed $value): bool
@@ -84,6 +87,47 @@ trait ResolvesWmsScope
     }
 
     /**
+     * Parameter daftar bersama (search, sort, direction, per_page, status). Nilai di luar whitelist
+     * jatuh ke default; array query tidak pernah memicu 500.
+     *
+     * @param  list<string>  $sortable
+     * @param  list<string>  $statuses
+     * @return array{search: string, term: string, sort: string, direction: string, per_page: int, status: ?string}
+     */
+    protected function parseListFilters(Request $request, array $sortable, array $statuses): array
+    {
+        $search = $this->stringParam($request, 'search');
+        $sort = $request->input('sort');
+        $status = $request->input('status');
+
+        return [
+            'search' => $search,
+            'term' => '%' . addcslashes($search, '%_\\') . '%',
+            'sort' => is_string($sort) && in_array($sort, $sortable, true) ? $sort : 'created_at',
+            'direction' => $request->input('direction') === 'asc' ? 'asc' : 'desc',
+            'per_page' => min(max($this->parseNonNegativeInt($request->input('per_page')) ?? 15, 1), 100),
+            'status' => is_string($status) && in_array($status, $statuses, true) ? $status : null,
+        ];
+    }
+
+    /**
+     * Timeline traceability (lot atau serial) terurut `moved_at ASC, id ASC`.
+     *
+     * @return Collection<int, StockMovementLot>
+     */
+    protected function traceTimeline(string $foreignKey, int $id, string $extraRelation): Collection
+    {
+        return StockMovementLot::query()
+            ->where("stock_movement_lots.{$foreignKey}", $id)
+            ->join('stock_movements', 'stock_movements.id', '=', 'stock_movement_lots.stock_movement_id')
+            ->orderBy('stock_movements.moved_at')
+            ->orderBy('stock_movement_lots.id')
+            ->select('stock_movement_lots.*')
+            ->with(['stockMovement.warehouse:id,code,name', $extraRelation])
+            ->get();
+    }
+
+    /**
      * Pengecekan cabang gudang sebelum validasi. Hanya ID positif yang diperiksa;
      * nilai lain dibiarkan jatuh ke validasi (422).
      */
@@ -98,7 +142,28 @@ trait ResolvesWmsScope
         $warehouseBranchId = Warehouse::query()->whereKey($id)->value('branch_id');
         $allowedBranchId = $this->resolveBranchScope(null);
 
-        if ($allowedBranchId !== null && $warehouseBranchId !== $allowedBranchId) {
+        // Gudang tanpa cabang tidak dianggap milik cabang lain; validasi menolaknya dengan 422.
+        if ($warehouseBranchId !== null && $allowedBranchId !== null && $warehouseBranchId !== $allowedBranchId) {
+            throw new NotFoundHttpException;
+        }
+    }
+
+    /**
+     * Produk private milik cabang lain -> 404 seragam (sama seperti pencarian barcode).
+     * Produk global (`branch_id` null) tetap bisa dipakai.
+     */
+    protected function ensureProductInScope(mixed $productId): void
+    {
+        $id = $this->parsePositiveId($productId);
+
+        if ($id === null) {
+            return;
+        }
+
+        $productBranchId = Product::query()->whereKey($id)->value('branch_id');
+        $allowedBranchId = $this->resolveBranchScope(null);
+
+        if ($productBranchId !== null && $allowedBranchId !== null && (int) $productBranchId !== $allowedBranchId) {
             throw new NotFoundHttpException;
         }
     }

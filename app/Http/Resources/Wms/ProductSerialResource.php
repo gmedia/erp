@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Wms;
 
+use App\Http\Resources\Wms\Concerns\FormatsWmsRelations;
 use App\Models\ProductSerial;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -11,6 +12,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
  */
 class ProductSerialResource extends JsonResource
 {
+    use FormatsWmsRelations;
+
     /**
      * @return array<string, mixed>
      */
@@ -30,21 +33,9 @@ class ProductSerialResource extends JsonResource
             'delivery_order_item_id' => $this->resource->delivery_order_item_id,
             'warranty_end_date' => $this->resource->warranty_end_date?->toDateString(),
             'notes' => $this->resource->notes,
-            'branch' => $this->whenLoaded('branch', fn (): array => [
-                'id' => $this->resource->branch->id,
-                'name' => $this->resource->branch->name,
-            ]),
-            'product' => $this->whenLoaded('product', fn (): array => [
-                'id' => $this->resource->product->id,
-                'code' => $this->resource->product->code,
-                'name' => $this->resource->product->name,
-                'tracking_mode' => $this->resource->product->tracking_mode,
-            ]),
-            'warehouse' => $this->whenLoaded('warehouse', fn (): ?array => $this->resource->warehouse === null ? null : [
-                'id' => $this->resource->warehouse->id,
-                'code' => $this->resource->warehouse->code,
-                'name' => $this->resource->warehouse->name,
-            ]),
+            'branch' => $this->whenLoaded('branch', fn (): ?array => $this->formatBranch($this->resource->branch)),
+            'product' => $this->whenLoaded('product', fn (): ?array => $this->formatProduct($this->resource->product, withPickingStrategy: false)),
+            'warehouse' => $this->whenLoaded('warehouse', fn (): ?array => $this->formatWarehouse($this->resource->warehouse)),
             'lot' => $this->whenLoaded('lot', fn (): ?array => $this->resource->lot === null ? null : [
                 'id' => $this->resource->lot->id,
                 'ulid' => $this->resource->lot->ulid,

@@ -23,9 +23,9 @@ class ProductLotStoreRequest extends AuthorizedFormRequest
     public function rules(): array
     {
         return [
-            'product_id' => ['required', $this->positiveIntRule(), 'exists:products,id'],
-            'warehouse_id' => ['required', $this->positiveIntRule(), 'exists:warehouses,id'],
-            'lot_number' => ['required', 'string', 'max:100'],
+            'product_id' => ['bail', 'required', $this->positiveIntRule(), 'exists:products,id'],
+            'warehouse_id' => ['bail', 'required', $this->positiveIntRule(), 'exists:warehouses,id'],
+            'lot_number' => ['required', 'string', 'max:64'],
             'manufacture_date' => ['nullable', 'date_format:Y-m-d'],
             'expiry_date' => ['nullable', 'date_format:Y-m-d'],
             'status' => ['sometimes', 'required', 'in:active,quarantine'],
@@ -40,7 +40,6 @@ class ProductLotStoreRequest extends AuthorizedFormRequest
     public function after(): array
     {
         return [
-            fn (Validator $validator) => $this->assertWarehouseHasBranch($validator),
             fn (Validator $validator) => $this->assertProductLotTracked($validator),
             fn (Validator $validator) => $this->assertExpiryNotBeforeManufacture(
                 $validator,

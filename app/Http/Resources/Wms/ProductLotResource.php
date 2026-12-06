@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Wms;
 
+use App\Http\Resources\Wms\Concerns\FormatsWmsRelations;
 use App\Models\ProductLot;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -11,6 +12,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
  */
 class ProductLotResource extends JsonResource
 {
+    use FormatsWmsRelations;
+
     /**
      * @return array<string, mixed>
      */
@@ -33,22 +36,9 @@ class ProductLotResource extends JsonResource
             'status' => $this->resource->status,
             'notes' => $this->resource->notes,
             'serials_count' => $this->whenCounted('serials'),
-            'branch' => $this->whenLoaded('branch', fn (): array => [
-                'id' => $this->resource->branch->id,
-                'name' => $this->resource->branch->name,
-            ]),
-            'product' => $this->whenLoaded('product', fn (): array => [
-                'id' => $this->resource->product->id,
-                'code' => $this->resource->product->code,
-                'name' => $this->resource->product->name,
-                'tracking_mode' => $this->resource->product->tracking_mode,
-                'picking_strategy' => $this->resource->product->picking_strategy,
-            ]),
-            'warehouse' => $this->whenLoaded('warehouse', fn (): array => [
-                'id' => $this->resource->warehouse->id,
-                'code' => $this->resource->warehouse->code,
-                'name' => $this->resource->warehouse->name,
-            ]),
+            'branch' => $this->whenLoaded('branch', fn (): ?array => $this->formatBranch($this->resource->branch)),
+            'product' => $this->whenLoaded('product', fn (): ?array => $this->formatProduct($this->resource->product)),
+            'warehouse' => $this->whenLoaded('warehouse', fn (): ?array => $this->formatWarehouse($this->resource->warehouse)),
             'created_at' => $this->resource->created_at,
             'updated_at' => $this->resource->updated_at,
         ];

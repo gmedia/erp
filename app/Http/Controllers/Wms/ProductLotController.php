@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Wms;
 
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
-use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Wms\Concerns\ResolvesWmsScope;
 use App\Http\Requests\Wms\ProductLotStoreRequest;
@@ -12,7 +11,6 @@ use App\Http\Requests\Wms\ProductLotUpdateRequest;
 use App\Http\Resources\Wms\ProductLotResource;
 use App\Http\Resources\Wms\StockMovementLotTraceResource;
 use App\Models\ProductLot;
-use App\Models\StockMovementLot;
 use App\Models\Warehouse;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
@@ -31,7 +29,6 @@ use Illuminate\Validation\ValidationException;
 class ProductLotController extends Controller
 {
     use EnforcesBranchRecordScope;
-    use ResolvesBranchScope;
     use ResolvesWmsScope;
 
     private const SORTABLE = ['lot_number', 'expiry_date', 'qty_on_hand', 'status', 'created_at'];
@@ -48,29 +45,20 @@ class ProductLotController extends Controller
     public function index(Request $request): JsonResponse
     {
         $scopedBranchId = $this->resolveBranchFromRequest($request);
-        $search = $this->stringParam($request, 'search');
-        $term = '%' . addcslashes($search, '%_\\') . '%';
-        $sort = is_string($request->input('sort')) && in_array($request->input('sort'), self::SORTABLE, true)
-            ? (string) $request->input('sort')
-            : 'created_at';
-        $direction = $request->input('direction') === 'asc' ? 'asc' : 'desc';
-        $perPage = min(max($this->parseNonNegativeInt($request->input('per_page')) ?? 15, 1), 100);
+        $filters = $this->parseListFilters($request, self::SORTABLE, self::STATUSES);
         $productId = $this->parsePositiveId($request->input('product_id'));
         $warehouseId = $this->parsePositiveId($request->input('warehouse_id'));
-        $status = is_string($request->input('status')) && in_array($request->input('status'), self::STATUSES, true)
-            ? (string) $request->input('status')
-            : null;
         $expiringWithin = $this->boundedDays($request->input('expiring_within_days'));
 
         $lots = $this->baseQuery()
             ->when($scopedBranchId !== null, fn ($q) => $q->where('branch_id', $scopedBranchId))
-            ->when($search !== '', fn ($q) => $q->where(fn ($sub) => $sub
-                ->where('lot_number', 'like', $term)
-                ->orWhereHas('product', fn ($p) => $p->where('code', 'like', $term)->orWhere('name', 'like', $term))
-                ->orWhereHas('warehouse', fn ($w) => $w->where('code', 'like', $term)->orWhere('name', 'like', $term))))
+            ->when($filters['search'] !== '', fn ($q) => $q->where(fn ($sub) => $sub
+                ->where('lot_number', 'like', $filters['term'])
+                ->orWhereHas('product', fn ($p) => $p->where('code', 'like', $filters['term'])->orWhere('name', 'like', $filters['term']))
+                ->orWhereHas('warehouse', fn ($w) => $w->where('code', 'like', $filters['term'])->orWhere('name', 'like', $filters['term']))))
             ->when($productId !== null, fn ($q) => $q->where('product_id', $productId))
             ->when($warehouseId !== null, fn ($q) => $q->where('warehouse_id', $warehouseId))
-            ->when($status !== null, fn ($q) => $q->where('status', $status))
+            ->when($filters['status'] !== null, fn ($q) => $q->where('status', $filters['status']))
             ->when($expiringWithin !== null, fn ($q) => $q
                 ->whereNotNull('expiry_date')
                 ->whereDate('expiry_date', '<=', Carbon::today()->addDays($expiringWithin)))
@@ -78,9 +66,9 @@ class ProductLotController extends Controller
                 ->whereNotNull('expiry_date')
                 ->whereDate('expiry_date', '<', Carbon::today()))
             ->when($request->boolean('available_only'), fn ($q) => $q->whereColumn('qty_on_hand', '>', 'qty_reserved'))
-            ->orderBy($sort, $direction)
-            ->orderBy('id', $direction)
-            ->paginate($perPage);
+            ->orderBy($filters['sort'], $filters['direction'])
+            ->orderBy('id', $filters['direction'])
+            ->paginate($filters['per_page']);
 
         return ProductLotResource::collection($lots)->response();
     }
@@ -119,6 +107,7 @@ class ProductLotController extends Controller
     public function store(Request $request): JsonResponse
     {
         $this->ensureWarehouseIdInScope($request->input('warehouse_id'));
+        $this->ensureProductInScope($request->input('product_id'));
 
         $storeRequest = ProductLotStoreRequest::createFrom($request);
         $validator = Validator::make($request->all(), $storeRequest->rules());
@@ -131,7 +120,7 @@ class ProductLotController extends Controller
         }
 
         $validated = $validator->validated();
-        $branchId = (int) Warehouse::query()->whereKey((int) $validated['warehouse_id'])->value('branch_id');
+        $branchId = $this->warehouseBranchOrFail((int) $validated['warehouse_id']);
 
         if ($this->lotNumberExists((int) $validated['product_id'], (int) $validated['warehouse_id'], (string) $validated['lot_number'])) {
             throw ApiErrorException::translated(422, 'wms.lot_number_duplicate', 'wms.lot_number_duplicate');
@@ -196,25 +185,32 @@ class ProductLotController extends Controller
         return $this->present($productLot);
     }
 
-    public function trace(ProductLot $productLot): JsonResponse
+    public function trace(Request $request, ProductLot $productLot): JsonResponse
     {
         $this->ensureRecordInAllowedBranch($productLot->branch_id, $this->resolveBranchScope(null));
 
-        $timeline = StockMovementLot::query()
-            ->where('stock_movement_lots.product_lot_id', $productLot->id)
-            ->join('stock_movements', 'stock_movements.id', '=', 'stock_movement_lots.stock_movement_id')
-            ->orderBy('stock_movements.moved_at')
-            ->orderBy('stock_movement_lots.id')
-            ->select('stock_movement_lots.*')
-            ->with(['stockMovement.warehouse:id,code,name', 'serial:id,ulid,serial_number'])
-            ->get();
+        $timeline = $this->traceTimeline('product_lot_id', $productLot->id, 'serial:id,ulid,serial_number');
 
         return response()->json([
             'data' => [
-                'lot' => (new ProductLotResource($this->loadRelations($productLot)))->toArray(request()),
-                'timeline' => StockMovementLotTraceResource::collection($timeline)->toArray(request()),
+                'lot' => (new ProductLotResource($this->loadRelations($productLot)))->toArray($request),
+                'timeline' => StockMovementLotTraceResource::collection($timeline)->toArray($request),
             ],
         ]);
+    }
+
+    /**
+     * Cabang gudang wajib ada; gudang tanpa cabang -> 422 `wms.warehouse_branch_missing` (dengan error_code).
+     */
+    private function warehouseBranchOrFail(int $warehouseId): int
+    {
+        $branchId = Warehouse::query()->whereKey($warehouseId)->value('branch_id');
+
+        if ($branchId === null) {
+            throw ApiErrorException::translated(422, 'wms.warehouse_branch_missing', 'wms.warehouse_branch_missing');
+        }
+
+        return (int) $branchId;
     }
 
     private function lotNumberExists(int $productId, int $warehouseId, string $lotNumber): bool
