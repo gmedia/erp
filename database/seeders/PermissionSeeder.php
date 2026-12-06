@@ -894,6 +894,85 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'product_lot',
+                'display_name' => 'Product Lot',
+                'child' => [
+                    [
+                        'name' => 'product_lot.create',
+                        'display_name' => 'Create Product Lot',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'product_lot.edit',
+                        'display_name' => 'Edit Product Lot',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'product_lot.override_expired',
+                        'display_name' => 'Override Expired Product Lot',
+                        'child' => [],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'product_serial',
+                'display_name' => 'Product Serial',
+                'child' => [
+                    [
+                        'name' => 'product_serial.edit',
+                        'display_name' => 'Edit Product Serial',
+                        'child' => [],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'warehouse_reorder_point',
+                'display_name' => 'Warehouse Reorder Point',
+                'child' => [
+                    [
+                        'name' => 'warehouse_reorder_point.create',
+                        'display_name' => 'Create Warehouse Reorder Point',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'warehouse_reorder_point.edit',
+                        'display_name' => 'Edit Warehouse Reorder Point',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'warehouse_reorder_point.delete',
+                        'display_name' => 'Delete Warehouse Reorder Point',
+                        'child' => [],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'landed_cost',
+                'display_name' => 'Landed Cost',
+                'child' => [
+                    [
+                        'name' => 'landed_cost.create',
+                        'display_name' => 'Create Landed Cost',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'landed_cost.edit',
+                        'display_name' => 'Edit Landed Cost',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'landed_cost.post',
+                        'display_name' => 'Post Landed Cost',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'landed_cost.delete',
+                        'display_name' => 'Delete Landed Cost',
+                        'child' => [],
+                    ],
+                ],
+            ],
+            [
                 'name' => 'product_price',
                 'display_name' => 'Product Price',
                 'child' => [
