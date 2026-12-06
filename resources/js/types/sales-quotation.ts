@@ -77,6 +77,10 @@ export interface SalesQuotationItemFormData {
     product_label: string;
     unit_id: string;
     unit_label: string;
+    account_id?: string;
+    account_label?: string;
+    warehouse_id?: string;
+    warehouse_label?: string;
     description: string;
     quantity: number;
     unit_price: number;

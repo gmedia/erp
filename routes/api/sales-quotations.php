@@ -19,4 +19,7 @@ Route::middleware('permission:sales_quotation,true')->group(function () {
         ->middleware('permission:sales_quotation.edit,true');
     Route::post('sales-quotations/{sales_quotation}/approve', [SalesQuotationController::class, 'approve'])
         ->middleware('permission:sales_quotation.approve,true');
+
+    Route::post('sales-quotations/{sales_quotation}/convert-to-order', [SalesQuotationController::class, 'convertToOrder'])
+        ->middleware('permission:sales_quotation.convert,true');
 });

@@ -19,6 +19,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $credit_note_number
  * @property int $customer_id
  * @property int|null $customer_invoice_id
+ * @property int|null $sales_return_id
  * @property int $branch_id
  * @property int $fiscal_year_id
  * @property Carbon $credit_note_date
@@ -100,6 +101,7 @@ class CreditNote extends Model
         'created_by',
         'confirmed_by',
         'confirmed_at',
+        'sales_return_id',
     ];
 
     public function customerInvoice(): BelongsTo

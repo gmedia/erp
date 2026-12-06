@@ -667,6 +667,21 @@ class MenuSeeder extends Seeder
                         'child' => [],
                     ],
                     [
+                        'name' => 'sales_order',
+                        'display_name' => 'Sales Orders',
+                        'permissions' => [
+                            'sales_order',
+                            'sales_order.create',
+                            'sales_order.edit',
+                            'sales_order.delete',
+                            'sales_order.approve',
+                            'sales_order.override_credit',
+                        ],
+                        'icon' => 'ClipboardList',
+                        'url' => 'sales-orders',
+                        'child' => [],
+                    ],
+                    [
                         'name' => 'delivery_order',
                         'display_name' => 'Delivery Orders',
                         'permissions' => [

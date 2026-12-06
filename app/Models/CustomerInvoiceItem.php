@@ -22,8 +22,11 @@ use Illuminate\Support\Carbon;
  * @property numeric $tax_percent
  * @property numeric $line_total
  * @property string|null $notes
+ * @property int|null $sales_order_item_id
+ * @property int|null $delivery_order_item_id
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property-read SalesOrderItem|null $salesOrderItem
  * @property-read Account $account
  * @property-read CustomerInvoice $customerInvoice
  * @property-read Product|null $product
@@ -72,6 +75,8 @@ class CustomerInvoiceItem extends Model
         'tax_percent',
         'line_total',
         'notes',
+        'sales_order_item_id',
+        'delivery_order_item_id',
     ];
 
     public function customerInvoice(): BelongsTo
@@ -94,9 +99,18 @@ class CustomerInvoiceItem extends Model
         return $this->belongsTo(Unit::class);
     }
 
+    /**
+     * Baris pesanan penjualan asal (null untuk baris faktur standalone).
+     */
+    public function salesOrderItem(): BelongsTo
+    {
+        return $this->belongsTo(SalesOrderItem::class);
+    }
+
     protected function casts(): array
     {
         return [
+            'sales_order_item_id' => 'integer',
             ...$this->decimalCasts([
                 'quantity',
                 'unit_price',

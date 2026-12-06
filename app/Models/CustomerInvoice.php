@@ -38,8 +38,13 @@ use Illuminate\Support\Carbon;
  * @property int|null $created_by
  * @property int|null $sent_by
  * @property Carbon|null $sent_at
+ * @property int|null $sales_order_id
+ * @property int|null $delivery_order_id
+ * @property int|null $sales_order_milestone_id
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property-read SalesOrder|null $salesOrder
+ * @property-read SalesOrderBillingMilestone|null $salesOrderMilestone
  * @property-read Branch $branch
  * @property int|null $department_id
  * @property-read Department|null $department
@@ -122,6 +127,9 @@ class CustomerInvoice extends Model
         'created_by',
         'sent_by',
         'sent_at',
+        'sales_order_id',
+        'delivery_order_id',
+        'sales_order_milestone_id',
     ];
 
     /**
@@ -165,6 +173,22 @@ class CustomerInvoice extends Model
     public function sender(): BelongsTo
     {
         return $this->belongsTo(User::class, 'sent_by');
+    }
+
+    /**
+     * Pesanan penjualan asal (null untuk faktur standalone v1.4.0).
+     */
+    public function salesOrder(): BelongsTo
+    {
+        return $this->belongsTo(SalesOrder::class);
+    }
+
+    /**
+     * Termin milestone yang ditagih faktur ini (null bila bukan penagihan milestone).
+     */
+    public function salesOrderMilestone(): BelongsTo
+    {
+        return $this->belongsTo(SalesOrderBillingMilestone::class, 'sales_order_milestone_id');
     }
 
     public function items(): HasMany
@@ -238,6 +262,9 @@ class CustomerInvoice extends Model
     protected function casts(): array
     {
         return [
+            'sales_order_id' => 'integer',
+            'sales_order_milestone_id' => 'integer',
+            'delivery_order_id' => 'integer',
             ...$this->dateCasts([
                 'invoice_date',
                 'due_date',

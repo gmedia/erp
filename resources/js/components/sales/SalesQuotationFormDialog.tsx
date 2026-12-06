@@ -1,18 +1,24 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { memo, useEffect, useMemo, useState } from 'react';
+import { memo, useMemo } from 'react';
 import { type Resolver, useFieldArray, useForm } from 'react-hook-form';
 
-import AsyncSelectField from '@/components/common/AsyncSelectField';
 import { DatePickerField } from '@/components/common/DatePickerField';
 import EntityForm from '@/components/common/EntityForm';
-import { EntityFormItemSectionHeader } from '@/components/common/EntityFormItemTable';
 import { InputField } from '@/components/common/InputField';
 import { TextareaField } from '@/components/common/TextareaField';
-import { TransactionLineItemsTable } from '@/components/common/TransactionLineItemsTable';
+import {
+    customerCategoryIdOf,
+    mapSalesItemsToFormDefaults,
+} from '@/components/sales/sales-document-helpers';
+import {
+    SalesDocumentCustomerBranchFields,
+    SalesDocumentItemsSection,
+    useCustomerCategoryState,
+    useFallbackTranslator,
+} from '@/components/sales/sales-document-shared';
 import { SalesQuotationItemFormDialog } from '@/components/sales/SalesQuotationItemFormDialog';
-import { useTranslation } from '@/contexts/i18n-context';
 import { useEntityFormItemDialog } from '@/hooks/useEntityFormItemDialog';
 import { useResetFormOnDefaultValues } from '@/hooks/useResetFormOnDefaultValues';
 import {
@@ -32,20 +38,6 @@ interface SalesQuotationFormDialogProps {
     onSubmit: (data: SalesQuotationFormData) => void;
     isLoading?: boolean;
 }
-
-type CustomerCategoryCarrier = {
-    category?: { id?: number | null } | null;
-    category_id?: number | null;
-};
-
-const customerCategoryIdOf = (
-    quotation?: { customer?: CustomerCategoryCarrier | null } | null,
-): string => {
-    const id =
-        quotation?.customer?.category?.id ?? quotation?.customer?.category_id;
-
-    return id ? String(id) : '';
-};
 
 const getSalesQuotationFormDefaults = (
     quotation?: SalesQuotation | null,
@@ -79,22 +71,7 @@ const getSalesQuotationFormDefaults = (
             : '',
         payment_terms: quotation.payment_terms || '',
         notes: quotation.notes || '',
-        items: (quotation.items || []).map((it) => ({
-            item_type: it.item_type,
-            product_id: it.product_id ? String(it.product_id) : '',
-            product_label: it.product?.name ?? '',
-            unit_id: it.unit_id ? String(it.unit_id) : '',
-            unit_label: it.unit?.name ?? '',
-            description: it.description || '',
-            quantity: Number(it.quantity || 0),
-            unit_price: Number(it.unit_price || 0),
-            price_source: it.price_source,
-            is_tax_inclusive: Boolean(it.is_tax_inclusive),
-            discount_percent: Number(it.discount_percent || 0),
-            tax_group_id: it.tax_group_id ? String(it.tax_group_id) : '',
-            tax_group_label: it.tax_group?.name ?? '',
-            tax_percent: Number(it.tax_percent || 0),
-        })),
+        items: mapSalesItemsToFormDefaults(quotation.items),
     };
 };
 
@@ -108,13 +85,9 @@ export const SalesQuotationFormDialog = memo<SalesQuotationFormDialogProps>(
         onSubmit,
         isLoading = false,
     }) {
-        const { t } = useTranslation();
-        const fl = (key: string, fallback: string) => {
-            const translated = t(`form_fields.sales_quotations.${key}`);
-            return translated === `form_fields.sales_quotations.${key}`
-                ? fallback
-                : translated;
-        };
+        const translate = useFallbackTranslator();
+        const fl = (key: string, fallback: string) =>
+            translate(`form_fields.sales_quotations.${key}`, fallback);
         const active = salesQuotation || item || entity;
         const defaultValues = useMemo(
             () => getSalesQuotationFormDefaults(active),
@@ -137,13 +110,8 @@ export const SalesQuotationFormDialog = memo<SalesQuotationFormDialogProps>(
         const watchedItems = form.watch('items');
         const branchId = form.watch('branch_id');
         const quotationDate = form.watch('quotation_date');
-        const [customerCategoryId, setCustomerCategoryId] = useState(
-            customerCategoryIdOf(active),
-        );
-
-        useEffect(() => {
-            setCustomerCategoryId(customerCategoryIdOf(active));
-        }, [active, open]);
+        const { customerCategoryId, setCustomerCategoryId } =
+            useCustomerCategoryState(active, open);
 
         const {
             isItemDialogOpen,
@@ -180,30 +148,24 @@ export const SalesQuotationFormDialog = memo<SalesQuotationFormDialogProps>(
                     className="sm:max-w-[1100px]"
                 >
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <AsyncSelectField<CustomerCategoryCarrier>
-                            name="customer_id"
-                            label={fl('customer', 'Customer')}
-                            placeholder={fl(
+                        <SalesDocumentCustomerBranchFields
+                            customerLabel={fl('customer', 'Customer')}
+                            customerPlaceholder={fl(
                                 'customer_placeholder',
                                 'Select Customer',
                             )}
-                            url="/api/customers"
-                            initialLabel={active?.customer?.name}
-                            onItemSelect={(customer) => {
+                            customerInitialLabel={active?.customer?.name}
+                            branchLabel={fl('branch', 'Branch')}
+                            branchPlaceholder={fl(
+                                'branch_placeholder',
+                                'Select Branch',
+                            )}
+                            branchInitialLabel={active?.branch?.name}
+                            onCustomerSelect={(customer) => {
                                 setCustomerCategoryId(
                                     customerCategoryIdOf({ customer }),
                                 );
                             }}
-                        />
-                        <AsyncSelectField
-                            name="branch_id"
-                            label={fl('branch', 'Branch')}
-                            placeholder={fl(
-                                'branch_placeholder',
-                                'Select Branch',
-                            )}
-                            url="/api/branches"
-                            initialLabel={active?.branch?.name}
                         />
                         <DatePickerField
                             name="quotation_date"
@@ -231,16 +193,12 @@ export const SalesQuotationFormDialog = memo<SalesQuotationFormDialogProps>(
                         )}
                     />
 
-                    <EntityFormItemSectionHeader
+                    <SalesDocumentItemsSection
                         title={fl('items_title', 'Quotation Items')}
-                        onAddItem={handleCreateNewItem}
-                    />
-
-                    <TransactionLineItemsTable
                         items={fields}
-                        includeDiscount
-                        onEdit={handleEditItem}
-                        onRemove={remove}
+                        onAddItem={handleCreateNewItem}
+                        onEditItem={handleEditItem}
+                        onRemoveItem={remove}
                     />
                 </EntityForm>
 

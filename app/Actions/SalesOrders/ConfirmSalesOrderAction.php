@@ -4,6 +4,7 @@ namespace App\Actions\SalesOrders;
 
 use App\Models\Customer;
 use App\Models\SalesOrder;
+use App\Models\SalesOrderBillingMilestone;
 use App\Models\SalesOrderItem;
 use App\Models\TaxDocumentLine;
 use App\Models\TaxRule;
@@ -36,8 +37,11 @@ class ConfirmSalesOrderAction
         SalesOrder::STATUS_PENDING_APPROVAL,
     ];
 
+    /** @var list<string> */
     private const CANCEL_BLOCKED_STATUSES = [
+        SalesOrder::STATUS_PARTIALLY_DELIVERED,
         SalesOrder::STATUS_DELIVERED,
+        SalesOrder::STATUS_PARTIALLY_BILLED,
         SalesOrder::STATUS_COMPLETED,
         SalesOrder::STATUS_CANCELLED,
     ];
@@ -114,13 +118,23 @@ class ConfirmSalesOrderAction
             /** @var SalesOrder $order */
             $order = SalesOrder::query()->whereKey($salesOrder->getKey())->lockForUpdate()->firstOrFail();
 
-            if (in_array($order->status, self::CANCEL_BLOCKED_STATUSES, true)) {
+            if (in_array($order->status, self::CANCEL_BLOCKED_STATUSES, true)
+                || bccomp((string) $order->billed_amount, '0', self::MONEY_SCALE) > 0) {
                 throw ValidationException::withMessages([
                     'status' => [__('sales_orders.status_not_cancellable')],
                 ]);
             }
 
             $this->reservations->releaseForOrder($order);
+
+            // Termin yang belum ditagih ikut dibatalkan agar tidak bisa ditagih setelah SO batal.
+            $order->billingMilestones()
+                ->where('status', SalesOrderBillingMilestone::STATUS_PENDING)
+                ->lockForUpdate()
+                ->get()
+                ->each(fn (SalesOrderBillingMilestone $milestone) => $milestone->forceFill([
+                    'status' => SalesOrderBillingMilestone::STATUS_CANCELLED,
+                ])->save());
 
             $order->forceFill(['status' => SalesOrder::STATUS_CANCELLED])->save();
 

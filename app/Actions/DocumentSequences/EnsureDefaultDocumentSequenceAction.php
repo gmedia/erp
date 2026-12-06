@@ -31,6 +31,7 @@ class EnsureDefaultDocumentSequenceAction
         int $padding,
         string $resetPolicy = 'yearly',
         ?int $branchId = null,
+        int $startingNumber = 0,
     ): ?int {
         // Kunci pencarian harus sama dengan kunci penyimpanan dan kunci resolve di GenerateDocumentNumberAction.
         $resolvedCompanyId = Company::query()->whereKey($companyId)->exists() ? $companyId : null;
@@ -64,7 +65,7 @@ class EnsureDefaultDocumentSequenceAction
                 'period_key' => DocumentSequence::PERIOD_ALL,
                 'reset_policy' => $resetPolicy,
                 'padding' => $padding,
-                'last_number' => 0,
+                'last_number' => max(0, $startingNumber),
                 'is_active' => true,
             ]);
         } catch (QueryException $exception) {
