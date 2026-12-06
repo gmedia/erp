@@ -69,6 +69,7 @@ class WmsLotSerialSampleDataSeeder extends Seeder
                     'serial_number' => 'LP-2026-000123',
                 ],
                 [
+                    'company_id' => $companyId,
                     'branch_id' => $mainWarehouse->branch_id,
                     'warehouse_id' => $mainWarehouse->id,
                     'product_lot_id' => null,

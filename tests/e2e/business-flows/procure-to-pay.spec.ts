@@ -131,10 +131,20 @@ async function createPurchaseOrderViaUi(page: Page): Promise<number> {
     const itemDialog = page.getByRole('dialog', { name: /Add Item/i });
     await expect(itemDialog).toBeVisible();
     await itemDialog.getByRole('combobox', { name: 'Product' }).click();
+    const productSearch = page.getByPlaceholder('Search...').last();
+    const productSearchResponse = page.waitForResponse(
+        (response) =>
+            response.request().method() === 'GET' &&
+            response.url().includes('/api/products') &&
+            response.url().includes('Meja'),
+    );
+    await productSearch.fill('Meja Kerja Eksekutif');
+    await productSearchResponse;
     await page
         .getByRole('dialog')
         .last()
         .getByRole('listitem')
+        .filter({ hasText: /Meja Kerja Eksekutif/ })
         .first()
         .getByRole('button')
         .click();
@@ -241,10 +251,20 @@ async function createGoodsReceiptViaUi(
         .getByRole('button')
         .click();
     await itemDialog.getByRole('combobox', { name: 'Product' }).click();
+    const grProductSearch = page.getByPlaceholder('Search...').last();
+    const grProductSearchResponse = page.waitForResponse(
+        (response) =>
+            response.request().method() === 'GET' &&
+            response.url().includes('/api/products') &&
+            response.url().includes('Meja'),
+    );
+    await grProductSearch.fill('Meja Kerja Eksekutif');
+    await grProductSearchResponse;
     await page
         .getByRole('dialog')
         .last()
         .getByRole('listitem')
+        .filter({ hasText: /Meja Kerja Eksekutif/ })
         .first()
         .getByRole('button')
         .click();
@@ -306,7 +326,7 @@ async function runProcureToPay(page: Page): Promise<P2pRun> {
     const supplierId = await firstId(page, '/api/suppliers?per_page=1');
     const branchId = await firstId(page, '/api/branches?per_page=1');
     const warehouseId = await firstId(page, '/api/warehouses?per_page=1');
-    const productId = await firstId(page, '/api/products?per_page=1');
+    const productId = await firstId(page, '/api/products?search=Meja%20Kerja%20Eksekutif&per_page=1');
     const unitId = await firstId(page, '/api/units?per_page=1');
     const accounts = {
         inventory: await accountId(page, INVENTORY_ACCOUNT_CODE),
@@ -436,7 +456,7 @@ async function submitAndApprovePurchaseRequest(
     page: Page,
 ): Promise<{ prId: number; status: string }> {
     const branchId = await firstId(page, '/api/branches?per_page=1');
-    const productId = await firstId(page, '/api/products?per_page=1');
+    const productId = await firstId(page, '/api/products?search=Meja%20Kerja%20Eksekutif&per_page=1');
     const unitId = await firstId(page, '/api/units?per_page=1');
     const today = new Date().toISOString().slice(0, 10);
 
