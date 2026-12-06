@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Assistant;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Symfony\Component\HttpFoundation\AcceptHeader;
 
 class AssistantStreamRequest extends FormRequest
 {
@@ -33,10 +34,10 @@ class AssistantStreamRequest extends FormRequest
     public function afterSeq(): int
     {
         $after = (int) $this->validated('after', 0);
-        $lastEventId = $this->header('Last-Event-ID');
+        $lastEventId = $this->lastEventIdSeq();
 
-        if (is_string($lastEventId) && ctype_digit($lastEventId)) {
-            $after = max($after, (int) $lastEventId);
+        if ($lastEventId !== null) {
+            $after = max($after, $lastEventId);
         }
 
         return $after;
@@ -63,6 +64,36 @@ class AssistantStreamRequest extends FormRequest
             return true;
         }
 
-        return str_contains(strtolower((string) $this->header('Accept', '')), 'text/event-stream');
+        foreach (AcceptHeader::fromString((string) $this->header('Accept', ''))->all() as $item) {
+            if (strtolower($item->getValue()) === 'text/event-stream' && $item->getQuality() > 0) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Header Last-Event-ID sebagai seq valid. Nilai non-digit atau di luar rentang
+     * int (mis. melebihi PHP_INT_MAX) diabaikan, bukan dipotong.
+     */
+    private function lastEventIdSeq(): ?int
+    {
+        $raw = $this->header('Last-Event-ID');
+
+        if (! is_string($raw)) {
+            return null;
+        }
+
+        $trimmed = trim($raw);
+
+        if ($trimmed === '' || ! ctype_digit($trimmed)) {
+            return null;
+        }
+
+        $normalized = ltrim($trimmed, '0');
+        $value = filter_var($normalized === '' ? '0' : $normalized, FILTER_VALIDATE_INT);
+
+        return is_int($value) ? $value : null;
     }
 }

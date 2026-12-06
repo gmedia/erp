@@ -31,6 +31,11 @@ class AssistantSseStreamResponder
         AssistantMessage::STATUS_CANCELLED,
     ];
 
+    /**
+     * Tipe event yang hanya boleh dipancarkan oleh stream (frame otoritatif).
+     */
+    private const CONTROL_EVENT_TYPES = ['done', 'reconnect'];
+
     public function __construct(
         private readonly AssistantTurnStreamBuffer $buffer,
     ) {}
@@ -55,9 +60,15 @@ class AssistantSseStreamResponder
                     $this->emit('done', [
                         'message_ulid' => $ulid,
                         'status' => AssistantMessage::STATUS_CANCELLED,
+                        'content' => null,
+                        'finish_reason' => 'cancelled',
+                        'error_code' => null,
+                        'tokens_in' => 0,
+                        'tokens_out' => 0,
+                        'tokens_estimated' => false,
                         'last_seq' => $lastSeq,
                         'finished' => true,
-                    ]);
+                    ], $this->idLine($lastSeq));
 
                     return;
                 }
@@ -78,7 +89,7 @@ class AssistantSseStreamResponder
                         'tokens_estimated' => $current->tokens_estimated,
                         'last_seq' => $lastSeq,
                         'finished' => true,
-                    ]);
+                    ], $this->idLine($lastSeq));
 
                     return;
                 }
@@ -134,13 +145,20 @@ class AssistantSseStreamResponder
     private function emitPending(string $ulid, int $lastSeq): int
     {
         foreach ($this->buffer->since($ulid, $lastSeq) as $event) {
-            $this->emitRaw(
-                'id: ' . (int) $event['seq'],
-                $this->sanitizeEventType((string) $event['type']),
-                $event['payload'] + ['seq' => (int) $event['seq']],
-            );
+            $seq = (int) $event['seq'];
+            $type = $this->sanitizeEventType((string) $event['type']);
 
-            $lastSeq = (int) $event['seq'];
+            // Event buffer bertipe control (done/reconnect) dilewati: frame otoritatif
+            // dikirim oleh stream sendiri. Seq tetap dimajukan agar tidak diulang.
+            if (! in_array($type, self::CONTROL_EVENT_TYPES, true)) {
+                $this->emitRaw(
+                    'id: ' . $seq,
+                    $type,
+                    [...$event['payload'], 'seq' => $seq],
+                );
+            }
+
+            $lastSeq = max($lastSeq, $seq);
         }
 
         return $lastSeq;
@@ -152,6 +170,11 @@ class AssistantSseStreamResponder
     private function emit(string $type, array $data, ?string $prefixLine = null): void
     {
         $this->emitRaw($prefixLine, $this->sanitizeEventType($type), $data);
+    }
+
+    private function idLine(int $seq): ?string
+    {
+        return $seq > 0 ? 'id: ' . $seq : null;
     }
 
     /**
@@ -187,9 +210,11 @@ class AssistantSseStreamResponder
      */
     private function encode(array $data): string
     {
-        return (string) json_encode(
+        $encoded = json_encode(
             $data,
             JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR,
         );
+
+        return is_string($encoded) ? $encoded : '{}';
     }
 }
