@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Branch;
+use App\Models\Company;
 use App\Models\CrmActivity;
 use App\Models\CrmLead;
 use App\Models\CrmOpportunity;
@@ -11,7 +12,10 @@ use App\Models\PipelineEntityState;
 use App\Models\PipelineState;
 use App\Models\PipelineTransition;
 use App\Models\SalesQuotation;
+use App\Models\User;
 use Database\Seeders\CrmPipelineSeeder;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Database\Migrations\Migration;
@@ -45,10 +49,10 @@ function crmMigration(string $file): Migration
 }
 
 describe('Skema CRM', function () {
-    it('membuat tabel crm_leads, crm_opportunities, dan crm_activities beserta kolom ulid unik', function () {
+    it('membuat tabel crm_leads, crm_opportunities, dan crm_activities beserta kolom ulid', function () {
         foreach (CRM_MIGRATION_TABLES as $table) {
-            expect(Schema::hasTable($table))->toBeTrue();
-            expect(Schema::hasColumn($table, 'ulid'))->toBeTrue();
+            expect(Schema::hasTable($table))->toBeTrue()
+                ->and(Schema::hasColumn($table, 'ulid'))->toBeTrue();
         }
     });
 
@@ -57,13 +61,90 @@ describe('Skema CRM', function () {
     });
 
     it('menolak ulid duplikat pada crm_leads', function () {
-        $branch = Branch::factory()->create();
         $ulid = (string) Str::ulid();
 
-        CrmLead::factory()->create(['branch_id' => $branch->id, 'ulid' => $ulid]);
+        CrmLead::factory()->create(['ulid' => $ulid]);
 
-        expect(fn () => CrmLead::factory()->create(['branch_id' => $branch->id, 'ulid' => $ulid]))
+        expect(fn () => CrmLead::factory()->create(['ulid' => $ulid]))
             ->toThrow(QueryException::class);
+    });
+
+    it('menolak lead_number duplikat pada crm_leads', function () {
+        CrmLead::factory()->create(['lead_number' => 'LEAD-2026-000001']);
+
+        expect(fn () => CrmLead::factory()->create(['lead_number' => 'LEAD-2026-000001']))
+            ->toThrow(QueryException::class);
+    });
+
+    it('menolak opportunity_number duplikat pada crm_opportunities', function () {
+        CrmOpportunity::factory()->create(['opportunity_number' => 'OPP-2026-000001']);
+
+        expect(fn () => CrmOpportunity::factory()->create(['opportunity_number' => 'OPP-2026-000001']))
+            ->toThrow(QueryException::class);
+    });
+
+    it('menghasilkan lead_number dan opportunity_number unik dari factory', function () {
+        $lead = CrmLead::factory()->create();
+        $opportunity = CrmOpportunity::factory()->create();
+
+        expect($lead->lead_number)->toStartWith('LEAD-' . date('Y') . '-')
+            ->and($opportunity->opportunity_number)->toStartWith('OPP-' . date('Y') . '-');
+    });
+});
+
+describe('Rollback migrasi skema CRM', function () {
+    it('down() menghapus tabel CRM dan kolom sales_quotations.crm_opportunity_id, lalu up() memulihkannya', function () {
+        $migration = crmMigration('2026_12_20_000040_create_crm_tables.php');
+
+        try {
+            $migration->down();
+
+            foreach (CRM_MIGRATION_TABLES as $table) {
+                expect(Schema::hasTable($table))->toBeFalse();
+            }
+            expect(Schema::hasColumn('sales_quotations', 'crm_opportunity_id'))->toBeFalse();
+        } finally {
+            if (! Schema::hasTable('crm_leads')) {
+                $migration->up();
+            }
+        }
+
+        foreach (CRM_MIGRATION_TABLES as $table) {
+            expect(Schema::hasTable($table))->toBeTrue();
+        }
+        expect(Schema::hasColumn('sales_quotations', 'crm_opportunity_id'))->toBeTrue();
+    });
+});
+
+describe('Factory CRM FK-safe terhadap company_id', function () {
+    it('membuat ketiga entitas dengan company_id null saat tabel companies kosong', function () {
+        // BranchFactory membuat Company sendiri (company_id => Company::factory()), jadi cabang
+        // dibuat dulu sebelum tabel companies dikosongkan agar tidak muncul company baru.
+        $branch = Branch::factory()->create();
+        Company::query()->delete();
+
+        $lead = CrmLead::factory()->create(['branch_id' => $branch->id]);
+        $opportunity = CrmOpportunity::factory()->create(['branch_id' => $branch->id]);
+        $activity = CrmActivity::factory()->forLead($lead)->create();
+
+        expect($lead->company_id)->toBeNull()
+            ->and($opportunity->company_id)->toBeNull()
+            ->and($activity->company_id)->toBeNull();
+    });
+
+    it('memakai company dengan id selain 1 bila hanya itu yang tersedia, tanpa hardcode id 1', function () {
+        // Cabang dibuat dulu: BranchFactory akan membuat Company sendiri bila dipanggil setelah delete().
+        $branch = Branch::factory()->create();
+        Company::query()->delete();
+        $company = Company::query()->create(['id' => 500, 'name' => 'Perusahaan Contoh']);
+
+        $lead = CrmLead::factory()->create(['branch_id' => $branch->id]);
+        $opportunity = CrmOpportunity::factory()->create(['branch_id' => $branch->id]);
+        $activity = CrmActivity::factory()->forOpportunity($opportunity)->create();
+
+        expect($lead->company_id)->toBe($company->id)
+            ->and($opportunity->company_id)->toBe($company->id)
+            ->and($activity->company_id)->toBe($company->id);
     });
 });
 
@@ -74,16 +155,12 @@ describe('HasPublicUlid pada entitas CRM', function () {
             ->and((new CrmActivity)->getRouteKeyName())->toBe('ulid');
     });
 
-    it('mengisi ulid otomatis saat membuat prospek tanpa ulid eksplisit', function () {
-        $lead = CrmLead::query()->create([
-            'lead_name' => 'Peluang Kemasan Kardus',
-            'source' => CrmLead::SOURCE_WEBSITE,
-            'status' => CrmLead::STATUS_NEW,
-            'branch_id' => Branch::factory()->create()->id,
-        ]);
+    it('mengisi ulid otomatis lowercase saat membuat prospek tanpa ulid eksplisit', function () {
+        $lead = CrmLead::factory()->create();
 
         expect($lead->ulid)->toHaveLength(26)
-            ->and(Str::isUlid($lead->ulid))->toBeTrue();
+            ->and(Str::isUlid($lead->ulid))->toBeTrue()
+            ->and($lead->ulid)->toBe(strtolower($lead->ulid));
     });
 
     it('menemukan prospek lewat ulid pada route binding', function () {
@@ -158,6 +235,16 @@ describe('CrmPipelineSeeder', function () {
             ->and($transition->toState->code)->toBe(CrmOpportunity::STAGE_WON);
     });
 
+    it('memberi required_permission crm_opportunity.edit pada seluruh 8 transisi', function () {
+        seed(CrmPipelineSeeder::class);
+
+        $pipeline = Pipeline::query()->where('code', CrmOpportunity::PIPELINE_CODE)->firstOrFail();
+        $transitions = PipelineTransition::query()->where('pipeline_id', $pipeline->id)->get();
+
+        expect($transitions)->toHaveCount(8)
+            ->and($transitions->pluck('required_permission')->unique()->all())->toBe(['crm_opportunity.edit']);
+    });
+
     it('idempoten: menjalankan ulang tidak menduplikasi pipeline, state, atau transisi', function () {
         seed(CrmPipelineSeeder::class);
         $countsFirst = [
@@ -175,11 +262,14 @@ describe('CrmPipelineSeeder', function () {
 });
 
 describe('Relasi model CRM', function () {
-    it('menghubungkan prospek ke cabang, pemilik, dan aktivitas', function () {
-        $lead = CrmLead::factory()->create();
+    it('menghubungkan prospek ke cabang, perusahaan, pemilik, pembuat, dan aktivitas', function () {
+        $creator = User::factory()->create();
+        $lead = CrmLead::factory()->create(['created_by' => $creator->id]);
         $activity = CrmActivity::factory()->forLead($lead)->create();
 
         expect($lead->branch)->toBeInstanceOf(Branch::class)
+            ->and($lead->company())->toBeInstanceOf(BelongsTo::class)
+            ->and($lead->creator->is($creator))->toBeTrue()
             ->and($lead->owner)->not->toBeNull()
             ->and($lead->activities->pluck('id')->all())->toContain($activity->id)
             ->and($activity->subject->is($lead))->toBeTrue();
@@ -198,29 +288,39 @@ describe('Relasi model CRM', function () {
             ->and($lead->convertedOpportunity->is($opportunity))->toBeTrue();
     });
 
-    it('menghubungkan peluang ke prospek asal, pelanggan, dan aktivitas', function () {
+    it('menghubungkan peluang ke prospek asal, pelanggan, perusahaan, pembuat, dan aktivitas', function () {
+        $creator = User::factory()->create();
         $lead = CrmLead::factory()->create();
         $customer = Customer::factory()->create();
         $opportunity = CrmOpportunity::factory()->create([
             'crm_lead_id' => $lead->id,
             'customer_id' => $customer->id,
             'branch_id' => $lead->branch_id,
+            'created_by' => $creator->id,
         ]);
         $activity = CrmActivity::factory()->forOpportunity($opportunity)->create();
 
         expect($opportunity->lead->is($lead))->toBeTrue()
             ->and($opportunity->customer->is($customer))->toBeTrue()
+            ->and($opportunity->company())->toBeInstanceOf(BelongsTo::class)
+            ->and($opportunity->creator->is($creator))->toBeTrue()
             ->and($opportunity->activities->pluck('id')->all())->toContain($activity->id);
     });
 
-    it('menyimpan expected_value sebagai desimal dan probability_percent sebagai integer', function () {
+    it('menyimpan expected_amount sebagai desimal dan probability sebagai integer', function () {
         $opportunity = CrmOpportunity::factory()->create([
-            'expected_value' => 125000000,
-            'probability_percent' => 60,
+            'expected_amount' => 125000000,
+            'probability' => 60,
         ])->fresh();
 
-        expect($opportunity->expected_value)->toBe('125000000.00')
-            ->and($opportunity->probability_percent)->toBeInt();
+        expect($opportunity->expected_amount)->toBe('125000000.00')
+            ->and($opportunity->probability)->toBeInt();
+    });
+
+    it('menyimpan estimated_value prospek sebagai desimal', function () {
+        $lead = CrmLead::factory()->create(['estimated_value' => 4500000])->fresh();
+
+        expect($lead->estimated_value)->toBe('4500000.00');
     });
 });
 
@@ -232,6 +332,22 @@ describe('SalesQuotation dan CrmOpportunity', function () {
             ->and($quotation->crmOpportunity)->toBeNull();
     });
 
+    it('membedakan salesQuotation (sales_quotation_id) dari salesQuotations (crm_opportunity_id)', function () {
+        $quotation = SalesQuotation::factory()->create();
+        $opportunity = CrmOpportunity::factory()->create([
+            'sales_quotation_id' => $quotation->id,
+        ]);
+        $linked = SalesQuotation::factory()->create([
+            'crm_opportunity_id' => $opportunity->id,
+        ]);
+
+        expect($opportunity->salesQuotation()->getForeignKeyName())->toBe('sales_quotation_id')
+            ->and($opportunity->salesQuotation)->toBeInstanceOf(SalesQuotation::class)
+            ->and($opportunity->salesQuotation->is($quotation))->toBeTrue()
+            ->and($opportunity->salesQuotations())->toBeInstanceOf(HasMany::class)
+            ->and($opportunity->salesQuotations->pluck('id')->all())->toBe([$linked->id]);
+    });
+
     it('menautkan penawaran ke peluang CRM dan menyediakan relasi balik', function () {
         $opportunity = CrmOpportunity::factory()->create();
         $quotation = SalesQuotation::factory()->create([
@@ -239,7 +355,7 @@ describe('SalesQuotation dan CrmOpportunity', function () {
         ]);
 
         expect($quotation->crmOpportunity->is($opportunity))->toBeTrue()
-            ->and($opportunity->salesQuotation->is($quotation))->toBeTrue();
+            ->and($opportunity->salesQuotations->pluck('id')->all())->toContain($quotation->id);
     });
 
     it('melepas tautan penawaran saat peluang dihapus (nullOnDelete)', function () {
@@ -283,7 +399,7 @@ describe('Izin CRM', function () {
     });
 });
 
-describe('Rollback migrasi', function () {
+describe('Rollback migrasi izin', function () {
     it('down() migrasi izin menghapus seluruh izin CRM yang didaftarkan', function () {
         $migration = crmMigration('2026_12_20_000041_add_crm_permissions.php');
         $migration->up();
@@ -309,16 +425,5 @@ describe('Rollback migrasi', function () {
         expect(Permission::query()->where('name', 'crm_lead')->exists())->toBeTrue()
             ->and(Permission::query()->where('name', 'crm_lead.custom_extra')->exists())->toBeTrue()
             ->and(Permission::query()->where('name', 'crm_lead.create')->exists())->toBeFalse();
-    });
-
-    it('memuat migrasi skema CRM sebagai objek migrasi dengan up() dan down()', function () {
-        // Rollback DDL sungguhan tidak dijalankan di dalam test: DDL memicu commit implisit di MariaDB
-        // dan merusak isolasi RefreshDatabase. Rollback nyata sudah diverifikasi dengan
-        // `migrate:rollback --step=2` lalu `migrate` ulang pada DB testing (lihat laporan #994).
-        $migration = crmMigration('2026_12_20_000040_create_crm_tables.php');
-
-        expect($migration)->toBeObject()
-            ->and(method_exists($migration, 'up'))->toBeTrue()
-            ->and(method_exists($migration, 'down'))->toBeTrue();
     });
 });

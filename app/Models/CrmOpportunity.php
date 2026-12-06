@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Carbon;
 
@@ -18,26 +18,34 @@ use Illuminate\Support\Carbon;
  *
  * @property int $id
  * @property string $ulid
- * @property string $opportunity_name
+ * @property string $opportunity_number
+ * @property int $branch_id
+ * @property int|null $company_id
  * @property int|null $crm_lead_id
  * @property int|null $customer_id
- * @property int $branch_id
  * @property int|null $owner_id
+ * @property string $title
  * @property string $stage
- * @property string $status
- * @property string $expected_value
- * @property int $probability_percent
+ * @property int $probability
+ * @property string $expected_amount
+ * @property string $currency
  * @property Carbon|null $expected_close_date
  * @property Carbon|null $closed_at
  * @property string|null $lost_reason
+ * @property string $status
+ * @property int|null $sales_quotation_id
  * @property string|null $notes
+ * @property int|null $created_by
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property-read Branch $branch
+ * @property-read Company|null $company
  * @property-read CrmLead|null $lead
  * @property-read Customer|null $customer
- * @property-read Branch $branch
  * @property-read User|null $owner
+ * @property-read User|null $creator
  * @property-read SalesQuotation|null $salesQuotation
+ * @property-read Collection<int, SalesQuotation> $salesQuotations
  * @property-read Collection<int, CrmActivity> $activities
  *
  * @method static \Database\Factories\CrmOpportunityFactory factory($count = null, $state = [])
@@ -94,33 +102,41 @@ class CrmOpportunity extends Model
      */
     protected $fillable = [
         'ulid',
-        'opportunity_name',
+        'opportunity_number',
+        'branch_id',
+        'company_id',
         'crm_lead_id',
         'customer_id',
-        'branch_id',
         'owner_id',
+        'title',
         'stage',
-        'status',
-        'expected_value',
-        'probability_percent',
+        'probability',
+        'expected_amount',
+        'currency',
         'expected_close_date',
         'closed_at',
         'lost_reason',
+        'status',
+        'sales_quotation_id',
         'notes',
+        'created_by',
     ];
 
     /**
      * @var array<string, string>
      */
     protected $casts = [
+        'branch_id' => 'integer',
+        'company_id' => 'integer',
         'crm_lead_id' => 'integer',
         'customer_id' => 'integer',
-        'branch_id' => 'integer',
         'owner_id' => 'integer',
-        'expected_value' => 'decimal:2',
-        'probability_percent' => 'integer',
+        'probability' => 'integer',
+        'expected_amount' => 'decimal:2',
         'expected_close_date' => 'date',
         'closed_at' => 'datetime',
+        'sales_quotation_id' => 'integer',
+        'created_by' => 'integer',
     ];
 
     /**
@@ -148,6 +164,14 @@ class CrmOpportunity extends Model
     }
 
     /**
+     * @return BelongsTo<Company, $this>
+     */
+    public function company(): BelongsTo
+    {
+        return $this->belongsTo(Company::class);
+    }
+
+    /**
      * @return BelongsTo<User, $this>
      */
     public function owner(): BelongsTo
@@ -156,13 +180,31 @@ class CrmOpportunity extends Model
     }
 
     /**
-     * Penawaran yang terhubung ke peluang ini (relasi balik dari sales_quotations.crm_opportunity_id).
-     *
-     * @return HasOne<SalesQuotation, $this>
+     * @return BelongsTo<User, $this>
      */
-    public function salesQuotation(): HasOne
+    public function creator(): BelongsTo
     {
-        return $this->hasOne(SalesQuotation::class, 'crm_opportunity_id');
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
+     * Penawaran yang dipilih sebagai representasi utama peluang (kolom sales_quotation_id).
+     *
+     * @return BelongsTo<SalesQuotation, $this>
+     */
+    public function salesQuotation(): BelongsTo
+    {
+        return $this->belongsTo(SalesQuotation::class, 'sales_quotation_id');
+    }
+
+    /**
+     * Seluruh penawaran yang menautkan peluang ini (kolom sales_quotations.crm_opportunity_id).
+     *
+     * @return HasMany<SalesQuotation, $this>
+     */
+    public function salesQuotations(): HasMany
+    {
+        return $this->hasMany(SalesQuotation::class, 'crm_opportunity_id');
     }
 
     /**

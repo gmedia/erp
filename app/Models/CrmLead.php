@@ -15,22 +15,30 @@ use Illuminate\Support\Carbon;
  *
  * @property int $id
  * @property string $ulid
- * @property string $lead_name
- * @property string|null $company_name
- * @property string|null $contact_name
+ * @property string $lead_number
+ * @property int $branch_id
+ * @property int|null $company_id
+ * @property int|null $owner_id
+ * @property string $source
+ * @property string $company_name
+ * @property string $contact_name
  * @property string|null $email
  * @property string|null $phone
- * @property string $source
+ * @property string|null $address
+ * @property string $estimated_value
+ * @property string $currency
  * @property string $status
- * @property int $branch_id
- * @property int|null $owner_id
  * @property int|null $converted_customer_id
  * @property int|null $converted_opportunity_id
+ * @property Carbon|null $converted_at
  * @property string|null $notes
+ * @property int|null $created_by
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Branch $branch
+ * @property-read Company|null $company
  * @property-read User|null $owner
+ * @property-read User|null $creator
  * @property-read Customer|null $convertedCustomer
  * @property-read CrmOpportunity|null $convertedOpportunity
  * @property-read Collection<int, CrmActivity> $activities
@@ -90,18 +98,38 @@ class CrmLead extends Model
      */
     protected $fillable = [
         'ulid',
-        'lead_name',
+        'lead_number',
+        'branch_id',
+        'company_id',
+        'owner_id',
+        'source',
         'company_name',
         'contact_name',
         'email',
         'phone',
-        'source',
+        'address',
+        'estimated_value',
+        'currency',
         'status',
-        'branch_id',
-        'owner_id',
         'converted_customer_id',
         'converted_opportunity_id',
+        'converted_at',
         'notes',
+        'created_by',
+    ];
+
+    /**
+     * @var array<string, string>
+     */
+    protected $casts = [
+        'branch_id' => 'integer',
+        'company_id' => 'integer',
+        'owner_id' => 'integer',
+        'estimated_value' => 'decimal:2',
+        'converted_customer_id' => 'integer',
+        'converted_opportunity_id' => 'integer',
+        'converted_at' => 'datetime',
+        'created_by' => 'integer',
     ];
 
     /**
@@ -113,11 +141,27 @@ class CrmLead extends Model
     }
 
     /**
+     * @return BelongsTo<Company, $this>
+     */
+    public function company(): BelongsTo
+    {
+        return $this->belongsTo(Company::class);
+    }
+
+    /**
      * @return BelongsTo<User, $this>
      */
     public function owner(): BelongsTo
     {
         return $this->belongsTo(User::class, 'owner_id');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
     }
 
     /**

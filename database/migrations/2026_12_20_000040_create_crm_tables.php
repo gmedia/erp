@@ -20,73 +20,82 @@ use Illuminate\Support\Facades\Schema;
  */
 return new class extends Migration
 {
+    private const LEAD_CONVERTED_OPPORTUNITY_FK = 'crm_leads_converted_opportunity_fk';
+
+    private const QUOTATION_CRM_OPPORTUNITY_FK = 'sales_quotations_crm_opportunity_id_foreign';
+
     public function up(): void
     {
         Schema::create('crm_leads', function (Blueprint $table): void {
             $table->id();
             $table->char('ulid', 26)->unique();
-            $table->string('lead_name', 150);
-            $table->string('company_name', 150)->nullable();
-            $table->string('contact_name', 150)->nullable();
-            $table->string('email', 150)->nullable();
-            $table->string('phone', 32)->nullable();
-            $table->string('source', 32)->default('other');
-            $table->string('status', 32)->default('new');
+            $table->string('lead_number', 64)->unique();
             $table->foreignId('branch_id')->constrained('branches')->restrictOnDelete();
+            $table->foreignId('company_id')->nullable()->default(1)->constrained('companies')->nullOnDelete();
             $table->foreignId('owner_id')->nullable()->constrained('users')->nullOnDelete();
+            $table->string('source', 32)->default('other');
+            $table->string('company_name', 255);
+            $table->string('contact_name', 255);
+            $table->string('email', 255)->nullable();
+            $table->string('phone', 50)->nullable();
+            $table->text('address')->nullable();
+            $table->decimal('estimated_value', 18, 2)->default(0);
+            $table->string('currency', 3)->default('IDR');
+            $table->string('status', 32)->default('new');
             $table->foreignId('converted_customer_id')->nullable()->constrained('customers')->nullOnDelete();
-            $table->unsignedBigInteger('converted_opportunity_id')->nullable();
+            $table->unsignedBigInteger('converted_opportunity_id')->nullable()->index();
+            $table->timestamp('converted_at')->nullable();
             $table->text('notes')->nullable();
+            $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
-
-            $table->index(['branch_id', 'status'], 'crm_leads_branch_status_idx');
-            $table->index(['owner_id', 'status'], 'crm_leads_owner_status_idx');
         });
 
         Schema::create('crm_opportunities', function (Blueprint $table): void {
             $table->id();
             $table->char('ulid', 26)->unique();
-            $table->string('opportunity_name', 150);
+            $table->string('opportunity_number', 64)->unique();
+            $table->foreignId('branch_id')->constrained('branches')->restrictOnDelete();
+            $table->foreignId('company_id')->nullable()->default(1)->constrained('companies')->nullOnDelete();
             $table->foreignId('crm_lead_id')->nullable()->constrained('crm_leads')->nullOnDelete();
             $table->foreignId('customer_id')->nullable()->constrained('customers')->nullOnDelete();
-            $table->foreignId('branch_id')->constrained('branches')->restrictOnDelete();
             $table->foreignId('owner_id')->nullable()->constrained('users')->nullOnDelete();
-            $table->string('stage', 32)->default('qualification');
-            $table->string('status', 32)->default('open');
-            $table->decimal('expected_value', 15, 2)->default(0);
-            $table->unsignedTinyInteger('probability_percent')->default(0);
+            $table->string('title', 255);
+            $table->string('stage', 64)->default('qualification');
+            $table->unsignedTinyInteger('probability')->default(20);
+            $table->decimal('expected_amount', 18, 2)->default(0);
+            $table->string('currency', 3)->default('IDR');
             $table->date('expected_close_date')->nullable();
-            $table->dateTime('closed_at')->nullable();
+            $table->timestamp('closed_at')->nullable();
             $table->string('lost_reason', 255)->nullable();
+            $table->string('status', 32)->default('open');
+            $table->foreignId('sales_quotation_id')->nullable()->constrained('sales_quotations')->nullOnDelete();
             $table->text('notes')->nullable();
+            $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
-
-            $table->index(['branch_id', 'stage'], 'crm_opportunities_branch_stage_idx');
-            $table->index(['owner_id', 'status'], 'crm_opportunities_owner_status_idx');
         });
 
         Schema::create('crm_activities', function (Blueprint $table): void {
             $table->id();
             $table->char('ulid', 26)->unique();
-            $table->string('subject_type', 64);
-            $table->unsignedBigInteger('subject_id');
-            $table->string('type', 32)->default('task');
-            $table->string('status', 32)->default('planned');
-            $table->string('title', 191);
-            $table->text('description')->nullable();
-            $table->dateTime('scheduled_at')->nullable();
-            $table->dateTime('completed_at')->nullable();
             $table->foreignId('branch_id')->constrained('branches')->restrictOnDelete();
-            $table->foreignId('assignee_id')->nullable()->constrained('users')->nullOnDelete();
+            $table->foreignId('company_id')->nullable()->default(1)->constrained('companies')->nullOnDelete();
+            $table->string('subject_type', 120);
+            $table->unsignedBigInteger('subject_id');
+            $table->string('activity_type', 32);
+            $table->string('title', 255);
+            $table->text('description')->nullable();
+            $table->timestamp('scheduled_at')->nullable();
+            $table->timestamp('completed_at')->nullable();
+            $table->string('status', 32)->default('planned');
+            $table->foreignId('assigned_to')->nullable()->constrained('users')->nullOnDelete();
             $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
 
-            $table->index(['subject_type', 'subject_id'], 'crm_activities_subject_idx');
-            $table->index(['assignee_id', 'status'], 'crm_activities_assignee_status_idx');
+            $table->index(['subject_type', 'subject_id', 'scheduled_at']);
         });
 
         Schema::table('crm_leads', function (Blueprint $table): void {
-            $table->foreign('converted_opportunity_id', 'crm_leads_converted_opportunity_fk')
+            $table->foreign('converted_opportunity_id', self::LEAD_CONVERTED_OPPORTUNITY_FK)
                 ->references('id')
                 ->on('crm_opportunities')
                 ->nullOnDelete();
@@ -103,22 +112,18 @@ return new class extends Migration
 
     public function down(): void
     {
+        // Urutan terbalik: lepas FK keluar dari sales_quotations, lalu FK silang crm_leads,
+        // baru tabel. crm_opportunities.crm_lead_id dan crm_activities FK ikut hilang bersama tabelnya.
         Schema::table('sales_quotations', function (Blueprint $table): void {
-            $table->dropForeign(['crm_opportunity_id']);
+            $table->dropForeign(self::QUOTATION_CRM_OPPORTUNITY_FK);
             $table->dropColumn('crm_opportunity_id');
         });
 
-        // Lepas FK silang lebih dulu supaya urutan drop tabel tidak terhalang constraint.
         Schema::table('crm_leads', function (Blueprint $table): void {
-            $table->dropForeign('crm_leads_converted_opportunity_fk');
+            $table->dropForeign(self::LEAD_CONVERTED_OPPORTUNITY_FK);
         });
 
         Schema::dropIfExists('crm_activities');
-
-        Schema::table('crm_opportunities', function (Blueprint $table): void {
-            $table->dropForeign(['crm_lead_id']);
-        });
-
         Schema::dropIfExists('crm_opportunities');
         Schema::dropIfExists('crm_leads');
     }

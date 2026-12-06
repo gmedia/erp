@@ -17,6 +17,13 @@ use Illuminate\Database\Seeder;
  */
 class CrmPipelineSeeder extends Seeder
 {
+    /**
+     * Izin yang dibutuhkan untuk menjalankan transisi tahap peluang. Pengguna sales cukup
+     * memiliki crm_opportunity.edit; tanpa ini EntityStateController menolak dengan 403
+     * bila pengguna tidak memiliki izin global `pipeline`.
+     */
+    public const TRANSITION_PERMISSION = 'crm_opportunity.edit';
+
     public function run(): void
     {
         $adminUserId = User::query()->orderBy('id')->value('id');
@@ -64,18 +71,21 @@ class CrmPipelineSeeder extends Seeder
         ];
 
         foreach ($transitions as $t) {
-            PipelineTransition::firstOrCreate(
-                ['pipeline_id' => $pipeline->id, 'code' => $t['code']],
+            // Kunci sesuai unique index pipeline_transitions_unique (pipeline, from, to).
+            PipelineTransition::query()->firstOrCreate(
                 [
                     'pipeline_id' => $pipeline->id,
                     'from_state_id' => $states[$t['from']]->id,
                     'to_state_id' => $states[$t['to']]->id,
+                ],
+                [
                     'name' => $t['name'],
                     'code' => $t['code'],
                     'sort_order' => $t['sort_order'],
                     'requires_confirmation' => false,
                     'requires_comment' => $t['requires_comment'] ?? false,
                     'requires_approval' => false,
+                    'required_permission' => self::TRANSITION_PERMISSION,
                     'is_active' => true,
                 ]
             );

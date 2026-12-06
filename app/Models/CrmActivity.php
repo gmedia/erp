@@ -15,22 +15,25 @@ use Illuminate\Support\Carbon;
  *
  * @property int $id
  * @property string $ulid
+ * @property int $branch_id
+ * @property int|null $company_id
  * @property string $subject_type
  * @property int $subject_id
- * @property string $type
- * @property string $status
+ * @property string $activity_type
  * @property string $title
  * @property string|null $description
  * @property Carbon|null $scheduled_at
  * @property Carbon|null $completed_at
- * @property int $branch_id
- * @property int|null $assignee_id
+ * @property string $status
+ * @property int|null $assigned_to
  * @property int|null $created_by
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Model $subject
  * @property-read Branch $branch
+ * @property-read Company|null $company
  * @property-read User|null $assignee
+ * @property-read User|null $creator
  *
  * @method static \Database\Factories\CrmActivityFactory factory($count = null, $state = [])
  *
@@ -78,16 +81,17 @@ class CrmActivity extends Model
      */
     protected $fillable = [
         'ulid',
+        'branch_id',
+        'company_id',
         'subject_type',
         'subject_id',
-        'type',
-        'status',
+        'activity_type',
         'title',
         'description',
         'scheduled_at',
         'completed_at',
-        'branch_id',
-        'assignee_id',
+        'status',
+        'assigned_to',
         'created_by',
     ];
 
@@ -95,12 +99,13 @@ class CrmActivity extends Model
      * @var array<string, string>
      */
     protected $casts = [
-        'subject_id' => 'integer',
         'branch_id' => 'integer',
-        'assignee_id' => 'integer',
-        'created_by' => 'integer',
+        'company_id' => 'integer',
+        'subject_id' => 'integer',
         'scheduled_at' => 'datetime',
         'completed_at' => 'datetime',
+        'assigned_to' => 'integer',
+        'created_by' => 'integer',
     ];
 
     /**
@@ -120,10 +125,26 @@ class CrmActivity extends Model
     }
 
     /**
+     * @return BelongsTo<Company, $this>
+     */
+    public function company(): BelongsTo
+    {
+        return $this->belongsTo(Company::class);
+    }
+
+    /**
      * @return BelongsTo<User, $this>
      */
     public function assignee(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'assignee_id');
+        return $this->belongsTo(User::class, 'assigned_to');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
     }
 }

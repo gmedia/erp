@@ -2,14 +2,13 @@
 
 namespace Database\Factories;
 
-use App\Models\Branch;
+use App\Models\Company;
 use App\Models\CrmActivity;
 use App\Models\CrmLead;
 use App\Models\CrmOpportunity;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Str;
 
 /**
  * @extends Factory<CrmActivity>
@@ -37,23 +36,25 @@ class CrmActivityFactory extends Factory
         $scheduled = Carbon::now()->addDays(fake()->numberBetween(1, 14))->setTime(9, 0);
 
         return [
-            'ulid' => (string) Str::ulid(),
+            // Subject dibuat lazy: bila state forLead/forOpportunity menimpanya, prospek tambahan
+            // (dan cabang + company turunannya) tidak ikut dibuat.
             'subject_type' => CrmLead::class,
-            'subject_id' => fn (): int => CrmLead::factory()->create()->getKey(),
-            'type' => fake()->randomElement(CrmActivity::TYPES),
-            'status' => CrmActivity::STATUS_PLANNED,
+            'subject_id' => fn (array $attributes): int => $this->leadFor($attributes)->getKey(),
+            'branch_id' => fn (array $attributes): int => $this->leadFor($attributes)->branch_id,
+            'company_id' => fn (): ?int => Company::query()->orderBy('id')->value('id'),
+            'activity_type' => fake()->randomElement(CrmActivity::TYPES),
             'title' => fake()->randomElement(self::TITLES),
             'description' => null,
             'scheduled_at' => $scheduled,
             'completed_at' => null,
-            'branch_id' => Branch::factory(),
-            'assignee_id' => User::factory(),
+            'status' => CrmActivity::STATUS_PLANNED,
+            'assigned_to' => User::factory(),
             'created_by' => null,
         ];
     }
 
     /**
-     * Tempelkan aktivitas ke prospek nyata. Gunakan ini bila subject sudah ada.
+     * Tempelkan aktivitas ke prospek nyata. `branch_id` disamakan dengan prospek.
      */
     public function forLead(CrmLead $lead): static
     {
@@ -65,7 +66,7 @@ class CrmActivityFactory extends Factory
     }
 
     /**
-     * Tempelkan aktivitas ke peluang nyata. Gunakan ini bila subject sudah ada.
+     * Tempelkan aktivitas ke peluang nyata. `branch_id` disamakan dengan peluang.
      */
     public function forOpportunity(CrmOpportunity $opportunity): static
     {
@@ -74,5 +75,21 @@ class CrmActivityFactory extends Factory
             'subject_id' => $opportunity->getKey(),
             'branch_id' => $opportunity->branch_id,
         ]);
+    }
+
+    /**
+     * Prospek untuk satu definisi: pakai subject_id yang sudah diberikan, bila tidak ada buat baru.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function leadFor(array $attributes): CrmLead
+    {
+        $subjectId = $attributes['subject_id'] ?? null;
+
+        if (is_numeric($subjectId)) {
+            return CrmLead::query()->findOrFail((int) $subjectId);
+        }
+
+        return CrmLead::factory()->create();
     }
 }

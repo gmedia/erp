@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Models\Branch;
+use App\Models\Company;
 use App\Models\CrmLead;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -48,19 +49,24 @@ class CrmLeadFactory extends Factory
         $contact = fake()->randomElement(self::CONTACTS);
 
         return [
-            'ulid' => (string) Str::ulid(),
-            'lead_name' => 'Peluang ' . $company,
+            'lead_number' => 'LEAD-' . date('Y') . '-' . fake()->unique()->numerify('######'),
+            'branch_id' => Branch::factory(),
+            'company_id' => fn (): ?int => Company::query()->orderBy('id')->value('id'),
+            'owner_id' => User::factory(),
+            'source' => fake()->randomElement(CrmLead::SOURCES),
             'company_name' => $company,
             'contact_name' => $contact,
             'email' => Str::slug($contact, '.') . '@example.com',
             'phone' => '08' . fake()->numerify('##########'),
-            'source' => fake()->randomElement(CrmLead::SOURCES),
+            'address' => null,
+            'estimated_value' => fake()->numberBetween(5, 500) * 1000000,
+            'currency' => 'IDR',
             'status' => CrmLead::STATUS_NEW,
-            'branch_id' => Branch::factory(),
-            'owner_id' => User::factory(),
             'converted_customer_id' => null,
             'converted_opportunity_id' => null,
+            'converted_at' => null,
             'notes' => null,
+            'created_by' => null,
         ];
     }
 }
