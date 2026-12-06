@@ -9,7 +9,10 @@ import {
     createSelectColumn,
 } from '@/utils/columns';
 import { type ColumnDef } from '@tanstack/react-table';
-import { LotSerialStatusBadge } from './LotSerialStatusBadge';
+import {
+    createLotSerialStatusColumn,
+    createLotSerialTitleColumn,
+} from './lot-serial-columns';
 import { daysUntilExpiry } from './lot-serial-helpers';
 
 export interface ProductLot {
@@ -46,36 +49,11 @@ export function createProductLotColumns(
 ): ColumnDef<ProductLot>[] {
     return [
         createSelectColumn<ProductLot>(),
-        {
+        createLotSerialTitleColumn<ProductLot>({
             id: 'lot_number',
-            accessorKey: 'lot_number',
-            header: () => (
-                <LabelText
-                    label={{ key: 'column.lot_number', fallback: 'Lot Number' }}
-                />
-            ),
-            meta: {
-                headerLabel: {
-                    key: 'column.lot_number',
-                    fallback: 'Lot Number',
-                },
-                mobile: 'title',
-                mobileLabel: {
-                    key: 'column.lot_number',
-                    fallback: 'Lot Number',
-                },
-            },
-            cell: ({ row }) => (
-                <div className="min-w-0">
-                    <div className="truncate font-medium text-foreground">
-                        {row.original.lot_number}
-                    </div>
-                    <div className="truncate text-xs text-muted-foreground">
-                        {row.original.product?.code ?? ''}
-                    </div>
-                </div>
-            ),
-        },
+            label: { key: 'column.lot_number', fallback: 'Lot Number' },
+            title: (row) => row.lot_number,
+        }),
         createOptionalRelationColumn<ProductLot>({
             id: 'product',
             label: { key: 'column.product', fallback: 'Product' },
@@ -105,24 +83,7 @@ export function createProductLotColumns(
             minimumFractionDigits: 0,
             maximumFractionDigits: 4,
         }),
-        {
-            id: 'status',
-            accessorKey: 'status',
-            header: () => (
-                <LabelText
-                    label={{ key: 'column.status', fallback: 'Status' }}
-                />
-            ),
-            meta: {
-                headerLabel: { key: 'column.status', fallback: 'Status' },
-                mobileLabel: { key: 'column.status', fallback: 'Status' },
-                mobile: 'detail',
-            },
-            enableSorting: false,
-            cell: ({ row }) => (
-                <LotSerialStatusBadge kind="lot" status={row.original.status} />
-            ),
-        },
+        createLotSerialStatusColumn<ProductLot>('lot'),
         {
             id: 'days_left',
             accessorFn: (row) =>

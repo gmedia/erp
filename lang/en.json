@@ -2731,7 +2731,8 @@
             "status_reserved": "Reserved",
             "status_dispatched": "Dispatched",
             "status_returned": "Returned",
-            "status_scrapped": "Scrapped"
+            "status_scrapped": "Scrapped",
+            "no_lot": "No lot"
         },
         "lot_serial": {
             "barcode_button": "Barcode Lookup",
@@ -2910,7 +2911,6 @@
         "month_10": "October",
         "month_11": "November",
         "month_12": "December",
-        "all_lots": "All lots",
         "all_products": "All products"
     },
     "form_fields": {

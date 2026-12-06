@@ -89,15 +89,22 @@ export function BarcodeLookupDialog({
         event.preventDefault();
         const trimmed = code.trim();
         if (trimmed === '') return;
+        lookup.reset();
         lookup.mutate(trimmed);
     };
 
     const result = lookup.data;
 
+    const handleClose = () => {
+        setCode('');
+        lookup.reset();
+        onClose();
+    };
+
     return (
         <ViewModalShell
             open={open}
-            onClose={onClose}
+            onClose={handleClose}
             title={
                 <LabelText
                     label={{

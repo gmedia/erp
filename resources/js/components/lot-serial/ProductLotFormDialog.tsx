@@ -25,13 +25,34 @@ const IMMUTABLE_LOT_FIELDS: readonly string[] = [
     'lot_number',
 ];
 
+const STATUS_EDITABLE_LOT_STATUSES: readonly string[] = [
+    'active',
+    'quarantine',
+];
+
+const toLotStatus = (
+    status: string | undefined,
+): ProductLotFormData['status'] => {
+    switch (status) {
+        case 'quarantine':
+        case 'expired':
+        case 'depleted':
+            return status;
+        default:
+            return 'active';
+    }
+};
+
+const isStatusEditable = (entity?: ProductLot | null): boolean =>
+    !entity || STATUS_EDITABLE_LOT_STATUSES.includes(entity.status);
+
 const getDefaults = (entity?: ProductLot | null): ProductLotFormData => ({
     product_id: entity?.product ? String(entity.product.id) : '',
     warehouse_id: entity?.warehouse ? String(entity.warehouse.id) : '',
     lot_number: entity?.lot_number ?? '',
     manufacture_date: entity?.manufacture_date ?? '',
     expiry_date: entity?.expiry_date ?? '',
-    status: entity?.status === 'quarantine' ? 'quarantine' : 'active',
+    status: toLotStatus(entity?.status),
     notes: entity?.notes ?? '',
 });
 
@@ -58,11 +79,14 @@ export function ProductLotFormDialog({
 
             return;
         }
-        // Identitas lot (produk, gudang, nomor) immutable setelah dibuat; server menolaknya.
+        const lockedFields = isStatusEditable(entity)
+            ? IMMUTABLE_LOT_FIELDS
+            : [...IMMUTABLE_LOT_FIELDS, 'status'];
+
         onSubmit(
             Object.fromEntries(
                 Object.entries(data).filter(
-                    ([key]) => !IMMUTABLE_LOT_FIELDS.includes(key),
+                    ([key]) => !lockedFields.includes(key),
                 ),
             ) as ProductLotFormData,
         );
@@ -136,29 +160,31 @@ export function ProductLotFormDialog({
                     }}
                 />
             </div>
-            <SelectField
-                name="status"
-                label={{
-                    key: 'form_fields.product_lots.status',
-                    fallback: 'Status',
-                }}
-                options={[
-                    {
-                        value: 'active',
-                        label: {
-                            key: 'page.product_lots.status_active',
-                            fallback: 'Active',
+            {isStatusEditable(entity) && (
+                <SelectField
+                    name="status"
+                    label={{
+                        key: 'form_fields.product_lots.status',
+                        fallback: 'Status',
+                    }}
+                    options={[
+                        {
+                            value: 'active',
+                            label: {
+                                key: 'page.product_lots.status_active',
+                                fallback: 'Active',
+                            },
                         },
-                    },
-                    {
-                        value: 'quarantine',
-                        label: {
-                            key: 'page.product_lots.status_quarantine',
-                            fallback: 'Quarantine',
+                        {
+                            value: 'quarantine',
+                            label: {
+                                key: 'page.product_lots.status_quarantine',
+                                fallback: 'Quarantine',
+                            },
                         },
-                    },
-                ]}
-            />
+                    ]}
+                />
+            )}
             <TextareaField
                 name="notes"
                 label={{

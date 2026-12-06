@@ -4,7 +4,7 @@ import { LabelText } from '@/components/common/TranslatedText';
 import { ViewModalShell } from '@/components/common/ViewModalShell';
 import { Badge } from '@/components/ui/badge';
 import api from '@/lib/axios';
-import { formatNumber } from '@/utils/formatters';
+import { formatDateTime, formatNumber } from '@/utils/formatters';
 import { useQuery } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -96,7 +96,7 @@ export function TraceabilityTimelineDialog({
             )}
             {payload && payload.timeline.length > 0 && (
                 <ol className="flex flex-col gap-2">
-                    {payload.timeline.map((row) => (
+                    {[...payload.timeline].reverse().map((row) => (
                         <li
                             key={row.id}
                             className="flex flex-col gap-1 rounded-md border border-border p-3"
@@ -109,7 +109,7 @@ export function TraceabilityTimelineDialog({
                                     )}
                                 </Badge>
                                 <span className="text-xs text-muted-foreground">
-                                    {new Date(row.moved_at).toLocaleString()}
+                                    {formatDateTime(row.moved_at)}
                                 </span>
                             </div>
                             <div className="flex flex-wrap items-center justify-between gap-2 text-sm">

@@ -176,7 +176,7 @@ class StockAdjustmentSampleDataSeeder extends Seeder
         $baseQuantity = 50.0;
 
         // Produk jasa (type=service) tidak disimpan di gudang, jadi tidak punya saldo awal.
-        foreach (Product::query()->where('type', '!=', 'service')->orderBy('id')->get() as $product) {
+        foreach (Product::query()->where('type', '!=', 'service')->where('tracking_mode', Product::TRACKING_NONE)->orderBy('id')->get() as $product) {
             $unitCost = (float) $product->cost;
 
             $items[] = [

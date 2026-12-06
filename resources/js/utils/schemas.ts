@@ -232,7 +232,7 @@ export const productLotFormSchema = z
             .max(64, { message: 'validation.product_lot.lot_number_max' }),
         manufacture_date: z.string().optional().nullable(),
         expiry_date: z.string().optional().nullable(),
-        status: z.enum(['active', 'quarantine']),
+        status: z.enum(['active', 'quarantine', 'expired', 'depleted']),
         notes: z.string().max(1000).optional().nullable(),
     })
     .refine(

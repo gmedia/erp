@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { sendJson, apiGet, toNumber } from '../business-flows/helpers';
+import { apiGet, sendJson, toNumber } from '../business-flows/helpers';
 import { login } from '../helpers';
 
 /**
@@ -74,7 +74,10 @@ async function resolveFixture(
     const product = (products.data ?? []).find(
         (row) => row.code === productCode,
     );
-    expect(product, `produk ${productCode} harus tersedia dari seeder`).toBeDefined();
+    expect(
+        product,
+        `produk ${productCode} harus tersedia dari seeder`,
+    ).toBeDefined();
 
     const warehouses = await apiGet<{ data?: WarehouseRow[] }>(
         page,
@@ -105,7 +108,9 @@ async function createLot(
         status: 'active',
         notes: 'Batch produksi pagi, cold chain terjaga',
     });
-    expect(status, `POST product-lots gagal: ${JSON.stringify(json)}`).toBe(201);
+    expect(status, `POST product-lots gagal: ${JSON.stringify(json)}`).toBe(
+        201,
+    );
 
     return (json as { data: LotRow }).data;
 }
@@ -197,8 +202,59 @@ test.describe('Lot & Kedaluwarsa (product-lots)', () => {
         await barcodeDialog.getByRole('button', { name: 'Cari' }).click();
         expect((await lookup).status()).toBeLessThan(400);
         await expect(barcodeDialog.getByText(lotNumber).first()).toBeVisible();
-        await expect(barcodeDialog.getByText('Lot', { exact: true })).toBeVisible();
+        await expect(
+            barcodeDialog.getByText('Lot', { exact: true }),
+        ).toBeVisible();
         await page.keyboard.press('Escape');
+
+        expect(consoleErrors, consoleErrors.join('\n')).toEqual([]);
+    });
+
+    test('tombol Pencarian Barcode dan View pada tab Segera Kedaluwarsa berfungsi', async ({
+        page,
+    }) => {
+        const consoleErrors = collectConsoleErrors(page);
+
+        const expiring = await apiGet<{ data?: LotRow[] }>(
+            page,
+            '/api/product-lots/expiring?days=30',
+        );
+        const expiringLot = (expiring.data ?? [])[0];
+        expect(
+            expiringLot,
+            'minimal satu lot kedaluwarsa dalam 30 hari harus tersedia dari seeder',
+        ).toBeDefined();
+
+        await page.goto('/product-lots?tab=expiring');
+        await expect(
+            page.getByRole('tab', { name: 'Segera Kedaluwarsa' }),
+        ).toHaveAttribute('data-state', 'active');
+
+        await page.getByRole('button', { name: 'Pencarian Barcode' }).click();
+        const barcodeDialog = page.getByRole('dialog', {
+            name: 'Pencarian Barcode Gudang',
+        });
+        await expect(barcodeDialog).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(barcodeDialog).toBeHidden();
+
+        const expiringRow = page
+            .getByRole('row')
+            .filter({ hasText: expiringLot.lot_number });
+        await expect(expiringRow).toBeVisible({ timeout: 15000 });
+        await expiringRow.getByRole('button', { name: 'Aksi' }).click();
+        await page.getByRole('menuitem', { name: 'View' }).click();
+        const traceDialog = page.getByRole('dialog', {
+            name: expiringLot.lot_number,
+        });
+        await expect(traceDialog).toBeVisible();
+        await expect(
+            traceDialog.getByText(
+                'Pergerakan stok yang tercatat untuk item ini, terbaru di atas.',
+            ),
+        ).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(traceDialog).toBeHidden();
 
         expect(consoleErrors, consoleErrors.join('\n')).toEqual([]);
     });
@@ -219,12 +275,13 @@ test.describe('Nomor Seri (product-serials)', () => {
 
         // Tidak ada endpoint POST serial; unit seed dipakai karena dibuat lewat penerimaan.
         const serialNumber = SERIAL_SEED_NUMBER;
-        const serials = await apiGet<{ data?: Array<{ serial_number: string }> }>(
-            page,
-            `/api/product-serials?search=${serialNumber}&per_page=10`,
-        );
+        const serials = await apiGet<{
+            data?: Array<{ serial_number: string }>;
+        }>(page, `/api/product-serials?search=${serialNumber}&per_page=10`);
         expect(
-            (serials.data ?? []).some((row) => row.serial_number === serialNumber),
+            (serials.data ?? []).some(
+                (row) => row.serial_number === serialNumber,
+            ),
             `serial ${serialNumber} harus tersedia dari seeder`,
         ).toBe(true);
 

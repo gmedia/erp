@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Product;
 use App\Models\ProductCategory;
+use App\Models\ProductLot;
 use App\Models\ProductSerial;
 use App\Models\Unit;
 use App\Models\Warehouse;
@@ -58,6 +59,10 @@ class WmsLotSerialSampleDataSeeder extends Seeder
         $mainWarehouse = Warehouse::query()->orderBy('id')->first();
 
         if ($mainWarehouse !== null) {
+            $companyId = $mainWarehouse->branch?->company_id;
+
+            $this->seedLots($lotProduct, $mainWarehouse, $companyId);
+
             ProductSerial::updateOrCreate(
                 [
                     'product_id' => $serialProduct->id,
@@ -74,5 +79,49 @@ class WmsLotSerialSampleDataSeeder extends Seeder
         }
 
         $this->command->info('WMS lot & serial sample data created successfully!');
+    }
+
+    /**
+     * Lot realistis: satu lot aktif yang kedaluwarsanya dekat (tab Segera Kedaluwarsa)
+     * dan satu lot karantina. Idempoten lewat kunci (warehouse_id, product_id, lot_number).
+     */
+    private function seedLots(Product $product, Warehouse $warehouse, ?int $companyId): void
+    {
+        $lots = [
+            [
+                'lot_number' => 'LOT-2026-0001',
+                'manufacture_date' => now()->subMonths(10)->toDateString(),
+                'expiry_date' => now()->addDays(20)->toDateString(),
+                'qty_on_hand' => 48,
+                'qty_reserved' => 0,
+                'unit_cost' => 185000,
+                'status' => ProductLot::STATUS_ACTIVE,
+                'notes' => 'Batch produksi bulan lalu, prioritas pengeluaran (FEFO)',
+            ],
+            [
+                'lot_number' => 'LOT-2026-0002',
+                'manufacture_date' => now()->subDays(15)->toDateString(),
+                'expiry_date' => now()->addMonths(11)->toDateString(),
+                'qty_on_hand' => 120,
+                'qty_reserved' => 0,
+                'unit_cost' => 187500,
+                'status' => ProductLot::STATUS_QUARANTINE,
+                'notes' => 'Menunggu hasil uji mutu sebelum dilepas ke stok tersedia',
+            ],
+        ];
+
+        foreach ($lots as $lot) {
+            ProductLot::updateOrCreate(
+                [
+                    'warehouse_id' => $warehouse->id,
+                    'product_id' => $product->id,
+                    'lot_number' => $lot['lot_number'],
+                ],
+                [
+                    'branch_id' => $warehouse->branch_id,
+                    'company_id' => $companyId,
+                    ...$lot,
+                ]);
+        }
     }
 }

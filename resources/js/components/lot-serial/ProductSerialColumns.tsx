@@ -1,6 +1,5 @@
 'use client';
 
-import { LabelText } from '@/components/common/TranslatedText';
 import {
     createActionsColumn,
     createDateColumn,
@@ -8,7 +7,10 @@ import {
     createSelectColumn,
 } from '@/utils/columns';
 import { type ColumnDef } from '@tanstack/react-table';
-import { LotSerialStatusBadge } from './LotSerialStatusBadge';
+import {
+    createLotSerialStatusColumn,
+    createLotSerialTitleColumn,
+} from './lot-serial-columns';
 
 export interface ProductSerial {
     id: number;
@@ -38,39 +40,11 @@ export function createProductSerialColumns(
 ): ColumnDef<ProductSerial>[] {
     return [
         createSelectColumn<ProductSerial>(),
-        {
+        createLotSerialTitleColumn<ProductSerial>({
             id: 'serial_number',
-            accessorKey: 'serial_number',
-            header: () => (
-                <LabelText
-                    label={{
-                        key: 'column.serial_number',
-                        fallback: 'Serial Number',
-                    }}
-                />
-            ),
-            meta: {
-                headerLabel: {
-                    key: 'column.serial_number',
-                    fallback: 'Serial Number',
-                },
-                mobile: 'title',
-                mobileLabel: {
-                    key: 'column.serial_number',
-                    fallback: 'Serial Number',
-                },
-            },
-            cell: ({ row }) => (
-                <div className="min-w-0">
-                    <div className="truncate font-medium text-foreground">
-                        {row.original.serial_number}
-                    </div>
-                    <div className="truncate text-xs text-muted-foreground">
-                        {row.original.product?.code ?? ''}
-                    </div>
-                </div>
-            ),
-        },
+            label: { key: 'column.serial_number', fallback: 'Serial Number' },
+            title: (row) => row.serial_number,
+        }),
         createOptionalRelationColumn<ProductSerial>({
             id: 'product',
             label: { key: 'column.product', fallback: 'Product' },
@@ -94,7 +68,10 @@ export function createProductSerialColumns(
             mobile: 'detail',
             relation: (row) =>
                 row.lot ? { id: row.lot.id, name: row.lot.lot_number } : null,
-            wildcard: { key: 'filter.all_lots', fallback: 'No lot' },
+            wildcard: {
+                key: 'page.product_serials.no_lot',
+                fallback: 'No lot',
+            },
         }),
         createDateColumn<ProductSerial>({
             accessorKey: 'warranty_end_date',
@@ -104,27 +81,7 @@ export function createProductSerialColumns(
             },
             mobile: 'detail',
         }),
-        {
-            id: 'status',
-            accessorKey: 'status',
-            header: () => (
-                <LabelText
-                    label={{ key: 'column.status', fallback: 'Status' }}
-                />
-            ),
-            meta: {
-                headerLabel: { key: 'column.status', fallback: 'Status' },
-                mobileLabel: { key: 'column.status', fallback: 'Status' },
-                mobile: 'detail',
-            },
-            enableSorting: false,
-            cell: ({ row }) => (
-                <LotSerialStatusBadge
-                    kind="serial"
-                    status={row.original.status}
-                />
-            ),
-        },
+        createLotSerialStatusColumn<ProductSerial>('serial'),
         createActionsColumn<ProductSerial>({
             onView: actions.onTrace,
             onEdit: actions.onEdit,
