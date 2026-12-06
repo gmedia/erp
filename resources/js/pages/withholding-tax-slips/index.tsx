@@ -152,7 +152,7 @@ export default function WithholdingTaxSlipsPage() {
                         onAdd={canCreate ? crud.handleAdd : undefined}
                         onEdit={canEdit ? crud.handleEdit : undefined}
                         onDelete={canDelete ? crud.handleDelete : undefined}
-                        onView={crud.handleView}
+                        onView={setDetailTarget}
                     />
                 </div>
             </AppLayout>
