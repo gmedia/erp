@@ -3,6 +3,8 @@
 namespace App\Actions\AccountingPosting\Concerns;
 
 use App\Actions\AccountingPosting\ResolveControlAccountAction;
+use App\Actions\JournalEntries\CreateJournalEntryAction;
+use App\Models\JournalEntry;
 use App\Models\TaxDocumentLine;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
@@ -13,6 +15,9 @@ use Illuminate\Database\Eloquent\Model;
  * Aturan: nilai GL pendapatan/beban/retur memakai base_amount komersial (bukan dpp_amount
  * dan bukan line_total bruto); PPN dibaca dari tax_line.tax_amount, akunnya diresolusi lewat
  * ResolveControlAccountAction::resolveTaxAccount (tanpa account_mappings langsung).
+ *
+ * Helper grup/baris/simpan juga dipakai mode legacy; urutan dan pembulatan dipertahankan
+ * agar jurnal yang dihasilkan identik dengan implementasi sebelumnya.
  */
 trait PostsTaxDocumentLines
 {
@@ -46,7 +51,7 @@ trait PostsTaxDocumentLines
      * Bila $onlyCreditable = true, baris non-creditable dilewati (dikapitalisasi ke beban).
      *
      * @param  EloquentCollection<int, TaxDocumentLine>  $taxLines
-     * @return list<array{account_id: int, debit: float, credit: float, memo: string}>
+     * @return list<array{account_id: int, debit: float|int, credit: float|int, memo: string}>
      */
     protected function taxAccountLines(
         EloquentCollection $taxLines,
@@ -85,5 +90,88 @@ trait PostsTaxDocumentLines
         }
 
         return $lines;
+    }
+
+    /**
+     * Menjumlahkan nilai ke grup per pasangan akun + departemen. Kunci grup sama dengan
+     * jurnal legacy; baris GR/IR memakai $departmentId null.
+     *
+     * @param  array<string, array{account_id: int, department_id: int|null, amount: float}>  $groups
+     */
+    protected function addToAccountGroup(array &$groups, int $accountId, ?int $departmentId, float $amount): void
+    {
+        $key = $accountId . '|' . ($departmentId ?? '');
+        $groups[$key] ??= [
+            'account_id' => $accountId,
+            'department_id' => $departmentId,
+            'amount' => 0.0,
+        ];
+        $groups[$key]['amount'] += $amount;
+    }
+
+    /**
+     * Mengubah grup menjadi baris jurnal. Grup non-positif dilewati; $asDebit true untuk sisi debit.
+     *
+     * @param  array<string, array{account_id: int, department_id: int|null, amount: float}>  $groups
+     * @return list<array{account_id: int, department_id: int|null, debit: float|int, credit: float|int, memo: string}>
+     */
+    protected function groupedAccountLines(array $groups, bool $asDebit, string $memo): array
+    {
+        $lines = [];
+
+        foreach ($groups as $group) {
+            if ($group['amount'] <= 0) {
+                continue;
+            }
+
+            $amount = $this->roundLineAmount($group['amount']);
+
+            $lines[] = [
+                'account_id' => $group['account_id'],
+                'department_id' => $group['department_id'],
+                'debit' => $asDebit ? $amount : 0,
+                'credit' => $asDebit ? 0 : $amount,
+                'memo' => $memo,
+            ];
+        }
+
+        return $lines;
+    }
+
+    /**
+     * Baris penyeimbang tunggal (AR, AP, atau akun retur) tanpa departemen.
+     *
+     * @return array{account_id: int, debit: float|int, credit: float|int, memo: string}
+     */
+    protected function balanceLine(int $accountId, float $amount, bool $asDebit, string $memo): array
+    {
+        return [
+            'account_id' => $accountId,
+            'debit' => $asDebit ? $amount : 0,
+            'credit' => $asDebit ? 0 : $amount,
+            'memo' => $memo,
+        ];
+    }
+
+    /**
+     * Menyimpan jurnal sistem berstatus posted lalu menautkannya ke dokumen sumber.
+     *
+     * @param  array{entry_date: string, reference: string, description: string, lines: list<array<string, mixed>>}  $attributes
+     */
+    protected function createPostedJournal(CreateJournalEntryAction $createJournalEntry, Model $document, array $attributes): JournalEntry
+    {
+        $journalEntry = $createJournalEntry->execute(array_merge($attributes, [
+            'status' => 'posted',
+            'journal_type' => 'system',
+            'source_type' => $document::class,
+            'source_id' => $document->getKey(),
+            'branch_id' => $document->getAttribute('branch_id'),
+        ]));
+
+        $document->forceFill([
+            'journal_entry_id' => $journalEntry->id,
+        ])->save();
+
+        return $journalEntry;
     }
 }

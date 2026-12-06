@@ -5,7 +5,6 @@ namespace App\Actions\AccountingPosting;
 use App\Actions\AccountingPosting\Concerns\PostsTaxDocumentLines;
 use App\Actions\Concerns\RoundsLineAmounts;
 use App\Actions\JournalEntries\CreateJournalEntryAction;
-use App\Models\Account;
 use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptItem;
 use App\Models\JournalEntry;
@@ -64,136 +63,59 @@ class PostSupplierBillJournalAction
 
             $entryDate = $supplierBill->bill_date->format('Y-m-d');
             $apAccount = $this->resolveControlAccount->execute(self::AP_CONTROL_ACCOUNT_CODE, $entryDate);
+            $memo = "Bill {$supplierBill->bill_number}";
 
             /** @var EloquentCollection<int, TaxDocumentLine> $taxLines */
             $taxLines = $supplierBill->taxDocumentLines()->get();
 
-            if ($taxLines->isNotEmpty()) {
-                return $this->postWithTaxLines($supplierBill, $apAccount, $entryDate, $taxLines);
-            }
-
-            $debitLines = [];
-            $expenseGrouped = [];
-
-            // Item bill atas GR: akun debit = akun yang benar-benar dikredit jurnal GR asalnya
-            // (GR/IR untuk GR baru, 21100 untuk GR lama), supaya utang tidak tercatat ganda.
-            // GR/IR dikosongkan sebesar nilai penerimaan untuk qty yang ditagih (harga GR);
-            // selisih harga bill vs GR masuk 51000.
-            $varianceAmount = 0.0;
-            $accountTypes = DepartmentPostingRule::accountTypesById($supplierBill->items->pluck('account_id'));
-
-            foreach ($supplierBill->items as $item) {
-                $grCreditAccountId = $item->goods_receipt_item_id !== null
-                    ? $this->grCreditAccountIdFor($item)
-                    : null;
-
-                if ($grCreditAccountId !== null) {
-                    $grValue = $this->grValueForBillItem($item);
-                    // Baris GR/IR bukan akun beban: selalu tanpa departemen.
-                    $grKey = $grCreditAccountId . '|';
-                    $expenseGrouped[$grKey] = ($expenseGrouped[$grKey] ?? [
-                        'account_id' => $grCreditAccountId,
-                        'department_id' => null,
-                        'amount' => 0.0,
-                    ]);
-                    $expenseGrouped[$grKey]['amount'] += $grValue;
-                    $varianceAmount += $this->roundLineAmount($item->line_total) - $grValue;
-
-                    continue;
-                }
-
-                // Departemen bill hanya diwariskan ke baris beban (#563); akun aset tetap null.
-                $accountId = (int) $item->account_id;
-                $departmentId = DepartmentPostingRule::resolve(
-                    $supplierBill->department_id,
-                    $accountTypes[$accountId] ?? null,
-                );
-                $key = $accountId . '|' . ($departmentId ?? '');
-                $expenseGrouped[$key] = ($expenseGrouped[$key] ?? [
-                    'account_id' => $accountId,
-                    'department_id' => $departmentId,
-                    'amount' => 0.0,
-                ]);
-                $expenseGrouped[$key]['amount'] += $this->roundLineAmount($item->line_total);
-            }
-
-            $varianceAmount = $this->roundLineAmount($varianceAmount);
-
-            foreach ($expenseGrouped as $group) {
-                if ($group['amount'] <= 0) {
-                    continue;
-                }
-
-                $debitLines[] = [
-                    'account_id' => $group['account_id'],
-                    'department_id' => $group['department_id'],
-                    'debit' => $this->roundLineAmount($group['amount']),
-                    'credit' => 0,
-                    'memo' => "Bill {$supplierBill->bill_number}",
-                ];
-            }
-
-            // Selisih harga: debit (bill lebih tinggi) atau kredit (bill lebih rendah) ke 51000.
-            if ($varianceAmount !== 0.0) {
-                $varianceAccount = $this->resolveControlAccount->execute(self::PRICE_VARIANCE_ACCOUNT_CODE, $entryDate);
-                $debitLines[] = [
-                    'account_id' => $varianceAccount->id,
-                    'debit' => $varianceAmount > 0 ? $varianceAmount : 0,
-                    'credit' => $varianceAmount < 0 ? -$varianceAmount : 0,
-                    'memo' => "Selisih harga Bill {$supplierBill->bill_number}",
-                ];
-            }
+            // Tanpa baris pajak, baseAmountForItem() = line_total dan PPN kosong: jurnal legacy.
+            $debitLines = $this->expenseAndVarianceLines($supplierBill, $taxLines, $entryDate, $memo);
+            $debitLines = array_merge($debitLines, $this->taxAccountLines(
+                $taxLines,
+                $this->resolveControlAccount,
+                $entryDate,
+                'tax_ppn_input_default_account_id',
+                $memo,
+                asDebit: true,
+                onlyCreditable: true,
+            ));
 
             // Total kredit AP = jumlah baris debit bersih (debit - credit), tiap baris sudah dibulatkan.
-            $debitTotal = $this->sumRoundedLineAmounts(array_map(
+            $apTotal = $this->sumRoundedLineAmounts(array_map(
                 static fn (array $line): float => (float) $line['debit'] - (float) $line['credit'],
                 $debitLines,
             ));
 
-            $creditLine = [
-                'account_id' => $apAccount->id,
-                'debit' => 0,
-                'credit' => $debitTotal,
-                'memo' => "Bill {$supplierBill->bill_number}",
-            ];
-
-            $journalEntry = $this->createJournalEntry->execute([
+            return $this->createPostedJournal($this->createJournalEntry, $supplierBill, [
                 'entry_date' => $entryDate,
                 'reference' => $supplierBill->bill_number,
                 'description' => "Supplier Bill {$supplierBill->bill_number}",
-                'status' => 'posted',
-                'journal_type' => 'system',
-                'source_type' => SupplierBill::class,
-                'source_id' => $supplierBill->id,
-                'branch_id' => $supplierBill->branch_id,
-                'lines' => array_merge($debitLines, [$creditLine]),
+                'lines' => array_merge($debitLines, [$this->balanceLine($apAccount->id, $apTotal, false, $memo)]),
             ]);
-
-            $supplierBill->forceFill([
-                'journal_entry_id' => $journalEntry->id,
-            ])->save();
-
-            return $journalEntry;
         });
     }
 
     /**
-     * Mode Tax Engine (#967). Beban/GR-IR memakai base_amount komersial; PPN creditable
-     * didebit ke PPN masukan; PPN non-creditable dikapitalisasi ke beban item. AP = base + PPN
-     * non-withholding (sehingga debit = kredit).
+     * Baris beban per akun + departemen, baris GR/IR untuk item bill atas GR, dan selisih harga
+     * (51000). Beban memakai base_amount + PPN non-creditable (dikapitalisasi ke beban item).
+     *
+     * Item bill atas GR: akun debit = akun yang benar-benar dikredit jurnal GR asalnya
+     * (GR/IR untuk GR baru, 21100 untuk GR lama), supaya utang tidak tercatat ganda.
+     * GR/IR dikosongkan sebesar nilai penerimaan untuk qty yang ditagih (harga GR);
+     * selisih harga bill vs GR masuk 51000.
      *
      * @param  EloquentCollection<int, TaxDocumentLine>  $taxLines
+     * @return list<array<string, mixed>>
      */
-    private function postWithTaxLines(SupplierBill $supplierBill, Account $apAccount, string $entryDate, EloquentCollection $taxLines): JournalEntry
+    private function expenseAndVarianceLines(SupplierBill $supplierBill, EloquentCollection $taxLines, string $entryDate, string $memo): array
     {
         $varianceAmount = 0.0;
         $accountTypes = DepartmentPostingRule::accountTypesById($supplierBill->items->pluck('account_id'));
-        $expenseGrouped = [];
+        $groups = [];
 
         foreach ($supplierBill->items as $item) {
             $baseAmount = $this->baseAmountForItem($taxLines, $item);
             $itemTax = $this->nonCreditableTaxForItem($taxLines, $item);
-            $expenseValue = $this->roundLineAmount($baseAmount + $itemTax);
 
             $grCreditAccountId = $item->goods_receipt_item_id !== null
                 ? $this->grCreditAccountIdFor($item)
@@ -201,54 +123,33 @@ class PostSupplierBillJournalAction
 
             if ($grCreditAccountId !== null) {
                 $grValue = $this->grValueForBillItem($item);
-                $grKey = $grCreditAccountId . '|';
-                $expenseGrouped[$grKey] = ($expenseGrouped[$grKey] ?? [
-                    'account_id' => $grCreditAccountId,
-                    'department_id' => null,
-                    'amount' => 0.0,
-                ]);
-                $expenseGrouped[$grKey]['amount'] += $grValue;
-                // Selisih harga dibandingkan pada basis base_amount bersih, bukan line_total bruto.
-                // PPN non-creditable item GR ikut ke selisih agar tetap dikapitalisasi ke beban.
+                // Baris GR/IR bukan akun beban: selalu tanpa departemen.
+                $this->addToAccountGroup($groups, $grCreditAccountId, null, $grValue);
+                // Selisih dibandingkan pada basis base_amount bersih; PPN non-creditable item GR
+                // ikut ke selisih agar tetap dikapitalisasi ke beban.
                 $varianceAmount += $baseAmount + $itemTax - $grValue;
 
                 continue;
             }
 
+            // Departemen bill hanya diwariskan ke baris beban (#563); akun aset tetap null.
             $accountId = (int) $item->account_id;
             $departmentId = DepartmentPostingRule::resolve(
                 $supplierBill->department_id,
                 $accountTypes[$accountId] ?? null,
             );
-            $key = $accountId . '|' . ($departmentId ?? '');
-            $expenseGrouped[$key] = ($expenseGrouped[$key] ?? [
-                'account_id' => $accountId,
-                'department_id' => $departmentId,
-                'amount' => 0.0,
-            ]);
-            $expenseGrouped[$key]['amount'] += $expenseValue;
+
+            $this->addToAccountGroup($groups, $accountId, $departmentId, $this->roundLineAmount($baseAmount + $itemTax));
         }
+
+        $lines = $this->groupedAccountLines($groups, asDebit: true, memo: $memo);
 
         $varianceAmount = $this->roundLineAmount($varianceAmount);
 
-        $debitLines = [];
-        foreach ($expenseGrouped as $group) {
-            if ($group['amount'] <= 0) {
-                continue;
-            }
-
-            $debitLines[] = [
-                'account_id' => $group['account_id'],
-                'department_id' => $group['department_id'],
-                'debit' => $this->roundLineAmount($group['amount']),
-                'credit' => 0,
-                'memo' => "Bill {$supplierBill->bill_number}",
-            ];
-        }
-
+        // Selisih harga: debit (bill lebih tinggi) atau kredit (bill lebih rendah) ke 51000.
         if ($varianceAmount !== 0.0) {
             $varianceAccount = $this->resolveControlAccount->execute(self::PRICE_VARIANCE_ACCOUNT_CODE, $entryDate);
-            $debitLines[] = [
+            $lines[] = [
                 'account_id' => $varianceAccount->id,
                 'debit' => $varianceAmount > 0 ? $varianceAmount : 0,
                 'credit' => $varianceAmount < 0 ? -$varianceAmount : 0,
@@ -256,46 +157,7 @@ class PostSupplierBillJournalAction
             ];
         }
 
-        $inputTaxLines = $this->taxAccountLines(
-            $taxLines,
-            $this->resolveControlAccount,
-            $entryDate,
-            'tax_ppn_input_default_account_id',
-            "Bill {$supplierBill->bill_number}",
-            asDebit: true,
-            onlyCreditable: true,
-        );
-        $debitLines = array_merge($debitLines, $inputTaxLines);
-
-        $creditTotal = $this->sumRoundedLineAmounts(array_map(
-            static fn (array $line): float => (float) $line['debit'] - (float) $line['credit'],
-            $debitLines,
-        ));
-
-        $creditLine = [
-            'account_id' => $apAccount->id,
-            'debit' => 0,
-            'credit' => $creditTotal,
-            'memo' => "Bill {$supplierBill->bill_number}",
-        ];
-
-        $journalEntry = $this->createJournalEntry->execute([
-            'entry_date' => $entryDate,
-            'reference' => $supplierBill->bill_number,
-            'description' => "Supplier Bill {$supplierBill->bill_number}",
-            'status' => 'posted',
-            'journal_type' => 'system',
-            'source_type' => SupplierBill::class,
-            'source_id' => $supplierBill->id,
-            'branch_id' => $supplierBill->branch_id,
-            'lines' => array_merge($debitLines, [$creditLine]),
-        ]);
-
-        $supplierBill->forceFill([
-            'journal_entry_id' => $journalEntry->id,
-        ])->save();
-
-        return $journalEntry;
+        return $lines;
     }
 
     /**
