@@ -13,7 +13,9 @@ use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\Wms\AllocateStockLotsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
 use Tests\Traits\CreatesBranchScopedUser;
 
 uses(RefreshDatabase::class)->group('wms');
@@ -211,6 +213,7 @@ test('lot create takes company_id from the branch, not from a hardcoded company 
     expect($company->id)->toBe(2001);
 
     $branch = Branch::factory()->create(['company_id' => $company->id]);
+    $branchWithoutCompany = Branch::factory()->create(['company_id' => null]);
     $warehouse = lotSerialWarehouse($branch);
     $product = lotSerialProduct();
 
@@ -224,7 +227,9 @@ test('lot create takes company_id from the branch, not from a hardcoded company 
 
     $lot = ProductLot::query()->where('lot_number', 'FK-SAFE-001')->firstOrFail();
 
-    expect($lot->company_id)->toBe($company->id)
+    expect($branch->fresh()->company_id)->toBe(2001)
+        ->and($branchWithoutCompany->fresh()->company_id)->toBeNull()
+        ->and($lot->company_id)->toBe($company->id)
         ->and($lot->company_id)->not->toBe(1);
 });
 
@@ -714,93 +719,123 @@ test('lot create with a foreign warehouse and invalid payload returns 404 not 42
 });
 
 /**
- * Nilai anti-bypass untuk ID (bool, float, plus, nol, negatif, array, teks). Dipakai bersama
- * oleh tes POST lot dan barcode lookup agar cakupannya identik.
+ * Nilai anti-bypass untuk ID dalam bentuk JSON mentah (bool, float, plus, nol, negatif, array, teks).
+ * Nilai disimpan sebagai string JSON agar tipe asli terkirim utuh (`true`, `2.0`, dst.).
  *
- * @return array<string, array{0: mixed}>
+ * @return array<string, array{0: string}>
  */
-function antiBypassIdValues(): array
+function antiBypassJsonIdValues(): array
 {
     return [
-        'boolean true' => [true],
-        'boolean false' => [false],
-        'float 2.0' => [2.0],
+        'boolean true' => ['true'],
+        'boolean false' => ['false'],
+        'float 2.0' => ['2.0'],
+        'float 2.5' => ['2.5'],
+        'plus-prefixed digits' => ['"+2"'],
+        'decimal string' => ['"2.0"'],
+        'zero' => ['0'],
+        'negative' => ['-1'],
+        'single-element array' => ['[1]'],
+        'nested array' => ['[[1],[2]]'],
+        'non-digit text' => ['"abc"'],
+    ];
+}
+
+/**
+ * Nilai anti-bypass untuk query string nyata (selalu teks), dipakai barcode lookup.
+ *
+ * @return array<string, array{0: string}>
+ */
+function antiBypassQueryIdValues(): array
+{
+    return [
+        'boolean true' => ['true'],
+        'boolean false' => ['false'],
         'plus-prefixed digits' => ['+2'],
         'decimal string' => ['2.0'],
-        'zero' => [0],
-        'negative' => [-1],
-        'single-element array' => [[1]],
-        'nested array' => [[[1], [2]]],
+        'zero' => ['0'],
+        'negative' => ['-1'],
+        'single-element array' => ['[1]'],
+        'nested array' => ['[[1],[2]]'],
         'non-digit text' => ['abc'],
     ];
 }
 
-test('lot create rejects non-positive and non-digit warehouse_id with 422 and no oracle', function (mixed $value) {
+/**
+ * POST JSON mentah agar tipe nilai (bool, float, array) tidak diubah oleh encoder PHP.
+ */
+function postRawJson(TestCase $test, string $uri, string $body): TestResponse
+{
+    return $test->call('POST', $uri, server: [
+        'CONTENT_TYPE' => 'application/json',
+        'HTTP_ACCEPT' => 'application/json',
+    ], content: $body);
+}
+
+test('lot create rejects non-integer warehouse_id with a translated integer error and no oracle', function (string $raw) {
     $branch = lotSerialBranch();
     $product = lotSerialProduct();
+    // Gudang foreign benar-benar ada di DB: 422 berasal dari tipe nilai, bukan dari baris yang hilang.
+    lotSerialWarehouse(lotSerialBranch());
 
     Sanctum::actingAs(lotSerialUser($branch, ['product_lot.create']));
 
-    $response = $this->postJson('/api/product-lots', [
-        'product_id' => $product->id,
-        'warehouse_id' => $value,
-        'lot_number' => 'ANTI-BYPASS',
-    ])->assertStatus(422);
+    $body = sprintf(
+        '{"product_id":%d,"warehouse_id":%s,"lot_number":"ANTI-BYPASS"}',
+        $product->id,
+        $raw,
+    );
+    $response = postRawJson($this, '/api/product-lots', $body)->assertStatus(422);
 
-    expect($response->json('message'))->not->toBe('validation.integer')
+    expect($response->json('errors.warehouse_id.0'))->not->toBe('validation.integer')
+        ->and($response->json('errors.warehouse_id.0'))->not->toBe('exists')
         ->and(ProductLot::query()->where('lot_number', 'ANTI-BYPASS')->exists())->toBeFalse();
-})->with(antiBypassIdValues());
+})->with(antiBypassJsonIdValues());
 
-test('lot create rejects non-positive and non-digit product_id with 422 and no oracle', function (mixed $value) {
+test('lot create rejects non-integer product_id with a translated integer error and no oracle', function (string $raw) {
     $branch = lotSerialBranch();
     $warehouse = lotSerialWarehouse($branch);
+    // Produk foreign benar-benar ada di DB: 422 berasal dari tipe nilai, bukan dari baris yang hilang.
+    lotSerialProduct();
 
     Sanctum::actingAs(lotSerialUser($branch, ['product_lot.create']));
 
-    $response = $this->postJson('/api/product-lots', [
-        'product_id' => $value,
-        'warehouse_id' => $warehouse->id,
-        'lot_number' => 'ANTI-BYPASS-P',
-    ])->assertStatus(422);
+    $body = sprintf(
+        '{"product_id":%s,"warehouse_id":%d,"lot_number":"ANTI-BYPASS-P"}',
+        $raw,
+        $warehouse->id,
+    );
+    $response = postRawJson($this, '/api/product-lots', $body)->assertStatus(422);
 
-    expect($response->json('message'))->not->toBe('validation.integer')
+    expect($response->json('errors.product_id.0'))->not->toBe('validation.integer')
+        ->and($response->json('errors.product_id.0'))->not->toBe('exists')
         ->and(ProductLot::query()->where('lot_number', 'ANTI-BYPASS-P')->exists())->toBeFalse();
-})->with(antiBypassIdValues());
+})->with(antiBypassJsonIdValues());
 
-test('barcode lookup rejects non-positive and non-digit warehouse_id with 422 and no oracle', function (mixed $value) {
+test('barcode lookup rejects non-positive and non-digit warehouse_id with 422 and no oracle', function (string $raw) {
     $branch = lotSerialBranch();
 
     Sanctum::actingAs(lotSerialUser($branch));
 
-    $query = http_build_query(['code' => 'ANY', 'warehouse_id' => $value]);
-    $response = $this->getJson("/api/wms/barcode-lookup?{$query}");
+    $response = $this->getJson('/api/wms/barcode-lookup?code=ANY&warehouse_id=' . rawurlencode($raw));
 
     expect($response->status())->toBe(422)
-        ->and($response->json('message'))->not->toBe('validation.integer')
         ->and($response->json('errors.warehouse_id'))->not->toContain('validation.integer');
-})->with(antiBypassIdValues());
+})->with(antiBypassQueryIdValues());
 
-test('lot create rejects a non-positive product_id via the product rule with 422, never an oracle', function (mixed $value) {
+test('lot create rejects a non-existent product_id with 404 for branch-scoped users and 422 for view_all_branches', function () {
     $branch = lotSerialBranch();
     $warehouse = lotSerialWarehouse($branch);
 
     Sanctum::actingAs(lotSerialUser($branch, ['product_lot.create']));
 
-    $response = $this->postJson('/api/product-lots', [
-        'product_id' => $value,
+    $this->postJson('/api/product-lots', [
+        'product_id' => 999999999,
         'warehouse_id' => $warehouse->id,
-        'lot_number' => 'ANTI-BYPASS-PX',
-    ]);
+        'lot_number' => 'NO-PRODUCT',
+    ])->assertNotFound();
 
-    expect($response->status())->toBe(422)
-        ->and($response->json('errors.product_id'))->not->toContain('validation.integer');
-})->with(antiBypassIdValues());
-
-test('lot create rejects a product_id that does not exist with 422, not 500', function () {
-    $branch = lotSerialBranch();
-    $warehouse = lotSerialWarehouse($branch);
-
-    Sanctum::actingAs(lotSerialUser($branch, ['product_lot.create']));
+    Sanctum::actingAs(lotSerialUser($branch, ['product_lot.create', 'view_all_branches']));
 
     $this->postJson('/api/product-lots', [
         'product_id' => 999999999,
@@ -838,13 +873,14 @@ test('lot create with a foreign warehouse_id and invalid payload still returns 4
 
     Sanctum::actingAs(lotSerialUser($branch, ['product_lot.create']));
 
+    // Payload sengaja invalid (lot_number kosong): 404 membuktikan pre-validation scope berjalan lebih dulu.
     $this->postJson('/api/product-lots', [
         'product_id' => $foreignPrivateProduct->id,
         'warehouse_id' => $warehouse->id,
-        'lot_number' => 'FOREIGN-PRODUCT',
+        'lot_number' => '',
     ])->assertNotFound();
 
-    expect(ProductLot::query()->where('lot_number', 'FOREIGN-PRODUCT')->exists())->toBeFalse();
+    expect(ProductLot::query()->where('lot_number', '')->exists())->toBeFalse();
 });
 
 test('lot create with a warehouse that has no branch returns 422 wms.warehouse_branch_missing', function () {
@@ -986,6 +1022,16 @@ test('product-lots expiring accepts array params and isolates branches', functio
     $numbers = collect($this->getJson('/api/product-lots/expiring?days=30')->assertOk()->json('data'))->pluck('lot_number');
 
     expect($numbers)->toContain('EXP-OWN')->not->toContain('EXP-OTHER');
+});
+
+test('lot index treats array query parameters as no filter without a 500', function () {
+    $branch = lotSerialBranch();
+
+    Sanctum::actingAs(lotSerialUser($branch));
+
+    $this->getJson('/api/product-lots?search[]=x&branch_id[]=1&product_id[]=1&status[]=active&sort[]=x')
+        ->assertOk();
+    $this->getJson('/api/wms/barcode-lookup?code[]=x')->assertStatus(422);
 });
 
 test('serial index treats array query parameters as no filter without a 500', function () {

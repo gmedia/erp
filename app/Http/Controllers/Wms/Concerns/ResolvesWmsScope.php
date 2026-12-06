@@ -139,11 +139,17 @@ trait ResolvesWmsScope
             return;
         }
 
-        $warehouseBranchId = Warehouse::query()->whereKey($id)->value('branch_id');
         $allowedBranchId = $this->resolveBranchScope(null);
 
-        // Gudang tanpa cabang tidak dianggap milik cabang lain; validasi menolaknya dengan 422.
-        if ($warehouseBranchId !== null && $allowedBranchId !== null && $warehouseBranchId !== $allowedBranchId) {
+        if ($allowedBranchId === null) {
+            return;
+        }
+
+        // Baris tidak ada dan milik cabang lain sama-sama 404 (tanpa oracle eksistensi).
+        // Gudang `branch_id = null` lolos ke validasi dan ditolak 422 wms.warehouse_branch_missing.
+        $warehouse = Warehouse::query()->whereKey($id)->first(['id', 'branch_id']);
+
+        if ($warehouse === null || ($warehouse->branch_id !== null && (int) $warehouse->branch_id !== $allowedBranchId)) {
             throw new NotFoundHttpException;
         }
     }
@@ -160,10 +166,16 @@ trait ResolvesWmsScope
             return;
         }
 
-        $productBranchId = Product::query()->whereKey($id)->value('branch_id');
         $allowedBranchId = $this->resolveBranchScope(null);
 
-        if ($productBranchId !== null && $allowedBranchId !== null && (int) $productBranchId !== $allowedBranchId) {
+        if ($allowedBranchId === null) {
+            return;
+        }
+
+        // Baris tidak ada dan produk private cabang lain sama-sama 404; produk global (`branch_id` null) tetap lolos.
+        $product = Product::query()->whereKey($id)->first(['id', 'branch_id']);
+
+        if ($product === null || ($product->branch_id !== null && (int) $product->branch_id !== $allowedBranchId)) {
             throw new NotFoundHttpException;
         }
     }
