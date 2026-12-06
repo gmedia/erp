@@ -1,3 +1,9 @@
+import {
+    prefillArray,
+    prefillId,
+    prefillNumber,
+    prefillString,
+} from '@/lib/assistant-draft-prefill';
 import { type SalesQuotationItemFormData } from '@/types/sales-quotation';
 
 type CustomerCategoryCarrier = {
@@ -61,4 +67,28 @@ export const mapSalesItemsToFormDefaults = (
         tax_group_id: it.tax_group_id ? String(it.tax_group_id) : '',
         tax_group_label: it.tax_group?.name ?? '',
         tax_percent: Number(it.tax_percent || 0),
+    }));
+
+export const mapSalesDraftItemsToFormDefaults = (
+    value: unknown,
+): SalesQuotationItemFormData[] =>
+    prefillArray(value).map((row) => ({
+        item_type: 'stockable',
+        product_id: prefillId(row.product_id),
+        product_label: '',
+        unit_id: prefillId(row.unit_id),
+        unit_label: '',
+        account_id: '',
+        account_label: '',
+        warehouse_id: '',
+        warehouse_label: '',
+        description: prefillString(row.description) ?? '',
+        quantity: prefillNumber(row.quantity),
+        unit_price: prefillNumber(row.unit_price),
+        price_source: 'manual_override',
+        is_tax_inclusive: false,
+        discount_percent: 0,
+        tax_group_id: '',
+        tax_group_label: '',
+        tax_percent: 0,
     }));

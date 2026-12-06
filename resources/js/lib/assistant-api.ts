@@ -1,3 +1,4 @@
+import type { DraftActionItem } from '@/lib/assistant-draft-prefill';
 import { getStoredLocale } from '@/lib/locale-storage';
 import { getToken } from '@/lib/token-storage';
 
@@ -39,6 +40,8 @@ export interface AssistantQuota {
     remaining: number | null;
     exceeded: boolean;
     installation_used_today: number;
+    budget_warning?: boolean;
+    budget_utilization_percent?: number;
 }
 
 export interface AssistantSuggestedPrompt {
@@ -98,15 +101,20 @@ export interface AssistantMessage {
     tokens_out: number | null;
     tokens_estimated: boolean;
     created_at: string | null;
+    draft_actions?: DraftActionItem[] | null;
 }
 
 export type AssistantStreamEventType =
+    | 'started'
     | 'status'
     | 'delta'
     | 'tool'
+    | 'draft_action'
     | 'guide'
+    | 'reconnect'
     | 'cancelled'
     | 'done'
+    | 'failed'
     | 'error';
 
 export interface AssistantStreamEvent {
@@ -415,6 +423,402 @@ export async function pollAssistantStream(
         stream,
         retryAfterSeconds: parseRetryAfter(response.headers.get('Retry-After')),
     };
+}
+
+export interface AssistantStreamCallbacks {
+    onEvent?: (event: AssistantStreamEvent) => void;
+    /** Dipanggil saat stream selesai (terminal). `source` menandai jalur yang dipakai. */
+    onFinished?: (result: AssistantStreamFinish) => void;
+}
+
+export interface AssistantStreamFinish {
+    status: AssistantMessageStatus;
+    content: string | null;
+    finish_reason: string | null;
+    error_code: string | null;
+    draft_actions: DraftActionItem[];
+    source: 'sse' | 'poll';
+}
+
+const SSE_MAX_RECONNECTS = 5;
+const SSE_RECONNECT_BASE_MS = 500;
+
+function parseSseFrame(raw: string): {
+    id: number | null;
+    event: string;
+    data: string;
+} {
+    let id: number | null = null;
+    let event = 'message';
+    const dataLines: string[] = [];
+
+    for (const line of raw.replace(/\r/g, '').split('\n')) {
+        if (line.startsWith('id:')) {
+            const parsed = Number.parseInt(line.slice(3).trim(), 10);
+            id = Number.isFinite(parsed) ? parsed : null;
+        } else if (line.startsWith('event:')) {
+            event = line.slice(6).trim();
+        } else if (line.startsWith('data:')) {
+            dataLines.push(line.slice(5).replace(/^ /, ''));
+        }
+    }
+
+    return { id, event, data: dataLines.join('\n') };
+}
+
+function parseJsonRecord(raw: string): Record<string, unknown> | null {
+    try {
+        const parsed: unknown = JSON.parse(raw);
+
+        return typeof parsed === 'object' && parsed !== null
+            ? (parsed as Record<string, unknown>)
+            : null;
+    } catch {
+        return null;
+    }
+}
+
+function asStringOrNull(value: unknown): string | null {
+    return typeof value === 'string' ? value : null;
+}
+
+function sleep(ms: number, signal: AbortSignal): Promise<void> {
+    if (signal.aborted) {
+        return Promise.reject(new DOMException('Aborted', 'AbortError'));
+    }
+
+    return new Promise((resolve, reject) => {
+        const onAbort = () => {
+            globalThis.clearTimeout(timer);
+            reject(new DOMException('Aborted', 'AbortError'));
+        };
+        const timer = globalThis.setTimeout(() => {
+            signal.removeEventListener('abort', onAbort);
+            resolve();
+        }, ms);
+        signal.addEventListener('abort', onAbort, { once: true });
+    });
+}
+
+/**
+ * Stream SSE opt-in untuk satu pesan asisten. Jika server mengembalikan JSON
+ * (SSE nonaktif), koneksi terputus tanpa `done`, atau reconnect melampaui batas,
+ * klien otomatis beralih ke polling JSON (`pollAssistantStream`) dari seq terakhir.
+ *
+ * Pada `done`, percakapan diambil ulang agar `draft_actions` berasal dari data
+ * tersimpan (otoritatif), bukan dari payload stream.
+ */
+export async function streamAssistantMessage(
+    messageUlid: string,
+    conversationUlid: string,
+    callbacks: AssistantStreamCallbacks,
+    signal: AbortSignal,
+): Promise<void> {
+    let lastSeq = 0;
+    let reconnects = 0;
+
+    const finishWithAuthoritative = async (
+        fallback: Omit<AssistantStreamFinish, 'draft_actions'>,
+    ): Promise<void> => {
+        const detail = await getAssistantConversation(
+            conversationUlid,
+            signal,
+        ).catch(() => null);
+        const message = detail?.messages.find(
+            (item) => item.ulid === messageUlid,
+        );
+
+        if (signal.aborted) {
+            return;
+        }
+
+        callbacks.onFinished?.({
+            status: message?.status ?? fallback.status,
+            content: message?.content ?? fallback.content,
+            finish_reason: message?.finish_reason ?? fallback.finish_reason,
+            error_code: message?.error_code ?? fallback.error_code,
+            draft_actions: message?.draft_actions ?? [],
+            source: fallback.source,
+        });
+    };
+
+    const handlePollTick = async (
+        stream: AssistantStreamResponse,
+    ): Promise<boolean> => {
+        lastSeq = stream.last_seq;
+        stream.events.forEach((event) => callbacks.onEvent?.(event));
+
+        if (!stream.finished) {
+            return false;
+        }
+
+        await finishWithAuthoritative({
+            status: stream.status,
+            content: stream.content,
+            finish_reason: stream.finish_reason,
+            error_code: stream.error_code,
+            source: 'poll',
+        });
+
+        return true;
+    };
+
+    const pollUntilFinished = async (
+        firstTick?: AssistantStreamResponse,
+        firstRetryAfterSeconds: number | null = null,
+    ): Promise<void> => {
+        const startedAt = Date.now();
+
+        if (firstTick !== undefined) {
+            if (await handlePollTick(firstTick)) {
+                return;
+            }
+
+            await sleep(
+                computeAssistantPollDelayMs(
+                    Date.now() - startedAt,
+                    firstRetryAfterSeconds,
+                ),
+                signal,
+            );
+        }
+
+        while (!signal.aborted) {
+            const { stream, retryAfterSeconds } = await pollAssistantStream(
+                messageUlid,
+                lastSeq,
+                signal,
+            );
+
+            if (await handlePollTick(stream)) {
+                return;
+            }
+
+            await sleep(
+                computeAssistantPollDelayMs(
+                    Date.now() - startedAt,
+                    retryAfterSeconds,
+                ),
+                signal,
+            );
+        }
+    };
+
+    while (!signal.aborted) {
+        const headers = buildHeaders();
+        headers.set('Accept', 'text/event-stream');
+        if (lastSeq > 0) {
+            headers.set('Last-Event-ID', String(lastSeq));
+        }
+
+        const params = new URLSearchParams({ after: String(lastSeq) });
+        const path = `/api/assistant/messages/${encodeURIComponent(messageUlid)}/stream?${params.toString()}`;
+
+        let response: Response;
+        try {
+            response = await fetch(`${API_BASE_URL}${path}`, {
+                method: 'GET',
+                headers,
+                signal,
+            });
+        } catch {
+            if (signal.aborted) {
+                return;
+            }
+            await pollUntilFinished();
+            return;
+        }
+
+        if (response.status === 406) {
+            await response.body?.cancel().catch(() => undefined);
+            await pollUntilFinished();
+            return;
+        }
+
+        if (!response.ok) {
+            throw await toApiError(response);
+        }
+
+        const contentType = response.headers.get('Content-Type') ?? '';
+        if (contentType.includes('application/json')) {
+            const tick = (await response.json()) as AssistantStreamResponse;
+            await pollUntilFinished(
+                tick,
+                parseRetryAfter(response.headers.get('Retry-After')),
+            );
+            return;
+        }
+
+        if (!contentType.includes('text/event-stream') || !response.body) {
+            await response.body?.cancel().catch(() => undefined);
+            await pollUntilFinished();
+            return;
+        }
+
+        const outcome = await readSseBody(response.body, signal, (frame) => {
+            if (frame.id !== null) {
+                lastSeq = Math.max(lastSeq, frame.id);
+            }
+
+            if (frame.event === 'reconnect') {
+                const resume = parseJsonRecord(frame.data);
+                if (typeof resume?.last_seq === 'number') {
+                    lastSeq = Math.max(lastSeq, resume.last_seq);
+                }
+                return 'reconnect';
+            }
+
+            if (frame.event === 'done') {
+                return 'done';
+            }
+
+            if (frame.data === '') {
+                return 'continue';
+            }
+
+            const payload = parseJsonRecord(frame.data);
+            if (payload === null) {
+                return 'continue';
+            }
+
+            const seq =
+                typeof payload.seq === 'number' ? payload.seq : frame.id;
+            if (typeof seq === 'number') {
+                lastSeq = Math.max(lastSeq, seq);
+            }
+
+            callbacks.onEvent?.({
+                seq: seq ?? lastSeq,
+                type: frame.event as AssistantStreamEventType,
+                data: payload,
+            });
+
+            return 'continue';
+        });
+
+        if (signal.aborted) {
+            return;
+        }
+
+        if (outcome.kind === 'done') {
+            await finishWithAuthoritative({
+                status: outcome.status,
+                content: outcome.content,
+                finish_reason: outcome.finish_reason,
+                error_code: outcome.error_code,
+                source: 'sse',
+            });
+            return;
+        }
+
+        reconnects += 1;
+        if (reconnects > SSE_MAX_RECONNECTS) {
+            await pollUntilFinished();
+            return;
+        }
+
+        await sleep(SSE_RECONNECT_BASE_MS * reconnects, signal);
+    }
+}
+
+interface SseBodyOutcome {
+    kind: 'done' | 'reconnect' | 'ended';
+    status: AssistantMessageStatus;
+    content: string | null;
+    finish_reason: string | null;
+    error_code: string | null;
+}
+
+async function readSseBody(
+    body: ReadableStream<Uint8Array>,
+    signal: AbortSignal,
+    onFrame: (frame: {
+        id: number | null;
+        event: string;
+        data: string;
+    }) => 'continue' | 'done' | 'reconnect',
+): Promise<SseBodyOutcome> {
+    const reader = body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    const outcome: SseBodyOutcome = {
+        kind: 'ended',
+        status: 'running',
+        content: null,
+        finish_reason: null,
+        error_code: null,
+    };
+
+    const abortHandler = () => {
+        void reader.cancel().catch(() => undefined);
+    };
+    signal.addEventListener('abort', abortHandler, { once: true });
+
+    const drainFrames = async (): Promise<SseBodyOutcome | null> => {
+        let boundary = buffer.indexOf('\n\n');
+
+        while (boundary !== -1) {
+            const raw = buffer.slice(0, boundary);
+            buffer = buffer.slice(boundary + 2);
+            boundary = buffer.indexOf('\n\n');
+
+            const frame = parseSseFrame(raw);
+            const verdict = onFrame(frame);
+
+            if (frame.event === 'done') {
+                const payload = parseJsonRecord(frame.data);
+                outcome.status = (payload?.status ??
+                    'done') as AssistantMessageStatus;
+                outcome.content = asStringOrNull(payload?.content);
+                outcome.finish_reason = asStringOrNull(payload?.finish_reason);
+                outcome.error_code = asStringOrNull(payload?.error_code);
+            }
+
+            if (verdict === 'done' || verdict === 'reconnect') {
+                outcome.kind = verdict;
+                await reader.cancel().catch(() => undefined);
+                return outcome;
+            }
+        }
+
+        return null;
+    };
+
+    try {
+        while (true) {
+            const { done, value } = await reader.read();
+
+            if (done) {
+                buffer += decoder.decode().replace(/\r\n/g, '\n');
+                if (buffer.trim() !== '') {
+                    buffer += '\n\n';
+                    const early = await drainFrames();
+                    if (early !== null) {
+                        return early;
+                    }
+                }
+                break;
+            }
+
+            buffer = (buffer + decoder.decode(value, { stream: true })).replace(
+                /\r\n/g,
+                '\n',
+            );
+
+            const early = await drainFrames();
+            if (early !== null) {
+                return early;
+            }
+        }
+    } catch (caught) {
+        if (signal.aborted) {
+            throw caught;
+        }
+    } finally {
+        signal.removeEventListener('abort', abortHandler);
+    }
+
+    return outcome;
 }
 
 export function cancelAssistantMessage(

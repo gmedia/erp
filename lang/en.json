@@ -5783,7 +5783,10 @@
             "assistant": "Assistant",
             "suggestions": "Suggested questions",
             "empty": "No suggested questions for your account yet.",
-            "loading": "Loading..."
+            "loading": "Loading...",
+            "streaming": "Receiving answer...",
+            "reconnecting": "Connection interrupted. Reconnecting...",
+            "fallback": "Live updates are unavailable. Checking for the answer..."
         },
         "feedback": {
             "helpful": "This answer helped",
@@ -5792,7 +5795,8 @@
         "quota": {
             "label": "Daily quota",
             "remaining": "{remaining} of {total} tokens left",
-            "unlimited": "Unlimited"
+            "unlimited": "Unlimited",
+            "warning_80": "Daily quota used {percent}%. Limit warning: the quota will run out soon."
         },
         "guide": {
             "intro": "Search the ERP usage guides. The conversation assistant is not active, so results come from the built-in guides.",
@@ -5801,6 +5805,21 @@
             "open": "Open guide",
             "no_results": "No matching guides. Try different keywords.",
             "too_short": "Enter at least 2 characters."
+        },
+        "draft": {
+            "not_saved_notice": "Not saved yet. Review the form and save it yourself.",
+            "warnings_title": "Check before saving",
+            "open_and_review": "Open form & review",
+            "type": {
+                "vehicle_loan": "Vehicle loan request",
+                "purchase_request": "Purchase request",
+                "sales_quotation": "Sales quotation",
+                "sales_order": "Sales order"
+            },
+            "prefill_banner": {
+                "title": "Filled from an AI Assistant draft",
+                "description": "Review every field before saving. Nothing is saved until you press save."
+            }
         },
         "errors": {
             "generic": "Something went wrong. Please try again.",

@@ -3,6 +3,10 @@
 import { CrudPage } from '@/components/common/CrudPage';
 import { DataTable } from '@/components/common/DataTableCore';
 import { usePermissions } from '@/hooks/usePermissions';
+import {
+    type AssistantDraftType,
+    type DraftActionItem,
+} from '@/lib/assistant-draft-prefill';
 import { CustomEntityConfig } from '@/utils/entityConfigs';
 import type { SortingState } from '@tanstack/react-table';
 import React, { useMemo } from 'react';
@@ -17,6 +21,7 @@ export type EntityCrudConfig<T extends object = object> =
         /** Kolom yang disembunyikan default agar kolom kunci muat di 1440px. */
         defaultColumnVisibility?: Record<string, boolean>;
         defaultSorting?: SortingState;
+        draftPrefillType?: AssistantDraftType;
     };
 
 type CrudFormProps<T extends object> = {
@@ -25,6 +30,7 @@ type CrudFormProps<T extends object> = {
     item?: T | null;
     onSubmit: (data: unknown) => void;
     isLoading: boolean;
+    draftPrefill: DraftActionItem | null;
 };
 
 // Simplified form props mapper
@@ -35,6 +41,9 @@ function createFormPropsMapper<T extends object>(config: EntityCrudConfig<T>) {
             onOpenChange: crudProps.onOpenChange,
             onSubmit: crudProps.onSubmit,
             isLoading: crudProps.isLoading,
+            ...(crudProps.draftPrefill !== null && {
+                draftPrefill: crudProps.draftPrefill,
+            }),
         };
         const itemWithName = crudProps.item as { name?: unknown } | null;
 
@@ -127,6 +136,7 @@ export function createEntityCrudPage<T extends object>(
                         initialFilters: config.initialFilters,
                         loadDetailOnEdit: config.loadDetailOnEdit,
                         detailLoadErrorMessage: config.detailLoadErrorMessage,
+                        draftPrefillType: config.draftPrefillType,
 
                         DataTableComponent: DataTable,
                         FormComponent: config.formComponent,

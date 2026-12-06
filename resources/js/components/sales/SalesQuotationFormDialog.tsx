@@ -2,14 +2,16 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { memo, useMemo } from 'react';
-import { type Resolver, useFieldArray, useForm } from 'react-hook-form';
+import { useFieldArray, useForm, type Resolver } from 'react-hook-form';
 
+import { DraftPrefillBanner } from '@/components/assistant/DraftPrefillBanner';
 import { DatePickerField } from '@/components/common/DatePickerField';
 import EntityForm from '@/components/common/EntityForm';
 import { InputField } from '@/components/common/InputField';
 import { TextareaField } from '@/components/common/TextareaField';
 import {
     customerCategoryIdOf,
+    mapSalesDraftItemsToFormDefaults,
     mapSalesItemsToFormDefaults,
 } from '@/components/sales/sales-document-helpers';
 import {
@@ -21,6 +23,11 @@ import {
 import { SalesQuotationItemFormDialog } from '@/components/sales/SalesQuotationItemFormDialog';
 import { useEntityFormItemDialog } from '@/hooks/useEntityFormItemDialog';
 import { useResetFormOnDefaultValues } from '@/hooks/useResetFormOnDefaultValues';
+import {
+    prefillId,
+    prefillString,
+    type DraftActionItem,
+} from '@/lib/assistant-draft-prefill';
 import {
     type SalesQuotation,
     type SalesQuotationFormData,
@@ -37,21 +44,25 @@ interface SalesQuotationFormDialogProps {
     entity?: SalesQuotation | null;
     onSubmit: (data: SalesQuotationFormData) => void;
     isLoading?: boolean;
+    draftPrefill?: DraftActionItem | null;
 }
 
 const getSalesQuotationFormDefaults = (
     quotation?: SalesQuotation | null,
+    draftPrefill?: DraftActionItem | null,
 ): SalesQuotationFormData => {
     if (!quotation) {
+        const prefill = draftPrefill?.prefill ?? {};
+
         return {
-            customer_id: '',
-            branch_id: '',
+            customer_id: prefillId(prefill.customer_id),
+            branch_id: prefillId(prefill.branch_id),
             department_id: '',
             quotation_date: toDateInputValue(new Date()),
-            valid_until: '',
+            valid_until: prefillString(prefill.valid_until) ?? '',
             payment_terms: '',
-            notes: '',
-            items: [],
+            notes: prefillString(prefill.notes) ?? '',
+            items: mapSalesDraftItemsToFormDefaults(prefill.items),
         };
     }
 
@@ -84,14 +95,16 @@ export const SalesQuotationFormDialog = memo<SalesQuotationFormDialogProps>(
         entity,
         onSubmit,
         isLoading = false,
+        draftPrefill = null,
     }) {
         const translate = useFallbackTranslator();
         const fl = (key: string, fallback: string) =>
             translate(`form_fields.sales_quotations.${key}`, fallback);
         const active = salesQuotation || item || entity;
+        const isDraftPrefilled = draftPrefill !== null && !active;
         const defaultValues = useMemo(
-            () => getSalesQuotationFormDefaults(active),
-            [active],
+            () => getSalesQuotationFormDefaults(active, draftPrefill),
+            [active, draftPrefill],
         );
 
         const form = useForm<SalesQuotationFormData>({
@@ -147,6 +160,9 @@ export const SalesQuotationFormDialog = memo<SalesQuotationFormDialogProps>(
                     isLoading={isLoading}
                     className="sm:max-w-[1100px]"
                 >
+                    {isDraftPrefilled && (
+                        <DraftPrefillBanner warnings={draftPrefill?.warnings} />
+                    )}
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <SalesDocumentCustomerBranchFields
                             customerLabel={fl('customer', 'Customer')}

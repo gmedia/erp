@@ -2,8 +2,9 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { memo, useMemo } from 'react';
-import { type Resolver, useFieldArray, useForm } from 'react-hook-form';
+import { useFieldArray, useForm, type Resolver } from 'react-hook-form';
 
+import { DraftPrefillBanner } from '@/components/assistant/DraftPrefillBanner';
 import AsyncSelectField from '@/components/common/AsyncSelectField';
 import { DatePickerField } from '@/components/common/DatePickerField';
 import EntityForm from '@/components/common/EntityForm';
@@ -28,8 +29,16 @@ import { useTranslation } from '@/contexts/i18n-context';
 import { useEntityFormItemDialog } from '@/hooks/useEntityFormItemDialog';
 import { useResetFormOnDefaultValues } from '@/hooks/useResetFormOnDefaultValues';
 import {
+    prefillArray,
+    prefillId,
+    prefillNumber,
+    prefillString,
+    type DraftActionItem,
+} from '@/lib/assistant-draft-prefill';
+import {
     type PurchaseRequest,
     type PurchaseRequestFormData,
+    type PurchaseRequestPriority,
 } from '@/types/purchase-request';
 import { toDateInputValue } from '@/utils/date-format';
 import {
@@ -52,6 +61,7 @@ interface PurchaseRequestFormProps {
     entity?: PurchaseRequest | null;
     onSubmit: (data: PurchaseRequestFormData) => void;
     isLoading?: boolean;
+    draftPrefill?: DraftActionItem | null;
 }
 
 const createEmptyPurchaseRequestItem =
@@ -65,23 +75,48 @@ const createEmptyPurchaseRequestItem =
         notes: '',
     });
 
+const PURCHASE_REQUEST_PRIORITIES: readonly PurchaseRequestPriority[] = [
+    'low',
+    'normal',
+    'high',
+    'urgent',
+];
+
+const toPrefillPriority = (value: unknown): PurchaseRequestPriority =>
+    PURCHASE_REQUEST_PRIORITIES.find((priority) => priority === value) ??
+    'normal';
+
+const toPrefillItems = (value: unknown): PurchaseRequestFormData['items'] =>
+    prefillArray(value).map((row) => ({
+        product_id: prefillId(row.product_id),
+        product_label: '',
+        unit_id: prefillId(row.unit_id),
+        unit_label: '',
+        quantity: prefillNumber(row.quantity),
+        estimated_unit_price: prefillNumber(row.estimated_unit_price),
+        notes: prefillString(row.notes) ?? '',
+    }));
+
 const getPurchaseRequestFormDefaults = (
     purchaseRequest?: PurchaseRequest | null,
+    draftPrefill?: DraftActionItem | null,
 ): PurchaseRequestFormData => {
     if (!purchaseRequest) {
+        const prefill = draftPrefill?.prefill ?? {};
+
         return {
             pr_number: '',
-            branch_id: '',
-            department_id: '',
+            branch_id: prefillId(prefill.branch_id),
+            department_id: prefillId(prefill.department_id),
             requested_by: '',
             request_date: toDateInputValue(new Date()),
-            required_date: null,
-            priority: 'normal',
+            required_date: prefillString(prefill.required_date),
+            priority: toPrefillPriority(prefill.priority),
             status: 'draft',
             estimated_amount: 0,
-            notes: '',
+            notes: prefillString(prefill.notes) ?? '',
             rejection_reason: '',
-            items: [],
+            items: toPrefillItems(prefill.items),
         };
     }
 
@@ -130,8 +165,11 @@ export const PurchaseRequestForm = memo<PurchaseRequestFormProps>(
         entity,
         onSubmit,
         isLoading = false,
+        draftPrefill = null,
     }) {
         const activePurchaseRequest = purchaseRequest || item || entity;
+        const isDraftPrefilled =
+            draftPrefill !== null && !activePurchaseRequest;
         const isLocked = Boolean(
             activePurchaseRequest && activePurchaseRequest.status !== 'draft',
         );
@@ -143,8 +181,12 @@ export const PurchaseRequestForm = memo<PurchaseRequestFormProps>(
                 : translated;
         };
         const defaultValues = useMemo(
-            () => getPurchaseRequestFormDefaults(activePurchaseRequest),
-            [activePurchaseRequest],
+            () =>
+                getPurchaseRequestFormDefaults(
+                    activePurchaseRequest,
+                    draftPrefill,
+                ),
+            [activePurchaseRequest, draftPrefill],
         );
 
         const form = useForm<
@@ -202,6 +244,9 @@ export const PurchaseRequestForm = memo<PurchaseRequestFormProps>(
                 submitDisabled={isLocked}
                 className="sm:max-w-[1000px]"
             >
+                {isDraftPrefilled && (
+                    <DraftPrefillBanner warnings={draftPrefill?.warnings} />
+                )}
                 {isLocked && (
                     <Alert>
                         <AlertDescription>

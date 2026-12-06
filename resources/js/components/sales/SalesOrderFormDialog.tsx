@@ -2,8 +2,9 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { memo, useEffect, useMemo } from 'react';
-import { type Resolver, useFieldArray, useForm } from 'react-hook-form';
+import { useFieldArray, useForm, type Resolver } from 'react-hook-form';
 
+import { DraftPrefillBanner } from '@/components/assistant/DraftPrefillBanner';
 import AsyncSelectField from '@/components/common/AsyncSelectField';
 import { DatePickerField } from '@/components/common/DatePickerField';
 import EntityForm from '@/components/common/EntityForm';
@@ -12,6 +13,7 @@ import SelectField from '@/components/common/SelectField';
 import { TextareaField } from '@/components/common/TextareaField';
 import {
     customerCategoryIdOf,
+    mapSalesDraftItemsToFormDefaults,
     mapSalesItemsToFormDefaults,
 } from '@/components/sales/sales-document-helpers';
 import {
@@ -24,6 +26,11 @@ import { SalesOrderMilestoneSection } from '@/components/sales/SalesOrderMilesto
 import { SalesQuotationItemFormDialog } from '@/components/sales/SalesQuotationItemFormDialog';
 import { useEntityFormItemDialog } from '@/hooks/useEntityFormItemDialog';
 import { useResetFormOnDefaultValues } from '@/hooks/useResetFormOnDefaultValues';
+import {
+    prefillId,
+    prefillString,
+    type DraftActionItem,
+} from '@/lib/assistant-draft-prefill';
 import { type SalesOrder, type SalesOrderFormData } from '@/types/sales-order';
 import { type SalesQuotationItemFormData } from '@/types/sales-quotation';
 import { toDateInputValue } from '@/utils/date-format';
@@ -37,23 +44,28 @@ interface SalesOrderFormDialogProps {
     entity?: SalesOrder | null;
     onSubmit: (data: SalesOrderFormData) => void;
     isLoading?: boolean;
+    draftPrefill?: DraftActionItem | null;
 }
 
 const getSalesOrderFormDefaults = (
     order?: SalesOrder | null,
+    draftPrefill?: DraftActionItem | null,
 ): SalesOrderFormData => {
     if (!order) {
+        const prefill = draftPrefill?.prefill ?? {};
+
         return {
-            customer_id: '',
-            branch_id: '',
+            customer_id: prefillId(prefill.customer_id),
+            branch_id: prefillId(prefill.branch_id),
             department_id: '',
             default_warehouse_id: '',
             order_date: toDateInputValue(new Date()),
-            expected_delivery_date: '',
+            expected_delivery_date:
+                prefillString(prefill.expected_delivery_date) ?? '',
             billing_mode: 'standard',
             payment_terms: '',
-            notes: '',
-            items: [],
+            notes: prefillString(prefill.notes) ?? '',
+            items: mapSalesDraftItemsToFormDefaults(prefill.items),
             milestones: [],
         };
     }
@@ -93,15 +105,17 @@ export const SalesOrderFormDialog = memo<SalesOrderFormDialogProps>(
         entity,
         onSubmit,
         isLoading = false,
+        draftPrefill = null,
     }) {
         const translate = useFallbackTranslator();
         const fl = (key: string, fallback: string) =>
             translate(`form_fields.sales_orders.${key}`, fallback);
 
         const active = salesOrder || item || entity;
+        const isDraftPrefilled = draftPrefill !== null && !active;
         const defaultValues = useMemo(
-            () => getSalesOrderFormDefaults(active),
-            [active],
+            () => getSalesOrderFormDefaults(active, draftPrefill),
+            [active, draftPrefill],
         );
 
         const form = useForm<SalesOrderFormData>({
@@ -172,6 +186,9 @@ export const SalesOrderFormDialog = memo<SalesOrderFormDialogProps>(
                     isLoading={isLoading}
                     className="sm:max-w-[1100px]"
                 >
+                    {isDraftPrefilled && (
+                        <DraftPrefillBanner warnings={draftPrefill?.warnings} />
+                    )}
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <SalesDocumentCustomerBranchFields
                             customerLabel={fl('customer', 'Customer')}

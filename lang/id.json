@@ -5783,7 +5783,10 @@
             "assistant": "Asisten",
             "suggestions": "Saran pertanyaan",
             "empty": "Belum ada saran pertanyaan untuk akun Anda.",
-            "loading": "Memuat..."
+            "loading": "Memuat...",
+            "streaming": "Menerima jawaban...",
+            "reconnecting": "Koneksi terputus. Menyambung ulang...",
+            "fallback": "Pembaruan langsung tidak tersedia. Memeriksa jawaban..."
         },
         "feedback": {
             "helpful": "Jawaban ini membantu",
@@ -5792,7 +5795,8 @@
         "quota": {
             "label": "Kuota harian",
             "remaining": "Sisa {remaining} dari {total} token",
-            "unlimited": "Tanpa batas"
+            "unlimited": "Tanpa batas",
+            "warning_80": "Kuota harian sudah terpakai {percent}%. Peringatan batas: kuota akan segera habis."
         },
         "guide": {
             "intro": "Cari panduan penggunaan ERP. Asisten percakapan belum aktif, jadi hasil berasal dari panduan bawaan.",
@@ -5801,6 +5805,21 @@
             "open": "Buka panduan",
             "no_results": "Tidak ada panduan yang cocok. Coba kata kunci lain.",
             "too_short": "Masukkan minimal 2 karakter."
+        },
+        "draft": {
+            "not_saved_notice": "Belum disimpan. Tinjau formulir dan simpan sendiri.",
+            "warnings_title": "Periksa sebelum menyimpan",
+            "open_and_review": "Buka Formulir & Tinjau",
+            "type": {
+                "vehicle_loan": "Permohonan kendaraan dinas",
+                "purchase_request": "Permintaan pembelian",
+                "sales_quotation": "Penawaran penjualan",
+                "sales_order": "Pesanan penjualan"
+            },
+            "prefill_banner": {
+                "title": "Diisi dari draf Asisten AI",
+                "description": "Tinjau setiap isian sebelum menyimpan. Tidak ada yang tersimpan sampai Anda menekan simpan."
+            }
         },
         "errors": {
             "generic": "Terjadi kendala. Silakan coba lagi.",
