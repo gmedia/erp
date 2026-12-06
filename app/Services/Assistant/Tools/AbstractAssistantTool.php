@@ -52,6 +52,57 @@ abstract class AbstractAssistantTool implements AssistantTool
     }
 
     /**
+     * Properti JSON Schema baku untuk filter cabang (dipakai ulang lintas tool agar tidak terjadi duplikasi).
+     *
+     * @return array<string, mixed>
+     */
+    protected function branchIdProperty(): array
+    {
+        return [
+            'type' => 'integer',
+            'description' => 'Branch to filter by. Must be the user\'s own branch unless the user can view all branches.',
+        ];
+    }
+
+    /**
+     * Properti JSON Schema baku untuk pencarian bebas dan filter status.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    protected function searchStatusProperties(string $searchDescription, string $statusDescription): array
+    {
+        return [
+            'search' => [
+                'type' => 'string',
+                'description' => $searchDescription,
+            ],
+            'status' => [
+                'type' => 'string',
+                'description' => $statusDescription,
+            ],
+        ];
+    }
+
+    /**
+     * Validasi argumen 'branch_id' opsional: integer positif. ToolRegistry tidak memeriksa minimum,
+     * sehingga 0 atau negatif harus ditolak di sini, sebelum cakupan cabang di-resolve.
+     *
+     * @param  array<string, mixed>  $args
+     *
+     * @throws ValidationException bila branch_id bukan integer positif
+     */
+    protected function assertPositiveBranchId(array $args): void
+    {
+        $validator = Validator::make($args, [
+            'branch_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
+        ]);
+
+        if ($validator->fails()) {
+            throw new ValidationException($validator);
+        }
+    }
+
+    /**
      * Validasi argumen 'limit' opsional (integer 1..$max) dan kembalikan nilainya.
      *
      * @param  array<string, mixed>  $args

@@ -241,6 +241,20 @@ test('batas kata: nama tidak diganti di tengah kata lain', function () {
     expect($p->mask('Budiman datang', ['Budi']))->toBe('Budiman datang');
 });
 
+test('awalan kustom CRM_P tidak bertabrakan dengan token P orkestrator', function () {
+    $crm = new PersonPseudonymizer(prefix: 'CRM_P');
+
+    $masked = $crm->mask('Rendra Wijaya dan Sinta Lestari', ['Rendra Wijaya', 'Sinta Lestari']);
+
+    // Token CRM_P tidak boleh dikenali sebagai P1/P2 oleh orkestrator (underscore masuk batas kata).
+    $orchestrator = new PersonPseudonymizer;
+    $orchestrator->mask('Budi Santoso', ['Budi Santoso']);
+
+    expect($masked)->toBe('CRM_P1 dan CRM_P2')
+        ->and($orchestrator->restore($masked))->toBe('CRM_P1 dan CRM_P2')
+        ->and($crm->restore($masked))->toBe('Rendra Wijaya dan Sinta Lestari');
+});
+
 test('nonaktif: seluruh method menjadi no-op', function () {
     $p = new PersonPseudonymizer(enabled: false);
 

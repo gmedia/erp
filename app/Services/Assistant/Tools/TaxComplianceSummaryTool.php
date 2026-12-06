@@ -6,6 +6,8 @@ use App\Models\User;
 use App\Services\Assistant\Tools\Concerns\ResolvesAssistantBranchScope;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Tool F1 Asisten: ringkasan kepatuhan pajak (agregat murni, read-only).
@@ -60,16 +62,15 @@ final class TaxComplianceSummaryTool extends AbstractAssistantTool
                     'maximum' => 12,
                     'description' => 'Tax period month (1-12). Omit to summarize the whole year.',
                 ],
-                'branch_id' => [
-                    'type' => 'integer',
-                    'description' => 'Branch to summarize. Must be the user\'s own branch unless the user can view all branches.',
-                ],
+                'branch_id' => $this->branchIdProperty(),
             ],
         ];
     }
 
     public function invoke(User $user, array $args): ToolInvocationResult
     {
+        $this->validatePeriodArguments($args);
+
         $branchId = $this->resolveStrictBranch($user, isset($args['branch_id']) ? (int) $args['branch_id'] : null);
         $year = isset($args['period_year']) ? (int) $args['period_year'] : (int) now()->year;
         $month = isset($args['period_month']) ? (int) $args['period_month'] : null;
@@ -94,6 +95,7 @@ final class TaxComplianceSummaryTool extends AbstractAssistantTool
             )
             ->groupBy('tax_rules.tax_type', 'withholding_tax_slips.direction', 'withholding_tax_slips.status')
             ->orderBy('tax_rules.tax_type')
+            ->orderBy('withholding_tax_slips.direction')
             ->orderBy('withholding_tax_slips.status')
             ->get();
 
@@ -122,6 +124,27 @@ final class TaxComplianceSummaryTool extends AbstractAssistantTool
             rowCount: $vatRows->count() + $withholdingRows->count(),
             redactedArguments: ToolInvocationResult::redactArgumentsForLog($args),
         );
+    }
+
+    /**
+     * Validasi rentang periode dan branch_id. ToolRegistry hanya mengecek tipe, bukan minimum/maximum.
+     *
+     * @param  array<string, mixed>  $args
+     *
+     * @throws ValidationException bila periode di luar rentang atau branch_id tidak positif
+     */
+    private function validatePeriodArguments(array $args): void
+    {
+        $this->assertPositiveBranchId($args);
+
+        $validator = Validator::make($args, [
+            'period_year' => ['sometimes', 'nullable', 'integer', 'between:2000,2100'],
+            'period_month' => ['sometimes', 'nullable', 'integer', 'between:1,12'],
+        ]);
+
+        if ($validator->fails()) {
+            throw new ValidationException($validator);
+        }
     }
 
     /**

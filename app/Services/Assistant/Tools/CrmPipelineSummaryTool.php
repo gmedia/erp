@@ -55,16 +55,15 @@ final class CrmPipelineSummaryTool extends AbstractAssistantTool
             'properties' => [
                 'stage' => [
                     'type' => 'string',
+                    'enum' => CrmOpportunity::STAGES,
                     'description' => 'Optional stage filter, for example qualification or proposal.',
                 ],
                 'status' => [
                     'type' => 'string',
+                    'enum' => CrmOpportunity::STATUSES,
                     'description' => 'Optional status filter: open, won or lost.',
                 ],
-                'branch_id' => [
-                    'type' => 'integer',
-                    'description' => 'Branch to summarize. Must be the user\'s own branch unless the user can view all branches.',
-                ],
+                'branch_id' => $this->branchIdProperty(),
                 'limit' => [
                     'type' => 'integer',
                     'minimum' => 1,
@@ -77,9 +76,12 @@ final class CrmPipelineSummaryTool extends AbstractAssistantTool
 
     public function invoke(User $user, array $args): ToolInvocationResult
     {
+        $this->assertPositiveBranchId($args);
+
         $branchId = $this->resolveStrictBranch($user, isset($args['branch_id']) ? (int) $args['branch_id'] : null);
         $limit = min(max((int) ($args['limit'] ?? self::DEFAULT_LIMIT), 1), self::MAX_LIMIT);
-        $pseudonymizer = new PersonPseudonymizer;
+        // Awalan CRM_P: token tidak pernah cocok dengan regex P\d+ milik orkestrator (lihat PersonPseudonymizer).
+        $pseudonymizer = new PersonPseudonymizer(prefix: 'CRM_P');
 
         $byStage = $this->scopedAggregate($branchId, $args)
             ->select('stage')
@@ -116,14 +118,20 @@ final class CrmPipelineSummaryTool extends AbstractAssistantTool
                 'open_count' => 0,
             ];
 
-        $top = $this->scopedQuery($branchId, $args)
+        $topOpportunities = $this->scopedQuery($branchId, $args)
             ->with(['owner:id,name', 'lead:id,contact_name,company_name'])
             ->where('status', CrmOpportunity::STATUS_OPEN)
             ->orderByDesc('expected_amount')
             ->orderBy('id')
             ->limit($limit)
-            ->get()
-            ->map(fn (CrmOpportunity $opportunity): array => $this->projectOpportunity($opportunity, $pseudonymizer))
+            ->get();
+
+        // Daftarkan semua nama orang lebih dulu (registerNames) agar token konsisten di seluruh baris.
+        $personNames = $this->collectPersonNames($topOpportunities);
+        $pseudonymizer->maskArray([], $personNames);
+
+        $top = $topOpportunities
+            ->map(fn (CrmOpportunity $opportunity): array => $this->projectOpportunity($opportunity, $pseudonymizer, $personNames))
             ->values()
             ->all();
 
@@ -183,28 +191,57 @@ final class CrmPipelineSummaryTool extends AbstractAssistantTool
     }
 
     /**
+     * Kumpulkan nama owner dan contact lead non-kosong (sudah di-trim) dari seluruh peluang.
+     *
+     * @param  iterable<CrmOpportunity>  $opportunities
+     * @return list<string>
+     */
+    private function collectPersonNames(iterable $opportunities): array
+    {
+        $names = [];
+
+        foreach ($opportunities as $opportunity) {
+            foreach ([$opportunity->owner?->name, $opportunity->lead?->contact_name] as $raw) {
+                $name = trim((string) $raw);
+
+                if ($name !== '') {
+                    $names[$name] = $name;
+                }
+            }
+        }
+
+        return array_values($names);
+    }
+
+    /**
+     * Proyeksi peluang. Seluruh field teks di-mask (termasuk judul dan nama perusahaan), sehingga nama
+     * orang yang muncul di field bebas tetap tersamarkan. Nama kosong setelah trim menjadi null.
+     *
+     * @param  list<string>  $personNames
      * @return array<string, mixed>
      */
-    private function projectOpportunity(CrmOpportunity $opportunity, PersonPseudonymizer $pseudonymizer): array
+    private function projectOpportunity(CrmOpportunity $opportunity, PersonPseudonymizer $pseudonymizer, array $personNames): array
     {
-        $ownerName = (string) $opportunity->owner?->name;
-        $contactName = (string) $opportunity->lead?->contact_name;
+        $ownerName = trim((string) $opportunity->owner?->name);
+        $contactName = trim((string) $opportunity->lead?->contact_name);
 
         $masked = $pseudonymizer->maskArray([
+            'title' => ToolInvocationResult::truncateUntrustedText($opportunity->title),
+            'company_name' => ToolInvocationResult::truncateUntrustedText($opportunity->lead?->company_name),
             'owner_name' => $ownerName,
             'contact_name' => $contactName,
-        ], array_values(array_filter([$ownerName, $contactName], fn (string $name): bool => $name !== '')));
+        ], $personNames);
 
         return [
             'opportunity_number' => (string) $opportunity->opportunity_number,
-            'title' => ToolInvocationResult::truncateUntrustedText($opportunity->title),
+            'title' => (string) $masked['title'],
             'stage' => (string) $opportunity->stage,
             'status' => (string) $opportunity->status,
             'probability' => (int) $opportunity->probability,
             'expected_value' => $this->formatMoney($opportunity->expected_amount),
             'currency' => (string) $opportunity->currency,
             'expected_close_date' => $opportunity->expected_close_date?->toDateString(),
-            'company_name' => ToolInvocationResult::truncateUntrustedText($opportunity->lead?->company_name),
+            'company_name' => (string) $masked['company_name'],
             'owner_name' => $masked['owner_name'] === '' ? null : (string) $masked['owner_name'],
             'contact_name' => $masked['contact_name'] === '' ? null : (string) $masked['contact_name'],
         ];

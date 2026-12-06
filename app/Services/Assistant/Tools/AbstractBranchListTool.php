@@ -55,6 +55,8 @@ abstract class AbstractBranchListTool extends AbstractAssistantTool
      */
     protected function resolveBranch(User $user, array $args): ?int
     {
+        $this->assertPositiveBranchId($args);
+
         return $this->resolveStrictBranch($user, isset($args['branch_id']) ? (int) $args['branch_id'] : null);
     }
 

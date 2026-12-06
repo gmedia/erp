@@ -1,6 +1,8 @@
 <?php
 
 use App\Exceptions\ApiErrorException;
+use App\Models\AssistantConversation;
+use App\Models\AssistantMessage;
 use App\Models\Branch;
 use App\Models\CrmLead;
 use App\Models\CrmOpportunity;
@@ -9,10 +11,14 @@ use App\Models\Employee;
 use App\Models\Employment;
 use App\Models\Permission;
 use App\Models\SalesOrder;
+use App\Models\Setting;
 use App\Models\TaxInvoice;
 use App\Models\TaxRule;
 use App\Models\User;
 use App\Models\WithholdingTaxSlip;
+use App\Services\Assistant\AssistantOrchestrator;
+use App\Services\Assistant\Llm\FakeLlmClient;
+use App\Services\Assistant\Llm\LlmClient;
 use App\Services\Assistant\Tools\ContextualToolSelector;
 use App\Services\Assistant\Tools\CrmPipelineSummaryTool;
 use App\Services\Assistant\Tools\SalesOrderStatusTool;
@@ -20,6 +26,7 @@ use App\Services\Assistant\Tools\TaxComplianceSummaryTool;
 use App\Services\Assistant\Tools\ToolRegistry;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 uses(RefreshDatabase::class)->group('assistant');
 
@@ -89,6 +96,23 @@ function s3tJson(ToolRegistry $registry, string $tool, User $user, array $args =
     return (string) json_encode($registry->invoke($tool, $user, $args)->data, JSON_UNESCAPED_UNICODE);
 }
 
+/**
+ * Pastikan pemanggilan melempar 403 dengan error_code assistant.branch_forbidden (bukan sembarang ApiErrorException).
+ */
+function assertBranchForbidden(Closure $call): void
+{
+    try {
+        $call();
+    } catch (ApiErrorException $exception) {
+        expect($exception->getStatusCode())->toBe(403)
+            ->and($exception->errorCode)->toBe('assistant.branch_forbidden');
+
+        return;
+    }
+
+    test()->fail('Diharapkan ApiErrorException 403 assistant.branch_forbidden, tetapi tidak ada exception.');
+}
+
 // ---------------------------------------------------------------------------
 // SalesOrderStatusTool
 // ---------------------------------------------------------------------------
@@ -145,8 +169,8 @@ test('sales_order_status: cabang lain tidak terlihat dan branch_id lintas cabang
 
     expect($visible)->toContain('SO-CAB-A')->not->toContain('SO-CAB-B');
 
-    $registry->invoke('sales_order_status', $user, ['branch_id' => $branchB->id]);
-})->throws(ApiErrorException::class);
+    assertBranchForbidden(fn () => $registry->invoke('sales_order_status', $user, ['branch_id' => $branchB->id]));
+});
 
 test('sales_order_status: user tanpa izin sales_order ditolak 403', function () {
     $branch = Branch::factory()->create();
@@ -300,8 +324,8 @@ test('tax_compliance_summary: isolasi cabang ketat dan branch_id lintas cabang d
 
     expect($own)->toContain('1000000.00')->not->toContain('9999999.00');
 
-    $registry->invoke('tax_compliance_summary', $user, ['period_year' => 2026, 'branch_id' => $branchB->id]);
-})->throws(ApiErrorException::class);
+    assertBranchForbidden(fn () => $registry->invoke('tax_compliance_summary', $user, ['period_year' => 2026, 'branch_id' => $branchB->id]));
+});
 
 test('tax_compliance_summary: user tanpa izin tax_report ditolak 403', function () {
     $branch = Branch::factory()->create();
@@ -396,8 +420,8 @@ test('crm_pipeline_summary: isolasi cabang ketat dan branch_id lintas cabang dit
         ->toContain('Peluang Cabang A Saja')
         ->not->toContain('Peluang Cabang B Saja');
 
-    $registry->invoke('crm_pipeline_summary', $user, ['branch_id' => $branchB->id]);
-})->throws(ApiErrorException::class);
+    assertBranchForbidden(fn () => $registry->invoke('crm_pipeline_summary', $user, ['branch_id' => $branchB->id]));
+});
 
 test('crm_pipeline_summary: owner dan contact disamarkan, nama asli tidak muncul', function () {
     $branch = Branch::factory()->create();
@@ -421,8 +445,8 @@ test('crm_pipeline_summary: owner dan contact disamarkan, nama asli tidak muncul
 
     $top = $result->data['top_opportunities'][0];
 
-    expect($top['owner_name'])->toMatch('/^P\d+$/')
-        ->and($top['contact_name'])->toMatch('/^P\d+$/')
+    expect($top['owner_name'])->toMatch('/^CRM_P\d+$/')
+        ->and($top['contact_name'])->toMatch('/^CRM_P\d+$/')
         ->and($top['owner_name'])->not->toBe($top['contact_name'])
         ->and($json)
         ->not->toContain('Rendra Wijaya')
@@ -437,6 +461,209 @@ test('crm_pipeline_summary: user tanpa izin crm_opportunity ditolak 403', functi
 
     s3tRegistry()->invoke('crm_pipeline_summary', s3tUser([], $branch), []);
 })->throws(ApiErrorException::class);
+
+// ---------------------------------------------------------------------------
+// Blocker 3: argumen cacat, rentang, wildcard, pemotongan, cakupan semua cabang
+// ---------------------------------------------------------------------------
+
+test('tax_compliance_summary: view_all_branches agregasi cabang A + B tanpa Employment aktif', function () {
+    $branchA = Branch::factory()->create();
+    $branchB = Branch::factory()->create();
+
+    TaxInvoice::factory()->create([
+        'branch_id' => $branchA->id,
+        'direction' => TaxInvoice::DIRECTION_OUTPUT,
+        'status' => TaxInvoice::STATUS_REPORTED,
+        'dpp_idr' => 1000000,
+        'ppn_idr' => 120000,
+        'tax_period_year' => 2026,
+        'tax_period_month' => 3,
+    ]);
+    TaxInvoice::factory()->create([
+        'branch_id' => $branchB->id,
+        'direction' => TaxInvoice::DIRECTION_OUTPUT,
+        'status' => TaxInvoice::STATUS_REPORTED,
+        'dpp_idr' => 2000000,
+        'ppn_idr' => 240000,
+        'tax_period_year' => 2026,
+        'tax_period_month' => 3,
+    ]);
+
+    // Tanpa Employment aktif: cakupan semua cabang hanya dari izin view_all_branches.
+    $user = s3tUser(['tax_report', 'view_all_branches']);
+
+    $result = s3tRegistry()->invoke('tax_compliance_summary', $user, ['period_year' => 2026, 'period_month' => 3]);
+    $output = collect($result->data['tax_invoices'])->firstWhere('direction', 'output');
+
+    expect($output['status'])->toBe('reported')
+        ->and($output['document_count'])->toBe(2)
+        ->and($output['dpp_total'])->toBe('3000000.00')
+        ->and($output['ppn_total'])->toBe('360000.00')
+        ->and($result->data['branch_id'])->toBeNull();
+});
+
+test('argumen non-scalar, bool, float, dan kunci tak dikenal ditolak 422 di ketiga tool', function (string $tool, array $args) {
+    $branch = Branch::factory()->create();
+    $user = s3tUser(['sales_order', 'tax_report', 'crm_opportunity'], $branch);
+
+    s3tRegistry()->invoke($tool, $user, $args);
+})->with([
+    'sales_order array' => ['sales_order_status', ['search' => ['x']]],
+    'sales_order bool' => ['sales_order_status', ['status' => true]],
+    'sales_order unknown key' => ['sales_order_status', ['tidak_ada' => 'x']],
+    'tax period_year float' => ['tax_compliance_summary', ['period_year' => 2026.5]],
+    'tax period_month array' => ['tax_compliance_summary', ['period_month' => [3]]],
+    'tax unknown key' => ['tax_compliance_summary', ['bebas' => 1]],
+    'crm stage bool' => ['crm_pipeline_summary', ['stage' => false]],
+    'crm limit float' => ['crm_pipeline_summary', ['limit' => 2.5]],
+    'crm unknown key' => ['crm_pipeline_summary', ['tidak_ada' => 'x']],
+])->throws(ValidationException::class);
+
+test('tax_compliance_summary: period_month di luar 1..12 ditolak 422', function (int $month) {
+    $branch = Branch::factory()->create();
+
+    s3tRegistry()->invoke('tax_compliance_summary', s3tUser(['tax_report'], $branch), [
+        'period_year' => 2026,
+        'period_month' => $month,
+    ]);
+})->with([0, 13, -1])->throws(ValidationException::class);
+
+test('tax_compliance_summary: period_year di luar 2000..2100 ditolak 422', function (int $year) {
+    $branch = Branch::factory()->create();
+
+    s3tRegistry()->invoke('tax_compliance_summary', s3tUser(['tax_report'], $branch), ['period_year' => $year]);
+})->with([1999, 2101, 999999])->throws(ValidationException::class);
+
+test('branch_id 0 atau negatif ditolak 422 pada tool bercakupan cabang', function (int $branchId) {
+    $branch = Branch::factory()->create();
+    $user = s3tUser(['sales_order', 'tax_report', 'crm_opportunity'], $branch);
+    $registry = s3tRegistry();
+
+    expect(fn () => $registry->invoke('sales_order_status', $user, ['branch_id' => $branchId]))
+        ->toThrow(ValidationException::class);
+    expect(fn () => $registry->invoke('tax_compliance_summary', $user, ['branch_id' => $branchId]))
+        ->toThrow(ValidationException::class);
+    expect(fn () => $registry->invoke('crm_pipeline_summary', $user, ['branch_id' => $branchId]))
+        ->toThrow(ValidationException::class);
+})->with([0, -1]);
+
+test('sales_order_status: wildcard LIKE (% dan _) di search tidak mencocokkan SO tak terkait', function () {
+    $branch = Branch::factory()->create();
+    $customer = Customer::factory()->create(['name' => 'Pelanggan Biasa']);
+
+    SalesOrder::factory()->create(['branch_id' => $branch->id, 'order_number' => 'SO-WILD-001', 'customer_id' => $customer->id]);
+    SalesOrder::factory()->create(['branch_id' => $branch->id, 'order_number' => 'SO-WILD-002', 'customer_id' => $customer->id]);
+
+    $registry = s3tRegistry();
+    $user = s3tUser(['sales_order'], $branch);
+
+    expect($registry->invoke('sales_order_status', $user, ['search' => '%'])->rowCount)->toBe(0)
+        ->and($registry->invoke('sales_order_status', $user, ['search' => '_'])->rowCount)->toBe(0);
+});
+
+test('sales_order_status: notes dipotong bila lebih dari 200 karakter', function () {
+    $branch = Branch::factory()->create();
+    $longNotes = str_repeat('C', 300);
+    SalesOrder::factory()->create(['branch_id' => $branch->id, 'order_number' => 'SO-NOTE-1', 'notes' => $longNotes]);
+
+    $result = s3tRegistry()->invoke('sales_order_status', s3tUser(['sales_order'], $branch), []);
+    $notes = $result->data['sales_orders'][0]['notes'];
+
+    expect(mb_strlen($notes))->toBeLessThanOrEqual(200)
+        ->and($notes)->not->toBe($longNotes);
+});
+
+test('crm_pipeline_summary: title dipotong bila lebih dari 200 karakter', function () {
+    $branch = Branch::factory()->create();
+    CrmOpportunity::factory()->create([
+        'branch_id' => $branch->id,
+        // Kolom title berukuran 255; 230 karakter sudah melewati batas pemotongan 200.
+        'title' => str_repeat('J', 230),
+        'expected_amount' => 1000000,
+    ]);
+
+    $result = s3tRegistry()->invoke('crm_pipeline_summary', s3tUser(['crm_opportunity'], $branch), []);
+    $title = $result->data['top_opportunities'][0]['title'];
+
+    expect(mb_strlen($title))->toBeLessThanOrEqual(200)
+        ->and($title)->not->toBe(str_repeat('J', 230));
+});
+
+test('crm_pipeline_summary: nama owner/contact di dalam title dan company_name ikut disamarkan', function () {
+    $branch = Branch::factory()->create();
+    $owner = User::factory()->create(['name' => 'Rendra Wijaya']);
+    $lead = CrmLead::factory()->create([
+        'branch_id' => $branch->id,
+        'contact_name' => 'Sinta Lestari',
+        'company_name' => 'CV Sinta Lestari Abadi',
+    ]);
+    CrmOpportunity::factory()->create([
+        'branch_id' => $branch->id,
+        'owner_id' => $owner->id,
+        'crm_lead_id' => $lead->id,
+        'title' => 'Tindak lanjut bersama Rendra Wijaya',
+        'expected_amount' => 9000000,
+    ]);
+
+    $result = s3tRegistry()->invoke('crm_pipeline_summary', s3tUser(['crm_opportunity'], $branch), []);
+    $top = $result->data['top_opportunities'][0];
+    $json = (string) json_encode($result->data, JSON_UNESCAPED_UNICODE);
+
+    expect($top['owner_name'])->toBe('CRM_P1')
+        ->and($top['contact_name'])->toBe('CRM_P2')
+        ->and($top['title'])->toBe('Tindak lanjut bersama CRM_P1')
+        ->and($top['company_name'])->toBe('CV CRM_P2 Abadi')
+        ->and($json)
+        ->not->toContain('Rendra Wijaya')
+        ->not->toContain('Sinta Lestari');
+});
+
+test('AssistantOrchestrator: token CRM_P1 dari crm_pipeline_summary tidak pernah ditulis ulang menjadi nama pengguna', function () {
+    Setting::set('assistant_pseudonymize_people', true);
+
+    // Pengguna yang login (P1 orkestrator) dan pemilik peluang (P1 lokal tool) harus tetap terpisah.
+    $branch = Branch::factory()->create();
+    $user = s3tUser(['crm_opportunity'], $branch);
+    $user->forceFill(['name' => 'Budi Santoso'])->save();
+
+    $owner = User::factory()->create(['name' => 'Rendra Wijaya']);
+    $lead = CrmLead::factory()->create(['branch_id' => $branch->id, 'contact_name' => 'Sinta Lestari']);
+    CrmOpportunity::factory()->create([
+        'branch_id' => $branch->id,
+        'owner_id' => $owner->id,
+        'crm_lead_id' => $lead->id,
+        'title' => 'Peluang Orkestrasi',
+        'expected_amount' => 1000000,
+    ]);
+
+    $conversation = AssistantConversation::factory()->create(['user_id' => $user->id, 'locale' => 'id']);
+    AssistantMessage::factory()->fromUser()->create([
+        'conversation_id' => $conversation->id,
+        'content' => 'Berapa peluang CRM saya?',
+        'status' => AssistantMessage::STATUS_DONE,
+    ]);
+    $message = AssistantMessage::factory()->fromAssistant()->create([
+        'conversation_id' => $conversation->id,
+        'status' => AssistantMessage::STATUS_RUNNING,
+    ]);
+
+    $llm = (new FakeLlmClient)
+        ->pushToolCall('crm_pipeline_summary', [])
+        ->pushResponse('Pemilik peluang adalah CRM_P1.');
+
+    app()->instance(LlmClient::class, $llm);
+
+    $result = app(AssistantOrchestrator::class)->run($message, $user);
+
+    // Pesan hasil tool yang dikirim ke LLM putaran kedua memuat token CRM_P1 utuh.
+    $sentToSecondCall = json_encode($llm->recordedRequests()[1]['messages'], JSON_UNESCAPED_UNICODE);
+
+    expect($result->status)->toBe(AssistantMessage::STATUS_DONE)
+        ->and($result->content)->toBe('Pemilik peluang adalah CRM_P1.')
+        ->and($result->content)->not->toContain('Budi Santoso')
+        ->and($sentToSecondCall)->toContain('CRM_P1')
+        ->and($sentToSecondCall)->not->toContain('Rendra Wijaya');
+});
 
 // ---------------------------------------------------------------------------
 // Zero auto-write

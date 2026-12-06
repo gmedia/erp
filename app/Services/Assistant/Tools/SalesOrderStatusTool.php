@@ -75,23 +75,18 @@ final class SalesOrderStatusTool extends AbstractBranchListTool
 
     protected function filterProperties(): array
     {
-        return [
-            'search' => [
-                'type' => 'string',
-                'description' => 'Free-text search over sales order number or customer name.',
+        return array_merge(
+            $this->searchStatusProperties(
+                'Free-text search over sales order number or customer name.',
+                'Sales order status filter, for example draft, confirmed or delivered.',
+            ),
+            [
+                'so_number' => [
+                    'type' => 'string',
+                    'description' => 'Exact sales order number.',
+                ],
+                'branch_id' => $this->branchIdProperty(),
             ],
-            'so_number' => [
-                'type' => 'string',
-                'description' => 'Exact sales order number.',
-            ],
-            'status' => [
-                'type' => 'string',
-                'description' => 'Sales order status filter, for example draft, confirmed or delivered.',
-            ],
-            'branch_id' => [
-                'type' => 'integer',
-                'description' => 'Branch to filter by. Must be the user\'s own branch unless the user can view all branches.',
-            ],
-        ];
+        );
     }
 }
