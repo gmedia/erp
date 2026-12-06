@@ -35,46 +35,7 @@ class ResolveExchangeRateAction
         ?int $branchId = null,
         ?int $companyId = null,
     ): string {
-        $from = strtoupper(trim($fromCurrency));
-        $to = strtoupper(trim($toCurrency));
-
-        if ($from === '' || $to === '') {
-            throw new InvalidArgumentException('Currency code must not be empty.');
-        }
-
-        if (! in_array($rateType, ExchangeRate::RATE_TYPES, true)) {
-            throw new InvalidArgumentException("Unsupported exchange rate type [{$rateType}].");
-        }
-
-        if ($from === $to) {
-            return '1.000000';
-        }
-
-        $asOfDate = $this->resolveDate($date)->toDateString();
-        $winner = $this->findWinningRecord($from, $to, $rateType, $asOfDate, $branchId, $companyId);
-
-        if ($winner === null) {
-            throw ApiErrorException::translated(
-                422,
-                'fx.rate_not_found',
-                'fx.rate_not_found',
-                ['from' => $from, 'to' => $to, 'date' => $asOfDate],
-            );
-        }
-
-        $formatted = bcadd((string) $winner->rate, '0', self::SCALE);
-
-        // Fail-closed: kurs nol/negatif tidak boleh jatuh diam-diam ke kurs lama.
-        if (bccomp($formatted, '0', self::SCALE) <= 0) {
-            throw ApiErrorException::translated(
-                422,
-                'fx.rate_invalid',
-                'fx.rate_invalid',
-                ['from' => $from, 'to' => $to, 'date' => $asOfDate],
-            );
-        }
-
-        return $formatted;
+        return $this->resolveWithRecord($fromCurrency, $toCurrency, $rateType, $date, $branchId, $companyId)['rate'];
     }
 
     /**
@@ -91,29 +52,9 @@ class ResolveExchangeRateAction
         ?int $branchId = null,
         ?int $companyId = null,
     ): ?ExchangeRate {
-        $from = strtoupper(trim($fromCurrency));
-        $to = strtoupper(trim($toCurrency));
+        $lookup = $this->lookup($fromCurrency, $toCurrency, $rateType, $date, $branchId, $companyId);
 
-        if ($from === '' || $to === '') {
-            throw new InvalidArgumentException('Currency code must not be empty.');
-        }
-
-        if (! in_array($rateType, ExchangeRate::RATE_TYPES, true)) {
-            throw new InvalidArgumentException("Unsupported exchange rate type [{$rateType}].");
-        }
-
-        if ($from === $to) {
-            return null;
-        }
-
-        return $this->findWinningRecord(
-            $from,
-            $to,
-            $rateType,
-            $this->resolveDate($date)->toDateString(),
-            $branchId,
-            $companyId,
-        );
+        return $lookup === null ? null : $lookup['winner'];
     }
 
     /**
@@ -132,23 +73,13 @@ class ResolveExchangeRateAction
         ?int $branchId = null,
         ?int $companyId = null,
     ): array {
-        $from = strtoupper(trim($fromCurrency));
-        $to = strtoupper(trim($toCurrency));
+        $lookup = $this->lookup($fromCurrency, $toCurrency, $rateType, $date, $branchId, $companyId);
 
-        if ($from === '' || $to === '') {
-            throw new InvalidArgumentException('Currency code must not be empty.');
-        }
-
-        if (! in_array($rateType, ExchangeRate::RATE_TYPES, true)) {
-            throw new InvalidArgumentException("Unsupported exchange rate type [{$rateType}].");
-        }
-
-        if ($from === $to) {
+        if ($lookup === null) {
             return ['rate' => '1.000000', 'record' => null];
         }
 
-        $asOfDate = $this->resolveDate($date)->toDateString();
-        $winner = $this->findWinningRecord($from, $to, $rateType, $asOfDate, $branchId, $companyId);
+        ['from' => $from, 'to' => $to, 'asOf' => $asOfDate, 'winner' => $winner] = $lookup;
 
         if ($winner === null) {
             throw ApiErrorException::translated(
@@ -172,6 +103,48 @@ class ResolveExchangeRateAction
         }
 
         return ['rate' => $formatted, 'record' => $winner];
+    }
+
+    /**
+     * Satu-satunya tempat normalisasi input, validasi, pengecekan IDR/same-currency, dan lookup.
+     * Mengembalikan null bila mata uang sama; selain itu kode mata uang ter-normalisasi, tanggal
+     * efektif, dan baris pemenang (null bila tidak ada kurs).
+     *
+     * @return array{from: string, to: string, asOf: string, winner: ExchangeRate|null}|null
+     *
+     * @throws InvalidArgumentException
+     */
+    private function lookup(
+        string $fromCurrency,
+        string $toCurrency,
+        string $rateType,
+        Carbon|string|null $date,
+        ?int $branchId,
+        ?int $companyId,
+    ): ?array {
+        $from = strtoupper(trim($fromCurrency));
+        $to = strtoupper(trim($toCurrency));
+
+        if ($from === '' || $to === '') {
+            throw new InvalidArgumentException('Currency code must not be empty.');
+        }
+
+        if (! in_array($rateType, ExchangeRate::RATE_TYPES, true)) {
+            throw new InvalidArgumentException("Unsupported exchange rate type [{$rateType}].");
+        }
+
+        if ($from === $to) {
+            return null;
+        }
+
+        $asOfDate = $this->resolveDate($date)->toDateString();
+
+        return [
+            'from' => $from,
+            'to' => $to,
+            'asOf' => $asOfDate,
+            'winner' => $this->findWinningRecord($from, $to, $rateType, $asOfDate, $branchId, $companyId),
+        ];
     }
 
     private function findWinningRecord(
