@@ -12,6 +12,14 @@ use App\Models\CrmLead;
  */
 class SaveCrmLeadRequest extends AuthorizedFormRequest
 {
+    /** Status yang boleh diset manual lewat PUT (converted hanya via endpoint convert). */
+    private const EDITABLE_STATUSES = [
+        CrmLead::STATUS_NEW,
+        CrmLead::STATUS_CONTACTED,
+        CrmLead::STATUS_QUALIFIED,
+        CrmLead::STATUS_DISQUALIFIED,
+    ];
+
     /**
      * Aturan tanpa bergantung pada konteks HTTP, agar controller bisa memanggilnya langsung.
      *
@@ -21,19 +29,22 @@ class SaveCrmLeadRequest extends AuthorizedFormRequest
     {
         $required = $isCreate ? 'required' : 'sometimes|required';
 
+        // Kolom NOT NULL (source, estimated_value, currency): null/"" ditolak 422, bukan 500 (1048).
+        // `status` pada update: boleh berprogres, tetapi `converted` hanya lewat endpoint convert.
         return [
-            'lead_number' => 'nullable|string|max:64',
+            'lead_number' => $isCreate ? 'nullable|string|max:64|unique:crm_leads,lead_number' : 'prohibited',
             'branch_id' => $isCreate ? 'required|integer|exists:branches,id' : 'prohibited',
             'owner_id' => 'nullable|integer|exists:users,id',
-            'source' => 'nullable|string|in:' . implode(',', CrmLead::SOURCES),
+            'source' => 'sometimes|required|string|in:' . implode(',', CrmLead::SOURCES),
             'company_name' => $required . '|string|max:255',
             'contact_name' => $required . '|string|max:255',
             'email' => 'nullable|email|max:255',
             'phone' => 'nullable|string|max:50',
             'address' => 'nullable|string|max:2000',
-            'estimated_value' => 'nullable|numeric|min:0|max:999999999999.99|decimal:0,2',
-            'currency' => 'nullable|string|size:3',
+            'estimated_value' => 'sometimes|required|numeric|min:0|max:999999999999.99|decimal:0,2',
+            'currency' => 'sometimes|required|string|size:3',
             'notes' => 'nullable|string|max:5000',
+            'status' => $isCreate ? 'prohibited' : 'sometimes|required|string|in:' . implode(',', self::EDITABLE_STATUSES),
         ];
     }
 

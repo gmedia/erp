@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Crm;
 
+use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Concerns\ValidatesCrmPayload;
@@ -38,7 +39,7 @@ class CrmActivityController extends Controller
     public function index(Request $request): JsonResponse
     {
         $perPage = min(max((int) $request->integer('per_page', 15), 1), 100);
-        $scopedBranchId = $this->resolveBranchScope($request->integer('branch_id') ?: null);
+        $scopedBranchId = $this->resolveBranchFromRequest($request);
 
         $search = is_string($request->input('search')) ? trim((string) $request->input('search')) : '';
         $term = '%' . addcslashes($search, '%_\\') . '%';
@@ -46,6 +47,7 @@ class CrmActivityController extends Controller
         $activities = CrmActivity::query()
             ->with(CrmActivity::RESOURCE_RELATIONS)
             ->when($scopedBranchId !== null, fn ($q) => $q->where('branch_id', $scopedBranchId))
+            ->when(is_numeric($request->input('assigned_to')), fn ($q) => $q->where('assigned_to', (int) $request->input('assigned_to')))
             ->when(is_string($request->input('status')) && $request->input('status') !== '', fn ($q) => $q->where('status', (string) $request->input('status')))
             ->when(is_string($request->input('activity_type')) && $request->input('activity_type') !== '', fn ($q) => $q->where('activity_type', (string) $request->input('activity_type')))
             ->when(is_string($request->input('subject_type')) && isset(self::SUBJECT_MODELS[(string) $request->input('subject_type')]), fn ($q) => $q->where('subject_type', self::SUBJECT_MODELS[(string) $request->input('subject_type')]))
@@ -109,6 +111,15 @@ class CrmActivityController extends Controller
     public function complete(CrmActivity $activity): JsonResponse
     {
         $this->ensureRecordInAllowedBranch($activity->branch_id, $this->resolveBranchScope(null));
+
+        // Aktivitas yang sudah selesai dikembalikan apa adanya (idempoten); yang dibatalkan ditolak.
+        if ($activity->status === CrmActivity::STATUS_COMPLETED) {
+            return $this->present($activity);
+        }
+
+        if ($activity->status === CrmActivity::STATUS_CANCELLED) {
+            throw ApiErrorException::translated(422, 'crm.activity_cancelled', 'crm.activity_cancelled');
+        }
 
         $activity->update([
             'status' => CrmActivity::STATUS_COMPLETED,

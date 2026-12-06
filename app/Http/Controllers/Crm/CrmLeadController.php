@@ -12,10 +12,13 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Crm\ConvertCrmLeadRequest;
 use App\Http\Requests\Crm\SaveCrmLeadRequest;
 use App\Http\Resources\Crm\CrmLeadResource;
+use App\Models\Branch;
 use App\Models\CrmLead;
+use App\Support\Database\TransactionRetrier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Prospek CRM (T2C-PR2, #999). URL publik memakai `ulid` (Rule 10).
@@ -36,7 +39,7 @@ class CrmLeadController extends Controller
     public function index(Request $request): JsonResponse
     {
         $perPage = min(max((int) $request->integer('per_page', 15), 1), 100);
-        $scopedBranchId = $this->resolveBranchScope($request->integer('branch_id') ?: null);
+        $scopedBranchId = $this->resolveBranchFromRequest($request);
 
         $search = is_string($request->input('search')) ? trim((string) $request->input('search')) : '';
         $term = '%' . addcslashes($search, '%_\\') . '%';
@@ -72,26 +75,40 @@ class CrmLeadController extends Controller
     {
         $requestedBranchId = $request->input('branch_id');
 
-        if (! is_numeric($requestedBranchId)) {
+        // Tidak dikirim -> biarkan validasi (422). Dikirim tapi bukan digit -> 404 sebelum validasi.
+        if ($requestedBranchId !== null && ! ctype_digit((string) $requestedBranchId)) {
             abort(404);
         }
 
-        $this->ensureRecordInAllowedBranch((int) $requestedBranchId, $this->resolveBranchScope(null));
+        if ($requestedBranchId !== null) {
+            $this->ensureRecordInAllowedBranch((int) $requestedBranchId, $this->resolveBranchScope(null));
+        }
 
         $validated = $this->validateCrmPayload($request, SaveCrmLeadRequest::rulesFor(isCreate: true));
         $branchId = (int) $validated['branch_id'];
 
-        $lead = CrmLead::query()->create([
-            ...$validated,
-            'lead_number' => $validated['lead_number'] ?? $numbers->execute(
+        // company_id diturunkan dari cabang, bukan dari default DB (companies.id = 1 bisa tidak ada).
+        $companyId = Branch::query()->whereKey($branchId)->value('company_id');
+
+        $lead = TransactionRetrier::run(function () use ($validated, $branchId, $companyId, $request, $numbers): CrmLead {
+            $leadNumber = $validated['lead_number'] ?? $numbers->execute(
                 documentType: self::LEAD_DOCUMENT_TYPE,
                 prefix: self::LEAD_PREFIX,
                 branchId: $branchId,
                 date: Carbon::now(),
-            ),
-            'status' => CrmLead::STATUS_NEW,
-            'created_by' => $request->user()?->id,
-        ]);
+                companyId: $companyId,
+                existingModel: CrmLead::class,
+                numberColumn: 'lead_number',
+            );
+
+            return CrmLead::query()->create([
+                ...$validated,
+                'company_id' => $companyId,
+                'lead_number' => $leadNumber,
+                'status' => CrmLead::STATUS_NEW,
+                'created_by' => $request->user()?->id,
+            ]);
+        }, 'concurrency.conflict');
 
         return $this->present($lead, 201);
     }
@@ -114,7 +131,11 @@ class CrmLeadController extends Controller
         $this->ensureRecordInAllowedBranch($lead->branch_id, $this->resolveBranchScope(null));
         $this->guardNotConverted($lead);
 
-        return $this->destroyModel($lead);
+        return DB::transaction(function () use ($lead): JsonResponse {
+            $lead->activities()->delete();
+
+            return $this->destroyModel($lead);
+        });
     }
 
     /**
@@ -126,7 +147,12 @@ class CrmLeadController extends Controller
 
         $payload = $this->validateCrmPayload($request, (new ConvertCrmLeadRequest)->rules());
 
-        $converted = $action->execute($lead, $payload, $request->user()?->id);
+        $converted = $action->execute(
+            $lead,
+            $payload,
+            $request->user()?->id,
+            $this->resolveBranchScope(null),
+        );
 
         return $this->present($converted);
     }
@@ -136,7 +162,12 @@ class CrmLeadController extends Controller
      */
     private function guardNotConverted(CrmLead $lead): void
     {
-        if ($lead->status === CrmLead::STATUS_CONVERTED || $lead->converted_customer_id !== null) {
+        if (
+            $lead->status === CrmLead::STATUS_CONVERTED
+            || $lead->converted_at !== null
+            || $lead->converted_customer_id !== null
+            || $lead->converted_opportunity_id !== null
+        ) {
             throw ApiErrorException::translated(422, 'crm.lead_already_converted', 'crm.lead_already_converted');
         }
     }

@@ -1234,6 +1234,7 @@
     "crm.customer_branch_mismatch": "The selected customer belongs to a different branch than the lead.",
     "crm.customer_email_taken": "A customer with this email already exists. Select the existing customer instead.",
     "crm.customer_category_missing": "No customer category is available. Create one before converting the lead.",
+    "crm.activity_cancelled": "A cancelled activity cannot be completed.",
     "journal_entry.fiscal_year_closed": "The fiscal year for this date is closed or locked. Reopen it or use an open period.",
     "journal_entry.line_one_side_only": "Each line must have an amount on either debit or credit, not both.",
     "journal_entry.department_requires_revenue_or_expense": "Department can only be set on revenue or expense accounts.",

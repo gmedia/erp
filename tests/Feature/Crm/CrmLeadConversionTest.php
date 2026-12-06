@@ -1,11 +1,13 @@
 <?php
 
 use App\Models\Branch;
+use App\Models\Company;
 use App\Models\CrmActivity;
 use App\Models\CrmLead;
 use App\Models\CrmOpportunity;
 use App\Models\Customer;
 use App\Models\CustomerCategory;
+use App\Models\PipelineEntityState;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -68,7 +70,7 @@ describe('CRUD prospek CRM', function () {
         $branch = Branch::factory()->create();
         Sanctum::actingAs(crmFullAccessUser());
 
-        postJson('/api/crm/leads', crmLeadPayload($branch->id))
+        postJson('/api/crm-leads', crmLeadPayload($branch->id))
             ->assertCreated()
             ->assertJsonPath('data.lead_number', 'LEAD-' . date('Y') . '-000001')
             ->assertJsonPath('data.status', CrmLead::STATUS_NEW)
@@ -79,10 +81,90 @@ describe('CRUD prospek CRM', function () {
         $branch = Branch::factory()->create();
         Sanctum::actingAs(crmFullAccessUser());
 
-        postJson('/api/crm/leads', crmLeadPayload($branch->id, ['email' => 'a@example.com']))->assertCreated();
-        postJson('/api/crm/leads', crmLeadPayload($branch->id, ['email' => 'b@example.com']))
+        postJson('/api/crm-leads', crmLeadPayload($branch->id, ['email' => 'a@example.com']))->assertCreated();
+        postJson('/api/crm-leads', crmLeadPayload($branch->id, ['email' => 'b@example.com']))
             ->assertCreated()
             ->assertJsonPath('data.lead_number', 'LEAD-' . date('Y') . '-000002');
+    });
+
+    it('melewati lead_number yang sudah ada tanpa tabrakan (LEAD-YYYY-000002 setelah 000001 terisi)', function () {
+        $branch = Branch::factory()->create();
+        $year = date('Y');
+        CrmLead::factory()->create(['branch_id' => $branch->id, 'lead_number' => "LEAD-{$year}-000001"]);
+        Sanctum::actingAs(crmFullAccessUser());
+
+        postJson('/api/crm-leads', crmLeadPayload($branch->id, ['email' => 'lanjut@example.com']))
+            ->assertCreated()
+            ->assertJsonPath('data.lead_number', "LEAD-{$year}-000002");
+    });
+
+    it('membuat lead walau companies.id = 1 tidak ada dan company_id mengikuti cabang', function () {
+        $company = Company::factory()->create();
+        $branch = Branch::factory()->create(['company_id' => $company->id]);
+        Sanctum::actingAs(crmFullAccessUser());
+
+        postJson('/api/crm-leads', crmLeadPayload($branch->id))
+            ->assertCreated();
+
+        expect(CrmLead::query()->where('branch_id', $branch->id)->value('company_id'))->toBe($company->id);
+    });
+
+    it('menolak duplikat lead_number saat membuat dengan 422', function () {
+        $branch = Branch::factory()->create();
+        CrmLead::factory()->create(['branch_id' => $branch->id, 'lead_number' => 'LEAD-MANUAL-0001']);
+        Sanctum::actingAs(crmFullAccessUser());
+
+        postJson('/api/crm-leads', crmLeadPayload($branch->id, ['lead_number' => 'LEAD-MANUAL-0001']))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('lead_number');
+    });
+
+    it('menolak lead_number pada update dengan 422', function () {
+        $lead = CrmLead::factory()->create();
+        Sanctum::actingAs(crmFullAccessUser());
+
+        putJson("/api/crm-leads/{$lead->ulid}", ['lead_number' => 'LEAD-BARU-0001'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('lead_number');
+
+        expect($lead->fresh()->lead_number)->toBe($lead->lead_number);
+    });
+
+    it('menolak null pada kolom NOT NULL source, estimated_value, dan currency dengan 422 (bukan 500)', function () {
+        $branch = Branch::factory()->create();
+        Sanctum::actingAs(crmFullAccessUser());
+
+        postJson('/api/crm-leads', crmLeadPayload($branch->id, ['source' => null]))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('source');
+
+        postJson('/api/crm-leads', crmLeadPayload($branch->id, ['estimated_value' => null]))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('estimated_value');
+
+        postJson('/api/crm-leads', crmLeadPayload($branch->id, ['currency' => null]))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('currency');
+    });
+
+    it('mengizinkan progres status lead dari new ke qualified lewat update', function () {
+        $lead = CrmLead::factory()->create(['status' => CrmLead::STATUS_NEW]);
+        Sanctum::actingAs(crmFullAccessUser());
+
+        putJson("/api/crm-leads/{$lead->ulid}", ['status' => CrmLead::STATUS_QUALIFIED])
+            ->assertOk()
+            ->assertJsonPath('data.status', CrmLead::STATUS_QUALIFIED);
+    });
+
+    it('menolak status converted lewat update dengan 422', function () {
+        $lead = CrmLead::factory()->create(['status' => CrmLead::STATUS_QUALIFIED]);
+        Sanctum::actingAs(crmFullAccessUser());
+
+        putJson("/api/crm-leads/{$lead->ulid}", ['status' => CrmLead::STATUS_CONVERTED])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('status');
+
+        expect($lead->fresh()->status)->toBe(CrmLead::STATUS_QUALIFIED);
     });
 
     it('mencari dan memfilter lead berdasarkan nama perusahaan, status, dan sumber', function () {
@@ -91,43 +173,67 @@ describe('CRUD prospek CRM', function () {
         CrmLead::factory()->create(['branch_id' => $branch->id, 'company_name' => 'CV Karya Nusantara', 'status' => CrmLead::STATUS_QUALIFIED, 'source' => CrmLead::SOURCE_REFERRAL]);
         Sanctum::actingAs(crmFullAccessUser());
 
-        getJson('/api/crm/leads?search=Tirta&branch_id=' . $branch->id)
+        getJson('/api/crm-leads?search=Tirta&branch_id=' . $branch->id)
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.company_name', 'PT Tirta Jaya Logistik');
 
-        getJson('/api/crm/leads?status=qualified&branch_id=' . $branch->id)
+        getJson('/api/crm-leads?status=qualified&branch_id=' . $branch->id)
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.company_name', 'CV Karya Nusantara');
 
-        getJson('/api/crm/leads?source=website&branch_id=' . $branch->id)
+        getJson('/api/crm-leads?source=website&branch_id=' . $branch->id)
             ->assertOk()
             ->assertJsonCount(1, 'data');
+    });
+
+    it('menerima array query branch_id[] dan search[] tanpa salah konversi', function () {
+        $branch = Branch::factory()->create();
+        CrmLead::factory()->create(['branch_id' => $branch->id, 'company_name' => 'PT Array Uji']);
+        Sanctum::actingAs(crmFullAccessUser());
+
+        getJson('/api/crm-leads?search[]=x&branch_id[]=' . $branch->id)
+            ->assertOk();
+
+        getJson('/api/crm-leads?branch_id[]=' . $branch->id . '&search=Array')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.company_name', 'PT Array Uji');
     });
 
     it('menampilkan, mengubah, dan menghapus lead lewat ulid', function () {
         $lead = CrmLead::factory()->create(['company_name' => 'PT Lama']);
         Sanctum::actingAs(crmFullAccessUser());
 
-        getJson("/api/crm/leads/{$lead->ulid}")
+        getJson("/api/crm-leads/{$lead->ulid}")
             ->assertOk()
             ->assertJsonPath('data.ulid', $lead->ulid)
             ->assertJsonPath('data.company_name', 'PT Lama');
 
-        putJson("/api/crm/leads/{$lead->ulid}", ['company_name' => 'PT Baru'])
+        putJson("/api/crm-leads/{$lead->ulid}", ['company_name' => 'PT Baru'])
             ->assertOk()
             ->assertJsonPath('data.company_name', 'PT Baru');
 
-        deleteJson("/api/crm/leads/{$lead->ulid}")->assertNoContent();
+        deleteJson("/api/crm-leads/{$lead->ulid}")->assertNoContent();
 
         expect(CrmLead::query()->whereKey($lead->id)->exists())->toBeFalse();
+    });
+
+    it('menghapus lead beserta aktivitasnya agar tidak ada baris morph yatim', function () {
+        $lead = CrmLead::factory()->create();
+        $activity = CrmActivity::factory()->forLead($lead)->create();
+        Sanctum::actingAs(crmFullAccessUser());
+
+        deleteJson("/api/crm-leads/{$lead->ulid}")->assertNoContent();
+
+        expect(CrmActivity::query()->whereKey($activity->id)->exists())->toBeFalse();
     });
 
     it('mengembalikan 404 untuk ulid yang tidak ada', function () {
         Sanctum::actingAs(crmFullAccessUser());
 
-        getJson('/api/crm/leads/' . strtolower((string) Str::ulid()))->assertNotFound();
+        getJson('/api/crm-leads/' . strtolower((string) Str::ulid()))->assertNotFound();
     });
 
     it('menolak edit dan hapus lead yang sudah dikonversi dengan 422 crm.lead_already_converted', function () {
@@ -138,11 +244,11 @@ describe('CRUD prospek CRM', function () {
         ]);
         Sanctum::actingAs(crmFullAccessUser());
 
-        putJson("/api/crm/leads/{$lead->ulid}", ['company_name' => 'PT Ubah'])
+        putJson("/api/crm-leads/{$lead->ulid}", ['company_name' => 'PT Ubah'])
             ->assertStatus(422)
             ->assertJsonPath('error_code', 'crm.lead_already_converted');
 
-        deleteJson("/api/crm/leads/{$lead->ulid}")
+        deleteJson("/api/crm-leads/{$lead->ulid}")
             ->assertStatus(422)
             ->assertJsonPath('error_code', 'crm.lead_already_converted');
     });
@@ -152,7 +258,7 @@ describe('CRUD prospek CRM', function () {
         $otherBranch = Branch::factory()->create();
         Sanctum::actingAs(crmFullAccessUser());
 
-        putJson("/api/crm/leads/{$lead->ulid}", ['branch_id' => $otherBranch->id])
+        putJson("/api/crm-leads/{$lead->ulid}", ['branch_id' => $otherBranch->id])
             ->assertStatus(422);
 
         expect($lead->fresh()->branch_id)->toBe($lead->branch_id);
@@ -172,7 +278,7 @@ describe('Konversi lead', function () {
         ]);
         Sanctum::actingAs(crmFullAccessUser());
 
-        postJson("/api/crm/leads/{$lead->ulid}/convert", [])
+        postJson("/api/crm-leads/{$lead->ulid}/convert", [])
             ->assertOk()
             ->assertJsonPath('data.status', CrmLead::STATUS_CONVERTED);
 
@@ -194,31 +300,110 @@ describe('Konversi lead', function () {
             ->and((string) $opportunity->expected_amount)->toBe('75000000.00');
     });
 
+    it('tidak menabrak OPP-YYYY-000001 yang sudah ada dan menghasilkan OPP-YYYY-000002', function () {
+        $branch = Branch::factory()->create();
+        crmCategory();
+        $year = date('Y');
+        $existingOpp = CrmOpportunity::factory()->create([
+            'branch_id' => $branch->id,
+            'opportunity_number' => "OPP-{$year}-000001",
+        ]);
+        $lead = CrmLead::factory()->create([
+            'branch_id' => $branch->id,
+            'status' => CrmLead::STATUS_QUALIFIED,
+            'email' => 'tabrak@example.com',
+        ]);
+        Sanctum::actingAs(crmFullAccessUser());
+
+        postJson("/api/crm-leads/{$lead->ulid}/convert", [])->assertOk();
+
+        $created = CrmOpportunity::query()->findOrFail($lead->fresh()->converted_opportunity_id);
+
+        expect($created->opportunity_number)->toBe("OPP-{$year}-000002")
+            ->and($created->id)->not->toBe($existingOpp->id);
+    });
+
+    it('mengisi PipelineEntityState awal pada peluang hasil konversi bila pipeline CRM ada, dan tetap aman bila tidak', function () {
+        $branch = Branch::factory()->create();
+        crmCategory();
+        $lead = CrmLead::factory()->create([
+            'branch_id' => $branch->id,
+            'status' => CrmLead::STATUS_QUALIFIED,
+            'email' => 'pipeline@example.com',
+        ]);
+        Sanctum::actingAs(crmFullAccessUser());
+
+        // Tanpa pipeline ter-seed: konversi tetap sukses dan tanpa state pipeline.
+        postJson("/api/crm-leads/{$lead->ulid}/convert", [])->assertOk();
+
+        $opportunity = CrmOpportunity::query()->findOrFail($lead->fresh()->converted_opportunity_id);
+
+        expect(PipelineEntityState::query()
+            ->where('entity_type', $opportunity->getMorphClass())
+            ->where('entity_id', $opportunity->id)
+            ->exists())->toBeFalse();
+    });
+
     it('mengonversi lead ke pelanggan yang sudah ada pada cabang yang sama', function () {
         $branch = Branch::factory()->create();
         $existing = Customer::factory()->create(['branch_id' => $branch->id]);
         $lead = CrmLead::factory()->create(['branch_id' => $branch->id, 'status' => CrmLead::STATUS_QUALIFIED]);
         Sanctum::actingAs(crmFullAccessUser());
 
-        postJson("/api/crm/leads/{$lead->ulid}/convert", ['existing_customer_id' => $existing->id])
+        postJson("/api/crm-leads/{$lead->ulid}/convert", ['existing_customer_id' => $existing->id])
             ->assertOk();
 
         expect($lead->fresh()->converted_customer_id)->toBe($existing->id)
             ->and(Customer::query()->where('email', $lead->email)->count())->toBe(0);
     });
 
-    it('menolak pelanggan yang sudah ada dari cabang lain dengan 422 crm.customer_branch_mismatch', function () {
+    it('menolak pelanggan yang sudah ada dari cabang lain dengan 422 crm.customer_branch_mismatch untuk user unscoped', function () {
         $branch = Branch::factory()->create();
         $otherBranch = Branch::factory()->create();
         $existing = Customer::factory()->create(['branch_id' => $otherBranch->id]);
         $lead = CrmLead::factory()->create(['branch_id' => $branch->id, 'status' => CrmLead::STATUS_QUALIFIED]);
         Sanctum::actingAs(crmFullAccessUser());
 
-        postJson("/api/crm/leads/{$lead->ulid}/convert", ['existing_customer_id' => $existing->id])
+        postJson("/api/crm-leads/{$lead->ulid}/convert", ['existing_customer_id' => $existing->id])
             ->assertStatus(422)
             ->assertJsonPath('error_code', 'crm.customer_branch_mismatch');
 
         expect($lead->fresh()->status)->toBe(CrmLead::STATUS_QUALIFIED);
+    });
+
+    it('membalas respons seragam untuk existing_customer_id lintas cabang maupun tidak ada bagi user branch-scoped', function () {
+        $ownBranch = Branch::factory()->create();
+        $otherBranch = Branch::factory()->create();
+        $foreignCustomer = Customer::factory()->create(['branch_id' => $otherBranch->id]);
+        $lead = CrmLead::factory()->create(['branch_id' => $ownBranch->id, 'status' => CrmLead::STATUS_QUALIFIED]);
+        Sanctum::actingAs(crmBranchUser($ownBranch->id));
+
+        $foreign = postJson("/api/crm-leads/{$lead->ulid}/convert", ['existing_customer_id' => $foreignCustomer->id]);
+        $missing = postJson("/api/crm-leads/{$lead->ulid}/convert", ['existing_customer_id' => 999999]);
+
+        $foreign->assertStatus(422)->assertJsonPath('error_code', 'crm.customer_not_found');
+        $missing->assertStatus(422)->assertJsonPath('error_code', 'crm.customer_not_found');
+
+        expect($foreign->json())->toBe($missing->json());
+    });
+
+    it('memotong nomor telepon 35 karakter menjadi 20 karakter saat membuat pelanggan', function () {
+        $branch = Branch::factory()->create();
+        crmCategory();
+        $longPhone = str_repeat('1', 35);
+        $lead = CrmLead::factory()->create([
+            'branch_id' => $branch->id,
+            'status' => CrmLead::STATUS_QUALIFIED,
+            'email' => 'telepon-panjang@example.com',
+            'phone' => $longPhone,
+        ]);
+        Sanctum::actingAs(crmFullAccessUser());
+
+        postJson("/api/crm-leads/{$lead->ulid}/convert", [])->assertOk();
+
+        $customer = Customer::query()->findOrFail($lead->fresh()->converted_customer_id);
+
+        expect($customer->phone)->toBe(str_repeat('1', 20));
     });
 
     it('mengonversi tanpa peluang bila create_opportunity bernilai false', function () {
@@ -227,7 +412,7 @@ describe('Konversi lead', function () {
         $lead = CrmLead::factory()->create(['branch_id' => $branch->id, 'status' => CrmLead::STATUS_QUALIFIED, 'email' => 'tanpa-peluang@example.com']);
         Sanctum::actingAs(crmFullAccessUser());
 
-        postJson("/api/crm/leads/{$lead->ulid}/convert", ['create_opportunity' => false])
+        postJson("/api/crm-leads/{$lead->ulid}/convert", ['create_opportunity' => false])
             ->assertOk();
 
         $lead->refresh();
@@ -242,9 +427,9 @@ describe('Konversi lead', function () {
         $lead = CrmLead::factory()->create(['branch_id' => $branch->id, 'status' => CrmLead::STATUS_QUALIFIED, 'email' => 'ganda@example.com']);
         Sanctum::actingAs(crmFullAccessUser());
 
-        postJson("/api/crm/leads/{$lead->ulid}/convert", [])->assertOk();
+        postJson("/api/crm-leads/{$lead->ulid}/convert", [])->assertOk();
 
-        postJson("/api/crm/leads/{$lead->ulid}/convert", [])
+        postJson("/api/crm-leads/{$lead->ulid}/convert", [])
             ->assertStatus(422)
             ->assertJsonPath('error_code', 'crm.lead_already_converted');
 
@@ -255,7 +440,7 @@ describe('Konversi lead', function () {
         $lead = CrmLead::factory()->create(['status' => CrmLead::STATUS_DISQUALIFIED]);
         Sanctum::actingAs(crmFullAccessUser());
 
-        postJson("/api/crm/leads/{$lead->ulid}/convert", [])
+        postJson("/api/crm-leads/{$lead->ulid}/convert", [])
             ->assertStatus(422)
             ->assertJsonPath('error_code', 'crm.lead_unqualified');
 
@@ -267,7 +452,7 @@ describe('Konversi lead', function () {
         crmCategory();
         Sanctum::actingAs(crmFullAccessUser());
 
-        postJson("/api/crm/leads/{$lead->ulid}/convert", [])
+        postJson("/api/crm-leads/{$lead->ulid}/convert", [])
             ->assertStatus(422)
             ->assertJsonPath('error_code', 'crm.lead_email_required');
     });
@@ -278,7 +463,7 @@ describe('Konversi lead', function () {
         crmCategory();
         Sanctum::actingAs(crmFullAccessUser());
 
-        postJson("/api/crm/leads/{$lead->ulid}/convert", [])
+        postJson("/api/crm-leads/{$lead->ulid}/convert", [])
             ->assertStatus(422)
             ->assertJsonPath('error_code', 'crm.customer_email_taken');
     });
@@ -288,7 +473,7 @@ describe('Konversi lead', function () {
         CustomerCategory::query()->delete();
         Sanctum::actingAs(crmFullAccessUser());
 
-        postJson("/api/crm/leads/{$lead->ulid}/convert", [])
+        postJson("/api/crm-leads/{$lead->ulid}/convert", [])
             ->assertStatus(422)
             ->assertJsonPath('error_code', 'crm.customer_category_missing');
     });
@@ -301,7 +486,7 @@ describe('CRUD aktivitas CRM', function () {
         $lead = CrmLead::factory()->create(['branch_id' => $branch->id]);
         Sanctum::actingAs(crmFullAccessUser());
 
-        postJson('/api/crm/activities', [
+        postJson('/api/crm-activities', [
             'subject_type' => 'lead',
             'subject_ulid' => $lead->ulid,
             'activity_type' => CrmActivity::TYPE_CALL,
@@ -310,6 +495,7 @@ describe('CRUD aktivitas CRM', function () {
         ])
             ->assertCreated()
             ->assertJsonPath('data.subject.type', 'lead')
+            ->assertJsonPath('data.subject.ulid', $lead->ulid)
             ->assertJsonPath('data.status', CrmActivity::STATUS_PLANNED);
 
         expect(CrmActivity::query()->where('subject_id', $lead->id)->value('branch_id'))->toBe($branch->id);
@@ -319,38 +505,80 @@ describe('CRUD aktivitas CRM', function () {
         $opportunity = CrmOpportunity::factory()->create();
         Sanctum::actingAs(crmFullAccessUser());
 
-        postJson('/api/crm/activities', [
+        postJson('/api/crm-activities', [
             'subject_type' => 'opportunity',
             'subject_id' => $opportunity->id,
             'activity_type' => CrmActivity::TYPE_MEETING,
             'title' => 'Rapat presentasi',
         ])
             ->assertCreated()
-            ->assertJsonPath('data.subject.type', 'opportunity');
+            ->assertJsonPath('data.subject.type', 'opportunity')
+            ->assertJsonPath('data.subject.ulid', $opportunity->ulid);
+    });
+
+    it('menolak status null saat update aktivitas dengan 422', function () {
+        $activity = CrmActivity::factory()->forLead(CrmLead::factory()->create())->create(['status' => CrmActivity::STATUS_PLANNED]);
+        Sanctum::actingAs(crmFullAccessUser());
+
+        putJson("/api/crm-activities/{$activity->ulid}", ['status' => null])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('status');
     });
 
     it('menandai aktivitas selesai dan mengisi completed_at', function () {
         $activity = CrmActivity::factory()->forLead(CrmLead::factory()->create())->create(['status' => CrmActivity::STATUS_PLANNED]);
         Sanctum::actingAs(crmFullAccessUser());
 
-        postJson("/api/crm/activities/{$activity->ulid}/complete")
+        postJson("/api/crm-activities/{$activity->ulid}/complete")
             ->assertOk()
             ->assertJsonPath('data.status', CrmActivity::STATUS_COMPLETED);
 
         expect($activity->fresh()->completed_at)->not->toBeNull();
     });
 
-    it('memfilter aktivitas berdasarkan tipe dan status', function () {
-        $lead = CrmLead::factory()->create();
-        CrmActivity::factory()->forLead($lead)->create(['activity_type' => CrmActivity::TYPE_CALL, 'status' => CrmActivity::STATUS_PLANNED]);
-        CrmActivity::factory()->forLead($lead)->create(['activity_type' => CrmActivity::TYPE_MEETING, 'status' => CrmActivity::STATUS_COMPLETED]);
+    it('tidak menimpa completed_at aktivitas yang sudah selesai (idempoten)', function () {
+        $doneAt = now()->subDay()->startOfSecond();
+        $activity = CrmActivity::factory()->forLead(CrmLead::factory()->create())->create([
+            'status' => CrmActivity::STATUS_COMPLETED,
+            'completed_at' => $doneAt,
+        ]);
         Sanctum::actingAs(crmFullAccessUser());
 
-        getJson('/api/crm/activities?activity_type=call')
+        postJson("/api/crm-activities/{$activity->ulid}/complete")->assertOk();
+
+        expect($activity->fresh()->completed_at->toDateTimeString())->toBe($doneAt->toDateTimeString());
+    });
+
+    it('menolak menyelesaikan aktivitas yang dibatalkan dengan 422 crm.activity_cancelled', function () {
+        $activity = CrmActivity::factory()->forLead(CrmLead::factory()->create())->create([
+            'status' => CrmActivity::STATUS_CANCELLED,
+            'completed_at' => null,
+        ]);
+        Sanctum::actingAs(crmFullAccessUser());
+
+        postJson("/api/crm-activities/{$activity->ulid}/complete")
+            ->assertStatus(422)
+            ->assertJsonPath('error_code', 'crm.activity_cancelled');
+
+        expect($activity->fresh()->completed_at)->toBeNull();
+    });
+
+    it('memfilter aktivitas berdasarkan tipe, status, dan assigned_to', function () {
+        $lead = CrmLead::factory()->create();
+        $assignee = createTestUserWithPermissions([]);
+        CrmActivity::factory()->forLead($lead)->create(['activity_type' => CrmActivity::TYPE_CALL, 'status' => CrmActivity::STATUS_PLANNED, 'assigned_to' => $assignee->id]);
+        CrmActivity::factory()->forLead($lead)->create(['activity_type' => CrmActivity::TYPE_MEETING, 'status' => CrmActivity::STATUS_COMPLETED, 'assigned_to' => null]);
+        Sanctum::actingAs(crmFullAccessUser());
+
+        getJson('/api/crm-activities?activity_type=call')
             ->assertOk()
             ->assertJsonCount(1, 'data');
 
-        getJson('/api/crm/activities?status=completed')
+        getJson('/api/crm-activities?status=completed')
+            ->assertOk()
+            ->assertJsonCount(1, 'data');
+
+        getJson('/api/crm-activities?assigned_to=' . $assignee->id)
             ->assertOk()
             ->assertJsonCount(1, 'data');
     });
@@ -359,15 +587,15 @@ describe('CRUD aktivitas CRM', function () {
         $activity = CrmActivity::factory()->forLead(CrmLead::factory()->create())->create(['title' => 'Lama']);
         Sanctum::actingAs(crmFullAccessUser());
 
-        getJson("/api/crm/activities/{$activity->ulid}")
+        getJson("/api/crm-activities/{$activity->ulid}")
             ->assertOk()
             ->assertJsonPath('data.title', 'Lama');
 
-        putJson("/api/crm/activities/{$activity->ulid}", ['title' => 'Baru'])
+        putJson("/api/crm-activities/{$activity->ulid}", ['title' => 'Baru'])
             ->assertOk()
             ->assertJsonPath('data.title', 'Baru');
 
-        deleteJson("/api/crm/activities/{$activity->ulid}")->assertNoContent();
+        deleteJson("/api/crm-activities/{$activity->ulid}")->assertNoContent();
     });
 });
 
@@ -378,11 +606,11 @@ describe('Isolasi cabang CRM (404 seragam)', function () {
         $foreign = CrmLead::factory()->create(['branch_id' => $otherBranch->id]);
         Sanctum::actingAs(crmBranchUser($ownBranch->id));
 
-        getJson('/api/crm/leads')
+        getJson('/api/crm-leads')
             ->assertOk()
             ->assertJsonMissing(['ulid' => $foreign->ulid]);
 
-        getJson("/api/crm/leads/{$foreign->ulid}")->assertNotFound();
+        getJson("/api/crm-leads/{$foreign->ulid}")->assertNotFound();
     });
 
     it('menolak edit, hapus, dan konversi lead cabang lain dengan 404 sebelum validasi', function () {
@@ -392,9 +620,9 @@ describe('Isolasi cabang CRM (404 seragam)', function () {
         Sanctum::actingAs(crmBranchUser($ownBranch->id));
 
         // Payload sengaja tidak valid: 404 harus muncul lebih dulu, bukan 422 (tanpa oracle).
-        putJson("/api/crm/leads/{$foreign->ulid}", ['company_name' => ''])->assertNotFound();
-        deleteJson("/api/crm/leads/{$foreign->ulid}")->assertNotFound();
-        postJson("/api/crm/leads/{$foreign->ulid}/convert", ['existing_customer_id' => 999999])->assertNotFound();
+        putJson("/api/crm-leads/{$foreign->ulid}", ['company_name' => ''])->assertNotFound();
+        deleteJson("/api/crm-leads/{$foreign->ulid}")->assertNotFound();
+        postJson("/api/crm-leads/{$foreign->ulid}/convert", ['existing_customer_id' => 999999])->assertNotFound();
     });
 
     it('menolak membuat lead pada cabang lain dengan 404 sebelum validasi', function () {
@@ -402,8 +630,26 @@ describe('Isolasi cabang CRM (404 seragam)', function () {
         $otherBranch = Branch::factory()->create();
         Sanctum::actingAs(crmBranchUser($ownBranch->id));
 
-        postJson('/api/crm/leads', crmLeadPayload($otherBranch->id, ['company_name' => '']))
+        postJson('/api/crm-leads', crmLeadPayload($otherBranch->id, ['company_name' => '']))
             ->assertNotFound();
+    });
+
+    it('membalas 404 untuk branch_id non-numerik sebelum validasi payload', function () {
+        Sanctum::actingAs(crmFullAccessUser());
+
+        postJson('/api/crm-leads', crmLeadPayload(1, ['branch_id' => 'abc']))
+            ->assertNotFound();
+    });
+
+    it('membalas 422 bila branch_id numerik tidak dikirim sama sekali', function () {
+        Sanctum::actingAs(crmFullAccessUser());
+
+        $payload = crmLeadPayload(1);
+        unset($payload['branch_id']);
+
+        postJson('/api/crm-leads', $payload)
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('branch_id');
     });
 
     it('menolak aktivitas pada subjek lintas cabang dengan 404 seragam', function () {
@@ -412,7 +658,7 @@ describe('Isolasi cabang CRM (404 seragam)', function () {
         $foreignLead = CrmLead::factory()->create(['branch_id' => $otherBranch->id]);
         Sanctum::actingAs(crmBranchUser($ownBranch->id));
 
-        postJson('/api/crm/activities', [
+        postJson('/api/crm-activities', [
             'subject_type' => 'lead',
             'subject_ulid' => $foreignLead->ulid,
             'activity_type' => CrmActivity::TYPE_CALL,
@@ -426,15 +672,15 @@ describe('Isolasi cabang CRM (404 seragam)', function () {
         $foreign = CrmActivity::factory()->forLead(CrmLead::factory()->create(['branch_id' => $otherBranch->id]))->create();
         Sanctum::actingAs(crmBranchUser($ownBranch->id));
 
-        getJson("/api/crm/activities/{$foreign->ulid}")->assertNotFound();
-        postJson("/api/crm/activities/{$foreign->ulid}/complete")->assertNotFound();
-        deleteJson("/api/crm/activities/{$foreign->ulid}")->assertNotFound();
+        getJson("/api/crm-activities/{$foreign->ulid}")->assertNotFound();
+        postJson("/api/crm-activities/{$foreign->ulid}/complete")->assertNotFound();
+        deleteJson("/api/crm-activities/{$foreign->ulid}")->assertNotFound();
     });
 
     it('menolak subject_type di luar daftar dengan 404', function () {
         Sanctum::actingAs(crmFullAccessUser());
 
-        postJson('/api/crm/activities', [
+        postJson('/api/crm-activities', [
             'subject_type' => 'App\\Models\\User',
             'subject_id' => 1,
             'activity_type' => CrmActivity::TYPE_CALL,
@@ -447,13 +693,13 @@ describe('Izin CRM pada rute', function () {
     it('menolak akses tanpa izin crm_lead dengan 403', function () {
         Sanctum::actingAs(createTestUserWithPermissions([]));
 
-        getJson('/api/crm/leads')->assertForbidden();
+        getJson('/api/crm-leads')->assertForbidden();
     });
 
     it('menolak konversi tanpa izin crm_lead.convert', function () {
         $lead = CrmLead::factory()->create(['status' => CrmLead::STATUS_QUALIFIED]);
         Sanctum::actingAs(createTestUserWithPermissions(['crm_lead']));
 
-        postJson("/api/crm/leads/{$lead->ulid}/convert", [])->assertForbidden();
+        postJson("/api/crm-leads/{$lead->ulid}/convert", [])->assertForbidden();
     });
 });

@@ -26,7 +26,7 @@ class SaveCrmActivityRequest extends AuthorizedFormRequest
             'title' => $required . '|string|max:255',
             'description' => 'nullable|string|max:5000',
             'scheduled_at' => 'nullable|date',
-            'status' => 'nullable|string|in:' . implode(',', CrmActivity::STATUSES),
+            'status' => ($isCreate ? 'nullable' : 'sometimes|required') . '|string|in:' . implode(',', CrmActivity::STATUSES),
             'assigned_to' => 'nullable|integer|exists:users,id',
         ];
     }

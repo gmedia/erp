@@ -3,6 +3,7 @@
 namespace App\Actions\Crm;
 
 use App\Actions\DocumentSequences\GenerateDefaultDocumentNumberAction;
+use App\Actions\EntityStates\AssignPipelineAction;
 use App\Exceptions\ApiErrorException;
 use App\Models\CrmLead;
 use App\Models\CrmOpportunity;
@@ -29,20 +30,21 @@ class ConvertLeadAction
 
     public function __construct(
         private readonly GenerateDefaultDocumentNumberAction $numbers,
+        private readonly AssignPipelineAction $assignPipeline,
     ) {}
 
     /**
      * @param  array<string, mixed>  $payload  Sudah tervalidasi (ConvertCrmLeadRequest).
      */
-    public function execute(CrmLead $lead, array $payload, ?int $actorId): CrmLead
+    public function execute(CrmLead $lead, array $payload, ?int $actorId, ?int $allowedBranchId = null): CrmLead
     {
-        return TransactionRetrier::run(function () use ($lead, $payload, $actorId): CrmLead {
+        return TransactionRetrier::run(function () use ($lead, $payload, $actorId, $allowedBranchId): CrmLead {
             /** @var CrmLead $locked */
             $locked = CrmLead::query()->whereKey($lead->id)->lockForUpdate()->firstOrFail();
 
             $this->guardConvertible($locked);
 
-            $customer = $this->resolveCustomer($locked, $payload['existing_customer_id'] ?? null);
+            $customer = $this->resolveCustomer($locked, $payload['existing_customer_id'] ?? null, $allowedBranchId);
 
             $opportunity = ($payload['create_opportunity'] ?? true) === false
                 ? null
@@ -61,7 +63,12 @@ class ConvertLeadAction
 
     private function guardConvertible(CrmLead $lead): void
     {
-        if ($lead->status === CrmLead::STATUS_CONVERTED || $lead->converted_customer_id !== null) {
+        if (
+            $lead->status === CrmLead::STATUS_CONVERTED
+            || $lead->converted_at !== null
+            || $lead->converted_customer_id !== null
+            || $lead->converted_opportunity_id !== null
+        ) {
             throw ApiErrorException::translated(422, 'crm.lead_already_converted', 'crm.lead_already_converted');
         }
 
@@ -70,11 +77,23 @@ class ConvertLeadAction
         }
     }
 
-    private function resolveCustomer(CrmLead $lead, mixed $existingCustomerId): Customer
+    /**
+     * @param  int|null  $allowedBranchId  Cabang scope pemanggil (null = unscoped).
+     */
+    private function resolveCustomer(CrmLead $lead, mixed $existingCustomerId, ?int $allowedBranchId): Customer
     {
         if ($existingCustomerId !== null) {
             /** @var Customer|null $existing */
             $existing = Customer::query()->whereKey((int) $existingCustomerId)->first();
+
+            // Pemanggil branch-scoped: tidak tidak-ada dan lintas-cabang dibalas sama (tanpa oracle keberadaan).
+            if ($allowedBranchId !== null) {
+                if ($existing === null || $existing->branch_id !== $lead->branch_id) {
+                    throw ApiErrorException::translated(422, 'crm.customer_not_found', 'crm.customer_not_found');
+                }
+
+                return $existing;
+            }
 
             if ($existing === null) {
                 throw ApiErrorException::translated(422, 'crm.customer_not_found', 'crm.customer_not_found');
@@ -104,7 +123,7 @@ class ConvertLeadAction
         return Customer::query()->create([
             'name' => $lead->company_name,
             'email' => $lead->email,
-            'phone' => $lead->phone,
+            'phone' => $lead->phone !== null ? mb_substr($lead->phone, 0, 20) : null,
             'address' => $lead->address ?? '-',
             'branch_id' => $lead->branch_id,
             'category_id' => $categoryId,
@@ -120,13 +139,15 @@ class ConvertLeadAction
     {
         $now = Carbon::now();
 
-        return CrmOpportunity::query()->create([
+        $opportunity = CrmOpportunity::query()->create([
             'opportunity_number' => $this->numbers->execute(
                 documentType: 'crm_opportunity',
                 prefix: self::OPPORTUNITY_PREFIX,
                 branchId: $lead->branch_id,
                 date: $now,
                 companyId: $lead->company_id,
+                existingModel: CrmOpportunity::class,
+                numberColumn: 'opportunity_number',
             ),
             'branch_id' => $lead->branch_id,
             'company_id' => $lead->company_id,
@@ -141,5 +162,10 @@ class ConvertLeadAction
             'status' => CrmOpportunity::STATUS_OPEN,
             'created_by' => $actorId,
         ]);
+
+        // Aman bila pipeline CRM belum di-seed (AssignPipelineAction mengembalikan null).
+        $this->assignPipeline->execute($opportunity);
+
+        return $opportunity;
     }
 }

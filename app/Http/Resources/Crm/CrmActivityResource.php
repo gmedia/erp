@@ -40,6 +40,7 @@ class CrmActivityResource extends JsonResource
             'subject' => [
                 'type' => $this->subjectKind($activity->subject_type),
                 'id' => $activity->subject_id,
+                'ulid' => $this->subjectUlid($activity),
             ],
             'branch' => $activity->branch->only(['id', 'name']),
             'company' => $activity->company?->only(['id', 'name']),
@@ -48,6 +49,15 @@ class CrmActivityResource extends JsonResource
             'created_at' => $activity->created_at?->toIso8601String(),
             'updated_at' => $activity->updated_at?->toIso8601String(),
         ];
+    }
+
+    private function subjectUlid(CrmActivity $activity): ?string
+    {
+        $subject = $activity->subject;
+
+        return $subject instanceof CrmLead || $subject instanceof CrmOpportunity
+            ? $subject->ulid
+            : null;
     }
 
     private function subjectKind(string $subjectType): string

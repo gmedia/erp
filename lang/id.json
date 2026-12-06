@@ -1083,6 +1083,7 @@
     "crm.lead_unqualified": "Prospek yang tidak lolos kualifikasi tidak dapat dikonversi.",
     "crm.lead_email_required": "Prospek harus memiliki alamat email untuk membuat pelanggan.",
     "crm.customer_not_found": "Pelanggan tidak ditemukan.",
+    "crm.activity_cancelled": "Aktivitas yang dibatalkan tidak dapat diselesaikan.",
     "crm.customer_branch_mismatch": "Pelanggan yang dipilih berada di cabang yang berbeda dengan prospek.",
     "crm.customer_email_taken": "Pelanggan dengan email ini sudah ada. Pilih pelanggan yang sudah ada.",
     "crm.customer_category_missing": "Belum ada kategori pelanggan. Buat kategori terlebih dahulu sebelum mengonversi prospek.",

@@ -81,7 +81,7 @@ class CrmActivity extends Model
      *
      * @var list<string>
      */
-    public const RESOURCE_RELATIONS = ['branch:id,name', 'company:id,name', 'assignee:id,name', 'creator:id,name'];
+    public const RESOURCE_RELATIONS = ['branch:id,name', 'company:id,name', 'assignee:id,name', 'creator:id,name', 'subject:id,ulid'];
 
     /**
      * @var list<string>
