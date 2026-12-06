@@ -17,6 +17,7 @@ use App\Models\CustomerInvoice;
 use App\Models\Employee;
 use App\Models\Employment;
 use App\Models\FiscalYear;
+use App\Models\PeriodClosing;
 use App\Models\Permission;
 use App\Models\Setting;
 use App\Models\Supplier;
@@ -972,4 +973,93 @@ test('withholding slip query guard ignores array tax period filters', function (
     WithholdingTaxSlip::factory()->create(['branch_id' => $fixture['branch']->id]);
 
     getJson('/api/withholding-tax-slips?tax_period_year[]=2026')->assertOk();
+});
+
+/**
+ * Tutup periode bulanan (Maret 2026) pada fixture: jurnal & dokumen bertanggal Maret ditolak.
+ */
+function whtCloseMarch(array $fixture): void
+{
+    PeriodClosing::factory()->closed()->create([
+        'fiscal_year_id' => $fixture['fiscal_year']->id,
+        'closing_type' => 'monthly',
+        'period_year' => 2026,
+        'period_month' => 3,
+    ]);
+}
+
+test('a closed month blocks slip creation dated in that month', function () {
+    $fixture = whtFixture();
+    Sanctum::actingAs(whtUser($fixture['branch']));
+    whtCloseMarch($fixture);
+
+    postJson('/api/withholding-tax-slips', [
+        ...whtSlipPayload($fixture, ['slip_date' => '2026-03-15']),
+        'branch_id' => $fixture['branch']->id,
+    ])->assertUnprocessable()->assertJsonValidationErrors(['entry_date']);
+});
+
+test('a closed month blocks moving a slip into it via tax period override on update', function () {
+    $fixture = whtFixture();
+    Sanctum::actingAs(whtUser($fixture['branch']));
+    $slip = WithholdingTaxSlip::factory()->create([
+        'branch_id' => $fixture['branch']->id,
+        'slip_date' => '2026-04-10',
+        'tax_period_month' => 4,
+        'tax_period_year' => 2026,
+    ]);
+    whtCloseMarch($fixture);
+
+    // Tanggal April terbuka, tetapi masa pajak dipindah ke Maret yang tertutup.
+    putJson("/api/withholding-tax-slips/{$slip->ulid}", [
+        'tax_period_month' => 3,
+        'tax_period_year' => 2026,
+    ])->assertUnprocessable()->assertJsonValidationErrors(['entry_date']);
+
+    expect($slip->refresh()->tax_period_month)->toBe(4);
+});
+
+test('a closed month blocks issuing a slip whose stored period is in that month', function () {
+    $fixture = whtFixture();
+    Sanctum::actingAs(whtUser($fixture['branch']));
+    $slip = WithholdingTaxSlip::factory()->create([
+        'branch_id' => $fixture['branch']->id,
+        'slip_date' => '2026-03-15',
+        'tax_period_month' => 3,
+        'tax_period_year' => 2026,
+    ]);
+    whtCloseMarch($fixture);
+
+    postJson("/api/withholding-tax-slips/{$slip->ulid}/issue")->assertUnprocessable();
+    expect($slip->refresh()->status)->toBe(WithholdingTaxSlip::STATUS_DRAFT);
+});
+
+test('a closed month blocks voiding an issued slip in that month', function () {
+    $fixture = whtFixture();
+    Sanctum::actingAs(whtUser($fixture['branch']));
+    $slip = WithholdingTaxSlip::factory()->issued()->create([
+        'branch_id' => $fixture['branch']->id,
+        'slip_date' => '2026-03-15',
+        'tax_period_month' => 3,
+        'tax_period_year' => 2026,
+    ]);
+    whtCloseMarch($fixture);
+
+    postJson("/api/withholding-tax-slips/{$slip->ulid}/void")->assertUnprocessable();
+    expect($slip->refresh()->status)->toBe(WithholdingTaxSlip::STATUS_ISSUED);
+});
+
+test('a closed month blocks deleting a draft slip in that month', function () {
+    $fixture = whtFixture();
+    Sanctum::actingAs(whtUser($fixture['branch']));
+    $slip = WithholdingTaxSlip::factory()->create([
+        'branch_id' => $fixture['branch']->id,
+        'slip_date' => '2026-03-15',
+        'tax_period_month' => 3,
+        'tax_period_year' => 2026,
+    ]);
+    whtCloseMarch($fixture);
+
+    deleteJson("/api/withholding-tax-slips/{$slip->ulid}")->assertUnprocessable();
+    expect(WithholdingTaxSlip::query()->whereKey($slip->id)->exists())->toBeTrue();
 });
