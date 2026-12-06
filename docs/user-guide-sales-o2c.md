@@ -9,7 +9,7 @@ Panduan ini menjelaskan alur penjualan dari harga produk sampai retur dan nota k
 5. Surat jalan dan kliring antar cabang (Delivery Orders)
 6. Retur penjualan, nota kredit, dan nota retur (Sales Returns)
 
-Pada panduan ini, nama perusahaan yang dipakai untuk ilustrasi adalah `PT Nusantara Sejahtera` dengan domain `perusahaan.id`. Nama perusahaan dan logo pada sistem Anda diatur di **Pengaturan**.
+Pada panduan ini, nama perusahaan yang dipakai untuk ilustrasi adalah `PT Nusantara Sejahtera` dengan domain `example.com`. Nama perusahaan dan logo pada sistem Anda diatur di **Pengaturan**.
 
 ---
 
@@ -43,8 +43,8 @@ Menu: **Penjualan > Pesanan Penjualan**.
 - Pesanan dapat berisi **barang stok** (dikirim lewat surat jalan) dan **jasa non-stok** (tidak membutuhkan surat jalan).
 - Pesanan jasa yang ditagih bertahap memakai **Milestone Billing**: setiap termin punya nilai dan tanggal sendiri.
 - Faktur dapat dibuat dari pesanan yang:
-  - sudah memiliki surat jalan (faktur dibuat dari kuantitas yang sudah dikirim), atau
-  - hanya berisi item jasa. Untuk pesanan jasa, sistem menanyakan konfirmasi **"Buat faktur untuk item jasa?"** sebelum membuat faktur.
+    - sudah memiliki surat jalan (faktur dibuat dari kuantitas yang sudah dikirim), atau
+    - hanya berisi item jasa. Untuk pesanan jasa, sistem menanyakan konfirmasi **"Buat faktur untuk item jasa?"** sebelum membuat faktur.
 - Faktur yang sudah terbit tidak dapat diubah. Koreksi dilakukan lewat nota kredit.
 
 ## 5. Surat Jalan (Delivery Order)
@@ -96,12 +96,12 @@ Pesan penolakan menjelaskan alasannya, sehingga pengguna tahu langkah berikutnya
 
 ### Ringkasan dokumen retur
 
-| Dokumen | Dibuat saat | Keterangan |
-|---|---|---|
-| Retur penjualan | Dibuat sebagai draft | Mengatur kuantitas dan alasan retur |
-| Nota kredit | Retur dikonfirmasi | Mengurangi piutang pelanggan |
-| Nota retur | Retur dikonfirmasi dan faktur asal sudah aktif | Terikat pada faktur keluaran asal |
-| Jurnal HPP pembalik | Retur dikonfirmasi | Membalik HPP surat jalan asal |
+| Dokumen             | Dibuat saat                                    | Keterangan                          |
+| ------------------- | ---------------------------------------------- | ----------------------------------- |
+| Retur penjualan     | Dibuat sebagai draft                           | Mengatur kuantitas dan alasan retur |
+| Nota kredit         | Retur dikonfirmasi                             | Mengurangi piutang pelanggan        |
+| Nota retur          | Retur dikonfirmasi dan faktur asal sudah aktif | Terikat pada faktur keluaran asal   |
+| Jurnal HPP pembalik | Retur dikonfirmasi                             | Membalik HPP surat jalan asal       |
 
 ## Izin Akses
 

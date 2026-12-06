@@ -80,6 +80,21 @@ function headerFields(
             value: item.delivery_order?.delivery_number || '-',
         },
         {
+            key: 'warehouse',
+            label: tr('column.warehouse', 'Warehouse'),
+            value: item.warehouse?.name || '-',
+        },
+        {
+            key: 'reason',
+            label: tr('form_fields.sales_returns.reason', 'Reason'),
+            value: item.reason || '-',
+        },
+        {
+            key: 'notes',
+            label: tr('form_fields.sales_returns.notes', 'Notes'),
+            value: item.notes || '-',
+        },
+        {
             key: 'return_date',
             label: tr('column.return_date', 'Return Date'),
             value: formatDateByRegionalSettings(item.return_date, {
@@ -140,6 +155,18 @@ export const SalesReturnViewModal = React.memo(
                                 value={field.value}
                             />
                         ))}
+                        <ViewField
+                            label={tr('column.subtotal', 'Subtotal')}
+                            value={formatAmount(item.subtotal)}
+                        />
+                        <ViewField
+                            label={tr('column.tax_amount', 'Tax')}
+                            value={formatAmount(item.tax_amount)}
+                        />
+                        <ViewField
+                            label={tr('column.grand_total', 'Grand Total')}
+                            value={formatAmount(item.grand_total)}
+                        />
                     </div>
 
                     <ViewModalItemsTable

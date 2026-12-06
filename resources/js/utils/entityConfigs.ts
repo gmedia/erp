@@ -1868,6 +1868,7 @@ export const salesReturnConfig = createComplexEntityConfig<SalesReturn>({
         },
     ],
     initialFilters: {
+        search: '',
         branch_id: '',
         status: '',
     },

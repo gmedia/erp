@@ -85,6 +85,7 @@ export interface SalesReturnDeliveryOrderItemOption {
     quantity_delivered: string;
     returnable_quantity: string;
     unit_cost: string;
+    unit_price: string;
 }
 
 export interface SalesReturnFormItem {

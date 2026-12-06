@@ -2,7 +2,10 @@
 
 import { type StatusActionConfig } from '@/components/common/StatusActionDialog';
 import { type RowActionHandlers } from '@/components/common/StatusRowActions';
-import { SalesDocumentRowStatusActions } from '@/components/sales/sales-document-shared';
+import {
+    SalesDocumentRowStatusActions,
+    useFallbackTranslator,
+} from '@/components/sales/sales-document-shared';
 import { useEntityStatusAction } from '@/hooks/useEntityStatusAction';
 import { usePermissions } from '@/hooks/usePermissions';
 import { type SalesReturn } from '@/types/sales-return';
@@ -17,6 +20,7 @@ export function SalesReturnRowActions(
     props: Readonly<RowActionHandlers<SalesReturn>>,
 ) {
     const { can } = usePermissions();
+    const tr = useFallbackTranslator();
     const { status, return_number: returnNumber } = props.item;
     const { run, processing } = useEntityStatusAction<
         SalesReturn,
@@ -41,23 +45,46 @@ export function SalesReturnRowActions(
     if (can('sales_return.confirm') && status === 'draft') {
         actions.push({
             action: 'confirm',
-            label: 'Confirm',
-            title: 'Confirm this sales return?',
-            description: `Sales return ${returnNumber ?? ''} will be confirmed. Stock, COGS, and the credit note will be posted.`,
-            confirmLabel: 'Yes, confirm',
+            label: tr('page.sales_returns.action_confirm', 'Confirm'),
+            title: tr(
+                'page.sales_returns.confirm_title',
+                'Confirm this sales return?',
+            ),
+            description: tr(
+                'page.sales_returns.confirm_description',
+                `Sales return ${returnNumber ?? ''} will be confirmed. Stock, COGS, and the credit note will be posted.`,
+                { number: returnNumber ?? '' },
+            ),
+            confirmLabel: tr('page.sales_returns.confirm_yes', 'Yes, confirm'),
         });
     }
 
-    if (
-        can('sales_return.edit') &&
-        (status === 'draft' || status === 'confirmed')
-    ) {
+    const canCancel =
+        status === 'draft'
+            ? can('sales_return.edit')
+            : status === 'confirmed' && can('sales_return.confirm');
+
+    if (canCancel) {
         actions.push({
             action: 'cancel',
-            label: 'Cancel',
-            title: 'Cancel this sales return?',
-            description: `Sales return ${returnNumber ?? ''} will be cancelled.${status === 'confirmed' ? ' Stock and COGS will be reversed.' : ''}`,
-            confirmLabel: 'Yes, cancel',
+            label: tr('page.sales_returns.action_cancel', 'Cancel'),
+            title: tr(
+                'page.sales_returns.cancel_title',
+                'Cancel this sales return?',
+            ),
+            description:
+                status === 'confirmed'
+                    ? tr(
+                          'page.sales_returns.cancel_description_reversal',
+                          `Sales return ${returnNumber ?? ''} will be cancelled. Stock and COGS will be reversed.`,
+                          { number: returnNumber ?? '' },
+                      )
+                    : tr(
+                          'page.sales_returns.cancel_description',
+                          `Sales return ${returnNumber ?? ''} will be cancelled.`,
+                          { number: returnNumber ?? '' },
+                      ),
+            confirmLabel: tr('page.sales_returns.cancel_yes', 'Yes, cancel'),
         });
     }
 

@@ -141,7 +141,7 @@ export const SalesReturnFormDialog = memo<SalesReturnFormDialogProps>(
                                 product_label: row.product?.name ?? '',
                                 returnable_quantity: row.returnable_quantity,
                                 quantity: Number(row.returnable_quantity),
-                                unit_price: 0,
+                                unit_price: Number(row.unit_price || 0),
                                 notes: '',
                             })),
                     );

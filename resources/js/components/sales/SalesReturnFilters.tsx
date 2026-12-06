@@ -4,15 +4,11 @@ import {
     createBranchFilterField,
     createSelectFilterFields,
     createStatusFilterConfig,
+    createTextFilterField,
     translatedOptions,
     type FieldDescriptor,
 } from '@/components/common/filters';
 
-/**
- * Filter retur penjualan. Backend `index` hanya membaca `branch_id` dan `status`
- * (tidak ada `search`/`customer_id`), sehingga hanya dua filter itu yang ditampilkan
- * agar tidak ada filter yang tampak aktif tetapi tidak berfungsi.
- */
 export function createSalesReturnFilterFields(): FieldDescriptor[] {
     const statusOptions = translatedOptions('status.', [
         ['draft', 'Draft'],
@@ -21,6 +17,14 @@ export function createSalesReturnFilterFields(): FieldDescriptor[] {
     ]);
 
     return [
+        createTextFilterField(
+            'search',
+            { key: 'column.search', fallback: 'Search' },
+            {
+                key: 'page.sales_returns.search_placeholder',
+                fallback: 'Search sales returns...',
+            },
+        ),
         createBranchFilterField(),
         ...createSelectFilterFields([createStatusFilterConfig(statusOptions)]),
     ];
