@@ -21,6 +21,7 @@ use Illuminate\Support\Carbon;
  * @property string $status
  * @property string|null $finish_reason
  * @property string|null $error_code
+ * @property array<int, array<string, mixed>>|null $draft_actions
  * @property int $tokens_in
  * @property int $tokens_out
  * @property bool $tokens_estimated
@@ -66,6 +67,7 @@ class AssistantMessage extends Model
         'status',
         'finish_reason',
         'error_code',
+        'draft_actions',
         'tokens_in',
         'tokens_out',
         'tokens_estimated',
@@ -115,6 +117,7 @@ class AssistantMessage extends Model
             'tokens_out' => 'integer',
             'tokens_estimated' => 'boolean',
             'latency_ms' => 'integer',
+            'draft_actions' => 'array',
         ];
     }
 }

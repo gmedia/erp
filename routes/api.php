@@ -89,7 +89,9 @@ Route::middleware('auth:sanctum')->group(function () {
     require __DIR__ . '/api/positions.php';
     require __DIR__ . '/api/posting-journals.php';
     require __DIR__ . '/api/product-categories.php';
+    require __DIR__ . '/api/product-lots.php';
     require __DIR__ . '/api/product-prices.php';
+    require __DIR__ . '/api/product-serials.php';
     require __DIR__ . '/api/products.php';
     require __DIR__ . '/api/recurring-journals.php';
     require __DIR__ . '/api/sales-quotations.php';
@@ -123,4 +125,5 @@ Route::middleware('auth:sanctum')->group(function () {
     require __DIR__ . '/api/vehicle-units.php';
     require __DIR__ . '/api/vehicle-loans.php';
     require __DIR__ . '/api/warehouses.php';
+    require __DIR__ . '/api/wms-barcode.php';
 });

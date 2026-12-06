@@ -30,6 +30,7 @@ class AssistantMessageResource extends JsonResource
             'tokens_in' => $message->tokens_in,
             'tokens_out' => $message->tokens_out,
             'tokens_estimated' => $message->tokens_estimated,
+            'draft_actions' => $message->draft_actions ?? [],
             'created_at' => $message->created_at?->toIso8601String(),
         ];
     }
