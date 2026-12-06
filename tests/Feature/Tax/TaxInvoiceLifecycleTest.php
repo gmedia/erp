@@ -83,7 +83,7 @@ function taxInvoiceOutput(Branch $branch, array $overrides = []): TaxInvoice
         'npwp_16' => '0123456789012345',
         'nik' => null,
         'nitku_22' => null,
-        'tax_address' => 'Jl. Contoh Bisnis No. 1',
+        'tax_address' => 'Jl. Sudirman No. 10, Jakarta',
     ]);
     $invoice = CustomerInvoice::factory()->create([
         'customer_id' => $customer->id,
@@ -281,7 +281,8 @@ describe('Faktur Pengganti & Nota Retur', function () {
         $creditNote = CreditNote::factory()->create([
             'branch_id' => $branch->id,
             'fiscal_year_id' => taxInvoiceFiscalYear('2026')->id,
-            'customer_id' => Customer::factory()->create(['branch_id' => $branch->id])->id,
+            'customer_id' => $original->source->customer_id,
+            'customer_invoice_id' => $original->source_id,
         ]);
         Sanctum::actingAs(taxInvoiceUser($branch, taxInvoiceFullPermissions()), ['*']);
 
@@ -305,7 +306,8 @@ describe('Faktur Pengganti & Nota Retur', function () {
         $creditNote = CreditNote::factory()->create([
             'branch_id' => $branch->id,
             'fiscal_year_id' => taxInvoiceFiscalYear('2026')->id,
-            'customer_id' => Customer::factory()->create(['branch_id' => $branch->id])->id,
+            'customer_id' => $original->source->customer_id,
+            'customer_invoice_id' => $original->source_id,
         ]);
         Sanctum::actingAs(taxInvoiceUser($branch, taxInvoiceFullPermissions()), ['*']);
 
@@ -490,6 +492,252 @@ describe('Keamanan multi-cabang', function () {
     });
 });
 
+describe('Review PR #975: keunikan nomor, batas nota retur, kunci periode, zero oracle', function () {
+    it('mengizinkan Faktur Pengganti ke-2 memakai nomor seri yang sama dengan urutan berbeda', function () {
+        $branch = Branch::factory()->create();
+        taxInvoiceFiscalYear('2026');
+        $original = taxInvoiceOutput($branch, ['tax_invoice_number' => '010-26.00000001']);
+        Sanctum::actingAs(taxInvoiceUser($branch, taxInvoiceFullPermissions()), ['*']);
+
+        $first = $this->postJson("/api/tax-invoices/{$original->ulid}/replace", [
+            'tax_invoice_number' => '011-26.00000002',
+            'tax_date' => '2026-03-20',
+            'dpp_idr' => '9000000.00',
+            'ppn_idr' => '990000.00',
+        ])->assertCreated();
+
+        $replacement = TaxInvoice::query()->whereKey($first->json('data.id'))->firstOrFail();
+        expect($replacement->replacement_sequence)->toBe(1);
+
+        $this->postJson("/api/tax-invoices/{$replacement->ulid}/replace", [
+            'tax_invoice_number' => '011-26.00000002',
+            'tax_date' => '2026-03-22',
+            'dpp_idr' => '8000000.00',
+            'ppn_idr' => '880000.00',
+        ])->assertCreated()->assertJsonPath('data.replacement_sequence', 2);
+    });
+
+    it('menolak nomor faktur ganda pada sequence yang sama dengan 422 bukan 500', function () {
+        $branch = Branch::factory()->create();
+        taxInvoiceFiscalYear('2026');
+        $existing = taxInvoiceOutput($branch, ['tax_invoice_number' => '010-26.00000010']);
+        $draft = taxInvoiceOutput($branch, ['tax_invoice_number' => '010-26.00000011', 'status' => TaxInvoice::STATUS_DRAFT]);
+        Sanctum::actingAs(taxInvoiceUser($branch, taxInvoiceFullPermissions()), ['*']);
+
+        $this->putJson("/api/tax-invoices/{$draft->ulid}", ['tax_invoice_number' => $existing->tax_invoice_number])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['tax_invoice_number']);
+    });
+
+    it('menolak null pada kolom NOT NULL saat partial PUT dengan 422 bukan 500', function () {
+        $branch = Branch::factory()->create();
+        taxInvoiceFiscalYear('2026');
+        $draft = taxInvoiceOutput($branch, ['status' => TaxInvoice::STATUS_DRAFT]);
+        Sanctum::actingAs(taxInvoiceUser($branch, taxInvoiceFullPermissions()), ['*']);
+
+        $this->putJson("/api/tax-invoices/{$draft->ulid}", ['dpp_idr' => null])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['dpp_idr']);
+
+        $this->putJson("/api/tax-invoices/{$draft->ulid}", ['tax_invoice_number' => ''])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['tax_invoice_number']);
+    });
+
+    it('menolak nilai di atas batas decimal dengan 422 bukan 500', function () {
+        $branch = Branch::factory()->create();
+        taxInvoiceFiscalYear('2026');
+        $draft = taxInvoiceOutput($branch, ['status' => TaxInvoice::STATUS_DRAFT]);
+        Sanctum::actingAs(taxInvoiceUser($branch, taxInvoiceFullPermissions()), ['*']);
+
+        $this->putJson("/api/tax-invoices/{$draft->ulid}", ['dpp_idr' => '99999999999999999999.99'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['dpp_idr']);
+    });
+
+    it('menghitung DPP & PPN dari baris VAT dan PPnBM dari baris ppnbm, mengecualikan PPh withholding', function () {
+        $branch = Branch::factory()->create();
+        taxInvoiceFiscalYear('2026');
+        $customer = Customer::factory()->create(['branch_id' => $branch->id]);
+        $invoice = CustomerInvoice::factory()->create([
+            'branch_id' => $branch->id,
+            'customer_id' => $customer->id,
+            'fiscal_year_id' => taxInvoiceFiscalYear('2026')->id,
+            'currency' => 'USD',
+        ]);
+        $taxRule = TaxRule::factory()->create();
+        $account = Account::factory()->create();
+        $lineBase = [
+            'branch_id' => $branch->id,
+            'company_id' => 1,
+            'tax_rule_id' => $taxRule->id,
+            'account_id' => $account->id,
+            'base_amount' => '1000.00',
+            'dpp_multiplier_snapshot' => '1.00000000',
+            'rate_percent_snapshot' => '11.0000',
+            'transaction_currency' => 'USD',
+            'tax_exchange_rate' => '15750.000000',
+            'dpp_idr' => '15750000.00',
+            'tax_amount_idr' => '1732500.00',
+        ];
+        $invoice->taxDocumentLines()->createMany([
+            [...$lineBase, 'tax_type' => 'ppn_output', 'is_withholding' => false, 'dpp_amount' => '1000.00', 'tax_amount' => '110.00'],
+            [...$lineBase, 'tax_type' => 'ppnbm', 'is_withholding' => false, 'dpp_amount' => '1000.00', 'tax_amount' => '0.01'],
+            [...$lineBase, 'tax_type' => 'pph23', 'is_withholding' => true, 'dpp_amount' => '1000.00', 'tax_amount' => '20.00'],
+        ]);
+        Sanctum::actingAs(taxInvoiceUser($branch, taxInvoiceFullPermissions()), ['*']);
+
+        // Kurs Pajak KMK pecahan: 15750.5. Baris withholding (pph23 = 20.00) TIDAK ikut dihitung.
+        // dpp   = 1000.00 * 15750.5        = 15750500.00
+        // ppn   = 110.00  * 15750.5        = 1732555.00
+        // ppnbm = 0.01    * 15750.5        = 157.505 -> half-up 157.51
+        $response = $this->postJson('/api/tax-invoices', [
+            'source_type' => CustomerInvoice::class,
+            'source_id' => $invoice->id,
+            'tax_invoice_number' => '010-26.00000020',
+            'tax_date' => '2026-03-15',
+            'tax_exchange_rate' => '15750.500000',
+        ])->assertCreated();
+
+        $stored = TaxInvoice::query()->whereKey($response->json('data.id'))->firstOrFail();
+
+        expect($stored->currency)->toBe('USD');
+        expect((string) $stored->tax_exchange_rate)->toBe('15750.500000');
+        expect((string) $stored->dpp_idr)->toBe('15750500.00');
+        expect((string) $stored->ppn_idr)->toBe('1732555.00');
+        expect((string) $stored->ppnbm_idr)->toBe('157.51');
+    });
+
+    it('menolak Nota Retur untuk faktur masukan dan faktur draft dengan 422', function () {
+        $branch = Branch::factory()->create();
+        taxInvoiceFiscalYear('2026');
+        $draftOutput = taxInvoiceOutput($branch, ['status' => TaxInvoice::STATUS_DRAFT]);
+        $creditNote = CreditNote::factory()->create([
+            'branch_id' => $branch->id,
+            'fiscal_year_id' => taxInvoiceFiscalYear('2026')->id,
+            'customer_id' => Customer::factory()->create(['branch_id' => $branch->id])->id,
+        ]);
+        Sanctum::actingAs(taxInvoiceUser($branch, taxInvoiceFullPermissions()), ['*']);
+
+        $this->postJson("/api/tax-invoices/{$draftOutput->ulid}/nota-retur", [
+            'credit_note_id' => $creditNote->id,
+            'tax_invoice_number' => '020-26.00000030',
+            'tax_date' => '2026-03-25',
+            'dpp_idr' => '100000.00',
+            'ppn_idr' => '11000.00',
+        ])->assertUnprocessable();
+    });
+
+    it('menolak credit_note_id yang tidak ada dan milik cabang lain dengan 404 yang sama', function () {
+        $branchA = Branch::factory()->create();
+        $branchB = Branch::factory()->create();
+        taxInvoiceFiscalYear('2026');
+        $original = taxInvoiceOutput($branchA);
+        $foreignCreditNote = CreditNote::factory()->create([
+            'branch_id' => $branchB->id,
+            'fiscal_year_id' => taxInvoiceFiscalYear('2026')->id,
+            'customer_id' => Customer::factory()->create(['branch_id' => $branchB->id])->id,
+        ]);
+        Sanctum::actingAs(taxInvoiceUser($branchA, taxInvoiceFullPermissions()), ['*']);
+
+        $payload = [
+            'tax_invoice_number' => '020-26.00000040',
+            'tax_date' => '2026-03-25',
+            'dpp_idr' => '100000.00',
+            'ppn_idr' => '11000.00',
+        ];
+
+        $foreign = $this->postJson("/api/tax-invoices/{$original->ulid}/nota-retur", [...$payload, 'credit_note_id' => $foreignCreditNote->id]);
+        $missing = $this->postJson("/api/tax-invoices/{$original->ulid}/nota-retur", [...$payload, 'credit_note_id' => 999999999]);
+
+        $foreign->assertNotFound();
+        $missing->assertNotFound();
+        expect($foreign->json('message'))->toBe($missing->json('message'));
+    });
+
+    it('menolak hapus Faktur Pajak yang sudah punya Faktur Pengganti dengan 422', function () {
+        $branch = Branch::factory()->create();
+        taxInvoiceFiscalYear('2026');
+        $original = taxInvoiceOutput($branch, ['status' => TaxInvoice::STATUS_DRAFT]);
+        TaxInvoice::factory()->create([
+            'branch_id' => $branch->id,
+            'source_type' => $original->source_type,
+            'source_id' => $original->source_id,
+            'replaced_tax_invoice_id' => $original->id,
+            'document_kind' => TaxInvoice::KIND_FAKTUR_PENGGANTI,
+            'replacement_sequence' => 1,
+            'status' => TaxInvoice::STATUS_DRAFT,
+        ]);
+        Sanctum::actingAs(taxInvoiceUser($branch, taxInvoiceFullPermissions()), ['*']);
+
+        $this->deleteJson("/api/tax-invoices/{$original->ulid}")->assertUnprocessable();
+        expect(TaxInvoice::query()->whereKey($original->id)->exists())->toBeTrue();
+    });
+
+    it('menolak hapus Faktur Pajak draft pada periode yang sudah ditutup dengan 422', function () {
+        $branch = Branch::factory()->create();
+        $fiscalYear = taxInvoiceFiscalYear('2026');
+        taxInvoiceCloseMonth($fiscalYear, 'monthly', 3, 'closed');
+        $draft = taxInvoiceOutput($branch, ['status' => TaxInvoice::STATUS_DRAFT]);
+        Sanctum::actingAs(taxInvoiceUser($branch, taxInvoiceFullPermissions()), ['*']);
+
+        $this->deleteJson("/api/tax-invoices/{$draft->ulid}")->assertUnprocessable();
+        expect(TaxInvoice::query()->whereKey($draft->id)->exists())->toBeTrue();
+    });
+
+    it('menolak create bila tax_period_month/year menunjuk bulan tertutup meski tax_date terbuka', function () {
+        $branch = Branch::factory()->create();
+        $fiscalYear = taxInvoiceFiscalYear('2026');
+        taxInvoiceCloseMonth($fiscalYear, 'monthly', 4, 'closed');
+        $invoice = CustomerInvoice::factory()->create([
+            'branch_id' => $branch->id,
+            'customer_id' => Customer::factory()->create(['branch_id' => $branch->id])->id,
+            'fiscal_year_id' => $fiscalYear->id,
+        ]);
+        Sanctum::actingAs(taxInvoiceUser($branch, taxInvoiceFullPermissions()), ['*']);
+
+        $this->postJson('/api/tax-invoices', taxInvoiceCreatePayload($invoice, [
+            'tax_date' => '2026-03-15',
+            'tax_period_month' => 4,
+            'tax_period_year' => 2026,
+        ]))->assertUnprocessable();
+    });
+
+    it('mewajibkan tax_period_month dan tax_period_year dikirim bersama', function () {
+        $branch = Branch::factory()->create();
+        $fiscalYear = taxInvoiceFiscalYear('2026');
+        $invoice = CustomerInvoice::factory()->create([
+            'branch_id' => $branch->id,
+            'customer_id' => Customer::factory()->create(['branch_id' => $branch->id])->id,
+            'fiscal_year_id' => $fiscalYear->id,
+        ]);
+        Sanctum::actingAs(taxInvoiceUser($branch, taxInvoiceFullPermissions()), ['*']);
+
+        $this->postJson('/api/tax-invoices', taxInvoiceCreatePayload($invoice, ['tax_period_month' => 3]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['tax_period_year']);
+    });
+
+    it('menolak create pada FiscalYear yang berstatus closed meski belum ada PeriodClosing', function () {
+        $branch = Branch::factory()->create();
+        $fiscalYear = FiscalYear::query()->create([
+            'name' => 'FY-2026-closed',
+            'start_date' => '2026-01-01',
+            'end_date' => '2026-12-31',
+            'status' => 'closed',
+        ]);
+        $invoice = CustomerInvoice::factory()->create([
+            'branch_id' => $branch->id,
+            'customer_id' => Customer::factory()->create(['branch_id' => $branch->id])->id,
+            'fiscal_year_id' => $fiscalYear->id,
+        ]);
+        Sanctum::actingAs(taxInvoiceUser($branch, taxInvoiceFullPermissions()), ['*']);
+
+        $this->postJson('/api/tax-invoices', taxInvoiceCreatePayload($invoice, ['tax_date' => '2026-03-15']))
+            ->assertUnprocessable();
+    });
+});
+
 describe('Skema WithholdingTaxSlip', function () {
     it('membuat model Bukti Potong dengan ULID otomatis dan relasi dasar', function () {
         $branch = Branch::factory()->create();
@@ -506,7 +754,7 @@ describe('Skema WithholdingTaxSlip', function () {
             'tax_period_year' => 2026,
             'tax_rule_id' => $rule->id,
             'account_id' => $account->id,
-            'counterparty_name' => 'PT Pelanggan Contoh Utama',
+            'counterparty_name' => 'PT Nusantara Mitra Sejati',
             'counterparty_npwp_16' => '0123456789012345',
             'dpp_amount' => '10000000.00',
             'rate_percent_snapshot' => '2.0000',

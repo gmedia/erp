@@ -7,8 +7,9 @@ use Illuminate\Support\Facades\Schema;
 /**
  * Faktur Pajak, Faktur Pengganti & Nota Retur (T1A-PR4, blueprint §3.2-D).
  *
- * - Nomor faktur unik per (cabang, arah): setiap Faktur Pengganti menerima nomor seri
- *   sendiri dari DJP, sehingga kunci unik tidak memakai replacement_sequence.
+ * - Nomor faktur unik per (cabang, arah, replacement_sequence): setiap Faktur Pengganti menerima
+ *   nomor seri sendiri dari DJP, dan Faktur Pengganti ke-2+ boleh memakai nomor yang sama
+ *   dengan urutan pengganti berbeda (aturan NSFP DJP).
  * - Baris asal tidak pernah dihapus saat diganti (audit 10 tahun UU KUP); replaced_tax_invoice_id
  *   memakai restrictOnDelete untuk mencegah penghapusan rantai.
  * - coretax_export_batch_id sengaja tanpa FK: tabel coretax_export_batches dibuat di T1A-PR6.
@@ -50,7 +51,10 @@ return new class extends Migration
             $table->timestamp('approved_at')->nullable();
             $table->timestamps();
 
-            $table->unique(['branch_id', 'direction', 'tax_invoice_number'], 'tax_invoices_branch_direction_number_unique');
+            $table->unique(
+                ['branch_id', 'direction', 'tax_invoice_number', 'replacement_sequence'],
+                'tax_invoices_branch_direction_number_unique',
+            );
             $table->index(['branch_id', 'tax_period_year', 'tax_period_month', 'direction', 'status'], 'tax_invoices_period_status_idx');
             $table->index('replaced_tax_invoice_id', 'tax_invoices_replaced_idx');
         });

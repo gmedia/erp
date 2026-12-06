@@ -38,11 +38,43 @@ class UpdateTaxInvoiceAction
                 $this->assertTaxDateOpen($newTaxDate);
             }
 
-            $locked->fill($this->editableAttributes($payload, $newTaxDate));
+            $attributes = $this->editableAttributes($payload, $newTaxDate);
+            $locked->fill($attributes);
+
+            if ($locked->document_kind === TaxInvoice::KIND_NOTA_RETUR) {
+                $this->assertNotaReturEdit($locked);
+            }
+
             $locked->save();
 
             return $locked->refresh();
         });
+    }
+
+    /**
+     * Nota Retur hasil edit tetap wajib DPP > 0 dan tidak boleh melewati batas kumulatif faktur asal.
+     */
+    private function assertNotaReturEdit(TaxInvoice $locked): void
+    {
+        if (bccomp((string) $locked->dpp_idr, '0', 2) <= 0) {
+            throw ValidationException::withMessages([
+                'dpp_idr' => __('tax_invoices.nota_retur_dpp_positive'),
+            ]);
+        }
+
+        $original = $locked->replacedTaxInvoice;
+
+        if ($original === null) {
+            return;
+        }
+
+        $this->assertNotaReturWithinOriginalCaps(
+            $original,
+            (string) $locked->dpp_idr,
+            (string) $locked->ppn_idr,
+            (string) $locked->ppnbm_idr,
+            (int) $locked->getKey(),
+        );
     }
 
     /**

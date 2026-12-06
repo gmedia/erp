@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Tax;
 
 use App\Actions\Tax\CreateNotaReturAction;
 use App\Actions\Tax\CreateTaxInvoiceAction;
+use App\Actions\Tax\DeleteTaxInvoiceAction;
 use App\Actions\Tax\ReplaceTaxInvoiceAction;
 use App\Actions\Tax\TransitionTaxInvoiceAction;
 use App\Actions\Tax\UpdateTaxInvoiceAction;
@@ -21,7 +22,7 @@ use App\Models\SupplierBill;
 use App\Models\TaxInvoice;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Faktur Pajak, Faktur Pengganti, dan Nota Retur (blueprint T1A §3.2-D).
@@ -47,8 +48,8 @@ class TaxInvoiceController extends Controller
             ->when($request->query('status'), fn ($q, $v) => $q->where('status', $v))
             ->when($request->query('tax_period_year'), fn ($q, $v) => $q->where('tax_period_year', (int) $v))
             ->when($request->query('tax_period_month'), fn ($q, $v) => $q->where('tax_period_month', (int) $v))
-            ->when($request->query('search'), function ($q, $v): void {
-                $term = '%' . addcslashes((string) $v, '%_\\') . '%';
+            ->when(is_string($request->query('search')) && $request->query('search') !== '', function ($q) use ($request): void {
+                $term = '%' . addcslashes((string) $request->query('search'), '%_\\') . '%';
                 $q->where(fn ($inner) => $inner
                     ->where('tax_invoice_number', 'like', $term)
                     ->orWhere('counterparty_name', 'like', $term));
@@ -105,8 +106,16 @@ class TaxInvoiceController extends Controller
         $this->ensureRecordInAllowedBranch($taxInvoice->branch_id, $this->resolveBranchScope(null));
 
         $validated = $request->validated();
-        $creditNote = CreditNote::query()->findOrFail((int) $validated['credit_note_id']);
-        $this->ensureRecordInAllowedBranch($creditNote->branch_id, $this->resolveBranchScope(null));
+        $allowedBranchId = $this->resolveBranchScope(null);
+
+        // ID tak ada dan ID cabang lain sama-sama 404 (tanpa oracle keberadaan lintas cabang).
+        $creditNote = CreditNote::query()->find((int) $validated['credit_note_id']);
+
+        if ($creditNote === null) {
+            throw new NotFoundHttpException;
+        }
+
+        $this->ensureRecordInAllowedBranch((int) $creditNote->branch_id, $allowedBranchId);
 
         $nota = $action->execute($taxInvoice, $creditNote, [...$validated, 'created_by' => $request->user()?->id]);
 
@@ -120,17 +129,13 @@ class TaxInvoiceController extends Controller
         return (new TaxInvoiceResource($action->cancel($taxInvoice)))->response();
     }
 
-    public function destroy(TaxInvoice $taxInvoice): JsonResponse
+    public function destroy(TaxInvoice $taxInvoice, DeleteTaxInvoiceAction $action): JsonResponse
     {
         $this->ensureRecordInAllowedBranch($taxInvoice->branch_id, $this->resolveBranchScope(null));
 
-        if ($taxInvoice->status !== TaxInvoice::STATUS_DRAFT) {
-            throw ValidationException::withMessages([
-                'status' => __('tax_invoices.only_draft_deletable'),
-            ]);
-        }
+        $action->execute($taxInvoice);
 
-        return $this->destroyModel($taxInvoice);
+        return response()->json(null, 204);
     }
 
     /**

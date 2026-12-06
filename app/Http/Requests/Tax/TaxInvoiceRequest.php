@@ -49,8 +49,54 @@ abstract class TaxInvoiceRequest extends AuthorizedFormRequest
                 }
 
                 $this->validateTaxFormat($validator);
+
+                if ($validator->errors()->isNotEmpty()) {
+                    return;
+                }
+
+                $this->validateNumberUniqueness($validator);
             },
         ];
+    }
+
+    /**
+     * Nomor faktur unik per (cabang, arah, replacement_sequence). Pengecekan dilakukan di sini,
+     * bukan lewat rules(), agar cabang & arah sudah diketahui dan tidak pernah HTTP 500 akibat
+     * unique index saat input lain sudah gagal. Subclass menyediakan scope via scopeForNumberUniqueness().
+     */
+    protected function validateNumberUniqueness(Validator $validator): void
+    {
+        $number = $this->input('tax_invoice_number');
+
+        if (! is_string($number) || $number === '') {
+            return;
+        }
+
+        $scope = $this->scopeForNumberUniqueness();
+
+        if ($scope === null) {
+            return;
+        }
+
+        $exists = TaxInvoice::query()
+            ->where('branch_id', $scope['branch_id'])
+            ->where('direction', $scope['direction'])
+            ->where('replacement_sequence', $scope['replacement_sequence'])
+            ->where('tax_invoice_number', $number)
+            ->when($scope['ignore_id'] !== null, fn ($query) => $query->whereKeyNot($scope['ignore_id']))
+            ->exists();
+
+        if ($exists) {
+            $validator->errors()->add('tax_invoice_number', __('tax_invoices.number_already_used'));
+        }
+    }
+
+    /**
+     * @return array{branch_id: int, direction: string, replacement_sequence: int, ignore_id: int|null}|null
+     */
+    protected function scopeForNumberUniqueness(): ?array
+    {
+        return null;
     }
 
     /**

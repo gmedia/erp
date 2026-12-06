@@ -33,31 +33,16 @@ class ReplaceTaxInvoiceAction
 
             $locked->forceFill(['status' => TaxInvoice::STATUS_REPLACED])->save();
 
-            return TaxInvoice::query()->create([
-                'branch_id' => $locked->branch_id,
-                'company_id' => $locked->company_id,
-                'direction' => $locked->direction,
-                'document_kind' => TaxInvoice::KIND_FAKTUR_PENGGANTI,
-                'source_type' => $locked->source_type,
-                'source_id' => $locked->source_id,
-                'replaced_tax_invoice_id' => $locked->getKey(),
-                'tax_invoice_number' => (string) $payload['tax_invoice_number'],
-                'transaction_code' => $payload['transaction_code'] ?? $locked->transaction_code,
-                'replacement_sequence' => $locked->replacement_sequence + 1,
-                'tax_date' => $taxDate->toDateString(),
-                ...$this->taxPeriodFor($taxDate),
-                'counterparty_name' => $locked->counterparty_name,
-                'counterparty_npwp_16' => $locked->counterparty_npwp_16,
-                'counterparty_nik' => $locked->counterparty_nik,
-                'counterparty_nitku_22' => $locked->counterparty_nitku_22,
-                'counterparty_address' => $locked->counterparty_address,
-                'currency' => $locked->currency,
+            $attributes = $this->derivedAttributesFromOriginal($locked, $taxDate, [
+                ...$payload,
                 'tax_exchange_rate' => $taxExchangeRate,
-                'dpp_idr' => $payload['dpp_idr'],
-                'ppn_idr' => $payload['ppn_idr'],
-                'ppnbm_idr' => $payload['ppnbm_idr'] ?? 0,
-                'status' => TaxInvoice::STATUS_DRAFT,
-                'created_by' => $payload['created_by'] ?? null,
+            ]);
+
+            return TaxInvoice::query()->create([
+                ...$attributes,
+                'document_kind' => TaxInvoice::KIND_FAKTUR_PENGGANTI,
+                'tax_invoice_number' => (string) $payload['tax_invoice_number'],
+                'replacement_sequence' => $locked->replacement_sequence + 1,
             ]);
         });
     }

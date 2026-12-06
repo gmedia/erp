@@ -13,6 +13,9 @@ use Illuminate\Support\Carbon;
  * Faktur Pajak keluaran dengan nomor seri berformat DJP (kode transaksi-tahun.nomor-seri).
  * Angka DPP/PPN di sini hanya data uji; kode produksi tidak menanam tarif statutori.
  *
+ * Cabang dokumen dan cabang sumber (CustomerInvoice/SupplierBill) selalu sama, agar
+ * guard lintas-cabang tidak tertipu oleh data uji.
+ *
  * @extends Factory<TaxInvoice>
  */
 class TaxInvoiceFactory extends Factory
@@ -32,7 +35,7 @@ class TaxInvoiceFactory extends Factory
             'direction' => TaxInvoice::DIRECTION_OUTPUT,
             'document_kind' => TaxInvoice::KIND_FAKTUR_PAJAK,
             'source_type' => CustomerInvoice::class,
-            'source_id' => CustomerInvoice::factory(),
+            'source_id' => fn (array $attributes): int => $this->sourceIdFor(CustomerInvoice::class, $attributes),
             'replaced_tax_invoice_id' => null,
             'tax_invoice_number' => '010-' . $taxDate->format('y') . '.' . fake()->unique()->numerify('########'),
             'transaction_code' => '010',
@@ -59,17 +62,33 @@ class TaxInvoiceFactory extends Factory
         ];
     }
 
+    /**
+     * Faktur masukan: sumber SupplierBill di cabang yang sama.
+     */
     public function input(): static
     {
         return $this->state(fn (): array => [
             'direction' => TaxInvoice::DIRECTION_INPUT,
             'source_type' => SupplierBill::class,
-            'source_id' => SupplierBill::factory(),
+            'source_id' => fn (array $attributes): int => $this->sourceIdFor(SupplierBill::class, $attributes),
         ]);
     }
 
     public function ready(): static
     {
         return $this->state(fn (): array => ['status' => TaxInvoice::STATUS_READY_TO_EXPORT]);
+    }
+
+    /**
+     * Membuat sumber (CustomerInvoice/SupplierBill) di cabang yang sama dengan dokumen.
+     *
+     * @param  class-string<CustomerInvoice|SupplierBill>  $sourceClass
+     * @param  array<string, mixed>  $attributes
+     */
+    private function sourceIdFor(string $sourceClass, array $attributes): int
+    {
+        $factory = $sourceClass === SupplierBill::class ? SupplierBill::factory() : CustomerInvoice::factory();
+
+        return (int) $factory->create(['branch_id' => $attributes['branch_id']])->getKey();
     }
 }
