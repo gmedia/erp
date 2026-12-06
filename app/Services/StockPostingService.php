@@ -7,6 +7,7 @@ use App\Models\DeliveryOrder;
 use App\Models\DeliveryOrderItem;
 use App\Models\FiscalYear;
 use App\Models\GoodsReceipt;
+use App\Models\LandedCost;
 use App\Models\Product;
 use App\Models\SalesReturn;
 use App\Models\SalesReturnItem;
@@ -45,6 +46,11 @@ class StockPostingService
      * Pembalik karena dokumen diedit: bertanggal movement asli (Issue #372).
      */
     public const TRIGGER_EDIT = 'edit';
+
+    /**
+     * Movement nilai landed cost (T2B-PR7, #1015): tanpa perubahan kuantitas fisik.
+     */
+    private const LANDED_COST_VALUE_TYPES = ['landed_cost_adjustment', 'landed_cost_reversal'];
 
     private readonly AllocateStockLotsService $lotAllocator;
 
@@ -99,6 +105,30 @@ class StockPostingService
                 //        / (saldo_positif + qty_masuk).
                 // Keluar: dinilai dengan avg berjalan (unit_cost = avg) dan avg tidak berubah.
                 $positiveBalance = max($balance, 0.0);
+
+                // T2B-PR7 (#1015): landed cost mengubah nilai, bukan kuantitas. Saldo kuantitas tidak
+                // berubah; hanya rata-rata biaya yang naik (adjustment) atau turun (reversal).
+                if (in_array($movement->movement_type, self::LANDED_COST_VALUE_TYPES, true)) {
+                    $valueDelta = (float) $movement->unit_cost;
+
+                    if ($positiveBalance > 0 && $valueDelta > 0) {
+                        $averageCost = $movement->movement_type === 'landed_cost_adjustment'
+                            ? (($positiveBalance * $averageCost) + $valueDelta) / $positiveBalance
+                            : max(0.0, (($positiveBalance * $averageCost) - $valueDelta) / $positiveBalance);
+                    }
+
+                    $averageCostRounded = round($averageCost, 2);
+
+                    if ((float) $movement->balance_after !== $balance
+                        || (float) $movement->average_cost_after !== $averageCostRounded) {
+                        $movement->forceFill([
+                            'balance_after' => $balance,
+                            'average_cost_after' => $averageCostRounded,
+                        ])->saveQuietly();
+                    }
+
+                    continue;
+                }
 
                 if ($quantityIn > 0) {
                     $unitCostIn = (float) $movement->unit_cost;
@@ -470,6 +500,94 @@ class StockPostingService
             ])->save();
 
             $scopes[] = [(int) $item->product_id, (int) $salesReturn->warehouse_id];
+        }
+
+        $this->rebuildBalances($scopes);
+    }
+
+    /**
+     * Landed cost terposting (T2B-PR7, #1015): satu movement `landed_cost_adjustment` per alokasi
+     * yang porsi persediaannya > 0. Tanpa perubahan kuantitas; hanya rata-rata biaya yang bergerak.
+     * Tidak memanggil AllocateStockLotsService karena kuantitas fisik tidak berubah.
+     */
+    public function postLandedCost(LandedCost $landedCost): void
+    {
+        $landedCost->loadMissing('allocations');
+        $scopes = [];
+
+        foreach ($landedCost->allocations as $allocation) {
+            if (bccomp((string) $allocation->inventory_amount, '0', 2) <= 0) {
+                continue;
+            }
+
+            $this->record([
+                'movement_type' => 'landed_cost_adjustment',
+                'reference_type' => LandedCost::class,
+                'reference_id' => $landedCost->id,
+                'reference_number' => $landedCost->landed_cost_number,
+                'source_line_id' => (int) $allocation->id,
+                'warehouse_id' => (int) $allocation->warehouse_id,
+                'product_id' => (int) $allocation->product_id,
+                'quantity_in' => 0,
+                'quantity_out' => 0,
+                'unit_cost' => $allocation->inventory_amount,
+                'notes' => $landedCost->notes,
+                'moved_at' => $landedCost->cost_date->copy()->startOfDay(),
+                'created_by' => $landedCost->posted_by ?? Auth::id(),
+            ]);
+
+            $scopes[] = [(int) $allocation->product_id, (int) $allocation->warehouse_id];
+        }
+
+        $this->rebuildBalances($scopes);
+    }
+
+    /**
+     * Pembatalan landed cost: movement pembalik `landed_cost_reversal` per alokasi yang sama, sehingga
+     * rata-rata biaya kembali ke nilai sebelum posting. Idempoten per alokasi.
+     */
+    public function reverseLandedCost(LandedCost $landedCost): void
+    {
+        $this->assertFiscalYearOpen(now());
+        $this->assertPeriodOpenForMovement(now());
+
+        $originals = StockMovement::query()
+            ->where('movement_type', 'landed_cost_adjustment')
+            ->where('reference_type', LandedCost::class)
+            ->where('reference_id', $landedCost->id)
+            ->get();
+
+        $scopes = [];
+
+        foreach ($originals as $original) {
+            $alreadyReversed = StockMovement::query()
+                ->where('movement_type', 'landed_cost_reversal')
+                ->where('reference_type', LandedCost::class)
+                ->where('reference_id', $landedCost->id)
+                ->where('source_line_id', $original->source_line_id)
+                ->exists();
+
+            if ($alreadyReversed) {
+                continue;
+            }
+
+            $this->record([
+                'movement_type' => 'landed_cost_reversal',
+                'reference_type' => LandedCost::class,
+                'reference_id' => $landedCost->id,
+                'reference_number' => $original->reference_number,
+                'source_line_id' => $original->source_line_id,
+                'warehouse_id' => $original->warehouse_id,
+                'product_id' => $original->product_id,
+                'quantity_in' => 0,
+                'quantity_out' => 0,
+                'unit_cost' => $original->unit_cost,
+                'notes' => 'Pembalik landed cost dibatalkan',
+                'moved_at' => now(),
+                'created_by' => Auth::id(),
+            ]);
+
+            $scopes[] = [(int) $original->product_id, (int) $original->warehouse_id];
         }
 
         $this->rebuildBalances($scopes);
