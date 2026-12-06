@@ -191,6 +191,7 @@ class DatabaseSeeder extends Seeder
             VehicleLoanApprovalFlowSeeder::class,
             ApprovalDelegationSampleDataSeeder::class,
             ProductSampleDataSeeder::class,
+            WarehouseReorderPointSeeder::class,
             PurchasingSampleDataSeeder::class,
             ApSampleDataSeeder::class,
             ApMonthlyDemoSeeder::class,
