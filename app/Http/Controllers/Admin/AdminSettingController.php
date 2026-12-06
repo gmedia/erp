@@ -53,6 +53,10 @@ class AdminSettingController extends Controller
             'tax_ppn_input_default_account_id',
             'tax_pph_prepaid_default_account_id',
             'tax_pph_payable_default_account_id',
+            'fx_realized_gain_account_id',
+            'fx_realized_loss_account_id',
+            'fx_unrealized_gain_account_id',
+            'fx_unrealized_loss_account_id',
         ];
 
         foreach ($accountKeys as $key) {

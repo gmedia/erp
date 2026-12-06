@@ -65,12 +65,14 @@ Route::middleware('auth:sanctum')->group(function () {
     require __DIR__ . '/api/crm-activities.php';
     require __DIR__ . '/api/ar-receipts.php';
     require __DIR__ . '/api/credit-notes.php';
+    require __DIR__ . '/api/currencies.php';
     require __DIR__ . '/api/dashboard.php';
     require __DIR__ . '/api/document-sequences.php';
     require __DIR__ . '/api/financial-dashboard.php';
     require __DIR__ . '/api/departments.php';
     require __DIR__ . '/api/device-tokens.php';
     require __DIR__ . '/api/employees.php';
+    require __DIR__ . '/api/exchange-rates.php';
     require __DIR__ . '/api/fiscal-years.php';
     require __DIR__ . '/api/goods-receipts.php';
     require __DIR__ . '/api/inventory-stocktakes.php';
