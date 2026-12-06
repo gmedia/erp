@@ -153,6 +153,7 @@ trait LocksPostedDocumentValues
             'account_id', 'product_id', 'unit_id', 'quantity', 'unit_price',
             'discount_percent', 'tax_percent', 'line_total', 'allocated_amount',
             'customer_invoice_id', 'supplier_bill_id', 'discount_given', 'discount_taken',
+            'withholding_amount', 'withholding_tax_slip_id',
         ];
     }
 

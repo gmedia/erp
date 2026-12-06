@@ -3,15 +3,19 @@
 namespace App\Actions\ArReceipts;
 
 use App\Actions\Concerns\RecreatesItems;
+use App\Actions\Concerns\SyncsWithholdingAllocations;
 use App\Models\ArReceipt;
 use App\Models\ArReceiptAllocation;
 use App\Models\CustomerInvoice;
+use App\Models\WithholdingTaxSlip;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class SyncArReceiptAllocationsAction
 {
     use RecreatesItems;
+    use SyncsWithholdingAllocations;
 
     /** Receipt statuses whose allocations reduce invoice balances (has journal). */
     public const POSTED_STATUSES = ['confirmed', 'reconciled'];
@@ -20,22 +24,39 @@ class SyncArReceiptAllocationsAction
     {
         DB::transaction(function () use ($arReceipt, $allocations) {
             $previousInvoiceIds = $arReceipt->allocations()->pluck('customer_invoice_id');
+            $previousSlipIds = $arReceipt->allocations()->pluck('withholding_tax_slip_id')->all();
+
+            $this->assertWithholdingRows(
+                $allocations,
+                (int) $arReceipt->branch_id,
+                WithholdingTaxSlip::DIRECTION_RECEIVABLE_CREDIT,
+                'customer_invoice_id',
+                'customer_invoice_id',
+            );
 
             if (in_array($arReceipt->status, self::POSTED_STATUSES, true)) {
                 $this->assertWithinOutstanding($arReceipt, $allocations);
+                $this->assertSlipCapacity($allocations, $this->postedOtherSlipQuery($arReceipt));
             }
 
             $normalized = $this->recreateItems(
                 $arReceipt->allocations(),
                 $allocations,
-                static function (array $allocation): array {
-                    return [
-                        'customer_invoice_id' => (int) $allocation['customer_invoice_id'],
-                        'allocated_amount' => (float) $allocation['allocated_amount'],
-                        'discount_given' => (float) ($allocation['discount_given'] ?? 0),
-                        'notes' => $allocation['notes'] ?? null,
-                    ];
-                }
+                fn (array $allocation): array => [
+                    'customer_invoice_id' => (int) $allocation['customer_invoice_id'],
+                    'allocated_amount' => (float) $allocation['allocated_amount'],
+                    'discount_given' => (float) ($allocation['discount_given'] ?? 0),
+                    'withholding_amount' => $this->normalizeWithholdingAmount($allocation),
+                    'withholding_tax_slip_id' => $this->normalizeWithholdingSlipId($allocation),
+                    'notes' => $allocation['notes'] ?? null,
+                ]
+            );
+
+            $this->syncSlipStatuses(
+                [...$previousSlipIds, ...collect($normalized)->pluck('withholding_tax_slip_id')->all()],
+                in_array($arReceipt->status, self::POSTED_STATUSES, true) ? (int) $arReceipt->id : null,
+                'ar_receipt_id',
+                $this->postedSlipQuery(),
             );
 
             $totalAllocated = collect($normalized)->sum(static fn (array $row) => (float) $row['allocated_amount']);
@@ -75,11 +96,19 @@ class SyncArReceiptAllocationsAction
                 ->whereHas('receipt', fn ($q) => $q->whereIn('status', self::POSTED_STATUSES))
                 ->selectRaw('COALESCE(SUM(allocated_amount + discount_given), 0) as settled')
                 ->value('settled');
+            // T1A-PR5: kredit potong PPh posted ikut mengurangi sisa tagihan.
+            $withholdingTotal = ArReceiptAllocation::query()
+                ->where('customer_invoice_id', $invoiceId)
+                ->whereHas('receipt', fn ($q) => $q->whereIn('status', self::POSTED_STATUSES))
+                ->selectRaw('COALESCE(SUM(withholding_amount), 0) as withheld')
+                ->value('withheld');
             $amountDue = (float) $invoice->grand_total
                 - $totalReceived
-                - (float) $invoice->credit_note_amount;
+                - (float) $invoice->credit_note_amount
+                - (float) $withholdingTotal;
             $invoice->update([
                 'amount_received' => (string) $totalReceived,
+                'withholding_tax_amount' => (string) $withholdingTotal,
                 'amount_due' => (string) $amountDue,
             ]);
             $invoice->updatePaymentStatus();
@@ -109,10 +138,12 @@ class SyncArReceiptAllocationsAction
     private function assertWithinOutstanding(ArReceipt $arReceipt, array $allocations): void
     {
         // Issue #437: setiap alokasi memakan kas + diskon dari sisa invoice.
+        // T1A-PR5: kredit potong PPh ikut memakan sisa tagihan.
         $requested = collect($allocations)
             ->groupBy(fn (array $row) => (int) $row['customer_invoice_id'])
             ->map(fn ($rows) => $rows->sum(fn (array $row) => (float) $row['allocated_amount']
-                + (float) ($row['discount_given'] ?? 0)));
+                + (float) ($row['discount_given'] ?? 0)
+                + (float) ($row['withholding_amount'] ?? 0)));
 
         foreach ($requested as $invoiceId => $amount) {
             $invoice = CustomerInvoice::where('id', $invoiceId)->lockForUpdate()->first();
@@ -124,7 +155,7 @@ class SyncArReceiptAllocationsAction
                 ->where('customer_invoice_id', $invoiceId)
                 ->where('ar_receipt_id', '!=', $arReceipt->id)
                 ->whereHas('receipt', fn ($q) => $q->whereIn('status', self::POSTED_STATUSES))
-                ->selectRaw('COALESCE(SUM(allocated_amount + discount_given), 0) as settled')
+                ->selectRaw('COALESCE(SUM(allocated_amount + discount_given + withholding_amount), 0) as settled')
                 ->value('settled');
 
             $max = (float) $invoice->grand_total - (float) $postedOthers - (float) $invoice->credit_note_amount;
@@ -135,5 +166,27 @@ class SyncArReceiptAllocationsAction
                 ]);
             }
         }
+    }
+
+    /**
+     * Alokasi kredit potong posted untuk slip (semua receipt posted).
+     *
+     * @return Builder<ArReceiptAllocation>
+     */
+    private function postedSlipQuery(): Builder
+    {
+        return ArReceiptAllocation::query()
+            ->whereHas('receipt', fn ($q) => $q->whereIn('status', self::POSTED_STATUSES));
+    }
+
+    /**
+     * Alokasi kredit potong posted milik receipt lain (tidak termasuk receipt ini).
+     *
+     * @return Builder<ArReceiptAllocation>
+     */
+    private function postedOtherSlipQuery(ArReceipt $arReceipt): Builder
+    {
+        return $this->postedSlipQuery()
+            ->where('ar_receipt_id', '!=', $arReceipt->id);
     }
 }

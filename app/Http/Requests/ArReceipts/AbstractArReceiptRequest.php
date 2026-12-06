@@ -46,6 +46,8 @@ abstract class AbstractArReceiptRequest extends AuthorizedFormRequest
             'allocations.*.customer_invoice_id' => $this->requiredIntegerItemRule('exists:customer_invoices,id'),
             'allocations.*.allocated_amount' => $this->requiredNumericItemRule('gt:0'),
             'allocations.*.discount_given' => ['nullable', 'numeric', 'min:0'],
+            'allocations.*.withholding_amount' => ['nullable', 'numeric', 'min:0', 'max:9999999999999999.99'],
+            'allocations.*.withholding_tax_slip_id' => ['nullable', 'integer', 'min:1'],
             'allocations.*.notes' => $this->nullableStringItemRule(),
         ];
     }
@@ -65,7 +67,8 @@ abstract class AbstractArReceiptRequest extends AuthorizedFormRequest
                 fn (int $invoiceId) => $this->maxInvoiceAllocation($validator, $invoiceId, $receiptId),
                 // Issue #437: kas + diskon sama-sama memakan sisa invoice.
                 fn (array $allocation) => (float) $allocation['allocated_amount']
-                    + (float) ($allocation['discount_given'] ?? 0),
+                    + (float) ($allocation['discount_given'] ?? 0)
+                    + (float) ($allocation['withholding_amount'] ?? 0),
             );
         });
     }
@@ -138,7 +141,7 @@ abstract class AbstractArReceiptRequest extends AuthorizedFormRequest
                     ->whereIn('status', SyncArReceiptAllocationsAction::POSTED_STATUSES)
                     ->when($receiptId, fn ($q2) => $q2->where('id', '!=', $receiptId)),
             )
-            ->selectRaw('COALESCE(SUM(allocated_amount + discount_given), 0) as settled')
+            ->selectRaw('COALESCE(SUM(allocated_amount + discount_given + withholding_amount), 0) as settled')
             ->value('settled');
 
         return (float) $invoice->grand_total

@@ -44,6 +44,8 @@ abstract class AbstractApPaymentRequest extends AuthorizedFormRequest
             'allocations.*.supplier_bill_id' => [$this->itemRequiredRule(), 'integer', 'exists:supplier_bills,id'],
             'allocations.*.allocated_amount' => [$this->itemRequiredRule(), 'numeric', 'gt:0'],
             'allocations.*.discount_taken' => ['nullable', 'numeric', 'min:0'],
+            'allocations.*.withholding_amount' => ['nullable', 'numeric', 'min:0', 'max:9999999999999999.99'],
+            'allocations.*.withholding_tax_slip_id' => ['nullable', 'integer', 'min:1'],
             'allocations.*.notes' => ['nullable', 'string'],
         ];
     }
@@ -85,11 +87,12 @@ abstract class AbstractApPaymentRequest extends AuthorizedFormRequest
                         'payment',
                         fn ($q) => $q->whereIn('status', SyncApPaymentAllocationsAction::POSTED_STATUSES),
                     )
-                    ->selectRaw('COALESCE(SUM(allocated_amount + discount_taken), 0) as settled')
+                    ->selectRaw('COALESCE(SUM(allocated_amount + discount_taken + withholding_amount), 0) as settled')
                     ->value('settled');
 
                 $newTotal = $existingAllocated + (float) $allocation['allocated_amount']
-                    + (float) ($allocation['discount_taken'] ?? 0);
+                    + (float) ($allocation['discount_taken'] ?? 0)
+                    + (float) ($allocation['withholding_amount'] ?? 0);
 
                 if ($newTotal > (float) $bill->grand_total) {
                     $validator->errors()->add(
