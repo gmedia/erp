@@ -94,6 +94,13 @@ class CrmLead extends Model
     ];
 
     /**
+     * Relasi yang dimuat sebelum resource dikembalikan (cegah N+1).
+     *
+     * @var list<string>
+     */
+    public const RESOURCE_RELATIONS = ['branch:id,name', 'company:id,name', 'owner:id,name', 'creator:id,name', 'convertedCustomer:id,name', 'convertedOpportunity:id,opportunity_number,ulid'];
+
+    /**
      * @var list<string>
      */
     protected $fillable = [
