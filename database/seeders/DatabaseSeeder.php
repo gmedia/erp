@@ -186,6 +186,7 @@ class DatabaseSeeder extends Seeder
             MenuSeeder::class,
             SettingSampleDataSeeder::class,
             PipelineSampleDataSeeder::class,
+            CrmPipelineSeeder::class,
             ApprovalFlowSampleDataSeeder::class,
             VehicleLoanApprovalFlowSeeder::class,
             ApprovalDelegationSampleDataSeeder::class,

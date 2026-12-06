@@ -23,6 +23,9 @@ use Illuminate\Support\Carbon;
  * @property numeric $cost Production/purchase cost per unit
  * @property numeric $selling_price Default selling price
  * @property string $billing_model How this product is billed
+ * @property string $tracking_mode none|lot|serial
+ * @property string $picking_strategy fifo|fefo
+ * @property int|null $shelf_life_days
  * @property string $status
  * @property string|null $notes
  * @property Carbon|null $created_at
@@ -74,6 +77,16 @@ class Product extends Model
     /** @use HasFactory<ProductFactory> */
     use BuildsAttributeCasts, HasFactory;
 
+    public const TRACKING_NONE = 'none';
+
+    public const TRACKING_LOT = 'lot';
+
+    public const TRACKING_SERIAL = 'serial';
+
+    public const PICKING_FIFO = 'fifo';
+
+    public const PICKING_FEFO = 'fefo';
+
     /**
      * @var list<string>
      */
@@ -88,6 +101,9 @@ class Product extends Model
         'cost',
         'selling_price',
         'billing_model',
+        'tracking_mode',
+        'picking_strategy',
+        'shelf_life_days',
         'status',
         'notes',
     ];
@@ -142,6 +158,31 @@ class Product extends Model
         return $this->hasMany(SubscriptionPlan::class);
     }
 
+    public function lots(): HasMany
+    {
+        return $this->hasMany(ProductLot::class);
+    }
+
+    public function serials(): HasMany
+    {
+        return $this->hasMany(ProductSerial::class);
+    }
+
+    public function usesLotTracking(): bool
+    {
+        return $this->tracking_mode === self::TRACKING_LOT;
+    }
+
+    public function usesSerialTracking(): bool
+    {
+        return $this->tracking_mode === self::TRACKING_SERIAL;
+    }
+
+    public function requiresTracking(): bool
+    {
+        return $this->usesLotTracking() || $this->usesSerialTracking();
+    }
+
     public function scopeActive($query)
     {
         return $query->where('status', 'active');
@@ -154,9 +195,14 @@ class Product extends Model
 
     protected function casts(): array
     {
-        return $this->decimalCasts([
-            'cost',
-            'selling_price',
-        ]);
+        return [
+            ...$this->decimalCasts([
+                'cost',
+                'selling_price',
+            ]),
+            ...$this->integerCasts([
+                'shelf_life_days',
+            ]),
+        ];
     }
 }

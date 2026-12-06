@@ -894,6 +894,85 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'product_lot',
+                'display_name' => 'Product Lot',
+                'child' => [
+                    [
+                        'name' => 'product_lot.create',
+                        'display_name' => 'Create Product Lot',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'product_lot.edit',
+                        'display_name' => 'Edit Product Lot',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'product_lot.override_expired',
+                        'display_name' => 'Override Expired Product Lot',
+                        'child' => [],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'product_serial',
+                'display_name' => 'Product Serial',
+                'child' => [
+                    [
+                        'name' => 'product_serial.edit',
+                        'display_name' => 'Edit Product Serial',
+                        'child' => [],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'warehouse_reorder_point',
+                'display_name' => 'Warehouse Reorder Point',
+                'child' => [
+                    [
+                        'name' => 'warehouse_reorder_point.create',
+                        'display_name' => 'Create Warehouse Reorder Point',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'warehouse_reorder_point.edit',
+                        'display_name' => 'Edit Warehouse Reorder Point',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'warehouse_reorder_point.delete',
+                        'display_name' => 'Delete Warehouse Reorder Point',
+                        'child' => [],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'landed_cost',
+                'display_name' => 'Landed Cost',
+                'child' => [
+                    [
+                        'name' => 'landed_cost.create',
+                        'display_name' => 'Create Landed Cost',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'landed_cost.edit',
+                        'display_name' => 'Edit Landed Cost',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'landed_cost.post',
+                        'display_name' => 'Post Landed Cost',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'landed_cost.delete',
+                        'display_name' => 'Delete Landed Cost',
+                        'child' => [],
+                    ],
+                ],
+            ],
+            [
                 'name' => 'sales_return',
                 'display_name' => 'Sales Return',
                 'child' => [
@@ -1449,6 +1528,35 @@ class PermissionSeeder extends Seeder
                         'display_name' => 'Balik Revaluasi Kurs',
                         'child' => [],
                     ],
+                ],
+            ],
+            [
+                'name' => 'crm_lead',
+                'display_name' => 'CRM Lead',
+                'child' => [
+                    ['name' => 'crm_lead.create', 'display_name' => 'Create CRM Lead', 'child' => []],
+                    ['name' => 'crm_lead.edit', 'display_name' => 'Edit CRM Lead', 'child' => []],
+                    ['name' => 'crm_lead.delete', 'display_name' => 'Delete CRM Lead', 'child' => []],
+                    ['name' => 'crm_lead.convert', 'display_name' => 'Convert CRM Lead', 'child' => []],
+                ],
+            ],
+            [
+                'name' => 'crm_opportunity',
+                'display_name' => 'CRM Opportunity',
+                'child' => [
+                    ['name' => 'crm_opportunity.create', 'display_name' => 'Create CRM Opportunity', 'child' => []],
+                    ['name' => 'crm_opportunity.edit', 'display_name' => 'Edit CRM Opportunity', 'child' => []],
+                    ['name' => 'crm_opportunity.delete', 'display_name' => 'Delete CRM Opportunity', 'child' => []],
+                    ['name' => 'crm_opportunity.convert', 'display_name' => 'Convert CRM Opportunity', 'child' => []],
+                ],
+            ],
+            [
+                'name' => 'crm_activity',
+                'display_name' => 'CRM Activity',
+                'child' => [
+                    ['name' => 'crm_activity.create', 'display_name' => 'Create CRM Activity', 'child' => []],
+                    ['name' => 'crm_activity.edit', 'display_name' => 'Edit CRM Activity', 'child' => []],
+                    ['name' => 'crm_activity.delete', 'display_name' => 'Delete CRM Activity', 'child' => []],
                 ],
             ],
         ];
