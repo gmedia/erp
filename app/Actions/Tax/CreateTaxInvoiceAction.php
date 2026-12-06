@@ -2,8 +2,11 @@
 
 namespace App\Actions\Tax;
 
+use App\Actions\Currency\ResolveExchangeRateAction;
 use App\Actions\Tax\Concerns\InteractsWithTaxInvoicePeriod;
+use App\Models\Currency;
 use App\Models\CustomerInvoice;
+use App\Models\ExchangeRate;
 use App\Models\SupplierBill;
 use App\Models\TaxDocumentLine;
 use App\Models\TaxInvoice;
@@ -24,6 +27,10 @@ class CreateTaxInvoiceAction
 {
     use InteractsWithTaxInvoicePeriod;
 
+    public function __construct(
+        private readonly ResolveExchangeRateAction $resolveExchangeRate,
+    ) {}
+
     /**
      * @param  array<string, mixed>  $payload  Sudah tervalidasi oleh FormRequest.
      */
@@ -32,8 +39,9 @@ class CreateTaxInvoiceAction
         $source = $this->resolveSource($payload);
         $direction = $source instanceof CustomerInvoice ? TaxInvoice::DIRECTION_OUTPUT : TaxInvoice::DIRECTION_INPUT;
         $taxDate = Carbon::parse($payload['tax_date']);
-        $taxExchangeRate = (string) ($payload['tax_exchange_rate'] ?? '1.000000');
         $branchId = (int) $source->branch_id;
+        $currency = strtoupper(trim((string) ($source->currency ?: Currency::BASE_IDR)));
+        $taxExchangeRate = $this->resolveTaxExchangeRate($payload, $currency, $taxDate, $branchId);
         $party = $source instanceof CustomerInvoice ? $source->customer : $source->supplier;
         $snapshot = $this->counterpartySnapshot($party);
         $defaults = $this->defaultAmounts($source, $direction, $branchId);
@@ -69,6 +77,34 @@ class CreateTaxInvoiceAction
                 'created_by' => $payload['created_by'] ?? null,
             ]);
         });
+    }
+
+    /**
+     * Kurs Pajak KMK: nilai eksplisit dipakai apa adanya (tervalidasi). Bila tidak ada dan mata uang
+     * asing, diambil dari kurs `tax_kmk` pada tanggal faktur. Tidak pernah fallback ke PSAK 10.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private function resolveTaxExchangeRate(array $payload, string $currency, Carbon $taxDate, int $branchId): string
+    {
+        $explicit = $payload['tax_exchange_rate'] ?? null;
+
+        if ($explicit !== null && trim((string) $explicit) !== '') {
+            return $this->plainPositiveRate((string) $explicit);
+        }
+
+        if ($currency === Currency::BASE_IDR) {
+            return '1.000000';
+        }
+
+        return $this->resolveExchangeRate->execute(
+            $currency,
+            Currency::BASE_IDR,
+            ExchangeRate::TYPE_TAX_KMK,
+            $taxDate,
+            $branchId,
+            $this->fxCompanyIdForBranch($branchId),
+        );
     }
 
     /**

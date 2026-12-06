@@ -3,7 +3,9 @@
 namespace App\Actions\Tax\Concerns;
 
 use App\Actions\PeriodClosings\AssertPeriodOpenForPostingAction;
+use App\Exceptions\ApiErrorException;
 use App\Models\Branch;
+use App\Models\Company;
 use App\Models\Customer;
 use App\Models\FiscalYear;
 use App\Models\Supplier;
@@ -271,6 +273,36 @@ trait InteractsWithTaxInvoicePeriod
         $companyId = Branch::query()->whereKey($branchId)->value('company_id');
 
         return $companyId !== null ? (int) $companyId : 1;
+    }
+
+    /**
+     * company_id untuk pencarian kurs (FK-safe): cabang bila ada, selain itu perusahaan pertama yang
+     * tersedia. Tidak menebak id 1 bila `companies.id = 1` tidak ada.
+     */
+    protected function fxCompanyIdForBranch(int $branchId): ?int
+    {
+        $companyId = Branch::query()->whereKey($branchId)->value('company_id')
+            ?? Company::query()->orderBy('id')->value('id');
+
+        return $companyId !== null ? (int) $companyId : null;
+    }
+
+    /**
+     * Kurs eksplisit dari payload: plain decimal positif, maksimal 6 desimal, tanpa notasi ilmiah.
+     */
+    protected function plainPositiveRate(string $rate): string
+    {
+        $trimmed = trim($rate);
+
+        if (preg_match('/^\d{1,12}(\.\d{1,6})?\z/', $trimmed) !== 1 || bccomp($trimmed, '0', 6) <= 0) {
+            throw ApiErrorException::translated(422, 'fx.rate_invalid', 'fx.rate_invalid', [
+                'from' => 'tax',
+                'to' => 'IDR',
+                'date' => '',
+            ]);
+        }
+
+        return bcadd($trimmed, '0', 6);
     }
 
     /**

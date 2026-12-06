@@ -2,8 +2,11 @@
 
 namespace App\Actions\Tax;
 
+use App\Actions\Currency\ResolveExchangeRateAction;
 use App\Actions\Tax\Concerns\InteractsWithTaxInvoicePeriod;
+use App\Models\Currency;
 use App\Models\CustomerInvoice;
+use App\Models\ExchangeRate;
 use App\Models\SupplierBill;
 use App\Models\TaxRule;
 use App\Models\WithholdingTaxSlip;
@@ -21,6 +24,10 @@ class WithholdingTaxSlipAction
 {
     use InteractsWithTaxInvoicePeriod;
 
+    public function __construct(
+        private readonly ResolveExchangeRateAction $resolveExchangeRate,
+    ) {}
+
     /**
      * @param  array<string, mixed>  $payload  Sudah tervalidasi FormRequest.
      */
@@ -32,6 +39,7 @@ class WithholdingTaxSlipAction
             $this->assertPeriodOpenFor($payload, $slipDate);
 
             $rule = $this->withholdingRuleFor((int) $payload['tax_rule_id']);
+            $payload['tax_exchange_rate'] = $this->resolveSlipExchangeRate($payload, $slipDate, $branchId);
             $attributes = $this->amountsFor($payload, $rule);
             $this->assertLinkForDirection($payload, $branchId);
 
@@ -81,6 +89,13 @@ class WithholdingTaxSlipAction
             $this->assertPeriodOpenFor($merged, $slipDate);
 
             $rule = $this->withholdingRuleFor((int) $merged['tax_rule_id']);
+            // Kurs eksplisit/lama dipertahankan; hanya kosong yang diisi ulang dari kurs KMK.
+            if (array_key_exists('tax_exchange_rate', $payload) && trim((string) $payload['tax_exchange_rate']) === '') {
+                $merged['tax_exchange_rate'] = null;
+            }
+            if ($merged['tax_exchange_rate'] === null || trim((string) $merged['tax_exchange_rate']) === '') {
+                $merged['tax_exchange_rate'] = $this->resolveSlipExchangeRate($merged, $slipDate, (int) $locked->branch_id);
+            }
             $attributes = $this->amountsFor($merged, $rule);
             $this->assertLinkForDirection($merged, (int) $locked->branch_id);
 
@@ -149,6 +164,36 @@ class WithholdingTaxSlipAction
 
             $locked->delete();
         });
+    }
+
+    /**
+     * Kurs Pajak KMK untuk slip bila payload tidak mengirim kurs: IDR = 1, mata uang asing dari
+     * kurs `tax_kmk` pada tanggal slip (tanpa fallback ke PSAK 10).
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private function resolveSlipExchangeRate(array $payload, Carbon $slipDate, int $branchId): string
+    {
+        $explicit = $payload['tax_exchange_rate'] ?? null;
+
+        if ($explicit !== null && trim((string) $explicit) !== '') {
+            return $this->plainPositiveRate((string) $explicit);
+        }
+
+        $currency = strtoupper(trim((string) ($payload['currency'] ?? Currency::BASE_IDR)));
+
+        if ($currency === Currency::BASE_IDR) {
+            return '1.000000';
+        }
+
+        return $this->resolveExchangeRate->execute(
+            $currency,
+            Currency::BASE_IDR,
+            ExchangeRate::TYPE_TAX_KMK,
+            $slipDate,
+            $branchId,
+            $this->fxCompanyIdForBranch($branchId),
+        );
     }
 
     private function assertDraft(WithholdingTaxSlip $slip): void
