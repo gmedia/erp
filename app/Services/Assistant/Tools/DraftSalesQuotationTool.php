@@ -8,63 +8,21 @@ namespace App\Services\Assistant\Tools;
  */
 final class DraftSalesQuotationTool extends AbstractSalesDraftTool
 {
-    public function name(): string
+    protected function spec(): array
     {
-        return 'draft_sales_quotation';
-    }
-
-    public function permissionsAny(): array
-    {
-        return ['sales_quotation.create'];
-    }
-
-    protected function toolDescription(): string
-    {
-        return 'Prepare a sales quotation DRAFT (customer, validity date, items with prices) for the user to review and submit in the form.';
-    }
-
-    protected function itemsDescription(): string
-    {
-        return 'Items to quote (max 20).';
-    }
-
-    protected function dateArgument(): string
-    {
-        return 'valid_until';
-    }
-
-    protected function dateField(): string
-    {
-        return 'valid_until';
-    }
-
-    protected function dateLabel(): string
-    {
-        return 'Berlaku sampai';
-    }
-
-    protected function dateDescription(): string
-    {
-        return 'Quotation valid-until date, format Y-m-d.';
-    }
-
-    protected function invalidDateWarning(): string
-    {
-        return 'Tanggal berlaku tidak valid (format Y-m-d). Isi di formulir.';
-    }
-
-    protected function draftType(): string
-    {
-        return 'sales_quotation';
-    }
-
-    protected function targetRoute(): string
-    {
-        return '/sales-quotations';
-    }
-
-    protected function draftTitle(): string
-    {
-        return 'Draf penawaran penjualan';
+        return [
+            'name' => 'draft_sales_quotation',
+            'permission' => 'sales_quotation.create',
+            'tool_description' => 'Prepare a sales quotation DRAFT (customer, validity date, items with prices) for the user to review and submit in the form.',
+            'items_description' => 'Items to quote (max 20).',
+            'date_argument' => 'valid_until',
+            'date_field' => 'valid_until',
+            'date_label' => 'Berlaku sampai',
+            'date_description' => 'Quotation valid-until date, format Y-m-d.',
+            'invalid_date_warning' => 'Tanggal berlaku tidak valid (format Y-m-d). Isi di formulir.',
+            'draft_type' => 'sales_quotation',
+            'target_route' => '/sales-quotations',
+            'draft_title' => 'Draf penawaran penjualan',
+        ];
     }
 }

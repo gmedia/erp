@@ -6,29 +6,57 @@ use App\Models\User;
 
 /**
  * Basis bersama draft penjualan (penawaran & pesanan): pelanggan dalam cabang, satu tanggal,
- * catatan, dan baris produk berharga jual. Subclass hanya mendeklarasikan skema tanggal,
- * permission, dan rute. Tidak menulis apa pun.
+ * catatan, dan baris produk berharga jual. Subclass hanya mendeklarasikan konstanta `SPEC`
+ * (metadata tool). Tidak menulis apa pun.
+ *
+ * @phpstan-type SalesDraftSpec array{
+ *     name: string,
+ *     permission: string,
+ *     tool_description: string,
+ *     items_description: string,
+ *     date_argument: string,
+ *     date_field: string,
+ *     date_label: string,
+ *     date_description: string,
+ *     invalid_date_warning: string,
+ *     draft_type: string,
+ *     target_route: string,
+ *     draft_title: string
+ * }
  */
 abstract class AbstractSalesDraftTool extends AbstractDraftActionTool
 {
+    public function name(): string
+    {
+        return $this->spec()['name'];
+    }
+
+    /** @return list<string> */
+    public function permissionsAny(): array
+    {
+        return [$this->spec()['permission']];
+    }
+
     public function description(): string
     {
-        return $this->toolDescription() . ' Does not save anything. Customers and products are matched within the user\'s branch.';
+        return $this->spec()['tool_description'] . ' Does not save anything. Customers and products are matched within the user\'s branch.';
     }
 
     public function inputSchema(): array
     {
+        $spec = $this->spec();
+
         return [
             'type' => 'object',
             'additionalProperties' => false,
             'properties' => [
                 'customer_query' => ['type' => 'string', 'description' => 'Customer name in the user\'s branch (max 100 chars).'],
-                $this->dateArgument() => ['type' => 'string', 'description' => $this->dateDescription()],
+                $spec['date_argument'] => ['type' => 'string', 'description' => $spec['date_description']],
                 'notes' => ['type' => 'string', 'description' => 'Notes for the user to review (max 1000 chars).'],
                 'items' => [
                     'type' => 'array',
                     'maxItems' => self::MAX_ITEMS,
-                    'description' => $this->itemsDescription(),
+                    'description' => $spec['items_description'],
                     'items' => [
                         'type' => 'object',
                         'additionalProperties' => false,
@@ -52,10 +80,12 @@ abstract class AbstractSalesDraftTool extends AbstractDraftActionTool
         $customer = $this->matchCustomer($args['customer_query'] ?? null, $branchId);
         $this->addMatchWarning($warnings, $customer['status'], $args['customer_query'] ?? null, 'Pelanggan', 'Pilih pelanggan di formulir.');
 
-        $date = $this->sanitizeDate($args[$this->dateArgument()] ?? null);
+        $spec = $this->spec();
+        $dateArgument = $spec['date_argument'];
+        $date = $this->sanitizeDate($args[$dateArgument] ?? null);
 
-        if (($args[$this->dateArgument()] ?? null) !== null && $date === null) {
-            $warnings[] = $this->invalidDateWarning();
+        if (($args[$dateArgument] ?? null) !== null && $date === null) {
+            $warnings[] = $spec['invalid_date_warning'];
         }
 
         $notes = ToolInvocationResult::truncateUntrustedText($args['notes'] ?? null, self::NOTES_MAX);
@@ -65,38 +95,39 @@ abstract class AbstractSalesDraftTool extends AbstractDraftActionTool
         $prefill = [
             'branch_id' => $branchId,
             'customer_id' => $customer['item']['id'] ?? null,
-            $this->dateField() => $date,
+            $spec['date_field'] => $date,
             'notes' => $notes !== '' ? $notes : null,
             'items' => $items,
         ];
 
         $summaryLines = array_values(array_filter([
             $customer['item'] !== null ? 'Pelanggan: ' . $customer['item']['name'] : null,
-            $date !== null ? $this->dateLabel() . ': ' . $date : null,
+            $date !== null ? $spec['date_label'] . ': ' . $date : null,
             ...$itemSummary,
         ]));
 
         return $this->draftResult($prefill, $summaryLines, $warnings, $args);
     }
 
-    /** Nama field tanggal di input (mis. `delivery_date`). */
-    abstract protected function dateArgument(): string;
+    protected function draftType(): string
+    {
+        return $this->spec()['draft_type'];
+    }
 
-    /** Kunci tanggal di prefill (mis. `expected_delivery_date`). */
-    abstract protected function dateField(): string;
+    protected function targetRoute(): string
+    {
+        return $this->spec()['target_route'];
+    }
 
-    /** Label tanggal di ringkasan (mis. `Pengiriman`). */
-    abstract protected function dateLabel(): string;
+    protected function draftTitle(): string
+    {
+        return $this->spec()['draft_title'];
+    }
 
-    /** Deskripsi tanggal untuk skema tool (mis. `Expected delivery date, format Y-m-d.`). */
-    abstract protected function dateDescription(): string;
-
-    /** Pesan peringatan bila tanggal diisi tapi tidak sah. */
-    abstract protected function invalidDateWarning(): string;
-
-    /** Deskripsi tool (kalimat bahasa Inggris untuk model). */
-    abstract protected function toolDescription(): string;
-
-    /** Deskripsi daftar item untuk skema tool. */
-    abstract protected function itemsDescription(): string;
+    /**
+     * Metadata tool. Subclass mengembalikan literal array tunggal (lihat SalesDraftSpec).
+     *
+     * @return SalesDraftSpec
+     */
+    abstract protected function spec(): array;
 }

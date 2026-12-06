@@ -8,63 +8,21 @@ namespace App\Services\Assistant\Tools;
  */
 final class DraftSalesOrderTool extends AbstractSalesDraftTool
 {
-    public function name(): string
+    protected function spec(): array
     {
-        return 'draft_sales_order';
-    }
-
-    public function permissionsAny(): array
-    {
-        return ['sales_order.create'];
-    }
-
-    protected function toolDescription(): string
-    {
-        return 'Prepare a sales order DRAFT (customer, delivery date, items with prices) for the user to review and submit in the form.';
-    }
-
-    protected function itemsDescription(): string
-    {
-        return 'Items to order (max 20).';
-    }
-
-    protected function dateArgument(): string
-    {
-        return 'delivery_date';
-    }
-
-    protected function dateField(): string
-    {
-        return 'expected_delivery_date';
-    }
-
-    protected function dateLabel(): string
-    {
-        return 'Pengiriman';
-    }
-
-    protected function dateDescription(): string
-    {
-        return 'Expected delivery date, format Y-m-d.';
-    }
-
-    protected function invalidDateWarning(): string
-    {
-        return 'Tanggal pengiriman tidak valid (format Y-m-d). Isi di formulir.';
-    }
-
-    protected function draftType(): string
-    {
-        return 'sales_order';
-    }
-
-    protected function targetRoute(): string
-    {
-        return '/sales-orders';
-    }
-
-    protected function draftTitle(): string
-    {
-        return 'Draf pesanan penjualan';
+        return [
+            'name' => 'draft_sales_order',
+            'permission' => 'sales_order.create',
+            'tool_description' => 'Prepare a sales order DRAFT (customer, delivery date, items with prices) for the user to review and submit in the form.',
+            'items_description' => 'Items to order (max 20).',
+            'date_argument' => 'delivery_date',
+            'date_field' => 'expected_delivery_date',
+            'date_label' => 'Pengiriman',
+            'date_description' => 'Expected delivery date, format Y-m-d.',
+            'invalid_date_warning' => 'Tanggal pengiriman tidak valid (format Y-m-d). Isi di formulir.',
+            'draft_type' => 'sales_order',
+            'target_route' => '/sales-orders',
+            'draft_title' => 'Draf pesanan penjualan',
+        ];
     }
 }
