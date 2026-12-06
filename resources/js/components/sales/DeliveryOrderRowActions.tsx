@@ -60,10 +60,12 @@ export function DeliveryOrderRowActions(
         });
     }
 
-    if (
-        can('delivery_order.edit') &&
-        (status === 'draft' || status === 'dispatched')
-    ) {
+    const canCancel =
+        status === 'draft'
+            ? can('delivery_order.edit')
+            : status === 'dispatched' && can('delivery_order.dispatch');
+
+    if (canCancel) {
         actions.push({
             action: 'cancel',
             label: 'Cancel',

@@ -1,7 +1,8 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { memo, useEffect, useMemo } from 'react';
+import { Trash2 } from 'lucide-react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { type Resolver, useFieldArray, useForm } from 'react-hook-form';
 
 import AsyncSelectField from '@/components/common/AsyncSelectField';
@@ -9,6 +10,7 @@ import { DatePickerField } from '@/components/common/DatePickerField';
 import EntityForm from '@/components/common/EntityForm';
 import { InputField } from '@/components/common/InputField';
 import { TextareaField } from '@/components/common/TextareaField';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useTranslation } from '@/contexts/i18n-context';
 import { useResetFormOnDefaultValues } from '@/hooks/useResetFormOnDefaultValues';
@@ -17,6 +19,7 @@ import {
     type DeliveryOrder,
     type DeliveryOrderFormData,
     type DeliveryOrderSalesOrderItemOption,
+    type DeliveryOrderSalesOrderOption,
 } from '@/types/delivery-order';
 import { toDateInputValue } from '@/utils/date-format';
 import { deliveryOrderFormSchema } from '@/utils/schemas';
@@ -110,15 +113,26 @@ export const DeliveryOrderFormDialog = memo<DeliveryOrderFormDialogProps>(
             defaultValues,
         });
 
-        const { fields, replace, update } = useFieldArray({
+        const { fields, replace, remove } = useFieldArray({
             control: form.control,
             name: 'items',
         });
 
-        const salesOrderId = form.watch('sales_order_id');
+        // ULID SO (route key, Rule 10) yang dipilih di form; disimpan terpisah dari `sales_order_id` numerik.
+        const [selectedOrderUlid, setSelectedOrderUlid] = useState<
+            string | null
+        >(null);
+
+        // Reset form & state setiap dialog dibuka agar Add tidak membawa nilai/items dari sesi sebelumnya.
+        useEffect(() => {
+            if (!open) return;
+            setSelectedOrderUlid(null);
+            form.reset(defaultValues);
+            // eslint-disable-next-line react-hooks/exhaustive-deps
+        }, [open]);
 
         useEffect(() => {
-            if (!salesOrderId || active) {
+            if (!selectedOrderUlid || active) {
                 return;
             }
 
@@ -126,7 +140,7 @@ export const DeliveryOrderFormDialog = memo<DeliveryOrderFormDialogProps>(
 
             axiosInstance
                 .get(
-                    `/api/delivery-orders/sales-order-options/${salesOrderId}/items`,
+                    `/api/delivery-orders/sales-order-options/${selectedOrderUlid}/items`,
                 )
                 .then((response) => {
                     if (cancelled) return;
@@ -153,12 +167,27 @@ export const DeliveryOrderFormDialog = memo<DeliveryOrderFormDialogProps>(
             return () => {
                 cancelled = true;
             };
-        }, [salesOrderId, active, replace]);
+        }, [selectedOrderUlid, active, replace]);
 
         useResetFormOnDefaultValues(form, defaultValues);
 
         const handleFormSubmit = (data: DeliveryOrderFormData) => {
             onSubmit(data);
+        };
+
+        const handleSalesOrderSelect = (
+            order: DeliveryOrderSalesOrderOption,
+        ) => {
+            setSelectedOrderUlid(order.ulid);
+            if (!form.getValues('warehouse_id') && order.default_warehouse_id) {
+                form.setValue(
+                    'warehouse_id',
+                    String(order.default_warehouse_id),
+                    {
+                        shouldValidate: true,
+                    },
+                );
+            }
         };
 
         return (
@@ -176,7 +205,7 @@ export const DeliveryOrderFormDialog = memo<DeliveryOrderFormDialogProps>(
                 className="sm:max-w-[960px]"
             >
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <AsyncSelectField
+                    <AsyncSelectField<DeliveryOrderSalesOrderOption>
                         name="sales_order_id"
                         label={fl('sales_order', 'Sales Order')}
                         placeholder={fl(
@@ -185,6 +214,8 @@ export const DeliveryOrderFormDialog = memo<DeliveryOrderFormDialogProps>(
                         )}
                         url="/api/delivery-orders/sales-order-options"
                         initialLabel={active?.sales_order?.order_number}
+                        onItemSelect={handleSalesOrderSelect}
+                        disabled={Boolean(active)}
                     />
                     <AsyncSelectField
                         name="warehouse_id"
@@ -235,7 +266,7 @@ export const DeliveryOrderFormDialog = memo<DeliveryOrderFormDialogProps>(
                             {fields.map((field, index) => (
                                 <li
                                     key={field.id}
-                                    className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-[1fr_auto]"
+                                    className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-[1fr_auto_auto]"
                                 >
                                     <div>
                                         <p className="text-sm font-medium">
@@ -246,6 +277,7 @@ export const DeliveryOrderFormDialog = memo<DeliveryOrderFormDialogProps>(
                                             {field.remaining_quantity}
                                         </p>
                                     </div>
+                                    {/* register (bukan update()) agar fokus & desimal "1." tidak terputus. */}
                                     <Input
                                         type="number"
                                         min="0"
@@ -254,17 +286,26 @@ export const DeliveryOrderFormDialog = memo<DeliveryOrderFormDialogProps>(
                                             'quantity_delivered',
                                             'Delivered Qty',
                                         )}
-                                        value={field.quantity_delivered}
-                                        onChange={(event) =>
-                                            update(index, {
-                                                ...field,
-                                                quantity_delivered: Number(
-                                                    event.target.value,
-                                                ),
-                                            })
-                                        }
+                                        {...form.register(
+                                            `items.${index}.quantity_delivered`,
+                                            { valueAsNumber: true },
+                                        )}
                                         className="w-full sm:w-32"
                                     />
+                                    {fields.length > 1 && (
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon"
+                                            aria-label={fl(
+                                                'remove_item',
+                                                'Remove item',
+                                            )}
+                                            onClick={() => remove(index)}
+                                        >
+                                            <Trash2 className="size-4" />
+                                        </Button>
+                                    )}
                                 </li>
                             ))}
                         </ul>

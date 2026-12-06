@@ -2,16 +2,13 @@
 
 namespace App\Actions\DeliveryOrders;
 
-use App\Actions\DocumentSequences\EnsureDefaultDocumentSequenceAction;
-use App\Actions\DocumentSequences\GenerateDocumentNumberAction;
-use App\Models\DocumentSequence;
+use App\Actions\DocumentSequences\GenerateDefaultDocumentNumberAction;
 use Illuminate\Support\Carbon;
 
 /**
  * Nomor surat jalan `DO` (`{PREFIX}-{YYYY}-{SEQ}`, yearly, padding 6).
  *
- * Definisi default dibuat on-demand lewat EnsureDefaultDocumentSequenceAction. Migrasi tidak
- * menanam baris `document_sequences`.
+ * Logika bersama ada di GenerateDefaultDocumentNumberAction (dipakai juga oleh SO).
  */
 class GenerateDeliveryOrderNumberAction
 {
@@ -19,31 +16,12 @@ class GenerateDeliveryOrderNumberAction
 
     private const DEFAULT_PREFIX = 'DO';
 
-    private const DEFAULT_FORMAT_PATTERN = '{PREFIX}-{YYYY}-{SEQ}';
-
-    private const DEFAULT_PADDING = 6;
-
     public function __construct(
-        private readonly GenerateDocumentNumberAction $numbers,
-        private readonly EnsureDefaultDocumentSequenceAction $defaults,
+        private readonly GenerateDefaultDocumentNumberAction $numbers,
     ) {}
 
     public function execute(int $branchId, Carbon $date, ?int $companyId = null): string
     {
-        $resolvedCompanyId = $this->defaults->execute(
-            documentType: self::DOCUMENT_TYPE,
-            companyId: $companyId ?? DocumentSequence::DEFAULT_COMPANY_ID,
-            prefix: self::DEFAULT_PREFIX,
-            formatPattern: self::DEFAULT_FORMAT_PATTERN,
-            padding: self::DEFAULT_PADDING,
-            branchId: $branchId,
-        );
-
-        return $this->numbers->execute(
-            documentType: self::DOCUMENT_TYPE,
-            branchId: $branchId,
-            date: $date,
-            companyId: $resolvedCompanyId,
-        );
+        return $this->numbers->execute(self::DOCUMENT_TYPE, self::DEFAULT_PREFIX, $branchId, $date, $companyId);
     }
 }

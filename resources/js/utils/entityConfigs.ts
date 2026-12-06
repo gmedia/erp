@@ -1760,6 +1760,7 @@ export const deliveryOrderConfig = createComplexEntityConfig<DeliveryOrder>({
         search: '',
         branch_id: '',
         status: '',
+        customer_id: '',
     },
     columns: deliveryOrderColumns,
     defaultColumnVisibility: {

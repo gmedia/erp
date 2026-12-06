@@ -94,16 +94,21 @@ class SaveDeliveryOrderDraftAction
                 ? Carbon::parse((string) $header['delivery_date'])
                 : Carbon::parse($locked->delivery_date);
 
-            $locked->forceFill(array_filter([
-                'warehouse_id' => isset($header['warehouse_id']) ? (int) $header['warehouse_id'] : null,
+            // Kolom header nullable: kunci yang DIKIRIM (termasuk null) menimpa nilai lama, agar
+            // partial PUT bisa mengosongkan field (selaras SalesQuotationController).
+            $nullableHeaders = ['shipping_address', 'driver_name', 'vehicle_number', 'tracking_number', 'notes'];
+            $headerUpdates = [];
+            foreach ($nullableHeaders as $column) {
+                if (array_key_exists($column, $header)) {
+                    $headerUpdates[$column] = $header[$column];
+                }
+            }
+
+            $locked->forceFill(array_merge([
+                'warehouse_id' => isset($header['warehouse_id']) ? (int) $header['warehouse_id'] : $locked->warehouse_id,
                 'delivery_date' => $deliveryDate->toDateString(),
                 'fiscal_year_id' => $this->fiscalYearIdFor($deliveryDate),
-                'shipping_address' => $header['shipping_address'] ?? $locked->shipping_address,
-                'driver_name' => $header['driver_name'] ?? $locked->driver_name,
-                'vehicle_number' => $header['vehicle_number'] ?? $locked->vehicle_number,
-                'tracking_number' => $header['tracking_number'] ?? $locked->tracking_number,
-                'notes' => $header['notes'] ?? $locked->notes,
-            ], static fn ($value): bool => $value !== null))->save();
+            ], $headerUpdates))->save();
 
             if ($items !== null) {
                 $locked->items()->delete();
@@ -150,13 +155,27 @@ class SaveDeliveryOrderDraftAction
             ])->status(422);
         }
 
+        // Satu SO item hanya boleh muncul sekali per DO (defensif; FormRequest sudah `distinct`).
+        $soItemIds = array_map(static fn (array $row): int => (int) $row['sales_order_item_id'], $items);
+        if (count($soItemIds) !== count(array_unique($soItemIds))) {
+            throw ValidationException::withMessages([
+                'items' => [__('delivery_orders.over_delivery')],
+            ])->status(422);
+        }
+
         foreach ($items as $row) {
-            /** @var SalesOrderItem $soItem */
+            // Item di luar SO ini -> 422 (bukan 404) agar tidak membocorkan keberadaan item lain.
             $soItem = SalesOrderItem::query()
                 ->with('product')
                 ->whereKey((int) $row['sales_order_item_id'])
                 ->where('sales_order_id', $order->id)
-                ->firstOrFail();
+                ->first();
+
+            if ($soItem === null) {
+                throw ValidationException::withMessages([
+                    'items' => [__('delivery_orders.item_not_in_sales_order')],
+                ])->status(422);
+            }
 
             if (! $soItem->isStockable()) {
                 throw ValidationException::withMessages([

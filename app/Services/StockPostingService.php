@@ -363,6 +363,9 @@ class StockPostingService
 
         $this->rebuildBalances($scopes);
 
+        // DO backdated: saldo berjalan sejak $movedAt harus tetap >= 0 (unit_cost movement baru = 0).
+        $this->assertNoNegativeStockFrom($outflows, $movedAt);
+
         foreach ($deliveryOrder->items as $item) {
             $quantity = (float) $item->quantity_delivered;
 
@@ -393,8 +396,9 @@ class StockPostingService
     {
         $deliveryOrder->loadMissing('items');
 
-        // Batal memakai tanggal hari ini; periode yang sedang terkunci tetap ditolak (422).
-        $this->assertDeliveryFiscalYearOpen($deliveryOrder, now());
+        // Batal memakai tanggal hari ini: periode & tahun fiskal DARI TANGGAL PEMBALIK (bukan
+        // fiscal_year_id DO), agar pembatalan lintas tahun fiskal tidak salah kunci (422 bila terkunci).
+        $this->assertPeriodOpenForMovement(now());
 
         $this->reverseDocument(
             referenceType: DeliveryOrder::class,
@@ -607,6 +611,8 @@ class StockPostingService
                 'adjustment_reversal',
                 'transfer_out_reversal',
                 'transfer_in_reversal',
+                'sales_reversal',
+                'sales_return_reversal',
             ])
             ->get();
 

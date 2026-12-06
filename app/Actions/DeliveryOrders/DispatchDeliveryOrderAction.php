@@ -46,6 +46,13 @@ class DispatchDeliveryOrderAction
             /** @var SalesOrder $order */
             $order = SalesOrder::query()->whereKey($locked->sales_order_id)->lockForUpdate()->firstOrFail();
 
+            // SO bisa sudah cancelled/completed sejak DO dibuat; tolak dispatch di luar status terbuka.
+            if (! in_array($order->status, [SalesOrder::STATUS_CONFIRMED, SalesOrder::STATUS_PARTIALLY_DELIVERED], true)) {
+                throw ValidationException::withMessages([
+                    'sales_order_id' => [__('delivery_orders.sales_order_not_deliverable')],
+                ])->status(422);
+            }
+
             $this->periodOpen->execute((int) $locked->fiscal_year_id, $locked->delivery_date->toDateString());
 
             $locked->load('items');
@@ -57,6 +64,15 @@ class DispatchDeliveryOrderAction
                 ->get()
                 ->keyBy('id');
 
+            // Duplikat sales_order_item_id dalam satu DO ditolak sebelum batas kuantitas dicek.
+            $duplicates = $locked->items->pluck('sales_order_item_id')->duplicates();
+            if ($duplicates->isNotEmpty()) {
+                throw ValidationException::withMessages([
+                    'items' => [__('delivery_orders.over_delivery')],
+                ])->status(422);
+            }
+
+            // Agregasi per SO item: total pengiriman harus <= quantity SO (menangkap multi-DO sekaligus).
             foreach ($locked->items as $item) {
                 /** @var SalesOrderItem $soItem */
                 $soItem = $soItems->get($item->sales_order_item_id);

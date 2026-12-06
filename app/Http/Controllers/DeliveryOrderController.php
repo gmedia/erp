@@ -37,10 +37,11 @@ class DeliveryOrderController extends Controller
         $scopedBranchId = $this->resolveBranchScope($request->integer('branch_id') ?: null);
 
         $deliveries = DeliveryOrder::query()
-            ->with(['salesOrder', 'customer', 'branch', 'warehouse', 'journalEntry', 'items.product', 'items.unit'])
+            ->with(['salesOrder', 'customer', 'branch', 'warehouse', 'company', 'journalEntry', 'items.product', 'items.unit'])
             ->when($scopedBranchId !== null, fn ($q) => $q->where('branch_id', $scopedBranchId))
             ->when(is_string($request->input('status')) && $request->input('status') !== '', fn ($q) => $q->where('status', (string) $request->input('status')))
             ->when($request->integer('sales_order_id'), fn ($q, $id) => $q->where('sales_order_id', $id))
+            ->when(filter_var($request->input('customer_id'), FILTER_VALIDATE_INT) !== false, fn ($q) => $q->where('customer_id', (int) $request->input('customer_id')))
             ->when(is_string($request->input('search')) && $request->input('search') !== '', function ($q) use ($request) {
                 $term = '%' . addcslashes((string) $request->input('search'), '%_\\') . '%';
                 $q->where(fn ($sub) => $sub
@@ -114,10 +115,16 @@ class DeliveryOrderController extends Controller
     {
         $scopedBranchId = $this->resolveBranchScope($request->integer('branch_id') ?: null);
 
+        $search = is_string($request->input('search')) ? trim((string) $request->input('search')) : '';
+        $term = '%' . addcslashes($search, '%_\\') . '%';
+
         $orders = SalesOrder::query()
             ->with('customer:id,name')
             ->whereIn('status', [SalesOrder::STATUS_CONFIRMED, SalesOrder::STATUS_PARTIALLY_DELIVERED])
             ->when($scopedBranchId !== null, fn ($q) => $q->where('branch_id', $scopedBranchId))
+            ->when($search !== '', fn ($q) => $q->where(fn ($sub) => $sub
+                ->where('order_number', 'like', $term)
+                ->orWhereHas('customer', fn ($customer) => $customer->where('name', 'like', $term))))
             ->orderByDesc('id')
             ->limit(100)
             ->get(['id', 'ulid', 'order_number', 'customer_id', 'branch_id', 'default_warehouse_id', 'status']);
@@ -200,10 +207,14 @@ class DeliveryOrderController extends Controller
         $rules = (new SaveDeliveryOrderRequest)->rules();
 
         if ($partial) {
-            $rules = array_map(
-                static fn ($rule) => is_array($rule) ? ['sometimes', ...$rule] : 'sometimes|' . $rule,
-                $rules,
-            );
+            // `sometimes` hanya untuk kunci top-level; kunci bertitik (items.*) tetap wajib bila array ada.
+            $partialRules = [];
+            foreach ($rules as $key => $rule) {
+                $partialRules[$key] = str_contains((string) $key, '.')
+                    ? $rule
+                    : (is_array($rule) ? ['sometimes', ...$rule] : 'sometimes|' . $rule);
+            }
+            $rules = $partialRules;
         }
 
         $validator = Validator::make($request->all(), $rules);

@@ -19,6 +19,7 @@ use App\Models\StockReservation;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\InterBranchClearingService;
+use App\Services\StockPostingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Laravel\Sanctum\Sanctum;
@@ -207,7 +208,12 @@ function doScopedUser(?Branch $branch, bool $viewAll = false): User
 }
 
 beforeEach(function () {
+    Carbon::setTestNow('2026-01-20 09:00:00');
     Sanctum::actingAs(doScopedUser(null, viewAll: true));
+});
+
+afterEach(function () {
+    Carbon::setTestNow();
 });
 
 test('creates a draft delivery order with an auto-generated DO number and public ulid', function () {
@@ -537,4 +543,226 @@ test('options endpoint lists only confirmed or partially delivered sales orders 
     getJson('/api/delivery-orders/sales-order-options')
         ->assertOk()
         ->assertJsonFragment(['id' => $ctx['order']->id]);
+});
+
+test('options endpoint filters sales orders by order number or customer name', function () {
+    $fiscalYear = doFiscalYear();
+    doAccounts($fiscalYear);
+    $branch = Branch::factory()->create();
+    $warehouse = Warehouse::factory()->create(['branch_id' => $branch->id]);
+    $product = doStockableProduct();
+    $ctx = doConfirmedOrder($branch, $warehouse, $product, '5.00');
+    $ctx['customer']->forceFill(['name' => 'PT Contoh Pelanggan Uji'])->save();
+
+    getJson('/api/delivery-orders/sales-order-options?search=' . urlencode('Contoh Pelanggan'))
+        ->assertOk()
+        ->assertJsonFragment(['ulid' => $ctx['order']->ulid]);
+
+    getJson('/api/delivery-orders/sales-order-options?search=' . urlencode($ctx['order']->order_number))
+        ->assertOk()
+        ->assertJsonFragment(['ulid' => $ctx['order']->ulid]);
+
+    getJson('/api/delivery-orders/sales-order-options?search=tidak-ada-cocok-xyz')
+        ->assertOk()
+        ->assertJsonCount(0, 'data');
+});
+
+test('sales order items endpoint resolves the sales order by ulid and lists its stockable remaining quantities', function () {
+    $fiscalYear = doFiscalYear();
+    doAccounts($fiscalYear);
+    $branch = Branch::factory()->create();
+    $warehouse = Warehouse::factory()->create(['branch_id' => $branch->id]);
+    $product = doStockableProduct();
+    $ctx = doConfirmedOrder($branch, $warehouse, $product, '5.00');
+
+    getJson("/api/delivery-orders/sales-order-options/{$ctx['order']->ulid}/items")
+        ->assertOk()
+        ->assertJsonPath('data.0.id', $ctx['item']->id)
+        ->assertJsonPath('data.0.remaining_quantity', '5.00');
+
+    getJson("/api/delivery-orders/sales-order-options/{$ctx['order']->ulid}-tidak-valid/items")
+        ->assertNotFound();
+});
+
+test('sales order items endpoint returns 404 for a sales order in another branch', function () {
+    $fiscalYear = doFiscalYear();
+    doAccounts($fiscalYear);
+    $ownBranch = Branch::factory()->create();
+    $otherBranch = Branch::factory()->create();
+    Sanctum::actingAs(doScopedUser($ownBranch));
+
+    $warehouse = Warehouse::factory()->create(['branch_id' => $otherBranch->id]);
+    $ctx = doConfirmedOrder($otherBranch, $warehouse, doStockableProduct(), '5.00');
+
+    getJson("/api/delivery-orders/sales-order-options/{$ctx['order']->ulid}/items")
+        ->assertNotFound();
+});
+
+test('a delivery order outside the caller branch returns 404 on show, update, delete, dispatch, deliver and cancel', function () {
+    $fiscalYear = doFiscalYear();
+    doAccounts($fiscalYear);
+    $otherBranch = Branch::factory()->create();
+    $warehouse = Warehouse::factory()->create(['branch_id' => $otherBranch->id]);
+    $product = doStockableProduct();
+    doSeedStock($product, $warehouse, '20.00', '1000.00');
+    $ctx = doConfirmedOrder($otherBranch, $warehouse, $product, '5.00');
+
+    $ulid = postJson('/api/delivery-orders', [
+        ...doDraftPayload($warehouse, $ctx['item'], '2.00'),
+        'sales_order_id' => $ctx['order']->id,
+    ])->assertCreated()->json('data.ulid');
+
+    Sanctum::actingAs(doScopedUser(Branch::factory()->create()));
+
+    getJson("/api/delivery-orders/{$ulid}")->assertNotFound();
+    putJson("/api/delivery-orders/{$ulid}", ['driver_name' => 'X'])->assertNotFound();
+    deleteJson("/api/delivery-orders/{$ulid}")->assertNotFound();
+    postJson("/api/delivery-orders/{$ulid}/dispatch")->assertNotFound();
+    postJson("/api/delivery-orders/{$ulid}/deliver")->assertNotFound();
+    postJson("/api/delivery-orders/{$ulid}/cancel")->assertNotFound();
+});
+
+test('duplicate sales order item in one payload is rejected so two rows cannot exceed the sales order quantity', function () {
+    $fiscalYear = doFiscalYear();
+    doAccounts($fiscalYear);
+    $branch = Branch::factory()->create();
+    $warehouse = Warehouse::factory()->create(['branch_id' => $branch->id]);
+    $product = doStockableProduct();
+    doSeedStock($product, $warehouse, '50.00', '1000.00');
+    $ctx = doConfirmedOrder($branch, $warehouse, $product, '10.00');
+
+    postJson('/api/delivery-orders', [
+        'sales_order_id' => $ctx['order']->id,
+        'warehouse_id' => $warehouse->id,
+        'delivery_date' => '2026-01-15',
+        'items' => [
+            ['sales_order_item_id' => $ctx['item']->id, 'quantity_delivered' => '8.00'],
+            ['sales_order_item_id' => $ctx['item']->id, 'quantity_delivered' => '8.00'],
+        ],
+    ])->assertUnprocessable();
+
+    expect(DeliveryOrder::query()->count())->toBe(0);
+});
+
+test('a second delivery order cannot push a sales order item beyond its quantity across documents', function () {
+    $fiscalYear = doFiscalYear();
+    doAccounts($fiscalYear);
+    $branch = Branch::factory()->create();
+    $warehouse = Warehouse::factory()->create(['branch_id' => $branch->id]);
+    $product = doStockableProduct();
+    doSeedStock($product, $warehouse, '50.00', '1000.00');
+    $ctx = doConfirmedOrder($branch, $warehouse, $product, '10.00');
+
+    $first = postJson('/api/delivery-orders', [
+        ...doDraftPayload($warehouse, $ctx['item'], '8.00'),
+        'sales_order_id' => $ctx['order']->id,
+    ])->assertCreated()->json('data.ulid');
+
+    postJson("/api/delivery-orders/{$first}/dispatch")->assertOk();
+
+    postJson('/api/delivery-orders', [
+        ...doDraftPayload($warehouse, $ctx['item'], '8.00'),
+        'sales_order_id' => $ctx['order']->id,
+    ])->assertUnprocessable();
+});
+
+test('a scalar exponent quantity is rejected with 422 instead of a server error', function () {
+    $fiscalYear = doFiscalYear();
+    doAccounts($fiscalYear);
+    $branch = Branch::factory()->create();
+    $warehouse = Warehouse::factory()->create(['branch_id' => $branch->id]);
+    $ctx = doConfirmedOrder($branch, $warehouse, doStockableProduct(), '10.00');
+
+    postJson('/api/delivery-orders', [
+        ...doDraftPayload($warehouse, $ctx['item'], '1e3'),
+        'sales_order_id' => $ctx['order']->id,
+    ])->assertUnprocessable();
+});
+
+test('an item that belongs to another sales order is rejected with 422, not 404', function () {
+    $fiscalYear = doFiscalYear();
+    doAccounts($fiscalYear);
+    $branch = Branch::factory()->create();
+    $warehouse = Warehouse::factory()->create(['branch_id' => $branch->id]);
+    $product = doStockableProduct();
+    $ctx = doConfirmedOrder($branch, $warehouse, $product, '10.00');
+    $foreign = doConfirmedOrder($branch, $warehouse, $product, '10.00');
+
+    postJson('/api/delivery-orders', [
+        ...doDraftPayload($warehouse, $foreign['item'], '1.00'),
+        'sales_order_id' => $ctx['order']->id,
+    ])->assertUnprocessable();
+});
+
+test('dispatch is rejected with 422 when the sales order was cancelled after the draft was created', function () {
+    $fiscalYear = doFiscalYear();
+    doAccounts($fiscalYear);
+    $branch = Branch::factory()->create();
+    $warehouse = Warehouse::factory()->create(['branch_id' => $branch->id]);
+    $product = doStockableProduct();
+    doSeedStock($product, $warehouse, '20.00', '1000.00');
+    $ctx = doConfirmedOrder($branch, $warehouse, $product, '5.00');
+
+    $ulid = postJson('/api/delivery-orders', [
+        ...doDraftPayload($warehouse, $ctx['item'], '2.00'),
+        'sales_order_id' => $ctx['order']->id,
+    ])->json('data.ulid');
+
+    $ctx['order']->forceFill(['status' => SalesOrder::STATUS_CANCELLED])->save();
+
+    postJson("/api/delivery-orders/{$ulid}/dispatch")->assertUnprocessable();
+    expect(StockMovement::query()->where('movement_type', 'sales')->count())->toBe(0);
+});
+
+test('cancelling a dispatched delivery order never reverses its own sales_reversal movement twice', function () {
+    $fiscalYear = doFiscalYear();
+    doAccounts($fiscalYear);
+    $branch = Branch::factory()->create();
+    $warehouse = Warehouse::factory()->create(['branch_id' => $branch->id]);
+    $product = doStockableProduct();
+    doSeedStock($product, $warehouse, '20.00', '1000.00');
+    $ctx = doConfirmedOrder($branch, $warehouse, $product, '6.00');
+
+    $ulid = postJson('/api/delivery-orders', [
+        ...doDraftPayload($warehouse, $ctx['item'], '6.00'),
+        'sales_order_id' => $ctx['order']->id,
+    ])->json('data.ulid');
+
+    postJson("/api/delivery-orders/{$ulid}/dispatch")->assertOk();
+    postJson("/api/delivery-orders/{$ulid}/cancel")->assertOk();
+
+    $deliveryOrder = DeliveryOrder::query()->where('ulid', $ulid)->firstOrFail();
+
+    app(StockPostingService::class)->reverseDocument(
+        DeliveryOrder::class,
+        $deliveryOrder->id,
+        'sales',
+    );
+
+    expect(StockMovement::query()->where('movement_type', 'sales_reversal')->count())->toBe(1);
+});
+
+test('cancelling a dispatched delivery order restores the fulfilled stock reservation so ATP is protected again', function () {
+    $fiscalYear = doFiscalYear();
+    doAccounts($fiscalYear);
+    $branch = Branch::factory()->create();
+    $warehouse = Warehouse::factory()->create(['branch_id' => $branch->id]);
+    $product = doStockableProduct();
+    doSeedStock($product, $warehouse, '20.00', '1000.00');
+    $ctx = doConfirmedOrder($branch, $warehouse, $product, '6.00');
+    $reservation = doReservation($ctx['order'], $ctx['item'], $warehouse, $product, '6.00');
+
+    $ulid = postJson('/api/delivery-orders', [
+        ...doDraftPayload($warehouse, $ctx['item'], '4.00'),
+        'sales_order_id' => $ctx['order']->id,
+    ])->json('data.ulid');
+
+    postJson("/api/delivery-orders/{$ulid}/dispatch")->assertOk();
+    expect((float) $reservation->refresh()->fulfilled_qty)->toBe(4.0);
+
+    postJson("/api/delivery-orders/{$ulid}/cancel")->assertOk();
+
+    $reservation->refresh();
+    expect((float) $reservation->fulfilled_qty)->toBe(0.0)
+        ->and($reservation->status)->toBe(StockReservation::STATUS_ACTIVE);
 });

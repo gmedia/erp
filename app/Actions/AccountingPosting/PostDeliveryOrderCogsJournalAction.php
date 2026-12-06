@@ -6,7 +6,6 @@ use App\Actions\JournalEntries\CreateJournalEntryAction;
 use App\Models\DeliveryOrder;
 use App\Models\JournalEntry;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 /**
  * Jurnal HPP/COGS surat jalan (T1B-PR7, blueprint §3.3 #3 & §4.2 #2).
@@ -26,6 +25,7 @@ class PostDeliveryOrderCogsJournalAction
     public function __construct(
         private readonly CreateJournalEntryAction $createJournalEntry,
         private readonly ResolveControlAccountAction $resolveControlAccount,
+        private readonly ReverseDocumentJournalAction $reverseDocumentJournal,
     ) {}
 
     public function execute(DeliveryOrder $deliveryOrder): ?JournalEntry
@@ -64,7 +64,7 @@ class PostDeliveryOrderCogsJournalAction
                 ],
                 [
                     'account_id' => $inventoryAccount->id,
-                    'branch_id' => (int) $deliveryOrder->warehouse->branch_id,
+                    'branch_id' => (int) ($deliveryOrder->warehouse->branch_id ?? $deliveryOrder->branch_id),
                     'debit' => 0,
                     'credit' => $total,
                     'memo' => $memo,
@@ -99,42 +99,10 @@ class PostDeliveryOrderCogsJournalAction
             return null;
         }
 
-        return DB::transaction(function () use ($deliveryOrder): JournalEntry {
-            /** @var JournalEntry $original */
-            $original = JournalEntry::query()
-                ->with('lines')
-                ->lockForUpdate()
-                ->findOrFail($deliveryOrder->journal_entry_id);
-
-            if ($original->lines->isEmpty()) {
-                throw ValidationException::withMessages([
-                    'items' => [__('delivery_orders.reversal_no_lines')],
-                ]);
-            }
-
-            $lines = $original->lines->map(fn ($line): array => [
-                'account_id' => $line->account_id,
-                'branch_id' => $line->branch_id,
-                'debit' => (float) $line->credit,
-                'credit' => (float) $line->debit,
-                'memo' => __('delivery_orders.reversal_memo', [
-                    'memo' => $line->memo ?? $deliveryOrder->delivery_number,
-                ]),
-            ])->all();
-
-            return $this->createJournalEntry->execute([
-                'entry_date' => now()->format('Y-m-d'),
-                'reference' => $deliveryOrder->delivery_number,
-                'description' => __('delivery_orders.reversal_description', [
-                    'number' => $deliveryOrder->delivery_number,
-                ]),
-                'status' => 'posted',
-                'journal_type' => 'system',
-                'source_type' => DeliveryOrder::class,
-                'source_id' => $deliveryOrder->id,
-                'branch_id' => (int) $deliveryOrder->branch_id,
-                'lines' => $lines,
-            ]);
-        });
+        return $this->reverseDocumentJournal->execute(
+            $deliveryOrder,
+            (string) $deliveryOrder->delivery_number,
+            'DO',
+        );
     }
 }

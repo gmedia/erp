@@ -52,6 +52,51 @@ function createDeliveryOrderItemColumns(
     ];
 }
 
+function headerFields(
+    item: DeliveryOrder,
+    tr: LabelTranslator,
+): { key: string; label: string; value: React.ReactNode }[] {
+    return [
+        {
+            key: 'delivery_number',
+            label: tr('column.delivery_number', 'Delivery Number'),
+            value: item.delivery_number || '-',
+        },
+        {
+            key: 'customer',
+            label: tr('column.customer', 'Customer'),
+            value: item.customer?.name || '-',
+        },
+        {
+            key: 'branch',
+            label: tr('column.branch', 'Branch'),
+            value: item.branch?.name || '-',
+        },
+        {
+            key: 'warehouse',
+            label: tr('column.warehouse', 'Warehouse'),
+            value: item.warehouse?.name || '-',
+        },
+        {
+            key: 'delivery_date',
+            label: tr('column.delivery_date', 'Delivery Date'),
+            value: formatDateByRegionalSettings(item.delivery_date, {
+                locale: FORMAT_LOCALE,
+            }),
+        },
+        {
+            key: 'status',
+            label: tr('column.status', 'Status'),
+            value: <StatusBadgeLabel status={item.status} />,
+        },
+        {
+            key: 'journal_entry',
+            label: tr('column.journal_entry', 'COGS Journal'),
+            value: item.journal_entry?.entry_number || '-',
+        },
+    ];
+}
+
 export const DeliveryOrderViewModal = React.memo(
     ({ item, open, onClose }: DeliveryOrderViewModalProps) => {
         const { t } = useTranslation();
@@ -81,40 +126,13 @@ export const DeliveryOrderViewModal = React.memo(
             >
                 <div className="space-y-4 py-4">
                     <div className="grid grid-cols-2 gap-4">
-                        <ViewField
-                            label={tr(
-                                'column.delivery_number',
-                                'Delivery Number',
-                            )}
-                            value={item.delivery_number || '-'}
-                        />
-                        <ViewField
-                            label={tr('column.customer', 'Customer')}
-                            value={item.customer?.name || '-'}
-                        />
-                        <ViewField
-                            label={tr('column.branch', 'Branch')}
-                            value={item.branch?.name || '-'}
-                        />
-                        <ViewField
-                            label={tr('column.warehouse', 'Warehouse')}
-                            value={item.warehouse?.name || '-'}
-                        />
-                        <ViewField
-                            label={tr('column.delivery_date', 'Delivery Date')}
-                            value={formatDateByRegionalSettings(
-                                item.delivery_date,
-                                { locale: FORMAT_LOCALE },
-                            )}
-                        />
-                        <ViewField
-                            label={tr('column.status', 'Status')}
-                            value={<StatusBadgeLabel status={item.status} />}
-                        />
-                        <ViewField
-                            label={tr('column.journal_entry', 'COGS Journal')}
-                            value={item.journal_entry?.entry_number || '-'}
-                        />
+                        {headerFields(item, tr).map((field) => (
+                            <ViewField
+                                key={field.key}
+                                label={field.label}
+                                value={field.value}
+                            />
+                        ))}
                     </div>
 
                     <ViewModalItemsTable

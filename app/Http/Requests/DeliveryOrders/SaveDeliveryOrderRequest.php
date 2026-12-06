@@ -25,8 +25,9 @@ class SaveDeliveryOrderRequest extends AuthorizedFormRequest
             'tracking_number' => ['nullable', 'string', 'max:64'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'items' => ['required', 'array', 'min:1'],
-            'items.*.sales_order_item_id' => ['required', 'integer', 'exists:sales_order_items,id'],
-            'items.*.quantity_delivered' => ['required', 'numeric', 'gt:0'],
+            // Scope SO item (milik SO yang sama) diverifikasi di SaveDeliveryOrderDraftAction -> 422.
+            'items.*.sales_order_item_id' => ['required', 'integer', 'min:1', 'distinct'],
+            'items.*.quantity_delivered' => ['required', 'numeric', 'gt:0', 'decimal:0,2', 'max:9999999999999.99'],
             'items.*.unit_id' => ['nullable', 'integer', 'exists:units,id'],
             'items.*.notes' => ['nullable', 'string', 'max:500'],
         ];

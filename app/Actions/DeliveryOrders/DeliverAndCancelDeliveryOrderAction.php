@@ -4,9 +4,12 @@ namespace App\Actions\DeliveryOrders;
 
 use App\Actions\AccountingPosting\PostDeliveryOrderCogsJournalAction;
 use App\Models\DeliveryOrder;
+use App\Models\DeliveryOrderItem;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
+use App\Models\StockReservation;
 use App\Services\StockPostingService;
+use App\Services\StockReservationService;
 use App\Support\Database\TransactionRetrier;
 use Illuminate\Validation\ValidationException;
 
@@ -24,6 +27,7 @@ class DeliverAndCancelDeliveryOrderAction
         private readonly StockPostingService $stockPosting,
         private readonly PostDeliveryOrderCogsJournalAction $cogsJournal,
         private readonly SalesOrderStatusSyncAction $salesOrderStatus,
+        private readonly StockReservationService $reservations,
     ) {}
 
     public function deliver(DeliveryOrder $deliveryOrder): DeliveryOrder
@@ -84,6 +88,8 @@ class DeliverAndCancelDeliveryOrderAction
                 $soItem->forceFill([
                     'delivered_quantity' => bccomp($restored, '0', 2) < 0 ? '0.00' : $restored,
                 ])->save();
+
+                $this->restoreReservation($locked, $item);
             }
 
             $this->salesOrderStatus->sync($order);
@@ -92,5 +98,31 @@ class DeliverAndCancelDeliveryOrderAction
 
             return $locked->refresh();
         }, 'concurrency.conflict');
+    }
+
+    /**
+     * Membalik pemenuhan reservasi yang dibuat saat dispatch (gudang & SO item yang sama).
+     * Kuantitas dibatasi `fulfilled_qty` agar tidak pernah negatif.
+     */
+    private function restoreReservation(DeliveryOrder $deliveryOrder, DeliveryOrderItem $item): void
+    {
+        $reservation = StockReservation::query()
+            ->where('sales_order_item_id', $item->sales_order_item_id)
+            ->where('warehouse_id', $deliveryOrder->warehouse_id)
+            ->whereIn('status', [StockReservation::STATUS_ACTIVE, StockReservation::STATUS_PARTIALLY_FULFILLED, StockReservation::STATUS_FULFILLED])
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->first();
+
+        if ($reservation === null) {
+            return;
+        }
+
+        $fulfilled = (string) $reservation->fulfilled_qty;
+        $restore = min((float) $item->quantity_delivered, (float) $fulfilled);
+
+        if ($restore > 0) {
+            $this->reservations->restoreFulfillment($reservation, $restore);
+        }
     }
 }
