@@ -704,6 +704,7 @@ export function DataTable<T>({
                 onExport={handleExport}
                 exporting={exporting}
                 exportDisabled={controlsDisabled}
+                hideExport={!exportEndpoint}
                 table={table}
                 mobileSort={useMobileCards}
             />

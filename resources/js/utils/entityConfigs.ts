@@ -960,6 +960,7 @@ export const documentSequenceConfig =
         apiEndpoint: '/api/document-sequences',
         exportEndpoint: '',
         queryKey: ['document-sequences'],
+        identifierKey: 'ulid',
         titleKey: 'page.document_sequences.title',
         descriptionKey: 'page.document_sequences.description',
         breadcrumbs: [

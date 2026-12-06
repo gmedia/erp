@@ -1,9 +1,9 @@
 'use client';
 
-import { StatusBadgeLabel } from '@/components/common/StatusBadgeLabel';
 import { LabelText } from '@/components/common/TranslatedText';
 import {
     createActionsColumn,
+    createActiveStatusColumn,
     createCurrencyColumn,
     createDateColumn,
     createOptionalRelationColumn,
@@ -92,23 +92,6 @@ export const productPriceColumns: ColumnDef<ProductPrice>[] = [
         label: { key: 'column.effective_until', fallback: 'Effective Until' },
         mobile: 'hidden',
     }),
-    {
-        id: 'is_active',
-        accessorFn: (row) => (row.is_active ? 'active' : 'inactive'),
-        header: () => (
-            <LabelText label={{ key: 'column.status', fallback: 'Status' }} />
-        ),
-        meta: {
-            headerLabel: { key: 'column.status', fallback: 'Status' },
-            mobile: 'badge',
-            mobileLabel: { key: 'column.status', fallback: 'Status' },
-        },
-        enableSorting: false,
-        cell: ({ row }) => (
-            <StatusBadgeLabel
-                status={row.original.is_active ? 'active' : 'inactive'}
-            />
-        ),
-    },
+    createActiveStatusColumn<ProductPrice>(),
     createActionsColumn<ProductPrice>(),
 ];

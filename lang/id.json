@@ -928,7 +928,7 @@
     "admin_setting_api.updated": "Pengaturan berhasil diperbarui.",
     "admin_setting_api.favicon_updated": "Favicon diperbarui.",
     "admin_setting_api.favicon_reset": "Favicon direset ke bawaan.",
-  "admin_setting_api.update_failed": "Pengaturan tidak dapat disimpan. Tidak ada perubahan yang diterapkan. Silakan coba lagi.",
+    "admin_setting_api.update_failed": "Pengaturan tidak dapat disimpan. Tidak ada perubahan yang diterapkan. Silakan coba lagi.",
     "system_health.notice.recovered": "Pulih: {label}",
     "system_health.notice.degraded": "Peringatan: {label} ({status})",
     "system_health.check_completed": "Pemeriksaan kesehatan selesai.",
@@ -3523,12 +3523,14 @@
             "product_required": "Produk wajib dipilih",
             "price_required": "Harga wajib diisi",
             "min_qty_required": "Jumlah minimum wajib diisi",
-            "effective_from_required": "Tanggal mulai berlaku wajib diisi"
+            "effective_from_required": "Tanggal mulai berlaku wajib diisi",
+            "priority_invalid": "Prioritas harus bilangan bulat 0 atau lebih"
         },
         "document_sequence": {
             "document_type_required": "Jenis dokumen wajib diisi",
             "prefix_required": "Awalan wajib diisi",
-            "format_required": "Format nomor wajib diisi"
+            "format_required": "Format nomor wajib diisi",
+            "padding_range": "Padding harus bilangan bulat 1 sampai 12"
         },
         "common": {
             "email_invalid": "Masukkan alamat email yang valid.",

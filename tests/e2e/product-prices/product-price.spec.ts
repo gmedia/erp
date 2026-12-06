@@ -7,6 +7,8 @@ const OPEN_POPOVER = '[data-slot="popover-content"][data-state="open"]';
 const SUBMIT_BUTTON = /Add|Save|Simpan|Update|Perbarui/i;
 
 const uniqueToken = () => `e2e${randomUUID().slice(0, 8).toLowerCase()}`;
+const DOCUMENT_SEQUENCE_ULID_PATH =
+    /^\/api\/document-sequences\/[0-9a-z]{26}$/i;
 
 async function gotoListPage(page: Page, route: string, apiPath: string) {
     await login(page, undefined, undefined, { requireDashboard: false });
@@ -173,5 +175,57 @@ test.describe('Document Sequences E2E', () => {
 
         await expect(dialog).toBeVisible();
         await expect(dialog.getByText('{SEQ}', { exact: false })).toBeVisible();
+    });
+
+    test('can edit and then delete a document sequence by ulid', async ({
+        page,
+    }) => {
+        const documentType = `e2e_${uniqueToken()}`;
+        await gotoListPage(
+            page,
+            '/document-sequences',
+            '/api/document-sequences',
+        );
+
+        await page.getByRole('button', { name: /Add/i }).click();
+        const createDialog = openDialog(page);
+        await expect(createDialog).toBeVisible();
+        await createDialog
+            .locator('input[name="document_type"]')
+            .fill(documentType);
+        await createDialog.locator('input[name="prefix"]').fill('DS');
+        await createDialog.getByRole('button', { name: SUBMIT_BUTTON }).click();
+        await expect(createDialog).toBeHidden({ timeout: 10000 });
+
+        await openRowActions(page, documentType);
+        await page.getByRole('menuitem', { name: 'Edit' }).click();
+        const editDialog = openDialog(page);
+        await expect(editDialog).toBeVisible();
+        await editDialog.locator('input[name="padding"]').fill('8');
+
+        const updateResponse = page.waitForResponse(
+            (r) =>
+                r.request().method() === 'PUT' &&
+                DOCUMENT_SEQUENCE_ULID_PATH.test(new URL(r.url()).pathname),
+            { timeout: 30000 },
+        );
+        await editDialog.getByRole('button', { name: SUBMIT_BUTTON }).click();
+        await expectResponseOk(await updateResponse);
+        await expect(editDialog).toBeHidden({ timeout: 10000 });
+
+        await openRowActions(page, documentType);
+        await page.getByRole('menuitem', { name: 'Delete' }).click();
+
+        const deleteResponse = page.waitForResponse(
+            (r) =>
+                r.request().method() === 'DELETE' &&
+                DOCUMENT_SEQUENCE_ULID_PATH.test(new URL(r.url()).pathname),
+            { timeout: 30000 },
+        );
+        await page.getByRole('button', { name: 'Delete' }).click();
+        await expectResponseOk(await deleteResponse);
+        await expect(
+            page.locator('tbody tr').filter({ hasText: documentType }),
+        ).toHaveCount(0, { timeout: 10000 });
     });
 });

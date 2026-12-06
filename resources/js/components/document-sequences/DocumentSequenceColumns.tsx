@@ -1,9 +1,9 @@
 'use client';
 
-import { StatusBadgeLabel } from '@/components/common/StatusBadgeLabel';
 import { LabelText } from '@/components/common/TranslatedText';
 import {
     createActionsColumn,
+    createActiveStatusColumn,
     createOptionalRelationColumn,
     createSelectColumn,
     createTextColumn,
@@ -12,7 +12,7 @@ import { type ColumnDef } from '@tanstack/react-table';
 
 export interface DocumentSequence {
     id: number;
-    ulid?: string;
+    ulid: string;
     company_id: number | null;
     branch_id: number | null;
     branch: { id: number; name: string } | null;
@@ -85,23 +85,6 @@ export const documentSequenceColumns: ColumnDef<DocumentSequence>[] = [
             <LabelText label={RESET_POLICY_LABELS[row.original.reset_policy]} />
         ),
     },
-    {
-        id: 'is_active',
-        accessorFn: (row) => (row.is_active ? 'active' : 'inactive'),
-        header: () => (
-            <LabelText label={{ key: 'column.status', fallback: 'Status' }} />
-        ),
-        meta: {
-            headerLabel: { key: 'column.status', fallback: 'Status' },
-            mobile: 'badge',
-            mobileLabel: { key: 'column.status', fallback: 'Status' },
-        },
-        enableSorting: false,
-        cell: ({ row }) => (
-            <StatusBadgeLabel
-                status={row.original.is_active ? 'active' : 'inactive'}
-            />
-        ),
-    },
+    createActiveStatusColumn<DocumentSequence>(),
     createActionsColumn<DocumentSequence>(),
 ];

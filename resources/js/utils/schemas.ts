@@ -129,7 +129,9 @@ export const productPriceFormSchema = z
         min_qty: z
             .string()
             .min(1, { message: 'validation.product_price.min_qty_required' }),
-        priority: z.string(),
+        priority: z.string().regex(/^\d+$/, {
+            message: 'validation.product_price.priority_invalid',
+        }),
         effective_from: dateString,
         effective_until: z.string().optional().nullable(),
         is_tax_inclusive: z.boolean(),
@@ -166,7 +168,9 @@ export const documentSequenceFormSchema = z.object({
             message: 'document_sequences.seq_placeholder_required',
         }),
     reset_policy: z.enum(['yearly', 'monthly', 'never']),
-    padding: z.string(),
+    padding: z.string().regex(/^(?:[1-9]|1[0-2])$/, {
+        message: 'validation.document_sequence.padding_range',
+    }),
     branch_id: optionalIdString,
     is_active: z.boolean(),
 });

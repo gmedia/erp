@@ -914,7 +914,7 @@
     "admin_setting_api.updated": "Settings updated successfully.",
     "admin_setting_api.favicon_updated": "Favicon updated.",
     "admin_setting_api.favicon_reset": "Favicon reset to default.",
-  "admin_setting_api.update_failed": "Settings could not be saved. No changes were applied. Please try again.",
+    "admin_setting_api.update_failed": "Settings could not be saved. No changes were applied. Please try again.",
     "system_health.notice.recovered": "Recovered: {label}",
     "system_health.notice.degraded": "Warning: {label} ({status})",
     "system_health.check_completed": "Health check completed.",
@@ -3515,12 +3515,14 @@
             "product_required": "Product is required",
             "price_required": "Price is required",
             "min_qty_required": "Minimum quantity is required",
-            "effective_from_required": "Effective from date is required"
+            "effective_from_required": "Effective from date is required",
+            "priority_invalid": "Priority must be a whole number of 0 or more"
         },
         "document_sequence": {
             "document_type_required": "Document type is required",
             "prefix_required": "Prefix is required",
-            "format_required": "Number format is required"
+            "format_required": "Number format is required",
+            "padding_range": "Padding must be a whole number from 1 to 12"
         },
         "common": {
             "email_invalid": "Please enter a valid email address.",

@@ -1,7 +1,10 @@
 'use client';
 
 import { GenericActions } from '@/components/common/ActionsDropdown';
-import { StatusText } from '@/components/common/StatusBadgeLabel';
+import {
+    StatusBadgeLabel,
+    StatusText,
+} from '@/components/common/StatusBadgeLabel';
 import {
     labelFallbackText,
     LabelText,
@@ -837,6 +840,28 @@ export function createRowCurrencyAmountColumn<
                     },
                 )}
             </div>
+        ),
+    };
+}
+
+export function createActiveStatusColumn<
+    T extends { is_active: boolean },
+>(): ColumnDef<T> {
+    const label = { key: 'column.status', fallback: 'Status' };
+    return {
+        id: 'is_active',
+        accessorFn: (row) => (row.is_active ? 'active' : 'inactive'),
+        header: () => <LabelText label={label} />,
+        meta: {
+            headerLabel: label,
+            mobile: 'badge',
+            mobileLabel: label,
+        },
+        enableSorting: false,
+        cell: ({ row }) => (
+            <StatusBadgeLabel
+                status={row.original.is_active ? 'active' : 'inactive'}
+            />
         ),
     };
 }

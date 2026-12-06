@@ -4,13 +4,7 @@ import AsyncSelectField from '@/components/common/AsyncSelectField';
 import { DatePickerField } from '@/components/common/DatePickerField';
 import EntityForm from '@/components/common/EntityForm';
 import { InputField } from '@/components/common/InputField';
-import {
-    FormControl,
-    FormField,
-    FormItem,
-    FormLabel,
-} from '@/components/ui/form';
-import { Switch } from '@/components/ui/switch';
+import { SwitchField } from '@/components/common/SwitchField';
 import { useTranslation } from '@/contexts/i18n-context';
 import { useEntityForm } from '@/hooks/useEntityForm';
 import { toDateInputValue } from '@/utils/date-format';
@@ -24,9 +18,11 @@ interface ProductPriceFormDialogProps {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     entity?: ProductPrice | null;
-    onSubmit: (data: ProductPriceFormData) => void;
+    onSubmit: (data: ProductPriceSubmitData) => void;
     isLoading?: boolean;
 }
+
+type ProductPriceSubmitData = ProductPriceFormData & { currency: 'IDR' };
 
 const getDefaults = (entity?: ProductPrice | null): ProductPriceFormData => ({
     product_id: entity?.product ? String(entity.product.id) : '',
@@ -80,7 +76,7 @@ export function ProductPriceFormDialog({
                     ? tf('edit_title', 'Edit Product Price')
                     : tf('add_title', 'Add New Product Price')
             }
-            onSubmit={onSubmit}
+            onSubmit={(data) => onSubmit({ ...data, currency: 'IDR' })}
             isLoading={isLoading}
             className="sm:max-w-[640px]"
         >
@@ -91,6 +87,7 @@ export function ProductPriceFormDialog({
                     fallback: 'Product',
                 }}
                 url="/api/products"
+                initialLabel={entity?.product?.name}
                 placeholder={{
                     key: 'form_fields.product_prices.product_placeholder',
                     fallback: 'Select product',
@@ -104,6 +101,7 @@ export function ProductPriceFormDialog({
                         fallback: 'Customer Category',
                     }}
                     url="/api/customer-categories"
+                    initialLabel={entity?.customer_category?.name ?? undefined}
                     placeholder={{
                         key: 'form_fields.product_prices.all_categories',
                         fallback: 'All categories',
@@ -116,6 +114,7 @@ export function ProductPriceFormDialog({
                         fallback: 'Branch',
                     }}
                     url="/api/branches"
+                    initialLabel={entity?.branch?.name ?? undefined}
                     placeholder={{
                         key: 'form_fields.product_prices.all_branches',
                         fallback: 'All branches',
@@ -171,35 +170,19 @@ export function ProductPriceFormDialog({
                     </span>
                 </div>
             </div>
-            <FormField
+            <SwitchField
                 name="is_tax_inclusive"
-                render={({ field }) => (
-                    <FormItem className="flex items-center justify-between gap-3 rounded-md border p-3">
-                        <FormLabel>
-                            {tf('is_tax_inclusive', 'Price includes tax')}
-                        </FormLabel>
-                        <FormControl>
-                            <Switch
-                                checked={field.value}
-                                onCheckedChange={field.onChange}
-                            />
-                        </FormControl>
-                    </FormItem>
-                )}
+                label={{
+                    key: 'form_fields.product_prices.is_tax_inclusive',
+                    fallback: 'Price includes tax',
+                }}
             />
-            <FormField
+            <SwitchField
                 name="is_active"
-                render={({ field }) => (
-                    <FormItem className="flex items-center justify-between gap-3 rounded-md border p-3">
-                        <FormLabel>{tf('is_active', 'Active')}</FormLabel>
-                        <FormControl>
-                            <Switch
-                                checked={field.value}
-                                onCheckedChange={field.onChange}
-                            />
-                        </FormControl>
-                    </FormItem>
-                )}
+                label={{
+                    key: 'form_fields.product_prices.is_active',
+                    fallback: 'Active',
+                }}
             />
         </EntityForm>
     );

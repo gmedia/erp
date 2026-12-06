@@ -4,14 +4,8 @@ import AsyncSelectField from '@/components/common/AsyncSelectField';
 import EntityForm from '@/components/common/EntityForm';
 import { InputField } from '@/components/common/InputField';
 import SelectField from '@/components/common/SelectField';
+import { SwitchField } from '@/components/common/SwitchField';
 import { Button } from '@/components/ui/button';
-import {
-    FormControl,
-    FormField,
-    FormItem,
-    FormLabel,
-} from '@/components/ui/form';
-import { Switch } from '@/components/ui/switch';
 import { useTranslation } from '@/contexts/i18n-context';
 import { useEntityForm } from '@/hooks/useEntityForm';
 import axios from '@/lib/axios';
@@ -97,8 +91,11 @@ export function DocumentSequenceDialog({
             const response = await axios.post(
                 '/api/document-sequences/preview',
                 {
-                    document_type: values.document_type,
-                    branch_id: values.branch_id || null,
+                    document_type:
+                        entity?.document_type ?? values.document_type,
+                    branch_id: entity
+                        ? (entity.branch_id ?? null)
+                        : values.branch_id || null,
                     date: new Date().toISOString().slice(0, 10),
                 },
             );
@@ -139,6 +136,7 @@ export function DocumentSequenceDialog({
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <InputField
                     name="document_type"
+                    disabled={Boolean(entity)}
                     label={{
                         key: 'form_fields.document_sequences.document_type',
                         fallback: 'Document Type',
@@ -183,29 +181,24 @@ export function DocumentSequenceDialog({
             </div>
             <AsyncSelectField
                 name="branch_id"
+                disabled={Boolean(entity)}
                 label={{
                     key: 'form_fields.document_sequences.branch',
                     fallback: 'Branch',
                 }}
                 url="/api/branches"
+                initialLabel={entity?.branch?.name ?? undefined}
                 placeholder={{
                     key: 'form_fields.document_sequences.all_branches',
                     fallback: 'All branches',
                 }}
             />
-            <FormField
+            <SwitchField
                 name="is_active"
-                render={({ field }) => (
-                    <FormItem className="flex items-center justify-between gap-3 rounded-md border p-3">
-                        <FormLabel>{tf('is_active', 'Active')}</FormLabel>
-                        <FormControl>
-                            <Switch
-                                checked={field.value}
-                                onCheckedChange={field.onChange}
-                            />
-                        </FormControl>
-                    </FormItem>
-                )}
+                label={{
+                    key: 'form_fields.document_sequences.is_active',
+                    fallback: 'Active',
+                }}
             />
             {entity ? (
                 <div className="flex items-center justify-between gap-3 rounded-md border bg-muted/40 p-3">

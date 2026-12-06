@@ -1,9 +1,8 @@
 import {
-    activeInactiveStatusOptions,
+    createAsyncSelectFilterField,
+    createBinaryStatusFilterField,
     createBranchFilterField,
-    createCustomerCategoryFilterField,
     createProductFilterField,
-    createSelectFilterField,
     createTextFilterField,
     type FieldDescriptor,
 } from '@/components/common/filters';
@@ -18,12 +17,18 @@ export const createProductPriceFilterFields = (): FieldDescriptor[] => [
         },
     ),
     createProductFilterField(),
-    createCustomerCategoryFilterField(),
+    createAsyncSelectFilterField(
+        'customer_category_id',
+        { key: 'column.category', fallback: 'Category' },
+        '/api/customer-categories',
+        { key: 'filter.select_category_party', fallback: 'Select Category' },
+    ),
     createBranchFilterField(),
-    createSelectFilterField(
+    createBinaryStatusFilterField(
         'is_active',
         { key: 'column.status', fallback: 'Status' },
-        activeInactiveStatusOptions,
+        '1',
+        '0',
         { key: 'filter.filter_by_status', fallback: 'Filter by status' },
     ),
 ];
