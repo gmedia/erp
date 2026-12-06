@@ -105,4 +105,9 @@ class SalesReturnItem extends Model
     {
         return $this->belongsTo(Unit::class);
     }
+
+    public function taxGroup(): BelongsTo
+    {
+        return $this->belongsTo(TaxGroup::class);
+    }
 }

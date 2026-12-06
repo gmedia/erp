@@ -8,17 +8,23 @@ use App\Actions\SalesReturns\SaveSalesReturnDraftAction;
 use App\Http\Controllers\Concerns\DeletesOnlyDraftDocuments;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Requests\SalesReturns\SaveSalesReturnRequest;
+use App\Http\Resources\SalesReturnResource;
 use App\Models\DeliveryOrder;
+use App\Models\DeliveryOrderItem;
 use App\Models\SalesReturn;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
 /**
  * Retur penjualan O2C (T1B-PR8). URL publik memakai `ulid` (Rule 10).
  *
- * Otorisasi cabang sama dengan surat jalan: cabang di luar cabang user -> 404 sebelum validasi payload.
+ * Otorisasi cabang (seragam, sama dengan surat jalan):
+ * - Record atau cabang di luar cabang user -> 404 SEBELUM validasi payload (tanpa oracle 422/403).
+ * - Filter `branch_id` pada index dipaksa ke cabang user untuk user ber-cakupan cabang.
  */
 class SalesReturnController extends Controller
 {
@@ -39,7 +45,7 @@ class SalesReturnController extends Controller
             ->orderByDesc('id')
             ->paginate($perPage);
 
-        return response()->json($returns);
+        return SalesReturnResource::collection($returns)->response();
     }
 
     public function store(Request $request, DeliveryOrder $delivery_order, SaveSalesReturnDraftAction $action): JsonResponse
@@ -80,43 +86,108 @@ class SalesReturnController extends Controller
         return $this->destroyDraftDocument($sales_return);
     }
 
-    public function confirm(Request $request, SalesReturn $sales_return, ConfirmSalesReturnAction $action): JsonResponse
+    public function confirm(SalesReturn $sales_return, ConfirmSalesReturnAction $action): JsonResponse
     {
         $this->ensureRecordInAllowedBranch($sales_return->branch_id, $this->resolveBranchScope(null));
 
-        return $this->present($action->execute($sales_return, $request->user()?->id));
-    }
-
-    public function cancel(Request $request, SalesReturn $sales_return, CancelSalesReturnAction $action): JsonResponse
-    {
-        $this->ensureRecordInAllowedBranch($sales_return->branch_id, $this->resolveBranchScope(null));
-
-        return $this->present($action->execute($sales_return, $request->user()?->id));
+        return $this->present($action->execute($sales_return, auth()->id()));
     }
 
     /**
+     * Status-gated di action: hanya draft/confirmed yang boleh dibatalkan (422 `sales_return.not_cancellable`).
+     */
+    public function cancel(SalesReturn $sales_return, CancelSalesReturnAction $action): JsonResponse
+    {
+        $this->ensureRecordInAllowedBranch($sales_return->branch_id, $this->resolveBranchScope(null));
+
+        return $this->present($action->execute($sales_return, auth()->id()));
+    }
+
+    /**
+     * Surat jalan yang bisa diretur (dispatched/delivered) pada cabang yang diizinkan. Baca-saja.
+     */
+    public function deliveryOrderOptions(Request $request): JsonResponse
+    {
+        $scopedBranchId = $this->resolveBranchScope($request->integer('branch_id') ?: null);
+
+        $search = is_string($request->input('search')) ? trim((string) $request->input('search')) : '';
+        $term = '%' . addcslashes($search, '%_\\') . '%';
+
+        $deliveries = DeliveryOrder::query()
+            ->with('customer:id,name')
+            ->whereIn('status', [DeliveryOrder::STATUS_DISPATCHED, DeliveryOrder::STATUS_DELIVERED])
+            ->when($scopedBranchId !== null, fn ($q) => $q->where('branch_id', $scopedBranchId))
+            ->when($search !== '', fn ($q) => $q->where(fn ($sub) => $sub
+                ->where('delivery_number', 'like', $term)
+                ->orWhereHas('customer', fn ($customer) => $customer->where('name', 'like', $term))))
+            ->orderByDesc('id')
+            ->limit(100)
+            ->get(['id', 'ulid', 'delivery_number', 'customer_id', 'branch_id', 'warehouse_id', 'status']);
+
+        return response()->json([
+            'data' => $deliveries->map(fn (DeliveryOrder $delivery): array => [
+                'id' => $delivery->id,
+                'ulid' => $delivery->ulid,
+                'name' => $delivery->delivery_number,
+                'delivery_number' => $delivery->delivery_number,
+                'customer' => $delivery->customer?->only(['id', 'name']),
+                'branch_id' => $delivery->branch_id,
+                'warehouse_id' => $delivery->warehouse_id,
+                'status' => $delivery->status,
+            ])->values()->all(),
+        ]);
+    }
+
+    /**
+     * Baris surat jalan dengan sisa yang masih bisa diretur (terkirim - retur confirmed/draft lain).
+     * Angka sisa ini informasi UI; batas final tetap dijaga SaveSalesReturnDraftAction (anti over-return).
+     */
+    public function deliveryOrderItemOptions(DeliveryOrder $delivery_order): JsonResponse
+    {
+        $this->ensureRecordInAllowedBranch($delivery_order->branch_id, $this->resolveBranchScope(null));
+
+        $items = DeliveryOrderItem::query()
+            ->with(['product:id,name', 'unit:id,name'])
+            ->where('delivery_order_id', $delivery_order->id)
+            ->orderBy('id')
+            ->get();
+
+        // Satu agregat untuk seluruh baris DO (bukan query per baris): sisa = terkirim - (draft + confirmed).
+        $returnedByItem = DB::table('sales_return_items')
+            ->join('sales_returns', 'sales_returns.id', '=', 'sales_return_items.sales_return_id')
+            ->whereIn('sales_return_items.delivery_order_item_id', $items->pluck('id'))
+            ->whereIn('sales_returns.status', [SalesReturn::STATUS_DRAFT, SalesReturn::STATUS_CONFIRMED])
+            ->groupBy('sales_return_items.delivery_order_item_id')
+            ->select('sales_return_items.delivery_order_item_id', DB::raw('SUM(sales_return_items.quantity) AS returned'))
+            ->pluck('returned', 'delivery_order_item_id');
+
+        return response()->json([
+            'data' => $items->map(function (DeliveryOrderItem $item) use ($returnedByItem): array {
+                $returned = (float) ($returnedByItem[$item->id] ?? 0);
+
+                return [
+                    'id' => $item->id,
+                    'sales_order_item_id' => $item->sales_order_item_id,
+                    'product' => $item->product?->only(['id', 'name']),
+                    'unit' => $item->unit?->only(['id', 'name']),
+                    'quantity_delivered' => $item->quantity_delivered,
+                    'returnable_quantity' => number_format(max((float) $item->quantity_delivered - $returned, 0), 2, '.', ''),
+                    'unit_cost' => $item->unit_cost,
+                ];
+            })->values()->all(),
+        ]);
+    }
+
+    /**
+     * Validasi payload setelah pengecekan cabang. Dipanggil controller, bukan otomatis oleh Laravel,
+     * agar cek cabang selalu berjalan lebih dulu.
+     *
      * @return array<string, mixed>
      */
     private function validatedPayload(Request $request, bool $partial = false): array
     {
-        $itemRules = [
-            'items.*.delivery_order_item_id' => ['required', 'integer', 'min:1', 'distinct'],
-            'items.*.quantity' => ['required', 'numeric', 'gt:0', 'decimal:0,2', 'max:9999999999999.99'],
-            'items.*.unit_price' => ['nullable', 'numeric', 'min:0', 'decimal:0,2'],
-            'items.*.notes' => ['nullable', 'string', 'max:500'],
-        ];
-
-        // Update parsial: header bersifat opsional (`sometimes`), baris tetap wajib bila array dikirim.
-        $headerRules = $partial
-            ? ['return_date' => ['sometimes', 'date'], 'reason' => ['sometimes', 'string', 'max:255']]
-            : ['return_date' => ['required', 'date'], 'reason' => ['required', 'string', 'max:255']];
-
-        $rules = [
-            ...$headerRules,
-            'notes' => ['nullable', 'string', 'max:2000'],
-            'items' => [$partial ? 'sometimes' : 'required', 'array', 'min:1'],
-            ...$itemRules,
-        ];
+        $formRequest = new SaveSalesReturnRequest;
+        $rules = $partial ? $formRequest->partialRules() : $formRequest->rules();
 
         $validator = Validator::make($request->all(), $rules);
 
@@ -129,8 +200,8 @@ class SalesReturnController extends Controller
 
     private function present(SalesReturn $return, int $status = 200): JsonResponse
     {
-        $return->load(['customer', 'branch', 'warehouse', 'items.product']);
+        $return->load(SalesReturn::RESOURCE_RELATIONS);
 
-        return response()->json(['data' => $return->toArray()], $status);
+        return (new SalesReturnResource($return))->response()->setStatusCode($status);
     }
 }

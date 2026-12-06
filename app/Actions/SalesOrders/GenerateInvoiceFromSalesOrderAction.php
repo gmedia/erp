@@ -49,7 +49,11 @@ class GenerateInvoiceFromSalesOrderAction
         private readonly SyncDocumentTaxLinesAction $syncTaxLines,
     ) {}
 
-    public function execute(SalesOrder $salesOrder, ?int $createdBy): CustomerInvoice
+    /**
+     * @param  DeliveryOrder|null  $deliveryOrder  Surat jalan asal faktur (opsional). Bila diisi harus milik SO
+     *                                             ini dan berstatus terkirim; bila null, memakai surat jalan terbaru.
+     */
+    public function execute(SalesOrder $salesOrder, ?int $createdBy, ?DeliveryOrder $deliveryOrder = null): CustomerInvoice
     {
         $hasStock = $this->hasBillableStock($salesOrder);
 
@@ -58,7 +62,7 @@ class GenerateInvoiceFromSalesOrderAction
             return $this->billService->execute($salesOrder, $createdBy);
         }
 
-        return $this->billDeliveredStock($salesOrder, $createdBy);
+        return $this->billDeliveredStock($salesOrder, $createdBy, $deliveryOrder);
     }
 
     /**
@@ -76,9 +80,9 @@ class GenerateInvoiceFromSalesOrderAction
     /**
      * SO mode standar dan ada sisa stok terkirim yang belum ditagih. Selain itu 422 (ValidationException).
      */
-    private function billDeliveredStock(SalesOrder $salesOrder, ?int $createdBy): CustomerInvoice
+    private function billDeliveredStock(SalesOrder $salesOrder, ?int $createdBy, ?DeliveryOrder $deliveryOrder): CustomerInvoice
     {
-        return TransactionRetrier::run(function () use ($salesOrder, $createdBy): CustomerInvoice {
+        return TransactionRetrier::run(function () use ($salesOrder, $createdBy, $deliveryOrder): CustomerInvoice {
             /** @var SalesOrder $order */
             $order = SalesOrder::query()->whereKey($salesOrder->getKey())->lockForUpdate()->firstOrFail();
 
@@ -87,6 +91,8 @@ class GenerateInvoiceFromSalesOrderAction
                     'billing_mode' => [__('sales_orders.not_standard_mode')],
                 ]);
             }
+
+            $sourceDeliveryOrderId = $this->resolveSourceDeliveryOrderId($order, $deliveryOrder);
 
             /** @var Collection<int, SalesOrderItem> $items */
             $items = SalesOrderItem::query()
@@ -108,7 +114,7 @@ class GenerateInvoiceFromSalesOrderAction
                 'grand_total' => '0.00',
                 'amount_due' => '0.00',
                 'sales_order_id' => $order->id,
-                'delivery_order_id' => $this->latestDispatchedDeliveryOrderId($order),
+                'delivery_order_id' => $sourceDeliveryOrderId,
             ], $createdBy);
 
             $subtotal = '0';
@@ -172,6 +178,28 @@ class GenerateInvoiceFromSalesOrderAction
 
             return $invoice->refresh();
         }, 'concurrency.conflict');
+    }
+
+    /**
+     * Surat jalan asal faktur. Surat jalan yang dipilih harus milik SO ini dan sudah terkirim;
+     * selain itu 422 (tidak membocorkan keberadaan DO lain). Tanpa pilihan, memakai yang terbaru.
+     */
+    private function resolveSourceDeliveryOrderId(SalesOrder $order, ?DeliveryOrder $deliveryOrder): ?int
+    {
+        if ($deliveryOrder === null) {
+            return $this->latestDispatchedDeliveryOrderId($order);
+        }
+
+        $valid = $deliveryOrder->sales_order_id === $order->id
+            && in_array($deliveryOrder->status, self::STOCK_BILLABLE_DO_STATUSES, true);
+
+        if (! $valid) {
+            throw ValidationException::withMessages([
+                'delivery_order_id' => [__('sales_orders.delivery_order_not_billable')],
+            ]);
+        }
+
+        return (int) $deliveryOrder->id;
     }
 
     /**

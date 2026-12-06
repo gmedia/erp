@@ -55,6 +55,25 @@ class SalesReturn extends Model
     public const STATUS_CANCELLED = 'cancelled';
 
     /**
+     * Relasi yang dimuat sekali untuk {@see SalesReturnResource} (nol N+1).
+     *
+     * @var list<string>
+     */
+    public const RESOURCE_RELATIONS = [
+        'customer',
+        'branch',
+        'warehouse',
+        'salesOrder',
+        'deliveryOrder',
+        'customerInvoice',
+        'creditNote',
+        'taxInvoice',
+        'items.product',
+        'items.unit',
+        'items.taxGroup',
+    ];
+
+    /**
      * @var list<string>
      */
     protected $fillable = [
@@ -110,6 +129,11 @@ class SalesReturn extends Model
         'tax_amount' => 'decimal:2',
         'grand_total' => 'decimal:2',
     ];
+
+    public function salesOrder(): BelongsTo
+    {
+        return $this->belongsTo(SalesOrder::class);
+    }
 
     public function deliveryOrder(): BelongsTo
     {

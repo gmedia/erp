@@ -1049,6 +1049,7 @@
   "sales_orders.quotation_outside_branch": "The sales quotation does not belong to your allowed branch.",
   "sales_orders.delivery_before_order_date": "The expected delivery date must be on or after the order date.",
     "sales_orders.nothing_billable": "There is no remaining service or non-stock quantity to bill.",
+    "sales_orders.delivery_order_not_billable": "The selected delivery order does not belong to this sales order or has not been dispatched.",
     "sales_orders.only_draft_editable": "Only draft sales orders can be edited.",
     "sales_orders.quotation_not_convertible": "Only approved, sent, or accepted quotations can be converted to a sales order.",
     "sales_orders.revenue_account_required": "A revenue account is required on each billed line.",

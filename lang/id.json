@@ -908,6 +908,7 @@
   "sales_orders.quotation_outside_branch": "Penawaran penjualan tidak termasuk dalam cabang yang diizinkan.",
   "sales_orders.delivery_before_order_date": "Tanggal pengiriman yang diharapkan harus sama atau setelah tanggal pesanan.",
     "sales_orders.nothing_billable": "Tidak ada sisa kuantitas jasa atau non-stok yang dapat ditagihkan.",
+    "sales_orders.delivery_order_not_billable": "Surat jalan yang dipilih bukan milik pesanan penjualan ini atau belum dikirim.",
     "sales_orders.only_draft_editable": "Hanya pesanan penjualan berstatus draft yang dapat diubah.",
     "sales_orders.quotation_not_convertible": "Hanya penawaran yang disetujui, terkirim, atau diterima yang dapat dikonversi menjadi pesanan penjualan.",
     "sales_orders.revenue_account_required": "Setiap baris yang ditagihkan wajib memiliki akun pendapatan.",

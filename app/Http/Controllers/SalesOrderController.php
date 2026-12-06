@@ -12,6 +12,7 @@ use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Requests\SalesOrders\StoreSalesOrderRequest;
 use App\Http\Requests\SalesOrders\UpdateSalesOrderRequest;
 use App\Http\Resources\SalesOrderResource;
+use App\Models\DeliveryOrder;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderBillingMilestone;
 use App\Support\Database\TransactionRetrier;
@@ -195,11 +196,17 @@ class SalesOrderController extends Controller
     /**
      * Penagihan baris jasa/non-stok (mode standar). Tidak butuh DeliveryOrder.
      */
+    /**
+     * Penagihan SO. `delivery_order_id` opsional (ULID surat jalan asal). Surat jalan di luar cabang
+     * user, atau milik SO lain, dijawab 404 seragam (tidak membocorkan keberadaannya).
+     */
     public function createInvoice(Request $request, SalesOrder $sales_order, GenerateInvoiceFromSalesOrderAction $action): JsonResponse
     {
         $this->ensureRecordInAllowedBranch($sales_order->branch_id, $this->resolveBranchScope(null));
 
-        $invoice = $action->execute($sales_order, $request->user()?->id);
+        $deliveryOrder = $this->resolveOptionalDeliveryOrder($request, $sales_order);
+
+        $invoice = $action->execute($sales_order, $request->user()?->id, $deliveryOrder);
 
         return response()->json([
             'data' => [
@@ -272,5 +279,28 @@ class SalesOrderController extends Controller
         $order->load(SalesOrderResource::RELATIONS);
 
         return (new SalesOrderResource($order))->response()->setStatusCode($status);
+    }
+
+    /**
+     * Surat jalan opsional dari body (`delivery_order_id`, ULID). Null bila tidak dikirim.
+     * Cabang DO di luar cabang user atau bukan milik SO ini -> 404 (seragam dengan record lain).
+     */
+    private function resolveOptionalDeliveryOrder(Request $request, SalesOrder $salesOrder): ?DeliveryOrder
+    {
+        $ulid = $request->input('delivery_order_id');
+
+        if (! is_string($ulid) || $ulid === '') {
+            return null;
+        }
+
+        $deliveryOrder = DeliveryOrder::query()->where('ulid', $ulid)->first();
+
+        if ($deliveryOrder === null || $deliveryOrder->sales_order_id !== $salesOrder->id) {
+            abort(404);
+        }
+
+        $this->ensureRecordInAllowedBranch($deliveryOrder->branch_id, $this->resolveBranchScope(null));
+
+        return $deliveryOrder;
     }
 }
