@@ -21,7 +21,7 @@ class CurrencyFactory extends Factory
         return [
             'company_id' => Company::factory(),
             'code' => strtoupper(fake()->unique()->lexify('???')),
-            'name' => fake()->unique()->randomElement(['Dolar Amerika', 'Dolar Singapura', 'Euro', 'Yen Jepang']),
+            'name' => fake()->randomElement(['Dolar Amerika', 'Dolar Singapura', 'Euro', 'Yen Jepang']),
             'symbol' => fake()->randomElement(['$', '€', '¥', 'S$']),
             'decimal_places' => 2,
             'is_base' => false,

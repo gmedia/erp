@@ -46,6 +46,11 @@ class ExchangeRate extends Model
     public const TYPE_TAX_KMK = 'tax_kmk';
 
     /**
+     * Perusahaan fallback bila tidak ada company_id maupun branch_id yang bisa diturunkan.
+     */
+    public const DEFAULT_COMPANY_ID = 1;
+
+    /**
      * @var list<string>
      */
     public const RATE_TYPES = [

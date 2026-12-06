@@ -3,6 +3,7 @@
 namespace App\Actions\Currency;
 
 use App\Exceptions\ApiErrorException;
+use App\Models\Branch;
 use App\Models\Currency;
 use App\Models\ExchangeRate;
 use Illuminate\Support\Carbon;
@@ -14,9 +15,13 @@ use InvalidArgumentException;
  * Aturan:
  * - Mata uang sama menghasilkan '1.000000' tanpa lookup.
  * - Jenis kurs (`rate_type`) dipisah ketat: `commercial_psak10` dan `tax_kmk` tidak pernah saling fallback.
- * - Prioritas: baris dengan `branch_id` yang diminta, lalu baris global (`branch_id IS NULL`).
+ * - Isolasi perusahaan: `company_id` = perusahaan yang diminta (atau diturunkan dari cabang, lalu
+ *   DEFAULT_COMPANY_ID), ditambah baris global `company_id IS NULL`. Tidak pernah bocor ke perusahaan lain.
+ * - Prioritas: baris `branch_id` yang diminta, lalu baris global (`branch_id IS NULL`); lalu baris
+ *   `company_id` spesifik, lalu `company_id IS NULL`.
  * - Di antara kandidat, ambil `effective_from` terbaru, lalu `id` terbesar.
  * - Tidak ditemukan = ApiErrorException `fx.rate_not_found` (422).
+ * - Kurs <= 0 = ApiErrorException `fx.rate_invalid` (422), fail-closed.
  */
 class ResolveExchangeRateAction
 {
@@ -33,27 +38,35 @@ class ResolveExchangeRateAction
         $from = strtoupper(trim($fromCurrency));
         $to = strtoupper(trim($toCurrency));
 
-        if ($from === $to) {
-            return '1.000000';
+        if ($from === '' || $to === '') {
+            throw new InvalidArgumentException('Currency code must not be empty.');
         }
 
         if (! in_array($rateType, ExchangeRate::RATE_TYPES, true)) {
             throw new InvalidArgumentException("Unsupported exchange rate type [{$rateType}].");
         }
 
+        if ($from === $to) {
+            return '1.000000';
+        }
+
         $asOf = $this->resolveDate($date);
+        $asOfDate = $asOf->toDateString();
+        $resolvedCompanyId = $companyId
+            ?? ($branchId !== null ? Branch::query()->whereKey($branchId)->value('company_id') : null)
+            ?? ExchangeRate::DEFAULT_COMPANY_ID;
 
         $rate = ExchangeRate::query()
             ->where('from_currency', $from)
             ->where('to_currency', $to)
             ->where('rate_type', $rateType)
-            ->where('effective_from', '<=', $asOf)
-            ->where(function ($query) use ($asOf): void {
+            ->where('effective_from', '<=', $asOfDate)
+            ->where(function ($query) use ($asOfDate): void {
                 $query->whereNull('effective_to')
-                    ->orWhere('effective_to', '>=', $asOf);
+                    ->orWhere('effective_to', '>=', $asOfDate);
             })
-            ->when($companyId !== null, fn ($query) => $query->where(function ($inner) use ($companyId): void {
-                $inner->where('company_id', $companyId)->orWhereNull('company_id');
+            ->where(fn ($query) => $query->where(function ($inner) use ($resolvedCompanyId): void {
+                $inner->where('company_id', $resolvedCompanyId)->orWhereNull('company_id');
             }))
             ->where(function ($query) use ($branchId): void {
                 $query->whereNull('branch_id');
@@ -63,6 +76,7 @@ class ResolveExchangeRateAction
                 }
             })
             ->orderByRaw('CASE WHEN branch_id IS NULL THEN 1 ELSE 0 END')
+            ->orderByRaw('CASE WHEN company_id IS NULL THEN 1 ELSE 0 END')
             ->orderByDesc('effective_from')
             ->orderByDesc('id')
             ->value('rate');
@@ -72,11 +86,23 @@ class ResolveExchangeRateAction
                 422,
                 'fx.rate_not_found',
                 'fx.rate_not_found',
-                ['from' => $from, 'to' => $to, 'date' => $asOf->toDateString()],
+                ['from' => $from, 'to' => $to, 'date' => $asOfDate],
             );
         }
 
-        return bcadd((string) $rate, '0', self::SCALE);
+        $formatted = bcadd((string) $rate, '0', self::SCALE);
+
+        // Fail-closed: kurs nol/negatif tidak boleh jatuh diam-diam ke kurs lama.
+        if (bccomp($formatted, '0', self::SCALE) <= 0) {
+            throw ApiErrorException::translated(
+                422,
+                'fx.rate_invalid',
+                'fx.rate_invalid',
+                ['from' => $from, 'to' => $to, 'date' => $asOfDate],
+            );
+        }
+
+        return $formatted;
     }
 
     private function resolveDate(Carbon|string|null $date): Carbon

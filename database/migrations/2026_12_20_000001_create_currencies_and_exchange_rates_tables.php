@@ -11,8 +11,9 @@ use Illuminate\Support\Facades\Schema;
  * - `exchange_rates`: kurs bertanggal efektif. Dua jenis dipisah ketat (tidak ada fallback
  *   antar jenis): `commercial_psak10` (PSAK 10, akuntansi) dan `tax_kmk` (KMK, pajak).
  *
- * Keunikan (from, to, rate_type, branch, effective_from) dijaga oleh kolom virtual
- * `branch_scope_key = COALESCE(branch_id, 0)`, karena NULL tidak dianggap sama oleh unique index.
+ * Keunikan (company, branch, from, to, rate_type, effective_from) dijaga oleh kolom virtual
+ * `company_scope_key = COALESCE(company_id, 0)` dan `branch_scope_key = COALESCE(branch_id, 0)`,
+ * karena NULL tidak dianggap sama oleh unique index.
  */
 return new class extends Migration
 {
@@ -47,6 +48,7 @@ return new class extends Migration
             $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
 
+            $table->unsignedBigInteger('company_scope_key')->virtualAs('COALESCE(company_id, 0)');
             $table->unsignedBigInteger('branch_scope_key')->virtualAs('COALESCE(branch_id, 0)');
 
             $table->index(
@@ -54,7 +56,7 @@ return new class extends Migration
                 'exchange_rates_lookup_idx',
             );
             $table->unique(
-                ['from_currency', 'to_currency', 'rate_type', 'branch_scope_key', 'effective_from'],
+                ['company_scope_key', 'branch_scope_key', 'from_currency', 'to_currency', 'rate_type', 'effective_from'],
                 'exchange_rates_period_unique',
             );
         });

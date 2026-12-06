@@ -1075,6 +1075,7 @@
     "coretax_export.tax_rule_u6_required": "Ada aturan pajak pada dokumen batch yang belum disetujui konsultan pajak (U6).",
     "coretax_export.no_eligible_records": "Tidak ada dokumen yang memenuhi syarat untuk periode ini.",
   "fx.rate_not_found": "Tidak ada kurs untuk :from ke :to pada :date.",
+  "fx.rate_invalid": "Kurs untuk :from ke :to pada :date bernilai nol atau negatif.",
     "coretax_export.template_inactive": "Templat ekspor Coretax tidak aktif.",
     "coretax_export.template_type_mismatch": "Jenis ekspor tidak sesuai dengan templat yang dipilih.",
     "coretax_export.batch_not_completed": "Batch ekspor belum selesai diproses.",

@@ -42,6 +42,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `coretax_export.no_eligible_records` | 422 | `POST /api/coretax-exports` | No documents are eligible for this period. |
 | `coretax_export.tax_rule_u6_required` | 422 | `POST /api/coretax-exports` | A tax rule on a document in this batch has not been approved by the external tax consultant (U6). |
 | `fx.rate_not_found` | 422 | resolusi kurs (`ResolveExchangeRateAction`, dipakai transaksi valas) | No exchange rate is effective for this currency pair, rate type, and date. |
+| `fx.rate_invalid` | 422 | resolusi kurs (`ResolveExchangeRateAction`, dipakai transaksi valas) | The resolved exchange rate is zero or negative. Resolution fails closed and never falls back to an older rate. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 
