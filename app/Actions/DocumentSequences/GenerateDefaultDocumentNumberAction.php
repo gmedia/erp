@@ -3,6 +3,7 @@
 namespace App\Actions\DocumentSequences;
 
 use App\Models\DocumentSequence;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
 /**
@@ -21,14 +22,22 @@ class GenerateDefaultDocumentNumberAction
     public function __construct(
         private readonly GenerateDocumentNumberAction $numbers,
         private readonly EnsureDefaultDocumentSequenceAction $defaults,
+        private readonly SyncYearlyDocumentCounterAction $syncCounter,
     ) {}
 
+    /**
+     * @param  class-string<Model>|null  $existingModel  Model pemilik nomor yang sudah terbit (mis. CreditNote).
+     *                                                   Bila diisi, counter tahunan disinkronkan dulu agar
+     *                                                   tidak menerbitkan nomor yang sudah ada (1062 -> 409).
+     */
     public function execute(
         string $documentType,
         string $prefix,
         int $branchId,
         Carbon $date,
         ?int $companyId = null,
+        ?string $existingModel = null,
+        string $numberColumn = 'number',
     ): string {
         $resolvedCompanyId = $this->defaults->execute(
             documentType: $documentType,
@@ -38,6 +47,19 @@ class GenerateDefaultDocumentNumberAction
             padding: self::DEFAULT_PADDING,
             branchId: $branchId,
         );
+
+        if ($existingModel !== null && $resolvedCompanyId !== null) {
+            $this->syncCounter->execute(
+                companyId: $resolvedCompanyId,
+                documentType: $documentType,
+                prefix: $prefix,
+                formatPattern: self::DEFAULT_FORMAT_PATTERN,
+                padding: self::DEFAULT_PADDING,
+                date: $date,
+                modelClass: $existingModel,
+                numberColumn: $numberColumn,
+            );
+        }
 
         return $this->numbers->execute(
             documentType: $documentType,

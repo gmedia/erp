@@ -378,3 +378,33 @@ test('filter ?search= mencocokkan nomor retur, alasan, dan nama pelanggan (escap
     $wildcard = collect(getJson('/api/sales-returns?search=%25')->assertOk()->json('data'))->pluck('ulid');
     expect($wildcard)->not->toContain($draft->ulid);
 });
+
+test('confirm retur tidak 409 saat nomor CN tahun berjalan sudah ada (seed CN-YYYY-000001..000003)', function () {
+    $fiscalYear = srFiscalYear();
+    $revenue = srAccounts($fiscalYear);
+    ['do' => $do, 'doItem' => $doItem] = srDispatchedDelivery($fiscalYear, $revenue, '10.00');
+
+    // Data CN sudah ada sebelum retur di-confirm (pola seed ArSampleDataSeeder). Counter
+    // document_sequences belum tersinkron: tanpa sinkron, nomor berikutnya bentrok 1062 -> 409.
+    $year = $fiscalYear->start_date->format('Y');
+    foreach (['000001', '000002', '000003'] as $sequence) {
+        CreditNote::factory()->create([
+            'credit_note_number' => "CN-{$year}-{$sequence}",
+            'customer_id' => $do->customer_id,
+            'branch_id' => $do->branch_id,
+            'fiscal_year_id' => $fiscalYear->id,
+        ]);
+    }
+
+    $draft = app(SaveSalesReturnDraftAction::class)->create($do, srHeader(), srItems($doItem->id, '1.00'), null);
+
+    Sanctum::actingAs(CreatesBranchScopedUser::make((int) $do->branch_id, ['sales_return'], ['sales_return.confirm']));
+
+    postJson("/api/sales-returns/{$draft->ulid}/confirm")
+        ->assertOk()
+        ->assertJsonPath('data.status', SalesReturn::STATUS_CONFIRMED);
+
+    $creditNote = CreditNote::query()->where('sales_return_id', $draft->id)->firstOrFail();
+
+    expect($creditNote->credit_note_number)->toBe("CN-{$year}-000004");
+});

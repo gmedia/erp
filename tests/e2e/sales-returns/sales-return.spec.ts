@@ -7,6 +7,7 @@ import {
     getApiToken,
     sendJson,
 } from '../business-flows/helpers';
+import { pickLeafAccounts } from '../fixtures/accounting';
 import { login } from '../helpers';
 
 const DESKTOP = { width: 1440, height: 900 };
@@ -73,6 +74,8 @@ async function prepareDispatchedDelivery(page: Page): Promise<DeliveryFixture> {
         STOCKED_PRODUCT,
     );
 
+    const [revenueAccount] = await pickLeafAccounts(page, { type: 'revenue' });
+
     const today = new Date().toISOString().slice(0, 10);
     const unitPrice = 100000;
     const created = await sendJson(page, 'POST', '/api/sales-orders', {
@@ -86,6 +89,7 @@ async function prepareDispatchedDelivery(page: Page): Promise<DeliveryFixture> {
                 item_type: 'stockable',
                 product_id: productId,
                 warehouse_id: warehouseId,
+                account_id: revenueAccount.id,
                 quantity: 2,
                 unit_price: unitPrice,
             },
@@ -327,9 +331,12 @@ test.describe('Sales Returns page', () => {
             ],
         });
         expect(created.status, 'retur draft harus dibuat').toBe(201);
-        const returnNumber = String(
-            (created.json.data as { return_number: string }).return_number,
-        );
+        const createdReturn = created.json.data as {
+            return_number: string;
+            ulid: string;
+        };
+        const returnNumber = String(createdReturn.return_number);
+        const returnUlid = createdReturn.ulid;
 
         await page.goto('/sales-returns');
         await page.getByPlaceholder(SEARCH_PLACEHOLDER).fill(returnNumber);
@@ -337,9 +344,19 @@ test.describe('Sales Returns page', () => {
         await expect(row).toBeVisible();
 
         await openRowAction(page, row, 'Konfirmasi');
+        const confirmResponse = page.waitForResponse(
+            (response) =>
+                response.url().includes(`/api/sales-returns/${returnUlid}/confirm`) &&
+                response.request().method() === 'POST',
+        );
         await page
             .getByRole('button', { name: /ya, konfirmasi|yes, confirm/i })
             .click();
+        const confirmed = await confirmResponse;
+        expect(
+            confirmed.status(),
+            `konfirmasi retur harus 200: ${await confirmed.text()}`,
+        ).toBe(200);
         await expect(row.getByText('Dikonfirmasi')).toBeVisible();
     });
 

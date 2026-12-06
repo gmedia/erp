@@ -4,6 +4,7 @@ namespace App\Actions\SalesOrders\Concerns;
 
 use App\Actions\DocumentSequences\EnsureDefaultDocumentSequenceAction;
 use App\Actions\DocumentSequences\GenerateDocumentNumberAction;
+use App\Actions\DocumentSequences\SyncYearlyDocumentCounterAction;
 use App\Actions\PeriodClosings\AssertPeriodOpenForPostingAction;
 use App\Models\CustomerInvoice;
 use App\Models\DocumentSequence;
@@ -104,48 +105,27 @@ trait CreatesSalesOrderDraftInvoice
         );
     }
 
-    // Counter tahunan (period_key=YYYY) dibuat dengan last_number=0 oleh GenerateDocumentNumberAction; tanpa sinkron ini, nomor bertabrakan dengan faktur yang sudah ada (409 permanen).
     private function syncYearlyInvoiceCounter(int $companyId, Carbon $invoiceDate): void
     {
-        $highestExisting = $this->highestExistingInvoiceSequence($invoiceDate);
-
-        DocumentSequence::query()->firstOrCreate(
-            [
-                'company_id' => $companyId,
-                'branch_id' => null,
-                'document_type' => self::INVOICE_DOCUMENT_TYPE,
-                'period_key' => $invoiceDate->format('Y'),
-            ],
-            [
-                'prefix' => self::INVOICE_PREFIX,
-                'format_pattern' => self::INVOICE_FORMAT_PATTERN,
-                'reset_policy' => 'yearly',
-                'padding' => self::INVOICE_PADDING,
-                'last_number' => $highestExisting,
-                'is_active' => true,
-            ],
+        app(SyncYearlyDocumentCounterAction::class)->execute(
+            companyId: $companyId,
+            documentType: self::INVOICE_DOCUMENT_TYPE,
+            prefix: self::INVOICE_PREFIX,
+            formatPattern: self::INVOICE_FORMAT_PATTERN,
+            padding: self::INVOICE_PADDING,
+            date: $invoiceDate,
+            modelClass: CustomerInvoice::class,
+            numberColumn: 'invoice_number',
         );
-
-        DocumentSequence::query()
-            ->where('company_id', $companyId)
-            ->whereNull('branch_id')
-            ->where('document_type', self::INVOICE_DOCUMENT_TYPE)
-            ->where('period_key', $invoiceDate->format('Y'))
-            ->where('last_number', '<', $highestExisting)
-            ->update(['last_number' => $highestExisting]);
     }
 
-    /**
-     * Angka urut tertinggi `INV-YYYY-*` yang sudah ada pada tahun faktur (0 bila belum ada).
-     */
     private function highestExistingInvoiceSequence(Carbon $invoiceDate): int
     {
-        $yearPrefix = self::INVOICE_PREFIX . '-' . $invoiceDate->format('Y') . '-';
-
-        return (int) (CustomerInvoice::query()
-            ->where('invoice_number', 'like', $yearPrefix . '%')
-            ->pluck('invoice_number')
-            ->map(fn ($value): int => (int) substr((string) $value, strlen($yearPrefix)))
-            ->max() ?? 0);
+        return app(SyncYearlyDocumentCounterAction::class)->highestExisting(
+            CustomerInvoice::class,
+            'invoice_number',
+            self::INVOICE_PREFIX,
+            $invoiceDate->format('Y'),
+        );
     }
 }

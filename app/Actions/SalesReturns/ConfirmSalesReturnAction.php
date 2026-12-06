@@ -153,7 +153,15 @@ class ConfirmSalesReturnAction
     private function createCreditNote(SalesReturn $salesReturn, ?int $confirmedBy): CreditNote
     {
         $creditNote = CreditNote::query()->create([
-            'credit_note_number' => $this->numbers->execute('credit_note', 'CN', (int) $salesReturn->branch_id, Carbon::parse($salesReturn->return_date), $salesReturn->company_id),
+            'credit_note_number' => $this->numbers->execute(
+                documentType: 'credit_note',
+                prefix: 'CN',
+                branchId: (int) $salesReturn->branch_id,
+                date: Carbon::parse($salesReturn->return_date),
+                companyId: $salesReturn->company_id,
+                existingModel: CreditNote::class,
+                numberColumn: 'credit_note_number',
+            ),
             'customer_id' => $salesReturn->customer_id,
             'customer_invoice_id' => $salesReturn->customer_invoice_id,
             'sales_return_id' => $salesReturn->id,
