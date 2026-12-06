@@ -9,7 +9,7 @@ import { useEntityStatusAction } from '@/hooks/useEntityStatusAction';
 import { usePermissions } from '@/hooks/usePermissions';
 import { type SalesQuotation } from '@/types/sales-quotation';
 
-type SalesQuotationAction = 'send' | 'approve' | 'cancel';
+type SalesQuotationAction = 'send' | 'approve' | 'cancel' | 'convert';
 
 /**
  * Aksi status penawaran. Semua URL memakai `ulid` (routeKey), bukan `id` (Rule 10).
@@ -30,6 +30,7 @@ export function SalesQuotationRowActions(
             send: 'Quotation sent.',
             approve: 'Quotation approved.',
             cancel: 'Quotation cancelled.',
+            convert: 'Sales order created from quotation.',
         },
         failedMessage: 'Failed to update quotation status.',
         request: (action, ulid) => {
@@ -37,6 +38,13 @@ export function SalesQuotationRowActions(
                 return {
                     method: 'post',
                     url: `/api/sales-quotations/${ulid}/approve`,
+                };
+            }
+
+            if (action === 'convert') {
+                return {
+                    method: 'post',
+                    url: `/api/sales-quotations/${ulid}/convert-to-order`,
                 };
             }
 
@@ -72,6 +80,19 @@ export function SalesQuotationRowActions(
             title: 'Approve this quotation?',
             description: `Quotation ${quotationNumber ?? ''} will be approved.`,
             confirmLabel: 'Yes, approve',
+        });
+    }
+
+    if (
+        can('sales_quotation.convert') &&
+        (status === 'approved' || status === 'sent' || status === 'accepted')
+    ) {
+        actions.push({
+            action: 'convert',
+            label: 'Convert to Sales Order',
+            title: 'Convert this quotation to a sales order?',
+            description: `Quotation ${quotationNumber ?? ''} will be copied into a draft sales order. The quotation can no longer be converted afterwards.`,
+            confirmLabel: 'Yes, convert',
         });
     }
 

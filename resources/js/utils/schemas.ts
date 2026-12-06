@@ -1589,3 +1589,68 @@ export const salesQuotationFormSchema = z
 export type SalesQuotationFormSchemaData = z.infer<
     typeof salesQuotationFormSchema
 >;
+
+export const salesOrderMilestoneSchema = z.object({
+    name: z.string().min(1, {
+        message: 'validation.sales_order.milestone_name_required',
+    }),
+    percentage: z.coerce.number().gt(0, {
+        message: 'validation.sales_order.milestone_percentage_gt_zero',
+    }),
+    amount: z.coerce.number().min(0, {
+        message: 'validation.sales_order.milestone_amount_min_zero',
+    }),
+    due_condition: z.string().optional(),
+});
+
+export const salesOrderFormSchema = z
+    .object({
+        customer_id: z.string().min(1, {
+            message: 'validation.sales_order.customer_required',
+        }),
+        branch_id: z.string().min(1, {
+            message: 'validation.sales_order.branch_required',
+        }),
+        department_id: z.string().optional(),
+        order_date: z.string().min(1, {
+            message: 'validation.sales_order.order_date_required',
+        }),
+        expected_delivery_date: z.string().optional(),
+        billing_mode: z.enum(['standard', 'milestone']),
+        payment_terms: z.string().optional(),
+        notes: z.string().optional(),
+        items: z
+            .array(salesQuotationItemSchema)
+            .min(1, { message: 'validation.sales_order.items_min_one' }),
+        milestones: z.array(salesOrderMilestoneSchema),
+    })
+    .superRefine((form, ctx) => {
+        if (form.billing_mode !== 'milestone') {
+            return;
+        }
+
+        if (form.milestones.length === 0) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: ['milestones'],
+                message: 'validation.sales_order.milestones_required',
+            });
+
+            return;
+        }
+
+        const percentSum = form.milestones.reduce(
+            (sum, row) => sum + Number(row.percentage),
+            0,
+        );
+
+        if (Math.abs(percentSum - 100) > 0.001) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: ['milestones'],
+                message: 'validation.sales_order.milestones_must_total_full',
+            });
+        }
+    });
+
+export type SalesOrderFormSchemaData = z.infer<typeof salesOrderFormSchema>;
