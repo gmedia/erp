@@ -542,6 +542,16 @@ class MenuSeeder extends Seeder
                         'url' => 'reorder-points',
                         'child' => [],
                     ],
+                    [
+                        'name' => 'landed_costs',
+                        'display_name' => 'Landed Costs',
+                        'permissions' => [
+                            'landed_cost',
+                        ],
+                        'icon' => 'ReceiptText',
+                        'url' => 'landed-costs',
+                        'child' => [],
+                    ],
                 ],
             ],
             [

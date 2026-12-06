@@ -23,6 +23,8 @@ interface StatusRowActionsProps<
     processing: boolean;
     processingLabel: string;
     run: (item: T, action: A) => Promise<boolean>;
+    /** Item menu tambahan (mis. tautan navigasi) di atas aksi status. */
+    extraItems?: React.ReactNode[];
 }
 
 /** Menu baris standar ditambah aksi status dengan dialog konfirmasi. */
@@ -38,6 +40,7 @@ export function StatusRowActions<
     processing,
     processingLabel,
     run,
+    extraItems = [],
 }: Readonly<StatusRowActionsProps<T, A>>) {
     const [pending, setPending] = useState<A | null>(null);
     const config = actions.find(({ action }) => action === pending);
@@ -53,14 +56,17 @@ export function StatusRowActions<
                 onView={onView}
                 onEdit={onEdit}
                 onDelete={onDelete}
-                extraItems={actions.map(({ action, label }) => (
-                    <DropdownMenuItem
-                        key={action}
-                        onSelect={() => setPending(action)}
-                    >
-                        {label}
-                    </DropdownMenuItem>
-                ))}
+                extraItems={[
+                    ...extraItems,
+                    ...actions.map(({ action, label }) => (
+                        <DropdownMenuItem
+                            key={action}
+                            onSelect={() => setPending(action)}
+                        >
+                            {label}
+                        </DropdownMenuItem>
+                    )),
+                ]}
             />
             <StatusActionDialog
                 config={config}
