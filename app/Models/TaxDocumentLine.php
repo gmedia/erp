@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
@@ -34,8 +33,8 @@ use Illuminate\Support\Carbon;
  * @property string $tax_amount_idr
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
- * @property-read Model|Eloquent $taxable
- * @property-read Model|Eloquent|null $taxableItem
+ * @property-read Model $taxable
+ * @property-read Model|null $taxableItem
  * @property-read TaxRule $taxRule
  * @property-read Account $account
  * @property-read Branch $branch
@@ -45,8 +44,6 @@ use Illuminate\Support\Carbon;
  */
 class TaxDocumentLine extends Model
 {
-    use HasFactory;
-
     /**
      * @var list<string>
      */

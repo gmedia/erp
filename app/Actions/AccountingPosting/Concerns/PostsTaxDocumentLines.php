@@ -17,19 +17,27 @@ use Illuminate\Database\Eloquent\Model;
 trait PostsTaxDocumentLines
 {
     /**
-     * base_amount komersial satu item. Semua baris pajak item yang sama membawa base yang
-     * sama, jadi cukup mengambil satu baris; item tanpa baris pajak memakai nol.
+     * base_amount komersial satu item. Semua baris pajak non-withholding item yang sama
+     * membawa base yang sama; baris withholding (mis. PPh) diambil hanya sebagai fallback.
+     * Item tanpa baris pajak item-level (bebas pajak, non-BKP/non-JKP, atau pajak hanya di
+     * level dokumen) memakai line_total agar pendapatan/beban tidak hilang menjadi nol.
      *
      * @param  EloquentCollection<int, TaxDocumentLine>  $taxLines
      */
     protected function baseAmountForItem(EloquentCollection $taxLines, Model $item): float
     {
-        $line = $taxLines->first(
+        $itemLines = $taxLines->filter(
             fn (TaxDocumentLine $taxLine): bool => $taxLine->taxable_item_type === $item->getMorphClass()
                 && (int) $taxLine->taxable_item_id === (int) $item->getKey(),
         );
 
-        return $line === null ? 0.0 : $this->roundLineAmount($line->base_amount);
+        $line = $itemLines->firstWhere('is_withholding', false) ?? $itemLines->first();
+
+        if ($line === null) {
+            return $this->roundLineAmount((string) ($item->getAttribute('line_total') ?? '0'));
+        }
+
+        return $this->roundLineAmount($line->base_amount);
     }
 
     /**
@@ -77,25 +85,5 @@ trait PostsTaxDocumentLines
         }
 
         return $lines;
-    }
-
-    /**
-     * Total PPN non-withholding (opsional hanya creditable), dibulatkan per baris.
-     *
-     * @param  EloquentCollection<int, TaxDocumentLine>  $taxLines
-     */
-    protected function nonWithholdingTaxTotal(EloquentCollection $taxLines, bool $onlyCreditable = false): float
-    {
-        $amounts = [];
-
-        foreach ($taxLines->where('is_withholding', false) as $taxLine) {
-            if ($onlyCreditable && ! $taxLine->is_creditable) {
-                continue;
-            }
-
-            $amounts[] = (float) $taxLine->tax_amount;
-        }
-
-        return $this->sumRoundedLineAmounts($amounts);
     }
 }

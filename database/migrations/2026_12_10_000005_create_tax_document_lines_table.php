@@ -16,8 +16,8 @@ return new class extends Migration
             $table->id();
             $table->foreignId('branch_id')->constrained('branches')->restrictOnDelete();
             $table->foreignId('company_id')->nullable()->default(1)->constrained('companies')->nullOnDelete();
-            $table->morphs('taxable');
-            $table->nullableMorphs('taxable_item');
+            $table->morphs('taxable', 'tdl_taxable_idx');
+            $table->nullableMorphs('taxable_item', 'tdl_taxable_item_idx');
             $table->foreignId('tax_rule_id')->constrained('tax_rules')->restrictOnDelete();
             $table->foreignId('account_id')->constrained('accounts')->restrictOnDelete();
             $table->string('tax_type', 32);
@@ -34,7 +34,6 @@ return new class extends Migration
             $table->decimal('tax_amount_idr', 18, 2);
             $table->timestamps();
 
-            $table->index(['taxable_type', 'taxable_id'], 'tdl_taxable_idx');
             $table->index(['branch_id', 'tax_type'], 'tdl_branch_type_idx');
             $table->index(['tax_rule_id'], 'tdl_tax_rule_idx');
         });

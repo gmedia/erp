@@ -2,6 +2,7 @@
 
 namespace App\Actions\Tax;
 
+use App\Actions\Concerns\RoundsLineAmounts;
 use App\Models\CreditNote;
 use App\Models\CreditNoteItem;
 use App\Models\CustomerInvoice;
@@ -20,12 +21,15 @@ use Illuminate\Support\Facades\DB;
 /**
  * Menyinkronkan rincian pajak (tax_document_lines) suatu dokumen dari aturan pajak aktif.
  *
- * Replace atomik dalam satu transaksi: baris lama dihapus lalu dibuat ulang. Kolom header
- * `tax_amount` dokumen diset ke jumlah tax_amount baris non-withholding (blueprint §4.1).
- * Dokumen tanpa baris pajak tetap memakai `tax_amount` v1.4.0 (tidak disentuh di sini).
+ * Replace atomik dalam satu transaksi: baris lama dihapus lalu dibuat ulang. Dalam transaksi
+ * yang sama, header `tax_amount` diset ke jumlah PPN non-withholding, `grand_total` ke
+ * (nilai komersial bersih + PPN), dan `amount_due` (Invoice/Bill) ikut disinkronkan agar
+ * subledger AR/AP selalu sama dengan GL. Dokumen tanpa baris pajak tetap memakai nilai v1.4.0.
  */
 class SyncDocumentTaxLinesAction
 {
+    use RoundsLineAmounts;
+
     public function __construct(
         private TaxRuleLookupService $taxRuleLookup,
         private TaxCalculatorService $taxCalculator,
@@ -50,19 +54,69 @@ class SyncDocumentTaxLinesAction
             $document->taxDocumentLines()->delete();
 
             $lines = new EloquentCollection;
+            $netCommercialTotal = 0.0;
 
-            foreach ($rules as $rule) {
-                foreach ($items as $item) {
-                    /** @var PurchaseOrderItem|SupplierBillItem|CustomerInvoiceItem|CreditNoteItem $item */
-                    $lines->push($this->persistLine($document, $rule, $item, $taxExchangeRate));
+            $vatRules = $rules->filter(fn (TaxRule $rule): bool => ! $rule->is_withholding)->values();
+            $withholdingRules = $rules->filter(fn (TaxRule $rule): bool => $rule->is_withholding)->values();
+
+            foreach ($items as $item) {
+                /** @var PurchaseOrderItem|SupplierBillItem|CustomerInvoiceItem|CreditNoteItem $item */
+                // Item bebas pajak (tax_percent 0, mis. non-BKP/non-JKP) tidak membentuk baris pajak.
+                // Ia tetap masuk grand_total lewat line_total, dan jurnal memakai nilai yang sama.
+                if ((float) ($item->tax_percent ?? 0) <= 0) {
+                    $netCommercialTotal += $this->roundLineAmount((string) $item->line_total);
+
+                    continue;
                 }
+
+                $commercialInput = $this->commercialBase($item);
+
+                // Fase 1: PPN (non-withholding). Pada mode inklusif, base hasil kalkulasi adalah
+                // nilai komersial bersih (pra-PPN); itulah basis untuk PPh pada fase 2.
+                $netCommercialBase = $commercialInput;
+
+                foreach ($vatRules as $rule) {
+                    $line = $this->persistLine($document, $rule, $item, $commercialInput, $taxExchangeRate);
+                    $lines->push($line);
+
+                    if ($rule->is_inclusive) {
+                        $netCommercialBase = (float) $line->base_amount;
+                    }
+                }
+
+                // Fase 2: PPh (withholding) selalu dihitung dari base pra-PPN, bukan gross inklusif.
+                foreach ($withholdingRules as $rule) {
+                    $lines->push($this->persistLine($document, $rule, $item, $netCommercialBase, $taxExchangeRate));
+                }
+
+                $netCommercialTotal += $netCommercialBase;
             }
 
             $headerTax = $lines
                 ->where('is_withholding', false)
                 ->sum(fn (TaxDocumentLine $line): float => (float) $line->tax_amount);
 
-            $document->forceFill(['tax_amount' => round($headerTax, 2)])->save();
+            $headerTax = round($headerTax, 2);
+            $grandTotal = round($netCommercialTotal + $headerTax, 2);
+
+            $document->forceFill([
+                'tax_amount' => $headerTax,
+                'grand_total' => $grandTotal,
+            ]);
+
+            if ($document instanceof CustomerInvoice) {
+                $document->forceFill([
+                    'amount_due' => round($grandTotal - (float) $document->amount_received - (float) $document->credit_note_amount, 2),
+                ]);
+            }
+
+            if ($document instanceof SupplierBill) {
+                $document->forceFill([
+                    'amount_due' => round($grandTotal - (float) $document->amount_paid, 2),
+                ]);
+            }
+
+            $document->save();
 
             return $lines;
         });
@@ -72,14 +126,15 @@ class SyncDocumentTaxLinesAction
         PurchaseOrder|SupplierBill|CustomerInvoice|CreditNote $document,
         TaxRule $rule,
         PurchaseOrderItem|SupplierBillItem|CustomerInvoiceItem|CreditNoteItem $item,
+        float $amount,
         float|int|string $taxExchangeRate,
     ): TaxDocumentLine {
-        $calc = $this->taxCalculator->calculate($rule, $this->commercialBase($item), $taxExchangeRate);
+        $calc = $this->taxCalculator->calculate($rule, $amount, $taxExchangeRate);
 
         /** @var TaxDocumentLine $line */
         $line = $document->taxDocumentLines()->make([
             'branch_id' => $document->branch_id,
-            'company_id' => $rule->company_id,
+            'company_id' => $document->branch->company_id ?? $rule->company_id ?? 1,
             'taxable_item_type' => $item->getMorphClass(),
             'taxable_item_id' => $item->getKey(),
             'tax_rule_id' => $rule->id,

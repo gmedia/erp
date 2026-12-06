@@ -33,7 +33,7 @@ class ResolveControlAccountAction
             return $account;
         }
 
-        $counterpart = $this->resolveThroughMapping($accountCode, $coaVersion);
+        $counterpart = $this->resolveControlThroughMapping($accountCode, $coaVersion);
 
         if ($counterpart === null) {
             throw ValidationException::withMessages([
@@ -56,17 +56,7 @@ class ResolveControlAccountAction
     {
         $coaVersion = $this->resolveVersion($entryDate);
 
-        if ($accountId === null) {
-            $accountId = (int) Setting::get($settingKey);
-        }
-
-        if ($accountId <= 0) {
-            throw ValidationException::withMessages([
-                'account' => __('accounting_posting.control_account_missing', ['code' => $settingKey]),
-            ]);
-        }
-
-        $primary = Account::query()->find($accountId);
+        $primary = $this->findPrimaryTaxAccount($accountId, $settingKey);
 
         if ($primary === null) {
             throw ValidationException::withMessages([
@@ -78,7 +68,19 @@ class ResolveControlAccountAction
             return $primary;
         }
 
-        $counterpart = $this->resolveThroughMapping($primary->code, $coaVersion);
+        // (b) Rollover tahunan tanpa perubahan kode: akun aktif dengan kode sama di CoA yang berlaku.
+        $sameCode = Account::query()
+            ->where('coa_version_id', $coaVersion->id)
+            ->where('code', $primary->code)
+            ->where('is_active', true)
+            ->first();
+
+        if ($sameCode !== null) {
+            return $sameCode;
+        }
+
+        // (c) Padanan lewat account_mappings, dua arah (lihat resolveThroughMapping).
+        $counterpart = $this->resolveThroughMapping($primary, $coaVersion);
 
         if ($counterpart === null) {
             throw ValidationException::withMessages([
@@ -126,15 +128,59 @@ class ResolveControlAccountAction
     }
 
     /**
-     * Padanan kode $accountCode di COA version $coaVersion lewat account_mappings (#571).
-     *
-     * Kode kontrol di kode posting berasal dari versi COA terbaru. Bila kode itu tidak ada
-     * di versi yang berlaku untuk tanggal jurnal (mis. 11110 pada COA 2025 yang hanya punya
-     * 11100), telusuri mapping terbalik: akun $accountCode di versi lain sebagai target,
-     * lalu sumbernya di $coaVersion. Hanya padanan tunggal yang diterima; nol atau lebih
-     * dari satu padanan dianggap tidak ada (control_account_missing), agar tidak menebak.
+     * Akun primer pajak: $accountId dari tax_rules. Bila null, pakai Setting $settingKey.
      */
-    private function resolveThroughMapping(string $accountCode, CoaVersion $coaVersion): ?Account
+    private function findPrimaryTaxAccount(?int $accountId, string $settingKey): ?Account
+    {
+        $id = $accountId ?? (int) Setting::get($settingKey);
+
+        if ($id <= 0) {
+            return null;
+        }
+
+        return Account::query()->find($id);
+    }
+
+    /**
+     * Padanan akun primer $primary di COA version $coaVersion lewat account_mappings (#571).
+     *
+     * Arah kanonis ERP: source_account_id = akun COA lama, target_account_id = akun COA baru.
+     * - Maju:  source = $primary, target aktif di $coaVersion (rule lama dipakai di CoA baru).
+     * - Balik: target = $primary, source aktif di $coaVersion (aturan baru pada dokumen
+     *          backdated yang berada di CoA lama).
+     * Hanya padanan tunggal yang diterima; nol atau lebih dari satu dianggap tidak ada
+     * (null), agar tidak menebak akun yang salah.
+     */
+    private function resolveThroughMapping(Account $primary, CoaVersion $coaVersion): ?Account
+    {
+        $forwardIds = AccountMapping::query()
+            ->where('source_account_id', $primary->id)
+            ->pluck('target_account_id');
+
+        $backwardIds = AccountMapping::query()
+            ->where('target_account_id', $primary->id)
+            ->pluck('source_account_id');
+
+        $candidateIds = $forwardIds->merge($backwardIds)->unique()->values();
+
+        if ($candidateIds->isEmpty()) {
+            return null;
+        }
+
+        $accounts = Account::query()
+            ->where('coa_version_id', $coaVersion->id)
+            ->whereIn('id', $candidateIds)
+            ->where('is_active', true)
+            ->get();
+
+        return $accounts->count() === 1 ? $accounts->first() : null;
+    }
+
+    /**
+     * Jalur kode kontrol (#571): kode dari versi COA terbaru dicari sebagai target mapping di
+     * versi lain, lalu sumbernya di $coaVersion. Hanya padanan tunggal yang diterima.
+     */
+    private function resolveControlThroughMapping(string $accountCode, CoaVersion $coaVersion): ?Account
     {
         $targetIds = Account::query()
             ->where('code', $accountCode)
