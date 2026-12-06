@@ -757,7 +757,7 @@ class AllocateStockLotsService
         if (! $overrideExpired) {
             $query->where(fn (Builder $expiry) => $expiry
                 ->whereNull('expiry_date')
-                ->orWhere('expiry_date', '>=', $this->movedDate($movement)));
+                ->orWhere('expiry_date', '>=', $this->movedDate($movement)->toDateString()));
         }
 
         return $query;
