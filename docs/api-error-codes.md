@@ -54,11 +54,19 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `crm.lead_already_converted` | 422 | `PUT /api/crm-leads/{lead}`, `DELETE /api/crm-leads/{lead}`, `POST /api/crm-leads/{lead}/convert` | This lead has already been converted. |
 | `crm.lead_unqualified` | 422 | `POST /api/crm-leads/{lead}/convert` | Unqualified leads cannot be converted. |
 | `crm.lead_email_required` | 422 | `POST /api/crm-leads/{lead}/convert` | The lead needs an email address to create a customer. |
-| `crm.customer_not_found` | 422 | `POST /api/crm-leads/{lead}/convert` | Customer not found. For branch-scoped callers, a customer in another branch returns the same response. |
-| `crm.customer_branch_mismatch` | 422 | `POST /api/crm-leads/{lead}/convert` | The selected customer belongs to a different branch than the lead. Returned only to unscoped callers. |
+| `crm.customer_not_found` | 422 | `POST /api/crm-leads/{lead}/convert`, `POST /api/crm-opportunities`, `PUT /api/crm-opportunities/{opportunity}`, `POST /api/crm-opportunities/{opportunity}/convert-to-quotation` | Customer not found. For branch-scoped callers, a customer in another branch returns the same response. |
+| `crm.customer_branch_mismatch` | 422 | `POST /api/crm-leads/{lead}/convert`, `POST /api/crm-opportunities`, `PUT /api/crm-opportunities/{opportunity}`, `POST /api/crm-opportunities/{opportunity}/convert-to-quotation` | The selected customer belongs to a different branch than the lead or opportunity. Returned only to unscoped callers. |
 | `crm.customer_email_taken` | 422 | `POST /api/crm-leads/{lead}/convert` | A customer with this email already exists. Select the existing customer instead. |
 | `crm.customer_category_missing` | 422 | `POST /api/crm-leads/{lead}/convert` | No customer category is available. Create one before converting the lead. |
 | `crm.activity_cancelled` | 422 | `POST /api/crm-activities/{activity}/complete` | A cancelled activity cannot be completed. |
+| `crm.opportunity_closed` | 422 | `PUT /api/crm-opportunities/{opportunity}`, `POST /api/crm-opportunities/{opportunity}/transition`, `POST /api/crm-opportunities/{opportunity}/convert-to-quotation` | This opportunity is already closed (won or lost) and can no longer be changed. |
+| `crm.opportunity_invalid_transition` | 422 | `POST /api/crm-opportunities/{opportunity}/transition` | The requested stage change is not allowed from the current stage. |
+| `crm.opportunity_lost_reason_required` | 422 | `POST /api/crm-opportunities/{opportunity}/transition` | A reason is required when marking an opportunity as lost. |
+| `crm.opportunity_already_quoted` | 422 | `POST /api/crm-opportunities/{opportunity}/convert-to-quotation` | This opportunity already has a linked sales quotation. |
+| `crm.opportunity_customer_required` | 422 | `POST /api/crm-opportunities/{opportunity}/convert-to-quotation` | A customer is required to create a sales quotation from this opportunity. |
+| `crm.opportunity_cannot_delete` | 422 | `DELETE /api/crm-opportunities/{opportunity}` | This opportunity cannot be deleted because it is closed or already linked to a sales quotation. |
+| `crm.lead_not_found` | 422 | `POST /api/crm-opportunities`, `PUT /api/crm-opportunities/{opportunity}`, `POST /api/crm-opportunities/{opportunity}/convert-to-quotation` | Lead not found. For branch-scoped callers, a lead in another branch returns the same response. |
+| `crm.lead_branch_mismatch` | 422 | `POST /api/crm-opportunities`, `PUT /api/crm-opportunities/{opportunity}` | The selected lead belongs to a different branch than the opportunity. Returned only to unscoped callers. |
 | `wms.reorder_point_inactive` | 422 | `POST /api/warehouse-reorder-points/generate-purchase-request` | One or more reorder points are inactive and cannot be used to create a purchase request. |
 | `wms.reorder_mixed_branches` | 422 | `POST /api/warehouse-reorder-points/generate-purchase-request` | All reorder points must belong to the same branch to create a single purchase request. |
 | `wms.reorder_product_unit_missing` | 422 | `POST /api/warehouse-reorder-points/generate-purchase-request` | One or more products have no unit of measure and cannot be purchased. |

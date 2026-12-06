@@ -98,6 +98,47 @@ class CrmOpportunity extends Model
     ];
 
     /**
+     * Peta transisi tahap yang sah (sama dengan CrmPipelineSeeder). Tahap final tidak punya transisi.
+     *
+     * @var array<string, list<string>>
+     */
+    public const TRANSITIONS = [
+        self::STAGE_QUALIFICATION => [self::STAGE_NEEDS_ANALYSIS, self::STAGE_LOST],
+        self::STAGE_NEEDS_ANALYSIS => [self::STAGE_PROPOSAL, self::STAGE_LOST],
+        self::STAGE_PROPOSAL => [self::STAGE_NEGOTIATION, self::STAGE_LOST],
+        self::STAGE_NEGOTIATION => [self::STAGE_WON, self::STAGE_LOST],
+    ];
+
+    /**
+     * Probabilitas default per tahap (dipakai saat tahap berubah tanpa nilai eksplisit).
+     *
+     * @var array<string, int>
+     */
+    public const STAGE_PROBABILITIES = [
+        self::STAGE_QUALIFICATION => 10,
+        self::STAGE_NEEDS_ANALYSIS => 25,
+        self::STAGE_PROPOSAL => 50,
+        self::STAGE_NEGOTIATION => 75,
+        self::STAGE_WON => 100,
+        self::STAGE_LOST => 0,
+    ];
+
+    /**
+     * Relasi yang dimuat sebelum resource dikembalikan (cegah N+1).
+     *
+     * @var list<string>
+     */
+    public const RESOURCE_RELATIONS = [
+        'branch:id,name',
+        'company:id,name',
+        'lead:id,ulid,lead_number,company_name',
+        'customer:id,name',
+        'owner:id,name',
+        'creator:id,name',
+        'salesQuotation:id,ulid,quotation_number,status',
+    ];
+
+    /**
      * @var list<string>
      */
     protected $fillable = [
