@@ -8,6 +8,11 @@ import {
     PartyBranchCategoryFields,
     PartyEmailPhoneFields,
 } from '@/components/common/PartyContactFields';
+import {
+    emptyPartyTaxIdentity,
+    PartyTaxIdentityFields,
+    toPartyTaxIdentityFormValues,
+} from '@/components/common/PartyTaxIdentityFields';
 import SelectField from '@/components/common/SelectField';
 import { TextareaField } from '@/components/common/TextareaField';
 import { useTranslation } from '@/contexts/i18n-context';
@@ -41,6 +46,7 @@ const getSupplierFormDefaults = (
             branch_id: '',
             category_id: '',
             status: 'active',
+            ...emptyPartyTaxIdentity,
         };
     }
 
@@ -52,6 +58,7 @@ const getSupplierFormDefaults = (
         branch_id: entity.branch ? String(entity.branch.id) : '',
         category_id: entity.category ? String(entity.category.id) : '',
         status: entity.status,
+        ...toPartyTaxIdentityFormValues(entity),
     };
 };
 
@@ -123,6 +130,7 @@ export const SupplierForm = memo<SupplierFormProps>(function SupplierForm({
                     '123 Main St, City, Country',
                 )}
             />
+            <PartyTaxIdentityFields fl={ft} />
         </EntityForm>
     );
 });

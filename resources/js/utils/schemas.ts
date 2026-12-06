@@ -229,7 +229,30 @@ export const employeeFormSchema = z.object({
 
 export type EmployeeFormData = z.infer<typeof employeeFormSchema>;
 
+const taxIdentityRules = {
+    npwp_16: z
+        .string()
+        .regex(/^\d{16}$/, { message: 'validation.tax.npwp_16_digits' })
+        .or(z.literal('')),
+    nitku_22: z
+        .string()
+        .regex(/^\d{22}$/, { message: 'validation.tax.nitku_22_digits' })
+        .or(z.literal('')),
+    is_pkp: z.boolean(),
+    tax_address: z.string().or(z.literal('')),
+};
+
 // Schema for customer form data
+const partyTaxIdentityFields = () => ({
+    ...taxIdentityRules,
+    nik: z
+        .string()
+        .regex(/^\d{16}$/, { message: 'validation.tax.nik_16_digits' })
+        .or(z.literal('')),
+    pkp_number: z.string().max(64).or(z.literal('')),
+    pkp_registered_at: z.string().or(z.literal('')),
+});
+
 export const customerFormSchema = z.object({
     name: z.string().min(2, { message: 'validation.customer.name_min_2' }),
     email: emailValidator(),
@@ -249,6 +272,7 @@ export const customerFormSchema = z.object({
     category_id: z
         .string()
         .min(1, { message: 'validation.customer.category_required' }),
+    ...partyTaxIdentityFields(),
     status: z.enum(['active', 'inactive'], {
         message: 'validation.customer.status_required',
     }),
@@ -276,9 +300,97 @@ export const supplierFormSchema = z.object({
     status: z.enum(['active', 'inactive'], {
         message: 'validation.supplier.status_required',
     }),
+    ...partyTaxIdentityFields(),
 });
 
 export type SupplierFormData = z.infer<typeof supplierFormSchema>;
+
+export const branchFormSchema = z.object({
+    name: z.string().min(2, { message: 'validation.branch.name_min_2' }),
+    ...taxIdentityRules,
+    tax_office_code: z.string().max(16).or(z.literal('')),
+});
+
+export type BranchFormData = z.infer<typeof branchFormSchema>;
+
+export const taxGroupFormSchema = z.object({
+    code: z.string().min(1, { message: 'validation.tax_group.code_required' }),
+    name: z.string().min(2, { message: 'validation.tax_group.name_min_2' }),
+    tax_category: z.enum(['vat', 'withholding', 'composite'], {
+        message: 'validation.tax_group.category_required',
+    }),
+    description: z.string().optional(),
+    is_active: z.boolean(),
+});
+
+export type TaxGroupFormSchemaData = z.infer<typeof taxGroupFormSchema>;
+
+export const taxRuleFormSchema = z
+    .object({
+        tax_group_id: z
+            .string()
+            .min(1, { message: 'validation.tax_rule.group_required' }),
+        code: z
+            .string()
+            .min(1, { message: 'validation.tax_rule.code_required' }),
+        name: z.string().min(2, { message: 'validation.tax_rule.name_min_2' }),
+        tax_type: z.enum(
+            ['ppn_output', 'ppn_input', 'pph_23', 'pph_4_2', 'pph_22', 'ppnbm'],
+            { message: 'validation.tax_rule.type_required' },
+        ),
+        tax_object_code: z.string().max(32).or(z.literal('')),
+        rate_percent: z
+            .string()
+            .regex(/^\d{1,3}(\.\d{1,4})?$/, {
+                message: 'validation.tax_rule.rate_invalid',
+            })
+            .refine((value) => Number(value) <= 100, {
+                message: 'validation.tax_rule.rate_invalid',
+            }),
+        dpp_basis_type: z.enum(
+            ['full_price', 'dpp_nilai_lain', 'custom_formula'],
+            { message: 'validation.tax_rule.dpp_basis_required' },
+        ),
+        dpp_multiplier: z.string().regex(/^\d{1,4}(\.\d{1,8})?$/, {
+            message: 'validation.tax_rule.multiplier_invalid',
+        }),
+        is_inclusive: z.boolean(),
+        is_withholding: z.boolean(),
+        is_creditable: z.boolean(),
+        account_id: z
+            .string()
+            .min(1, { message: 'validation.tax_rule.account_required' }),
+        effective_from: z
+            .string()
+            .min(1, { message: 'validation.tax_rule.effective_from_required' }),
+        effective_to: z.string().or(z.literal('')),
+        is_active: z.boolean(),
+    })
+    .refine(
+        (data) =>
+            data.effective_to === '' ||
+            data.effective_to >= data.effective_from,
+        {
+            message: 'validation.tax_rule.effective_range_invalid',
+            path: ['effective_to'],
+        },
+    );
+
+export type TaxRuleFormSchemaData = z.infer<typeof taxRuleFormSchema>;
+
+export const approveTaxRuleU6FormSchema = z.object({
+    consultant_approved_by_name: z
+        .string()
+        .min(2, { message: 'validation.tax_rule.u6_name_required' }),
+    consultant_license_ref: z
+        .string()
+        .min(2, { message: 'validation.tax_rule.u6_license_required' }),
+    u6_verification_notes: z.string().max(5000).or(z.literal('')),
+});
+
+export type ApproveTaxRuleU6SchemaData = z.infer<
+    typeof approveTaxRuleU6FormSchema
+>;
 
 export const productFormSchema = z.object({
     code: z.string().min(2, { message: 'validation.product.code_min_2' }),

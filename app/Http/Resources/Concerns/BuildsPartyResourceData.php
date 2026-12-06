@@ -24,6 +24,13 @@ trait BuildsPartyResourceData
                 'name' => $this->resource->category?->name,
             ],
             'status' => $this->resource->status,
+            'npwp_16' => $this->resource->npwp_16,
+            'nik' => $this->resource->nik,
+            'nitku_22' => $this->resource->nitku_22,
+            'is_pkp' => (bool) $this->resource->is_pkp,
+            'pkp_number' => $this->resource->pkp_number,
+            'pkp_registered_at' => $this->resource->pkp_registered_at?->toDateString(),
+            'tax_address' => $this->resource->tax_address,
             'created_at' => $this->resource->created_at?->toIso8601String(),
             'updated_at' => $this->resource->updated_at?->toIso8601String(),
         ];

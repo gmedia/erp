@@ -3,24 +3,31 @@
 namespace App\Http\Controllers\Tax;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Tax\Concerns\AppliesTaxMasterIndexFilters;
 use App\Http\Requests\Tax\StoreTaxGroupRequest;
 use App\Http\Resources\Tax\TaxGroupResource;
 use App\Models\TaxGroup;
 use App\Services\Tax\TaxRuleLookupService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 /**
  * Master grup pajak (blueprint T1A §3.2 A). Setiap mutasi menginvalidasi cache aturan pajak.
  */
 class TaxGroupController extends Controller
 {
+    use AppliesTaxMasterIndexFilters;
+
     public function __construct(private readonly TaxRuleLookupService $lookup) {}
 
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        $groups = TaxGroup::query()->orderBy('code')->paginate(15);
+        $query = $this->applyTaxMasterActiveFilter(
+            $this->applyTaxMasterSearchFilter(TaxGroup::query()->orderBy('code'), $request),
+            $request,
+        );
 
-        return TaxGroupResource::collection($groups)->response();
+        return TaxGroupResource::collection($query->paginate($this->taxMasterPerPage($request)))->response();
     }
 
     public function store(StoreTaxGroupRequest $request): JsonResponse

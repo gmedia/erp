@@ -33,6 +33,17 @@ class TaxRuleResource extends JsonResource
             'is_withholding' => (bool) $this->is_withholding,
             'is_creditable' => (bool) $this->is_creditable,
             'account_id' => $this->account_id,
+            'tax_group' => $this->whenLoaded('taxGroup', fn () => [
+                'id' => $this->taxGroup->id,
+                'ulid' => $this->taxGroup->ulid,
+                'code' => $this->taxGroup->code,
+                'name' => $this->taxGroup->name,
+            ]),
+            'account' => $this->whenLoaded('account', fn () => [
+                'id' => $this->account->id,
+                'code' => $this->account->code,
+                'name' => $this->account->name,
+            ]),
             'effective_from' => $this->effective_from->toDateString(),
             'effective_to' => $this->effective_to?->toDateString(),
             'is_active' => (bool) $this->is_active,

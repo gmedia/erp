@@ -4,11 +4,13 @@ namespace App\Http\Requests\Customers;
 
 use App\Http\Requests\AuthorizedFormRequest;
 use App\Http\Requests\Concerns\HasSometimesStringRules;
+use App\Http\Requests\Concerns\ValidatesPartyTaxIdentity;
 use Illuminate\Validation\Rule;
 
 abstract class AbstractCustomerRequest extends AuthorizedFormRequest
 {
     use HasSometimesStringRules;
+    use ValidatesPartyTaxIdentity;
 
     /**
      * Get the validation rules that apply to the request.
@@ -24,6 +26,7 @@ abstract class AbstractCustomerRequest extends AuthorizedFormRequest
             'category_id' => $this->withSometimes('required|exists:customer_categories,id'),
             'status' => $this->withSometimes('required|in:active,inactive'),
             'notes' => 'nullable|string',
+            ...$this->partyTaxIdentityRules(),
         ];
     }
 

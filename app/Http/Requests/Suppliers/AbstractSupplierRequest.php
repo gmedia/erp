@@ -4,11 +4,13 @@ namespace App\Http\Requests\Suppliers;
 
 use App\Http\Requests\AuthorizedFormRequest;
 use App\Http\Requests\Concerns\HasSometimesStringRules;
+use App\Http\Requests\Concerns\ValidatesPartyTaxIdentity;
 use Illuminate\Validation\Rule;
 
 abstract class AbstractSupplierRequest extends AuthorizedFormRequest
 {
     use HasSometimesStringRules;
+    use ValidatesPartyTaxIdentity;
 
     /**
      * Get the validation rules that apply to the request.
@@ -23,6 +25,7 @@ abstract class AbstractSupplierRequest extends AuthorizedFormRequest
             'branch_id' => $this->withSometimes('required|exists:branches,id'),
             'category_id' => $this->withSometimes('required|exists:supplier_categories,id'),
             'status' => $this->withSometimes('required|in:active,inactive'),
+            ...$this->partyTaxIdentityRules(),
         ];
     }
 

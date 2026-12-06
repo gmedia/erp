@@ -35,6 +35,7 @@ const CustomerCategories = lazy(
     () => import('./pages/customer-categories/index'),
 );
 const Suppliers = lazy(() => import('./pages/suppliers/index'));
+const TaxRules = lazy(() => import('./pages/tax-rules/index'));
 const SupplierCategories = lazy(
     () => import('./pages/supplier-categories/index'),
 );
@@ -369,6 +370,14 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <Suppliers />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/tax-rules"
+                    element={
+                        <P>
+                            <TaxRules />
                         </P>
                     }
                 />
