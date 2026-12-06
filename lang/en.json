@@ -71,6 +71,9 @@
     "status_transition.invalid": "Cannot change status from :from to :to.",
     "posted_document.values_locked": "This document is already posted. Its items and amounts are locked; use cancel or void instead.",
     "Only draft documents can be deleted. Cancel the document instead.": "Only draft documents can be deleted. Cancel the document instead.",
+    "Only draft quotations can be edited.": "Only draft quotations can be edited.",
+    "Valid until must be on or after the quotation date.": "Valid until must be on or after the quotation date.",
+    "Invalid status transition from :from to :to.": "Invalid status transition from :from to :to.",
     "Document is already cancelled.": "Document is already cancelled.",
     "Customer invoice still has active receipt allocations. Remove them before cancelling.": "Customer invoice still has active receipt allocations. Remove them before cancelling.",
     "Customer invoice still has applied credit notes. Void them before cancelling.": "Customer invoice still has applied credit notes. Void them before cancelling.",
@@ -864,6 +867,38 @@
     "asset_depreciation_runs.single_month_only": "A depreciation run must cover one calendar month.",
     "tax_rules.effective_range_invalid": "The effective end date cannot be earlier than the effective start date.",
     "tax_rules.overlapping_period": "Another active rule for this tax group and tax type already applies to an overlapping period.",
+    "tax_invoices.fiscal_year_missing": "No fiscal year covers :date. Create the fiscal year before issuing a tax invoice on this date.",
+    "tax_invoices.fiscal_year_closed": "The fiscal year covering :date is closed. Tax invoices cannot be created or changed on this date.",
+    "withholding_tax.slip_required": "A withholding amount requires a withholding tax slip.",
+    "withholding_tax.amount_required": "A withholding tax slip requires a withholding amount greater than zero.",
+    "withholding_tax.slip_invalid": "The withholding tax slip is not valid for this transaction.",
+    "withholding_tax.slip_direction_mismatch": "The withholding tax slip direction does not match this transaction.",
+    "withholding_tax.slip_not_issued": "Only issued or allocated withholding tax slips can be used for settlement.",
+    "withholding_tax.slip_target_mismatch": "The withholding tax slip belongs to a different invoice or bill.",
+    "withholding_tax.slip_exceeds_amount": "Withholding amount exceeds the slip balance. Maximum: :max.",
+    "withholding_tax.slip_rule_not_withholding": "The selected tax rule is not a withholding tax rule.",
+    "withholding_tax.slip_target_invalid": "The linked invoice or bill is not valid for this slip.",
+    "withholding_tax.slip_not_draft": "Only draft withholding tax slips can be changed or deleted.",
+    "withholding_tax.slip_not_issuable": "Only draft withholding tax slips can be issued.",
+    "withholding_tax.slip_not_voidable": "This withholding tax slip cannot be voided in its current status.",
+    "withholding_tax.rate_or_account_mismatch": "The rate or account does not match the selected tax rule.",
+    "withholding_tax.exchange_rate_invalid": "The tax exchange rate must be greater than zero.",
+    "withholding_tax.slip_number_taken": "A withholding tax slip with this number already exists for this branch and direction.",
+    "tax_invoices.nota_retur_output_only": "A credit note tax invoice can only be created from an output tax invoice.",
+    "tax_invoices.nota_retur_requires_issued": "A credit note tax invoice can only be created from an issued tax invoice, not a draft.",
+    "tax_invoices.nota_retur_dpp_positive": "The DPP of a credit note tax invoice must be greater than zero.",
+    "tax_invoices.credit_note_source_mismatch": "The credit note is not linked to the sales invoice of this tax invoice.",
+    "tax_invoices.credit_note_customer_mismatch": "The credit note belongs to a different customer than this tax invoice.",
+    "tax_invoices.number_already_used": "This tax invoice number is already used for the same replacement sequence in the same branch and direction.",
+    "tax_invoices.has_replacements": "A tax invoice that already has a replacement or credit note tax invoice cannot be deleted.",
+    "tax_invoices.original_is_nota_retur": "A credit note tax invoice cannot be replaced or returned again.",
+    "tax_invoices.original_not_replaceable": "This tax invoice is :status and can no longer be replaced or returned.",
+    "tax_invoices.credit_note_branch_mismatch": "The credit note belongs to a different branch than the original tax invoice.",
+    "tax_invoices.nota_retur_exceeds_original": "The cumulative returned DPP or PPN would exceed the original tax invoice amount.",
+    "tax_invoices.identity_digits": "This tax identity must be exactly :length digits.",
+    "tax_invoices.invalid_status_transition": "This tax invoice cannot change status from :status.",
+    "tax_invoices.only_draft_editable": "Only tax invoices in draft status can be edited.",
+    "tax_invoices.only_draft_deletable": "Only tax invoices in draft status can be deleted. Issued tax invoices must be kept for 10 years under UU KUP.",
     "asset_depreciation_runs.overlapping_period": "A depreciation run already exists for an overlapping period.",
     "asset_depreciation_runs.unposted_run_exists": "Post or void the calculated run first.",
     "asset_depreciation_runs.only_calculated_can_be_voided": "Only a calculated run can be voided.",
@@ -964,6 +999,19 @@
     "concurrency.conflict": "The data is being processed by another user. Reload the page and try again.",
     "document_sequences.duplicate_definition": "A numbering definition for this document type already exists for the selected branch.",
     "document_sequences.seq_placeholder_required": "The number format must contain the {SEQ} placeholder.",
+    "sales_orders.warehouse_required_for_stockable": "A warehouse is required for stockable item lines.",
+    "sales_orders.insufficient_stock": "Available stock is insufficient for this order.",
+    "sales_orders.reservation_quantity_invalid": "The reservation fulfillment quantity must be greater than zero.",
+    "sales_orders.reservation_over_fulfillment": "The fulfillment quantity exceeds the remaining reservation.",
+    "sales_orders.reservation_not_active": "The reservation is no longer active and cannot be fulfilled.",
+    "sales_orders.reservation_expired": "The reservation has expired and cannot be fulfilled.",
+    "sales_orders.product_required_for_stockable": "A product is required for stockable item lines.",
+    "sales_orders.quantity_must_be_positive": "The quantity of a stockable item line must be greater than zero.",
+    "sales_orders.customer_on_credit_hold": "The customer is on credit hold. The order cannot be confirmed.",
+    "sales_orders.credit_limit_exceeded": "Outstanding receivables and orders exceed the customer's credit limit.",
+    "sales_orders.status_not_confirmable": "Only orders in draft or pending approval status can be confirmed.",
+    "sales_orders.status_not_cancellable": "Orders that have been delivered, completed, or cancelled cannot be cancelled.",
+    "sales_orders.items_required": "The order must have at least one line item.",
     "journal_entry.fiscal_year_closed": "The fiscal year for this date is closed or locked. Reopen it or use an open period.",
     "journal_entry.line_one_side_only": "Each line must have an amount on either debit or credit, not both.",
     "journal_entry.department_requires_revenue_or_expense": "Department can only be set on revenue or expense accounts.",
@@ -1218,6 +1266,8 @@
         "accounting": "Accounting",
         "accounts_payable": "Accounts Payable",
         "accounts_receivable": "Accounts Receivable",
+        "sales": "Sales",
+        "sales_quotation": "Sales Quotations",
         "admin": "Admin",
         "admin_setting": "Settings",
         "system_health": "System Health",
@@ -1318,11 +1368,13 @@
         "warehouse": "Warehouse",
         "master.data": "Master Data",
         "tax_coretax": "Tax & Coretax",
-        "tax_rules": "Tax Rules",
-        "sales": "Sales",
-        "sales_quotation": "Sales Quotations"
+        "tax_rules": "Tax Rules"
     },
     "column": {
+        "item_type": "Item Type",
+        "item_type_stockable": "Stockable Goods",
+        "item_type_service": "Service",
+        "item_type_non_stock": "Non-Stock Item",
         "min_qty": "Min. Qty",
         "effective_from": "Effective From",
         "effective_until": "Effective Until",
@@ -1340,6 +1392,9 @@
         "currency": "Currency",
         "status": "Status",
         "grand_total": "Grand Total",
+        "quotation_number": "Quotation Number",
+        "quotation_date": "Quotation Date",
+        "valid_until": "Valid Until",
         "subtotal": "Subtotal",
         "tax_amount": "Tax Amount",
         "discount_amount": "Discount Amount",
@@ -1599,14 +1654,7 @@
         "performed_by": "Performed By",
         "rate": "Rate (%)",
         "tax_type": "Tax type",
-        "u6_status": "U6",
-        "item_type": "Item Type",
-        "item_type_stockable": "Stockable Goods",
-        "item_type_service": "Service",
-        "item_type_non_stock": "Non-Stock Item",
-        "quotation_number": "Quotation Number",
-        "quotation_date": "Quotation Date",
-        "valid_until": "Valid Until"
+        "u6_status": "U6"
     },
     "movement_type": {
         "transfer": "Transfer",
@@ -1621,6 +1669,8 @@
         "pending_approval": "Pending Approval",
         "confirmed": "Confirmed",
         "approved": "Approved",
+        "accepted": "Accepted",
+        "converted": "Converted",
         "auto_approved": "Auto Approved",
         "rejected": "Rejected",
         "cancelled": "Cancelled",
@@ -1677,9 +1727,7 @@
         "urgent": "Urgent",
         "high": "High",
         "normal": "Normal",
-        "low": "Low",
-        "accepted": "Accepted",
-        "converted": "Converted"
+        "low": "Low"
     },
     "page": {
         "product_prices": {
@@ -1998,6 +2046,13 @@
             "view_title": "AP Payment Details",
             "view_description": "View payment summary and allocations"
         },
+        "sales_quotations": {
+            "title": "Sales Quotations",
+            "description": "Priced offers sent to customers before a sales order.",
+            "search_placeholder": "Search quotation number or notes...",
+            "view_title": "Sales Quotation Details",
+            "view_description": "View quotation details and items"
+        },
         "customer_invoices": {
             "title": "Customer Invoices",
             "description": "Customer invoices that create accounts receivable.",
@@ -2249,13 +2304,6 @@
             "description": "Tax groups, tax rules, and U6 consultant approval gate.",
             "tab_rules": "Tax Rules",
             "tab_groups": "Tax Groups"
-        },
-        "sales_quotations": {
-            "title": "Sales Quotations",
-            "description": "Priced offers sent to customers before a sales order.",
-            "search_placeholder": "Search quotation number or notes...",
-            "view_title": "Sales Quotation Details",
-            "view_description": "View quotation details and items"
         }
     },
     "stock_monitor_summary": {
@@ -3027,6 +3075,27 @@
             "column_action": "Action",
             "allocations_title": "Allocations"
         },
+        "sales_quotations": {
+            "add_title": "Add Sales Quotation",
+            "edit_title": "Edit Sales Quotation",
+            "customer": "Customer",
+            "customer_placeholder": "Select Customer",
+            "branch": "Branch",
+            "branch_placeholder": "Select Branch",
+            "quotation_date": "Quotation Date",
+            "valid_until": "Valid Until",
+            "payment_terms": "Payment Terms",
+            "payment_terms_placeholder": "e.g., Net 30",
+            "notes": "Notes",
+            "notes_placeholder": "Additional notes...",
+            "items_title": "Quotation Items",
+            "item_type": "Item Type",
+            "item_type_placeholder": "Select item type",
+            "item_description": "Description",
+            "item_description_placeholder": "Enter description (required for service without product)",
+            "tax_group": "Tax Group",
+            "tax_group_placeholder": "Select tax group"
+        },
         "customer_invoices": {
             "add_title": "Add Customer Invoice",
             "edit_title": "Edit Customer Invoice",
@@ -3628,27 +3697,6 @@
             "category_composite": "Composite",
             "description": "Description",
             "is_active": "Active"
-        },
-        "sales_quotations": {
-            "add_title": "Add Sales Quotation",
-            "edit_title": "Edit Sales Quotation",
-            "customer": "Customer",
-            "customer_placeholder": "Select Customer",
-            "branch": "Branch",
-            "branch_placeholder": "Select Branch",
-            "quotation_date": "Quotation Date",
-            "valid_until": "Valid Until",
-            "payment_terms": "Payment Terms",
-            "payment_terms_placeholder": "e.g., Net 30",
-            "notes": "Notes",
-            "notes_placeholder": "Additional notes...",
-            "items_title": "Quotation Items",
-            "item_type": "Item Type",
-            "item_type_placeholder": "Select item type",
-            "item_description": "Description",
-            "item_description_placeholder": "Enter description (required for service without product)",
-            "tax_group": "Tax Group",
-            "tax_group_placeholder": "Select tax group"
         }
     },
     "validation": {
@@ -3819,6 +3867,17 @@
             "unit_price_min_zero": "Unit price must be at least 0.",
             "items_min_one": "At least 1 item is required."
         },
+        "sales_quotation": {
+            "customer_required": "Customer is required.",
+            "branch_required": "Branch is required.",
+            "quotation_date_required": "Quotation date is required.",
+            "valid_until_before_date": "Valid until must be on or after the quotation date.",
+            "item_type_required": "Item type is required.",
+            "description_required": "Description is required when no product is selected.",
+            "quantity_gt_zero": "Quantity must be greater than 0.",
+            "unit_price_min_zero": "Unit price must be at least 0.",
+            "items_min_one": "At least 1 item is required."
+        },
         "ar_receipt": {
             "customer_required": "Customer is required.",
             "branch_required": "Branch is required.",
@@ -3897,14 +3956,6 @@
             "branch_required": "Branch is required.",
             "category_required": "Category is required.",
             "status_required": "Status is required."
-        },
-        "branch": {
-            "name_min_2": "Name must be at least 2 characters."
-        },
-        "tax": {
-            "npwp_16_digits": "NPWP must be exactly 16 digits.",
-            "nik_16_digits": "NIK must be exactly 16 digits.",
-            "nitku_22_digits": "NITKU must be exactly 22 digits."
         },
         "supplier": {
             "name_min_2": "Name must be at least 2 characters.",
@@ -4033,6 +4084,14 @@
         "pipeline_transition_action": {
             "config_json": "Config must be valid JSON."
         },
+        "branch": {
+            "name_min_2": "Name must be at least 2 characters."
+        },
+        "tax": {
+            "npwp_16_digits": "NPWP must be exactly 16 digits.",
+            "nik_16_digits": "NIK must be exactly 16 digits.",
+            "nitku_22_digits": "NITKU must be exactly 22 digits."
+        },
         "tax_group": {
             "code_required": "Tax group code is required.",
             "name_min_2": "Tax group name must be at least 2 characters.",
@@ -4051,17 +4110,6 @@
             "effective_range_invalid": "Effective until date must be on or after the effective from date.",
             "u6_name_required": "Consultant name must be at least 2 characters.",
             "u6_license_required": "Consultant license reference must be at least 2 characters."
-        },
-        "sales_quotation": {
-            "customer_required": "Customer is required.",
-            "branch_required": "Branch is required.",
-            "quotation_date_required": "Quotation date is required.",
-            "valid_until_before_date": "Valid until must be on or after the quotation date.",
-            "item_type_required": "Item type is required.",
-            "description_required": "Description is required when no product is selected.",
-            "quantity_gt_zero": "Quantity must be greater than 0.",
-            "unit_price_min_zero": "Unit price must be at least 0.",
-            "items_min_one": "At least 1 item is required."
         }
     },
     "item_dialog": {
@@ -5203,38 +5251,5 @@
         "u6_approve_failed": "Failed to approve U6.",
         "delete_rule_message": "This action cannot be undone. This will permanently delete {name}.",
         "delete_group_message": "This action cannot be undone. This will permanently delete {name}."
-    },
-    "Only draft quotations can be edited.": "Only draft quotations can be edited.",
-    "Valid until must be on or after the quotation date.": "Valid until must be on or after the quotation date.",
-    "Invalid status transition from :from to :to.": "Invalid status transition from :from to :to.",
-    "tax_invoices.fiscal_year_missing": "No fiscal year covers :date. Create the fiscal year before issuing a tax invoice on this date.",
-    "tax_invoices.fiscal_year_closed": "The fiscal year covering :date is closed. Tax invoices cannot be created or changed on this date.",
-    "tax_invoices.nota_retur_output_only": "A credit note tax invoice can only be created from an output tax invoice.",
-    "tax_invoices.nota_retur_requires_issued": "A credit note tax invoice can only be created from an issued tax invoice, not a draft.",
-    "tax_invoices.nota_retur_dpp_positive": "The DPP of a credit note tax invoice must be greater than zero.",
-    "tax_invoices.credit_note_source_mismatch": "The credit note is not linked to the sales invoice of this tax invoice.",
-    "tax_invoices.credit_note_customer_mismatch": "The credit note belongs to a different customer than this tax invoice.",
-    "tax_invoices.number_already_used": "This tax invoice number is already used for the same replacement sequence in the same branch and direction.",
-    "tax_invoices.has_replacements": "A tax invoice that already has a replacement or credit note tax invoice cannot be deleted.",
-    "tax_invoices.original_is_nota_retur": "A credit note tax invoice cannot be replaced or returned again.",
-    "tax_invoices.original_not_replaceable": "This tax invoice is :status and can no longer be replaced or returned.",
-    "tax_invoices.credit_note_branch_mismatch": "The credit note belongs to a different branch than the original tax invoice.",
-    "tax_invoices.nota_retur_exceeds_original": "The cumulative returned DPP or PPN would exceed the original tax invoice amount.",
-    "tax_invoices.identity_digits": "This tax identity must be exactly :length digits.",
-    "tax_invoices.invalid_status_transition": "This tax invoice cannot change status from :status.",
-    "tax_invoices.only_draft_editable": "Only tax invoices in draft status can be edited.",
-    "tax_invoices.only_draft_deletable": "Only tax invoices in draft status can be deleted. Issued tax invoices must be kept for 10 years under UU KUP.",
-    "sales_orders.warehouse_required_for_stockable": "A warehouse is required for stockable item lines.",
-    "sales_orders.insufficient_stock": "Available stock is insufficient for this order.",
-    "sales_orders.reservation_quantity_invalid": "The reservation fulfillment quantity must be greater than zero.",
-    "sales_orders.reservation_over_fulfillment": "The fulfillment quantity exceeds the remaining reservation.",
-    "sales_orders.reservation_not_active": "The reservation is no longer active and cannot be fulfilled.",
-    "sales_orders.reservation_expired": "The reservation has expired and cannot be fulfilled.",
-    "sales_orders.product_required_for_stockable": "A product is required for stockable item lines.",
-    "sales_orders.quantity_must_be_positive": "The quantity of a stockable item line must be greater than zero.",
-    "sales_orders.customer_on_credit_hold": "The customer is on credit hold. The order cannot be confirmed.",
-    "sales_orders.credit_limit_exceeded": "Outstanding receivables and orders exceed the customer's credit limit.",
-    "sales_orders.status_not_confirmable": "Only orders in draft or pending approval status can be confirmed.",
-    "sales_orders.status_not_cancellable": "Orders that have been delivered, completed, or cancelled cannot be cancelled.",
-    "sales_orders.items_required": "The order must have at least one line item."
+    }
 }

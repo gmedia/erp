@@ -123,6 +123,7 @@ class SupplierBill extends Model
         'discount_amount',
         'grand_total',
         'amount_paid',
+        'withholding_tax_amount',
         'amount_due',
         'status',
         'notes',
@@ -217,7 +218,7 @@ class SupplierBill extends Model
             return;
         }
 
-        $paid = (float) $this->amount_paid;
+        $paid = (float) $this->amount_paid + (float) $this->withholding_tax_amount;
         $total = (float) $this->grand_total;
 
         if ($total > 0 && $paid >= $total) {
@@ -257,6 +258,7 @@ class SupplierBill extends Model
                 'discount_amount',
                 'grand_total',
                 'amount_paid',
+                'withholding_tax_amount',
                 'amount_due',
             ]),
             ...$this->datetimeCasts([

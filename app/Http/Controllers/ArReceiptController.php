@@ -126,9 +126,7 @@ class ArReceiptController extends Controller
                 release: static function (Model $document) use ($syncAllocations): void {
                     /** @var ArReceipt $receipt */
                     $receipt = $document;
-                    $invoiceIds = $receipt->allocations()->pluck('customer_invoice_id');
-                    $receipt->allocations()->delete();
-                    $syncAllocations->refreshInvoices($invoiceIds);
+                    $syncAllocations->releaseAllocations($receipt);
                 },
             );
 
@@ -167,13 +165,15 @@ class ArReceiptController extends Controller
                 : null,
             );
 
+            // Confirm status-only (tanpa payload allocations): validasi ulang alokasi tersimpan,
+            // kunci slip, dan tandai slip allocated dengan ar_receipt_id terisi.
             if ($allocations === null && $isNewlyConfirmed) {
-                $syncAllocations->assertStoredWithinOutstanding($arReceipt->refresh());
+                $syncAllocations->confirmStoredAllocations($arReceipt->refresh());
             }
 
             // Status-only change (no allocations payload, e.g. cancel/void) must still
             // release invoice balances that were counted from this receipt.
-            if ($allocations === null) {
+            if ($allocations === null && ! $isNewlyConfirmed) {
                 $syncAllocations->refreshInvoices(
                     $arReceipt->allocations()->pluck('customer_invoice_id')
                 );
@@ -195,12 +195,14 @@ class ArReceiptController extends Controller
 
                     $newAmountReceived = (float) $invoice->amount_received - (float) $allocation->allocated_amount;
                     $clampedAmount = max(0, $newAmountReceived);
+                    $withholdingTotal = (float) $invoice->withholding_tax_amount;
                     $invoice->update([
                         'amount_received' => (string) $clampedAmount,
                         'amount_due' => (string) (
                             (float) $invoice->grand_total
                             - $clampedAmount
                             - (float) $invoice->credit_note_amount
+                            - $withholdingTotal
                         ),
                     ]);
                     $invoice->updatePaymentStatus();

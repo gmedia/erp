@@ -66,6 +66,36 @@ trait InteractsWithTaxInvoicePeriod
     }
 
     /**
+     * Masa pajak eksplisit dalam payload harus terbuka bila berbeda dengan bulan tanggal dokumen.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    protected function assertPeriodOpenFor(array $payload, Carbon $taxDate): void
+    {
+        if (! isset($payload['tax_period_month'], $payload['tax_period_year'])) {
+            return;
+        }
+
+        $this->assertExplicitPeriodOpen(
+            $taxDate,
+            (int) $payload['tax_period_year'],
+            (int) $payload['tax_period_month'],
+        );
+    }
+
+    /**
+     * Masa pajak (tahun/bulan) yang sudah ditentukan harus terbuka bila berbeda dengan tanggal dokumen.
+     */
+    protected function assertExplicitPeriodOpen(Carbon $taxDate, int $periodYear, int $periodMonth): void
+    {
+        if ($periodYear === $taxDate->year && $periodMonth === $taxDate->month) {
+            return;
+        }
+
+        $this->assertTaxDateOpen(Carbon::create($periodYear, $periodMonth, 1));
+    }
+
+    /**
      * Batas kumulatif Nota Retur (DPP, PPN, PPnBM) terhadap Faktur Pajak asal, memakai bcmath.
      * Nota Retur hanya untuk faktur keluaran dengan DPP > 0; `$excludeId` mengecualikan dokumen
      * yang sedang diedit agar tidak dihitung dua kali.

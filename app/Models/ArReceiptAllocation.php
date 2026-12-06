@@ -15,11 +15,14 @@ use Illuminate\Support\Carbon;
  * @property int $customer_invoice_id
  * @property numeric $allocated_amount
  * @property numeric $discount_given
+ * @property numeric $withholding_amount
+ * @property int|null $withholding_tax_slip_id
  * @property string|null $notes
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read CustomerInvoice $customerInvoice
  * @property-read ArReceipt $receipt
+ * @property-read WithholdingTaxSlip|null $withholdingTaxSlip
  *
  * @method static \Database\Factories\ArReceiptAllocationFactory factory($count = null, $state = [])
  * @method static \Illuminate\Database\Eloquent\Builder<static>|ArReceiptAllocation newModelQuery()
@@ -51,6 +54,8 @@ class ArReceiptAllocation extends Model
         'customer_invoice_id',
         'allocated_amount',
         'discount_given',
+        'withholding_amount',
+        'withholding_tax_slip_id',
         'notes',
     ];
 
@@ -64,13 +69,20 @@ class ArReceiptAllocation extends Model
         return $this->belongsTo(CustomerInvoice::class);
     }
 
+    public function withholdingTaxSlip(): BelongsTo
+    {
+        return $this->belongsTo(WithholdingTaxSlip::class);
+    }
+
     protected function casts(): array
     {
         return [
             ...$this->decimalCasts([
                 'allocated_amount',
                 'discount_given',
+                'withholding_amount',
             ]),
+            'withholding_tax_slip_id' => 'integer',
         ];
     }
 }
