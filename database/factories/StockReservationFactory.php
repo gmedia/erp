@@ -9,7 +9,6 @@ use App\Models\SalesOrderItem;
 use App\Models\StockReservation;
 use App\Models\Warehouse;
 use Illuminate\Database\Eloquent\Factories\Factory;
-use Illuminate\Support\Str;
 
 /**
  * @extends Factory<StockReservation>
@@ -24,7 +23,6 @@ class StockReservationFactory extends Factory
     public function definition(): array
     {
         return [
-            'ulid' => (string) Str::ulid(),
             'company_id' => 1,
             'branch_id' => Branch::factory(),
             'warehouse_id' => Warehouse::factory(),

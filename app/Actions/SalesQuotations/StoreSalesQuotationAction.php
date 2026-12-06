@@ -52,13 +52,14 @@ class StoreSalesQuotationAction
             $quotationNumber = $attributes['quotation_number'] ?? null;
 
             if ($quotationNumber === null) {
-                $this->ensureDefaultSequence($companyId);
+                $branchId = (int) $attributes['branch_id'];
+                $resolvedCompanyId = $this->ensureDefaultSequence($companyId, $branchId);
 
                 $quotationNumber = $this->numbers->execute(
                     documentType: self::DOCUMENT_TYPE,
-                    branchId: (int) $attributes['branch_id'],
+                    branchId: $branchId,
                     date: $quotationDate,
-                    companyId: $companyId,
+                    companyId: $resolvedCompanyId,
                 );
             }
 
@@ -106,14 +107,15 @@ class StoreSalesQuotationAction
      * (`period_key = ALL`, `yearly`, padding 6). Pembuatan idempoten: pembuat kedua yang kalah
      * balapan menerima 1062 dan cukup membaca baris yang sudah dibuat pesaingnya.
      */
-    private function ensureDefaultSequence(int $companyId): void
+    private function ensureDefaultSequence(int $companyId, int $branchId): ?int
     {
-        $this->defaults->execute(
+        return $this->defaults->execute(
             documentType: self::DOCUMENT_TYPE,
             companyId: $companyId,
             prefix: self::DEFAULT_PREFIX,
             formatPattern: self::DEFAULT_FORMAT_PATTERN,
             padding: self::DEFAULT_PADDING,
+            branchId: $branchId,
         );
     }
 

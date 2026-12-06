@@ -6,7 +6,6 @@ use App\Models\Branch;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderBillingMilestone;
 use Illuminate\Database\Eloquent\Factories\Factory;
-use Illuminate\Support\Str;
 
 /**
  * @extends Factory<SalesOrderBillingMilestone>
@@ -21,7 +20,6 @@ class SalesOrderBillingMilestoneFactory extends Factory
     public function definition(): array
     {
         return [
-            'ulid' => (string) Str::ulid(),
             'sales_order_id' => SalesOrder::factory(),
             'branch_id' => Branch::factory(),
             'company_id' => 1,

@@ -7,7 +7,6 @@ use App\Models\Customer;
 use App\Models\SalesOrder;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Str;
 
 /**
  * @extends Factory<SalesOrder>
@@ -24,7 +23,6 @@ class SalesOrderFactory extends Factory
         $date = Carbon::today();
 
         return [
-            'ulid' => (string) Str::ulid(),
             'order_number' => 'SO-' . $date->format('Y') . '-' . fake()->unique()->numerify('######'),
             'sales_quotation_id' => null,
             'customer_id' => Customer::factory(),

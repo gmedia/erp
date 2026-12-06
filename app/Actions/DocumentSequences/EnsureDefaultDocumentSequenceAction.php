@@ -19,6 +19,10 @@ class EnsureDefaultDocumentSequenceAction
 {
     private const MYSQL_DUPLICATE_ENTRY = 1062;
 
+    /**
+     * @return int|null `company_id` yang benar-benar dipakai untuk definisi (null bila `companies` kosong).
+     *                  Pemanggil WAJIB meneruskan nilai ini ke GenerateDocumentNumberAction agar kunci cocok.
+     */
     public function execute(
         string $documentType,
         int $companyId,
@@ -26,19 +30,28 @@ class EnsureDefaultDocumentSequenceAction
         string $formatPattern,
         int $padding,
         string $resetPolicy = 'yearly',
-    ): void {
+        ?int $branchId = null,
+    ): ?int {
         // Kunci pencarian harus sama dengan kunci penyimpanan dan kunci resolve di GenerateDocumentNumberAction.
         $resolvedCompanyId = Company::query()->whereKey($companyId)->exists() ? $companyId : null;
 
+        // Definisi cabang A tidak boleh menghalangi pembuatan fallback global untuk cabang B.
         $exists = DocumentSequence::query()
             ->active()
             ->where('company_id', $resolvedCompanyId)
             ->where('document_type', $documentType)
             ->where('period_key', DocumentSequence::PERIOD_ALL)
+            ->where(function ($query) use ($branchId): void {
+                $query->whereNull('branch_id');
+
+                if ($branchId !== null) {
+                    $query->orWhere('branch_id', $branchId);
+                }
+            })
             ->exists();
 
         if ($exists) {
-            return;
+            return $resolvedCompanyId;
         }
 
         try {
@@ -59,5 +72,7 @@ class EnsureDefaultDocumentSequenceAction
                 throw $exception;
             }
         }
+
+        return $resolvedCompanyId;
     }
 }

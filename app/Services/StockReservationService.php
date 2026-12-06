@@ -21,6 +21,8 @@ use Illuminate\Validation\ValidationException;
  * - ATP = saldo fisik - sum(reserved - fulfilled - released) untuk reservasi yang masih menahan.
  * - Kunci dikunci berurutan `(product_id ASC, warehouse_id ASC)` agar dua transaksi serentak tidak
  *   saling tunggu melingkar (deadlock AB-BA).
+ * - Pembacaan di dalam jalur reservasi memakai `forUpdate` (current read InnoDB). Tanpa itu,
+ *   REPEATABLE READ akan membaca snapshot yang basi setelah menunggu lock.
  * - `releaseForOrder` menandai reservasi `released` (sisa dilepas; bagian yang sudah terpenuhi tetap
  *   tercatat di `fulfilled_qty`). `fulfilled` hanya untuk reservasi yang terpenuhi seluruhnya.
  */
@@ -31,10 +33,10 @@ class StockReservationService
     /**
      * Available-to-Promise per (product, warehouse) dalam bcmath skala 2.
      */
-    public function availableToPromise(int $productId, int $warehouseId): string
+    public function availableToPromise(int $productId, int $warehouseId, bool $forUpdate = false): string
     {
-        $balance = $this->physicalBalance($productId, $warehouseId);
-        $held = $this->heldQuantity($productId, $warehouseId);
+        $balance = $this->physicalBalance($productId, $warehouseId, $forUpdate);
+        $held = $this->heldQuantity($productId, $warehouseId, $forUpdate);
 
         return bcsub($balance, $held, self::SCALE);
     }
@@ -42,25 +44,27 @@ class StockReservationService
     /**
      * Membuat reservasi `active` untuk setiap baris stockable pada SO. Dipanggil dari konfirmasi SO.
      *
-     * Item yang sudah punya reservasi aktif dilewati (idempoten). Item service/non_stock tidak
-     * pernah membuat reservasi.
+     * Order dikunci lebih dulu, lalu idempotensi dicek SETELAH lock diperoleh. Dengan begitu dua
+     * panggilan serentak tidak pernah membuat reservasi ganda.
      *
      * @return Collection<int, StockReservation>
      *
-     * @throws ValidationException 422 bila gudang tidak ada atau ATP tidak cukup
+     * @throws ValidationException 422 bila gudang/produk/kuantitas tidak valid atau ATP tidak cukup
      */
     public function reserveForOrder(SalesOrder $order, ?int $userId = null): Collection
     {
         return TransactionRetrier::run(function () use ($order, $userId): Collection {
-            $order->loadMissing('items.product');
+            /** @var SalesOrder $lockedOrder */
+            $lockedOrder = SalesOrder::query()->whereKey($order->getKey())->lockForUpdate()->firstOrFail();
+            $lockedOrder->loadMissing('items.product');
 
-            $pending = $order->items
+            $pending = $lockedOrder->items
                 ->filter(fn (SalesOrderItem $item): bool => $item->isStockable())
                 ->reject(fn (SalesOrderItem $item): bool => $this->hasActiveReservation($item))
                 ->map(fn (SalesOrderItem $item): array => [
                     'item' => $item,
                     'product_id' => (int) $item->product_id,
-                    'warehouse_id' => (int) ($item->warehouse_id ?? $order->default_warehouse_id),
+                    'warehouse_id' => (int) ($item->warehouse_id ?? $lockedOrder->default_warehouse_id),
                     'quantity' => (string) $item->quantity,
                 ])
                 ->values();
@@ -77,6 +81,22 @@ class StockReservationService
                 ]);
             }
 
+            $missingProduct = $pending->first(fn (array $row): bool => $row['product_id'] <= 0);
+
+            if ($missingProduct !== null) {
+                throw ValidationException::withMessages([
+                    'items' => [__('sales_orders.product_required_for_stockable')],
+                ]);
+            }
+
+            $nonPositive = $pending->first(fn (array $row): bool => bccomp($row['quantity'], '0', self::SCALE) <= 0);
+
+            if ($nonPositive !== null) {
+                throw ValidationException::withMessages([
+                    'items' => [__('sales_orders.quantity_must_be_positive')],
+                ]);
+            }
+
             $demand = $this->lockInOrderAndSumDemand($pending);
 
             $this->assertDemandWithinAtp($demand);
@@ -88,11 +108,11 @@ class StockReservationService
                 $item = $row['item'];
 
                 $reservations->push(StockReservation::query()->create([
-                    'company_id' => $order->company_id,
-                    'branch_id' => $order->branch_id,
+                    'company_id' => $lockedOrder->company_id,
+                    'branch_id' => $lockedOrder->branch_id,
                     'warehouse_id' => $row['warehouse_id'],
                     'product_id' => $row['product_id'],
-                    'sales_order_id' => $order->id,
+                    'sales_order_id' => $lockedOrder->id,
                     'sales_order_item_id' => $item->id,
                     'reserved_qty' => $row['quantity'],
                     'fulfilled_qty' => 0,
@@ -108,12 +128,26 @@ class StockReservationService
 
     /**
      * Mencatat pemenuhan sebagian/seluruh reservasi (dipakai oleh dispatch DeliveryOrder, T1B-PR7).
+     *
+     * @throws ValidationException 422 bila reservasi tidak aktif/kedaluwarsa atau kuantitas tidak valid
      */
     public function fulfill(StockReservation $reservation, float|int|string $quantity): StockReservation
     {
         return TransactionRetrier::run(function () use ($reservation, $quantity): StockReservation {
             /** @var StockReservation $locked */
             $locked = StockReservation::query()->whereKey($reservation->getKey())->lockForUpdate()->firstOrFail();
+
+            if (! in_array($locked->status, StockReservation::HOLDING_STATUSES, true)) {
+                throw ValidationException::withMessages([
+                    'reservation' => [__('sales_orders.reservation_not_active')],
+                ]);
+            }
+
+            if ($locked->expires_at !== null && $locked->expires_at->lessThanOrEqualTo(Carbon::now())) {
+                throw ValidationException::withMessages([
+                    'reservation' => [__('sales_orders.reservation_expired')],
+                ]);
+            }
 
             $qty = (string) $quantity;
 
@@ -218,14 +252,19 @@ class StockReservationService
     /**
      * Saldo fisik terakhir: `balance_after` baris movement terakhir (moved_at DESC, id DESC).
      */
-    private function physicalBalance(int $productId, int $warehouseId): string
+    private function physicalBalance(int $productId, int $warehouseId, bool $forUpdate = false): string
     {
-        $balance = StockMovement::query()
+        $query = StockMovement::query()
             ->where('product_id', $productId)
             ->where('warehouse_id', $warehouseId)
             ->orderByDesc('moved_at')
-            ->orderByDesc('id')
-            ->value('balance_after');
+            ->orderByDesc('id');
+
+        if ($forUpdate) {
+            $query->lockForUpdate();
+        }
+
+        $balance = $query->value('balance_after');
 
         return $balance === null ? '0.00' : bcadd((string) $balance, '0', self::SCALE);
     }
@@ -233,16 +272,21 @@ class StockReservationService
     /**
      * Jumlah yang masih ditahan oleh reservasi aktif yang belum kedaluwarsa.
      */
-    private function heldQuantity(int $productId, int $warehouseId): string
+    private function heldQuantity(int $productId, int $warehouseId, bool $forUpdate = false): string
     {
-        $rows = StockReservation::query()
+        $query = StockReservation::query()
             ->where('product_id', $productId)
             ->where('warehouse_id', $warehouseId)
             ->active()
             ->where(function ($query): void {
                 $query->whereNull('expires_at')->orWhere('expires_at', '>', Carbon::now());
-            })
-            ->get(['reserved_qty', 'fulfilled_qty', 'released_qty']);
+            });
+
+        if ($forUpdate) {
+            $query->lockForUpdate();
+        }
+
+        $rows = $query->get(['reserved_qty', 'fulfilled_qty', 'released_qty']);
 
         $held = '0.00';
 
@@ -307,7 +351,7 @@ class StockReservationService
     private function assertDemandWithinAtp(array $demand): void
     {
         foreach ($demand as $line) {
-            $atp = $this->availableToPromise($line['product_id'], $line['warehouse_id']);
+            $atp = $this->availableToPromise($line['product_id'], $line['warehouse_id'], forUpdate: true);
 
             if (bccomp($line['quantity'], $atp, self::SCALE) > 0) {
                 throw ValidationException::withMessages([

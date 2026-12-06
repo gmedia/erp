@@ -30,14 +30,13 @@ class GenerateSalesOrderNumberAction
 
     public function execute(int $branchId, Carbon $date, ?int $companyId = null): string
     {
-        $resolvedCompanyId = $companyId ?? DocumentSequence::DEFAULT_COMPANY_ID;
-
-        $this->defaults->execute(
+        $resolvedCompanyId = $this->defaults->execute(
             documentType: self::DOCUMENT_TYPE,
-            companyId: $resolvedCompanyId,
+            companyId: $companyId ?? DocumentSequence::DEFAULT_COMPANY_ID,
             prefix: self::DEFAULT_PREFIX,
             formatPattern: self::DEFAULT_FORMAT_PATTERN,
             padding: self::DEFAULT_PADDING,
+            branchId: $branchId,
         );
 
         return $this->numbers->execute(

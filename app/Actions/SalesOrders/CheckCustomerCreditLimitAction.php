@@ -42,10 +42,15 @@ class CheckCustomerCreditLimitAction
      *     blocked: bool
      * }
      */
-    public function execute(Customer $customer, float|int|string $orderAmount = '0', ?int $excludeOrderId = null): array
-    {
-        $exposure = $this->totalExposure($customer, $excludeOrderId);
-        $creditLimit = (string) $customer->credit_limit;
+    public function execute(
+        Customer $customer,
+        float|int|string $orderAmount = '0',
+        ?int $excludeOrderId = null,
+        bool $lock = false,
+    ): array {
+        $exposure = $this->totalExposure($customer, $excludeOrderId, $lock);
+        // `credit_limit` bisa null bila model belum di-refresh; normalisasi agar bcmath tidak melempar ValueError.
+        $creditLimit = bcadd((string) ($customer->credit_limit ?? '0'), '0', self::SCALE);
         $projected = bcadd($exposure, (string) $orderAmount, self::SCALE);
         $hasLimit = bccomp($creditLimit, '0', self::SCALE) > 0;
         $exceeded = $hasLimit && bccomp($projected, $creditLimit, self::SCALE) > 0;
@@ -70,6 +75,7 @@ class CheckCustomerCreditLimitAction
         float|int|string $orderAmount,
         bool $overrideApproved = false,
         ?int $excludeOrderId = null,
+        bool $lock = false,
     ): void {
         if ($overrideApproved) {
             return;
@@ -81,7 +87,7 @@ class CheckCustomerCreditLimitAction
             ]);
         }
 
-        $result = $this->execute($customer, $orderAmount, $excludeOrderId);
+        $result = $this->execute($customer, $orderAmount, $excludeOrderId, $lock);
 
         if ($result['exceeded']) {
             throw ValidationException::withMessages([
@@ -90,33 +96,38 @@ class CheckCustomerCreditLimitAction
         }
     }
 
-    private function totalExposure(Customer $customer, ?int $excludeOrderId): string
+    private function totalExposure(Customer $customer, ?int $excludeOrderId, bool $lock): string
     {
         return bcadd(
-            $this->openInvoicesExposure($customer),
-            $this->openOrdersExposure($customer, $excludeOrderId),
+            $this->openInvoicesExposure($customer, $lock),
+            $this->openOrdersExposure($customer, $excludeOrderId, $lock),
             self::SCALE,
         );
     }
 
     /**
      * SUM(amount_due) faktur terbuka. Memakai agregasi DB dengan skala 2 agar tidak ada pembulatan float.
+     * `$lock = true` memakai shared lock (current read InnoDB) agar tidak membaca snapshot REPEATABLE READ yang basi.
      */
-    private function openInvoicesExposure(Customer $customer): string
+    private function openInvoicesExposure(Customer $customer, bool $lock): string
     {
-        $sum = CustomerInvoice::query()
+        $query = CustomerInvoice::query()
             ->where('customer_id', $customer->id)
             ->whereIn('status', self::OPEN_INVOICE_STATUSES)
-            ->where('amount_due', '>', 0)
-            ->sum('amount_due');
+            ->where('amount_due', '>', 0);
 
-        return bcadd((string) $sum, '0', self::SCALE);
+        if ($lock) {
+            $query->sharedLock();
+        }
+
+        // SUM pada himpunan kosong bernilai NULL; (string) NULL = '' dan bcadd('', '0') = '0.00'.
+        return bcadd((string) $query->sum('amount_due'), '0', self::SCALE);
     }
 
     /**
      * SUM(GREATEST(grand_total - billed_amount, 0)) untuk SO yang sudah dikonfirmasi dan belum tertagih penuh.
      */
-    private function openOrdersExposure(Customer $customer, ?int $excludeOrderId): string
+    private function openOrdersExposure(Customer $customer, ?int $excludeOrderId, bool $lock): string
     {
         $query = SalesOrder::query()
             ->where('customer_id', $customer->id)
@@ -126,8 +137,11 @@ class CheckCustomerCreditLimitAction
             $query->whereKeyNot($excludeOrderId);
         }
 
-        $sum = $query->sum(DB::raw('GREATEST(grand_total - billed_amount, 0)'));
+        if ($lock) {
+            $query->sharedLock();
+        }
 
-        return bcadd((string) $sum, '0', self::SCALE);
+        // SUM pada himpunan kosong bernilai NULL; (string) NULL = '' dan bcadd('', '0') = '0.00'.
+        return bcadd((string) $query->sum(DB::raw('GREATEST(grand_total - billed_amount, 0)')), '0', self::SCALE);
     }
 }

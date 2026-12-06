@@ -12,6 +12,7 @@ use App\Services\Tax\TaxCalculatorService;
 use App\Services\Tax\TaxRuleLookupService;
 use App\Support\Database\TransactionRetrier;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -20,10 +21,16 @@ use Illuminate\Validation\ValidationException;
  * Seluruh langkah berjalan dalam satu transaksi dengan urutan kunci yang tetap:
  *   1. `sales_orders` (lockForUpdate)  2. `customers` (lockForUpdate, serialisasi batas kredit)
  *   3. produk & reservasi (dikunci oleh StockReservationService, urut product_id, warehouse_id).
- * Dua konfirmasi serentak untuk pelanggan yang sama tidak bisa lolos batas kredit bersamaan.
+ *  Dua konfirmasi serentak untuk pelanggan yang sama tidak bisa lolos batas kredit bersamaan.
  */
 class ConfirmSalesOrderAction
 {
+    private const MONEY_SCALE = 2;
+
+    private const RATIO_SCALE = 4;
+
+    private const PURCHASE_TAX_TYPE = 'ppn_input';
+
     private const CONFIRMABLE_STATUSES = [
         SalesOrder::STATUS_DRAFT,
         SalesOrder::STATUS_PENDING_APPROVAL,
@@ -75,6 +82,7 @@ class ConfirmSalesOrderAction
                 orderAmount: (string) $order->grand_total,
                 overrideApproved: $override,
                 excludeOrderId: $order->id,
+                lock: true,
             );
 
             if ($overrideApproved && ! $order->credit_override_approved) {
@@ -136,16 +144,20 @@ class ConfirmSalesOrderAction
                 continue;
             }
 
-            $rules = $this->taxRules->activeRulesFor((int) $item->tax_group_id, $date)
-                ->reject(fn (TaxRule $rule): bool => $rule->is_withholding)
-                ->values();
+            $rules = $this->salesVatRules($item, $date);
+
+            // Basis komersial (sebelum pajak) dihitung langsung dari kuantitas × harga × diskon, bukan
+            // `line_total - tax_amount`: untuk inklusif, selisih itu sudah memuat pajak sehingga
+            // TaxCalculatorService akan membagi `(1 + multiplier × rate)` dua kali.
+            $commercial = $this->commercialBase($item);
 
             foreach ($rules as $rule) {
-                $calc = $this->taxCalculator->calculate($rule, (float) $item->line_total - (float) $item->tax_amount);
+                $effectiveRule = $this->withEffectiveInclusive($rule, (bool) $item->is_tax_inclusive);
+                $calc = $this->taxCalculator->calculate($effectiveRule, $commercial);
 
                 TaxDocumentLine::query()->create([
                     'branch_id' => $order->branch_id,
-                    'company_id' => $order->company_id ?? 1,
+                    'company_id' => $order->company_id,
                     'taxable_type' => $order->getMorphClass(),
                     'taxable_id' => $order->getKey(),
                     'taxable_item_type' => $item->getMorphClass(),
@@ -160,5 +172,59 @@ class ConfirmSalesOrderAction
                 ]);
             }
         }
+    }
+
+    /**
+     * Aturan PPN penjualan (non-withholding, bukan `ppn_input`) yang berlaku pada tanggal SO.
+     * `tax_rule_id` eksplisit diutamakan bila masih termasuk aturan aktif sisi penjualan
+     * (selaras `StoreSalesQuotationAction::resolveTaxRule()`); selain itu `ppn_output` pertama.
+     *
+     * @return Collection<int, TaxRule>
+     */
+    private function salesVatRules(SalesOrderItem $item, Carbon $date): Collection
+    {
+        $rules = $this->taxRules->activeRulesFor((int) $item->tax_group_id, $date)
+            ->reject(fn (TaxRule $rule): bool => $rule->is_withholding || $rule->tax_type === self::PURCHASE_TAX_TYPE)
+            ->sortBy(fn (TaxRule $rule): int => $rule->tax_type === 'ppn_output' ? 0 : 1)
+            ->values();
+
+        if ($item->tax_rule_id !== null) {
+            $explicit = $rules->firstWhere('id', (int) $item->tax_rule_id);
+
+            if ($explicit !== null) {
+                return new Collection([$explicit]);
+            }
+        }
+
+        return $rules;
+    }
+
+    /**
+     * Basis komersial baris: quantity × unit_price × (1 - discount_percent / 100), skala 2 desimal.
+     */
+    private function commercialBase(SalesOrderItem $item): string
+    {
+        $gross = bcmul((string) $item->quantity, (string) $item->unit_price, self::MONEY_SCALE);
+        $discountFactor = bcsub('1', bcdiv((string) ($item->discount_percent ?? '0'), '100', self::RATIO_SCALE), self::RATIO_SCALE);
+
+        return bcmul($gross, $discountFactor, self::MONEY_SCALE);
+    }
+
+    /**
+     * Bila item ditandai inklusif tetapi aturan tidak, gunakan salinan aturan yang inklusif agar
+     * TaxCalculatorService memakai rumus inklusif. Model asli tidak dimodifikasi.
+     */
+    private function withEffectiveInclusive(TaxRule $rule, bool $itemInclusive): TaxRule
+    {
+        $effectiveInclusive = (bool) $rule->is_inclusive || $itemInclusive;
+
+        if ((bool) $rule->is_inclusive === $effectiveInclusive) {
+            return $rule;
+        }
+
+        $clone = clone $rule;
+        $clone->is_inclusive = true;
+
+        return $clone;
     }
 }
