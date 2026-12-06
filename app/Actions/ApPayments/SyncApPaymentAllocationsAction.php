@@ -3,6 +3,7 @@
 namespace App\Actions\ApPayments;
 
 use App\Actions\Concerns\RecreatesItems;
+use App\Actions\Concerns\SnapshotsDocumentFx;
 use App\Actions\Concerns\SyncsWithholdingAllocations;
 use App\Models\ApPayment;
 use App\Models\ApPaymentAllocation;
@@ -15,6 +16,7 @@ use Illuminate\Validation\ValidationException;
 class SyncApPaymentAllocationsAction
 {
     use RecreatesItems;
+    use SnapshotsDocumentFx;
     use SyncsWithholdingAllocations;
 
     /** Payment statuses whose allocations reduce bill balances (has journal). */
@@ -61,9 +63,15 @@ class SyncApPaymentAllocationsAction
             $totalAllocated = collect($normalized)->sum(static fn (array $row) => (float) $row['allocated_amount']);
             $totalAmount = (float) $apPayment->total_amount;
 
+            // T2A-PR4 (#1020): kurs di-snapshot selama dokumen masih dapat diedit (lihat shouldSnapshotFx).
+            $fxSnapshot = $this->shouldSnapshotFx($apPayment->status, self::POSTED_STATUSES)
+                ? $this->fxPaymentSnapshot($apPayment, $totalAmount, 'payment_date')
+                : [];
+
             $apPayment->update([
                 'total_allocated' => (string) $totalAllocated,
                 'total_unallocated' => (string) ($totalAmount - $totalAllocated),
+                ...$fxSnapshot,
             ]);
 
             // Sync bills touched now or before (e.g. allocation removed/cancelled)
@@ -153,6 +161,11 @@ class SyncApPaymentAllocationsAction
             $slipIds = $allocations->pluck('withholding_tax_slip_id')->all();
             $billIds = $allocations->pluck('supplier_bill_id')->all();
 
+            // T2A-PR4 (#1020): jurnal dibatalkan/void -> nilai base & selisih kurs alokasi direset.
+            $apPayment->allocations()->update([
+                'settled_base_amount' => null,
+                'realized_fx_gain_loss' => 0,
+            ]);
             $apPayment->allocations()->delete();
 
             $this->syncSlipStatuses($slipIds, 'ap_payment_id', $this->postedSlipQuery());

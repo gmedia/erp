@@ -52,6 +52,17 @@ trait SnapshotsDocumentFx
         );
     }
 
+    /**
+     * Snapshot hanya untuk dokumen yang masih dapat diedit: status posted/void/cancelled tidak
+     * boleh mengubah kurs yang sudah dijurnal.
+     *
+     * @param  list<string>  $postedStatuses
+     */
+    protected function shouldSnapshotFx(?string $status, array $postedStatuses): bool
+    {
+        return ! in_array($status, [...$postedStatuses, 'cancelled', 'void'], true);
+    }
+
     private function fxDocumentDate(Model $document, string $attribute): string
     {
         $value = $document->getAttribute($attribute);
@@ -80,12 +91,21 @@ trait SnapshotsDocumentFx
     /**
      * Kurs yang sudah di-snapshot saat simpan dipakai ulang agar total base tidak bergeser saat
      * item disinkron ulang. Kosong/nol (dokumen lama) -> resolusi PSAK 10.
+     *
+     * Default kolom `exchange_rate` = 1 tidak boleh dianggap kurs eksplisit untuk dokumen valas:
+     * tanpa kurs dari klien, valas wajib memakai kurs komersial PSAK 10.
      */
     private function fxExplicitRate(Model $document): ?string
     {
         $rate = $document->getAttribute('exchange_rate');
 
         if ($rate === null || (float) $rate <= 0) {
+            return null;
+        }
+
+        $currency = strtoupper((string) ($document->getAttribute('currency') ?? 'IDR'));
+
+        if ($currency !== 'IDR' && bccomp((string) $rate, '1', 6) === 0) {
             return null;
         }
 

@@ -3,6 +3,7 @@
 namespace App\Actions\ArReceipts;
 
 use App\Actions\Concerns\RecreatesItems;
+use App\Actions\Concerns\SnapshotsDocumentFx;
 use App\Actions\Concerns\SyncsWithholdingAllocations;
 use App\Models\ArReceipt;
 use App\Models\ArReceiptAllocation;
@@ -15,6 +16,7 @@ use Illuminate\Validation\ValidationException;
 class SyncArReceiptAllocationsAction
 {
     use RecreatesItems;
+    use SnapshotsDocumentFx;
     use SyncsWithholdingAllocations;
 
     /** Receipt statuses whose allocations reduce invoice balances (has journal). */
@@ -62,9 +64,16 @@ class SyncArReceiptAllocationsAction
             $totalAmount = (float) $arReceipt->total_amount;
             $totalUnallocated = $totalAmount - $totalAllocated;
 
+            // T2A-PR4 (#1020): kurs di-snapshot saat dokumen masih dapat diedit (belum berstatus terposting);
+            // kurs yang sudah tersimpan dipakai ulang oleh fxPaymentSnapshot.
+            $fxSnapshot = $this->shouldSnapshotFx($arReceipt->status, self::POSTED_STATUSES)
+                ? $this->fxPaymentSnapshot($arReceipt, (float) $arReceipt->total_amount, 'receipt_date')
+                : [];
+
             $arReceipt->update([
                 'total_allocated' => (string) $totalAllocated,
                 'total_unallocated' => (string) $totalUnallocated,
+                ...$fxSnapshot,
             ]);
 
             // Sync invoices touched now or before (e.g. allocation removed/cancelled)
@@ -156,6 +165,11 @@ class SyncArReceiptAllocationsAction
             $slipIds = $allocations->pluck('withholding_tax_slip_id')->all();
             $invoiceIds = $allocations->pluck('customer_invoice_id')->all();
 
+            // T2A-PR4 (#1020): jurnal dibatalkan/void -> nilai base & selisih kurs alokasi direset.
+            $arReceipt->allocations()->update([
+                'settled_base_amount' => null,
+                'realized_fx_gain_loss' => 0,
+            ]);
             $arReceipt->allocations()->delete();
 
             $this->syncSlipStatuses($slipIds, 'ar_receipt_id', $this->postedSlipQuery());

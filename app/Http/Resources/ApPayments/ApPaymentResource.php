@@ -48,6 +48,8 @@ class ApPaymentResource extends JsonResource
                     'discount_taken' => (string) $allocation->discount_taken,
                     'withholding_amount' => (string) $allocation->withholding_amount,
                     'withholding_tax_slip_id' => $allocation->withholding_tax_slip_id,
+                    'settled_base_amount' => $allocation->settled_base_amount === null ? null : (string) $allocation->settled_base_amount,
+                    'realized_fx_gain_loss' => (string) $allocation->realized_fx_gain_loss,
                     'notes' => $allocation->notes,
                 ])
                 ->values()
@@ -76,6 +78,8 @@ class ApPaymentResource extends JsonResource
                 'name' => $bankAccount->name,
             ],
             'currency' => $this->resource->currency,
+            'exchange_rate' => (string) $this->resource->exchange_rate,
+            'base_amount' => $this->resource->base_amount === null ? null : (string) $this->resource->base_amount,
             'total_amount' => (string) $this->resource->total_amount,
             'total_allocated' => (string) $this->resource->total_allocated,
             'total_unallocated' => (string) $this->resource->total_unallocated,
