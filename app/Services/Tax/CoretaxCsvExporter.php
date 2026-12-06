@@ -3,7 +3,6 @@
 namespace App\Services\Tax;
 
 use App\Models\CoretaxExportTemplate;
-use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use RuntimeException;
@@ -19,6 +18,8 @@ use RuntimeException;
 class CoretaxCsvExporter
 {
     private const FORMULA_PREFIXES = ['=', '+', '-', '@', "\t", "\r"];
+
+    public function __construct(private readonly CoretaxRecordValueFormatter $formatter) {}
 
     /**
      * @param  iterable<int, Model>  $records
@@ -44,7 +45,7 @@ class CoretaxCsvExporter
             foreach ($records as $record) {
                 $row = [];
                 foreach ($columns as $column) {
-                    $row[] = $this->cell($record->{$column['field']} ?? null);
+                    $row[] = $this->neutralizeFormula($this->formatter->text($record, $column['field']));
                 }
                 fputcsv($stream, $row, $delimiter, '"', '\\', "\n");
             }
@@ -89,25 +90,6 @@ class CoretaxCsvExporter
         }
 
         return [$normalized, $delimiter, (bool) ($config['include_bom'] ?? false)];
-    }
-
-    private function cell(mixed $value): string
-    {
-        if ($value === null) {
-            return '';
-        }
-
-        if (is_bool($value)) {
-            return $value ? 'true' : 'false';
-        }
-
-        if ($value instanceof DateTimeInterface) {
-            return $value->format('Y-m-d');
-        }
-
-        $text = is_scalar($value) ? (string) $value : '';
-
-        return $this->neutralizeFormula($text);
     }
 
     private function neutralizeFormula(string $text): string

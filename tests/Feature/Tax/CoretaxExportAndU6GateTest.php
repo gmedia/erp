@@ -21,6 +21,7 @@ use App\Services\Tax\CoretaxXmlExporter;
 use App\Support\ExportStorage;
 use Database\Seeders\CoretaxExportTemplateSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 
@@ -140,13 +141,16 @@ function coretaxOutputInvoice(Branch $branch, CustomerInvoice $source, array $ov
  */
 function coretaxAttachRule(TaxInvoice $invoice, TaxRule $rule): void
 {
+    // Jenis pajak rincian mengikuti arah faktur (PPN keluaran/masukan), bukan nilai acak factory.
+    $taxType = $invoice->direction === TaxInvoice::DIRECTION_OUTPUT ? 'ppn_output' : 'ppn_input';
+
     TaxDocumentLine::query()->create([
         'branch_id' => $invoice->branch_id,
         'taxable_type' => $invoice->source_type,
         'taxable_id' => $invoice->source_id,
         'tax_rule_id' => $rule->id,
         'account_id' => $rule->account_id,
-        'tax_type' => $rule->tax_type,
+        'tax_type' => $taxType,
         'is_withholding' => false,
         'is_creditable' => true,
         'base_amount' => '10000000.00',
@@ -182,6 +186,25 @@ beforeEach(function (): void {
     // Job menulis ke disk ekspor (EXPORT_DISK), bukan disk default. Yang difake harus disk yang sama.
     Storage::fake(ExportStorage::diskName());
 });
+
+/**
+ * Menjalankan job seperti worker: handle(), dan bila gagal memanggil failed() lalu menelan
+ * exception agar test dapat memeriksa status batch.
+ */
+function runCoretaxJob(CoretaxExportBatch $batch): void
+{
+    $job = new GenerateCoretaxExportBatchJob($batch->id);
+
+    try {
+        $job->handle(
+            app(CoretaxBatchDatasetResolver::class),
+            app(CoretaxXmlExporter::class),
+            app(CoretaxCsvExporter::class),
+        );
+    } catch (Throwable $exception) {
+        $job->failed($exception);
+    }
+}
 
 // ---------------------------------------------------------------------------
 // Seeder template
@@ -573,21 +596,424 @@ test('laporan rekonsiliasi tidak membocorkan data cabang lain', function (): voi
     expect($data['vat_output']['ppn'])->toBe('0.00');
 });
 
-test('tautan batch: faktur ter-assign ke batch lain tidak ditimpa job', function (): void {
+// ---------------------------------------------------------------------------
+// Blocker #1: gerbang U6 fail-closed per record
+// ---------------------------------------------------------------------------
+
+test('faktur tanpa tax_document_lines ditolak 422 (fail-closed)', function (): void {
     $branch = Branch::factory()->create();
     $ctx = coretaxSource($branch);
-    $other = coretaxBatch($branch, coretaxTemplate(CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML, approved: true));
-    $invoice = coretaxOutputInvoice($branch, $ctx['source'], ['coretax_export_batch_id' => $other->id]);
-
+    coretaxOutputInvoice($branch, $ctx['source']);
     $template = coretaxTemplate(CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML, approved: true);
+
+    Sanctum::actingAs(coretaxUser($branch, coretaxFullPermissions()), ['*']);
+
+    postJson('/api/coretax-exports', [
+        'branch_id' => $branch->id,
+        'export_type' => CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML,
+        'coretax_export_template_id' => $template->ulid,
+        'tax_period_month' => 3,
+        'tax_period_year' => 2026,
+        'is_simulation' => false,
+    ])->assertStatus(422)->assertJsonPath('error_code', 'coretax_export.tax_rule_u6_required');
+});
+
+test('batch campuran faktur ber-rule U6 dan faktur tanpa rule ditolak 422', function (): void {
+    $branch = Branch::factory()->create();
+    $ctx = coretaxSource($branch);
+    $ruled = coretaxOutputInvoice($branch, $ctx['source']);
+    // Faktur kedua atas sumber berbeda, tanpa rincian pajak: harus memicu fail-closed.
+    $otherSource = CustomerInvoice::factory()->create([
+        'customer_id' => $ctx['source']->customer_id,
+        'branch_id' => $branch->id,
+        'fiscal_year_id' => $ctx['source']->fiscal_year_id,
+    ]);
+    coretaxOutputInvoice($branch, $otherSource);
+    $template = coretaxTemplate(CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML, approved: true);
+
+    coretaxAttachRule($ruled, TaxRule::factory()->consultantApproved()->create());
+
+    Sanctum::actingAs(coretaxUser($branch, coretaxFullPermissions()), ['*']);
+
+    postJson('/api/coretax-exports', [
+        'branch_id' => $branch->id,
+        'export_type' => CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML,
+        'coretax_export_template_id' => $template->ulid,
+        'tax_period_month' => 3,
+        'tax_period_year' => 2026,
+        'is_simulation' => false,
+    ])->assertStatus(422)->assertJsonPath('error_code', 'coretax_export.tax_rule_u6_required');
+});
+
+test('nota retur tanpa rincian sendiri mewarisi aturan faktur asal yang belum U6 -> 422', function (): void {
+    $branch = Branch::factory()->create();
+    $ctx = coretaxSource($branch);
+    $original = coretaxOutputInvoice($branch, $ctx['source']);
+    coretaxAttachRule($original, TaxRule::factory()->create(['consultant_approved_at' => null]));
+
+    TaxInvoice::factory()->create([
+        'branch_id' => $branch->id,
+        'direction' => TaxInvoice::DIRECTION_OUTPUT,
+        'document_kind' => TaxInvoice::KIND_NOTA_RETUR,
+        'source_type' => $original->source_type,
+        'source_id' => $original->source_id,
+        'replaced_tax_invoice_id' => $original->id,
+        'tax_period_month' => 3,
+        'tax_period_year' => 2026,
+        'status' => TaxInvoice::STATUS_READY_TO_EXPORT,
+    ]);
+
+    $template = coretaxTemplate(CoretaxExportTemplate::TYPE_NOTA_RETUR_XML, approved: true);
+
+    Sanctum::actingAs(coretaxUser($branch, coretaxFullPermissions()), ['*']);
+
+    postJson('/api/coretax-exports', [
+        'branch_id' => $branch->id,
+        'export_type' => CoretaxExportTemplate::TYPE_NOTA_RETUR_XML,
+        'coretax_export_template_id' => $template->ulid,
+        'tax_period_month' => 3,
+        'tax_period_year' => 2026,
+        'is_simulation' => false,
+    ])->assertStatus(422)->assertJsonPath('error_code', 'coretax_export.tax_rule_u6_required');
+});
+
+test('slip bukti potong dengan aturan belum U6 ditolak 422', function (): void {
+    $branch = Branch::factory()->create();
+    $rule = TaxRule::factory()->withholding()->create(['consultant_approved_at' => null]);
+    WithholdingTaxSlip::factory()->issued()->create([
+        'branch_id' => $branch->id,
+        'tax_rule_id' => $rule->id,
+        'account_id' => $rule->account_id,
+        'tax_period_month' => 3,
+        'tax_period_year' => 2026,
+    ]);
+    $template = coretaxTemplate(CoretaxExportTemplate::TYPE_WITHHOLDING_BUPOT_XML, approved: true);
+
+    Sanctum::actingAs(coretaxUser($branch, coretaxFullPermissions()), ['*']);
+
+    postJson('/api/coretax-exports', [
+        'branch_id' => $branch->id,
+        'export_type' => CoretaxExportTemplate::TYPE_WITHHOLDING_BUPOT_XML,
+        'coretax_export_template_id' => $template->ulid,
+        'tax_period_month' => 3,
+        'tax_period_year' => 2026,
+        'is_simulation' => false,
+    ])->assertStatus(422)->assertJsonPath('error_code', 'coretax_export.tax_rule_u6_required');
+});
+
+test('defense-in-depth: U6 dicabut saat batch antre, job gagal dan tidak menulis berkas', function (): void {
+    // Job ditahan di antrean (bukan dijalankan sync saat POST) agar persetujuan bisa dicabut dulu.
+    Queue::fake();
+
+    $branch = Branch::factory()->create();
+    $ctx = coretaxSource($branch);
+    $invoice = coretaxOutputInvoice($branch, $ctx['source']);
+    $template = coretaxTemplate(CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML, approved: true);
+    $rule = TaxRule::factory()->consultantApproved()->create();
+    coretaxAttachRule($invoice, $rule);
+
+    Sanctum::actingAs(coretaxUser($branch, coretaxFullPermissions()), ['*']);
+
+    $response = postJson('/api/coretax-exports', [
+        'branch_id' => $branch->id,
+        'export_type' => CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML,
+        'coretax_export_template_id' => $template->ulid,
+        'tax_period_month' => 3,
+        'tax_period_year' => 2026,
+        'is_simulation' => false,
+    ])->assertStatus(202);
+
+    // Persetujuan rule dicabut setelah batch antre.
+    $rule->forceFill(['consultant_approved_at' => null])->save();
+
+    $batch = CoretaxExportBatch::query()->where('ulid', $response->json('data.ulid'))->firstOrFail();
+    runCoretaxJob($batch);
+
+    expect($batch->refresh()->status)->toBe(CoretaxExportBatch::STATUS_FAILED)
+        ->and($invoice->refresh()->coretax_export_batch_id)->toBeNull()
+        ->and($invoice->status)->toBe(TaxInvoice::STATUS_READY_TO_EXPORT);
+    Storage::disk(ExportStorage::diskName())->assertMissing("coretax-exports/2026/03/{$batch->batch_number}.xml");
+});
+
+// ---------------------------------------------------------------------------
+// Blocker #2: klaim atomik, tidak ada double-export
+// ---------------------------------------------------------------------------
+
+test('dua batch produksi bertumpuk tidak pernah mengekspor faktur yang sama dua kali', function (): void {
+    $branch = Branch::factory()->create();
+    $ctx = coretaxSource($branch);
+    $invoice = coretaxOutputInvoice($branch, $ctx['source']);
+    $template = coretaxTemplate(CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML, approved: true);
+    coretaxAttachRule($invoice, TaxRule::factory()->consultantApproved()->create());
+
+    $first = coretaxBatch($branch, $template);
+    $second = coretaxBatch($branch, $template);
+
+    runCoretaxJob($first);
+    runCoretaxJob($second);
+
+    expect($first->refresh()->status)->toBe(CoretaxExportBatch::STATUS_COMPLETED)
+        ->and($first->record_count)->toBe(1)
+        ->and($second->refresh()->status)->toBe(CoretaxExportBatch::STATUS_FAILED)
+        ->and($second->record_count)->toBe(0)
+        ->and($invoice->refresh()->coretax_export_batch_id)->toBe($first->id)
+        ->and(TaxInvoice::query()->where('coretax_export_batch_id', $second->id)->count())->toBe(0);
+});
+
+test('batch produksi gagal melepas klaim record yang belum exported', function (): void {
+    $branch = Branch::factory()->create();
+    $ctx = coretaxSource($branch);
+    $invoice = coretaxOutputInvoice($branch, $ctx['source']);
+    $template = coretaxTemplate(CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML, approved: true);
+    coretaxAttachRule($invoice, TaxRule::factory()->consultantApproved()->create());
+
+    // Template XML tanpa mapping_config membuat render() gagal setelah klaim sudah ditulis.
+    $template->forceFill(['mapping_config' => []])->save();
+
+    $batch = coretaxBatch($branch, $template);
+    runCoretaxJob($batch);
+
+    expect($batch->refresh()->status)->toBe(CoretaxExportBatch::STATUS_FAILED)
+        ->and($invoice->refresh()->coretax_export_batch_id)->toBeNull()
+        ->and($invoice->status)->toBe(TaxInvoice::STATUS_READY_TO_EXPORT);
+});
+
+test('tautan batch: faktur yang sudah diklaim batch lain tidak dipilih dan tidak ditimpa', function (): void {
+    $branch = Branch::factory()->create();
+    $ctx = coretaxSource($branch);
+    $template = coretaxTemplate(CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML, approved: true);
+    $other = coretaxBatch($branch, $template);
+    $invoice = coretaxOutputInvoice($branch, $ctx['source'], ['coretax_export_batch_id' => $other->id]);
+    coretaxAttachRule($invoice, TaxRule::factory()->consultantApproved()->create());
+
     $batch = coretaxBatch($branch, $template);
 
-    // Faktur sudah ter-assign, jadi resolver tetap memilihnya, tetapi UPDATE tidak menimpa batch lain.
-    (new GenerateCoretaxExportBatchJob($batch->id))->handle(
-        app(CoretaxBatchDatasetResolver::class),
-        app(CoretaxXmlExporter::class),
-        app(CoretaxCsvExporter::class),
+    runCoretaxJob($batch);
+
+    // Faktur sudah diklaim, sehingga batch ini tidak punya record eligible dan gagal, bukan menimpa.
+    expect($invoice->refresh()->coretax_export_batch_id)->toBe($other->id)
+        ->and($batch->refresh()->status)->toBe(CoretaxExportBatch::STATUS_FAILED);
+});
+
+// ---------------------------------------------------------------------------
+// Blocker #3: template memetakan dot-path relasi (bukan atribut fiktif)
+// ---------------------------------------------------------------------------
+
+test('nota_retur_xml mengisi NomorFakturAsal dari faktur asal', function (): void {
+    $branch = Branch::factory()->create();
+    $ctx = coretaxSource($branch);
+    $original = coretaxOutputInvoice($branch, $ctx['source'], ['tax_invoice_number' => '010-26.11112222']);
+    coretaxAttachRule($original, TaxRule::factory()->consultantApproved()->create());
+
+    $retur = TaxInvoice::factory()->create([
+        'branch_id' => $branch->id,
+        'direction' => TaxInvoice::DIRECTION_OUTPUT,
+        'document_kind' => TaxInvoice::KIND_NOTA_RETUR,
+        'source_type' => $original->source_type,
+        'source_id' => $original->source_id,
+        'replaced_tax_invoice_id' => $original->id,
+        'tax_invoice_number' => '010-26.99990000',
+        'tax_period_month' => 3,
+        'tax_period_year' => 2026,
+        'status' => TaxInvoice::STATUS_READY_TO_EXPORT,
+    ]);
+
+    $template = coretaxTemplate(CoretaxExportTemplate::TYPE_NOTA_RETUR_XML, approved: true);
+    $batch = coretaxBatch($branch, $template);
+
+    runCoretaxJob($batch);
+
+    $content = Storage::disk(ExportStorage::diskName())->get($batch->refresh()->storage_path);
+    $dom = new DOMDocument;
+    $dom->loadXML($content);
+
+    expect($batch->status)->toBe(CoretaxExportBatch::STATUS_COMPLETED)
+        ->and($dom->getElementsByTagName('NomorFakturAsal')->item(0)->nodeValue)->toBe('010-26.11112222');
+});
+
+test('withholding_bupot_xml mengisi JenisPajak dari aturan pajak', function (): void {
+    $branch = Branch::factory()->create();
+    $rule = TaxRule::factory()->withholding()->create(['consultant_approved_at' => now()]);
+    WithholdingTaxSlip::factory()->issued()->create([
+        'branch_id' => $branch->id,
+        'tax_rule_id' => $rule->id,
+        'account_id' => $rule->account_id,
+        'tax_period_month' => 3,
+        'tax_period_year' => 2026,
+    ]);
+    $template = coretaxTemplate(CoretaxExportTemplate::TYPE_WITHHOLDING_BUPOT_XML, approved: true);
+    $batch = coretaxBatch($branch, $template);
+
+    runCoretaxJob($batch);
+
+    $content = Storage::disk(ExportStorage::diskName())->get($batch->refresh()->storage_path);
+    $dom = new DOMDocument;
+    $dom->loadXML($content);
+
+    expect($batch->status)->toBe(CoretaxExportBatch::STATUS_COMPLETED)
+        ->and($dom->getElementsByTagName('JenisPajak')->item(0)->nodeValue)->toBe($rule->tax_type);
+});
+
+test('withholding_bupot_csv mengisi kolom Jenis Pajak dari aturan pajak', function (): void {
+    $branch = Branch::factory()->create();
+    $rule = TaxRule::factory()->withholding()->create(['consultant_approved_at' => now()]);
+    WithholdingTaxSlip::factory()->issued()->create([
+        'branch_id' => $branch->id,
+        'tax_rule_id' => $rule->id,
+        'account_id' => $rule->account_id,
+        'tax_period_month' => 3,
+        'tax_period_year' => 2026,
+    ]);
+    $template = coretaxTemplate(CoretaxExportTemplate::TYPE_WITHHOLDING_BUPOT_CSV, approved: true);
+    $batch = coretaxBatch($branch, $template);
+
+    runCoretaxJob($batch);
+
+    $content = Storage::disk(ExportStorage::diskName())->get($batch->refresh()->storage_path);
+    $rows = array_map(
+        fn (string $line): array => str_getcsv($line, ',', '"', '\\'),
+        array_values(array_filter(explode("\n", ltrim($content, "\xEF\xBB\xBF")))),
     );
 
-    expect($invoice->refresh()->coretax_export_batch_id)->toBe($other->id);
+    $index = array_search('Jenis Pajak', $rows[0], true);
+
+    expect($batch->status)->toBe(CoretaxExportBatch::STATUS_COMPLETED)
+        ->and($index)->not->toBeFalse()
+        ->and($rows[1][$index])->toBe($rule->tax_type);
+});
+
+// ---------------------------------------------------------------------------
+// Blocker #4: rekonsiliasi GL tanpa penggandaan & tanpa ppnbm
+// ---------------------------------------------------------------------------
+
+test('GL: dua faktur aktif atas sumber sama dan baris ppnbm menghasilkan varians 0.00', function (): void {
+    $branch = Branch::factory()->create();
+    $ctx = coretaxSource($branch);
+    $first = coretaxOutputInvoice($branch, $ctx['source'], ['ppn_idr' => '1100000.00']);
+    coretaxOutputInvoice($branch, $ctx['source'], ['ppn_idr' => '1100000.00']);
+    coretaxAttachRule($first, TaxRule::factory()->consultantApproved()->create());
+
+    // Baris PPnBM tidak boleh ikut dijumlah ke PPN.
+    $ppnbmRule = TaxRule::factory()->create(['tax_type' => 'ppnbm', 'consultant_approved_at' => now()]);
+    TaxDocumentLine::query()->create([
+        'branch_id' => $branch->id,
+        'taxable_type' => $ctx['source']::class,
+        'taxable_id' => $ctx['source']->id,
+        'tax_rule_id' => $ppnbmRule->id,
+        'account_id' => $ppnbmRule->account_id,
+        'tax_type' => 'ppnbm',
+        'is_withholding' => false,
+        'is_creditable' => false,
+        'base_amount' => '10000000.00',
+        'dpp_multiplier_snapshot' => '1.00000000',
+        'dpp_amount' => '10000000.00',
+        'rate_percent_snapshot' => '2.0000',
+        'tax_amount' => '200000.00',
+        'transaction_currency' => 'IDR',
+        'tax_exchange_rate' => '1.000000',
+        'dpp_idr' => '10000000.00',
+        'tax_amount_idr' => '200000.00',
+    ]);
+
+    Sanctum::actingAs(coretaxUser($branch, coretaxFullPermissions()), ['*']);
+
+    $gl = getJson("/api/reports/tax-reconciliation?branch_id={$branch->id}&tax_period_year=2026&tax_period_month=3")
+        ->assertOk()
+        ->json('data.gl_reconciliation');
+
+    expect($gl['variance_ppn_output_idr'])->toBe('0.00');
+});
+
+test('GL: selisih non-zero terdeteksi bila rincian PPN tidak sama dengan PPN faktur', function (): void {
+    $branch = Branch::factory()->create();
+    $ctx = coretaxSource($branch);
+    $invoice = coretaxOutputInvoice($branch, $ctx['source'], ['ppn_idr' => '1100000.00']);
+    coretaxAttachRule($invoice, TaxRule::factory()->consultantApproved()->create());
+    // Rincian PPN menjadi 1.000.000 (berbeda 100.000 dari PPN faktur).
+    TaxDocumentLine::query()->where('taxable_id', $ctx['source']->id)->update(['tax_amount_idr' => '1000000.00']);
+
+    Sanctum::actingAs(coretaxUser($branch, coretaxFullPermissions()), ['*']);
+
+    $gl = getJson("/api/reports/tax-reconciliation?branch_id={$branch->id}&tax_period_year=2026&tax_period_month=3")
+        ->assertOk()
+        ->json('data.gl_reconciliation');
+
+    expect($gl['variance_ppn_output_idr'])->toBe('100000.00');
+});
+
+// ---------------------------------------------------------------------------
+// Blocker #5: 404 seragam untuk cabang asing dan ID tak ada
+// ---------------------------------------------------------------------------
+
+test('POST batch: cabang lain dan branch_id tak ada sama-sama 404', function (): void {
+    $branchA = Branch::factory()->create();
+    $branchB = Branch::factory()->create();
+    $template = coretaxTemplate(CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML, approved: true);
+
+    Sanctum::actingAs(coretaxUser($branchA, coretaxFullPermissions()), ['*']);
+
+    foreach ([$branchB->id, 999999] as $branchId) {
+        postJson('/api/coretax-exports', [
+            'branch_id' => $branchId,
+            'export_type' => CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML,
+            'coretax_export_template_id' => $template->ulid,
+            'tax_period_month' => 3,
+            'tax_period_year' => 2026,
+        ])->assertNotFound();
+    }
+});
+
+test('laporan rekonsiliasi: cabang lain dan branch_id tak ada sama-sama 404', function (): void {
+    $branchA = Branch::factory()->create();
+    $branchB = Branch::factory()->create();
+
+    Sanctum::actingAs(coretaxUser($branchA, coretaxFullPermissions()), ['*']);
+
+    foreach ([$branchB->id, 999999] as $branchId) {
+        getJson("/api/reports/tax-reconciliation?branch_id={$branchId}&tax_period_year=2026&tax_period_month=3")
+            ->assertNotFound();
+    }
+});
+
+test('approve-u6 mengizinkan pemegang tax_master.approve_u6 saja, sementara coretax_export + tax_master saja ditolak', function (): void {
+    $branch = Branch::factory()->create();
+    $template = coretaxTemplate(CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML, approved: false);
+    $payload = [
+        'consultant_approved_by_name' => 'Konsultan Uji Pajak',
+        'consultant_license_ref' => 'KONS-000003',
+    ];
+
+    Sanctum::actingAs(coretaxUser($branch, ['tax_master', 'coretax_export']), ['*']);
+    postJson("/api/coretax-export-templates/{$template->ulid}/approve-u6", $payload)->assertForbidden();
+
+    Sanctum::actingAs(coretaxUser($branch, ['tax_master.approve_u6']), ['*']);
+    postJson("/api/coretax-export-templates/{$template->ulid}/approve-u6", $payload)->assertOk();
+
+    expect($template->refresh()->isConsultantApproved())->toBeTrue();
+});
+
+// ---------------------------------------------------------------------------
+// Blocker #6: FX slip & total DPP IDR
+// ---------------------------------------------------------------------------
+
+test('slip FX: total_dpp_idr memakai Kurs Pajak KMK (dpp x tax_exchange_rate)', function (): void {
+    $branch = Branch::factory()->create();
+    $rule = TaxRule::factory()->withholding()->create(['consultant_approved_at' => now()]);
+    WithholdingTaxSlip::factory()->issued()->create([
+        'branch_id' => $branch->id,
+        'tax_rule_id' => $rule->id,
+        'account_id' => $rule->account_id,
+        'tax_period_month' => 3,
+        'tax_period_year' => 2026,
+        'dpp_amount' => '100.00',
+        'tax_exchange_rate' => '15750.000000',
+        'withholding_amount_idr' => '23625.00',
+    ]);
+    $template = coretaxTemplate(CoretaxExportTemplate::TYPE_WITHHOLDING_BUPOT_CSV, approved: true);
+    $batch = coretaxBatch($branch, $template);
+
+    runCoretaxJob($batch);
+
+    expect($batch->refresh()->status)->toBe(CoretaxExportBatch::STATUS_COMPLETED)
+        ->and($batch->total_dpp_idr)->toBe('1575000.00');
 });

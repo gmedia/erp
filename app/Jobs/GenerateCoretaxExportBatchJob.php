@@ -60,10 +60,17 @@ class GenerateCoretaxExportBatchJob implements ShouldQueue
         }
 
         $template = CoretaxExportTemplate::query()->findOrFail($batch->coretax_export_template_id);
-        $records = $resolver->resolve($batch);
 
-        // Gerbang U6 dicek ulang di sini: persetujuan bisa dicabut saat batch masih antre.
-        $resolver->assertGate($batch, $template, $records);
+        // Produksi: klaim record eligible atomik sebelum render agar dua batch bertumpuk tidak
+        // mengekspor record yang sama. Simulasi tidak mengklaim apa pun.
+        // Gerbang U6 dicek ulang: persetujuan bisa dicabut saat batch masih antre. Produksi
+        // menjalankannya di dalam klaim (claimRecords) agar pengecekan dan klaim atomik.
+        if ($batch->is_simulation) {
+            $records = $resolver->resolve($batch);
+            $resolver->assertGate($batch, $template, $records);
+        } else {
+            $records = $this->claimRecords($batch, $resolver, $template);
+        }
 
         $isXml = $this->isXmlType((string) $batch->export_type);
         $content = $isXml
@@ -82,14 +89,27 @@ class GenerateCoretaxExportBatchJob implements ShouldQueue
         // Disk dibaca dari batch (bukan konfigurasi saat ini) agar unduhan selalu membaca lokasi yang sama.
         Storage::disk($batch->storage_disk)->put($storagePath, $content);
 
-        $this->finalize($batch, $records, $storagePath, hash('sha256', $content));
+        try {
+            $this->finalize($batch, $records, $storagePath, hash('sha256', $content));
+        } catch (Throwable $exception) {
+            // Berkas yatim dihapus agar tidak ada unduhan tanpa catatan batch yang selesai.
+            Storage::disk($batch->storage_disk)->delete($storagePath);
+
+            throw $exception;
+        }
     }
 
     /**
-     * Gagal: tandai batch failed dengan pesan aman (tanpa stack trace sensitif).
+     * Gagal: lepas klaim record yang belum exported lalu tandai batch failed (pesan aman).
      */
     public function failed(?Throwable $exception): void
     {
+        $batch = CoretaxExportBatch::query()->find($this->batchId);
+
+        if ($batch !== null && ! $batch->is_simulation) {
+            $this->releaseClaims($batch);
+        }
+
         CoretaxExportBatch::query()
             ->whereKey($this->batchId)
             ->update([
@@ -101,8 +121,54 @@ class GenerateCoretaxExportBatchJob implements ShouldQueue
     }
 
     /**
+     * Kunci baris eligible yang belum diklaim, jalankan ulang gerbang, lalu klaim atomik.
+     * Klaim tetap berstatus siap sampai finalize() menandai exported.
+     *
+     * @return Collection<int, Model>
+     */
+    private function claimRecords(CoretaxExportBatch $batch, CoretaxBatchDatasetResolver $resolver, CoretaxExportTemplate $template): Collection
+    {
+        return DB::transaction(function () use ($batch, $resolver, $template): Collection {
+            $records = $resolver->resolve($batch);
+            $modelClass = $this->recordModelClass($batch);
+
+            // Kunci baris kandidat lalu baca ulang: hanya yang masih tanpa klaim yang lolos.
+            $ids = $records->pluck('id')->all();
+            $locked = $ids === []
+                ? collect()
+                : $modelClass::query()->whereIn('id', $ids)->whereNull('coretax_export_batch_id')->lockForUpdate()->pluck('id');
+
+            $records = $records->filter(fn (Model $record): bool => $locked->contains($record->getKey()))->values();
+
+            $resolver->assertGate($batch, $template, $records);
+
+            if ($records->isNotEmpty()) {
+                $modelClass::query()
+                    ->whereIn('id', $records->pluck('id')->all())
+                    ->whereNull('coretax_export_batch_id')
+                    ->update(['coretax_export_batch_id' => $batch->id]);
+            }
+
+            return $records;
+        });
+    }
+
+    /**
+     * Lepas klaim record batch ini yang belum berstatus exported (dipanggil saat gagal).
+     */
+    private function releaseClaims(CoretaxExportBatch $batch): void
+    {
+        $modelClass = $this->recordModelClass($batch);
+
+        $modelClass::query()
+            ->where('coretax_export_batch_id', $batch->id)
+            ->where('status', '!=', $this->exportedStatus($batch))
+            ->update(['coretax_export_batch_id' => null]);
+    }
+
+    /**
      * Catat keberhasilan batch dan (hanya produksi) tandai record sebagai exported. Record yang
-     * sudah ter-assign ke batch lain tidak ditimpa: update memakai whereNull dengan lock.
+     * sudah diklaim batch lain tidak ditimpa: update memakai whereNull.
      *
      * @param  Collection<int, Model>  $records
      */
@@ -118,6 +184,7 @@ class GenerateCoretaxExportBatchJob implements ShouldQueue
                 'total_tax_idr' => $totals['tax'],
                 'storage_path' => $storagePath,
                 'checksum_sha256' => $checksum,
+                'consultant_signoff_ref' => $batch->is_simulation ? null : $this->consultantSignoffRef($batch),
                 'completed_at' => Carbon::now(),
                 'error_message' => null,
             ])->save();
@@ -126,18 +193,40 @@ class GenerateCoretaxExportBatchJob implements ShouldQueue
                 return;
             }
 
-            $ids = $records->pluck('id')->all();
-            $modelClass = $records->first() instanceof WithholdingTaxSlip ? WithholdingTaxSlip::class : TaxInvoice::class;
+            $modelClass = $this->recordModelClass($batch);
 
             $modelClass::query()
-                ->whereIn('id', $ids)
-                ->whereNull('coretax_export_batch_id')
-                ->lockForUpdate()
+                ->whereIn('id', $records->pluck('id')->all())
+                ->where('coretax_export_batch_id', $batch->id)
                 ->update([
-                    'status' => $modelClass === WithholdingTaxSlip::class ? WithholdingTaxSlip::STATUS_EXPORTED : TaxInvoice::STATUS_EXPORTED,
-                    'coretax_export_batch_id' => $batch->id,
+                    'status' => $this->exportedStatus($batch),
                 ]);
         });
+    }
+
+    private function recordModelClass(CoretaxExportBatch $batch): string
+    {
+        return $this->isWithholdingBatch($batch) ? WithholdingTaxSlip::class : TaxInvoice::class;
+    }
+
+    private function exportedStatus(CoretaxExportBatch $batch): string
+    {
+        return $this->isWithholdingBatch($batch) ? WithholdingTaxSlip::STATUS_EXPORTED : TaxInvoice::STATUS_EXPORTED;
+    }
+
+    private function isWithholdingBatch(CoretaxExportBatch $batch): bool
+    {
+        return in_array($batch->export_type, [
+            CoretaxExportTemplate::TYPE_WITHHOLDING_BUPOT_XML,
+            CoretaxExportTemplate::TYPE_WITHHOLDING_BUPOT_CSV,
+        ], true);
+    }
+
+    private function consultantSignoffRef(CoretaxExportBatch $batch): ?string
+    {
+        return CoretaxExportTemplate::query()
+            ->whereKey($batch->coretax_export_template_id)
+            ->value('consultant_license_ref');
     }
 
     /**
@@ -152,9 +241,10 @@ class GenerateCoretaxExportBatchJob implements ShouldQueue
         foreach ($records as $record) {
             if ($record instanceof TaxInvoice) {
                 $dpp = bcadd($dpp, (string) $record->dpp_idr, 2);
-                $tax = bcadd($tax, (string) $record->ppn_idr, 2);
+                $tax = bcadd($tax, bcadd((string) $record->ppn_idr, (string) $record->ppnbm_idr, 2), 2);
             } elseif ($record instanceof WithholdingTaxSlip) {
-                $dpp = bcadd($dpp, (string) $record->dpp_amount, 2);
+                // DPP slip dalam mata uang transaksi; dikonversi ke IDR memakai Kurs Pajak KMK.
+                $dpp = bcadd($dpp, bcmul((string) $record->dpp_amount, (string) $record->tax_exchange_rate, 2), 2);
                 $tax = bcadd($tax, (string) $record->withholding_amount_idr, 2);
             }
         }

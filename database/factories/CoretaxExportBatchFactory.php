@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Models\Branch;
+use App\Models\Company;
 use App\Models\CoretaxExportBatch;
 use App\Models\CoretaxExportTemplate;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -26,7 +27,7 @@ class CoretaxExportBatchFactory extends Factory
 
         return [
             'branch_id' => fn () => Branch::factory(),
-            'company_id' => 1,
+            'company_id' => fn (): ?int => Company::query()->orderBy('id')->value('id'),
             'batch_number' => fn (array $attributes): string => sprintf(
                 'CTX-%04d%02d-%s',
                 (int) $attributes['tax_period_year'],

@@ -6,6 +6,7 @@ use App\Models\TaxDocumentLine;
 use App\Models\TaxInvoice;
 use App\Models\WithholdingTaxSlip;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -155,6 +156,8 @@ class TaxReconciliationReportAction
             ->where('withholding_tax_slips.tax_period_month', $month)
             ->where('withholding_tax_slips.status', '!=', WithholdingTaxSlip::STATUS_VOID)
             ->groupBy('withholding_tax_slips.direction', 'tax_rules.tax_type')
+            ->orderBy('withholding_tax_slips.direction')
+            ->orderBy('tax_rules.tax_type')
             ->get([
                 'withholding_tax_slips.direction AS direction',
                 'tax_rules.tax_type AS tax_type',
@@ -185,36 +188,65 @@ class TaxReconciliationReportAction
             ->where('tax_period_month', $month)
             ->whereIn('document_kind', self::VAT_KINDS)
             ->whereNotIn('status', self::EXCLUDED_STATUSES)
-            ->get(['id', 'direction', 'source_type', 'source_id', 'ppn_idr']);
+            ->get(['id', 'branch_id', 'direction', 'source_type', 'source_id', 'ppn_idr']);
 
-        $outputDocument = '0.00';
-        $inputDocument = '0.00';
-        $outputLines = '0.00';
-        $inputLines = '0.00';
+        // Satu pasangan (arah, cabang, sumber) dihitung sekali baik di sisi faktur maupun rincian,
+        // sehingga beberapa faktur aktif atas sumber yang sama tidak menggandakan total.
+        $documentTotals = ['output' => '0.00', 'input' => '0.00'];
+        $lineTotals = ['output' => '0.00', 'input' => '0.00'];
+        $seen = [];
 
         foreach ($invoices as $invoice) {
-            $lineTax = TaxDocumentLine::query()
-                ->where('taxable_type', $invoice->source_type)
-                ->where('taxable_id', $invoice->source_id)
-                ->where('is_withholding', false)
-                ->sum('tax_amount_idr');
+            $key = implode('|', [$invoice->direction, $invoice->branch_id, $invoice->source_type, $invoice->source_id]);
 
-            $lineTaxText = bcadd((string) $lineTax, '0', 2);
-            $documentText = bcadd((string) $invoice->ppn_idr, '0', 2);
-
-            if ($invoice->direction === TaxInvoice::DIRECTION_OUTPUT) {
-                $outputDocument = bcadd($outputDocument, $documentText, 2);
-                $outputLines = bcadd($outputLines, $lineTaxText, 2);
-            } else {
-                $inputDocument = bcadd($inputDocument, $documentText, 2);
-                $inputLines = bcadd($inputLines, $lineTaxText, 2);
+            if (isset($seen[$key])) {
+                continue;
             }
+            $seen[$key] = true;
+
+            $documentTotals[$invoice->direction] = bcadd($documentTotals[$invoice->direction], $this->documentPpnTotal($invoice, $invoices), 2);
+            $lineTotals[$invoice->direction] = bcadd($lineTotals[$invoice->direction], $this->lineTaxTotal($invoice, $invoice->direction), 2);
         }
 
         return [
-            'variance_ppn_output_idr' => bcsub($outputDocument, $outputLines, 2),
-            'variance_ppn_input_idr' => bcsub($inputDocument, $inputLines, 2),
+            'variance_ppn_output_idr' => bcsub($documentTotals['output'], $lineTotals['output'], 2),
+            'variance_ppn_input_idr' => bcsub($documentTotals['input'], $lineTotals['input'], 2),
         ];
+    }
+
+    /**
+     * PPN dokumen untuk satu sumber: diambil sekali (faktur pertama dari kelompok sumber yang sama),
+     * selaras dengan rincian pajak yang juga dihitung sekali per sumber.
+     *
+     * @param  Collection<int, TaxInvoice>  $invoices
+     */
+    private function documentPpnTotal(TaxInvoice $invoice, Collection $invoices): string
+    {
+        $first = $invoices->first(fn (TaxInvoice $candidate): bool => $candidate->direction === $invoice->direction
+            && $candidate->branch_id === $invoice->branch_id
+            && $candidate->source_type === $invoice->source_type
+            && $candidate->source_id === $invoice->source_id);
+
+        return $first === null ? '0.00' : bcadd((string) $first->ppn_idr, '0', 2);
+    }
+
+    /**
+     * Total PPN (bukan PPnBM) rincian pajak non-withholding untuk satu sumber dan cabangnya.
+     */
+    private function lineTaxTotal(TaxInvoice $invoice, string $direction): string
+    {
+        $taxType = $direction === TaxInvoice::DIRECTION_OUTPUT ? 'ppn_output' : 'ppn_input';
+
+        $row = TaxDocumentLine::query()
+            ->where('branch_id', $invoice->branch_id)
+            ->where('taxable_type', $invoice->source_type)
+            ->where('taxable_id', $invoice->source_id)
+            ->where('tax_type', $taxType)
+            ->where('is_withholding', false)
+            ->selectRaw('COALESCE(SUM(tax_amount_idr), 0) AS total')
+            ->first();
+
+        return bcadd((string) ($row->total ?? '0'), '0', 2);
     }
 
     private function taxInvoiceQuery(?int $branchId, int $year, int $month): Builder

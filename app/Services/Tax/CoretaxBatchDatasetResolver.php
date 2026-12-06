@@ -94,11 +94,13 @@ class CoretaxBatchDatasetResolver
             : [TaxInvoice::STATUS_READY_TO_EXPORT];
 
         return TaxInvoice::query()
+            ->with('replacedTaxInvoice')
             ->where('branch_id', $batch->branch_id)
             ->where('tax_period_year', $batch->tax_period_year)
             ->where('tax_period_month', $batch->tax_period_month)
             ->whereIn('document_kind', $kinds)
             ->whereIn('status', $statuses)
+            ->when(! $simulation, fn (Builder $query): Builder => $query->whereNull('coretax_export_batch_id'))
             ->when($direction !== null, fn (Builder $query): Builder => $query->where('direction', $direction))
             ->orderBy('tax_date')
             ->orderBy('id');
@@ -114,59 +116,93 @@ class CoretaxBatchDatasetResolver
             : [WithholdingTaxSlip::STATUS_ISSUED, WithholdingTaxSlip::STATUS_ALLOCATED];
 
         return WithholdingTaxSlip::query()
+            ->with('taxRule')
             ->where('branch_id', $batch->branch_id)
             ->where('tax_period_year', $batch->tax_period_year)
             ->where('tax_period_month', $batch->tax_period_month)
             ->whereIn('status', $statuses)
+            ->when(! $simulation, fn (Builder $query): Builder => $query->whereNull('coretax_export_batch_id'))
             ->orderBy('slip_date')
             ->orderBy('id');
     }
 
     /**
-     * True bila ada TaxRule yang belum disetujui U6 pada salah satu record batch.
+     * Fail-closed per record: True bila ada record yang tidak meresolusi aturan pajak, atau bila
+     * salah satu aturan yang dirujuk belum disetujui U6 (cek jumlah exact).
      *
-     * Bukti Potong memakai `tax_rule_id` langsung. Faktur memakai aturan non-withholding dari
-     * rincian pajak miliknya (pasangan taxable_type + taxable_id yang tepat, per dokumen).
+     * - Bukti Potong wajib `tax_rule_id > 0`.
+     * - Faktur wajib >= 1 `TaxDocumentLine.tax_rule_id` non-withholding milik cabang yang sama.
+     * - Nota retur memakai rincian miliknya sendiri, lalu fallback ke faktur asal
+     *   (`replacedTaxInvoice`) bila tidak punya rincian; tanpa keduanya dianggap tidak ter-rule.
      *
      * @param  Collection<int, Model>  $records
      */
     private function hasUnapprovedRule(CoretaxExportBatch $batch, Collection $records): bool
     {
-        $ruleIds = $this->isWithholdingType($batch)
-            ? $records->map(fn (Model $record): int => (int) $record->getAttribute('tax_rule_id'))
-            : $this->invoiceRuleIds($records);
+        $ruleIds = collect();
+
+        foreach ($records as $record) {
+            $recordRuleIds = $this->isWithholdingType($batch)
+                ? $this->slipRuleIds($record)
+                : $this->invoiceRuleIds($record);
+
+            // Bukti Potong tanpa tax_rule_id valid (0) atau faktur tanpa rincian = fail-closed.
+            if ($recordRuleIds->isEmpty() || $recordRuleIds->contains(fn (int $id): bool => $id <= 0)) {
+                return true;
+            }
+
+            $ruleIds = $ruleIds->merge($recordRuleIds);
+        }
 
         $uniqueIds = $ruleIds->unique()->values();
 
-        if ($uniqueIds->isEmpty()) {
-            return false;
-        }
-
         return TaxRule::query()
             ->whereIn('id', $uniqueIds)
-            ->whereNull('consultant_approved_at')
-            ->exists();
+            ->whereNotNull('consultant_approved_at')
+            ->count() !== $uniqueIds->count();
     }
 
     /**
-     * @param  Collection<int, Model>  $invoices
      * @return Collection<int, int>
      */
-    private function invoiceRuleIds(Collection $invoices): Collection
+    private function slipRuleIds(Model $slip): Collection
     {
-        $ruleIds = collect();
+        return collect([(int) $slip->getAttribute('tax_rule_id')]);
+    }
 
-        foreach ($invoices as $invoice) {
-            $ids = TaxDocumentLine::query()
-                ->where('taxable_type', (string) $invoice->getAttribute('source_type'))
-                ->where('taxable_id', (int) $invoice->getAttribute('source_id'))
-                ->where('is_withholding', false)
-                ->pluck('tax_rule_id');
+    /**
+     * Aturan non-withholding milik satu faktur/nota retur (cabang sama). Nota retur tanpa rincian
+     * sendiri mewarisi rincian dari faktur asal.
+     *
+     * @return Collection<int, int>
+     */
+    private function invoiceRuleIds(Model $invoice): Collection
+    {
+        $ownIds = $this->lineRuleIds($invoice);
 
-            $ruleIds = $ruleIds->merge($ids->map(fn ($id): int => (int) $id));
+        if ($ownIds->isNotEmpty() || $invoice->getAttribute('document_kind') !== TaxInvoice::KIND_NOTA_RETUR) {
+            return $ownIds;
         }
 
-        return $ruleIds;
+        $replaced = $invoice->getAttribute('replacedTaxInvoice');
+
+        return $replaced instanceof TaxInvoice ? $this->lineRuleIds($replaced) : collect();
+    }
+
+    /**
+     * @return Collection<int, int>
+     */
+    private function lineRuleIds(Model $invoice): Collection
+    {
+        return TaxDocumentLine::query()
+            ->where('branch_id', $invoice->getAttribute('branch_id'))
+            ->where('taxable_type', (string) $invoice->getAttribute('source_type'))
+            ->where('taxable_id', (int) $invoice->getAttribute('source_id'))
+            ->where('is_withholding', false)
+            ->pluck('tax_rule_id')
+            ->map(fn ($id): int => (int) $id)
+            ->unique()
+            ->values();
     }
 
     private function isWithholdingType(CoretaxExportBatch $batch): bool

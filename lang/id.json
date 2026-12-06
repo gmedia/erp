@@ -903,7 +903,7 @@
     "coretax_export.template_type_mismatch": "Jenis ekspor tidak sesuai dengan templat yang dipilih.",
     "coretax_export.batch_not_completed": "Batch ekspor belum selesai diproses.",
     "coretax_export.file_missing": "Berkas ekspor tidak ditemukan di penyimpanan.",
-    "coretax_export.branch_required": "Cabang batch ekspor wajib dipilih.",
+    "coretax_export.template_id_invalid": "Templat ekspor harus berupa ID numerik atau ULID 26 karakter.",
     "withholding_tax.slip_required": "Jumlah kredit potong memerlukan Bukti Potong PPh.",
     "withholding_tax.amount_required": "Bukti Potong PPh memerlukan jumlah kredit potong lebih dari nol.",
     "withholding_tax.slip_invalid": "Bukti Potong PPh tidak valid untuk transaksi ini.",

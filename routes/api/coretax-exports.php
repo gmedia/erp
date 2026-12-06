@@ -13,6 +13,8 @@ Route::middleware('permission:coretax_export,true')->group(function () {
         ->middleware('permission:coretax_export.create,true');
 
     Route::get('coretax-export-templates', [CoretaxExportController::class, 'templates']);
-    Route::post('coretax-export-templates/{coretax_export_template}/approve-u6', [CoretaxExportController::class, 'approveTemplateU6'])
-        ->middleware('permission:tax_master.approve_u6,true');
 });
+
+// Persetujuan U6 bersifat eksklusif: hanya pemegang tax_master.approve_u6 (bukan coretax_export).
+Route::post('coretax-export-templates/{coretax_export_template}/approve-u6', [CoretaxExportController::class, 'approveTemplateU6'])
+    ->middleware('permission:tax_master.approve_u6,true');

@@ -11,6 +11,7 @@ use App\Http\Requests\Tax\StoreCoretaxExportBatchRequest;
 use App\Http\Resources\Tax\CoretaxExportBatchResource;
 use App\Http\Resources\Tax\CoretaxExportTemplateResource;
 use App\Jobs\GenerateCoretaxExportBatchJob;
+use App\Models\Branch;
 use App\Models\CoretaxExportBatch;
 use App\Models\CoretaxExportTemplate;
 use App\Services\Tax\CoretaxBatchDatasetResolver;
@@ -22,6 +23,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Antrean & unduhan batch ekspor Coretax, serta templat & persetujuan U6 (blueprint T1A §5.3-5.4).
@@ -47,8 +49,8 @@ class CoretaxExportController extends Controller
             ->when($this->scalar($request, 'export_type'), fn (Builder $q, string $v) => $q->where('export_type', $v))
             ->when($this->scalar($request, 'status'), fn (Builder $q, string $v) => $q->where('status', $v))
             ->when($this->scalar($request, 'is_simulation') !== null, fn (Builder $q) => $q->where('is_simulation', filter_var($request->query('is_simulation'), FILTER_VALIDATE_BOOLEAN)))
-            ->when($this->scalar($request, 'tax_period_year'), fn (Builder $q, string $v) => $q->where('tax_period_year', (int) $v))
-            ->when($this->scalar($request, 'tax_period_month'), fn (Builder $q, string $v) => $q->where('tax_period_month', (int) $v));
+            ->when($this->numericScalar($request, 'tax_period_year'), fn (Builder $q, int $v) => $q->where('tax_period_year', $v))
+            ->when($this->numericScalar($request, 'tax_period_month'), fn (Builder $q, int $v) => $q->where('tax_period_month', $v));
 
         $search = $this->scalar($request, 'search');
 
@@ -73,12 +75,17 @@ class CoretaxExportController extends Controller
     public function store(StoreCoretaxExportBatchRequest $request): JsonResponse
     {
         $payload = $request->validatedPayload();
-        $allowedBranchId = $this->resolveBranchScope($payload['branch_id']);
-        $this->ensureRecordInAllowedBranch($payload['branch_id'], $allowedBranchId);
+        $allowedBranchId = $this->resolveBranchScope(null);
 
-        $template = CoretaxExportTemplate::query()
-            ->where('ulid', strtolower((string) $payload['coretax_export_template_id']))
-            ->firstOrFail();
+        // Cabang asing dan ID tak ada sama-sama 404 agar tidak ada oracle keberadaan cabang.
+        $this->ensureRecordInAllowedBranch($payload['branch_id'], $allowedBranchId);
+        $branch = Branch::query()->find($payload['branch_id']);
+
+        if ($branch === null) {
+            throw new NotFoundHttpException;
+        }
+
+        $template = $this->resolveTemplate((string) $payload['coretax_export_template_id']);
 
         if ($template->export_type !== $payload['export_type']) {
             throw ApiErrorException::translated(422, 'coretax_export.template_type_mismatch', 'coretax_export.template_type_mismatch');
@@ -87,7 +94,7 @@ class CoretaxExportController extends Controller
         // Pemeriksaan gerbang memakai batch sementara (belum disimpan) agar tidak ada batch
         // yang tercipta bila ditolak.
         $draft = new CoretaxExportBatch([
-            'branch_id' => $payload['branch_id'],
+            'branch_id' => $branch->id,
             'export_type' => $payload['export_type'],
             'tax_period_month' => $payload['tax_period_month'],
             'tax_period_year' => $payload['tax_period_year'],
@@ -98,8 +105,8 @@ class CoretaxExportController extends Controller
         $this->resolver->assertGate($draft, $template, $records);
 
         $batch = DB::transaction(fn (): CoretaxExportBatch => CoretaxExportBatch::query()->create([
-            'branch_id' => $payload['branch_id'],
-            'company_id' => $template->company_id,
+            'branch_id' => $branch->id,
+            'company_id' => $branch->company_id ?? 1,
             'batch_number' => $this->batchNumber($payload['tax_period_year'], $payload['tax_period_month']),
             'export_type' => $payload['export_type'],
             'coretax_export_template_id' => $template->id,
@@ -137,14 +144,20 @@ class CoretaxExportController extends Controller
 
         $isXml = str_ends_with((string) $coretaxExportBatch->export_type, '_xml');
         $contentType = $isXml ? 'application/xml' : 'text/csv';
-        $fileName = $coretaxExportBatch->batch_number . ($isXml ? '.xml' : '.csv');
+        $safeName = (string) preg_replace('/[^A-Za-z0-9._-]/', '_', (string) $coretaxExportBatch->batch_number);
+        $fileName = $safeName . ($isXml ? '.xml' : '.csv');
 
         return response()->streamDownload(
             function () use ($disk, $coretaxExportBatch): void {
                 $stream = $disk->readStream($coretaxExportBatch->storage_path);
 
-                if (is_resource($stream)) {
+                if (! is_resource($stream)) {
+                    return;
+                }
+
+                try {
                     fpassthru($stream);
+                } finally {
                     fclose($stream);
                 }
             },
@@ -194,10 +207,36 @@ class CoretaxExportController extends Controller
         return sprintf('CTX-%04d%02d-%s', $year, $month, strtoupper(Str::substr((string) Str::ulid(), -8)));
     }
 
+    /**
+     * Templat dicari lewat id numerik (AsyncSelect) atau ULID 26 karakter (kunci URL publik).
+     */
+    private function resolveTemplate(string $key): CoretaxExportTemplate
+    {
+        $query = CoretaxExportTemplate::query();
+
+        if (ctype_digit($key)) {
+            $query->whereKey((int) $key);
+        } else {
+            $query->where('ulid', strtolower($key));
+        }
+
+        return $query->firstOrFail();
+    }
+
     private function scalar(Request $request, string $key): ?string
     {
         $value = $request->query($key);
 
         return is_string($value) && $value !== '' ? $value : null;
+    }
+
+    /**
+     * Filter numerik: nilai non-numerik (mis. array dari query string) diabaikan, bukan 500.
+     */
+    private function numericScalar(Request $request, string $key): ?int
+    {
+        $value = $this->scalar($request, $key);
+
+        return $value !== null && is_numeric($value) ? (int) $value : null;
     }
 }

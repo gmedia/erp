@@ -95,7 +95,7 @@ class CoretaxExportTemplateSeeder extends Seeder
                     'header' => ['schema_version', 'tax_period_month', 'tax_period_year', 'branch_npwp', 'branch_nitku', 'is_simulation'],
                     'fields' => [
                         'NomorNotaRetur' => 'tax_invoice_number',
-                        'NomorFakturAsal' => 'replaced_tax_invoice_number',
+                        'NomorFakturAsal' => 'replacedTaxInvoice.tax_invoice_number',
                         'TanggalNotaRetur' => 'tax_date',
                         'NamaPembeli' => 'counterparty_name',
                         'NpwpPembeli' => 'counterparty_npwp_16',
@@ -118,7 +118,7 @@ class CoretaxExportTemplateSeeder extends Seeder
                     'fields' => [
                         'NomorBuktiPotong' => 'slip_number',
                         'TanggalBuktiPotong' => 'slip_date',
-                        'JenisPajak' => 'tax_type',
+                        'JenisPajak' => 'taxRule.tax_type',
                         'NamaPihak' => 'counterparty_name',
                         'NpwpPihak' => 'counterparty_npwp_16',
                         'NitkuPihak' => 'counterparty_nitku_22',
@@ -141,7 +141,7 @@ class CoretaxExportTemplateSeeder extends Seeder
                     'columns' => [
                         ['header' => 'Nomor Bukti Potong', 'field' => 'slip_number'],
                         ['header' => 'Tanggal', 'field' => 'slip_date'],
-                        ['header' => 'Jenis Pajak', 'field' => 'tax_type'],
+                        ['header' => 'Jenis Pajak', 'field' => 'taxRule.tax_type'],
                         ['header' => 'Nama Pihak', 'field' => 'counterparty_name'],
                         ['header' => 'NPWP Pihak', 'field' => 'counterparty_npwp_16'],
                         ['header' => 'Dasar Pengenaan', 'field' => 'dpp_amount'],

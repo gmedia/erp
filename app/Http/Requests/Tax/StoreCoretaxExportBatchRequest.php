@@ -4,6 +4,7 @@ namespace App\Http\Requests\Tax;
 
 use App\Http\Requests\AuthorizedFormRequest;
 use App\Models\CoretaxExportTemplate;
+use Closure;
 use Illuminate\Validation\Rule;
 
 /**
@@ -18,9 +19,17 @@ class StoreCoretaxExportBatchRequest extends AuthorizedFormRequest
     public function rules(): array
     {
         return [
-            'branch_id' => ['required', 'integer', 'exists:branches,id'],
+            'branch_id' => ['required', 'integer', 'min:1'],
             'export_type' => ['required', 'string', Rule::in(CoretaxExportTemplate::EXPORT_TYPES)],
-            'coretax_export_template_id' => ['required', 'string', 'size:26'],
+            // Terima id numerik (AsyncSelect) atau ULID 26 karakter (kunci URL publik).
+            'coretax_export_template_id' => ['required', 'string', 'max:26', function (string $attribute, mixed $value, Closure $fail): void {
+                $isNumericId = ctype_digit((string) $value) && (int) $value >= 1;
+                $isUlid = strlen((string) $value) === 26;
+
+                if (! $isNumericId && ! $isUlid) {
+                    $fail(__('coretax_export.template_id_invalid'));
+                }
+            }],
             'tax_period_month' => ['required', 'integer', 'between:1,12'],
             'tax_period_year' => ['required', 'integer', 'between:2000,2100'],
             'is_simulation' => ['sometimes', 'boolean'],

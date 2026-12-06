@@ -877,7 +877,7 @@
     "coretax_export.template_type_mismatch": "The export type does not match the selected template.",
     "coretax_export.batch_not_completed": "The export batch has not finished processing.",
     "coretax_export.file_missing": "The export file was not found in storage.",
-    "coretax_export.branch_required": "A branch must be selected for the export batch.",
+    "coretax_export.template_id_invalid": "The export template must be a valid numeric ID or 26-character ULID.",
     "withholding_tax.slip_required": "A withholding amount requires a withholding tax slip.",
     "withholding_tax.amount_required": "A withholding tax slip requires a withholding amount greater than zero.",
     "withholding_tax.slip_invalid": "The withholding tax slip is not valid for this transaction.",

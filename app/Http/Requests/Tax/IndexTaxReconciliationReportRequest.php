@@ -15,7 +15,7 @@ class IndexTaxReconciliationReportRequest extends AuthorizedFormRequest
     public function rules(): array
     {
         return [
-            'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
+            'branch_id' => ['nullable', 'integer', 'min:1'],
             'tax_period_year' => ['required', 'integer', 'between:2000,2100'],
             'tax_period_month' => ['required', 'integer', 'between:1,12'],
         ];

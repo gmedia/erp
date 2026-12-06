@@ -3,7 +3,6 @@
 namespace App\Services\Tax;
 
 use App\Models\CoretaxExportTemplate;
-use DateTimeInterface;
 use DOMDocument;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
@@ -19,6 +18,8 @@ use XMLWriter;
  */
 class CoretaxXmlExporter
 {
+    public function __construct(private readonly CoretaxRecordValueFormatter $formatter) {}
+
     /**
      * @param  iterable<int, Model>  $records  record ber-atribut sesuai `fields` template
      * @param  array<string, mixed>  $header  metadata batch (schema_version, periode, NPWP/NITKU, is_simulation)
@@ -29,6 +30,7 @@ class CoretaxXmlExporter
         $root = $this->requiredString($config, 'root_element');
         $item = $this->requiredString($config, 'item_element');
         $fields = $this->fieldMap($config);
+        $headerFields = $this->headerFields($config, $header);
         $namespace = $template->xml_namespace;
 
         $writer = new XMLWriter;
@@ -43,15 +45,15 @@ class CoretaxXmlExporter
         }
 
         $writer->startElement('Header');
-        foreach ($header as $name => $value) {
-            $writer->writeElement($name, $this->scalarText($value));
+        foreach ($headerFields as $name) {
+            $writer->writeElement($name, $this->formatter->scalar($header[$name] ?? null));
         }
         $writer->endElement();
 
         foreach ($records as $record) {
             $writer->startElement($item);
             foreach ($fields as $tag => $attribute) {
-                $writer->writeElement($tag, $this->scalarText($record->{$attribute} ?? null));
+                $writer->writeElement($tag, $this->formatter->text($record, $attribute));
             }
             $writer->endElement();
         }
@@ -64,6 +66,25 @@ class CoretaxXmlExporter
         $this->assertWellFormed($xml, $root, $item, array_keys($fields), $namespace);
 
         return $xml;
+    }
+
+    /**
+     * Daftar kunci header yang ditulis. `mapping_config.header` dihormati bila terisi; bila tidak,
+     * seluruh metadata batch dipakai apa adanya.
+     *
+     * @param  array<string, mixed>  $config
+     * @param  array<string, mixed>  $header
+     * @return list<string>
+     */
+    private function headerFields(array $config, array $header): array
+    {
+        $configured = $config['header'] ?? null;
+
+        if (! is_array($configured) || $configured === []) {
+            return array_keys($header);
+        }
+
+        return array_values(array_filter($configured, is_string(...)));
     }
 
     /**
@@ -115,23 +136,6 @@ class CoretaxXmlExporter
         return $map;
     }
 
-    private function scalarText(mixed $value): string
-    {
-        if ($value === null) {
-            return '';
-        }
-
-        if (is_bool($value)) {
-            return $value ? 'true' : 'false';
-        }
-
-        if ($value instanceof DateTimeInterface) {
-            return $value->format('Y-m-d');
-        }
-
-        return is_scalar($value) ? (string) $value : '';
-    }
-
     /**
      * Validasi struktur: well-formed, root & item sesuai template, dan setiap tag field hadir.
      *
@@ -143,7 +147,7 @@ class CoretaxXmlExporter
         $previous = libxml_use_internal_errors(true);
 
         try {
-            if (! $dom->loadXML($xml)) {
+            if (! $dom->loadXML($xml, LIBXML_NONET)) {
                 throw new RuntimeException('XML hasil ekspor tidak well-formed.');
             }
         } finally {
