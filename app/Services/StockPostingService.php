@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Actions\PeriodClosings\AssertPeriodOpenForPostingAction;
+use App\Models\DeliveryOrder;
+use App\Models\DeliveryOrderItem;
 use App\Models\FiscalYear;
 use App\Models\GoodsReceipt;
 use App\Models\Product;
@@ -13,6 +15,7 @@ use App\Models\SupplierReturn;
 use App\Models\Warehouse;
 use App\Support\Database\TransactionRetrier;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -307,6 +310,109 @@ class StockPostingService
     }
 
     /**
+     * Biaya per unit diambil dari moving average setelah rebuild dan disimpan ke item sebagai dasar HPP.
+     *
+     * @return Collection<int, DeliveryOrderItem>
+     */
+    public function postDeliveryOrder(DeliveryOrder $deliveryOrder): Collection
+    {
+        $deliveryOrder->loadMissing('items.salesOrderItem', 'warehouse');
+
+        $movedAt = $deliveryOrder->delivery_date->copy()->startOfDay();
+        $this->assertDeliveryFiscalYearOpen($deliveryOrder, $movedAt);
+
+        $outflows = [];
+
+        foreach ($deliveryOrder->items as $item) {
+            $quantity = (float) $item->quantity_delivered;
+
+            if ($quantity > 0) {
+                $outflows[] = [(int) $item->product_id, (int) $deliveryOrder->warehouse_id, $quantity];
+            }
+        }
+
+        $this->assertNoNegativeStock($outflows);
+
+        $scopes = [];
+
+        foreach ($deliveryOrder->items as $item) {
+            $quantity = (float) $item->quantity_delivered;
+
+            if ($quantity <= 0) {
+                continue;
+            }
+
+            $this->record([
+                'movement_type' => 'sales',
+                'reference_type' => DeliveryOrder::class,
+                'reference_id' => $deliveryOrder->id,
+                'reference_number' => $deliveryOrder->delivery_number,
+                'source_line_id' => (int) $item->id,
+                'warehouse_id' => (int) $deliveryOrder->warehouse_id,
+                'product_id' => (int) $item->product_id,
+                'quantity_in' => 0,
+                'quantity_out' => $quantity,
+                'unit_cost' => 0,
+                'notes' => $deliveryOrder->notes,
+                'moved_at' => $movedAt,
+                'created_by' => $deliveryOrder->dispatched_by ?? Auth::id(),
+            ]);
+
+            $scopes[] = [(int) $item->product_id, (int) $deliveryOrder->warehouse_id];
+        }
+
+        $this->rebuildBalances($scopes);
+
+        // DO backdated: saldo berjalan sejak $movedAt harus tetap >= 0 (unit_cost movement baru = 0).
+        $this->assertNoNegativeStockFrom($outflows, $movedAt);
+
+        foreach ($deliveryOrder->items as $item) {
+            $quantity = (float) $item->quantity_delivered;
+
+            if ($quantity <= 0) {
+                continue;
+            }
+
+            $unitCost = (float) StockMovement::query()
+                ->where('reference_type', DeliveryOrder::class)
+                ->where('reference_id', $deliveryOrder->id)
+                ->where('movement_type', 'sales')
+                ->where('source_line_id', (int) $item->id)
+                ->value('unit_cost');
+
+            $item->forceFill([
+                'unit_cost' => round($unitCost, 2),
+                'cogs_amount' => round($quantity * $unitCost, 2),
+            ])->save();
+        }
+
+        return $deliveryOrder->items;
+    }
+
+    /**
+     * @return Collection<int, DeliveryOrderItem>
+     */
+    public function reverseDeliveryOrder(DeliveryOrder $deliveryOrder, string $trigger = self::TRIGGER_CANCEL): Collection
+    {
+        $deliveryOrder->loadMissing('items');
+
+        // Batal memakai tanggal hari ini: periode & tahun fiskal DARI TANGGAL PEMBALIK (bukan
+        // fiscal_year_id DO), agar pembatalan lintas tahun fiskal tidak salah kunci (422 bila terkunci).
+        $this->assertFiscalYearOpen(now());
+        $this->assertPeriodOpenForMovement(now());
+
+        $this->reverseDocument(
+            referenceType: DeliveryOrder::class,
+            referenceId: $deliveryOrder->id,
+            reversalType: 'sales',
+            createdBy: Auth::id(),
+            trigger: $trigger,
+        );
+
+        return $deliveryOrder->items;
+    }
+
+    /**
      * Membalik semua movement dokumen yang sudah terposting dengan movement
      * pembalik. Histori tidak dihapus (Issue #356, baris 3-4).
      *
@@ -506,6 +612,8 @@ class StockPostingService
                 'adjustment_reversal',
                 'transfer_out_reversal',
                 'transfer_in_reversal',
+                'sales_reversal',
+                'sales_return_reversal',
             ])
             ->get();
 
@@ -759,6 +867,26 @@ class StockPostingService
         }
 
         app(AssertPeriodOpenForPostingAction::class)->execute($fiscalYear->id, $date->toDateString());
+    }
+
+    /**
+     * Periode surat jalan harus terbuka: tahun fiskal dokumen harus open dan periode tanggal
+     * tidak terkunci (AssertPeriodOpenForPostingAction, sama dengan jurnal #423).
+     */
+    private function assertDeliveryFiscalYearOpen(DeliveryOrder $deliveryOrder, CarbonInterface $date): void
+    {
+        $fiscalYear = FiscalYear::query()->find($deliveryOrder->fiscal_year_id);
+
+        if ($fiscalYear !== null && ! $fiscalYear->isOpen()) {
+            throw ValidationException::withMessages([
+                'items' => [__('stock.period_closed', ['date' => $date->toDateString()])],
+            ])->status(422);
+        }
+
+        app(AssertPeriodOpenForPostingAction::class)->execute(
+            (int) $deliveryOrder->fiscal_year_id,
+            $date->toDateString(),
+        );
     }
 
     private function throwInsufficientStock(int $productId, int $warehouseId, ?StockMovement $negative): void

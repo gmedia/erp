@@ -75,8 +75,13 @@ export function statusBadgeVariant(
         case 'on_hold':
         case 'sent':
         case 'in_transit':
+        case 'dispatched':
         case 'step_approved':
             return INFO;
+
+        // Surat jalan sudah diterima pelanggan (selesai, tanpa konotasi "approved").
+        case 'delivered':
+            return POSITIVE;
 
         case 'locked':
             return LOCKED;
@@ -219,6 +224,8 @@ const STATUS_TRANSLATION_KEYS = new Set([
     'partially_received',
     'fully_received',
     'in_transit',
+    'dispatched',
+    'delivered',
     'in_progress',
     'posted',
     'sent',

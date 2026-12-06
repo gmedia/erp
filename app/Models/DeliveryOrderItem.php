@@ -1,0 +1,75 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/**
+ * Baris surat jalan (T1B-PR7, blueprint §3.2 #5). `unit_cost` & `cogs_amount` diisi saat dispatch.
+ *
+ * @property int $id
+ * @property int $delivery_order_id
+ * @property int $sales_order_item_id
+ * @property int $product_id
+ * @property int|null $unit_id
+ * @property string $quantity_ordered
+ * @property string $quantity_delivered
+ * @property string $unit_cost
+ * @property string $cogs_amount
+ * @property string|null $notes
+ */
+class DeliveryOrderItem extends Model
+{
+    use HasFactory;
+
+    /**
+     * @var list<string>
+     */
+    protected $fillable = [
+        'delivery_order_id',
+        'sales_order_item_id',
+        'product_id',
+        'unit_id',
+        'quantity_ordered',
+        'quantity_delivered',
+        'unit_cost',
+        'cogs_amount',
+        'notes',
+    ];
+
+    /**
+     * @var array<string, string>
+     */
+    protected $casts = [
+        'delivery_order_id' => 'integer',
+        'sales_order_item_id' => 'integer',
+        'product_id' => 'integer',
+        'unit_id' => 'integer',
+        'quantity_ordered' => 'decimal:2',
+        'quantity_delivered' => 'decimal:2',
+        'unit_cost' => 'decimal:2',
+        'cogs_amount' => 'decimal:2',
+    ];
+
+    public function deliveryOrder(): BelongsTo
+    {
+        return $this->belongsTo(DeliveryOrder::class);
+    }
+
+    public function salesOrderItem(): BelongsTo
+    {
+        return $this->belongsTo(SalesOrderItem::class);
+    }
+
+    public function product(): BelongsTo
+    {
+        return $this->belongsTo(Product::class);
+    }
+
+    public function unit(): BelongsTo
+    {
+        return $this->belongsTo(Unit::class);
+    }
+}

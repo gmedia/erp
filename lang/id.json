@@ -872,6 +872,22 @@
     "sales_orders.reservation_quantity_invalid": "Jumlah pemenuhan reservasi harus lebih besar dari nol.",
     "sales_orders.reservation_over_fulfillment": "Jumlah pemenuhan melebihi sisa reservasi.",
   "sales_orders.reservation_not_active": "Reservasi sudah tidak aktif dan tidak dapat dipenuhi.",
+  "delivery_orders.fiscal_year_not_open": "Tahun fiskal untuk tanggal pengiriman belum ada atau sudah ditutup.",
+  "status.dispatched": "Dikirim",
+"status.delivered": "Terkirim",
+"column.journal_entry": "Jurnal",
+"delivery_orders.item_not_in_sales_order": "Item yang dipilih tidak termasuk dalam pesanan penjualan ini.",
+"delivery_orders.item_not_stockable": "Hanya item stok yang dapat dimasukkan ke surat jalan.",
+  "delivery_orders.items_required": "Surat jalan harus memuat minimal satu item.",
+  "delivery_orders.only_dispatched_deliverable": "Hanya surat jalan berstatus dikirim yang dapat ditandai terkirim.",
+  "delivery_orders.only_draft_dispatchable": "Hanya surat jalan berstatus draf yang dapat dikirim.",
+  "delivery_orders.only_draft_editable": "Hanya surat jalan berstatus draf yang dapat diubah.",
+  "delivery_orders.over_delivery": "Kuantitas terkirim melebihi sisa kuantitas pada pesanan penjualan.",
+  "delivery_orders.reversal_description": "Pembalik HPP surat jalan :number",
+  "delivery_orders.reversal_memo": "Pembalik: :memo",
+  "delivery_orders.reversal_no_lines": "Jurnal HPP asli tidak memiliki baris untuk dibalik.",
+  "delivery_orders.sales_order_not_deliverable": "Pesanan penjualan harus berstatus dikonfirmasi atau terkirim sebagian.",
+  "delivery_orders.status_not_cancellable": "Surat jalan yang sudah terkirim atau dibatalkan tidak dapat dibatalkan.",
   "sales_orders.reservation_expired": "Reservasi sudah kedaluwarsa dan tidak dapat dipenuhi.",
   "sales_orders.product_required_for_stockable": "Produk wajib diisi untuk baris barang stok.",
   "sales_orders.quantity_must_be_positive": "Jumlah baris barang stok harus lebih besar dari nol.",
@@ -1274,6 +1290,7 @@
         "accounts_receivable": "Piutang Usaha",
         "sales": "Penjualan",
         "sales_quotation": "Penawaran Penjualan",
+        "delivery_order": "Surat Jalan",
         "admin": "Admin",
         "admin_setting": "Pengaturan Admin",
         "system_health": "Kesehatan Sistem",
@@ -1375,6 +1392,10 @@
         "master.data": "Data Master"
     },
     "column": {
+        "delivery_number": "Nomor Surat Jalan",
+        "delivery_date": "Tanggal Kirim",
+        "quantity_delivered": "Qty Terkirim",
+        "cogs_amount": "HPP",
         "item_type": "Jenis Item",
         "item_type_stockable": "Barang Stok",
         "item_type_service": "Jasa",
@@ -1733,6 +1754,12 @@
         "low": "Rendah"
     },
     "page": {
+        "delivery_orders": {
+            "description": "Barang keluar dari gudang berdasarkan pesanan penjualan, dengan pencatatan HPP.",
+            "search_placeholder": "Cari nomor surat jalan, sopir, atau resi...",
+            "view_title": "Detail Surat Jalan",
+            "view_description": "Lihat detail surat jalan, pengeluaran stok, dan HPP"
+        },
         "product_prices": {
             "title": "Harga Produk",
             "description": "Aturan harga per produk, kategori pelanggan, cabang, dan jumlah minimum.",
@@ -2466,6 +2493,25 @@
         "month_12": "Desember"
     },
     "form_fields": {
+        "delivery_orders": {
+            "add_title": "Tambah Surat Jalan",
+            "edit_title": "Ubah Surat Jalan",
+            "sales_order": "Pesanan Penjualan",
+            "sales_order_placeholder": "Pilih Pesanan Penjualan",
+            "warehouse": "Gudang",
+            "warehouse_placeholder": "Pilih Gudang",
+            "delivery_date": "Tanggal Kirim",
+            "driver_name": "Sopir",
+            "vehicle_number": "Nomor Kendaraan",
+            "tracking_number": "Nomor Resi",
+            "shipping_address": "Alamat Pengiriman",
+            "notes": "Catatan",
+            "items_title": "Item Surat Jalan",
+            "items_empty": "Pilih pesanan penjualan untuk memuat item stok.",
+            "remaining": "Sisa",
+            "quantity_delivered": "Qty Terkirim",
+            "remove_item": "Hapus item"
+        },
         "product_prices": {
             "add_title": "Tambah Harga Produk",
             "edit_title": "Ubah Harga Produk",
@@ -3608,6 +3654,13 @@
         }
     },
     "validation": {
+        "delivery_order": {
+            "sales_order_required": "Pesanan penjualan wajib dipilih.",
+            "warehouse_required": "Gudang wajib dipilih.",
+            "delivery_date_required": "Tanggal kirim wajib diisi.",
+            "quantity_invalid": "Kuantitas terkirim harus lebih besar dari nol.",
+            "items_min_one": "Surat jalan harus memuat minimal satu item."
+        },
         "product_price": {
             "product_required": "Produk wajib dipilih",
             "price_required": "Harga wajib diisi",
