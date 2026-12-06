@@ -2,9 +2,9 @@
 
 namespace App\Actions\SalesQuotations;
 
+use App\Actions\DocumentSequences\EnsureDefaultDocumentSequenceAction;
 use App\Actions\DocumentSequences\GenerateDocumentNumberAction;
 use App\Actions\ProductPrices\ResolveProductPriceAction;
-use App\Models\Company;
 use App\Models\DocumentSequence;
 use App\Models\Product;
 use App\Models\SalesQuotation;
@@ -12,7 +12,6 @@ use App\Models\SalesQuotationItem;
 use App\Models\TaxRule;
 use App\Services\Tax\TaxRuleLookupService;
 use App\Support\Database\TransactionRetrier;
-use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 
 /**
@@ -33,12 +32,11 @@ class StoreSalesQuotationAction
 
     private const DEFAULT_PADDING = 6;
 
-    private const MYSQL_DUPLICATE_ENTRY = 1062;
-
     public function __construct(
         private readonly GenerateDocumentNumberAction $numbers,
         private readonly ResolveProductPriceAction $prices,
         private readonly TaxRuleLookupService $taxRules,
+        private readonly EnsureDefaultDocumentSequenceAction $defaults,
     ) {}
 
     /**
@@ -110,47 +108,13 @@ class StoreSalesQuotationAction
      */
     private function ensureDefaultSequence(int $companyId): void
     {
-        // Kunci pencarian harus sama dengan kunci penyimpanan dan kunci resolve di GenerateDocumentNumberAction.
-        $resolvedCompanyId = $this->resolveCompanyId($companyId);
-
-        $exists = DocumentSequence::query()
-            ->active()
-            ->where('company_id', $resolvedCompanyId)
-            ->where('document_type', self::DOCUMENT_TYPE)
-            ->where('period_key', DocumentSequence::PERIOD_ALL)
-            ->exists();
-
-        if ($exists) {
-            return;
-        }
-
-        try {
-            DocumentSequence::query()->create([
-                'company_id' => $this->resolveCompanyId($companyId),
-                'branch_id' => null,
-                'document_type' => self::DOCUMENT_TYPE,
-                'prefix' => self::DEFAULT_PREFIX,
-                'format_pattern' => self::DEFAULT_FORMAT_PATTERN,
-                'period_key' => DocumentSequence::PERIOD_ALL,
-                'reset_policy' => 'yearly',
-                'padding' => self::DEFAULT_PADDING,
-                'last_number' => 0,
-                'is_active' => true,
-            ]);
-        } catch (QueryException $exception) {
-            if ((int) ($exception->errorInfo[1] ?? 0) !== self::MYSQL_DUPLICATE_ENTRY) {
-                throw $exception;
-            }
-        }
-    }
-
-    /**
-     * Perusahaan yang dirujuk harus ada di tabel `companies`; bila tidak, kembalikan null
-     * (kolom nullable) agar definisi default tidak gagal FK. Selaras dengan GenerateDocumentNumberAction.
-     */
-    private function resolveCompanyId(int $companyId): ?int
-    {
-        return Company::query()->whereKey($companyId)->exists() ? $companyId : null;
+        $this->defaults->execute(
+            documentType: self::DOCUMENT_TYPE,
+            companyId: $companyId,
+            prefix: self::DEFAULT_PREFIX,
+            formatPattern: self::DEFAULT_FORMAT_PATTERN,
+            padding: self::DEFAULT_PADDING,
+        );
     }
 
     /**
