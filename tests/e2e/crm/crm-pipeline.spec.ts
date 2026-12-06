@@ -22,10 +22,7 @@ function trackPageErrors(page: Page): string[] {
     page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
     page.on('console', (message) => {
         if (message.type() !== 'error') return;
-        const text = message.text();
-        // Respons 4xx sengaja diuji pada skenario validasi; bukan error aplikasi.
-        if (text.includes('status of 4')) return;
-        errors.push(`console: ${text}`);
+        errors.push(`console: ${message.text()}`);
     });
     return errors;
 }
@@ -96,9 +93,9 @@ async function searchOpportunityRow(page: Page, title: string): Promise<void> {
     await search.fill(title);
     await search.press('Enter');
     await expectResponseOk(await responsePromise);
-    await expect(page.getByRole('row').filter({ hasText: 'OPP-' })).toHaveCount(
-        1,
-    );
+    await expect(
+        page.getByRole('row').filter({ hasText: title }),
+    ).toHaveCount(1);
 }
 
 /** Buat peluang baru lewat dialog "Tambah Peluang" dan tunggu responsnya. */
@@ -201,8 +198,7 @@ test.describe('CRM Leads', () => {
         await page
             .getByRole('row')
             .filter({ hasText: updatedCompany })
-            .getByRole('button')
-            .first()
+            .getByRole('button', { name: 'Aksi' })
             .click();
         await page
             .getByRole('menuitem', { name: 'Linimasa Aktivitas' })
@@ -258,8 +254,7 @@ test.describe('CRM Leads', () => {
         await page
             .getByRole('row')
             .filter({ hasText: updatedCompany })
-            .getByRole('button')
-            .first()
+            .getByRole('button', { name: 'Aksi' })
             .click();
         await page.getByRole('menuitem', { name: 'Konversi Prospek' }).click();
 
@@ -352,7 +347,7 @@ test.describe('CRM Opportunities', () => {
         await searchOpportunityRow(page, title);
         await page
             .getByRole('row')
-            .filter({ hasText: 'OPP-' })
+            .filter({ hasText: title })
             .getByRole('button', { name: 'Aksi' })
             .click();
         await page
@@ -390,7 +385,7 @@ test.describe('CRM Opportunities', () => {
         // 1-klik konversi ke penawaran penjualan
         await page
             .getByRole('row')
-            .filter({ hasText: 'OPP-' })
+            .filter({ hasText: title })
             .getByRole('button', { name: 'Aksi' })
             .click();
         await page

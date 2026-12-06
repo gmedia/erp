@@ -25,11 +25,11 @@ import { useTranslation } from '@/contexts/i18n-context';
 import { usePermissions } from '@/hooks/usePermissions';
 import axios from '@/lib/axios';
 import { handleApiError } from '@/utils/errorHandling';
-import { formatDateTime } from '@/utils/formatters';
 
 import {
     CRM_ACTIVITY_TYPES,
     crmEnumLabel,
+    formatCrmDateTime,
     type CrmActivity,
     type CrmSubjectType,
 } from './crm-helpers';
@@ -195,7 +195,9 @@ export function CrmActivityTimeline({
                                 )}
                                 <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                                     <span>
-                                        {formatDateTime(activity.scheduled_at)}
+                                        {formatCrmDateTime(
+                                            activity.scheduled_at,
+                                        )}
                                         {' · '}
                                         {activity.assignee?.name ?? '-'}
                                     </span>

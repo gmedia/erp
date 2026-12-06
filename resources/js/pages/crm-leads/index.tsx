@@ -45,6 +45,11 @@ type CrmLeadListResponse = {
 
 const LEADS_KEY = 'crm-leads';
 
+const LEAD_DEFAULT_COLUMN_VISIBILITY = {
+    created_at: false,
+    currency: false,
+};
+
 export default function CrmLeadsPage() {
     const { t } = useTranslation();
     const { can } = usePermissions();
@@ -124,8 +129,7 @@ export default function CrmLeadsPage() {
                 canEdit: can('crm_lead.edit'),
                 canDelete: can('crm_lead.delete'),
                 canConvert: can('crm_lead.convert'),
-                canActivity:
-                    can('crm_activity.create') || can('crm_activity.edit'),
+                canActivity: can('crm_activity'),
                 onEdit: openEdit,
                 onDelete: setDeleting,
                 onConvert: setConverting,
@@ -206,6 +210,7 @@ export default function CrmLeadsPage() {
                 onSearchChange={handleSearchChange}
                 onFilterChange={handleFilterChange}
                 onResetFilters={resetFilters}
+                defaultColumnVisibility={LEAD_DEFAULT_COLUMN_VISIBILITY}
             >
                 {canCreate && (
                     <div className="flex justify-end">

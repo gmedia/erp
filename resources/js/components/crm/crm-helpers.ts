@@ -1,6 +1,6 @@
 import type { BadgeVariant } from '@/components/ui/badge';
 import { statusBadgeVariant } from '@/lib/status-badge';
-import { formatCurrency, formatDateTime } from '@/utils/formatters';
+import { formatDateTime } from '@/utils/formatters';
 
 export type CrmBranchRef = { id: number; name: string } | null;
 export type CrmNamedRef = { id: number; name: string } | null;
@@ -180,17 +180,6 @@ export function crmStatusVariant(
         default:
             return statusBadgeVariant(status);
     }
-}
-
-/** Nilai nominal CRM (string desimal dari API) diformat sesuai Setting mata uang. */
-export function formatCrmAmount(
-    value: string | number | null | undefined,
-    currency?: string | null,
-): string {
-    return formatCurrency(value, {
-        currency: currency || undefined,
-        maximumFractionDigits: 2,
-    });
 }
 
 export function formatCrmDateTime(value: string | null | undefined): string {

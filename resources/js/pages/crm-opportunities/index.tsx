@@ -62,6 +62,11 @@ type TransitionTarget = {
 
 const OPPORTUNITIES_KEY = 'crm-opportunities';
 
+const OPPORTUNITY_DEFAULT_COLUMN_VISIBILITY = {
+    expected_close_date: false,
+    currency: false,
+};
+
 const stageOptions = CRM_OPPORTUNITY_STAGES.map((value) => ({
     value,
     label: crmEnumLabel('stage', value),
@@ -192,7 +197,7 @@ export default function CrmOpportunitiesPage() {
 
     const canCreate = can('crm_opportunity.create');
     const canEdit = can('crm_opportunity.edit');
-    const canActivity = can('crm_activity.create') || can('crm_activity.edit');
+    const canActivity = can('crm_activity');
 
     const columns = useMemo(
         () =>
@@ -338,15 +343,17 @@ export default function CrmOpportunitiesPage() {
                 breadcrumbs={PAGE_BREADCRUMBS}
             >
                 {header}
-                <CrmOpportunityKanban
-                    items={kanbanQuery.data?.data ?? []}
-                    canEdit={canEdit}
-                    canActivity={canActivity}
-                    onTransition={(opportunity, toStage) =>
-                        setTransition({ opportunity, toStage })
-                    }
-                    onActivity={setTimelineTarget}
-                />
+                <div className="w-full min-w-0 overflow-x-auto">
+                    <CrmOpportunityKanban
+                        items={kanbanQuery.data?.data ?? []}
+                        canEdit={canEdit}
+                        canActivity={canActivity}
+                        onTransition={(opportunity, toStage) =>
+                            setTransition({ opportunity, toStage })
+                        }
+                        onActivity={setTimelineTarget}
+                    />
+                </div>
                 {dialogs}
             </CrmPageShell>
         );
@@ -379,6 +386,7 @@ export default function CrmOpportunitiesPage() {
                 onSearchChange={handleSearchChange}
                 onFilterChange={handleFilterChange}
                 onResetFilters={resetFilters}
+                defaultColumnVisibility={OPPORTUNITY_DEFAULT_COLUMN_VISIBILITY}
             >
                 {header}
             </DataTablePage>

@@ -69,7 +69,7 @@ export function CrmOpportunitySummaryCards({
     ];
 
     return (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="grid w-full min-w-0 grid-cols-2 gap-3 lg:grid-cols-4">
             {cards.map((card) => (
                 <Card key={card.key} className="gap-2 py-4">
                     <CardHeader className="px-4">

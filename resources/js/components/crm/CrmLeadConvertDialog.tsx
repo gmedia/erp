@@ -148,6 +148,9 @@ export function CrmLeadConvertDialog({
                                 value={existingCustomerId}
                                 onValueChange={setExistingCustomerId}
                                 url="/api/customers"
+                                label={t(
+                                    'form_fields.crm_leads.existing_customer',
+                                )}
                                 labelFn={namedOptionLabel}
                                 valueFn={namedOptionValue}
                             />

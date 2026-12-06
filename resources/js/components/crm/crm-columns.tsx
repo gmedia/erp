@@ -118,6 +118,9 @@ export function createCrmLeadColumns(
             status: {
                 accessorKey: 'status',
                 label: { key: 'column.status', fallback: 'Status' },
+                render: (row) => (
+                    <CrmStatusBadge group="lead_status" value={row.status} />
+                ),
             },
             total: {
                 accessorKey: 'estimated_value',
@@ -135,7 +138,11 @@ export function createCrmLeadColumns(
         createCustomActionsColumn<CrmLead>((item) => (
             <GenericActions
                 item={item}
-                onEdit={handlers.canEdit ? handlers.onEdit : undefined}
+                onEdit={
+                    handlers.canEdit && item.status !== 'converted'
+                        ? handlers.onEdit
+                        : undefined
+                }
                 onDelete={
                     handlers.canDelete && item.status !== 'converted'
                         ? handlers.onDelete
@@ -187,6 +194,15 @@ export function createCrmOpportunityColumns(
             }),
             leadingDetails: [
                 {
+                    kind: 'text',
+                    accessorKey: 'title',
+                    label: {
+                        key: 'form_fields.crm_opportunities.title',
+                        fallback: 'Opportunity Title',
+                    },
+                    mobile: 'detail',
+                },
+                {
                     kind: 'badge',
                     accessorKey: 'stage',
                     label: { key: 'column.stage', fallback: 'Stage' },
@@ -218,6 +234,12 @@ export function createCrmOpportunityColumns(
             status: {
                 accessorKey: 'status',
                 label: { key: 'column.status', fallback: 'Status' },
+                render: (row) => (
+                    <CrmStatusBadge
+                        group="opportunity_status"
+                        value={row.status}
+                    />
+                ),
             },
             total: {
                 accessorKey: 'expected_amount',
@@ -235,8 +257,18 @@ export function createCrmOpportunityColumns(
         createCustomActionsColumn<CrmOpportunity>((item) => (
             <GenericActions
                 item={item}
-                onEdit={handlers.canEdit ? handlers.onEdit : undefined}
-                onDelete={handlers.canDelete ? handlers.onDelete : undefined}
+                onEdit={
+                    handlers.canEdit && item.status === 'open'
+                        ? handlers.onEdit
+                        : undefined
+                }
+                onDelete={
+                    handlers.canDelete &&
+                    item.status === 'open' &&
+                    item.sales_quotation_id === null
+                        ? handlers.onDelete
+                        : undefined
+                }
                 extraItems={crmActionItems([
                     {
                         key: 'activity',

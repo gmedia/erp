@@ -32,14 +32,17 @@ export function CrmOpportunityKanban({
     onActivity,
 }: Readonly<CrmOpportunityKanbanProps>) {
     return (
-        <div className="grid gap-3 overflow-x-auto md:grid-cols-3 xl:grid-cols-6">
+        <div className="grid w-full min-w-0 grid-cols-1 gap-3 md:flex md:w-full md:min-w-0 md:max-w-full md:overflow-x-auto md:pb-2">
             {CRM_OPPORTUNITY_STAGES.map((stage) => {
                 const columnItems = items.filter(
                     (item) => item.stage === stage,
                 );
 
                 return (
-                    <Card key={stage} className="min-w-[220px] gap-2 py-3">
+                    <Card
+                        key={stage}
+                        className="w-full gap-2 py-3 md:w-[270px] md:shrink-0"
+                    >
                         <CardHeader className="px-3">
                             <CardTitle className="flex items-center justify-between text-sm">
                                 <LabelText

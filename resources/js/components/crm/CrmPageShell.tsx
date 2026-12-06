@@ -32,7 +32,7 @@ export function CrmPageShell({
                 <title>{labelFallbackText(title)}</title>
             </Helmet>
             <AppLayout breadcrumbs={breadcrumbs}>
-                <div className="flex w-full flex-col gap-3 overflow-x-auto p-4 max-md:gap-0.5 max-md:px-2 max-md:py-1">
+                <div className="flex w-full min-w-0 flex-col gap-3 overflow-x-auto p-4 max-md:gap-0.5 max-md:px-2 max-md:py-1">
                     <PageHeader
                         title={<LabelText label={title} />}
                         description={

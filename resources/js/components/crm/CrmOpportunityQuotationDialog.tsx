@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
+import { AsyncSelect } from '@/components/common/AsyncSelect';
 import { LabelText } from '@/components/common/TranslatedText';
 import { Button } from '@/components/ui/button';
 import {
@@ -21,7 +22,11 @@ import axios from '@/lib/axios';
 import { handleApiError } from '@/utils/errorHandling';
 import { formatCurrency } from '@/utils/formatters';
 
-import { type CrmOpportunity } from './crm-helpers';
+import {
+    namedOptionLabel,
+    namedOptionValue,
+    type CrmOpportunity,
+} from './crm-helpers';
 
 type CrmOpportunityQuotationDialogProps = {
     opportunity: CrmOpportunity;
@@ -34,6 +39,7 @@ const todayIso = () => new Date().toISOString().slice(0, 10);
 /**
  * 1-Klik penawaran penjualan. Kontrak API mewajibkan minimal satu item: baris tunggal
  * dibentuk dari nilai peluang; penyesuaian item dilakukan di modul Penawaran Penjualan.
+ * Peluang tanpa pelanggan wajib memilih pelanggan dulu (customer_id).
  */
 export function CrmOpportunityQuotationDialog({
     opportunity,
@@ -45,12 +51,19 @@ export function CrmOpportunityQuotationDialog({
     const queryClient = useQueryClient();
     const [quotationDate, setQuotationDate] = useState(todayIso);
     const [validUntil, setValidUntil] = useState('');
+    const [customerId, setCustomerId] = useState('');
+
+    const needsCustomer = opportunity.customer_id === null;
+    const missingCustomer = needsCustomer && !customerId;
 
     const convertMutation = useMutation({
         mutationFn: async () => {
             const { data } = await axios.post(
                 `/api/crm-opportunities/${opportunity.ulid}/convert-to-quotation`,
                 {
+                    ...(needsCustomer
+                        ? { customer_id: Number(customerId) }
+                        : {}),
                     quotation_date: quotationDate,
                     valid_until: validUntil || null,
                     items: [
@@ -113,6 +126,28 @@ export function CrmOpportunityQuotationDialog({
                             currency: opportunity.currency,
                         })}
                     </p>
+                    {needsCustomer && (
+                        <div className="space-y-2">
+                            <Label>
+                                <LabelText
+                                    label={{
+                                        key: 'form_fields.crm_opportunities.customer',
+                                        fallback: 'Customer',
+                                    }}
+                                />
+                            </Label>
+                            <AsyncSelect
+                                value={customerId || undefined}
+                                onValueChange={setCustomerId}
+                                url="/api/customers"
+                                label={t(
+                                    'form_fields.crm_opportunities.customer',
+                                )}
+                                labelFn={namedOptionLabel}
+                                valueFn={namedOptionValue}
+                            />
+                        </div>
+                    )}
                     <div className="grid gap-3 sm:grid-cols-2">
                         <div className="space-y-2">
                             <Label htmlFor="crm-quotation-date">
@@ -164,7 +199,11 @@ export function CrmOpportunityQuotationDialog({
                         />
                     </Button>
                     <Button
-                        disabled={convertMutation.isPending || !quotationDate}
+                        disabled={
+                            convertMutation.isPending ||
+                            !quotationDate ||
+                            missingCustomer
+                        }
                         onClick={() => convertMutation.mutate()}
                     >
                         <LabelText

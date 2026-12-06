@@ -9,19 +9,12 @@ import AsyncSelectField from '@/components/common/AsyncSelectField';
 import { InputField } from '@/components/common/InputField';
 import SelectField from '@/components/common/SelectField';
 import { TextareaField } from '@/components/common/TextareaField';
-import { LabelText } from '@/components/common/TranslatedText';
-import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
-import { Form } from '@/components/ui/form';
+import { usePermissions } from '@/hooks/usePermissions';
 
+import { CrmFormDialog } from './CrmFormDialog';
 import {
     CRM_LEAD_SOURCES,
+    CRM_LEAD_STATUSES,
     crmEnumLabel,
     type CrmLead,
     namedOptionLabel,
@@ -32,6 +25,7 @@ const leadFormSchema = z.object({
     branch_id: z.string().min(1),
     owner_id: z.string().optional(),
     source: z.enum(CRM_LEAD_SOURCES),
+    status: z.enum(CRM_LEAD_STATUSES.filter((s) => s !== 'converted')),
     company_name: z.string().trim().min(1).max(255),
     contact_name: z.string().trim().min(1).max(255),
     email: z.string().email().max(255).or(z.literal('')).optional(),
@@ -49,12 +43,20 @@ const sourceOptions = CRM_LEAD_SOURCES.map((source) => ({
     label: crmEnumLabel('lead_source', source),
 }));
 
+const editableStatusOptions = CRM_LEAD_STATUSES.filter(
+    (status) => status !== 'converted',
+).map((status) => ({
+    value: status,
+    label: crmEnumLabel('lead_status', status),
+}));
+
 const getDefaults = (lead?: CrmLead | null): CrmLeadFormValues => {
     if (!lead) {
         return {
             branch_id: '',
             owner_id: '',
             source: 'referral',
+            status: 'new',
             company_name: '',
             contact_name: '',
             email: '',
@@ -70,6 +72,7 @@ const getDefaults = (lead?: CrmLead | null): CrmLeadFormValues => {
         branch_id: String(lead.branch?.id ?? ''),
         owner_id: lead.owner ? String(lead.owner.id) : '',
         source: lead.source as CrmLeadFormValues['source'],
+        status: lead.status as CrmLeadFormValues['status'],
         company_name: lead.company_name,
         contact_name: lead.contact_name,
         email: lead.email ?? '',
@@ -81,10 +84,15 @@ const getDefaults = (lead?: CrmLead | null): CrmLeadFormValues => {
     };
 };
 
-/** Payload API: FK (`branch_id`, `owner_id`) tetap numerik; kosong dikirim sebagai null. */
+/**
+ * Payload API: FK (`branch_id`, `owner_id`) tetap numerik; kosong dikirim sebagai null.
+ * `status` hanya dikirim saat ubah; POST menolaknya (`prohibited`).
+ */
 export function toCrmLeadPayload(values: CrmLeadFormValues, isCreate: boolean) {
     return {
-        ...(isCreate ? { branch_id: Number(values.branch_id) } : {}),
+        ...(isCreate
+            ? { branch_id: Number(values.branch_id) }
+            : { status: values.status }),
         owner_id: values.owner_id ? Number(values.owner_id) : null,
         source: values.source,
         company_name: values.company_name,
@@ -113,6 +121,7 @@ export function CrmLeadForm({
     onSubmit,
     isLoading = false,
 }: Readonly<CrmLeadFormProps>) {
+    const { can } = usePermissions();
     const defaults = useMemo(() => getDefaults(entity), [entity]);
     const form = useForm<CrmLeadFormValues>({
         resolver: zodResolver(leadFormSchema),
@@ -126,153 +135,116 @@ export function CrmLeadForm({
     const isCreate = !entity;
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-[640px]">
-                <DialogHeader>
-                    <DialogTitle>
-                        <LabelText
-                            label={
-                                isCreate
-                                    ? {
-                                          key: 'page.crm_leads.add_title',
-                                          fallback: 'Add Lead',
-                                      }
-                                    : {
-                                          key: 'page.crm_leads.edit_title',
-                                          fallback: 'Edit Lead',
-                                      }
-                            }
-                        />
-                    </DialogTitle>
-                </DialogHeader>
-                <Form {...form}>
-                    <form
-                        className="grid gap-3 sm:grid-cols-2"
-                        onSubmit={form.handleSubmit((values) =>
-                            onSubmit(values),
-                        )}
-                    >
-                        {isCreate && (
-                            <AsyncSelectField
-                                name="branch_id"
-                                label={{
-                                    key: 'form_fields.crm_leads.branch',
-                                    fallback: 'Branch',
-                                }}
-                                url="/api/branches"
-                                labelFn={namedOptionLabel}
-                                valueFn={namedOptionValue}
-                            />
-                        )}
-                        <AsyncSelectField
-                            name="owner_id"
-                            label={{
-                                key: 'form_fields.crm_leads.owner',
-                                fallback: 'Owner',
-                            }}
-                            url="/api/employees"
-                            initialLabel={entity?.owner?.name}
-                            labelFn={namedOptionLabel}
-                            valueFn={namedOptionValue}
-                        />
-                        <SelectField
-                            name="source"
-                            label={{
-                                key: 'form_fields.crm_leads.source',
-                                fallback: 'Source',
-                            }}
-                            options={sourceOptions}
-                        />
-                        <InputField
-                            name="company_name"
-                            label={{
-                                key: 'form_fields.crm_leads.company_name',
-                                fallback: 'Company Name',
-                            }}
-                        />
-                        <InputField
-                            name="contact_name"
-                            label={{
-                                key: 'form_fields.crm_leads.contact_name',
-                                fallback: 'Contact Person',
-                            }}
-                        />
-                        <InputField
-                            name="email"
-                            type="email"
-                            label={{
-                                key: 'form_fields.crm_leads.email',
-                                fallback: 'Email',
-                            }}
-                        />
-                        <InputField
-                            name="phone"
-                            label={{
-                                key: 'form_fields.crm_leads.phone',
-                                fallback: 'Phone',
-                            }}
-                        />
-                        <InputField
-                            name="estimated_value"
-                            type="number"
-                            step="0.01"
-                            min={0}
-                            label={{
-                                key: 'form_fields.crm_leads.estimated_value',
-                                fallback: 'Estimated Value',
-                            }}
-                        />
-                        <InputField
-                            name="currency"
-                            maxLength={3}
-                            label={{
-                                key: 'form_fields.crm_leads.currency',
-                                fallback: 'Currency',
-                            }}
-                        />
-                        <TextareaField
-                            name="address"
-                            className="sm:col-span-2"
-                            rows={2}
-                            label={{
-                                key: 'form_fields.crm_leads.address',
-                                fallback: 'Address',
-                            }}
-                        />
-                        <TextareaField
-                            name="notes"
-                            className="sm:col-span-2"
-                            rows={3}
-                            label={{
-                                key: 'form_fields.crm_leads.notes',
-                                fallback: 'Notes',
-                            }}
-                        />
-                        <DialogFooter className="sm:col-span-2">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => onOpenChange(false)}
-                            >
-                                <LabelText
-                                    label={{
-                                        key: 'common.cancel',
-                                        fallback: 'Cancel',
-                                    }}
-                                />
-                            </Button>
-                            <Button type="submit" disabled={isLoading}>
-                                <LabelText
-                                    label={{
-                                        key: 'common.save',
-                                        fallback: 'Save',
-                                    }}
-                                />
-                            </Button>
-                        </DialogFooter>
-                    </form>
-                </Form>
-            </DialogContent>
-        </Dialog>
+        <CrmFormDialog
+            open={open}
+            onOpenChange={onOpenChange}
+            isCreate={isCreate}
+            title={{
+                create: {
+                    key: 'page.crm_leads.add_title',
+                    fallback: 'Add Lead',
+                },
+                edit: {
+                    key: 'page.crm_leads.edit_title',
+                    fallback: 'Edit Lead',
+                },
+            }}
+            form={form}
+            branchLabel={{
+                key: 'form_fields.crm_leads.branch',
+                fallback: 'Branch',
+            }}
+            notesLabel={{
+                key: 'form_fields.crm_leads.notes',
+                fallback: 'Notes',
+            }}
+            onSubmit={onSubmit}
+            isLoading={isLoading}
+        >
+            {can('user') && (
+                <AsyncSelectField
+                    name="owner_id"
+                    label={{
+                        key: 'form_fields.crm_leads.owner',
+                        fallback: 'Owner',
+                    }}
+                    url="/api/users"
+                    initialLabel={entity?.owner?.name}
+                    labelFn={namedOptionLabel}
+                    valueFn={namedOptionValue}
+                />
+            )}
+            <SelectField
+                name="source"
+                label={{
+                    key: 'form_fields.crm_leads.source',
+                    fallback: 'Source',
+                }}
+                options={sourceOptions}
+            />
+            {!isCreate && (
+                <SelectField
+                    name="status"
+                    label={{ key: 'column.status', fallback: 'Status' }}
+                    options={editableStatusOptions}
+                />
+            )}
+            <InputField
+                name="company_name"
+                label={{
+                    key: 'form_fields.crm_leads.company_name',
+                    fallback: 'Company Name',
+                }}
+            />
+            <InputField
+                name="contact_name"
+                label={{
+                    key: 'form_fields.crm_leads.contact_name',
+                    fallback: 'Contact Person',
+                }}
+            />
+            <InputField
+                name="email"
+                type="email"
+                label={{
+                    key: 'form_fields.crm_leads.email',
+                    fallback: 'Email',
+                }}
+            />
+            <InputField
+                name="phone"
+                label={{
+                    key: 'form_fields.crm_leads.phone',
+                    fallback: 'Phone',
+                }}
+            />
+            <InputField
+                name="estimated_value"
+                type="number"
+                step="0.01"
+                min={0}
+                label={{
+                    key: 'form_fields.crm_leads.estimated_value',
+                    fallback: 'Estimated Value',
+                }}
+            />
+            <InputField
+                name="currency"
+                maxLength={3}
+                label={{
+                    key: 'form_fields.crm_leads.currency',
+                    fallback: 'Currency',
+                }}
+            />
+            <TextareaField
+                name="address"
+                className="sm:col-span-2"
+                rows={2}
+                label={{
+                    key: 'form_fields.crm_leads.address',
+                    fallback: 'Address',
+                }}
+            />
+        </CrmFormDialog>
     );
 }
