@@ -1424,7 +1424,8 @@
         "warehouse": "Warehouse",
         "master.data": "Master Data",
         "tax_coretax": "Tax & Coretax",
-        "tax_rules": "Tax Rules"
+        "tax_rules": "Tax Rules",
+        "sales_return": "Sales Returns"
     },
     "column": {
         "delivery_number": "Delivery Number",
@@ -1722,7 +1723,11 @@
         "rate": "Rate (%)",
         "tax_type": "Tax type",
         "department": "Department",
-        "u6_status": "U6"
+        "u6_status": "U6",
+        "sales_return_number": "Return Number",
+        "return_qty": "Return Qty",
+        "credit_note": "Credit Note",
+        "nota_retur": "Nota Retur"
     },
     "movement_type": {
         "transfer": "Transfer",
@@ -2429,6 +2434,11 @@
             "description": "Tax groups, tax rules, and U6 consultant approval gate.",
             "tab_rules": "Tax Rules",
             "tab_groups": "Tax Groups"
+        },
+        "sales_returns": {
+            "description": "Customer returns against a delivery order, with stock, COGS, and credit note posting.",
+            "view_title": "Sales Return Details",
+            "view_description": "View returned items, credit note, and nota retur"
         }
     },
     "stock_monitor_summary": {
@@ -3882,6 +3892,22 @@
             "category_composite": "Composite",
             "description": "Description",
             "is_active": "Active"
+        },
+        "sales_returns": {
+            "add_title": "Add Sales Return",
+            "edit_title": "Edit Sales Return",
+            "delivery_order": "Delivery Order",
+            "delivery_order_placeholder": "Select Delivery Order",
+            "return_date": "Return Date",
+            "reason": "Reason",
+            "notes": "Notes",
+            "default_reason": "Customer return",
+            "items_title": "Returned Items",
+            "items_empty": "Select a delivery order to load its returnable items.",
+            "returnable": "Returnable",
+            "quantity": "Return Qty",
+            "unit_price": "Unit Price",
+            "remove_item": "Remove item"
         }
     },
     "validation": {
@@ -4313,6 +4339,14 @@
             "effective_range_invalid": "Effective until date must be on or after the effective from date.",
             "u6_name_required": "Consultant name must be at least 2 characters.",
             "u6_license_required": "Consultant license reference must be at least 2 characters."
+        },
+        "sales_return": {
+            "delivery_order_required": "A delivery order is required.",
+            "return_date_required": "A return date is required.",
+            "reason_required": "A reason is required.",
+            "quantity_invalid": "The returned quantity must be greater than zero.",
+            "unit_price_invalid": "The unit price must be zero or greater.",
+            "items_min_one": "A sales return must contain at least one item."
         }
     },
     "item_dialog": {
@@ -4379,7 +4413,8 @@
         "period_closing": "Period Closing",
         "budget": "Budget",
         "stock_adjustment": "Stock Adjustment",
-        "goods_receipt": "Goods Receipt"
+        "goods_receipt": "Goods Receipt",
+        "sales_return": "Sales Return"
     },
     "accounts_toast": {
         "coa_versions_fetch_failed": "Failed to fetch COA versions",

@@ -1831,3 +1831,45 @@ export const deliveryOrderFormSchema = z.object({
 export type DeliveryOrderFormSchemaData = z.infer<
     typeof deliveryOrderFormSchema
 >;
+
+export const salesReturnFormSchema = z.object({
+    delivery_order_id: z.string().min(1, {
+        message: 'validation.sales_return.delivery_order_required',
+    }),
+    delivery_order_label: z.string().optional(),
+    return_date: z.string().min(1, {
+        message: 'validation.sales_return.return_date_required',
+    }),
+    reason: z
+        .string()
+        .trim()
+        .min(1, { message: 'validation.sales_return.reason_required' })
+        .max(255),
+    notes: z.string().max(2000).optional(),
+    items: z
+        .array(
+            z.object({
+                delivery_order_item_id: z.string().min(1),
+                product_label: z.string().optional(),
+                returnable_quantity: z.string(),
+                quantity: z
+                    .number({
+                        message: 'validation.sales_return.quantity_invalid',
+                    })
+                    .gt(0, {
+                        message: 'validation.sales_return.quantity_invalid',
+                    }),
+                unit_price: z
+                    .number({
+                        message: 'validation.sales_return.unit_price_invalid',
+                    })
+                    .min(0, {
+                        message: 'validation.sales_return.unit_price_invalid',
+                    }),
+                notes: z.string().max(500).optional(),
+            }),
+        )
+        .min(1, { message: 'validation.sales_return.items_min_one' }),
+});
+
+export type SalesReturnFormSchemaData = z.infer<typeof salesReturnFormSchema>;

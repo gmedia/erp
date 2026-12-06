@@ -1,0 +1,124 @@
+# Panduan Pengguna: Order-to-Cash (O2C) Penjualan
+
+Panduan ini menjelaskan alur penjualan dari harga produk sampai retur dan nota kredit. Urutan kerjanya:
+
+1. Harga produk (Product Prices V2)
+2. Nomor dokumen (Document Sequences)
+3. Penawaran penjualan (Sales Quotations)
+4. Pesanan penjualan dan penagihan milestone (Sales Orders)
+5. Surat jalan dan kliring antar cabang (Delivery Orders)
+6. Retur penjualan, nota kredit, dan nota retur (Sales Returns)
+
+Pada panduan ini, nama perusahaan yang dipakai untuk ilustrasi adalah `PT Nusantara Sejahtera` dengan domain `perusahaan.id`. Nama perusahaan dan logo pada sistem Anda diatur di **Pengaturan**.
+
+---
+
+## 1. Harga Produk (Product Price)
+
+Menu: **Master Data > Product Price**. API: `GET /api/product-prices`, `GET /api/product-prices/resolve`.
+
+- Harga produk berlaku dalam rentang tanggal (`effective_from` dan `effective_until`). Sistem menolak rentang yang tanggal akhirnya lebih awal dari tanggal awal.
+- Saat memuat harga, sistem mencari harga yang berlaku berdasarkan produk, kategori pelanggan, cabang, dan tanggal transaksi.
+
+## 2. Nomor Dokumen (Document Sequence)
+
+Menu: **Master Data > Document Sequence**.
+
+- Setiap jenis dokumen (penawaran, pesanan, surat jalan, retur, nota kredit, faktur) memiliki format nomor sendiri.
+- Nomor dibuat otomatis saat dokumen disimpan sebagai draft atau dikonfirmasi, sesuai jenis dokumennya.
+- Format yang sudah dipakai sebaiknya tidak diubah di tengah periode, supaya urutan nomor tetap rapi.
+
+## 3. Penawaran Penjualan (Sales Quotation)
+
+Menu: **Penjualan > Penawaran Penjualan**.
+
+1. Pilih pelanggan dan cabang, lalu tambahkan baris produk atau jasa.
+2. Simpan sebagai draft. Penawaran dapat diajukan persetujuan. Penawaran yang sudah disetujui dan diterima pelanggan dapat dikonversi menjadi pesanan penjualan.
+3. Penawaran tidak mengubah stok maupun piutang. Stok dan piutang baru berubah pada pesanan, surat jalan, dan faktur.
+
+## 4. Pesanan Penjualan dan Milestone Billing (Sales Order)
+
+Menu: **Penjualan > Pesanan Penjualan**.
+
+- Pesanan dapat berisi **barang stok** (dikirim lewat surat jalan) dan **jasa non-stok** (tidak membutuhkan surat jalan).
+- Pesanan jasa yang ditagih bertahap memakai **Milestone Billing**: setiap termin punya nilai dan tanggal sendiri.
+- Faktur dapat dibuat dari pesanan yang:
+  - sudah memiliki surat jalan (faktur dibuat dari kuantitas yang sudah dikirim), atau
+  - hanya berisi item jasa. Untuk pesanan jasa, sistem menanyakan konfirmasi **"Buat faktur untuk item jasa?"** sebelum membuat faktur.
+- Faktur yang sudah terbit tidak dapat diubah. Koreksi dilakukan lewat nota kredit.
+
+## 5. Surat Jalan (Delivery Order)
+
+Menu: **Penjualan > Surat Jalan**.
+
+1. Pilih pesanan penjualan. Baris barang stok dimuat otomatis dengan sisa yang belum dikirim.
+2. Isi kuantitas kirim, gudang, dan data pengiriman (sopir, nomor kendaraan, nomor resi bila ada).
+3. Klik **Kirim** (dispatch) untuk mengeluarkan stok dan memposting HPP (COGS).
+4. Tandai **Terkirim** setelah barang diterima pelanggan.
+
+**Kliring antar cabang (`1999-IBC`).** Bila gudang asal dan cabang pesanan berbeda, sistem menambahkan baris penyeimbang akun kliring `1999-IBC` per cabang pada jurnal HPP. Akun ini otomatis mengosongkan dirinya saat kedua cabang sudah mencatat sisi masing-masing. Pengguna tidak perlu membuat jurnal kliring secara manual.
+
+Pembatalan surat jalan yang sudah dikirim membalik stok dan jurnal HPP-nya.
+
+## 6. Retur Penjualan, Nota Kredit, dan Nota Retur (Sales Return)
+
+Menu: **Penjualan > Retur Penjualan**. Retur hanya dapat dibuat dari surat jalan yang berstatus **dikirim** atau **terkirim**.
+
+### Membuat retur
+
+1. Klik **Tambah**, pilih surat jalan. Baris barang dimuat dengan kolom **Dapat diretur** (kuantitas terkirim dikurangi retur yang masih aktif).
+2. Isi kuantitas retur untuk setiap baris, harga satuan, alasan, dan tanggal retur.
+3. Simpan sebagai draft. Draft dapat diubah atau dihapus.
+
+Sistem menolak kuantitas retur yang melebihi sisa yang dapat diretur. Retur yang masih draft ikut mengurangi sisa, sehingga dua draft tidak dapat meretur barang yang sama secara berlebihan.
+
+### Konfirmasi retur
+
+Klik **Konfirmasi** pada retur draft. Dalam satu transaksi, sistem:
+
+- memasukkan kembali stok barang ke gudang dengan biaya dari HPP surat jalan asal,
+- memposting jurnal HPP pembalik (Persediaan / HPP), dengan `1999-IBC` bila lintas cabang,
+- membuat **Nota Kredit** yang terhubung ke retur, dan
+- membuat **Nota Retur** bila faktur keluaran asal sudah berstatus siap ekspor, sudah diekspor, atau sudah dilaporkan.
+
+Nota Retur tidak selalu terbit. Bila faktur asal belum berstatus tersebut, retur tetap terkonfirmasi tanpa Nota Retur. Nota Retur dapat dibuat kemudian sesuai alur faktur pajak.
+
+### Membatalkan retur
+
+Retur **draft** atau **terkonfirmasi** dapat dibatalkan. Pembatalan retur terkonfirmasi membalik stok dan jurnal HPP-nya.
+
+Pembatalan **ditolak** bila:
+
+- nota kredit sudah diaplikasikan ke faktur atau pembayaran, atau
+- faktur pajak terkait sudah diekspor atau dilaporkan (SPT).
+
+Pesan penolakan menjelaskan alasannya, sehingga pengguna tahu langkah berikutnya.
+
+### Ringkasan dokumen retur
+
+| Dokumen | Dibuat saat | Keterangan |
+|---|---|---|
+| Retur penjualan | Dibuat sebagai draft | Mengatur kuantitas dan alasan retur |
+| Nota kredit | Retur dikonfirmasi | Mengurangi piutang pelanggan |
+| Nota retur | Retur dikonfirmasi dan faktur asal sudah aktif | Terikat pada faktur keluaran asal |
+| Jurnal HPP pembalik | Retur dikonfirmasi | Membalik HPP surat jalan asal |
+
+## Izin Akses
+
+Setiap menu dibatasi izin. Tombol aksi hanya tampil bila pengguna memiliki izin yang sesuai:
+
+- `sales_return` untuk melihat retur,
+- `sales_return.create`, `sales_return.edit`, `sales_return.delete`, dan `sales_return.confirm` untuk aksi masing-masing.
+
+Izin diatur oleh administrator pada pengaturan hak akses pengguna.
+
+## Pertanyaan Umum
+
+**Mengapa surat jalan saya tidak muncul di pilihan retur?**
+Retur hanya dapat dibuat dari surat jalan berstatus dikirim atau terkirim. Surat jalan draft atau dibatalkan tidak muncul.
+
+**Mengapa kuantitas retur saya ditolak?**
+Kuantitas melebihi sisa yang dapat diretur. Periksa retur lain yang masih draft atau sudah terkonfirmasi untuk surat jalan yang sama.
+
+**Apakah retur yang sudah terkonfirmasi bisa diubah?**
+Tidak. Hanya draft yang dapat diubah. Untuk mengoreksi retur terkonfirmasi, batalkan lalu buat retur baru, selama syarat pembatalan terpenuhi.

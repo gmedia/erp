@@ -647,7 +647,7 @@ class MenuSeeder extends Seeder
             [
                 'name' => 'sales',
                 'display_name' => 'Sales',
-                'permissions' => ['sales_quotation', 'delivery_order'],
+                'permissions' => ['sales_quotation', 'delivery_order', 'sales_return'],
                 'icon' => 'ShoppingCart',
                 'url' => null,
                 'child' => [
@@ -693,6 +693,20 @@ class MenuSeeder extends Seeder
                         ],
                         'icon' => 'PackageCheck',
                         'url' => 'delivery-orders',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'sales_return',
+                        'display_name' => 'Sales Returns',
+                        'permissions' => [
+                            'sales_return',
+                            'sales_return.create',
+                            'sales_return.edit',
+                            'sales_return.delete',
+                            'sales_return.confirm',
+                        ],
+                        'icon' => 'RotateCcw',
+                        'url' => 'sales-returns',
                         'child' => [],
                     ],
                 ],

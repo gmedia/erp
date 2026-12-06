@@ -1429,7 +1429,8 @@
         "warehouse": "Gudang",
         "master.data": "Data Master",
         "tax_coretax": "Pajak & Coretax",
-        "tax_rules": "Aturan Pajak"
+        "tax_rules": "Aturan Pajak",
+        "sales_return": "Retur Penjualan"
     },
     "column": {
         "delivery_number": "Nomor Surat Jalan",
@@ -1727,7 +1728,11 @@
         "rate": "Tarif (%)",
         "tax_type": "Jenis pajak",
         "department": "Departemen",
-        "u6_status": "U6"
+        "u6_status": "U6",
+        "sales_return_number": "Nomor Retur",
+        "return_qty": "Qty Retur",
+        "credit_note": "Nota Kredit",
+        "nota_retur": "Nota Retur"
     },
     "movement_type": {
         "transfer": "Pemindahan",
@@ -2434,6 +2439,11 @@
             "description": "Grup pajak, aturan pajak, dan gerbang persetujuan konsultan U6.",
             "tab_rules": "Aturan Pajak",
             "tab_groups": "Grup Pajak"
+        },
+        "sales_returns": {
+            "description": "Retur pelanggan atas surat jalan, dengan posting stok, HPP, dan nota kredit.",
+            "view_title": "Detail Retur Penjualan",
+            "view_description": "Lihat barang diretur, nota kredit, dan nota retur"
         }
     },
     "stock_monitor_summary": {
@@ -3887,6 +3897,22 @@
             "category_composite": "Gabungan",
             "description": "Deskripsi",
             "is_active": "Aktif"
+        },
+        "sales_returns": {
+            "add_title": "Tambah Retur Penjualan",
+            "edit_title": "Ubah Retur Penjualan",
+            "delivery_order": "Surat Jalan",
+            "delivery_order_placeholder": "Pilih Surat Jalan",
+            "return_date": "Tanggal Retur",
+            "reason": "Alasan",
+            "notes": "Catatan",
+            "default_reason": "Retur pelanggan",
+            "items_title": "Barang Diretur",
+            "items_empty": "Pilih surat jalan untuk memuat barang yang dapat diretur.",
+            "returnable": "Dapat diretur",
+            "quantity": "Qty Retur",
+            "unit_price": "Harga Satuan",
+            "remove_item": "Hapus barang"
         }
     },
     "validation": {
@@ -4318,6 +4344,14 @@
             "effective_range_invalid": "Tanggal berlaku sampai harus sama atau setelah tanggal berlaku dari.",
             "u6_name_required": "Nama konsultan minimal 2 karakter.",
             "u6_license_required": "Referensi lisensi konsultan minimal 2 karakter."
+        },
+        "sales_return": {
+            "delivery_order_required": "Surat jalan wajib dipilih.",
+            "return_date_required": "Tanggal retur wajib diisi.",
+            "reason_required": "Alasan retur wajib diisi.",
+            "quantity_invalid": "Qty retur harus lebih dari nol.",
+            "unit_price_invalid": "Harga satuan tidak boleh negatif.",
+            "items_min_one": "Retur penjualan harus memuat minimal satu barang."
         }
     },
     "item_dialog": {
@@ -4384,7 +4418,8 @@
         "period_closing": "Penutupan Periode",
         "budget": "Anggaran",
         "stock_adjustment": "Penyesuaian Stok",
-        "goods_receipt": "Penerimaan Barang"
+        "goods_receipt": "Penerimaan Barang",
+        "sales_return": "Retur Penjualan"
     },
     "accounts_toast": {
         "coa_versions_fetch_failed": "Gagal memuat versi bagan akun",
