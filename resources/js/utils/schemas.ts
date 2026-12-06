@@ -179,6 +179,45 @@ export type DocumentSequenceFormData = z.infer<
     typeof documentSequenceFormSchema
 >;
 
+const quantityString = z.string().regex(/^\d+(\.\d{1,4})?$/, {
+    message: 'validation.reorder_point.qty_invalid',
+});
+
+export const reorderPointFormSchema = z
+    .object({
+        warehouse_id: z
+            .string()
+            .min(1, { message: 'validation.reorder_point.warehouse_required' }),
+        product_id: z
+            .string()
+            .min(1, { message: 'validation.reorder_point.product_required' }),
+        preferred_supplier_id: optionalIdString,
+        min_qty: quantityString,
+        max_qty: quantityString.or(z.literal('')).optional().nullable(),
+        reorder_qty: quantityString.refine((value) => Number(value) > 0, {
+            message: 'validation.reorder_point.reorder_qty_positive',
+        }),
+        lead_time_days: z
+            .string()
+            .regex(/^\d+$/, {
+                message: 'validation.reorder_point.lead_time_invalid',
+            })
+            .refine((value) => Number(value) <= 365, {
+                message: 'validation.reorder_point.lead_time_invalid',
+            }),
+        is_active: z.boolean(),
+        notes: z.string().max(1000).optional().nullable(),
+    })
+    .refine(
+        (data) => !data.max_qty || Number(data.max_qty) >= Number(data.min_qty),
+        {
+            message: 'validation.reorder_point.max_lt_min',
+            path: ['max_qty'],
+        },
+    );
+
+export type ReorderPointFormData = z.infer<typeof reorderPointFormSchema>;
+
 // Schema for employee form data
 export const employeeFormSchema = z.object({
     employee_id: z
