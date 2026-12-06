@@ -44,6 +44,14 @@ class GenerateInvoiceFromSalesOrderAction
         DeliveryOrder::STATUS_DELIVERED,
     ];
 
+    /** SO yang boleh menerbitkan faktur dari stok terkirim (tolak draft & cancelled). */
+    private const BILLABLE_STATUSES = [
+        SalesOrder::STATUS_CONFIRMED,
+        SalesOrder::STATUS_PARTIALLY_DELIVERED,
+        SalesOrder::STATUS_DELIVERED,
+        SalesOrder::STATUS_PARTIALLY_BILLED,
+    ];
+
     public function __construct(
         private readonly BillSalesOrderServiceItemsAction $billService,
         private readonly SyncDocumentTaxLinesAction $syncTaxLines,
@@ -92,6 +100,12 @@ class GenerateInvoiceFromSalesOrderAction
                 ]);
             }
 
+            if (! in_array($order->status, self::BILLABLE_STATUSES, true)) {
+                throw ValidationException::withMessages([
+                    'status' => [__('sales_orders.not_billable_status')],
+                ]);
+            }
+
             $sourceDeliveryOrderId = $this->resolveSourceDeliveryOrderId($order, $deliveryOrder);
 
             /** @var Collection<int, SalesOrderItem> $items */
@@ -122,7 +136,12 @@ class GenerateInvoiceFromSalesOrderAction
 
             foreach ($items as $item) {
                 /** @var SalesOrderItem $item */
-                $remaining = bcsub((string) $item->delivered_quantity, (string) $item->billed_quantity, self::QUANTITY_SCALE);
+                $remaining = $this->billableQuantityFor($item, $sourceDeliveryOrderId);
+
+                if (bccomp($remaining, '0', self::QUANTITY_SCALE) <= 0) {
+                    continue;
+                }
+
                 [$lineSubtotal, $lineTax] = $this->deliveredLineAmounts($item, $remaining);
 
                 $subtotal = bcadd($subtotal, $lineSubtotal, self::MONEY_SCALE);
@@ -131,7 +150,7 @@ class GenerateInvoiceFromSalesOrderAction
                 CustomerInvoiceItem::query()->create([
                     'customer_invoice_id' => $invoice->id,
                     'sales_order_item_id' => $item->id,
-                    'delivery_order_item_id' => $this->deliveryOrderItemIdFor($order, $item),
+                    'delivery_order_item_id' => $this->deliveryOrderItemIdFor($order, $item, $sourceDeliveryOrderId),
                     'product_id' => $item->product_id,
                     'account_id' => $this->revenueAccountId($item),
                     'description' => $item->description,
@@ -146,6 +165,12 @@ class GenerateInvoiceFromSalesOrderAction
                 $item->forceFill([
                     'billed_quantity' => bcadd((string) $item->billed_quantity, $remaining, self::QUANTITY_SCALE),
                 ])->save();
+            }
+
+            if (bccomp($subtotal, '0', self::MONEY_SCALE) === 0 && bccomp($tax, '0', self::MONEY_SCALE) === 0) {
+                throw ValidationException::withMessages([
+                    'items' => [__('sales_orders.nothing_billable')],
+                ]);
             }
 
             $invoiceTotal = bcadd($subtotal, $tax, self::MONEY_SCALE);
@@ -215,15 +240,59 @@ class GenerateInvoiceFromSalesOrderAction
     }
 
     /**
-     * Baris DO yang memenuhi SO item ini (untuk tautan `delivery_order_item_id`).
+     * Kuantitas yang ditagih untuk baris SO ini.
+     *
+     * - Tanpa DO eksplisit: sisa seluruh terkirim SO (delivered - billed).
+     * - Dengan DO eksplisit: dibatasi ke qty terkirim pada DO tersebut dikurangi yang sudah ditagih untuk
+     *   baris ini (cegah over-billing lintas DO). Penagihan terakhir memakai sisa-eksak (lihat billedLineAmounts).
      */
-    private function deliveryOrderItemIdFor(SalesOrder $order, SalesOrderItem $item): ?int
+    private function billableQuantityFor(SalesOrderItem $item, ?int $sourceDeliveryOrderId): string
+    {
+        if ($sourceDeliveryOrderId === null) {
+            return bcsub((string) $item->delivered_quantity, (string) $item->billed_quantity, self::QUANTITY_SCALE);
+        }
+
+        $deliveredOnSource = (string) DeliveryOrderItem::query()
+            ->where('delivery_order_id', $sourceDeliveryOrderId)
+            ->where('sales_order_item_id', $item->id)
+            ->sum('quantity_delivered');
+
+        $remainingOnSource = bcsub($deliveredOnSource, $this->billedFromDeliveryOrder($item, $sourceDeliveryOrderId), self::QUANTITY_SCALE);
+        $outstanding = bcsub((string) $item->delivered_quantity, (string) $item->billed_quantity, self::QUANTITY_SCALE);
+
+        return bccomp($remainingOnSource, $outstanding, self::QUANTITY_SCALE) < 0 ? $remainingOnSource : $outstanding;
+    }
+
+    /**
+     * Kuantitas yang sudah ditagih untuk baris SO ini dari satu DO (lewat baris faktur yang menautkannya).
+     */
+    private function billedFromDeliveryOrder(SalesOrderItem $item, int $deliveryOrderId): string
+    {
+        $billed = CustomerInvoiceItem::query()
+            ->join('customer_invoices', 'customer_invoices.id', '=', 'customer_invoice_items.customer_invoice_id')
+            ->where('customer_invoices.delivery_order_id', $deliveryOrderId)
+            ->where('customer_invoices.status', '!=', 'cancelled')
+            ->where('customer_invoice_items.sales_order_item_id', $item->id)
+            ->sum('customer_invoice_items.quantity');
+
+        return number_format((float) $billed, self::QUANTITY_SCALE, '.', '');
+    }
+
+    /**
+     * Baris DO yang memenuhi SO item ini (untuk tautan `delivery_order_item_id`). Bila DO sumber diberikan,
+     * tautan HANYA ke baris DO tersebut (tidak salah ambil dari DO lain).
+     */
+    private function deliveryOrderItemIdFor(SalesOrder $order, SalesOrderItem $item, ?int $sourceDeliveryOrderId): ?int
     {
         return DeliveryOrderItem::query()
             ->where('sales_order_item_id', $item->id)
-            ->whereHas('deliveryOrder', fn ($query) => $query
-                ->where('sales_order_id', $order->id)
-                ->whereIn('status', self::STOCK_BILLABLE_DO_STATUSES))
+            ->when(
+                $sourceDeliveryOrderId !== null,
+                fn ($query) => $query->where('delivery_order_id', $sourceDeliveryOrderId),
+                fn ($query) => $query->whereHas('deliveryOrder', fn ($dq) => $dq
+                    ->where('sales_order_id', $order->id)
+                    ->whereIn('status', self::STOCK_BILLABLE_DO_STATUSES)),
+            )
             ->orderByDesc('id')
             ->value('id');
     }
@@ -236,6 +305,23 @@ class GenerateInvoiceFromSalesOrderAction
      */
     private function deliveredLineAmounts(SalesOrderItem $item, string $remaining): array
     {
+        // Penagihan terakhir (billed + remaining == quantity): sisa-eksak dari nilai tersimpan, tanpa
+        // akumulasi pembulatan. Pola sama dengan BillSalesOrderServiceItemsAction::billedLineAmounts.
+        $isLastBilling = bccomp(
+            bcadd((string) $item->billed_quantity, $remaining, self::QUANTITY_SCALE),
+            (string) $item->quantity,
+            self::QUANTITY_SCALE,
+        ) === 0;
+
+        if ($isLastBilling) {
+            $billedLineTotal = $this->proportion((string) $item->line_total, (string) $item->billed_quantity, (string) $item->quantity);
+            $billedTax = $this->proportion((string) $item->tax_amount, (string) $item->billed_quantity, (string) $item->quantity);
+            $lineTotal = bcsub((string) $item->line_total, $billedLineTotal, self::MONEY_SCALE);
+            $tax = bcsub((string) $item->tax_amount, $billedTax, self::MONEY_SCALE);
+
+            return [bcsub($lineTotal, $tax, self::MONEY_SCALE), $tax];
+        }
+
         $lineTotal = $this->proportion((string) $item->line_total, $remaining, (string) $item->quantity);
         $tax = $this->proportion((string) $item->tax_amount, $remaining, (string) $item->quantity);
 

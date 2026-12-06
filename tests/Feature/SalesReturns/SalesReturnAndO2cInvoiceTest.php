@@ -25,7 +25,10 @@ use App\Models\SalesOrderItem;
 use App\Models\SalesReturn;
 use App\Models\Setting;
 use App\Models\StockMovement;
+use App\Models\TaxDocumentLine;
+use App\Models\TaxGroup;
 use App\Models\TaxInvoice;
+use App\Models\TaxRule;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Models\WithholdingTaxSlip;
@@ -466,8 +469,9 @@ test('konfirmasi retur membuat Nota Retur (document_kind nota_retur) bila faktur
         'branch_id' => $do->branch_id,
     ]);
 
+    // customer_invoice_id diresolusi otomatis oleh SaveSalesReturnDraftAction (tanpa manipulasi DB).
     $draft = app(SaveSalesReturnDraftAction::class)->create($do, sotReturnHeader(), sotReturnItems($doItem->id, '1.00'), null);
-    $draft->forceFill(['customer_invoice_id' => $invoice->id])->save();
+    expect($draft->customer_invoice_id)->toBe($invoice->id);
 
     $confirmed = app(ConfirmSalesReturnAction::class)->execute($draft->refresh(), null);
 
@@ -687,6 +691,217 @@ test('opsi baris surat jalan menghitung sisa retur dari retur draft/confirmed', 
 
     expect($row['quantity_delivered'])->toBe('4.00')
         ->and($row['returnable_quantity'])->toBe('2.50');
+});
+
+/**
+ * SO tunggal (10 x 100.000, PPN 11% tax-exclusive bila $taxGroup diberikan) dengan dua surat jalan
+ * terpisah pada SO yang sama: 1/3 dan 2/3 dari kuantitas (sisa-eksak diuji lewat total 10 unit).
+ *
+ * @return array{order: SalesOrder, first: DeliveryOrder, second: DeliveryOrder, firstItem: DeliveryOrderItem, secondItem: DeliveryOrderItem, soItem: SalesOrderItem}
+ */
+function sotSplitDeliveries(FiscalYear $fiscalYear, Account $revenue, ?int $taxGroupId = null): array
+{
+    $branch = Branch::factory()->create();
+    $warehouse = Warehouse::factory()->create(['branch_id' => $branch->id]);
+    $customer = Customer::factory()->create();
+    $product = Product::factory()->create(['type' => 'finished_good']);
+
+    $order = SalesOrder::factory()->create([
+        'branch_id' => $branch->id,
+        'customer_id' => $customer->id,
+        'default_warehouse_id' => $warehouse->id,
+        'status' => SalesOrder::STATUS_CONFIRMED,
+        'subtotal' => '1000000.00',
+        'tax_amount' => '0.00',
+        'grand_total' => '1000000.00',
+        'billed_amount' => '0.00',
+    ]);
+
+    $soItem = SalesOrderItem::factory()->create([
+        'sales_order_id' => $order->id,
+        'product_id' => $product->id,
+        'warehouse_id' => $warehouse->id,
+        'item_type' => SalesOrderItem::ITEM_TYPE_STOCKABLE,
+        'account_id' => $revenue->id,
+        'quantity' => '10.00',
+        'delivered_quantity' => '0.00',
+        'unit_price' => '100000.00',
+        'line_total' => '1000000.00',
+        'tax_amount' => '0.00',
+        'tax_group_id' => $taxGroupId,
+        'tax_percent' => $taxGroupId !== null ? '11.0000' : '0.0000',
+    ]);
+
+    $makeDo = function (string $quantity) use ($fiscalYear, $order, $customer, $branch, $warehouse, $soItem, $product): array {
+        $do = DeliveryOrder::query()->create([
+            'ulid' => (string) Str::ulid(),
+            'delivery_number' => 'DO-2026-' . str_pad((string) random_int(1, 999999), 6, '0', STR_PAD_LEFT),
+            'sales_order_id' => $order->id,
+            'customer_id' => $customer->id,
+            'branch_id' => $branch->id,
+            'warehouse_id' => $warehouse->id,
+            'company_id' => 1,
+            'fiscal_year_id' => $fiscalYear->id,
+            'delivery_date' => '2026-01-15',
+            'status' => DeliveryOrder::STATUS_DISPATCHED,
+        ]);
+
+        $doItem = DeliveryOrderItem::query()->create([
+            'delivery_order_id' => $do->id,
+            'sales_order_item_id' => $soItem->id,
+            'product_id' => $product->id,
+            'quantity_ordered' => '10.00',
+            'quantity_delivered' => $quantity,
+            'unit_cost' => '50000.00',
+            'cogs_amount' => '0.00',
+        ]);
+
+        return [$do, $doItem];
+    };
+
+    [$first, $firstItem] = $makeDo('3.33');
+    [$second, $secondItem] = $makeDo('6.67');
+
+    $soItem->forceFill(['delivered_quantity' => '10.00'])->save();
+
+    StockMovement::factory()->create([
+        'product_id' => $product->id,
+        'warehouse_id' => $warehouse->id,
+        'movement_type' => 'goods_receipt',
+        'quantity_in' => '20.00',
+        'quantity_out' => 0,
+        'balance_after' => '20.00',
+        'unit_cost' => '50000.00',
+        'average_cost_after' => '50000.00',
+        'moved_at' => Carbon::parse('2026-01-05')->startOfDay(),
+    ]);
+
+    return [
+        'order' => $order->refresh(),
+        'first' => $first,
+        'second' => $second,
+        'firstItem' => $firstItem,
+        'secondItem' => $secondItem,
+        'soItem' => $soItem->refresh(),
+    ];
+}
+
+test('split delivery 1/3 + 2/3 (DO terpisah, explicit) mencapai completed dan tidak macet partially_billed', function () {
+    $fiscalYear = sotFiscalYear();
+    $accounts = sotAccounts($fiscalYear);
+    ['order' => $order, 'first' => $first, 'second' => $second] = sotSplitDeliveries($fiscalYear, $accounts['revenue']);
+
+    app(GenerateInvoiceFromSalesOrderAction::class)->execute($order, null, $first);
+    expect($order->refresh()->status)->toBe(SalesOrder::STATUS_PARTIALLY_BILLED);
+
+    app(GenerateInvoiceFromSalesOrderAction::class)->execute($order, null, $second);
+
+    $order->refresh();
+    expect((string) $order->billed_amount)->toBe('1000000.00')
+        ->and($order->status)->toBe(SalesOrder::STATUS_COMPLETED);
+
+    // Setiap baris faktur menautkan DO-nya sendiri (tidak lintas DO).
+    expect(CustomerInvoiceItem::query()->whereHas('customerInvoice', fn ($q) => $q->where('delivery_order_id', $first->id))
+        ->pluck('delivery_order_item_id')->unique()->all())->each->toBeInt();
+});
+
+test('faktur dari DO eksplisit membatasi kuantitas ke DO itu (cegah over-billing lintas DO)', function () {
+    $fiscalYear = sotFiscalYear();
+    $accounts = sotAccounts($fiscalYear);
+    ['order' => $order, 'first' => $first, 'firstItem' => $firstItem] = sotSplitDeliveries($fiscalYear, $accounts['revenue']);
+
+    $invoice = app(GenerateInvoiceFromSalesOrderAction::class)->execute($order, null, $first);
+
+    $line = CustomerInvoiceItem::query()->where('customer_invoice_id', $invoice->id)->firstOrFail();
+
+    expect((string) $line->quantity)->toBe('3.33')
+        ->and((int) $line->delivery_order_item_id)->toBe($firstItem->id);
+});
+
+test('SO yang dibatalkan ditolak 422 saat menagih surat jalan', function () {
+    $fiscalYear = sotFiscalYear();
+    $accounts = sotAccounts($fiscalYear);
+    ['order' => $order, 'first' => $first] = sotSplitDeliveries($fiscalYear, $accounts['revenue']);
+
+    $order->forceFill(['status' => SalesOrder::STATUS_CANCELLED])->save();
+
+    expect(fn () => app(GenerateInvoiceFromSalesOrderAction::class)->execute($order->refresh(), null, $first))
+        ->toThrow(ValidationException::class);
+
+    expect(CustomerInvoice::query()->where('sales_order_id', $order->id)->count())->toBe(0);
+});
+
+test('pajak nyata (TaxGroup + TaxRule aktif, tax-exclusive): faktur menulis tax_document_lines', function () {
+    $fiscalYear = sotFiscalYear();
+    $accounts = sotAccounts($fiscalYear);
+    $group = TaxGroup::factory()->create(['is_active' => true]);
+    TaxRule::factory()->create([
+        'tax_group_id' => $group->id,
+        'tax_type' => 'ppn_output',
+        'rate_percent' => '11.0000',
+        'dpp_multiplier' => '1.0000',
+        'is_inclusive' => false,
+        'is_withholding' => false,
+        'effective_from' => '2025-01-01',
+        'is_active' => true,
+    ]);
+
+    ['order' => $order, 'first' => $first] = sotSplitDeliveries($fiscalYear, $accounts['revenue'], $group->id);
+
+    $invoice = app(GenerateInvoiceFromSalesOrderAction::class)->execute($order, null, $first);
+
+    // Basis PPN = 3.33 x 100.000 = 333.000; PPN 11% = 36.630 (tax-exclusive).
+    expect(TaxDocumentLine::query()
+        ->where('taxable_type', CustomerInvoice::class)
+        ->where('taxable_id', $invoice->id)
+        ->count())->toBeGreaterThan(0)
+        ->and((float) $invoice->refresh()->tax_amount)->toBe(36630.0);
+});
+
+test('pajak nyata tax-inclusive: Nota Retur mendapat ppn_idr > 0 dari TaxDocumentLine (tanpa manipulasi DB)', function () {
+    $fiscalYear = sotFiscalYear();
+    $accounts = sotAccounts($fiscalYear);
+    $group = TaxGroup::factory()->create(['is_active' => true]);
+    TaxRule::factory()->create([
+        'tax_group_id' => $group->id,
+        'tax_type' => 'ppn_output',
+        'rate_percent' => '11.0000',
+        'dpp_multiplier' => '1.0000',
+        'is_inclusive' => true,
+        'is_withholding' => false,
+        'effective_from' => '2025-01-01',
+        'is_active' => true,
+    ]);
+
+    ['order' => $order, 'first' => $first, 'firstItem' => $firstItem] = sotSplitDeliveries($fiscalYear, $accounts['revenue'], $group->id);
+
+    $invoice = app(GenerateInvoiceFromSalesOrderAction::class)->execute($order, null, $first);
+
+    // Faktur keluaran asal sudah terbit dengan DPP/PPN yang menampung retur.
+    TaxInvoice::factory()->create([
+        'source_type' => CustomerInvoice::class,
+        'source_id' => $invoice->id,
+        'direction' => TaxInvoice::DIRECTION_OUTPUT,
+        'document_kind' => TaxInvoice::KIND_FAKTUR_PAJAK,
+        'status' => TaxInvoice::STATUS_READY_TO_EXPORT,
+        'branch_id' => $first->branch_id,
+        'dpp_idr' => '300000.00',
+        'ppn_idr' => '33000.00',
+    ]);
+
+    $draft = app(SaveSalesReturnDraftAction::class)->create($first, sotReturnHeader(), [
+        ['delivery_order_item_id' => $firstItem->id, 'quantity' => '1.00'],
+    ], null);
+
+    $confirmed = app(ConfirmSalesReturnAction::class)->execute($draft, null);
+
+    $nota = TaxInvoice::query()->findOrFail($confirmed->tax_invoice_id);
+
+    // Tax-inclusive: harga 100.000 sudah memuat PPN 11% -> DPP ~90.090,09, PPN ~9.909,91 (> 0).
+    expect((float) $nota->ppn_idr)->toBeGreaterThan(0.0)
+        ->and((float) $nota->dpp_idr)->toBe((float) $confirmed->subtotal)
+        ->and((float) $nota->ppn_idr)->toBe((float) $confirmed->tax_amount)
+        ->and(TaxDocumentLine::query()->where('taxable_type', CreditNote::class)->count())->toBeGreaterThan(0);
 });
 
 test('create-invoice menerima delivery_order_id (ULID) dan menolak surat jalan milik SO lain dengan 404', function () {

@@ -17,11 +17,17 @@ use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
 use App\Models\SalesReturn;
 use App\Models\StockMovement;
+use App\Models\TaxInvoice;
 use App\Models\Warehouse;
 use App\Services\InterBranchClearingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
+use Laravel\Sanctum\Sanctum;
+use Tests\Traits\CreatesBranchScopedUser;
+
+use function Pest\Laravel\getJson;
+use function Pest\Laravel\postJson;
 
 uses(RefreshDatabase::class)->group('sales-returns');
 
@@ -244,4 +250,131 @@ test('batal retur ditolak 422 bila credit note sudah diaplikasikan', function ()
     }
 
     expect($confirmed->refresh()->status)->toBe(SalesReturn::STATUS_CONFIRMED);
+});
+
+test('SoD: batal retur confirmed butuh sales_return.confirm (edit saja ditolak 403)', function () {
+    $fiscalYear = srFiscalYear();
+    $revenue = srAccounts($fiscalYear);
+    ['do' => $do, 'doItem' => $doItem] = srDispatchedDelivery($fiscalYear, $revenue, '4.00');
+
+    $draft = app(SaveSalesReturnDraftAction::class)->create($do, srHeader(), srItems($doItem->id, '1.00'), null);
+    $confirmed = app(ConfirmSalesReturnAction::class)->execute($draft, null);
+
+    // Pemegang sales_return.edit saja: TIDAK boleh batal confirmed (403), dan status tetap confirmed.
+    try {
+        app(CancelSalesReturnAction::class)->execute($confirmed, null, canEdit: true, canConfirm: false);
+        $this->fail('Batal confirmed tanpa sales_return.confirm seharusnya ditolak.');
+    } catch (ApiErrorException $exception) {
+        expect($exception->getStatusCode())->toBe(403)
+            ->and($exception->errorCode)->toBe('sales_return.cancel_forbidden');
+    }
+
+    expect($confirmed->refresh()->status)->toBe(SalesReturn::STATUS_CONFIRMED);
+
+    // Dengan sales_return.confirm, pembatalan confirmed berhasil.
+    app(CancelSalesReturnAction::class)->execute($confirmed, null, canEdit: false, canConfirm: true);
+
+    expect($confirmed->refresh()->status)->toBe(SalesReturn::STATUS_CANCELLED);
+});
+
+test('batal retur confirmed ikut membatalkan Nota Retur draft/ready_to_export (tidak yatim)', function () {
+    $fiscalYear = srFiscalYear();
+    $revenue = srAccounts($fiscalYear);
+    ['do' => $do, 'doItem' => $doItem] = srDispatchedDelivery($fiscalYear, $revenue, '4.00');
+
+    $draft = app(SaveSalesReturnDraftAction::class)->create($do, srHeader(), srItems($doItem->id, '1.00'), null);
+    $confirmed = app(ConfirmSalesReturnAction::class)->execute($draft, null);
+
+    // Nota Retur yang tertaut dibuat langsung (draft) agar uji tidak bergantung pada faktur keluaran terbit.
+    $nota = TaxInvoice::query()->create([
+        'document_kind' => TaxInvoice::KIND_NOTA_RETUR,
+        'direction' => TaxInvoice::DIRECTION_OUTPUT,
+        'source_type' => CreditNote::class,
+        'source_id' => $confirmed->credit_note_id,
+        'branch_id' => $confirmed->branch_id,
+        'company_id' => $confirmed->company_id,
+        'tax_invoice_number' => 'NR-TEST-' . Str::random(6),
+        'tax_date' => '2026-01-20',
+        'tax_period_month' => 1,
+        'tax_period_year' => 2026,
+        'counterparty_name' => 'Pelanggan Contoh',
+        'dpp_idr' => '0.00',
+        'ppn_idr' => '0.00',
+        'status' => TaxInvoice::STATUS_READY_TO_EXPORT,
+        'replacement_sequence' => 0,
+    ]);
+    $confirmed->forceFill(['tax_invoice_id' => $nota->id])->save();
+
+    app(CancelSalesReturnAction::class)->execute($confirmed->refresh(), null);
+
+    expect($nota->refresh()->status)->toBe(TaxInvoice::STATUS_CANCELLED);
+});
+
+test('fallback moving-average: unit_cost 0 di DO memakai avg, menulis cogs_amount baris retur dan jurnal COGS', function () {
+    $fiscalYear = srFiscalYear();
+    $revenue = srAccounts($fiscalYear);
+    ['do' => $do, 'doItem' => $doItem, 'warehouse' => $warehouse] = srDispatchedDelivery($fiscalYear, $revenue, '4.00');
+
+    // Hilangkan HPP baris DO agar resolusi jatuh ke moving average produk+gudang (50.000 dari movement).
+    $doItem->forceFill(['unit_cost' => '0.00'])->save();
+
+    $draft = app(SaveSalesReturnDraftAction::class)->create($do, srHeader(), srItems($doItem->id, '2.00'), null);
+    $confirmed = app(ConfirmSalesReturnAction::class)->execute($draft, null);
+
+    $item = $confirmed->items()->firstOrFail();
+
+    expect((float) $item->unit_cost)->toBe(50000.0)
+        ->and((float) $item->cogs_amount)->toBe(100000.0)
+        ->and($confirmed->cogs_journal_entry_id)->not->toBeNull();
+
+    $movement = StockMovement::query()
+        ->where('reference_type', SalesReturn::class)
+        ->where('reference_id', $confirmed->id)
+        ->where('movement_type', 'sales_return')
+        ->firstOrFail();
+
+    expect((float) $movement->unit_cost)->toBe((float) $item->unit_cost)
+        ->and((int) $movement->warehouse_id)->toBe($warehouse->id);
+});
+
+test('POST /api/sales-returns menerima delivery_order_id (ULID) dan menolak DO cabang lain 404 sebelum validasi', function () {
+    $fiscalYear = srFiscalYear();
+    $revenue = srAccounts($fiscalYear);
+    ['do' => $do, 'doItem' => $doItem] = srDispatchedDelivery($fiscalYear, $revenue, '4.00');
+
+    Sanctum::actingAs(CreatesBranchScopedUser::make((int) $do->branch_id, ['sales_return'], ['sales_return.create']));
+
+    postJson('/api/sales-returns', [
+        'delivery_order_id' => $do->ulid,
+        'return_date' => '2026-01-20',
+        'reason' => 'damaged',
+        'items' => srItems($doItem->id, '1.00'),
+    ])->assertCreated()
+        ->assertJsonPath('data.status', SalesReturn::STATUS_DRAFT);
+
+    // DO milik cabang lain: 404 seragam walau payload tidak valid (tanpa oracle 422).
+    $otherDo = srDispatchedDelivery($fiscalYear, $revenue, '4.00')['do'];
+
+    postJson('/api/sales-returns', ['delivery_order_id' => $otherDo->ulid, 'items' => 'bukan-array'])
+        ->assertNotFound();
+});
+
+test('filter ?search= mencocokkan nomor retur, alasan, dan nama pelanggan (escape wildcard)', function () {
+    $fiscalYear = srFiscalYear();
+    $revenue = srAccounts($fiscalYear);
+    ['do' => $do, 'doItem' => $doItem] = srDispatchedDelivery($fiscalYear, $revenue, '4.00');
+
+    $draft = app(SaveSalesReturnDraftAction::class)->create($do, ['return_date' => '2026-01-20', 'reason' => 'barang rusak total'], srItems($doItem->id, '1.00'), null);
+
+    Sanctum::actingAs(CreatesBranchScopedUser::make((int) $do->branch_id, ['sales_return'], ['sales_return.edit']));
+
+    $byReason = collect(getJson('/api/sales-returns?search=rusak%20total')->assertOk()->json('data'))->pluck('ulid');
+    expect($byReason)->toContain($draft->ulid);
+
+    $byNumber = collect(getJson('/api/sales-returns?search=' . urlencode($draft->return_number))->assertOk()->json('data'))->pluck('ulid');
+    expect($byNumber)->toContain($draft->ulid);
+
+    // Wildcard `%` dan `_` harus di-escape: pola literal tidak boleh cocok dengan semuanya.
+    $wildcard = collect(getJson('/api/sales-returns?search=%25')->assertOk()->json('data'))->pluck('ulid');
+    expect($wildcard)->not->toContain($draft->ulid);
 });

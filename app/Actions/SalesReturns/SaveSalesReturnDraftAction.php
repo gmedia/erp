@@ -3,6 +3,8 @@
 namespace App\Actions\SalesReturns;
 
 use App\Exceptions\ApiErrorException;
+use App\Models\CustomerInvoice;
+use App\Models\CustomerInvoiceItem;
 use App\Models\DeliveryOrder;
 use App\Models\DeliveryOrderItem;
 use App\Models\FiscalYear;
@@ -165,33 +167,76 @@ class SaveSalesReturnDraftAction
             $quantity = (string) $row['quantity'];
             $this->quantityGuard->assertWithinReturnable($doItem, $quantity, excludeReturnId: $return->id);
 
+            $salesOrderItem = SalesOrderItem::query()->find($doItem->sales_order_item_id);
+            $salesOrderUnitPrice = $salesOrderItem !== null ? $salesOrderItem->unit_price : 0;
+
+            $unitPrice = (string) ($row['unit_price'] ?? $salesOrderUnitPrice);
+            $subtotal = round((float) $quantity * (float) $unitPrice, 2);
+
             SalesReturnItem::query()->create([
                 'sales_return_id' => $return->id,
                 'delivery_order_item_id' => $doItem->id,
                 'sales_order_item_id' => $doItem->sales_order_item_id,
+                'customer_invoice_item_id' => $this->customerInvoiceItemIdFor($doItem),
                 'product_id' => $doItem->product_id,
                 'unit_id' => $doItem->unit_id,
                 'quantity' => $quantity,
-                'unit_price' => (string) ($row['unit_price'] ?? $this->unitPriceFor($doItem)),
+                'unit_price' => $unitPrice,
                 'unit_cost' => (string) $doItem->unit_cost,
                 'cogs_amount' => round((float) $quantity * (float) $doItem->unit_cost, 2),
-                'subtotal' => 0,
+                'subtotal' => $subtotal,
+                // Pajak dihitung saat konfirmasi (aturan pajak aktif pada tanggal retur); draf hanya nilai komersial.
                 'tax_amount' => 0,
-                'line_total' => 0,
+                'line_total' => $subtotal,
+                'tax_group_id' => $salesOrderItem?->tax_group_id,
                 'notes' => $row['notes'] ?? null,
             ]);
         }
+
+        $this->refreshHeaderLinkage($return);
     }
 
     /**
-     * Harga jual asal dari baris SO bila ada; nol bila tidak (retur tanpa harga, nilai tetap dari COGS).
+     * Baris faktur penjualan (non-cancelled) yang memuat baris DO ini; fallback ke baris SO asal.
+     * Nilai ini menentukan akun pendapatan CreditNoteItem dan `tax_percent` aktual saat konfirmasi.
      */
-    private function unitPriceFor(DeliveryOrderItem $doItem): string
+    private function customerInvoiceItemIdFor(DeliveryOrderItem $doItem): ?int
     {
-        $unitPrice = SalesOrderItem::query()
-            ->whereKey($doItem->sales_order_item_id)
-            ->value('unit_price');
+        $query = CustomerInvoiceItem::query()
+            ->join('customer_invoices', 'customer_invoices.id', '=', 'customer_invoice_items.customer_invoice_id')
+            ->where('customer_invoices.status', '!=', 'cancelled')
+            ->orderByDesc('customer_invoices.id')
+            ->select('customer_invoice_items.id');
 
-        return (string) ($unitPrice ?? 0);
+        $id = (clone $query)->where('customer_invoice_items.delivery_order_item_id', $doItem->id)->value('customer_invoice_items.id');
+
+        // sales_order_item_id pada delivery_order_items NOT NULL (lihat migrasi delivery_orders).
+        $id ??= (clone $query)->where('customer_invoice_items.sales_order_item_id', $doItem->sales_order_item_id)->value('customer_invoice_items.id');
+
+        return $id !== null ? (int) $id : null;
+    }
+
+    /**
+     * Tautkan retur ke faktur penjualan non-cancelled yang memuat SO/DO asal (sumber baris faktur & pajak).
+     */
+    private function refreshHeaderLinkage(SalesReturn $return): void
+    {
+        $customerInvoiceId = CustomerInvoice::query()
+            ->where('status', '!=', 'cancelled')
+            ->where(function ($q) use ($return): void {
+                $q->where('delivery_order_id', $return->delivery_order_id);
+                if ($return->sales_order_id !== null) {
+                    $q->orWhere('sales_order_id', $return->sales_order_id);
+                }
+            })
+            ->orderByDesc('id')
+            ->value('id');
+
+        $return->forceFill([
+            'customer_invoice_id' => $customerInvoiceId,
+            'subtotal' => round((float) $return->items()->sum('subtotal'), 2),
+            'tax_amount' => 0,
+            'grand_total' => round((float) $return->items()->sum('line_total'), 2),
+        ])->save();
     }
 }

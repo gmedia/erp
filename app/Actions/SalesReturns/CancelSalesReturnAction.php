@@ -33,14 +33,24 @@ class CancelSalesReturnAction
         private readonly PostSalesReturnCogsJournalAction $cogsJournal,
     ) {}
 
-    public function execute(SalesReturn $salesReturn, ?int $cancelledBy): SalesReturn
+    /**
+     * Izin status-gated (pemisahan tugas, sama dengan DeliveryOrder): batal `draft` butuh `canEdit`,
+     * batal `confirmed` WAJIB `canConfirm`. Status lain -> 422 `sales_return.not_cancellable`.
+     */
+    public function execute(SalesReturn $salesReturn, ?int $cancelledBy, bool $canEdit = true, bool $canConfirm = true): SalesReturn
     {
-        return TransactionRetrier::run(function () use ($salesReturn, $cancelledBy): SalesReturn {
+        return TransactionRetrier::run(function () use ($salesReturn, $cancelledBy, $canEdit, $canConfirm): SalesReturn {
             /** @var SalesReturn $locked */
             $locked = SalesReturn::query()->whereKey($salesReturn->getKey())->lockForUpdate()->firstOrFail();
 
             if (! in_array($locked->status, [SalesReturn::STATUS_DRAFT, SalesReturn::STATUS_CONFIRMED], true)) {
                 throw ApiErrorException::translated(422, 'sales_return.not_cancellable', 'sales_returns.not_cancellable');
+            }
+
+            $permitted = $locked->status === SalesReturn::STATUS_CONFIRMED ? $canConfirm : $canEdit;
+
+            if (! $permitted) {
+                throw ApiErrorException::translated(403, 'sales_return.cancel_forbidden', 'sales_returns.cancel_forbidden');
             }
 
             if ($locked->status === SalesReturn::STATUS_CONFIRMED) {
@@ -90,6 +100,14 @@ class CancelSalesReturnAction
             CreditNote::query()
                 ->whereKey($salesReturn->credit_note_id)
                 ->update(['status' => 'void']);
+        }
+
+        // Nota Retur yang belum diekspor ke Coretax ikut dibatalkan agar tidak ada NR yatim yang masih bisa diekspor.
+        if ($salesReturn->tax_invoice_id !== null) {
+            TaxInvoice::query()
+                ->whereKey($salesReturn->tax_invoice_id)
+                ->whereIn('status', [TaxInvoice::STATUS_DRAFT, TaxInvoice::STATUS_READY_TO_EXPORT])
+                ->update(['status' => TaxInvoice::STATUS_CANCELLED]);
         }
     }
 }

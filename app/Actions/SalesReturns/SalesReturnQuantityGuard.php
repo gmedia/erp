@@ -8,15 +8,19 @@ use App\Models\SalesReturn;
 use App\Models\SalesReturnItem;
 
 /**
- * Anti over-return (T1B-PR8): qty retur per baris DO tidak boleh melebihi
+ * Anti over-return (T1B-PR8). Kebijakan TUNGGAL (dipakai juga oleh deliveryOrderItemOptions):
  *
- *   qty terkirim (DO) - qty retur `confirmed` lain yang merujuk baris DO yang sama.
+ *   qty terkirim (DO) - qty retur `draft` + `confirmed` lain yang merujuk baris DO yang sama.
  *
- * Retur `draft` dan `cancelled` tidak mengurangi batas. Dipanggil di bawah kunci baris DO
+ * Retur itu sendiri (excludeReturnId) dikecualikan agar retur yang sedang diedit tidak menghitung
+ * dirinya. Retur `cancelled` tidak mengurangi batas. Dipanggil di bawah kunci baris DO
  * (lockForUpdate) oleh pemanggil transaksi, sehingga dua retur bersamaan tidak lolos bersama.
  */
 class SalesReturnQuantityGuard
 {
+    /** Status retur yang masih "memakan" sisa surat jalan (draft menahan kuota sampai dibatalkan/dihapus). */
+    public const CONSUMING_STATUSES = [SalesReturn::STATUS_DRAFT, SalesReturn::STATUS_CONFIRMED];
+
     public function assertWithinReturnable(DeliveryOrderItem $doItem, string $quantity, ?int $excludeReturnId = null): void
     {
         if (bccomp($quantity, '0', 2) <= 0) {
@@ -32,14 +36,14 @@ class SalesReturnQuantityGuard
     }
 
     /**
-     * Jumlah qty retur `confirmed` untuk satu baris DO, tidak termasuk retur $excludeReturnId.
+     * Jumlah qty retur `draft`/`confirmed` untuk satu baris DO, tidak termasuk retur $excludeReturnId.
      */
     private function confirmedReturnedQuantity(int $deliveryOrderItemId, ?int $excludeReturnId): string
     {
         $query = SalesReturnItem::query()
             ->join('sales_returns', 'sales_returns.id', '=', 'sales_return_items.sales_return_id')
             ->where('sales_return_items.delivery_order_item_id', $deliveryOrderItemId)
-            ->where('sales_returns.status', SalesReturn::STATUS_CONFIRMED);
+            ->whereIn('sales_returns.status', self::CONSUMING_STATUSES);
 
         if ($excludeReturnId !== null) {
             $query->where('sales_returns.id', '!=', $excludeReturnId);

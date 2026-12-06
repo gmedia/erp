@@ -16,6 +16,7 @@ use App\Models\StockTransfer;
 use App\Models\SupplierReturn;
 use App\Models\Warehouse;
 use App\Support\Database\TransactionRetrier;
+use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -411,6 +412,10 @@ class StockPostingService
                 continue;
             }
 
+            // Biaya yang benar-benar dipakai (termasuk fallback moving average) ditulis balik ke baris
+            // retur SEBELUM jurnal HPP pembalik berjalan, agar cogs_amount baris = nilai jurnal & stok.
+            $unitCost = $this->salesReturnUnitCost($salesReturn, $item);
+
             $this->record([
                 'movement_type' => 'sales_return',
                 'reference_type' => SalesReturn::class,
@@ -421,11 +426,16 @@ class StockPostingService
                 'product_id' => (int) $item->product_id,
                 'quantity_in' => $quantity,
                 'quantity_out' => 0,
-                'unit_cost' => $this->salesReturnUnitCost($salesReturn, $item),
+                'unit_cost' => $unitCost,
                 'notes' => $salesReturn->notes,
                 'moved_at' => $movedAt,
                 'created_by' => $salesReturn->confirmed_by ?? Auth::id(),
             ]);
+
+            $item->forceFill([
+                'unit_cost' => $unitCost,
+                'cogs_amount' => round($quantity * $unitCost, 2),
+            ])->save();
 
             $scopes[] = [(int) $item->product_id, (int) $salesReturn->warehouse_id];
         }
@@ -450,17 +460,27 @@ class StockPostingService
             trigger: $trigger,
         );
 
-        $outflows = [];
-
-        foreach (StockMovement::query()
+        $reversals = StockMovement::query()
             ->where('reference_type', SalesReturn::class)
             ->where('reference_id', $salesReturn->id)
             ->where('movement_type', 'sales_return_reversal')
-            ->get() as $movement) {
+            ->get();
+
+        $outflows = [];
+
+        foreach ($reversals as $movement) {
             $outflows[] = [(int) $movement->product_id, (int) $movement->warehouse_id, (float) $movement->quantity_out];
         }
 
-        $this->assertNoNegativeStockFrom($outflows, now());
+        // Pakai moved_at movement pembalik yang baru dibuat (bukan now() kedua) agar tidak ada clock-skew
+        // antara tanggal pembalik yang diperiksa dan tanggal yang tercatat di movement.
+        $movedAt = $reversals->min('moved_at');
+
+        if ($movedAt === null) {
+            return;
+        }
+
+        $this->assertNoNegativeStockFrom($outflows, Carbon::parse($movedAt));
     }
 
     /**

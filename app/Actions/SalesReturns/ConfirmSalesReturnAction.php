@@ -15,9 +15,11 @@ use App\Models\DeliveryOrderItem;
 use App\Models\SalesOrderItem;
 use App\Models\SalesReturn;
 use App\Models\SalesReturnItem;
+use App\Models\TaxDocumentLine;
 use App\Models\TaxInvoice;
 use App\Services\StockPostingService;
 use App\Support\Database\TransactionRetrier;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Carbon;
 
 /**
@@ -86,18 +88,31 @@ class ConfirmSalesReturnAction
     }
 
     /**
-     * Kunci baris DO asal lalu cek ulang batas retur. Retur ini sendiri dikecualikan dari hitungan.
+     * Kunci baris DO asal (urut id ascending agar tidak deadlock), agregasikan qty per baris DO,
+     * lalu cek ulang batas retur. Retur ini sendiri dikecualikan dari hitungan.
+     *
+     * Baris tanpa `delivery_order_item_id` ditolak 422 (bukan 500).
      */
     private function lockAndRecheckQuantities(SalesReturn $salesReturn): void
     {
+        $perDoItem = [];
+
         foreach ($salesReturn->items as $item) {
             /** @var SalesReturnItem $item */
-            $doItem = DeliveryOrderItem::query()
-                ->whereKey($item->delivery_order_item_id)
-                ->lockForUpdate()
-                ->firstOrFail();
+            if ($item->delivery_order_item_id === null) {
+                throw ApiErrorException::translated(422, 'sales_return.item_not_in_delivery_order', 'sales_returns.item_not_in_delivery_order');
+            }
 
-            $this->quantityGuard->assertWithinReturnable($doItem, (string) $item->quantity, excludeReturnId: $salesReturn->id);
+            $key = (int) $item->delivery_order_item_id;
+            $perDoItem[$key] = bcadd($perDoItem[$key] ?? '0', (string) $item->quantity, 2);
+        }
+
+        ksort($perDoItem);
+
+        foreach ($perDoItem as $doItemId => $quantity) {
+            $doItem = DeliveryOrderItem::query()->whereKey($doItemId)->lockForUpdate()->firstOrFail();
+
+            $this->quantityGuard->assertWithinReturnable($doItem, $quantity, excludeReturnId: $salesReturn->id);
         }
     }
 
@@ -130,6 +145,10 @@ class ConfirmSalesReturnAction
 
     /**
      * CreditNote `confirmed` untuk retur ini. Nomor dari GenerateDefaultDocumentNumberAction (prefix CN).
+     *
+     * Urutan penting: pajak CN disinkronkan DULU (tax_document_lines), lalu subtotal bersih, PPN, dan
+     * grand total dari baris pajak dibaca kembali dan ditulis ke retur SEBELUM CreateNotaReturAction,
+     * sehingga dpp_idr & ppn_idr Nota Retur akurat untuk tax-exclusive maupun tax-inclusive.
      */
     private function createCreditNote(SalesReturn $salesReturn, ?int $confirmedBy): CreditNote
     {
@@ -143,8 +162,8 @@ class ConfirmSalesReturnAction
             'credit_note_date' => $salesReturn->return_date,
             'reason' => 'return',
             'subtotal' => $salesReturn->subtotal,
-            'tax_amount' => $salesReturn->tax_amount,
-            'grand_total' => $salesReturn->grand_total,
+            'tax_amount' => 0,
+            'grand_total' => $salesReturn->subtotal,
             'status' => 'confirmed',
             'notes' => $salesReturn->notes,
             'created_by' => $confirmedBy,
@@ -152,32 +171,110 @@ class ConfirmSalesReturnAction
             'confirmed_at' => Carbon::now(),
         ]);
 
+        // Peta CreditNoteItem.id -> SalesReturnItem.id (TaxDocumentLine.taxable_item_id = id CreditNoteItem).
+        $creditNoteItemToReturnItem = [];
+
         foreach ($salesReturn->items as $item) {
             /** @var SalesReturnItem $item */
-            CreditNoteItem::query()->create([
+            $creditNoteItem = CreditNoteItem::query()->create([
                 'credit_note_id' => $creditNote->id,
                 'product_id' => $item->product_id,
                 'account_id' => $this->revenueAccountIdFor($item),
                 'description' => $salesReturn->return_number,
                 'quantity' => $item->quantity,
                 'unit_price' => $item->unit_price,
-                'tax_percent' => 0,
-                'line_total' => $item->line_total,
+                'tax_percent' => $this->taxPercentFor($item),
+                'line_total' => $item->subtotal,
             ]);
+
+            $creditNoteItemToReturnItem[(int) $creditNoteItem->id] = (int) $item->id;
         }
 
-        // SyncDocumentTaxLinesAction menulis ulang tax_amount & grand_total CN dari aturan pajak aktif.
-        $taxGroupId = $salesReturn->items->first()?->tax_group_id;
+        $taxGroupId = $this->taxGroupIdFor($salesReturn);
 
         if ($taxGroupId !== null) {
-            $this->syncTaxLines->execute($creditNote, (int) $taxGroupId, $salesReturn->return_date->toDateString());
-            $salesReturn->forceFill([
-                'tax_amount' => $creditNote->refresh()->tax_amount,
-                'grand_total' => $creditNote->grand_total,
-            ])->save();
+            $lines = $this->syncTaxLines->execute($creditNote, $taxGroupId, $salesReturn->return_date->toDateString());
+            $this->applyTaxTotals($salesReturn, $lines, $creditNoteItemToReturnItem);
         }
 
-        return $creditNote;
+        return $creditNote->refresh();
+    }
+
+    /**
+     * `tax_percent` aktual baris: dari baris faktur asal bila ada, lalu baris SO. Tidak pernah hardcode 0.
+     */
+    private function taxPercentFor(SalesReturnItem $item): float
+    {
+        $percent = $item->customer_invoice_item_id !== null
+            ? CustomerInvoiceItem::query()->whereKey($item->customer_invoice_item_id)->value('tax_percent')
+            : null;
+
+        $percent ??= $item->sales_order_item_id !== null
+            ? SalesOrderItem::query()->whereKey($item->sales_order_item_id)->value('tax_percent')
+            : null;
+
+        return (float) ($percent ?? 0);
+    }
+
+    /**
+     * Tax group retur: baris pertama yang memilikinya (lintas seluruh baris, bukan hanya first()).
+     */
+    private function taxGroupIdFor(SalesReturn $salesReturn): ?int
+    {
+        $taxGroupId = $salesReturn->items->first(fn (SalesReturnItem $item): bool => $item->tax_group_id !== null)?->tax_group_id;
+
+        return $taxGroupId !== null ? (int) $taxGroupId : null;
+    }
+
+    /**
+     * Terapkan hasil pajak CN ke retur & baris: subtotal bersih (base PPN), PPN, dan grand total.
+     * Tax-inclusive: `base_amount` PPN = nilai pra-PPN; PPN = `tax_amount` baris. Tax-exclusive: base = nilai baris.
+     * Header CreditNote ikut disinkronkan (SyncDocumentTaxLinesAction sudah menulis tax & grand total CN).
+     *
+     * @param  EloquentCollection<int, TaxDocumentLine>  $lines
+     * @param  array<int, int>  $creditNoteItemToReturnItem  CreditNoteItem.id => SalesReturnItem.id
+     */
+    private function applyTaxTotals(SalesReturn $salesReturn, EloquentCollection $lines, array $creditNoteItemToReturnItem): void
+    {
+        $netByReturnItem = [];
+        $taxByReturnItem = [];
+
+        foreach ($lines->where('is_withholding', false) as $line) {
+            /** @var TaxDocumentLine $line */
+            $returnItemId = $creditNoteItemToReturnItem[(int) $line->taxable_item_id] ?? null;
+
+            if ($returnItemId === null) {
+                continue;
+            }
+
+            // Tax-inclusive: base_amount sudah pra-PPN. Tax-exclusive: base_amount = nilai baris (sama).
+            $netByReturnItem[$returnItemId] = ($netByReturnItem[$returnItemId] ?? 0.0) + (float) $line->base_amount;
+            $taxByReturnItem[$returnItemId] = ($taxByReturnItem[$returnItemId] ?? 0.0) + (float) $line->tax_amount;
+        }
+
+        $subtotal = 0.0;
+        $tax = 0.0;
+
+        foreach ($salesReturn->items as $item) {
+            /** @var SalesReturnItem $item */
+            $lineNet = $netByReturnItem[$item->id] ?? (float) $item->subtotal;
+            $lineTax = $taxByReturnItem[$item->id] ?? 0.0;
+
+            $item->forceFill([
+                'subtotal' => round($lineNet, 2),
+                'tax_amount' => round($lineTax, 2),
+                'line_total' => round($lineNet + $lineTax, 2),
+            ])->save();
+
+            $subtotal += $lineNet;
+            $tax += $lineTax;
+        }
+
+        $salesReturn->forceFill([
+            'subtotal' => round($subtotal, 2),
+            'tax_amount' => round($tax, 2),
+            'grand_total' => round($subtotal + $tax, 2),
+        ])->save();
     }
 
     /**
