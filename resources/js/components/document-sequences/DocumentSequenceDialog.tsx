@@ -28,15 +28,19 @@ interface DocumentSequenceDialogProps {
 
 const getDefaults = (
     entity?: DocumentSequence | null,
-): DocumentSequenceFormData => ({
-    document_type: entity?.document_type ?? '',
-    prefix: entity?.prefix ?? '',
-    format_pattern: entity?.format_pattern ?? '{PREFIX}-{YYYY}-{SEQ}',
-    reset_policy: entity?.reset_policy ?? 'yearly',
-    padding: entity ? String(entity.padding) : '6',
-    branch_id: entity?.branch ? String(entity.branch.id) : '',
-    is_active: entity?.is_active ?? true,
-});
+): DocumentSequenceFormData => {
+    const branchId = entity?.branch?.id ?? entity?.branch_id;
+
+    return {
+        document_type: entity?.document_type ?? '',
+        prefix: entity?.prefix ?? '',
+        format_pattern: entity?.format_pattern ?? '{PREFIX}-{YYYY}-{SEQ}',
+        reset_policy: entity?.reset_policy ?? 'yearly',
+        padding: entity ? String(entity.padding) : '6',
+        branch_id: branchId ? String(branchId) : '',
+        is_active: entity?.is_active ?? true,
+    };
+};
 
 const RESET_POLICY_OPTIONS = [
     {

@@ -1,7 +1,6 @@
 import {
-    activeInactiveStatusOptions,
+    createBinaryStatusFilterField,
     createBranchFilterField,
-    createSelectFilterField,
     createTextFilterField,
     type FieldDescriptor,
 } from '@/components/common/filters';
@@ -16,10 +15,11 @@ export const createDocumentSequenceFilterFields = (): FieldDescriptor[] => [
         },
     ),
     createBranchFilterField(),
-    createSelectFilterField(
+    createBinaryStatusFilterField(
         'is_active',
         { key: 'column.status', fallback: 'Status' },
-        activeInactiveStatusOptions,
+        '1',
+        '0',
         { key: 'filter.filter_by_status', fallback: 'Filter by status' },
     ),
 ];

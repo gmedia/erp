@@ -113,6 +113,11 @@ describe('Document Sequence API', function () {
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.is_active', false);
 
+        getJson('/api/document-sequences?is_active=1&search=purchase_invoice_filter')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.is_active', true);
+
         getJson('/api/document-sequences?is_active=0&search=purchase_invoice_filter')
             ->assertOk()
             ->assertJsonCount(0, 'data');
