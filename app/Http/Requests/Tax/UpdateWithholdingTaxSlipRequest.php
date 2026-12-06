@@ -25,6 +25,15 @@ class UpdateWithholdingTaxSlipRequest extends WithholdingTaxSlipRequest
     ];
 
     /**
+     * Masa pajak berpasangan (`required_with`) harus tetap aktif pada partial PUT: tidak boleh
+     * dibungkus `sometimes`, karena `sometimes` menonaktifkan aturan saat key di-omit.
+     */
+    private const PAIRED_PERIOD_FIELDS = [
+        'tax_period_month',
+        'tax_period_year',
+    ];
+
+    /**
      * @return array<string, array<int, mixed>>
      */
     public function rules(): array
@@ -32,6 +41,12 @@ class UpdateWithholdingTaxSlipRequest extends WithholdingTaxSlipRequest
         $rules = [];
 
         foreach ($this->commonRules() as $field => $fieldRules) {
+            if (in_array($field, self::PAIRED_PERIOD_FIELDS, true)) {
+                $rules[$field] = $fieldRules;
+
+                continue;
+            }
+
             $rules[$field] = in_array($field, self::NOT_NULL_FIELDS, true)
                 ? $this->makeRequiredSometimes($fieldRules)
                 : $this->makeSometimes($fieldRules);
@@ -82,15 +97,19 @@ class UpdateWithholdingTaxSlipRequest extends WithholdingTaxSlipRequest
 
     /**
      * NOT NULL: `sometimes` + `required` tanpa `nullable` (null eksplisit ditolak).
+     * `required` dipaksa eksplisit karena beberapa kolom (mis. currency, tax_exchange_rate)
+     * di commonRules() hanya memakai `nullable`.
      *
      * @param  array<int, mixed>  $rules
      * @return array<int, mixed>
      */
     private function makeRequiredSometimes(array $rules): array
     {
-        return ['sometimes', ...array_values(array_filter(
+        $filtered = array_values(array_filter(
             $rules,
-            static fn (mixed $rule): bool => $rule !== 'nullable',
-        ))];
+            static fn (mixed $rule): bool => $rule !== 'nullable' && $rule !== 'required',
+        ));
+
+        return ['sometimes', 'required', ...$filtered];
     }
 }

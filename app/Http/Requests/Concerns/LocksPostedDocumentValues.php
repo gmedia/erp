@@ -140,10 +140,12 @@ trait LocksPostedDocumentValues
     private function rowMatches(Model $storedRow, array $row): bool
     {
         foreach ($this->lockedRowFields() as $key) {
-            // Kredit potong: key yang di-omit diperlakukan sebagai 0/null agar tidak lolos lock
-            // ketika baris tersimpan memiliki withholding non-zero atau slip terisi.
+            // Kredit potong: default 0/null hanya bila baris tersimpan memang memiliki kolom tersebut
+            // (ArReceipt/ApPayment allocation). Dokumen lain (CustomerInvoice, SupplierBill, CreditNote)
+            // tidak punya kolom ini, sehingga tetap dilewati seperti sebelumnya.
             if (! array_key_exists($key, $row)) {
-                if (array_key_exists($key, self::WITHHOLDING_DEFAULTS)) {
+                if (array_key_exists($key, self::WITHHOLDING_DEFAULTS)
+                    && array_key_exists($key, $storedRow->getAttributes())) {
                     $row[$key] = self::WITHHOLDING_DEFAULTS[$key];
                 } else {
                     continue;

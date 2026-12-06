@@ -51,6 +51,18 @@ trait SyncsWithholdingAllocations
         string $targetKey,
         string $targetColumn,
     ): void {
+        // Pre-lock slip unik berurutan (ascending) sebelum loop agar urutan lock konsisten dengan
+        // assertSlipCapacity() dan syncSlipStatuses(), sehingga dua transaksi paralel tidak deadlock.
+        $slipIds = array_values(array_unique(array_filter(array_map(
+            fn (array $row): ?int => $this->normalizeWithholdingSlipId($row),
+            $allocations,
+        ), static fn (?int $id): bool => $id !== null)));
+        sort($slipIds);
+
+        foreach ($slipIds as $slipId) {
+            WithholdingTaxSlip::query()->whereKey($slipId)->lockForUpdate()->first();
+        }
+
         foreach ($allocations as $row) {
             $amount = $this->normalizeWithholdingAmount($row);
             $slipId = $this->normalizeWithholdingSlipId($row);

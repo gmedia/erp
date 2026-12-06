@@ -17,6 +17,7 @@ use App\Models\CustomerInvoice;
 use App\Models\Employee;
 use App\Models\Employment;
 use App\Models\FiscalYear;
+use App\Models\JournalEntry;
 use App\Models\PeriodClosing;
 use App\Models\Permission;
 use App\Models\Setting;
@@ -803,6 +804,57 @@ test('posted receipt lock rejects a PUT that drops withholding from an allocatio
     expect((float) $allocation->refresh()->withholding_amount)->toBe(200000.0);
 });
 
+test('posted customer invoice PUT with identical items is accepted when withholding keys are absent', function () {
+    $fixture = whtFixture();
+    Sanctum::actingAs(whtUser($fixture['branch'], ['customer_invoice', 'customer_invoice.edit']));
+    $journal = JournalEntry::factory()->create(['branch_id' => $fixture['branch']->id]);
+    $invoice = CustomerInvoice::factory()->sent()->create([
+        'branch_id' => $fixture['branch']->id,
+        'journal_entry_id' => $journal->id,
+    ]);
+    $item = $invoice->items()->create([
+        'account_id' => $fixture['accounts']['ar_discount']->id,
+        'description' => 'Jasa konsultasi',
+        'quantity' => 1,
+        'unit_price' => 100000,
+        'discount_percent' => 0,
+        'tax_percent' => 0,
+        'line_total' => 100000,
+    ]);
+
+    // Item tanpa key withholding: CustomerInvoiceItem tidak punya kolom kredit potong,
+    // sehingga lock tidak boleh memakai default withholding untuk baris ini.
+    putJson("/api/customer-invoices/{$invoice->id}", [
+        'items' => [[
+            'account_id' => $item->account_id,
+            'description' => $item->description,
+            'quantity' => 1,
+            'unit_price' => 100000,
+            'discount_percent' => 0,
+            'tax_percent' => 0,
+            'line_total' => 100000,
+        ]],
+    ])->assertOk();
+});
+
+test('posted receipt PUT that omits withholding keys is still rejected with 422', function () {
+    $fixture = whtFixture();
+    Sanctum::actingAs(whtUser($fixture['branch'], ['ar_receipt', 'ar_receipt.edit', 'customer_invoice', 'customer_invoice.edit']));
+    ['receipt' => $receipt] = whtDraftReceiptWithSlip($fixture);
+    putJson("/api/ar-receipts/{$receipt->id}", ['status' => 'confirmed'])->assertOk();
+
+    $allocation = $receipt->refresh()->allocations()->firstOrFail();
+
+    // Baris tersimpan memiliki withholding_amount = 200.000: key yang di-omit wajib tetap ditolak.
+    putJson("/api/ar-receipts/{$receipt->id}", [
+        'allocations' => [[
+            'customer_invoice_id' => $allocation->customer_invoice_id,
+            'allocated_amount' => (float) $allocation->allocated_amount,
+            'discount_given' => 0,
+        ]],
+    ])->assertUnprocessable();
+});
+
 test('credit note apply keeps invoice amount due net of withheld tax', function () {
     $fixture = whtFixture();
     $invoice = CustomerInvoice::factory()->sent()->create([
@@ -927,6 +979,21 @@ test('partial PUT rejects invalid NPWP, NIK and NITKU with 422 instead of 500', 
         ->assertUnprocessable()->assertJsonValidationErrors(['counterparty_nik']);
     putJson("/api/withholding-tax-slips/{$slip->ulid}", ['counterparty_nitku_22' => str_repeat('1', 23)])
         ->assertUnprocessable()->assertJsonValidationErrors(['counterparty_nitku_22']);
+});
+
+test('partial PUT with tax_period_month only is rejected with 422 because the period pair is required', function () {
+    $fixture = whtFixture();
+    Sanctum::actingAs(whtUser($fixture['branch']));
+    $slip = WithholdingTaxSlip::factory()->create([
+        'branch_id' => $fixture['branch']->id,
+        'tax_period_month' => 3,
+        'tax_period_year' => 2026,
+    ]);
+
+    // Hanya bulan dikirim tanpa tahun: required_with pada tax_period_year harus tetap menolak.
+    putJson("/api/withholding-tax-slips/{$slip->ulid}", ['tax_period_month' => 7])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['tax_period_year']);
 });
 
 test('partial PUT can change the tax rule to another withholding rate without a false 422', function () {
