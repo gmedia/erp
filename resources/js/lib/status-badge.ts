@@ -47,7 +47,18 @@ export function statusBadgeVariant(
         case 'approved':
         case 'auto_approved':
         case 'applied':
+        case 'issued':
+        case 'exported':
+        case 'reported':
             return POSITIVE;
+
+        case 'ready':
+        case 'ready_to_export':
+        case 'queued':
+        case 'processing':
+            return INFO;
+        case 'replaced':
+            return MUTED;
 
         // Menunggu/terbuka: pending, draft terbuka, partially paid/received.
         case 'pending':
@@ -271,6 +282,14 @@ const STATUS_TRANSLATION_KEYS = new Set([
     'high',
     'normal',
     'low',
+    'ready',
+    'ready_to_export',
+    'issued',
+    'exported',
+    'reported',
+    'replaced',
+    'queued',
+    'processing',
 ]);
 
 export function statusTranslationKey(

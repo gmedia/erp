@@ -229,7 +229,7 @@ export const employeeFormSchema = z.object({
 
 export type EmployeeFormData = z.infer<typeof employeeFormSchema>;
 
-const taxIdentityRules = {
+export const taxIdentityRules = {
     npwp_16: z
         .string()
         .regex(/^\d{16}$/, { message: 'validation.tax.npwp_16_digits' })
@@ -391,6 +391,85 @@ export const approveTaxRuleU6FormSchema = z.object({
 export type ApproveTaxRuleU6SchemaData = z.infer<
     typeof approveTaxRuleU6FormSchema
 >;
+
+const taxAmountField = z
+    .string()
+    .regex(/^\d{1,16}(\.\d{1,2})?$/, {
+        message: 'validation.tax.amount_invalid',
+    })
+    .or(z.literal(''));
+
+export const taxInvoiceFormSchema = z.object({
+    source_type: z
+        .string()
+        .min(1, { message: 'validation.tax_invoice.source_required' }),
+    source_id: z
+        .string()
+        .min(1, { message: 'validation.tax_invoice.source_required' }),
+    tax_invoice_number: z
+        .string()
+        .min(1, { message: 'validation.tax_invoice.number_required' })
+        .max(64),
+    transaction_code: z.string().max(16).or(z.literal('')),
+    tax_date: z
+        .string()
+        .min(1, { message: 'validation.tax_invoice.date_required' }),
+    tax_period_month: z.string().or(z.literal('')),
+    tax_period_year: z.string().or(z.literal('')),
+    tax_exchange_rate: z.string().or(z.literal('')),
+    dpp_idr: taxAmountField,
+    ppn_idr: taxAmountField,
+    ppnbm_idr: taxAmountField,
+    counterparty_npwp_16: taxIdentityRules.npwp_16,
+    counterparty_nik: z
+        .string()
+        .regex(/^\d{16}$/, { message: 'validation.tax.nik_16_digits' })
+        .or(z.literal('')),
+    counterparty_nitku_22: taxIdentityRules.nitku_22,
+    counterparty_address: z.string().or(z.literal('')),
+});
+
+export type TaxInvoiceFormSchemaData = z.infer<typeof taxInvoiceFormSchema>;
+
+export const replaceTaxInvoiceFormSchema = z.object({
+    tax_invoice_number: z
+        .string()
+        .min(1, { message: 'validation.tax_invoice.number_required' })
+        .max(64),
+    tax_date: z
+        .string()
+        .min(1, { message: 'validation.tax_invoice.date_required' }),
+    dpp_idr: taxAmountField.refine((value) => value !== '', {
+        message: 'validation.tax.amount_invalid',
+    }),
+    ppn_idr: taxAmountField.refine((value) => value !== '', {
+        message: 'validation.tax.amount_invalid',
+    }),
+    ppnbm_idr: taxAmountField,
+});
+
+export const notaReturFormSchema = z.object({
+    credit_note_id: z
+        .string()
+        .min(1, { message: 'validation.tax_invoice.credit_note_required' }),
+    tax_invoice_number: z
+        .string()
+        .min(1, { message: 'validation.tax_invoice.number_required' })
+        .max(64),
+    tax_date: z
+        .string()
+        .min(1, { message: 'validation.tax_invoice.date_required' }),
+    dpp_idr: taxAmountField.refine(
+        (value) => value !== '' && Number(value) > 0,
+        {
+            message: 'validation.tax.amount_invalid',
+        },
+    ),
+    ppn_idr: taxAmountField.refine((value) => value !== '', {
+        message: 'validation.tax.amount_invalid',
+    }),
+    ppnbm_idr: taxAmountField,
+});
 
 export const productFormSchema = z.object({
     code: z.string().min(2, { message: 'validation.product.code_min_2' }),
