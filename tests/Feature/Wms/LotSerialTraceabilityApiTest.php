@@ -671,24 +671,31 @@ test('lot show update and trace return 404 for another branch before validation'
     Sanctum::actingAs(lotSerialUser($branch, ['product_lot.edit']));
 
     $this->getJson("/api/product-lots/{$lot->ulid}")->assertNotFound();
-    $this->putJson("/api/product-lots/{$lot->ulid}", ['status' => 'invalid', 'lot_number' => 'HACKED'])->assertNotFound();
+    $this->putJson("/api/product-lots/{$lot->ulid}", ['status' => 'invalid', 'lot_number' => 'HACKED'])
+        ->assertNotFound()
+        ->assertJsonMissingValidationErrors();
     $this->getJson("/api/product-lots/{$lot->ulid}/trace")->assertNotFound();
 
-    expect($lot->fresh()->lot_number)->toBe('FOREIGN-LOT');
+    expect($lot->fresh()->lot_number)->toBe('FOREIGN-LOT')
+        ->and($lot->fresh()->status)->toBe(ProductLot::STATUS_ACTIVE);
 });
 
 test('serial show update and trace return 404 for another branch before validation', function () {
     $branch = lotSerialBranch();
     $otherBranch = lotSerialBranch();
     $serial = lotSerialSerial($otherBranch, lotSerialWarehouse($otherBranch), lotSerialProduct(Product::TRACKING_SERIAL), ['serial_number' => 'SN-FOREIGN-PV']);
+    $originalWarranty = $serial->fresh()->warranty_end_date?->toDateString();
 
     Sanctum::actingAs(lotSerialUser($branch, ['product_serial.edit']));
 
     $this->getJson("/api/product-serials/{$serial->ulid}")->assertNotFound();
-    $this->putJson("/api/product-serials/{$serial->ulid}", ['warranty_end_date' => 'not-a-date', 'serial_number' => 'HACKED'])->assertNotFound();
+    $this->putJson("/api/product-serials/{$serial->ulid}", ['warranty_end_date' => 'not-a-date', 'serial_number' => 'HACKED'])
+        ->assertNotFound()
+        ->assertJsonMissingValidationErrors();
     $this->getJson("/api/product-serials/{$serial->ulid}/trace")->assertNotFound();
 
-    expect($serial->fresh()->serial_number)->toBe('SN-FOREIGN-PV');
+    expect($serial->fresh()->serial_number)->toBe('SN-FOREIGN-PV')
+        ->and($serial->fresh()->warranty_end_date?->toDateString())->toBe($originalWarranty);
 });
 
 test('lot create with a foreign warehouse and invalid payload returns 404 not 422', function () {
@@ -769,7 +776,24 @@ test('barcode lookup rejects non-positive and non-digit warehouse_id with 422 an
     $response = $this->getJson("/api/wms/barcode-lookup?{$query}");
 
     expect($response->status())->toBe(422)
-        ->and($response->json('message'))->not->toBe('validation.integer');
+        ->and($response->json('message'))->not->toBe('validation.integer')
+        ->and($response->json('errors.warehouse_id'))->not->toContain('validation.integer');
+})->with(antiBypassIdValues());
+
+test('lot create rejects a non-positive product_id via the product rule with 422, never an oracle', function (mixed $value) {
+    $branch = lotSerialBranch();
+    $warehouse = lotSerialWarehouse($branch);
+
+    Sanctum::actingAs(lotSerialUser($branch, ['product_lot.create']));
+
+    $response = $this->postJson('/api/product-lots', [
+        'product_id' => $value,
+        'warehouse_id' => $warehouse->id,
+        'lot_number' => 'ANTI-BYPASS-PX',
+    ]);
+
+    expect($response->status())->toBe(422)
+        ->and($response->json('errors.product_id'))->not->toContain('validation.integer');
 })->with(antiBypassIdValues());
 
 test('lot create rejects a product_id that does not exist with 422, not 500', function () {
