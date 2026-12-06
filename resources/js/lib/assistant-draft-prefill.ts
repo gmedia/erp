@@ -26,15 +26,17 @@ export interface DraftActionItem {
     warnings: string[];
 }
 
-/** Rute internal SPA yang diizinkan sebagai tujuan draf. Selain ini ditolak. */
-export const ASSISTANT_DRAFT_ROUTE_WHITELIST: readonly string[] = [
-    '/vehicle-loans/request',
-    '/purchase-requests',
-    '/sales-quotations',
-    '/sales-orders',
-];
+/** Pemetaan 1:1 jenis draf ke rute formulir tujuan. Selain ini ditolak. */
+export const DRAFT_ROUTE_BY_TYPE: Readonly<Record<AssistantDraftType, string>> =
+    {
+        vehicle_loan: '/vehicle-loans/request',
+        purchase_request: '/purchase-requests',
+        sales_quotation: '/sales-quotations',
+        sales_order: '/sales-orders',
+    };
 
-/** Kunci sessionStorage; satu slot per jenis draf. */
+export const ASSISTANT_DRAFT_EVENT = 'assistant-draft-prefill';
+
 const STORAGE_PREFIX = 'assistant-draft-prefill:';
 
 /** Masa berlaku payload di sessionStorage. */
@@ -87,7 +89,7 @@ export function parseAssistantDraftAction(
         return null;
     }
 
-    if (!isAllowedDraftRoute(target_route)) {
+    if (DRAFT_ROUTE_BY_TYPE[type] !== target_route) {
         return null;
     }
 
@@ -109,6 +111,17 @@ export function prefillId(value: unknown): string {
     return typeof value === 'string' ? value : '';
 }
 
+export function prefillNumber(value: unknown, fallback = 0): number {
+    const parsed =
+        typeof value === 'string' && value.trim() !== ''
+            ? Number(value)
+            : value;
+
+    return typeof parsed === 'number' && Number.isFinite(parsed)
+        ? parsed
+        : fallback;
+}
+
 export function prefillString(value: unknown): string | null {
     return typeof value === 'string' && value !== '' ? value : null;
 }
@@ -119,11 +132,6 @@ export function prefillArray(value: unknown): Record<string, unknown>[] {
               isPlainObject(item),
           )
         : [];
-}
-
-/** True hanya untuk rute internal yang tercantum di whitelist (tanpa query/hash/URL eksternal). */
-export function isAllowedDraftRoute(route: string): boolean {
-    return ASSISTANT_DRAFT_ROUTE_WHITELIST.includes(route);
 }
 
 function storageKey(type: AssistantDraftType): string {
@@ -162,6 +170,14 @@ export function saveAssistantDraftPrefill(
         return false;
     }
 
+    if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+            new CustomEvent(ASSISTANT_DRAFT_EVENT, {
+                detail: { type: valid.type },
+            }),
+        );
+    }
+
     return true;
 }
 
@@ -181,14 +197,20 @@ export function consumeAssistantDraftPrefill(
     }
 
     const key = storageKey(type);
-    const raw = storage.getItem(key);
+    let raw: string | null;
+
+    try {
+        raw = storage.getItem(key);
+        if (raw !== null) {
+            storage.removeItem(key);
+        }
+    } catch {
+        return null;
+    }
 
     if (raw === null) {
         return null;
     }
-
-    // Hapus dulu, sebelum validasi: payload rusak atau sudah dipakai tidak boleh tersisa.
-    storage.removeItem(key);
 
     let parsed: unknown;
 
@@ -225,6 +247,28 @@ export function useConsumeAssistantDraftPrefill(
 ): DraftActionItem | null {
     const [action, setAction] = useState<DraftActionItem | null>(null);
     const consumedTypeRef = useRef<AssistantDraftType | null>(null);
+    const [pendingTick, setPendingTick] = useState(0);
+
+    useEffect(() => {
+        if (type === null || typeof window === 'undefined') {
+            return;
+        }
+
+        const onDraftSaved = (event: Event) => {
+            const detail = (event as CustomEvent<{ type?: unknown }>).detail;
+
+            if (detail?.type === type) {
+                consumedTypeRef.current = null;
+                setPendingTick((tick) => tick + 1);
+            }
+        };
+
+        window.addEventListener(ASSISTANT_DRAFT_EVENT, onDraftSaved);
+
+        return () => {
+            window.removeEventListener(ASSISTANT_DRAFT_EVENT, onDraftSaved);
+        };
+    }, [type]);
 
     useEffect(() => {
         if (type === null || consumedTypeRef.current === type) {
@@ -233,7 +277,7 @@ export function useConsumeAssistantDraftPrefill(
 
         consumedTypeRef.current = type;
         setAction(consumeAssistantDraftPrefill(type));
-    }, [type]);
+    }, [type, pendingTick]);
 
     return action;
 }

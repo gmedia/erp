@@ -90,7 +90,9 @@ const SSE_DONE_BODY = [
     '',
 ].join('\n');
 
-function assistantMessage(withDraft: boolean) {
+type DraftFixture = typeof PURCHASE_REQUEST_DRAFT | typeof VEHICLE_LOAN_DRAFT;
+
+function assistantMessage(draft: DraftFixture | null) {
     return {
         id: 1,
         ulid: MESSAGE_ULID,
@@ -103,7 +105,7 @@ function assistantMessage(withDraft: boolean) {
         tokens_out: 20,
         tokens_estimated: false,
         created_at: null,
-        draft_actions: withDraft ? [PURCHASE_REQUEST_DRAFT] : [],
+        draft_actions: draft === null ? [] : [draft],
     };
 }
 
@@ -125,12 +127,26 @@ function statusBody(overrides: { budgetWarning: boolean }) {
     };
 }
 
+interface StreamCall {
+    lastEventId: string | null;
+    after: string | null;
+}
+
+interface MockAssistantApiResult {
+    streamCalls: StreamCall[];
+}
+
 async function mockAssistantApi(
     page: Page,
-    options: { sse: boolean; budgetWarning?: boolean; withDraft?: boolean },
-): Promise<void> {
-    const withDraft = options.withDraft ?? true;
-    let sseConnections = 0;
+    options: {
+        sse: boolean;
+        budgetWarning?: boolean;
+        draft?: DraftFixture | null;
+    },
+): Promise<MockAssistantApiResult> {
+    const draft =
+        options.draft === undefined ? PURCHASE_REQUEST_DRAFT : options.draft;
+    const streamCalls: StreamCall[] = [];
 
     await page.route('**/api/assistant/status', async (route: Route) => {
         await route.fulfill({
@@ -196,7 +212,7 @@ async function mockAssistantApi(
                             tokens_estimated: false,
                             created_at: null,
                         },
-                        assistantMessage(withDraft),
+                        assistantMessage(draft),
                     ],
                 }),
             });
@@ -240,20 +256,22 @@ async function mockAssistantApi(
     await page.route(
         `**/api/assistant/messages/${MESSAGE_ULID}/stream*`,
         async (route: Route) => {
+            const headers = route.request().headers();
             const wantsSse =
-                route
-                    .request()
-                    .headers()
-                    ['accept']?.includes('text/event-stream') ?? false;
+                headers['accept']?.includes('text/event-stream') ?? false;
 
             if (options.sse && wantsSse) {
-                sseConnections += 1;
+                const url = new URL(route.request().url());
+                streamCalls.push({
+                    lastEventId: headers['last-event-id'] ?? null,
+                    after: url.searchParams.get('after'),
+                });
                 await route.fulfill({
                     status: 200,
                     contentType: 'text/event-stream; charset=UTF-8',
                     headers: { 'Cache-Control': 'no-store' },
                     body:
-                        sseConnections === 1
+                        streamCalls.length === 1
                             ? SSE_RECONNECT_BODY
                             : SSE_DONE_BODY,
                 });
@@ -287,6 +305,10 @@ async function mockAssistantApi(
             });
         },
     );
+
+    return {
+        streamCalls,
+    };
 }
 
 function trackWriteRequests(page: Page): Request[] {
@@ -354,23 +376,24 @@ test.describe('Kartu draf Asisten AI (F2)', () => {
         }, LOCALE);
     });
 
-    test('SSE: started/tool/reconnect/done lalu percakapan dimuat ulang dan kartu tampil', async ({
+    test('SSE: 2 koneksi (reconnect after=3, last-event-id 3), done memuat ulang percakapan, kartu tampil', async ({
         page,
     }) => {
         await login(page, DEFAULT_E2E_EMAIL);
-        await mockAssistantApi(page, { sse: true });
-
-        const streamed = page.waitForRequest(
-            (request) =>
-                request.url().includes(`/messages/${MESSAGE_ULID}/stream`) &&
-                (request.headers()['accept'] ?? '').includes(
-                    'text/event-stream',
-                ),
-        );
+        const mock = await mockAssistantApi(page, { sse: true });
+        let conversationGets = 0;
+        page.on('request', (request) => {
+            if (
+                request.method() === 'GET' &&
+                new URL(request.url()).pathname ===
+                    `/api/assistant/conversations/${CONVERSATION_ULID}`
+            ) {
+                conversationGets += 1;
+            }
+        });
 
         await page.goto('/dashboard');
         await openAssistantAndSend(page);
-        await streamed;
 
         const drawer = page.getByTestId('assistant-drawer');
         const card = drawer.getByTestId(CARD_TESTID);
@@ -379,6 +402,17 @@ test.describe('Kartu draf Asisten AI (F2)', () => {
         await expect(card.getByTestId(OPEN_BUTTON_TESTID)).toHaveText(
             OPEN_AND_REVIEW_LABEL,
         );
+
+        await expect.poll(() => mock.streamCalls.length).toBe(2);
+        expect(mock.streamCalls[0]).toEqual({
+            lastEventId: null,
+            after: '0',
+        });
+        expect(mock.streamCalls[1]).toEqual({
+            lastEventId: '3',
+            after: '3',
+        });
+        await expect.poll(() => conversationGets).toBeGreaterThanOrEqual(1);
     });
 
     test('fallback JSON: stream non-SSE tetap menampilkan kartu draf', async ({
@@ -475,32 +509,54 @@ test.describe('Kartu draf Asisten AI (F2)', () => {
         expect(errors, errors.join('\n')).toHaveLength(0);
     });
 
-    test('vehicle loan request: klik tombol mengisi form dan banner tampil, reload tidak membuka ulang draf', async ({
+    test('vehicle loan: kartu draf -> klik tombol -> navigasi SPA mengisi form; reload tidak memutar ulang', async ({
         page,
     }) => {
         await login(page, DEFAULT_E2E_EMAIL);
-        await mockAssistantApi(page, { sse: true, withDraft: false });
+        await mockAssistantApi(page, {
+            sse: true,
+            draft: VEHICLE_LOAN_DRAFT,
+        });
 
-        await page.goto('/vehicle-loans/request');
-        await page.evaluate(
-            ([key, value]: [string, string]) => {
-                window.sessionStorage.setItem(key, value);
-            },
-            [
-                `${DRAFT_STORAGE_PREFIX}vehicle_loan`,
-                JSON.stringify({
-                    savedAt: Date.now(),
-                    action: VEHICLE_LOAN_DRAFT,
-                }),
-            ] as [string, string],
-        );
-        await page.reload();
+        await page.goto('/dashboard');
+        await openAssistantAndSend(page);
 
+        const drawer = page.getByTestId('assistant-drawer');
+        await expect(drawer.getByTestId(CARD_TESTID)).toBeVisible();
+        await drawer.getByTestId(OPEN_BUTTON_TESTID).click();
+
+        await expect(page).toHaveURL(/\/vehicle-loans\/request$/);
         await expect(page.getByTestId(PREFILL_BANNER_TESTID)).toBeVisible();
         await expect(page.locator('#purpose')).toHaveValue(LOAN_PURPOSE);
 
         await page.reload();
         await expect(page.getByTestId(PREFILL_BANNER_TESTID)).toHaveCount(0);
         await expect(page.locator('#purpose')).toHaveValue('');
+    });
+
+    test('same-route: di /purchase-requests, klik tombol drawer langsung membuka dialog ter-prefill', async ({
+        page,
+    }) => {
+        await login(page, DEFAULT_E2E_EMAIL);
+        await mockAssistantApi(page, { sse: true });
+
+        await page.goto('/purchase-requests');
+        await expect(page.getByRole('heading').first()).toBeVisible();
+        await expect(
+            page.getByRole('dialog', { name: PURCHASE_DIALOG_NAME }),
+        ).toHaveCount(0);
+
+        await openAssistantAndSend(page);
+
+        const drawer = page.getByTestId('assistant-drawer');
+        await expect(drawer.getByTestId(CARD_TESTID)).toBeVisible();
+        await drawer.getByTestId(OPEN_BUTTON_TESTID).click();
+
+        const dialog = page.getByRole('dialog', { name: PURCHASE_DIALOG_NAME });
+        await expect(dialog).toBeVisible();
+        await expect(dialog.getByTestId(PREFILL_BANNER_TESTID)).toBeVisible();
+        await expect(
+            dialog.getByLabel('Catatan', { exact: false }),
+        ).toHaveValue(DRAFT_NOTES);
     });
 });

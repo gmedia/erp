@@ -19,6 +19,10 @@ import {
     streamAssistantMessage,
     submitAssistantFeedback,
 } from '@/lib/assistant-api';
+import {
+    type DraftActionItem,
+    parseAssistantDraftAction,
+} from '@/lib/assistant-draft-prefill';
 import { cn } from '@/lib/utils';
 import { formatNumberByRegionalSettings } from '@/utils/number-format';
 import { Send, Square, ThumbsDown, ThumbsUp } from 'lucide-react';
@@ -668,17 +672,22 @@ function MessageBubble({
 
             {!isUser &&
                 isDone &&
-                (message.draft_actions ?? []).map((action, index) => (
-                    <div
-                        key={`${message.ulid}-draft-${index}`}
-                        className="w-full max-w-[90%]"
-                    >
-                        <DraftActionCard
-                            action={action}
-                            onNavigate={onNavigate}
-                        />
-                    </div>
-                ))}
+                (message.draft_actions ?? [])
+                    .map(parseAssistantDraftAction)
+                    .filter(
+                        (action): action is DraftActionItem => action !== null,
+                    )
+                    .map((action, index) => (
+                        <div
+                            key={`${message.ulid}-draft-${index}`}
+                            className="w-full max-w-[90%]"
+                        >
+                            <DraftActionCard
+                                action={action}
+                                onNavigate={onNavigate}
+                            />
+                        </div>
+                    ))}
 
             {!isUser && isDone && (
                 <div className="flex items-center gap-1">

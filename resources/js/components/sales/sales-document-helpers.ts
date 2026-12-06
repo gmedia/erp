@@ -1,6 +1,7 @@
 import {
     prefillArray,
     prefillId,
+    prefillNumber,
     prefillString,
 } from '@/lib/assistant-draft-prefill';
 import { type SalesQuotationItemFormData } from '@/types/sales-quotation';
@@ -82,8 +83,8 @@ export const mapSalesDraftItemsToFormDefaults = (
         warehouse_id: '',
         warehouse_label: '',
         description: prefillString(row.description) ?? '',
-        quantity: Number(row.quantity ?? 0),
-        unit_price: Number(row.unit_price ?? 0),
+        quantity: prefillNumber(row.quantity),
+        unit_price: prefillNumber(row.unit_price),
         price_source: 'manual_override',
         is_tax_inclusive: false,
         discount_percent: 0,

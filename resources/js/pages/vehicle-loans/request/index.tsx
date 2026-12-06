@@ -106,13 +106,15 @@ function loanFormFromDraft(prefill: Record<string, unknown>): LoanForm {
 }
 
 export default function VehicleLoanRequestPage() {
-    const draftPrefill = useConsumeAssistantDraftPrefill('vehicle_loan');
     const [form, setForm] = useState<LoanForm>(emptyForm);
     const [errors, setErrors] = useState<LoanFormErrors>({});
     const [draftId, setDraftId] = useState<number | null>(null);
     const [hydratedDraftId, setHydratedDraftId] = useState<number | null>(null);
     const [loading, setLoading] = useState(false);
     const [searchParams] = useSearchParams();
+    const draftPrefill = useConsumeAssistantDraftPrefill(
+        searchParams.get('draft') !== null ? null : 'vehicle_loan',
+    );
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const { can } = usePermissions();
@@ -175,10 +177,10 @@ export default function VehicleLoanRequestPage() {
     }, [draft, hydratedDraftId]);
 
     useEffect(() => {
-        if (draftPrefill !== null) {
+        if (!isResumeMode && draftPrefill !== null) {
             setForm(loanFormFromDraft(draftPrefill.prefill));
         }
-    }, [draftPrefill]);
+    }, [draftPrefill, isResumeMode]);
 
     const showResumeLoadError =
         isResumeMode && !draft && (invalidResumeParam || isDraftError);

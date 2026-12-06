@@ -452,7 +452,7 @@ function parseSseFrame(raw: string): {
     let event = 'message';
     const dataLines: string[] = [];
 
-    for (const line of raw.split('\n')) {
+    for (const line of raw.replace(/\r/g, '').split('\n')) {
         if (line.startsWith('id:')) {
             const parsed = Number.parseInt(line.slice(3).trim(), 10);
             id = Number.isFinite(parsed) ? parsed : null;
@@ -483,12 +483,16 @@ function asStringOrNull(value: unknown): string | null {
 }
 
 function sleep(ms: number, signal: AbortSignal): Promise<void> {
+    if (signal.aborted) {
+        return Promise.reject(new DOMException('Aborted', 'AbortError'));
+    }
+
     return new Promise((resolve, reject) => {
         const onAbort = () => {
-            window.clearTimeout(timer);
+            globalThis.clearTimeout(timer);
             reject(new DOMException('Aborted', 'AbortError'));
         };
-        const timer = window.setTimeout(() => {
+        const timer = globalThis.setTimeout(() => {
             signal.removeEventListener('abort', onAbort);
             resolve();
         }, ms);
@@ -538,8 +542,46 @@ export async function streamAssistantMessage(
         });
     };
 
-    const pollUntilFinished = async (): Promise<void> => {
+    const handlePollTick = async (
+        stream: AssistantStreamResponse,
+    ): Promise<boolean> => {
+        lastSeq = stream.last_seq;
+        stream.events.forEach((event) => callbacks.onEvent?.(event));
+
+        if (!stream.finished) {
+            return false;
+        }
+
+        await finishWithAuthoritative({
+            status: stream.status,
+            content: stream.content,
+            finish_reason: stream.finish_reason,
+            error_code: stream.error_code,
+            source: 'poll',
+        });
+
+        return true;
+    };
+
+    const pollUntilFinished = async (
+        firstTick?: AssistantStreamResponse,
+        firstRetryAfterSeconds: number | null = null,
+    ): Promise<void> => {
         const startedAt = Date.now();
+
+        if (firstTick !== undefined) {
+            if (await handlePollTick(firstTick)) {
+                return;
+            }
+
+            await sleep(
+                computeAssistantPollDelayMs(
+                    Date.now() - startedAt,
+                    firstRetryAfterSeconds,
+                ),
+                signal,
+            );
+        }
 
         while (!signal.aborted) {
             const { stream, retryAfterSeconds } = await pollAssistantStream(
@@ -548,17 +590,7 @@ export async function streamAssistantMessage(
                 signal,
             );
 
-            lastSeq = stream.last_seq;
-            stream.events.forEach((event) => callbacks.onEvent?.(event));
-
-            if (stream.finished) {
-                await finishWithAuthoritative({
-                    status: stream.status,
-                    content: stream.content,
-                    finish_reason: stream.finish_reason,
-                    error_code: stream.error_code,
-                    source: 'poll',
-                });
+            if (await handlePollTick(stream)) {
                 return;
             }
 
@@ -597,12 +629,28 @@ export async function streamAssistantMessage(
             return;
         }
 
+        if (response.status === 406) {
+            await response.body?.cancel().catch(() => undefined);
+            await pollUntilFinished();
+            return;
+        }
+
         if (!response.ok) {
             throw await toApiError(response);
         }
 
         const contentType = response.headers.get('Content-Type') ?? '';
+        if (contentType.includes('application/json')) {
+            const tick = (await response.json()) as AssistantStreamResponse;
+            await pollUntilFinished(
+                tick,
+                parseRetryAfter(response.headers.get('Retry-After')),
+            );
+            return;
+        }
+
         if (!contentType.includes('text/event-stream') || !response.body) {
+            await response.body?.cancel().catch(() => undefined);
             await pollUntilFinished();
             return;
         }
@@ -706,46 +754,60 @@ async function readSseBody(
     };
     signal.addEventListener('abort', abortHandler, { once: true });
 
+    const drainFrames = async (): Promise<SseBodyOutcome | null> => {
+        let boundary = buffer.indexOf('\n\n');
+
+        while (boundary !== -1) {
+            const raw = buffer.slice(0, boundary);
+            buffer = buffer.slice(boundary + 2);
+            boundary = buffer.indexOf('\n\n');
+
+            const frame = parseSseFrame(raw);
+            const verdict = onFrame(frame);
+
+            if (frame.event === 'done') {
+                const payload = parseJsonRecord(frame.data);
+                outcome.status = (payload?.status ??
+                    'done') as AssistantMessageStatus;
+                outcome.content = asStringOrNull(payload?.content);
+                outcome.finish_reason = asStringOrNull(payload?.finish_reason);
+                outcome.error_code = asStringOrNull(payload?.error_code);
+            }
+
+            if (verdict === 'done' || verdict === 'reconnect') {
+                outcome.kind = verdict;
+                await reader.cancel().catch(() => undefined);
+                return outcome;
+            }
+        }
+
+        return null;
+    };
+
     try {
         while (true) {
             const { done, value } = await reader.read();
+
             if (done) {
+                buffer += decoder.decode().replace(/\r\n/g, '\n');
+                if (buffer.trim() !== '') {
+                    buffer += '\n\n';
+                    const early = await drainFrames();
+                    if (early !== null) {
+                        return early;
+                    }
+                }
                 break;
             }
 
-            buffer += decoder.decode(value, { stream: true });
-            let boundary = buffer.indexOf('\n\n');
+            buffer = (buffer + decoder.decode(value, { stream: true })).replace(
+                /\r\n/g,
+                '\n',
+            );
 
-            while (boundary !== -1) {
-                const raw = buffer.slice(0, boundary);
-                buffer = buffer.slice(boundary + 2);
-                boundary = buffer.indexOf('\n\n');
-
-                const frame = parseSseFrame(raw);
-                const verdict = onFrame(frame);
-
-                if (frame.event === 'done') {
-                    const payload = parseJsonRecord(frame.data);
-                    outcome.status = (payload?.status ??
-                        'done') as AssistantMessageStatus;
-                    outcome.content = asStringOrNull(payload?.content);
-                    outcome.finish_reason = asStringOrNull(
-                        payload?.finish_reason,
-                    );
-                    outcome.error_code = asStringOrNull(payload?.error_code);
-                }
-
-                if (verdict === 'done') {
-                    outcome.kind = 'done';
-                    await reader.cancel().catch(() => undefined);
-                    return outcome;
-                }
-
-                if (verdict === 'reconnect') {
-                    outcome.kind = 'reconnect';
-                    await reader.cancel().catch(() => undefined);
-                    return outcome;
-                }
+            const early = await drainFrames();
+            if (early !== null) {
+                return early;
             }
         }
     } catch (caught) {

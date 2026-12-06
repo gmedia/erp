@@ -21,7 +21,7 @@ export function DraftPrefillBanner({ warnings = [] }: DraftPrefillBannerProps) {
             <AlertDescription>
                 {t('assistant.draft.prefill_banner.description')}
                 {warnings.length > 0 && (
-                    <span
+                    <div
                         className="mt-2 block"
                         data-testid="assistant-draft-prefill-warnings"
                     >
@@ -29,11 +29,11 @@ export function DraftPrefillBanner({ warnings = [] }: DraftPrefillBannerProps) {
                             {t('assistant.draft.warnings_title')}
                         </span>
                         <ul className="list-disc pl-5">
-                            {warnings.map((warning) => (
-                                <li key={warning}>{warning}</li>
+                            {warnings.map((warning, index) => (
+                                <li key={`warning-${index}`}>{warning}</li>
                             ))}
                         </ul>
-                    </span>
+                    </div>
                 )}
             </AlertDescription>
         </Alert>

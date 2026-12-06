@@ -31,6 +31,7 @@ import { useResetFormOnDefaultValues } from '@/hooks/useResetFormOnDefaultValues
 import {
     prefillArray,
     prefillId,
+    prefillNumber,
     prefillString,
     type DraftActionItem,
 } from '@/lib/assistant-draft-prefill';
@@ -91,8 +92,8 @@ const toPrefillItems = (value: unknown): PurchaseRequestFormData['items'] =>
         product_label: '',
         unit_id: prefillId(row.unit_id),
         unit_label: '',
-        quantity: Number(row.quantity ?? 0),
-        estimated_unit_price: Number(row.estimated_unit_price ?? 0),
+        quantity: prefillNumber(row.quantity),
+        estimated_unit_price: prefillNumber(row.estimated_unit_price),
         notes: prefillString(row.notes) ?? '',
     }));
 

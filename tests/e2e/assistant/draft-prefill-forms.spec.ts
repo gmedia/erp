@@ -58,6 +58,12 @@ async function openWithDraft(
 }
 
 test.describe('Prefill draf Asisten AI pada formulir', () => {
+    test.beforeEach(async ({ page }) => {
+        await page.addInitScript(() => {
+            window.localStorage.setItem('app_locale', 'id');
+        });
+    });
+
     test('vehicle loan request terisi dari draf dan menampilkan banner', async ({
         page,
     }) => {
@@ -104,7 +110,9 @@ test.describe('Prefill draf Asisten AI pada formulir', () => {
             warnings: [],
         });
 
-        const dialog = page.getByRole('dialog');
+        const dialog = page.getByRole('dialog', {
+            name: /Tambah Permintaan Pembelian Baru/,
+        });
         await expect(dialog).toBeVisible();
         await expect(dialog.getByTestId(BANNER_TESTID)).toBeVisible();
     });
@@ -125,7 +133,9 @@ test.describe('Prefill draf Asisten AI pada formulir', () => {
             warnings: [],
         });
 
-        const dialog = page.getByRole('dialog');
+        const dialog = page.getByRole('dialog', {
+            name: /Tambah Penawaran Penjualan/,
+        });
         await expect(dialog).toBeVisible();
         await expect(dialog.getByTestId(BANNER_TESTID)).toBeVisible();
     });
@@ -146,7 +156,9 @@ test.describe('Prefill draf Asisten AI pada formulir', () => {
             warnings: [],
         });
 
-        const dialog = page.getByRole('dialog');
+        const dialog = page.getByRole('dialog', {
+            name: /Tambah Pesanan Penjualan/,
+        });
         await expect(dialog).toBeVisible();
         await expect(dialog.getByTestId(BANNER_TESTID)).toBeVisible();
     });
@@ -159,6 +171,10 @@ test.describe('Prefill draf Asisten AI pada formulir', () => {
 
         await expect(page.getByRole('heading').first()).toBeVisible();
         await expect(page.getByTestId(BANNER_TESTID)).toHaveCount(0);
-        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await expect(
+            page.getByRole('dialog', {
+                name: /Tambah Permintaan Pembelian Baru/,
+            }),
+        ).toHaveCount(0);
     });
 });
