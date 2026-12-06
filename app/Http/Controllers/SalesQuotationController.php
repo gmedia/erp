@@ -37,13 +37,15 @@ class SalesQuotationController extends Controller
         $scopedBranchId = $this->resolveBranchScope($request->integer('branch_id') ?: null);
 
         $quotations = SalesQuotation::query()
-            ->with(['customer', 'branch'])
+            ->with(['customer', 'branch', 'department', 'items.product', 'items.unit', 'items.account', 'items.taxGroup'])
             ->when($scopedBranchId !== null, fn ($q) => $q->where('branch_id', $scopedBranchId))
             ->when($request->filled('status'), fn ($q) => $q->where('status', (string) $request->input('status')))
             ->when($request->integer('customer_id'), fn ($q, $id) => $q->where('customer_id', $id))
             ->when($request->filled('search'), function ($q) use ($request) {
                 $term = '%' . addcslashes((string) $request->input('search'), '%_\\') . '%';
-                $q->where('quotation_number', 'like', $term);
+                $q->where(fn ($sub) => $sub
+                    ->where('quotation_number', 'like', $term)
+                    ->orWhere('notes', 'like', $term));
             })
             ->orderByDesc('quotation_date')
             ->orderByDesc('id')
@@ -101,8 +103,12 @@ class SalesQuotationController extends Controller
             $validated['branch_id'] = (int) $validated['branch_id'];
         }
 
-        // Tidak ada null eksplisit pada kolom NOT NULL: kunci yang dikirim null dibuang, bukan ditulis.
-        $validated = array_filter($validated, static fn ($value) => $value !== null);
+        // Hanya kolom NOT NULL yang di-strip bila null; kolom nullable (valid_until, notes, dst.) boleh dikosongkan.
+        $validated = array_filter(
+            $validated,
+            static fn ($value, $key) => $value !== null || ! in_array($key, ['quotation_number', 'company_id'], true),
+            ARRAY_FILTER_USE_BOTH,
+        );
         $validated['currency'] = 'IDR';
 
         DB::transaction(function () use ($sales_quotation, $validated, $items, $action): void {
@@ -125,15 +131,15 @@ class SalesQuotationController extends Controller
     }
 
     /**
-     * Transisi status (draft -> sent/approved/cancelled; approved/sent -> accepted/rejected/expired).
-     * `approved` diperiksa izin `sales_quotation.approve` di rute.
+     * Transisi status non-persetujuan. Target `approved` sengaja tidak diterima di sini:
+     * persetujuan hanya lewat approve() yang dijaga `sales_quotation.approve`.
      */
     public function transition(Request $request, SalesQuotation $sales_quotation, TransitionSalesQuotationStatusAction $action): JsonResponse
     {
         $this->ensureRecordInAllowedBranch($sales_quotation->branch_id, $this->resolveBranchScope(null));
 
         $validator = Validator::make($request->all(), [
-            'status' => ['required', 'string', 'in:sent,approved,accepted,rejected,expired,cancelled'],
+            'status' => ['required', 'string', 'in:sent,accepted,rejected,expired,cancelled'],
         ]);
 
         if ($validator->fails()) {
@@ -159,7 +165,7 @@ class SalesQuotationController extends Controller
 
     private function present(SalesQuotation $quotation, int $status = 200): JsonResponse
     {
-        $quotation->load(['customer', 'branch', 'company', 'department', 'creator', 'items.product', 'items.unit', 'items.account']);
+        $quotation->load(['customer', 'branch', 'company', 'department', 'creator', 'items.product', 'items.unit', 'items.account', 'items.taxGroup']);
 
         return (new SalesQuotationResource($quotation))->response()->setStatusCode($status);
     }

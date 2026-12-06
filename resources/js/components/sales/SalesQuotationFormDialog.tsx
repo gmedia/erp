@@ -1,7 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { memo, useMemo } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { type Resolver, useFieldArray, useForm } from 'react-hook-form';
 
 import AsyncSelectField from '@/components/common/AsyncSelectField';
@@ -77,7 +77,7 @@ const getSalesQuotationFormDefaults = (
             price_source: it.price_source,
             discount_percent: Number(it.discount_percent || 0),
             tax_group_id: it.tax_group_id ? String(it.tax_group_id) : '',
-            tax_group_label: '',
+            tax_group_label: it.tax_group?.name ?? '',
             notes: '',
         })),
     };
@@ -122,6 +122,11 @@ export const SalesQuotationFormDialog = memo<SalesQuotationFormDialogProps>(
         const watchedItems = form.watch('items');
         const branchId = form.watch('branch_id');
         const quotationDate = form.watch('quotation_date');
+        const [customerCategoryId, setCustomerCategoryId] = useState(
+            active?.customer?.category_id
+                ? String(active.customer.category_id)
+                : '',
+        );
 
         const {
             isItemDialogOpen,
@@ -158,7 +163,7 @@ export const SalesQuotationFormDialog = memo<SalesQuotationFormDialogProps>(
                     className="sm:max-w-[1100px]"
                 >
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <AsyncSelectField
+                        <AsyncSelectField<{ category_id?: number | null }>
                             name="customer_id"
                             label={fl('customer', 'Customer')}
                             placeholder={fl(
@@ -166,6 +171,14 @@ export const SalesQuotationFormDialog = memo<SalesQuotationFormDialogProps>(
                                 'Select Customer',
                             )}
                             url="/api/customers"
+                            initialLabel={active?.customer?.name}
+                            onItemSelect={(customer) => {
+                                setCustomerCategoryId(
+                                    customer.category_id
+                                        ? String(customer.category_id)
+                                        : '',
+                                );
+                            }}
                         />
                         <AsyncSelectField
                             name="branch_id"
@@ -175,6 +188,7 @@ export const SalesQuotationFormDialog = memo<SalesQuotationFormDialogProps>(
                                 'Select Branch',
                             )}
                             url="/api/branches"
+                            initialLabel={active?.branch?.name}
                         />
                         <DatePickerField
                             name="quotation_date"
@@ -222,6 +236,7 @@ export const SalesQuotationFormDialog = memo<SalesQuotationFormDialogProps>(
                     onSave={handleSaveItem}
                     branchId={branchId}
                     transactionDate={quotationDate}
+                    customerCategoryId={customerCategoryId}
                 />
             </>
         );

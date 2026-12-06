@@ -85,9 +85,13 @@ export function SalesQuotationRowActions(
         });
     }
 
+    const isDraft = status === 'draft';
+
     return (
         <StatusRowActions
             {...props}
+            onEdit={isDraft ? props.onEdit : undefined}
+            onDelete={isDraft ? props.onDelete : undefined}
             actions={actions}
             run={run}
             processing={processing}

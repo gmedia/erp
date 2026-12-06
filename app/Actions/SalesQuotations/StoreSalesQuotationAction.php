@@ -94,7 +94,7 @@ class StoreSalesQuotationAction
             $product = isset($row['product_id']) ? Product::query()->find((int) $row['product_id']) : null;
             $quantity = (string) $row['quantity'];
             $resolved = $this->resolveUnitPrice($row, $product, $quotation, $quotationDate, $quantity);
-            $calc = $this->calculateLine($row, $resolved['unit_price'], $quantity, $quotationDate);
+            $calc = $this->calculateLine($row, $resolved, $quantity, $quotationDate);
 
             SalesQuotationItem::query()->create([
                 'sales_quotation_id' => $quotation->id,
@@ -132,7 +132,7 @@ class StoreSalesQuotationAction
 
     /**
      * @param  array<string, mixed>  $row
-     * @return array{unit_price: string, price_source: string}
+     * @return array{unit_price: string, price_source: string, is_tax_inclusive: bool}
      */
     private function resolveUnitPrice(array $row, ?Product $product, SalesQuotation $quotation, Carbon $date, string $quantity): array
     {
@@ -140,11 +140,16 @@ class StoreSalesQuotationAction
             return [
                 'unit_price' => (string) $row['unit_price'],
                 'price_source' => $row['price_source'] ?? SalesQuotationItem::PRICE_SOURCE_MANUAL_OVERRIDE,
+                'is_tax_inclusive' => false,
             ];
         }
 
         if ($product === null) {
-            return ['unit_price' => '0', 'price_source' => SalesQuotationItem::PRICE_SOURCE_MANUAL_OVERRIDE];
+            return [
+                'unit_price' => '0',
+                'price_source' => SalesQuotationItem::PRICE_SOURCE_MANUAL_OVERRIDE,
+                'is_tax_inclusive' => false,
+            ];
         }
 
         $resolved = $this->prices->execute(
@@ -158,33 +163,43 @@ class StoreSalesQuotationAction
         return [
             'unit_price' => $resolved['unit_price'],
             'price_source' => $resolved['price_source'],
+            'is_tax_inclusive' => $resolved['is_tax_inclusive'],
         ];
     }
 
     /**
+     * Rumus pajak (DPP Nilai Lain memakai `dpp_multiplier`, mis. 11/12 = 0.91666667):
+     * - Eksklusif: DPP = base * m; pajak = DPP * rate / 100; total = base + pajak.
+     * - Inklusif:  tarif efektif = rate * m; pajak = base * efektif / (100 + efektif); total = base.
+     *
+     * Harga dari price list berstatus is_tax_inclusive diperlakukan inklusif (hindari pajak ganda).
+     *
      * @param  array<string, mixed>  $row
+     * @param  array{unit_price: string, price_source: string, is_tax_inclusive: bool}  $resolved
      * @return array{
      *     gross: string, discount: string, tax_amount: string, line_total: string,
      *     tax_rule_id: int|null, tax_percent: string, is_tax_inclusive: bool
      * }
      */
-    private function calculateLine(array $row, string $unitPrice, string $quantity, Carbon $date): array
+    private function calculateLine(array $row, array $resolved, string $quantity, Carbon $date): array
     {
-        $gross = bcmul($quantity, $unitPrice, 2);
+        $gross = bcmul($quantity, $resolved['unit_price'], 2);
         $discountPercent = (string) ($row['discount_percent'] ?? '0');
         $discount = bcdiv(bcmul($gross, $discountPercent, 4), '100', 2);
         $base = bcsub($gross, $discount, 2);
 
         $rule = $this->resolveTaxRule($row, $date);
-        $taxPercent = $rule?->rate_percent !== null ? (string) $rule->rate_percent : '0';
-        $isInclusive = $rule !== null && (bool) $rule->is_inclusive;
+        $ratePercent = $rule !== null ? (string) $rule->rate_percent : '0';
+        $multiplier = $rule !== null ? (string) $rule->dpp_multiplier : '1';
+        $isInclusive = $rule !== null && ((bool) $rule->is_inclusive || $resolved['is_tax_inclusive']);
 
-        // Pajak eksklusif: ditambahkan ke DPP. Inklusif: sudah termasuk dalam baris (dihitung mundur).
         if ($isInclusive) {
-            $tax = bcdiv(bcmul($base, $taxPercent, 4), bcadd('100', $taxPercent, 4), 2);
+            $effectiveRate = bcmul($ratePercent, $multiplier, 8);
+            $tax = bcdiv(bcmul($base, $effectiveRate, 4), bcadd('100', $effectiveRate, 8), 2);
             $lineTotal = $base;
         } else {
-            $tax = bcdiv(bcmul($base, $taxPercent, 4), '100', 2);
+            $dpp = bcmul($base, $multiplier, 2);
+            $tax = bcdiv(bcmul($dpp, $ratePercent, 4), '100', 2);
             $lineTotal = bcadd($base, $tax, 2);
         }
 
@@ -194,14 +209,15 @@ class StoreSalesQuotationAction
             'tax_amount' => $tax,
             'line_total' => $lineTotal,
             'tax_rule_id' => $rule?->id,
-            'tax_percent' => $taxPercent,
+            'tax_percent' => $ratePercent,
             'is_tax_inclusive' => $isInclusive,
         ];
     }
 
     /**
-     * Aturan pajak yang berlaku pada tanggal penawaran. `tax_rule_id` eksplisit diutamakan bila
-     * masih berlaku pada grup yang sama; jika tidak, memakai aturan pertama dari grup pajak.
+     * Aturan PPN penjualan (non-withholding) yang berlaku pada tanggal penawaran. Aturan PPh
+     * (withholding) tidak pernah ikut menambah `line_total`. `tax_rule_id` eksplisit diutamakan
+     * bila memenuhi syarat; selain itu dipilih `ppn_output` pertama.
      */
     private function resolveTaxRule(array $row, Carbon $date): ?TaxRule
     {
@@ -211,7 +227,10 @@ class StoreSalesQuotationAction
             return null;
         }
 
-        $rules = $this->taxRules->activeRulesFor((int) $taxGroupId, $date);
+        $rules = $this->taxRules->activeRulesFor((int) $taxGroupId, $date)
+            ->reject(fn (TaxRule $rule): bool => $rule->is_withholding)
+            ->sortBy(fn (TaxRule $rule): int => $rule->tax_type === 'ppn_output' ? 0 : 1)
+            ->values();
 
         if (isset($row['tax_rule_id'])) {
             $explicit = $rules->firstWhere('id', (int) $row['tax_rule_id']);

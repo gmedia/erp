@@ -8,10 +8,12 @@ use Illuminate\Validation\ValidationException;
 /**
  * Transisi status dasar penawaran (T1B-PR4). Peta transisi yang sah:
  *
- * - draft            -> sent | approved | cancelled
- * - approved, sent   -> accepted | rejected | expired
+ * - draft            -> pending_approval | approved | sent | cancelled
+ * - approved         -> sent | accepted | rejected | expired | cancelled
+ * - sent             -> accepted | rejected | expired | cancelled
  *
- * Transisi `approved` memerlukan izin `sales_quotation.approve` (diperiksa di rute).
+ * Transisi ke `approved` HANYA lewat POST /approve (izin `sales_quotation.approve`).
+ * Endpoint /transition menolak target `approved` agar izin tidak bisa dilewati.
  */
 class TransitionSalesQuotationStatusAction
 {
@@ -20,19 +22,23 @@ class TransitionSalesQuotationStatusAction
      */
     public const TRANSITIONS = [
         SalesQuotation::STATUS_DRAFT => [
-            SalesQuotation::STATUS_SENT,
+            'pending_approval',
             SalesQuotation::STATUS_APPROVED,
+            SalesQuotation::STATUS_SENT,
             SalesQuotation::STATUS_CANCELLED,
         ],
         SalesQuotation::STATUS_APPROVED => [
+            SalesQuotation::STATUS_SENT,
             SalesQuotation::STATUS_ACCEPTED,
             SalesQuotation::STATUS_REJECTED,
             SalesQuotation::STATUS_EXPIRED,
+            SalesQuotation::STATUS_CANCELLED,
         ],
         SalesQuotation::STATUS_SENT => [
             SalesQuotation::STATUS_ACCEPTED,
             SalesQuotation::STATUS_REJECTED,
             SalesQuotation::STATUS_EXPIRED,
+            SalesQuotation::STATUS_CANCELLED,
         ],
     ];
 

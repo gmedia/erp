@@ -1,8 +1,6 @@
 'use client';
 
 import {
-    createAsyncSelectFilterField,
-    createBranchFilterField,
     createCustomerFinancialFilterFields,
     createSelectFilterFields,
     createStatusFilterConfig,
@@ -29,12 +27,5 @@ export function createSalesQuotationFilterFields(): FieldDescriptor[] {
             fallback: 'Search quotation number or notes...',
         }),
         ...createSelectFilterFields([createStatusFilterConfig(statusOptions)]),
-        createAsyncSelectFilterField(
-            'customer_id',
-            { key: 'column.customer', fallback: 'Customer' },
-            '/api/customers',
-            { key: 'filter.all_customers', fallback: 'All customers' },
-        ),
-        createBranchFilterField(),
     ];
 }

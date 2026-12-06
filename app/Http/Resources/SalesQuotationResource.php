@@ -26,7 +26,7 @@ class SalesQuotationResource extends JsonResource
             'id' => $quotation->id,
             'ulid' => $quotation->ulid,
             'quotation_number' => $quotation->quotation_number,
-            'customer' => $this->simple($quotation->customer->only(['id', 'name'])),
+            'customer' => $this->simple($quotation->customer->only(['id', 'name', 'category_id'])),
             'branch' => $this->simple($quotation->branch->only(['id', 'name'])),
             'company' => $this->simple($quotation->company?->only(['id', 'name'])),
             'department' => $this->simple($quotation->department?->only(['id', 'name'])),
@@ -63,6 +63,7 @@ class SalesQuotationResource extends JsonResource
                     'product' => $this->simple($item->product?->only(['id', 'name'])),
                     'unit' => $this->simple($item->unit?->only(['id', 'name'])),
                     'account' => $this->simple($item->account?->only(['id', 'name'])),
+                    'tax_group' => $this->simple($item->taxGroup?->only(['id', 'ulid', 'code', 'name'])),
                 ])->values()->all()
                 : null,
             'created_at' => $quotation->created_at?->toIso8601String(),

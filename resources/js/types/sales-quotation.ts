@@ -39,6 +39,7 @@ export interface SalesQuotationItem {
     product?: SimpleEntity | null;
     unit?: SimpleEntity | null;
     account?: SimpleEntity | null;
+    tax_group?: (SimpleEntity & { ulid?: string; code?: string }) | null;
 }
 
 /**
@@ -47,7 +48,7 @@ export interface SalesQuotationItem {
 export interface SalesQuotation extends BaseEntity {
     ulid: string;
     quotation_number: string;
-    customer: SimpleEntity | null;
+    customer: (SimpleEntity & { category_id?: number | null }) | null;
     branch: SimpleEntity | null;
     company: SimpleEntity | null;
     department: SimpleEntity | null;

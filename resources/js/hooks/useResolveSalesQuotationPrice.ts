@@ -11,6 +11,7 @@ export type ResolvedSalesPrice = {
 type ResolveParams = {
     productId: string;
     branchId: string;
+    customerCategoryId?: string;
     transactionDate: string;
     quantity: number;
 };
@@ -34,6 +35,8 @@ export function useResolveSalesQuotationPrice() {
                     params: {
                         product_id: params.productId,
                         branch_id: params.branchId || undefined,
+                        customer_category_id:
+                            params.customerCategoryId || undefined,
                         transaction_date: params.transactionDate,
                         quantity: params.quantity,
                     },

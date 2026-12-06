@@ -1,7 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { type Resolver, useForm, useWatch } from 'react-hook-form';
 
 import AsyncSelectField from '@/components/common/AsyncSelectField';
@@ -27,6 +27,7 @@ interface SalesQuotationItemFormDialogProps {
     /** Cabang & tanggal penawaran dipakai untuk meminta harga otomatis. */
     readonly branchId: string;
     readonly transactionDate: string;
+    readonly customerCategoryId?: string;
 }
 
 const ITEM_TYPE_OPTIONS = [
@@ -42,6 +43,7 @@ export function SalesQuotationItemFormDialog({
     onSave,
     branchId,
     transactionDate,
+    customerCategoryId,
 }: SalesQuotationItemFormDialogProps) {
     const { t } = useTranslation();
     const fl = (key: string, fallback: string) => {
@@ -63,7 +65,7 @@ export function SalesQuotationItemFormDialog({
                 description: '',
                 quantity: 1,
                 unit_price: 0,
-                price_source: 'manual_override',
+                price_source: 'catalog_default',
                 discount_percent: 0,
                 tax_group_id: '',
                 tax_group_label: '',
@@ -91,14 +93,31 @@ export function SalesQuotationItemFormDialog({
     const productId = useWatch({ control: form.control, name: 'product_id' });
     const quantity = useWatch({ control: form.control, name: 'quantity' });
     const itemType = useWatch({ control: form.control, name: 'item_type' });
+    const unitPrice = useWatch({ control: form.control, name: 'unit_price' });
+    const priceSource = useWatch({
+        control: form.control,
+        name: 'price_source',
+    });
 
-    // Harga otomatis saat produk/qty berubah. Harga yang diketik manual (manual_override) tidak ditimpa.
+    const autoPriceRef = useRef<number | null>(null);
+
+    useEffect(() => {
+        if (
+            priceSource !== 'manual_override' &&
+            autoPriceRef.current !== null &&
+            Number(unitPrice) !== autoPriceRef.current
+        ) {
+            form.setValue('price_source', 'manual_override', {
+                shouldDirty: true,
+            });
+        }
+    }, [unitPrice, priceSource, form]);
+
     useEffect(() => {
         if (!productId || itemType === 'service' || itemType === 'non_stock') {
             return;
         }
-        const currentSource = form.getValues('price_source');
-        if (currentSource === 'manual_override') {
+        if (form.getValues('price_source') === 'manual_override') {
             return;
         }
 
@@ -106,12 +125,14 @@ export function SalesQuotationItemFormDialog({
         void resolvePrice({
             productId: String(productId),
             branchId,
+            customerCategoryId,
             transactionDate,
             quantity: Number(quantity) || 0,
         }).then((resolved) => {
             if (cancelled || !resolved) {
                 return;
             }
+            autoPriceRef.current = Number(resolved.unit_price);
             form.setValue('unit_price', Number(resolved.unit_price), {
                 shouldDirty: true,
             });
@@ -128,6 +149,7 @@ export function SalesQuotationItemFormDialog({
         quantity,
         itemType,
         branchId,
+        customerCategoryId,
         transactionDate,
         form,
         resolvePrice,
@@ -164,12 +186,18 @@ export function SalesQuotationItemFormDialog({
                     'Enter description (required for service without product)',
                 )}
             />
-            <ItemPricingFields />
+            <ItemPricingFields hideTaxPercent />
             <AsyncSelectField
                 name="tax_group_id"
                 label={fl('tax_group', 'Tax Group')}
                 placeholder={fl('tax_group_placeholder', 'Select tax group')}
                 url="/api/tax-groups"
+                initialLabel={defaultValues.tax_group_label}
+                onItemSelect={(group) => {
+                    form.setValue('tax_group_label', String(group.name ?? ''), {
+                        shouldDirty: true,
+                    });
+                }}
             />
             <ItemNotesField />
         </ItemFormDialogShell>
