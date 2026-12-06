@@ -100,22 +100,30 @@ export function SalesQuotationItemFormDialog({
     // karena komponen ini tetap ter-mount antar buka-tutup.
     const autoPriceRef = useRef<number | null>(null);
 
+    const previousProductRef = useRef<string | undefined>(undefined);
+
     useEffect(() => {
         if (!open) {
             autoPriceRef.current = null;
+            previousProductRef.current = undefined;
             return;
         }
         autoPriceRef.current = item ? Number(item.unit_price) : null;
+        previousProductRef.current = item?.product_id
+            ? String(item.product_id)
+            : undefined;
     }, [open, item]);
 
     useEffect(() => {
         if (!open) {
             return;
         }
+        const livePriceSource = form.getValues('price_source');
+        const liveUnitPrice = Number(form.getValues('unit_price'));
         if (
-            priceSource !== 'manual_override' &&
+            livePriceSource !== 'manual_override' &&
             autoPriceRef.current !== null &&
-            Number(unitPrice) !== autoPriceRef.current
+            liveUnitPrice !== autoPriceRef.current
         ) {
             form.setValue('price_source', 'manual_override', {
                 shouldDirty: true,
@@ -123,18 +131,18 @@ export function SalesQuotationItemFormDialog({
         }
     }, [open, unitPrice, priceSource, form]);
 
-    const previousProductRef = useRef<string | undefined>(undefined);
-
     useEffect(() => {
         if (!open) {
             return;
         }
-        const current = productId ? String(productId) : undefined;
+        const currentProductId = form.getValues('product_id');
+        const current = currentProductId ? String(currentProductId) : undefined;
         if (
             previousProductRef.current !== undefined &&
             previousProductRef.current !== current &&
             form.getValues('price_source') === 'manual_override'
         ) {
+            autoPriceRef.current = null;
             form.setValue('price_source', 'catalog_default', {
                 shouldDirty: true,
             });
