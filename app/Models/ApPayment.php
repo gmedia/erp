@@ -104,6 +104,8 @@ class ApPayment extends Model
         'bank_account_id',
         'currency',
         'total_amount',
+        'exchange_rate',
+        'base_amount',
         'total_allocated',
         'total_unallocated',
         'reference',
@@ -149,8 +151,6 @@ class ApPayment extends Model
             'base_amount' => 'decimal:2',
             ...$this->decimalCasts([
                 'total_amount',
-                'exchange_rate',
-                'base_amount',
                 'total_allocated',
                 'total_unallocated',
             ]),

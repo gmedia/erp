@@ -6,10 +6,10 @@ use App\Actions\Currency\ResolveExchangeRateAction;
 use App\Actions\Tax\Concerns\InteractsWithTaxInvoicePeriod;
 use App\Models\Currency;
 use App\Models\CustomerInvoice;
-use App\Models\ExchangeRate;
 use App\Models\SupplierBill;
 use App\Models\TaxRule;
 use App\Models\WithholdingTaxSlip;
+use App\Services\Currency\DocumentFxCalculator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -84,6 +84,15 @@ class WithholdingTaxSlipAction
             if (isset($payload['tax_rule_id']) && (int) $payload['tax_rule_id'] !== (int) $locked->tax_rule_id) {
                 unset($snapshot['rate_percent_snapshot'], $snapshot['account_id']);
             }
+            // Mata uang berubah tanpa kurs baru: kurs lama (mis. IDR 1.000000) tidak boleh terbawa ke USD.
+            if (isset($payload['currency'])) {
+                $newCurrency = $this->normalizeCurrency($payload['currency']);
+
+                if ($newCurrency !== strtoupper((string) $locked->currency)) {
+                    unset($snapshot['tax_exchange_rate']);
+                }
+            }
+
             $merged = [...$snapshot, ...$payload];
             // Periode baru (tanggal + masa pajak eksplisit) juga harus terbuka.
             $this->assertPeriodOpenFor($merged, $slipDate);
@@ -93,8 +102,15 @@ class WithholdingTaxSlipAction
             if (array_key_exists('tax_exchange_rate', $payload) && trim((string) $payload['tax_exchange_rate']) === '') {
                 $merged['tax_exchange_rate'] = null;
             }
-            if ($merged['tax_exchange_rate'] === null || trim((string) $merged['tax_exchange_rate']) === '') {
+            $storedRate = $merged['tax_exchange_rate'] ?? null;
+            if ($storedRate === null || trim((string) $storedRate) === '') {
                 $merged['tax_exchange_rate'] = $this->resolveSlipExchangeRate($merged, $slipDate, (int) $locked->branch_id);
+            } elseif (array_key_exists('tax_exchange_rate', $payload)) {
+                $merged['tax_exchange_rate'] = DocumentFxCalculator::validatedRateOrFail(
+                    (string) $payload['tax_exchange_rate'],
+                    $this->normalizeCurrency($merged['currency'] ?? null),
+                    $slipDate->toDateString(),
+                );
             }
             $attributes = $this->amountsFor($merged, $rule);
             $this->assertLinkForDirection($merged, (int) $locked->branch_id);
@@ -174,26 +190,23 @@ class WithholdingTaxSlipAction
      */
     private function resolveSlipExchangeRate(array $payload, Carbon $slipDate, int $branchId): string
     {
-        $explicit = $payload['tax_exchange_rate'] ?? null;
-
-        if ($explicit !== null && trim((string) $explicit) !== '') {
-            return $this->plainPositiveRate((string) $explicit);
-        }
-
-        $currency = strtoupper(trim((string) ($payload['currency'] ?? Currency::BASE_IDR)));
-
-        if ($currency === Currency::BASE_IDR) {
-            return '1.000000';
-        }
-
-        return $this->resolveExchangeRate->execute(
-            $currency,
-            Currency::BASE_IDR,
-            ExchangeRate::TYPE_TAX_KMK,
+        return $this->resolveKmkExchangeRate(
+            $this->resolveExchangeRate,
+            $payload['tax_exchange_rate'] ?? null,
+            $this->normalizeCurrency($payload['currency'] ?? null),
             $slipDate,
             $branchId,
-            $this->fxCompanyIdForBranch($branchId),
         );
+    }
+
+    /**
+     * Mata uang ternormalisasi (trim + uppercase); kosong/spasi dianggap IDR.
+     */
+    private function normalizeCurrency(mixed $currency): string
+    {
+        $raw = trim((string) ($currency ?? ''));
+
+        return $raw !== '' ? strtoupper($raw) : Currency::BASE_IDR;
     }
 
     private function assertDraft(WithholdingTaxSlip $slip): void
@@ -271,7 +284,7 @@ class WithholdingTaxSlipAction
 
         return [
             'account_id' => (int) $rule->account_id,
-            'currency' => strtoupper((string) ($payload['currency'] ?? 'IDR')),
+            'currency' => $this->normalizeCurrency($payload['currency'] ?? null),
             'dpp_amount' => $this->roundHalfUpDecimal($dpp),
             'rate_percent_snapshot' => $ratePercent,
             'withholding_amount' => $withholding,

@@ -4,8 +4,14 @@ use App\Actions\Tax\CreateTaxInvoiceAction;
 use App\Actions\Tax\WithholdingTaxSlipAction;
 use App\Exceptions\ApiErrorException;
 use App\Http\Requests\PurchaseOrders\StorePurchaseOrderRequest;
+use App\Models\ApPayment;
+use App\Models\ApPaymentAllocation;
+use App\Models\ArReceipt;
+use App\Models\ArReceiptAllocation;
+use App\Models\Asset;
 use App\Models\Branch;
 use App\Models\Company;
+use App\Models\CreditNote;
 use App\Models\Currency;
 use App\Models\Customer;
 use App\Models\CustomerInvoice;
@@ -13,9 +19,14 @@ use App\Models\Employee;
 use App\Models\Employment;
 use App\Models\ExchangeRate;
 use App\Models\FiscalYear;
+use App\Models\GoodsReceipt;
 use App\Models\Permission;
 use App\Models\PurchaseOrder;
+use App\Models\SalesOrder;
+use App\Models\SalesQuotation;
+use App\Models\SalesReturn;
 use App\Models\Supplier;
+use App\Models\SupplierBill;
 use App\Models\TaxInvoice;
 use App\Models\TaxRule;
 use App\Models\User;
@@ -238,6 +249,34 @@ describe('Kolom FX aditif pada 13 tabel', function () {
             }
         }
     });
+});
+
+describe('Fillable & cast FX pada 13 model', function () {
+    it('mengisi kolom FX lewat mass assignment dan menjaga cast desimal yang benar', function (string $model, array $fillable, array $castExpectations) {
+        $instance = new $model;
+
+        foreach ($fillable as $column) {
+            expect($instance->isFillable($column))->toBeTrue("{$model}::\${$column} belum fillable.");
+        }
+
+        foreach ($castExpectations as $column => $cast) {
+            expect($instance->getCasts()[$column] ?? null)->toBe($cast, "{$model}::{$column} cast tidak sesuai.");
+        }
+    })->with([
+        'PurchaseOrder' => [PurchaseOrder::class, ['exchange_rate', 'base_subtotal', 'base_tax_amount', 'base_grand_total'], ['exchange_rate' => 'decimal:6', 'base_subtotal' => 'decimal:2', 'base_tax_amount' => 'decimal:2', 'base_grand_total' => 'decimal:2']],
+        'SupplierBill' => [SupplierBill::class, ['exchange_rate', 'base_subtotal', 'base_tax_amount', 'base_grand_total'], ['exchange_rate' => 'decimal:6', 'base_subtotal' => 'decimal:2', 'base_tax_amount' => 'decimal:2', 'base_grand_total' => 'decimal:2']],
+        'CustomerInvoice' => [CustomerInvoice::class, ['exchange_rate', 'base_subtotal', 'base_tax_amount', 'base_grand_total'], ['exchange_rate' => 'decimal:6', 'base_subtotal' => 'decimal:2', 'base_tax_amount' => 'decimal:2', 'base_grand_total' => 'decimal:2']],
+        'CreditNote' => [CreditNote::class, ['exchange_rate', 'base_subtotal', 'base_tax_amount', 'base_grand_total'], ['exchange_rate' => 'decimal:6', 'base_subtotal' => 'decimal:2', 'base_tax_amount' => 'decimal:2', 'base_grand_total' => 'decimal:2']],
+        'SalesQuotation' => [SalesQuotation::class, ['exchange_rate', 'base_subtotal', 'base_tax_amount', 'base_grand_total'], ['exchange_rate' => 'decimal:6', 'base_subtotal' => 'decimal:2', 'base_tax_amount' => 'decimal:2', 'base_grand_total' => 'decimal:2']],
+        'SalesOrder' => [SalesOrder::class, ['exchange_rate', 'base_subtotal', 'base_tax_amount', 'base_grand_total'], ['exchange_rate' => 'decimal:6', 'base_subtotal' => 'decimal:2', 'base_tax_amount' => 'decimal:2', 'base_grand_total' => 'decimal:2']],
+        'SalesReturn' => [SalesReturn::class, ['exchange_rate', 'base_subtotal', 'base_tax_amount', 'base_grand_total'], ['exchange_rate' => 'decimal:6', 'base_subtotal' => 'decimal:2', 'base_tax_amount' => 'decimal:2', 'base_grand_total' => 'decimal:2']],
+        'ApPayment' => [ApPayment::class, ['exchange_rate', 'base_amount'], ['exchange_rate' => 'decimal:6', 'base_amount' => 'decimal:2']],
+        'ArReceipt' => [ArReceipt::class, ['exchange_rate', 'base_amount'], ['exchange_rate' => 'decimal:6', 'base_amount' => 'decimal:2']],
+        'Asset' => [Asset::class, ['exchange_rate', 'base_purchase_cost'], ['exchange_rate' => 'decimal:6', 'base_purchase_cost' => 'decimal:2']],
+        'GoodsReceipt' => [GoodsReceipt::class, ['exchange_rate', 'base_total_cost'], ['exchange_rate' => 'decimal:6', 'base_total_cost' => 'decimal:2']],
+        'ArReceiptAllocation' => [ArReceiptAllocation::class, ['settled_base_amount', 'realized_fx_gain_loss'], ['settled_base_amount' => 'decimal:2', 'realized_fx_gain_loss' => 'decimal:2']],
+        'ApPaymentAllocation' => [ApPaymentAllocation::class, ['settled_base_amount', 'realized_fx_gain_loss'], ['settled_base_amount' => 'decimal:2', 'realized_fx_gain_loss' => 'decimal:2']],
+    ]);
 });
 
 describe('HasSupportedCurrencyRules dinamis', function () {
@@ -574,5 +613,135 @@ describe('KMK Tax Hook: Bukti Potong PPh', function () {
         );
 
         expect((string) $slip->tax_exchange_rate)->toBe('16200.000000');
+    });
+
+    it('update IDR -> USD tanpa tax_exchange_rate otomatis me-resolve kurs tax_kmk', function () {
+        fxActivateCurrency('USD');
+        $branch = Branch::factory()->create();
+        $rule = fxWithholdingRule();
+        $slip = app(WithholdingTaxSlipAction::class)->create(
+            fxWithholdingPayload($rule, ['currency' => 'IDR']),
+            $branch->id,
+            null,
+        );
+        fxRate([
+            'from_currency' => 'USD',
+            'rate_type' => ExchangeRate::TYPE_TAX_KMK,
+            'rate' => '15860.000000',
+            'effective_from' => '2026-01-01',
+            'branch_id' => $branch->id,
+            'company_id' => $branch->company_id,
+        ]);
+
+        $updated = app(WithholdingTaxSlipAction::class)->update($slip, ['currency' => 'USD']);
+
+        expect((string) $updated->tax_exchange_rate)->toBe('15860.000000')
+            ->and($updated->currency)->toBe('USD');
+    });
+
+    it('update USD -> IDR tanpa tax_exchange_rate mereset kurs ke 1.000000', function () {
+        fxActivateCurrency('USD');
+        $branch = Branch::factory()->create();
+        $rule = fxWithholdingRule();
+        fxRate([
+            'from_currency' => 'USD',
+            'rate_type' => ExchangeRate::TYPE_TAX_KMK,
+            'rate' => '15870.000000',
+            'effective_from' => '2026-01-01',
+            'branch_id' => $branch->id,
+            'company_id' => $branch->company_id,
+        ]);
+        $slip = app(WithholdingTaxSlipAction::class)->create(
+            fxWithholdingPayload($rule, ['currency' => 'USD']),
+            $branch->id,
+            null,
+        );
+
+        $updated = app(WithholdingTaxSlipAction::class)->update($slip, ['currency' => 'IDR']);
+
+        expect((string) $updated->tax_exchange_rate)->toBe('1.000000')
+            ->and($updated->currency)->toBe('IDR');
+    });
+
+    it('menolak tax_exchange_rate eksplisit notasi ilmiah 1e4 pada update slip dengan 422', function () {
+        fxActivateCurrency('USD');
+        $branch = Branch::factory()->create();
+        $rule = fxWithholdingRule();
+        $slip = app(WithholdingTaxSlipAction::class)->create(
+            fxWithholdingPayload($rule, ['currency' => 'USD', 'tax_exchange_rate' => '16200.000000']),
+            $branch->id,
+            null,
+        );
+
+        try {
+            app(WithholdingTaxSlipAction::class)->update($slip, ['tax_exchange_rate' => '1e4']);
+            $this->fail('Diharapkan ApiErrorException untuk kurs 1e4.');
+        } catch (ApiErrorException $e) {
+            expect($e->getStatusCode())->toBe(422)
+                ->and($e->errorCode)->toBe('fx.rate_invalid');
+        }
+    });
+
+    it('menormalkan currency kosong atau spasi menjadi IDR pada slip', function () {
+        $branch = Branch::factory()->create();
+        $rule = fxWithholdingRule();
+
+        $slip = app(WithholdingTaxSlipAction::class)->create(
+            fxWithholdingPayload($rule, ['currency' => '   ']),
+            $branch->id,
+            null,
+        );
+
+        expect($slip->currency)->toBe('IDR')
+            ->and((string) $slip->tax_exchange_rate)->toBe('1.000000');
+    });
+});
+
+describe('Endpoint HTTP FX mandiri', function () {
+    it('POST /api/tax-invoices sumber USD tanpa tax_exchange_rate/dpp_idr/ppn_idr memakai kurs tax_kmk', function () {
+        fxActivateCurrency('USD');
+        $branch = Branch::factory()->create();
+        $invoice = fxCustomerInvoice($branch, 'USD');
+        fxRate([
+            'from_currency' => 'USD',
+            'rate_type' => ExchangeRate::TYPE_TAX_KMK,
+            'rate' => '15880.000000',
+            'effective_from' => '2026-01-01',
+            'branch_id' => $branch->id,
+            'company_id' => $branch->company_id,
+        ]);
+        Sanctum::actingAs(fxTaxUser($branch), ['*']);
+
+        $response = $this->postJson('/api/tax-invoices', [
+            'source_type' => CustomerInvoice::class,
+            'source_id' => $invoice->id,
+            'tax_invoice_number' => '010-26.' . fake()->unique()->numerify('########'),
+            'tax_date' => '2026-03-15',
+        ]);
+
+        $response->assertCreated();
+        expect((string) TaxInvoice::query()->findOrFail($response->json('data.id'))->tax_exchange_rate)
+            ->toBe('15880.000000');
+    });
+
+    it('POST /api/withholding-tax-slips USD aktif tanpa tax_exchange_rate memakai kurs tax_kmk', function () {
+        fxActivateCurrency('USD');
+        $branch = Branch::factory()->create();
+        $rule = fxWithholdingRule();
+        fxRate([
+            'from_currency' => 'USD',
+            'rate_type' => ExchangeRate::TYPE_TAX_KMK,
+            'rate' => '15890.000000',
+            'effective_from' => '2026-01-01',
+            'branch_id' => $branch->id,
+            'company_id' => $branch->company_id,
+        ]);
+        Sanctum::actingAs(fxTaxUser($branch), ['*']);
+
+        $response = $this->postJson('/api/withholding-tax-slips', fxWithholdingPayload($rule, ['currency' => 'USD']));
+
+        $response->assertCreated();
+        expect((string) WithholdingTaxSlip::query()->findOrFail($response->json('data.id'))->tax_exchange_rate)
+            ->toBe('15890.000000');
     });
 });

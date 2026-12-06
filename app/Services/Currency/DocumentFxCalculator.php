@@ -32,6 +32,32 @@ class DocumentFxCalculator
         private readonly ResolveExchangeRateAction $resolver,
     ) {}
 
+    /**
+     * Validasi kurs eksplisit: plain decimal positif, maksimal 6 desimal, tanpa notasi ilmiah.
+     * Dipakai bersama oleh kalkulator dokumen dan Kurs Pajak KMK (satu sumber kebenaran).
+     */
+    public static function validatedRateOrFail(string $rate, string $code, Carbon|string $date): string
+    {
+        $trimmed = trim($rate);
+
+        if (preg_match(self::PLAIN_RATE_PATTERN, $trimmed) !== 1 || bccomp($trimmed, '0', self::RATE_SCALE) <= 0) {
+            throw self::rateInvalidError($code, $date);
+        }
+
+        return bcadd($trimmed, '0', self::RATE_SCALE);
+    }
+
+    public static function rateInvalidError(string $code, Carbon|string $date): ApiErrorException
+    {
+        $asOf = $date instanceof Carbon ? $date->toDateString() : (string) $date;
+
+        return ApiErrorException::translated(422, 'fx.rate_invalid', 'fx.rate_invalid', [
+            'from' => $code,
+            'to' => Currency::BASE_IDR,
+            'date' => $asOf,
+        ]);
+    }
+
     public function resolveCommercialRate(
         string $currency,
         Carbon|string $date,
@@ -42,15 +68,15 @@ class DocumentFxCalculator
         $code = strtoupper(trim($currency));
 
         if ($code === Currency::BASE_IDR) {
-            if ($explicitRate !== null && bccomp($this->validatedRate($explicitRate, $code, $date), '1', self::RATE_SCALE) !== 0) {
-                throw $this->rateInvalid($code, $date);
+            if ($explicitRate !== null && bccomp(self::validatedRateOrFail($explicitRate, $code, $date), '1', self::RATE_SCALE) !== 0) {
+                throw self::rateInvalidError($code, $date);
             }
 
             return '1.000000';
         }
 
         if ($explicitRate !== null) {
-            return $this->validatedRate($explicitRate, $code, $date);
+            return self::validatedRateOrFail($explicitRate, $code, $date);
         }
 
         return $this->resolver->execute(
@@ -98,28 +124,22 @@ class DocumentFxCalculator
         $code = strtoupper(trim($currency));
 
         if ($code === Currency::BASE_IDR) {
+            if (bccomp(self::validatedRateOrFail($exchangeRate, $code, Carbon::today()), '1', self::RATE_SCALE) !== 0) {
+                throw self::rateInvalidError($code, Carbon::today());
+            }
+
             return '1.000000';
         }
 
-        return $this->validatedRate($exchangeRate, $code, Carbon::today());
-    }
-
-    /**
-     * Validasi kurs eksplisit: plain decimal positif, maksimal 6 desimal, tanpa notasi ilmiah.
-     */
-    private function validatedRate(string $rate, string $code, Carbon|string $date): string
-    {
-        $trimmed = trim($rate);
-
-        if (preg_match(self::PLAIN_RATE_PATTERN, $trimmed) !== 1 || bccomp($trimmed, '0', self::RATE_SCALE) <= 0) {
-            throw $this->rateInvalid($code, $date);
-        }
-
-        return bcadd($trimmed, '0', self::RATE_SCALE);
+        return self::validatedRateOrFail($exchangeRate, $code, Carbon::today());
     }
 
     private function plainAmount(string|int|float $value): string
     {
+        if (is_int($value)) {
+            return (string) $value;
+        }
+
         $text = is_string($value) ? trim($value) : $this->floatToPlain((float) $value);
 
         if (preg_match(self::PLAIN_AMOUNT_PATTERN, $text) !== 1) {
@@ -153,16 +173,5 @@ class DocumentFxCalculator
         }
 
         return $rounded;
-    }
-
-    private function rateInvalid(string $code, Carbon|string $date): ApiErrorException
-    {
-        $asOf = $date instanceof Carbon ? $date->toDateString() : (string) $date;
-
-        return ApiErrorException::translated(422, 'fx.rate_invalid', 'fx.rate_invalid', [
-            'from' => $code,
-            'to' => Currency::BASE_IDR,
-            'date' => $asOf,
-        ]);
     }
 }

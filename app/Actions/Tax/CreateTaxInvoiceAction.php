@@ -6,7 +6,6 @@ use App\Actions\Currency\ResolveExchangeRateAction;
 use App\Actions\Tax\Concerns\InteractsWithTaxInvoicePeriod;
 use App\Models\Currency;
 use App\Models\CustomerInvoice;
-use App\Models\ExchangeRate;
 use App\Models\SupplierBill;
 use App\Models\TaxDocumentLine;
 use App\Models\TaxInvoice;
@@ -41,12 +40,18 @@ class CreateTaxInvoiceAction
         $taxDate = Carbon::parse($payload['tax_date']);
         $branchId = (int) $source->branch_id;
         $currency = strtoupper(trim((string) ($source->currency ?: Currency::BASE_IDR)));
-        $taxExchangeRate = $this->resolveTaxExchangeRate($payload, $currency, $taxDate, $branchId);
+        $taxExchangeRate = $this->resolveKmkExchangeRate(
+            $this->resolveExchangeRate,
+            $payload['tax_exchange_rate'] ?? null,
+            $currency,
+            $taxDate,
+            $branchId,
+        );
         $party = $source instanceof CustomerInvoice ? $source->customer : $source->supplier;
         $snapshot = $this->counterpartySnapshot($party);
         $defaults = $this->defaultAmounts($source, $direction, $branchId);
 
-        return DB::transaction(function () use ($payload, $source, $direction, $taxDate, $taxExchangeRate, $branchId, $snapshot, $defaults): TaxInvoice {
+        return DB::transaction(function () use ($payload, $source, $direction, $taxDate, $currency, $taxExchangeRate, $branchId, $snapshot, $defaults): TaxInvoice {
             $this->assertTaxDateOpen($taxDate);
             $this->assertPeriodOpenFor($payload, $taxDate);
 
@@ -68,7 +73,7 @@ class CreateTaxInvoiceAction
                 'counterparty_nik' => $payload['counterparty_nik'] ?? $snapshot['counterparty_nik'],
                 'counterparty_nitku_22' => $payload['counterparty_nitku_22'] ?? $snapshot['counterparty_nitku_22'],
                 'counterparty_address' => $payload['counterparty_address'] ?? $snapshot['counterparty_address'],
-                'currency' => $source->currency ?: 'IDR',
+                'currency' => $currency,
                 'tax_exchange_rate' => $taxExchangeRate,
                 'dpp_idr' => $payload['dpp_idr'] ?? $this->toIdr($defaults['dpp'], $taxExchangeRate),
                 'ppn_idr' => $payload['ppn_idr'] ?? $this->toIdr($defaults['ppn'], $taxExchangeRate),
@@ -77,34 +82,6 @@ class CreateTaxInvoiceAction
                 'created_by' => $payload['created_by'] ?? null,
             ]);
         });
-    }
-
-    /**
-     * Kurs Pajak KMK: nilai eksplisit dipakai apa adanya (tervalidasi). Bila tidak ada dan mata uang
-     * asing, diambil dari kurs `tax_kmk` pada tanggal faktur. Tidak pernah fallback ke PSAK 10.
-     *
-     * @param  array<string, mixed>  $payload
-     */
-    private function resolveTaxExchangeRate(array $payload, string $currency, Carbon $taxDate, int $branchId): string
-    {
-        $explicit = $payload['tax_exchange_rate'] ?? null;
-
-        if ($explicit !== null && trim((string) $explicit) !== '') {
-            return $this->plainPositiveRate((string) $explicit);
-        }
-
-        if ($currency === Currency::BASE_IDR) {
-            return '1.000000';
-        }
-
-        return $this->resolveExchangeRate->execute(
-            $currency,
-            Currency::BASE_IDR,
-            ExchangeRate::TYPE_TAX_KMK,
-            $taxDate,
-            $branchId,
-            $this->fxCompanyIdForBranch($branchId),
-        );
     }
 
     /**
