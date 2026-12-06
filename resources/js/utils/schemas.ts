@@ -111,6 +111,70 @@ export const unitFormSchema = z.object({
 
 export type UnitFormData = z.infer<typeof unitFormSchema>;
 
+const optionalIdString = z.string().optional().nullable();
+const dateString = z
+    .string()
+    .min(1, { message: 'validation.product_price.effective_from_required' });
+
+export const productPriceFormSchema = z
+    .object({
+        product_id: z
+            .string()
+            .min(1, { message: 'validation.product_price.product_required' }),
+        customer_category_id: optionalIdString,
+        branch_id: optionalIdString,
+        price: z
+            .string()
+            .min(1, { message: 'validation.product_price.price_required' }),
+        min_qty: z
+            .string()
+            .min(1, { message: 'validation.product_price.min_qty_required' }),
+        priority: z.string(),
+        effective_from: dateString,
+        effective_until: z.string().optional().nullable(),
+        is_tax_inclusive: z.boolean(),
+        is_active: z.boolean(),
+    })
+    .refine(
+        (data) =>
+            !data.effective_until ||
+            data.effective_until >= data.effective_from,
+        {
+            message: 'product_price.effective_range_invalid',
+            path: ['effective_until'],
+        },
+    );
+
+export type ProductPriceFormData = z.infer<typeof productPriceFormSchema>;
+
+export const documentSequenceFormSchema = z.object({
+    document_type: z
+        .string()
+        .min(1, {
+            message: 'validation.document_sequence.document_type_required',
+        })
+        .max(64),
+    prefix: z
+        .string()
+        .min(1, { message: 'validation.document_sequence.prefix_required' })
+        .max(32),
+    format_pattern: z
+        .string()
+        .min(1, { message: 'validation.document_sequence.format_required' })
+        .max(100)
+        .refine((value) => value.includes('{SEQ}'), {
+            message: 'document_sequences.seq_placeholder_required',
+        }),
+    reset_policy: z.enum(['yearly', 'monthly', 'never']),
+    padding: z.string(),
+    branch_id: optionalIdString,
+    is_active: z.boolean(),
+});
+
+export type DocumentSequenceFormData = z.infer<
+    typeof documentSequenceFormSchema
+>;
+
 // Schema for employee form data
 export const employeeFormSchema = z.object({
     employee_id: z

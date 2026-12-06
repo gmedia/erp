@@ -1208,6 +1208,8 @@
         }
     },
     "menu": {
+        "product_price": "Product Price",
+        "document_sequence": "Document Sequence",
         "assistant": "AI Assistant",
         "mobile_app_download": "Download App",
         "mobile_app_release": "Mobile App Release",
@@ -1316,6 +1318,12 @@
         "master.data": "Master Data"
     },
     "column": {
+        "min_qty": "Min. Qty",
+        "effective_from": "Effective From",
+        "effective_until": "Effective Until",
+        "format_pattern": "Format",
+        "reset_policy": "Reset",
+        "document_type": "Document Type",
         "po_number": "PO Number",
         "supplier": "Supplier",
         "warehouse": "Warehouse",
@@ -1659,6 +1667,16 @@
         "low": "Low"
     },
     "page": {
+        "product_prices": {
+            "title": "Product Prices",
+            "description": "Price rules per product, customer category, branch, and minimum quantity.",
+            "search_placeholder": "Search product prices..."
+        },
+        "document_sequences": {
+            "title": "Document Sequences",
+            "description": "Numbering rules for generated document numbers, with a preview of the next number.",
+            "search_placeholder": "Search document sequences..."
+        },
         "approval_flows": {
             "title": "Approval Flows",
             "description": "Approval definitions with ordered steps and approvers.",
@@ -2372,6 +2390,46 @@
         "month_12": "December"
     },
     "form_fields": {
+        "product_prices": {
+            "add_title": "Add New Product Price",
+            "edit_title": "Edit Product Price",
+            "product": "Product",
+            "product_placeholder": "Select product",
+            "category": "Customer Category",
+            "all_categories": "All categories",
+            "branch": "Branch",
+            "all_branches": "All branches",
+            "price": "Price",
+            "min_qty": "Min. Quantity",
+            "effective_from": "Effective From",
+            "effective_until": "Effective Until",
+            "priority": "Priority",
+            "currency_locked": "Currency: IDR (locked)",
+            "is_tax_inclusive": "Price includes tax",
+            "is_active": "Active"
+        },
+        "document_sequences": {
+            "add_title": "Add New Document Sequence",
+            "edit_title": "Edit Document Sequence",
+            "document_type": "Document Type",
+            "prefix": "Prefix",
+            "format_pattern": "Number Format",
+            "format_hint": "Must contain {SEQ}. Placeholders: {PREFIX}, {YYYY}, {MM}, {SEQ}.",
+            "reset_policy": "Reset Policy",
+            "reset_yearly": "Yearly",
+            "reset_monthly": "Monthly",
+            "reset_never": "Never",
+            "padding": "Padding",
+            "branch": "Branch",
+            "all_branches": "All branches",
+            "is_active": "Active",
+            "preview_title": "Number Preview",
+            "preview_hint": "Does not consume a number.",
+            "preview_after_save": "Save the definition first to preview its number.",
+            "preview_button": "Preview Number",
+            "preview_result": "Preview",
+            "preview": "Preview number"
+        },
         "asset_depreciation_runs": {
             "calculate_title": "Calculate Depreciation",
             "calculate_description": "Select the fiscal year and period to calculate asset depreciation.",
@@ -3453,6 +3511,17 @@
         }
     },
     "validation": {
+        "product_price": {
+            "product_required": "Product is required",
+            "price_required": "Price is required",
+            "min_qty_required": "Minimum quantity is required",
+            "effective_from_required": "Effective from date is required"
+        },
+        "document_sequence": {
+            "document_type_required": "Document type is required",
+            "prefix_required": "Prefix is required",
+            "format_required": "Number format is required"
+        },
         "common": {
             "email_invalid": "Please enter a valid email address.",
             "phone_min_10": "Phone number must be at least 10 digits.",
