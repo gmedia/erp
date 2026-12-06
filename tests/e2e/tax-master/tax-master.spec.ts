@@ -202,3 +202,110 @@ test.describe('Identitas pajak customer & cabang', () => {
         expect(shown.data.tax_office_code).toBe('040100');
     });
 });
+
+test.describe('Master pajak: dialog aturan & U6 di UI', () => {
+    test('dialog Edit aturan memuat grup pajak tanpa 404 dan menampilkan label grup', async ({
+        page,
+    }) => {
+        await loginIndonesian(page);
+        const group = await createTaxGroup(page);
+        const rule = await createTaxRule(page, group.id);
+
+        const groupLookups: number[] = [];
+        page.on('response', (response) => {
+            const url = new URL(response.url());
+            if (/^\/api\/tax-groups\/[^/]+$/.test(url.pathname)) {
+                groupLookups.push(response.status());
+            }
+        });
+
+        await page.goto('/tax-rules');
+        await page.getByPlaceholder('Cari aturan pajak...').fill(rule.code);
+
+        const row = page.locator('tr', { hasText: rule.code }).first();
+        await expect(row).toBeVisible();
+        await row.getByRole('button', { name: 'Aksi', exact: true }).first().click();
+        await page.getByRole('menuitem', { name: 'Edit' }).click();
+
+        const dialog = page.getByRole('dialog');
+        await expect(dialog).toBeVisible();
+        await expect(dialog).toContainText(`${group.code} - Grup Uji`);
+        await expect(dialog.locator('input[name="code"]')).toHaveValue(
+            rule.code,
+        );
+
+        expect(groupLookups.filter((status) => status === 404)).toHaveLength(0);
+    });
+
+    test('dialog Approve U6 membuka form dan menyimpan persetujuan', async ({
+        page,
+    }) => {
+        await loginIndonesian(page);
+        const group = await createTaxGroup(page);
+        const rule = await createTaxRule(page, group.id);
+
+        await page.goto('/tax-rules');
+        await page.getByPlaceholder('Cari aturan pajak...').fill(rule.code);
+
+        const row = page.locator('tr', { hasText: rule.code }).first();
+        await expect(row).toBeVisible();
+        await row.getByRole('button', { name: 'Setujui U6' }).click();
+
+        const dialog = page.getByRole('dialog');
+        await expect(dialog).toBeVisible();
+        await dialog
+            .locator('input[name="consultant_approved_by_name"]')
+            .fill('Konsultan E2E');
+        await dialog
+            .locator('input[name="consultant_license_ref"]')
+            .fill('LIC-E2E-01');
+
+        const approval = page.waitForResponse(
+            (response) =>
+                response
+                    .url()
+                    .includes(`/api/tax-rules/${rule.ulid}/approve-u6`) &&
+                response.request().method() === 'POST',
+        );
+        await dialog.locator('button[type="submit"]').click();
+        expect((await approval).status()).toBe(200);
+    });
+
+    test('halaman aturan pajak tidak menampilkan tombol Export', async ({
+        page,
+    }) => {
+        await loginIndonesian(page);
+
+        await page.goto('/tax-rules');
+        await expect(
+            page.getByRole('heading', { name: 'Aturan Pajak' }),
+        ).toBeVisible();
+
+        await expect(page.getByRole('button', { name: 'Ekspor' })).toHaveCount(
+            0,
+        );
+    });
+});
+
+test.describe('Identitas pajak di form Customer & Cabang', () => {
+    test('form Cabang mengisi NPWP dan menampilkan error panjang NPWP salah', async ({
+        page,
+    }) => {
+        await loginIndonesian(page);
+
+        await page.goto('/branches');
+        await page.getByRole('button', { name: 'Tambah' }).first().click();
+
+        const dialog = page.getByRole('dialog');
+        await expect(dialog).toBeVisible();
+        await dialog
+            .locator('input[name="name"]')
+            .fill(`Cabang E2E ${uniqueSuffix()}`);
+        await dialog.locator('input[name="npwp_16"]').fill('12');
+        await dialog.locator('button[type="submit"]').click();
+
+        await expect(
+            dialog.getByText('NPWP harus tepat 16 digit.'),
+        ).toBeVisible();
+    });
+});

@@ -9,6 +9,7 @@ use App\Http\Requests\Tax\UpdateTaxRuleRequest;
 use App\Http\Resources\Tax\TaxRuleResource;
 use App\Models\TaxRule;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 
 /**
@@ -21,6 +22,13 @@ use Illuminate\Support\Arr;
  */
 class TaxRuleController extends Controller
 {
+    /**
+     * Relasi yang dibutuhkan TaxRuleResource (label AsyncSelect di form edit).
+     *
+     * @var list<string>
+     */
+    private const RESOURCE_RELATIONS = ['taxGroup', 'account'];
+
     /**
      * Parameter yang mengubah hasil perhitungan/jurnal; perubahannya mewajibkan persetujuan U6 ulang.
      *
@@ -42,17 +50,32 @@ class TaxRuleController extends Controller
         'effective_to',
     ];
 
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        $rules = TaxRule::query()->orderBy('code')->paginate(15);
+        $query = TaxRule::query()->with(self::RESOURCE_RELATIONS)->orderBy('code');
 
-        return TaxRuleResource::collection($rules)->response();
+        $search = trim((string) $request->input('search', ''));
+        if ($search !== '') {
+            $escaped = addcslashes($search, '%_\\');
+            $query->where(function ($inner) use ($escaped): void {
+                $inner->where('code', 'like', "%{$escaped}%")
+                    ->orWhere('name', 'like', "%{$escaped}%");
+            });
+        }
+
+        if ($request->has('is_active')) {
+            $query->where('is_active', $request->boolean('is_active'));
+        }
+
+        $perPage = min(max((int) $request->integer('per_page', 15), 1), 100);
+
+        return TaxRuleResource::collection($query->paginate($perPage))->response();
     }
 
     public function store(StoreTaxRuleRequest $request): JsonResponse
     {
         $rule = TaxRule::query()->create($this->withoutU6Fields($request->validated()));
-        $rule->refresh();
+        $rule->refresh()->load(self::RESOURCE_RELATIONS);
 
         return (new TaxRuleResource($rule))
             ->response()
@@ -61,7 +84,7 @@ class TaxRuleController extends Controller
 
     public function show(TaxRule $taxRule): JsonResponse
     {
-        return (new TaxRuleResource($taxRule))->response();
+        return (new TaxRuleResource($taxRule->load(self::RESOURCE_RELATIONS)))->response();
     }
 
     public function update(UpdateTaxRuleRequest $request, TaxRule $taxRule): JsonResponse
@@ -80,7 +103,7 @@ class TaxRuleController extends Controller
 
         $taxRule->save();
 
-        return (new TaxRuleResource($taxRule->refresh()))->response();
+        return (new TaxRuleResource($taxRule->refresh()->load(self::RESOURCE_RELATIONS)))->response();
     }
 
     public function destroy(TaxRule $taxRule): JsonResponse
@@ -102,7 +125,7 @@ class TaxRuleController extends Controller
             'u6_verification_notes' => $validated['u6_verification_notes'] ?? null,
         ])->save();
 
-        return (new TaxRuleResource($taxRule->refresh()))->response();
+        return (new TaxRuleResource($taxRule->refresh()->load(self::RESOURCE_RELATIONS)))->response();
     }
 
     /**

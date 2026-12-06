@@ -1,7 +1,10 @@
 'use client';
 
 import { GenericActions } from '@/components/common/ActionsDropdown';
-import { StatusText } from '@/components/common/StatusBadgeLabel';
+import {
+    StatusBadgeLabel,
+    StatusText,
+} from '@/components/common/StatusBadgeLabel';
 import {
     labelFallbackText,
     LabelText,
@@ -493,6 +496,43 @@ export function createUrlColumn<T extends Record<string, unknown>>(
     });
 }
 
+type OptionalRelationColumnOptions<T> = {
+    id: string;
+    label: TranslatableLabel;
+    mobile?: MobileColumnRole;
+    relation: (row: T) => { name: string | null } | null | undefined;
+    wildcard: TranslatableLabel;
+};
+
+export function createOptionalRelationColumn<T>({
+    id,
+    label,
+    mobile,
+    relation,
+    wildcard,
+}: OptionalRelationColumnOptions<T>): ColumnDef<T> {
+    return {
+        id,
+        accessorFn: (row) => relation(row)?.name ?? '',
+        header: () => <LabelText label={label} />,
+        meta: {
+            headerLabel: label,
+            ...mobileMeta(label, { mobile }),
+        },
+        enableSorting: false,
+        cell: ({ row }) => {
+            const name = relation(row.original)?.name;
+            return name ? (
+                <span>{name}</span>
+            ) : (
+                <span className="text-muted-foreground">
+                    <LabelText label={wildcard} />
+                </span>
+            );
+        },
+    };
+}
+
 // Actions column for edit/delete/view operations
 export function createActionsColumn<T = Record<string, unknown>>(
     options: ActionsColumnOptions<T> = {},
@@ -800,6 +840,28 @@ export function createRowCurrencyAmountColumn<
                     },
                 )}
             </div>
+        ),
+    };
+}
+
+export function createActiveStatusColumn<
+    T extends { is_active: boolean },
+>(): ColumnDef<T> {
+    const label = { key: 'column.status', fallback: 'Status' };
+    return {
+        id: 'is_active',
+        accessorFn: (row) => (row.is_active ? 'active' : 'inactive'),
+        header: () => <LabelText label={label} />,
+        meta: {
+            headerLabel: label,
+            mobile: 'badge',
+            mobileLabel: label,
+        },
+        enableSorting: false,
+        cell: ({ row }) => (
+            <StatusBadgeLabel
+                status={row.original.is_active ? 'active' : 'inactive'}
+            />
         ),
     };
 }

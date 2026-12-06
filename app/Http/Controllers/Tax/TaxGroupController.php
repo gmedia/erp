@@ -8,6 +8,7 @@ use App\Http\Resources\Tax\TaxGroupResource;
 use App\Models\TaxGroup;
 use App\Services\Tax\TaxRuleLookupService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 /**
  * Master grup pajak (blueprint T1A §3.2 A). Setiap mutasi menginvalidasi cache aturan pajak.
@@ -16,11 +17,26 @@ class TaxGroupController extends Controller
 {
     public function __construct(private readonly TaxRuleLookupService $lookup) {}
 
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        $groups = TaxGroup::query()->orderBy('code')->paginate(15);
+        $query = TaxGroup::query()->orderBy('code');
 
-        return TaxGroupResource::collection($groups)->response();
+        $search = trim((string) $request->input('search', ''));
+        if ($search !== '') {
+            $escaped = addcslashes($search, '%_\\');
+            $query->where(function ($inner) use ($escaped): void {
+                $inner->where('code', 'like', "%{$escaped}%")
+                    ->orWhere('name', 'like', "%{$escaped}%");
+            });
+        }
+
+        if ($request->has('is_active')) {
+            $query->where('is_active', $request->boolean('is_active'));
+        }
+
+        $perPage = min(max((int) $request->integer('per_page', 15), 1), 100);
+
+        return TaxGroupResource::collection($query->paginate($perPage))->response();
     }
 
     public function store(StoreTaxGroupRequest $request): JsonResponse

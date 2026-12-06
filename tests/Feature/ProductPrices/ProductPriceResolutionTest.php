@@ -39,6 +39,30 @@ function resolvePrice(Product $product, ?int $categoryId, ?int $branchId, string
 }
 
 describe('ProductPrice CRUD & otorisasi', function () {
+    test('index menyaring berdasarkan search produk dan is_active', function () {
+        Sanctum::actingAs(createTestUserWithPermissions(['product_price']), ['*']);
+
+        $match = Product::factory()->create(['name' => 'Kabel Filter Uji', 'selling_price' => '1000.00']);
+        $other = Product::factory()->create(['name' => 'Lampu Lain Uji', 'selling_price' => '1000.00']);
+        ProductPrice::factory()->create(['product_id' => $match->id, 'is_active' => true]);
+        ProductPrice::factory()->create(['product_id' => $match->id, 'is_active' => false]);
+        ProductPrice::factory()->create(['product_id' => $other->id, 'is_active' => true]);
+
+        getJson('/api/product-prices?search=Kabel%20Filter%20Uji')
+            ->assertOk()
+            ->assertJsonCount(2, 'data');
+
+        getJson('/api/product-prices?search=Kabel%20Filter%20Uji&is_active=1')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.is_active', true);
+
+        getJson('/api/product-prices?search=Kabel%20Filter%20Uji&is_active=0')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.is_active', false);
+    });
+
     test('store, show, update, dan destroy berjalan dengan izin lengkap', function () {
         Sanctum::actingAs(createTestUserWithPermissions([
             'product_price', 'product_price.create', 'product_price.edit', 'product_price.delete',

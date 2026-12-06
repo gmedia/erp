@@ -2,6 +2,7 @@
 
 import { type TranslatableLabel } from '@/components/common/TranslatedText';
 import { useTranslation } from '@/contexts/i18n-context';
+import { useState } from 'react';
 
 export function useTaxFormText(prefix: string) {
     const { t } = useTranslation();
@@ -19,4 +20,18 @@ export function useTaxFormText(prefix: string) {
     };
 
     return { ft, tf };
+}
+
+export function useFormOpenCycleKey(open: boolean, entityKey: string): string {
+    const [cycle, setCycle] = useState(0);
+    const [wasOpen, setWasOpen] = useState(open);
+
+    if (open !== wasOpen) {
+        setWasOpen(open);
+        if (open) {
+            setCycle((current) => current + 1);
+        }
+    }
+
+    return `${entityKey}-${cycle}`;
 }

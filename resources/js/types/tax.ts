@@ -33,10 +33,24 @@ export interface TaxGroupFormData {
     is_active: boolean;
 }
 
+export interface TaxGroupRef {
+    id: number;
+    ulid: string;
+    code: string;
+    name: string;
+}
+
+export interface AccountRef {
+    id: number;
+    code: string;
+    name: string;
+}
+
 export interface TaxRule extends BaseEntity {
     ulid: string;
     company_id: number | null;
     tax_group_id: number;
+    tax_group?: TaxGroupRef | null;
     code: string;
     name: string;
     tax_type: TaxType;
@@ -49,6 +63,7 @@ export interface TaxRule extends BaseEntity {
     is_withholding: boolean;
     is_creditable: boolean;
     account_id: number;
+    account?: AccountRef | null;
     effective_from: string;
     effective_to: string | null;
     is_active: boolean;

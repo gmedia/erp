@@ -111,6 +111,74 @@ export const unitFormSchema = z.object({
 
 export type UnitFormData = z.infer<typeof unitFormSchema>;
 
+const optionalIdString = z.string().optional().nullable();
+const dateString = z
+    .string()
+    .min(1, { message: 'validation.product_price.effective_from_required' });
+
+export const productPriceFormSchema = z
+    .object({
+        product_id: z
+            .string()
+            .min(1, { message: 'validation.product_price.product_required' }),
+        customer_category_id: optionalIdString,
+        branch_id: optionalIdString,
+        price: z
+            .string()
+            .min(1, { message: 'validation.product_price.price_required' }),
+        min_qty: z
+            .string()
+            .min(1, { message: 'validation.product_price.min_qty_required' }),
+        priority: z.string().regex(/^\d+$/, {
+            message: 'validation.product_price.priority_invalid',
+        }),
+        effective_from: dateString,
+        effective_until: z.string().optional().nullable(),
+        is_tax_inclusive: z.boolean(),
+        is_active: z.boolean(),
+    })
+    .refine(
+        (data) =>
+            !data.effective_until ||
+            data.effective_until >= data.effective_from,
+        {
+            message: 'product_price.effective_range_invalid',
+            path: ['effective_until'],
+        },
+    );
+
+export type ProductPriceFormData = z.infer<typeof productPriceFormSchema>;
+
+export const documentSequenceFormSchema = z.object({
+    document_type: z
+        .string()
+        .min(1, {
+            message: 'validation.document_sequence.document_type_required',
+        })
+        .max(64),
+    prefix: z
+        .string()
+        .min(1, { message: 'validation.document_sequence.prefix_required' })
+        .max(32),
+    format_pattern: z
+        .string()
+        .min(1, { message: 'validation.document_sequence.format_required' })
+        .max(100)
+        .refine((value) => value.includes('{SEQ}'), {
+            message: 'document_sequences.seq_placeholder_required',
+        }),
+    reset_policy: z.enum(['yearly', 'monthly', 'never']),
+    padding: z.string().regex(/^(?:[1-9]|1[0-2])$/, {
+        message: 'validation.document_sequence.padding_range',
+    }),
+    branch_id: optionalIdString,
+    is_active: z.boolean(),
+});
+
+export type DocumentSequenceFormData = z.infer<
+    typeof documentSequenceFormSchema
+>;
+
 // Schema for employee form data
 export const employeeFormSchema = z.object({
     employee_id: z
@@ -161,24 +229,28 @@ export const employeeFormSchema = z.object({
 
 export type EmployeeFormData = z.infer<typeof employeeFormSchema>;
 
-// Schema for customer form data
-const partyTaxIdentityFields = () => ({
+const taxIdentityRules = {
     npwp_16: z
         .string()
         .regex(/^\d{16}$/, { message: 'validation.tax.npwp_16_digits' })
-        .or(z.literal('')),
-    nik: z
-        .string()
-        .regex(/^\d{16}$/, { message: 'validation.tax.nik_16_digits' })
         .or(z.literal('')),
     nitku_22: z
         .string()
         .regex(/^\d{22}$/, { message: 'validation.tax.nitku_22_digits' })
         .or(z.literal('')),
     is_pkp: z.boolean(),
+    tax_address: z.string().or(z.literal('')),
+};
+
+// Schema for customer form data
+const partyTaxIdentityFields = () => ({
+    ...taxIdentityRules,
+    nik: z
+        .string()
+        .regex(/^\d{16}$/, { message: 'validation.tax.nik_16_digits' })
+        .or(z.literal('')),
     pkp_number: z.string().max(64).or(z.literal('')),
     pkp_registered_at: z.string().or(z.literal('')),
-    tax_address: z.string().or(z.literal('')),
 });
 
 export const customerFormSchema = z.object({
@@ -235,17 +307,8 @@ export type SupplierFormData = z.infer<typeof supplierFormSchema>;
 
 export const branchFormSchema = z.object({
     name: z.string().min(2, { message: 'validation.branch.name_min_2' }),
-    npwp_16: z
-        .string()
-        .regex(/^\d{16}$/, { message: 'validation.tax.npwp_16_digits' })
-        .or(z.literal('')),
-    nitku_22: z
-        .string()
-        .regex(/^\d{22}$/, { message: 'validation.tax.nitku_22_digits' })
-        .or(z.literal('')),
-    is_pkp: z.boolean(),
+    ...taxIdentityRules,
     tax_office_code: z.string().max(16).or(z.literal('')),
-    tax_address: z.string().or(z.literal('')),
 });
 
 export type BranchFormData = z.infer<typeof branchFormSchema>;
@@ -276,9 +339,14 @@ export const taxRuleFormSchema = z
             { message: 'validation.tax_rule.type_required' },
         ),
         tax_object_code: z.string().max(32).or(z.literal('')),
-        rate_percent: z.string().regex(/^\d{1,3}(\.\d{1,4})?$/, {
-            message: 'validation.tax_rule.rate_invalid',
-        }),
+        rate_percent: z
+            .string()
+            .regex(/^\d{1,3}(\.\d{1,4})?$/, {
+                message: 'validation.tax_rule.rate_invalid',
+            })
+            .refine((value) => Number(value) <= 100, {
+                message: 'validation.tax_rule.rate_invalid',
+            }),
         dpp_basis_type: z.enum(
             ['full_price', 'dpp_nilai_lain', 'custom_formula'],
             { message: 'validation.tax_rule.dpp_basis_required' },

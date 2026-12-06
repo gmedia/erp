@@ -8,6 +8,7 @@ import {
 } from '@/components/common/filters';
 import { type TranslatableLabel } from '@/components/common/TranslatedText';
 import { type CrudPageConfig, useCrudPage } from '@/hooks/useCrudPage';
+import { usePermissions } from '@/hooks/usePermissions';
 import { type TaxGroup, type TaxRule } from '@/types/tax';
 import { type ColumnDef } from '@tanstack/react-table';
 
@@ -18,6 +19,7 @@ interface TaxMasterTabPanelProps<T extends TaxMasterItem, FormData> {
     apiEndpoint: string;
     queryKey: string[];
     entityName: string;
+    toastEntityName: string;
     searchPlaceholder: TranslatableLabel;
     FormComponent: React.ComponentType<{
         open: boolean;
@@ -35,6 +37,7 @@ export function TaxMasterTabPanel<T extends TaxMasterItem, FormData>({
     apiEndpoint,
     queryKey,
     entityName,
+    toastEntityName,
     searchPlaceholder,
     FormComponent,
     toolbarActions,
@@ -42,6 +45,7 @@ export function TaxMasterTabPanel<T extends TaxMasterItem, FormData>({
 }: Readonly<TaxMasterTabPanelProps<T, FormData>>) {
     const config: CrudPageConfig<T> = {
         entityName,
+        toastEntityName,
         apiEndpoint,
         queryKey,
         identifierKey: 'ulid',
@@ -50,6 +54,7 @@ export function TaxMasterTabPanel<T extends TaxMasterItem, FormData>({
     };
 
     const crud = useCrudPage<T, FormData>(config);
+    const { can } = usePermissions();
 
     const filterFields: FieldDescriptor[] =
         createSimpleEntityFilterFields(searchPlaceholder);
@@ -70,10 +75,12 @@ export function TaxMasterTabPanel<T extends TaxMasterItem, FormData>({
                 onResetFilters={crud.resetFilters}
                 filterFields={filterFields}
                 entityName={entityName}
-                onAdd={crud.handleAdd}
-                onEdit={crud.handleEdit}
-                onDelete={crud.handleDelete}
-                onView={crud.handleView}
+                exportEndpoint=""
+                onAdd={can('tax_master.create') ? crud.handleAdd : undefined}
+                onEdit={can('tax_master.edit') ? crud.handleEdit : undefined}
+                onDelete={
+                    can('tax_master.delete') ? crud.handleDelete : undefined
+                }
                 extraToolbarActions={toolbarActions}
             />
 

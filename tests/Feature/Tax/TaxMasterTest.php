@@ -598,3 +598,101 @@ describe('Migrasi izin pajak', function () {
         assertDatabaseHas('permissions', ['name' => 'tax_report', 'parent_id' => null]);
     });
 });
+
+describe('Tax Master listing (search, per_page, is_active, relasi)', function () {
+    it('mencari grup pajak berdasarkan code dan name tanpa membedakan kapitalisasi', function () {
+        actingAsTaxUser(['tax_master']);
+        TaxGroup::factory()->create(['code' => 'SRCH-ALPHA-01', 'name' => 'Grup Alfa']);
+        TaxGroup::factory()->create(['code' => 'OTHER-02', 'name' => 'Grup Beta Pencarian']);
+        TaxGroup::factory()->create(['code' => 'NOMATCH-03', 'name' => 'Grup Gamma']);
+
+        $byCode = $this->getJson('/api/tax-groups?search=srch-alpha');
+        $byCode->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.code', 'SRCH-ALPHA-01');
+
+        $byName = $this->getJson('/api/tax-groups?search=pencarian');
+        $byName->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.code', 'OTHER-02');
+    });
+
+    it('membatasi per_page grup pajak dan memaksa rentang 1..100', function () {
+        actingAsTaxUser(['tax_master']);
+        TaxGroup::factory()->count(20)->create();
+
+        $this->getJson('/api/tax-groups?per_page=5')->assertOk()
+            ->assertJsonCount(5, 'data')
+            ->assertJsonPath('meta.per_page', 5)
+            ->assertJsonPath('meta.total', 20);
+
+        $this->getJson('/api/tax-groups?per_page=500')->assertOk()
+            ->assertJsonPath('meta.per_page', 100);
+
+        $this->getJson('/api/tax-groups?per_page=0')->assertOk()
+            ->assertJsonPath('meta.per_page', 1);
+    });
+
+    it('menyaring grup pajak is_active memakai nilai 1 dan 0', function () {
+        actingAsTaxUser(['tax_master']);
+        TaxGroup::factory()->create(['code' => 'AKTIF-A1', 'is_active' => true]);
+        TaxGroup::factory()->create(['code' => 'NONAKTIF-B1', 'is_active' => false]);
+
+        $this->getJson('/api/tax-groups?is_active=1')->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.code', 'AKTIF-A1');
+
+        $this->getJson('/api/tax-groups?is_active=0')->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.code', 'NONAKTIF-B1');
+    });
+
+    it('mencari aturan pajak dan membatasi per_page di atas 15 record', function () {
+        actingAsTaxUser(['tax_master']);
+        $group = TaxGroup::factory()->create();
+        $account = Account::factory()->create();
+
+        for ($i = 1; $i <= 18; $i++) {
+            TaxRule::factory()->create([
+                'tax_group_id' => $group->id,
+                'account_id' => $account->id,
+                'code' => sprintf('PAGE-%02d', $i),
+            ]);
+        }
+        TaxRule::factory()->create([
+            'tax_group_id' => $group->id,
+            'account_id' => $account->id,
+            'code' => 'FINDME-ZZ',
+            'name' => 'Aturan Khusus Cari',
+        ]);
+
+        $this->getJson('/api/tax-rules?per_page=50')->assertOk()
+            ->assertJsonPath('meta.total', 19)
+            ->assertJsonCount(19, 'data');
+
+        $this->getJson('/api/tax-rules?per_page=10&search=findme')->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.code', 'FINDME-ZZ');
+    });
+
+    it('menyertakan objek nested tax_group dan account di respons aturan pajak', function () {
+        actingAsTaxUser(['tax_master']);
+        $group = TaxGroup::factory()->create(['code' => 'NEST-GRP', 'name' => 'Grup Nested']);
+        $account = activeLeafAccountForTest();
+        $rule = TaxRule::factory()->create([
+            'tax_group_id' => $group->id,
+            'account_id' => $account->id,
+        ]);
+
+        $this->getJson("/api/tax-rules/{$rule->ulid}")->assertOk()
+            ->assertJsonPath('data.tax_group.id', $group->id)
+            ->assertJsonPath('data.tax_group.ulid', $group->ulid)
+            ->assertJsonPath('data.tax_group.code', 'NEST-GRP')
+            ->assertJsonPath('data.tax_group.name', 'Grup Nested')
+            ->assertJsonPath('data.account.id', $account->id)
+            ->assertJsonPath('data.account.code', $account->code)
+            ->assertJsonPath('data.account.name', $account->name);
+
+        $this->getJson('/api/tax-rules')->assertOk()
+            ->assertJsonPath('data.0.tax_group.ulid', $group->ulid)
+            ->assertJsonPath('data.0.account.id', $account->id);
+    });
+});

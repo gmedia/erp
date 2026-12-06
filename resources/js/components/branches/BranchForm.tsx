@@ -7,7 +7,10 @@ import { InputField } from '@/components/common/InputField';
 import NameField from '@/components/common/NameField';
 import { SwitchField } from '@/components/common/SwitchField';
 import { TextareaField } from '@/components/common/TextareaField';
-import { useTranslation } from '@/contexts/i18n-context';
+import {
+    useFormOpenCycleKey,
+    useTaxFormText,
+} from '@/components/tax/useTaxFormText';
 import { useEntityForm } from '@/hooks/useEntityForm';
 
 import { Branch, BranchFormData } from '@/types/branch';
@@ -21,10 +24,7 @@ interface BranchFormProps {
     isLoading?: boolean;
 }
 
-const ft = (key: string, fallback: string) => ({
-    key: `form_fields.branches.${key}`,
-    fallback,
-});
+const FORM_PREFIX = 'form_fields.branches';
 
 const getBranchFormDefaults = (entity?: Branch | null): BranchFormData => {
     if (!entity) {
@@ -48,20 +48,14 @@ const getBranchFormDefaults = (entity?: Branch | null): BranchFormData => {
     };
 };
 
-export const BranchForm = memo<BranchFormProps>(function BranchForm({
+function BranchFormInner({
     open,
     onOpenChange,
     entity,
     onSubmit,
     isLoading = false,
-}) {
-    const { t } = useTranslation();
-    const tf = (key: string, fallback: string) => {
-        const translated = t(`form_fields.branches.${key}`);
-        return translated === `form_fields.branches.${key}`
-            ? fallback
-            : translated;
-    };
+}: Readonly<BranchFormProps>) {
+    const { ft, tf } = useTaxFormText(FORM_PREFIX);
     const form = useEntityForm<BranchFormData, Branch>({
         schema: branchFormSchema,
         getDefaults: getBranchFormDefaults,
@@ -122,4 +116,13 @@ export const BranchForm = memo<BranchFormProps>(function BranchForm({
             />
         </EntityForm>
     );
+}
+
+export const BranchForm = memo<BranchFormProps>(function BranchForm(props) {
+    const formKey = useFormOpenCycleKey(
+        props.open,
+        String(props.entity?.id ?? 'create'),
+    );
+
+    return <BranchFormInner key={formKey} {...props} />;
 });

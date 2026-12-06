@@ -22,7 +22,7 @@ import {
     type TaxRuleFormData,
 } from '@/types/tax';
 import { translateOr } from '@/utils/i18nFallback';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 
 export default function TaxRulesPage() {
@@ -31,6 +31,14 @@ export default function TaxRulesPage() {
     const canApproveU6 = can('tax_master.approve_u6');
     const [u6Target, setU6Target] = useState<TaxRule | null>(null);
     const approveU6 = useApproveTaxRuleU6(() => setU6Target(null));
+    const ruleColumns = useMemo(
+        () =>
+            createTaxRuleColumns({
+                canApproveU6,
+                onApproveU6: setU6Target,
+            }),
+        [canApproveU6],
+    );
 
     const pageTitle = t('page.tax_rules.title');
 
@@ -61,13 +69,11 @@ export default function TaxRulesPage() {
                         </TabsList>
                         <TabsContent value="rules">
                             <TaxMasterTabPanel<TaxRule, TaxRuleFormData>
-                                columns={createTaxRuleColumns({
-                                    canApproveU6,
-                                    onApproveU6: setU6Target,
-                                })}
+                                columns={ruleColumns}
                                 apiEndpoint="/api/tax-rules"
                                 queryKey={['tax-rules']}
                                 entityName="Tax Rule"
+                                toastEntityName={t('page.tax_rules.tab_rules')}
                                 searchPlaceholder={{
                                     key: 'page.tax_rules.search_placeholder',
                                     fallback: 'Search tax rules...',
@@ -89,15 +95,19 @@ export default function TaxRulesPage() {
                                 apiEndpoint="/api/tax-groups"
                                 queryKey={['tax-groups']}
                                 entityName="Tax Group"
+                                toastEntityName={t('page.tax_rules.tab_groups')}
                                 searchPlaceholder={{
                                     key: 'page.tax_groups.search_placeholder',
                                     fallback: 'Search tax groups...',
                                 }}
                                 FormComponent={TaxGroupFormDialog}
                                 getDeleteMessage={(group) =>
-                                    t(
+                                    translateOr(
+                                        t,
                                         'tax_master.delete_group_message',
-                                    ).replace(':name', group.name)
+                                        `This action cannot be undone. This will permanently delete ${group.name}.`,
+                                        { name: group.name },
+                                    )
                                 }
                             />
                         </TabsContent>

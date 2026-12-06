@@ -31,7 +31,7 @@ export function TaxRuleU6StatusBadge({
         <Badge variant="warning">
             <TranslatedText
                 k="tax_master.u6_pending"
-                fallback="Belum Disetujui U6"
+                fallback="Pending U6 Approval"
             />
         </Badge>
     );
@@ -53,11 +53,19 @@ export const taxGroupColumns: ColumnDef<TaxGroup>[] = [
         mobile: 'title',
         description: (row) => row.name,
     }),
-    createTextColumn<TaxGroup>({
-        accessorKey: 'tax_category',
-        label: { key: 'column.category', fallback: 'Category' },
-        mobile: 'detail',
-    }),
+    {
+        ...createTextColumn<TaxGroup>({
+            accessorKey: 'tax_category',
+            label: { key: 'column.category', fallback: 'Category' },
+            mobile: 'detail',
+        }),
+        cell: ({ row }) => (
+            <TranslatedText
+                k={`form_fields.tax_groups.category_${row.original.tax_category}`}
+                fallback={row.original.tax_category}
+            />
+        ),
+    },
     {
         id: 'is_active',
         accessorFn: (row) => row.is_active,

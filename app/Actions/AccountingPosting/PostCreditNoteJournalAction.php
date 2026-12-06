@@ -2,17 +2,20 @@
 
 namespace App\Actions\AccountingPosting;
 
+use App\Actions\AccountingPosting\Concerns\PostsTaxDocumentLines;
 use App\Actions\Concerns\RoundsLineAmounts;
 use App\Actions\JournalEntries\CreateJournalEntryAction;
 use App\Models\CreditNote;
 use App\Models\JournalEntry;
+use App\Models\TaxDocumentLine;
 use App\Support\Accounting\DepartmentPostingRule;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class PostCreditNoteJournalAction
 {
-    use RoundsLineAmounts;
+    use PostsTaxDocumentLines, RoundsLineAmounts;
 
     public const AR_CONTROL_ACCOUNT_CODE = '11200';
 
@@ -46,70 +49,62 @@ class PostCreditNoteJournalAction
 
             $entryDate = $creditNote->credit_note_date->format('Y-m-d');
             $arAccount = $this->resolveControlAccount->execute(self::AR_CONTROL_ACCOUNT_CODE, $entryDate);
+            $memo = "Credit Note {$creditNote->credit_note_number}";
 
-            // Departemen: pakai milik credit note; bila kosong, warisi dari invoice terkait.
-            $departmentId = $creditNote->department_id
-                ?? $creditNote->customerInvoice?->department_id;
+            /** @var EloquentCollection<int, TaxDocumentLine> $taxLines */
+            $taxLines = $creditNote->taxDocumentLines()->get();
 
-            $accountTypes = DepartmentPostingRule::accountTypesById($creditNote->items->pluck('account_id'));
+            // Tanpa baris pajak, baseAmountForItem() = line_total dan PPN kosong: jurnal legacy.
+            $lines = $this->returnLines($creditNote, $taxLines, $memo);
+            $lines = array_merge($lines, $this->taxAccountLines(
+                $taxLines,
+                $this->resolveControlAccount,
+                $entryDate,
+                'tax_ppn_output_default_account_id',
+                $memo,
+                asDebit: true,
+            ));
 
-            $debitGrouped = [];
-            foreach ($creditNote->items as $item) {
-                $accountId = (int) $item->account_id;
-                $lineDepartmentId = DepartmentPostingRule::resolve(
-                    $departmentId,
-                    $accountTypes[$accountId] ?? null,
-                );
-                $key = $accountId . '|' . ($lineDepartmentId ?? '');
-                $debitGrouped[$key] = ($debitGrouped[$key] ?? [
-                    'account_id' => $accountId,
-                    'department_id' => $lineDepartmentId,
-                    'amount' => 0.0,
-                ]);
-                $debitGrouped[$key]['amount'] += $this->roundLineAmount($item->line_total);
-            }
+            $arTotal = $this->sumRoundedLineAmounts(array_column($lines, 'debit'));
 
-            $lines = [];
-            foreach ($debitGrouped as $group) {
-                if ($group['amount'] <= 0) {
-                    continue;
-                }
-
-                $lines[] = [
-                    'account_id' => $group['account_id'],
-                    'department_id' => $group['department_id'],
-                    'debit' => $this->roundLineAmount($group['amount']),
-                    'credit' => 0,
-                    'memo' => "Credit Note {$creditNote->credit_note_number}",
-                ];
-            }
-
-            $total = $this->sumRoundedLineAmounts(array_column($lines, 'debit'));
-
-            $lines[] = [
-                'account_id' => $arAccount->id,
-                'debit' => 0,
-                'credit' => $total,
-                'memo' => "Credit Note {$creditNote->credit_note_number}",
-            ];
-
-            $journalEntry = $this->createJournalEntry->execute([
+            return $this->createPostedJournal($this->createJournalEntry, $creditNote, [
                 'entry_date' => $entryDate,
                 'reference' => $creditNote->credit_note_number,
-                'description' => "Credit Note {$creditNote->credit_note_number}",
-                'status' => 'posted',
-                'journal_type' => 'system',
-                'source_type' => CreditNote::class,
-                'source_id' => $creditNote->id,
-                'branch_id' => $creditNote->branch_id,
-                'lines' => $lines,
+                'description' => $memo,
+                'lines' => array_merge(
+                    $lines,
+                    [$this->balanceLine($arAccount->id, $arTotal, false, $memo)],
+                ),
             ]);
-
-            $creditNote->forceFill([
-                'journal_entry_id' => $journalEntry->id,
-            ])->save();
-
-            return $journalEntry;
         });
+    }
+
+    /**
+     * Baris retur per akun + departemen. Departemen: milik credit note; bila kosong, warisi dari
+     * invoice terkait. Nilai memakai base_amount bila ada baris pajak (bukan dpp_amount,
+     * bukan line_total bruto), selain itu line_total.
+     *
+     * @param  EloquentCollection<int, TaxDocumentLine>  $taxLines
+     * @return list<array<string, mixed>>
+     */
+    private function returnLines(CreditNote $creditNote, EloquentCollection $taxLines, string $memo): array
+    {
+        $departmentId = $creditNote->department_id
+            ?? $creditNote->customerInvoice?->department_id;
+
+        $accountTypes = DepartmentPostingRule::accountTypesById($creditNote->items->pluck('account_id'));
+        $groups = [];
+
+        foreach ($creditNote->items as $item) {
+            $accountId = (int) $item->account_id;
+            $lineDepartmentId = DepartmentPostingRule::resolve(
+                $departmentId,
+                $accountTypes[$accountId] ?? null,
+            );
+
+            $this->addToAccountGroup($groups, $accountId, $lineDepartmentId, $this->baseAmountForItem($taxLines, $item));
+        }
+
+        return $this->groupedAccountLines($groups, asDebit: true, memo: $memo);
     }
 }

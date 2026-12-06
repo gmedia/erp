@@ -3,6 +3,7 @@
 use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\CustomerCategory;
+use App\Models\Supplier;
 use App\Models\SupplierCategory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
@@ -165,4 +166,88 @@ test('branch menyimpan identitas pajak cabang dan mengembalikannya', function ()
     putJson("/api/branches/{$branch->id}", ['npwp_16' => '12'])
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['npwp_16']);
+});
+
+test('supplier update parsial mengubah satu field tanpa menyentuh identitas pajak lain', function () {
+    actingAsTaxIdentityUser(['supplier', 'supplier.edit']);
+    $supplier = Supplier::factory()->create([
+        'npwp_16' => '1111222233334444',
+        'nitku_22' => '1111222233334444555566',
+        'is_pkp' => true,
+    ]);
+
+    putJson("/api/suppliers/{$supplier->id}", ['tax_address' => 'Jl. Baru No. 7'])
+        ->assertOk()
+        ->assertJsonPath('data.tax_address', 'Jl. Baru No. 7')
+        ->assertJsonPath('data.npwp_16', '1111222233334444')
+        ->assertJsonPath('data.is_pkp', true);
+});
+
+test('supplier update dengan null dan string kosong mengosongkan identitas pajak', function () {
+    actingAsTaxIdentityUser(['supplier', 'supplier.edit']);
+    $supplier = Supplier::factory()->create([
+        'npwp_16' => '1111222233334444',
+        'nitku_22' => '1111222233334444555566',
+        'nik' => '3271012345670001',
+        'pkp_number' => 'PKP-LAMA',
+        'tax_address' => 'Jl. Lama',
+    ]);
+
+    putJson("/api/suppliers/{$supplier->id}", [
+        'npwp_16' => null,
+        'nitku_22' => '',
+        'nik' => null,
+        'pkp_number' => '',
+        'tax_address' => null,
+    ])->assertOk()
+        ->assertJsonPath('data.npwp_16', null)
+        ->assertJsonPath('data.nitku_22', null)
+        ->assertJsonPath('data.nik', null)
+        ->assertJsonPath('data.pkp_number', null)
+        ->assertJsonPath('data.tax_address', null);
+});
+
+test('customer update dengan string kosong mengosongkan identitas pajak', function () {
+    actingAsTaxIdentityUser(['customer', 'customer.edit']);
+    $customer = Customer::factory()->create([
+        'npwp_16' => '1111222233334444',
+        'nitku_22' => '1111222233334444555566',
+        'pkp_number' => 'PKP-LAMA',
+    ]);
+
+    putJson("/api/customers/{$customer->id}", [
+        'npwp_16' => '',
+        'nitku_22' => '',
+        'pkp_number' => '',
+    ])->assertOk()
+        ->assertJsonPath('data.npwp_16', null)
+        ->assertJsonPath('data.nitku_22', null)
+        ->assertJsonPath('data.pkp_number', null);
+});
+
+test('branch simpan lalu clear identitas pajak lewat update', function () {
+    actingAsTaxIdentityUser(['branch', 'branch.edit']);
+    $branch = Branch::factory()->create([
+        'npwp_16' => '5555666677778888',
+        'nitku_22' => '5555666677778888999900',
+        'tax_office_code' => '040100',
+        'tax_address' => 'Jl. Cabang Lama',
+    ]);
+
+    putJson("/api/branches/{$branch->id}", [
+        'name' => $branch->name,
+        'npwp_16' => '',
+        'nitku_22' => null,
+        'tax_office_code' => '',
+        'tax_address' => '',
+    ])->assertOk()
+        ->assertJsonPath('data.npwp_16', null)
+        ->assertJsonPath('data.nitku_22', null)
+        ->assertJsonPath('data.tax_office_code', null);
+
+    putJson("/api/branches/{$branch->id}", [
+        'name' => $branch->name,
+        'npwp_16' => '9999888877776666',
+    ])->assertOk()
+        ->assertJsonPath('data.npwp_16', '9999888877776666');
 });

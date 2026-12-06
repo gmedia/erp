@@ -2,17 +2,20 @@
 
 namespace App\Actions\AccountingPosting;
 
+use App\Actions\AccountingPosting\Concerns\PostsTaxDocumentLines;
 use App\Actions\Concerns\RoundsLineAmounts;
 use App\Actions\JournalEntries\CreateJournalEntryAction;
 use App\Models\CustomerInvoice;
 use App\Models\JournalEntry;
+use App\Models\TaxDocumentLine;
 use App\Support\Accounting\DepartmentPostingRule;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class PostCustomerInvoiceJournalAction
 {
-    use RoundsLineAmounts;
+    use PostsTaxDocumentLines, RoundsLineAmounts;
 
     public const AR_CONTROL_ACCOUNT_CODE = '11200';
 
@@ -50,68 +53,59 @@ class PostCustomerInvoiceJournalAction
 
             $entryDate = $invoice->invoice_date->format('Y-m-d');
             $arAccount = $this->resolveControlAccount->execute(self::AR_CONTROL_ACCOUNT_CODE, $entryDate);
+            $memo = "Invoice {$invoice->invoice_number}";
 
-            $creditLines = [];
-            $revenueGrouped = [];
+            /** @var EloquentCollection<int, TaxDocumentLine> $taxLines */
+            $taxLines = $invoice->taxDocumentLines()->get();
+
+            // Tanpa baris pajak, baseAmountForItem() = line_total dan PPN kosong: jurnal legacy.
+            $creditLines = $this->revenueLines($invoice, $taxLines, $memo);
+            $creditLines = array_merge($creditLines, $this->taxAccountLines(
+                $taxLines,
+                $this->resolveControlAccount,
+                $entryDate,
+                'tax_ppn_output_default_account_id',
+                $memo,
+                asDebit: false,
+            ));
+
+            $arTotal = $this->sumRoundedLineAmounts(array_column($creditLines, 'credit'));
 
             // Departemen dokumen diwariskan ke baris pendapatan saja (#563); AR tetap null.
-            $accountTypes = DepartmentPostingRule::accountTypesById($invoice->items->pluck('account_id'));
-
-            foreach ($invoice->items as $item) {
-                $accountId = (int) $item->account_id;
-                $departmentId = DepartmentPostingRule::resolve(
-                    $invoice->department_id,
-                    $accountTypes[$accountId] ?? null,
-                );
-                $key = $accountId . '|' . ($departmentId ?? '');
-                $revenueGrouped[$key] = ($revenueGrouped[$key] ?? [
-                    'account_id' => $accountId,
-                    'department_id' => $departmentId,
-                    'amount' => 0.0,
-                ]);
-                $revenueGrouped[$key]['amount'] += $this->roundLineAmount($item->line_total);
-            }
-
-            foreach ($revenueGrouped as $group) {
-                if ($group['amount'] <= 0) {
-                    continue;
-                }
-
-                $creditLines[] = [
-                    'account_id' => $group['account_id'],
-                    'department_id' => $group['department_id'],
-                    'debit' => 0,
-                    'credit' => $this->roundLineAmount($group['amount']),
-                    'memo' => "Invoice {$invoice->invoice_number}",
-                ];
-            }
-
-            $creditTotal = $this->sumRoundedLineAmounts(array_column($creditLines, 'credit'));
-
-            $debitLine = [
-                'account_id' => $arAccount->id,
-                'debit' => $creditTotal,
-                'credit' => 0,
-                'memo' => "Invoice {$invoice->invoice_number}",
-            ];
-
-            $journalEntry = $this->createJournalEntry->execute([
+            return $this->createPostedJournal($this->createJournalEntry, $invoice, [
                 'entry_date' => $entryDate,
                 'reference' => $invoice->invoice_number,
                 'description' => "Customer Invoice {$invoice->invoice_number}",
-                'status' => 'posted',
-                'journal_type' => 'system',
-                'source_type' => CustomerInvoice::class,
-                'source_id' => $invoice->id,
-                'branch_id' => $invoice->branch_id,
-                'lines' => array_merge([$debitLine], $creditLines),
+                'lines' => array_merge(
+                    [$this->balanceLine($arAccount->id, $arTotal, true, $memo)],
+                    $creditLines,
+                ),
             ]);
-
-            $invoice->forceFill([
-                'journal_entry_id' => $journalEntry->id,
-            ])->save();
-
-            return $journalEntry;
         });
+    }
+
+    /**
+     * Baris pendapatan per akun + departemen. Nilai memakai base_amount bila ada baris pajak
+     * (bukan dpp_amount, bukan line_total bruto), selain itu line_total.
+     *
+     * @param  EloquentCollection<int, TaxDocumentLine>  $taxLines
+     * @return list<array<string, mixed>>
+     */
+    private function revenueLines(CustomerInvoice $invoice, EloquentCollection $taxLines, string $memo): array
+    {
+        $accountTypes = DepartmentPostingRule::accountTypesById($invoice->items->pluck('account_id'));
+        $groups = [];
+
+        foreach ($invoice->items as $item) {
+            $accountId = (int) $item->account_id;
+            $departmentId = DepartmentPostingRule::resolve(
+                $invoice->department_id,
+                $accountTypes[$accountId] ?? null,
+            );
+
+            $this->addToAccountGroup($groups, $accountId, $departmentId, $this->baseAmountForItem($taxLines, $item));
+        }
+
+        return $this->groupedAccountLines($groups, asDebit: false, memo: $memo);
     }
 }

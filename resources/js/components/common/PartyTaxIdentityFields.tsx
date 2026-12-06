@@ -12,6 +12,7 @@ import type {
     PartyTaxIdentity,
     PartyTaxIdentityFormData,
 } from '@/types/tax-identity';
+import { useFormContext, useWatch } from 'react-hook-form';
 
 type FieldLabel = (key: string, fallback: string) => TranslatableLabel;
 
@@ -43,6 +44,9 @@ export function PartyTaxIdentityFields({
     fl,
     withNik = true,
 }: Readonly<{ fl: FieldLabel; withNik?: boolean }>) {
+    const { control } = useFormContext<PartyTaxIdentityFormData>();
+    const isPkp = Boolean(useWatch({ control, name: 'is_pkp' }));
+
     return (
         <div className="space-y-3">
             <h3 className="text-sm font-semibold text-foreground">
@@ -79,10 +83,12 @@ export function PartyTaxIdentityFields({
                 name="pkp_number"
                 label={fl('pkp_number', 'PKP number')}
                 placeholder={fl('pkp_number_placeholder', 'PKP number')}
+                disabled={!isPkp}
             />
             <DatePickerField
                 name="pkp_registered_at"
                 label={fl('pkp_registered_at', 'PKP registered on')}
+                locked={!isPkp}
             />
             <TextareaField
                 name="tax_address"
