@@ -15,6 +15,12 @@ use Illuminate\Database\Eloquent\Model;
  */
 trait LocksPostedDocumentValues
 {
+    /** Default nilai field kredit potong bila key tidak dikirim. */
+    private const WITHHOLDING_DEFAULTS = [
+        'withholding_amount' => 0,
+        'withholding_tax_slip_id' => null,
+    ];
+
     /** @return array<int, string> field nilai yang dibandingkan dengan data tersimpan */
     protected function lockedValueFields(): array
     {
@@ -134,8 +140,16 @@ trait LocksPostedDocumentValues
     private function rowMatches(Model $storedRow, array $row): bool
     {
         foreach ($this->lockedRowFields() as $key) {
+            // Kredit potong: default 0/null hanya bila baris tersimpan memang memiliki kolom tersebut
+            // (ArReceipt/ApPayment allocation). Dokumen lain (CustomerInvoice, SupplierBill, CreditNote)
+            // tidak punya kolom ini, sehingga tetap dilewati seperti sebelumnya.
             if (! array_key_exists($key, $row)) {
-                continue;
+                if (array_key_exists($key, self::WITHHOLDING_DEFAULTS)
+                    && array_key_exists($key, $storedRow->getAttributes())) {
+                    $row[$key] = self::WITHHOLDING_DEFAULTS[$key];
+                } else {
+                    continue;
+                }
             }
 
             if (! $this->scalarEquals($row[$key], $storedRow->getAttribute($key))) {
@@ -153,6 +167,7 @@ trait LocksPostedDocumentValues
             'account_id', 'product_id', 'unit_id', 'quantity', 'unit_price',
             'discount_percent', 'tax_percent', 'line_total', 'allocated_amount',
             'customer_invoice_id', 'supplier_bill_id', 'discount_given', 'discount_taken',
+            'withholding_amount', 'withholding_tax_slip_id',
         ];
     }
 

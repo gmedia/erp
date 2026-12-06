@@ -18,7 +18,7 @@ use Illuminate\Validation\ValidationException;
  * - Nomor SO otomatis (GenerateSalesOrderNumberAction) bila tidak dikirim.
  * - Harga baris: bila `unit_price` kosong dan produk ada, memakai ResolveProductPriceAction.
  * - Pajak & total baris: CalculatesSalesDocumentLines (sama dengan penawaran; tidak ada rumus ganda).
- * - Mode milestone: `SUM(percentage) = 100.00` ATAU `SUM(amount) = grand_total` (bcmath, skala 2).
+ * - Mode milestone: `SUM(percentage) = 100.00` DAN `SUM(amount) = grand_total` (bcmath, skala 2).
  */
 class StoreSalesOrderAction
 {
@@ -93,6 +93,18 @@ class StoreSalesOrderAction
             $order->forceFill($totals)->save();
 
             $this->syncMilestones($order, $milestones, (string) $order->billing_mode, $totals['grand_total']);
+        }, 'concurrency.conflict');
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $milestones
+     */
+    public function replaceDraftMilestones(SalesOrder $order, string $billingMode, array $milestones): void
+    {
+        TransactionRetrier::run(function () use ($order, $billingMode, $milestones): void {
+            $order->billingMilestones()->delete();
+
+            $this->syncMilestones($order, $milestones, $billingMode, (string) $order->grand_total);
         }, 'concurrency.conflict');
     }
 

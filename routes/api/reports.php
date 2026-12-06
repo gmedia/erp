@@ -18,6 +18,7 @@ use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReportDefaultFiltersController;
 use App\Http\Controllers\StockAdjustmentReportController;
 use App\Http\Controllers\StockMovementReportController;
+use App\Http\Controllers\Tax\TaxReconciliationReportController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('reports')->group(function () {
@@ -108,4 +109,7 @@ Route::prefix('reports')->group(function () {
         ->middleware('permission:customer_statement_report');
     Route::post('customer-statement/export', [CustomerStatementReportController::class, 'export'])
         ->middleware('permission:customer_statement_report');
+
+    Route::get('tax-reconciliation', [TaxReconciliationReportController::class, 'index'])
+        ->middleware('permission:tax_report,true');
 });

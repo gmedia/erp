@@ -1625,20 +1625,36 @@ export const salesOrderFormSchema = z
             message: 'validation.sales_order.order_date_required',
         }),
         expected_delivery_date: z.string().optional(),
+        default_warehouse_id: z.string().optional(),
         billing_mode: z.enum(['standard', 'milestone']),
         payment_terms: z.string().optional(),
         notes: z.string().optional(),
         items: z
             .array(salesQuotationItemSchema)
             .min(1, { message: 'validation.sales_order.items_min_one' }),
-        milestones: z.array(salesOrderMilestoneSchema),
+        milestones: z.array(z.any()).optional(),
     })
     .superRefine((form, ctx) => {
         if (form.billing_mode !== 'milestone') {
             return;
         }
 
-        if (form.milestones.length === 0) {
+        const milestoneRows = form.milestones ?? [];
+
+        milestoneRows.forEach((row, index) => {
+            const parsed = salesOrderMilestoneSchema.safeParse(row);
+
+            if (!parsed.success) {
+                parsed.error.issues.forEach((issue) => {
+                    ctx.addIssue({
+                        ...issue,
+                        path: ['milestones', index, ...issue.path],
+                    });
+                });
+            }
+        });
+
+        if (milestoneRows.length === 0) {
             ctx.addIssue({
                 code: z.ZodIssueCode.custom,
                 path: ['milestones'],
@@ -1648,7 +1664,7 @@ export const salesOrderFormSchema = z
             return;
         }
 
-        const percentSum = form.milestones.reduce(
+        const percentSum = milestoneRows.reduce(
             (sum, row) => sum + Number(row.percentage),
             0,
         );
@@ -1663,3 +1679,43 @@ export const salesOrderFormSchema = z
     });
 
 export type SalesOrderFormSchemaData = z.infer<typeof salesOrderFormSchema>;
+
+export const deliveryOrderFormSchema = z.object({
+    sales_order_id: z.string().min(1, {
+        message: 'validation.delivery_order.sales_order_required',
+    }),
+    sales_order_label: z.string().optional(),
+    warehouse_id: z.string().min(1, {
+        message: 'validation.delivery_order.warehouse_required',
+    }),
+    warehouse_label: z.string().optional(),
+    delivery_date: z.string().min(1, {
+        message: 'validation.delivery_order.delivery_date_required',
+    }),
+    shipping_address: z.string().optional(),
+    driver_name: z.string().max(120).optional(),
+    vehicle_number: z.string().max(32).optional(),
+    tracking_number: z.string().max(64).optional(),
+    notes: z.string().optional(),
+    items: z
+        .array(
+            z.object({
+                sales_order_item_id: z.string().min(1),
+                product_label: z.string().optional(),
+                remaining_quantity: z.string(),
+                quantity_delivered: z
+                    .number({
+                        message: 'validation.delivery_order.quantity_invalid',
+                    })
+                    .gt(0, {
+                        message: 'validation.delivery_order.quantity_invalid',
+                    }),
+                notes: z.string().optional(),
+            }),
+        )
+        .min(1, { message: 'validation.delivery_order.items_min_one' }),
+});
+
+export type DeliveryOrderFormSchemaData = z.infer<
+    typeof deliveryOrderFormSchema
+>;

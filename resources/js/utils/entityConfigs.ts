@@ -1617,6 +1617,10 @@ export const approvalDelegationConfig =
             `This action cannot be undone. This will permanently delete the selected approval delegation.`,
     });
 
+import { deliveryOrderColumns } from '@/components/sales/DeliveryOrderColumns';
+import { createDeliveryOrderFilterFields } from '@/components/sales/DeliveryOrderFilters';
+import { DeliveryOrderFormDialog } from '@/components/sales/DeliveryOrderFormDialog';
+import { DeliveryOrderViewModal } from '@/components/sales/DeliveryOrderViewModal';
 import { salesOrderColumns } from '@/components/sales/SalesOrderColumns';
 import { createSalesOrderFilterFields } from '@/components/sales/SalesOrderFilters';
 import { SalesOrderFormDialog } from '@/components/sales/SalesOrderFormDialog';
@@ -1625,6 +1629,7 @@ import { salesQuotationColumns } from '@/components/sales/SalesQuotationColumns'
 import { createSalesQuotationFilterFields } from '@/components/sales/SalesQuotationFilters';
 import { SalesQuotationFormDialog } from '@/components/sales/SalesQuotationFormDialog';
 import { SalesQuotationViewModal } from '@/components/sales/SalesQuotationViewModal';
+import { type DeliveryOrder } from '@/types/delivery-order';
 import { type SalesOrder } from '@/types/sales-order';
 import { type SalesQuotation } from '@/types/sales-quotation';
 
@@ -1774,6 +1779,48 @@ export const salesOrderConfig = createComplexEntityConfig<SalesOrder>({
     getDeleteMessage: (item: { order_number?: string | null }) =>
         `This action cannot be undone. This will permanently delete order ${item.order_number}.`,
     permissionPrefix: 'sales_order',
+});
+
+export const deliveryOrderConfig = createComplexEntityConfig<DeliveryOrder>({
+    entityName: 'Delivery Orders',
+    entityNameKey: 'menu.delivery_order',
+    entityNamePlural: 'Delivery Orders',
+    description:
+        'Goods issued from a warehouse against a sales order, with COGS posting.',
+    apiEndpoint: '/api/delivery-orders',
+    exportEndpoint: '',
+    queryKey: ['delivery-orders'],
+    identifierKey: 'ulid',
+    loadDetailOnEdit: true,
+    detailLoadErrorMessage:
+        'Failed to load delivery order details. Please try again.',
+    titleKey: 'menu.delivery_order',
+    descriptionKey: 'page.delivery_orders.description',
+    breadcrumbs: [
+        {
+            title: 'Delivery Orders',
+            titleKey: 'menu.delivery_order',
+            href: '/delivery-orders',
+        },
+    ],
+    initialFilters: {
+        search: '',
+        branch_id: '',
+        status: '',
+        customer_id: '',
+    },
+    columns: deliveryOrderColumns,
+    defaultColumnVisibility: {
+        branch: false,
+    },
+    filterFields: createDeliveryOrderFilterFields(),
+    formComponent: DeliveryOrderFormDialog,
+    formType: 'complex',
+    entityNameForSearch: 'delivery order',
+    viewModalComponent: DeliveryOrderViewModal,
+    getDeleteMessage: (item: { delivery_number?: string | null }) =>
+        `This action cannot be undone. This will permanently delete delivery order ${item.delivery_number}.`,
+    permissionPrefix: 'delivery_order',
 });
 
 export const arReceiptConfig = createComplexEntityConfig<ArReceipt>({

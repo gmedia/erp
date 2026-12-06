@@ -147,6 +147,15 @@ export const SalesOrderFormDialog = memo<SalesOrderFormDialogProps>(
 
         useResetFormOnDefaultValues(form, defaultValues, { enabled: open });
 
+        useEffect(() => {
+            if (
+                billingMode !== 'milestone' &&
+                form.getValues('milestones').length > 0
+            ) {
+                form.setValue('milestones', [], { shouldValidate: false });
+            }
+        }, [billingMode, form]);
+
         const handleFormSubmit = (data: SalesOrderFormData) => {
             onSubmit({
                 ...data,

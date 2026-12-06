@@ -178,6 +178,40 @@ class StockReservationService
     }
 
     /**
+     * Membatalkan sebagian pemenuhan reservasi (dipakai saat DO `dispatched` dibatalkan) sehingga
+     * jumlah yang kembali ditahan dihitung ulang oleh ATP. Status kembali ke `active` atau
+     * `partially_fulfilled` sesuai sisa pemenuhan.
+     *
+     * @throws ValidationException 422 bila kuantitas tidak valid atau melebihi `fulfilled_qty`
+     */
+    public function restoreFulfillment(StockReservation $reservation, float|int|string $quantity): StockReservation
+    {
+        return TransactionRetrier::run(function () use ($reservation, $quantity): StockReservation {
+            /** @var StockReservation $locked */
+            $locked = StockReservation::query()->whereKey($reservation->getKey())->lockForUpdate()->firstOrFail();
+
+            $qty = (string) $quantity;
+
+            if (bccomp($qty, '0', self::SCALE) <= 0 || bccomp($qty, (string) $locked->fulfilled_qty, self::SCALE) > 0) {
+                throw ValidationException::withMessages([
+                    'quantity' => [__('sales_orders.reservation_quantity_invalid')],
+                ]);
+            }
+
+            $fulfilled = bcsub((string) $locked->fulfilled_qty, $qty, self::SCALE);
+
+            $locked->forceFill([
+                'fulfilled_qty' => $fulfilled,
+                'status' => bccomp($fulfilled, '0', self::SCALE) === 0
+                    ? StockReservation::STATUS_ACTIVE
+                    : StockReservation::STATUS_PARTIALLY_FULFILLED,
+            ])->save();
+
+            return $locked;
+        }, 'concurrency.conflict');
+    }
+
+    /**
      * Melepas seluruh sisa reservasi aktif milik SO (mis. saat SO dibatalkan).
      *
      * @return int jumlah reservasi yang dilepas

@@ -88,6 +88,7 @@ Route::middleware('auth:sanctum')->group(function () {
     require __DIR__ . '/api/recurring-journals.php';
     require __DIR__ . '/api/sales-quotations.php';
     require __DIR__ . '/api/sales-orders.php';
+    require __DIR__ . '/api/delivery-orders.php';
     require __DIR__ . '/api/purchase-orders.php';
     require __DIR__ . '/api/purchase-requests.php';
     require __DIR__ . '/api/report-configurations.php';
@@ -106,6 +107,7 @@ Route::middleware('auth:sanctum')->group(function () {
     require __DIR__ . '/api/system-health.php';
     require __DIR__ . '/api/tax-master.php';
     require __DIR__ . '/api/tax-invoices.php';
+    require __DIR__ . '/api/coretax-exports.php';
     require __DIR__ . '/api/units.php';
     require __DIR__ . '/api/users.php';
     require __DIR__ . '/api/notifications.php';

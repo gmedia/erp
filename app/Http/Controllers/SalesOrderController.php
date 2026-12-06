@@ -14,11 +14,11 @@ use App\Http\Requests\SalesOrders\UpdateSalesOrderRequest;
 use App\Http\Resources\SalesOrderResource;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderBillingMilestone;
+use App\Support\Database\TransactionRetrier;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -125,7 +125,10 @@ class SalesOrderController extends Controller
             ARRAY_FILTER_USE_BOTH,
         );
 
-        DB::transaction(function () use ($sales_order, $validated, $items, $milestones, $action): void {
+        $requestedBillingMode = $validated['billing_mode'] ?? null;
+        $milestonesSent = $request->has('milestones');
+
+        TransactionRetrier::run(function () use ($sales_order, $validated, $items, $milestones, $milestonesSent, $requestedBillingMode, $action): void {
             /** @var SalesOrder $locked */
             $locked = SalesOrder::query()->whereKey($sales_order->getKey())->lockForUpdate()->firstOrFail();
 
@@ -135,12 +138,25 @@ class SalesOrderController extends Controller
                 ]);
             }
 
+            $previousBillingMode = (string) $locked->billing_mode;
+            $billingModeChanged = $requestedBillingMode !== null && $requestedBillingMode !== $previousBillingMode;
+
             $locked->update($validated);
 
             if (is_array($items)) {
                 $action->replaceDraftLines($locked, $items, $milestones);
+
+                return;
             }
-        });
+
+            if ($milestonesSent || $billingModeChanged) {
+                $action->replaceDraftMilestones(
+                    $locked->refresh(),
+                    (string) $locked->billing_mode,
+                    $milestones,
+                );
+            }
+        }, 'concurrency.conflict');
 
         return $this->present($sales_order->refresh());
     }

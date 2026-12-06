@@ -37,6 +37,10 @@ class UpdateSalesOrderRequest extends StoreSalesOrderRequest
 
         $current = $this->route('sales_order');
 
+        if ($this->shouldRelaxMilestoneRules($current)) {
+            $rules['milestones'] = ['sometimes', 'array', 'min:1'];
+        }
+
         $rules['order_number'] = [
             'sometimes',
             'nullable',
@@ -58,19 +62,41 @@ class UpdateSalesOrderRequest extends StoreSalesOrderRequest
         parent::withValidator($validator);
 
         $validator->after(function (Validator $validator): void {
-            $delivery = $this->input('expected_delivery_date');
+            $current = $this->route('sales_order');
+            $storedDelivery = $current instanceof SalesOrder && $current->expected_delivery_date !== null
+                ? $current->expected_delivery_date->toDateString()
+                : null;
 
-            if ($delivery === null || $delivery === '') {
+            $delivery = $this->has('expected_delivery_date')
+                ? $this->input('expected_delivery_date')
+                : $storedDelivery;
+
+            if (! is_string($delivery) || $delivery === '') {
                 return;
             }
 
-            $current = $this->route('sales_order');
-            $orderDate = $this->input('order_date')
-                ?? ($current instanceof SalesOrder ? $current->order_date->toDateString() : null);
+            $orderDate = $this->input('order_date');
 
-            if ($orderDate !== null && strtotime((string) $delivery) < strtotime((string) $orderDate)) {
+            if (! is_string($orderDate) || $orderDate === '') {
+                $orderDate = $current instanceof SalesOrder ? $current->order_date->toDateString() : null;
+            }
+
+            if (is_string($orderDate) && $orderDate !== '' && strtotime($delivery) < strtotime($orderDate)) {
                 $validator->errors()->add('expected_delivery_date', __('sales_orders.delivery_before_order_date'));
             }
         });
+    }
+
+    private function shouldRelaxMilestoneRules(mixed $current): bool
+    {
+        if (! $current instanceof SalesOrder || $current->billing_mode !== SalesOrder::BILLING_MODE_MILESTONE) {
+            return false;
+        }
+
+        if ($this->has('items')) {
+            return false;
+        }
+
+        return ! ($this->has('billing_mode') && $this->input('billing_mode') !== SalesOrder::BILLING_MODE_MILESTONE);
     }
 }

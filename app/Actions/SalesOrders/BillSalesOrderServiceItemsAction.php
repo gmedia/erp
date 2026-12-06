@@ -58,7 +58,7 @@ class BillSalesOrderServiceItemsAction
                 ->lockForUpdate()
                 ->get()
                 ->reject(fn (SalesOrderItem $item): bool => $item->isStockable())
-                ->filter(fn (SalesOrderItem $item): bool => $this->remainingQuantity($item) > 0)
+                ->filter(fn (SalesOrderItem $item): bool => bccomp($this->remainingQuantity($item), '0', self::QUANTITY_SCALE) > 0)
                 ->values();
 
             if ($lines->isEmpty()) {

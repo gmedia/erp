@@ -125,9 +125,7 @@ class ApPaymentController extends Controller
                 release: static function (Model $document) use ($syncAllocations): void {
                     /** @var ApPayment $payment */
                     $payment = $document;
-                    $billIds = $payment->allocations()->pluck('supplier_bill_id');
-                    $payment->allocations()->delete();
-                    $syncAllocations->refreshBills($billIds);
+                    $syncAllocations->releaseAllocations($payment);
                 },
             );
 
@@ -171,13 +169,14 @@ class ApPaymentController extends Controller
                 : null,
             );
 
+            // Confirm status-only: validasi ulang alokasi tersimpan, kunci slip, tandai allocated.
             if ($allocations === null && $isNewlyConfirmed) {
-                $syncAllocations->assertStoredWithinOutstanding($apPayment->refresh());
+                $syncAllocations->confirmStoredAllocations($apPayment->refresh());
             }
 
             // Status-only change (e.g. cancel/void) must still release bill balances
             // that were counted from this payment.
-            if ($allocations === null) {
+            if ($allocations === null && ! $isNewlyConfirmed) {
                 $syncAllocations->refreshBills($apPayment->allocations()->pluck('supplier_bill_id'));
             }
         });

@@ -342,6 +342,61 @@ test('SO jasa non-stok: create-invoice menautkan faktur dan baris, billed_quanti
     postJson("/api/sales-orders/{$order->ulid}/create-invoice")->assertUnprocessable();
 });
 
+test('tagihan SO jasa setelah faktur manual INV-YYYY-000001 ada mendapat INV-YYYY-000002, bukan 409', function () {
+    soDefinition();
+    $fiscalYear = soFiscalYear();
+    $branch = Branch::factory()->create();
+    $fixtures = soFixtures($branch);
+    $order = soConfirmedService($branch, $fixtures, '2.00', '100000.00');
+
+    $year = Carbon::today()->format('Y');
+    CustomerInvoice::factory()->create([
+        'invoice_number' => "INV-{$year}-000001",
+        'customer_id' => $fixtures['customer']->id,
+        'branch_id' => $branch->id,
+        'fiscal_year_id' => $fiscalYear->id,
+    ]);
+
+    Sanctum::actingAs(soUser($branch, ['sales_order.edit']));
+
+    $response = postJson("/api/sales-orders/{$order->ulid}/create-invoice")->assertCreated();
+
+    expect(CustomerInvoice::query()->findOrFail($response->json('data.id'))->invoice_number)
+        ->toBe("INV-{$year}-000002");
+});
+
+test('tagihan milestone setelah faktur manual INV-YYYY-000001 ada mendapat INV-YYYY-000002, bukan 409', function () {
+    soDefinition();
+    $fiscalYear = soFiscalYear();
+    $branch = Branch::factory()->create();
+    $fixtures = soFixtures($branch);
+    Sanctum::actingAs(soUser($branch, ['sales_order.create', 'sales_order.edit']));
+
+    $created = postJson('/api/sales-orders', soPayload($branch, $fixtures, [
+        'billing_mode' => 'milestone',
+        'milestones' => [
+            ['sequence' => 1, 'name' => 'Uang Muka 100%', 'percentage' => 100, 'amount' => 200000],
+        ],
+    ]))->assertCreated();
+    $ulid = $created->json('data.ulid');
+    $order = SalesOrder::query()->where('ulid', $ulid)->firstOrFail();
+    $order->forceFill(['status' => SalesOrder::STATUS_CONFIRMED])->save();
+    $milestone = SalesOrderBillingMilestone::query()->where('sales_order_id', $order->id)->firstOrFail();
+
+    $year = Carbon::today()->format('Y');
+    CustomerInvoice::factory()->create([
+        'invoice_number' => "INV-{$year}-000001",
+        'customer_id' => $fixtures['customer']->id,
+        'branch_id' => $branch->id,
+        'fiscal_year_id' => $fiscalYear->id,
+    ]);
+
+    $response = postJson("/api/sales-orders/{$ulid}/milestones/{$milestone->ulid}/bill")->assertCreated();
+
+    expect(CustomerInvoice::query()->findOrFail($response->json('data.id'))->invoice_number)
+        ->toBe("INV-{$year}-000002");
+});
+
 test('penagihan milestone 30% lalu 70% menghasilkan dua faktur, billed_amount = grand_total, lalu completed', function () {
     soDefinition();
     soFiscalYear();
@@ -624,6 +679,82 @@ test('PUT dengan milestone tidak valid tidak mengubah header SO (atomik)', funct
     ]))->assertUnprocessable();
 
     expect(SalesOrder::query()->where('ulid', $ulid)->firstOrFail()->notes)->toBe('Asli');
+});
+
+/**
+ * SO draft milestone 50/50 (grand_total 200.000) untuk tes PUT parsial.
+ *
+ * @return array{ulid: string, order: SalesOrder, fixtures: array}
+ */
+function soDraftMilestone(Branch $branch): array
+{
+    $fixtures = soFixtures($branch);
+    $created = postJson('/api/sales-orders', soPayload($branch, $fixtures, [
+        'billing_mode' => 'milestone',
+        'milestones' => [
+            ['sequence' => 1, 'name' => 'Uang Muka', 'percentage' => 50, 'amount' => 100000],
+            ['sequence' => 2, 'name' => 'Pelunasan', 'percentage' => 50, 'amount' => 100000],
+        ],
+    ]))->assertCreated();
+
+    $ulid = $created->json('data.ulid');
+
+    return [
+        'ulid' => $ulid,
+        'order' => SalesOrder::query()->where('ulid', $ulid)->firstOrFail(),
+        'fixtures' => $fixtures,
+    ];
+}
+
+test('PUT parsial notes pada draft milestone mempertahankan termin', function () {
+    soDefinition();
+    soFiscalYear();
+    $branch = Branch::factory()->create();
+    Sanctum::actingAs(soUser($branch, ['sales_order.create', 'sales_order.edit']));
+    ['ulid' => $ulid, 'order' => $order] = soDraftMilestone($branch);
+
+    putJson("/api/sales-orders/{$ulid}", ['notes' => 'Updated'])->assertOk();
+
+    expect($order->billingMilestones()->count())->toBe(2)
+        ->and(SalesOrder::query()->where('ulid', $ulid)->firstOrFail()->notes)->toBe('Updated');
+});
+
+test('PUT billing_mode standard pada draft milestone membersihkan termin lama', function () {
+    soDefinition();
+    soFiscalYear();
+    $branch = Branch::factory()->create();
+    Sanctum::actingAs(soUser($branch, ['sales_order.create', 'sales_order.edit']));
+    ['ulid' => $ulid, 'order' => $order] = soDraftMilestone($branch);
+
+    putJson("/api/sales-orders/{$ulid}", ['billing_mode' => 'standard'])
+        ->assertOk()
+        ->assertJsonPath('data.billing_mode', 'standard');
+
+    expect($order->billingMilestones()->count())->toBe(0);
+});
+
+test('PUT mengubah milestones tanpa items menyimpan dan memvalidasi termin baru', function () {
+    soDefinition();
+    soFiscalYear();
+    $branch = Branch::factory()->create();
+    Sanctum::actingAs(soUser($branch, ['sales_order.create', 'sales_order.edit']));
+    ['ulid' => $ulid, 'order' => $order] = soDraftMilestone($branch);
+
+    putJson("/api/sales-orders/{$ulid}", [
+        'milestones' => [
+            ['sequence' => 1, 'name' => 'Tunggal', 'percentage' => 100, 'amount' => 200000],
+        ],
+    ])->assertOk();
+
+    expect($order->billingMilestones()->pluck('name')->all())->toBe(['Tunggal']);
+
+    putJson("/api/sales-orders/{$ulid}", [
+        'milestones' => [
+            ['sequence' => 1, 'name' => 'Salah', 'percentage' => 50, 'amount' => 50000],
+        ],
+    ])->assertUnprocessable();
+
+    expect($order->billingMilestones()->pluck('name')->all())->toBe(['Tunggal']);
 });
 
 test('nilai notasi ilmiah 1e5 pada quantity dan unit_price ditolak 422, bukan 500', function () {

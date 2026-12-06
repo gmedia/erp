@@ -36,7 +36,8 @@ class ApplyCreditNoteAction
             $newCreditNoteAmount = (float) $invoice->credit_note_amount + (float) $creditNote->grand_total;
             $amountDue = (float) $invoice->grand_total
                 - (float) $invoice->amount_received
-                - $newCreditNoteAmount;
+                - $newCreditNoteAmount
+                - (float) $invoice->withholding_tax_amount;
             $invoice->update([
                 'credit_note_amount' => (string) $newCreditNoteAmount,
                 'amount_due' => (string) $amountDue,

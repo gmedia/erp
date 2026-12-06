@@ -119,6 +119,7 @@ class CustomerInvoice extends Model
         'grand_total',
         'amount_received',
         'credit_note_amount',
+        'withholding_tax_amount',
         'amount_due',
         'status',
         'notes',
@@ -230,8 +231,9 @@ class CustomerInvoice extends Model
 
         $received = (float) $this->amount_received;
         $creditNotes = (float) $this->credit_note_amount;
+        $withholdingTax = (float) $this->withholding_tax_amount;
         $total = (float) $this->grand_total;
-        $totalSettled = $received + $creditNotes;
+        $totalSettled = $received + $creditNotes + $withholdingTax;
 
         // Issue #375 (review #426 butir 5): status paid/partially_paid ikut turun bila settlement dibatalkan.
         // Invoice overdue tidak diturunkan di sini: overdue ditentukan oleh jatuh tempo, bukan settlement.
@@ -262,6 +264,7 @@ class CustomerInvoice extends Model
         return [
             'sales_order_id' => 'integer',
             'sales_order_milestone_id' => 'integer',
+            'delivery_order_id' => 'integer',
             ...$this->dateCasts([
                 'invoice_date',
                 'due_date',
@@ -274,6 +277,7 @@ class CustomerInvoice extends Model
                 'grand_total',
                 'amount_received',
                 'credit_note_amount',
+                'withholding_tax_amount',
                 'amount_due',
             ]),
         ];

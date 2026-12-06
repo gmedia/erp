@@ -191,8 +191,11 @@ test('pajak baris memakai tarif dari tax_rules, bukan konstanta kode', function 
     $group = TaxGroup::factory()->create();
     $rule = TaxRule::factory()->create([
         'tax_group_id' => $group->id,
+        'tax_type' => 'ppn_output',
         'rate_percent' => 11,
+        'dpp_multiplier' => 1,
         'is_inclusive' => false,
+        'is_withholding' => false,
         'effective_from' => Carbon::today()->subYear()->toDateString(),
         'effective_to' => null,
         'is_active' => true,
@@ -654,6 +657,7 @@ test('harga price list inklusif dari payload UI (unit_price + price_source) tida
     $group = TaxGroup::factory()->create();
     TaxRule::factory()->create([
         'tax_group_id' => $group->id,
+        'tax_type' => 'ppn_output',
         'rate_percent' => 11,
         'dpp_multiplier' => 1,
         'is_inclusive' => false,
@@ -703,10 +707,10 @@ test('flag is_tax_inclusive eksplisit dari klien dihormati saat harga manual', f
     $group = TaxGroup::factory()->create();
     TaxRule::factory()->create([
         'tax_group_id' => $group->id,
+        'tax_type' => 'ppn_output',
         'rate_percent' => 11,
         'dpp_multiplier' => 1,
         'is_inclusive' => false,
-        'is_withholding' => false,
         'effective_from' => Carbon::today()->subYear()->toDateString(),
         'effective_to' => null,
         'is_active' => true,
@@ -737,6 +741,7 @@ test('presisi DPP nilai lain menjaga pajak 11.000,00 (bukan 10.999,99)', functio
     $group = TaxGroup::factory()->create();
     TaxRule::factory()->create([
         'tax_group_id' => $group->id,
+        'tax_type' => 'ppn_output',
         'rate_percent' => 12,
         'dpp_multiplier' => 0.91666667,
         'dpp_basis_type' => 'dpp_nilai_lain',

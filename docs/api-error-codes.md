@@ -34,6 +34,13 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `entity_state.transition_forbidden` | 403 | `POST /api/entity-states/{entityType}/{entityId}/transition` | Transition not allowed for your role. |
 | `entity_state.entity_not_found` | 404 | entity state endpoints | Entity not found. |
 | `permission.denied` | 403 | rute `permission:...,true` (`CheckPermission`) dan `entity-state-permission` | You do not have permission to perform this action. |
+| `coretax_export.template_type_mismatch` | 422 | `POST /api/coretax-exports` | The export type does not match the selected template. |
+| `coretax_export.batch_not_completed` | 422 | `GET /api/coretax-exports/{coretax_export_batch}/download` | The export batch has not finished processing. |
+| `coretax_export.file_missing` | 422 | `GET /api/coretax-exports/{coretax_export_batch}/download` | The export file was not found in storage. |
+| `coretax_export.template_inactive` | 422 | `POST /api/coretax-exports` | The Coretax export template is inactive. |
+| `coretax_export.template_u6_required` | 422 | `POST /api/coretax-exports` | The export template has not been approved by the external tax consultant (U6) for production. |
+| `coretax_export.no_eligible_records` | 422 | `POST /api/coretax-exports` | No documents are eligible for this period. |
+| `coretax_export.tax_rule_u6_required` | 422 | `POST /api/coretax-exports` | A tax rule on a document in this batch has not been approved by the external tax consultant (U6). |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 

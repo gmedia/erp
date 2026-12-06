@@ -46,6 +46,8 @@ class ApPaymentResource extends JsonResource
                     'bill_number' => $allocation->supplierBill->bill_number,
                     'allocated_amount' => (string) $allocation->allocated_amount,
                     'discount_taken' => (string) $allocation->discount_taken,
+                    'withholding_amount' => (string) $allocation->withholding_amount,
+                    'withholding_tax_slip_id' => $allocation->withholding_tax_slip_id,
                     'notes' => $allocation->notes,
                 ])
                 ->values()
