@@ -16,6 +16,39 @@ final class ContextualToolSelector
     /** Tool yang selalu dipertahankan bila tersedia (panduan dan tautan laporan). */
     private const ALWAYS_KEEP = ['search_user_guide', 'report_link'];
 
+    /** Kata kunci niat membuat/draft (ID/EN). Tool draft hanya aktif bila ada niat ini. */
+    private const DRAFT_INTENT = [
+        'buat', 'buatkan', 'ajukan', 'draft', 'draf', 'create', 'submit', 'siapkan',
+        'formulir', 'form', 'prepare', 'order', 'pesan', 'pinjam',
+    ];
+
+    /**
+     * Tool draft F2 -> kata kunci domain. Draft ikut hanya bila niat membuat DAN domain cocok,
+     * atau niat membuat DAN rute halaman terkait (lihat DRAFT_PAGES).
+     *
+     * @var array<string, list<string>>
+     */
+    private const DRAFT_TOOLS = [
+        'draft_vehicle_loan' => ['kendaraan', 'mobil', 'vehicle', 'vehicles', 'car', 'pinjaman', 'peminjaman', 'loan', 'loans'],
+        'draft_purchase_request' => ['permintaan', 'pembelian', 'pr', 'purchase', 'request', 'requests'],
+        'draft_sales_quotation' => ['penawaran', 'quotation', 'quotations', 'quote', 'quotes'],
+        'draft_sales_order' => ['pesanan', 'penjualan', 'sales', 'orders'],
+    ];
+
+    /**
+     * Segmen rute halaman -> tool draft terkait (dipakai bila pengguna sedang di halaman formulir terkait).
+     *
+     * @var array<string, list<string>>
+     */
+    private const DRAFT_PAGES = [
+        'vehicle-loan' => ['draft_vehicle_loan'],
+        'vehicle-loans' => ['draft_vehicle_loan'],
+        'my-vehicle-loans' => ['draft_vehicle_loan'],
+        'purchase-requests' => ['draft_purchase_request'],
+        'sales-quotations' => ['draft_sales_quotation'],
+        'sales-orders' => ['draft_sales_order'],
+    ];
+
     /**
      * Kata kunci ID/EN -> tool domain. Dicocokkan sebagai kata utuh (case-insensitive).
      *
@@ -139,10 +172,28 @@ final class ContextualToolSelector
             }
         }
 
+        // 2b. Tool draft F2: hanya bila ada niat membuat/draft DAN (domain cocok ATAU halaman terkait).
+        if ($tokens !== [] && array_intersect(self::DRAFT_INTENT, $tokens) !== []) {
+            foreach (self::DRAFT_TOOLS as $name => $keywords) {
+                if (array_intersect($keywords, $tokens) !== []) {
+                    $this->take($name, $available, $selected);
+                }
+            }
+
+            foreach (self::DRAFT_PAGES[$pageKey] ?? [] as $name) {
+                $this->take($name, $available, $selected);
+            }
+        }
+
         // 3. Isi deterministik hingga batas bila konteks belum cukup, agar pertanyaan umum tetap terlayani.
+        //    Tool draft DILEWATI di sini: pertanyaan laporan/status biasa tidak boleh memunculkan draft.
         foreach ($available as $name => $definition) {
             if (count($selected) >= self::MAX_TOOLS_PER_TURN) {
                 break;
+            }
+
+            if (isset(self::DRAFT_TOOLS[$name])) {
+                continue;
             }
 
             $this->take($name, $available, $selected);

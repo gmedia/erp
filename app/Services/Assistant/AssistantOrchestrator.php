@@ -48,6 +48,9 @@ class AssistantOrchestrator
 
     public const ERROR_TOOL_STEPS = 'assistant.tool_steps_exceeded';
 
+    /** Maksimum draft aksi yang disimpan per giliran (T2D-PR4, #1010). */
+    public const MAX_DRAFT_ACTIONS = 5;
+
     /** Kunci payload tool yang berisi nama orang (bukan nama cabang/gudang/aset). */
     private const PERSON_NAME_KEYS = [
         'partner_name',
@@ -102,6 +105,8 @@ class AssistantOrchestrator
         $tokensOut = 0;
         $estimated = false;
         $model = null;
+        // Draft aksi hanya hidup di variabel lokal giliran ini (Octane-stateless). Tidak ada properti.
+        $draftActions = [];
 
         $this->buffer->append($ulid, 'started', ['message_ulid' => $ulid]);
 
@@ -138,7 +143,7 @@ class AssistantOrchestrator
                 $estimated = $estimated || $result->usage->estimated;
 
                 if ($result->toolCalls === []) {
-                    return $this->finishDone($assistantMessage, $result, $startedAt, $tokensIn, $tokensOut, $estimated, $pseudonymizer);
+                    return $this->finishDone($assistantMessage, $result, $startedAt, $tokensIn, $tokensOut, $estimated, $pseudonymizer, $draftActions);
                 }
 
                 if ($steps >= $maxSteps) {
@@ -153,7 +158,7 @@ class AssistantOrchestrator
                         return $this->finishCancelled($assistantMessage, $startedAt, $tokensIn, $tokensOut, $estimated, $model);
                     }
 
-                    $messages[] = $this->invokeToolCall($assistantMessage, $user, $call->id, $call->name, $call->arguments, $pseudonymizer, $personNames);
+                    [$messages[], $draftActions] = $this->invokeToolCall($assistantMessage, $user, $call->id, $call->name, $call->arguments, $pseudonymizer, $personNames, $draftActions);
                 }
             }
         } catch (LlmClientException $exception) {
@@ -300,10 +305,12 @@ class AssistantOrchestrator
     }
 
     /**
-     * Jalankan satu tool call, catat jejaknya, dan kembalikan pesan role `tool`.
+     * Jalankan satu tool call, catat jejaknya, dan kembalikan pesan role `tool` beserta
+     * daftar draft aksi giliran yang sudah diperbarui.
      *
      * @param  array<string, mixed>  $arguments
-     * @return array<string, mixed>
+     * @param  list<array<string, mixed>>  $draftActions
+     * @return array{0: array<string, mixed>, 1: list<array<string, mixed>>}
      */
     private function invokeToolCall(
         AssistantMessage $assistantMessage,
@@ -313,6 +320,7 @@ class AssistantOrchestrator
         array $arguments,
         PersonPseudonymizer $pseudonymizer,
         array &$personNames,
+        array $draftActions,
     ): array {
         $started = microtime(true);
         $status = 'ok';
@@ -324,6 +332,7 @@ class AssistantOrchestrator
             $outcome = $this->tools->invoke($name, $user, $arguments);
             $rowCount = $outcome->rowCount;
             $personNames = array_values(array_unique([...$personNames, ...self::collectPersonNames($outcome->data)]));
+            $draftActions = $this->collectDraftAction($outcome->data, $draftActions, (string) $assistantMessage->ulid);
             $payload = [
                 'ok' => true,
                 'row_count' => $outcome->rowCount,
@@ -358,10 +367,49 @@ class AssistantOrchestrator
         $this->buffer->append((string) $assistantMessage->ulid, 'tool', ['tool' => $name, 'status' => $status]);
 
         return [
-            'role' => 'tool',
-            'tool_call_id' => $callId,
-            'content' => (string) json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE),
+            [
+                'role' => 'tool',
+                'tool_call_id' => $callId,
+                'content' => (string) json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE),
+            ],
+            $draftActions,
         ];
+    }
+
+    /**
+     * Ambil `draft_action` valid dari hasil tool, simpan ke daftar giliran (maks MAX_DRAFT_ACTIONS),
+     * dan pancarkan event `draft_action` ke buffer. Draft tidak pernah menyentuh tabel bisnis.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  list<array<string, mixed>>  $draftActions
+     */
+    private function collectDraftAction(array $data, array $draftActions, string $ulid): array
+    {
+        $draft = $data['draft_action'] ?? null;
+
+        if (! is_array($draft) || count($draftActions) >= self::MAX_DRAFT_ACTIONS || ! $this->isValidDraftAction($draft)) {
+            return $draftActions;
+        }
+
+        $draftActions[] = $draft;
+
+        $this->buffer->append($ulid, 'draft_action', $draft);
+
+        return $draftActions;
+    }
+
+    /**
+     * @param  array<mixed>  $draft
+     */
+    private function isValidDraftAction(array $draft): bool
+    {
+        foreach (['type', 'title', 'target_route'] as $key) {
+            if (! is_string($draft[$key] ?? null) || $draft[$key] === '') {
+                return false;
+            }
+        }
+
+        return is_array($draft['prefill'] ?? null);
     }
 
     /**
@@ -382,6 +430,7 @@ class AssistantOrchestrator
         int $tokensOut,
         bool $estimated,
         PersonPseudonymizer $pseudonymizer,
+        array $draftActions = [],
     ): AssistantMessage {
         // Token P1/P2 dari model dipulihkan ke nama asli sebelum disimpan.
         $content = $pseudonymizer->restore((string) $result->content);
@@ -393,6 +442,8 @@ class AssistantOrchestrator
 
         $updated = $this->transition($assistantMessage, AssistantMessage::STATUS_DONE, [
             'content' => $content,
+            // Query builder tidak menerapkan cast model, jadi JSON di-encode manual.
+            'draft_actions' => $draftActions === [] ? null : json_encode($draftActions, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE),
             'finish_reason' => $result->finishReason,
             'tokens_in' => $tokensIn,
             'tokens_out' => $tokensOut,
