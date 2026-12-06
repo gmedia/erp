@@ -22,8 +22,11 @@ use Illuminate\Support\Carbon;
  * @property numeric $tax_percent
  * @property numeric $line_total
  * @property string|null $notes
+ * @property int|null $sales_order_item_id
+ * @property int|null $delivery_order_item_id
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property-read SalesOrderItem|null $salesOrderItem
  * @property-read Account $account
  * @property-read CustomerInvoice $customerInvoice
  * @property-read Product|null $product

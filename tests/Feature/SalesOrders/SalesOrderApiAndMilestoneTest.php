@@ -429,10 +429,12 @@ test('milestone dari SO lain tidak bisa ditagih lewat URL SO ini (scoped, bukan 
 test('tabel customer_invoices dan credit_notes tetap kompatibel untuk dokumen standalone (FK O2C null)', function () {
     $branch = Branch::factory()->create();
     $fixtures = soFixtures($branch);
-    $invoice = CustomerInvoice::factory()->create([
+    $created = CustomerInvoice::factory()->create([
         'customer_id' => $fixtures['customer']->id,
         'branch_id' => $branch->id,
     ]);
+
+    $invoice = CustomerInvoice::query()->findOrFail($created->getKey());
 
     expect($invoice->sales_order_id)->toBeNull()
         ->and($invoice->sales_order_milestone_id)->toBeNull()

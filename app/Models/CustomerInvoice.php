@@ -38,8 +38,13 @@ use Illuminate\Support\Carbon;
  * @property int|null $created_by
  * @property int|null $sent_by
  * @property Carbon|null $sent_at
+ * @property int|null $sales_order_id
+ * @property int|null $delivery_order_id
+ * @property int|null $sales_order_milestone_id
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property-read SalesOrder|null $salesOrder
+ * @property-read SalesOrderBillingMilestone|null $salesOrderMilestone
  * @property-read Branch $branch
  * @property int|null $department_id
  * @property-read Department|null $department

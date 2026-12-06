@@ -220,5 +220,4 @@ class StoreSalesQuotationAction
             'is_tax_inclusive' => $resolved['is_tax_inclusive'],
         ];
     }
-
 }

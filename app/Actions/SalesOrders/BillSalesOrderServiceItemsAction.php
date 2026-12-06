@@ -9,6 +9,7 @@ use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
 use App\Support\Database\TransactionRetrier;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -50,7 +51,7 @@ class BillSalesOrderServiceItemsAction
                 ]);
             }
 
-            /** @var \Illuminate\Support\Collection<int, SalesOrderItem> $lines */
+            /** @var Collection<int, SalesOrderItem> $lines */
             $lines = $order->items()
                 ->whereIn('item_type', [SalesOrderItem::ITEM_TYPE_SERVICE, SalesOrderItem::ITEM_TYPE_NON_STOCK])
                 ->lockForUpdate()
