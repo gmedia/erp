@@ -31,6 +31,8 @@ use Illuminate\Support\Carbon;
  * @property int|null $supplier_id
  * @property Carbon $purchase_date
  * @property numeric $purchase_cost
+ * @property numeric $exchange_rate
+ * @property numeric|null $base_purchase_cost
  * @property string $currency
  * @property Carbon|null $warranty_end_date
  * @property string $status
@@ -146,6 +148,8 @@ class Asset extends Model
         'purchase_date',
         'purchase_cost',
         'currency',
+        'exchange_rate',
+        'base_purchase_cost',
         'warranty_end_date',
         'status',
         'condition',
@@ -228,6 +232,8 @@ class Asset extends Model
                 'warranty_end_date',
                 'depreciation_start_date',
             ]),
+            'exchange_rate' => 'decimal:6',
+            'base_purchase_cost' => 'decimal:2',
             ...$this->decimalCasts([
                 'purchase_cost',
                 'salvage_value',

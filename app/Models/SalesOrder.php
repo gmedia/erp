@@ -35,6 +35,10 @@ use Illuminate\Support\Carbon;
  * @property string $tax_amount
  * @property string $grand_total
  * @property string $billed_amount
+ * @property string $exchange_rate
+ * @property string|null $base_subtotal
+ * @property string|null $base_tax_amount
+ * @property string|null $base_grand_total
  * @property string $status
  * @property bool $credit_override_approved
  * @property string|null $payment_terms
@@ -119,6 +123,10 @@ class SalesOrder extends Model
         'discount_amount',
         'tax_amount',
         'grand_total',
+        'exchange_rate',
+        'base_subtotal',
+        'base_tax_amount',
+        'base_grand_total',
         'billed_amount',
         'status',
         'credit_override_approved',
@@ -146,6 +154,10 @@ class SalesOrder extends Model
         'tax_amount' => 'decimal:2',
         'grand_total' => 'decimal:2',
         'billed_amount' => 'decimal:2',
+        'exchange_rate' => 'decimal:6',
+        'base_subtotal' => 'decimal:2',
+        'base_tax_amount' => 'decimal:2',
+        'base_grand_total' => 'decimal:2',
         'credit_override_approved' => 'boolean',
         'created_by' => 'integer',
         'confirmed_by' => 'integer',

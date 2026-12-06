@@ -2,12 +2,17 @@
 
 namespace App\Actions\Tax\Concerns;
 
+use App\Actions\Currency\ResolveExchangeRateAction;
 use App\Actions\PeriodClosings\AssertPeriodOpenForPostingAction;
 use App\Models\Branch;
+use App\Models\Company;
+use App\Models\Currency;
 use App\Models\Customer;
+use App\Models\ExchangeRate;
 use App\Models\FiscalYear;
 use App\Models\Supplier;
 use App\Models\TaxInvoice;
+use App\Services\Currency\DocumentFxCalculator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
@@ -264,13 +269,44 @@ trait InteractsWithTaxInvoicePeriod
     }
 
     /**
-     * company_id diisi dari cabang bila ada, selain itu default 1.
+     * company_id FK-safe: cabang bila ada dan terisi, selain itu perusahaan pertama yang tersedia.
+     * Tidak menebak id 1 bila `companies.id = 1` tidak ada; null bila tidak ada perusahaan sama sekali.
      */
-    protected function companyIdForBranch(int $branchId): int
+    protected function companyIdForBranch(int $branchId): ?int
     {
-        $companyId = Branch::query()->whereKey($branchId)->value('company_id');
+        $companyId = Branch::query()->whereKey($branchId)->value('company_id')
+            ?? Company::query()->orderBy('id')->value('id');
 
-        return $companyId !== null ? (int) $companyId : 1;
+        return $companyId !== null ? (int) $companyId : null;
+    }
+
+    /**
+     * Kurs Pajak KMK bersama: nilai eksplisit divalidasi lewat DocumentFxCalculator; IDR = 1;
+     * mata uang asing dari kurs tax_kmk pada tanggal dokumen (tanpa fallback ke PSAK 10).
+     */
+    protected function resolveKmkExchangeRate(
+        ResolveExchangeRateAction $resolver,
+        mixed $explicitRate,
+        string $currency,
+        Carbon $date,
+        int $branchId,
+    ): string {
+        if ($explicitRate !== null && trim((string) $explicitRate) !== '') {
+            return DocumentFxCalculator::validatedRateOrFail((string) $explicitRate, $currency, $date->toDateString());
+        }
+
+        if ($currency === Currency::BASE_IDR) {
+            return '1.000000';
+        }
+
+        return $resolver->execute(
+            $currency,
+            Currency::BASE_IDR,
+            ExchangeRate::TYPE_TAX_KMK,
+            $date,
+            $branchId,
+            $this->companyIdForBranch($branchId),
+        );
     }
 
     /**

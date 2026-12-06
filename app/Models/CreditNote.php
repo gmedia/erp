@@ -27,6 +27,10 @@ use Illuminate\Support\Carbon;
  * @property numeric $subtotal
  * @property numeric $tax_amount
  * @property numeric $grand_total
+ * @property numeric $exchange_rate
+ * @property numeric|null $base_subtotal
+ * @property numeric|null $base_tax_amount
+ * @property numeric|null $base_grand_total
  * @property string $status
  * @property string|null $notes
  * @property int|null $journal_entry_id
@@ -95,6 +99,10 @@ class CreditNote extends Model
         'subtotal',
         'tax_amount',
         'grand_total',
+        'exchange_rate',
+        'base_subtotal',
+        'base_tax_amount',
+        'base_grand_total',
         'status',
         'notes',
         'journal_entry_id',
@@ -169,6 +177,10 @@ class CreditNote extends Model
                 'tax_amount',
                 'grand_total',
             ]),
+            'exchange_rate' => 'decimal:6',
+            'base_subtotal' => 'decimal:2',
+            'base_tax_amount' => 'decimal:2',
+            'base_grand_total' => 'decimal:2',
         ];
     }
 }
