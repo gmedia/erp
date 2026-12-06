@@ -16,11 +16,16 @@ use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptItem;
 use App\Models\JournalEntry;
 use App\Models\JournalEntryLine;
+use App\Models\Product;
+use App\Models\PurchaseOrder;
+use App\Models\PurchaseOrderItem;
 use App\Models\Setting;
 use App\Models\SupplierBill;
 use App\Models\TaxDocumentLine;
 use App\Models\TaxGroup;
 use App\Models\TaxRule;
+use App\Models\Unit;
+use App\Models\Warehouse;
 use App\Services\Tax\TaxCalculatorService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
@@ -448,7 +453,7 @@ test('jurnal invoice mode tax: revenue memakai base_amount dan DPP Nilai Lain se
     $outputLine = $entry->lines()->where('account_id', $coa['ppn_out']->id)->sole();
     $arLine = $entry->lines()->where('account_id', $coa['ar']->id)->sole();
 
-    // Revenue = base 1.000.000 (BUKAN dpp 111.111,11 dan BUKAN line_total 1.120.000).
+    // Revenue = base 1.000.000 (BUKAN dpp 916.666,67 dan BUKAN line_total 1.120.000).
     expect((float) $revenueLine->credit)->toBe(1000000.0)
         ->and((float) $outputLine->credit)->toBe(110000.0)
         ->and((float) $arLine->debit)->toBe(1110000.0);
@@ -698,9 +703,10 @@ test('resolusi lintas CoA: mapping balik (target = akun lama, source = akun CoA 
     $v['coaOld']->update(['status' => 'active']);
     $v['coaNew']->update(['status' => 'archived']);
 
+    // Arah kanonis ERP: source = akun COA lama, target = akun COA baru.
     AccountMapping::query()->create([
-        'source_account_id' => $v['ppnNew']->id,
-        'target_account_id' => $v['ppnOld']->id,
+        'source_account_id' => $v['ppnOld']->id,
+        'target_account_id' => $v['ppnNew']->id,
         'type' => 'rename',
     ]);
 
@@ -1024,6 +1030,42 @@ test('tax_exchange_rate != 1: dpp_idr dan tax_amount_idr memakai kurs, nilai dok
         ->and((float) $line->dpp_idr)->toBe(15000000000.0)
         ->and((float) $line->tax_amount_idr)->toBe(1650000000.0)
         ->and((float) $line->tax_amount)->toBe(110000.0);
+});
+
+test('purchase order: cabang diresolusi dari warehouse, company dari cabang, tax_amount dan grand_total tersinkron', function () {
+    $fy = taxEngineFiscalYear();
+    $coa = taxEngineChartOfAccounts($fy);
+    $group = taxEngineGroup();
+    taxEngineRule($group, $coa['ppn_in'], ['rate_percent' => 11]);
+
+    $branch = Branch::factory()->create();
+    $warehouse = Warehouse::factory()->create(['branch_id' => $branch->id]);
+    $po = PurchaseOrder::factory()->create([
+        'warehouse_id' => $warehouse->id,
+        'order_date' => '2026-03-15',
+        'subtotal' => 1000000,
+        'tax_amount' => 0,
+        'grand_total' => 0,
+    ]);
+    PurchaseOrderItem::query()->create([
+        'purchase_order_id' => $po->id,
+        'product_id' => Product::factory()->create()->id,
+        'unit_id' => Unit::factory()->create()->id,
+        'quantity' => 2,
+        'unit_price' => 500000,
+        'discount_percent' => 0,
+        'tax_percent' => 11,
+        'line_total' => 1110000,
+    ]);
+
+    $lines = app(SyncDocumentTaxLinesAction::class)->execute($po, $group->id);
+
+    $line = $lines->sole();
+    expect($line->branch_id)->toBe($branch->id)
+        ->and($line->company_id)->toBe($branch->company_id)
+        ->and((float) $line->tax_amount)->toBe(110000.0)
+        ->and((float) $po->fresh()->tax_amount)->toBe(110000.0)
+        ->and((float) $po->fresh()->grand_total)->toBe(1110000.0);
 });
 
 test('guard domain: multiplier negatif, tarif negatif, dan kurs <= 0 ditolak', function (array $overrides, float $rate) {

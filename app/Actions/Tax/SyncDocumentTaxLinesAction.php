@@ -17,6 +17,7 @@ use App\Services\Tax\TaxCalculatorService;
 use App\Services\Tax\TaxRuleLookupService;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 /**
  * Menyinkronkan rincian pajak (tax_document_lines) suatu dokumen dari aturan pajak aktif.
@@ -131,10 +132,23 @@ class SyncDocumentTaxLinesAction
     ): TaxDocumentLine {
         $calc = $this->taxCalculator->calculate($rule, $amount, $taxExchangeRate);
 
+        // PurchaseOrder tidak punya kolom branch_id: cabang diresolusi lewat warehouse
+        // (sesuai BranchResolverRegistry). Dokumen lain memakai kolom branch_id langsung.
+        $branch = $document instanceof PurchaseOrder
+            ? $document->warehouse->branch
+            : $document->branch;
+        $branchId = $document instanceof PurchaseOrder
+            ? $document->warehouse->branch_id
+            : $document->branch_id;
+
+        if ($branchId === null) {
+            throw new InvalidArgumentException('Document must have a resolvable branch_id for tax lines.');
+        }
+
         /** @var TaxDocumentLine $line */
         $line = $document->taxDocumentLines()->make([
-            'branch_id' => $document->branch_id,
-            'company_id' => $document->branch->company_id ?? $rule->company_id ?? 1,
+            'branch_id' => $branchId,
+            'company_id' => $branch->company_id ?? $rule->company_id ?? 1,
             'taxable_item_type' => $item->getMorphClass(),
             'taxable_item_id' => $item->getKey(),
             'tax_rule_id' => $rule->id,
