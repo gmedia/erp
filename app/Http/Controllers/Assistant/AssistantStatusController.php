@@ -11,6 +11,9 @@ class AssistantStatusController extends Controller
 {
     public function __invoke(Request $request, AssistantStatusService $status): JsonResponse
     {
-        return response()->json($status->forUser($request->user(), app()->getLocale()));
+        return response()->json([
+            ...$status->forUser($request->user(), app()->getLocale()),
+            'sse_enabled' => (bool) config('assistant.sse_enabled', false),
+        ]);
     }
 }
