@@ -1,4 +1,10 @@
 {
+    "validation.reorder_point.warehouse_required": "Select a warehouse.",
+    "validation.reorder_point.product_required": "Select a product.",
+    "validation.reorder_point.qty_invalid": "Enter a valid quantity (up to 4 decimals).",
+    "validation.reorder_point.reorder_qty_positive": "Reorder quantity must be greater than 0.",
+    "validation.reorder_point.lead_time_invalid": "Lead time must be a whole number from 0 to 365 days.",
+    "validation.reorder_point.max_lt_min": "Max quantity must be greater than or equal to min quantity.",
     "product_price.effective_range_invalid": "The effective until date must be on or after the effective from date.",
     "common": {
         "save": "Save",
@@ -1618,7 +1624,8 @@
         "tax_invoices": "Tax Invoices",
         "withholding_tax_slips": "Withholding Tax Slips",
         "coretax_exports": "Coretax Exports",
-        "tax_reconciliation_report": "Tax Reconciliation"
+        "tax_reconciliation_report": "Tax Reconciliation",
+        "reorder_points": "Reorder Points"
     },
     "column": {
         "delivery_number": "Delivery Number",
@@ -2633,6 +2640,37 @@
             "description": "Customer returns against a delivery order, with stock, COGS, and credit note posting.",
             "view_title": "Sales Return Details",
             "view_description": "View returned items, credit note, and nota retur"
+        },
+        "reorder_points": {
+            "title": "Reorder Points",
+            "description": "Minimum stock levels per warehouse and product, with low-stock alerts and one-click draft purchase requests.",
+            "tab_points": "Reorder Points",
+            "tab_low_stock": "Low Stock Alerts",
+            "low_stock_description": "Products whose available-to-promise stock is at or below the minimum. Select items to create a draft purchase request.",
+            "select_item": "Select item",
+            "selected_count": "{count} item(s) selected",
+            "warehouse": "Warehouse",
+            "product": "Product",
+            "on_hand": "On Hand",
+            "reserved": "Reserved",
+            "atp": "Available to Promise",
+            "min_qty": "Min Qty",
+            "shortfall": "Shortfall",
+            "quantity": "Quantity",
+            "suggested": "Suggested",
+            "generate_pr": "Create Draft PR",
+            "generate_pr_success": "Draft purchase request {pr_number} created.",
+            "view_purchase_requests": "View Purchase Requests",
+            "single_branch_only": "Select items from one branch only. Each purchase request covers a single branch.",
+            "no_low_stock": "No low-stock alerts.",
+            "low_stock_banner": "{count} item(s) at or below the reorder point.",
+            "low_stock_banner_action": "View low-stock items",
+            "search_placeholder": "Search product or warehouse...",
+            "branch": "Branch",
+            "lead_time": "Lead Time (days)",
+            "preferred_supplier": "Preferred Supplier",
+            "max_qty": "Max Qty",
+            "reorder_qty": "Reorder Qty"
         }
     },
     "stock_monitor_summary": {
@@ -4146,6 +4184,23 @@
             "quantity": "Return Qty",
             "unit_price": "Unit Price",
             "remove_item": "Remove item"
+        },
+        "reorder_points": {
+            "add_title": "Add Reorder Point",
+            "edit_title": "Edit Reorder Point",
+            "warehouse": "Warehouse",
+            "warehouse_placeholder": "Select warehouse",
+            "product": "Product",
+            "product_placeholder": "Select product",
+            "preferred_supplier": "Preferred Supplier (optional)",
+            "preferred_supplier_placeholder": "Select supplier",
+            "min_qty": "Min Qty",
+            "max_qty": "Max Qty (optional)",
+            "reorder_qty": "Reorder Qty",
+            "lead_time_days": "Lead Time (days)",
+            "is_active": "Active",
+            "notes": "Notes",
+            "notes_placeholder": "Additional notes (optional)"
         }
     },
     "validation": {
