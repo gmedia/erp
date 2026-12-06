@@ -25,6 +25,9 @@ use Illuminate\Support\Carbon;
  * @property string|null $pkp_number
  * @property Carbon|null $pkp_registered_at
  * @property string|null $tax_address
+ * @property string $credit_limit
+ * @property int $payment_terms_days
+ * @property bool $credit_hold
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Branch $branch
@@ -74,6 +77,9 @@ class Customer extends Model
         'pkp_number',
         'pkp_registered_at',
         'tax_address',
+        'credit_limit',
+        'payment_terms_days',
+        'credit_hold',
     ];
 
     /**
@@ -84,6 +90,9 @@ class Customer extends Model
         'category_id' => 'integer',
         'is_pkp' => 'boolean',
         'pkp_registered_at' => 'date',
+        'credit_limit' => 'decimal:2',
+        'payment_terms_days' => 'integer',
+        'credit_hold' => 'boolean',
     ];
 
     /**
