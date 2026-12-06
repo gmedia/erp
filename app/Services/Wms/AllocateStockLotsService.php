@@ -17,6 +17,8 @@ use App\Services\StockPostingService;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -43,32 +45,40 @@ class AllocateStockLotsService
 
     private const MOVEMENT_TRANSFER_IN = 'transfer_in';
 
+    private const PERMISSION_OVERRIDE_EXPIRED = 'product_lot.override_expired';
+
     /**
      * Pergerakan masuk: membuat/menambah lot atau mengaktifkan serial sesuai alokasi dokumen.
      */
     public function recordInbound(StockMovement $movement, Product $product, string $documentItemType, int $documentItemId): void
     {
-        if (! $product->requiresTracking() || $movement->lotAllocations()->exists()) {
+        if (! $product->requiresTracking()) {
             return;
         }
 
-        $quantity = $this->amount($movement->quantity_in);
+        DB::transaction(function () use ($movement, $product, $documentItemType, $documentItemId): void {
+            if ($this->alreadyAllocated($movement)) {
+                return;
+            }
 
-        if ($product->usesSerialTracking()) {
-            $this->assertIntegerQuantity($quantity);
-        }
+            $quantity = $this->amount($movement->quantity_in);
 
-        $rows = $this->inboundRows($movement, $documentItemType, $documentItemId, $quantity);
+            if ($product->usesSerialTracking()) {
+                $this->assertIntegerQuantity($quantity);
+            }
 
-        if ($product->usesSerialTracking()) {
-            $this->receiveSerials($movement, $product, $rows, $quantity);
+            $rows = $this->inboundRows($movement, $documentItemType, $documentItemId, $quantity);
 
-            return;
-        }
+            if ($product->usesSerialTracking()) {
+                $this->receiveSerials($movement, $product, $rows, $quantity);
 
-        foreach ($rows as $row) {
-            $this->receiveLot($movement, $product, $row);
-        }
+                return;
+            }
+
+            foreach ($rows as $row) {
+                $this->receiveLot($movement, $product, $row);
+            }
+        });
     }
 
     /**
@@ -81,28 +91,34 @@ class AllocateStockLotsService
         int $documentItemId,
         bool $overrideExpired = false,
     ): void {
-        if (! $product->requiresTracking() || $movement->lotAllocations()->exists()) {
+        if (! $product->requiresTracking()) {
             return;
         }
 
-        $quantity = $this->amount($movement->quantity_out);
+        DB::transaction(function () use ($movement, $product, $documentItemType, $documentItemId, $overrideExpired): void {
+            if ($this->alreadyAllocated($movement)) {
+                return;
+            }
 
-        if ($product->usesSerialTracking()) {
-            $this->assertIntegerQuantity($quantity);
-            $this->dispatchSerials($movement, $product, $quantity, $documentItemType, $documentItemId);
+            $quantity = $this->amount($movement->quantity_out);
 
-            return;
-        }
+            if ($product->usesSerialTracking()) {
+                $this->assertIntegerQuantity($quantity);
+                $this->dispatchSerials($movement, $product, $quantity, $documentItemType, $documentItemId);
 
-        $allocations = $this->allocationsFor($documentItemType, $documentItemId);
+                return;
+            }
 
-        if ($allocations->isNotEmpty()) {
-            $this->consumeExplicitLots($movement, $allocations, $overrideExpired);
+            $allocations = $this->allocationsFor($documentItemType, $documentItemId);
 
-            return;
-        }
+            if ($allocations->isNotEmpty()) {
+                $this->consumeExplicitLots($movement, $allocations, $quantity, $overrideExpired);
 
-        $this->consumeAutoLots($movement, $product, $quantity, $overrideExpired);
+                return;
+            }
+
+            $this->consumeAutoLots($movement, $product, $quantity, $overrideExpired);
+        });
     }
 
     /**
@@ -111,30 +127,55 @@ class AllocateStockLotsService
      */
     public function reverseForMovement(StockMovement $originalMovement, StockMovement $reversalMovement): void
     {
-        if ($reversalMovement->lotAllocations()->exists()) {
-            return;
-        }
+        DB::transaction(function () use ($originalMovement, $reversalMovement): void {
+            // Lock baris pembalik dulu agar dua proses pembalik tidak lolos cek idempotensi bersamaan.
+            $this->lockMovement($reversalMovement);
 
-        $originals = $originalMovement->lotAllocations()->orderBy('id')->get();
-
-        if ($originals->isEmpty()) {
-            return;
-        }
-
-        $this->lockRows($originals);
-
-        $isOutbound = (float) $originalMovement->quantity_out > 0;
-        $returnedSerialStatus = $originalMovement->movement_type === self::MOVEMENT_SALES_RETURN
-            ? ProductSerial::STATUS_DISPATCHED
-            : ProductSerial::STATUS_SCRAPPED;
-
-        foreach ($originals as $original) {
-            if ($isOutbound) {
-                $this->restoreAfterOutbound($original, $reversalMovement);
-            } else {
-                $this->withdrawAfterInbound($original, $reversalMovement, $returnedSerialStatus);
+            if ($reversalMovement->lotAllocations()->exists()) {
+                return;
             }
-        }
+
+            $originals = $originalMovement->lotAllocations()->orderBy('id')->get();
+
+            if ($originals->isEmpty()) {
+                return;
+            }
+
+            // Kunci lot & serial dulu, baru muat ulang relasinya agar status/qty yang dibaca sudah terkunci.
+            $this->lockRows($originals);
+            $originals = $originalMovement->lotAllocations()->with(['lot', 'serial'])->orderBy('id')->get();
+
+            $isOutbound = $this->amount($originalMovement->quantity_out) !== self::ZERO;
+            $returnedSerialStatus = $originalMovement->movement_type === self::MOVEMENT_SALES_RETURN
+                ? ProductSerial::STATUS_DISPATCHED
+                : ProductSerial::STATUS_SCRAPPED;
+
+            foreach ($originals as $original) {
+                if ($isOutbound) {
+                    $this->restoreAfterOutbound($original, $reversalMovement);
+                } else {
+                    $this->withdrawAfterInbound($original, $reversalMovement, $originalMovement, $returnedSerialStatus);
+                }
+            }
+        });
+    }
+
+    /**
+     * Mengunci baris movement target agar cek idempotensi tidak balapan (TOCTOU).
+     */
+    private function lockMovement(StockMovement $movement): void
+    {
+        StockMovement::query()->whereKey($movement->id)->lockForUpdate()->first();
+    }
+
+    /**
+     * Cek idempotensi setelah movement dikunci.
+     */
+    private function alreadyAllocated(StockMovement $movement): bool
+    {
+        $this->lockMovement($movement);
+
+        return $movement->lotAllocations()->exists();
     }
 
     /**
@@ -148,13 +189,13 @@ class AllocateStockLotsService
         $allocations = $this->allocationsFor($documentItemType, $documentItemId);
 
         if ($allocations->isNotEmpty()) {
-            $this->assertAllocatedTotal($allocations, $quantity);
+            $this->assertAllocationRows($allocations, $movement, $quantity);
 
             return $allocations->map(fn (DocumentLotAllocation $allocation): array => [
                 'lot_number' => $allocation->lot_number,
                 'expiry_date' => $allocation->expiry_date,
                 'quantity' => $this->amount($allocation->quantity),
-                'serial_number' => $allocation->serial_number,
+                'serial_number' => $this->normalizedSerial($allocation->serial_number),
                 'product_lot_id' => $allocation->product_lot_id,
             ])->values()->all();
         }
@@ -170,6 +211,9 @@ class AllocateStockLotsService
 
     /**
      * Mengambil baris lot/serial dari movement sumber sampai kuantitas terpenuhi.
+     *
+     * Retur parsial bertahap: serial sumber yang saat ini sudah `in_stock` (sudah dipulihkan
+     * oleh retur sebelumnya) dilewati, sehingga retur kedua mengambil sisa yang masih dispatched.
      *
      * @return list<LotRow>
      */
@@ -189,6 +233,13 @@ class AllocateStockLotsService
                 break;
             }
 
+            // Serial yang sudah kembali in_stock di gudang asal (retur sebelumnya) dilewati.
+            if ($row->serial !== null
+                && $row->serial->status === ProductSerial::STATUS_IN_STOCK
+                && (int) $row->serial->warehouse_id === (int) $source->warehouse_id) {
+                continue;
+            }
+
             $take = $row->serial !== null ? self::ONE : $this->minAmount($this->amount($row->quantity), $remaining);
 
             $picked[] = [
@@ -196,13 +247,31 @@ class AllocateStockLotsService
                 'expiry_date' => $row->lot?->expiry_date,
                 'quantity' => $take,
                 'serial_number' => $row->serial?->serial_number,
-                'product_lot_id' => $row->product_lot_id,
+                // Lot gudang asal tidak boleh ditautkan mentah ke gudang tujuan (B6).
+                'product_lot_id' => $this->lotInWarehouse($row->product_lot_id, $movement),
             ];
 
             $remaining = bcsub($remaining, $take, self::SCALE);
         }
 
         return bccomp($remaining, self::ZERO, self::SCALE) > 0 ? [] : $picked;
+    }
+
+    /**
+     * Lot tujuan hanya ditautkan bila lot tersebut ada di gudang movement; selain itu null.
+     */
+    private function lotInWarehouse(?int $lotId, StockMovement $movement): ?int
+    {
+        if ($lotId === null) {
+            return null;
+        }
+
+        $exists = ProductLot::query()
+            ->whereKey($lotId)
+            ->where('warehouse_id', $movement->warehouse_id)
+            ->exists();
+
+        return $exists ? $lotId : null;
     }
 
     /**
@@ -250,14 +319,40 @@ class AllocateStockLotsService
             ->get();
     }
 
+    /**
+     * Normalisasi input numerik: menerima float, integer, string desimal, notasi ilmiah, dan spasi.
+     * Nilai tidak valid dianggap 0. Hasil selalu bilangan desimal skala 2 tanpa notasi ilmiah.
+     */
     private function amount(mixed $raw): string
     {
-        return bcadd(is_numeric($raw) ? (string) $raw : self::ZERO, self::ZERO, self::SCALE);
+        $text = is_scalar($raw) ? trim((string) $raw) : '';
+
+        if ($text === '' || ! is_numeric($text)) {
+            return self::ZERO;
+        }
+
+        // Notasi ilmiah (mis. 1.5E+2) dikonversi lewat float lalu diformat ulang tanpa eksponen.
+        return number_format((float) $text, self::SCALE, '.', '');
     }
 
     private function minAmount(string $left, string $right): string
     {
         return bccomp($left, $right, self::SCALE) <= 0 ? $left : $right;
+    }
+
+    private function isPositive(string $amount): bool
+    {
+        return bccomp($amount, self::ZERO, self::SCALE) > 0;
+    }
+
+    /**
+     * Nomor serial dinormalisasi: di-trim; kosong/whitespace menjadi null.
+     */
+    private function normalizedSerial(?string $serial): ?string
+    {
+        $trimmed = $serial === null ? '' : trim($serial);
+
+        return $trimmed === '' ? null : $trimmed;
     }
 
     /**
@@ -267,6 +362,39 @@ class AllocateStockLotsService
     {
         if (bccomp(bcmod($quantity, '1', self::SCALE), self::ZERO, self::SCALE) !== 0) {
             throw ApiErrorException::translated(422, 'wms.serial_quantity_must_be_integer', 'wms_api.serial_quantity_must_be_integer');
+        }
+    }
+
+    /**
+     * Validasi alokasi inbound eksplisit: total harus sama dengan kuantitas; setiap baris > 0.
+     * Baris serial wajib kuantitas 1.00, tidak boleh kosong, dan tidak boleh duplikat.
+     *
+     * @param  Collection<int, DocumentLotAllocation>  $allocations
+     */
+    private function assertAllocationRows(Collection $allocations, StockMovement $movement, string $quantity): void
+    {
+        $this->assertAllocatedTotal($allocations, $quantity);
+
+        $serials = [];
+
+        foreach ($allocations as $allocation) {
+            $rowQty = $this->amount($allocation->quantity);
+
+            if (! $this->isPositive($rowQty)) {
+                $this->throwAllocationRequired();
+            }
+
+            if ($allocation->serial_number === null && $allocation->product_serial_id === null) {
+                continue;
+            }
+
+            $serial = $this->normalizedSerial($allocation->serial_number);
+
+            if ($serial === null || bccomp($rowQty, self::ONE, self::SCALE) !== 0 || in_array($serial, $serials, true)) {
+                $this->throwAllocationRequired();
+            }
+
+            $serials[] = $serial;
         }
     }
 
@@ -347,32 +475,50 @@ class AllocateStockLotsService
         $owner = $this->warehouseOwnership($movement);
 
         foreach ($rows as $row) {
-            $serialNumber = (string) $row['serial_number'];
+            $serialNumber = $row['serial_number'];
 
-            $inStock = ProductSerial::query()
+            if ($serialNumber === null || $serialNumber === '') {
+                $this->throwAllocationRequired();
+            }
+
+            $existing = ProductSerial::query()
                 ->where('product_id', $product->id)
                 ->where('serial_number', $serialNumber)
-                ->where('status', ProductSerial::STATUS_IN_STOCK)
                 ->lockForUpdate()
-                ->exists();
+                ->first();
 
-            if ($inStock) {
+            if ($existing !== null && in_array($existing->status, [ProductSerial::STATUS_IN_STOCK, ProductSerial::STATUS_RESERVED], true)) {
                 throw ApiErrorException::translated(422, 'wms.serial_already_in_stock', 'wms_api.serial_already_in_stock');
             }
 
-            $serial = ProductSerial::query()->updateOrCreate(
-                ['product_id' => $product->id, 'serial_number' => $serialNumber],
-                [
-                    'branch_id' => $owner['branch_id'],
-                    'company_id' => $owner['company_id'],
-                    'warehouse_id' => $movement->warehouse_id,
-                    'product_lot_id' => $row['product_lot_id'],
-                    'status' => ProductSerial::STATUS_IN_STOCK,
-                ],
-            );
+            $attributes = [
+                'branch_id' => $owner['branch_id'],
+                'company_id' => $owner['company_id'],
+                'warehouse_id' => $movement->warehouse_id,
+                'product_lot_id' => $row['product_lot_id'],
+                'status' => ProductSerial::STATUS_IN_STOCK,
+                'delivery_order_item_id' => null,
+            ];
+
+            try {
+                $serial = $existing ?? new ProductSerial(['product_id' => $product->id, 'serial_number' => $serialNumber]);
+                $serial->forceFill($attributes)->save();
+            } catch (QueryException $e) {
+                // 1062 / SQLSTATE 23000: duplicate entry akibat race antar proses.
+                if ($this->isDuplicateKey($e)) {
+                    throw ApiErrorException::translated(422, 'wms.serial_already_in_stock', 'wms_api.serial_already_in_stock');
+                }
+
+                throw $e;
+            }
 
             $this->writeMovementLot($movement, $row['product_lot_id'], $serial->id, self::ONE, $unitCost);
         }
+    }
+
+    private function isDuplicateKey(QueryException $e): bool
+    {
+        return (string) $e->getCode() === '23000' || (int) ($e->errorInfo[1] ?? 0) === 1062;
     }
 
     private function dispatchSerials(
@@ -385,9 +531,17 @@ class AllocateStockLotsService
         $allocations = $this->allocationsFor($documentItemType, $documentItemId);
         $count = (int) $quantity;
 
-        $serials = $allocations->isNotEmpty()
-            ? $this->lockSerialsFromAllocations($allocations, $movement, $product)
-            : $this->autoPickSerials($movement, $product, $count);
+        if ($allocations->isNotEmpty()) {
+            $this->assertSerialAllocations($allocations, $quantity);
+            $serials = $this->lockSerialsFromAllocations($allocations, $movement, $product);
+            $uniqueSerials = $serials->pluck('serial_number')->unique()->count();
+
+            if ($allocations->count() !== $count || $uniqueSerials !== $count) {
+                throw ApiErrorException::translated(422, 'wms.serial_insufficient', 'wms_api.serial_insufficient');
+            }
+        } else {
+            $serials = $this->autoPickSerials($movement, $product, $count);
+        }
 
         if ($serials->count() !== $count) {
             throw ApiErrorException::translated(422, 'wms.serial_insufficient', 'wms_api.serial_insufficient');
@@ -411,6 +565,28 @@ class AllocateStockLotsService
     }
 
     /**
+     * Alokasi serial outbound eksplisit: setiap baris kuantitas 1.00, serial tidak kosong/duplikat.
+     *
+     * @param  Collection<int, DocumentLotAllocation>  $allocations
+     */
+    private function assertSerialAllocations(Collection $allocations, string $quantity): void
+    {
+        $this->assertAllocatedTotal($allocations, $quantity);
+
+        $serials = [];
+
+        foreach ($allocations as $allocation) {
+            $serial = $this->normalizedSerial($allocation->serial_number);
+
+            if ($serial === null || bccomp($this->amount($allocation->quantity), self::ONE, self::SCALE) !== 0 || in_array($serial, $serials, true)) {
+                $this->throwAllocationRequired();
+            }
+
+            $serials[] = $serial;
+        }
+    }
+
+    /**
      * @param  Collection<int, DocumentLotAllocation>  $allocations
      * @return Collection<int, ProductSerial>
      */
@@ -420,7 +596,7 @@ class AllocateStockLotsService
             ->where('product_id', $product->id)
             ->where('warehouse_id', $movement->warehouse_id)
             ->where('status', ProductSerial::STATUS_IN_STOCK)
-            ->whereIn('serial_number', $allocations->pluck('serial_number')->filter()->all())
+            ->whereIn('serial_number', $allocations->map(fn (DocumentLotAllocation $a): ?string => $this->normalizedSerial($a->serial_number))->filter()->unique()->values()->all())
             ->orderBy('id')
             ->lockForUpdate()
             ->get();
@@ -442,42 +618,121 @@ class AllocateStockLotsService
     }
 
     /**
+     * Alokasi lot eksplisit: setiap baris > 0, produk & gudang harus cocok, total harus sama dengan qty.
+     *
      * @param  Collection<int, DocumentLotAllocation>  $allocations
      */
-    private function consumeExplicitLots(StockMovement $movement, Collection $allocations, bool $overrideExpired): void
+    private function consumeExplicitLots(StockMovement $movement, Collection $allocations, string $quantity, bool $overrideExpired): void
     {
+        $this->assertOverridePermission($overrideExpired);
+        $this->assertAllocatedTotal($allocations, $quantity);
+
         $lots = $this->lockLotsById($allocations);
 
         foreach ($allocations as $allocation) {
-            $quantity = $this->amount($allocation->quantity);
+            $rowQty = $this->amount($allocation->quantity);
+
+            if (! $this->isPositive($rowQty)) {
+                $this->throwAllocationRequired();
+            }
+
             $lot = $lots[$allocation->product_lot_id] ?? null;
 
-            if ($lot === null || (int) $lot->warehouse_id !== (int) $movement->warehouse_id) {
+            if ($lot === null
+                || (int) $lot->warehouse_id !== (int) $movement->warehouse_id
+                || (int) $lot->product_id !== (int) $movement->product_id) {
                 throw ApiErrorException::translated(422, 'wms.lot_insufficient', 'wms_api.lot_insufficient');
             }
 
-            $this->assertLotUsable($lot, $movement, $overrideExpired, $quantity);
-            $this->debitLot($lot, $movement, $quantity);
+            $this->assertLotUsable($lot, $movement, $overrideExpired, $rowQty);
+            $this->debitLot($lot, $movement, $rowQty);
         }
     }
 
+    /**
+     * Picking otomatis FIFO/FEFO. Semua lot kandidat dikunci dalam urutan id ASC (deterministik),
+     * lalu diurutkan ulang di PHP sesuai strategi, sehingga urutan lock konsisten dengan proses lain.
+     */
     private function consumeAutoLots(StockMovement $movement, Product $product, string $quantity, bool $overrideExpired): void
     {
+        $this->assertOverridePermission($overrideExpired);
+
+        $candidates = $this->pickingQuery($movement, $product, $overrideExpired)
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+
+        $lots = $this->sortForPicking($candidates, $product);
         $remaining = $quantity;
 
-        foreach ($this->pickingQuery($movement, $product, $overrideExpired)->lockForUpdate()->get() as $lot) {
-            if (bccomp($remaining, self::ZERO, self::SCALE) <= 0) {
+        foreach ($lots as $lot) {
+            if (! $this->isPositive($remaining)) {
                 break;
             }
 
             $take = $this->minAmount($lot->availableQuantity(), $remaining);
 
+            if (! $this->isPositive($take)) {
+                continue;
+            }
+
             $this->debitLot($lot, $movement, $take);
             $remaining = bcsub($remaining, $take, self::SCALE);
         }
 
-        if (bccomp($remaining, self::ZERO, self::SCALE) > 0) {
+        if ($this->isPositive($remaining)) {
             throw ApiErrorException::translated(422, 'wms.lot_insufficient', 'wms_api.lot_insufficient');
+        }
+    }
+
+    /**
+     * Mengurutkan koleksi yang sudah terkunci. FEFO: expiry NULL di belakang, lalu expiry, lalu id.
+     * FIFO: created_at, lalu id. Konsisten dengan urutan SQL di {@see pickingQuery()}.
+     *
+     * @param  Collection<int, ProductLot>  $lots
+     * @return Collection<int, ProductLot>
+     */
+    private function sortForPicking(Collection $lots, Product $product): Collection
+    {
+        if ($product->picking_strategy === Product::PICKING_FEFO) {
+            return $lots->sort(function (ProductLot $a, ProductLot $b): int {
+                $aNull = $a->expiry_date === null ? 1 : 0;
+                $bNull = $b->expiry_date === null ? 1 : 0;
+
+                if ($aNull !== $bNull) {
+                    return $aNull <=> $bNull;
+                }
+
+                $aTime = $a->expiry_date?->getTimestamp() ?? 0;
+                $bTime = $b->expiry_date?->getTimestamp() ?? 0;
+
+                return $aTime <=> $bTime ?: $a->id <=> $b->id;
+            })->values();
+        }
+
+        return $lots->sort(function (ProductLot $a, ProductLot $b): int {
+            $aTime = $a->created_at?->getTimestamp() ?? 0;
+            $bTime = $b->created_at?->getTimestamp() ?? 0;
+
+            return $aTime <=> $bTime ?: $a->id <=> $b->id;
+        })->values();
+    }
+
+    /**
+     * Override kedaluwarsa wajib izin `product_lot.override_expired` (gagal tertutup, 403).
+     * Izin dibaca dari employee pengguna terautentikasi.
+     */
+    private function assertOverridePermission(bool $overrideExpired): void
+    {
+        if (! $overrideExpired) {
+            return;
+        }
+
+        $user = Auth::user();
+        $allowed = $user !== null && $user->employee?->hasPermission(self::PERMISSION_OVERRIDE_EXPIRED) === true;
+
+        if (! $allowed) {
+            throw ApiErrorException::translated(403, 'wms.override_expired_forbidden', 'wms_api.override_expired_forbidden');
         }
     }
 
@@ -505,11 +760,7 @@ class AllocateStockLotsService
                 ->orWhere('expiry_date', '>=', $this->movedDate($movement)));
         }
 
-        if ($product->picking_strategy === Product::PICKING_FEFO) {
-            return $query->orderByRaw('expiry_date IS NULL ASC, expiry_date ASC')->orderBy('id');
-        }
-
-        return $query->orderBy('created_at')->orderBy('id');
+        return $query;
     }
 
     /**
@@ -561,11 +812,23 @@ class AllocateStockLotsService
 
     /**
      * Reversal pergerakan keluar: kembalikan qty lot / serial ke gudang asal.
+     * Serial yang sudah `in_stock` menolak (422) agar tidak terjadi pemulihan ganda.
      */
     private function restoreAfterOutbound(StockMovementLot $original, StockMovement $reversalMovement): void
     {
         if ($original->serial !== null) {
-            $original->serial->forceFill([
+            $serial = $original->serial;
+
+            if ($serial->status === ProductSerial::STATUS_IN_STOCK) {
+                throw ApiErrorException::translated(422, 'wms.serial_already_in_stock', 'wms_api.serial_already_in_stock');
+            }
+
+            $owner = $this->warehouseOwnership($reversalMovement);
+
+            $serial->forceFill([
+                'warehouse_id' => $reversalMovement->warehouse_id,
+                'branch_id' => $owner['branch_id'],
+                'company_id' => $owner['company_id'],
                 'status' => ProductSerial::STATUS_IN_STOCK,
                 'delivery_order_item_id' => null,
             ])->save();
@@ -593,18 +856,29 @@ class AllocateStockLotsService
     }
 
     /**
-     * Reversal pergerakan masuk: tarik kembali qty lot / serial. Menolak bila stok sudah keluar.
+     * Reversal pergerakan masuk: tarik kembali qty lot / serial. Menolak bila stok sudah keluar
+     * atau serial sudah dipindah ke gudang lain.
      */
-    private function withdrawAfterInbound(StockMovementLot $original, StockMovement $reversalMovement, string $serialStatus): void
-    {
+    private function withdrawAfterInbound(
+        StockMovementLot $original,
+        StockMovement $reversalMovement,
+        StockMovement $originalMovement,
+        string $serialStatus,
+    ): void {
         if ($original->serial !== null) {
             $serial = $original->serial;
 
-            if ($serial->status !== ProductSerial::STATUS_IN_STOCK) {
+            if ($serial->status !== ProductSerial::STATUS_IN_STOCK
+                || (int) $serial->warehouse_id !== (int) $originalMovement->warehouse_id) {
                 throw ApiErrorException::translated(422, 'wms.serial_insufficient', 'wms_api.serial_insufficient');
             }
 
-            $serial->forceFill(['status' => $serialStatus])->save();
+            // Mapping status: transfer masuk dibalik menjadi dispatched (masih di luar gudang ini).
+            $mappedStatus = $originalMovement->movement_type === self::MOVEMENT_TRANSFER_IN
+                ? ProductSerial::STATUS_DISPATCHED
+                : $serialStatus;
+
+            $serial->forceFill(['status' => $mappedStatus])->save();
             $this->writeMovementLot($reversalMovement, $original->product_lot_id, $original->product_serial_id, self::ONE, $this->amount($original->unit_cost));
 
             return;
@@ -618,11 +892,19 @@ class AllocateStockLotsService
 
         $quantity = $this->amount($original->quantity);
 
-        if (bccomp($this->amount($lot->qty_on_hand), $quantity, self::SCALE) < 0) {
+        if (bccomp($lot->availableQuantity(), $quantity, self::SCALE) < 0) {
             throw ApiErrorException::translated(422, 'wms.lot_insufficient', 'wms_api.lot_insufficient');
         }
 
-        $this->debitLot($lot, $reversalMovement, $quantity);
+        $onHand = bcsub($this->amount($lot->qty_on_hand), $quantity, self::SCALE);
+
+        $lot->forceFill([
+            'qty_on_hand' => $onHand,
+            'status' => bccomp($onHand, self::ZERO, self::SCALE) <= 0 ? ProductLot::STATUS_DEPLETED : $lot->status,
+        ])->save();
+
+        // Unit cost reversal mengikuti movement asal, bukan harga lot saat ini.
+        $this->writeMovementLot($reversalMovement, $lot->id, null, $quantity, $this->amount($original->unit_cost));
     }
 
     /**
@@ -658,6 +940,11 @@ class AllocateStockLotsService
     private function warehouseOwnership(StockMovement $movement): array
     {
         $branch = Warehouse::query()->whereKey($movement->warehouse_id)->with('branch')->firstOrFail()->branch;
+
+        // Null-safe: gudang tanpa cabang tidak boleh menghasilkan error PHP; branch_id lot/serial NOT NULL.
+        if ($branch === null) {
+            throw ApiErrorException::translated(422, 'wms.lot_allocation_required', 'wms_api.lot_allocation_required');
+        }
 
         return [
             'branch_id' => (int) $branch->id,
