@@ -76,10 +76,24 @@ final class KnowledgeSearch
         arsort($scores, SORT_NUMERIC);
 
         $hits = [];
+        $seen = [];
 
-        foreach (array_slice(array_keys($scores), 0, $limit, preserve_keys: false) as $chunkId) {
+        foreach (array_keys($scores) as $chunkId) {
+            if (count($hits) >= $limit) {
+                break;
+            }
+
             /** @var GuideChunk $chunk */
             $chunk = $index['chunks'][$chunkId];
+
+            // Satu sub-bagian panduan (source + heading) hanya tampil sekali, dengan skor tertinggi.
+            $dedupKey = $chunk->source . "\0" . $chunk->heading;
+
+            if (isset($seen[$dedupKey])) {
+                continue;
+            }
+
+            $seen[$dedupKey] = true;
 
             $hits[] = new KnowledgeHit(
                 slug: $chunk->slug,

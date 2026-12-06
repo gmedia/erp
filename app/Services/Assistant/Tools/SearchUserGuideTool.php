@@ -16,11 +16,11 @@ final class SearchUserGuideTool extends AbstractAssistantTool
 {
     public const MAX_QUERY_LENGTH = 255;
 
-    public const DEFAULT_LIMIT = 5;
+    public const DEFAULT_LIMIT = 3;
 
     public const MIN_LIMIT = 1;
 
-    public const MAX_LIMIT = 10;
+    public const MAX_LIMIT = 5;
 
     /** Pola URL internal aman: path relatif, bukan protocol-relative. */
     private const SAFE_URL_PATTERN = '/^\/(?!\/)[a-zA-Z0-9_\-\/?=&#]*$/';
@@ -124,7 +124,7 @@ final class SearchUserGuideTool extends AbstractAssistantTool
     }
 
     /**
-     * Batasi limit ke rentang 1..10. Nilai kosong memakai default 5.
+     * Batasi limit ke rentang 1..5. Nilai kosong memakai default 3.
      */
     private function resolveSearchLimit(mixed $value): int
     {
