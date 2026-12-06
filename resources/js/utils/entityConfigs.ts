@@ -6,6 +6,7 @@ import {
 import { type TranslatableLabel } from '@/components/common/TranslatedText';
 import { type FilterState } from '@/hooks/useCrudFilters';
 import { type BreadcrumbItem } from '@/types';
+import { type Branch } from '@/types/branch';
 import {
     type EntityWithId,
     type FiscalYear,
@@ -88,6 +89,7 @@ import { assetColumns } from '@/components/assets/AssetColumns';
 import { createAssetFilterFields } from '@/components/assets/AssetFilters';
 import { AssetForm } from '@/components/assets/AssetForm';
 import { AssetViewModal } from '@/components/assets/AssetViewModal';
+import { BranchForm } from '@/components/branches/BranchForm';
 import { createSimpleEntityForm } from '@/components/common/EntityForm';
 import { SimpleEntityViewModal } from '@/components/common/SimpleEntityViewModal';
 import { customerColumns } from '@/components/customers/CustomerColumns';
@@ -351,20 +353,35 @@ export const positionConfig = createSimpleEntityConfig({
     formKey: 'positions',
 });
 
-export const branchConfig = createSimpleEntityConfig({
+export const branchConfig = createComplexEntityConfig<Branch>({
     entityName: 'Branch',
     entityNameKey: 'menu.branch',
     entityNamePlural: 'Branches',
     description: 'Company branches used across transactions and reports.',
     titleKey: 'page.branches.title',
     descriptionKey: 'page.branches.description',
-    apiBase: 'branches',
-    filterPlaceholder: {
+    apiEndpoint: '/api/branches',
+    exportEndpoint: '/api/branches/export',
+    queryKey: ['branches'],
+    breadcrumbs: [
+        {
+            title: 'Branches',
+            titleKey: 'page.branches.title',
+            href: '/branches',
+        },
+    ],
+    initialFilters: { search: '' },
+    columns: createSimpleEntityColumns<Branch>(),
+    filterFields: createSimpleEntityFilterFields({
         key: 'page.branches.search_placeholder',
         fallback: 'Search branches...',
-    },
+    }),
+    formComponent: BranchForm,
+    formType: 'complex',
+    entityNameForSearch: 'branch',
     permissionPrefix: 'branch',
-    formKey: 'branches',
+    viewModalComponent: createSimpleEntityViewModal('Branch'),
+    getDeleteMessage: createGenericDeleteMessage('Branch'),
 });
 
 export const warehouseConfig = createComplexEntityConfig<Warehouse>({

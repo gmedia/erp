@@ -24,6 +24,13 @@ abstract class AbstractCustomerRequest extends AuthorizedFormRequest
             'category_id' => $this->withSometimes('required|exists:customer_categories,id'),
             'status' => $this->withSometimes('required|in:active,inactive'),
             'notes' => 'nullable|string',
+            'npwp_16' => 'nullable|digits:16',
+            'nik' => 'nullable|digits:16',
+            'nitku_22' => 'nullable|digits:22',
+            'is_pkp' => 'sometimes|boolean',
+            'pkp_number' => 'nullable|string|max:64',
+            'pkp_registered_at' => 'nullable|date',
+            'tax_address' => 'nullable|string',
         ];
     }
 

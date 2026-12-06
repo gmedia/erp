@@ -1,6 +1,10 @@
 import { BaseEntity, SimpleEntity } from './entity';
+import type {
+    PartyTaxIdentity,
+    PartyTaxIdentityFormData,
+} from './tax-identity';
 
-export interface Supplier extends BaseEntity {
+export interface Supplier extends BaseEntity, PartyTaxIdentity {
     name: string;
     email: string;
     phone: string | null;
@@ -12,7 +16,7 @@ export interface Supplier extends BaseEntity {
     status: 'active' | 'inactive';
 }
 
-export interface SupplierFormData {
+export interface SupplierFormData extends PartyTaxIdentityFormData {
     name: string;
     email: string;
     phone: string;

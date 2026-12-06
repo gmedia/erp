@@ -603,7 +603,6 @@
                 "locked": "Locked"
             }
         },
-
         "sections": {
             "paid_in_capital": "Paid-in Capital",
             "operating_header": "Cash Flows from Operating Activities",
@@ -916,7 +915,7 @@
     "admin_setting_api.updated": "Settings updated successfully.",
     "admin_setting_api.favicon_updated": "Favicon updated.",
     "admin_setting_api.favicon_reset": "Favicon reset to default.",
-  "admin_setting_api.update_failed": "Settings could not be saved. No changes were applied. Please try again.",
+    "admin_setting_api.update_failed": "Settings could not be saved. No changes were applied. Please try again.",
     "system_health.notice.recovered": "Recovered: {label}",
     "system_health.notice.degraded": "Warning: {label} ({status})",
     "system_health.check_completed": "Health check completed.",
@@ -1571,7 +1570,6 @@
         "compare_fiscal_year": "Compare fiscal year",
         "compare_with": "Compare With...",
         "all_branches": "All Branches",
-        "department": "Department",
         "all_departments": "All Departments",
         "without_department": "Without Department",
         "approvable_type": "Approvable Type",
@@ -1587,7 +1585,11 @@
         "document_id": "Document ID",
         "event": "Event",
         "pipeline": "Pipeline",
-        "performed_by": "Performed By"
+        "performed_by": "Performed By",
+        "effective_from": "Effective from",
+        "rate": "Rate (%)",
+        "tax_type": "Tax type",
+        "u6_status": "U6"
     },
     "movement_type": {
         "transfer": "Transfer",
@@ -2207,6 +2209,17 @@
             "title": "Goods Receipt Report",
             "description": "Goods received from suppliers against purchase orders.",
             "search_placeholder": "Search GR number, PO number, supplier, warehouse, or product..."
+        },
+        "tax_groups": {
+            "search_placeholder": "Search tax groups...",
+            "title": "Tax Groups"
+        },
+        "tax_rules": {
+            "search_placeholder": "Search tax rules...",
+            "title": "Tax Rules",
+            "description": "Tax groups, tax rules, and U6 consultant approval gate.",
+            "tab_rules": "Tax Rules",
+            "tab_groups": "Tax Groups"
         }
     },
     "stock_monitor_summary": {
@@ -2512,7 +2525,6 @@
             "warehouse": "Warehouse",
             "warehouse_placeholder": "Select warehouse",
             "return_date": "Return Date",
-
             "reason": "Reason",
             "reason_placeholder": "Select reason",
             "reason_defective": "Defective",
@@ -3087,7 +3099,19 @@
             "status_active": "Active",
             "status_inactive": "Inactive",
             "notes": "Notes",
-            "notes_placeholder": "Additional notes (optional)"
+            "notes_placeholder": "Additional notes (optional)",
+            "tax_identity_title": "Tax identity",
+            "npwp_16": "NPWP (16 digits)",
+            "npwp_16_placeholder": "16-digit NPWP",
+            "nik": "NIK (16 digits)",
+            "nik_placeholder": "16-digit NIK",
+            "nitku_22": "NITKU (22 digits)",
+            "nitku_22_placeholder": "22-digit NITKU",
+            "is_pkp": "Taxable Entrepreneur (PKP)",
+            "pkp_number": "PKP number",
+            "pkp_number_placeholder": "PKP number",
+            "pkp_registered_at": "PKP registered on",
+            "tax_address": "Tax address"
         },
         "suppliers": {
             "add_title": "Add New Supplier",
@@ -3107,7 +3131,19 @@
             "status": "Status",
             "status_placeholder": "Select status",
             "status_active": "Active",
-            "status_inactive": "Inactive"
+            "status_inactive": "Inactive",
+            "tax_identity_title": "Tax identity",
+            "npwp_16": "NPWP (16 digits)",
+            "npwp_16_placeholder": "16-digit NPWP",
+            "nik": "NIK (16 digits)",
+            "nik_placeholder": "16-digit NIK",
+            "nitku_22": "NITKU (22 digits)",
+            "nitku_22_placeholder": "22-digit NITKU",
+            "is_pkp": "Taxable Entrepreneur (PKP)",
+            "pkp_number": "PKP number",
+            "pkp_number_placeholder": "PKP number",
+            "pkp_registered_at": "PKP registered on",
+            "tax_address": "Tax address"
         },
         "product_categories": {
             "add_title": "Add New Product Category",
@@ -3141,7 +3177,16 @@
             "add_title": "Add New Branch",
             "edit_title": "Edit Branch",
             "name": "Name",
-            "name_placeholder": "e.g., Branch"
+            "name_placeholder": "e.g., Branch",
+            "tax_identity_title": "Tax identity",
+            "npwp_16": "NPWP (16 digits)",
+            "npwp_16_placeholder": "16-digit NPWP",
+            "nitku_22": "NITKU (22 digits)",
+            "nitku_22_placeholder": "22-digit NITKU",
+            "is_pkp": "Taxable Entrepreneur (PKP)",
+            "tax_office_code": "Tax office code",
+            "tax_office_code_placeholder": "Tax office code",
+            "tax_address": "Tax address"
         },
         "customer_categories": {
             "add_title": "Add New Customer Category",
@@ -3452,6 +3497,61 @@
             "section_type_separator": "Separator",
             "sign_normal": "Normal",
             "sign_reversed": "Reversed"
+        },
+        "tax_rules": {
+            "add_title": "Add New Tax Rule",
+            "edit_title": "Edit Tax Rule",
+            "tax_group": "Tax group",
+            "tax_group_placeholder": "Select a tax group",
+            "code": "Code",
+            "code_placeholder": "e.g., PPN-OUT-11",
+            "name": "Name",
+            "name_placeholder": "Rule name",
+            "tax_type": "Tax type",
+            "tax_type_ppn_output": "PPN Output",
+            "tax_type_ppn_input": "PPN Input",
+            "tax_type_pph_23": "PPh 23",
+            "tax_type_pph_4_2": "PPh 4(2)",
+            "tax_type_pph_22": "PPh 22",
+            "tax_type_ppnbm": "PPnBM",
+            "tax_object_code": "Tax object code",
+            "tax_object_code_placeholder": "Optional DJP object code",
+            "rate_percent": "Rate (%)",
+            "rate_percent_placeholder": "11.0000",
+            "dpp_basis_type": "DPP basis",
+            "dpp_basis_full_price": "Full price",
+            "dpp_basis_dpp_nilai_lain": "DPP Nilai Lain",
+            "dpp_basis_custom_formula": "Custom formula",
+            "dpp_multiplier": "DPP multiplier",
+            "dpp_multiplier_placeholder": "1.00000000",
+            "account": "GL account",
+            "account_placeholder": "Select GL account",
+            "effective_from": "Effective from",
+            "effective_to": "Effective until",
+            "is_inclusive": "Tax-inclusive price",
+            "is_withholding": "Withholding tax",
+            "is_creditable": "Creditable",
+            "is_active": "Active",
+            "u6_title": "Approve tax rule (U6)",
+            "u6_approver_name": "Consultant name",
+            "u6_approver_name_placeholder": "Full name",
+            "u6_license_ref": "License reference",
+            "u6_license_ref_placeholder": "Consultant license number",
+            "u6_notes": "Verification notes"
+        },
+        "tax_groups": {
+            "add_title": "Add New Tax Group",
+            "edit_title": "Edit Tax Group",
+            "code": "Code",
+            "code_placeholder": "e.g., PPN-STD",
+            "name": "Name",
+            "name_placeholder": "Tax group name",
+            "tax_category": "Category",
+            "category_vat": "VAT",
+            "category_withholding": "Withholding",
+            "category_composite": "Composite",
+            "description": "Description",
+            "is_active": "Active"
         }
     },
     "validation": {
@@ -3687,6 +3787,14 @@
             "branch_required": "Branch is required.",
             "category_required": "Category is required.",
             "status_required": "Status is required."
+        },
+        "branch": {
+            "name_min_2": "Name must be at least 2 characters."
+        },
+        "tax": {
+            "npwp_16_digits": "NPWP must be exactly 16 digits.",
+            "nik_16_digits": "NIK must be exactly 16 digits.",
+            "nitku_22_digits": "NITKU must be exactly 22 digits."
         },
         "supplier": {
             "name_min_2": "Name must be at least 2 characters.",
@@ -4947,5 +5055,13 @@
             "avg_duration": "Average duration",
             "no_tools": "No tool calls yet."
         }
+    },
+    "tax_master": {
+        "u6_approved": "U6 Approved",
+        "u6_pending": "Belum Disetujui U6",
+        "approve_u6_action": "Approve U6",
+        "u6_approve_failed": "Failed to approve U6.",
+        "delete_rule_message": "This action cannot be undone. This will permanently delete {name}.",
+        "delete_group_message": "This action cannot be undone. This will permanently delete {name}."
     }
 }

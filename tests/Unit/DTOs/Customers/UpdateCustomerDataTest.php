@@ -46,3 +46,25 @@ test('toArray omits null customer notes value', function () {
 
     expect($dto->toArray())->toBe([]);
 });
+
+test('fromArray keeps tax identity keys that are present, including explicit nulls', function () {
+    $dto = UpdateCustomerData::fromArray([
+        'npwp_16' => null,
+        'is_pkp' => false,
+    ]);
+
+    expect($dto->toArray())->toBe([
+        'npwp_16' => null,
+        'is_pkp' => false,
+    ]);
+});
+
+test('fromArray leaves absent tax identity keys untouched', function () {
+    $dto = UpdateCustomerData::fromArray([
+        'name' => 'Acme Customer',
+    ]);
+
+    expect($dto->toArray())->toBe([
+        'name' => 'Acme Customer',
+    ]);
+});
