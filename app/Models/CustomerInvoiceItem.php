@@ -72,6 +72,8 @@ class CustomerInvoiceItem extends Model
         'tax_percent',
         'line_total',
         'notes',
+        'sales_order_item_id',
+        'delivery_order_item_id',
     ];
 
     public function customerInvoice(): BelongsTo
@@ -92,6 +94,14 @@ class CustomerInvoiceItem extends Model
     public function unit(): BelongsTo
     {
         return $this->belongsTo(Unit::class);
+    }
+
+    /**
+     * Baris pesanan penjualan asal (null untuk baris faktur standalone).
+     */
+    public function salesOrderItem(): BelongsTo
+    {
+        return $this->belongsTo(SalesOrderItem::class);
     }
 
     protected function casts(): array

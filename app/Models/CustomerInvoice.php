@@ -121,6 +121,9 @@ class CustomerInvoice extends Model
         'created_by',
         'sent_by',
         'sent_at',
+        'sales_order_id',
+        'delivery_order_id',
+        'sales_order_milestone_id',
     ];
 
     /**
@@ -164,6 +167,22 @@ class CustomerInvoice extends Model
     public function sender(): BelongsTo
     {
         return $this->belongsTo(User::class, 'sent_by');
+    }
+
+    /**
+     * Pesanan penjualan asal (null untuk faktur standalone v1.4.0).
+     */
+    public function salesOrder(): BelongsTo
+    {
+        return $this->belongsTo(SalesOrder::class);
+    }
+
+    /**
+     * Termin milestone yang ditagih faktur ini (null bila bukan penagihan milestone).
+     */
+    public function salesOrderMilestone(): BelongsTo
+    {
+        return $this->belongsTo(SalesOrderBillingMilestone::class, 'sales_order_milestone_id');
     }
 
     public function items(): HasMany

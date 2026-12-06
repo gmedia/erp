@@ -100,6 +100,7 @@ class CreditNote extends Model
         'created_by',
         'confirmed_by',
         'confirmed_at',
+        'sales_return_id',
     ];
 
     public function customerInvoice(): BelongsTo

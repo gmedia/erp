@@ -837,6 +837,37 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'sales_order',
+                'display_name' => 'Sales Order',
+                'child' => [
+                    [
+                        'name' => 'sales_order.create',
+                        'display_name' => 'Create Sales Order',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'sales_order.edit',
+                        'display_name' => 'Edit Sales Order',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'sales_order.delete',
+                        'display_name' => 'Delete Sales Order',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'sales_order.approve',
+                        'display_name' => 'Approve Sales Order',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'sales_order.override_credit',
+                        'display_name' => 'Override Sales Order Credit Limit',
+                        'child' => [],
+                    ],
+                ],
+            ],
+            [
                 'name' => 'product_price',
                 'display_name' => 'Product Price',
                 'child' => [
