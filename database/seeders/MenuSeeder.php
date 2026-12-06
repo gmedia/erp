@@ -626,6 +626,30 @@ class MenuSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'sales',
+                'display_name' => 'Sales',
+                'permissions' => ['sales_quotation'],
+                'icon' => 'ShoppingCart',
+                'url' => null,
+                'child' => [
+                    [
+                        'name' => 'sales_quotation',
+                        'display_name' => 'Sales Quotations',
+                        'permissions' => [
+                            'sales_quotation',
+                            'sales_quotation.create',
+                            'sales_quotation.edit',
+                            'sales_quotation.delete',
+                            'sales_quotation.approve',
+                            'sales_quotation.convert',
+                        ],
+                        'icon' => 'ClipboardPenLine',
+                        'url' => 'sales-quotations',
+                        'child' => [],
+                    ],
+                ],
+            ],
+            [
                 'name' => 'report',
                 'display_name' => 'Report',
                 'permissions' => [

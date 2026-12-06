@@ -806,6 +806,37 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'sales_quotation',
+                'display_name' => 'Sales Quotation',
+                'child' => [
+                    [
+                        'name' => 'sales_quotation.create',
+                        'display_name' => 'Create Sales Quotation',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'sales_quotation.edit',
+                        'display_name' => 'Edit Sales Quotation',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'sales_quotation.delete',
+                        'display_name' => 'Delete Sales Quotation',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'sales_quotation.approve',
+                        'display_name' => 'Approve Sales Quotation',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'sales_quotation.convert',
+                        'display_name' => 'Convert Sales Quotation',
+                        'child' => [],
+                    ],
+                ],
+            ],
+            [
                 'name' => 'product_price',
                 'display_name' => 'Product Price',
                 'child' => [

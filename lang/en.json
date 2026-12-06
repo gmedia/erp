@@ -71,6 +71,9 @@
     "status_transition.invalid": "Cannot change status from :from to :to.",
     "posted_document.values_locked": "This document is already posted. Its items and amounts are locked; use cancel or void instead.",
     "Only draft documents can be deleted. Cancel the document instead.": "Only draft documents can be deleted. Cancel the document instead.",
+    "Only draft quotations can be edited.": "Only draft quotations can be edited.",
+    "Valid until must be on or after the quotation date.": "Valid until must be on or after the quotation date.",
+    "Invalid status transition from :from to :to.": "Invalid status transition from :from to :to.",
     "Document is already cancelled.": "Document is already cancelled.",
     "Customer invoice still has active receipt allocations. Remove them before cancelling.": "Customer invoice still has active receipt allocations. Remove them before cancelling.",
     "Customer invoice still has applied credit notes. Void them before cancelling.": "Customer invoice still has applied credit notes. Void them before cancelling.",
@@ -1219,6 +1222,8 @@
         "accounting": "Accounting",
         "accounts_payable": "Accounts Payable",
         "accounts_receivable": "Accounts Receivable",
+        "sales": "Sales",
+        "sales_quotation": "Sales Quotations",
         "admin": "Admin",
         "admin_setting": "Settings",
         "system_health": "System Health",
@@ -1320,6 +1325,10 @@
         "master.data": "Master Data"
     },
     "column": {
+        "item_type": "Item Type",
+        "item_type_stockable": "Stockable Goods",
+        "item_type_service": "Service",
+        "item_type_non_stock": "Non-Stock Item",
         "min_qty": "Min. Qty",
         "effective_from": "Effective From",
         "effective_until": "Effective Until",
@@ -1337,6 +1346,9 @@
         "currency": "Currency",
         "status": "Status",
         "grand_total": "Grand Total",
+        "quotation_number": "Quotation Number",
+        "quotation_date": "Quotation Date",
+        "valid_until": "Valid Until",
         "subtotal": "Subtotal",
         "tax_amount": "Tax Amount",
         "discount_amount": "Discount Amount",
@@ -1610,6 +1622,8 @@
         "pending_approval": "Pending Approval",
         "confirmed": "Confirmed",
         "approved": "Approved",
+        "accepted": "Accepted",
+        "converted": "Converted",
         "auto_approved": "Auto Approved",
         "rejected": "Rejected",
         "cancelled": "Cancelled",
@@ -1984,6 +1998,13 @@
             "search_placeholder": "Search payment number, reference, or notes...",
             "view_title": "AP Payment Details",
             "view_description": "View payment summary and allocations"
+        },
+        "sales_quotations": {
+            "title": "Sales Quotations",
+            "description": "Priced offers sent to customers before a sales order.",
+            "search_placeholder": "Search quotation number or notes...",
+            "view_title": "Sales Quotation Details",
+            "view_description": "View quotation details and items"
         },
         "customer_invoices": {
             "title": "Customer Invoices",
@@ -2997,6 +3018,27 @@
             "column_action": "Action",
             "allocations_title": "Allocations"
         },
+        "sales_quotations": {
+            "add_title": "Add Sales Quotation",
+            "edit_title": "Edit Sales Quotation",
+            "customer": "Customer",
+            "customer_placeholder": "Select Customer",
+            "branch": "Branch",
+            "branch_placeholder": "Select Branch",
+            "quotation_date": "Quotation Date",
+            "valid_until": "Valid Until",
+            "payment_terms": "Payment Terms",
+            "payment_terms_placeholder": "e.g., Net 30",
+            "notes": "Notes",
+            "notes_placeholder": "Additional notes...",
+            "items_title": "Quotation Items",
+            "item_type": "Item Type",
+            "item_type_placeholder": "Select item type",
+            "item_description": "Description",
+            "item_description_placeholder": "Enter description (required for service without product)",
+            "tax_group": "Tax Group",
+            "tax_group_placeholder": "Select tax group"
+        },
         "customer_invoices": {
             "add_title": "Add Customer Invoice",
             "edit_title": "Edit Customer Invoice",
@@ -3676,6 +3718,17 @@
             "status_required": "Status is required.",
             "account_required": "Account is required.",
             "description_required": "Description is required.",
+            "quantity_gt_zero": "Quantity must be greater than 0.",
+            "unit_price_min_zero": "Unit price must be at least 0.",
+            "items_min_one": "At least 1 item is required."
+        },
+        "sales_quotation": {
+            "customer_required": "Customer is required.",
+            "branch_required": "Branch is required.",
+            "quotation_date_required": "Quotation date is required.",
+            "valid_until_before_date": "Valid until must be on or after the quotation date.",
+            "item_type_required": "Item type is required.",
+            "description_required": "Description is required when no product is selected.",
             "quantity_gt_zero": "Quantity must be greater than 0.",
             "unit_price_min_zero": "Unit price must be at least 0.",
             "items_min_one": "At least 1 item is required."

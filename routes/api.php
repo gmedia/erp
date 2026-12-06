@@ -86,6 +86,7 @@ Route::middleware('auth:sanctum')->group(function () {
     require __DIR__ . '/api/product-prices.php';
     require __DIR__ . '/api/products.php';
     require __DIR__ . '/api/recurring-journals.php';
+    require __DIR__ . '/api/sales-quotations.php';
     require __DIR__ . '/api/purchase-orders.php';
     require __DIR__ . '/api/purchase-requests.php';
     require __DIR__ . '/api/report-configurations.php';
