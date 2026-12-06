@@ -2,6 +2,7 @@
 
 namespace App\Actions\AccountingPosting;
 
+use App\Actions\AccountingPosting\Concerns\PostsCogsJournalLines;
 use App\Actions\JournalEntries\CreateJournalEntryAction;
 use App\Models\DeliveryOrder;
 use App\Models\JournalEntry;
@@ -18,6 +19,8 @@ use Illuminate\Support\Facades\DB;
  */
 class PostDeliveryOrderCogsJournalAction
 {
+    use PostsCogsJournalLines;
+
     public const COGS_ACCOUNT_CODE = '51000';
 
     public const INVENTORY_ACCOUNT_CODE = '11300';
@@ -54,34 +57,20 @@ class PostDeliveryOrderCogsJournalAction
 
             $memo = "DO {$deliveryOrder->delivery_number}";
 
-            $lines = [
-                [
-                    'account_id' => $cogsAccount->id,
-                    'branch_id' => (int) $deliveryOrder->branch_id,
-                    'debit' => $total,
-                    'credit' => 0,
-                    'memo' => $memo,
-                ],
-                [
-                    'account_id' => $inventoryAccount->id,
-                    'branch_id' => (int) ($deliveryOrder->warehouse->branch_id ?? $deliveryOrder->branch_id),
-                    'debit' => 0,
-                    'credit' => $total,
-                    'memo' => $memo,
-                ],
-            ];
-
-            $journalEntry = $this->createJournalEntry->execute([
-                'entry_date' => $entryDate,
-                'reference' => $deliveryOrder->delivery_number,
-                'description' => "Delivery Order {$deliveryOrder->delivery_number}",
-                'status' => 'posted',
-                'journal_type' => 'system',
-                'source_type' => DeliveryOrder::class,
-                'source_id' => $deliveryOrder->id,
-                'branch_id' => (int) $deliveryOrder->branch_id,
-                'lines' => $lines,
-            ]);
+            $journalEntry = $this->postCogsJournal(
+                entryDate: $entryDate,
+                reference: $deliveryOrder->delivery_number,
+                description: "Delivery Order {$deliveryOrder->delivery_number}",
+                memo: $memo,
+                headerBranchId: (int) $deliveryOrder->branch_id,
+                debitAccountId: $cogsAccount->id,
+                debitBranchId: (int) $deliveryOrder->branch_id,
+                creditAccountId: $inventoryAccount->id,
+                creditBranchId: (int) ($deliveryOrder->warehouse->branch_id ?? $deliveryOrder->branch_id),
+                amount: $total,
+                sourceType: DeliveryOrder::class,
+                sourceId: $deliveryOrder->id,
+            );
 
             $deliveryOrder->forceFill(['journal_entry_id' => $journalEntry->id])->save();
 

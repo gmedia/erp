@@ -109,6 +109,14 @@ class CreditNote extends Model
         return $this->belongsTo(CustomerInvoice::class);
     }
 
+    /**
+     * Retur penjualan asal (null untuk nota kredit standalone v1.4.0).
+     */
+    public function salesReturn(): BelongsTo
+    {
+        return $this->belongsTo(SalesReturn::class);
+    }
+
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class);

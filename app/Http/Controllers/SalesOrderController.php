@@ -3,8 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Actions\SalesOrders\BillSalesOrderMilestoneAction;
-use App\Actions\SalesOrders\BillSalesOrderServiceItemsAction;
 use App\Actions\SalesOrders\ConfirmSalesOrderAction;
+use App\Actions\SalesOrders\GenerateInvoiceFromSalesOrderAction;
 use App\Actions\SalesOrders\StoreSalesOrderAction;
 use App\Http\Controllers\Concerns\DeletesOnlyDraftDocuments;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
@@ -195,7 +195,7 @@ class SalesOrderController extends Controller
     /**
      * Penagihan baris jasa/non-stok (mode standar). Tidak butuh DeliveryOrder.
      */
-    public function createInvoice(Request $request, SalesOrder $sales_order, BillSalesOrderServiceItemsAction $action): JsonResponse
+    public function createInvoice(Request $request, SalesOrder $sales_order, GenerateInvoiceFromSalesOrderAction $action): JsonResponse
     {
         $this->ensureRecordInAllowedBranch($sales_order->branch_id, $this->resolveBranchScope(null));
 

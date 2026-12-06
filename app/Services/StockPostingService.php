@@ -8,6 +8,8 @@ use App\Models\DeliveryOrderItem;
 use App\Models\FiscalYear;
 use App\Models\GoodsReceipt;
 use App\Models\Product;
+use App\Models\SalesReturn;
+use App\Models\SalesReturnItem;
 use App\Models\StockAdjustment;
 use App\Models\StockMovement;
 use App\Models\StockTransfer;
@@ -390,6 +392,78 @@ class StockPostingService
     }
 
     /**
+     * Retur penjualan (T1B-PR8): barang kembali ke gudang penerima (movement `sales_return`, masuk).
+     * Biaya per unit = HPP baris DO asal bila ada, lalu moving average produk+gudang.
+     */
+    public function postSalesReturn(SalesReturn $salesReturn): void
+    {
+        $salesReturn->loadMissing('items.deliveryOrderItem');
+
+        $movedAt = $salesReturn->return_date->copy()->startOfDay();
+        $this->assertFiscalYearOpen($movedAt);
+
+        $scopes = [];
+
+        foreach ($salesReturn->items as $item) {
+            $quantity = (float) $item->quantity;
+
+            if ($quantity <= 0) {
+                continue;
+            }
+
+            $this->record([
+                'movement_type' => 'sales_return',
+                'reference_type' => SalesReturn::class,
+                'reference_id' => $salesReturn->id,
+                'reference_number' => $salesReturn->return_number,
+                'source_line_id' => (int) $item->id,
+                'warehouse_id' => (int) $salesReturn->warehouse_id,
+                'product_id' => (int) $item->product_id,
+                'quantity_in' => $quantity,
+                'quantity_out' => 0,
+                'unit_cost' => $this->salesReturnUnitCost($salesReturn, $item),
+                'notes' => $salesReturn->notes,
+                'moved_at' => $movedAt,
+                'created_by' => $salesReturn->confirmed_by ?? Auth::id(),
+            ]);
+
+            $scopes[] = [(int) $item->product_id, (int) $salesReturn->warehouse_id];
+        }
+
+        $this->rebuildBalances($scopes);
+    }
+
+    /**
+     * Pembatalan retur terkonfirmasi: movement pembalik `sales_return_reversal` (keluar).
+     * Dicek seperti pembatalan DO: periode hari ini, dan saldo tidak boleh jatuh negatif.
+     */
+    public function reverseSalesReturn(SalesReturn $salesReturn, string $trigger = self::TRIGGER_CANCEL): void
+    {
+        $this->assertFiscalYearOpen(now());
+        $this->assertPeriodOpenForMovement(now());
+
+        $this->reverseDocument(
+            referenceType: SalesReturn::class,
+            referenceId: $salesReturn->id,
+            reversalType: 'sales_return',
+            createdBy: Auth::id(),
+            trigger: $trigger,
+        );
+
+        $outflows = [];
+
+        foreach (StockMovement::query()
+            ->where('reference_type', SalesReturn::class)
+            ->where('reference_id', $salesReturn->id)
+            ->where('movement_type', 'sales_return_reversal')
+            ->get() as $movement) {
+            $outflows[] = [(int) $movement->product_id, (int) $movement->warehouse_id, (float) $movement->quantity_out];
+        }
+
+        $this->assertNoNegativeStockFrom($outflows, now());
+    }
+
+    /**
      * @return Collection<int, DeliveryOrderItem>
      */
     public function reverseDeliveryOrder(DeliveryOrder $deliveryOrder, string $trigger = self::TRIGGER_CANCEL): Collection
@@ -559,6 +633,29 @@ class StockPostingService
             'transfer_in',
             'transfer_in_reversal',
         );
+    }
+
+    /**
+     * Biaya retur: HPP baris DO asal (sumber kebenaran harga pokok penjualan), atau moving average
+     * produk+gudang tujuan bila baris tanpa DO. Tidak pernah negatif.
+     */
+    private function salesReturnUnitCost(SalesReturn $salesReturn, SalesReturnItem $item): float
+    {
+        $deliveryUnitCost = $item->deliveryOrderItem?->unit_cost;
+
+        if ($deliveryUnitCost !== null && (float) $deliveryUnitCost > 0) {
+            return round((float) $deliveryUnitCost, 2);
+        }
+
+        $average = StockMovement::query()
+            ->where('product_id', (int) $item->product_id)
+            ->where('warehouse_id', (int) $salesReturn->warehouse_id)
+            ->where('moved_at', '<=', $salesReturn->return_date->copy()->endOfDay())
+            ->orderByDesc('moved_at')
+            ->orderByDesc('id')
+            ->value('average_cost_after');
+
+        return round(max((float) ($average ?? 0), 0), 2);
     }
 
     /**
