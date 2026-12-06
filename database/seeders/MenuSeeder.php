@@ -647,7 +647,7 @@ class MenuSeeder extends Seeder
             [
                 'name' => 'sales',
                 'display_name' => 'Sales',
-                'permissions' => ['sales_quotation'],
+                'permissions' => ['sales_quotation', 'delivery_order'],
                 'icon' => 'ShoppingCart',
                 'url' => null,
                 'child' => [
@@ -664,6 +664,20 @@ class MenuSeeder extends Seeder
                         ],
                         'icon' => 'ClipboardPenLine',
                         'url' => 'sales-quotations',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'delivery_order',
+                        'display_name' => 'Delivery Orders',
+                        'permissions' => [
+                            'delivery_order',
+                            'delivery_order.create',
+                            'delivery_order.edit',
+                            'delivery_order.delete',
+                            'delivery_order.dispatch',
+                        ],
+                        'icon' => 'PackageCheck',
+                        'url' => 'delivery-orders',
                         'child' => [],
                     ],
                 ],

@@ -1701,3 +1701,43 @@ export const salesQuotationFormSchema = z
 export type SalesQuotationFormSchemaData = z.infer<
     typeof salesQuotationFormSchema
 >;
+
+export const deliveryOrderFormSchema = z.object({
+    sales_order_id: z.string().min(1, {
+        message: 'validation.delivery_order.sales_order_required',
+    }),
+    sales_order_label: z.string().optional(),
+    warehouse_id: z.string().min(1, {
+        message: 'validation.delivery_order.warehouse_required',
+    }),
+    warehouse_label: z.string().optional(),
+    delivery_date: z.string().min(1, {
+        message: 'validation.delivery_order.delivery_date_required',
+    }),
+    shipping_address: z.string().optional(),
+    driver_name: z.string().max(120).optional(),
+    vehicle_number: z.string().max(32).optional(),
+    tracking_number: z.string().max(64).optional(),
+    notes: z.string().optional(),
+    items: z
+        .array(
+            z.object({
+                sales_order_item_id: z.string().min(1),
+                product_label: z.string().optional(),
+                remaining_quantity: z.string(),
+                quantity_delivered: z
+                    .number({
+                        message: 'validation.delivery_order.quantity_invalid',
+                    })
+                    .gt(0, {
+                        message: 'validation.delivery_order.quantity_invalid',
+                    }),
+                notes: z.string().optional(),
+            }),
+        )
+        .min(1, { message: 'validation.delivery_order.items_min_one' }),
+});
+
+export type DeliveryOrderFormSchemaData = z.infer<
+    typeof deliveryOrderFormSchema
+>;
