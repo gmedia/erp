@@ -73,9 +73,12 @@ class ProductLot extends Model
      */
     public function availableQuantity(): string
     {
+        $onHand = $this->qty_on_hand;
+        $reserved = $this->qty_reserved;
+
         return bcsub(
-            number_format((float) $this->qty_on_hand, 2, '.', ''),
-            number_format((float) $this->qty_reserved, 2, '.', ''),
+            $onHand === null || $onHand === '' ? '0.00' : (string) $onHand,
+            $reserved === null || $reserved === '' ? '0.00' : (string) $reserved,
             2,
         );
     }

@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Models\Branch;
+use App\Models\Company;
 use App\Models\Product;
 use App\Models\ProductLot;
 use App\Models\Warehouse;
@@ -24,9 +25,12 @@ class ProductLotFactory extends Factory
 
         return [
             'branch_id' => Branch::factory(),
-            'company_id' => 1,
+            'company_id' => fn (): ?int => Company::query()->orderBy('id')->value('id'),
             'product_id' => Product::factory()->state(['tracking_mode' => Product::TRACKING_LOT]),
-            'warehouse_id' => Warehouse::factory(),
+            // Gudang dan lot berbagi cabang yang sama (branch_id dari baris ini).
+            'warehouse_id' => fn (array $attributes) => Warehouse::factory()->create([
+                'branch_id' => $attributes['branch_id'],
+            ])->id,
             'lot_number' => 'LOT-' . strtoupper(fake()->bothify('??####')),
             'manufacture_date' => $manufactureDate,
             'expiry_date' => fake()->dateTimeBetween('+1 month', '+2 years'),
@@ -34,7 +38,7 @@ class ProductLotFactory extends Factory
             'qty_reserved' => 0,
             'unit_cost' => fake()->randomFloat(2, 1, 100000),
             'status' => ProductLot::STATUS_ACTIVE,
-            'notes' => fake()->optional()->sentence(),
+            'notes' => null,
         ];
     }
 
