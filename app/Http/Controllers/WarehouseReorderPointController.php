@@ -67,7 +67,11 @@ class WarehouseReorderPointController extends Controller
         $this->ensurePointInAllowedBranch($warehouseReorderPoint);
 
         $validated = $request->validated();
-        $validated['branch_id'] = $this->resolveWarehouseBranch((int) $validated['warehouse_id']);
+
+        if (array_key_exists('warehouse_id', $validated)) {
+            $validated['branch_id'] = $this->resolveWarehouseBranch((int) $validated['warehouse_id']);
+        }
+
         $validated['updated_by'] = Auth::id();
 
         $warehouseReorderPoint->update($validated);

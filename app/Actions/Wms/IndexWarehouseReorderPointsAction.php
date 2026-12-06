@@ -44,7 +44,7 @@ class IndexWarehouseReorderPointsAction
         $scopedBranchId = $this->branchScope->resolve($user, $requestedBranchId);
 
         $query = WarehouseReorderPoint::query()
-            ->with(['company', 'branch', 'warehouse', 'product.unit', 'preferredSupplier', 'creator', 'updater']);
+            ->with(['branch', 'warehouse', 'product', 'preferredSupplier']);
 
         if ($scopedBranchId !== null) {
             $query->where('warehouse_reorder_points.branch_id', $scopedBranchId);
@@ -62,7 +62,7 @@ class IndexWarehouseReorderPointsAction
             $query->where('warehouse_reorder_points.is_active', $request->boolean('is_active'));
         }
 
-        $this->applySearch($query, (string) $request->input('search', ''));
+        $query->search($this->stringParam($request, 'search'));
         $this->applySort($query, $request);
 
         $perPage = min(max($request->integer('per_page', self::DEFAULT_PER_PAGE), 1), self::MAX_PER_PAGE);
@@ -73,32 +73,22 @@ class IndexWarehouseReorderPointsAction
     /**
      * @param  Builder<WarehouseReorderPoint>  $query
      */
-    private function applySearch(Builder $query, string $search): void
+    private function applySort(Builder $query, Request $request): void
     {
-        $term = trim($search);
+        $sortKey = $this->stringParam($request, 'sort', 'id');
+        $column = self::SORTABLE[$sortKey] ?? self::SORTABLE['id'];
+        $direction = strtolower($this->stringParam($request, 'direction', 'desc')) === 'asc' ? 'asc' : 'desc';
 
-        if ($term === '') {
-            return;
-        }
-
-        $like = '%' . addcslashes($term, '%_\\') . '%';
-
-        $query->where(function (Builder $inner) use ($like): void {
-            $inner->whereHas('product', fn (Builder $q) => $q->where('name', 'like', $like)->orWhere('code', 'like', $like))
-                ->orWhereHas('warehouse', fn (Builder $q) => $q->where('name', 'like', $like)->orWhere('code', 'like', $like))
-                ->orWhereHas('preferredSupplier', fn (Builder $q) => $q->where('name', 'like', $like));
-        });
+        $query->orderBy($column, $direction)->orderBy('warehouse_reorder_points.id', 'asc');
     }
 
     /**
-     * @param  Builder<WarehouseReorderPoint>  $query
+     * Parameter query string harus string. Array (`?search[]=x`) dan tipe lain dianggap default.
      */
-    private function applySort(Builder $query, Request $request): void
+    private function stringParam(Request $request, string $key, string $default = ''): string
     {
-        $sortKey = (string) $request->input('sort', 'id');
-        $column = self::SORTABLE[$sortKey] ?? self::SORTABLE['id'];
-        $direction = strtolower((string) $request->input('direction', 'desc')) === 'asc' ? 'asc' : 'desc';
+        $value = $request->query($key);
 
-        $query->orderBy($column, $direction)->orderBy('warehouse_reorder_points.id', 'asc');
+        return is_string($value) ? $value : $default;
     }
 }

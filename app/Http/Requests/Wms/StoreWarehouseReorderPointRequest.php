@@ -3,37 +3,44 @@
 namespace App\Http\Requests\Wms;
 
 use App\Http\Requests\AuthorizedFormRequest;
-use Illuminate\Validation\Rule;
+use App\Http\Requests\Wms\Concerns\ValidatesReorderPointPayload;
+use Illuminate\Validation\Validator;
 
 /**
  * Validasi titik pemesanan ulang baru (T2B-PR5, #1000).
  *
- * Kecocokan cabang (warehouse harus di cabang yang diizinkan) diperiksa controller, bukan di sini,
- * agar cross-branch selalu 404/403 seragam dan tidak menjadi oracle validasi.
+ * Cabang gudang diperiksa controller (404 seragam) SEBELUM aturan unik dievaluasi, agar
+ * `(gudang cabang lain, produk ada)` tidak menjadi oracle 422 duplicate.
  */
 class StoreWarehouseReorderPointRequest extends AuthorizedFormRequest
 {
+    use ValidatesReorderPointPayload;
+
+    /**
+     * Cek cabang gudang dijalankan sebelum aturan unik (pasangan gudang-produk) dievaluasi.
+     */
+    public function authorize(): bool
+    {
+        $this->ensureWarehouseInAllowedBranch($this->input('warehouse_id'));
+
+        return parent::authorize();
+    }
+
     /**
      * @return array<string, mixed>
      */
     public function rules(): array
     {
+        return $this->reorderPointRules(partial: false, current: null);
+    }
+
+    /**
+     * @return list<callable(Validator): void>
+     */
+    public function after(): array
+    {
         return [
-            'warehouse_id' => ['required', 'integer', Rule::exists('warehouses', 'id')],
-            'product_id' => [
-                'required',
-                'integer',
-                Rule::exists('products', 'id'),
-                Rule::unique('warehouse_reorder_points', 'product_id')
-                    ->where(fn ($query) => $query->where('warehouse_id', $this->input('warehouse_id'))),
-            ],
-            'min_qty' => ['required', 'numeric', 'min:0'],
-            'max_qty' => ['nullable', 'numeric', 'gte:min_qty'],
-            'reorder_qty' => ['required', 'numeric', 'gt:0'],
-            'preferred_supplier_id' => ['nullable', 'integer', Rule::exists('suppliers', 'id')],
-            'lead_time_days' => ['nullable', 'integer', 'between:0,365'],
-            'is_active' => ['sometimes', 'boolean'],
-            'notes' => ['nullable', 'string', 'max:1000'],
+            fn (Validator $validator) => $this->assertEffectiveQuantityOrder($validator, null),
         ];
     }
 }

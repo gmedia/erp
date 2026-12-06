@@ -88,7 +88,7 @@ class CheckReorderPointsAction
 
         $query = WarehouseReorderPoint::query()
             ->active()
-            ->with(['branch', 'warehouse', 'product.unit', 'preferredSupplier'])
+            ->with(['branch', 'warehouse', 'product', 'preferredSupplier'])
             ->orderBy('id');
 
         $this->applyBranchScope($query, $scopedBranchId);
@@ -101,17 +101,7 @@ class CheckReorderPointsAction
             $query->where('product_id', (int) $filters['product_id']);
         }
 
-        $search = trim((string) ($filters['search'] ?? ''));
-
-        if ($search !== '') {
-            $like = '%' . addcslashes($search, '%_\\') . '%';
-
-            $query->where(function (Builder $inner) use ($like): void {
-                $inner->whereHas('product', fn (Builder $q) => $q->where('name', 'like', $like)->orWhere('code', 'like', $like))
-                    ->orWhereHas('warehouse', fn (Builder $q) => $q->where('name', 'like', $like)->orWhere('code', 'like', $like))
-                    ->orWhereHas('preferredSupplier', fn (Builder $q) => $q->where('name', 'like', $like));
-            });
-        }
+        $query->search((string) ($filters['search'] ?? ''));
 
         return $query;
     }
@@ -182,19 +172,19 @@ class CheckReorderPointsAction
             ->where(function (Builder $query) use ($now): void {
                 $query->whereNull('expires_at')->orWhere('expires_at', '>', $now);
             })
-            ->get(['warehouse_id', 'product_id', 'reserved_qty', 'fulfilled_qty', 'released_qty']);
+            ->groupBy('warehouse_id', 'product_id')
+            ->toBase()
+            ->selectRaw('warehouse_id, product_id, SUM(GREATEST(reserved_qty - fulfilled_qty - released_qty, 0)) AS held_qty')
+            ->get();
 
         $holds = [];
 
         foreach ($rows as $row) {
-            $remaining = bcsub(bcsub((string) $row->reserved_qty, (string) $row->fulfilled_qty, self::SCALE), (string) $row->released_qty, self::SCALE);
+            $held = bcadd((string) $row->held_qty, '0', self::SCALE);
 
-            if (bccomp($remaining, '0', self::SCALE) <= 0) {
-                continue;
+            if (bccomp($held, '0', self::SCALE) > 0) {
+                $holds[$this->key((int) $row->warehouse_id, (int) $row->product_id)] = $held;
             }
-
-            $key = $this->key((int) $row->warehouse_id, (int) $row->product_id);
-            $holds[$key] = bcadd($holds[$key] ?? '0', $remaining, self::SCALE);
         }
 
         return $holds;

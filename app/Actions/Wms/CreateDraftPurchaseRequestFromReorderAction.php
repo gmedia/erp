@@ -31,6 +31,9 @@ class CreateDraftPurchaseRequestFromReorderAction
 
     private const DEFAULT_PRIORITY = 'normal';
 
+    /** Kuantitas minimum satu baris PR (purchase_request_items.quantity = decimal(15, 2)). */
+    private const MIN_QUANTITY = '0.01';
+
     public function __construct(
         private readonly BranchScopeResolver $branchScope,
         private readonly CheckReorderPointsAction $checker,
@@ -49,6 +52,7 @@ class CreateDraftPurchaseRequestFromReorderAction
         ?string $notes = null,
     ): PurchaseRequest {
         return TransactionRetrier::run(function () use ($user, $lines, $departmentId, $priority, $notes): PurchaseRequest {
+            $today = Carbon::today();
             $points = $this->lockPoints($user, $lines);
             $branchId = (int) $points->first()->branch_id;
 
@@ -58,25 +62,14 @@ class CreateDraftPurchaseRequestFromReorderAction
 
             $evaluated = $this->checker->evaluatePoints($points);
             $overrides = $this->overridesByPointId($lines, $points);
-
-            $items = $points->map(function (WarehouseReorderPoint $point) use ($evaluated, $overrides): array {
-                $quantity = $overrides[$point->id] ?? $this->suggestedQuantity($point, $evaluated->get($point->id));
-
-                return [
-                    'product_id' => (int) $point->product_id,
-                    'unit_id' => (int) $point->product->unit_id,
-                    'quantity' => $quantity,
-                    'estimated_unit_price' => $point->product->cost,
-                    'notes' => $this->itemNote($point),
-                ];
-            })->values()->all();
+            $items = $this->aggregateItemsByProduct($points, $evaluated, $overrides);
 
             $purchaseRequest = PurchaseRequest::query()->create([
                 'branch_id' => $branchId,
                 'department_id' => $departmentId,
                 'requested_by' => $this->requesterEmployeeId($user),
-                'request_date' => Carbon::today(),
-                'required_date' => Carbon::today()->addDays((int) $points->max('lead_time_days')),
+                'request_date' => $today,
+                'required_date' => $today->copy()->addDays((int) $points->max('lead_time_days')),
                 'priority' => $priority,
                 'status' => PurchaseRequest::STATUS_DRAFT,
                 'notes' => $this->requestNote($points, $notes),
@@ -85,11 +78,13 @@ class CreateDraftPurchaseRequestFromReorderAction
 
             $purchaseRequest->update([
                 'pr_number' => $this->numbers->execute(
-                    self::DOCUMENT_TYPE,
-                    self::DEFAULT_PREFIX,
-                    $branchId,
-                    Carbon::today(),
-                    $points->first()->company_id,
+                    documentType: self::DOCUMENT_TYPE,
+                    prefix: self::DEFAULT_PREFIX,
+                    branchId: $branchId,
+                    date: $today,
+                    companyId: $points->first()->company_id,
+                    existingModel: PurchaseRequest::class,
+                    numberColumn: 'pr_number',
                 ),
             ]);
 
@@ -181,7 +176,7 @@ class CreateDraftPurchaseRequestFromReorderAction
      */
     private function overridesByPointId(array $lines, Collection $points): array
     {
-        $idByUlid = $points->mapWithKeys(fn (WarehouseReorderPoint $point): array => [$point->ulid => (int) $point->id]);
+        $idByUlid = $points->mapWithKeys(fn (WarehouseReorderPoint $point): array => [strtolower((string) $point->ulid) => (int) $point->id]);
         $overrides = [];
 
         foreach ($lines as $line) {
@@ -198,6 +193,48 @@ class CreateDraftPurchaseRequestFromReorderAction
     }
 
     /**
+     * Satu item PR per product_id unik (unique purchase_request_id+product_id). Kuantitas dijumlahkan
+     * dengan bcmath, catatan non-kosong digabung. Gudang berbeda untuk produk sama menjadi satu baris.
+     *
+     * @param  Collection<int, WarehouseReorderPoint>  $points
+     * @param  Collection<int, array<string, mixed>>  $evaluated
+     * @param  array<int, string>  $overrides
+     * @return list<array{product_id: int, unit_id: int, quantity: string, estimated_unit_price: mixed, notes: string}>
+     */
+    private function aggregateItemsByProduct(Collection $points, Collection $evaluated, array $overrides): array
+    {
+        $grouped = $points->groupBy(fn (WarehouseReorderPoint $point): int => (int) $point->product_id);
+
+        return $grouped->map(function (Collection $group) use ($evaluated, $overrides): array {
+            /** @var WarehouseReorderPoint $first */
+            $first = $group->first();
+
+            $quantity = $group->reduce(
+                fn (string $carry, WarehouseReorderPoint $point): string => bcadd(
+                    $carry,
+                    $overrides[$point->id] ?? $this->suggestedQuantity($point, $evaluated->get($point->id)),
+                    4,
+                ),
+                '0',
+            );
+
+            $notes = $group->map(fn (WarehouseReorderPoint $point): string => $this->itemNote($point))
+                ->filter(fn (string $note): bool => $note !== '')
+                ->unique()
+                ->values()
+                ->all();
+
+            return [
+                'product_id' => (int) $first->product_id,
+                'unit_id' => (int) $first->product->unit_id,
+                'quantity' => $quantity,
+                'estimated_unit_price' => $first->product->cost,
+                'notes' => implode('; ', $notes),
+            ];
+        })->values()->all();
+    }
+
+    /**
      * @param  array<string, mixed>|null  $row  hasil CheckReorderPointsAction::evaluatePoints
      */
     private function suggestedQuantity(WarehouseReorderPoint $point, ?array $row): string
@@ -208,7 +245,9 @@ class CreateDraftPurchaseRequestFromReorderAction
             return (string) $suggested;
         }
 
-        return (string) $point->reorder_qty;
+        return bccomp((string) $point->reorder_qty, self::MIN_QUANTITY, 4) >= 0
+            ? (string) $point->reorder_qty
+            : self::MIN_QUANTITY;
     }
 
     private function requesterEmployeeId(User $user): ?int

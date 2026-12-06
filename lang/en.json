@@ -1224,6 +1224,7 @@
     "sales_returns.credit_note_applied": "The credit note has already been applied and the sales return cannot be cancelled.",
     "sales_returns.tax_invoice_locked": "The related tax invoice has been exported or reported and the sales return cannot be cancelled.",
     "wms.reorder_point_inactive": "One or more reorder points are inactive and cannot be used to create a purchase request.",
+  "wms.reorder_max_below_min": "The maximum quantity must be greater than or equal to the minimum quantity.",
     "wms.reorder_mixed_branches": "All reorder points must belong to the same branch to create a single purchase request.",
     "wms.reorder_product_unit_missing": "One or more products have no unit of measure and cannot be purchased.",
     "wms.warehouse_branch_missing": "The selected warehouse is not assigned to a branch.",

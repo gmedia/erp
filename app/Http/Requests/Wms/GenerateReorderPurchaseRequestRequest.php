@@ -17,8 +17,8 @@ class GenerateReorderPurchaseRequestRequest extends AuthorizedFormRequest
     {
         return [
             'items' => ['required', 'array', 'min:1', 'max:200'],
-            'items.*.reorder_point_ulid' => ['required', 'string', 'size:26', 'distinct'],
-            'items.*.quantity' => ['nullable', 'numeric', 'gt:0'],
+            'items.*.reorder_point_ulid' => ['required', 'string', 'size:26', 'distinct:ignore_case'],
+            'items.*.quantity' => ['nullable', 'numeric', 'min:0.01'],
             'department_id' => ['nullable', 'integer', Rule::exists('departments', 'id')],
             'priority' => ['nullable', 'string', Rule::in(['low', 'normal', 'high', 'urgent'])],
             'notes' => ['nullable', 'string', 'max:1000'],

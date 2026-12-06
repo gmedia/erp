@@ -541,3 +541,201 @@ it('down() migrasi reorder point menghapus tabel lalu up() memulihkannya', funct
 it('izin warehouse_reorder_point terdaftar tanpa migrasi permission baru', function () {
     expect(Permission::query()->where('name', 'warehouse_reorder_point.create')->exists())->toBeTrue();
 });
+
+// ---------------------------------------------------------------------------
+// Blocker review PR #1001 (#1000)
+// ---------------------------------------------------------------------------
+
+it('dua titik produk sama di dua gudang cabang sama menjadi satu item PR dengan kuantitas dijumlahkan', function () {
+    $branch = Branch::factory()->create();
+    $product = wrpProduct();
+    $warehouseA = wrpBranchWarehouse($branch);
+    $warehouseB = wrpBranchWarehouse($branch);
+    $pointA = wrpPoint($branch, $warehouseA, $product, ['reorder_qty' => '4.0000']);
+    $pointB = wrpPoint($branch, $warehouseB, $product, ['reorder_qty' => '6.0000']);
+    Sanctum::actingAs(wrpUser($branch));
+
+    $response = $this->postJson('/api/warehouse-reorder-points/generate-purchase-request', [
+        'items' => [
+            ['reorder_point_ulid' => $pointA->ulid, 'quantity' => 100],
+            ['reorder_point_ulid' => $pointB->ulid, 'quantity' => 101],
+        ],
+    ]);
+
+    $response->assertCreated()->assertJsonCount(1, 'data.items');
+
+    $purchaseRequest = PurchaseRequest::query()->findOrFail($response->json('data.id'));
+    $item = $purchaseRequest->items()->sole();
+
+    expect($item->product_id)->toBe($product->id)
+        ->and((float) $item->quantity)->toBe(201.0)
+        ->and($item->notes)->toContain($warehouseA->name)
+        ->and($item->notes)->toContain($warehouseB->name);
+});
+
+it('nomor PR baru melewati PR-YYYY-* tertinggi yang sudah ada (tidak 409)', function () {
+    $branch = Branch::factory()->create();
+    $point = wrpPoint($branch, wrpBranchWarehouse($branch), wrpProduct());
+    $year = Carbon::today()->format('Y');
+
+    PurchaseRequest::factory()->create([
+        'branch_id' => $branch->id,
+        'pr_number' => "PR-{$year}-000001",
+    ]);
+
+    Sanctum::actingAs(wrpUser($branch));
+
+    $this->postJson('/api/warehouse-reorder-points/generate-purchase-request', [
+        'items' => [['reorder_point_ulid' => $point->ulid]],
+    ])->assertCreated()->assertJsonPath('data.pr_number', "PR-{$year}-000002");
+});
+
+it('PUT dengan lead_time_days null ditolak 422 dan tidak menyentuh kolom NOT NULL', function () {
+    $branch = Branch::factory()->create();
+    $warehouse = wrpBranchWarehouse($branch);
+    $product = wrpProduct();
+    $point = wrpPoint($branch, $warehouse, $product);
+    Sanctum::actingAs(wrpUser($branch));
+
+    $this->putJson("/api/warehouse-reorder-points/{$point->ulid}", [
+        'lead_time_days' => null,
+    ])->assertUnprocessable()->assertJsonValidationErrors(['lead_time_days']);
+
+    expect($point->fresh()->lead_time_days)->toBe(5);
+});
+
+it('PUT yang menaikkan min_qty di atas max_qty tersimpan tanpa mengirim max_qty ditolak 422', function () {
+    $branch = Branch::factory()->create();
+    $point = wrpPoint($branch, wrpBranchWarehouse($branch), wrpProduct(), ['min_qty' => '10.0000', 'max_qty' => '50.0000']);
+    Sanctum::actingAs(wrpUser($branch));
+
+    $this->putJson("/api/warehouse-reorder-points/{$point->ulid}", [
+        'min_qty' => 60,
+    ])->assertUnprocessable()->assertJsonValidationErrors(['max_qty']);
+
+    expect($point->fresh()->min_qty)->toBe('10.0000');
+});
+
+it('PUT ke ulid cabang lain dengan payload kosong mengembalikan 404, bukan 422', function () {
+    $own = Branch::factory()->create();
+    $other = Branch::factory()->create();
+    $otherPoint = wrpPoint($other, wrpBranchWarehouse($other), wrpProduct());
+    Sanctum::actingAs(wrpUser($own));
+
+    $this->putJson("/api/warehouse-reorder-points/{$otherPoint->ulid}", [])->assertNotFound();
+});
+
+it('POST (gudang cabang lain, produk sudah ada) mengembalikan 404 seragam, bukan 422 duplicate', function () {
+    $own = Branch::factory()->create();
+    $other = Branch::factory()->create();
+    $foreignWarehouse = wrpBranchWarehouse($other);
+    $product = wrpProduct();
+    wrpPoint($other, $foreignWarehouse, $product);
+    Sanctum::actingAs(wrpUser($own));
+
+    $this->postJson('/api/warehouse-reorder-points', [
+        'warehouse_id' => $foreignWarehouse->id,
+        'product_id' => $product->id,
+        'min_qty' => 1,
+        'reorder_qty' => 5,
+    ])->assertNotFound();
+});
+
+it('reorder_point_ulid yang berbeda hanya huruf besar-kecil ditolak 422 (distinct ignore_case)', function () {
+    $branch = Branch::factory()->create();
+    $point = wrpPoint($branch, wrpBranchWarehouse($branch), wrpProduct());
+    Sanctum::actingAs(wrpUser($branch));
+
+    $this->postJson('/api/warehouse-reorder-points/generate-purchase-request', [
+        'items' => [
+            ['reorder_point_ulid' => $point->ulid],
+            ['reorder_point_ulid' => strtoupper($point->ulid)],
+        ],
+    ])->assertUnprocessable()->assertJsonValidationErrors(['items.1.reorder_point_ulid']);
+});
+
+it('search dan sort berparameter array tidak menghasilkan 500', function () {
+    $branch = Branch::factory()->create();
+    wrpPoint($branch, wrpBranchWarehouse($branch), wrpProduct());
+    Sanctum::actingAs(wrpUser($branch));
+
+    $this->getJson('/api/warehouse-reorder-points?search[]=x&sort[]=id&direction[]=asc')
+        ->assertOk()
+        ->assertJsonCount(1, 'data');
+});
+
+it('ATP negatif (reservasi melebihi saldo) dihitung apa adanya dan tetap low-stock', function () {
+    $branch = Branch::factory()->create();
+    $warehouse = wrpBranchWarehouse($branch);
+    $product = wrpProduct();
+    wrpMovement($warehouse, $product, '3.0000');
+    wrpPoint($branch, $warehouse, $product, ['min_qty' => '2.0000']);
+    wrpHold($branch, $warehouse, $product, '5.0000');
+    Sanctum::actingAs(wrpUser($branch));
+
+    $row = collect($this->getJson('/api/warehouse-reorder-points/low-stock')->assertOk()->json('data'))->first();
+
+    // max_qty default 50, ATP efektif 0 -> headroom 50 > reorder 20 -> saran 50.
+    expect($row['available_to_promise'])->toBe('-2.0000')
+        ->and($row['shortfall_qty'])->toBe('4.0000')
+        ->and($row['suggested_reorder_qty'])->toBe('50.0000');
+});
+
+it('ATP tepat sama dengan min_qty dianggap low-stock (batas inklusif)', function () {
+    $branch = Branch::factory()->create();
+    $warehouse = wrpBranchWarehouse($branch);
+    $product = wrpProduct();
+    wrpMovement($warehouse, $product, '10.0000');
+    wrpPoint($branch, $warehouse, $product, ['min_qty' => '10.0000']);
+    Sanctum::actingAs(wrpUser($branch));
+
+    $this->getJson('/api/warehouse-reorder-points/low-stock')
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.available_to_promise', '10.0000');
+});
+
+it('reservasi partially_fulfilled tetap menahan ATP dengan sisa bersih', function () {
+    $branch = Branch::factory()->create();
+    $warehouse = wrpBranchWarehouse($branch);
+    $product = wrpProduct();
+    wrpMovement($warehouse, $product, '10.0000');
+    wrpPoint($branch, $warehouse, $product, ['min_qty' => '1.0000']);
+    wrpHold($branch, $warehouse, $product, '6.0000', fulfilled: '2.0000', status: StockReservation::STATUS_PARTIALLY_FULFILLED);
+    Sanctum::actingAs(wrpUser($branch));
+
+    $row = collect($this->getJson('/api/warehouse-reorder-points/low-stock')->assertOk()->json('data'))->first();
+
+    // Sisa tahan = 6 - 2 = 4, ATP = 10 - 4 = 6 (di atas min 1 -> bukan low-stock).
+    expect($row)->toBeNull();
+});
+
+it('movement dengan moved_at sama memakai id terbesar sebagai saldo terakhir', function () {
+    $branch = Branch::factory()->create();
+    $warehouse = wrpBranchWarehouse($branch);
+    $product = wrpProduct();
+    $at = Carbon::now()->subDay()->startOfSecond();
+    wrpMovement($warehouse, $product, '40.0000', $at);
+    wrpMovement($warehouse, $product, '7.0000', $at);
+    wrpPoint($branch, $warehouse, $product, ['min_qty' => '20.0000']);
+    Sanctum::actingAs(wrpUser($branch));
+
+    $this->getJson('/api/warehouse-reorder-points/low-stock')
+        ->assertOk()
+        ->assertJsonPath('data.0.on_hand_qty', '7.0000');
+});
+
+it('daftar low-stock dengan reservasi aktif tetap konsisten dan menghitung jumlah data', function () {
+    $branch = Branch::factory()->create();
+    $warehouse = wrpBranchWarehouse($branch);
+    $product = wrpProduct();
+    wrpMovement($warehouse, $product, '5.0000');
+    wrpPoint($branch, $warehouse, $product, ['min_qty' => '10.0000']);
+    wrpHold($branch, $warehouse, $product, '1.0000');
+    Sanctum::actingAs(wrpUser($branch));
+
+    $this->getJson('/api/warehouse-reorder-points/low-stock')
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.reserved_qty', '1.0000');
+});

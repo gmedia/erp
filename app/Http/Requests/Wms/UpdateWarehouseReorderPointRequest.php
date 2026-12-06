@@ -3,42 +3,58 @@
 namespace App\Http\Requests\Wms;
 
 use App\Http\Requests\AuthorizedFormRequest;
+use App\Http\Requests\Wms\Concerns\ValidatesReorderPointPayload;
 use App\Models\WarehouseReorderPoint;
-use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 /**
  * Validasi pembaruan titik pemesanan ulang (T2B-PR5, #1000).
  *
- * Pasangan (warehouse_id, product_id) unik; baris yang sedang diubah dikecualikan dari pengecekan.
+ * Partial update: field `sometimes`. `lead_time_days` (NOT NULL) tidak boleh `null`.
+ * Pasangan min/max dicek terhadap nilai efektif (nilai baru atau nilai tersimpan).
  */
 class UpdateWarehouseReorderPointRequest extends AuthorizedFormRequest
 {
+    use ValidatesReorderPointPayload;
+
+    /**
+     * Cek cabang dijalankan sebelum validasi payload: record cabang lain -> 404 (bukan 422).
+     */
+    public function authorize(): bool
+    {
+        $point = $this->currentPoint();
+
+        if ($point !== null) {
+            $this->ensureReorderPointInAllowedBranch($point);
+        }
+
+        $this->ensureWarehouseInAllowedBranch($this->input('warehouse_id'));
+
+        return parent::authorize();
+    }
+
     /**
      * @return array<string, mixed>
      */
     public function rules(): array
     {
-        /** @var WarehouseReorderPoint|null $current */
-        $current = $this->route('warehouseReorderPoint');
-        $warehouseId = $this->input('warehouse_id', $current?->warehouse_id);
+        return $this->reorderPointRules(partial: true, current: $this->currentPoint());
+    }
 
+    /**
+     * @return list<callable(Validator): void>
+     */
+    public function after(): array
+    {
         return [
-            'warehouse_id' => ['required', 'integer', Rule::exists('warehouses', 'id')],
-            'product_id' => [
-                'required',
-                'integer',
-                Rule::exists('products', 'id'),
-                Rule::unique('warehouse_reorder_points', 'product_id')
-                    ->where(fn ($query) => $query->where('warehouse_id', $warehouseId))
-                    ->ignore($current?->id),
-            ],
-            'min_qty' => ['required', 'numeric', 'min:0'],
-            'max_qty' => ['nullable', 'numeric', 'gte:min_qty'],
-            'reorder_qty' => ['required', 'numeric', 'gt:0'],
-            'preferred_supplier_id' => ['nullable', 'integer', Rule::exists('suppliers', 'id')],
-            'lead_time_days' => ['nullable', 'integer', 'between:0,365'],
-            'is_active' => ['sometimes', 'boolean'],
-            'notes' => ['nullable', 'string', 'max:1000'],
+            fn (Validator $validator) => $this->assertEffectiveQuantityOrder($validator, $this->currentPoint()),
         ];
+    }
+
+    private function currentPoint(): ?WarehouseReorderPoint
+    {
+        $point = $this->route('warehouseReorderPoint');
+
+        return $point instanceof WarehouseReorderPoint ? $point : null;
     }
 }

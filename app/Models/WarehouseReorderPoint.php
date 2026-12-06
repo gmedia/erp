@@ -88,6 +88,29 @@ class WarehouseReorderPoint extends Model
     }
 
     /**
+     * Pencarian bebas pada produk, gudang, dan pemasok preferensi (satu sumber untuk index & low-stock).
+     *
+     * @param  Builder<static>  $query
+     * @return Builder<static>
+     */
+    public function scopeSearch(Builder $query, string $search): Builder
+    {
+        $term = trim($search);
+
+        if ($term === '') {
+            return $query;
+        }
+
+        $like = '%' . addcslashes($term, '%_\\') . '%';
+
+        return $query->where(function (Builder $inner) use ($like): void {
+            $inner->whereHas('product', fn (Builder $q) => $q->where('name', 'like', $like)->orWhere('code', 'like', $like))
+                ->orWhereHas('warehouse', fn (Builder $q) => $q->where('name', 'like', $like)->orWhere('code', 'like', $like))
+                ->orWhereHas('preferredSupplier', fn (Builder $q) => $q->where('name', 'like', $like));
+        });
+    }
+
+    /**
      * @return BelongsTo<Company, $this>
      */
     public function company(): BelongsTo
