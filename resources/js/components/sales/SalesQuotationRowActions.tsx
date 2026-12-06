@@ -5,7 +5,7 @@ import {
     type RowActionHandlers,
     StatusRowActions,
 } from '@/components/common/StatusRowActions';
-import { useTranslation } from '@/contexts/i18n-context';
+import { useFallbackTranslator } from '@/components/sales/sales-document-shared';
 import { useEntityStatusAction } from '@/hooks/useEntityStatusAction';
 import { usePermissions } from '@/hooks/usePermissions';
 import { type SalesQuotation } from '@/types/sales-quotation';
@@ -18,16 +18,7 @@ type SalesQuotationAction = 'send' | 'approve' | 'cancel' | 'convert';
 export function SalesQuotationRowActions(
     props: Readonly<RowActionHandlers<SalesQuotation>>,
 ) {
-    const { t } = useTranslation();
-    const tr = (
-        key: string,
-        fallback: string,
-        params?: Record<string, string>,
-    ) => {
-        const translated = t(key, params);
-
-        return translated === key ? fallback : translated;
-    };
+    const tr = useFallbackTranslator();
     const { can } = usePermissions();
     const { status, quotation_number: quotationNumber } = props.item;
     const number = { number: quotationNumber ?? '' };

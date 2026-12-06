@@ -5,7 +5,7 @@ import {
     type RowActionHandlers,
     StatusRowActions,
 } from '@/components/common/StatusRowActions';
-import { useTranslation } from '@/contexts/i18n-context';
+import { useFallbackTranslator } from '@/components/sales/sales-document-shared';
 import { useEntityStatusAction } from '@/hooks/useEntityStatusAction';
 import { usePermissions } from '@/hooks/usePermissions';
 import { type SalesOrder } from '@/types/sales-order';
@@ -16,14 +16,14 @@ type SalesOrderAction =
     | 'bill_services'
     | 'cancel';
 
-const CONFIRMABLE_STATUSES = ['draft', 'pending_approval'];
+const CONFIRMABLE_STATUSES = new Set<string>(['draft', 'pending_approval']);
 
-const BILLABLE_STATUSES = [
+const BILLABLE_STATUSES = new Set<string>([
     'confirmed',
     'partially_delivered',
     'delivered',
     'partially_billed',
-];
+]);
 
 /**
  * Aksi status pesanan penjualan. Semua URL memakai `ulid` (routeKey), bukan `id` (Rule 10).
@@ -35,16 +35,7 @@ const BILLABLE_STATUSES = [
 export function SalesOrderRowActions(
     props: Readonly<RowActionHandlers<SalesOrder>>,
 ) {
-    const { t } = useTranslation();
-    const tr = (
-        key: string,
-        fallback: string,
-        params?: Record<string, string>,
-    ) => {
-        const translated = t(key, params);
-
-        return translated === key ? fallback : translated;
-    };
+    const tr = useFallbackTranslator();
     const { can } = usePermissions();
     const {
         status,
@@ -111,7 +102,7 @@ export function SalesOrderRowActions(
 
     const actions: StatusActionConfig<SalesOrderAction>[] = [];
 
-    if (can('sales_order.approve') && CONFIRMABLE_STATUSES.includes(status)) {
+    if (can('sales_order.approve') && CONFIRMABLE_STATUSES.has(status)) {
         actions.push({
             action: 'confirm',
             label: tr('page.sales_orders.action_confirm', 'Confirm Order'),
@@ -131,7 +122,7 @@ export function SalesOrderRowActions(
     if (
         can('sales_order.approve') &&
         can('sales_order.override_credit') &&
-        CONFIRMABLE_STATUSES.includes(status)
+        CONFIRMABLE_STATUSES.has(status)
     ) {
         actions.push({
             action: 'confirm_override',
@@ -158,7 +149,7 @@ export function SalesOrderRowActions(
     if (
         can('sales_order.edit') &&
         billingMode === 'standard' &&
-        BILLABLE_STATUSES.includes(status)
+        BILLABLE_STATUSES.has(status)
     ) {
         actions.push({
             action: 'bill_services',

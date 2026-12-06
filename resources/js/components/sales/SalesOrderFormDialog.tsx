@@ -1,7 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { memo, useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo } from 'react';
 import { type Resolver, useFieldArray, useForm } from 'react-hook-form';
 
 import AsyncSelectField from '@/components/common/AsyncSelectField';
@@ -16,9 +16,12 @@ import {
     customerCategoryIdOf,
     mapSalesItemsToFormDefaults,
 } from '@/components/sales/sales-document-helpers';
+import {
+    useCustomerCategoryState,
+    useFallbackTranslator,
+} from '@/components/sales/sales-document-shared';
 import { SalesOrderMilestoneSection } from '@/components/sales/SalesOrderMilestoneSection';
 import { SalesQuotationItemFormDialog } from '@/components/sales/SalesQuotationItemFormDialog';
-import { useTranslation } from '@/contexts/i18n-context';
 import { useEntityFormItemDialog } from '@/hooks/useEntityFormItemDialog';
 import { useResetFormOnDefaultValues } from '@/hooks/useResetFormOnDefaultValues';
 import { type SalesOrder, type SalesOrderFormData } from '@/types/sales-order';
@@ -91,14 +94,9 @@ export const SalesOrderFormDialog = memo<SalesOrderFormDialogProps>(
         onSubmit,
         isLoading = false,
     }) {
-        const { t } = useTranslation();
-        const fl = (key: string, fallback: string) => {
-            const translated = t(`form_fields.sales_orders.${key}`);
-
-            return translated === `form_fields.sales_orders.${key}`
-                ? fallback
-                : translated;
-        };
+        const translate = useFallbackTranslator();
+        const fl = (key: string, fallback: string) =>
+            translate(`form_fields.sales_orders.${key}`, fallback);
 
         const active = salesOrder || item || entity;
         const defaultValues = useMemo(
@@ -124,13 +122,8 @@ export const SalesOrderFormDialog = memo<SalesOrderFormDialogProps>(
         const branchId = form.watch('branch_id');
         const orderDate = form.watch('order_date');
         const billingMode = form.watch('billing_mode');
-        const [customerCategoryId, setCustomerCategoryId] = useState(
-            customerCategoryIdOf(active),
-        );
-
-        useEffect(() => {
-            setCustomerCategoryId(customerCategoryIdOf(active));
-        }, [active, open]);
+        const { customerCategoryId, setCustomerCategoryId } =
+            useCustomerCategoryState(active, open);
 
         const {
             isItemDialogOpen,

@@ -1,7 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { memo, useEffect, useMemo, useState } from 'react';
+import { memo, useMemo } from 'react';
 import { type Resolver, useFieldArray, useForm } from 'react-hook-form';
 
 import AsyncSelectField from '@/components/common/AsyncSelectField';
@@ -15,8 +15,11 @@ import {
     customerCategoryIdOf,
     mapSalesItemsToFormDefaults,
 } from '@/components/sales/sales-document-helpers';
+import {
+    useCustomerCategoryState,
+    useFallbackTranslator,
+} from '@/components/sales/sales-document-shared';
 import { SalesQuotationItemFormDialog } from '@/components/sales/SalesQuotationItemFormDialog';
-import { useTranslation } from '@/contexts/i18n-context';
 import { useEntityFormItemDialog } from '@/hooks/useEntityFormItemDialog';
 import { useResetFormOnDefaultValues } from '@/hooks/useResetFormOnDefaultValues';
 import {
@@ -83,13 +86,9 @@ export const SalesQuotationFormDialog = memo<SalesQuotationFormDialogProps>(
         onSubmit,
         isLoading = false,
     }) {
-        const { t } = useTranslation();
-        const fl = (key: string, fallback: string) => {
-            const translated = t(`form_fields.sales_quotations.${key}`);
-            return translated === `form_fields.sales_quotations.${key}`
-                ? fallback
-                : translated;
-        };
+        const translate = useFallbackTranslator();
+        const fl = (key: string, fallback: string) =>
+            translate(`form_fields.sales_quotations.${key}`, fallback);
         const active = salesQuotation || item || entity;
         const defaultValues = useMemo(
             () => getSalesQuotationFormDefaults(active),
@@ -112,13 +111,8 @@ export const SalesQuotationFormDialog = memo<SalesQuotationFormDialogProps>(
         const watchedItems = form.watch('items');
         const branchId = form.watch('branch_id');
         const quotationDate = form.watch('quotation_date');
-        const [customerCategoryId, setCustomerCategoryId] = useState(
-            customerCategoryIdOf(active),
-        );
-
-        useEffect(() => {
-            setCustomerCategoryId(customerCategoryIdOf(active));
-        }, [active, open]);
+        const { customerCategoryId, setCustomerCategoryId } =
+            useCustomerCategoryState(active, open);
 
         const {
             isItemDialogOpen,

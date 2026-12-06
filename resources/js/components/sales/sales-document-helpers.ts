@@ -5,8 +5,12 @@ type CustomerCategoryCarrier = {
     category_id?: number | null;
 };
 
+export type SalesDocumentCustomerCarrier = {
+    customer?: CustomerCategoryCarrier | null;
+};
+
 export const customerCategoryIdOf = (
-    document?: { customer?: CustomerCategoryCarrier | null } | null,
+    document?: SalesDocumentCustomerCarrier | null,
 ): string => {
     const id =
         document?.customer?.category?.id ?? document?.customer?.category_id;
