@@ -36,6 +36,14 @@ const CustomerCategories = lazy(
 );
 const Suppliers = lazy(() => import('./pages/suppliers/index'));
 const TaxRules = lazy(() => import('./pages/tax-rules/index'));
+const TaxInvoices = lazy(() => import('./pages/tax-invoices/index'));
+const WithholdingTaxSlips = lazy(
+    () => import('./pages/withholding-tax-slips/index'),
+);
+const CoretaxExports = lazy(() => import('./pages/coretax-exports/index'));
+const TaxReconciliationReport = lazy(
+    () => import('./pages/reports/tax-reconciliation/index'),
+);
 const SupplierCategories = lazy(
     () => import('./pages/supplier-categories/index'),
 );
@@ -378,6 +386,38 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <TaxRules />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/tax-invoices"
+                    element={
+                        <P>
+                            <TaxInvoices />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/withholding-tax-slips"
+                    element={
+                        <P>
+                            <WithholdingTaxSlips />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/coretax-exports"
+                    element={
+                        <P>
+                            <CoretaxExports />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/reports/tax-reconciliation"
+                    element={
+                        <P>
+                            <TaxReconciliationReport />
                         </P>
                     }
                 />

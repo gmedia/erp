@@ -42,6 +42,8 @@ use Illuminate\Support\Carbon;
  * @property int|null $created_by
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property-read TaxRule|null $taxRule
+ * @property-read Branch|null $branch
  *
  * @mixin \Eloquent
  */

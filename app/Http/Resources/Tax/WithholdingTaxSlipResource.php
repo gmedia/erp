@@ -29,6 +29,16 @@ class WithholdingTaxSlipResource extends JsonResource
             'tax_period_month' => $this->tax_period_month,
             'tax_period_year' => $this->tax_period_year,
             'tax_rule_id' => $this->tax_rule_id,
+            'tax_rule' => $this->whenLoaded('taxRule', fn () => [
+                'id' => $this->taxRule->id,
+                'ulid' => $this->taxRule->ulid,
+                'code' => $this->taxRule->code,
+                'name' => $this->taxRule->name,
+            ]),
+            'branch' => $this->whenLoaded('branch', fn () => [
+                'id' => $this->branch->id,
+                'name' => $this->branch->name,
+            ]),
             'account_id' => $this->account_id,
             'customer_invoice_id' => $this->customer_invoice_id,
             'supplier_bill_id' => $this->supplier_bill_id,

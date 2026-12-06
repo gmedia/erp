@@ -54,6 +54,8 @@ export interface CustomTableMeta<T> extends MobileColumnMeta {
     onEdit?: (item: T) => void;
     onDelete?: (item: T) => void;
     viewPath?: (item: T) => string;
+    canEdit?: (item: T) => boolean;
+    canDelete?: (item: T) => boolean;
     [key: string]: unknown;
 }
 
@@ -553,6 +555,10 @@ export function createActionsColumn<T = Record<string, unknown>>(
         size: 56,
         meta: {
             viewPath,
+            onEdit,
+            onDelete,
+            canEdit,
+            canDelete,
         },
         cell: ({ row }) => {
             const item = row.original;

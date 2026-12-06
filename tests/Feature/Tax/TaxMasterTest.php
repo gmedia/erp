@@ -123,6 +123,32 @@ describe('TaxGroup CRUD via ULID', function () {
 });
 
 describe('TaxRule CRUD via ULID', function () {
+    it('memfilter daftar aturan ke withholding saat is_withholding=1', function () {
+        actingAsTaxUser(['tax_master']);
+        $group = TaxGroup::factory()->create();
+        $account = Account::factory()->create();
+        $withholding = TaxRule::factory()->create([
+            'tax_group_id' => $group->id,
+            'account_id' => $account->id,
+            'is_withholding' => true,
+        ]);
+        $nonWithholding = TaxRule::factory()->create([
+            'tax_group_id' => $group->id,
+            'account_id' => $account->id,
+            'is_withholding' => false,
+        ]);
+
+        $this->getJson('/api/tax-rules?is_withholding=1')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.ulid', $withholding->ulid);
+
+        $this->getJson('/api/tax-rules?is_withholding=0')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.ulid', $nonWithholding->ulid);
+    });
+
     it('membuat aturan dan mengembalikan 201 dengan default DB terhidrasi', function () {
         actingAsTaxUser(['tax_master', 'tax_master.create']);
         $group = TaxGroup::factory()->create();
