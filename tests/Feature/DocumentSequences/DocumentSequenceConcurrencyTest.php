@@ -99,6 +99,35 @@ describe('Document Sequence API', function () {
             ->assertJsonPath('data.ulid', $sequence->ulid);
     });
 
+    test('index filters by search term, is_active and per_page', function () {
+        makeDefinition(['document_type' => 'purchase_invoice_filter', 'prefix' => 'PIF', 'is_active' => true]);
+        makeDefinition(['document_type' => 'credit_note_filter', 'prefix' => 'CNF', 'is_active' => false]);
+
+        getJson('/api/document-sequences?search=purchase_invoice_filter')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.document_type', 'purchase_invoice_filter');
+
+        getJson('/api/document-sequences?is_active=0&search=credit_note_filter')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.is_active', false);
+
+        getJson('/api/document-sequences?is_active=1&search=purchase_invoice_filter')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.is_active', true);
+
+        getJson('/api/document-sequences?is_active=0&search=purchase_invoice_filter')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        getJson('/api/document-sequences?per_page=1')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('meta.per_page', 1);
+    });
+
     test('update changes padding and deactivates a definition', function () {
         $sequence = makeDefinition(['document_type' => 'sales_return', 'prefix' => 'SR']);
 

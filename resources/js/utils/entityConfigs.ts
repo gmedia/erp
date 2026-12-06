@@ -94,6 +94,12 @@ import { customerColumns } from '@/components/customers/CustomerColumns';
 import { createCustomerFilterFields } from '@/components/customers/CustomerFilters';
 import { CustomerForm } from '@/components/customers/CustomerForm';
 import { CustomerViewModal } from '@/components/customers/CustomerViewModal';
+import {
+    documentSequenceColumns,
+    type DocumentSequence,
+} from '@/components/document-sequences/DocumentSequenceColumns';
+import { DocumentSequenceDialog } from '@/components/document-sequences/DocumentSequenceDialog';
+import { createDocumentSequenceFilterFields } from '@/components/document-sequences/DocumentSequenceFilters';
 import { employeeColumns } from '@/components/employees/EmployeeColumns';
 import { createEmployeeFilterFields } from '@/components/employees/EmployeeFilters';
 import { EmployeeForm } from '@/components/employees/EmployeeForm';
@@ -112,6 +118,12 @@ import {
 } from '@/components/product-categories/ProductCategoryColumns';
 import { ProductCategoryForm } from '@/components/product-categories/ProductCategoryForm';
 import { ProductCategoryViewModal } from '@/components/product-categories/ProductCategoryViewModal';
+import {
+    productPriceColumns,
+    type ProductPrice,
+} from '@/components/product-prices/ProductPriceColumns';
+import { createProductPriceFilterFields } from '@/components/product-prices/ProductPriceFilters';
+import { ProductPriceFormDialog } from '@/components/product-prices/ProductPriceFormDialog';
 import { productColumns } from '@/components/products/ProductColumns';
 import { createProductFilterFields } from '@/components/products/ProductFilters';
 import { ProductForm } from '@/components/products/ProductForm';
@@ -908,6 +920,66 @@ export const unitConfig = createComplexEntityConfig<Unit>({
     viewModalComponent: UnitViewModal,
     getDeleteMessage: createGenericDeleteMessage('Unit'),
 });
+
+export const productPriceConfig = createComplexEntityConfig<ProductPrice>({
+    entityName: 'Product Price',
+    entityNameKey: 'menu.product_price',
+    entityNamePlural: 'Product Prices',
+    description:
+        'Price rules per product, customer category, branch, and minimum quantity.',
+    apiEndpoint: '/api/product-prices',
+    exportEndpoint: '',
+    queryKey: ['product-prices'],
+    titleKey: 'page.product_prices.title',
+    descriptionKey: 'page.product_prices.description',
+    breadcrumbs: [
+        {
+            title: 'Product Prices',
+            titleKey: 'page.product_prices.title',
+            href: '/product-prices',
+        },
+    ],
+    initialFilters: { search: '' },
+    columns: productPriceColumns,
+    filterFields: createProductPriceFilterFields(),
+    formComponent: ProductPriceFormDialog,
+    formType: 'complex',
+    entityNameForSearch: 'product price',
+    permissionPrefix: 'product_price',
+    getDeleteMessage: (item: ProductPrice) =>
+        `This action cannot be undone. This will permanently delete the price of ${item.product?.name ?? 'this product'}.`,
+});
+
+export const documentSequenceConfig =
+    createComplexEntityConfig<DocumentSequence>({
+        entityName: 'Document Sequence',
+        entityNameKey: 'menu.document_sequence',
+        entityNamePlural: 'Document Sequences',
+        description:
+            'Numbering rules for generated document numbers, with a preview of the next number.',
+        apiEndpoint: '/api/document-sequences',
+        exportEndpoint: '',
+        queryKey: ['document-sequences'],
+        identifierKey: 'ulid',
+        titleKey: 'page.document_sequences.title',
+        descriptionKey: 'page.document_sequences.description',
+        breadcrumbs: [
+            {
+                title: 'Document Sequences',
+                titleKey: 'page.document_sequences.title',
+                href: '/document-sequences',
+            },
+        ],
+        initialFilters: { search: '' },
+        columns: documentSequenceColumns,
+        filterFields: createDocumentSequenceFilterFields(),
+        formComponent: DocumentSequenceDialog,
+        formType: 'complex',
+        entityNameForSearch: 'document sequence',
+        permissionPrefix: 'document_sequence',
+        getDeleteMessage: (item: DocumentSequence) =>
+            `This action cannot be undone. This will permanently delete the numbering rule for ${item.document_type}.`,
+    });
 
 export const productConfig = createComplexEntityConfig({
     entityName: 'Product',

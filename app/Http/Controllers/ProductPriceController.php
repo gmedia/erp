@@ -35,6 +35,14 @@ class ProductPriceController extends Controller
 
         $prices = ProductPrice::query()
             ->with(['product', 'customerCategory', 'branch'])
+            ->when($request->filled('search'), function ($q) use ($request) {
+                $term = '%' . addcslashes((string) $request->string('search'), '%_\\') . '%';
+
+                $q->where(function ($inner) use ($term) {
+                    $inner->whereHas('product', fn ($p) => $p->where('name', 'like', $term)->orWhere('code', 'like', $term))
+                        ->orWhereHas('customerCategory', fn ($c) => $c->where('name', 'like', $term));
+                });
+            })
             ->when($request->integer('product_id'), fn ($q, $id) => $q->where('product_id', $id))
             ->when($request->integer('customer_category_id'), fn ($q, $id) => $q->where('customer_category_id', $id))
             ->when($scopedBranchId !== null, fn ($q) => $q->where(function ($inner) use ($scopedBranchId) {
