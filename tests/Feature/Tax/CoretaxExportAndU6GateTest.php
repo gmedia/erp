@@ -4,6 +4,7 @@ use App\Jobs\GenerateCoretaxExportBatchJob;
 use App\Models\Branch;
 use App\Models\CoretaxExportBatch;
 use App\Models\CoretaxExportTemplate;
+use App\Models\CreditNote;
 use App\Models\Customer;
 use App\Models\CustomerInvoice;
 use App\Models\Employee;
@@ -473,6 +474,40 @@ test('POST batch menolak user tanpa coretax_export.create dengan 403', function 
     ])->assertForbidden();
 });
 
+test('POST batch menerima coretax_export_template_id berupa integer JSON (bukan hanya string)', function (): void {
+    $branch = Branch::factory()->create();
+    $ctx = coretaxSource($branch);
+    $invoice = coretaxOutputInvoice($branch, $ctx['source']);
+    $template = coretaxTemplate(CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML, approved: true);
+    coretaxAttachRule($invoice, TaxRule::factory()->consultantApproved()->create());
+
+    Sanctum::actingAs(coretaxUser($branch, coretaxFullPermissions()), ['*']);
+    Queue::fake();
+
+    postJson('/api/coretax-exports', [
+        'branch_id' => $branch->id,
+        'export_type' => CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML,
+        'coretax_export_template_id' => $template->id,
+        'tax_period_month' => 3,
+        'tax_period_year' => 2026,
+        'is_simulation' => true,
+    ])->assertStatus(202);
+});
+
+test('POST batch menolak coretax_export_template_id integer 0 atau string non-digit tanpa panjang 26', function (): void {
+    $branch = Branch::factory()->create();
+
+    Sanctum::actingAs(coretaxUser($branch, coretaxFullPermissions()), ['*']);
+
+    postJson('/api/coretax-exports', [
+        'branch_id' => $branch->id,
+        'export_type' => CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML,
+        'coretax_export_template_id' => 0,
+        'tax_period_month' => 3,
+        'tax_period_year' => 2026,
+    ])->assertStatus(422);
+});
+
 test('filter array pada daftar batch aman tidak menyebabkan 500', function (): void {
     $branch = Branch::factory()->create();
 
@@ -651,12 +686,21 @@ test('nota retur tanpa rincian sendiri mewarisi aturan faktur asal yang belum U6
     $original = coretaxOutputInvoice($branch, $ctx['source']);
     coretaxAttachRule($original, TaxRule::factory()->create(['consultant_approved_at' => null]));
 
+    // Nota retur berasal dari CreditNote terpisah (seperti CreateNotaReturAction), tanpa rincian pajak sendiri,
+    // sehingga aturan harus diwarisi lewat cabang fallback replacedTaxInvoice.
+    $creditNote = CreditNote::factory()->create([
+        'branch_id' => $branch->id,
+        'customer_id' => $ctx['source']->customer_id,
+        'customer_invoice_id' => $ctx['source']->id,
+        'fiscal_year_id' => $ctx['source']->fiscal_year_id,
+    ]);
+
     TaxInvoice::factory()->create([
         'branch_id' => $branch->id,
         'direction' => TaxInvoice::DIRECTION_OUTPUT,
         'document_kind' => TaxInvoice::KIND_NOTA_RETUR,
-        'source_type' => $original->source_type,
-        'source_id' => $original->source_id,
+        'source_type' => CreditNote::class,
+        'source_id' => $creditNote->getKey(),
         'replaced_tax_invoice_id' => $original->id,
         'tax_period_month' => 3,
         'tax_period_year' => 2026,
@@ -886,19 +930,16 @@ test('withholding_bupot_csv mengisi kolom Jenis Pajak dari aturan pajak', functi
 // Blocker #4: rekonsiliasi GL tanpa penggandaan & tanpa ppnbm
 // ---------------------------------------------------------------------------
 
-test('GL: dua faktur aktif atas sumber sama dan baris ppnbm menghasilkan varians 0.00', function (): void {
-    $branch = Branch::factory()->create();
-    $ctx = coretaxSource($branch);
-    $first = coretaxOutputInvoice($branch, $ctx['source'], ['ppn_idr' => '1100000.00']);
-    coretaxOutputInvoice($branch, $ctx['source'], ['ppn_idr' => '1100000.00']);
-    coretaxAttachRule($first, TaxRule::factory()->consultantApproved()->create());
-
-    // Baris PPnBM tidak boleh ikut dijumlah ke PPN.
+/**
+ * Baris rincian PPnBM (bukan PPN) pada sumber yang sama; tidak boleh ikut dijumlah ke PPN.
+ */
+function coretaxAttachPpnbmLine(Branch $branch, CustomerInvoice $source): void
+{
     $ppnbmRule = TaxRule::factory()->create(['tax_type' => 'ppnbm', 'consultant_approved_at' => now()]);
     TaxDocumentLine::query()->create([
         'branch_id' => $branch->id,
-        'taxable_type' => $ctx['source']::class,
-        'taxable_id' => $ctx['source']->id,
+        'taxable_type' => $source::class,
+        'taxable_id' => $source->id,
         'tax_rule_id' => $ppnbmRule->id,
         'account_id' => $ppnbmRule->account_id,
         'tax_type' => 'ppnbm',
@@ -914,6 +955,18 @@ test('GL: dua faktur aktif atas sumber sama dan baris ppnbm menghasilkan varians
         'dpp_idr' => '10000000.00',
         'tax_amount_idr' => '200000.00',
     ]);
+}
+
+test('GL: dua faktur aktif terpisah (split 500.000 + 600.000) atas sumber sama dan rincian PPN 1.100.000 menghasilkan varians 0.00', function (): void {
+    $branch = Branch::factory()->create();
+    $ctx = coretaxSource($branch);
+    $first = coretaxOutputInvoice($branch, $ctx['source'], ['ppn_idr' => '500000.00']);
+    coretaxOutputInvoice($branch, $ctx['source'], ['ppn_idr' => '600000.00']);
+    coretaxAttachRule($first, TaxRule::factory()->consultantApproved()->create());
+    // Rincian PPN untuk sumber ini tetap satu baris 1.100.000 (total kedua faktur).
+    TaxDocumentLine::query()->where('taxable_id', $ctx['source']->id)->where('tax_type', 'ppn_output')
+        ->update(['tax_amount_idr' => '1100000.00']);
+    coretaxAttachPpnbmLine($branch, $ctx['source']);
 
     Sanctum::actingAs(coretaxUser($branch, coretaxFullPermissions()), ['*']);
 
@@ -922,6 +975,22 @@ test('GL: dua faktur aktif atas sumber sama dan baris ppnbm menghasilkan varians
         ->json('data.gl_reconciliation');
 
     expect($gl['variance_ppn_output_idr'])->toBe('0.00');
+});
+
+test('GL: dua faktur aktif duplikat (1.100.000 + 1.100.000) terhadap rincian PPN 1.100.000 menghasilkan varians 1.100.000', function (): void {
+    $branch = Branch::factory()->create();
+    $ctx = coretaxSource($branch);
+    $first = coretaxOutputInvoice($branch, $ctx['source'], ['ppn_idr' => '1100000.00']);
+    coretaxOutputInvoice($branch, $ctx['source'], ['ppn_idr' => '1100000.00']);
+    coretaxAttachRule($first, TaxRule::factory()->consultantApproved()->create());
+
+    Sanctum::actingAs(coretaxUser($branch, coretaxFullPermissions()), ['*']);
+
+    $gl = getJson("/api/reports/tax-reconciliation?branch_id={$branch->id}&tax_period_year=2026&tax_period_month=3")
+        ->assertOk()
+        ->json('data.gl_reconciliation');
+
+    expect($gl['variance_ppn_output_idr'])->toBe('1100000.00');
 });
 
 test('GL: selisih non-zero terdeteksi bila rincian PPN tidak sama dengan PPN faktur', function (): void {

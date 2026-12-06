@@ -6,7 +6,6 @@ use App\Models\TaxDocumentLine;
 use App\Models\TaxInvoice;
 use App\Models\WithholdingTaxSlip;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -190,13 +189,15 @@ class TaxReconciliationReportAction
             ->whereNotIn('status', self::EXCLUDED_STATUSES)
             ->get(['id', 'branch_id', 'direction', 'source_type', 'source_id', 'ppn_idr']);
 
-        // Satu pasangan (arah, cabang, sumber) dihitung sekali baik di sisi faktur maupun rincian,
-        // sehingga beberapa faktur aktif atas sumber yang sama tidak menggandakan total.
+        // PPN dokumen dijumlahkan untuk setiap faktur aktif (faktur terpisah atas sumber yang sama tetap dihitung),
+        // sedangkan rincian pajak hanya diambil sekali per tuple (arah, cabang, sumber) agar tidak digandakan.
         $documentTotals = ['output' => '0.00', 'input' => '0.00'];
         $lineTotals = ['output' => '0.00', 'input' => '0.00'];
         $seen = [];
 
         foreach ($invoices as $invoice) {
+            $documentTotals[$invoice->direction] = bcadd($documentTotals[$invoice->direction], bcadd((string) $invoice->ppn_idr, '0', 2), 2);
+
             $key = implode('|', [$invoice->direction, $invoice->branch_id, $invoice->source_type, $invoice->source_id]);
 
             if (isset($seen[$key])) {
@@ -204,7 +205,6 @@ class TaxReconciliationReportAction
             }
             $seen[$key] = true;
 
-            $documentTotals[$invoice->direction] = bcadd($documentTotals[$invoice->direction], $this->documentPpnTotal($invoice, $invoices), 2);
             $lineTotals[$invoice->direction] = bcadd($lineTotals[$invoice->direction], $this->lineTaxTotal($invoice, $invoice->direction), 2);
         }
 
@@ -212,22 +212,6 @@ class TaxReconciliationReportAction
             'variance_ppn_output_idr' => bcsub($documentTotals['output'], $lineTotals['output'], 2),
             'variance_ppn_input_idr' => bcsub($documentTotals['input'], $lineTotals['input'], 2),
         ];
-    }
-
-    /**
-     * PPN dokumen untuk satu sumber: diambil sekali (faktur pertama dari kelompok sumber yang sama),
-     * selaras dengan rincian pajak yang juga dihitung sekali per sumber.
-     *
-     * @param  Collection<int, TaxInvoice>  $invoices
-     */
-    private function documentPpnTotal(TaxInvoice $invoice, Collection $invoices): string
-    {
-        $first = $invoices->first(fn (TaxInvoice $candidate): bool => $candidate->direction === $invoice->direction
-            && $candidate->branch_id === $invoice->branch_id
-            && $candidate->source_type === $invoice->source_type
-            && $candidate->source_id === $invoice->source_id);
-
-        return $first === null ? '0.00' : bcadd((string) $first->ppn_idr, '0', 2);
     }
 
     /**

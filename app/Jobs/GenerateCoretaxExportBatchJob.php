@@ -132,11 +132,16 @@ class GenerateCoretaxExportBatchJob implements ShouldQueue
             $records = $resolver->resolve($batch);
             $modelClass = $this->recordModelClass($batch);
 
-            // Kunci baris kandidat lalu baca ulang: hanya yang masih tanpa klaim yang lolos.
+            // Kunci baris kandidat lalu baca ulang: hanya yang masih tanpa klaim dan berstatus eligible yang lolos.
             $ids = $records->pluck('id')->all();
             $locked = $ids === []
                 ? collect()
-                : $modelClass::query()->whereIn('id', $ids)->whereNull('coretax_export_batch_id')->lockForUpdate()->pluck('id');
+                : $modelClass::query()
+                    ->whereIn('id', $ids)
+                    ->whereNull('coretax_export_batch_id')
+                    ->whereIn('status', $this->eligibleStatuses($batch))
+                    ->lockForUpdate()
+                    ->pluck('id');
 
             $records = $records->filter(fn (Model $record): bool => $locked->contains($record->getKey()))->values();
 
@@ -167,8 +172,8 @@ class GenerateCoretaxExportBatchJob implements ShouldQueue
     }
 
     /**
-     * Catat keberhasilan batch dan (hanya produksi) tandai record sebagai exported. Record yang
-     * sudah diklaim batch lain tidak ditimpa: update memakai whereNull.
+     * Catat keberhasilan batch dan (hanya produksi) tandai record sebagai exported. Hanya record dengan
+     * where("coretax_export_batch_id", $batch->id) yang ditandai; klaim batch lain tidak pernah ditimpa.
      *
      * @param  Collection<int, Model>  $records
      */
@@ -212,6 +217,18 @@ class GenerateCoretaxExportBatchJob implements ShouldQueue
     private function exportedStatus(CoretaxExportBatch $batch): string
     {
         return $this->isWithholdingBatch($batch) ? WithholdingTaxSlip::STATUS_EXPORTED : TaxInvoice::STATUS_EXPORTED;
+    }
+
+    /**
+     * Status eligible produksi, selaras dengan CoretaxBatchDatasetResolver (simulasi tidak mengklaim).
+     *
+     * @return list<string>
+     */
+    private function eligibleStatuses(CoretaxExportBatch $batch): array
+    {
+        return $this->isWithholdingBatch($batch)
+            ? [WithholdingTaxSlip::STATUS_ISSUED, WithholdingTaxSlip::STATUS_ALLOCATED]
+            : [TaxInvoice::STATUS_READY_TO_EXPORT];
     }
 
     private function isWithholdingBatch(CoretaxExportBatch $batch): bool

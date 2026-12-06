@@ -21,10 +21,11 @@ class StoreCoretaxExportBatchRequest extends AuthorizedFormRequest
         return [
             'branch_id' => ['required', 'integer', 'min:1'],
             'export_type' => ['required', 'string', Rule::in(CoretaxExportTemplate::EXPORT_TYPES)],
-            // Terima id numerik (AsyncSelect) atau ULID 26 karakter (kunci URL publik).
-            'coretax_export_template_id' => ['required', 'string', 'max:26', function (string $attribute, mixed $value, Closure $fail): void {
-                $isNumericId = ctype_digit((string) $value) && (int) $value >= 1;
-                $isUlid = strlen((string) $value) === 26;
+            // Terima id numerik (integer JSON atau string digit dari AsyncSelect) atau ULID 26 karakter.
+            'coretax_export_template_id' => ['required', function (string $attribute, mixed $value, Closure $fail): void {
+                $isNumericId = (is_int($value) && $value >= 1)
+                    || (is_string($value) && ctype_digit($value) && (int) $value >= 1);
+                $isUlid = is_string($value) && strlen($value) === 26;
 
                 if (! $isNumericId && ! $isUlid) {
                     $fail(__('coretax_export.template_id_invalid'));

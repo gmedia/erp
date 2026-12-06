@@ -19,21 +19,7 @@ final class CoretaxRecordValueFormatter
      */
     public function text(Model $record, string $attribute): string
     {
-        $value = data_get($record, $attribute);
-
-        if ($value === null) {
-            return '';
-        }
-
-        if (is_bool($value)) {
-            return $value ? 'true' : 'false';
-        }
-
-        if ($value instanceof DateTimeInterface) {
-            return $value->format('Y-m-d');
-        }
-
-        return is_scalar($value) ? (string) $value : '';
+        return $this->scalar(data_get($record, $attribute));
     }
 
     /**
