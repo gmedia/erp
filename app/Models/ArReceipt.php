@@ -25,6 +25,8 @@ use Illuminate\Support\Carbon;
  * @property int $bank_account_id
  * @property string $currency
  * @property numeric $total_amount
+ * @property numeric $exchange_rate
+ * @property numeric|null $base_amount
  * @property numeric $total_allocated
  * @property numeric $total_unallocated
  * @property string|null $reference
@@ -96,6 +98,8 @@ class ArReceipt extends Model
         'bank_account_id',
         'currency',
         'total_amount',
+        'exchange_rate',
+        'base_amount',
         'total_allocated',
         'total_unallocated',
         'reference',
@@ -131,6 +135,8 @@ class ArReceipt extends Model
                 'receipt_date',
                 'confirmed_at',
             ]),
+            'exchange_rate' => 'decimal:6',
+            'base_amount' => 'decimal:2',
             ...$this->decimalCasts([
                 'total_amount',
                 'total_allocated',

@@ -31,6 +31,10 @@ use Illuminate\Support\Carbon;
  * @property string $subtotal
  * @property string $tax_amount
  * @property string $grand_total
+ * @property string $exchange_rate
+ * @property string|null $base_subtotal
+ * @property string|null $base_tax_amount
+ * @property string|null $base_grand_total
  * @property int|null $credit_note_id
  * @property int|null $tax_invoice_id
  * @property int|null $cogs_journal_entry_id
@@ -93,6 +97,10 @@ class SalesReturn extends Model
         'subtotal',
         'tax_amount',
         'grand_total',
+        'exchange_rate',
+        'base_subtotal',
+        'base_tax_amount',
+        'base_grand_total',
         'credit_note_id',
         'tax_invoice_id',
         'cogs_journal_entry_id',
@@ -128,6 +136,10 @@ class SalesReturn extends Model
         'subtotal' => 'decimal:2',
         'tax_amount' => 'decimal:2',
         'grand_total' => 'decimal:2',
+        'exchange_rate' => 'decimal:6',
+        'base_subtotal' => 'decimal:2',
+        'base_tax_amount' => 'decimal:2',
+        'base_grand_total' => 'decimal:2',
     ];
 
     public function salesOrder(): BelongsTo

@@ -2,7 +2,9 @@
 
 namespace App\Actions\Tax;
 
+use App\Actions\Currency\ResolveExchangeRateAction;
 use App\Actions\Tax\Concerns\InteractsWithTaxInvoicePeriod;
+use App\Models\Currency;
 use App\Models\CustomerInvoice;
 use App\Models\SupplierBill;
 use App\Models\TaxDocumentLine;
@@ -24,6 +26,10 @@ class CreateTaxInvoiceAction
 {
     use InteractsWithTaxInvoicePeriod;
 
+    public function __construct(
+        private readonly ResolveExchangeRateAction $resolveExchangeRate,
+    ) {}
+
     /**
      * @param  array<string, mixed>  $payload  Sudah tervalidasi oleh FormRequest.
      */
@@ -32,13 +38,20 @@ class CreateTaxInvoiceAction
         $source = $this->resolveSource($payload);
         $direction = $source instanceof CustomerInvoice ? TaxInvoice::DIRECTION_OUTPUT : TaxInvoice::DIRECTION_INPUT;
         $taxDate = Carbon::parse($payload['tax_date']);
-        $taxExchangeRate = (string) ($payload['tax_exchange_rate'] ?? '1.000000');
         $branchId = (int) $source->branch_id;
+        $currency = strtoupper(trim((string) ($source->currency ?: Currency::BASE_IDR)));
+        $taxExchangeRate = $this->resolveKmkExchangeRate(
+            $this->resolveExchangeRate,
+            $payload['tax_exchange_rate'] ?? null,
+            $currency,
+            $taxDate,
+            $branchId,
+        );
         $party = $source instanceof CustomerInvoice ? $source->customer : $source->supplier;
         $snapshot = $this->counterpartySnapshot($party);
         $defaults = $this->defaultAmounts($source, $direction, $branchId);
 
-        return DB::transaction(function () use ($payload, $source, $direction, $taxDate, $taxExchangeRate, $branchId, $snapshot, $defaults): TaxInvoice {
+        return DB::transaction(function () use ($payload, $source, $direction, $taxDate, $currency, $taxExchangeRate, $branchId, $snapshot, $defaults): TaxInvoice {
             $this->assertTaxDateOpen($taxDate);
             $this->assertPeriodOpenFor($payload, $taxDate);
 
@@ -60,7 +73,7 @@ class CreateTaxInvoiceAction
                 'counterparty_nik' => $payload['counterparty_nik'] ?? $snapshot['counterparty_nik'],
                 'counterparty_nitku_22' => $payload['counterparty_nitku_22'] ?? $snapshot['counterparty_nitku_22'],
                 'counterparty_address' => $payload['counterparty_address'] ?? $snapshot['counterparty_address'],
-                'currency' => $source->currency ?: 'IDR',
+                'currency' => $currency,
                 'tax_exchange_rate' => $taxExchangeRate,
                 'dpp_idr' => $payload['dpp_idr'] ?? $this->toIdr($defaults['dpp'], $taxExchangeRate),
                 'ppn_idr' => $payload['ppn_idr'] ?? $this->toIdr($defaults['ppn'], $taxExchangeRate),

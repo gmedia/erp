@@ -29,6 +29,10 @@ use Illuminate\Support\Carbon;
  * @property numeric $tax_amount
  * @property numeric $discount_amount
  * @property numeric $grand_total
+ * @property numeric $exchange_rate
+ * @property numeric|null $base_subtotal
+ * @property numeric|null $base_tax_amount
+ * @property numeric|null $base_grand_total
  * @property numeric $amount_received
  * @property numeric $credit_note_amount
  * @property numeric $amount_due
@@ -117,6 +121,10 @@ class CustomerInvoice extends Model
         'tax_amount',
         'discount_amount',
         'grand_total',
+        'exchange_rate',
+        'base_subtotal',
+        'base_tax_amount',
+        'base_grand_total',
         'amount_received',
         'credit_note_amount',
         'withholding_tax_amount',
@@ -278,6 +286,10 @@ class CustomerInvoice extends Model
                 'due_date',
                 'sent_at',
             ]),
+            'exchange_rate' => 'decimal:6',
+            'base_subtotal' => 'decimal:2',
+            'base_tax_amount' => 'decimal:2',
+            'base_grand_total' => 'decimal:2',
             ...$this->decimalCasts([
                 'subtotal',
                 'tax_amount',

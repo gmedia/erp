@@ -16,6 +16,8 @@ use Illuminate\Support\Carbon;
  * @property numeric $allocated_amount
  * @property numeric $discount_given
  * @property numeric $withholding_amount
+ * @property numeric|null $settled_base_amount
+ * @property numeric $realized_fx_gain_loss
  * @property int|null $withholding_tax_slip_id
  * @property string|null $notes
  * @property Carbon|null $created_at
@@ -56,6 +58,8 @@ class ArReceiptAllocation extends Model
         'discount_given',
         'withholding_amount',
         'withholding_tax_slip_id',
+        'settled_base_amount',
+        'realized_fx_gain_loss',
         'notes',
     ];
 
@@ -81,6 +85,8 @@ class ArReceiptAllocation extends Model
                 'allocated_amount',
                 'discount_given',
                 'withholding_amount',
+                'settled_base_amount',
+                'realized_fx_gain_loss',
             ]),
             'withholding_tax_slip_id' => 'integer',
         ];

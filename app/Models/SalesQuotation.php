@@ -30,6 +30,10 @@ use Illuminate\Support\Carbon;
  * @property string $discount_amount
  * @property string $tax_amount
  * @property string $grand_total
+ * @property string $exchange_rate
+ * @property string|null $base_subtotal
+ * @property string|null $base_tax_amount
+ * @property string|null $base_grand_total
  * @property string $status
  * @property string|null $payment_terms
  * @property string|null $notes
@@ -90,6 +94,10 @@ class SalesQuotation extends Model
         'discount_amount',
         'tax_amount',
         'grand_total',
+        'exchange_rate',
+        'base_subtotal',
+        'base_tax_amount',
+        'base_grand_total',
         'status',
         'payment_terms',
         'notes',
@@ -111,6 +119,10 @@ class SalesQuotation extends Model
         'discount_amount' => 'decimal:2',
         'tax_amount' => 'decimal:2',
         'grand_total' => 'decimal:2',
+        'exchange_rate' => 'decimal:6',
+        'base_subtotal' => 'decimal:2',
+        'base_tax_amount' => 'decimal:2',
+        'base_grand_total' => 'decimal:2',
         'created_by' => 'integer',
     ];
 
