@@ -352,6 +352,25 @@ class MenuSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'tax_coretax',
+                'display_name' => 'Tax & Coretax',
+                'permissions' => [
+                    'tax_master',
+                ],
+                'icon' => 'Receipt',
+                'url' => null,
+                'child' => [
+                    [
+                        'name' => 'tax_rules',
+                        'display_name' => 'Tax Rules',
+                        'permissions' => ['tax_master'],
+                        'icon' => 'FileCheck2',
+                        'url' => 'tax-rules',
+                        'child' => [],
+                    ],
+                ],
+            ],
+            [
                 'name' => 'inventory',
                 'display_name' => 'Inventory',
                 'permissions' => [

@@ -8,6 +8,20 @@ readonly class UpdateCustomerData
 {
     use FiltersNullUpdateData;
 
+    /** @var list<string> */
+    private const TAX_IDENTITY_FIELDS = [
+        'npwp_16',
+        'nik',
+        'nitku_22',
+        'is_pkp',
+        'pkp_number',
+        'pkp_registered_at',
+        'tax_address',
+    ];
+
+    /**
+     * @param  array<string, mixed>  $taxIdentity  Only keys present in the request; an explicit null clears the value.
+     */
     public function __construct(
         public ?string $name = null,
         public ?string $email = null,
@@ -17,6 +31,7 @@ readonly class UpdateCustomerData
         public ?int $category_id = null,
         public ?string $status = null,
         public ?string $notes = null,
+        public array $taxIdentity = [],
     ) {}
 
     /**
@@ -44,6 +59,7 @@ readonly class UpdateCustomerData
             category_id: $data['category_id'] ?? null,
             status: $data['status'] ?? null,
             notes: array_key_exists('notes', $data) ? $data['notes'] : null, // Handle nullable notes specifically
+            taxIdentity: array_intersect_key($data, array_flip(self::TAX_IDENTITY_FIELDS)),
         );
     }
 
@@ -53,15 +69,18 @@ readonly class UpdateCustomerData
      */
     public function toArray(): array
     {
-        return $this->filterNullUpdateData([
-            'name' => $this->name,
-            'email' => $this->email,
-            'phone' => $this->phone,
-            'address' => $this->address,
-            'branch_id' => $this->branch_id,
-            'category_id' => $this->category_id,
-            'status' => $this->status,
-            'notes' => $this->notes,
-        ]);
+        return array_merge(
+            $this->filterNullUpdateData([
+                'name' => $this->name,
+                'email' => $this->email,
+                'phone' => $this->phone,
+                'address' => $this->address,
+                'branch_id' => $this->branch_id,
+                'category_id' => $this->category_id,
+                'status' => $this->status,
+                'notes' => $this->notes,
+            ]),
+            $this->taxIdentity,
+        );
     }
 }

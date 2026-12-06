@@ -606,7 +606,6 @@
                 "locked": "Terkunci"
             }
         },
-
         "sections": {
             "liabilities_header": "LIABILITAS",
             "current_liabilities": "Liabilitas Lancar",
@@ -1397,7 +1396,9 @@
         "vehicle_loan_request": "Permintaan",
         "vehicle_loan_security": "Antrean Keamanan",
         "warehouse": "Gudang",
-        "master.data": "Data Master"
+        "master.data": "Data Master",
+        "tax_coretax": "Pajak & Coretax",
+        "tax_rules": "Aturan Pajak"
     },
     "column": {
         "delivery_number": "Nomor Surat Jalan",
@@ -1670,7 +1671,6 @@
         "compare_fiscal_year": "Bandingkan tahun fiskal",
         "compare_with": "Bandingkan dengan...",
         "all_branches": "Semua Cabang",
-        "department": "Departemen",
         "all_departments": "Semua Departemen",
         "without_department": "Tanpa Departemen",
         "approvable_type": "Jenis yang Disetujui",
@@ -1682,11 +1682,13 @@
         "entity": "Entitas",
         "actor": "Pelaku",
         "step": "Langkah",
-        "document_type": "Jenis Dokumen",
         "document_id": "ID Dokumen",
         "event": "Peristiwa",
         "pipeline": "Pipeline",
-        "performed_by": "Dilakukan Oleh"
+        "performed_by": "Dilakukan Oleh",
+        "rate": "Tarif (%)",
+        "tax_type": "Jenis pajak",
+        "u6_status": "U6"
     },
     "movement_type": {
         "transfer": "Pemindahan",
@@ -2225,10 +2227,7 @@
             "col_amount": "Jumlah",
             "col_accumulated_before": "Akumulasi Sebelum",
             "col_accumulated_after": "Akumulasi Sesudah",
-            "col_book_value_after": "Nilai Buku Sesudah",
-            "status_calculated": "Dihitung",
-            "status_posted": "Diposting",
-            "status_void": "Dibatalkan"
+            "col_book_value_after": "Nilai Buku Sesudah"
         },
         "balance_sheet": {
             "description": "Posisi keuangan pada suatu tanggal: aset, liabilitas, dan ekuitas."
@@ -2334,6 +2333,17 @@
             "title": "Laporan Penerimaan Barang",
             "description": "Barang yang diterima dari pemasok berdasarkan pesanan pembelian.",
             "search_placeholder": "Cari no. GR, no. PO, pemasok, gudang, atau produk..."
+        },
+        "tax_groups": {
+            "search_placeholder": "Cari grup pajak...",
+            "title": "Grup Pajak"
+        },
+        "tax_rules": {
+            "search_placeholder": "Cari aturan pajak...",
+            "title": "Aturan Pajak",
+            "description": "Grup pajak, aturan pajak, dan gerbang persetujuan konsultan U6.",
+            "tab_rules": "Aturan Pajak",
+            "tab_groups": "Grup Pajak"
         }
     },
     "stock_monitor_summary": {
@@ -2698,7 +2708,6 @@
             "warehouse": "Gudang",
             "warehouse_placeholder": "Pilih gudang",
             "return_date": "Tanggal Retur",
-
             "reason": "Alasan",
             "reason_placeholder": "Pilih alasan",
             "reason_defective": "Cacat",
@@ -3294,7 +3303,19 @@
             "status_active": "Aktif",
             "status_inactive": "Nonaktif",
             "notes": "Catatan",
-            "notes_placeholder": "Catatan tambahan (opsional)"
+            "notes_placeholder": "Catatan tambahan (opsional)",
+            "tax_identity_title": "Identitas pajak",
+            "npwp_16": "NPWP (16 digit)",
+            "npwp_16_placeholder": "NPWP 16 digit",
+            "nik": "NIK (16 digit)",
+            "nik_placeholder": "NIK 16 digit",
+            "nitku_22": "NITKU (22 digit)",
+            "nitku_22_placeholder": "NITKU 22 digit",
+            "is_pkp": "Pengusaha Kena Pajak (PKP)",
+            "pkp_number": "Nomor PKP",
+            "pkp_number_placeholder": "Nomor PKP",
+            "pkp_registered_at": "PKP terdaftar sejak",
+            "tax_address": "Alamat pajak"
         },
         "suppliers": {
             "add_title": "Tambah Pemasok Baru",
@@ -3314,7 +3335,19 @@
             "status": "Status",
             "status_placeholder": "Pilih status",
             "status_active": "Aktif",
-            "status_inactive": "Nonaktif"
+            "status_inactive": "Nonaktif",
+            "tax_identity_title": "Identitas pajak",
+            "npwp_16": "NPWP (16 digit)",
+            "npwp_16_placeholder": "NPWP 16 digit",
+            "nik": "NIK (16 digit)",
+            "nik_placeholder": "NIK 16 digit",
+            "nitku_22": "NITKU (22 digit)",
+            "nitku_22_placeholder": "NITKU 22 digit",
+            "is_pkp": "Pengusaha Kena Pajak (PKP)",
+            "pkp_number": "Nomor PKP",
+            "pkp_number_placeholder": "Nomor PKP",
+            "pkp_registered_at": "PKP terdaftar sejak",
+            "tax_address": "Alamat pajak"
         },
         "product_categories": {
             "add_title": "Tambah Kategori Produk Baru",
@@ -3348,7 +3381,16 @@
             "add_title": "Tambah Cabang Baru",
             "edit_title": "Ubah Cabang",
             "name": "Nama",
-            "name_placeholder": "contoh: Cabang"
+            "name_placeholder": "contoh: Cabang",
+            "tax_identity_title": "Identitas pajak",
+            "npwp_16": "NPWP (16 digit)",
+            "npwp_16_placeholder": "NPWP 16 digit",
+            "nitku_22": "NITKU (22 digit)",
+            "nitku_22_placeholder": "NITKU 22 digit",
+            "is_pkp": "Pengusaha Kena Pajak (PKP)",
+            "tax_office_code": "Kode KPP",
+            "tax_office_code_placeholder": "Kode KPP",
+            "tax_address": "Alamat pajak"
         },
         "customer_categories": {
             "add_title": "Tambah Kategori Pelanggan Baru",
@@ -3659,6 +3701,61 @@
             "section_type_separator": "Pemisah",
             "sign_normal": "Normal",
             "sign_reversed": "Terbalik"
+        },
+        "tax_rules": {
+            "add_title": "Tambah Aturan Pajak Baru",
+            "edit_title": "Ubah Aturan Pajak",
+            "tax_group": "Grup pajak",
+            "tax_group_placeholder": "Pilih grup pajak",
+            "code": "Kode",
+            "code_placeholder": "TAX-RULE-01",
+            "name": "Nama",
+            "name_placeholder": "Nama aturan",
+            "tax_type": "Jenis pajak",
+            "tax_type_ppn_output": "PPN Keluaran",
+            "tax_type_ppn_input": "PPN Masukan",
+            "tax_type_pph_23": "PPh 23",
+            "tax_type_pph_4_2": "PPh 4(2)",
+            "tax_type_pph_22": "PPh 22",
+            "tax_type_ppnbm": "PPnBM",
+            "tax_object_code": "Kode objek pajak",
+            "tax_object_code_placeholder": "Kode objek DJP (opsional)",
+            "rate_percent": "Tarif (%)",
+            "rate_percent_placeholder": "0.0000",
+            "dpp_basis_type": "Dasar DPP",
+            "dpp_basis_full_price": "Harga penuh",
+            "dpp_basis_dpp_nilai_lain": "DPP Nilai Lain",
+            "dpp_basis_custom_formula": "Formula khusus",
+            "dpp_multiplier": "Pengali DPP",
+            "dpp_multiplier_placeholder": "1.00000000",
+            "account": "Akun GL",
+            "account_placeholder": "Pilih akun GL",
+            "effective_from": "Berlaku dari",
+            "effective_to": "Berlaku sampai",
+            "is_inclusive": "Harga sudah termasuk pajak",
+            "is_withholding": "Pajak dipotong (withholding)",
+            "is_creditable": "Dapat dikreditkan",
+            "is_active": "Aktif",
+            "u6_title": "Setujui aturan pajak (U6)",
+            "u6_approver_name": "Nama konsultan",
+            "u6_approver_name_placeholder": "Nama lengkap",
+            "u6_license_ref": "Nomor referensi lisensi",
+            "u6_license_ref_placeholder": "Nomor lisensi konsultan",
+            "u6_notes": "Catatan verifikasi"
+        },
+        "tax_groups": {
+            "add_title": "Tambah Grup Pajak Baru",
+            "edit_title": "Ubah Grup Pajak",
+            "code": "Kode",
+            "code_placeholder": "TAX-GRP-01",
+            "name": "Nama",
+            "name_placeholder": "Nama grup pajak",
+            "tax_category": "Kategori",
+            "category_vat": "PPN",
+            "category_withholding": "Pemotongan (PPh)",
+            "category_composite": "Gabungan",
+            "description": "Deskripsi",
+            "is_active": "Aktif"
         }
     },
     "validation": {
@@ -4052,6 +4149,33 @@
         },
         "pipeline_transition_action": {
             "config_json": "Konfigurasi harus berupa JSON yang valid."
+        },
+        "branch": {
+            "name_min_2": "Nama minimal 2 karakter."
+        },
+        "tax": {
+            "npwp_16_digits": "NPWP harus tepat 16 digit.",
+            "nik_16_digits": "NIK harus tepat 16 digit.",
+            "nitku_22_digits": "NITKU harus tepat 22 digit."
+        },
+        "tax_group": {
+            "code_required": "Kode grup pajak wajib diisi.",
+            "name_min_2": "Nama grup pajak minimal 2 karakter.",
+            "category_required": "Pilih kategori pajak yang valid."
+        },
+        "tax_rule": {
+            "group_required": "Pilih grup pajak.",
+            "code_required": "Kode aturan pajak wajib diisi.",
+            "name_min_2": "Nama aturan pajak minimal 2 karakter.",
+            "type_required": "Pilih jenis pajak yang valid.",
+            "rate_invalid": "Tarif harus angka antara 0 dan 100 (maksimal 4 desimal).",
+            "dpp_basis_required": "Pilih dasar DPP yang valid.",
+            "multiplier_invalid": "Pengali DPP harus angka desimal yang valid.",
+            "account_required": "Pilih akun GL.",
+            "effective_from_required": "Tanggal berlaku dari wajib diisi.",
+            "effective_range_invalid": "Tanggal berlaku sampai harus sama atau setelah tanggal berlaku dari.",
+            "u6_name_required": "Nama konsultan minimal 2 karakter.",
+            "u6_license_required": "Referensi lisensi konsultan minimal 2 karakter."
         }
     },
     "item_dialog": {
@@ -5185,5 +5309,13 @@
             "avg_duration": "Rata-rata durasi",
             "no_tools": "Belum ada pemanggilan tool."
         }
+    },
+    "tax_master": {
+        "u6_approved": "U6 Disetujui",
+        "u6_pending": "Belum Disetujui U6",
+        "approve_u6_action": "Setujui U6",
+        "u6_approve_failed": "Gagal menyetujui U6.",
+        "delete_rule_message": "Tindakan ini tidak dapat dibatalkan. Aturan {name} akan dihapus permanen.",
+        "delete_group_message": "Tindakan ini tidak dapat dibatalkan. Grup {name} akan dihapus permanen."
     }
 }

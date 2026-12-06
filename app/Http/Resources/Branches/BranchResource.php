@@ -17,6 +17,11 @@ class BranchResource extends SimpleCrudResource
     {
         return array_merge(parent::toArray($request), [
             'company_id' => $this->resource->company_id,
+            'npwp_16' => $this->resource->npwp_16,
+            'nitku_22' => $this->resource->nitku_22,
+            'is_pkp' => (bool) $this->resource->is_pkp,
+            'tax_office_code' => $this->resource->tax_office_code,
+            'tax_address' => $this->resource->tax_address,
         ]);
     }
 }

@@ -8,6 +8,11 @@ import {
     PartyBranchCategoryFields,
     PartyEmailPhoneFields,
 } from '@/components/common/PartyContactFields';
+import {
+    emptyPartyTaxIdentity,
+    PartyTaxIdentityFields,
+    toPartyTaxIdentityFormValues,
+} from '@/components/common/PartyTaxIdentityFields';
 import SelectField from '@/components/common/SelectField';
 import { TextareaField } from '@/components/common/TextareaField';
 import { useTranslation } from '@/contexts/i18n-context';
@@ -47,6 +52,7 @@ const getCustomerFormDefaults = (
             category_id: '',
             status: 'active',
             notes: '',
+            ...emptyPartyTaxIdentity,
         };
     }
 
@@ -65,6 +71,7 @@ const getCustomerFormDefaults = (
                 : String(entity.category_id),
         status: entity.status,
         notes: entity.notes || '',
+        ...toPartyTaxIdentityFormValues(entity),
     };
 };
 
@@ -137,6 +144,7 @@ export const CustomerForm = memo<CustomerFormProps>(function CustomerForm({
                 )}
                 rows={2}
             />
+            <PartyTaxIdentityFields fl={ft} />
         </EntityForm>
     );
 });
