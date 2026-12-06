@@ -83,10 +83,7 @@ final class AssetLookupTool extends AbstractBranchListTool
                 'type' => 'string',
                 'description' => 'Asset status filter, for example active, maintenance or draft.',
             ],
-            'branch_id' => [
-                'type' => 'integer',
-                'description' => 'Branch to filter by. Must be the user\'s own branch unless the user can view all branches.',
-            ],
+            'branch_id' => $this->branchIdProperty(),
         ];
     }
 }

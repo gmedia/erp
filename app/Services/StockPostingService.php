@@ -7,6 +7,7 @@ use App\Models\DeliveryOrder;
 use App\Models\DeliveryOrderItem;
 use App\Models\FiscalYear;
 use App\Models\GoodsReceipt;
+use App\Models\LandedCost;
 use App\Models\Product;
 use App\Models\SalesReturn;
 use App\Models\SalesReturnItem;
@@ -46,6 +47,11 @@ class StockPostingService
      */
     public const TRIGGER_EDIT = 'edit';
 
+    /**
+     * Movement nilai landed cost (T2B-PR7, #1015): tanpa perubahan kuantitas fisik.
+     */
+    private const LANDED_COST_VALUE_TYPES = ['landed_cost_adjustment', 'landed_cost_reversal'];
+
     private readonly AllocateStockLotsService $lotAllocator;
 
     /**
@@ -65,6 +71,11 @@ class StockPostingService
      */
     public function rebuildBalances(?array $scopes = null): void
     {
+        // Scope kosong berarti tidak ada yang perlu dihitung ulang; jangan jatuh ke full-table scan.
+        if ($scopes === []) {
+            return;
+        }
+
         $query = StockMovement::query();
 
         if ($scopes !== null) {
@@ -99,6 +110,30 @@ class StockPostingService
                 //        / (saldo_positif + qty_masuk).
                 // Keluar: dinilai dengan avg berjalan (unit_cost = avg) dan avg tidak berubah.
                 $positiveBalance = max($balance, 0.0);
+
+                // T2B-PR7 (#1015): landed cost mengubah nilai, bukan kuantitas. Saldo kuantitas tidak
+                // berubah; hanya rata-rata biaya yang naik (adjustment) atau turun (reversal).
+                if (in_array($movement->movement_type, self::LANDED_COST_VALUE_TYPES, true)) {
+                    $valueDelta = (float) $movement->unit_cost;
+
+                    if ($positiveBalance > 0 && $valueDelta > 0) {
+                        $averageCost = $movement->movement_type === 'landed_cost_adjustment'
+                            ? (($positiveBalance * $averageCost) + $valueDelta) / $positiveBalance
+                            : max(0.0, (($positiveBalance * $averageCost) - $valueDelta) / $positiveBalance);
+                    }
+
+                    $averageCostRounded = round($averageCost, 2);
+
+                    if ((float) $movement->balance_after !== $balance
+                        || (float) $movement->average_cost_after !== $averageCostRounded) {
+                        $movement->forceFill([
+                            'balance_after' => $balance,
+                            'average_cost_after' => $averageCostRounded,
+                        ])->saveQuietly();
+                    }
+
+                    continue;
+                }
 
                 if ($quantityIn > 0) {
                     $unitCostIn = (float) $movement->unit_cost;
@@ -473,6 +508,110 @@ class StockPostingService
         }
 
         $this->rebuildBalances($scopes);
+    }
+
+    /**
+     * Landed cost terposting (T2B-PR7, #1015): satu movement `landed_cost_adjustment` per alokasi
+     * yang porsi persediaannya > 0. Tanpa perubahan kuantitas; hanya rata-rata biaya yang bergerak.
+     * Tidak memanggil AllocateStockLotsService karena kuantitas fisik tidak berubah.
+     */
+    public function postLandedCost(LandedCost $landedCost): void
+    {
+        $landedCost->loadMissing('allocations');
+        $scopes = [];
+        $costStart = $landedCost->cost_date->copy()->startOfDay();
+
+        foreach ($landedCost->allocations as $allocation) {
+            if (bccomp((string) $allocation->inventory_amount, '0', 2) <= 0) {
+                continue;
+            }
+
+            // Kronologis: adjustment tidak boleh mendahului movement terakhir di scope (GR/DO), agar
+            // tidak mengubah unit_cost DO historis atau mendahului penerimaan (cost_date < receipt_date).
+            $latestMovedAt = StockMovement::query()
+                ->where('product_id', (int) $allocation->product_id)
+                ->where('warehouse_id', (int) $allocation->warehouse_id)
+                ->max('moved_at');
+            $latestMovedAt = $latestMovedAt !== null ? Carbon::parse($latestMovedAt) : null;
+            $movedAt = $latestMovedAt !== null && $latestMovedAt->gt($costStart)
+                ? $latestMovedAt->copy()
+                : $costStart;
+
+            $this->record([
+                'movement_type' => 'landed_cost_adjustment',
+                'reference_type' => LandedCost::class,
+                'reference_id' => $landedCost->id,
+                'reference_number' => $landedCost->landed_cost_number,
+                'source_line_id' => (int) $allocation->id,
+                'warehouse_id' => (int) $allocation->warehouse_id,
+                'product_id' => (int) $allocation->product_id,
+                'quantity_in' => 0,
+                'quantity_out' => 0,
+                'unit_cost' => $allocation->inventory_amount,
+                'notes' => $landedCost->notes,
+                'moved_at' => $movedAt,
+                'created_by' => $landedCost->posted_by ?? Auth::id(),
+            ]);
+
+            $scopes[] = [(int) $allocation->product_id, (int) $allocation->warehouse_id];
+        }
+
+        if ($scopes !== []) {
+            $this->rebuildBalances($scopes);
+        }
+    }
+
+    /**
+     * Pembatalan landed cost: movement pembalik `landed_cost_reversal` per alokasi yang sama, sehingga
+     * rata-rata biaya kembali ke nilai sebelum posting. Idempoten per alokasi.
+     */
+    public function reverseLandedCost(LandedCost $landedCost): void
+    {
+        $this->assertFiscalYearOpen(now());
+        $this->assertPeriodOpenForMovement(now());
+
+        $originals = StockMovement::query()
+            ->where('movement_type', 'landed_cost_adjustment')
+            ->where('reference_type', LandedCost::class)
+            ->where('reference_id', $landedCost->id)
+            ->get();
+
+        $scopes = [];
+
+        foreach ($originals as $original) {
+            $alreadyReversed = StockMovement::query()
+                ->where('movement_type', 'landed_cost_reversal')
+                ->where('reference_type', LandedCost::class)
+                ->where('reference_id', $landedCost->id)
+                ->where('source_line_id', $original->source_line_id)
+                ->exists();
+
+            if ($alreadyReversed) {
+                continue;
+            }
+
+            $this->record([
+                'movement_type' => 'landed_cost_reversal',
+                'reference_type' => LandedCost::class,
+                'reference_id' => $landedCost->id,
+                'reference_number' => $original->reference_number,
+                'source_line_id' => $original->source_line_id,
+                'warehouse_id' => $original->warehouse_id,
+                'product_id' => $original->product_id,
+                'quantity_in' => 0,
+                'quantity_out' => 0,
+                'unit_cost' => $original->unit_cost,
+                'notes' => 'Pembalik landed cost dibatalkan',
+                'moved_at' => now(),
+                'created_by' => Auth::id(),
+            ]);
+
+            $scopes[] = [(int) $original->product_id, (int) $original->warehouse_id];
+        }
+
+        if ($scopes !== []) {
+            $this->rebuildBalances($scopes);
+        }
     }
 
     /**
