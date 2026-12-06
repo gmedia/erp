@@ -1478,6 +1478,59 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'currency',
+                'display_name' => 'Mata Uang',
+                'child' => [
+                    [
+                        'name' => 'currency.edit',
+                        'display_name' => 'Ubah Mata Uang',
+                        'child' => [],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'exchange_rate',
+                'display_name' => 'Kurs',
+                'child' => [
+                    [
+                        'name' => 'exchange_rate.create',
+                        'display_name' => 'Buat Kurs',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'exchange_rate.edit',
+                        'display_name' => 'Ubah Kurs',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'exchange_rate.delete',
+                        'display_name' => 'Hapus Kurs',
+                        'child' => [],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'fx_revaluation',
+                'display_name' => 'Revaluasi Kurs',
+                'child' => [
+                    [
+                        'name' => 'fx_revaluation.create',
+                        'display_name' => 'Buat Revaluasi Kurs',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'fx_revaluation.post',
+                        'display_name' => 'Posting Revaluasi Kurs',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'fx_revaluation.reverse',
+                        'display_name' => 'Balik Revaluasi Kurs',
+                        'child' => [],
+                    ],
+                ],
+            ],
+            [
                 'name' => 'crm_lead',
                 'display_name' => 'CRM Lead',
                 'child' => [

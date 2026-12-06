@@ -94,7 +94,7 @@ it('menempatkan kecocokan di heading di atas kecocokan yang hanya ada di isi', f
     }
 });
 
-it('menghasilkan URL relatif aman dan snippet maksimal 200 karakter', function () {
+it('menghasilkan URL relatif aman dan snippet maksimal 140 karakter', function () {
     $hits = app(KnowledgeSearch::class)->search('persetujuan approval faktur tagihan', 5);
 
     expect($hits)->not->toBeEmpty();
@@ -103,7 +103,7 @@ it('menghasilkan URL relatif aman dan snippet maksimal 200 karakter', function (
         expect($hit)->toBeInstanceOf(KnowledgeHit::class)
             ->and($hit->url)->toMatch('/^\/(?!\/)[a-zA-Z0-9_\-\/?=&#]*$/')
             ->and($hit->url)->toStartWith('/user-guide?slug=')
-            ->and(mb_strlen($hit->snippet))->toBeLessThanOrEqual(200);
+            ->and(mb_strlen($hit->snippet))->toBeLessThanOrEqual(140);
     }
 });
 

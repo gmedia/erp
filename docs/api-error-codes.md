@@ -41,6 +41,8 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `coretax_export.template_u6_required` | 422 | `POST /api/coretax-exports` | The export template has not been approved by the external tax consultant (U6) for production. |
 | `coretax_export.no_eligible_records` | 422 | `POST /api/coretax-exports` | No documents are eligible for this period. |
 | `coretax_export.tax_rule_u6_required` | 422 | `POST /api/coretax-exports` | A tax rule on a document in this batch has not been approved by the external tax consultant (U6). |
+| `fx.rate_not_found` | 422 | resolusi kurs (`ResolveExchangeRateAction`, dipakai transaksi valas) | No exchange rate is effective for this currency pair, rate type, and date. |
+| `fx.rate_invalid` | 422 | resolusi kurs (`ResolveExchangeRateAction`, dipakai transaksi valas) | The resolved exchange rate is zero or negative. Resolution fails closed and never falls back to an older rate. |
 | `sales_return.not_draft` | 422 | `PUT /api/sales-returns/{sales_return}`, `POST /api/sales-returns/{sales_return}/confirm` | Only draft sales returns can be edited or confirmed. |
 | `sales_return.delivery_not_dispatched` | 422 | `POST /api/delivery-orders/{delivery_order}/sales-returns` | The delivery order must be dispatched before a sales return can be created. |
 | `sales_return.over_return` | 422 | `POST /api/delivery-orders/{delivery_order}/sales-returns`, `PUT /api/sales-returns/{sales_return}`, `POST /api/sales-returns/{sales_return}/confirm` | The returned quantity exceeds the quantity delivered minus quantities already returned. |

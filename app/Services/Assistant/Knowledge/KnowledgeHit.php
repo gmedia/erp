@@ -7,7 +7,7 @@ namespace App\Services\Assistant\Knowledge;
  */
 final readonly class KnowledgeHit
 {
-    public const SNIPPET_MAX_LENGTH = 200;
+    public const SNIPPET_MAX_LENGTH = 140;
 
     public function __construct(
         public string $slug,
