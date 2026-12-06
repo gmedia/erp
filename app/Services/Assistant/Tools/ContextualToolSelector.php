@@ -24,13 +24,13 @@ final class ContextualToolSelector
     private const KEYWORD_TOOLS = [
         'stock_on_hand' => ['stok', 'stock', 'gudang', 'warehouse', 'inventory', 'inventori', 'barang', 'persediaan'],
         'ar_aging_summary' => ['piutang', 'receivable', 'receivables', 'ar', 'faktur', 'invoice', 'invoices', 'aging'],
-        'customer_outstanding' => ['pelanggan', 'customer', 'customers', 'piutang', 'receivable', 'outstanding'],
+        'customer_outstanding' => ['pelanggan', 'customer', 'customers', 'piutang', 'receivable', 'receivables', 'ar', 'faktur', 'invoice', 'invoices', 'outstanding', 'overdue'],
         'ap_aging_summary' => ['utang', 'hutang', 'payable', 'payables', 'ap', 'tagihan', 'bill', 'bills', 'aging'],
-        'supplier_outstanding' => ['pemasok', 'supplier', 'suppliers', 'vendor', 'utang', 'hutang', 'payable', 'outstanding'],
+        'supplier_outstanding' => ['pemasok', 'supplier', 'suppliers', 'vendor', 'vendors', 'utang', 'hutang', 'payable', 'payables', 'ap', 'tagihan', 'bill', 'bills', 'outstanding', 'overdue'],
         'purchase_order_status' => ['po', 'pembelian', 'purchase', 'order', 'orders'],
         'asset_lookup' => ['aset', 'asset', 'assets', 'inventaris'],
         'my_pending_approvals' => ['persetujuan', 'approval', 'approvals', 'approve', 'menunggu', 'pending'],
-        'my_vehicle_loans' => ['kendaraan', 'mobil', 'vehicle', 'vehicles', 'car', 'pinjam', 'peminjaman', 'loan', 'loans'],
+        'my_vehicle_loans' => ['kendaraan', 'mobil', 'vehicle', 'vehicles', 'car', 'pinjam', 'pinjaman', 'peminjaman', 'loan', 'loans'],
     ];
 
     /**
@@ -39,20 +39,66 @@ final class ContextualToolSelector
      * @var array<string, list<string>>
      */
     private const PAGE_TOOLS = [
+        // Stok & gudang (rute SPA: resources/js/app-routes.tsx)
         'stock' => ['stock_on_hand'],
+        'stock-monitor' => ['stock_on_hand'],
+        'stock-transfers' => ['stock_on_hand'],
+        'stock-adjustments' => ['stock_on_hand'],
+        'stock-movements' => ['stock_on_hand'],
+        'stock-movement' => ['stock_on_hand'],
+        'stock-adjustment' => ['stock_on_hand'],
         'inventory' => ['stock_on_hand'],
+        'inventory-stocktakes' => ['stock_on_hand'],
+        'inventory-valuation' => ['stock_on_hand'],
         'warehouse' => ['stock_on_hand'],
+        'warehouses' => ['stock_on_hand'],
+        // Aset
+        'asset' => ['asset_lookup'],
+        'assets' => ['asset_lookup'],
+        'asset-dashboard' => ['asset_lookup'],
+        'asset-categories' => ['asset_lookup'],
+        'asset-maintenances' => ['asset_lookup'],
+        'asset-movements' => ['asset_lookup'],
+        'asset-stocktakes' => ['asset_lookup'],
+        'asset-stocktake-variances' => ['asset_lookup'],
+        // Pembelian
+        'purchase-order' => ['purchase_order_status'],
+        'purchase-orders' => ['purchase_order_status'],
+        'purchase-requests' => ['purchase_order_status'],
+        'purchase-order-status' => ['purchase_order_status'],
+        'purchase-history' => ['purchase_order_status'],
+        'goods-receipts' => ['purchase_order_status'],
+        'purchasing' => ['purchase_order_status'],
+        // Piutang (AR)
         'ar' => ['ar_aging_summary', 'customer_outstanding'],
         'receivable' => ['ar_aging_summary', 'customer_outstanding'],
+        'aging-dashboard' => ['ar_aging_summary', 'ap_aging_summary'],
+        'ar-aging' => ['ar_aging_summary'],
+        'ar-outstanding' => ['customer_outstanding'],
+        'customer-invoices' => ['customer_outstanding'],
+        'ar-receipts' => ['customer_outstanding'],
+        'customers' => ['customer_outstanding'],
+        'customer-statement' => ['customer_outstanding'],
+        // Utang (AP)
         'ap' => ['ap_aging_summary', 'supplier_outstanding'],
         'payable' => ['ap_aging_summary', 'supplier_outstanding'],
-        'purchase-order' => ['purchase_order_status'],
-        'purchasing' => ['purchase_order_status'],
-        'asset' => ['asset_lookup'],
+        'ap-aging' => ['ap_aging_summary'],
+        'ap-outstanding' => ['supplier_outstanding'],
+        'supplier-bills' => ['supplier_outstanding'],
+        'ap-payments' => ['supplier_outstanding'],
+        'suppliers' => ['supplier_outstanding'],
+        'ap-payment-history' => ['supplier_outstanding'],
+        // Persetujuan
         'approval' => ['my_pending_approvals'],
         'my-approvals' => ['my_pending_approvals'],
+        'approval-flows' => ['my_pending_approvals'],
+        'approval-monitoring' => ['my_pending_approvals'],
+        'approval-delegations' => ['my_pending_approvals'],
+        'approval-audit-trail' => ['my_pending_approvals'],
+        // Peminjaman kendaraan
         'vehicle-loan' => ['my_vehicle_loans'],
         'vehicle-loans' => ['my_vehicle_loans'],
+        'my-vehicle-loans' => ['my_vehicle_loans'],
     ];
 
     /**
@@ -134,8 +180,11 @@ final class ContextualToolSelector
             return '';
         }
 
+        // Query string dan fragment (mis. "/stock-monitor?branch=1#top") bukan bagian path.
+        $path = preg_split('/[?#]/', trim($pageContext), 2)[0] ?? '';
+
         $segments = array_values(array_filter(
-            explode('/', strtolower(trim($pageContext))),
+            explode('/', strtolower(trim($path))),
             fn (string $segment): bool => $segment !== '',
         ));
 

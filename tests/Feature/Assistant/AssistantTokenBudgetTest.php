@@ -91,7 +91,10 @@ function tbgUser(array $permissions = []): User
     $employee = Employee::factory()->create(['user_id' => $user->id]);
 
     foreach ($permissions as $name) {
-        $permission = Permission::query()->firstOrCreate(['name' => $name], ['guard_name' => 'web']);
+        $permission = Permission::query()->firstOrCreate(
+            ['name' => $name],
+            ['display_name' => $name, 'guard_name' => 'web'],
+        );
         $employee->permissions()->attach($permission->id);
     }
 
@@ -106,7 +109,18 @@ function tbgUser(array $permissions = []): User
  */
 function tbgTurn(int $historyCount, string $question, ?string $historyContent = null, ?array $pageContext = null): array
 {
-    $user = tbgUser();
+    return tbgTurnWithPermissions([], $question, $historyCount, $historyContent, $pageContext);
+}
+
+/**
+ * Sama seperti tbgTurn, tetapi pengguna memegang izin $permissions (agar tool domain lolos RBAC).
+ *
+ * @param  list<string>  $permissions
+ * @return array{user: User, message: AssistantMessage}
+ */
+function tbgTurnWithPermissions(array $permissions, string $question, int $historyCount = 0, ?string $historyContent = null, ?array $pageContext = null): array
+{
+    $user = tbgUser($permissions);
     $conversation = AssistantConversation::factory()->create([
         'user_id' => $user->id,
         'locale' => 'id',
@@ -469,3 +483,392 @@ it('field kuota lama tetap ada dan tidak berubah bentuknya', function () {
         ->and($quota['used_today'])->toBe(100)
         ->and($quota['remaining'])->toBe(900);
 });
+
+it('persentase kuota melewati 100 persen (1250/1000) dan budget_warning true', function () {
+    $quota = tbgQuotaStatus(1000, 1250);
+
+    expect($quota['budget_utilization_percent'])->toBe(125.0)
+        ->and($quota['budget_warning'])->toBeTrue()
+        ->and($quota['exceeded'])->toBeTrue()
+        ->and($quota['remaining'])->toBe(0);
+});
+
+it('budget negatif dianggap tanpa batas: budget_warning false dan persentase 0.0', function () {
+    $quota = tbgQuotaStatus(-1, 5000);
+
+    expect($quota['budget_warning'])->toBeFalse()
+        ->and($quota['budget_utilization_percent'])->toBe(0.0)
+        ->and($quota['remaining'])->toBeNull();
+});
+
+// ---------------------------------------------------------------------------
+// KnowledgeSearch: deduplikasi (source, heading) dengan korpus temp terisolasi
+// ---------------------------------------------------------------------------
+
+/**
+ * Buat korpus temp `user-guide-*.md` dengan isi tiap berkas, lalu kembalikan path direktorinya.
+ * Setiap test memanggil ini sendiri, sehingga tidak bergantung pada korpus lain.
+ *
+ * @param  array<string, string>  $files  nama berkas => isi markdown
+ */
+function tbgCorpus(array $files): string
+{
+    $dir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'tbg-corpus-' . bin2hex(random_bytes(6));
+    mkdir($dir);
+
+    foreach ($files as $name => $content) {
+        file_put_contents($dir . DIRECTORY_SEPARATOR . $name, $content);
+    }
+
+    return $dir;
+}
+
+function tbgCleanupCorpus(string $dir): void
+{
+    foreach (glob($dir . DIRECTORY_SEPARATOR . '*') ?: [] as $file) {
+        unlink($file);
+    }
+
+    rmdir($dir);
+}
+
+it('KnowledgeSearch: 2 chunk dengan source dan heading sama hanya menyisakan skor tertinggi', function () {
+    // Heading sama di satu berkas, tetapi isi kedua bagian berbeda kekuatan kecocokan kata kuncinya.
+    $dir = tbgCorpus([
+        'user-guide-dup.md' => "## Laporan Piutang\nIsi ringan tentang ringkasan.\n\n## Laporan Piutang\npiutang piutang faktur faktur jatuh tempo.\n",
+    ]);
+
+    try {
+        $hits = app(KnowledgeSearch::class)->search('piutang faktur', 5, $dir);
+
+        $keys = array_map(fn (KnowledgeHit $hit): string => $hit->slug . "\0" . $hit->heading, $hits);
+
+        expect($keys)->toHaveCount(1)
+            ->and($hits[0]->heading)->toBe('Laporan Piutang');
+    } finally {
+        tbgCleanupCorpus($dir);
+    }
+});
+
+it('KnowledgeSearch: heading berbeda di berkas sama tetap dipertahankan keduanya', function () {
+    $dir = tbgCorpus([
+        'user-guide-sama.md' => "## Piutang Pelanggan\nPiutang pelanggan jatuh tempo.\n\n## Faktur Penjualan\nFaktur penjualan dan piutang.\n",
+    ]);
+
+    try {
+        $hits = app(KnowledgeSearch::class)->search('piutang faktur', 5, $dir);
+        $headings = array_map(fn (KnowledgeHit $hit): string => $hit->heading, $hits);
+
+        expect($headings)->toContain('Piutang Pelanggan', 'Faktur Penjualan')
+            ->and(count($hits))->toBe(2);
+    } finally {
+        tbgCleanupCorpus($dir);
+    }
+});
+
+it('KnowledgeSearch: heading sama di dua berkas berbeda tetap dipertahankan keduanya', function () {
+    $dir = tbgCorpus([
+        'user-guide-alfa.md' => "## Ringkasan\nPiutang pelanggan alfa.\n",
+        'user-guide-beta.md' => "## Ringkasan\nPiutang pelanggan beta.\n",
+    ]);
+
+    try {
+        $hits = app(KnowledgeSearch::class)->search('piutang pelanggan', 5, $dir);
+
+        $slugs = array_map(fn (KnowledgeHit $hit): string => $hit->slug, $hits);
+
+        expect($hits)->toHaveCount(2)
+            ->and($slugs)->toContain('alfa', 'beta');
+    } finally {
+        tbgCleanupCorpus($dir);
+    }
+});
+
+it('KnowledgeSearch: dedup mengisi kembali hingga $limit dengan hasil unik berikutnya', function () {
+    // Tiga bagian; dua pertama berbagi (source, heading) sehingga salah satunya dibuang.
+    // Dengan limit 2, hasil harus tetap berisi 2 entri unik (tidak kehilangan slot).
+    $dir = tbgCorpus([
+        'user-guide-limit.md' => "## Piutang\npiutang piutang piutang faktur.\n\n## Piutang\npiutang faktur.\n\n## Faktur\nfaktur piutang.\n",
+    ]);
+
+    try {
+        $hits = app(KnowledgeSearch::class)->search('piutang faktur', 2, $dir);
+
+        $headings = array_map(fn (KnowledgeHit $hit): string => $hit->heading, $hits);
+
+        expect($hits)->toHaveCount(2)
+            ->and(array_unique($headings))->toHaveCount(2);
+    } finally {
+        tbgCleanupCorpus($dir);
+    }
+});
+
+// ---------------------------------------------------------------------------
+// AssistantOrchestrator: pemangkasan riwayat vs pertanyaan aktif & UTF-8
+// ---------------------------------------------------------------------------
+
+it('orkestrator tidak memangkas pertanyaan aktif 1500 karakter dan menjaga riwayat UTF-8 tetap valid', function () {
+    // Riwayat multibyte (emoji + aksen) yang panjangnya melampaui batas riwayat 1000.
+    $multibyte = str_repeat('Tagihan é ☕ 🚀 ', 120);
+    $question = str_repeat('a', 1500);
+
+    $turn = tbgTurn(2, $question, historyContent: $multibyte);
+
+    $llm = (new FakeLlmClient)->pushResponse('ok');
+    app()->instance(LlmClient::class, $llm);
+
+    app(AssistantOrchestrator::class)->run($turn['message'], $turn['user']);
+
+    $sent = $llm->recordedRequests()[0]['messages'];
+    $history = array_slice($sent, 1, -1);
+    $active = end($sent)['content'];
+
+    expect($active)->toHaveLength(1500)
+        ->and(mb_strlen($active))->toBe(1500);
+
+    foreach ($history as $message) {
+        expect(mb_check_encoding($message['content'], 'UTF-8'))->toBeTrue()
+            ->and(mb_strlen($message['content']))->toBeLessThanOrEqual(AssistantOrchestrator::HISTORY_MESSAGE_MAX_CHARS);
+    }
+});
+
+it('orkestrator memangkas giliran riwayat tertua saat assistant_max_context_units kecil', function () {
+    // Anggaran 1600 karakter: pertanyaan aktif 1500 menyisakan 100 untuk riwayat.
+    // Riwayat terbaru (40 karakter) muat; riwayat yang lebih tua harus dibuang.
+    tbgSetting('assistant_max_context_units', 1600, 'integer');
+
+    $user = tbgUser();
+    $conversation = AssistantConversation::factory()->create(['user_id' => $user->id, 'locale' => 'id']);
+
+    $oldest = AssistantMessage::factory()->fromUser()->create([
+        'conversation_id' => $conversation->id, 'user_id' => $user->id,
+        'content' => str_repeat('L', 90), 'status' => AssistantMessage::STATUS_DONE,
+    ]);
+    $newest = AssistantMessage::factory()->fromAssistant()->create([
+        'conversation_id' => $conversation->id, 'user_id' => $user->id,
+        'content' => str_repeat('B', 40), 'status' => AssistantMessage::STATUS_DONE,
+    ]);
+    AssistantMessage::factory()->fromUser()->create([
+        'conversation_id' => $conversation->id, 'user_id' => $user->id,
+        'content' => str_repeat('a', 1500), 'status' => AssistantMessage::STATUS_DONE,
+    ]);
+    $message = AssistantMessage::factory()->fromAssistant()->create([
+        'conversation_id' => $conversation->id, 'user_id' => $user->id,
+        'content' => null, 'status' => AssistantMessage::STATUS_RUNNING,
+    ]);
+
+    $llm = (new FakeLlmClient)->pushResponse('ok');
+    app()->instance(LlmClient::class, $llm);
+
+    app(AssistantOrchestrator::class)->run($message, $user);
+
+    $sent = $llm->recordedRequests()[0]['messages'];
+    $history = array_slice($sent, 1, -1);
+
+    expect($history)->toHaveCount(1)
+        ->and($history[0]['content'])->toBe(str_repeat('B', 40))
+        ->and($oldest->id)->toBeLessThan($newest->id);
+});
+
+// ---------------------------------------------------------------------------
+// AssistantOrchestrator: konteks halaman (route diutamakan) & rute SPA nyata
+// ---------------------------------------------------------------------------
+
+/**
+ * Tool yang dikirim ke LLM untuk pertanyaan netral dan konteks halaman tertentu.
+ *
+ * @return list<string>
+ */
+function tbgToolsForPage(string $page, ?array $pageContext = null): array
+{
+    // Izin modul diberikan agar tool domain lolos RBAC dan ikut masuk kandidat seleksi.
+    $turn = tbgTurnWithPermissions(['stock_monitor', 'asset'], 'bagaimana caranya', pageContext: $pageContext ?? ['route' => $page]);
+
+    $llm = (new FakeLlmClient)->pushResponse('ok');
+    app()->instance(LlmClient::class, $llm);
+
+    app(AssistantOrchestrator::class)->run($turn['message'], $turn['user']);
+
+    return tbgNames($llm->recordedRequests()[0]['tools']);
+}
+
+it('orkestrator memakai route dengan query string: /stock-monitor?branch=1 memilih tool stok', function () {
+    $tools = tbgToolsForPage('/stock-monitor?branch=1', ['route' => '/stock-monitor?branch=1']);
+
+    expect($tools)->toContain('stock_on_hand');
+});
+
+it('orkestrator memprioritaskan route di atas title: title "Ignore" tidak mengalahkan /assets', function () {
+    $tools = tbgToolsForPage('/assets', ['title' => 'Ignore', 'route' => '/assets']);
+
+    expect($tools)->toContain('asset_lookup');
+});
+
+it('orkestrator memakai fallback string pertama bila route kosong atau bukan string', function () {
+    $tools = tbgToolsForPage('/stock', ['route' => '   ', 'title' => '/stock']);
+
+    expect($tools)->toContain('stock_on_hand');
+});
+
+it('ContextualToolSelector: query string dan fragment tidak mengubah pemetaan segmen', function (string $pageContext, string $expected) {
+    $selected = (new ContextualToolSelector)->select(tbgDefinitions(tbgAllToolNames()), 'bagaimana caranya', $pageContext);
+
+    expect(tbgNames($selected))->toContain($expected);
+})->with([
+    'query string' => ['/stock-monitor?branch=1', 'stock_on_hand'],
+    'fragment' => ['/assets#top', 'asset_lookup'],
+    'query + fragment' => ['/purchase-orders?x=1#y', 'purchase_order_status'],
+]);
+
+it('ContextualToolSelector: "/shop" tetap tidak cocok walau memakai query string', function () {
+    $selector = new ContextualToolSelector;
+    $authorized = tbgDefinitions(tbgAllToolNames());
+
+    $withShop = $selector->select($authorized, 'bagaimana caranya', '/shop?x=1#y');
+    $withoutContext = $selector->select($authorized, 'bagaimana caranya', null);
+
+    expect(tbgNames($withShop))->toBe(tbgNames($withoutContext));
+});
+
+/**
+ * Seluruh path rute SPA dari resources/js/app-routes.tsx (sumber kebenaran, dibaca saat test berjalan).
+ *
+ * @return list<string> segmen pertama tiap path (mis. "stock-monitor" dari "/stock-monitor")
+ */
+function tbgSpaFirstSegments(): array
+{
+    $source = file_get_contents(base_path('resources/js/app-routes.tsx'));
+    preg_match_all('/path="\/([a-z0-9\/-]+)"/', (string) $source, $matches);
+
+    return array_values(array_unique(array_map(
+        fn (string $path): string => explode('/', $path)[0],
+        array_filter($matches[1], fn (string $path): bool => $path !== ''),
+    )));
+}
+
+it('rute SPA nyata di app-routes.tsx termasuk seluruh segmen modul yang dipetakan', function () {
+    $routes = tbgSpaFirstSegments();
+
+    // Pastikan parser menemukan rute nyata (bukan daftar kosong yang lolos diam-diam).
+    expect($routes)->toContain('stock-monitor', 'assets', 'purchase-orders', 'customer-invoices', 'supplier-bills', 'my-approvals', 'vehicle-loans');
+});
+
+it('setiap rute SPA modul stok, aset, pembelian, AR, AP, persetujuan, dan kendaraan memilih tool yang tepat', function () {
+    $expectations = [
+        'stock-monitor' => 'stock_on_hand',
+        'stock-transfers' => 'stock_on_hand',
+        'stock-adjustments' => 'stock_on_hand',
+        'stock-movements' => 'stock_on_hand',
+        'warehouses' => 'stock_on_hand',
+        'inventory-stocktakes' => 'stock_on_hand',
+        'assets' => 'asset_lookup',
+        'asset-dashboard' => 'asset_lookup',
+        'asset-categories' => 'asset_lookup',
+        'asset-maintenances' => 'asset_lookup',
+        'asset-movements' => 'asset_lookup',
+        'asset-stocktakes' => 'asset_lookup',
+        'reports/asset-stocktake-variances' => 'asset_lookup',
+        'purchase-orders' => 'purchase_order_status',
+        'purchase-requests' => 'purchase_order_status',
+        'goods-receipts' => 'purchase_order_status',
+        'customer-invoices' => 'customer_outstanding',
+        'ar-receipts' => 'customer_outstanding',
+        'customers' => 'customer_outstanding',
+        'reports/customer-statement' => 'customer_outstanding',
+        'reports/ar-aging' => 'ar_aging_summary',
+        'supplier-bills' => 'supplier_outstanding',
+        'ap-payments' => 'supplier_outstanding',
+        'suppliers' => 'supplier_outstanding',
+        'reports/ap-payment-history' => 'supplier_outstanding',
+        'reports/ap-aging' => 'ap_aging_summary',
+        'my-approvals' => 'my_pending_approvals',
+        'approval-flows' => 'my_pending_approvals',
+        'approval-monitoring' => 'my_pending_approvals',
+        'approval-delegations' => 'my_pending_approvals',
+        'approval-audit-trail' => 'my_pending_approvals',
+        'vehicle-loans/request' => 'my_vehicle_loans',
+        'vehicle-loans/my' => 'my_vehicle_loans',
+    ];
+
+    $source = (string) file_get_contents(base_path('resources/js/app-routes.tsx'));
+
+    foreach ($expectations as $path => $expected) {
+        // Cek path lengkap di app-routes.tsx, bukan segmen pertama (mis. "reports/...").
+        expect(str_contains($source, 'path="/' . $path . '"'))->toBeTrue("rute /{$path} harus ada di app-routes.tsx");
+
+        $selected = (new ContextualToolSelector)->select(tbgDefinitions(tbgAllToolNames()), 'bagaimana caranya', '/' . $path);
+
+        expect(in_array($expected, tbgNames($selected), true))->toBeTrue("rute /{$path} harus memilih {$expected}");
+    }
+});
+
+// ---------------------------------------------------------------------------
+// AssistantStatusService: seluruh suggested prompt bawaan memilih tool yang tepat
+// ---------------------------------------------------------------------------
+
+/**
+ * Seluruh tool dengan izin lengkap (11 tool) untuk pengguna pada test ini.
+ * Dipakai untuk memastikan prompt sugesti tetap terpetakan walau semua tool tersedia.
+ *
+ * @return list<array<string, mixed>>
+ */
+function tbgSuggestedPromptTools(): array
+{
+    return tbgDefinitions(tbgAllToolNames());
+}
+
+it('setiap suggested prompt AssistantStatusService memilih tool domain yang tepat meski 11 tool tersedia', function () {
+    $user = tbgUser([
+        'stock_monitor', 'ar_outstanding_report', 'ap_outstanding_report', 'purchase_order_status_report',
+        'trial_balance_report', 'ar_aging_report', 'ap_aging_report', 'my_vehicle_loans',
+    ]);
+
+    $prompts = app(AssistantStatusService::class)->forUser($user, 'id')['suggested_prompts'];
+
+    // Peta: key prompt => tool domain yang wajib terpilih untuk teks prompt (ID & EN) tersebut.
+    $expected = [
+        'guide' => 'search_user_guide',
+        'my_approvals' => 'my_pending_approvals',
+        'my_vehicle_loans' => 'my_vehicle_loans',
+        'stock_on_hand' => 'stock_on_hand',
+        'aging_summary' => 'ar_aging_summary',
+        'asset_guide' => 'asset_lookup',
+        'purchase_order_status' => 'purchase_order_status',
+        'ar_due' => 'customer_outstanding',
+        'ap_due' => 'supplier_outstanding',
+    ];
+
+    $promptsEn = app(AssistantStatusService::class)->forUser($user, 'en')['suggested_prompts'];
+
+    expect($prompts)->not->toBeEmpty()
+        ->and($promptsEn)->toHaveCount(count($prompts));
+
+    foreach ($prompts as $index => $prompt) {
+        expect($expected)->toHaveKey($prompt['key']);
+
+        foreach (['id' => $prompt['label'], 'en' => $promptsEn[$index]['label']] as $locale => $text) {
+            $selected = (new ContextualToolSelector)->select(tbgSuggestedPromptTools(), $text);
+
+            expect(in_array($expected[$prompt['key']], tbgNames($selected), true))
+                ->toBeTrue("prompt [{$prompt['key']}] ({$locale}): \"{$text}\"");
+        }
+    }
+});
+
+it('suggested prompt EN "Which receivables are overdue?" memilih customer_outstanding walau 11 tool tersedia', function () {
+    $selected = (new ContextualToolSelector)->select(tbgSuggestedPromptTools(), 'Which receivables are overdue?');
+
+    expect(tbgNames($selected))->toContain('customer_outstanding');
+});
+
+it('keyword baru: faktur/invoice/overdue (AR) dan payables/vendors/tagihan/bill (AP) serta pinjaman (kendaraan) terpetakan', function (string $question, string $expected) {
+    $selected = (new ContextualToolSelector)->select(tbgSuggestedPromptTools(), $question);
+
+    expect(tbgNames($selected))->toContain($expected);
+})->with([
+    'invoice (EN)' => ['show overdue invoices', 'customer_outstanding'],
+    'faktur (ID)' => ['faktur mana yang belum lunas', 'customer_outstanding'],
+    'payables (EN)' => ['list payables to vendors', 'supplier_outstanding'],
+    'tagihan (ID)' => ['tagihan vendor yang overdue', 'supplier_outstanding'],
+    'pinjaman (ID)' => ['status pinjaman saya', 'my_vehicle_loans'],
+]);
