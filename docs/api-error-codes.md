@@ -83,7 +83,12 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `wms.reorder_point_inactive` | 422 | `POST /api/warehouse-reorder-points/generate-purchase-request` | One or more reorder points are inactive and cannot be used to create a purchase request. |
 | `wms.reorder_mixed_branches` | 422 | `POST /api/warehouse-reorder-points/generate-purchase-request` | All reorder points must belong to the same branch to create a single purchase request. |
 | `wms.reorder_product_unit_missing` | 422 | `POST /api/warehouse-reorder-points/generate-purchase-request` | One or more products have no unit of measure and cannot be purchased. |
-| `wms.warehouse_branch_missing` | 422 | `POST /api/warehouse-reorder-points`, `PUT /api/warehouse-reorder-points/{warehouseReorderPoint}` | The selected warehouse is not assigned to a branch. |
+| `wms.warehouse_branch_missing` | 422 | `POST /api/warehouse-reorder-points`, `PUT /api/warehouse-reorder-points/{warehouseReorderPoint}`, `POST /api/product-lots` | The selected warehouse is not assigned to a branch. |
+| `wms.product_not_lot_tracked` | 422 | `POST /api/product-lots` | This product is not tracked by lot. Set its tracking mode to lot or serial first. |
+| `wms.lot_number_duplicate` | 422 | `POST /api/product-lots` | A lot with this number already exists for the selected product and warehouse. |
+| `wms.lot_expiry_before_manufacture` | 422 | `POST /api/product-lots`, `PUT /api/product-lots/{productLot}` | The expiry date must be on or after the manufacture date. |
+| `wms.lot_depleted_immutable` | 422 | `PUT /api/product-lots/{productLot}` | A depleted lot cannot change its status. |
+| `wms.barcode_not_found` | 404 | `GET /api/wms/barcode-lookup` | No serial, lot, or product matches the code :code. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 
