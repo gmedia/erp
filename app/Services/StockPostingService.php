@@ -15,10 +15,12 @@ use App\Models\StockMovement;
 use App\Models\StockTransfer;
 use App\Models\SupplierReturn;
 use App\Models\Warehouse;
+use App\Services\Wms\AllocateStockLotsService;
 use App\Support\Database\TransactionRetrier;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -43,6 +45,17 @@ class StockPostingService
      * Pembalik karena dokumen diedit: bertanggal movement asli (Issue #372).
      */
     public const TRIGGER_EDIT = 'edit';
+
+    private readonly AllocateStockLotsService $lotAllocator;
+
+    /**
+     * Alokasi lot/serial (T2B-PR2, #998) bersifat aditif: produk `tracking_mode = none`
+     * tidak menyentuh tabel lot/serial sama sekali.
+     */
+    public function __construct(?AllocateStockLotsService $lotAllocator = null)
+    {
+        $this->lotAllocator = $lotAllocator ?? app(AllocateStockLotsService::class);
+    }
 
     /**
      * Rebuild the `balance_after` chain for one or more product+warehouse
@@ -119,7 +132,7 @@ class StockPostingService
             return;
         }
 
-        $goodsReceipt->load('items');
+        $goodsReceipt->load('items.product');
         $scopes = [];
 
         foreach ($goodsReceipt->items as $item) {
@@ -129,7 +142,7 @@ class StockPostingService
                 continue;
             }
 
-            $this->record([
+            $movement = $this->record([
                 'movement_type' => 'goods_receipt',
                 'reference_type' => GoodsReceipt::class,
                 'reference_id' => $goodsReceipt->id,
@@ -143,7 +156,9 @@ class StockPostingService
                 'notes' => $goodsReceipt->notes,
                 'moved_at' => $goodsReceipt->receipt_date->copy()->startOfDay(),
                 'created_by' => $goodsReceipt->confirmed_by ?? Auth::id(),
-            ]);
+            ], $item->product);
+
+            $this->allocateLots($movement, 'inbound', 'goods_receipt_items', (int) $item->id);
 
             $scopes[] = [(int) $item->product_id, (int) $goodsReceipt->warehouse_id];
         }
@@ -157,7 +172,7 @@ class StockPostingService
             return;
         }
 
-        $supplierReturn->load('items');
+        $supplierReturn->load('items.product');
         $scopes = [];
 
         foreach ($supplierReturn->items as $item) {
@@ -167,7 +182,7 @@ class StockPostingService
                 continue;
             }
 
-            $this->record([
+            $movement = $this->record([
                 'movement_type' => 'supplier_return',
                 'reference_type' => SupplierReturn::class,
                 'reference_id' => $supplierReturn->id,
@@ -181,7 +196,9 @@ class StockPostingService
                 'notes' => $supplierReturn->notes,
                 'moved_at' => $supplierReturn->return_date->copy()->startOfDay(),
                 'created_by' => $supplierReturn->confirmed_by ?? Auth::id(),
-            ]);
+            ], $item->product);
+
+            $this->allocateLots($movement, 'outbound', 'supplier_return_items', (int) $item->id);
 
             $scopes[] = [(int) $item->product_id, (int) $supplierReturn->warehouse_id];
         }
@@ -195,7 +212,7 @@ class StockPostingService
             return;
         }
 
-        $stockAdjustment->load('items');
+        $stockAdjustment->load('items.product');
         $scopes = [];
 
         foreach ($stockAdjustment->items as $item) {
@@ -205,7 +222,7 @@ class StockPostingService
                 continue;
             }
 
-            $this->record([
+            $movement = $this->record([
                 'movement_type' => $quantity > 0 ? 'adjustment_in' : 'adjustment_out',
                 'reference_type' => StockAdjustment::class,
                 'reference_id' => $stockAdjustment->id,
@@ -219,7 +236,14 @@ class StockPostingService
                 'notes' => $stockAdjustment->notes,
                 'moved_at' => $stockAdjustment->adjustment_date->copy()->startOfDay(),
                 'created_by' => $stockAdjustment->approved_by ?? Auth::id(),
-            ]);
+            ], $item->product);
+
+            $this->allocateLots(
+                $movement,
+                $quantity > 0 ? 'inbound' : 'outbound',
+                'stock_adjustment_items',
+                (int) $item->id,
+            );
 
             $scopes[] = [(int) $item->product_id, (int) $stockAdjustment->warehouse_id];
         }
@@ -237,7 +261,7 @@ class StockPostingService
             return;
         }
 
-        $stockTransfer->load('items');
+        $stockTransfer->load('items.product');
         $scopes = [];
 
         foreach ($stockTransfer->items as $item) {
@@ -247,7 +271,7 @@ class StockPostingService
                 continue;
             }
 
-            $this->record([
+            $movement = $this->record([
                 'movement_type' => 'transfer_out',
                 'reference_type' => StockTransfer::class,
                 'reference_id' => $stockTransfer->id,
@@ -261,7 +285,9 @@ class StockPostingService
                 'notes' => $stockTransfer->notes,
                 'moved_at' => $stockTransfer->transfer_date->copy()->startOfDay(),
                 'created_by' => $stockTransfer->shipped_by ?? Auth::id(),
-            ]);
+            ], $item->product);
+
+            $this->allocateLots($movement, 'outbound', 'stock_transfer_items', (int) $item->id);
 
             $scopes[] = [(int) $item->product_id, (int) $stockTransfer->from_warehouse_id];
         }
@@ -278,7 +304,7 @@ class StockPostingService
             return;
         }
 
-        $stockTransfer->load('items');
+        $stockTransfer->load('items.product');
         $scopes = [];
 
         foreach ($stockTransfer->items as $item) {
@@ -288,7 +314,7 @@ class StockPostingService
                 continue;
             }
 
-            $this->record([
+            $movement = $this->record([
                 'movement_type' => 'transfer_in',
                 'reference_type' => StockTransfer::class,
                 'reference_id' => $stockTransfer->id,
@@ -304,7 +330,9 @@ class StockPostingService
                 'notes' => $stockTransfer->notes,
                 'moved_at' => ($stockTransfer->received_at ?? $stockTransfer->transfer_date)->copy()->startOfDay(),
                 'created_by' => $stockTransfer->received_by ?? Auth::id(),
-            ]);
+            ], $item->product);
+
+            $this->allocateLots($movement, 'inbound', 'stock_transfer_receive_items', (int) $item->id);
 
             $scopes[] = [(int) $item->product_id, (int) $stockTransfer->to_warehouse_id];
         }
@@ -319,7 +347,7 @@ class StockPostingService
      */
     public function postDeliveryOrder(DeliveryOrder $deliveryOrder): Collection
     {
-        $deliveryOrder->loadMissing('items.salesOrderItem', 'warehouse');
+        $deliveryOrder->loadMissing('items.salesOrderItem', 'items.product', 'warehouse');
 
         $movedAt = $deliveryOrder->delivery_date->copy()->startOfDay();
         $this->assertDeliveryFiscalYearOpen($deliveryOrder, $movedAt);
@@ -345,7 +373,7 @@ class StockPostingService
                 continue;
             }
 
-            $this->record([
+            $movement = $this->record([
                 'movement_type' => 'sales',
                 'reference_type' => DeliveryOrder::class,
                 'reference_id' => $deliveryOrder->id,
@@ -359,7 +387,9 @@ class StockPostingService
                 'notes' => $deliveryOrder->notes,
                 'moved_at' => $movedAt,
                 'created_by' => $deliveryOrder->dispatched_by ?? Auth::id(),
-            ]);
+            ], $item->product);
+
+            $this->allocateLots($movement, 'outbound', 'delivery_order_items', (int) $item->id);
 
             $scopes[] = [(int) $item->product_id, (int) $deliveryOrder->warehouse_id];
         }
@@ -398,7 +428,7 @@ class StockPostingService
      */
     public function postSalesReturn(SalesReturn $salesReturn): void
     {
-        $salesReturn->loadMissing('items.deliveryOrderItem');
+        $salesReturn->loadMissing(['items.deliveryOrderItem', 'items.product']);
 
         $movedAt = $salesReturn->return_date->copy()->startOfDay();
         $this->assertFiscalYearOpen($movedAt);
@@ -416,7 +446,7 @@ class StockPostingService
             // retur SEBELUM jurnal HPP pembalik berjalan, agar cogs_amount baris = nilai jurnal & stok.
             $unitCost = $this->salesReturnUnitCost($salesReturn, $item);
 
-            $this->record([
+            $movement = $this->record([
                 'movement_type' => 'sales_return',
                 'reference_type' => SalesReturn::class,
                 'reference_id' => $salesReturn->id,
@@ -430,7 +460,9 @@ class StockPostingService
                 'notes' => $salesReturn->notes,
                 'moved_at' => $movedAt,
                 'created_by' => $salesReturn->confirmed_by ?? Auth::id(),
-            ]);
+            ], $item->product);
+
+            $this->allocateLots($movement, 'inbound', 'sales_return_items', (int) $item->id);
 
             $item->forceFill([
                 'unit_cost' => $unitCost,
@@ -641,18 +673,23 @@ class StockPostingService
         // Issue #372: batal memakai tanggal pembatalan (hari ini); periode tertutup 422.
         $this->assertFiscalYearOpen(now());
 
-        $this->reverseMovementsOfType(
-            StockTransfer::class,
-            $stockTransfer->id,
-            'transfer_out',
-            'transfer_out_reversal',
-        );
-        $this->reverseMovementsOfType(
-            StockTransfer::class,
-            $stockTransfer->id,
-            'transfer_in',
-            'transfer_in_reversal',
-        );
+        // Atomik dan urutan tetap: transfer_in (gudang tujuan) dibalik lebih dulu. Bila stok di
+        // tujuan sudah terpakai, 422 dari withdrawAfterInbound membatalkan seluruh pembalikan,
+        // sehingga serial/lot di gudang asal tidak tertinggal setengah jalan.
+        DB::transaction(function () use ($stockTransfer): void {
+            $this->reverseMovementsOfType(
+                StockTransfer::class,
+                $stockTransfer->id,
+                'transfer_in',
+                'transfer_in_reversal',
+            );
+            $this->reverseMovementsOfType(
+                StockTransfer::class,
+                $stockTransfer->id,
+                'transfer_out',
+                'transfer_out_reversal',
+            );
+        });
     }
 
     /**
@@ -732,6 +769,7 @@ class StockPostingService
                 'sales_reversal',
                 'sales_return_reversal',
             ])
+            ->with('product')
             ->get();
 
         $scopes = [];
@@ -752,7 +790,7 @@ class StockPostingService
 
             $movedAt = $this->reversalMovedAt($original, $trigger);
 
-            $this->record([
+            $reversal = $this->record([
                 'movement_type' => $reversalType . '_reversal',
                 'reference_type' => $referenceType,
                 'reference_id' => $referenceId,
@@ -766,7 +804,9 @@ class StockPostingService
                 'notes' => 'Pembalik dokumen dibatalkan',
                 'moved_at' => $movedAt,
                 'created_by' => $createdBy ?? Auth::id(),
-            ]);
+            ], $original->product);
+
+            $this->reverseLots($original, $reversal);
 
             $scopes[] = [(int) $original->product_id, (int) $original->warehouse_id, $movedAt];
         }
@@ -1038,6 +1078,7 @@ class StockPostingService
             ->where('reference_type', $referenceType)
             ->where('reference_id', $referenceId)
             ->where('movement_type', $originalType)
+            ->with('product')
             ->get();
 
         $scopes = [];
@@ -1056,7 +1097,7 @@ class StockPostingService
                 continue;
             }
 
-            $this->record([
+            $reversal = $this->record([
                 'movement_type' => $reversalType,
                 'reference_type' => $referenceType,
                 'reference_id' => $referenceId,
@@ -1070,7 +1111,9 @@ class StockPostingService
                 'notes' => 'Pembalik dokumen dibatalkan',
                 'moved_at' => now(),
                 'created_by' => Auth::id(),
-            ]);
+            ], $original->product);
+
+            $this->reverseLots($original, $reversal);
 
             $scopes[] = [(int) $original->product_id, (int) $original->warehouse_id];
         }
@@ -1081,11 +1124,53 @@ class StockPostingService
     }
 
     /**
+     * Hook lot/serial (T2B-PR2, #998). Jalur `inbound` memakai alokasi dokumen; `outbound`
+     * memakai alokasi dokumen bila ada, selain itu picking FIFO/FEFO otomatis.
+     */
+    private function allocateLots(StockMovement $movement, string $direction, string $itemTable, int $itemId): void
+    {
+        $product = $this->trackedProduct($movement);
+
+        if ($product === null) {
+            return;
+        }
+
+        if ($direction === 'inbound') {
+            $this->lotAllocator->recordInbound($movement, $product, $itemTable, $itemId);
+
+            return;
+        }
+
+        $this->lotAllocator->allocateOutbound($movement, $product, $itemTable, $itemId);
+    }
+
+    /**
+     * Hook pembalik lot/serial (T2B-PR2, #998): membalik alokasi movement asal ke pembalik.
+     */
+    private function reverseLots(StockMovement $original, StockMovement $reversal): void
+    {
+        if ($this->trackedProduct($original) !== null) {
+            $this->lotAllocator->reverseForMovement($original, $reversal);
+        }
+    }
+
+    /**
+     * Produk ber-tracking (lot/serial) atau null. Produk `none` keluar di sini tanpa menyentuh
+     * tabel lot/serial. Relasi `product` di-cache model, jadi tidak ada query berulang.
+     */
+    private function trackedProduct(StockMovement $movement): ?Product
+    {
+        $product = $movement->product;
+
+        return $product->requiresTracking() ? $product : null;
+    }
+
+    /**
      * Idempotent upsert keyed by reference + type + warehouse + product.
      *
      * @param  array<string, mixed>  $attributes
      */
-    private function record(array $attributes): StockMovement
+    private function record(array $attributes, ?Model $product = null): StockMovement
     {
         $this->assertPeriodOpenForMovement($attributes['moved_at']);
 
@@ -1100,6 +1185,12 @@ class StockPostingService
             ],
             $attributes + ['balance_after' => 0],
         );
+
+        // Produk yang sudah di-load pemanggil (mis. items.product) dipakai ulang agar tidak
+        // menambah SELECT products per baris.
+        if ($product instanceof Product) {
+            $movement->setRelation('product', $product);
+        }
 
         return $movement;
     }
