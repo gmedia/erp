@@ -69,6 +69,7 @@ function tbgAllToolNames(): array
         'report_link', 'search_user_guide', 'my_pending_approvals', 'my_vehicle_loans',
         'stock_on_hand', 'ar_aging_summary', 'ap_aging_summary', 'asset_lookup',
         'purchase_order_status', 'customer_outstanding', 'supplier_outstanding',
+        'sales_order_status', 'tax_compliance_summary', 'crm_pipeline_summary',
     ];
 }
 

@@ -44,6 +44,14 @@ abstract class AbstractAssistantTool implements AssistantTool
     }
 
     /**
+     * Format nominal sebagai string desimal dua digit (tanpa pemisah ribuan) agar stabil untuk model.
+     */
+    protected function formatMoney(mixed $value): string
+    {
+        return number_format((float) $value, 2, '.', '');
+    }
+
+    /**
      * Validasi argumen 'limit' opsional (integer 1..$max) dan kembalikan nilainya.
      *
      * @param  array<string, mixed>  $args

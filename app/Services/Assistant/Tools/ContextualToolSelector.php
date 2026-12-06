@@ -64,6 +64,9 @@ final class ContextualToolSelector
         'asset_lookup' => ['aset', 'asset', 'assets', 'inventaris'],
         'my_pending_approvals' => ['persetujuan', 'approval', 'approvals', 'approve', 'menunggu', 'pending'],
         'my_vehicle_loans' => ['kendaraan', 'mobil', 'vehicle', 'vehicles', 'car', 'pinjam', 'pinjaman', 'peminjaman', 'loan', 'loans'],
+        'sales_order_status' => ['so', 'sales', 'penjualan', 'pesanan', 'order', 'orders', 'pengiriman', 'delivery'],
+        'tax_compliance_summary' => ['pajak', 'tax', 'ppn', 'pph', 'faktur', 'coretax', 'bupot', 'withholding', 'spt', 'masa'],
+        'crm_pipeline_summary' => ['crm', 'pipeline', 'peluang', 'opportunity', 'opportunities', 'prospek', 'lead', 'leads', 'funnel', 'deal', 'deals'],
     ];
 
     /**
@@ -132,6 +135,11 @@ final class ContextualToolSelector
         'vehicle-loan' => ['my_vehicle_loans'],
         'vehicle-loans' => ['my_vehicle_loans'],
         'my-vehicle-loans' => ['my_vehicle_loans'],
+        // Penjualan (rute SPA: resources/js/app-routes.tsx)
+        'sales-orders' => ['sales_order_status'],
+        // Pajak (rute SPA: resources/js/app-routes.tsx)
+        'tax-invoices' => ['tax_compliance_summary'],
+        'withholding-tax-slips' => ['tax_compliance_summary'],
     ];
 
     /**
