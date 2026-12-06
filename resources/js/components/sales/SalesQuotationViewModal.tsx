@@ -34,7 +34,7 @@ function createSalesQuotationItemColumns(
             key: 'item_type',
             header: translate('column.item_type', 'Item Type'),
             render: (item) =>
-                translate(`item_type_${item.item_type}`, item.item_type),
+                translate(`column.item_type_${item.item_type}`, item.item_type),
         },
         {
             key: 'description',

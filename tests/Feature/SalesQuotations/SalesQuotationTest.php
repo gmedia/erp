@@ -34,8 +34,9 @@ function sqUser(?Branch $branch, array $actions = []): User
 }
 
 /**
- * Definisi nomor `sales_quotation` (prefix SQ) yang sama dengan seed migrasi (padding 6).
- * Idempoten: migrasi sudah menanamnya, jadi tes hanya memastikan barisnya ada.
+ * Definisi nomor `sales_quotation` (prefix SQ, padding 6) untuk tes yang butuh baris itu
+ * sebelum request. Migrasi TIDAK menanamnya; baris ini dibuat idempoten di sini, sama dengan
+ * default yang dibuat StoreSalesQuotationAction bila belum ada.
  */
 function sqDefinition(): DocumentSequence
 {
@@ -366,7 +367,18 @@ test('kolom ulid menjadi route key model penawaran', function () {
         ->and($quotation->ulid)->toHaveLength(26);
 });
 
-test('migrasi menanam definisi nomor sales_quotation SQ secara default tanpa dibuat tes', function () {
+test('membuat penawaran tanpa quotation_number di DB tanpa baris sequence menghasilkan SQ-YYYY-000001', function () {
+    // DB fresh: tidak ada baris document_sequences untuk sales_quotation (migrasi tidak menanamnya).
+    DocumentSequence::query()->where('document_type', 'sales_quotation')->delete();
+
+    $branch = Branch::factory()->create();
+    Sanctum::actingAs(sqUser($branch, ['sales_quotation.create']));
+
+    $response = postJson('/api/sales-quotations', sqPayload($branch))->assertCreated();
+
+    $expected = 'SQ-' . Carbon::today()->format('Y') . '-000001';
+    expect($response->json('data.quotation_number'))->toBe($expected);
+
     $definition = DocumentSequence::query()
         ->where('company_id', DocumentSequence::DEFAULT_COMPANY_ID)
         ->whereNull('branch_id')
@@ -380,6 +392,40 @@ test('migrasi menanam definisi nomor sales_quotation SQ secara default tanpa dib
         ->and($definition->reset_policy)->toBe('yearly')
         ->and($definition->padding)->toBe(6)
         ->and($definition->is_active)->toBeTrue();
+});
+
+test('migrasi tidak menanam baris document_sequences sales_quotation', function () {
+    expect(DocumentSequence::query()->where('document_type', 'sales_quotation')->exists())->toBeFalse();
+});
+
+test('definisi sequence sales_quotation milik admin tidak ditimpa saat membuat penawaran', function () {
+    $branch = Branch::factory()->create();
+    DocumentSequence::query()->create([
+        'company_id' => DocumentSequence::DEFAULT_COMPANY_ID,
+        'branch_id' => null,
+        'document_type' => 'sales_quotation',
+        'prefix' => 'QTN',
+        'format_pattern' => '{PREFIX}/{YYYY}/{SEQ}',
+        'period_key' => DocumentSequence::PERIOD_ALL,
+        'reset_policy' => 'yearly',
+        'padding' => 4,
+        'last_number' => 0,
+        'is_active' => true,
+    ]);
+    Sanctum::actingAs(sqUser($branch, ['sales_quotation.create']));
+
+    $number = postJson('/api/sales-quotations', sqPayload($branch))->assertCreated()->json('data.quotation_number');
+
+    // Hanya definisi (period_key = ALL) yang dihitung; baris counter periode (period_key = tahun) wajar ada.
+    $definitions = DocumentSequence::query()
+        ->where('document_type', 'sales_quotation')
+        ->where('period_key', DocumentSequence::PERIOD_ALL)
+        ->get();
+
+    expect($number)->toStartWith('QTN/' . Carbon::today()->format('Y') . '/0001')
+        ->and($definitions)->toHaveCount(1)
+        ->and($definitions->first()->prefix)->toBe('QTN')
+        ->and(DocumentSequence::query()->where('document_type', 'sales_quotation')->where('prefix', 'SQ')->exists())->toBeFalse();
 });
 
 test('transition tidak dapat menyetujui penawaran walau user punya sales_quotation.edit tanpa approve', function () {
