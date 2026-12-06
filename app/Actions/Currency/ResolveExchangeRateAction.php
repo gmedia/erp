@@ -50,13 +50,82 @@ class ResolveExchangeRateAction
             return '1.000000';
         }
 
-        $asOf = $this->resolveDate($date);
-        $asOfDate = $asOf->toDateString();
+        $asOfDate = $this->resolveDate($date)->toDateString();
+        $winner = $this->findWinningRecord($from, $to, $rateType, $asOfDate, $branchId, $companyId);
+
+        if ($winner === null) {
+            throw ApiErrorException::translated(
+                422,
+                'fx.rate_not_found',
+                'fx.rate_not_found',
+                ['from' => $from, 'to' => $to, 'date' => $asOfDate],
+            );
+        }
+
+        $formatted = bcadd((string) $winner->rate, '0', self::SCALE);
+
+        // Fail-closed: kurs nol/negatif tidak boleh jatuh diam-diam ke kurs lama.
+        if (bccomp($formatted, '0', self::SCALE) <= 0) {
+            throw ApiErrorException::translated(
+                422,
+                'fx.rate_invalid',
+                'fx.rate_invalid',
+                ['from' => $from, 'to' => $to, 'date' => $asOfDate],
+            );
+        }
+
+        return $formatted;
+    }
+
+    /**
+     * Baris kurs pemenang untuk permintaan yang sama dengan {@see execute()}, termasuk metadata
+     * (ulid, rentang efektif, sumber). Dipakai endpoint resolve agar aturan prioritas tidak diduplikasi.
+     * Mengembalikan null bila tidak ada kurs; tidak melempar error.
+     *
+     * @throws InvalidArgumentException
+     */
+    public function resolveRecord(
+        string $fromCurrency,
+        string $toCurrency,
+        string $rateType,
+        Carbon|string|null $date = null,
+        ?int $branchId = null,
+        ?int $companyId = null,
+    ): ?ExchangeRate {
+        $from = strtoupper(trim($fromCurrency));
+        $to = strtoupper(trim($toCurrency));
+
+        if (! in_array($rateType, ExchangeRate::RATE_TYPES, true)) {
+            throw new InvalidArgumentException("Unsupported exchange rate type [{$rateType}].");
+        }
+
+        if ($from === $to) {
+            return null;
+        }
+
+        return $this->findWinningRecord(
+            $from,
+            $to,
+            $rateType,
+            $this->resolveDate($date)->toDateString(),
+            $branchId,
+            $companyId,
+        );
+    }
+
+    private function findWinningRecord(
+        string $from,
+        string $to,
+        string $rateType,
+        string $asOfDate,
+        ?int $branchId,
+        ?int $companyId,
+    ): ?ExchangeRate {
         $resolvedCompanyId = $companyId
             ?? ($branchId !== null ? Branch::query()->whereKey($branchId)->value('company_id') : null)
             ?? ExchangeRate::DEFAULT_COMPANY_ID;
 
-        $rate = ExchangeRate::query()
+        return ExchangeRate::query()
             ->where('from_currency', $from)
             ->where('to_currency', $to)
             ->where('rate_type', $rateType)
@@ -79,30 +148,7 @@ class ResolveExchangeRateAction
             ->orderByRaw('CASE WHEN company_id IS NULL THEN 1 ELSE 0 END')
             ->orderByDesc('effective_from')
             ->orderByDesc('id')
-            ->value('rate');
-
-        if ($rate === null) {
-            throw ApiErrorException::translated(
-                422,
-                'fx.rate_not_found',
-                'fx.rate_not_found',
-                ['from' => $from, 'to' => $to, 'date' => $asOfDate],
-            );
-        }
-
-        $formatted = bcadd((string) $rate, '0', self::SCALE);
-
-        // Fail-closed: kurs nol/negatif tidak boleh jatuh diam-diam ke kurs lama.
-        if (bccomp($formatted, '0', self::SCALE) <= 0) {
-            throw ApiErrorException::translated(
-                422,
-                'fx.rate_invalid',
-                'fx.rate_invalid',
-                ['from' => $from, 'to' => $to, 'date' => $asOfDate],
-            );
-        }
-
-        return $formatted;
+            ->first();
     }
 
     private function resolveDate(Carbon|string|null $date): Carbon
