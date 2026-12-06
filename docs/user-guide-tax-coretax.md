@@ -1,0 +1,200 @@
+# Panduan: Pajak & Coretax
+
+## Gambaran Umum
+
+Modul **Pajak & Coretax** mengelola kewajiban pajak perusahaan secara terstruktur, mulai dari
+aturan tarif, identitas pajak pihak terkait, pembuatan Faktur Pajak, Bukti Potong PPh, ekspor
+berkas Coretax, hingga laporan rekonsiliasi SPT Masa.
+
+Alur kerja umumnya:
+
+1. Siapkan **Master Pajak** (grup dan aturan tarif) dan minta persetujuan **U6**.
+2. Lengkapi **Identitas Pajak** pada Customer, Supplier, dan Cabang.
+3. Buat **Faktur Pajak** dari transaksi penjualan atau pembelian, lalu terbitkan.
+4. Buat **Bukti Potong PPh** untuk pemotongan atas pembayaran jasa atau penghasilan lain.
+5. Buat **Ekspor Coretax** dari dokumen yang sudah siap, lalu minta persetujuan **U6** bila diwajibkan.
+6. Pantau **Laporan Rekonsiliasi SPT** setiap masa pajak.
+
+Panduan ini memakai data **PT Nusantara Sejahtera** dan domain **perusahaan.id** sebagai
+ilustrasi. Sesuaikan dengan data perusahaan Anda.
+
+## Akses & Izin
+
+| Permission | Kegunaan |
+|---|---|
+| `tax_master` | Melihat dan mengelola Master Pajak (TaxGroup dan TaxRule) |
+| `tax_master.approve_u6` | Menyetujui U6 untuk aturan pajak dan template ekspor Coretax (eksklusif) |
+| `tax_report` | Melihat dan mengelola Faktur Pajak, Bukti Potong PPh, dan Laporan Rekonsiliasi SPT |
+| `coretax_export` | Melihat Ekspor Coretax dan mengunduh berkas |
+| `coretax_export.create` | Membuat batch Ekspor Coretax |
+
+Menu berada di grup **Tax & Coretax** pada sidebar.
+
+## Menu & Navigasi
+
+| Menu | URL | Keterangan |
+|---|---|---|
+| Tax Rules | `/tax-rules` | Master Pajak: grup pajak dan aturan tarif |
+| Tax Invoices | `/tax-invoices` | Faktur Pajak, Faktur Pengganti, dan Nota Retur |
+| Withholding Tax Slips | `/withholding-tax-slips` | Bukti Potong PPh |
+| Coretax Exports | `/coretax-exports` | Ekspor berkas Coretax dan templatenya |
+| Tax Reconciliation | `/reports/tax-reconciliation` | Laporan Rekonsiliasi SPT Masa |
+
+## 1. Master Pajak (TaxGroup dan TaxRule)
+
+Master Pajak terdiri dari dua lapis:
+
+- **Grup Pajak (TaxGroup)**: kelompok pajak, misalnya PPN, PPh 21, PPh 23, atau PPh 4(2).
+  Setiap grup memiliki kategori pajak.
+- **Aturan Pajak (TaxRule)**: tarif yang berlaku untuk satu grup dalam rentang tanggal tertentu.
+  Aturan memiliki tanggal berlaku mulai dan berakhir.
+
+Aturan:
+
+- Dua aturan aktif untuk grup dan jenis pajak yang sama **tidak boleh** tumpang tindih periodenya.
+  Sistem menolak penyimpanan bila ada tumpang tindih.
+- Tanggal berakhir tidak boleh lebih awal dari tanggal mulai.
+- Perubahan tarif dilakukan dengan menambah aturan baru untuk periode berikutnya, bukan dengan
+  mengubah tarif periode yang sudah berjalan.
+
+### Persetujuan U6
+
+Aturan pajak yang memengaruhi kewajiban pelaporan wajib disetujui melalui **U6**.
+
+- Status **Pending U6 Approval** berarti aturan belum disetujui.
+- Status **U6 Approved** berarti aturan sudah disetujui dan dapat dipakai pada dokumen.
+- Tombol **Approve U6** hanya tersedia bagi pengguna dengan izin `tax_master.approve_u6`.
+  Persetujuan ini sengaja dipisah dari izin ubah master agar penyetuju tidak sekaligus
+  mengubah tarif.
+
+Misalnya, aturan PPN 11% untuk grup PPN berlaku mulai 1 April 2026 dan tidak boleh tumpang tindih
+dengan aturan PPN lama yang masih aktif.
+
+## 2. Identitas Pajak
+
+Identitas pajak dipakai pada Faktur Pajak dan Bukti Potong. Tiga format yang digunakan:
+
+| Identitas | Panjang | Dipakai untuk |
+|---|---|---|
+| **NPWP-16** | tepat 16 digit | NPWP pihak yang memiliki NPWP 16 digit |
+| **NIK** | tepat 16 digit | Pihak orang pribadi tanpa NPWP |
+| **NITKU-22** | tepat 22 digit | Nomor Identitas Tempat Kegiatan Usaha (cabang) |
+
+Isi tanpa tanda baca. Sistem menolak nilai yang panjangnya tidak tepat.
+
+Lokasi pengisian:
+
+- **Customer** dan **Supplier**: NPWP-16 atau NIK.
+- **Cabang (Branch)**: NITKU-22 untuk setiap tempat kegiatan usaha.
+
+Misalnya, PT Nusantara Sejahtera cabang Jakarta Pusat memakai NITKU-22 cabangnya, sedangkan
+pelanggan orang pribadi diisi NIK 16 digit.
+
+## 3. Faktur Pajak
+
+Faktur Pajak dibuat dari dokumen sumber (Customer Invoice untuk penjualan, Supplier Bill untuk
+pembelian). Setiap faktur memiliki arah **Output** (keluaran, penjualan) atau **Input**
+(masukan, pembelian).
+
+### Jenis dokumen
+
+| Jenis | Kapan dipakai |
+|---|---|
+| **Faktur Pajak** | Faktur awal atas penyerahan barang atau jasa |
+| **Faktur Pengganti** | Mengganti faktur yang sudah terbit karena kesalahan data |
+| **Nota Retur** | Mengurangi DPP dan PPN atas retur atau potongan harga |
+
+Nota Retur hanya dapat dibuat dari Faktur Pajak keluaran yang sudah terbit (bukan draft). Jumlah
+retur kumulatif tidak boleh melebihi nilai faktur asal.
+
+### Status
+
+| Status | Arti |
+|---|---|
+| `draft` | Masih dapat diubah dan dihapus |
+| `ready_to_export` | Siap dimasukkan ke ekspor Coretax |
+| `exported` | Sudah diekspor |
+| `reported` | Sudah masuk laporan SPT |
+| `replaced` | Sudah diganti oleh Faktur Pengganti |
+| `cancelled` | Dibatalkan |
+
+Hanya faktur berstatus **draft** yang dapat diubah atau dihapus. Faktur yang sudah memiliki
+pengganti atau nota retur tidak dapat dihapus.
+
+### Kurs KMK
+
+Faktur dalam mata uang asing memakai **Kurs Pajak KMK** (kolom `tax_exchange_rate`), bukan kurs
+komersial. Kurs pajak ditetapkan oleh Keputusan Menteri Keuangan untuk periode tersebut dan
+dicatat terpisah dari kurs transaksi. Pastikan kurs KMK sudah benar sebelum menerbitkan faktur.
+
+Misalnya, faktur ekspor USD 1.000 pada periode yang kurs KMK-nya Rp16.200 dihitung sebagai
+Rp16.200.000 untuk DPP pajak, meskipun kurs transaksi pada hari yang sama berbeda.
+
+## 4. Bukti Potong PPh
+
+Bukti Potong dibuat saat perusahaan memotong PPh atas pembayaran, misalnya jasa konsultan.
+
+Langkah:
+
+1. Buka **Withholding Tax Slips** lalu pilih **Tambah**.
+2. Pilih arah dan jenis pajak dari Master Pajak. Arahnya:
+   - **Receivable credit** (`receivable_credit`): PPh yang dipotong pihak lain dari penghasilan
+     perusahaan. Perusahaan adalah penerima penghasilan.
+   - **Payable withheld** (`payable_withheld`): PPh yang dipotong perusahaan dari pembayaran
+     kepada pihak lain, misalnya jasa konsultan.
+3. Isi DPP dan nilai PPh yang dipotong. Nilai PPh dihitung dari tarif aturan yang berlaku.
+4. Simpan, lalu pilih **Issue** untuk menerbitkan.
+
+Bukti yang sudah diterbitkan tidak dapat diubah. Gunakan **Void** untuk membatalkan dengan
+alasan yang tercatat.
+
+## 5. Ekspor Coretax dan Gerbang U6
+
+Ekspor Coretax menghasilkan berkas XML atau CSV sesuai format Coretax dari dokumen yang sudah
+berstatus **ready_to_export**.
+
+Langkah:
+
+1. Buka **Coretax Exports** lalu pilih **Buat Ekspor**.
+2. Pilih periode dan cabang. Sistem hanya mengambil dokumen yang sudah siap.
+3. Periksa daftar dokumen dan jumlah yang akan diekspor.
+4. Unduh berkas setelah ekspor selesai.
+
+### Gerbang U6
+
+Template ekspor Coretax juga memerlukan persetujuan **U6** sebelum dapat dipakai. Sistem
+menolak pembuatan batch dari template yang belum disetujui (respons 422) sebelum pekerjaan
+masuk antrean. Persetujuan dilakukan oleh pengguna dengan izin `tax_master.approve_u6`.
+
+Urutan yang benar: setujui U6 template oleh penyetuju, baru buat ekspor oleh pengguna dengan
+izin `coretax_export.create`.
+
+## 6. Laporan Rekonsiliasi SPT
+
+Laporan Rekonsiliasi SPT Masa menampilkan ringkasan pajak satu bulan untuk satu cabang atau
+seluruh cabang.
+
+### Cara membuka
+
+1. Buka menu **Tax & Coretax > Tax Reconciliation**, atau langsung `/reports/tax-reconciliation`.
+2. Pilih **Tahun pajak**, **Bulan pajak**, dan opsional **Cabang**.
+3. Laporan dimuat otomatis setiap filter berubah.
+
+### Isi laporan
+
+| Bagian | Isi |
+|---|---|
+| Ringkasan | PPN Keluaran, PPN Masukan, PPN kurang/lebih bayar, dan jumlah Bukti Potong |
+| PPN Keluaran | DPP, PPN, dan PPnBM setelah dikurangi Nota Retur, beserta jumlah dokumen per status |
+| PPN Masukan | DPP, PPN, dan PPnBM setelah dikurangi Nota Retur, beserta jumlah dokumen per status |
+| Ringkasan PPN | Net PPN masa dan posisi: **Kurang bayar**, **Lebih bayar**, atau **Nihil** |
+| Bukti Potong PPh | Rekap per arah dan jenis pajak: jumlah bukti, total DPP, dan total PPh |
+| Selisih GL | Selisih antara PPN faktur dan rincian pajak di jurnal |
+
+Catatan:
+
+- Faktur yang sudah **diganti** atau **dibatalkan** tidak dihitung.
+- Selisih GL yang tidak nol berarti PPN faktur belum sama dengan jurnal. Periksa dokumen
+  sumbernya sebelum menyampaikan SPT.
+- Angka uang mengikuti format dan mata uang yang diatur pada Pengaturan perusahaan.
+</content>
