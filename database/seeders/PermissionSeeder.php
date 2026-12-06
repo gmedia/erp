@@ -1372,6 +1372,35 @@ class PermissionSeeder extends Seeder
                     ],
                 ],
             ],
+            [
+                'name' => 'crm_lead',
+                'display_name' => 'CRM Lead',
+                'child' => [
+                    ['name' => 'crm_lead.create', 'display_name' => 'Create CRM Lead', 'child' => []],
+                    ['name' => 'crm_lead.edit', 'display_name' => 'Edit CRM Lead', 'child' => []],
+                    ['name' => 'crm_lead.delete', 'display_name' => 'Delete CRM Lead', 'child' => []],
+                    ['name' => 'crm_lead.convert', 'display_name' => 'Convert CRM Lead', 'child' => []],
+                ],
+            ],
+            [
+                'name' => 'crm_opportunity',
+                'display_name' => 'CRM Opportunity',
+                'child' => [
+                    ['name' => 'crm_opportunity.create', 'display_name' => 'Create CRM Opportunity', 'child' => []],
+                    ['name' => 'crm_opportunity.edit', 'display_name' => 'Edit CRM Opportunity', 'child' => []],
+                    ['name' => 'crm_opportunity.delete', 'display_name' => 'Delete CRM Opportunity', 'child' => []],
+                    ['name' => 'crm_opportunity.convert', 'display_name' => 'Convert CRM Opportunity', 'child' => []],
+                ],
+            ],
+            [
+                'name' => 'crm_activity',
+                'display_name' => 'CRM Activity',
+                'child' => [
+                    ['name' => 'crm_activity.create', 'display_name' => 'Create CRM Activity', 'child' => []],
+                    ['name' => 'crm_activity.edit', 'display_name' => 'Edit CRM Activity', 'child' => []],
+                    ['name' => 'crm_activity.delete', 'display_name' => 'Delete CRM Activity', 'child' => []],
+                ],
+            ],
         ];
 
         $this->createPermissions($permissions);

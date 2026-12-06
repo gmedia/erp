@@ -22,6 +22,7 @@ use Illuminate\Support\Carbon;
  * @property int $branch_id
  * @property int|null $company_id
  * @property int|null $department_id
+ * @property int|null $crm_opportunity_id
  * @property Carbon $quotation_date
  * @property Carbon|null $valid_until
  * @property string $currency
@@ -39,6 +40,7 @@ use Illuminate\Support\Carbon;
  * @property-read Branch $branch
  * @property-read Company|null $company
  * @property-read Department|null $department
+ * @property-read CrmOpportunity|null $crmOpportunity
  * @property-read User|null $creator
  * @property-read Collection<int, SalesQuotationItem> $items
  *
@@ -80,6 +82,7 @@ class SalesQuotation extends Model
         'branch_id',
         'company_id',
         'department_id',
+        'crm_opportunity_id',
         'quotation_date',
         'valid_until',
         'currency',
@@ -101,6 +104,7 @@ class SalesQuotation extends Model
         'branch_id' => 'integer',
         'company_id' => 'integer',
         'department_id' => 'integer',
+        'crm_opportunity_id' => 'integer',
         'quotation_date' => 'date',
         'valid_until' => 'date',
         'subtotal' => 'decimal:2',
@@ -140,6 +144,16 @@ class SalesQuotation extends Model
     public function department(): BelongsTo
     {
         return $this->belongsTo(Department::class);
+    }
+
+    /**
+     * Peluang CRM asal penawaran. Null untuk penawaran standalone.
+     *
+     * @return BelongsTo<CrmOpportunity, $this>
+     */
+    public function crmOpportunity(): BelongsTo
+    {
+        return $this->belongsTo(CrmOpportunity::class, 'crm_opportunity_id');
     }
 
     /**
