@@ -89,6 +89,15 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `wms.lot_expiry_before_manufacture` | 422 | `POST /api/product-lots`, `PUT /api/product-lots/{productLot}` | The expiry date must be on or after the manufacture date. |
 | `wms.lot_depleted_immutable` | 422 | `PUT /api/product-lots/{productLot}` | A depleted lot cannot change its status. |
 | `wms.barcode_not_found` | 404 | `GET /api/wms/barcode-lookup` | No serial, lot, or product matches the code :code. |
+| `wms.landed_cost_not_draft` | 422 | `PUT /api/landed-costs/{landedCost}`, `DELETE /api/landed-costs/{landedCost}`, `POST /api/landed-costs/{landedCost}/post` | Only draft landed costs can be changed or posted. |
+| `wms.landed_cost_not_posted` | 422 | `POST /api/landed-costs/{landedCost}/cancel` | Only posted landed costs can be cancelled. |
+| `wms.landed_cost_gr_not_confirmed` | 422 | `POST /api/landed-costs/{landedCost}/post` | The linked goods receipt must be confirmed before posting landed cost. |
+| `wms.landed_cost_empty_lines` | 422 | `POST /api/landed-costs/{landedCost}/post` | Landed cost needs at least one cost line with a value greater than zero. |
+| `wms.landed_cost_no_gr_items` | 422 | `POST /api/landed-costs/{landedCost}/post` | The linked goods receipt has no accepted items to allocate cost to. |
+| `wms.landed_cost_gr_not_found` | 422 | `POST /api/landed-costs` | The selected goods receipt was not found. |
+| `wms.landed_cost_field_immutable` | 422 | `PUT /api/landed-costs/{landedCost}` | This field cannot be changed after the landed cost is created. |
+| `wms.landed_cost_fx_idr_must_be_one` | 422 | `POST /api/landed-costs`, `PUT /api/landed-costs/{landedCost}` | The exchange rate for IDR must be exactly 1. |
+| `wms.landed_cost_fx_rate_invalid` | 422 | `POST /api/landed-costs`, `PUT /api/landed-costs/{landedCost}` | The exchange rate must be greater than zero. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 
