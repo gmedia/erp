@@ -93,7 +93,7 @@ class WarehouseReorderPointController extends Controller
             'branch_id' => $request->filled('branch_id') ? $request->integer('branch_id') : null,
             'warehouse_id' => $request->filled('warehouse_id') ? $request->integer('warehouse_id') : null,
             'product_id' => $request->filled('product_id') ? $request->integer('product_id') : null,
-            'search' => $request->input('search'),
+            'search' => is_string($request->input('search')) ? $request->input('search') : '',
         ]);
 
         return LowStockAlertResource::collection($alerts)->response();

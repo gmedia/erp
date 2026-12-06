@@ -79,7 +79,7 @@ class CheckReorderPointsAction
     }
 
     /**
-     * @param  array{branch_id?: int|null, warehouse_id?: int|null, product_id?: int|null, search?: string|null}  $filters
+     * @param  array{branch_id?: int|null, warehouse_id?: int|null, product_id?: int|null, search?: mixed}  $filters
      * @return Builder<WarehouseReorderPoint>
      */
     public function reorderPointsQuery(User $user, array $filters = []): Builder
@@ -101,7 +101,9 @@ class CheckReorderPointsAction
             $query->where('product_id', (int) $filters['product_id']);
         }
 
-        $query->search((string) ($filters['search'] ?? ''));
+        // Parameter array (mis. ?search[]=x) bukan string: abaikan agar tidak memicu "Array to string" (500).
+        $search = $filters['search'] ?? '';
+        $query->search(is_string($search) ? $search : '');
 
         return $query;
     }

@@ -48,6 +48,7 @@ class UpdateWarehouseReorderPointRequest extends AuthorizedFormRequest
     {
         return [
             fn (Validator $validator) => $this->assertEffectiveQuantityOrder($validator, $this->currentPoint()),
+            fn (Validator $validator) => $this->assertUniqueEffectivePair($validator, $this->currentPoint()),
         ];
     }
 

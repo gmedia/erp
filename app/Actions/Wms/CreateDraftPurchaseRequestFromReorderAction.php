@@ -212,7 +212,9 @@ class CreateDraftPurchaseRequestFromReorderAction
             $quantity = $group->reduce(
                 fn (string $carry, WarehouseReorderPoint $point): string => bcadd(
                     $carry,
-                    $overrides[$point->id] ?? $this->suggestedQuantity($point, $evaluated->get($point->id)),
+                    isset($overrides[$point->id])
+                        ? $this->clampMinimum($overrides[$point->id])
+                        : $this->suggestedQuantity($point, $evaluated->get($point->id)),
                     4,
                 ),
                 '0',
@@ -242,12 +244,18 @@ class CreateDraftPurchaseRequestFromReorderAction
         $suggested = $row['suggested_reorder_qty'] ?? null;
 
         if ($suggested !== null && bccomp((string) $suggested, '0', 4) > 0) {
-            return (string) $suggested;
+            return $this->clampMinimum((string) $suggested);
         }
 
-        return bccomp((string) $point->reorder_qty, self::MIN_QUANTITY, 4) >= 0
-            ? (string) $point->reorder_qty
-            : self::MIN_QUANTITY;
+        return $this->clampMinimum((string) $point->reorder_qty);
+    }
+
+    /**
+     * Kuantitas di bawah MIN_QUANTITY (mis. 0.0010) akan tersimpan 0.00 di decimal(15,2); di-clamp ke minimum.
+     */
+    private function clampMinimum(string $quantity): string
+    {
+        return bccomp($quantity, self::MIN_QUANTITY, 4) >= 0 ? $quantity : self::MIN_QUANTITY;
     }
 
     private function requesterEmployeeId(User $user): ?int

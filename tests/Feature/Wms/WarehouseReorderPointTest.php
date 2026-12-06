@@ -664,6 +664,101 @@ it('search dan sort berparameter array tidak menghasilkan 500', function () {
         ->assertJsonCount(1, 'data');
 });
 
+it('generate PR: reorder_qty 0.0010 tersimpan minimum 0.01, bukan 0.00', function () {
+    $branch = Branch::factory()->create();
+    $point = wrpPoint($branch, wrpBranchWarehouse($branch), wrpProduct(), ['reorder_qty' => '0.0010']);
+    Sanctum::actingAs(wrpUser($branch));
+
+    $response = $this->postJson('/api/warehouse-reorder-points/generate-purchase-request', [
+        'items' => [['reorder_point_ulid' => $point->ulid]],
+    ])->assertCreated();
+
+    $item = PurchaseRequest::query()->findOrFail($response->json('data.id'))->items()->firstOrFail();
+
+    expect((float) $item->quantity)->toBeGreaterThanOrEqual(0.01);
+});
+
+it('generate PR: quantity berbentuk notasi ilmiah ditolak 422 sebelum bcmath', function () {
+    $branch = Branch::factory()->create();
+    $point = wrpPoint($branch, wrpBranchWarehouse($branch), wrpProduct());
+    Sanctum::actingAs(wrpUser($branch));
+
+    $this->postJson('/api/warehouse-reorder-points/generate-purchase-request', [
+        'items' => [['reorder_point_ulid' => $point->ulid, 'quantity' => '1e3']],
+    ])->assertUnprocessable()->assertJsonValidationErrors(['items.0.quantity']);
+});
+
+it('low-stock dengan search berparameter array mengembalikan 200, bukan 500', function () {
+    $branch = Branch::factory()->create();
+    $warehouse = wrpBranchWarehouse($branch);
+    $product = wrpProduct();
+    wrpMovement($warehouse, $product, '1.0000');
+    wrpPoint($branch, $warehouse, $product, ['min_qty' => '10.0000']);
+    Sanctum::actingAs(wrpUser($branch));
+
+    $this->getJson('/api/warehouse-reorder-points/low-stock?search[]=x')
+        ->assertOk()
+        ->assertJsonCount(1, 'data');
+});
+
+it('POST dengan min_qty/max_qty tidak valid (abc, array, notasi ilmiah) mengembalikan 422, bukan 500', function (mixed $value) {
+    $branch = Branch::factory()->create();
+    $warehouse = wrpBranchWarehouse($branch);
+    $product = wrpProduct();
+    Sanctum::actingAs(wrpUser($branch));
+
+    $this->postJson('/api/warehouse-reorder-points', [
+        'warehouse_id' => $warehouse->id,
+        'product_id' => $product->id,
+        'min_qty' => $value,
+        'max_qty' => $value,
+        'reorder_qty' => 5,
+    ])->assertUnprocessable()->assertJsonValidationErrors(['min_qty']);
+})->with([
+    'teks' => ['abc'],
+    'array' => [[[10]]],
+    'notasi ilmiah' => ['1e3'],
+]);
+
+it('PUT dengan min_qty/max_qty tidak valid (abc, array, notasi ilmiah) mengembalikan 422, bukan 500', function (mixed $value) {
+    $branch = Branch::factory()->create();
+    $point = wrpPoint($branch, wrpBranchWarehouse($branch), wrpProduct());
+    Sanctum::actingAs(wrpUser($branch));
+
+    $this->putJson("/api/warehouse-reorder-points/{$point->ulid}", [
+        'min_qty' => $value,
+        'max_qty' => $value,
+    ])->assertUnprocessable()->assertJsonValidationErrors(['min_qty']);
+})->with([
+    'teks' => ['abc'],
+    'array' => [[[10]]],
+    'notasi ilmiah' => ['1e3'],
+]);
+
+it('PUT parsial warehouse_id tanpa product_id yang bentrok dengan titik lain mengembalikan 422, bukan 500', function () {
+    $branch = Branch::factory()->create();
+    $warehouseA = wrpBranchWarehouse($branch);
+    $warehouseB = wrpBranchWarehouse($branch);
+    $product = wrpProduct();
+    wrpPoint($branch, $warehouseB, $product);
+    $point = wrpPoint($branch, $warehouseA, $product);
+    Sanctum::actingAs(wrpUser($branch));
+
+    $this->putJson("/api/warehouse-reorder-points/{$point->ulid}", [
+        'warehouse_id' => $warehouseB->id,
+    ])->assertUnprocessable()->assertJsonValidationErrors(['product_id']);
+});
+
+it('warehouse_id berbentuk array ditolak 422 (bukan 404)', function () {
+    $branch = Branch::factory()->create();
+    $point = wrpPoint($branch, wrpBranchWarehouse($branch), wrpProduct());
+    Sanctum::actingAs(wrpUser($branch));
+
+    $this->putJson("/api/warehouse-reorder-points/{$point->ulid}", [
+        'warehouse_id' => [1],
+    ])->assertUnprocessable()->assertJsonValidationErrors(['warehouse_id']);
+});
+
 it('ATP negatif (reservasi melebihi saldo) dihitung apa adanya dan tetap low-stock', function () {
     $branch = Branch::factory()->create();
     $warehouse = wrpBranchWarehouse($branch);

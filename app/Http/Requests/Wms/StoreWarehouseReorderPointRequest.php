@@ -9,7 +9,7 @@ use Illuminate\Validation\Validator;
 /**
  * Validasi titik pemesanan ulang baru (T2B-PR5, #1000).
  *
- * Cabang gudang diperiksa controller (404 seragam) SEBELUM aturan unik dievaluasi, agar
+ * Cabang gudang diperiksa di authorize() (404 seragam) SEBELUM aturan unik dievaluasi, agar
  * `(gudang cabang lain, produk ada)` tidak menjadi oracle 422 duplicate.
  */
 class StoreWarehouseReorderPointRequest extends AuthorizedFormRequest
@@ -41,6 +41,7 @@ class StoreWarehouseReorderPointRequest extends AuthorizedFormRequest
     {
         return [
             fn (Validator $validator) => $this->assertEffectiveQuantityOrder($validator, null),
+            fn (Validator $validator) => $this->assertUniqueEffectivePair($validator, null),
         ];
     }
 }
