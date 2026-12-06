@@ -1,11 +1,11 @@
 'use client';
 
 import { type StatusActionConfig } from '@/components/common/StatusActionDialog';
+import { type RowActionHandlers } from '@/components/common/StatusRowActions';
 import {
-    type RowActionHandlers,
-    StatusRowActions,
-} from '@/components/common/StatusRowActions';
-import { useFallbackTranslator } from '@/components/sales/sales-document-shared';
+    SalesDocumentRowStatusActions,
+    useFallbackTranslator,
+} from '@/components/sales/sales-document-shared';
 import { useEntityStatusAction } from '@/hooks/useEntityStatusAction';
 import { usePermissions } from '@/hooks/usePermissions';
 import { type SalesOrder } from '@/types/sales-order';
@@ -193,13 +193,9 @@ export function SalesOrderRowActions(
         });
     }
 
-    const isDraft = status === 'draft';
-
     return (
-        <StatusRowActions
-            {...props}
-            onEdit={isDraft ? props.onEdit : undefined}
-            onDelete={isDraft ? props.onDelete : undefined}
+        <SalesDocumentRowStatusActions
+            props={props}
             actions={actions}
             run={run}
             processing={processing}

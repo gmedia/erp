@@ -7,16 +7,16 @@ import { type Resolver, useFieldArray, useForm } from 'react-hook-form';
 import AsyncSelectField from '@/components/common/AsyncSelectField';
 import { DatePickerField } from '@/components/common/DatePickerField';
 import EntityForm from '@/components/common/EntityForm';
-import { EntityFormItemSectionHeader } from '@/components/common/EntityFormItemTable';
 import { InputField } from '@/components/common/InputField';
 import SelectField from '@/components/common/SelectField';
 import { TextareaField } from '@/components/common/TextareaField';
-import { TransactionLineItemsTable } from '@/components/common/TransactionLineItemsTable';
 import {
     customerCategoryIdOf,
     mapSalesItemsToFormDefaults,
 } from '@/components/sales/sales-document-helpers';
 import {
+    SalesDocumentCustomerBranchFields,
+    SalesDocumentItemsSection,
     useCustomerCategoryState,
     useFallbackTranslator,
 } from '@/components/sales/sales-document-shared';
@@ -173,30 +173,24 @@ export const SalesOrderFormDialog = memo<SalesOrderFormDialogProps>(
                     className="sm:max-w-[1100px]"
                 >
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <AsyncSelectField
-                            name="customer_id"
-                            label={fl('customer', 'Customer')}
-                            placeholder={fl(
+                        <SalesDocumentCustomerBranchFields
+                            customerLabel={fl('customer', 'Customer')}
+                            customerPlaceholder={fl(
                                 'customer_placeholder',
                                 'Select Customer',
                             )}
-                            url="/api/customers"
-                            initialLabel={active?.customer?.name}
-                            onItemSelect={(customer) => {
+                            customerInitialLabel={active?.customer?.name}
+                            branchLabel={fl('branch', 'Branch')}
+                            branchPlaceholder={fl(
+                                'branch_placeholder',
+                                'Select Branch',
+                            )}
+                            branchInitialLabel={active?.branch?.name}
+                            onCustomerSelect={(customer) => {
                                 setCustomerCategoryId(
                                     customerCategoryIdOf({ customer }),
                                 );
                             }}
-                        />
-                        <AsyncSelectField
-                            name="branch_id"
-                            label={fl('branch', 'Branch')}
-                            placeholder={fl(
-                                'branch_placeholder',
-                                'Select Branch',
-                            )}
-                            url="/api/branches"
-                            initialLabel={active?.branch?.name}
                         />
                         <AsyncSelectField
                             name="default_warehouse_id"
@@ -257,16 +251,12 @@ export const SalesOrderFormDialog = memo<SalesOrderFormDialogProps>(
                         )}
                     />
 
-                    <EntityFormItemSectionHeader
+                    <SalesDocumentItemsSection
                         title={fl('items_title', 'Order Items')}
-                        onAddItem={handleCreateNewItem}
-                    />
-
-                    <TransactionLineItemsTable
                         items={fields}
-                        includeDiscount
-                        onEdit={handleEditItem}
-                        onRemove={remove}
+                        onAddItem={handleCreateNewItem}
+                        onEditItem={handleEditItem}
+                        onRemoveItem={remove}
                     />
 
                     {billingMode === 'milestone' ? (
