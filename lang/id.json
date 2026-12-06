@@ -1330,6 +1330,10 @@
         "master.data": "Data Master"
     },
     "column": {
+        "item_type": "Jenis Item",
+        "item_type_stockable": "Barang Stok",
+        "item_type_service": "Jasa",
+        "item_type_non_stock": "Item Non-Stok",
         "min_qty": "Min. Qty",
         "effective_from": "Berlaku Dari",
         "effective_until": "Berlaku Sampai",

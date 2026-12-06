@@ -8,7 +8,6 @@ import AsyncSelectField from '@/components/common/AsyncSelectField';
 import { InputField } from '@/components/common/InputField';
 import {
     ItemFormDialogShell,
-    ItemNotesField,
     ItemProductUnitFields,
 } from '@/components/common/ItemFormDialog';
 import { ItemPricingFields } from '@/components/common/ItemPricingFields';
@@ -30,11 +29,7 @@ interface SalesQuotationItemFormDialogProps {
     readonly customerCategoryId?: string;
 }
 
-const ITEM_TYPE_OPTIONS = [
-    { value: 'stockable', label: 'Stockable Goods' },
-    { value: 'service', label: 'Service' },
-    { value: 'non_stock', label: 'Non-Stock Item' },
-];
+const ITEM_TYPE_VALUES = ['stockable', 'service', 'non_stock'] as const;
 
 export function SalesQuotationItemFormDialog({
     open,
@@ -53,6 +48,10 @@ export function SalesQuotationItemFormDialog({
             : translated;
     };
     const resolvePrice = useResolveSalesQuotationPrice();
+    const itemTypeOptions = ITEM_TYPE_VALUES.map((value) => ({
+        value,
+        label: t(`column.item_type_${value}`),
+    }));
 
     const defaultValues = useMemo<SalesQuotationItemFormData>(() => {
         if (!item) {
@@ -66,17 +65,15 @@ export function SalesQuotationItemFormDialog({
                 quantity: 1,
                 unit_price: 0,
                 price_source: 'catalog_default',
+                is_tax_inclusive: false,
                 discount_percent: 0,
                 tax_group_id: '',
                 tax_group_label: '',
-                notes: '',
+                tax_percent: 0,
             };
         }
 
-        return {
-            ...item,
-            notes: item.notes ?? '',
-        };
+        return { ...item };
     }, [item]);
 
     const form = useForm<SalesQuotationItemFormData>({
@@ -99,9 +96,22 @@ export function SalesQuotationItemFormDialog({
         name: 'price_source',
     });
 
+    // Harga otomatis terakhir dari server. Di-reset setiap dialog dibuka / item berganti,
+    // karena komponen ini tetap ter-mount antar buka-tutup.
     const autoPriceRef = useRef<number | null>(null);
 
     useEffect(() => {
+        if (!open) {
+            autoPriceRef.current = null;
+            return;
+        }
+        autoPriceRef.current = item ? Number(item.unit_price) : null;
+    }, [open, item]);
+
+    useEffect(() => {
+        if (!open) {
+            return;
+        }
         if (
             priceSource !== 'manual_override' &&
             autoPriceRef.current !== null &&
@@ -111,9 +121,31 @@ export function SalesQuotationItemFormDialog({
                 shouldDirty: true,
             });
         }
-    }, [unitPrice, priceSource, form]);
+    }, [open, unitPrice, priceSource, form]);
+
+    const previousProductRef = useRef<string | undefined>(undefined);
 
     useEffect(() => {
+        if (!open) {
+            return;
+        }
+        const current = productId ? String(productId) : undefined;
+        if (
+            previousProductRef.current !== undefined &&
+            previousProductRef.current !== current &&
+            form.getValues('price_source') === 'manual_override'
+        ) {
+            form.setValue('price_source', 'catalog_default', {
+                shouldDirty: true,
+            });
+        }
+        previousProductRef.current = current;
+    }, [open, productId, form]);
+
+    useEffect(() => {
+        if (!open) {
+            return;
+        }
         if (!productId || itemType === 'service' || itemType === 'non_stock') {
             return;
         }
@@ -139,12 +171,16 @@ export function SalesQuotationItemFormDialog({
             form.setValue('price_source', resolved.price_source, {
                 shouldDirty: true,
             });
+            form.setValue('is_tax_inclusive', resolved.is_tax_inclusive, {
+                shouldDirty: true,
+            });
         });
 
         return () => {
             cancelled = true;
         };
     }, [
+        open,
         productId,
         quantity,
         itemType,
@@ -167,7 +203,7 @@ export function SalesQuotationItemFormDialog({
             <SelectField
                 name="item_type"
                 label={fl('item_type', 'Item Type')}
-                options={ITEM_TYPE_OPTIONS}
+                options={itemTypeOptions}
                 placeholder={fl('item_type_placeholder', 'Select item type')}
             />
             <ItemProductUnitFields
@@ -199,7 +235,6 @@ export function SalesQuotationItemFormDialog({
                     });
                 }}
             />
-            <ItemNotesField />
         </ItemFormDialogShell>
     );
 }

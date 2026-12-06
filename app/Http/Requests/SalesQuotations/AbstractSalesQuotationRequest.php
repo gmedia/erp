@@ -68,6 +68,7 @@ abstract class AbstractSalesQuotationRequest extends AuthorizedFormRequest
             'items.*.tax_rule_id' => ['sometimes', 'nullable', 'integer', 'exists:tax_rules,id'],
             'items.*.sort_order' => ['sometimes', 'nullable', 'integer', 'min:0'],
             'items.*.price_source' => ['sometimes', 'nullable', 'string', 'in:price_list,catalog_default,manual_override'],
+            'items.*.is_tax_inclusive' => ['sometimes', 'boolean'],
         ];
     }
 

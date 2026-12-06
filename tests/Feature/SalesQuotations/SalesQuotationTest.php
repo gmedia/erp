@@ -601,3 +601,165 @@ test('grup komposit PPN dan PPh 23 hanya memakai aturan PPN untuk line_total', f
         ->and((float) $item['tax_amount'])->toBe(110000.0)
         ->and((float) $item['line_total'])->toBe(1110000.0);
 });
+
+test('harga price list inklusif dari payload UI (unit_price + price_source) tidak dipajaki dua kali', function () {
+    sqDefinition();
+    $branch = Branch::factory()->create();
+    $group = TaxGroup::factory()->create();
+    TaxRule::factory()->create([
+        'tax_group_id' => $group->id,
+        'rate_percent' => 11,
+        'dpp_multiplier' => 1,
+        'is_inclusive' => false,
+        'is_withholding' => false,
+        'effective_from' => Carbon::today()->subYear()->toDateString(),
+        'effective_to' => null,
+        'is_active' => true,
+    ]);
+    $product = Product::factory()->create(['selling_price' => 1000000]);
+    ProductPrice::factory()->create([
+        'product_id' => $product->id,
+        'branch_id' => null,
+        'customer_category_id' => null,
+        'price' => 1110000,
+        'min_qty' => 1,
+        'is_tax_inclusive' => true,
+        'is_active' => true,
+        'currency' => 'IDR',
+        'effective_from' => Carbon::today()->subMonth()->toDateString(),
+        'effective_until' => null,
+    ]);
+    Sanctum::actingAs(sqUser($branch, ['sales_quotation.create']));
+
+    $payload = sqPayload($branch, [
+        'items' => [[
+            'item_type' => 'stockable',
+            'product_id' => $product->id,
+            'quantity' => 1,
+            'unit_price' => 1110000,
+            'price_source' => 'price_list',
+            'tax_group_id' => $group->id,
+        ]],
+    ]);
+
+    $response = postJson('/api/sales-quotations', $payload)->assertCreated();
+    $item = $response->json('data.items.0');
+
+    expect((bool) $item['is_tax_inclusive'])->toBeTrue()
+        ->and((float) $item['tax_amount'])->toBe(110000.0)
+        ->and((float) $item['line_total'])->toBe(1110000.0)
+        ->and((float) $response->json('data.grand_total'))->toBe(1110000.0);
+});
+
+test('flag is_tax_inclusive eksplisit dari klien dihormati saat harga manual', function () {
+    sqDefinition();
+    $branch = Branch::factory()->create();
+    $group = TaxGroup::factory()->create();
+    TaxRule::factory()->create([
+        'tax_group_id' => $group->id,
+        'rate_percent' => 11,
+        'dpp_multiplier' => 1,
+        'is_inclusive' => false,
+        'is_withholding' => false,
+        'effective_from' => Carbon::today()->subYear()->toDateString(),
+        'effective_to' => null,
+        'is_active' => true,
+    ]);
+    Sanctum::actingAs(sqUser($branch, ['sales_quotation.create']));
+
+    $payload = sqPayload($branch, [
+        'items' => [[
+            'item_type' => 'service',
+            'description' => 'Jasa inklusif',
+            'quantity' => 1,
+            'unit_price' => 1110000,
+            'price_source' => 'manual_override',
+            'is_tax_inclusive' => true,
+            'tax_group_id' => $group->id,
+        ]],
+    ]);
+
+    $item = postJson('/api/sales-quotations', $payload)->assertCreated()->json('data.items.0');
+
+    expect((float) $item['tax_amount'])->toBe(110000.0)
+        ->and((float) $item['line_total'])->toBe(1110000.0);
+});
+
+test('presisi DPP nilai lain menjaga pajak 11.000,00 (bukan 10.999,99)', function () {
+    sqDefinition();
+    $branch = Branch::factory()->create();
+    $group = TaxGroup::factory()->create();
+    TaxRule::factory()->create([
+        'tax_group_id' => $group->id,
+        'rate_percent' => 12,
+        'dpp_multiplier' => 0.91666667,
+        'dpp_basis_type' => 'dpp_nilai_lain',
+        'is_inclusive' => false,
+        'is_withholding' => false,
+        'effective_from' => Carbon::today()->subYear()->toDateString(),
+        'effective_to' => null,
+        'is_active' => true,
+    ]);
+    Sanctum::actingAs(sqUser($branch, ['sales_quotation.create']));
+
+    $payload = sqPayload($branch, [
+        'items' => [[
+            'item_type' => 'service',
+            'description' => 'Jasa DPP nilai lain',
+            'quantity' => 1,
+            'unit_price' => 100000,
+            'tax_group_id' => $group->id,
+        ]],
+    ]);
+
+    $item = postJson('/api/sales-quotations', $payload)->assertCreated()->json('data.items.0');
+
+    expect((float) $item['tax_amount'])->toBe(11000.0);
+});
+
+test('user cabang A mendapat 404 (bukan 422) saat PUT payload tidak valid ke penawaran cabang B', function () {
+    sqDefinition();
+    $branchA = Branch::factory()->create();
+    $branchB = Branch::factory()->create();
+    $otherQuotation = SalesQuotation::factory()->create([
+        'branch_id' => $branchB->id,
+        'customer_id' => Customer::factory()->create(['branch_id' => $branchB->id])->id,
+        'quotation_date' => Carbon::today()->toDateString(),
+        'status' => SalesQuotation::STATUS_DRAFT,
+    ]);
+    Sanctum::actingAs(sqUser($branchA, ['sales_quotation.edit']));
+
+    putJson("/api/sales-quotations/{$otherQuotation->ulid}", [
+        'valid_until' => '1900-01-01',
+        'items' => [],
+    ])->assertNotFound();
+});
+
+test('transisi ke cancelled diizinkan dari draft, approved, dan sent', function (string $from) {
+    sqDefinition();
+    $branch = Branch::factory()->create();
+    $quotation = SalesQuotation::factory()->create([
+        'branch_id' => $branch->id,
+        'customer_id' => Customer::factory()->create(['branch_id' => $branch->id])->id,
+        'status' => $from,
+    ]);
+    Sanctum::actingAs(sqUser($branch, ['sales_quotation.edit', 'sales_quotation']));
+
+    postJson("/api/sales-quotations/{$quotation->ulid}/transition", ['status' => 'cancelled'])
+        ->assertOk()
+        ->assertJsonPath('data.status', 'cancelled');
+})->with(['draft', 'approved', 'sent']);
+
+test('transisi dari status terminal cancelled ditolak 422', function () {
+    sqDefinition();
+    $branch = Branch::factory()->create();
+    $quotation = SalesQuotation::factory()->create([
+        'branch_id' => $branch->id,
+        'customer_id' => Customer::factory()->create(['branch_id' => $branch->id])->id,
+        'status' => SalesQuotation::STATUS_CANCELLED,
+    ]);
+    Sanctum::actingAs(sqUser($branch, ['sales_quotation.edit', 'sales_quotation']));
+
+    postJson("/api/sales-quotations/{$quotation->ulid}/transition", ['status' => 'sent'])
+        ->assertUnprocessable();
+});

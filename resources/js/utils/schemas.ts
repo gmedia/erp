@@ -1535,10 +1535,11 @@ export const salesQuotationItemSchema = z
         price_source: z
             .enum(['price_list', 'catalog_default', 'manual_override'])
             .optional(),
+        is_tax_inclusive: z.boolean().optional(),
         discount_percent: percentField(),
         tax_group_id: z.string().optional(),
         tax_group_label: z.string().optional(),
-        notes: z.string().optional(),
+        tax_percent: z.coerce.number().optional(),
     })
     .superRefine((item, ctx) => {
         // Baris tanpa produk (jasa/non-stok deskriptif) wajib berdeskripsi.

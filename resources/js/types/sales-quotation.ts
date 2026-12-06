@@ -48,7 +48,12 @@ export interface SalesQuotationItem {
 export interface SalesQuotation extends BaseEntity {
     ulid: string;
     quotation_number: string;
-    customer: (SimpleEntity & { category_id?: number | null }) | null;
+    customer:
+        | (SimpleEntity & {
+              category_id?: number | null;
+              category?: SimpleEntity | null;
+          })
+        | null;
     branch: SimpleEntity | null;
     company: SimpleEntity | null;
     department: SimpleEntity | null;
@@ -76,10 +81,11 @@ export interface SalesQuotationItemFormData {
     quantity: number;
     unit_price: number;
     price_source: SalesQuotationPriceSource;
+    is_tax_inclusive?: boolean;
     discount_percent: number;
     tax_group_id: string;
     tax_group_label: string;
-    notes?: string;
+    tax_percent?: number;
 }
 
 export interface SalesQuotationFormData {

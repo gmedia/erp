@@ -1325,6 +1325,10 @@
         "master.data": "Master Data"
     },
     "column": {
+        "item_type": "Item Type",
+        "item_type_stockable": "Stockable Goods",
+        "item_type_service": "Service",
+        "item_type_non_stock": "Non-Stock Item",
         "min_qty": "Min. Qty",
         "effective_from": "Effective From",
         "effective_until": "Effective Until",

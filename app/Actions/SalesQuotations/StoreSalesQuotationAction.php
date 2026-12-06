@@ -136,11 +136,26 @@ class StoreSalesQuotationAction
      */
     private function resolveUnitPrice(array $row, ?Product $product, SalesQuotation $quotation, Carbon $date, string $quantity): array
     {
+        $priceSource = $row['price_source'] ?? null;
+        $explicitInclusive = array_key_exists('is_tax_inclusive', $row) ? (bool) $row['is_tax_inclusive'] : null;
+
         if (isset($row['unit_price']) && $row['unit_price'] !== '') {
+            // Harga dari price list (payload UI: unit_price + price_source=price_list) tanpa flag eksplisit:
+            // flag diambil dari price list secara otoritatif agar pajak tidak dihitung ganda / terlewat.
+            if ($explicitInclusive === null && $product !== null && $priceSource === SalesQuotationItem::PRICE_SOURCE_PRICE_LIST) {
+                $explicitInclusive = (bool) $this->prices->execute(
+                    product: $product,
+                    customerCategoryId: $quotation->customer->category_id,
+                    branchId: $quotation->branch_id,
+                    transactionDate: $date,
+                    quantity: $quantity,
+                )['is_tax_inclusive'];
+            }
+
             return [
                 'unit_price' => (string) $row['unit_price'],
-                'price_source' => $row['price_source'] ?? SalesQuotationItem::PRICE_SOURCE_MANUAL_OVERRIDE,
-                'is_tax_inclusive' => false,
+                'price_source' => $priceSource ?? SalesQuotationItem::PRICE_SOURCE_MANUAL_OVERRIDE,
+                'is_tax_inclusive' => $explicitInclusive ?? false,
             ];
         }
 
@@ -148,7 +163,7 @@ class StoreSalesQuotationAction
             return [
                 'unit_price' => '0',
                 'price_source' => SalesQuotationItem::PRICE_SOURCE_MANUAL_OVERRIDE,
-                'is_tax_inclusive' => false,
+                'is_tax_inclusive' => $explicitInclusive ?? false,
             ];
         }
 
@@ -198,8 +213,9 @@ class StoreSalesQuotationAction
             $tax = bcdiv(bcmul($base, $effectiveRate, 4), bcadd('100', $effectiveRate, 8), 2);
             $lineTotal = $base;
         } else {
-            $dpp = bcmul($base, $multiplier, 2);
-            $tax = bcdiv(bcmul($dpp, $ratePercent, 4), '100', 2);
+            // DPP dijaga presisi 8 digit (tidak dipotong 2 digit) agar pajak akhir tidak bergeser 1 sen.
+            $dpp = bcmul($base, $multiplier, 8);
+            $tax = bcdiv(bcmul($dpp, $ratePercent, 8), '100', 2);
             $lineTotal = bcadd($base, $tax, 2);
         }
 

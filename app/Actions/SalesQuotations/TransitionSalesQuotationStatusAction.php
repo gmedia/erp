@@ -22,7 +22,7 @@ class TransitionSalesQuotationStatusAction
      */
     public const TRANSITIONS = [
         SalesQuotation::STATUS_DRAFT => [
-            'pending_approval',
+            SalesQuotation::STATUS_PENDING_APPROVAL,
             SalesQuotation::STATUS_APPROVED,
             SalesQuotation::STATUS_SENT,
             SalesQuotation::STATUS_CANCELLED,

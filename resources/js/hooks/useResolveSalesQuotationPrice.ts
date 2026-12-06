@@ -6,6 +6,8 @@ import { useCallback } from 'react';
 export type ResolvedSalesPrice = {
     unit_price: string;
     price_source: 'price_list' | 'catalog_default' | 'manual_override';
+    /** Dari price list; diteruskan ke item agar PPN tidak dihitung dua kali. */
+    is_tax_inclusive: boolean;
 };
 
 type ResolveParams = {

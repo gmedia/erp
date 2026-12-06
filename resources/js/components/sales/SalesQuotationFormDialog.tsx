@@ -1,7 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { memo, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { type Resolver, useFieldArray, useForm } from 'react-hook-form';
 
 import AsyncSelectField from '@/components/common/AsyncSelectField';
@@ -32,6 +32,20 @@ interface SalesQuotationFormDialogProps {
     onSubmit: (data: SalesQuotationFormData) => void;
     isLoading?: boolean;
 }
+
+type CustomerCategoryCarrier = {
+    category?: { id?: number | null } | null;
+    category_id?: number | null;
+};
+
+const customerCategoryIdOf = (
+    quotation?: { customer?: CustomerCategoryCarrier | null } | null,
+): string => {
+    const id =
+        quotation?.customer?.category?.id ?? quotation?.customer?.category_id;
+
+    return id ? String(id) : '';
+};
 
 const getSalesQuotationFormDefaults = (
     quotation?: SalesQuotation | null,
@@ -75,10 +89,11 @@ const getSalesQuotationFormDefaults = (
             quantity: Number(it.quantity || 0),
             unit_price: Number(it.unit_price || 0),
             price_source: it.price_source,
+            is_tax_inclusive: Boolean(it.is_tax_inclusive),
             discount_percent: Number(it.discount_percent || 0),
             tax_group_id: it.tax_group_id ? String(it.tax_group_id) : '',
             tax_group_label: it.tax_group?.name ?? '',
-            notes: '',
+            tax_percent: Number(it.tax_percent || 0),
         })),
     };
 };
@@ -123,10 +138,12 @@ export const SalesQuotationFormDialog = memo<SalesQuotationFormDialogProps>(
         const branchId = form.watch('branch_id');
         const quotationDate = form.watch('quotation_date');
         const [customerCategoryId, setCustomerCategoryId] = useState(
-            active?.customer?.category_id
-                ? String(active.customer.category_id)
-                : '',
+            customerCategoryIdOf(active),
         );
+
+        useEffect(() => {
+            setCustomerCategoryId(customerCategoryIdOf(active));
+        }, [active, open]);
 
         const {
             isItemDialogOpen,
@@ -163,7 +180,7 @@ export const SalesQuotationFormDialog = memo<SalesQuotationFormDialogProps>(
                     className="sm:max-w-[1100px]"
                 >
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <AsyncSelectField<{ category_id?: number | null }>
+                        <AsyncSelectField<CustomerCategoryCarrier>
                             name="customer_id"
                             label={fl('customer', 'Customer')}
                             placeholder={fl(
@@ -174,9 +191,7 @@ export const SalesQuotationFormDialog = memo<SalesQuotationFormDialogProps>(
                             initialLabel={active?.customer?.name}
                             onItemSelect={(customer) => {
                                 setCustomerCategoryId(
-                                    customer.category_id
-                                        ? String(customer.category_id)
-                                        : '',
+                                    customerCategoryIdOf({ customer }),
                                 );
                             }}
                         />

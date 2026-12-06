@@ -52,7 +52,10 @@ export function SalesQuotationRowActions(
 
     const actions: StatusActionConfig<SalesQuotationAction>[] = [];
 
-    if (can('sales_quotation.edit') && status === 'draft') {
+    if (
+        can('sales_quotation.edit') &&
+        (status === 'draft' || status === 'approved')
+    ) {
         actions.push({
             action: 'send',
             label: 'Mark as Sent',
