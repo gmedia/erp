@@ -1,6 +1,7 @@
 'use client';
 
 import { DataTablePage } from '@/components/common/DataTablePage';
+import { LowStockBanner } from '@/components/reorder-points/LowStockBanner';
 import {
     createStockMonitorColumns,
     type StockMonitorItem,
@@ -185,6 +186,7 @@ export default function StockMonitorPage() {
             onFilterChange={handleFilterChange}
             onResetFilters={resetFilters}
         >
+            <LowStockBanner />
             <StockMonitorSummaryCards summary={response?.summary} />
         </DataTablePage>
     );

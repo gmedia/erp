@@ -1,4 +1,10 @@
 {
+    "validation.reorder_point.warehouse_required": "Pilih gudang.",
+    "validation.reorder_point.product_required": "Pilih produk.",
+    "validation.reorder_point.qty_invalid": "Masukkan jumlah yang valid (maksimal 4 desimal).",
+    "validation.reorder_point.reorder_qty_positive": "Jumlah pemesanan ulang harus lebih besar dari 0.",
+    "validation.reorder_point.lead_time_invalid": "Lead time harus bilangan bulat 0 sampai 365 hari.",
+    "validation.reorder_point.max_lt_min": "Max qty harus lebih besar atau sama dengan min qty.",
     "product_price.effective_range_invalid": "Tanggal berakhir berlaku harus sama dengan atau setelah tanggal mulai berlaku.",
     "common": {
         "save": "Simpan",
@@ -1633,7 +1639,8 @@
         "tax_invoices": "Faktur Pajak",
         "withholding_tax_slips": "Bukti Potong PPh",
         "coretax_exports": "Ekspor Coretax",
-        "tax_reconciliation_report": "Rekonsiliasi Pajak"
+        "tax_reconciliation_report": "Rekonsiliasi Pajak",
+        "reorder_points": "Titik Pemesanan Ulang"
     },
     "column": {
         "delivery_number": "Nomor Surat Jalan",
@@ -2648,6 +2655,39 @@
             "description": "Retur pelanggan atas surat jalan, dengan posting stok, HPP, dan nota kredit.",
             "view_title": "Detail Retur Penjualan",
             "view_description": "Lihat barang diretur, nota kredit, dan nota retur"
+        },
+        "reorder_points": {
+            "title": "Titik Pemesanan Ulang",
+            "description": "Batas minimum stok per gudang dan produk, dengan peringatan stok rendah dan draf permintaan pembelian sekali klik.",
+            "tab_points": "Titik Pemesanan Ulang",
+            "tab_low_stock": "Peringatan Stok Rendah",
+            "low_stock_description": "Produk yang stok available-to-promise-nya sama dengan atau di bawah minimum. Pilih item untuk membuat draf permintaan pembelian.",
+            "select_item": "Pilih item",
+            "selected_count": "{count} item dipilih",
+            "warehouse": "Gudang",
+            "product": "Produk",
+            "on_hand": "Saldo Fisik",
+            "reserved": "Reservasi",
+            "atp": "Available to Promise",
+            "min_qty": "Min Qty",
+            "shortfall": "Kekurangan",
+            "quantity": "Jumlah",
+            "suggested": "Disarankan",
+            "generate_pr": "Buat Draf PR",
+            "generate_pr_success": "Draf permintaan pembelian {pr_number} dibuat.",
+            "view_purchase_requests": "Lihat Permintaan Pembelian",
+            "single_branch_only": "Pilih item dari satu cabang saja. Setiap permintaan pembelian mencakup satu cabang.",
+            "no_low_stock": "Tidak ada peringatan stok rendah.",
+            "no_supplier": "Tidak ada pemasok",
+            "low_stock_load_error": "Gagal memuat peringatan stok rendah. Silakan coba lagi.",
+            "low_stock_banner": "{count} item berada di atau di bawah titik pemesanan ulang.",
+            "low_stock_banner_action": "Lihat item stok rendah",
+            "search_placeholder": "Cari produk atau gudang...",
+            "branch": "Cabang",
+            "lead_time": "Waktu Tunggu (hari)",
+            "preferred_supplier": "Pemasok Preferensi",
+            "max_qty": "Max Qty",
+            "reorder_qty": "Reorder Qty"
         }
     },
     "stock_monitor_summary": {
@@ -4161,6 +4201,23 @@
             "quantity": "Qty Retur",
             "unit_price": "Harga Satuan",
             "remove_item": "Hapus barang"
+        },
+        "reorder_points": {
+            "add_title": "Tambah Titik Pemesanan Ulang",
+            "edit_title": "Ubah Titik Pemesanan Ulang",
+            "warehouse": "Gudang",
+            "warehouse_placeholder": "Pilih gudang",
+            "product": "Produk",
+            "product_placeholder": "Pilih produk",
+            "preferred_supplier": "Pemasok Preferensi (opsional)",
+            "preferred_supplier_placeholder": "Pilih pemasok",
+            "min_qty": "Qty Minimum",
+            "max_qty": "Qty Maksimum (opsional)",
+            "reorder_qty": "Qty Pemesanan Ulang",
+            "lead_time_days": "Waktu Tunggu (hari)",
+            "is_active": "Aktif",
+            "notes": "Catatan",
+            "notes_placeholder": "Catatan tambahan (opsional)"
         }
     },
     "validation": {

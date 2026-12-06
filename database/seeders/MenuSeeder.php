@@ -532,6 +532,16 @@ class MenuSeeder extends Seeder
                         'url' => 'stock-monitor',
                         'child' => [],
                     ],
+                    [
+                        'name' => 'reorder_points',
+                        'display_name' => 'Reorder Points',
+                        'permissions' => [
+                            'warehouse_reorder_point',
+                        ],
+                        'icon' => 'AlertTriangle',
+                        'url' => 'reorder-points',
+                        'child' => [],
+                    ],
                 ],
             ],
             [
