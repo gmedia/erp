@@ -75,12 +75,12 @@ class CrmLeadController extends Controller
     {
         $requestedBranchId = $request->input('branch_id');
 
-        // Tidak dikirim -> biarkan validasi (422). Dikirim tapi bukan digit -> 404 sebelum validasi.
-        if ($requestedBranchId !== null && ! ctype_digit((string) $requestedBranchId)) {
-            abort(404);
-        }
-
-        if ($requestedBranchId !== null) {
+        // Hanya integer positif / string digit positif yang dicek cabangnya sebelum validasi (404).
+        // Selain itu (null, "", "abc", array, boolean, 0, negatif) jatuh ke validasi -> 422.
+        if (
+            (is_int($requestedBranchId) && $requestedBranchId > 0)
+            || (is_string($requestedBranchId) && ctype_digit($requestedBranchId) && (int) $requestedBranchId > 0)
+        ) {
             $this->ensureRecordInAllowedBranch((int) $requestedBranchId, $this->resolveBranchScope(null));
         }
 
@@ -119,7 +119,7 @@ class CrmLeadController extends Controller
         $this->guardNotConverted($lead);
 
         $validated = $this->validateCrmPayload($request, SaveCrmLeadRequest::rulesFor(isCreate: false));
-        unset($validated['branch_id']);
+        unset($validated['branch_id'], $validated['lead_number']);
 
         $lead->update($validated);
 

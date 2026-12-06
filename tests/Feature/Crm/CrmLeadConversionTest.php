@@ -9,6 +9,7 @@ use App\Models\Customer;
 use App\Models\CustomerCategory;
 use App\Models\PipelineEntityState;
 use App\Models\User;
+use Database\Seeders\CrmPipelineSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
@@ -128,6 +129,22 @@ describe('CRUD prospek CRM', function () {
             ->assertJsonValidationErrors('lead_number');
 
         expect($lead->fresh()->lead_number)->toBe($lead->lead_number);
+    });
+
+    it('menolak lead_number null atau kosong pada update dengan 422 (bukan 500) dan nomor di DB tetap utuh', function () {
+        $lead = CrmLead::factory()->create();
+        $originalNumber = $lead->lead_number;
+        Sanctum::actingAs(crmFullAccessUser());
+
+        putJson("/api/crm-leads/{$lead->ulid}", ['lead_number' => null])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('lead_number');
+
+        putJson("/api/crm-leads/{$lead->ulid}", ['lead_number' => ''])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('lead_number');
+
+        expect($lead->fresh()->lead_number)->toBe($originalNumber);
     });
 
     it('menolak null pada kolom NOT NULL source, estimated_value, dan currency dengan 422 (bukan 500)', function () {
@@ -323,17 +340,16 @@ describe('Konversi lead', function () {
             ->and($created->id)->not->toBe($existingOpp->id);
     });
 
-    it('mengisi PipelineEntityState awal pada peluang hasil konversi bila pipeline CRM ada, dan tetap aman bila tidak', function () {
+    it('tetap sukses konversi tanpa PipelineEntityState bila pipeline CRM belum di-seed', function () {
         $branch = Branch::factory()->create();
         crmCategory();
         $lead = CrmLead::factory()->create([
             'branch_id' => $branch->id,
             'status' => CrmLead::STATUS_QUALIFIED,
-            'email' => 'pipeline@example.com',
+            'email' => 'tanpa-pipeline@example.com',
         ]);
         Sanctum::actingAs(crmFullAccessUser());
 
-        // Tanpa pipeline ter-seed: konversi tetap sukses dan tanpa state pipeline.
         postJson("/api/crm-leads/{$lead->ulid}/convert", [])->assertOk();
 
         $opportunity = CrmOpportunity::query()->findOrFail($lead->fresh()->converted_opportunity_id);
@@ -342,6 +358,32 @@ describe('Konversi lead', function () {
             ->where('entity_type', $opportunity->getMorphClass())
             ->where('entity_id', $opportunity->id)
             ->exists())->toBeFalse();
+    });
+
+    it('membuat PipelineEntityState awal dengan branch_id cabang opportunity setelah CrmPipelineSeeder dijalankan', function () {
+        $this->seed(CrmPipelineSeeder::class);
+
+        $branch = Branch::factory()->create();
+        crmCategory();
+        $lead = CrmLead::factory()->create([
+            'branch_id' => $branch->id,
+            'status' => CrmLead::STATUS_QUALIFIED,
+            'email' => 'pipeline-seeded@example.com',
+        ]);
+        Sanctum::actingAs(crmFullAccessUser());
+
+        postJson("/api/crm-leads/{$lead->ulid}/convert", [])->assertOk();
+
+        $opportunity = CrmOpportunity::query()->findOrFail($lead->fresh()->converted_opportunity_id);
+
+        $state = PipelineEntityState::query()
+            ->where('entity_type', $opportunity->getMorphClass())
+            ->where('entity_id', $opportunity->id)
+            ->first();
+
+        expect($state)->not->toBeNull()
+            ->and($state->branch_id)->toBe($opportunity->branch_id)
+            ->and($state->branch_id)->toBe($branch->id);
     });
 
     it('mengonversi lead ke pelanggan yang sudah ada pada cabang yang sama', function () {
@@ -634,10 +676,24 @@ describe('Isolasi cabang CRM (404 seragam)', function () {
             ->assertNotFound();
     });
 
-    it('membalas 404 untuk branch_id non-numerik sebelum validasi payload', function () {
+    it('membalas 422 untuk branch_id non-numerik atau berbentuk array, bukan 500 atau 404', function () {
         Sanctum::actingAs(crmFullAccessUser());
 
         postJson('/api/crm-leads', crmLeadPayload(1, ['branch_id' => 'abc']))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('branch_id');
+
+        postJson('/api/crm-leads', crmLeadPayload(1, ['branch_id' => [1]]))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('branch_id');
+    });
+
+    it('membalas 404 untuk branch_id integer positif milik cabang lain sebelum validasi payload', function () {
+        $ownBranch = Branch::factory()->create();
+        $otherBranch = Branch::factory()->create();
+        Sanctum::actingAs(crmBranchUser($ownBranch->id));
+
+        postJson('/api/crm-leads', crmLeadPayload($otherBranch->id, ['company_name' => '']))
             ->assertNotFound();
     });
 

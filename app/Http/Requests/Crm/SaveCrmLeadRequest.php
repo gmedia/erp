@@ -32,7 +32,8 @@ class SaveCrmLeadRequest extends AuthorizedFormRequest
         // Kolom NOT NULL (source, estimated_value, currency): null/"" ditolak 422, bukan 500 (1048).
         // `status` pada update: boleh berprogres, tetapi `converted` hanya lewat endpoint convert.
         return [
-            'lead_number' => $isCreate ? 'nullable|string|max:64|unique:crm_leads,lead_number' : 'prohibited',
+            // `missing` menolak keberadaan key apa pun (termasuk null/""), agar tidak lolos ke update.
+            'lead_number' => $isCreate ? 'nullable|string|max:64|unique:crm_leads,lead_number' : 'missing',
             'branch_id' => $isCreate ? 'required|integer|exists:branches,id' : 'prohibited',
             'owner_id' => 'nullable|integer|exists:users,id',
             'source' => 'sometimes|required|string|in:' . implode(',', CrmLead::SOURCES),

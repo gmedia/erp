@@ -12,8 +12,9 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * Aktivitas CRM (T2C-PR2, #999). `ulid` = kunci URL publik; `id` untuk FK (Rule 10).
  * Pemanggil WAJIB eager-load {@see CrmActivity::RESOURCE_RELATIONS}.
  *
- * Subjek dikirim sebagai referensi ringan (tipe + id + ulid) dari kolom morph, tanpa memuat
- * model subjek sehingga tidak ada N+1.
+ * Subjek dikirim sebagai referensi ringan (tipe + id + ulid) dari kolom morph. Relasi `subject`
+ * sudah di-eager-load hanya dengan kolom `id,ulid` (lihat {@see CrmActivity::RESOURCE_RELATIONS}),
+ * sehingga tidak ada N+1 dan model subjek tidak dimuat penuh.
  *
  * @property CrmActivity $resource
  *
