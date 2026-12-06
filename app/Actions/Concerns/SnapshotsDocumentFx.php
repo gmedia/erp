@@ -24,7 +24,7 @@ trait SnapshotsDocumentFx
     public function currencyChangesWithoutRate(Model $document, array $validated): bool
     {
         return array_key_exists('currency', $validated)
-            && ! array_key_exists('exchange_rate', $validated)
+            && ! isset($validated['exchange_rate'])
             && strtoupper((string) $validated['currency']) !== strtoupper((string) $document->getAttribute('currency'));
     }
 
@@ -37,7 +37,7 @@ trait SnapshotsDocumentFx
      */
     public function resetRateBeforeSync(Model $document, array $changes, bool $currencyChanged): void
     {
-        if (! $currencyChanged || array_key_exists('exchange_rate', $changes)) {
+        if (! $currencyChanged || isset($changes['exchange_rate'])) {
             return;
         }
 
@@ -129,7 +129,7 @@ trait SnapshotsDocumentFx
     {
         // Kolom exchange_rate NOT NULL (default 1): "kosong" = 1.000000, yang oleh fxExplicitRate()
         // diperlakukan sebagai tidak-eksplisit untuk valas sehingga resolusi PSAK 10 berlaku.
-        if ($currencyChanged && ! array_key_exists('exchange_rate', $changes)) {
+        if ($currencyChanged && ! isset($changes['exchange_rate'])) {
             $document->forceFill(['exchange_rate' => '1.000000']);
         }
     }

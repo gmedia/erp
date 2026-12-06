@@ -166,7 +166,8 @@ class CreditNoteController extends Controller
                     payloadResolver: static fn (array $attributes): array => UpdateCreditNoteData::fromArray(
                         $attributes
                     )->toArray(),
-                    syncItems: function (CreditNote $creditNote, array $items) use ($syncItems): void {
+                    syncItems: function (CreditNote $creditNote, array $items) use ($syncItems, $validated, $invoiceChanged): void {
+                        $syncItems->resetRateBeforeSync($creditNote, $validated, $invoiceChanged);
                         $syncItems->execute($creditNote, $items);
                     },
                     afterCommit: null,

@@ -955,8 +955,8 @@ test('Blocker #2c ganti mata uang USD -> EUR bersama items tanpa exchange_rate m
     ]);
     $invoice = CustomerInvoice::factory()->create([
         'fiscal_year_id' => $chart['fiscalYear']->id,
-        'currency' => 'IDR',
-        'exchange_rate' => '1.000000',
+        'currency' => 'USD',
+        'exchange_rate' => '15500.000000',
         'status' => 'draft',
         'sent_at' => null,
         'sent_by' => null,
@@ -964,7 +964,7 @@ test('Blocker #2c ganti mata uang USD -> EUR bersama items tanpa exchange_rate m
         'invoice_date' => '2026-03-01',
         'grand_total' => '100.00',
         'amount_due' => '100.00',
-        'base_grand_total' => '100.00',
+        'base_grand_total' => '1550000.00',
     ]);
 
     putJson("/api/customer-invoices/{$invoice->id}", [
@@ -1087,5 +1087,62 @@ test('Blocker #4 PostCreditNoteJournalAction pada CN USD memposting jurnal IDR y
 
     $journal = app(PostCreditNoteJournalAction::class)->execute($creditNote->refresh());
 
-    expect(fxbDiff($journal))->toBe(0.0);
+    expect(fxbDiff($journal))->toBe(0.0)
+        ->and((float) $journal->lines()->where('account_id', $chart['arDiscount']->id)->sum('debit'))->toBe(160000.0);
+});
+
+test('Blocker #2c CN ganti invoice USD -> IDR/EUR bersama items dan exchange_rate null membersihkan kurs', function () {
+    Sanctum::actingAs(fxbUser(null, ['credit_note', 'credit_note.edit']), ['*']);
+    $chart = fxbChart();
+    fxbRateUsd();
+    ExchangeRate::factory()->create([
+        'company_id' => null,
+        'from_currency' => 'EUR',
+        'to_currency' => 'IDR',
+        'rate_type' => ExchangeRate::TYPE_COMMERCIAL_PSAK10,
+        'rate' => '17000.000000',
+        'effective_from' => '2026-01-01',
+        'effective_to' => null,
+    ]);
+    $usdInvoice = fxbInvoice($chart, '100.00', '15500.000000', 'USD');
+    $idrInvoice = fxbInvoice($chart, '100.00', '1.000000', 'IDR', $usdInvoice->branch_id);
+    $eurInvoice = fxbInvoice($chart, '100.00', '1.000000', 'EUR', $usdInvoice->branch_id);
+    $creditNote = CreditNote::factory()->create([
+        'branch_id' => $usdInvoice->branch_id,
+        'customer_id' => $usdInvoice->customer_id,
+        'customer_invoice_id' => $usdInvoice->id,
+        'fiscal_year_id' => $chart['fiscalYear']->id,
+        'credit_note_date' => '2026-03-20',
+        'status' => 'draft',
+        'exchange_rate' => '16000.000000',
+    ]);
+    $item = [
+        'account_id' => $chart['arDiscount']->id,
+        'description' => 'Retur',
+        'quantity' => 1,
+        'unit_price' => 10,
+        'tax_percent' => 0,
+    ];
+
+    putJson("/api/credit-notes/{$creditNote->id}", [
+        'customer_invoice_id' => $idrInvoice->id,
+        'exchange_rate' => null,
+        'items' => [$item],
+    ])->assertOk();
+
+    $creditNote->refresh();
+    expect($creditNote->customer_invoice_id)->toBe($idrInvoice->id)
+        ->and((float) $creditNote->exchange_rate)->toBe(1.0)
+        ->and((float) $creditNote->base_grand_total)->toBe(10.0);
+
+    putJson("/api/credit-notes/{$creditNote->id}", [
+        'customer_invoice_id' => $eurInvoice->id,
+        'exchange_rate' => null,
+        'items' => [$item],
+    ])->assertOk();
+
+    $creditNote->refresh();
+    expect($creditNote->customer_invoice_id)->toBe($eurInvoice->id)
+        ->and((float) $creditNote->exchange_rate)->toBe(17000.0)
+        ->and((float) $creditNote->base_grand_total)->toBe(170000.0);
 });
