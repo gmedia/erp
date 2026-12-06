@@ -14,7 +14,7 @@ use Illuminate\Validation\Validator;
  * Pembaruan kurs. Otorisasi cabang dijalankan di authorize(), SEBELUM validasi payload:
  * - kurs cabang lain -> 404 (termasuk payload `{}`, agar tidak ada oracle 422);
  * - kurs global oleh user ber-cabang -> 403;
- * - memindahkan kurs ke cabang lain -> 404.
+ * - memindahkan kurs ke cabang lain -> 404; memindahkan ke `null` (global) -> 403.
  */
 class UpdateExchangeRateRequest extends AuthorizedFormRequest
 {
@@ -39,18 +39,9 @@ class UpdateExchangeRateRequest extends AuthorizedFormRequest
             abort(404);
         }
 
-        // Memindahkan kurs ke cabang lain (atau menghapus cabang) ditolak seragam dengan 404.
+        // Memindahkan kurs ke cabang lain (atau menghapus cabang) ditolak sebelum validasi.
         if ($this->has('branch_id')) {
-            $requested = $this->input('branch_id');
-
-            if ($requested === null || $requested === '') {
-                throw ApiErrorException::translated(403, 'fx.global_rate_forbidden', 'fx.global_rate_forbidden');
-            }
-
-            if ((is_int($requested) || (is_string($requested) && ctype_digit($requested)))
-                && (int) $requested !== $allowedBranchId) {
-                abort(404);
-            }
+            $this->authorizeRequestedBranchId($this->input('branch_id'), $allowedBranchId);
         }
 
         return true;
@@ -63,7 +54,7 @@ class UpdateExchangeRateRequest extends AuthorizedFormRequest
     {
         return [
             ...$this->exchangeRatePayloadRules(isCreate: false),
-            'branch_id' => ['sometimes', 'nullable', 'integer', 'exists:branches,id'],
+            'branch_id' => $this->exchangeRateBranchIdRules(nullable: true, sometimes: true),
         ];
     }
 
@@ -73,6 +64,10 @@ class UpdateExchangeRateRequest extends AuthorizedFormRequest
             /** @var ExchangeRate $rate */
             $rate = $this->route('exchange_rate');
 
+            $branchId = $this->has('branch_id')
+                ? $this->parsePositiveBranchId($this->input('branch_id'))
+                : $rate->branch_id;
+
             $this->validateExchangeRateRules($validator, [
                 'from_currency' => $this->input('from_currency', $rate->from_currency),
                 'to_currency' => $this->input('to_currency', $rate->to_currency),
@@ -81,7 +76,10 @@ class UpdateExchangeRateRequest extends AuthorizedFormRequest
                 'effective_to' => $this->has('effective_to')
                     ? $this->input('effective_to')
                     : $rate->effective_to?->toDateString(),
-                'branch_id' => $this->has('branch_id') ? $this->input('branch_id') : $rate->branch_id,
+                'branch_id' => $branchId,
+                'company_id' => $this->has('branch_id')
+                    ? $this->resolveExchangeRateCompanyId($branchId)
+                    : $rate->company_id,
             ], $rate->id);
         });
     }

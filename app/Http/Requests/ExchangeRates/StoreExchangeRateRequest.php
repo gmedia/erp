@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests\ExchangeRates;
 
-use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Requests\AuthorizedFormRequest;
 use App\Http\Requests\Concerns\ValidatesExchangeRatePayload;
@@ -26,19 +25,7 @@ class StoreExchangeRateRequest extends AuthorizedFormRequest
             return true;
         }
 
-        $requested = $this->input('branch_id');
-
-        // Kurs global (branch_id null) hanya boleh dibuat user tanpa pembatasan cabang.
-        if ($requested === null || $requested === '') {
-            throw ApiErrorException::translated(403, 'fx.global_rate_forbidden', 'fx.global_rate_forbidden');
-        }
-
-        // Cabang lain (atau tipe tak valid yang bukan integer) -> 404 seragam sebelum validasi.
-        if (is_int($requested) || (is_string($requested) && ctype_digit($requested))) {
-            if ((int) $requested !== $allowedBranchId) {
-                abort(404);
-            }
-        }
+        $this->authorizeRequestedBranchId($this->input('branch_id'), $allowedBranchId);
 
         return true;
     }
@@ -50,20 +37,23 @@ class StoreExchangeRateRequest extends AuthorizedFormRequest
     {
         return [
             ...$this->exchangeRatePayloadRules(isCreate: true),
-            'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
+            'branch_id' => $this->exchangeRateBranchIdRules(nullable: true),
         ];
     }
 
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator): void {
+            $branchId = $this->parsePositiveBranchId($this->input('branch_id'));
+
             $this->validateExchangeRateRules($validator, [
                 'from_currency' => $this->input('from_currency'),
                 'to_currency' => $this->input('to_currency'),
                 'rate_type' => $this->input('rate_type'),
                 'effective_from' => $this->input('effective_from'),
                 'effective_to' => $this->input('effective_to'),
-                'branch_id' => $this->input('branch_id'),
+                'branch_id' => $branchId,
+                'company_id' => $this->resolveExchangeRateCompanyId($branchId),
             ], null);
         });
     }
@@ -72,7 +62,8 @@ class StoreExchangeRateRequest extends AuthorizedFormRequest
     {
         $this->merge($this->normalizeExchangeRateCurrencies($this->only(['from_currency', 'to_currency'])));
 
-        if (! $this->has('to_currency') || $this->input('to_currency') === null) {
+        // Hanya key yang tidak dikirim yang default ke IDR; `null` eksplisit ditolak 422.
+        if (! $this->has('to_currency')) {
             $this->merge(['to_currency' => 'IDR']);
         }
     }

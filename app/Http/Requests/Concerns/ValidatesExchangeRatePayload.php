@@ -2,9 +2,11 @@
 
 namespace App\Http\Requests\Concerns;
 
+use App\Exceptions\ApiErrorException;
 use App\Models\Branch;
 use App\Models\Company;
 use App\Models\ExchangeRate;
+use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -24,18 +26,77 @@ trait ValidatesExchangeRatePayload
      */
     protected function exchangeRatePayloadRules(bool $isCreate): array
     {
-        $required = $isCreate ? 'required' : 'sometimes';
+        $required = $isCreate ? ['required'] : ['sometimes', 'required'];
 
         return [
-            'from_currency' => [$required, 'string', 'size:3', 'exists:currencies,code'],
+            'from_currency' => [...$required, 'string', 'size:3', 'exists:currencies,code'],
             'to_currency' => ['sometimes', 'required', 'string', 'size:3', 'exists:currencies,code'],
-            'rate_type' => [$required, 'string', Rule::in(ExchangeRate::RATE_TYPES)],
-            'rate' => [$required, 'numeric', 'gt:0', 'regex:/^\d+(\.\d{1,6})?$/'],
-            'effective_from' => [$required, 'date_format:Y-m-d'],
+            'rate_type' => [...$required, 'string', Rule::in(ExchangeRate::RATE_TYPES)],
+            'rate' => [...$required, 'numeric', 'gt:0', 'regex:/^\d{1,12}(\.\d{1,6})?\z/'],
+            'effective_from' => [...$required, 'date_format:Y-m-d'],
             'effective_to' => ['nullable', 'date_format:Y-m-d'],
-            'source' => ['nullable', 'string', 'max:120'],
+            'source' => ['nullable', 'string', 'max:100'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ];
+    }
+
+    /**
+     * Aturan `branch_id` bersama: hanya integer positif (string digit tanpa tanda/spasi) yang lolos
+     * closure strict; `exists` dijalankan setelahnya.
+     *
+     * @return array<int, mixed>
+     */
+    protected function exchangeRateBranchIdRules(bool $nullable, bool $sometimes = false): array
+    {
+        return [
+            ...($sometimes ? ['sometimes'] : []),
+            $nullable ? 'nullable' : 'required',
+            'bail',
+            function (string $attribute, mixed $value, Closure $fail): void {
+                if ($value !== null && $this->parsePositiveBranchId($value) === null) {
+                    $fail(__('fx.branch_id_invalid'));
+                }
+            },
+            'exists:branches,id',
+        ];
+    }
+
+    /**
+     * Parse `branch_id` secara ketat. Hanya integer positif atau string desimal positif tanpa
+     * tanda, spasi, desimal, atau leading zero. Selain itu -> null.
+     */
+    protected function parsePositiveBranchId(mixed $value): ?int
+    {
+        if (is_int($value) && $value > 0) {
+            return $value;
+        }
+
+        if (is_string($value) && preg_match('/^[1-9]\d*\z/', $value) === 1) {
+            return (int) $value;
+        }
+
+        return null;
+    }
+
+    /**
+     * Otorisasi `branch_id` yang diminta terhadap cabang user. Dipanggil dari authorize() (sebelum validasi).
+     *
+     * - Permintaan kosong/null (kurs global) -> 403 `fx.global_rate_forbidden`.
+     * - Permintaan integer positif yang berbeda -> 404 seragam.
+     * - Permintaan tak valid (`true`, `2.0`, `"+2"`, `0`, `-1`, `[1]`, `"abc"`) -> ditolak 422 oleh validasi,
+     *   bukan dianggap cabang lain.
+     */
+    protected function authorizeRequestedBranchId(mixed $requested, int $allowedBranchId): void
+    {
+        if ($requested === null || $requested === '') {
+            throw ApiErrorException::translated(403, 'fx.global_rate_forbidden', 'fx.global_rate_forbidden');
+        }
+
+        $parsed = $this->parsePositiveBranchId($requested);
+
+        if ($parsed !== null && $parsed !== $allowedBranchId) {
+            abort(404);
+        }
     }
 
     /**
@@ -63,7 +124,9 @@ trait ValidatesExchangeRatePayload
      */
     protected function validateExchangeRateRules(Validator $validator, array $payload, ?int $ignoreId): void
     {
-        $basicFields = ['from_currency', 'to_currency', 'effective_from', 'effective_to', 'rate_type', 'branch_id'];
+        $basicFields = [
+            'from_currency', 'to_currency', 'effective_from', 'effective_to', 'rate_type', 'branch_id',
+        ];
 
         if ($validator->errors()->hasAny($basicFields)) {
             return;
@@ -75,9 +138,9 @@ trait ValidatesExchangeRatePayload
             return;
         }
 
-        $start = Carbon::createFromFormat('Y-m-d', (string) $payload['effective_from']);
+        $start = Carbon::createFromFormat('!Y-m-d', (string) $payload['effective_from']);
         $end = is_string($payload['effective_to'] ?? null)
-            ? Carbon::createFromFormat('Y-m-d', $payload['effective_to'])
+            ? Carbon::createFromFormat('!Y-m-d', $payload['effective_to'])
             : null;
 
         if ($end !== null && $end->lt($start)) {
@@ -91,6 +154,7 @@ trait ValidatesExchangeRatePayload
 
     /**
      * FK-safe: cabang menurunkan perusahaannya; tanpa cabang memakai perusahaan pertama yang ada.
+     * Satu-satunya sumber aturan `company_id` untuk Store, Update, dan overlap check.
      */
     protected function resolveExchangeRateCompanyId(?int $branchId): ?int
     {
@@ -102,7 +166,7 @@ trait ValidatesExchangeRatePayload
     }
 
     /**
-     * @param  array<string, mixed>  $payload
+     * @param  array<string, mixed>  $payload  Harus memuat `company_id` efektif.
      */
     private function ensureNoOverlappingRate(
         Validator $validator,
@@ -111,8 +175,8 @@ trait ValidatesExchangeRatePayload
         ?Carbon $end,
         ?int $ignoreId,
     ): void {
-        $branchId = is_numeric($payload['branch_id'] ?? null) ? (int) $payload['branch_id'] : null;
-        $companyId = $this->resolveExchangeRateCompanyId($branchId);
+        $branchId = $this->parsePositiveBranchId($payload['branch_id'] ?? null);
+        $companyId = $payload['company_id'] ?? null;
         $newEnd = $end?->toDateString() ?? '9999-12-31';
 
         $overlaps = ExchangeRate::query()
@@ -127,7 +191,9 @@ trait ValidatesExchangeRatePayload
                 : $query->where('branch_id', $branchId))
             ->when($ignoreId !== null, fn (Builder $query) => $query->whereKeyNot($ignoreId))
             ->where('effective_from', '<=', $newEnd)
-            ->whereRaw('COALESCE(effective_to, ?) >= ?', ['9999-12-31', $start->toDateString()])
+            ->where(fn (Builder $query) => $query
+                ->whereNull('effective_to')
+                ->orWhere('effective_to', '>=', $start->toDateString()))
             ->exists();
 
         if ($overlaps) {

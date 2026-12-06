@@ -20,8 +20,8 @@ class UpdateCurrencyRequest extends AuthorizedFormRequest
     public function rules(): array
     {
         return [
-            'code' => ['prohibited'],
-            'is_base' => ['prohibited'],
+            'code' => ['missing'],
+            'is_base' => ['missing'],
             'name' => ['sometimes', 'required', 'string', 'max:100'],
             'symbol' => ['sometimes', 'required', 'string', 'max:16'],
             'decimal_places' => ['sometimes', 'required', 'integer', 'between:0,6'],

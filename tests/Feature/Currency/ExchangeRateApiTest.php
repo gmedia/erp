@@ -2,6 +2,7 @@
 
 use App\Models\Account;
 use App\Models\Branch;
+use App\Models\CoaVersion;
 use App\Models\Company;
 use App\Models\Currency;
 use App\Models\Employee;
@@ -769,15 +770,176 @@ describe('Admin FX GL account settings', function () {
 });
 
 // ---------------------------------------------------------------------------
-// Company FK safety
+// Regresi audit PR #1005 (blocker 1-8)
 // ---------------------------------------------------------------------------
 
-describe('FK-safe company_id', function () {
-    it('membuat kurs saat companies.id = 1 tidak ada', function () {
+describe('Regresi audit FX (blocker 1-8)', function () {
+    it('PUT currency dengan code/is_base null atau kosong menghasilkan 422, bukan 500', function (array $payload) {
+        $currency = Currency::factory()->create(['code' => 'MYR', 'is_base' => false]);
+
+        putJson("/api/currencies/{$currency->ulid}", $payload)
+            ->assertUnprocessable();
+
+        expect($currency->fresh()->code)->toBe('MYR');
+    })->with([
+        'code null' => [['code' => null]],
+        'code kosong' => [['code' => '']],
+        'is_base null' => [['is_base' => null]],
+        'is_base kosong' => [['is_base' => '']],
+    ]);
+
+    it('GET currencies dengan is_active berupa array tidak menghasilkan 500', function () {
+        getJson('/api/currencies?is_active[]=1')->assertStatus(422);
+    });
+
+    it('POST dengan branch_id cabang lain dan payload invalid menghasilkan 404 sebelum validasi', function () {
+        $own = Branch::factory()->create();
+        $other = Branch::factory()->create();
+        Sanctum::actingAs(fxUser($own->id, fxRatePermissions()));
+
+        postJson('/api/exchange-rates', fxRatePayload(['branch_id' => $other->id, 'rate' => '-1']))
+            ->assertNotFound();
+    });
+
+    it('PUT kurs global oleh user ber-cabang dengan payload invalid menghasilkan 403', function () {
+        $own = Branch::factory()->create();
+        $rate = fxMakeRate(['branch_id' => null]);
+        Sanctum::actingAs(fxUser($own->id, fxRatePermissions()));
+
+        putJson("/api/exchange-rates/{$rate->ulid}", ['rate' => '-1', 'effective_from' => 'bukan-tanggal'])
+            ->assertForbidden()
+            ->assertJsonPath('error_code', 'fx.global_rate_forbidden');
+    });
+
+    it('menolak branch_id non-kanonik dari user ber-cabang dengan 422 tanpa bypass', function (mixed $value) {
+        $own = Branch::factory()->create();
+        $other = Branch::factory()->create();
+        Sanctum::actingAs(fxUser($own->id, fxRatePermissions()));
+
+        $branchId = match ($value) {
+            'plus' => '+' . $other->id,
+            'dot' => $other->id . '.0',
+            default => $value,
+        };
+
+        postJson('/api/exchange-rates', fxRatePayload(['branch_id' => $branchId]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['branch_id']);
+
+        expect(ExchangeRate::query()->where('branch_id', $other->id)->exists())->toBeFalse();
+    })->with([
+        'true' => [true],
+        'plus' => ['plus'],
+        'dot' => ['dot'],
+        'nol' => [0],
+        'negatif' => [-1],
+        'array' => [[1]],
+        'teks' => ['abc'],
+        'string nol' => ['0'],
+    ]);
+
+    it('menolak to_currency eksplisit null atau kosong dengan 422', function (mixed $value) {
+        postJson('/api/exchange-rates', fxRatePayload(['to_currency' => $value]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['to_currency']);
+    })->with([
+        'null' => [null],
+        'kosong' => [''],
+    ]);
+
+    it('menolak PUT parsial yang memindahkan effective_from melewati effective_to tersimpan', function () {
+        $rate = fxMakeRate(['effective_from' => '2026-01-01', 'effective_to' => '2026-06-30']);
+
+        putJson("/api/exchange-rates/{$rate->ulid}", ['effective_from' => '2026-07-01'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['effective_to']);
+    });
+
+    it('PUT parsial pada kurs company_id sekunder atau null menghasilkan 422, bukan 500 SQL 1062', function () {
+        $primary = Company::query()->orderBy('id')->value('id');
+        $secondary = Company::factory()->create();
+
+        fxMakeRate(['company_id' => $secondary->id, 'effective_from' => '2026-01-01', 'effective_to' => null]);
+        $target = fxMakeRate(['company_id' => $secondary->id, 'effective_from' => '2025-01-01', 'effective_to' => '2025-12-31']);
+
+        putJson("/api/exchange-rates/{$target->ulid}", ['effective_to' => null])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['effective_from']);
+
+        $nullRate = fxMakeRate(['company_id' => null, 'effective_from' => '2026-01-01', 'effective_to' => null]);
+        $nullOverlap = fxMakeRate(['company_id' => null, 'effective_from' => '2024-01-01', 'effective_to' => '2024-12-31']);
+
+        putJson("/api/exchange-rates/{$nullOverlap->ulid}", ['effective_to' => null])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['effective_from']);
+
+        expect($primary)->not->toBeNull();
+        expect($nullRate->company_id)->toBeNull();
+    });
+
+    it('resolve berhasil saat companies.id = 1 tidak ada, menemukan kurs global yang dibuat via POST', function () {
         Company::query()->delete();
         Company::factory()->create();
 
         postJson('/api/exchange-rates', fxRatePayload(['effective_from' => '2028-01-01']))
             ->assertCreated();
+
+        getJson('/api/exchange-rates/resolve?from_currency=USD&rate_type=commercial_psak10&date=2028-06-01')
+            ->assertOk()
+            ->assertJsonPath('data.rate', '16000.000000');
+    });
+
+    it('admin GET exchange-rates?branch_id=X hanya mengembalikan kurs cabang X tanpa kurs global', function () {
+        $branch = Branch::factory()->create();
+        $branchRate = fxMakeRate(['branch_id' => $branch->id, 'effective_from' => '2029-01-01']);
+        fxMakeRate(['branch_id' => null, 'effective_from' => '2029-06-01']);
+
+        getJson("/api/exchange-rates?branch_id={$branch->id}")
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.ulid', $branchRate->ulid);
+    });
+
+    it('index dengan branch_id[] dan per_page[] tidak menghasilkan 500', function () {
+        getJson('/api/exchange-rates?branch_id[]=1&per_page[]=15')->assertSuccessful();
+    });
+
+    it('menolak source 101 karakter dengan 422', function () {
+        postJson('/api/exchange-rates', fxRatePayload(['source' => str_repeat('s', 101)]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['source']);
+    });
+
+    it('menolak rate 13 digit bulat dengan 422 (overflow DECIMAL(18,6))', function () {
+        postJson('/api/exchange-rates', fxRatePayload(['rate' => '1234567890123']))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['rate']);
+    });
+
+    it('regex rate menolak trailing newline (\\z, bukan $)', function () {
+        $pattern = '/^\d{1,12}(\.\d{1,6})?\z/';
+
+        expect(preg_match($pattern, "16000.000000\n"))->toBe(0)
+            ->and(preg_match($pattern, '16000.000000'))->toBe(1);
+    });
+
+    it('admin FX GL settings: clear ke null diterima dan COA version tidak aktif ditolak 422', function () {
+        Sanctum::actingAs(fxUser(null, ['admin_setting', 'admin_setting.edit']));
+        $account = Account::factory()->inActiveCoa()->create();
+
+        putJson('/api/admin-settings', ['fx_realized_gain_account_id' => $account->id])->assertOk();
+        putJson('/api/admin-settings', ['fx_realized_gain_account_id' => null])->assertOk();
+
+        getJson('/api/admin-settings')
+            ->assertOk()
+            ->assertJsonPath('settings.accounting.fx_realized_gain_account_id', null);
+
+        $inactiveVersion = Account::factory()->create([
+            'coa_version_id' => CoaVersion::factory()->state(['status' => 'draft']),
+        ]);
+
+        putJson('/api/admin-settings', ['fx_realized_gain_account_id' => $inactiveVersion->id])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['fx_realized_gain_account_id']);
     });
 });

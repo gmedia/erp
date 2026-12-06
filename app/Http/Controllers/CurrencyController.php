@@ -53,7 +53,7 @@ class CurrencyController extends Controller
 
     public function update(UpdateCurrencyRequest $request, Currency $currency): JsonResponse
     {
-        $currency->update($request->validated());
+        $currency->update($request->safe()->except(['code', 'is_base']));
 
         return (new CurrencyResource($currency->refresh()))->response();
     }

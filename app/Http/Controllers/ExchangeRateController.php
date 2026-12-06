@@ -5,14 +5,15 @@ namespace App\Http\Controllers;
 use App\Actions\Currency\ResolveExchangeRateAction;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Requests\Concerns\ValidatesExchangeRatePayload;
 use App\Http\Requests\ExchangeRates\StoreExchangeRateRequest;
 use App\Http\Requests\ExchangeRates\UpdateExchangeRateRequest;
 use App\Http\Resources\ExchangeRates\ExchangeRateResource;
-use App\Models\Branch;
-use App\Models\Company;
 use App\Models\Currency;
 use App\Models\ExchangeRate;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -27,6 +28,7 @@ use Illuminate\Validation\Rule;
 class ExchangeRateController extends Controller
 {
     use ResolvesBranchScope;
+    use ValidatesExchangeRatePayload;
 
     private const SORTABLE = ['effective_from', 'from_currency', 'rate_type', 'rate', 'created_at'];
 
@@ -34,7 +36,8 @@ class ExchangeRateController extends Controller
     {
         $requestedBranchId = $this->requestedBranchId($request);
         $this->abortUnlessRequestedBranchAllowed($requestedBranchId);
-        $scopedBranchId = $this->resolveBranchScope($requestedBranchId);
+        // Filter admin `?branch_id=X` hanya mengembalikan kurs cabang X (tanpa mencampur kurs global).
+        $scopedBranchId = $this->resolveBranchScope(null);
 
         $rates = ExchangeRate::query()
             ->with(['branch', 'creator'])
@@ -79,14 +82,19 @@ class ExchangeRateController extends Controller
     public function store(StoreExchangeRateRequest $request): JsonResponse
     {
         $validated = $request->validated();
-        $branchId = isset($validated['branch_id']) ? (int) $validated['branch_id'] : null;
+        $branchId = $this->parsePositiveBranchId($validated['branch_id'] ?? null);
+        $this->assertWriteScope($branchId);
 
-        $rate = ExchangeRate::create([
-            ...$validated,
-            'branch_id' => $branchId,
-            'company_id' => $this->resolveCompanyId($branchId),
-            'created_by' => $request->user()?->id,
-        ]);
+        try {
+            $rate = ExchangeRate::create([
+                ...$validated,
+                'branch_id' => $branchId,
+                'company_id' => $this->resolveExchangeRateCompanyId($branchId),
+                'created_by' => $request->user()?->id,
+            ]);
+        } catch (QueryException $exception) {
+            throw $this->translateOverlap($exception);
+        }
 
         return (new ExchangeRateResource($rate->load(['branch', 'creator'])))
             ->response()
@@ -103,13 +111,19 @@ class ExchangeRateController extends Controller
     public function update(UpdateExchangeRateRequest $request, ExchangeRate $exchangeRate): JsonResponse
     {
         $validated = $request->validated();
+        $this->assertWriteScope($exchangeRate->branch_id);
 
         if (array_key_exists('branch_id', $validated)) {
-            $validated['branch_id'] = $validated['branch_id'] === null ? null : (int) $validated['branch_id'];
-            $validated['company_id'] = $this->resolveCompanyId($validated['branch_id']);
+            $validated['branch_id'] = $this->parsePositiveBranchId($validated['branch_id']);
+            $this->assertWriteScope($validated['branch_id']);
+            $validated['company_id'] = $this->resolveExchangeRateCompanyId($validated['branch_id']);
         }
 
-        $exchangeRate->update($validated);
+        try {
+            $exchangeRate->update($validated);
+        } catch (QueryException $exception) {
+            throw $this->translateOverlap($exception);
+        }
 
         return (new ExchangeRateResource($exchangeRate->refresh()->load(['branch', 'creator'])))->response();
     }
@@ -123,27 +137,46 @@ class ExchangeRateController extends Controller
 
     /**
      * Harus didaftarkan sebelum `/{exchangeRate}` (lihat routes/api/exchange-rates.php).
+     * Otorisasi `branch_id` dilakukan SEBELUM validasi agar cabang lain tidak bisa dibedakan dari 422.
      */
     public function resolve(Request $request, ResolveExchangeRateAction $action): JsonResponse
     {
+        $allowedBranchId = $this->resolveBranchScope(null);
+
+        if ($allowedBranchId !== null && $request->input('branch_id') !== null && $request->input('branch_id') !== '') {
+            $this->authorizeRequestedBranchId($request->input('branch_id'), $allowedBranchId);
+        }
+
         $validated = $request->validate([
             'from_currency' => ['required', 'string', 'size:3'],
             'to_currency' => ['nullable', 'string', 'size:3'],
             'rate_type' => ['required', 'string', Rule::in(ExchangeRate::RATE_TYPES)],
             'date' => ['required', 'date_format:Y-m-d'],
-            'branch_id' => ['nullable', 'integer'],
+            'branch_id' => [
+                'nullable',
+                'bail',
+                function (string $attribute, mixed $value, Closure $fail): void {
+                    if ($value !== null && $this->parsePositiveBranchId($value) === null) {
+                        $fail(__('fx.branch_id_invalid'));
+                    }
+                },
+            ],
         ]);
 
         $from = strtoupper(trim((string) $validated['from_currency']));
         $to = strtoupper(trim((string) ($validated['to_currency'] ?? Currency::BASE_IDR)));
-        $requestedBranchId = isset($validated['branch_id']) ? (int) $validated['branch_id'] : null;
-        $this->abortUnlessRequestedBranchAllowed($requestedBranchId);
+        $requestedBranchId = $this->parsePositiveBranchId($validated['branch_id'] ?? null);
         $branchId = $this->resolveBranchScope($requestedBranchId);
+        $companyId = $this->resolveExchangeRateCompanyId($branchId);
 
-        $rate = $action->execute($from, $to, $validated['rate_type'], $validated['date'], $branchId);
-        $record = $from === $to
-            ? null
-            : $action->resolveRecord($from, $to, $validated['rate_type'], $validated['date'], $branchId);
+        ['rate' => $rate, 'record' => $record] = $action->resolveWithRecord(
+            $from,
+            $to,
+            $validated['rate_type'],
+            $validated['date'],
+            $branchId,
+            $companyId,
+        );
 
         return response()->json(['data' => [
             'from_currency' => $from,
@@ -202,22 +235,39 @@ class ExchangeRateController extends Controller
     }
 
     /**
-     * FK-safe `company_id`: dari cabang bila ada, lalu perusahaan pertama yang tersedia.
+     * Verifikasi ulang scope cabang sebelum menulis ke DB (defense-in-depth di atas authorize()).
+     * Kurs global (null) hanya boleh ditulis oleh user tanpa pembatasan cabang.
      */
-    private function resolveCompanyId(?int $branchId): ?int
+    private function assertWriteScope(?int $branchId): void
     {
-        if ($branchId !== null) {
-            return Branch::query()->whereKey($branchId)->value('company_id');
+        $scopedBranchId = $this->resolveBranchScope(null);
+
+        if ($scopedBranchId === null) {
+            return;
         }
 
-        return Company::query()->orderBy('id')->value('id');
+        if ($branchId === null) {
+            throw ApiErrorException::translated(403, 'fx.global_rate_forbidden', 'fx.global_rate_forbidden');
+        }
+
+        $this->abortUnlessBranchInScope($branchId);
+    }
+
+    /**
+     * Pelanggaran unik overlap (1062) dari race concurrency -> 422 `fx.rate_overlap`; error lain dilempar ulang.
+     */
+    private function translateOverlap(QueryException $exception): ApiErrorException
+    {
+        if (($exception->errorInfo[1] ?? null) !== 1062) {
+            throw $exception;
+        }
+
+        return ApiErrorException::translated(422, 'fx.rate_overlap', 'fx.rate_overlap');
     }
 
     private function requestedBranchId(Request $request): ?int
     {
-        $raw = $request->query('branch_id');
-
-        return is_numeric($raw) ? (int) $raw : null;
+        return $this->parsePositiveBranchId($request->query('branch_id'));
     }
 
     private function stringInput(Request $request, string $key): ?string
