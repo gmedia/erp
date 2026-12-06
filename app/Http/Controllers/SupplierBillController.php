@@ -126,6 +126,9 @@ class SupplierBillController extends Controller
             $validated['confirmed_at'] = now()->toIso8601String();
         }
 
+        // B4: dihitung sebelum update() karena setelahnya mata uang tersimpan sudah berubah.
+        $currencyChanged = $syncItems->currencyChangesWithoutRate($supplierBill, $validated);
+
         $this->updateWithSyncedItems(
             model: $supplierBill,
             attributes: $validated,
@@ -142,6 +145,11 @@ class SupplierBillController extends Controller
                 }
             : null,
         );
+
+        // B4: draft PUT tanpa items (mata uang/kurs/tanggal/total berubah) -> ulang kurs & base_*.
+        if ($items === null && ! $isNewlyConfirmed) {
+            $syncItems->refreshHeaderFx($supplierBill->refresh(), $validated, $currencyChanged);
+        }
 
         return (new SupplierBillResource($this->loadResourceRelations($supplierBill)))->response();
     }

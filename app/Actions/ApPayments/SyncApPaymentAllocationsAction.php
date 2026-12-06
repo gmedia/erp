@@ -63,8 +63,8 @@ class SyncApPaymentAllocationsAction
             $totalAllocated = collect($normalized)->sum(static fn (array $row) => (float) $row['allocated_amount']);
             $totalAmount = (float) $apPayment->total_amount;
 
-            // T2A-PR4 (#1020): kurs di-snapshot selama dokumen masih dapat diedit (lihat shouldSnapshotFx).
-            $fxSnapshot = $this->shouldSnapshotFx($apPayment->status, self::POSTED_STATUSES)
+            // T2A-PR4 (#1020): kurs di-snapshot selama belum dijurnal (status confirmed tanpa jurnal ikut).
+            $fxSnapshot = $this->shouldSnapshotPaymentFx($apPayment)
                 ? $this->fxPaymentSnapshot($apPayment, $totalAmount, 'payment_date')
                 : [];
 
@@ -147,8 +147,30 @@ class SyncApPaymentAllocationsAction
                 $this->postedSlipQuery(),
             );
 
+            // B3: confirm status-only harus tetap men-snapshot kurs valas bila belum pernah di-snapshot.
+            if ($apPayment->base_amount === null && $this->shouldSnapshotPaymentFx($apPayment)) {
+                $apPayment->update($this->fxPaymentSnapshot($apPayment, (float) $apPayment->total_amount, 'payment_date'));
+            }
+
             $this->refreshBills(collect($stored)->pluck('supplier_bill_id'));
         });
+    }
+
+    /**
+     * Draft PUT tanpa allocations: hitung ulang kurs & base_amount bila mata uang/kurs/tanggal/total berubah (B4).
+     *
+     * @param  array<string, mixed>  $changes
+     */
+    public function refreshDocumentFx(ApPayment $apPayment, array $changes, bool $currencyChanged): void
+    {
+        $this->refreshPaymentFxOnUpdate(
+            $apPayment,
+            $changes,
+            ['total_amount', 'exchange_rate', 'payment_date'],
+            'payment_date',
+            $currencyChanged,
+            $this->shouldSnapshotPaymentFx($apPayment),
+        );
     }
 
     /**
@@ -171,6 +193,15 @@ class SyncApPaymentAllocationsAction
             $this->syncSlipStatuses($slipIds, 'ap_payment_id', $this->postedSlipQuery());
             $this->refreshBills($billIds);
         });
+    }
+
+    /**
+     * Snapshot kurs pembayaran selama belum dijurnal dan tidak dibatalkan/void (B3).
+     */
+    private function shouldSnapshotPaymentFx(ApPayment $apPayment): bool
+    {
+        return $apPayment->journal_entry_id === null
+            && ! in_array($apPayment->status, ['cancelled', 'void'], true);
     }
 
     /**

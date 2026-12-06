@@ -47,4 +47,14 @@ class SyncSupplierBillItemsAction
             'bill_date',
         )));
     }
+
+    /**
+     * Draft PUT tanpa items: kurs & base_* dihitung ulang dari total tersimpan (B4).
+     *
+     * @param  array<string, mixed>  $changes
+     */
+    public function refreshHeaderFx(SupplierBill $supplierBill, array $changes, bool $currencyChanged): void
+    {
+        $this->refreshInvoiceLikeFx($supplierBill, $changes, 'bill_date', $currencyChanged);
+    }
 }

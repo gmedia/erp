@@ -9,6 +9,7 @@ use App\Actions\JournalEntries\CreateJournalEntryAction;
 use App\Exceptions\ApiErrorException;
 use App\Models\ArReceipt;
 use App\Models\ArReceiptAllocation;
+use App\Models\Currency;
 use App\Models\JournalEntry;
 use App\Services\Currency\DocumentFxCalculator;
 use Illuminate\Database\Eloquent\Collection;
@@ -57,6 +58,9 @@ class PostArReceiptJournalAction
             if ($this->isForeignCurrency($arReceipt->currency)) {
                 return $this->postForeign($arReceipt, $entryDate);
             }
+
+            // B4: receipt IDR tidak boleh membawa alokasi valas (422 fx.allocation_currency_mismatch).
+            $this->assertIdrAllocationsOnly($arReceipt);
 
             $arAccount = $this->resolveControlAccount->execute(self::AR_CONTROL_ACCOUNT_CODE, $entryDate);
 
@@ -125,6 +129,7 @@ class PostArReceiptJournalAction
         $arCredit = '0.00';
         $realized = '0.00';
         $discountBase = '0.00';
+        $allocatedCash = '0.00';
 
         foreach ($allocations as $allocation) {
             $invoice = $allocation->customerInvoice;
@@ -133,10 +138,11 @@ class PostArReceiptJournalAction
                 strtoupper((string) $invoice->currency),
                 $entryDate,
             );
-            // Settlement valas per alokasi = kas + diskon + PPh (sama seperti kebijakan sisa invoice).
+            $allocatedCash = bcadd($allocatedCash, (string) $allocation->allocated_amount, 2);
+            // Settlement valas per alokasi = kas + diskon + PPh berslip (PPh tanpa slip bukan kas, tidak dijurnal).
             $settlement = bcadd(
                 bcadd((string) $allocation->allocated_amount, (string) $allocation->discount_given, 2),
-                (string) $allocation->withholding_amount,
+                $allocation->withholding_tax_slip_id !== null ? (string) $allocation->withholding_amount : '0.00',
                 2,
             );
             $parts = $this->realizedFxForAllocation($settlement, $docRate, $payRate, isAr: true);
@@ -151,10 +157,21 @@ class PostArReceiptJournalAction
             ])->save();
         }
 
+        // Kas tak teralokasi (unapplied) dikreditkan ke AR pada kurs penerimaan, sehingga kas tetap masuk GL.
+        $unallocated = bcsub((string) $arReceipt->total_amount, $allocatedCash, 2);
+        if (bccomp($unallocated, '0', 2) < 0) {
+            throw ValidationException::withMessages([
+                'allocations' => 'Allocated amount exceeds the receipt total amount.',
+            ]);
+        }
+        if (bccomp($unallocated, '0', 2) > 0) {
+            $arCredit = bcadd($arCredit, $this->baseOf($unallocated, $payRate), 2);
+        }
+
         $withholding = $this->receiptWithholdingLines($arReceipt, $entryDate);
         $withholdingBase = '0.00';
         foreach ($withholding as $line) {
-            $withholdingBase = bcadd($withholdingBase, $this->baseOf((string) $line['amount'], $payRate), 2);
+            $withholdingBase = bcadd($withholdingBase, $this->baseOf($line['amount'], $payRate), 2);
         }
 
         // Diskon & PPh adalah Dr (beban/aset pajak), laba kurs Cr, rugi kurs Dr:
@@ -183,7 +200,7 @@ class PostArReceiptJournalAction
         foreach ($withholding as $line) {
             $lines[] = [
                 'account_id' => $line['account_id'],
-                'debit' => (float) $this->baseOf((string) $line['amount'], $payRate),
+                'debit' => (float) $this->baseOf($line['amount'], $payRate),
                 'credit' => 0,
                 'memo' => "Withholding {$arReceipt->receipt_number}",
             ];
@@ -218,6 +235,25 @@ class PostArReceiptJournalAction
     }
 
     /**
+     * Penerimaan IDR hanya boleh mengalokasikan invoice IDR (422 fx.allocation_currency_mismatch).
+     */
+    private function assertIdrAllocationsOnly(ArReceipt $arReceipt): void
+    {
+        $foreign = ArReceiptAllocation::query()
+            ->where('ar_receipt_id', $arReceipt->id)
+            ->whereHas('customerInvoice', fn ($q) => $q->where('currency', '!=', Currency::BASE_IDR))
+            ->exists();
+
+        if ($foreign) {
+            throw ApiErrorException::translated(
+                422,
+                'fx.allocation_currency_mismatch',
+                'fx.allocation_currency_mismatch',
+            );
+        }
+    }
+
+    /**
      * Setiap invoice wajib berdenominasi sama dengan penerimaan (422 fx.allocation_currency_mismatch).
      *
      * @param  Collection<int, ArReceiptAllocation>  $allocations
@@ -237,7 +273,7 @@ class PostArReceiptJournalAction
         }
     }
 
-    private function baseOf(string $amount, string $rate): string
+    private function baseOf(string|int|float $amount, string $rate): string
     {
         return app(DocumentFxCalculator::class)->toBaseAmount($amount, $rate);
     }

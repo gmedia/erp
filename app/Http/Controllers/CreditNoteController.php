@@ -151,6 +151,10 @@ class CreditNoteController extends Controller
             $validated['confirmed_at'] = now()->toIso8601String();
         }
 
+        // B4: credit note mewarisi mata uang invoice; invoice yang berganti dihitung sebelum update().
+        $invoiceChanged = array_key_exists('customer_invoice_id', $validated)
+            && (int) $validated['customer_invoice_id'] !== (int) $creditNote->customer_invoice_id;
+
         try {
             $this->updateWithSyncedItems(
                 model: $creditNote,
@@ -168,6 +172,11 @@ class CreditNoteController extends Controller
                     }
                 : null,
             );
+
+            // B4: draft PUT tanpa items -> ulang kurs & base_* dari total tersimpan.
+            if ($items === null && ! $shouldApply) {
+                $syncItems->refreshHeaderFx($creditNote->refresh(), $validated, $invoiceChanged);
+            }
         } catch (InvalidArgumentException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }

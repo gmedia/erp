@@ -21,7 +21,8 @@ class UpdateSupplierBillRequest extends AbstractSupplierBillRequest
             $document = $this->route('supplierBill');
             $this->validateResultStatusTransition($validator, $document?->status);
             $this->validatePostedDocumentLock($validator, $document);
-            $this->validateDocumentExchangeRate($validator);
+            // B5: PUT tanpa currency memakai mata uang tersimpan (IDR tidak boleh kurs selain 1).
+            $this->validateDocumentExchangeRate($validator, $document?->currency);
         });
     }
 

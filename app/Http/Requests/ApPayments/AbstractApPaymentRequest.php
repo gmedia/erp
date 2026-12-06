@@ -58,28 +58,33 @@ abstract class AbstractApPaymentRequest extends AuthorizedFormRequest
     public function withValidator(Validator $validator): void
     {
         $validator->after(function ($validator): void {
+            // B5: payload alokasi/currency bukan tipe yang diharapkan diabaikan (422, bukan 500).
             $allocations = $this->input('allocations', []);
+            $allocations = is_array($allocations) ? $allocations : [];
             $paymentId = $this->route('apPayment')?->id;
             $supplierId = (int) ($this->input('supplier_id') ?? $this->route('apPayment')?->supplier_id);
+            $rawCurrency = $this->input('currency');
+            $headerCurrency = is_string($rawCurrency) ? $rawCurrency : $this->storedCurrency('apPayment');
 
-            $this->validateDocumentExchangeRate($validator);
+            $this->validateDocumentExchangeRate($validator, $headerCurrency);
             $this->validateAllocationCurrencies(
                 $validator,
-                (string) ($this->input('currency') ?? $this->storedCurrency('apPayment')),
+                $headerCurrency,
                 collect($allocations)
-                    ->map(fn ($row) => $row['supplier_bill_id'] ?? null)
+                    ->map(fn ($row) => is_array($row) ? ($row['supplier_bill_id'] ?? null) : null)
                     ->filter(fn ($id) => is_numeric($id)),
-                fn (int $billId): ?string => SupplierBill::query()->whereKey($billId)->value('currency'),
+                fn (int $billId): ?string => $this->scopedDocumentCurrency(SupplierBill::class, $billId),
                 'allocations',
             );
 
             foreach ($allocations as $index => $allocation) {
-                if (empty($allocation['supplier_bill_id']) || empty($allocation['allocated_amount'])) {
+                if (! is_array($allocation) || empty($allocation['supplier_bill_id']) || empty($allocation['allocated_amount'])) {
                     continue;
                 }
 
-                $bill = SupplierBill::find($allocation['supplier_bill_id']);
-                if ($bill === null) {
+                // Bill di luar cabang user diperlakukan tidak ada (ZERO cross-branch oracle).
+                $bill = $this->scopedDocumentQuery(SupplierBill::class, (int) $allocation['supplier_bill_id'])->first();
+                if (! $bill instanceof SupplierBill) {
                     continue;
                 }
 

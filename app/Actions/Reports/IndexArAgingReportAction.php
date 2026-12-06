@@ -21,7 +21,8 @@ class IndexArAgingReportAction
 
     public function execute(FormRequest $request): LengthAwarePaginator|Collection
     {
-        $this->guardCustomerInvoiceCurrency($request, 'AR Aging Report');
+        // Mode base menskalakan seluruh kolom (termasuk grand_total) ke IDR; guard boleh dilewati.
+        $this->guardCustomerInvoiceCurrency($request, 'AR Aging Report', allowBaseMode: true);
 
         $query = $this->buildQuery(
             $this->resolveAsOfDate($request),
@@ -100,6 +101,10 @@ class IndexArAgingReportAction
             $isBase
                 ? $this->scaleToBaseReportSql($this->historicalCreditNoteSql('ci', $asOfDate))
                 : $this->historicalCreditNoteSql('ci', $asOfDate),
+            // B6: grand_total ikut dikonversi agar konsisten dengan amount_due (keduanya IDR di mode base).
+            $isBase
+                ? $this->grandTotalBaseSql('ci', 'grand_total', 'base_grand_total', 'ci.exchange_rate')
+                : null,
         )
             // Draft/cancelled/void tidak ikut. Paid tetap tampil bila sisa historis
             // pada as_of > 0 (lunas setelah as_of); sisa 0 disaring di bawah.

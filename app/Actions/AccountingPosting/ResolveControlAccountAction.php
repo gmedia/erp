@@ -104,13 +104,15 @@ class ResolveControlAccountAction
         $accountId = (int) Setting::get($settingKey);
         $primary = $accountId > 0 ? Account::query()->find($accountId) : null;
 
-        if ($primary === null || ! $primary->is_active) {
+        if ($primary === null) {
             throw $this->fxAccountNotConfigured($settingKey);
         }
 
         $coaVersion = $this->resolveVersion($entryDate);
 
-        if ($primary->coa_version_id === $coaVersion->id) {
+        // Samakan dengan resolveTaxAccount: akun aktif di CoA berlaku dipakai langsung. Akun CoA lama
+        // yang diarsipkan tetap bisa lolos lewat sameCode / account_mappings.
+        if ($primary->coa_version_id === $coaVersion->id && $primary->is_active) {
             return $primary;
         }
 

@@ -21,12 +21,17 @@ trait ValidatesDocumentExchangeRate
     {
         return [
             'exchange_rate' => [
+                'bail',
                 'sometimes',
                 'nullable',
                 'string',
                 'regex:/\A\d{1,12}(\.\d{1,6})?\z/',
                 function (string $attribute, mixed $value, Closure $fail): void {
-                    if ($value !== null && bccomp((string) $value, '0', 6) <= 0) {
+                    if (! is_string($value) || preg_match('/\A\d{1,12}(\.\d{1,6})?\z/', $value) !== 1) {
+                        return;
+                    }
+
+                    if (bccomp($value, '0', 6) <= 0) {
                         $fail(__('fx.rate_invalid'));
                     }
                 },
@@ -36,21 +41,34 @@ trait ValidatesDocumentExchangeRate
 
     /**
      * Kurs IDR wajib 1. Dipanggil dari withValidator() setelah rules dasar lulus.
+     *
+     * Pada PUT tanpa `currency`, mata uang tersimpan ($storedCurrency) dipakai agar kurs
+     * 15000 tidak lolos untuk dokumen IDR.
      */
-    protected function validateDocumentExchangeRate(Validator $validator): void
+    protected function validateDocumentExchangeRate(Validator $validator, ?string $storedCurrency = null): void
     {
-        if ($validator->errors()->has('exchange_rate') || ! $this->has('exchange_rate')) {
+        if ($validator->errors()->has('exchange_rate') || $validator->errors()->has('currency')) {
+            return;
+        }
+
+        if (! $this->has('exchange_rate')) {
             return;
         }
 
         $rate = $this->input('exchange_rate');
-        $currency = strtoupper(trim((string) $this->input('currency', '')));
+        $rawCurrency = $this->input('currency', $storedCurrency);
 
-        if ($rate === null || $currency !== Currency::BASE_IDR) {
+        if ($rate === null || ! is_string($rate) || ! is_string($rawCurrency)) {
             return;
         }
 
-        if (bccomp((string) $rate, '1', 6) !== 0) {
+        $currency = strtoupper(trim($rawCurrency));
+
+        if ($currency !== Currency::BASE_IDR) {
+            return;
+        }
+
+        if (bccomp($rate, '1', 6) !== 0) {
             $validator->errors()->add('exchange_rate', __('fx.rate_invalid'));
         }
     }

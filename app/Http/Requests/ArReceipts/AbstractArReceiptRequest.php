@@ -12,6 +12,7 @@ use App\Http\Requests\Concerns\ValidatesDocumentExchangeRate;
 use App\Models\ArReceiptAllocation;
 use App\Models\CustomerInvoice;
 use Illuminate\Contracts\Validation\Validator;
+use Illuminate\Support\Collection;
 
 abstract class AbstractArReceiptRequest extends AuthorizedFormRequest
 {
@@ -61,16 +62,16 @@ abstract class AbstractArReceiptRequest extends AuthorizedFormRequest
     {
         $validator->after(function ($validator): void {
             $receiptId = $this->route('ar_receipt')?->id;
+            $rawCurrency = $this->input('currency');
+            $headerCurrency = is_string($rawCurrency) ? $rawCurrency : $this->storedCurrency('ar_receipt');
 
             $this->validateAllocationCustomerMatch($validator);
-            $this->validateDocumentExchangeRate($validator);
+            $this->validateDocumentExchangeRate($validator, $headerCurrency);
             $this->validateAllocationCurrencies(
                 $validator,
-                (string) ($this->input('currency') ?? $this->storedCurrency('ar_receipt')),
-                collect($this->input('allocations', []))
-                    ->map(fn ($row) => $row['customer_invoice_id'] ?? null)
-                    ->filter(fn ($id) => is_numeric($id)),
-                fn (int $invoiceId): ?string => CustomerInvoice::query()->whereKey($invoiceId)->value('currency'),
+                $headerCurrency,
+                $this->allocationInvoiceIds(),
+                fn (int $invoiceId): ?string => $this->scopedDocumentCurrency(CustomerInvoice::class, $invoiceId),
                 'allocations',
             );
 
@@ -99,6 +100,25 @@ abstract class AbstractArReceiptRequest extends AuthorizedFormRequest
         ];
     }
 
+    /**
+     * ID invoice per baris alokasi. Payload alokasi yang bukan array diabaikan (B5, tanpa 500).
+     *
+     * @return Collection<int, int>
+     */
+    private function allocationInvoiceIds(): Collection
+    {
+        $allocations = $this->input('allocations', []);
+
+        if (! is_array($allocations)) {
+            return collect();
+        }
+
+        return collect($allocations)
+            ->map(fn ($row) => is_array($row) ? ($row['customer_invoice_id'] ?? null) : null)
+            ->filter(fn ($id) => is_numeric($id))
+            ->map(fn ($id) => (int) $id);
+    }
+
     private function validateAllocationCustomerMatch(Validator $validator): void
     {
         $customerId = (int) ($this->input('customer_id') ?? $this->route('ar_receipt')?->customer_id);
@@ -107,8 +127,14 @@ abstract class AbstractArReceiptRequest extends AuthorizedFormRequest
             return;
         }
 
-        foreach ($this->input('allocations', []) as $index => $allocation) {
-            $invoiceId = $allocation['customer_invoice_id'] ?? null;
+        $allocations = $this->input('allocations', []);
+
+        if (! is_array($allocations)) {
+            return;
+        }
+
+        foreach ($allocations as $index => $allocation) {
+            $invoiceId = is_array($allocation) ? ($allocation['customer_invoice_id'] ?? null) : null;
 
             if (empty($invoiceId)) {
                 continue;

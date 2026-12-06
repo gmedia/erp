@@ -35,6 +35,6 @@ trait ConvertsJournalLinesToBaseCurrency
         $rate = DocumentFxCalculator::validatedRateOrFail($documentRate, $code, $date);
         $fx = app(DocumentFxCalculator::class);
 
-        return static fn (string|float|int $amount): float => (float) $fx->toBaseAmount((string) $amount, $rate);
+        return static fn (string|float|int $amount): float => (float) $fx->toBaseAmount($amount, $rate);
     }
 }

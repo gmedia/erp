@@ -4,14 +4,22 @@ namespace App\Http\Requests\CreditNotes;
 
 use App\Http\Requests\AuthorizedFormRequest;
 use App\Http\Requests\Concerns\HasSometimesArrayRules;
+use App\Http\Requests\Concerns\ValidatesAllocationCurrencyMatch;
+use App\Http\Requests\Concerns\ValidatesDocumentExchangeRate;
+use App\Models\CreditNote;
+use App\Models\CustomerInvoice;
+use Illuminate\Contracts\Validation\Validator;
 
 abstract class AbstractCreditNoteRequest extends AuthorizedFormRequest
 {
     use HasSometimesArrayRules;
+    use ValidatesAllocationCurrencyMatch;
+    use ValidatesDocumentExchangeRate;
 
     public function rules(): array
     {
         return [
+            ...$this->documentExchangeRateRules(),
             'credit_note_number' => $this->withSometimes([
                 'nullable',
                 'string',
@@ -50,6 +58,42 @@ abstract class AbstractCreditNoteRequest extends AuthorizedFormRequest
             'items.*.tax_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'items.*.notes' => $this->nullableStringItemRule(),
         ];
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function ($validator): void {
+            $this->validateDocumentExchangeRate($validator, $this->invoiceCurrency());
+        });
+    }
+
+    /**
+     * Mata uang credit note = mata uang invoice asal (credit_notes tidak punya kolom currency).
+     * Invoice di luar cabang user dianggap tidak ada (null), tanpa membocorkan keberadaannya.
+     */
+    protected function invoiceCurrency(): ?string
+    {
+        $invoiceId = $this->input('customer_invoice_id');
+
+        if ($invoiceId === null || ! is_numeric($invoiceId)) {
+            return null;
+        }
+
+        $currency = $this->scopedDocumentQuery(CustomerInvoice::class, (int) $invoiceId)->value('currency');
+
+        return is_string($currency) ? $currency : null;
+    }
+
+    /**
+     * PUT tanpa customer_invoice_id: pakai invoice yang tersimpan pada credit note.
+     */
+    protected function storedInvoiceCurrency(?CreditNote $document): ?string
+    {
+        if ($document === null || $document->customer_invoice_id === null) {
+            return null;
+        }
+
+        return $document->customerInvoice()->value('currency');
     }
 
     abstract protected function creditNoteNumberUniqueRule(): string|object;

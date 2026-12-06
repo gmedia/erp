@@ -25,14 +25,16 @@ trait BuildsSupplierBillReportQuery
         array $extraSelectBindings = [],
         array $statuses = ['confirmed', 'partially_paid', 'overdue'],
         ?string $amountDueSql = null,
+        ?string $grandTotalSql = null,
+        ?string $amountPaidSql = null,
     ): Builder {
         $baseSelectColumns = [
             'sb.id',
             'sb.bill_number',
             'sb.bill_date',
             'sb.due_date',
-            'sb.grand_total',
-            'sb.amount_paid',
+            $grandTotalSql !== null ? $grandTotalSql . ' as grand_total' : 'sb.grand_total',
+            $amountPaidSql !== null ? $amountPaidSql . ' as amount_paid' : 'sb.amount_paid',
             $amountDueSql !== null ? $amountDueSql . ' as amount_due' : 'sb.amount_due',
             'sb.status',
             'sb.currency',
@@ -71,7 +73,10 @@ trait BuildsSupplierBillReportQuery
         $this->applySearchFilter($request, $query, ['sb.bill_number', 's.name', 'b.name']);
     }
 
-    protected function guardSupplierBillCurrency(FormRequest $request, string $context): void
+    /**
+     * @param  bool  $allowBaseMode  hanya true bila report menskalakan seluruh kolom ke base IDR
+     */
+    protected function guardSupplierBillCurrency(FormRequest $request, string $context, bool $allowBaseMode = false): void
     {
         $query = SupplierBill::query()
             ->getQuery()
@@ -90,11 +95,12 @@ trait BuildsSupplierBillReportQuery
             $query->where('status', $status);
         }
 
-        $this->assertSingleCurrencyUnlessBase(
-            $this->resolveCurrencyMode($request->input('currency_mode')),
-            $query,
-            $context,
-        );
+        // Mode base hanya sah bila report menskalakan semua kolom ke IDR; selain itu tetap dicegah.
+        $mode = $allowBaseMode
+            ? $this->resolveCurrencyMode($request->input('currency_mode'))
+            : self::CURRENCY_MODE_ORIGINAL;
+
+        $this->assertSingleCurrencyUnlessBase($mode, $query, $context);
     }
 
     /**

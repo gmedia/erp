@@ -16,6 +16,19 @@ use Illuminate\Support\Carbon;
 trait SnapshotsDocumentFx
 {
     /**
+     * Apakah PUT mengganti mata uang tanpa kurs eksplisit (B4). Dihitung SEBELUM update(), karena
+     * setelah update() mata uang tersimpan sudah berubah dan perbandingannya tidak lagi berarti.
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    public function currencyChangesWithoutRate(Model $document, array $validated): bool
+    {
+        return array_key_exists('currency', $validated)
+            && ! array_key_exists('exchange_rate', $validated)
+            && strtoupper((string) $validated['currency']) !== strtoupper((string) $document->getAttribute('currency'));
+    }
+
+    /**
      * @return array{exchange_rate: string, base_subtotal: string, base_tax_amount: string, base_grand_total: string}
      */
     protected function fxSnapshot(
@@ -24,32 +37,123 @@ trait SnapshotsDocumentFx
         float|string $taxAmount,
         float|string $grandTotal,
         string $dateAttribute = 'invoice_date',
+        ?string $currencyOverride = null,
     ): array {
         return app(DocumentFxSnapshotService::class)->invoiceTotals(
-            (string) ($document->getAttribute('currency') ?? 'IDR'),
+            $this->fxCurrency($document, $currencyOverride),
             $this->fxDocumentDate($document, $dateAttribute),
             $this->fxBranchId($document),
             $this->fxCompanyId($document),
-            $this->fxExplicitRate($document),
-            (string) $subtotal,
-            (string) $taxAmount,
-            (string) $grandTotal,
+            $this->fxExplicitRate($document, $currencyOverride),
+            $this->fxNumeric($subtotal),
+            $this->fxNumeric($taxAmount),
+            $this->fxNumeric($grandTotal),
         );
     }
 
     /**
      * @return array{exchange_rate: string, base_amount: string}
      */
-    protected function fxPaymentSnapshot(Model $document, float|string $amount, string $dateAttribute): array
-    {
+    protected function fxPaymentSnapshot(
+        Model $document,
+        float|string $amount,
+        string $dateAttribute,
+        ?string $currencyOverride = null,
+    ): array {
         return app(DocumentFxSnapshotService::class)->paymentTotals(
-            (string) ($document->getAttribute('currency') ?? 'IDR'),
+            $this->fxCurrency($document, $currencyOverride),
             $this->fxDocumentDate($document, $dateAttribute),
             $this->fxBranchId($document),
             $this->fxCompanyId($document),
-            $this->fxExplicitRate($document),
-            (string) $amount,
+            $this->fxExplicitRate($document, $currencyOverride),
+            $this->fxNumeric($amount),
         );
+    }
+
+    /**
+     * Kebutuhan ulang snapshot pada PUT draft tanpa items/allocations (B4): mata uang, kurs, tanggal,
+     * atau total berubah. Jika mata uang berubah tanpa kurs eksplisit, kurs lama tidak dipakai ulang
+     * (IDR = 1, valas = resolve PSAK 10).
+     *
+     * @param  array<string, mixed>  $changes  atribut yang dikirim pada PUT
+     * @return bool true bila snapshot perlu dihitung ulang oleh pemanggil
+     */
+    /**
+     * Refresh snapshot pembayaran (AR receipt / AP payment) pada draft PUT tanpa allocations (B4).
+     * Sumber tunggal untuk kedua action agar tidak menduplikasi alur reset kurs & snapshot.
+     *
+     * @param  array<string, mixed>  $changes
+     * @param  list<string>  $watchedAttributes
+     */
+    protected function refreshPaymentFxOnUpdate(
+        Model $payment,
+        array $changes,
+        array $watchedAttributes,
+        string $dateAttribute,
+        bool $currencyChanged,
+        bool $snapshottable,
+    ): void {
+        if (! $snapshottable || ! $this->prepareFxRefresh($changes, $watchedAttributes, $currencyChanged)) {
+            return;
+        }
+
+        $this->clearRateForCurrencyChange($payment, $changes, $currencyChanged);
+
+        $payment->update($this->fxPaymentSnapshot($payment, (float) $payment->getAttribute('total_amount'), $dateAttribute));
+    }
+
+    /**
+     * Aturan tunggal reset kurs (B4): mata uang berganti tanpa kurs eksplisit -> kurs dikosongkan agar
+     * snapshot menerapkan resolusi ulang (IDR = 1, valas = PSAK 10), bukan kurs mata uang lama.
+     *
+     * @param  array<string, mixed>  $changes
+     */
+    protected function clearRateForCurrencyChange(Model $document, array $changes, bool $currencyChanged): void
+    {
+        if ($currencyChanged && ! array_key_exists('exchange_rate', $changes)) {
+            $document->forceFill(['exchange_rate' => null]);
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $changes
+     * @param  list<string>  $watchedAttributes
+     */
+    protected function prepareFxRefresh(array $changes, array $watchedAttributes, bool $currencyChanged): bool
+    {
+        if ($currencyChanged) {
+            return true;
+        }
+
+        foreach ($watchedAttributes as $attribute) {
+            if (array_key_exists($attribute, $changes)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Ulang snapshot header invoice-like (subtotal/pajak/grand total) pada draft PUT tanpa items (B4).
+     *
+     * @param  array<string, mixed>  $changes
+     */
+    protected function refreshInvoiceLikeFx(Model $document, array $changes, string $dateAttribute, bool $currencyChanged): void
+    {
+        if (! $this->prepareFxRefresh($changes, ['grand_total', 'subtotal', 'tax_amount', 'exchange_rate', $dateAttribute], $currencyChanged)) {
+            return;
+        }
+
+        $this->clearRateForCurrencyChange($document, $changes, $currencyChanged);
+
+        $document->update($this->fxSnapshot(
+            $document,
+            (string) $document->getAttribute('subtotal'),
+            (string) $document->getAttribute('tax_amount'),
+            (string) $document->getAttribute('grand_total'),
+            $dateAttribute,
+        ));
     }
 
     /**
@@ -95,7 +199,7 @@ trait SnapshotsDocumentFx
      * Default kolom `exchange_rate` = 1 tidak boleh dianggap kurs eksplisit untuk dokumen valas:
      * tanpa kurs dari klien, valas wajib memakai kurs komersial PSAK 10.
      */
-    private function fxExplicitRate(Model $document): ?string
+    private function fxExplicitRate(Model $document, ?string $currencyOverride = null): ?string
     {
         $rate = $document->getAttribute('exchange_rate');
 
@@ -103,12 +207,28 @@ trait SnapshotsDocumentFx
             return null;
         }
 
-        $currency = strtoupper((string) ($document->getAttribute('currency') ?? 'IDR'));
+        $currency = $this->fxCurrency($document, $currencyOverride);
 
         if ($currency !== 'IDR' && bccomp((string) $rate, '1', 6) === 0) {
             return null;
         }
 
         return (string) $rate;
+    }
+
+    /**
+     * Mata uang dokumen: override (mis. credit note mewarisi invoice) > atribut `currency` > IDR.
+     */
+    private function fxCurrency(Model $document, ?string $currencyOverride = null): string
+    {
+        return strtoupper((string) ($currencyOverride ?? $document->getAttribute('currency') ?? 'IDR'));
+    }
+
+    /**
+     * Nilai numerik float diformat dengan presisi tetap agar tidak melewati cast `(string)` float mentah.
+     */
+    private function fxNumeric(float|string $value): string
+    {
+        return is_float($value) ? number_format($value, 6, '.', '') : $value;
     }
 }

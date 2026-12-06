@@ -231,7 +231,7 @@ trait AgingReportBoundaries
      * Total dokumen dalam base IDR: `base_grand_total` bila terisi (snapshot posting), selain itu
      * `grand_total * COALESCE(exchange_rate, 1)`. Fallback tidak boleh membiarkan nilai valas mentah.
      */
-    private function grandTotalBaseSql(string $alias, string $grandColumn, string $baseColumn, string $rateSql): string
+    protected function grandTotalBaseSql(string $alias, string $grandColumn, string $baseColumn, string $rateSql): string
     {
         return "COALESCE({$alias}.{$baseColumn}, "
             . $this->scaleToBaseSql("{$alias}.{$grandColumn}", $rateSql) . ')';

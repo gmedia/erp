@@ -64,9 +64,8 @@ class SyncArReceiptAllocationsAction
             $totalAmount = (float) $arReceipt->total_amount;
             $totalUnallocated = $totalAmount - $totalAllocated;
 
-            // T2A-PR4 (#1020): kurs di-snapshot saat dokumen masih dapat diedit (belum berstatus terposting);
-            // kurs yang sudah tersimpan dipakai ulang oleh fxPaymentSnapshot.
-            $fxSnapshot = $this->shouldSnapshotFx($arReceipt->status, self::POSTED_STATUSES)
+            // T2A-PR4 (#1020): kurs di-snapshot selama belum dijurnal (status confirmed tanpa jurnal ikut).
+            $fxSnapshot = $this->shouldSnapshotReceiptFx($arReceipt)
                 ? $this->fxPaymentSnapshot($arReceipt, (float) $arReceipt->total_amount, 'receipt_date')
                 : [];
 
@@ -151,6 +150,11 @@ class SyncArReceiptAllocationsAction
                 $this->postedSlipQuery(),
             );
 
+            // B3: confirm status-only harus tetap men-snapshot kurs valas bila belum pernah di-snapshot.
+            if ($arReceipt->base_amount === null && $this->shouldSnapshotReceiptFx($arReceipt)) {
+                $arReceipt->update($this->fxPaymentSnapshot($arReceipt, (float) $arReceipt->total_amount, 'receipt_date'));
+            }
+
             $this->refreshInvoices(collect($stored)->pluck('customer_invoice_id'));
         });
     }
@@ -175,6 +179,32 @@ class SyncArReceiptAllocationsAction
             $this->syncSlipStatuses($slipIds, 'ar_receipt_id', $this->postedSlipQuery());
             $this->refreshInvoices($invoiceIds);
         });
+    }
+
+    /**
+     * Draft PUT tanpa allocations: hitung ulang kurs & base_amount bila mata uang/kurs/tanggal/total berubah (B4).
+     *
+     * @param  array<string, mixed>  $changes
+     */
+    public function refreshDocumentFx(ArReceipt $arReceipt, array $changes, bool $currencyChanged): void
+    {
+        $this->refreshPaymentFxOnUpdate(
+            $arReceipt,
+            $changes,
+            ['total_amount', 'exchange_rate', 'receipt_date'],
+            'receipt_date',
+            $currencyChanged,
+            $this->shouldSnapshotReceiptFx($arReceipt),
+        );
+    }
+
+    /**
+     * Snapshot kurs receipt selama belum dijurnal dan tidak dibatalkan/void (B3).
+     */
+    private function shouldSnapshotReceiptFx(ArReceipt $arReceipt): bool
+    {
+        return $arReceipt->journal_entry_id === null
+            && ! in_array($arReceipt->status, ['cancelled', 'void'], true);
     }
 
     /**

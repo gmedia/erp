@@ -144,13 +144,17 @@ class ApPaymentController extends Controller
             $validated['approved_at'] = null;
         }
 
+        // B4: dihitung sebelum update() karena setelahnya mata uang tersimpan sudah berubah.
+        $currencyChanged = $syncAllocations->currencyChangesWithoutRate($apPayment, $validated);
+
         DB::transaction(function () use (
             $apPayment,
             $validated,
             $allocations,
             $syncAllocations,
             $postJournal,
-            $isNewlyConfirmed
+            $isNewlyConfirmed,
+            $currencyChanged
         ): void {
             $this->updateWithSyncedItems(
                 model: $apPayment,
@@ -168,6 +172,11 @@ class ApPaymentController extends Controller
                     }
                 : null,
             );
+
+            // B4: draft PUT tanpa allocations (mata uang/kurs/tanggal/total berubah) -> ulang kurs & base.
+            if ($allocations === null && ! $isNewlyConfirmed) {
+                $syncAllocations->refreshDocumentFx($apPayment->refresh(), $validated, $currencyChanged);
+            }
 
             // Confirm status-only: validasi ulang alokasi tersimpan, kunci slip, tandai allocated.
             if ($allocations === null && $isNewlyConfirmed) {

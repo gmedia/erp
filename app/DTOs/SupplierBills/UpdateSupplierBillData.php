@@ -18,6 +18,7 @@ readonly class UpdateSupplierBillData
         public ?string $due_date = null,
         public ?string $payment_terms = null,
         public ?string $currency = null,
+        public ?string $exchange_rate = null,
         public ?string $subtotal = null,
         public ?string $tax_amount = null,
         public ?string $discount_amount = null,
@@ -47,6 +48,7 @@ readonly class UpdateSupplierBillData
             due_date: $data['due_date'] ?? null,
             payment_terms: $data['payment_terms'] ?? null,
             currency: $data['currency'] ?? null,
+            exchange_rate: isset($data['exchange_rate']) ? (string) $data['exchange_rate'] : null,
             subtotal: isset($data['subtotal']) ? (string) $data['subtotal'] : null,
             tax_amount: isset($data['tax_amount']) ? (string) $data['tax_amount'] : null,
             discount_amount: isset($data['discount_amount']) ? (string) $data['discount_amount'] : null,
@@ -100,6 +102,9 @@ readonly class UpdateSupplierBillData
         }
         if ($this->currency !== null) {
             $payload['currency'] = $this->currency;
+        }
+        if ($this->exchange_rate !== null) {
+            $payload['exchange_rate'] = $this->exchange_rate;
         }
         if ($this->subtotal !== null) {
             $payload['subtotal'] = $this->subtotal;

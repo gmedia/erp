@@ -55,4 +55,14 @@ class SyncCustomerInvoiceItemsAction
             ...$this->fxSnapshot($customerInvoice, $subtotal, $taxAmount, $grandTotal),
         ]);
     }
+
+    /**
+     * Draft PUT tanpa items: kurs & base_* dihitung ulang dari total tersimpan (B4).
+     *
+     * @param  array<string, mixed>  $changes
+     */
+    public function refreshHeaderFx(CustomerInvoice $customerInvoice, array $changes, bool $currencyChanged): void
+    {
+        $this->refreshInvoiceLikeFx($customerInvoice, $changes, 'invoice_date', $currencyChanged);
+    }
 }

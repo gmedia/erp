@@ -140,13 +140,17 @@ class ArReceiptController extends Controller
             $validated['confirmed_at'] = now()->toIso8601String();
         }
 
+        // B4: dihitung sebelum update() karena setelahnya mata uang tersimpan sudah berubah.
+        $currencyChanged = $syncAllocations->currencyChangesWithoutRate($arReceipt, $validated);
+
         DB::transaction(function () use (
             $arReceipt,
             $validated,
             $allocations,
             $syncAllocations,
             $postJournal,
-            $isNewlyConfirmed
+            $isNewlyConfirmed,
+            $currencyChanged
         ): void {
             $this->updateWithSyncedItems(
                 model: $arReceipt,
@@ -164,6 +168,11 @@ class ArReceiptController extends Controller
                     }
                 : null,
             );
+
+            // B4: draft PUT tanpa allocations (mata uang/kurs/tanggal/total berubah) -> ulang kurs & base.
+            if ($allocations === null && ! $isNewlyConfirmed) {
+                $syncAllocations->refreshDocumentFx($arReceipt->refresh(), $validated, $currencyChanged);
+            }
 
             // Confirm status-only (tanpa payload allocations): validasi ulang alokasi tersimpan,
             // kunci slip, dan tandai slip allocated dengan ar_receipt_id terisi.

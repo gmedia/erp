@@ -134,6 +134,9 @@ class CustomerInvoiceController extends Controller
             $validated['sent_at'] = now()->toIso8601String();
         }
 
+        // B4: dihitung sebelum update() karena setelahnya mata uang tersimpan sudah berubah.
+        $currencyChanged = $syncItems->currencyChangesWithoutRate($customerInvoice, $validated);
+
         $this->updateWithSyncedItems(
             model: $customerInvoice,
             attributes: $validated,
@@ -150,6 +153,11 @@ class CustomerInvoiceController extends Controller
                 }
             : null,
         );
+
+        // B4: draft PUT tanpa items (mata uang/kurs/tanggal/total berubah) -> ulang kurs & base_*.
+        if ($items === null && ! $isNewlySent) {
+            $syncItems->refreshHeaderFx($customerInvoice->refresh(), $validated, $currencyChanged);
+        }
 
         return (new CustomerInvoiceResource($this->loadResourceRelations($customerInvoice)))->response();
     }
