@@ -21,6 +21,9 @@ class AssistantStatusService
      */
     public const MAX_SUGGESTED_PROMPTS = 6;
 
+    /** Ambang soft-warning kuota harian (80%). */
+    public const BUDGET_WARNING_RATIO = 0.8;
+
     public function __construct(
         private readonly AssistantUsageTracker $usage,
     ) {}
@@ -36,6 +39,8 @@ class AssistantStatusService
      *         remaining: int|null,
      *         exceeded: bool,
      *         installation_used_today: int,
+     *         budget_warning: bool,
+     *         budget_utilization_percent: float,
      *     },
      *     suggested_prompts: list<array{key: string, category: string, label: string}>,
      * }
@@ -56,9 +61,35 @@ class AssistantStatusService
                 'remaining' => $budget > 0 ? max(0, $budget - $usedToday) : null,
                 'exceeded' => $this->usage->hasExceededDailyBudget($user->id),
                 'installation_used_today' => $this->usage->dailyTokensForInstallation(),
+                'budget_warning' => $this->budgetWarning($budget, $usedToday),
+                'budget_utilization_percent' => $this->budgetUtilizationPercent($budget, $usedToday),
             ],
             'suggested_prompts' => $this->suggestedPrompts($employee, $locale === 'en' ? 'en' : 'id'),
         ];
+    }
+
+    /**
+     * Soft-warning: aktif bila budget terbatas dan pemakaian sudah >= 80%. Budget <= 0 = tanpa batas.
+     */
+    private function budgetWarning(int $budget, int $usedToday): bool
+    {
+        if ($budget <= 0) {
+            return false;
+        }
+
+        return $usedToday / $budget >= self::BUDGET_WARNING_RATIO;
+    }
+
+    /**
+     * Persentase pemakaian, dibulatkan 1 desimal. 0.0 bila tanpa batas.
+     */
+    private function budgetUtilizationPercent(int $budget, int $usedToday): float
+    {
+        if ($budget <= 0) {
+            return 0.0;
+        }
+
+        return round($usedToday / $budget * 100, 1);
     }
 
     private function resolveMode(): string
