@@ -99,11 +99,16 @@ export function createReorderPointColumns(
             accessorKey: 'min_qty',
             label: { key: 'page.reorder_points.min_qty', fallback: 'Min Qty' },
             mobile: 'detail',
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 4,
         }),
         createNumberColumn<WarehouseReorderPoint>({
             accessorKey: 'max_qty',
             label: { key: 'page.reorder_points.max_qty', fallback: 'Max Qty' },
             mobile: 'detail',
+            enableSorting: false,
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 4,
         }),
         createNumberColumn<WarehouseReorderPoint>({
             accessorKey: 'reorder_qty',
@@ -112,6 +117,8 @@ export function createReorderPointColumns(
                 fallback: 'Reorder Qty',
             },
             mobile: 'detail',
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 4,
         }),
         createNumberColumn<WarehouseReorderPoint>({
             accessorKey: 'lead_time_days',
@@ -129,7 +136,10 @@ export function createReorderPointColumns(
             },
             mobile: 'detail',
             relation: (row) => row.preferred_supplier,
-            wildcard: { key: 'filter.all_suppliers', fallback: 'No supplier' },
+            wildcard: {
+                key: 'page.reorder_points.no_supplier',
+                fallback: 'No supplier',
+            },
         }),
         createActiveStatusColumn<WarehouseReorderPoint>(),
         createActionsColumn<WarehouseReorderPoint>({

@@ -2663,6 +2663,8 @@
             "view_purchase_requests": "View Purchase Requests",
             "single_branch_only": "Select items from one branch only. Each purchase request covers a single branch.",
             "no_low_stock": "No low-stock alerts.",
+            "no_supplier": "No supplier",
+            "low_stock_load_error": "Failed to load low-stock alerts. Please try again.",
             "low_stock_banner": "{count} item(s) at or below the reorder point.",
             "low_stock_banner_action": "View low-stock items",
             "search_placeholder": "Search product or warehouse...",

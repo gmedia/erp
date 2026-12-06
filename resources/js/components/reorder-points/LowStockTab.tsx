@@ -17,7 +17,9 @@ import {
 import { useTranslation } from '@/contexts/i18n-context';
 import { usePermissions } from '@/hooks/usePermissions';
 import axios from '@/lib/axios';
+import { cn } from '@/lib/utils';
 import { handleApiError } from '@/utils/errorHandling';
+import { formatNumber } from '@/utils/formatters';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, PackagePlus } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -47,6 +49,11 @@ type GeneratePurchaseRequestResponse = {
 
 const LOW_STOCK_KEY = ['warehouse-reorder-points', 'low-stock'];
 
+const QUANTITY_FORMAT = { maximumFractionDigits: 4 } as const;
+
+const formatQuantity = (value: string) =>
+    formatNumber(Number(value), QUANTITY_FORMAT);
+
 export function useLowStockAlerts(enabled = true) {
     return useQuery<LowStockAlert[]>({
         queryKey: LOW_STOCK_KEY,
@@ -61,13 +68,77 @@ export function useLowStockAlerts(enabled = true) {
     });
 }
 
+function AlertQuantityInput({
+    label,
+    value,
+    disabled,
+    onChange,
+}: Readonly<{
+    label: string;
+    value: string;
+    disabled: boolean;
+    onChange: (value: string) => void;
+}>) {
+    return (
+        <Input
+            type="number"
+            min="0.01"
+            step="0.0001"
+            aria-label={label}
+            disabled={disabled}
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+        />
+    );
+}
+
+type LowStockHeader = {
+    key: string;
+    fallback: string;
+    align: 'left' | 'right';
+    width?: string;
+};
+
+const LOW_STOCK_HEADERS: LowStockHeader[] = [
+    { key: 'page.reorder_points.product', fallback: 'Product', align: 'left' },
+    {
+        key: 'page.reorder_points.warehouse',
+        fallback: 'Warehouse',
+        align: 'left',
+    },
+    { key: 'page.reorder_points.on_hand', fallback: 'On Hand', align: 'right' },
+    {
+        key: 'page.reorder_points.reserved',
+        fallback: 'Reserved',
+        align: 'right',
+    },
+    {
+        key: 'page.reorder_points.atp',
+        fallback: 'Available to Promise',
+        align: 'right',
+    },
+    { key: 'page.reorder_points.min_qty', fallback: 'Min Qty', align: 'right' },
+    {
+        key: 'page.reorder_points.shortfall',
+        fallback: 'Shortfall',
+        align: 'right',
+    },
+    {
+        key: 'page.reorder_points.quantity',
+        fallback: 'Quantity',
+        align: 'left',
+        width: 'w-32',
+    },
+];
+
 export function LowStockTab() {
     const { t } = useTranslation();
     const { can } = usePermissions();
     const queryClient = useQueryClient();
     const navigate = useNavigate();
     const canCreatePr = can('purchase_request.create');
-    const { data: alerts = [], isLoading } = useLowStockAlerts();
+    const canViewPr = can('purchase_request');
+    const { data: alerts = [], isLoading, isError } = useLowStockAlerts();
 
     const [selected, setSelected] = useState<Record<string, boolean>>({});
     const [quantities, setQuantities] = useState<Record<string, string>>({});
@@ -117,18 +188,35 @@ export function LowStockTab() {
             void queryClient.invalidateQueries({ queryKey: LOW_STOCK_KEY });
         },
         onError: (error) => {
-            toast.error(handleApiError(error, 'Create Draft PR').message);
+            handleApiError(error, t('page.reorder_points.generate_pr'));
         },
     });
 
     const toggle = (ulid: string, checked: boolean) =>
         setSelected((prev) => ({ ...prev, [ulid]: checked }));
 
+    const setQuantity = (ulid: string, value: string) =>
+        setQuantities((prev) => ({ ...prev, [ulid]: value }));
+
     if (isLoading) {
         return (
             <div className="flex items-center justify-center py-10">
                 <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
             </div>
+        );
+    }
+
+    if (isError) {
+        return (
+            <p className="py-10 text-center text-sm text-destructive">
+                <LabelText
+                    label={{
+                        key: 'page.reorder_points.low_stock_load_error',
+                        fallback:
+                            'Failed to load low-stock alerts. Please try again.',
+                    }}
+                />
+            </p>
         );
     }
 
@@ -144,6 +232,9 @@ export function LowStockTab() {
             </p>
         );
     }
+
+    const selectLabel = t('page.reorder_points.select_item');
+    const quantityLabel = t('page.reorder_points.quantity');
 
     return (
         <div className="flex flex-col gap-3">
@@ -174,70 +265,23 @@ export function LowStockTab() {
                     <TableHeader>
                         <TableRow>
                             <TableHead className="w-10" />
-                            <TableHead>
-                                <LabelText
-                                    label={{
-                                        key: 'page.reorder_points.product',
-                                        fallback: 'Product',
-                                    }}
-                                />
-                            </TableHead>
-                            <TableHead>
-                                <LabelText
-                                    label={{
-                                        key: 'page.reorder_points.warehouse',
-                                        fallback: 'Warehouse',
-                                    }}
-                                />
-                            </TableHead>
-                            <TableHead className="text-right">
-                                <LabelText
-                                    label={{
-                                        key: 'page.reorder_points.on_hand',
-                                        fallback: 'On Hand',
-                                    }}
-                                />
-                            </TableHead>
-                            <TableHead className="text-right">
-                                <LabelText
-                                    label={{
-                                        key: 'page.reorder_points.reserved',
-                                        fallback: 'Reserved',
-                                    }}
-                                />
-                            </TableHead>
-                            <TableHead className="text-right">
-                                <LabelText
-                                    label={{
-                                        key: 'page.reorder_points.atp',
-                                        fallback: 'Available to Promise',
-                                    }}
-                                />
-                            </TableHead>
-                            <TableHead className="text-right">
-                                <LabelText
-                                    label={{
-                                        key: 'page.reorder_points.min_qty',
-                                        fallback: 'Min Qty',
-                                    }}
-                                />
-                            </TableHead>
-                            <TableHead className="text-right">
-                                <LabelText
-                                    label={{
-                                        key: 'page.reorder_points.shortfall',
-                                        fallback: 'Shortfall',
-                                    }}
-                                />
-                            </TableHead>
-                            <TableHead className="w-32">
-                                <LabelText
-                                    label={{
-                                        key: 'page.reorder_points.quantity',
-                                        fallback: 'Quantity',
-                                    }}
-                                />
-                            </TableHead>
+                            {LOW_STOCK_HEADERS.map((header) => (
+                                <TableHead
+                                    key={header.key}
+                                    className={cn(
+                                        header.align === 'right' &&
+                                            'text-right',
+                                        header.width,
+                                    )}
+                                >
+                                    <LabelText
+                                        label={{
+                                            key: header.key,
+                                            fallback: header.fallback,
+                                        }}
+                                    />
+                                </TableHead>
+                            ))}
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -245,9 +289,8 @@ export function LowStockTab() {
                             <TableRow key={alert.ulid}>
                                 <TableCell>
                                     <Checkbox
-                                        aria-label={t(
-                                            'page.reorder_points.select_item',
-                                        )}
+                                        aria-label={selectLabel}
+                                        disabled={!canCreatePr}
                                         checked={Boolean(selected[alert.ulid])}
                                         onCheckedChange={(value) =>
                                             toggle(alert.ulid, value === true)
@@ -269,41 +312,35 @@ export function LowStockTab() {
                                     </div>
                                 </TableCell>
                                 <TableCell className="text-right">
-                                    {alert.on_hand_qty}
+                                    {formatQuantity(alert.on_hand_qty)}
                                 </TableCell>
                                 <TableCell className="text-right">
-                                    {alert.reserved_qty}
+                                    {formatQuantity(alert.reserved_qty)}
                                 </TableCell>
                                 <TableCell className="text-right">
-                                    {alert.available_to_promise}
+                                    {formatQuantity(alert.available_to_promise)}
                                 </TableCell>
                                 <TableCell className="text-right">
-                                    {alert.min_qty}
+                                    {formatQuantity(alert.min_qty)}
                                 </TableCell>
                                 <TableCell className="text-right">
                                     <Badge variant="destructive">
-                                        {alert.shortfall_qty}
+                                        {formatQuantity(alert.shortfall_qty)}
                                     </Badge>
                                 </TableCell>
                                 <TableCell>
-                                    <Input
-                                        type="number"
-                                        min="0"
-                                        step="0.0001"
-                                        aria-label={t(
-                                            'page.reorder_points.quantity',
-                                        )}
-                                        disabled={!selected[alert.ulid]}
+                                    <AlertQuantityInput
+                                        label={quantityLabel}
+                                        disabled={
+                                            !canCreatePr ||
+                                            !selected[alert.ulid]
+                                        }
                                         value={
                                             quantities[alert.ulid] ??
                                             alert.suggested_reorder_qty
                                         }
-                                        onChange={(event) =>
-                                            setQuantities((prev) => ({
-                                                ...prev,
-                                                [alert.ulid]:
-                                                    event.target.value,
-                                            }))
+                                        onChange={(value) =>
+                                            setQuantity(alert.ulid, value)
                                         }
                                     />
                                 </TableCell>
@@ -319,9 +356,8 @@ export function LowStockTab() {
                         <CardContent className="flex flex-col gap-2 p-3">
                             <div className="flex items-start gap-3">
                                 <Checkbox
-                                    aria-label={t(
-                                        'page.reorder_points.select_item',
-                                    )}
+                                    aria-label={selectLabel}
+                                    disabled={!canCreatePr}
                                     checked={Boolean(selected[alert.ulid])}
                                     onCheckedChange={(value) =>
                                         toggle(alert.ulid, value === true)
@@ -337,7 +373,7 @@ export function LowStockTab() {
                                     </div>
                                 </div>
                                 <Badge variant="destructive">
-                                    {alert.shortfall_qty}
+                                    {formatQuantity(alert.shortfall_qty)}
                                 </Badge>
                             </div>
                             <dl className="grid grid-cols-3 gap-2 text-xs">
@@ -350,7 +386,7 @@ export function LowStockTab() {
                                             }}
                                         />
                                     </dt>
-                                    <dd>{alert.on_hand_qty}</dd>
+                                    <dd>{formatQuantity(alert.on_hand_qty)}</dd>
                                 </div>
                                 <div>
                                     <dt className="text-muted-foreground">
@@ -362,7 +398,11 @@ export function LowStockTab() {
                                             }}
                                         />
                                     </dt>
-                                    <dd>{alert.available_to_promise}</dd>
+                                    <dd>
+                                        {formatQuantity(
+                                            alert.available_to_promise,
+                                        )}
+                                    </dd>
                                 </div>
                                 <div>
                                     <dt className="text-muted-foreground">
@@ -373,24 +413,18 @@ export function LowStockTab() {
                                             }}
                                         />
                                     </dt>
-                                    <dd>{alert.min_qty}</dd>
+                                    <dd>{formatQuantity(alert.min_qty)}</dd>
                                 </div>
                             </dl>
-                            <Input
-                                type="number"
-                                min="0"
-                                step="0.0001"
-                                aria-label={t('page.reorder_points.quantity')}
-                                disabled={!selected[alert.ulid]}
+                            <AlertQuantityInput
+                                label={quantityLabel}
+                                disabled={!canCreatePr || !selected[alert.ulid]}
                                 value={
                                     quantities[alert.ulid] ??
                                     alert.suggested_reorder_qty
                                 }
-                                onChange={(event) =>
-                                    setQuantities((prev) => ({
-                                        ...prev,
-                                        [alert.ulid]: event.target.value,
-                                    }))
+                                onChange={(value) =>
+                                    setQuantity(alert.ulid, value)
                                 }
                             />
                         </CardContent>
@@ -405,16 +439,18 @@ export function LowStockTab() {
                     })}
                 </span>
                 <div className="flex items-center gap-2">
-                    <Button asChild variant="ghost">
-                        <Link to="/purchase-requests">
-                            <LabelText
-                                label={{
-                                    key: 'page.reorder_points.view_purchase_requests',
-                                    fallback: 'View Purchase Requests',
-                                }}
-                            />
-                        </Link>
-                    </Button>
+                    {canViewPr && (
+                        <Button asChild variant="ghost">
+                            <Link to="/purchase-requests">
+                                <LabelText
+                                    label={{
+                                        key: 'page.reorder_points.view_purchase_requests',
+                                        fallback: 'View Purchase Requests',
+                                    }}
+                                />
+                            </Link>
+                        </Button>
+                    )}
                     <Button
                         type="button"
                         disabled={!canSubmit || generateMutation.isPending}

@@ -11,7 +11,7 @@ import { Helmet } from 'react-helmet-async';
 import { useSearchParams } from 'react-router-dom';
 
 const breadcrumbs: BreadcrumbItem[] = [
-    { title: 'Inventory', href: '#' },
+    { title: 'Inventory', titleKey: 'menu.inventory', href: '#' },
     {
         title: 'Reorder Points',
         titleKey: 'menu.reorder_points',

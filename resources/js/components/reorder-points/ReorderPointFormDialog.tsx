@@ -118,6 +118,8 @@ export function ReorderPointFormDialog({
                 <InputField
                     name="min_qty"
                     type="number"
+                    min={0}
+                    step="0.0001"
                     label={{
                         key: 'form_fields.reorder_points.min_qty',
                         fallback: 'Min Qty',
@@ -126,6 +128,8 @@ export function ReorderPointFormDialog({
                 <InputField
                     name="max_qty"
                     type="number"
+                    min={0}
+                    step="0.0001"
                     label={{
                         key: 'form_fields.reorder_points.max_qty',
                         fallback: 'Max Qty (optional)',
@@ -134,6 +138,8 @@ export function ReorderPointFormDialog({
                 <InputField
                     name="reorder_qty"
                     type="number"
+                    min={0}
+                    step="0.0001"
                     label={{
                         key: 'form_fields.reorder_points.reorder_qty',
                         fallback: 'Reorder Qty',
@@ -143,6 +149,9 @@ export function ReorderPointFormDialog({
             <InputField
                 name="lead_time_days"
                 type="number"
+                min={0}
+                max={365}
+                step={1}
                 label={{
                     key: 'form_fields.reorder_points.lead_time_days',
                     fallback: 'Lead Time (days)',

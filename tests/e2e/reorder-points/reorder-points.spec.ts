@@ -33,9 +33,7 @@ async function fetchList<T>(
 }
 
 // Mencari gudang & produk yang belum punya titik (data mandiri, tidak bergantung urutan seed).
-async function findFreePair(
-    page: Page,
-): Promise<{
+async function findFreePair(page: Page): Promise<{
     warehouse: Named;
     product: Named;
     headers: Record<string, string>;
@@ -137,11 +135,19 @@ test.describe('Reorder Points', () => {
 
         await createDialog.getByRole('combobox', { name: 'Gudang' }).click();
         await page.getByPlaceholder('Search...').last().fill(warehouse.name);
-        await page.getByRole('listitem').getByRole('button').first().click();
+        await page
+            .getByRole('listitem')
+            .getByRole('button', { name: warehouse.name })
+            .first()
+            .click();
 
         await createDialog.getByRole('combobox', { name: 'Produk' }).click();
         await page.getByPlaceholder('Search...').last().fill(product.name);
-        await page.getByRole('listitem').getByRole('button').first().click();
+        await page
+            .getByRole('listitem')
+            .getByRole('button', { name: product.name })
+            .first()
+            .click();
 
         await createDialog.getByLabel('Qty Minimum', { exact: true }).fill('9');
         await createDialog
@@ -210,6 +216,7 @@ test.describe('Reorder Points', () => {
         const searchPromise = page.waitForResponse(
             (r) =>
                 r.url().includes(API_BASE) &&
+                r.url().includes('search=') &&
                 r.request().headers()['accept']?.includes('application/json'),
         );
         await searchInput.fill(productName);

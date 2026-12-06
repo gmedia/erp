@@ -2663,6 +2663,8 @@
             "view_purchase_requests": "Lihat Permintaan Pembelian",
             "single_branch_only": "Pilih item dari satu cabang saja. Setiap permintaan pembelian mencakup satu cabang.",
             "no_low_stock": "Tidak ada peringatan stok rendah.",
+            "no_supplier": "Tidak ada pemasok",
+            "low_stock_load_error": "Gagal memuat peringatan stok rendah. Silakan coba lagi.",
             "low_stock_banner": "{count} item berada di atau di bawah titik pemesanan ulang.",
             "low_stock_banner_action": "Lihat item stok rendah",
             "search_placeholder": "Cari produk atau gudang...",
