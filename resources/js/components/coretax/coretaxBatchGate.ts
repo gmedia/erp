@@ -1,24 +1,27 @@
 import { type CoretaxExportTemplate } from '@/types/tax';
 
 export interface CoretaxBatchGate {
-    /** Templat belum disetujui U6: mode produksi dikunci dan dipaksa Simulasi. */
+    /** Mode produksi dikunci dan dipaksa Simulasi: templat belum dipilih, nonaktif, atau belum U6. */
     forceSimulation: boolean;
-    /** Templat terpilih belum disetujui U6 (untuk peringatan). */
+    /** Peringatan U6 ditampilkan saat templat sudah dipilih tetapi nonaktif atau belum U6. */
     requiresU6Warning: boolean;
 }
 
 /**
- * Gerbang produksi U6 murni (tanpa React) agar mudah diuji. Templat `null` (belum dipilih)
- * tidak memaksa apa pun; submit tetap ditolak backend bila data tidak lengkap.
+ * Gerbang produksi U6 murni (tanpa React) agar mudah diuji. Fail-closed: tanpa templat terpilih,
+ * templat nonaktif, atau templat tanpa persetujuan U6, mode produksi tidak tersedia.
  */
 export function evaluateCoretaxBatchGate(
-    template: Pick<CoretaxExportTemplate, 'is_u6_approved'> | null | undefined,
+    template:
+        | Pick<CoretaxExportTemplate, 'is_active' | 'is_u6_approved'>
+        | null
+        | undefined,
 ): CoretaxBatchGate {
     if (!template) {
-        return { forceSimulation: false, requiresU6Warning: false };
+        return { forceSimulation: true, requiresU6Warning: false };
     }
 
-    const blocked = !template.is_u6_approved;
+    const blocked = !template.is_active || !template.is_u6_approved;
 
     return { forceSimulation: blocked, requiresU6Warning: blocked };
 }

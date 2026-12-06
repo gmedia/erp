@@ -194,6 +194,8 @@ export interface WithholdingTaxSlip extends BaseEntity {
     tax_period_month: number | null;
     tax_period_year: number | null;
     tax_rule_id: number;
+    tax_rule?: { id: number; ulid: string; code: string; name: string } | null;
+    branch?: { id: number; name: string } | null;
     account_id: number | null;
     customer_invoice_id: number | null;
     supplier_bill_id: number | null;
@@ -232,7 +234,16 @@ export interface WithholdingTaxSlipFormData {
     counterparty_nitku_22: string;
 }
 
-export type CoretaxExportType = string;
+/** Harus identik dengan `CoretaxExportTemplate::EXPORT_TYPES` (backend). */
+export const CORETAX_EXPORT_TYPES = [
+    'vat_output_xml',
+    'vat_input_csv',
+    'nota_retur_xml',
+    'withholding_bupot_xml',
+    'withholding_bupot_csv',
+] as const;
+
+export type CoretaxExportType = (typeof CORETAX_EXPORT_TYPES)[number];
 
 export type CoretaxExportBatchStatus =
     | 'queued'
@@ -265,7 +276,7 @@ export interface CoretaxExportBatch extends BaseEntity {
 
 export interface CoretaxExportBatchFormData {
     branch_id: string;
-    export_type: CoretaxExportType;
+    export_type: CoretaxExportType | '';
     coretax_export_template_id: string;
     tax_period_month: string;
     tax_period_year: string;

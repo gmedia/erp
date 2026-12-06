@@ -92,7 +92,6 @@ function BatchesTab() {
     const { t } = useTranslation();
     const { can } = usePermissions();
     const canCreate = can('coretax_export.create');
-    const [createOpen, setCreateOpen] = useState(false);
     const download = useCoretaxBatchDownload();
 
     const crud = useCrudPage<CoretaxExportBatch, CoretaxExportBatchFormData>({
@@ -195,13 +194,14 @@ function BatchesTab() {
                 filterFields={filterFields}
                 entityName={t('page.coretax_exports.title')}
                 exportEndpoint=""
-                onAdd={canCreate ? () => setCreateOpen(true) : undefined}
+                onAdd={canCreate ? crud.handleAdd : undefined}
             />
 
             <CoretaxBatchCreateDialog
-                open={createOpen}
-                onOpenChange={setCreateOpen}
-                onSubmit={() => setCreateOpen(false)}
+                open={crud.isFormOpen}
+                onOpenChange={crud.handleFormClose}
+                onSubmit={crud.handleFormSubmit}
+                isLoading={crud.isCreating}
             />
         </>
     );

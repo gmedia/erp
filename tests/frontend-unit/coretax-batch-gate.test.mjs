@@ -48,28 +48,42 @@ const completedProduction = (overrides = {}) => ({
     ...overrides,
 });
 
-describe('evaluateCoretaxBatchGate (gerbang U6 produksi)', () => {
-    it('tidak memaksa apa pun saat templat belum dipilih', () => {
+describe('evaluateCoretaxBatchGate (gerbang U6 produksi, fail-closed)', () => {
+    it('memaksa simulasi tanpa peringatan saat templat belum dipilih', () => {
         assert.deepEqual(gate.evaluateCoretaxBatchGate(null), {
-            forceSimulation: false,
+            forceSimulation: true,
             requiresU6Warning: false,
         });
         assert.deepEqual(gate.evaluateCoretaxBatchGate(undefined), {
-            forceSimulation: false,
+            forceSimulation: true,
             requiresU6Warning: false,
         });
     });
 
     it('memaksa simulasi dan menampilkan peringatan bila templat belum U6', () => {
         assert.deepEqual(
-            gate.evaluateCoretaxBatchGate({ is_u6_approved: false }),
+            gate.evaluateCoretaxBatchGate({ is_active: true, is_u6_approved: false }),
             { forceSimulation: true, requiresU6Warning: true },
         );
     });
 
-    it('membuka mode produksi bila templat sudah U6', () => {
+    it('memaksa simulasi dan menampilkan peringatan bila templat nonaktif walau sudah U6', () => {
         assert.deepEqual(
-            gate.evaluateCoretaxBatchGate({ is_u6_approved: true }),
+            gate.evaluateCoretaxBatchGate({ is_active: false, is_u6_approved: true }),
+            { forceSimulation: true, requiresU6Warning: true },
+        );
+    });
+
+    it('memaksa simulasi dan menampilkan peringatan bila templat nonaktif dan belum U6', () => {
+        assert.deepEqual(
+            gate.evaluateCoretaxBatchGate({ is_active: false, is_u6_approved: false }),
+            { forceSimulation: true, requiresU6Warning: true },
+        );
+    });
+
+    it('membuka mode produksi hanya bila templat aktif dan sudah U6', () => {
+        assert.deepEqual(
+            gate.evaluateCoretaxBatchGate({ is_active: true, is_u6_approved: true }),
             { forceSimulation: false, requiresU6Warning: false },
         );
     });

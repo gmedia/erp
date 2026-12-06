@@ -1,6 +1,6 @@
 'use client';
 
-import { memo } from 'react';
+import { memo, useEffect } from 'react';
 import { useFormContext } from 'react-hook-form';
 
 import AsyncSelectField from '@/components/common/AsyncSelectField';
@@ -31,6 +31,8 @@ interface WithholdingTaxSlipFormDialogProps {
     onSubmit: (data: WithholdingTaxSlipFormData) => void;
     isLoading?: boolean;
 }
+
+type NamedOption = { id: number } & Record<string, string | number>;
 
 const FORM_PREFIX = 'form_fields.withholding_tax_slips';
 
@@ -97,17 +99,35 @@ const getWithholdingTaxSlipFormDefaults = (
 };
 
 /**
+ * Membaca arah dan mengosongkan FK tautan arah lawan saat arah berganti (backend membersihkannya juga).
+ */
+function useDirectionWithClearedLink(): WithholdingTaxDirection {
+    const { watch, setValue } = useFormContext<WithholdingTaxSlipFormData>();
+    const direction = watch('direction');
+
+    useEffect(() => {
+        if (direction === DIRECTION_RECEIVABLE_CREDIT) {
+            setValue('supplier_bill_id', '', { shouldDirty: true });
+        } else if (direction === DIRECTION_PAYABLE_WITHHELD) {
+            setValue('customer_invoice_id', '', { shouldDirty: true });
+        }
+    }, [direction, setValue]);
+
+    return direction;
+}
+
+/**
  * Tautan dokumen mengikuti arah: receivable_credit -> faktur penjualan,
  * payable_withheld -> tagihan pemasok (sesuai StoreWithholdingTaxSlipRequest).
  */
-function WithholdingTaxSlipLinkFields() {
+function WithholdingTaxSlipLinkFields({
+    direction,
+}: Readonly<{ direction: WithholdingTaxDirection }>) {
     const { ft } = useTaxFormText(FORM_PREFIX);
-    const { watch } = useFormContext<WithholdingTaxSlipFormData>();
-    const direction = watch('direction');
 
     if (direction === DIRECTION_RECEIVABLE_CREDIT) {
         return (
-            <AsyncSelectField<{ id: number } & Record<string, string | number>>
+            <AsyncSelectField<NamedOption>
                 key={direction}
                 name="customer_invoice_id"
                 label={ft('customer_invoice', 'Customer invoice')}
@@ -122,7 +142,7 @@ function WithholdingTaxSlipLinkFields() {
     }
 
     return (
-        <AsyncSelectField<{ id: number } & Record<string, string | number>>
+        <AsyncSelectField<NamedOption>
             key={direction}
             name="supplier_bill_id"
             label={ft('supplier_bill', 'Supplier bill')}
@@ -136,10 +156,33 @@ function WithholdingTaxSlipLinkFields() {
     );
 }
 
+/**
+ * Perubahan aturan pajak menghapus kutipan tarif lama agar tarif dihitung ulang dari master.
+ */
+function TaxRuleField({ initialLabel }: Readonly<{ initialLabel?: string }>) {
+    const { ft } = useTaxFormText(FORM_PREFIX);
+    const { setValue } = useFormContext<WithholdingTaxSlipFormData>();
+
+    return (
+        <AsyncSelectField<NamedOption>
+            name="tax_rule_id"
+            label={ft('tax_rule', 'Withholding tax rule')}
+            url="/api/tax-rules?is_withholding=1"
+            placeholder={ft('tax_rule_placeholder', 'Select a tax rule')}
+            labelFn={(item) => String(item.name ?? item.id)}
+            initialLabel={initialLabel}
+            onItemSelect={() =>
+                setValue('rate_percent_snapshot', '', { shouldDirty: true })
+            }
+        />
+    );
+}
+
 function WithholdingTaxSlipFormFields({
     entity,
 }: Readonly<{ entity?: WithholdingTaxSlip | null }>) {
     const { ft } = useTaxFormText(FORM_PREFIX);
+    const direction = useDirectionWithClearedLink();
 
     const directionOptions: Option[] = [
         {
@@ -158,14 +201,25 @@ function WithholdingTaxSlipFormFields({
         },
     ];
 
+    const isEdit = entity !== null && entity !== undefined;
+
     return (
         <>
             <SelectField
                 name="direction"
                 label={ft('direction', 'Direction')}
                 options={directionOptions}
-                disabled={entity !== null && entity !== undefined}
+                disabled={isEdit}
             />
+            {!isEdit && (
+                <AsyncSelectField<NamedOption>
+                    name="branch_id"
+                    label={ft('branch', 'Branch')}
+                    url="/api/branches"
+                    placeholder={ft('branch_placeholder', 'Select a branch')}
+                    labelFn={(item) => String(item.name ?? item.id)}
+                />
+            )}
             <InputField
                 name="slip_number"
                 label={ft('slip_number', 'Slip number')}
@@ -188,14 +242,14 @@ function WithholdingTaxSlipFormFields({
                 label={ft('tax_period_year', 'Tax period year')}
                 options={PERIOD_YEAR_OPTIONS}
             />
-            <AsyncSelectField<{ id: number } & Record<string, string | number>>
-                name="tax_rule_id"
-                label={ft('tax_rule', 'Withholding tax rule')}
-                url="/api/tax-rules"
-                placeholder={ft('tax_rule_placeholder', 'Select a tax rule')}
-                labelFn={(item) => String(item.name ?? item.id)}
+            <TaxRuleField
+                initialLabel={
+                    entity
+                        ? (entity.tax_rule?.name ?? String(entity.tax_rule_id))
+                        : undefined
+                }
             />
-            <WithholdingTaxSlipLinkFields />
+            <WithholdingTaxSlipLinkFields direction={direction} />
             <InputField
                 name="dpp_amount"
                 label={ft('dpp_amount', 'DPP amount')}

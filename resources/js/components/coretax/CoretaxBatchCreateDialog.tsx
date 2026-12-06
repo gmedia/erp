@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useEffect } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { useFormContext } from 'react-hook-form';
 
 import AsyncSelectField from '@/components/common/AsyncSelectField';
@@ -24,9 +24,13 @@ import {
     FormLabel,
 } from '@/components/ui/form';
 import { Switch } from '@/components/ui/switch';
-import { useCoretaxExportTemplates } from '@/hooks/useCoretaxExportTemplates';
 import { useEntityForm } from '@/hooks/useEntityForm';
-import { type CoretaxExportBatchFormData } from '@/types/tax';
+import {
+    CORETAX_EXPORT_TYPES,
+    type CoretaxExportBatchFormData,
+    type CoretaxExportTemplate,
+    type CoretaxExportType,
+} from '@/types/tax';
 import { coretaxExportBatchFormSchema } from '@/utils/schemas';
 
 interface CoretaxBatchCreateDialogProps {
@@ -38,22 +42,33 @@ interface CoretaxBatchCreateDialogProps {
 
 const FORM_PREFIX = 'form_fields.coretax_export_batches';
 
-const EXPORT_TYPE_OPTIONS: Option[] = [
-    {
-        value: 'efaktur_output_xml',
-        label: {
-            key: 'coretax_exports.type_efaktur_output',
-            fallback: 'Output e-Faktur (XML)',
-        },
+const EXPORT_TYPE_LABELS: Record<CoretaxExportType, Option['label']> = {
+    vat_output_xml: {
+        key: 'coretax_exports.type_vat_output_xml',
+        fallback: 'VAT output (XML)',
     },
-    {
-        value: 'bukti_potong_xml',
-        label: {
-            key: 'coretax_exports.type_bukti_potong',
-            fallback: 'Bukti Potong PPh (XML)',
-        },
+    vat_input_csv: {
+        key: 'coretax_exports.type_vat_input_csv',
+        fallback: 'VAT input (CSV)',
     },
-];
+    nota_retur_xml: {
+        key: 'coretax_exports.type_nota_retur_xml',
+        fallback: 'Credit note (XML)',
+    },
+    withholding_bupot_xml: {
+        key: 'coretax_exports.type_withholding_bupot_xml',
+        fallback: 'Withholding slip (XML)',
+    },
+    withholding_bupot_csv: {
+        key: 'coretax_exports.type_withholding_bupot_csv',
+        fallback: 'Withholding slip (CSV)',
+    },
+};
+
+const EXPORT_TYPE_OPTIONS: Option[] = CORETAX_EXPORT_TYPES.map((value) => ({
+    value,
+    label: EXPORT_TYPE_LABELS[value],
+}));
 
 const PERIOD_MONTH_OPTIONS: Option[] = taxPeriodMonthOptions();
 const PERIOD_YEAR_OPTIONS: Option[] = taxPeriodYearOptions(
@@ -69,21 +84,30 @@ const emptyForm = (): CoretaxExportBatchFormData => ({
     is_simulation: true,
 });
 
-/**
- * Menjaga gerbang U6 di dalam form: bila templat terpilih belum U6, `is_simulation`
- * dipaksa `true` dan switch dikunci, sehingga UI tidak pernah mengirim produksi tanpa U6.
- */
-function CoretaxBatchFormFields() {
+function templateUrl(exportType: string): string {
+    const query = new URLSearchParams({ export_type: exportType });
+
+    return `/api/coretax-export-templates?${query.toString()}`;
+}
+
+interface CoretaxBatchFormFieldsProps {
+    template: CoretaxExportTemplate | null;
+    onTemplateChange: (template: CoretaxExportTemplate | null) => void;
+}
+
+function CoretaxBatchFormFields({
+    template,
+    onTemplateChange,
+}: Readonly<CoretaxBatchFormFieldsProps>) {
     const { ft } = useTaxFormText(FORM_PREFIX);
     const { watch, setValue } = useFormContext<CoretaxExportBatchFormData>();
-    const templateKey = watch('coretax_export_template_id');
-    const { data: templates = [] } = useCoretaxExportTemplates();
-    const template =
-        templates.find(
-            (item) =>
-                String(item.id) === templateKey || item.ulid === templateKey,
-        ) ?? null;
+    const exportType = watch('export_type');
     const gate = evaluateCoretaxBatchGate(template);
+
+    useEffect(() => {
+        setValue('coretax_export_template_id', '', { shouldDirty: true });
+        onTemplateChange(null);
+    }, [exportType, setValue, onTemplateChange]);
 
     useEffect(() => {
         if (gate.forceSimulation) {
@@ -105,12 +129,15 @@ function CoretaxBatchFormFields() {
                 label={ft('export_type', 'Export type')}
                 options={EXPORT_TYPE_OPTIONS}
             />
-            <AsyncSelectField<{ id: number } & Record<string, string | number>>
+            <AsyncSelectField<CoretaxExportTemplate>
+                key={exportType}
                 name="coretax_export_template_id"
                 label={ft('template', 'Export template')}
-                url="/api/coretax-export-templates"
+                url={templateUrl(exportType)}
                 placeholder={ft('template_placeholder', 'Select a template')}
                 labelFn={(item) => String(item.name ?? item.code ?? item.id)}
+                onItemSelect={onTemplateChange}
+                disabled={!exportType}
             />
             {gate.requiresU6Warning && (
                 <Alert variant="destructive">
@@ -177,11 +204,22 @@ function CoretaxBatchCreateInner({
     isLoading = false,
 }: Readonly<CoretaxBatchCreateDialogProps>) {
     const { tf } = useTaxFormText(FORM_PREFIX);
+    const [template, setTemplate] = useState<CoretaxExportTemplate | null>(
+        null,
+    );
+    const gate = evaluateCoretaxBatchGate(template);
     const form = useEntityForm<CoretaxExportBatchFormData, never>({
         schema: coretaxExportBatchFormSchema,
         getDefaults: emptyForm,
         entity: undefined,
     });
+
+    const handleSubmit = (data: CoretaxExportBatchFormData) => {
+        onSubmit({
+            ...data,
+            is_simulation: gate.forceSimulation ? true : data.is_simulation,
+        });
+    };
 
     return (
         <EntityForm<CoretaxExportBatchFormData>
@@ -189,10 +227,13 @@ function CoretaxBatchCreateInner({
             open={open}
             onOpenChange={onOpenChange}
             title={tf('add_title', 'Create Coretax Export Batch')}
-            onSubmit={onSubmit}
+            onSubmit={handleSubmit}
             isLoading={isLoading}
         >
-            <CoretaxBatchFormFields />
+            <CoretaxBatchFormFields
+                template={template}
+                onTemplateChange={setTemplate}
+            />
         </EntityForm>
     );
 }
