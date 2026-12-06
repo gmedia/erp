@@ -14,6 +14,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { useTranslation } from '@/contexts/i18n-context';
+import { formatItemReference } from '@/utils/entity-form-item';
 import { FORMAT_LOCALE } from '@/utils/formatters';
 import {
     formatCurrencyByRegionalSettings,
@@ -22,6 +23,7 @@ import {
 
 export interface TransactionLineItem {
     id?: string;
+    product_id?: string;
     product_label?: string;
     account_label?: string;
     description?: string;
@@ -30,6 +32,11 @@ export interface TransactionLineItem {
     discount_percent?: number;
     tax_percent?: number;
 }
+
+const productDisplayLabel = (item: TransactionLineItem): string =>
+    item.product_label || item.product_id
+        ? formatItemReference(item.product_label, item.product_id)
+        : 'No Product';
 
 export interface TransactionLineColumn {
     key: string;
@@ -130,7 +137,7 @@ export function TransactionLineItemsTable<T extends TransactionLineItem>({
                             <div className="flex items-start justify-between gap-3">
                                 <div className="min-w-0">
                                     <div className="font-medium break-words">
-                                        {field.product_label || 'No Product'}
+                                        {productDisplayLabel(field)}
                                     </div>
                                     <div className="text-xs break-words text-muted-foreground">
                                         {field.account_label || 'No Account'}
@@ -254,8 +261,7 @@ export function TransactionLineItemsTable<T extends TransactionLineItem>({
                                     <TableCell>
                                         <div className="space-y-1">
                                             <div className="font-medium">
-                                                {field.product_label ||
-                                                    'No Product'}
+                                                {productDisplayLabel(field)}
                                             </div>
                                             <div className="text-xs text-muted-foreground">
                                                 {field.account_label ||

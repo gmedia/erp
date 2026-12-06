@@ -1,5 +1,7 @@
 import { AssistantGuidePanel } from '@/components/assistant/AssistantGuidePanel';
 import { AssistantMarkdown } from '@/components/assistant/AssistantMarkdown';
+import { DraftActionCard } from '@/components/assistant/DraftActionCard';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -11,13 +13,16 @@ import {
     type AssistantStatusResponse,
     type AssistantStreamEvent,
     cancelAssistantMessage,
-    computeAssistantPollDelayMs,
     createAssistantConversation,
     getAssistantConversation,
-    pollAssistantStream,
     sendAssistantMessage,
+    streamAssistantMessage,
     submitAssistantFeedback,
 } from '@/lib/assistant-api';
+import {
+    type DraftActionItem,
+    parseAssistantDraftAction,
+} from '@/lib/assistant-draft-prefill';
 import { cn } from '@/lib/utils';
 import { formatNumberByRegionalSettings } from '@/utils/number-format';
 import { Send, Square, ThumbsDown, ThumbsUp } from 'lucide-react';
@@ -125,7 +130,7 @@ function LlmChatPanel({
     onTurnSettled,
     emptyLabel,
 }: LlmChatPanelProps) {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [draft, setDraft] = useState('');
     const [pending, setPending] = useState<PendingState>('idle');
@@ -220,91 +225,74 @@ function LlmChatPanel({
     }, [messages]);
 
     /**
-     * Polling stream untuk satu pesan asisten sampai terminal. Memakai `after`
-     * berdasarkan `last_seq` agar event tidak dikirim ulang, dan backoff 1->2->3 dtk.
+     * Ikuti stream satu pesan asisten sampai terminal. `streamAssistantMessage`
+     * memilih SSE dan otomatis beralih ke polling JSON bila SSE tidak tersedia.
+     * Saat selesai, `draft_actions` diambil dari percakapan tersimpan.
      */
     const followStream = useCallback(
         (messageUlid: string, conversationAtStart: string) => {
             stopStream();
             const controller = new AbortController();
             streamAbortRef.current = controller;
-            const startedAt = Date.now();
-            let after = 0;
             let liveText = '';
 
-            const tick = async (): Promise<void> => {
-                try {
-                    const { stream, retryAfterSeconds } =
-                        await pollAssistantStream(
-                            messageUlid,
-                            after,
-                            controller.signal,
+            const applyEvents = (events: AssistantStreamEvent[]) => {
+                liveText += appendDeltas(events);
+                setMessages((prev) =>
+                    prev.map((message) =>
+                        message.ulid === messageUlid
+                            ? { ...message, liveText }
+                            : message,
+                    ),
+                );
+            };
+
+            streamAssistantMessage(
+                messageUlid,
+                conversationAtStart,
+                {
+                    onEvent: (event) => {
+                        if (conversationRef.current !== conversationAtStart) {
+                            return;
+                        }
+                        applyEvents([event]);
+                    },
+                    onFinished: (result) => {
+                        if (conversationRef.current !== conversationAtStart) {
+                            return;
+                        }
+
+                        setMessages((prev) =>
+                            prev.map((message) =>
+                                message.ulid === messageUlid
+                                    ? {
+                                          ...message,
+                                          status: result.status,
+                                          content: result.content,
+                                          finish_reason: result.finish_reason,
+                                          error_code: result.error_code,
+                                          draft_actions: result.draft_actions,
+                                      }
+                                    : message,
+                            ),
                         );
-
-                    if (controller.signal.aborted) {
-                        return;
-                    }
-
-                    if (conversationRef.current !== conversationAtStart) {
-                        return;
-                    }
-
-                    after = stream.last_seq;
-                    liveText += appendDeltas(stream.events);
-
-                    setMessages((prev) =>
-                        prev.map((message) =>
-                            message.ulid === messageUlid
-                                ? {
-                                      ...message,
-                                      status: stream.status,
-                                      content: stream.content,
-                                      finish_reason: stream.finish_reason,
-                                      error_code: stream.error_code,
-                                      tokens_in: stream.tokens_in,
-                                      tokens_out: stream.tokens_out,
-                                      tokens_estimated: stream.tokens_estimated,
-                                      liveText,
-                                  }
-                                : message,
-                        ),
-                    );
-
-                    if (stream.finished) {
                         setPending('idle');
                         setActiveMessageUlid(null);
                         streamAbortRef.current = null;
                         onTurnSettled?.();
-                        return;
-                    }
-
-                    const delay = computeAssistantPollDelayMs(
-                        Date.now() - startedAt,
-                        retryAfterSeconds,
-                    );
-
-                    await new Promise<void>((resolve, reject) => {
-                        const timer = window.setTimeout(resolve, delay);
-                        controller.signal.addEventListener('abort', () => {
-                            window.clearTimeout(timer);
-                            reject(new DOMException('Aborted', 'AbortError'));
-                        });
-                    });
-
-                    await tick();
-                } catch (caught) {
-                    if (controller.signal.aborted) {
-                        return;
-                    }
-
-                    const apiError = caught as AssistantApiError;
-                    setPending('idle');
-                    setActiveMessageUlid(null);
-                    setError(t(errorMessageKey(apiError)));
+                    },
+                },
+                controller.signal,
+            ).catch((caught: unknown) => {
+                if (controller.signal.aborted) {
+                    return;
                 }
-            };
 
-            void tick();
+                const apiError = caught as AssistantApiError;
+                setPending('idle');
+                setActiveMessageUlid(null);
+                setError(t(errorMessageKey(apiError)));
+            });
         },
         [onTurnSettled, stopStream, t],
     );
@@ -408,6 +396,25 @@ function LlmChatPanel({
                 <span>{t('assistant.quota.label')}</span>
                 <QuotaBadge status={status} quotaExceeded={quotaExceeded} />
             </div>
+
+            {status.quota.budget_warning === true && !quotaExceeded && (
+                <Alert
+                    className="border-warning bg-warning-soft text-foreground"
+                    data-testid="assistant-quota-warning"
+                >
+                    <AlertDescription>
+                        {t('assistant.quota.warning_80', {
+                            percent: formatNumberByRegionalSettings(
+                                Math.floor(
+                                    status.quota.budget_utilization_percent ??
+                                        0,
+                                ),
+                                { locale },
+                            ),
+                        })}
+                    </AlertDescription>
+                </Alert>
+            )}
 
             <ScrollArea className="min-h-0 flex-1 rounded-md border border-border">
                 <div
@@ -662,6 +669,25 @@ function MessageBubble({
                     </p>
                 )}
             </div>
+
+            {!isUser &&
+                isDone &&
+                (message.draft_actions ?? [])
+                    .map(parseAssistantDraftAction)
+                    .filter(
+                        (action): action is DraftActionItem => action !== null,
+                    )
+                    .map((action, index) => (
+                        <div
+                            key={`${message.ulid}-draft-${index}`}
+                            className="w-full max-w-[90%]"
+                        >
+                            <DraftActionCard
+                                action={action}
+                                onNavigate={onNavigate}
+                            />
+                        </div>
+                    ))}
 
             {!isUser && isDone && (
                 <div className="flex items-center gap-1">

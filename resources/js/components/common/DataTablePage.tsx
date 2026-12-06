@@ -42,6 +42,7 @@ type DataTablePageProps<TData, TFilters extends FilterState = FilterState> = {
     onSearchChange: (value: string) => void;
     onFilterChange: (filters: Partial<TFilters>) => void;
     onResetFilters: () => void;
+    defaultColumnVisibility?: Record<string, boolean>;
     children?: ReactNode;
 };
 
@@ -67,6 +68,7 @@ export function DataTablePage<
     onResetFilters,
     children,
     description,
+    defaultColumnVisibility,
 }: Readonly<DataTablePageProps<TData, TFilters>>) {
     const tableFilters = filters as Record<string, string | number | undefined>;
     const pageTitle = labelFallbackText(title);
@@ -112,6 +114,7 @@ export function DataTablePage<
                             filterFields={filterFields}
                             exportEndpoint={exportEndpoint}
                             entityName={entityName}
+                            defaultColumnVisibility={defaultColumnVisibility}
                         />
                     </div>
                 </div>

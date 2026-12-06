@@ -1654,7 +1654,10 @@
         "tax_reconciliation_report": "Rekonsiliasi Pajak",
         "reorder_points": "Titik Pemesanan Ulang",
         "product_lots": "Lot & Kedaluwarsa",
-        "product_serials": "Nomor Seri"
+        "product_serials": "Nomor Seri",
+        "crm": "CRM",
+        "crm_lead": "Prospek",
+        "crm_opportunity": "Peluang"
     },
     "column": {
         "delivery_number": "Nomor Surat Jalan",
@@ -1962,7 +1965,17 @@
         "expiry_date": "Tanggal Kedaluwarsa",
         "lot_number": "Nomor Lot",
         "serial_number": "Nomor Seri",
-        "warranty_end_date": "Garansi Hingga"
+        "warranty_end_date": "Garansi Hingga",
+        "lead_number": "No. Prospek",
+        "opportunity_number": "No. Peluang",
+        "company": "Perusahaan",
+        "contact_person": "Narahubung",
+        "source": "Sumber",
+        "stage": "Tahap",
+        "estimated_value": "Estimasi Nilai",
+        "expected_amount": "Nilai Perkiraan",
+        "expected_close_date": "Perkiraan Tutup",
+        "probability": "Probabilitas"
     },
     "movement_type": {
         "transfer": "Pemindahan",
@@ -2746,6 +2759,96 @@
             "match_product": "Produk",
             "trace_description": "Pergerakan stok yang tercatat untuk item ini, terbaru di atas.",
             "trace_empty": "Belum ada pergerakan stok yang tercatat."
+        },
+        "crm_common": {
+            "lead_status_new": "Baru",
+            "lead_status_contacted": "Sudah Dihubungi",
+            "lead_status_qualified": "Terkualifikasi",
+            "lead_status_disqualified": "Tidak Terkualifikasi",
+            "lead_status_converted": "Sudah Dikonversi",
+            "lead_source_referral": "Rujukan",
+            "lead_source_website": "Situs Web",
+            "lead_source_exhibition": "Pameran",
+            "lead_source_cold_call": "Panggilan Dingin",
+            "lead_source_other": "Lainnya",
+            "stage_qualification": "Kualifikasi",
+            "stage_needs_analysis": "Analisis Kebutuhan",
+            "stage_proposal": "Proposal",
+            "stage_negotiation": "Negosiasi",
+            "stage_won": "Menang",
+            "stage_lost": "Kalah",
+            "opportunity_status_open": "Terbuka",
+            "opportunity_status_won": "Menang",
+            "opportunity_status_lost": "Kalah",
+            "activity_type_call": "Telepon",
+            "activity_type_meeting": "Pertemuan",
+            "activity_type_email": "Email",
+            "activity_type_task": "Tugas",
+            "activity_status_planned": "Direncanakan",
+            "activity_status_completed": "Selesai",
+            "activity_status_cancelled": "Dibatalkan"
+        },
+        "crm_leads": {
+            "title": "Prospek",
+            "description": "Pantau calon pelanggan sebelum menjadi pelanggan dan peluang.",
+            "add": "Tambah Prospek",
+            "add_title": "Tambah Prospek",
+            "edit_title": "Ubah Prospek",
+            "search_placeholder": "Cari no. prospek, perusahaan, narahubung...",
+            "created_success": "Prospek berhasil dibuat.",
+            "updated_success": "Prospek berhasil diperbarui.",
+            "deleted_success": "Prospek berhasil dihapus.",
+            "save_failed": "Gagal menyimpan prospek.",
+            "delete_failed": "Gagal menghapus prospek.",
+            "convert": "Konversi Prospek",
+            "convert_title": "Konversi Prospek",
+            "convert_failed": "Gagal mengonversi prospek.",
+            "convert_new_customer_hint": "Pelanggan baru akan dibuat dari data prospek.",
+            "link_existing_customer": "Tautkan ke pelanggan yang sudah ada",
+            "create_opportunity": "Sekaligus buat peluang",
+            "converted_success": "Prospek berhasil dikonversi.",
+            "open_opportunity": "Buka peluang"
+        },
+        "crm_opportunities": {
+            "title": "Peluang",
+            "description": "Pantau kesepakatan dari kualifikasi hingga menang atau kalah, lalu jadikan penawaran penjualan.",
+            "add": "Tambah Peluang",
+            "add_title": "Tambah Peluang",
+            "edit_title": "Ubah Peluang",
+            "search_placeholder": "Cari no. peluang atau judul...",
+            "view_list": "Daftar",
+            "view_kanban": "Kanban",
+            "created_success": "Peluang berhasil dibuat.",
+            "updated_success": "Peluang berhasil diperbarui.",
+            "deleted_success": "Peluang berhasil dihapus.",
+            "save_failed": "Gagal menyimpan peluang.",
+            "delete_failed": "Gagal menghapus peluang.",
+            "transition_title": "Pindah Tahap",
+            "transition_success": "Tahap berhasil diperbarui.",
+            "transition_failed": "Gagal memindahkan tahap.",
+            "kanban_empty": "Belum ada peluang pada tahap ini.",
+            "summary_open": "Peluang Terbuka",
+            "summary_pipeline": "Nilai Pipeline Terbuka",
+            "summary_weighted": "Nilai Tertimbang",
+            "summary_win_rate": "Tingkat Menang",
+            "create_quotation": "Buat Penawaran Penjualan",
+            "quotation_title": "Buat Penawaran Penjualan",
+            "quotation_created": "Penawaran penjualan {number} berhasil dibuat.",
+            "quotation_failed": "Gagal membuat penawaran penjualan.",
+            "open_quotations": "Buka penawaran penjualan"
+        },
+        "crm_activities": {
+            "open": "Linimasa Aktivitas",
+            "timeline_title": "Linimasa Aktivitas",
+            "timeline_hint": "Telepon, pertemuan, email, dan tugas untuk data ini.",
+            "add": "Tambah Aktivitas",
+            "loading": "Memuat aktivitas...",
+            "empty": "Belum ada aktivitas tercatat.",
+            "complete": "Tandai Selesai",
+            "completed_success": "Aktivitas ditandai selesai.",
+            "complete_failed": "Gagal memperbarui aktivitas.",
+            "created_success": "Aktivitas berhasil ditambahkan.",
+            "create_failed": "Gagal menambahkan aktivitas."
         }
     },
     "stock_monitor_summary": {
@@ -4298,6 +4401,43 @@
             "warranty_end_date": "Garansi Hingga",
             "notes": "Catatan",
             "notes_placeholder": "Catatan tambahan (opsional)"
+        },
+        "crm_leads": {
+            "branch": "Cabang",
+            "owner": "Penanggung Jawab",
+            "source": "Sumber",
+            "company_name": "Nama Perusahaan",
+            "contact_name": "Narahubung",
+            "email": "Email",
+            "phone": "Telepon",
+            "estimated_value": "Estimasi Nilai",
+            "currency": "Mata Uang",
+            "address": "Alamat",
+            "notes": "Catatan",
+            "existing_customer": "Pelanggan Lama",
+            "opportunity_title": "Judul Peluang",
+            "expected_amount": "Nilai Perkiraan"
+        },
+        "crm_opportunities": {
+            "branch": "Cabang",
+            "title": "Judul Peluang",
+            "customer": "Pelanggan",
+            "owner": "Penanggung Jawab",
+            "expected_amount": "Nilai Perkiraan",
+            "probability": "Probabilitas (%)",
+            "currency": "Mata Uang",
+            "expected_close_date": "Tanggal Perkiraan Tutup",
+            "notes": "Catatan",
+            "lost_reason": "Alasan Kalah",
+            "quotation_date": "Tanggal Penawaran",
+            "valid_until": "Berlaku Sampai"
+        },
+        "crm_activities": {
+            "activity_type": "Jenis Aktivitas",
+            "title": "Judul",
+            "title_placeholder": "Telepon tindak lanjut penawaran",
+            "description": "Deskripsi",
+            "scheduled_at": "Tanggal Terjadwal"
         }
     },
     "validation": {
@@ -5407,7 +5547,9 @@
         "status": "Status",
         "select_delegator": "Pilih pendelegasi",
         "select_delegate": "Pilih penerima delegasi",
-        "select_requester": "Pilih pemohon"
+        "select_requester": "Pilih pemohon",
+        "all_sources": "Semua sumber",
+        "all_stages": "Semua tahap"
     },
     "audit_logs": {
         "export_headers": {
@@ -5858,7 +6000,10 @@
             "assistant": "Asisten",
             "suggestions": "Saran pertanyaan",
             "empty": "Belum ada saran pertanyaan untuk akun Anda.",
-            "loading": "Memuat..."
+            "loading": "Memuat...",
+            "streaming": "Menerima jawaban...",
+            "reconnecting": "Koneksi terputus. Menyambung ulang...",
+            "fallback": "Pembaruan langsung tidak tersedia. Memeriksa jawaban..."
         },
         "feedback": {
             "helpful": "Jawaban ini membantu",
@@ -5867,7 +6012,8 @@
         "quota": {
             "label": "Kuota harian",
             "remaining": "Sisa {remaining} dari {total} token",
-            "unlimited": "Tanpa batas"
+            "unlimited": "Tanpa batas",
+            "warning_80": "Kuota harian sudah terpakai {percent}%. Peringatan batas: kuota akan segera habis."
         },
         "guide": {
             "intro": "Cari panduan penggunaan ERP. Asisten percakapan belum aktif, jadi hasil berasal dari panduan bawaan.",
@@ -5901,6 +6047,21 @@
             "error": "Galat",
             "avg_duration": "Rata-rata durasi",
             "no_tools": "Belum ada pemanggilan tool."
+        },
+        "draft": {
+            "not_saved_notice": "Belum disimpan. Tinjau formulir dan simpan sendiri.",
+            "warnings_title": "Periksa sebelum menyimpan",
+            "open_and_review": "Buka Formulir & Tinjau",
+            "type": {
+                "vehicle_loan": "Permohonan kendaraan dinas",
+                "purchase_request": "Permintaan pembelian",
+                "sales_quotation": "Penawaran penjualan",
+                "sales_order": "Pesanan penjualan"
+            },
+            "prefill_banner": {
+                "title": "Diisi dari draf Asisten AI",
+                "description": "Tinjau setiap isian sebelum menyimpan. Tidak ada yang tersimpan sampai Anda menekan simpan."
+            }
         }
     },
     "tax_master": {

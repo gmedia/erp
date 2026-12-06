@@ -1,3 +1,4 @@
+import { DraftPrefillBanner } from '@/components/assistant/DraftPrefillBanner';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -15,6 +16,11 @@ import { useVehicleLoanPageText } from '@/components/vehicle-loans/useVehicleLoa
 import { VehicleLoanDateTimeFields } from '@/components/vehicle-loans/VehicleLoanDateTimeFields';
 import { usePermissions } from '@/hooks/usePermissions';
 import AppLayout from '@/layouts/app-layout';
+import {
+    prefillId,
+    prefillString,
+    useConsumeAssistantDraftPrefill,
+} from '@/lib/assistant-draft-prefill';
 import axios from '@/lib/axios';
 import { useToastTranslator } from '@/utils/i18nFallback';
 import { vehicleTypeLabel } from '@/utils/vehicle-loan-vehicle-type';
@@ -79,6 +85,26 @@ function toLocalDateTimeInput(value: string | null | undefined): string {
     )}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+const DRAFT_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+function draftDateTime(value: unknown, time: string): string {
+    const date = prefillString(value);
+
+    return date !== null && DRAFT_DATE_PATTERN.test(date)
+        ? `${date}T${time}`
+        : '';
+}
+
+function loanFormFromDraft(prefill: Record<string, unknown>): LoanForm {
+    return {
+        start_at: draftDateTime(prefill.start_at, '08:00'),
+        end_at: draftDateTime(prefill.end_at, '17:00'),
+        purpose: prefillString(prefill.purpose) ?? '',
+        driver_id: '',
+        vehicle_unit_id: prefillId(prefill.vehicle_unit_id),
+    };
+}
+
 export default function VehicleLoanRequestPage() {
     const [form, setForm] = useState<LoanForm>(emptyForm);
     const [errors, setErrors] = useState<LoanFormErrors>({});
@@ -86,6 +112,9 @@ export default function VehicleLoanRequestPage() {
     const [hydratedDraftId, setHydratedDraftId] = useState<number | null>(null);
     const [loading, setLoading] = useState(false);
     const [searchParams] = useSearchParams();
+    const draftPrefill = useConsumeAssistantDraftPrefill(
+        searchParams.get('draft') !== null ? null : 'vehicle_loan',
+    );
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const { can } = usePermissions();
@@ -146,6 +175,12 @@ export default function VehicleLoanRequestPage() {
         setDraftId(draft.id);
         setHydratedDraftId(draft.id);
     }, [draft, hydratedDraftId]);
+
+    useEffect(() => {
+        if (!isResumeMode && draftPrefill !== null) {
+            setForm(loanFormFromDraft(draftPrefill.prefill));
+        }
+    }, [draftPrefill, isResumeMode]);
 
     const showResumeLoadError =
         isResumeMode && !draft && (invalidResumeParam || isDraftError);
@@ -408,6 +443,10 @@ export default function VehicleLoanRequestPage() {
                             </Button>
                         </CardContent>
                     </Card>
+                )}
+
+                {draftPrefill !== null && !isResumeMode && (
+                    <DraftPrefillBanner warnings={draftPrefill.warnings} />
                 )}
 
                 {showForm && (

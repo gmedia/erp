@@ -57,8 +57,9 @@ export type CreateDocumentColumnsOptions<T> = {
     party: DocumentRelation<T>;
     /** Tanggal utama dokumen. */
     date: DocumentField<T>;
-    /** Status dokumen — badge kartu. */
-    status: DocumentField<T>;
+    status: DocumentField<T> & {
+        render?: (row: T) => ReactNode;
+    };
     /** Nominal utama — amount kartu. */
     total: DocumentTotal<T>;
     /** Detail sebelum tanggal (mis. cabang). */
@@ -176,6 +177,27 @@ function createTotalColumn<T>(spec: DocumentTotal<T>): ColumnDef<T> {
     });
 }
 
+function createStatusColumn<T>(
+    spec: DocumentField<T> & {
+        render?: (row: T) => ReactNode;
+    },
+): ColumnDef<T> {
+    if (spec.render) {
+        return {
+            accessorKey: spec.accessorKey as string,
+            meta: { mobile: 'badge', mobileLabel: spec.label },
+            ...createSortingHeader(spec.label),
+            cell: ({ row }) => spec.render?.(row.original),
+        };
+    }
+
+    return createStatusBadgeColumn<T>({
+        accessorKey: spec.accessorKey,
+        label: spec.label,
+        mobile: 'badge',
+    });
+}
+
 /**
  * Kolom bersama dokumen transaksi keuangan (nomor, pihak, tanggal, status,
  * nominal) plus detail tambahan. Dipakai lintas modul agar tampilan tabel
@@ -216,11 +238,7 @@ export function createDocumentColumns<T>(
     }
 
     columns.push(
-        createStatusBadgeColumn<T>({
-            accessorKey: options.status.accessorKey,
-            label: options.status.label,
-            mobile: 'badge',
-        }),
+        createStatusColumn<T>(options.status),
         createTotalColumn<T>(options.total),
         ...(options.trailingDetails ?? []).map((spec) =>
             createDetailColumn<T>(spec),
