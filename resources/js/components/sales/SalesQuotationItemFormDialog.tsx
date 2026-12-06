@@ -233,6 +233,7 @@ export function SalesQuotationItemFormDialog({
                     form.setValue('tax_group_label', String(group.name ?? ''), {
                         shouldDirty: true,
                     });
+                    form.setValue('tax_percent', 0, { shouldDirty: true });
                 }}
             />
         </ItemFormDialogShell>
