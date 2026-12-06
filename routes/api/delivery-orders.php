@@ -23,6 +23,6 @@ Route::middleware('permission:delivery_order,true')->group(function () {
         ->middleware('permission:delivery_order.dispatch,true');
     Route::post('delivery-orders/{delivery_order}/deliver', [DeliveryOrderController::class, 'deliver'])
         ->middleware('permission:delivery_order.dispatch,true');
-    Route::post('delivery-orders/{delivery_order}/cancel', [DeliveryOrderController::class, 'cancel'])
-        ->middleware('permission:delivery_order.edit,true');
+    // Otorisasi status-gated (dispatch untuk dispatched, edit untuk draft) ada di controller/action.
+    Route::post('delivery-orders/{delivery_order}/cancel', [DeliveryOrderController::class, 'cancel']);
 });

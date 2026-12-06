@@ -2494,7 +2494,8 @@
             "items_title": "Item Surat Jalan",
             "items_empty": "Pilih pesanan penjualan untuk memuat item stok.",
             "remaining": "Sisa",
-            "quantity_delivered": "Qty Terkirim"
+            "quantity_delivered": "Qty Terkirim",
+            "remove_item": "Hapus item"
         },
         "product_prices": {
             "add_title": "Tambah Harga Produk",

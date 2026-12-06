@@ -48,9 +48,13 @@ class DeliverAndCancelDeliveryOrderAction
         }, 'concurrency.conflict');
     }
 
-    public function cancel(DeliveryOrder $deliveryOrder): DeliveryOrder
+    /**
+     * Pembatalan status-gated: draft butuh `delivery_order.edit`, dispatched butuh `delivery_order.dispatch`.
+     * Pengecekan dilakukan SETELAH lockForUpdate agar tidak ada race draft -> dispatched.
+     */
+    public function cancel(DeliveryOrder $deliveryOrder, bool $canEdit, bool $canDispatch): DeliveryOrder
     {
-        return TransactionRetrier::run(function () use ($deliveryOrder): DeliveryOrder {
+        return TransactionRetrier::run(function () use ($deliveryOrder, $canEdit, $canDispatch): DeliveryOrder {
             /** @var DeliveryOrder $locked */
             $locked = DeliveryOrder::query()->whereKey($deliveryOrder->getKey())->lockForUpdate()->firstOrFail();
 
@@ -58,6 +62,14 @@ class DeliverAndCancelDeliveryOrderAction
                 throw ValidationException::withMessages([
                     'status' => [__('delivery_orders.status_not_cancellable')],
                 ])->status(422);
+            }
+
+            if ($locked->status === DeliveryOrder::STATUS_DISPATCHED && ! $canDispatch) {
+                abort(403);
+            }
+
+            if ($locked->status === DeliveryOrder::STATUS_DRAFT && ! $canEdit) {
+                abort(403);
             }
 
             if ($locked->status === DeliveryOrder::STATUS_DRAFT) {

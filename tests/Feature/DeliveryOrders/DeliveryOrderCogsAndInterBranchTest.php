@@ -452,6 +452,99 @@ test('delivered and cancelled delivery orders cannot be cancelled', function () 
     postJson("/api/delivery-orders/{$ulid}/cancel")->assertUnprocessable();
 });
 
+/**
+ * Pengguna dengan satu izin saja (tanpa create/delete/dispatch/edit lainnya).
+ */
+function doSingleActionUser(string $permissionName): User
+{
+    $user = User::factory()->create();
+    $employee = Employee::factory()->create(['user_id' => $user->id]);
+    Employment::factory()->create([
+        'employee_id' => $employee->id,
+        'branch_id' => null,
+        'department_id' => null,
+        'position_id' => null,
+    ]);
+
+    $permission = Permission::firstOrCreate(
+        ['name' => $permissionName],
+        ['display_name' => ucwords(str_replace(['.', '_'], ' ', $permissionName))],
+    );
+    $ids = [$permission->id];
+
+    // Induk `delivery_order` (gerbang grup rute) dan `view_all_branches` agar tes hanya menguji izin status-gated.
+    foreach (['delivery_order', 'view_all_branches'] as $name) {
+        $ids[] = Permission::firstOrCreate(
+            ['name' => $name],
+            ['display_name' => ucwords(str_replace(['.', '_'], ' ', $name))],
+        )->id;
+    }
+
+    $employee->permissions()->sync($ids);
+
+    return $user;
+}
+
+test('edit-only user cannot cancel a dispatched delivery order (403) but can cancel a draft', function () {
+    $fiscalYear = doFiscalYear();
+    doAccounts($fiscalYear);
+    $branch = Branch::factory()->create();
+    $warehouse = Warehouse::factory()->create(['branch_id' => $branch->id]);
+    $product = doStockableProduct();
+    doSeedStock($product, $warehouse, '20.00', '1000.00');
+    $ctx = doConfirmedOrder($branch, $warehouse, $product, '4.00');
+
+    $draftUlid = postJson('/api/delivery-orders', [
+        ...doDraftPayload($warehouse, $ctx['item'], '1.00'),
+        'sales_order_id' => $ctx['order']->id,
+    ])->json('data.ulid');
+
+    $dispatchedUlid = postJson('/api/delivery-orders', [
+        ...doDraftPayload($warehouse, $ctx['item'], '2.00'),
+        'sales_order_id' => $ctx['order']->id,
+    ])->json('data.ulid');
+    postJson("/api/delivery-orders/{$dispatchedUlid}/dispatch")->assertOk();
+
+    Sanctum::actingAs(doSingleActionUser('delivery_order.edit'));
+
+    postJson("/api/delivery-orders/{$dispatchedUlid}/cancel")->assertForbidden();
+    expect(DeliveryOrder::query()->where('ulid', $dispatchedUlid)->value('status'))->toBe('dispatched');
+
+    postJson("/api/delivery-orders/{$draftUlid}/cancel")
+        ->assertOk()
+        ->assertJsonPath('data.status', 'cancelled');
+});
+
+test('dispatch-only user can cancel a dispatched delivery order but cannot cancel a draft (403)', function () {
+    $fiscalYear = doFiscalYear();
+    doAccounts($fiscalYear);
+    $branch = Branch::factory()->create();
+    $warehouse = Warehouse::factory()->create(['branch_id' => $branch->id]);
+    $product = doStockableProduct();
+    doSeedStock($product, $warehouse, '20.00', '1000.00');
+    $ctx = doConfirmedOrder($branch, $warehouse, $product, '4.00');
+
+    $draftUlid = postJson('/api/delivery-orders', [
+        ...doDraftPayload($warehouse, $ctx['item'], '1.00'),
+        'sales_order_id' => $ctx['order']->id,
+    ])->json('data.ulid');
+
+    $dispatchedUlid = postJson('/api/delivery-orders', [
+        ...doDraftPayload($warehouse, $ctx['item'], '2.00'),
+        'sales_order_id' => $ctx['order']->id,
+    ])->json('data.ulid');
+    postJson("/api/delivery-orders/{$dispatchedUlid}/dispatch")->assertOk();
+
+    Sanctum::actingAs(doSingleActionUser('delivery_order.dispatch'));
+
+    postJson("/api/delivery-orders/{$draftUlid}/cancel")->assertForbidden();
+    expect(DeliveryOrder::query()->where('ulid', $draftUlid)->value('status'))->toBe('draft');
+
+    postJson("/api/delivery-orders/{$dispatchedUlid}/cancel")
+        ->assertOk()
+        ->assertJsonPath('data.status', 'cancelled');
+});
+
 test('dispatch is rejected with 422 when the period is closed', function () {
     $fiscalYear = doFiscalYear();
     doAccounts($fiscalYear);

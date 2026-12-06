@@ -194,7 +194,13 @@ class DeliveryOrderController extends Controller
     {
         $this->ensureRecordInAllowedBranch($delivery_order->branch_id, $this->resolveBranchScope(null));
 
-        return $this->present($action->cancel($delivery_order));
+        $employee = auth()->user()?->employee;
+
+        return $this->present($action->cancel(
+            $delivery_order,
+            canEdit: (bool) $employee?->hasPermission('delivery_order.edit'),
+            canDispatch: (bool) $employee?->hasPermission('delivery_order.dispatch'),
+        ));
     }
 
     /**

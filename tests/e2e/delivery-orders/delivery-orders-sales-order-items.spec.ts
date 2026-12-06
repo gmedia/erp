@@ -60,7 +60,7 @@ test.describe('Delivery Orders: pilih pesanan penjualan memuat itemnya', () => {
         await dialog
             .getByRole('combobox', { name: 'Pesanan Penjualan' })
             .click();
-        await page.getByRole('option', { name: target.order_number }).click();
+        await page.getByRole('listitem').getByRole('button', { name: target.order_number }).click();
 
         await itemsRequest;
 

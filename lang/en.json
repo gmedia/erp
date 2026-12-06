@@ -2486,7 +2486,8 @@
             "items_title": "Delivery Items",
             "items_empty": "Select a sales order to load its stockable items.",
             "remaining": "Remaining",
-            "quantity_delivered": "Delivered Qty"
+            "quantity_delivered": "Delivered Qty",
+            "remove_item": "Remove item"
         },
         "product_prices": {
             "add_title": "Add New Product Price",

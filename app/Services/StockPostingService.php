@@ -398,6 +398,7 @@ class StockPostingService
 
         // Batal memakai tanggal hari ini: periode & tahun fiskal DARI TANGGAL PEMBALIK (bukan
         // fiscal_year_id DO), agar pembatalan lintas tahun fiskal tidak salah kunci (422 bila terkunci).
+        $this->assertFiscalYearOpen(now());
         $this->assertPeriodOpenForMovement(now());
 
         $this->reverseDocument(
