@@ -202,6 +202,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `treasury.not_found` | 404 | `POST /api/ess/cash-advances/{cashAdvance}/*`, `POST /api/ess/expense-claims/{expenseClaim}/*` | The requested document was not found. |
 | `projects.has_tasks` | 422 | `DELETE /api/projects/{project}` | The project already has WBS tasks and cannot be deleted. |
 | `projects.has_billed_milestones` | 422 | `DELETE /api/projects/{project}` | The project has billed milestones and cannot be deleted. |
+| `projects.has_timesheet_entries` | 422 | `DELETE /api/projects/{project}` | The project has project timesheet entries and cannot be deleted. |
 | `projects.task_cycle` | 422 | `PUT /api/projects/{project}/tasks/{task}` | A task cannot be its own parent or a descendant's child (circular WBS hierarchy). |
 | `projects.task_has_children` | 422 | `DELETE /api/projects/{project}/tasks/{task}` | The task has sub-tasks and cannot be deleted. |
 | `projects.milestone_billed` | 422 | `PUT/DELETE /api/projects/{project}/milestones/{milestone}` | A billed milestone can no longer be changed or deleted. |
