@@ -42,4 +42,12 @@ Route::middleware('permission:production_order,true')->group(function () {
         ->middleware('permission:production_order.release,true');
     Route::post('production-orders/{productionOrder}/cancel', [ProductionOrderController::class, 'cancel'])
         ->middleware('permission:production_order.edit,true');
+
+    // Posting stok + jurnal WIP (T4B-PR3b, #1094).
+    Route::post('production-orders/{productionOrder}/issue', [ProductionOrderController::class, 'issue'])
+        ->middleware('permission:production_order.consume,true');
+    Route::post('production-orders/{productionOrder}/complete', [ProductionOrderController::class, 'complete'])
+        ->middleware('permission:production_order.complete,true');
+    Route::post('production-orders/{productionOrder}/reverse', [ProductionOrderController::class, 'reverse'])
+        ->middleware('permission:production_order.reverse,true');
 });

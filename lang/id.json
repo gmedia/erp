@@ -7530,5 +7530,14 @@
     "project_timesheet.not_draft": "Hanya timesheet berstatus draft yang dapat dihapus.",
     "project_timesheet.no_entries": "Timesheet tidak memiliki baris untuk diajukan.",
     "project_timesheet.not_submitted": "Hanya timesheet berstatus diajukan yang dapat disetujui atau ditolak.",
-    "project_timesheet.approval_flow_active": "Alur persetujuan sedang berjalan untuk timesheet ini; putuskan lewat kotak masuk persetujuan."
+    "project_timesheet.approval_flow_active": "Alur persetujuan sedang berjalan untuk timesheet ini; putuskan lewat kotak masuk persetujuan.",
+    "manufacturing.production_order_not_released": "Hanya perintah produksi berstatus dirilis yang dapat mengeluarkan material.",
+    "manufacturing.production_order_not_in_progress": "Hanya perintah produksi berstatus berjalan yang dapat diselesaikan.",
+    "manufacturing.production_order_not_reversible": "Hanya perintah produksi berstatus berjalan atau selesai yang dapat dibalik.",
+    "manufacturing.production_order_date_before_start": "Tanggal tidak boleh sebelum tanggal mulai atau selesai aktual perintah produksi.",
+    "manufacturing.production_order_invalid_output": "Kuantitas jadi harus lebih dari nol, dan scrap serta overhead tidak boleh negatif.",
+    "manufacturing.production_order_no_target_warehouse": "Isi gudang tujuan pada perintah produksi sebelum menyelesaikannya.",
+    "manufacturing.production_order_no_source_warehouse": "Ada baris material tanpa gudang dan perintah produksi tidak memiliki gudang sumber.",
+    "manufacturing.production_order_nothing_to_consume": "Tidak ada kuantitas material yang dapat dikeluarkan untuk perintah produksi ini.",
+    "validation.manufacturing.production_order_item_mismatch": "Baris material bukan milik perintah produksi ini."
 }

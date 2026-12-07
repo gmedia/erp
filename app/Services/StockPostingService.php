@@ -3,12 +3,16 @@
 namespace App\Services;
 
 use App\Actions\PeriodClosings\AssertPeriodOpenForPostingAction;
+use App\Exceptions\ApiErrorException;
 use App\Models\DeliveryOrder;
 use App\Models\DeliveryOrderItem;
+use App\Models\DocumentLotAllocation;
 use App\Models\FiscalYear;
 use App\Models\GoodsReceipt;
 use App\Models\LandedCost;
 use App\Models\Product;
+use App\Models\ProductionOrder;
+use App\Models\ProductionOrderItem;
 use App\Models\SalesReturn;
 use App\Models\SalesReturnItem;
 use App\Models\StockAdjustment;
@@ -17,6 +21,7 @@ use App\Models\StockTransfer;
 use App\Models\SupplierReturn;
 use App\Models\Warehouse;
 use App\Services\Wms\AllocateStockLotsService;
+use App\Support\Accounting\BcMath;
 use App\Support\Database\TransactionRetrier;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
@@ -511,6 +516,222 @@ class StockPostingService
     }
 
     /**
+     * Konsumsi material produksi (T4B-PR3b, #1094): satu movement keluar `production_consume` per baris
+     * material yang kuantitasnya > 0, dari gudang baris (atau gudang sumber order). Lot dipilih lewat alokasi
+     * dokumen `production_order_items` (manual bila `product_lot_id` terisi, selain itu FIFO/FEFO otomatis).
+     *
+     * Kuantitas mengikuti kolom stok (skala 2). Biaya per unit = moving average setelah rebuild, ditulis balik
+     * ke baris beserta `stock_movement_id`; `material_cost` order = jumlah biaya baris (BCMath).
+     *
+     * @param  array<int, string>|null  $itemQuantities  item id => kuantitas terpakai; null = kuantitas rencana
+     * @return list<StockMovement>
+     */
+    public function postProductionConsume(ProductionOrder $order, string $issueDate, ?array $itemQuantities = null): array
+    {
+        $order->loadMissing('items.product');
+
+        $movedAt = Carbon::parse($issueDate)->startOfDay();
+        $this->assertFiscalYearOpen($movedAt);
+
+        $lines = $this->productionConsumeLines($order, $itemQuantities);
+        $outflows = array_map(
+            static fn (array $line): array => [(int) $line['item']->product_id, $line['warehouse_id'], (float) $line['quantity']],
+            $lines,
+        );
+
+        $this->assertNoNegativeStock($outflows);
+
+        $scopes = [];
+        $movements = [];
+
+        foreach ($lines as $line) {
+            /** @var ProductionOrderItem $item */
+            $item = $line['item'];
+
+            $movement = $this->record([
+                'movement_type' => 'production_consume',
+                'reference_type' => ProductionOrder::class,
+                'reference_id' => $order->id,
+                'reference_number' => $order->order_number,
+                'source_line_id' => (int) $item->id,
+                'warehouse_id' => $line['warehouse_id'],
+                'product_id' => (int) $item->product_id,
+                'quantity_in' => 0,
+                'quantity_out' => $line['quantity'],
+                'unit_cost' => 0,
+                'notes' => $order->notes,
+                'moved_at' => $movedAt,
+                'created_by' => Auth::id(),
+            ], $item->product);
+
+            $this->recordManualProductionLot($item, $line['quantity']);
+            $this->allocateLots($movement, 'outbound', 'production_order_items', (int) $item->id);
+
+            $scopes[] = [(int) $item->product_id, $line['warehouse_id']];
+            $movements[] = $movement;
+        }
+
+        $this->rebuildBalances($scopes);
+        $this->assertNoNegativeStockFrom($outflows, $movedAt);
+
+        $materialCost = '0.00';
+
+        foreach ($lines as $index => $line) {
+            /** @var ProductionOrderItem $item */
+            $item = $line['item'];
+            $movements[$index]->refresh();
+
+            $unitCost = bcadd((string) $movements[$index]->unit_cost, '0', 2);
+            $cost = bcmul($line['quantity'], $unitCost, 2);
+
+            $item->forceFill([
+                'warehouse_id' => $line['warehouse_id'],
+                'quantity_used' => $line['quantity'],
+                'unit_cost' => $unitCost,
+                'cost' => $cost,
+                'stock_movement_id' => $movements[$index]->id,
+            ])->save();
+
+            $materialCost = bcadd($materialCost, $cost, 2);
+        }
+
+        $order->forceFill(['material_cost' => $materialCost])->save();
+
+        return $movements;
+    }
+
+    /**
+     * Output barang jadi (T4B-PR3b, #1094): movement masuk `production_output` ke gudang tujuan pada
+     * biaya aktual = (biaya material + overhead) / kuantitas jadi (BCMath). Kolom unit_cost stok berskala 2,
+     * jadi biaya ledger = pembulatan biaya aktual; selisih pembulatan menjadi varians di jurnal penyelesaian.
+     *
+     * Produk ber-lot/serial memakai alokasi dokumen `production_orders` dari $inboundLotData
+     * (`lot_number`, `expiry_date`, `serial_numbers`); tanpa data itu pencatatan lot ditolak 422.
+     *
+     * @param  array{lot_number?: string|null, expiry_date?: string|null, serial_numbers?: list<string>}|null  $inboundLotData
+     */
+    public function postProductionOutput(
+        ProductionOrder $order,
+        string $completionDate,
+        string $qtyCompleted,
+        string $qtyScrapped = '0.0000',
+        string $overheadCost = '0.00',
+        ?array $inboundLotData = null,
+    ): StockMovement {
+        $qtyCompleted = BcMath::round($qtyCompleted, 2);
+
+        if (bccomp($qtyCompleted, '0', 2) <= 0 || bccomp($qtyScrapped, '0', 4) < 0 || bccomp($overheadCost, '0', 2) < 0) {
+            throw ApiErrorException::translated(422, 'manufacturing.production_order_invalid_output', 'manufacturing.production_order_invalid_output');
+        }
+
+        if ($order->target_warehouse_id === null) {
+            throw ApiErrorException::translated(422, 'manufacturing.production_order_no_target_warehouse', 'manufacturing.production_order_no_target_warehouse');
+        }
+
+        $order->loadMissing('product');
+
+        $movedAt = Carbon::parse($completionDate)->startOfDay();
+        $this->assertFiscalYearOpen($movedAt);
+
+        $actualUnitCost = bcdiv(bcadd((string) $order->material_cost, $overheadCost, 4), $qtyCompleted, 4);
+        $unitCost = BcMath::round($actualUnitCost, 2);
+
+        $movement = $this->record([
+            'movement_type' => 'production_output',
+            'reference_type' => ProductionOrder::class,
+            'reference_id' => $order->id,
+            'reference_number' => $order->order_number,
+            'source_line_id' => null,
+            'warehouse_id' => (int) $order->target_warehouse_id,
+            'product_id' => (int) $order->product_id,
+            'quantity_in' => $qtyCompleted,
+            'quantity_out' => 0,
+            'unit_cost' => $unitCost,
+            'notes' => $order->notes,
+            'moved_at' => $movedAt,
+            'created_by' => Auth::id(),
+        ], $order->product);
+
+        $this->recordInboundProductionLots($order, $qtyCompleted, $inboundLotData);
+        $this->allocateLots($movement, 'inbound', 'production_orders', (int) $order->id);
+
+        $this->rebuildBalances([[(int) $order->product_id, (int) $order->target_warehouse_id]]);
+
+        return $movement->refresh();
+    }
+
+    /**
+     * Membalik seluruh movement produksi order (T4B-PR3b, #1094): output (bila ada) dibalik lebih dulu,
+     * lalu konsumsi material. Lot ikut dibalik lewat reverseLots; saldo dihitung ulang dan ditolak 422
+     * bila ada saldo berjalan yang memburuk menjadi negatif. Idempoten per movement asal.
+     *
+     * @return list<StockMovement>
+     */
+    public function reverseProductionOrder(ProductionOrder $order, string $reversalDate): array
+    {
+        $movedAt = Carbon::parse($reversalDate)->startOfDay();
+        $this->assertFiscalYearOpen($movedAt);
+
+        return TransactionRetrier::run(function () use ($order, $movedAt): array {
+            $snapshot = $this->balanceSnapshot(ProductionOrder::class, (int) $order->id);
+
+            $originals = StockMovement::query()
+                ->where('reference_type', ProductionOrder::class)
+                ->where('reference_id', $order->id)
+                ->whereIn('movement_type', ['production_output', 'production_consume'])
+                ->with('product')
+                ->orderByRaw("CASE movement_type WHEN 'production_output' THEN 0 ELSE 1 END")
+                ->orderBy('id')
+                ->get();
+
+            $reversals = [];
+            $scopes = [];
+
+            foreach ($originals as $original) {
+                $reversalType = $original->movement_type . '_reversal';
+
+                $alreadyReversed = StockMovement::query()
+                    ->where('movement_type', $reversalType)
+                    ->where('reference_type', ProductionOrder::class)
+                    ->where('reference_id', $order->id)
+                    ->where('source_line_id', $original->source_line_id)
+                    ->where('warehouse_id', $original->warehouse_id)
+                    ->where('product_id', $original->product_id)
+                    ->exists();
+
+                if ($alreadyReversed) {
+                    continue;
+                }
+
+                $reversal = $this->record([
+                    'movement_type' => $reversalType,
+                    'reference_type' => ProductionOrder::class,
+                    'reference_id' => $order->id,
+                    'reference_number' => $original->reference_number,
+                    'source_line_id' => $original->source_line_id,
+                    'warehouse_id' => $original->warehouse_id,
+                    'product_id' => $original->product_id,
+                    'quantity_in' => $original->quantity_out,
+                    'quantity_out' => $original->quantity_in,
+                    'unit_cost' => $original->unit_cost,
+                    'notes' => 'Pembalik perintah produksi',
+                    'moved_at' => $movedAt,
+                    'created_by' => Auth::id(),
+                ], $original->product);
+
+                $this->reverseLots($original, $reversal);
+
+                $scopes[] = [(int) $original->product_id, (int) $original->warehouse_id, $movedAt];
+                $reversals[] = $reversal;
+            }
+
+            $this->recalculateFromMovedAt($scopes, enforceOpenPeriod: false, baseline: $snapshot);
+
+            return $reversals;
+        });
+    }
+
+    /**
      * Landed cost terposting (T2B-PR7, #1015): satu movement `landed_cost_adjustment` per alokasi
      * yang porsi persediaannya > 0. Tanpa perubahan kuantitas; hanya rata-rata biaya yang bergerak.
      * Tidak memanggil AllocateStockLotsService karena kuantitas fisik tidak berubah.
@@ -829,6 +1050,110 @@ class StockPostingService
                 'transfer_out_reversal',
             );
         });
+    }
+
+    /**
+     * Baris konsumsi yang akan diposting: kuantitas dibulatkan ke skala stok (2), baris nol dilewati
+     * (kuantitas terpakai dinolkan), gudang baris jatuh ke gudang sumber order.
+     *
+     * @param  array<int, string>|null  $itemQuantities
+     * @return list<array{item: ProductionOrderItem, warehouse_id: int, quantity: string}>
+     */
+    private function productionConsumeLines(ProductionOrder $order, ?array $itemQuantities): array
+    {
+        $lines = [];
+
+        foreach ($order->items as $item) {
+            $warehouseId = $item->warehouse_id ?? $order->source_warehouse_id;
+
+            if ($warehouseId === null) {
+                throw ApiErrorException::translated(422, 'manufacturing.production_order_no_source_warehouse', 'manufacturing.production_order_no_source_warehouse');
+            }
+
+            $quantity = BcMath::round((string) ($itemQuantities[$item->id] ?? $item->quantity_planned), 2);
+
+            if (bccomp($quantity, '0', 2) <= 0) {
+                $item->forceFill(['quantity_used' => '0', 'unit_cost' => '0', 'cost' => '0'])->save();
+
+                continue;
+            }
+
+            $lines[] = ['item' => $item, 'warehouse_id' => (int) $warehouseId, 'quantity' => $quantity];
+        }
+
+        if ($lines === []) {
+            throw ApiErrorException::translated(422, 'manufacturing.production_order_nothing_to_consume', 'manufacturing.production_order_nothing_to_consume');
+        }
+
+        return $lines;
+    }
+
+    /**
+     * Lot yang dipilih manual pada baris material dijadikan alokasi dokumen `production_order_items`
+     * (hanya untuk produk ber-lot) agar jalur picking mengikuti lot tersebut, bukan FIFO/FEFO.
+     */
+    private function recordManualProductionLot(ProductionOrderItem $item, string $quantity): void
+    {
+        DocumentLotAllocation::query()
+            ->where('document_item_type', 'production_order_items')
+            ->where('document_item_id', $item->id)
+            ->delete();
+
+        if ($item->product_lot_id === null || ! $item->product->usesLotTracking()) {
+            return;
+        }
+
+        DocumentLotAllocation::query()->create([
+            'document_item_type' => 'production_order_items',
+            'document_item_id' => $item->id,
+            'product_lot_id' => $item->product_lot_id,
+            'quantity' => $quantity,
+        ]);
+    }
+
+    /**
+     * @param  array{lot_number?: string|null, expiry_date?: string|null, serial_numbers?: list<string>}|null  $inboundLotData
+     */
+    private function recordInboundProductionLots(ProductionOrder $order, string $quantity, ?array $inboundLotData): void
+    {
+        DocumentLotAllocation::query()
+            ->where('document_item_type', 'production_orders')
+            ->where('document_item_id', $order->id)
+            ->delete();
+
+        if (! $order->product->requiresTracking() || $inboundLotData === null) {
+            return;
+        }
+
+        $lotNumber = $inboundLotData['lot_number'] ?? null;
+        $expiryDate = $inboundLotData['expiry_date'] ?? null;
+
+        if ($order->product->usesSerialTracking()) {
+            foreach ($inboundLotData['serial_numbers'] ?? [] as $serialNumber) {
+                DocumentLotAllocation::query()->create([
+                    'document_item_type' => 'production_orders',
+                    'document_item_id' => $order->id,
+                    'lot_number' => $lotNumber,
+                    'expiry_date' => $expiryDate,
+                    'serial_number' => $serialNumber,
+                    'quantity' => '1',
+                ]);
+            }
+
+            return;
+        }
+
+        if ($lotNumber === null) {
+            return;
+        }
+
+        DocumentLotAllocation::query()->create([
+            'document_item_type' => 'production_orders',
+            'document_item_id' => $order->id,
+            'lot_number' => $lotNumber,
+            'expiry_date' => $expiryDate,
+            'quantity' => $quantity,
+        ]);
     }
 
     /**

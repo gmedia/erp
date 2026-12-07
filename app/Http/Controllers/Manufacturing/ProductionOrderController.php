@@ -3,13 +3,17 @@
 namespace App\Http\Controllers\Manufacturing;
 
 use App\Actions\Manufacturing\CancelProductionOrderAction;
+use App\Actions\Manufacturing\CompleteProductionOrderAction;
+use App\Actions\Manufacturing\IssueProductionOrderAction;
 use App\Actions\Manufacturing\ProductionOrderGuard;
 use App\Actions\Manufacturing\ReleaseProductionOrderAction;
+use App\Actions\Manufacturing\ReverseProductionOrderAction;
 use App\Actions\Manufacturing\SaveProductionOrderAction;
 use App\Actions\Manufacturing\SubmitProductionOrderAction;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Manufacturing\ProductionOrderActionRequest;
 use App\Http\Requests\Manufacturing\SaveProductionOrderRequest;
 use App\Http\Resources\Manufacturing\ProductionOrderResource;
 use App\Models\ProductionOrder;
@@ -21,8 +25,8 @@ use Illuminate\Support\Facades\Auth;
 /**
  * Perintah produksi (T4B-PR3a, #1084). Rute memakai ULID; data dibatasi cabang (BranchScopeResolver).
  *
- * Cakupan cabang diperiksa SEBELUM validasi (anti-oracle 422 lintas cabang). Konsumsi stok, output, dan jurnal
- * WIP ada di T4B-PR3b.
+ * Cakupan cabang diperiksa SEBELUM validasi (anti-oracle 422 lintas cabang). Konsumsi stok (`issue`), output
+ * (`complete`), dan pembalikan (`reverse`) memposting stok + jurnal secara atomik (T4B-PR3b, #1094).
  */
 class ProductionOrderController extends Controller
 {
@@ -134,6 +138,40 @@ class ProductionOrderController extends Controller
         $this->ensureInScope($productionOrder);
 
         return $this->present($action->execute($productionOrder));
+    }
+
+    public function issue(Request $request, ProductionOrder $productionOrder, IssueProductionOrderAction $action): JsonResponse
+    {
+        $this->ensureInScope($productionOrder);
+
+        $data = ProductionOrderActionRequest::issue($request, $productionOrder);
+
+        return $this->present($action->execute($productionOrder, $data['issue_date'], $data['items'] ?? []));
+    }
+
+    public function complete(Request $request, ProductionOrder $productionOrder, CompleteProductionOrderAction $action): JsonResponse
+    {
+        $this->ensureInScope($productionOrder);
+
+        $data = ProductionOrderActionRequest::complete($request);
+
+        return $this->present($action->execute(
+            $productionOrder,
+            $data['completion_date'],
+            $data['quantity_completed'],
+            $data['quantity_scrapped'] ?? null,
+            $data['overhead_cost'] ?? null,
+            $data['inbound_lot'] ?? null,
+        ));
+    }
+
+    public function reverse(Request $request, ProductionOrder $productionOrder, ReverseProductionOrderAction $action): JsonResponse
+    {
+        $this->ensureInScope($productionOrder);
+
+        $data = ProductionOrderActionRequest::reverse($request);
+
+        return $this->present($action->execute($productionOrder, $data['reversal_date'], $data['reason']));
     }
 
     private function ensureInScope(ProductionOrder $order): void

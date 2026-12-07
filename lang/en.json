@@ -7530,5 +7530,14 @@
     "project_timesheet.not_draft": "Only draft timesheets can be deleted.",
     "project_timesheet.no_entries": "The timesheet has no entries to submit.",
     "project_timesheet.not_submitted": "Only submitted timesheets can be approved or rejected.",
-    "project_timesheet.approval_flow_active": "An approval flow is running for this timesheet; decide it through the approval inbox."
+    "project_timesheet.approval_flow_active": "An approval flow is running for this timesheet; decide it through the approval inbox.",
+    "manufacturing.production_order_not_released": "Only released production orders can issue materials.",
+    "manufacturing.production_order_not_in_progress": "Only in-progress production orders can be completed.",
+    "manufacturing.production_order_not_reversible": "Only in-progress or completed production orders can be reversed.",
+    "manufacturing.production_order_date_before_start": "The date must not be before the actual start or end date of the production order.",
+    "manufacturing.production_order_invalid_output": "Completed quantity must be greater than zero, and scrap and overhead must not be negative.",
+    "manufacturing.production_order_no_target_warehouse": "Set a target warehouse on the production order before completing it.",
+    "manufacturing.production_order_no_source_warehouse": "A material line has no warehouse and the production order has no source warehouse.",
+    "manufacturing.production_order_nothing_to_consume": "There is no material quantity to issue for this production order.",
+    "validation.manufacturing.production_order_item_mismatch": "The material line does not belong to this production order."
 }

@@ -236,6 +236,14 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `subscription.effective_date_out_of_cycle` | 422 | `POST /api/subscriptions/{subscription}/change-plan`, `.../preview-proration` | The effective date must fall within the current billing cycle. |
 | `subscription.currency_mismatch` | 422 | `POST /api/subscriptions/{subscription}/change-plan`, `.../preview-proration` | The new plan must use the same currency as the current plan. |
 | `subscription.interval_mismatch` | 422 | `POST /api/subscriptions/{subscription}/change-plan`, `.../preview-proration` | The new plan must use the same billing interval as the current plan. |
+| `manufacturing.production_order_not_released` | 422 | `POST /api/production-orders/{productionOrder}/issue` | Only released production orders can issue materials. |
+| `manufacturing.production_order_not_in_progress` | 422 | `POST /api/production-orders/{productionOrder}/complete` | Only in-progress production orders can be completed. |
+| `manufacturing.production_order_not_reversible` | 422 | `POST /api/production-orders/{productionOrder}/reverse` | Only in-progress or completed production orders can be reversed. |
+| `manufacturing.production_order_date_before_start` | 422 | `POST /api/production-orders/{productionOrder}/{complete,reverse}` | The date must not be before the actual start or end date of the production order. |
+| `manufacturing.production_order_invalid_output` | 422 | `POST /api/production-orders/{productionOrder}/complete` | Completed quantity must be greater than zero, and scrap and overhead must not be negative. |
+| `manufacturing.production_order_no_target_warehouse` | 422 | `POST /api/production-orders/{productionOrder}/complete` | Set a target warehouse on the production order before completing it. |
+| `manufacturing.production_order_no_source_warehouse` | 422 | `POST /api/production-orders/{productionOrder}/issue` | A material line has no warehouse and the production order has no source warehouse. |
+| `manufacturing.production_order_nothing_to_consume` | 422 | `POST /api/production-orders/{productionOrder}/issue` | There is no material quantity to issue for this production order. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 
