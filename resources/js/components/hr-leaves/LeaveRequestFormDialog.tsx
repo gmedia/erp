@@ -193,7 +193,7 @@ export const LeaveRequestFormDialog = memo<LeaveRequestFormDialogProps>(
     function LeaveRequestFormDialog(props) {
         return (
             <LeaveRequestFormInner
-                key={props.entity?.ulid ?? 'create'}
+                key={props.open ? (props.entity?.ulid ?? 'create') : 'closed'}
                 {...props}
             />
         );

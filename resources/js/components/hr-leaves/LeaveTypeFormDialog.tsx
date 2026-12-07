@@ -114,7 +114,7 @@ export const LeaveTypeFormDialog = memo<LeaveTypeFormDialogProps>(
     function LeaveTypeFormDialog(props) {
         return (
             <LeaveTypeFormInner
-                key={props.entity?.ulid ?? 'create'}
+                key={props.open ? (props.entity?.ulid ?? 'create') : 'closed'}
                 {...props}
             />
         );

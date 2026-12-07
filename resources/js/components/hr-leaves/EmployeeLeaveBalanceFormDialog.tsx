@@ -134,7 +134,9 @@ export const EmployeeLeaveBalanceFormDialog =
         function EmployeeLeaveBalanceFormDialog(props) {
             return (
                 <EmployeeLeaveBalanceFormInner
-                    key={props.entity?.ulid ?? 'create'}
+                    key={
+                        props.open ? (props.entity?.ulid ?? 'create') : 'closed'
+                    }
                     {...props}
                 />
             );

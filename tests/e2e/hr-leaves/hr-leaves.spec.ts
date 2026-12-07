@@ -71,9 +71,13 @@ async function firstEmployeeId(
     return employee.id;
 }
 
+let leaveWindowSlot = 0;
+
 function uniqueLeaveWindow(): { start: string; end: string } {
-    // Jendela 2 hari unik per pemanggilan di 2026 agar tidak bertabrakan antar test.
-    const slot = Math.floor(Math.random() * 170);
+    // Jendela 2 hari deterministik per pemanggilan di 2026 (counter level modul)
+    // agar nol peluang tabrakan tanggal antar test.
+    const slot = leaveWindowSlot % 170;
+    leaveWindowSlot += 1;
     const start = new Date(Date.UTC(2026, 0, 5 + slot * 2));
     const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
     const toIso = (value: Date): string => value.toISOString().slice(0, 10);
@@ -214,6 +218,14 @@ test.describe('Manajemen Cuti (/hr/leaves)', () => {
         const body = (await response.json()) as { data: { ulid: string } };
         expect(body.data.ulid).toMatch(ULID_PATTERN);
 
+        await searchAndWaitForApi(
+            page,
+            page.getByTestId('search-input').first(),
+            code,
+            (url) =>
+                url.includes('/api/leave-types') &&
+                url.includes(`search=${encodeURIComponent(code)}`),
+        );
         await expect(page.getByText(name).first()).toBeVisible();
     });
 
