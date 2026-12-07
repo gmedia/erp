@@ -93,20 +93,19 @@ class SaveBomRequest
     }
 
     /**
-     * Perusahaan efektif BOM (selaras dengan unique DB `company_id + code`): dari cabang payload bila ada,
-     * kalau tidak dari cabang cakupan pengguna, kalau tidak dari header saat ini.
+     * Perusahaan efektif BOM (selaras dengan `SaveBomAction` dan unique DB `company_id + code`): pada PUT yang tidak
+     * memindahkan cabang (atau pengguna berbatas cabang) perusahaan header saat ini; selain itu dari cabang payload,
+     * dan `branch_id: null` jatuh ke cabang cakupan pengguna (bukan Perusahaan 1).
      */
     private static function companyIdFor(Request $request, ?BomHeader $current, ?int $scopedBranchId): ?int
     {
         $payloadBranch = $request->input('branch_id');
-        $branchId = $request->exists('branch_id')
-            ? (is_scalar($payloadBranch) && ! is_bool($payloadBranch) && is_numeric($payloadBranch) ? (int) $payloadBranch : null)
-            : $scopedBranchId;
+        $parsedBranch = is_scalar($payloadBranch) && ! is_bool($payloadBranch) && is_numeric($payloadBranch) ? (int) $payloadBranch : null;
 
-        if ($current !== null && ! $request->exists('branch_id')) {
+        if ($current !== null && ($scopedBranchId !== null || ! $request->exists('branch_id') || $parsedBranch === $current->branch_id)) {
             return $current->company_id;
         }
 
-        return BomHeader::resolveCompanyId($branchId);
+        return BomHeader::resolveCompanyId($scopedBranchId ?? $parsedBranch);
     }
 }

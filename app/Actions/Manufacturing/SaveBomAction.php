@@ -108,7 +108,7 @@ class SaveBomAction
 
     private function duplicateCode(): ValidationException
     {
-        return ValidationException::withMessages(['code' => [__('validation.unique', ['attribute' => 'code'])]]);
+        return ValidationException::withMessages(['code' => [__('manufacturing.bom_code_duplicate')]]);
     }
 
     /**

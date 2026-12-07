@@ -23,7 +23,13 @@ class CompanyFactory extends Factory
     public function definition(): array
     {
         return [
+            'code' => 'CMP-' . strtoupper($this->faker->unique()->bothify('????######')),
             'name' => $this->faker->company(),
+            'is_pkp' => false,
+            'ownership_percentage' => '100.00',
+            'consolidation_method' => Company::CONSOLIDATION_FULL,
+            'is_default' => false,
+            'is_active' => true,
         ];
     }
 }

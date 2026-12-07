@@ -37,6 +37,7 @@ const CustomerCategories = lazy(
 );
 const Suppliers = lazy(() => import('./pages/suppliers/index'));
 const TaxRules = lazy(() => import('./pages/tax-rules/index'));
+const HrAttendance = lazy(() => import('./pages/hr-attendance/index'));
 const TaxInvoices = lazy(() => import('./pages/tax-invoices/index'));
 const WithholdingTaxSlips = lazy(
     () => import('./pages/withholding-tax-slips/index'),
@@ -45,6 +46,8 @@ const ExpenseCategories = lazy(
     () => import('./pages/expense-categories/index'),
 );
 const PettyCash = lazy(() => import('./pages/petty-cash/index'));
+const CashAdvances = lazy(() => import('./pages/cash-advances/index'));
+const ExpenseClaims = lazy(() => import('./pages/expense-claims/index'));
 const CoretaxExports = lazy(() => import('./pages/coretax-exports/index'));
 const CashFlowForecastReport = lazy(
     () => import('./pages/reports/cash-flow-forecast/index'),
@@ -408,6 +411,14 @@ export default function AppRoutes() {
                     }
                 />
                 <Route
+                    path="/hr/attendance"
+                    element={
+                        <P>
+                            <HrAttendance />
+                        </P>
+                    }
+                />
+                <Route
                     path="/tax-rules"
                     element={
                         <P>
@@ -444,6 +455,38 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <PettyCash />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/cash-advances"
+                    element={
+                        <P>
+                            <CashAdvances />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/cash-advances/:ulid"
+                    element={
+                        <P>
+                            <CashAdvances />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/expense-claims"
+                    element={
+                        <P>
+                            <ExpenseClaims />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/expense-claims/:ulid"
+                    element={
+                        <P>
+                            <ExpenseClaims />
                         </P>
                     }
                 />

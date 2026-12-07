@@ -17,6 +17,7 @@ use App\Models\CashAdvance;
 use App\Services\Currency\DocumentFxCalculator;
 use App\Support\Accounting\PostableAccountRule;
 use App\Support\Treasury\EmployeeBranchScope;
+use App\Support\Treasury\TreasuryListFilters;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -36,11 +37,20 @@ class CashAdvanceController extends Controller
     {
         $perPage = min(max((int) $request->integer('per_page', 15), 1), 100);
         $scopedBranchId = $this->resolveBranchFromRequest($request);
+        $search = TreasuryListFilters::search($request);
+        $term = TreasuryListFilters::likeTerm($search);
+        $statuses = TreasuryListFilters::statuses($request);
+        $employeeId = TreasuryListFilters::positiveId($request, 'employee_id');
 
         $advances = CashAdvance::query()
             ->with(CashAdvance::RESOURCE_RELATIONS)
             ->when($scopedBranchId !== null, fn ($query) => $query->where('branch_id', $scopedBranchId))
-            ->when(is_string($request->input('status')) && $request->input('status') !== '', fn ($query) => $query->where('status', (string) $request->input('status')))
+            ->when($search !== '', fn ($query) => $query->where(fn ($sub) => $sub
+                ->where('advance_number', 'like', $term)
+                ->orWhere('purpose', 'like', $term)
+                ->orWhereHas('employee', fn ($employee) => $employee->where('name', 'like', $term))))
+            ->when($statuses !== [], fn ($query) => $query->whereIn('status', $statuses))
+            ->when($employeeId !== null, fn ($query) => $query->where('employee_id', $employeeId))
             ->orderByDesc('request_date')
             ->orderByDesc('id')
             ->paginate($perPage);
@@ -96,13 +106,26 @@ class CashAdvanceController extends Controller
         $amount = (string) ($validated['amount'] ?? $cashAdvance->amount);
         $requestDate = Carbon::parse((string) $effectiveRequestDate);
 
+        // Kurs tersimpan hanya dipakai ulang bila mata uang tidak berubah DAN kurs tidak dikirim eksplisit `null`.
+        // Mata uang berubah / kurs `null` => resolver (IDR = 1.000000, valas = kurs PSAK 10 efektif).
+        $currencyChanged = $currency !== strtoupper((string) $cashAdvance->currency);
+        $rateExplicitlyCleared = array_key_exists('exchange_rate', $validated) && $validated['exchange_rate'] === null;
+
+        if (isset($validated['exchange_rate'])) {
+            $explicitRate = (string) $validated['exchange_rate'];
+        } elseif ($currencyChanged || $rateExplicitlyCleared) {
+            $explicitRate = null;
+        } else {
+            $explicitRate = (string) $cashAdvance->exchange_rate;
+        }
+
         // Kurs dan mata uang divalidasi ulang lewat resolver komersial (IDR wajib 1, kurs asing wajib positif) (B5).
         $rate = $fx->resolveCommercialRate(
             $currency,
             $requestDate,
             (int) $cashAdvance->branch_id,
             $cashAdvance->company_id,
-            isset($validated['exchange_rate']) ? (string) $validated['exchange_rate'] : (string) $cashAdvance->exchange_rate,
+            $explicitRate,
         );
 
         $cashAdvance->update([

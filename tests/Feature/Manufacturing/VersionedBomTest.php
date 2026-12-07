@@ -734,6 +734,27 @@ describe('Review #1085: cakupan cabang', function () {
             ->and($header->name)->toBe('Nama Cabang');
     });
 
+    test('POST branch_id null oleh pengguna ber-cabang memakai perusahaan cabangnya, bukan Perusahaan 1, sehingga kode yang sama di perusahaan lain lolos', function () {
+        $branchA = Branch::factory()->create();
+        $branchB = Branch::factory()->create();
+        BomHeader::factory()->create(['code' => 'BOM-DUP', 'branch_id' => $branchA->id, 'company_id' => $branchA->company_id]);
+        versionedBomBranchActor($branchB);
+        $material = versionedBomProduct('raw_material');
+
+        postJson('/api/boms', versionedBomPayload(versionedBomProduct(), [['raw_material_id' => $material->id, 'quantity' => '1']], [
+            'code' => 'BOM-DUP',
+            'branch_id' => null,
+        ]))->assertCreated()
+            ->assertJsonPath('data.company_id', $branchB->company_id)
+            ->assertJsonPath('data.branch.id', $branchB->id);
+
+        // Kode yang sama di perusahaan yang sama tetap ditolak 422 dengan kunci terjemahan datar.
+        postJson('/api/boms', versionedBomPayload(versionedBomProduct(), [['raw_material_id' => $material->id, 'quantity' => '1']], [
+            'code' => 'BOM-DUP',
+            'branch_id' => null,
+        ]))->assertUnprocessable()->assertJsonValidationErrors('code');
+    });
+
     test('pengguna tanpa batas cabang memindahkan BOM: company_id header dan baris ikut disinkronkan', function () {
         versionedBomActor();
         $branchA = Branch::factory()->create();

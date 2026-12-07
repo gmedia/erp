@@ -12,6 +12,7 @@ use App\Models\User;
 use Database\Factories\CashAdvanceFactory;
 use Database\Seeders\CoaSeeder;
 use Database\Seeders\CurrencySeeder;
+use Database\Seeders\MenuSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 
@@ -328,4 +329,65 @@ test('ESS store klaim tanpa employee_id dan dengan lines kosong ditolak 422', fu
         'currency' => 'IDR',
         'lines' => [],
     ])->assertUnprocessable()->assertJsonValidationErrors(['lines']);
+});
+
+/*
+ * Regresi PR #1070: user ESS-only (hanya izin `ess`) harus melihat grup menu induk, memuat kategori beban,
+ * dan dapat membuat klaim beban sendiri tanpa 403.
+ */
+function essOnlyActor(Branch $branch): User
+{
+    $user = createTestUserWithPermissions(['ess']);
+    essBindBranch($user, $branch);
+
+    return $user;
+}
+
+test('ESS-only melihat menu induk treasury_expense beserta child Uang Muka dan Klaim Beban', function () {
+    $user = createTestUserWithPermissions(['ess']);
+    $this->seed(MenuSeeder::class);
+    Sanctum::actingAs($user, ['*']);
+
+    $menus = collect(getJson('/api/me')->assertOk()->json('menus'));
+    $parent = $menus->firstWhere('name', 'treasury_expense');
+
+    expect($parent)->not->toBeNull()
+        ->and(collect($parent['children'])->pluck('name')->all())->toContain('cash_advance', 'expense_claim')
+        ->and(collect($parent['children'])->pluck('name')->all())->not->toContain('petty_cash', 'expense_category');
+});
+
+test('ESS-only dapat GET /api/expense-categories (200, bukan 403) tetapi tidak dapat mengubah kategori', function () {
+    $branch = Branch::factory()->create();
+    Sanctum::actingAs(essOnlyActor($branch), ['*']);
+    $category = essCategory();
+
+    $response = getJson('/api/expense-categories');
+
+    $response->assertOk();
+    expect(collect($response->json('data'))->pluck('ulid')->all())->toContain($category->ulid);
+
+    getJson('/api/expense-categories/' . $category->ulid)->assertForbidden();
+    postJson('/api/expense-categories', ['name' => 'Baru'])->assertForbidden();
+});
+
+test('user tanpa izin terkait ditolak 403 pada GET /api/expense-categories', function () {
+    Sanctum::actingAs(createTestUserWithPermissions(['warehouse']), ['*']);
+
+    getJson('/api/expense-categories')->assertForbidden();
+});
+
+test('ESS-only berhasil membuat klaim beban sendiri', function () {
+    $branch = Branch::factory()->create();
+    Sanctum::actingAs(essOnlyActor($branch), ['*']);
+    $category = essCategory();
+
+    $response = postJson('/api/ess/expense-claims', [
+        'claim_date' => now()->toDateString(),
+        'currency' => 'IDR',
+        'lines' => [
+            ['expense_category_id' => $category->id, 'expense_date' => now()->toDateString(), 'description' => 'Parkir', 'amount' => '15000'],
+        ],
+    ]);
+
+    $response->assertCreated();
 });
