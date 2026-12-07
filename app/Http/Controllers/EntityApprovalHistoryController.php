@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Exceptions\ApiErrorException;
 use App\Models\ApprovalRequest;
 use App\Models\Asset;
+use App\Models\OvertimeRequest;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseRequest;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -22,6 +23,7 @@ class EntityApprovalHistoryController extends Controller
             'asset' => Asset::class,
             'purchase_order' => PurchaseOrder::class,
             'purchase_request' => PurchaseRequest::class,
+            'overtime_request' => OvertimeRequest::class,
         ];
 
         if (! isset($entityMap[$entityType])) {

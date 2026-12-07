@@ -10,6 +10,7 @@ use App\Models\BankReconciliation;
 use App\Models\CrmOpportunity;
 use App\Models\CustomerInvoice;
 use App\Models\GoodsReceipt;
+use App\Models\OvertimeRequest;
 use App\Models\PeriodClosing;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseRequest;
@@ -38,6 +39,7 @@ class BranchResolverRegistry
         PurchaseRequest::class => BranchResolutionStrategy::Direct,
         SupplierBill::class => BranchResolutionStrategy::Direct,
         VehicleLoan::class => BranchResolutionStrategy::Direct,
+        OvertimeRequest::class => BranchResolutionStrategy::Direct,
         GoodsReceipt::class => BranchResolutionStrategy::Warehouse,
         StockAdjustment::class => BranchResolutionStrategy::Warehouse,
         SupplierReturn::class => BranchResolutionStrategy::Warehouse,

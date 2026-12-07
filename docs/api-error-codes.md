@@ -33,6 +33,13 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `entity_state.state_not_found` | 404 | `POST /api/entity-states/{entityType}/{entityId}/transition` | Entity state not found. |
 | `entity_state.transition_forbidden` | 403 | `POST /api/entity-states/{entityType}/{entityId}/transition` | Transition not allowed for your role. |
 | `entity_state.entity_not_found` | 404 | entity state endpoints | Entity not found. |
+| `hr.overtime_rate_overlap` | 422 | `POST /api/overtime-rate-configs`, `PUT /api/overtime-rate-configs/{overtime_rate_config}` | The overtime rate tier overlaps with an existing rate for the same day type and date range. |
+| `hr.overtime_rate_not_configured` | 422 | `POST /api/overtime-requests`, `POST /api/ess/overtime-requests` | No active overtime rate is configured for this date and day type. |
+| `hr.overtime_invalid_duration` | 422 | `POST /api/overtime-requests`, `POST /api/ess/overtime-requests` | Overtime duration must be greater than 0 and at most 12 hours per day. |
+| `hr.overtime_invalid_status_transition` | 422 | `POST /api/overtime-requests/{overtime_request}/submit`, `.../approve`, `.../reject`, `.../cancel`, `PUT`/`DELETE /api/overtime-requests/{overtime_request}` | This action is not allowed for the current overtime request status. |
+| `hr.overtime_locked_by_payroll` | 422 | `PUT`/`DELETE /api/overtime-requests/{overtime_request}`, `POST .../submit`, `.../approve`, `.../reject`, `.../cancel` (termasuk ESS `cancel`) | This overtime request is locked by payroll and cannot be changed. |
+| `hr.overtime_self_approval_forbidden` | 403 | `POST /api/overtime-requests/{overtime_request}/approve`, `.../reject` | You cannot approve or reject your own overtime request. |
+| `hr.overtime_no_branch_assignment` | 422 | `POST /api/ess/overtime-requests` | Your employee record has no active branch assignment. Ask HR to set one before submitting overtime. |
 | `fx.base_currency_cannot_deactivate` | 422 | `PUT /api/currencies/{currency}` | The base currency cannot be deactivated. |
 | `fx.global_rate_forbidden` | 403 | `POST /api/exchange-rates`, `PUT/DELETE /api/exchange-rates/{exchange_rate}` (user ber-cabang) | Only users without a branch restriction can manage global exchange rates. |
 | `fx.same_currency` | 422 | `POST/PUT /api/exchange-rates` (kunci pesan validasi pada `to_currency`) | The source and target currency must be different. |
