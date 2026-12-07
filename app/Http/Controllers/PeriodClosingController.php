@@ -6,6 +6,7 @@ use App\Actions\PeriodClosings\ClosePeriodAction;
 use App\Actions\PeriodClosings\ExportPeriodClosingsAction;
 use App\Actions\PeriodClosings\IndexPeriodClosingsAction;
 use App\Actions\PeriodClosings\ReopenPeriodAction;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\PeriodClosings\ExportPeriodClosingRequest;
 use App\Http\Requests\PeriodClosings\IndexPeriodClosingRequest;
 use App\Http\Requests\PeriodClosings\StorePeriodClosingRequest;
@@ -16,6 +17,8 @@ use Illuminate\Http\JsonResponse;
 
 class PeriodClosingController extends Controller
 {
+    use ResolvesCompanyScope;
+
     public function index(IndexPeriodClosingRequest $request, IndexPeriodClosingsAction $action): JsonResponse
     {
         return (new PeriodClosingCollection($action->execute($request)))->response();
@@ -24,6 +27,7 @@ class PeriodClosingController extends Controller
     public function store(StorePeriodClosingRequest $request): JsonResponse
     {
         $periodClosing = PeriodClosing::create($request->validated() + [
+            'company_id' => $this->activeCompanyId($request),
             'status' => 'draft',
             'net_income' => 0,
             'created_by' => auth()->id(),

@@ -4,12 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\CashFlowForecast\StoreCashFlowForecastAdjustmentRequest;
 use App\Http\Requests\CashFlowForecast\UpdateCashFlowForecastAdjustmentRequest;
 use App\Http\Resources\CashFlowForecast\CashFlowForecastAdjustmentResource;
 use App\Models\Branch;
 use App\Models\CashFlowForecastAdjustment;
-use App\Models\Company;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -27,6 +27,7 @@ class CashFlowForecastAdjustmentController extends Controller
 {
     use EnforcesBranchRecordScope;
     use ResolvesBranchScope;
+    use ResolvesCompanyScope;
 
     public function index(Request $request): JsonResponse
     {
@@ -63,7 +64,7 @@ class CashFlowForecastAdjustmentController extends Controller
         $adjustment = CashFlowForecastAdjustment::query()->create([
             ...$validated,
             'branch_id' => $validated['branch_id'] ?? null,
-            'company_id' => $this->resolveCompanyIdFor($validated['branch_id'] ?? null),
+            'company_id' => $this->resolveCompanyIdFor($validated['branch_id'] ?? null, $request),
             'currency' => strtoupper((string) ($validated['currency'] ?? 'IDR')),
             'is_active' => $validated['is_active'] ?? true,
             'created_by' => $request->user()?->id,
@@ -86,7 +87,7 @@ class CashFlowForecastAdjustmentController extends Controller
         $validated = $request->validated();
 
         if (array_key_exists('branch_id', $validated)) {
-            $validated['company_id'] = $this->resolveCompanyIdFor($validated['branch_id']);
+            $validated['company_id'] = $this->resolveCompanyIdFor($validated['branch_id'], $request);
         }
 
         if (array_key_exists('currency', $validated)) {
@@ -127,12 +128,12 @@ class CashFlowForecastAdjustmentController extends Controller
     }
 
     /**
-     * Perusahaan dari cabang; penyesuaian global memakai perusahaan dari data yang ada (tanpa hardcode).
+     * Perusahaan dari cabang; penyesuaian global memakai perusahaan aktif request (T4D-PR3a, #1082).
      */
-    private function resolveCompanyIdFor(?int $branchId): ?int
+    private function resolveCompanyIdFor(?int $branchId, Request $request): ?int
     {
         if ($branchId === null) {
-            return Company::query()->value('id');
+            return $this->activeCompanyId($request);
         }
 
         return Branch::query()->whereKey($branchId)->value('company_id');

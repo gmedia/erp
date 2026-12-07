@@ -7240,6 +7240,7 @@
     "subscription_plan.quantity_invalid": "Jumlah harus lebih besar dari nol.",
     "subscription_plan.code_duplicate": "Paket langganan dengan kode ini sudah ada.",
     "accounting.gl_setting_not_configured": "Akun GL untuk :setting belum diatur, tidak aktif, atau tidak tersedia di COA yang berlaku. Atur di pengaturan akuntansi terlebih dahulu.",
+    "company.scope_forbidden": "Anda tidak memiliki akses ke perusahaan yang diminta.",
     "company.cannot_delete_default": "Perusahaan default tidak dapat dihapus.",
     "company.cannot_delete_has_branches": "Perusahaan ini masih memiliki cabang dan tidak dapat dihapus.",
     "company.cannot_delete_has_subsidiaries": "Perusahaan ini masih memiliki anak perusahaan dan tidak dapat dihapus.",

@@ -4,8 +4,8 @@ namespace App\Actions\Tax\Concerns;
 
 use App\Actions\Currency\ResolveExchangeRateAction;
 use App\Actions\PeriodClosings\AssertPeriodOpenForPostingAction;
+use App\Domain\Company\CompanyScopeResolver;
 use App\Models\Branch;
-use App\Models\Company;
 use App\Models\Currency;
 use App\Models\Customer;
 use App\Models\ExchangeRate;
@@ -269,13 +269,14 @@ trait InteractsWithTaxInvoicePeriod
     }
 
     /**
-     * company_id FK-safe: cabang bila ada dan terisi, selain itu perusahaan pertama yang tersedia.
+     * company_id FK-safe: cabang bila ada dan terisi, selain itu perusahaan aktif request / default
+     * (`is_default` lalu id terkecil).
      * Tidak menebak id 1 bila `companies.id = 1` tidak ada; null bila tidak ada perusahaan sama sekali.
      */
     protected function companyIdForBranch(int $branchId): ?int
     {
         $companyId = Branch::query()->whereKey($branchId)->value('company_id')
-            ?? Company::query()->orderBy('id')->value('id');
+            ?? app(CompanyScopeResolver::class)->activeOrDefaultCompanyId();
 
         return $companyId !== null ? (int) $companyId : null;
     }

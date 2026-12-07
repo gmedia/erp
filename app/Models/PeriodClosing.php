@@ -71,6 +71,7 @@ class PeriodClosing extends Model
      * @var list<string>
      */
     protected $fillable = [
+        'company_id',
         'fiscal_year_id',
         'period_month',
         'period_year',

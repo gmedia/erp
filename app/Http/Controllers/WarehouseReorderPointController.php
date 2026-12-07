@@ -7,13 +7,13 @@ use App\Actions\Wms\CreateDraftPurchaseRequestFromReorderAction;
 use App\Actions\Wms\IndexWarehouseReorderPointsAction;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\Wms\GenerateReorderPurchaseRequestRequest;
 use App\Http\Requests\Wms\StoreWarehouseReorderPointRequest;
 use App\Http\Requests\Wms\UpdateWarehouseReorderPointRequest;
 use App\Http\Resources\PurchaseRequests\PurchaseRequestResource;
 use App\Http\Resources\Wms\LowStockAlertResource;
 use App\Http\Resources\Wms\WarehouseReorderPointResource;
-use App\Models\Company;
 use App\Models\Warehouse;
 use App\Models\WarehouseReorderPoint;
 use Illuminate\Http\JsonResponse;
@@ -28,7 +28,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 class WarehouseReorderPointController extends Controller
 {
-    use ResolvesBranchScope;
+    use ResolvesBranchScope, ResolvesCompanyScope;
 
     public function index(Request $request, IndexWarehouseReorderPointsAction $action): JsonResponse
     {
@@ -41,7 +41,7 @@ class WarehouseReorderPointController extends Controller
     {
         $validated = $request->validated();
         $validated['branch_id'] = $this->resolveWarehouseBranch((int) $validated['warehouse_id']);
-        $validated['company_id'] = Company::query()->orderBy('id')->value('id');
+        $validated['company_id'] = $this->activeCompanyId($request);
         $validated['created_by'] = Auth::id();
         $validated['updated_by'] = Auth::id();
         $validated['is_active'] = $validated['is_active'] ?? true;

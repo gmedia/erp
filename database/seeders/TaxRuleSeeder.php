@@ -34,7 +34,7 @@ class TaxRuleSeeder extends Seeder
 
     public function run(): void
     {
-        $companyId = Company::query()->orderBy('id')->value('id');
+        $companyId = Company::query()->orderByDesc('is_default')->orderBy('id')->value('id');
 
         $groups = [
             'PPN-STD' => [

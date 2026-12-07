@@ -3,6 +3,7 @@
 namespace App\Support\Access;
 
 use App\Exceptions\ApiErrorException;
+use App\Models\Branch;
 use App\Models\Employee;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -19,6 +20,10 @@ use Illuminate\Database\Eloquent\Model;
  * - Cabang user terisi → dipaksa ke cabang user, request diabaikan.
  * - Tanpa cabang → requested branch_id dikembalikan apa adanya.
  *
+ * Batasan perusahaan (T4D-PR3a, #1082): bila `$companyId` (perusahaan aktif) diteruskan, cabang
+ * hasil resolusi wajib milik perusahaan itu, selain itu 403 (fail-closed). Tanpa `$companyId`
+ * (instalasi single-company / caller lama) perilaku tidak berubah.
+ *
  * Mode strict (tool asisten & caller baru) menolak akses alih-alih diam-diam
  * mengabaikan request, lalu melempar ApiErrorException 403.
  */
@@ -29,11 +34,55 @@ class BranchScopeResolver
      *
      * @throws ApiErrorException hanya bila $strict = true
      */
-    public function resolve(?User $user, ?int $requestedBranchId, bool $strict = false): ?int
+    public function resolve(?User $user, ?int $requestedBranchId, bool $strict = false, ?int $companyId = null): ?int
     {
-        return $strict
+        $branchId = $strict
             ? $this->resolveStrict($user, $requestedBranchId)
             : $this->resolveLegacy($user, $requestedBranchId);
+
+        return $this->constrainToCompany($branchId, $companyId);
+    }
+
+    /**
+     * Cabang yang boleh diakses user di dalam perusahaan aktif. User yang terikat satu cabang hanya
+     * mendapat cabangnya (bila milik perusahaan itu); user view_all_branches mendapat seluruh cabang
+     * perusahaan.
+     *
+     * @return list<int>
+     */
+    public function allowedBranchIds(?User $user, int $companyId): array
+    {
+        $query = Branch::query()->where('company_id', $companyId);
+
+        if (! $this->userCanViewAllBranches($user)) {
+            $ownBranchId = $this->resolveUserBranchId($user);
+
+            if ($ownBranchId !== null) {
+                $query->whereKey($ownBranchId);
+            }
+        }
+
+        return $query->orderBy('id')->pluck('id')->map(fn ($id): int => (int) $id)->all();
+    }
+
+    /**
+     * Pastikan cabang (bila ada) milik perusahaan aktif; null/tanpa perusahaan = tidak ada batasan.
+     *
+     * @throws ApiErrorException 403 bila cabang milik perusahaan lain
+     */
+    public function constrainToCompany(?int $branchId, ?int $companyId): ?int
+    {
+        if ($branchId === null || $companyId === null) {
+            return $branchId;
+        }
+
+        $inCompany = Branch::query()->whereKey($branchId)->where('company_id', $companyId)->exists();
+
+        if (! $inCompany) {
+            throw ApiErrorException::translated(403, 'assistant.branch_forbidden', 'assistant.branch_forbidden');
+        }
+
+        return $branchId;
     }
 
     /**

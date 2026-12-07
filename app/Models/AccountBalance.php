@@ -58,6 +58,7 @@ class AccountBalance extends Model
      * @var list<string>
      */
     protected $fillable = [
+        'company_id',
         'account_id',
         'fiscal_year_id',
         'period_month',

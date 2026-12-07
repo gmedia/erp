@@ -2,6 +2,8 @@
 
 namespace App\Actions\PeriodClosings;
 
+use App\Domain\Company\CompanyScopeResolver;
+use App\Models\Branch;
 use App\Models\PeriodClosing;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
@@ -15,11 +17,15 @@ use Illuminate\Validation\ValidationException;
  */
 class AssertPeriodOpenForPostingAction
 {
-    public function execute(int $fiscalYearId, string $entryDate): void
+    /**
+     * @param  int|null  $companyId  Perusahaan pemilik jurnal; null = diturunkan dari $branchId, lalu perusahaan default.
+     * @param  int|null  $branchId  Dipakai hanya untuk menurunkan $companyId bila null.
+     */
+    public function execute(int $fiscalYearId, string $entryDate, ?int $companyId = null, ?int $branchId = null): void
     {
         $date = Carbon::parse($entryDate);
 
-        if ($this->isLocked($fiscalYearId, $date)) {
+        if ($this->isLocked($fiscalYearId, $date, $companyId, $branchId)) {
             throw ValidationException::withMessages([
                 'entry_date' => __('period_closings.posting_locked', ['date' => $date->toDateString()]),
             ]);
@@ -27,12 +33,17 @@ class AssertPeriodOpenForPostingAction
     }
 
     /**
-     * Apakah tanggal $date terkunci penutupan (monthly bulan itu, atau annual seluruh FY).
+     * Apakah tanggal $date terkunci penutupan (monthly bulan itu, atau annual seluruh FY) untuk satu
+     * perusahaan: penutupan Company A tidak mengunci posting Company B (T4D-PR3a, #1082).
      * Dipakai juga oleh seeder demo agar dokumen di periode tertutup dilewati, bukan gagal (#571).
      */
-    public function isLocked(int $fiscalYearId, Carbon $date): bool
+    public function isLocked(int $fiscalYearId, Carbon $date, ?int $companyId = null, ?int $branchId = null): bool
     {
+        $companyId ??= $this->companyIdFromBranch($branchId)
+            ?? app(CompanyScopeResolver::class)->defaultCompanyId();
+
         return PeriodClosing::query()
+            ->when($companyId !== null, fn ($query) => $query->where('company_id', $companyId))
             ->where('fiscal_year_id', $fiscalYearId)
             ->where('status', 'closed')
             ->where(function ($query) use ($date): void {
@@ -43,5 +54,16 @@ class AssertPeriodOpenForPostingAction
                 })->orWhere('closing_type', 'annual');
             })
             ->exists();
+    }
+
+    private function companyIdFromBranch(?int $branchId): ?int
+    {
+        if ($branchId === null) {
+            return null;
+        }
+
+        $companyId = Branch::query()->whereKey($branchId)->value('company_id');
+
+        return $companyId !== null ? (int) $companyId : null;
     }
 }
