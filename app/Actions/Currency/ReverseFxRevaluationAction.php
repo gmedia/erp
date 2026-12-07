@@ -4,9 +4,10 @@ namespace App\Actions\Currency;
 
 use App\Actions\AccountingPosting\ReverseDocumentJournalAction;
 use App\Exceptions\ApiErrorException;
+use App\Http\Requests\Currency\SaveFxRevaluationRequest;
 use App\Models\FxRevaluation;
 use App\Support\Database\TransactionRetrier;
-use Illuminate\Support\Carbon;
+use DateTimeImmutable;
 use Illuminate\Support\Facades\Auth;
 
 /**
@@ -20,7 +21,8 @@ class ReverseFxRevaluationAction
     ) {}
 
     /**
-     * Tanggal pembalik: input > reverse_date tersimpan > hari setelah revaluasi. Wajib setelah tanggal revaluasi.
+     * Tanggal pembalik: input > reverse_date tersimpan > hari setelah revaluasi. Wajib tanggal kalender valid
+     * dan setelah tanggal revaluasi. Parsing ketat (createFromFormat), bukan Carbon::parse.
      */
     public static function resolveReverseDate(FxRevaluation $revaluation, ?string $reverseDate): string
     {
@@ -28,7 +30,14 @@ class ReverseFxRevaluationAction
             ?? $revaluation->reverse_date?->toDateString()
             ?? $revaluation->revaluation_date->copy()->addDay()->toDateString();
 
-        if (Carbon::parse($target)->lessThanOrEqualTo($revaluation->revaluation_date)) {
+        if (! SaveFxRevaluationRequest::isCalendarDate($target)) {
+            throw ApiErrorException::translated(422, 'fx.revaluation_date_invalid', 'fx.revaluation_date_invalid');
+        }
+
+        $targetDate = DateTimeImmutable::createFromFormat('!Y-m-d', $target);
+        $revaluationDate = DateTimeImmutable::createFromFormat('!Y-m-d', $revaluation->revaluation_date->toDateString());
+
+        if ($targetDate <= $revaluationDate) {
             throw ApiErrorException::translated(422, 'fx.revaluation_reverse_date_invalid', 'fx.revaluation_reverse_date_invalid');
         }
 
@@ -41,7 +50,11 @@ class ReverseFxRevaluationAction
             /** @var FxRevaluation $revaluation */
             $revaluation = FxRevaluation::query()->whereKey($revaluationId)->lockForUpdate()->firstOrFail();
 
-            if ($revaluation->status !== FxRevaluation::STATUS_POSTED || $revaluation->reversal_journal_entry_id !== null) {
+            if (
+                $revaluation->status !== FxRevaluation::STATUS_POSTED
+                || $revaluation->reversal_journal_entry_id !== null
+                || $revaluation->journal_entry_id === null
+            ) {
                 throw ApiErrorException::translated(422, 'fx.revaluation_invalid_status', 'fx.revaluation_invalid_status');
             }
 

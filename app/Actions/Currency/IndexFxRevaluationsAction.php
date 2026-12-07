@@ -25,7 +25,9 @@ class IndexFxRevaluationsAction
 
         $this->applyFilters($query, $filters);
 
-        return $query->paginate(min(max((int) ($filters['per_page'] ?? 15), 1), 100));
+        $perPage = is_int($filters['per_page'] ?? null) ? $filters['per_page'] : 15;
+
+        return $query->paginate(min(max($perPage, 1), 100));
     }
 
     /**
@@ -34,7 +36,7 @@ class IndexFxRevaluationsAction
      */
     private function applyFilters(Builder $query, array $filters): void
     {
-        $search = trim((string) ($filters['search'] ?? ''));
+        $search = is_string($filters['search'] ?? null) ? trim($filters['search']) : '';
 
         if ($search !== '') {
             $term = '%' . addcslashes($search, '%_\\') . '%';
@@ -43,16 +45,16 @@ class IndexFxRevaluationsAction
                 ->orWhere('notes', 'like', $term));
         }
 
-        if (isset($filters['status']) && $filters['status'] !== '') {
+        if (is_string($filters['status'] ?? null) && $filters['status'] !== '') {
             $query->where('status', $filters['status']);
         }
 
-        if (! empty($filters['date_from'])) {
-            $query->whereDate('revaluation_date', '>=', $filters['date_from']);
+        if (is_string($filters['date_from'] ?? null) && $filters['date_from'] !== '') {
+            $query->where('revaluation_date', '>=', $filters['date_from']);
         }
 
-        if (! empty($filters['date_to'])) {
-            $query->whereDate('revaluation_date', '<=', $filters['date_to']);
+        if (is_string($filters['date_to'] ?? null) && $filters['date_to'] !== '') {
+            $query->where('revaluation_date', '<=', $filters['date_to']);
         }
     }
 }

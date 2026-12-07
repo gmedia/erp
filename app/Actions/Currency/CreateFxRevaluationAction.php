@@ -77,17 +77,23 @@ class CreateFxRevaluationAction
     }
 
     /**
-     * Satu revaluasi aktif (draft/posted) per (cabang, tanggal). Sudah reversed tidak menghalangi.
+     * Satu revaluasi aktif (draft/posted) per tanggal lintas cakupan. Sudah reversed tidak menghalangi.
+     *
+     * - Global (cabang null): tolak bila ada revaluasi aktif APA PUN pada tanggal itu.
+     * - Cabang X: tolak bila ada revaluasi aktif dengan branch_id X ATAU branch_id null (global).
+     *
+     * `where` (bukan whereDate) agar indeks ['branch_id', 'revaluation_date'] tetap terpakai.
      */
     private function assertNoOpenRevaluation(?int $branchId, string $revaluationDate): void
     {
         $exists = FxRevaluation::query()
-            ->whereDate('revaluation_date', $revaluationDate)
+            ->where('revaluation_date', $revaluationDate)
             ->whereIn('status', [FxRevaluation::STATUS_DRAFT, FxRevaluation::STATUS_POSTED])
             ->when(
-                $branchId === null,
-                fn ($query) => $query->whereNull('branch_id'),
-                fn ($query) => $query->where('branch_id', $branchId),
+                $branchId !== null,
+                fn ($query) => $query->where(fn ($scope) => $scope
+                    ->where('branch_id', $branchId)
+                    ->orWhereNull('branch_id')),
             )
             ->lockForUpdate()
             ->exists();

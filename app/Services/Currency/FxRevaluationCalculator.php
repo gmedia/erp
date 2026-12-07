@@ -19,8 +19,11 @@ use Illuminate\Support\Carbon;
  */
 class FxRevaluationCalculator
 {
-    /** Batas absolut kolom decimal(18,2) untuk total dan selisih (decimal(18,2) menampung 16 digit + 2 desimal). */
-    public const MAX_MONEY = '9999999999999999.99';
+    /** Batas kolom base decimal(18,2) (historical_base_amount / revalued_base_amount). */
+    public const MAX_BASE_MONEY = '9999999999999999.99';
+
+    /** Batas kolom journal_entry_lines.debit/credit decimal(15,2). Selisih & total jurnal wajib di bawah ini. */
+    public const MAX_JOURNAL_MONEY = '9999999999999.99';
 
     private const SCALE = 2;
 
@@ -114,6 +117,10 @@ class FxRevaluationCalculator
         $historicalBase = $this->fx->toBaseAmount($openForeign, $historicalRate);
         $revaluedBase = $this->fx->toBaseAmount($openForeign, $closingRate);
 
+        // Kolom base decimal(18,2): cek sebelum selisih dihitung agar tidak pernah SQLSTATE 22003.
+        $this->assertWithin($historicalBase, self::MAX_BASE_MONEY);
+        $this->assertWithin($revaluedBase, self::MAX_BASE_MONEY);
+
         $unrealized = $sourceType === FxRevaluationLine::SOURCE_AR_INVOICE
             ? bcsub($revaluedBase, $historicalBase, self::SCALE)
             : bcsub($historicalBase, $revaluedBase, self::SCALE);
@@ -122,7 +129,7 @@ class FxRevaluationCalculator
             return null;
         }
 
-        $this->assertWithinMoneyBounds($unrealized);
+        $this->assertWithin($unrealized, self::MAX_JOURNAL_MONEY);
 
         return [
             'branch_id' => $document->branch_id,
@@ -156,20 +163,25 @@ class FxRevaluationCalculator
     {
         if (bccomp($unrealized, '0.00', self::SCALE) > 0) {
             $gain = bcadd($gain, $unrealized, self::SCALE);
-            $this->assertWithinMoneyBounds($gain);
-
-            return [$gain, $loss];
+        } else {
+            $loss = bcadd($loss, ltrim($unrealized, '-'), self::SCALE);
         }
 
-        $loss = bcadd($loss, ltrim($unrealized, '-'), self::SCALE);
-        $this->assertWithinMoneyBounds($loss);
+        // Total gain, loss, dan jumlah keduanya (dipakai sebagai total debit/kredit jurnal) dijaga
+        // terhadap decimal(15,2) agar PostFxRevaluationAction tidak pernah overflow di kolom jurnal.
+        $this->assertWithin($gain, self::MAX_JOURNAL_MONEY);
+        $this->assertWithin($loss, self::MAX_JOURNAL_MONEY);
+        $this->assertWithin(bcadd($gain, $loss, self::SCALE), self::MAX_JOURNAL_MONEY);
 
         return [$gain, $loss];
     }
 
-    private function assertWithinMoneyBounds(string $amount): void
+    /**
+     * @throws ApiErrorException 422 fx.revaluation_amount_overflow bila |$amount| melewati $max
+     */
+    private function assertWithin(string $amount, string $max): void
     {
-        if (bccomp(ltrim($amount, '-'), self::MAX_MONEY, self::SCALE) > 0) {
+        if (bccomp(ltrim($amount, '-'), $max, self::SCALE) > 0) {
             throw ApiErrorException::translated(422, 'fx.revaluation_amount_overflow', 'fx.revaluation_amount_overflow');
         }
     }
@@ -203,7 +215,7 @@ class FxRevaluationCalculator
     }
 
     /**
-     * Item valas terbuka, dibaca lewat cursor agar memori tetap rendah dan urutan stabil (id).
+     * Item valas terbuka, dibaca per chunk berurutan id (lazyById) agar memori rendah dan urutan stabil.
      *
      * @param  Builder<CustomerInvoice>|Builder<SupplierBill>  $query
      * @param  list<string>  $statuses
@@ -222,7 +234,6 @@ class FxRevaluationCalculator
             ->where('amount_due', '>', 0)
             ->where($dateColumn, '<=', $date)
             ->when($branchId !== null, fn ($q) => $q->where('branch_id', $branchId))
-            ->orderBy('id')
-            ->cursor();
+            ->lazyById(200);
     }
 }

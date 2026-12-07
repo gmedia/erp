@@ -11,6 +11,7 @@ use App\Actions\Currency\ReverseFxRevaluationAction;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Currency\ReverseFxRevaluationRequest;
 use App\Http\Requests\Currency\SaveFxRevaluationRequest;
 use App\Http\Resources\Currency\FxRevaluationResource;
 use App\Models\FxRevaluation;
@@ -29,7 +30,15 @@ class FxRevaluationController extends Controller
     public function index(Request $request, IndexFxRevaluationsAction $action): AnonymousResourceCollection
     {
         $branchScope = $this->resolveBranchFromRequest($request);
-        $filters = $request->only(['search', 'status', 'date_from', 'date_to', 'per_page']);
+
+        // Query non-skalar (array) atau format tanggal tidak valid diabaikan, bukan 500.
+        $filters = [
+            'search' => $this->stringQuery($request, 'search'),
+            'status' => $this->stringQuery($request, 'status'),
+            'date_from' => $this->dateQuery($request, 'date_from'),
+            'date_to' => $this->dateQuery($request, 'date_to'),
+            'per_page' => $this->intQuery($request, 'per_page') ?? 15,
+        ];
 
         return FxRevaluationResource::collection($action->execute($filters, $branchScope));
     }
@@ -76,15 +85,48 @@ class FxRevaluationController extends Controller
         return new FxRevaluationResource($action->execute($fxRevaluation->id));
     }
 
-    public function reverse(Request $request, FxRevaluation $fxRevaluation, ReverseFxRevaluationAction $action): FxRevaluationResource
+    public function reverse(ReverseFxRevaluationRequest $request, FxRevaluation $fxRevaluation, ReverseFxRevaluationAction $action): FxRevaluationResource
     {
         $this->abortUnlessInScope($fxRevaluation);
-        $reverseDate = $request->input('reverse_date');
 
         return new FxRevaluationResource($action->execute(
             $fxRevaluation->id,
-            is_string($reverseDate) ? $reverseDate : null,
+            $request->input('reverse_date'),
         ));
+    }
+
+    /**
+     * Parameter string skalar; array/objek/angka diabaikan (null).
+     */
+    private function stringQuery(Request $request, string $key): ?string
+    {
+        $value = $request->query($key);
+
+        return is_string($value) ? $value : null;
+    }
+
+    /**
+     * Tanggal Y-m-d kalender valid; selain itu diabaikan (null).
+     */
+    private function dateQuery(Request $request, string $key): ?string
+    {
+        $value = $this->stringQuery($request, $key);
+
+        return $value !== null && SaveFxRevaluationRequest::isCalendarDate($value) ? $value : null;
+    }
+
+    /**
+     * Integer positif dari query string; non-digit, array, atau nol dianggap tidak ada (null).
+     */
+    private function intQuery(Request $request, string $key): ?int
+    {
+        $value = $this->stringQuery($request, $key);
+
+        if ($value === null || preg_match('/^[1-9]\d*\z/', $value) !== 1) {
+            return null;
+        }
+
+        return filter_var($value, FILTER_VALIDATE_INT) === false ? null : (int) $value;
     }
 
     /**

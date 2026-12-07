@@ -9,6 +9,7 @@ use App\Exceptions\ApiErrorException;
 use App\Models\Account;
 use App\Models\FxRevaluation;
 use App\Models\FxRevaluationLine;
+use App\Services\Currency\FxRevaluationCalculator;
 use App\Support\Database\TransactionRetrier;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -42,6 +43,11 @@ class PostFxRevaluationAction
                 throw ApiErrorException::translated(422, 'fx.revaluation_invalid_status', 'fx.revaluation_invalid_status');
             }
 
+            // Auto-reversal tanpa tanggal pembalik tidak boleh diam-diam dilewati.
+            if ($revaluation->auto_reverse && $revaluation->reverse_date === null) {
+                throw ApiErrorException::translated(422, 'fx.revaluation_reverse_date_invalid', 'fx.revaluation_reverse_date_invalid');
+            }
+
             $lines = FxRevaluationLine::query()
                 ->where('fx_revaluation_id', $revaluation->id)
                 ->orderBy('id')
@@ -57,6 +63,7 @@ class PostFxRevaluationAction
 
             $date = $revaluation->revaluation_date->toDateString();
             $journalLines = $this->buildJournalLines($lines, $date);
+            $this->assertJournalWithinBounds($journalLines);
 
             $journal = $this->createJournal->execute([
                 'entry_date' => $date,
@@ -100,40 +107,52 @@ class PostFxRevaluationAction
     }
 
     /**
+     * Baris jurnal memakai string desimal eksak (bukan float). Akun GL di-resolve sekali per pemanggilan
+     * dan hanya bila ada baris yang membutuhkannya. Baris bernilai 0.00 dilewati secara defensif.
+     *
      * @param  Collection<int, FxRevaluationLine>  $lines
-     * @return list<array{account_id: int, branch_id: int|null, debit: float, credit: float, memo: string}>
+     * @return list<array{account_id: int, branch_id: int|null, debit: string, credit: string, memo: string}>
      */
     private function buildJournalLines(Collection $lines, string $date): array
     {
-        $arAccount = $this->accounts->execute(self::AR_CONTROL_CODE, $date);
-        $apAccount = $this->accounts->execute(self::AP_CONTROL_CODE, $date);
+        /** @var array<string, Account> $accountCache */
+        $accountCache = [];
         $journalLines = [];
 
         foreach ($lines as $line) {
-            $amount = (float) ltrim((string) $line->unrealized_fx_gain_loss, '-');
-            $isGain = bccomp((string) $line->unrealized_fx_gain_loss, '0.00', 2) > 0;
+            $signed = (string) $line->unrealized_fx_gain_loss;
+
+            if (bccomp($signed, '0.00', 2) === 0) {
+                continue;
+            }
+
+            $amount = ltrim($signed, '-');
+            $isGain = bccomp($signed, '0.00', 2) > 0;
             $isAr = $line->source_type === FxRevaluationLine::SOURCE_AR_INVOICE;
-            $control = $isAr ? $arAccount : $apAccount;
+            $controlCode = $isAr ? self::AR_CONTROL_CODE : self::AP_CONTROL_CODE;
+            $fxSettingKey = $isGain ? 'fx_unrealized_gain_account_id' : 'fx_unrealized_loss_account_id';
             $memo = "Revaluasi {$line->document_number}";
 
             // Gain: AR naik (Dr AR) dan utang AP turun (Dr AP) -> keduanya didebit di akun kontrol.
             // Loss: kebalikannya. Akun selisih kurs selalu sisi lawan.
             $controlDebit = $isGain;
 
+            $control = $accountCache[$controlCode] ??= $this->accounts->execute($controlCode, $date);
+            $fx = $accountCache[$fxSettingKey] ??= $this->accounts->resolveFxAccount($fxSettingKey, $date);
+
             $journalLines[] = [
                 'account_id' => $control->id,
                 'branch_id' => $line->branch_id,
-                'debit' => $controlDebit ? $amount : 0.0,
-                'credit' => $controlDebit ? 0.0 : $amount,
+                'debit' => $controlDebit ? $amount : '0.00',
+                'credit' => $controlDebit ? '0.00' : $amount,
                 'memo' => $memo,
             ];
 
-            $fxAccount = $this->fxAccountFor($isGain, $date);
             $journalLines[] = [
-                'account_id' => $fxAccount->id,
+                'account_id' => $fx->id,
                 'branch_id' => $line->branch_id,
-                'debit' => $controlDebit ? 0.0 : $amount,
-                'credit' => $controlDebit ? $amount : 0.0,
+                'debit' => $controlDebit ? '0.00' : $amount,
+                'credit' => $controlDebit ? $amount : '0.00',
                 'memo' => $memo,
             ];
         }
@@ -141,11 +160,26 @@ class PostFxRevaluationAction
         return $journalLines;
     }
 
-    private function fxAccountFor(bool $isGain, string $date): Account
+    /**
+     * Pertahanan terakhir: total debit/kredit jurnal tidak boleh melewati batas decimal(15,2).
+     *
+     * @param  list<array{debit: string, credit: string}>  $journalLines
+     */
+    private function assertJournalWithinBounds(array $journalLines): void
     {
-        return $this->accounts->resolveFxAccount(
-            $isGain ? 'fx_unrealized_gain_account_id' : 'fx_unrealized_loss_account_id',
-            $date,
-        );
+        $debit = '0.00';
+        $credit = '0.00';
+
+        foreach ($journalLines as $line) {
+            $debit = bcadd($debit, $line['debit'], 2);
+            $credit = bcadd($credit, $line['credit'], 2);
+        }
+
+        if (
+            bccomp($debit, FxRevaluationCalculator::MAX_JOURNAL_MONEY, 2) > 0
+            || bccomp($credit, FxRevaluationCalculator::MAX_JOURNAL_MONEY, 2) > 0
+        ) {
+            throw ApiErrorException::translated(422, 'fx.revaluation_amount_overflow', 'fx.revaluation_amount_overflow');
+        }
     }
 }

@@ -13,6 +13,7 @@ use App\Models\FiscalYear;
 use App\Models\FxRevaluation;
 use App\Models\FxRevaluationLine;
 use App\Models\JournalEntry;
+use App\Models\PeriodClosing;
 use App\Models\Permission;
 use App\Models\Setting;
 use App\Models\Supplier;
@@ -443,7 +444,7 @@ test('jurnal lintas cabang yang tidak seimbang per cabang disisipi 1999-IBC per 
 |--------------------------------------------------------------------------
 */
 
-test('auto_reverse membuat jurnal pembalik bertanggal reverse_date dengan debit-kredit terbalik persis (termasuk 1999-IBC)', function () {
+test('auto_reverse membuat jurnal pembalik bertanggal reverse_date, per baris terbalik persis, tanpa 1999-IBC saat pasangan cabang seimbang', function () {
     $chart = fxRevalChart();
     $branchA = Branch::factory()->create();
     $branchB = Branch::factory()->create();
@@ -615,6 +616,9 @@ test('menolak branch_id non-scalar dan tidak valid dengan 422 (bukan 500)', func
         ->assertJsonValidationErrors(['branch_id']);
 })->with([
     'boolean true' => [true],
+    'boolean false' => [false],
+    'float 2.0' => [2.0],
+    'string plus' => ['+2'],
     'array' => [['1']],
     'nol string' => ['0'],
     'negatif string' => ['-1'],
@@ -782,4 +786,287 @@ test('route key numerik ditolak saat fallback ulid.numeric_route_fallback dimati
     $numericId = FxRevaluation::query()->value('id');
 
     getJson("/api/fx-revaluations/{$numericId}")->assertNotFound();
+});
+
+/*
+|--------------------------------------------------------------------------
+| 8. Review blockers PR #1032 (B1–B6) & polish — setiap test mandiri
+|--------------------------------------------------------------------------
+*/
+
+/** Revaluasi posted (tanpa auto_reverse) untuk test /reverse; mandiri per pemanggilan. */
+function fxRevalPostedRevaluation(array $chart, Branch $branch): string
+{
+    fxRevalRate('16000', '2026-03-31');
+    fxRevalInvoice($chart, '100.00', '15500', $branch);
+
+    $ulid = postJson('/api/fx-revaluations', fxRevalPayload(['branch_id' => $branch->id]))
+        ->assertCreated()->json('data.ulid');
+    postJson("/api/fx-revaluations/{$ulid}/post")->assertOk();
+
+    return $ulid;
+}
+
+test('B1: /reverse menolak reverse_date tidak valid dengan 422 (bukan 500, bukan reversal)', function (mixed $badDate) {
+    $chart = fxRevalChart();
+    $branch = Branch::factory()->create();
+    Sanctum::actingAs(fxRevalUser(null, [...fxRevalPermissions(), 'view_all_branches']));
+    $ulid = fxRevalPostedRevaluation($chart, $branch);
+
+    postJson("/api/fx-revaluations/{$ulid}/reverse", ['reverse_date' => $badDate])
+        ->assertStatus(422);
+
+    // Tidak ada jurnal pembalik dan status tetap posted.
+    expect(FxRevaluation::query()->where('status', FxRevaluation::STATUS_POSTED)->count())->toBe(1)
+        ->and(JournalEntry::query()->where('source_type', FxRevaluation::class)->count())->toBe(1);
+})->with([
+    'abc' => ['abc'],
+    'tanggal tidak ada 2026-02-30' => ['2026-02-30'],
+    'array' => [['2026-04-01']],
+    'angka' => [123],
+    'boolean true' => [true],
+]);
+
+test('B1: /reverse dengan reverse_date kosong memakai tanggal default (hari setelah revaluasi), bukan tanggal salah', function () {
+    $chart = fxRevalChart();
+    $branch = Branch::factory()->create();
+    Sanctum::actingAs(fxRevalUser(null, [...fxRevalPermissions(), 'view_all_branches']));
+    $ulid = fxRevalPostedRevaluation($chart, $branch);
+
+    // Laravel mengubah string kosong menjadi null (ConvertEmptyStringsToNull): dianggap "tidak diisi".
+    postJson("/api/fx-revaluations/{$ulid}/reverse", ['reverse_date' => ''])
+        ->assertOk()
+        ->assertJsonPath('data.reverse_date', '2026-04-01');
+});
+
+test('B2: POST store dengan revaluation_date array/bool dan reverse_date valid menghasilkan 422 (bukan TypeError 500)', function (mixed $badRevalDate) {
+    fxRevalChart();
+    Sanctum::actingAs(fxRevalUser(null, [...fxRevalPermissions(), 'view_all_branches']));
+
+    postJson('/api/fx-revaluations', fxRevalPayload([
+        'revaluation_date' => $badRevalDate,
+        'reverse_date' => '2026-04-01',
+    ]))->assertStatus(422)->assertJsonValidationErrors(['revaluation_date']);
+})->with([
+    'array' => [['2026-03-31']],
+    'boolean true' => [true],
+]);
+
+test('B2: reverse_date tidak setelah revaluation_date ditolak 422 dengan pesan fx.revaluation_reverse_date_invalid', function () {
+    fxRevalChart();
+    Sanctum::actingAs(fxRevalUser(null, [...fxRevalPermissions(), 'view_all_branches']));
+    fxRevalRate('16000', '2026-03-31');
+
+    postJson('/api/fx-revaluations', fxRevalPayload(['reverse_date' => '2026-03-30']))
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['reverse_date']);
+});
+
+test('B3: GET /fx-revaluations dengan parameter non-skalar atau tanggal tak valid tidak pernah 500', function (string $query) {
+    fxRevalChart();
+    Sanctum::actingAs(fxRevalUser(null, [...fxRevalPermissions(), 'view_all_branches']));
+
+    getJson("/api/fx-revaluations?{$query}")->assertOk();
+})->with([
+    'search array' => ['search[]=foo'],
+    'status array' => ['status[]=draft'],
+    'date_from array' => ['date_from[]=2026-01-01'],
+    'date_from tidak valid' => ['date_from=2026-02-30'],
+    'per_page abc' => ['per_page=abc'],
+    'per_page array' => ['per_page[]=10'],
+]);
+
+test('B3: GET /fx-revaluations memfilter status, rentang tanggal, dan paginasi dengan benar', function () {
+    $chart = fxRevalChart();
+    $branch = Branch::factory()->create();
+    Sanctum::actingAs(fxRevalUser(null, [...fxRevalPermissions(), 'view_all_branches']));
+
+    fxRevalRate('16000', '2026-03-31');
+    fxRevalInvoice($chart, '100.00', '15500', $branch);
+    postJson('/api/fx-revaluations', fxRevalPayload(['branch_id' => $branch->id]))->assertCreated();
+
+    getJson('/api/fx-revaluations?status=posted')->assertOk()->assertJsonCount(0, 'data');
+    getJson('/api/fx-revaluations?status=draft')->assertOk()->assertJsonCount(1, 'data');
+    getJson('/api/fx-revaluations?date_from=2026-04-01')->assertOk()->assertJsonCount(0, 'data');
+    getJson('/api/fx-revaluations?date_to=2026-03-31&date_from=2026-03-01')->assertOk()->assertJsonCount(1, 'data');
+    getJson('/api/fx-revaluations?per_page=1')->assertOk()->assertJsonPath('meta.per_page', 1);
+});
+
+test('B3: pengguna bercabang tidak pernah melihat revaluasi global maupun cabang lain di daftar', function () {
+    $chart = fxRevalChart();
+    $branchA = Branch::factory()->create();
+    $branchB = Branch::factory()->create();
+    fxRevalRate('16000', '2026-03-31');
+
+    // Revaluasi global (branch null) dibuat oleh admin lintas cabang.
+    fxRevalInvoice($chart, '100.00', '15500', $branchA);
+    Sanctum::actingAs(fxRevalUser(null, [...fxRevalPermissions(), 'view_all_branches']));
+    postJson('/api/fx-revaluations', fxRevalPayload(['branch_id' => null]))->assertCreated();
+
+    // Revaluasi cabang B pada tanggal berbeda agar tidak bentrok.
+    fxRevalRate('16000', '2026-03-30');
+    fxRevalInvoice($chart, '50.00', '15500', $branchB);
+    Sanctum::actingAs(fxRevalUser($branchB->id, fxRevalPermissions()));
+    postJson('/api/fx-revaluations', fxRevalPayload(['branch_id' => $branchB->id, 'revaluation_date' => '2026-03-30']))
+        ->assertCreated();
+
+    // Pengguna cabang A: tidak melihat global (null) maupun cabang B.
+    Sanctum::actingAs(fxRevalUser($branchA->id, fxRevalPermissions()));
+    getJson('/api/fx-revaluations')->assertOk()->assertJsonCount(0, 'data');
+});
+
+test('B4: overflow historical_base_amount melewati decimal(18,2) ditolak 422 fx.revaluation_amount_overflow', function () {
+    $chart = fxRevalChart();
+    $branch = Branch::factory()->create();
+    Sanctum::actingAs(fxRevalUser(null, [...fxRevalPermissions(), 'view_all_branches']));
+
+    // Basis historis = nilai asing x kurs historis. 9999999999.99 x 999999 ~ 1e16 > decimal(18,2).
+    // Nilai asing (decimal(15,2)) dan kurs (decimal(18,6)) tetap berada dalam batas kolomnya.
+    fxRevalRate('16000', '2026-03-31');
+    fxRevalInvoice($chart, '9999999999.99', '999999', $branch);
+
+    postJson('/api/fx-revaluations', fxRevalPayload(['branch_id' => $branch->id]))
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'fx.revaluation_amount_overflow');
+});
+
+test('B4: unrealized melebihi decimal(15,2) (9999999999999.99) ditolak 422 fx.revaluation_amount_overflow', function () {
+    $chart = fxRevalChart();
+    $branch = Branch::factory()->create();
+    Sanctum::actingAs(fxRevalUser(null, [...fxRevalPermissions(), 'view_all_branches']));
+
+    // Selisih kurs ~1e13 > MAX_JOURNAL_MONEY tetapi basis historis masih di dalam decimal(18,2).
+    fxRevalRate('20000', '2026-03-31');
+    fxRevalInvoice($chart, '1000000000.00', '10000', $branch);
+
+    postJson('/api/fx-revaluations', fxRevalPayload(['branch_id' => $branch->id]))
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'fx.revaluation_amount_overflow');
+});
+
+test('B5: auto_reverse true tanpa reverse_date ditolak 422', function () {
+    $chart = fxRevalChart();
+    $branch = Branch::factory()->create();
+    Sanctum::actingAs(fxRevalUser(null, [...fxRevalPermissions(), 'view_all_branches']));
+    fxRevalRate('16000', '2026-03-31');
+    fxRevalInvoice($chart, '100.00', '15500', $branch);
+
+    postJson('/api/fx-revaluations', fxRevalPayload([
+        'branch_id' => $branch->id,
+        'auto_reverse' => true,
+    ]))->assertStatus(422)->assertJsonValidationErrors(['reverse_date']);
+});
+
+test('B6: overlap cabang lalu global pada tanggal sama ditolak 422 fx.revaluation_duplicate_open', function () {
+    $chart = fxRevalChart();
+    $branch = Branch::factory()->create();
+    Sanctum::actingAs(fxRevalUser(null, [...fxRevalPermissions(), 'view_all_branches']));
+    fxRevalRate('16000', '2026-03-31');
+    fxRevalInvoice($chart, '100.00', '15500', $branch);
+
+    postJson('/api/fx-revaluations', fxRevalPayload(['branch_id' => $branch->id]))->assertCreated();
+
+    postJson('/api/fx-revaluations', fxRevalPayload(['branch_id' => null]))
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'fx.revaluation_duplicate_open');
+});
+
+test('B6: global lalu cabang pada tanggal sama ditolak 422 fx.revaluation_duplicate_open', function () {
+    $chart = fxRevalChart();
+    $branch = Branch::factory()->create();
+    Sanctum::actingAs(fxRevalUser(null, [...fxRevalPermissions(), 'view_all_branches']));
+    fxRevalRate('16000', '2026-03-31');
+    fxRevalInvoice($chart, '100.00', '15500', $branch);
+
+    postJson('/api/fx-revaluations', fxRevalPayload(['branch_id' => null]))->assertCreated();
+
+    postJson('/api/fx-revaluations', fxRevalPayload(['branch_id' => $branch->id]))
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'fx.revaluation_duplicate_open');
+});
+
+test('periode fiskal tertutup menolak post dengan 422 pada entry_date', function () {
+    $chart = fxRevalChart();
+    $branch = Branch::factory()->create();
+    Sanctum::actingAs(fxRevalUser(null, [...fxRevalPermissions(), 'view_all_branches']));
+    fxRevalRate('16000', '2026-03-31');
+    fxRevalInvoice($chart, '100.00', '15500', $branch);
+
+    $ulid = postJson('/api/fx-revaluations', fxRevalPayload(['branch_id' => $branch->id]))
+        ->assertCreated()->json('data.ulid');
+
+    PeriodClosing::factory()->closed()->create([
+        'fiscal_year_id' => $chart['fiscalYear']->id,
+        'closing_type' => 'monthly',
+        'period_year' => 2026,
+        'period_month' => 3,
+    ]);
+
+    postJson("/api/fx-revaluations/{$ulid}/post")
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['entry_date']);
+});
+
+test('periode tertutup pada reverse_date juga menolak auto-reversal saat post dengan 422', function () {
+    $chart = fxRevalChart();
+    $branch = Branch::factory()->create();
+    Sanctum::actingAs(fxRevalUser(null, [...fxRevalPermissions(), 'view_all_branches']));
+    fxRevalRate('16000', '2026-03-31');
+    fxRevalInvoice($chart, '100.00', '15500', $branch);
+
+    $ulid = postJson('/api/fx-revaluations', fxRevalPayload([
+        'branch_id' => $branch->id,
+        'auto_reverse' => true,
+        'reverse_date' => '2026-04-05',
+    ]))->assertCreated()->json('data.ulid');
+
+    PeriodClosing::factory()->closed()->create([
+        'fiscal_year_id' => $chart['fiscalYear']->id,
+        'closing_type' => 'monthly',
+        'period_year' => 2026,
+        'period_month' => 4,
+    ]);
+
+    postJson("/api/fx-revaluations/{$ulid}/post")
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['entry_date']);
+});
+
+test('periode tertutup menolak reverse manual dengan 422', function () {
+    $chart = fxRevalChart();
+    $branch = Branch::factory()->create();
+    Sanctum::actingAs(fxRevalUser(null, [...fxRevalPermissions(), 'view_all_branches']));
+    $ulid = fxRevalPostedRevaluation($chart, $branch);
+
+    PeriodClosing::factory()->closed()->create([
+        'fiscal_year_id' => $chart['fiscalYear']->id,
+        'closing_type' => 'monthly',
+        'period_year' => 2026,
+        'period_month' => 4,
+    ]);
+
+    postJson("/api/fx-revaluations/{$ulid}/reverse", ['reverse_date' => '2026-04-05'])
+        ->assertStatus(422);
+});
+
+test('tanpa tahun fiskal yang mencakup tanggal, post ditolak 422 pada entry_date', function () {
+    $chart = fxRevalChart();
+    $branch = Branch::factory()->create();
+    Sanctum::actingAs(fxRevalUser(null, [...fxRevalPermissions(), 'view_all_branches']));
+    fxRevalRate('16000', '2026-03-31');
+    fxRevalInvoice($chart, '100.00', '15500', $branch);
+
+    $ulid = postJson('/api/fx-revaluations', fxRevalPayload(['branch_id' => $branch->id]))
+        ->assertCreated()->json('data.ulid');
+
+    // Geser rentang tahun fiskal setelah draft dibuat (FK dokumen tetap utuh): tanggal posting
+    // tidak lagi tercakup tahun fiskal mana pun, sehingga posting ditolak.
+    FiscalYear::query()->whereKey($chart['fiscalYear']->id)->update([
+        'start_date' => '2025-01-01',
+        'end_date' => '2025-12-31',
+    ]);
+
+    postJson("/api/fx-revaluations/{$ulid}/post")
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['entry_date']);
 });
