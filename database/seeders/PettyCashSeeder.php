@@ -10,7 +10,7 @@ use App\Models\PettyCashFund;
 use Illuminate\Database\Seeder;
 
 /**
- * Dana kas kecil awal per cabang (T3B-PR1, #1036). Idempoten: kunci `code`.
+ * Dana kas kecil awal per cabang (T3B-PR1, #1036). Idempoten: kunci (`branch_id`, `code`).
  *
  * Hanya master dana. Saldo awal (`current_balance`) TIDAK diisi di sini: saldo berasal dari
  * transaksi opening yang diposting (jurnal + saldo konsisten). Dana dilewati bila COA atau
@@ -46,8 +46,9 @@ class PettyCashSeeder extends Seeder
         $custodianId = Employee::query()->orderBy('id')->value('id');
 
         foreach (self::FUNDS as $fund) {
+            // Kunci composite (branch_id, code) sesuai unique per cabang (B8).
             PettyCashFund::query()->updateOrCreate(
-                ['code' => $fund['code']],
+                ['branch_id' => $branch->id, 'code' => $fund['code']],
                 [
                     'name' => $fund['name'],
                     'branch_id' => $branch->id,

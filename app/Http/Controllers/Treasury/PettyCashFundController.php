@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Treasury;
 
 use App\Actions\PettyCash\PettyCashReplenishmentSummaryAction;
+use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Controller;
@@ -44,10 +45,15 @@ class PettyCashFundController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        $validated = $request->validate(SavePettyCashFundRequest::rulesFor(isCreate: true));
-        $this->ensureTargetBranchAllowed((int) $validated['branch_id'], $this->resolveBranchScope(null));
+        // Cakupan cabang diperiksa SEBELUM validasi kode unik, agar keberadaan fund cabang lain
+        // tidak bocor lewat pesan 422 (B5/B8).
+        $branchId = (int) $request->input('branch_id');
+        $this->ensureTargetBranchAllowed($branchId, $this->resolveBranchScope(null));
 
-        $validated['company_id'] = Branch::query()->whereKey((int) $validated['branch_id'])->value('company_id');
+        // Instance rules dari request live (method & input nyata) agar aturan unik per cabang ikut berlaku.
+        $validated = $request->validate(SavePettyCashFundRequest::forRequest($request)->rules());
+
+        $validated['company_id'] = Branch::query()->whereKey($branchId)->value('company_id');
         $validated['current_balance'] = '0.00';
         $validated['currency'] = strtoupper((string) ($validated['currency'] ?? 'IDR'));
 
@@ -63,6 +69,16 @@ class PettyCashFundController extends Controller
         $validated = $request->validate(SavePettyCashFundRequest::rulesFor(isCreate: false));
         unset($validated['code'], $validated['branch_id']);
 
+        if (isset($validated['currency'])) {
+            $validated['currency'] = strtoupper((string) $validated['currency']);
+        }
+
+        // Batas imprest tidak boleh di bawah saldo berjalan (422).
+        if (isset($validated['imprest_limit'])
+            && bccomp((string) $validated['imprest_limit'], (string) $pettyCashFund->current_balance, 2) < 0) {
+            throw ApiErrorException::translated(422, 'treasury.imprest_below_balance', 'treasury.imprest_below_balance');
+        }
+
         $pettyCashFund->update($validated);
 
         return $this->present($pettyCashFund);
@@ -71,6 +87,10 @@ class PettyCashFundController extends Controller
     public function destroy(PettyCashFund $pettyCashFund): JsonResponse
     {
         $this->ensureRecordInAllowedBranch($pettyCashFund->branch_id, $this->resolveBranchScope(null));
+
+        if ($pettyCashFund->transactions()->exists()) {
+            throw ApiErrorException::translated(422, 'treasury.fund_has_transactions', 'treasury.fund_has_transactions');
+        }
 
         return $this->destroyModel($pettyCashFund);
     }

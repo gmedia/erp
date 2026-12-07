@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Treasury;
 use App\Actions\PettyCash\CancelPettyCashTransactionAction;
 use App\Actions\PettyCash\CreatePettyCashTransactionAction;
 use App\Actions\PettyCash\PostPettyCashTransactionAction;
+use App\Actions\PettyCash\UpdatePettyCashTransactionAction;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
@@ -13,6 +14,7 @@ use App\Http\Requests\Treasury\SavePettyCashTransactionRequest;
 use App\Http\Resources\Treasury\PettyCashTransactionResource;
 use App\Models\PettyCashFund;
 use App\Models\PettyCashTransaction;
+use App\Support\Uploads\UploadTokenRule;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -51,27 +53,33 @@ class PettyCashTransactionController extends Controller
         return $this->present($pettyCashTransaction);
     }
 
-    public function store(SavePettyCashTransactionRequest $request, CreatePettyCashTransactionAction $action): JsonResponse
+    public function store(Request $request, CreatePettyCashTransactionAction $action): JsonResponse
     {
-        $fund = PettyCashFund::query()->whereKey((int) $request->validated('petty_cash_fund_id'))->firstOrFail();
-        $this->ensureRecordInAllowedBranch($fund->branch_id, $this->resolveBranchScope(null));
+        // Cakupan cabang dana diperiksa lebih dulu agar keberadaan dana cabang lain tidak bocor lewat 422 (B5).
+        $fundId = $request->input('petty_cash_fund_id');
+        $fund = is_numeric($fundId) ? PettyCashFund::query()->whereKey((int) $fundId)->first() : null;
 
-        $transaction = $action->execute($request->validated());
+        if ($fund !== null) {
+            $this->ensureRecordInAllowedBranch($fund->branch_id, $this->resolveBranchScope(null));
+        }
+
+        $validated = $request->validate(SavePettyCashTransactionRequest::rulesFor(isCreate: true));
+
+        $transaction = $action->execute($validated);
 
         return $this->present($transaction, 201);
     }
 
-    public function update(SavePettyCashTransactionRequest $request, PettyCashTransaction $pettyCashTransaction): JsonResponse
+    public function update(Request $request, PettyCashTransaction $pettyCashTransaction, UpdatePettyCashTransactionAction $action): JsonResponse
     {
         $this->ensureRecordInAllowedBranch($pettyCashTransaction->branch_id, $this->resolveBranchScope(null));
         $this->guardDraft($pettyCashTransaction);
 
-        $validated = $request->validated();
-        unset($validated['petty_cash_fund_id']);
+        $validated = $request->validate(SavePettyCashTransactionRequest::rulesFor(isCreate: false));
 
-        $pettyCashTransaction->update($validated);
+        $updated = $action->execute($pettyCashTransaction, $validated);
 
-        return $this->present($pettyCashTransaction);
+        return $this->present($updated);
     }
 
     public function destroy(PettyCashTransaction $pettyCashTransaction): JsonResponse
@@ -89,8 +97,12 @@ class PettyCashTransactionController extends Controller
     {
         $this->ensureRecordInAllowedBranch($pettyCashTransaction->branch_id, $this->resolveBranchScope(null));
 
-        $receiptUploadId = $request->input('receipt_upload_id');
-        $receiptUploadId = is_string($receiptUploadId) ? $receiptUploadId : null;
+        // Token wajib milik user aktif, purpose petty_cash_voucher, belum kedaluwarsa/terpakai (B4).
+        $validated = $request->validate([
+            'receipt_upload_id' => ['nullable', 'string', 'size:26', new UploadTokenRule('petty_cash_voucher')],
+        ]);
+
+        $receiptUploadId = $validated['receipt_upload_id'] ?? null;
 
         $posted = $action->execute($pettyCashTransaction, $receiptUploadId);
 

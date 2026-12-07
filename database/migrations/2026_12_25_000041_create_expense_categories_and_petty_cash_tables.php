@@ -31,7 +31,7 @@ return new class extends Migration
         Schema::create('petty_cash_funds', function (Blueprint $table): void {
             $table->id();
             $table->char('ulid', 26)->unique();
-            $table->string('code', 32)->unique();
+            $table->string('code', 32);
             $table->string('name', 120);
             $table->foreignId('branch_id')->constrained('branches')->restrictOnDelete();
             $table->foreignId('company_id')->nullable()->default(1)->constrained('companies')->nullOnDelete();
@@ -42,6 +42,9 @@ return new class extends Migration
             $table->decimal('current_balance', 15, 2)->default(0);
             $table->boolean('is_active')->default(true);
             $table->timestamps();
+
+            // Kode dana unik per cabang (B8), bukan global.
+            $table->unique(['branch_id', 'code']);
         });
 
         Schema::create('petty_cash_transactions', function (Blueprint $table): void {

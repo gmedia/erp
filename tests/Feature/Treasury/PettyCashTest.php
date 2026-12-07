@@ -124,12 +124,13 @@ function postTransaction(string $ulid, array $body = [])
 }
 
 /**
- * Membuat berkas kwitansi di chunk store lalu mengembalikan token completed milik user aktif.
+ * Membuat berkas kwitansi di chunk store lalu mengembalikan token completed milik $owner.
+ * Default pemilik adalah approver, karena /post hanya menerima token milik pengguna yang memposting (B4).
  */
-function receiptToken(string $purpose = 'petty_cash_voucher'): string
+function receiptToken(string $purpose = 'petty_cash_voucher', ?User $owner = null): string
 {
     $upload = ChunkedUpload::factory()->completed('application/pdf')->create([
-        'user_id' => test()->user->id,
+        'user_id' => ($owner ?? test()->approver)->id,
         'purpose' => $purpose,
         'original_name' => 'kwitansi-bbm.pdf',
     ]);
@@ -290,16 +291,55 @@ test('replenishment restores fund up to imprest limit', function () {
     expect((string) $this->fund->refresh()->current_balance)->toBe('3000000.00');
 });
 
-test('return posts cash back from counterpart account', function () {
+test('return posts cash back to counterpart account and reduces fund balance', function () {
+    $this->fund->update(['current_balance' => '1000000.00']);
+
     $ulid = draftTransaction([
         'type' => 'return',
         'amount' => '400000.00',
-        'counterpart_account_id' => $this->cashAccount->id,
+        'counterpart_account_id' => $this->bankAccount->id,
     ]);
 
     postTransaction($ulid)->assertOk();
 
-    expect((string) $this->fund->refresh()->current_balance)->toBe('400000.00');
+    expect((string) $this->fund->refresh()->current_balance)->toBe('600000.00');
+});
+
+test('return that would drive balance negative is rejected with 422', function () {
+    $this->fund->update(['current_balance' => '100000.00']);
+
+    $ulid = draftTransaction([
+        'type' => 'return',
+        'amount' => '250000.00',
+        'counterpart_account_id' => $this->bankAccount->id,
+    ]);
+
+    postTransaction($ulid)
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'treasury.insufficient_balance');
+
+    expect((string) $this->fund->refresh()->current_balance)->toBe('100000.00');
+});
+
+test('return post then cancel restores the exact starting balance', function () {
+    $this->fund->update(['current_balance' => '1000000.00']);
+
+    $ulid = draftTransaction([
+        'type' => 'return',
+        'amount' => '400000.00',
+        'counterpart_account_id' => $this->bankAccount->id,
+    ]);
+
+    postTransaction($ulid)->assertOk();
+    expect((string) $this->fund->refresh()->current_balance)->toBe('600000.00');
+
+    $approver = createTestUserWithPermissions(['petty_cash', 'petty_cash.cancel']);
+    bindUserToBranch($approver, $this->branch);
+    Sanctum::actingAs($approver, ['*']);
+
+    postJson("/api/petty-cash-transactions/{$ulid}/cancel")->assertOk();
+
+    expect((string) $this->fund->refresh()->current_balance)->toBe('1000000.00');
 });
 
 // --- Guard saldo, imprest, dan kwitansi ------------------------------------
@@ -352,7 +392,7 @@ test('receipt upload token from another purpose is rejected with 422', function 
         'amount' => '50000.00',
         'description' => 'Fotokopi dokumen tender',
         'expense_category_id' => $this->category->id,
-        'receipt_upload_id' => receiptToken('test'),
+        'receipt_upload_id' => receiptToken('test', test()->user),
     ])->assertStatus(422)->assertJsonValidationErrors('receipt_upload_id');
 });
 

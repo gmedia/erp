@@ -88,6 +88,7 @@
     "Goods receipt still has active supplier returns. Cancel them before cancelling.": "Goods receipt still has active supplier returns. Cancel them before cancelling.",
     "Goods receipt still has active supplier bills. Cancel them before cancelling.": "Goods receipt still has active supplier bills. Cancel them before cancelling.",
     "approval.transition_forbidden": "You do not have permission to execute this transition.",
+  "approval.self_approval_forbidden": "You cannot approve a document you submitted or that is restricted for your account.",
     "approval.concurrent_step": "This approval step was already acted on by another request. Refresh and try again.",
     "nav": {
         "platform": "Platform",
@@ -1412,6 +1413,9 @@
     "treasury.counterpart_account_required": "A counterpart account is required for this transaction type.",
     "treasury.cancel_negative_balance": "Cancelling this transaction would make the petty cash balance negative.",
     "treasury.fund_inactive": "The petty cash fund is inactive.",
+  "treasury.fund_has_transactions": "The petty cash fund already has transactions and cannot be deleted.",
+  "treasury.imprest_below_balance": "The imprest limit cannot be lower than the current petty cash balance.",
+  "treasury.counterpart_equals_fund_account": "The counterpart account cannot be the same as the petty cash fund's GL account.",
     "profile": {
         "title": "Profile information",
         "description": "Update your name. Your email address is managed by an administrator.",

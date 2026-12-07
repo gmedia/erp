@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Contracts\EnforcesApprovalSoD;
 use App\Models\Concerns\BuildsAttributeCasts;
 use App\Models\Concerns\HasPublicUlid;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -35,7 +36,7 @@ use Illuminate\Support\Carbon;
  *
  * @mixin \Eloquent
  */
-class PettyCashTransaction extends Model
+class PettyCashTransaction extends Model implements EnforcesApprovalSoD
 {
     use BuildsAttributeCasts, HasFactory, HasPublicUlid;
 
@@ -123,6 +124,16 @@ class PettyCashTransaction extends Model
     public function approver(): BelongsTo
     {
         return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    /**
+     * SoD (#1036): pembuat transaksi tidak boleh menyetujui atau memposting transaksinya sendiri.
+     *
+     * @return list<int>
+     */
+    public function forbidsSelfApprovalUserIds(): array
+    {
+        return $this->created_by !== null ? [(int) $this->created_by] : [];
     }
 
     protected function casts(): array

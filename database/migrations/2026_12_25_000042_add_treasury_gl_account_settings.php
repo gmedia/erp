@@ -22,10 +22,22 @@ return new class extends Migration
         'treasury_expense_payable_account_id' => '21250',
     ];
 
+    /** Nama COA yang menjadi sumber backfill setting treasury. */
+    private const TARGET_COA_NAME = 'COA 2026 Enhanced';
+
     public function up(): void
     {
+        // 1) Pastikan ketiga kunci setting ada (kosong), agar admin bisa melihat & mengisinya.
+        foreach (array_keys(self::SETTING_CODES) as $key) {
+            Setting::query()->firstOrCreate(
+                ['key' => $key],
+                ['group' => 'accounting', 'value' => null, 'type' => 'string'],
+            );
+        }
+
+        // 2) Pastikan akun 11350 & 21250 ada per COA version.
         CoaVersion::query()->each(function (CoaVersion $coaVersion): void {
-            $advance = $this->ensureAccount($coaVersion, '11000', [
+            $this->ensureAccount($coaVersion, '11000', [
                 'code' => '11350',
                 'name' => 'Employee Cash Advance',
                 'type' => 'asset',
@@ -35,7 +47,7 @@ return new class extends Migration
                 'is_cash_flow' => false,
             ]);
 
-            $payable = $this->ensureAccount($coaVersion, '21000', [
+            $this->ensureAccount($coaVersion, '21000', [
                 'code' => '21250',
                 'name' => 'Expense Reimbursement Payable',
                 'type' => 'liability',
@@ -44,13 +56,18 @@ return new class extends Migration
                 'level' => 3,
                 'is_cash_flow' => false,
             ]);
-
-            $this->fillSettingIfEmpty('treasury_employee_advance_account_id', $advance?->id);
-            $this->fillSettingIfEmpty('treasury_expense_payable_account_id', $payable?->id);
         });
 
-        $pettyCash = Account::query()->where('code', self::SETTING_CODES['treasury_petty_cash_default_account_id'])->value('id');
-        $this->fillSettingIfEmpty('treasury_petty_cash_default_account_id', $pettyCash);
+        // 3) Backfill KHUSUS dari COA 2026 Enhanced. Fallback hanya bila COA itu tidak ada.
+        $target = CoaVersion::query()->where('name', self::TARGET_COA_NAME)->first();
+
+        $lookup = fn (string $code): ?int => $target !== null
+            ? Account::query()->where('coa_version_id', $target->id)->where('code', $code)->value('id')
+            : Account::query()->where('code', $code)->orderBy('id')->value('id');
+
+        $this->fillSettingIfEmpty('treasury_petty_cash_default_account_id', $lookup(self::SETTING_CODES['treasury_petty_cash_default_account_id']));
+        $this->fillSettingIfEmpty('treasury_employee_advance_account_id', $lookup('11350'));
+        $this->fillSettingIfEmpty('treasury_expense_payable_account_id', $lookup('21250'));
     }
 
     public function down(): void

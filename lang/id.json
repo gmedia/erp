@@ -88,6 +88,7 @@
     "Goods receipt still has active supplier returns. Cancel them before cancelling.": "Penerimaan barang masih memiliki retur supplier aktif. Batalkan retur tersebut sebelum membatalkan.",
     "Goods receipt still has active supplier bills. Cancel them before cancelling.": "Penerimaan barang masih memiliki tagihan supplier aktif. Batalkan tagihan tersebut sebelum membatalkan.",
     "approval.transition_forbidden": "Anda tidak memiliki izin untuk menjalankan transisi ini.",
+  "approval.self_approval_forbidden": "Anda tidak dapat menyetujui dokumen yang Anda ajukan sendiri atau yang dibatasi untuk akun Anda.",
     "approval.concurrent_step": "Langkah persetujuan ini sudah diproses permintaan lain. Muat ulang lalu coba lagi.",
     "nav": {
         "platform": "Platform",
@@ -1412,6 +1413,9 @@
     "treasury.counterpart_account_required": "Akun lawan wajib diisi untuk jenis transaksi ini.",
     "treasury.cancel_negative_balance": "Pembatalan ini akan membuat saldo kas kecil menjadi negatif.",
     "treasury.fund_inactive": "Dana kas kecil tidak aktif.",
+  "treasury.fund_has_transactions": "Dana kas kecil sudah memiliki transaksi sehingga tidak dapat dihapus.",
+  "treasury.imprest_below_balance": "Batas imprest tidak boleh lebih kecil dari saldo kas kecil saat ini.",
+  "treasury.counterpart_equals_fund_account": "Akun lawan tidak boleh sama dengan akun GL dana kas kecil.",
     "profile": {
         "title": "Informasi profil",
         "description": "Perbarui nama Anda. Alamat email dikelola oleh administrator.",

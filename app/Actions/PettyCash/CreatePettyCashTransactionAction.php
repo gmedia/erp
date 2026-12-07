@@ -3,6 +3,7 @@
 namespace App\Actions\PettyCash;
 
 use App\Actions\DocumentSequences\GenerateDefaultDocumentNumberAction;
+use App\Actions\Uploads\PromoteChunkedUploadAction;
 use App\Exceptions\ApiErrorException;
 use App\Models\Branch;
 use App\Models\PettyCashFund;
@@ -19,6 +20,7 @@ class CreatePettyCashTransactionAction
 {
     public function __construct(
         private readonly GenerateDefaultDocumentNumberAction $numbers,
+        private readonly PromoteChunkedUploadAction $promoteUpload,
     ) {}
 
     /**
@@ -32,6 +34,13 @@ class CreatePettyCashTransactionAction
 
             if (! $fund->is_active) {
                 throw ApiErrorException::translated(422, 'treasury.fund_inactive', 'treasury.fund_inactive');
+            }
+
+            // Counterpart tidak boleh sama dengan akun GL dana: jurnal akan saling meniadakan (B6).
+            $counterpartId = isset($validated['counterpart_account_id']) ? (int) $validated['counterpart_account_id'] : null;
+
+            if ($counterpartId !== null && $counterpartId === (int) $fund->gl_account_id) {
+                throw ApiErrorException::translated(422, 'treasury.counterpart_equals_fund_account', 'treasury.counterpart_equals_fund_account');
             }
 
             $date = Carbon::parse((string) $validated['transaction_date']);
@@ -57,11 +66,24 @@ class CreatePettyCashTransactionAction
                 'counterpart_account_id' => $validated['counterpart_account_id'] ?? null,
                 'amount' => (string) $validated['amount'],
                 'description' => (string) $validated['description'],
+                'receipt_path' => $this->promoteReceipt($validated['receipt_upload_id'] ?? null),
                 'status' => PettyCashTransaction::STATUS_DRAFT,
                 'created_by' => Auth::id(),
             ]);
 
             return $transaction->load(['fund', 'expenseCategory', 'department', 'counterpartAccount']);
         }, 'concurrency.conflict');
+    }
+
+    /**
+     * Bukti yang diunggah pembuat draft dipromosikan di dalam transaksi bisnis (B4, SoD-compatible).
+     */
+    private function promoteReceipt(?string $receiptUploadId): ?string
+    {
+        if ($receiptUploadId === null || $receiptUploadId === '') {
+            return null;
+        }
+
+        return $this->promoteUpload->execute($receiptUploadId, 'petty_cash_voucher');
     }
 }

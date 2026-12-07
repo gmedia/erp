@@ -23,7 +23,7 @@ class SaveExpenseCategoryRequest extends AuthorizedFormRequest
             'name' => $required . '|string|max:120',
             'default_account_id' => 'nullable|integer|exists:accounts,id',
             'requires_receipt' => 'sometimes|boolean',
-            'max_amount_per_claim' => 'nullable|numeric|min:0|max:9999999999999.99',
+            'max_amount_per_claim' => ['nullable', 'numeric', 'min:0', 'regex:/\A\d{1,13}(\.\d{1,2})?\z/', 'max:9999999999999.99'],
             'is_active' => 'sometimes|boolean',
         ];
     }

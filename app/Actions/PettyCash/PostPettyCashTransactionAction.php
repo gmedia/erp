@@ -54,6 +54,11 @@ class PostPettyCashTransactionAction
             /** @var PettyCashFund $fund */
             $fund = PettyCashFund::query()->lockForUpdate()->findOrFail($transaction->petty_cash_fund_id);
 
+            // Dana dicek ulang di bawah kunci: dana yang dinonaktifkan sesudah draft dibuat tidak boleh diposting (B6).
+            if (! $fund->is_active) {
+                throw ApiErrorException::translated(422, 'treasury.fund_inactive', 'treasury.fund_inactive');
+            }
+
             /** @var PettyCashTransaction $locked */
             $locked = PettyCashTransaction::query()->lockForUpdate()->findOrFail($transaction->id);
 
@@ -115,16 +120,13 @@ class PostPettyCashTransactionAction
         $balance = (string) $fund->current_balance;
         $amount = (string) $transaction->amount;
 
+        // Disbursement dan return sama-sama mengkredit fund.gl_account_id (arus keluar kas).
         if (in_array($transaction->type, [PettyCashTransaction::TYPE_DISBURSEMENT, PettyCashTransaction::TYPE_RETURN], true)) {
-            $isOutflow = $transaction->type === PettyCashTransaction::TYPE_DISBURSEMENT;
-
-            if ($isOutflow && bccomp($balance, $amount, self::SCALE) < 0) {
+            if (bccomp($balance, $amount, self::SCALE) < 0) {
                 throw ApiErrorException::translated(422, 'treasury.insufficient_balance', 'treasury.insufficient_balance');
             }
 
-            return $isOutflow
-                ? bcsub($balance, $amount, self::SCALE)
-                : bcadd($balance, $amount, self::SCALE);
+            return bcsub($balance, $amount, self::SCALE);
         }
 
         $newBalance = bcadd($balance, $amount, self::SCALE);

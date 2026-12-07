@@ -10,7 +10,6 @@ use App\Models\PettyCashFund;
 use App\Models\PettyCashTransaction;
 use App\Support\Database\TransactionRetrier;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Auth;
 
 /**
  * Pembatalan transaksi kas kecil yang sudah posted (T3B-PR1, #1036).
@@ -53,10 +52,10 @@ class CancelPettyCashTransactionAction
 
             $fund->update(['current_balance' => $newBalance]);
 
+            // approved_by tetap milik approver posting; pembatal dicatat lewat audit jurnal balik.
             $locked->update([
                 'status' => PettyCashTransaction::STATUS_CANCELLED,
                 'reversal_journal_entry_id' => $reversal?->id,
-                'approved_by' => Auth::id(),
             ]);
 
             return $locked->refresh();

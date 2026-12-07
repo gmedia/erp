@@ -116,7 +116,11 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `treasury.expense_account_missing` | 422 | `POST /api/petty-cash-transactions/{pettyCashTransaction}/post` | The expense category has no default expense account. |
 | `treasury.counterpart_account_required` | 422 | `POST /api/petty-cash-transactions/{pettyCashTransaction}/post` | A counterpart account is required for this transaction type. |
 | `treasury.cancel_negative_balance` | 422 | `POST /api/petty-cash-transactions/{pettyCashTransaction}/cancel` | Cancelling this transaction would make the petty cash balance negative. |
-| `treasury.fund_inactive` | 422 | `POST /api/petty-cash-transactions` | The petty cash fund is inactive. |
+| `treasury.fund_inactive` | 422 | `POST /api/petty-cash-transactions`, `POST .../post` | The petty cash fund is inactive. |
+| `treasury.fund_has_transactions` | 422 | `DELETE /api/petty-cash-funds/{pettyCashFund}` | The petty cash fund already has transactions and cannot be deleted. |
+| `treasury.imprest_below_balance` | 422 | `PUT /api/petty-cash-funds/{pettyCashFund}` | The imprest limit cannot be lower than the current petty cash balance. |
+| `treasury.counterpart_equals_fund_account` | 422 | `POST/PUT /api/petty-cash-transactions` | The counterpart account cannot be the same as the petty cash fund's GL account. |
+| `approval.self_approval_forbidden` | 403 | `POST /api/my-approvals/{approvalRequest}/approve` | You cannot approve a document you submitted or that is restricted for your account. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 
