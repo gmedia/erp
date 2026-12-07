@@ -106,6 +106,11 @@ class AdminSettingRequest extends AuthorizedFormRequest
             'treasury_employee_advance_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
             'treasury_expense_payable_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
 
+            // Default akun GL Proyek (T4C-PR1, #1073): akun daun aktif di COA aktif.
+            'project_unbilled_revenue_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
+            'project_revenue_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
+            'project_direct_cost_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
+            'project_labor_absorption_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
             // Langganan berulang (T4A-PR1, #1075).
             'subscription_revenue_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
             'subscription_deferred_revenue_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
