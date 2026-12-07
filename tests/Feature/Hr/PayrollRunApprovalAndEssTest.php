@@ -149,6 +149,36 @@ it('SoD: penerima gaji ditolak pada langkah miliknya meski langkah sebelumnya se
     expect($run->fresh()->status)->toBe('pending_approval');
 });
 
+it('SoD: inbox my-approvals (pending & all) menyembunyikan langkah payroll dari pengaju dan penerima gaji, tetap tampil untuk approver lain', function () {
+    ['run' => $run, 'employee' => $employee] = calculatedRun();
+    $submitter = payrollRunActor(['hr_payroll', 'hr_payroll.submit']);
+    $other = payrollRunActor(['hr_payroll']);
+    $flow = payrollRunApprovalFlow([$other]);
+    Sanctum::actingAs($submitter, ['*']);
+    postJson("/api/payroll-runs/{$run->ulid}/submit")->assertOk();
+    $approval = approverFor($run, $submitter);
+    $step = ApprovalRequestStep::query()->where('approval_request_id', $approval->id)->firstOrFail();
+    $flowStep = $flow->steps()->firstOrFail();
+
+    $inboxIds = function (User $user, string $bucket) {
+        Sanctum::actingAs($user, ['*']);
+
+        return collect(getJson('/api/my-approvals')->assertOk()->json($bucket))->pluck('id')->all();
+    };
+
+    // Approver lain yang berhak tetap melihat langkahnya.
+    expect($inboxIds($other, 'pending'))->toContain($step->id)
+        ->and($inboxIds($other, 'all'))->toContain($step->id);
+
+    // Pengaju & penerima gaji ditetapkan sebagai approver langkah, tetapi SoD menyembunyikannya.
+    foreach ([$submitter, $employee['user']] as $forbidden) {
+        $flowStep->update(['approver_user_id' => $forbidden->id]);
+
+        expect($inboxIds($forbidden, 'pending'))->not->toContain($step->id)
+            ->and($inboxIds($forbidden, 'all'))->not->toContain($step->id);
+    }
+});
+
 it('multi-step: langkah non-final tetap pending_approval, langkah final menyetujui run', function () {
     ['run' => $run] = calculatedRun();
     $submitter = payrollRunActor(['hr_payroll', 'hr_payroll.submit']);

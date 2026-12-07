@@ -88,7 +88,7 @@
     "Goods receipt still has active supplier returns. Cancel them before cancelling.": "Penerimaan barang masih memiliki retur supplier aktif. Batalkan retur tersebut sebelum membatalkan.",
     "Goods receipt still has active supplier bills. Cancel them before cancelling.": "Penerimaan barang masih memiliki tagihan supplier aktif. Batalkan tagihan tersebut sebelum membatalkan.",
     "approval.transition_forbidden": "Anda tidak memiliki izin untuk menjalankan transisi ini.",
-  "approval.self_approval_forbidden": "Anda tidak dapat menyetujui dokumen yang Anda ajukan sendiri atau yang dibatasi untuk akun Anda.",
+    "approval.self_approval_forbidden": "Anda tidak dapat menyetujui dokumen yang Anda ajukan sendiri atau yang dibatasi untuk akun Anda.",
     "approval.concurrent_step": "Langkah persetujuan ini sudah diproses permintaan lain. Muat ulang lalu coba lagi.",
     "nav": {
         "platform": "Platform",

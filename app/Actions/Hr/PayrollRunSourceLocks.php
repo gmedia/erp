@@ -99,9 +99,14 @@ class PayrollRunSourceLocks
             return;
         }
 
+        // Batasi ke rentang tahun cuti agar tetap cepat pada retensi 10 tahun (UU KUP).
+        $minYear = (int) $leaves->min(fn (LeaveRequest $leave): int => (int) $leave->start_date->format('Y'));
+        $maxYear = (int) $leaves->max(fn (LeaveRequest $leave): int => (int) $leave->end_date->format('Y'));
+
         $otherRuns = PayrollRun::query()
             ->where('branch_id', $run->branch_id)
             ->where('run_type', PayrollRun::TYPE_REGULAR)
+            ->whereBetween('period_year', [$minYear, $maxYear])
             ->whereKeyNot($run->id)
             ->whereIn('status', PayrollRun::COUNTED_STATUSES)
             ->whereHas('items', fn ($query) => $query->whereIn('employee_id', $employeeIds))

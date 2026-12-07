@@ -88,7 +88,7 @@
     "Goods receipt still has active supplier returns. Cancel them before cancelling.": "Goods receipt still has active supplier returns. Cancel them before cancelling.",
     "Goods receipt still has active supplier bills. Cancel them before cancelling.": "Goods receipt still has active supplier bills. Cancel them before cancelling.",
     "approval.transition_forbidden": "You do not have permission to execute this transition.",
-  "approval.self_approval_forbidden": "You cannot approve a document you submitted or that is restricted for your account.",
+    "approval.self_approval_forbidden": "You cannot approve a document you submitted or that is restricted for your account.",
     "approval.concurrent_step": "This approval step was already acted on by another request. Refresh and try again.",
     "nav": {
         "platform": "Platform",
