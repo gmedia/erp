@@ -21,6 +21,7 @@ class EntityStatePermissionEvaluator
         'purchase_order' => 'purchase_order',
         'purchase_request' => 'purchase_request',
         'leave_request' => 'hr_leave',
+        'overtime_request' => 'hr_overtime',
     ];
 
     public function canAccess(?User $user, string $entityType): bool

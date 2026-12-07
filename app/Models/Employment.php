@@ -19,6 +19,8 @@ use Illuminate\Support\Carbon;
  * @property Carbon $hire_date
  * @property Carbon|null $termination_date
  * @property string|null $employment_status
+ * @property string|null $employment_type
+ * @property int|null $manager_employee_id
  * @property bool $is_current
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -51,10 +53,12 @@ class Employment extends Model
         'department_id',
         'position_id',
         'branch_id',
+        'manager_employee_id',
         'salary',
         'hire_date',
         'termination_date',
         'employment_status',
+        'employment_type',
         'is_current',
     ];
 
@@ -91,5 +95,13 @@ class Employment extends Model
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class);
+    }
+
+    /**
+     * Atasan langsung (karyawan lain). Null bila tidak ada atasan.
+     */
+    public function manager(): BelongsTo
+    {
+        return $this->belongsTo(Employee::class, 'manager_employee_id');
     }
 }

@@ -128,6 +128,25 @@ return [
             'max_kb' => 5120,
         ],
 
+        // Bukti kwitansi kas kecil (T3B-PR1, #1036). Disk export agar berkas dapat diunduh
+        // lewat jalur ExportStorage yang sama dengan dokumen lain.
+        'expense_receipt' => [
+            'folder' => 'treasury/expense-receipts',
+            'disk' => 'export',
+            'extensions' => ['pdf', 'jpg', 'jpeg', 'png'],
+            'mimes' => ['application/pdf', 'image/jpeg', 'image/png'],
+            'max_kb' => 5120,
+        ],
+
+        // Lampiran voucher kas kecil (T3B-PR1, #1036), disk dan batas sama dengan kwitansi.
+        'petty_cash_voucher' => [
+            'folder' => 'treasury/petty-cash-vouchers',
+            'disk' => 'export',
+            'extensions' => ['pdf', 'jpg', 'jpeg', 'png'],
+            'mimes' => ['application/pdf', 'image/jpeg', 'image/png'],
+            'max_kb' => 5120,
+        ],
+
         // Lampiran cuti karyawan (#1046, T3A-PR3a). Disk ekspor agar berkas dapat diunduh
         // lewat URL yang sama dengan dokumen pendukung lain. Batas 5 MB.
         'leave_attachment' => [
@@ -155,6 +174,15 @@ return [
                 'text/plain',
             ],
             'max_kb' => 10240,
+        ],
+
+        // Lampiran pengajuan cuti (T3A-PR1, #1035). Disk export, PDF/gambar, maks 5 MB.
+        'leave_attachment' => [
+            'folder' => 'hr/leave-attachments',
+            'disk' => 'export',
+            'extensions' => ['pdf', 'jpg', 'jpeg', 'png'],
+            'mimes' => ['application/pdf', 'image/jpeg', 'image/png'],
+            'max_kb' => 5120,
         ],
     ],
 
