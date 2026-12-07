@@ -23,6 +23,7 @@ class Pph21TerCalculator
     public const METHOD_GROSS = 'gross';
 
     public const METHOD_GROSS_UP = 'gross_up';
+
     private const SCALE = 6;
 
     private const MONEY_SCALE = 0;
