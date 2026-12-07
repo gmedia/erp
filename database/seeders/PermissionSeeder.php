@@ -565,6 +565,32 @@ class PermissionSeeder extends Seeder
                 'child' => [],
             ],
             [
+                'name' => 'cash_flow_forecast_report',
+                'display_name' => 'Cash Flow Forecast Report',
+                'child' => [
+                    [
+                        'name' => 'cash_flow_forecast_report.create',
+                        'display_name' => 'Create Cash Flow Forecast Adjustment',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'cash_flow_forecast_report.edit',
+                        'display_name' => 'Edit Cash Flow Forecast Adjustment',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'cash_flow_forecast_report.delete',
+                        'display_name' => 'Delete Cash Flow Forecast Adjustment',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'cash_flow_forecast_report.export',
+                        'display_name' => 'Export Cash Flow Forecast',
+                        'child' => [],
+                    ],
+                ],
+            ],
+            [
                 'name' => 'comparative_report',
                 'display_name' => 'Comparative Report',
                 'child' => [],

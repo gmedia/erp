@@ -96,6 +96,7 @@ class DatabaseSeeder extends Seeder
             CoaSeeder::class,
             AssetCategorySeeder::class,
             CurrencySeeder::class,
+            CashFlowForecastAdjustmentSeeder::class,
             ExpenseCategorySeeder::class,
         ]);
 
