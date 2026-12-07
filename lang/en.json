@@ -1402,6 +1402,13 @@
     "vehicle_loan.attribute.handover_photo": "handover photo",
     "vehicle_loan.attribute.condition_photo": "condition photo",
     "vehicle_loan.odometer_end_below_last_return": "The final odometer may not be less than :odometer km (last return).",
+    "hr.overtime_rate_not_configured": "No active overtime rate is configured for this date and day type.",
+    "hr.overtime_invalid_duration": "Overtime duration must be greater than 0 and at most 12 hours per day.",
+    "hr.overtime_invalid_status_transition": "This action is not allowed for the current overtime request status.",
+    "hr.overtime_locked_by_payroll": "This overtime request is locked by payroll and cannot be changed.",
+    "hr.overtime_self_approval_forbidden": "You cannot approve or reject your own overtime request.",
+    "hr.overtime_rate_overlap": "The overtime rate tier overlaps with an existing rate for the same day type and date range.",
+    "hr.overtime_no_branch_assignment": "Your employee record has no active branch assignment. Ask HR to set one before submitting overtime.",
     "profile": {
         "title": "Profile information",
         "description": "Update your name. Your email address is managed by an administrator.",
