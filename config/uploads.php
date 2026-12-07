@@ -165,6 +165,15 @@ return [
             ],
             'max_kb' => 10240,
         ],
+
+        // Lampiran pengajuan cuti (T3A-PR1, #1035). Disk export, PDF/gambar, maks 5 MB.
+        'leave_attachment' => [
+            'folder' => 'hr/leave-attachments',
+            'disk' => 'export',
+            'extensions' => ['pdf', 'jpg', 'jpeg', 'png'],
+            'mimes' => ['application/pdf', 'image/jpeg', 'image/png'],
+            'max_kb' => 5120,
+        ],
     ],
 
 ];

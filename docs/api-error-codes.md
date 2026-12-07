@@ -114,6 +114,8 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `wms.landed_cost_field_immutable` | 422 | `PUT /api/landed-costs/{landedCost}` | This field cannot be changed after the landed cost is created. |
 | `wms.landed_cost_fx_idr_must_be_one` | 422 | `POST /api/landed-costs`, `PUT /api/landed-costs/{landedCost}` | The exchange rate for IDR must be exactly 1. |
 | `wms.landed_cost_fx_rate_invalid` | 422 | `POST /api/landed-costs`, `PUT /api/landed-costs/{landedCost}` | The exchange rate must be greater than zero. |
+| `hr.pii_reveal_forbidden` | 403 | `GET /api/employees/{employee}/hr-profile?reveal=1` | You do not have permission to view sensitive HR data. |
+| `hr.payload_invalid` | 422 | `PUT /api/employees/{employee}/hr-profile` | The HR profile payload contains an unsupported value. |
 | `treasury.not_draft` | 422 | `PUT/DELETE /api/petty-cash-transactions/{pettyCashTransaction}`, `POST .../post` | Only draft petty cash transactions can be posted. |
 | `treasury.not_posted` | 422 | `POST /api/petty-cash-transactions/{pettyCashTransaction}/cancel` | Only posted petty cash transactions can be cancelled. |
 | `treasury.self_approval_forbidden` | 403 | `POST /api/petty-cash-transactions/{pettyCashTransaction}/post` | You cannot approve or post a petty cash transaction you created yourself. |
