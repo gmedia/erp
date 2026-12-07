@@ -1690,6 +1690,26 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'subscription',
+                'display_name' => 'Langganan Pelanggan',
+                'child' => [
+                    ['name' => 'subscription.create', 'display_name' => 'Buat Langganan', 'child' => []],
+                    ['name' => 'subscription.edit', 'display_name' => 'Ubah Langganan', 'child' => []],
+                    ['name' => 'subscription.delete', 'display_name' => 'Hapus Langganan', 'child' => []],
+                    ['name' => 'subscription.manage_lifecycle', 'display_name' => 'Kelola Siklus Langganan', 'child' => []],
+                    ['name' => 'subscription.run_billing', 'display_name' => 'Jalankan Penagihan Langganan', 'child' => []],
+                ],
+            ],
+            [
+                'name' => 'subscription_plan',
+                'display_name' => 'Paket Langganan',
+                'child' => [
+                    ['name' => 'subscription_plan.create', 'display_name' => 'Buat Paket Langganan', 'child' => []],
+                    ['name' => 'subscription_plan.edit', 'display_name' => 'Ubah Paket Langganan', 'child' => []],
+                    ['name' => 'subscription_plan.delete', 'display_name' => 'Hapus Paket Langganan', 'child' => []],
+                ],
+            ],
+            [
                 'name' => 'company',
                 'display_name' => 'Perusahaan',
                 'child' => [

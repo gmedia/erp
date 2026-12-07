@@ -68,6 +68,8 @@ class AdminSettingController extends Controller
             'treasury_petty_cash_default_account_id',
             'treasury_employee_advance_account_id',
             'treasury_expense_payable_account_id',
+            'subscription_revenue_account_id',
+            'subscription_deferred_revenue_account_id',
             'intercompany_receivable_account_id',
             'intercompany_payable_account_id',
             'intercompany_revenue_account_id',
