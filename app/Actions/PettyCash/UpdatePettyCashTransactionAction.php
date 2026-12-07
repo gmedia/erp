@@ -48,9 +48,9 @@ class UpdatePettyCashTransactionAction
                 $validated['receipt_path'] = $this->promoteUpload->execute($receiptUploadId, 'petty_cash_voucher');
             }
 
-            $transaction->update($validated);
+            $locked->update($validated);
 
-            return $transaction->refresh();
+            return $locked->refresh();
         }, 'concurrency.conflict');
     }
 }

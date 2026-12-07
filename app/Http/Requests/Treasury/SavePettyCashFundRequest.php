@@ -30,9 +30,9 @@ class SavePettyCashFundRequest extends AuthorizedFormRequest
         return [
             'code' => $isCreate ? 'required|string|max:32' : 'missing',
             'name' => $required . '|string|max:120',
-            'branch_id' => $isCreate ? 'required|integer|exists:branches,id' : 'prohibited',
-            'gl_account_id' => [...($isCreate ? ['required'] : ['sometimes', 'required']), 'integer', PostableAccountRule::make()],
-            'custodian_employee_id' => 'nullable|integer|exists:employees,id',
+            'branch_id' => $isCreate ? 'required|integer|bail|exists:branches,id' : 'prohibited',
+            'gl_account_id' => [...($isCreate ? ['required'] : ['sometimes', 'required']), 'integer', 'bail', PostableAccountRule::make()],
+            'custodian_employee_id' => 'nullable|integer|bail|exists:employees,id',
             'currency' => 'sometimes|string|size:3',
             'imprest_limit' => [...($isCreate ? ['required'] : ['sometimes', 'required']), 'numeric', 'min:0.01', self::MONEY_REGEX, 'max:9999999999999.99'],
             'is_active' => 'sometimes|boolean',
@@ -64,7 +64,7 @@ class SavePettyCashFundRequest extends AuthorizedFormRequest
             $branchId = (int) $this->input('branch_id');
 
             // Validasi cakupan cabang dulu (B8): kode hanya bentrok dalam cabang yang sama.
-            $rules['code'] = ['required', 'string', 'max:32', Rule::unique('petty_cash_funds', 'code')->where('branch_id', $branchId)];
+            $rules['code'] = ['required', 'string', 'max:32', 'bail', Rule::unique('petty_cash_funds', 'code')->where('branch_id', $branchId)];
         }
 
         return $rules;

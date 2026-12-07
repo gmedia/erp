@@ -247,18 +247,62 @@ test('fund destroy without transactions succeeds', function () {
     expect(PettyCashFund::query()->whereKey($empty->id)->exists())->toBeFalse();
 });
 
-test('transaction index filters by fund and returns its rows', function () {
+test('transaction index filters by branch and status and returns matching rows only', function () {
     $draft = PettyCashTransaction::factory()->create([
         'petty_cash_fund_id' => $this->fund->id,
         'branch_id' => $this->branch->id,
         'company_id' => $this->branch->company_id,
         'created_by' => $this->user->id,
+        'status' => PettyCashTransaction::STATUS_DRAFT,
     ]);
 
-    $response = getJson('/api/petty-cash-transactions?petty_cash_fund_id=' . $this->fund->id)->assertOk();
+    $otherBranch = Branch::factory()->create();
+    $otherFund = PettyCashFund::factory()->create([
+        'branch_id' => $otherBranch->id,
+        'company_id' => $otherBranch->company_id,
+        'gl_account_id' => $this->cashAccount->id,
+    ]);
+    PettyCashTransaction::factory()->create([
+        'petty_cash_fund_id' => $otherFund->id,
+        'branch_id' => $otherBranch->id,
+        'company_id' => $otherBranch->company_id,
+        'created_by' => $this->user->id,
+        'status' => PettyCashTransaction::STATUS_DRAFT,
+    ]);
 
-    expect(collect($response->json('data'))->pluck('ulid')->all())->toContain($draft->ulid);
+    $response = getJson('/api/petty-cash-transactions?status=' . PettyCashTransaction::STATUS_DRAFT . '&branch_id=' . $this->branch->id)->assertOk();
+
+    expect(collect($response->json('data'))->pluck('ulid')->all())->toBe([$draft->ulid]);
 });
+
+test('transaction store with array-shaped identifiers returns 422 instead of 500', function (string $field, mixed $value) {
+    postJson('/api/petty-cash-transactions', coverageOpeningPayload([$field => $value]))
+        ->assertStatus(422)
+        ->assertJsonValidationErrors($field);
+})->with([
+    'counterpart_account_id nested array' => ['counterpart_account_id', [['1']]],
+    'counterpart_account_id array' => ['counterpart_account_id', ['1']],
+    'department_id array' => ['department_id', ['1']],
+    'expense_category_id array' => ['expense_category_id', [['1']]],
+]);
+
+test('fund store with array-shaped identifiers returns 422 instead of 500', function (string $field, mixed $value) {
+    $payload = array_merge([
+        'code' => 'KK-ARR-01',
+        'name' => 'Kas Kecil Array',
+        'branch_id' => $this->branch->id,
+        'gl_account_id' => $this->cashAccount->id,
+        'imprest_limit' => '3000000.00',
+    ], [$field => $value]);
+
+    postJson('/api/petty-cash-funds', $payload)
+        ->assertStatus(422)
+        ->assertJsonValidationErrors($field);
+})->with([
+    'code array' => ['code', ['X']],
+    'branch_id nested array' => ['branch_id', [['1']]],
+    'gl_account_id nested array' => ['gl_account_id', [['1']]],
+]);
 
 test('transaction show returns the transaction by ulid', function () {
     $draft = PettyCashTransaction::factory()->create([

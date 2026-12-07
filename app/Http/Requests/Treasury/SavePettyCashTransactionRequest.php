@@ -28,7 +28,7 @@ class SavePettyCashTransactionRequest extends AuthorizedFormRequest
         $required = $isCreate ? 'required' : 'sometimes|required';
 
         return [
-            'petty_cash_fund_id' => $isCreate ? 'required|integer|exists:petty_cash_funds,id' : 'prohibited',
+            'petty_cash_fund_id' => $isCreate ? 'required|integer|bail|exists:petty_cash_funds,id' : 'prohibited',
             'type' => $required . '|string|in:' . implode(',', [
                 PettyCashTransaction::TYPE_OPENING,
                 PettyCashTransaction::TYPE_DISBURSEMENT,
@@ -38,9 +38,9 @@ class SavePettyCashTransactionRequest extends AuthorizedFormRequest
             'transaction_date' => $required . '|date_format:Y-m-d',
             'amount' => [...($isCreate ? ['required'] : ['sometimes', 'required']), 'numeric', 'min:0.01', self::MONEY_REGEX, 'max:9999999999999.99'],
             'description' => $required . '|string|max:2000',
-            'expense_category_id' => 'nullable|integer|exists:expense_categories,id',
-            'department_id' => 'nullable|integer|exists:departments,id',
-            'counterpart_account_id' => ['nullable', 'integer', PostableAccountRule::make()],
+            'expense_category_id' => 'nullable|integer|bail|exists:expense_categories,id',
+            'department_id' => 'nullable|integer|bail|exists:departments,id',
+            'counterpart_account_id' => ['nullable', 'integer', 'bail', PostableAccountRule::make()],
             'receipt_upload_id' => ['nullable', 'string', 'size:26', new UploadTokenRule('petty_cash_voucher')],
         ];
     }

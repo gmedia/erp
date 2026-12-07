@@ -14,6 +14,12 @@ final class PostableAccountRule
     public static function make(): Closure
     {
         return function (string $attribute, mixed $value, Closure $fail): void {
+            if (! is_int($value) && ! (is_string($value) && ctype_digit($value))) {
+                $fail(__('account.not_postable'));
+
+                return;
+            }
+
             $isPostable = Account::query()
                 ->whereKey($value)
                 ->where('is_active', true)
