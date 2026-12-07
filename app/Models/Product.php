@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\AssignsCompanyId;
 use App\Models\Concerns\BuildsAttributeCasts;
 use Database\Factories\ProductFactory;
 use Illuminate\Database\Eloquent\Collection;
@@ -13,6 +14,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property int|null $company_id
  * @property string $code Product/Service code (SKU)
  * @property string $name
  * @property string|null $description
@@ -75,7 +77,7 @@ use Illuminate\Support\Carbon;
 class Product extends Model
 {
     /** @use HasFactory<ProductFactory> */
-    use BuildsAttributeCasts, HasFactory;
+    use AssignsCompanyId, BuildsAttributeCasts, HasFactory;
 
     public const TRACKING_NONE = 'none';
 

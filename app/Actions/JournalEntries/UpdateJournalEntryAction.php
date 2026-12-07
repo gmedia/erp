@@ -2,6 +2,7 @@
 
 namespace App\Actions\JournalEntries;
 
+use App\Actions\Concerns\ResolvesJournalCompany;
 use App\Actions\PeriodClosings\AssertPeriodOpenForPostingAction;
 use App\Models\FiscalYear;
 use App\Models\JournalEntry;
@@ -11,6 +12,8 @@ use Illuminate\Validation\ValidationException;
 
 class UpdateJournalEntryAction
 {
+    use ResolvesJournalCompany;
+
     public function __construct(
         private InterBranchClearingService $clearing,
     ) {}
@@ -59,10 +62,14 @@ class UpdateJournalEntryAction
                 $journalEntry->fiscal_year_id = $fiscalYear->id;
             }
 
+            // Setelah guard periode: validasi periode tetap lebih dulu; lintas perusahaan gagal fail-closed.
+            $companyId = $this->resolveJournalCompanyId($data['lines'], $journalEntry->branch_id);
+
             $journalEntry->update([
                 'entry_date' => $data['entry_date'],
                 'reference' => $data['reference'] ?? null,
                 'description' => $data['description'],
+                'company_id' => $companyId,
             ]);
 
             $journalEntry->lines()->delete();

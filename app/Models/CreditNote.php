@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\AssignsCompanyId;
 use App\Models\Concerns\BuildsAttributeCasts;
 use App\Models\Concerns\HasCustomerRelation;
 use App\Models\Concerns\LogsFinancialActivity;
@@ -16,6 +17,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property int|null $company_id
  * @property string|null $credit_note_number
  * @property int $customer_id
  * @property int|null $customer_invoice_id
@@ -80,7 +82,7 @@ use Illuminate\Support\Carbon;
 class CreditNote extends Model
 {
     /** @use HasFactory<CreditNoteFactory> */
-    use BuildsAttributeCasts, HasCustomerRelation, HasFactory, LogsFinancialActivity;
+    use AssignsCompanyId, BuildsAttributeCasts, HasCustomerRelation, HasFactory, LogsFinancialActivity;
 
     /**
      * The attributes that are mass assignable.

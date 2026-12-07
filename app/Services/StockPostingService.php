@@ -1313,6 +1313,10 @@ class StockPostingService
     {
         $this->assertPeriodOpenForMovement($attributes['moved_at']);
 
+        // T4D-PR2 (#1077): gudang -> cabang gudang -> perusahaan default; tidak pernah null.
+        $attributes['company_id'] ??= StockMovement::companyIdFromWarehouse($attributes['warehouse_id'])
+            ?? StockMovement::defaultCompanyId();
+
         $movement = StockMovement::query()->updateOrCreate(
             [
                 'movement_type' => $attributes['movement_type'],

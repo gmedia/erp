@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\AssignsCompanyId;
 use App\Models\Concerns\BuildsAttributeCasts;
 use App\Models\Concerns\HasFinancialTransactionRelations;
 use App\Models\Concerns\HasSupplierRelation;
@@ -17,6 +18,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property int|null $company_id
  * @property string|null $payment_number
  * @property int $supplier_id
  * @property int $branch_id
@@ -87,7 +89,7 @@ use Illuminate\Support\Carbon;
 class ApPayment extends Model
 {
     /** @use HasFactory<ApPaymentFactory> */
-    use BuildsAttributeCasts, HasFactory, HasFinancialTransactionRelations, HasSupplierRelation, LogsFinancialActivity;
+    use AssignsCompanyId, BuildsAttributeCasts, HasFactory, HasFinancialTransactionRelations, HasSupplierRelation, LogsFinancialActivity;
 
     /**
      * The attributes that are mass assignable.
