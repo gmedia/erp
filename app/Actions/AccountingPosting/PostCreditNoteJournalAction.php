@@ -2,10 +2,12 @@
 
 namespace App\Actions\AccountingPosting;
 
+use App\Actions\AccountingPosting\Concerns\ConvertsJournalLinesToBaseCurrency;
 use App\Actions\AccountingPosting\Concerns\PostsTaxDocumentLines;
 use App\Actions\Concerns\RoundsLineAmounts;
 use App\Actions\JournalEntries\CreateJournalEntryAction;
 use App\Models\CreditNote;
+use App\Models\Currency;
 use App\Models\JournalEntry;
 use App\Models\TaxDocumentLine;
 use App\Support\Accounting\DepartmentPostingRule;
@@ -15,7 +17,7 @@ use Illuminate\Validation\ValidationException;
 
 class PostCreditNoteJournalAction
 {
-    use PostsTaxDocumentLines, RoundsLineAmounts;
+    use ConvertsJournalLinesToBaseCurrency, PostsTaxDocumentLines, RoundsLineAmounts;
 
     public const AR_CONTROL_ACCOUNT_CODE = '11200';
 
@@ -53,9 +55,16 @@ class PostCreditNoteJournalAction
 
             /** @var EloquentCollection<int, TaxDocumentLine> $taxLines */
             $taxLines = $creditNote->taxDocumentLines()->get();
+            // T2A-PR4 (#1020): mata uang credit note mewarisi invoice asal (tanpa migrasi baru); IDR -> null.
+            $invoice = $creditNote->customerInvoice;
+            $toBase = $this->baseConverterFor(
+                $invoice !== null ? $invoice->currency : Currency::BASE_IDR,
+                (string) $creditNote->exchange_rate,
+                $entryDate,
+            );
 
             // Tanpa baris pajak, baseAmountForItem() = line_total dan PPN kosong: jurnal legacy.
-            $lines = $this->returnLines($creditNote, $taxLines, $memo);
+            $lines = $this->returnLines($creditNote, $taxLines, $memo, $toBase);
             $lines = array_merge($lines, $this->taxAccountLines(
                 $taxLines,
                 $this->resolveControlAccount,
@@ -63,6 +72,7 @@ class PostCreditNoteJournalAction
                 'tax_ppn_output_default_account_id',
                 $memo,
                 asDebit: true,
+                toBase: $toBase,
             ));
 
             $arTotal = $this->sumRoundedLineAmounts(array_column($lines, 'debit'));
@@ -87,7 +97,7 @@ class PostCreditNoteJournalAction
      * @param  EloquentCollection<int, TaxDocumentLine>  $taxLines
      * @return list<array<string, mixed>>
      */
-    private function returnLines(CreditNote $creditNote, EloquentCollection $taxLines, string $memo): array
+    private function returnLines(CreditNote $creditNote, EloquentCollection $taxLines, string $memo, ?callable $toBase): array
     {
         $departmentId = $creditNote->department_id
             ?? $creditNote->customerInvoice?->department_id;
@@ -102,7 +112,14 @@ class PostCreditNoteJournalAction
                 $accountTypes[$accountId] ?? null,
             );
 
-            $this->addToAccountGroup($groups, $accountId, $lineDepartmentId, $this->baseAmountForItem($taxLines, $item));
+            $baseAmount = $this->baseAmountForItem($taxLines, $item);
+            // $toBase: konversi base IDR untuk dokumen valas; null = IDR (nilai tidak berubah).
+            $this->addToAccountGroup(
+                $groups,
+                $accountId,
+                $lineDepartmentId,
+                $toBase !== null ? $toBase($baseAmount) : $baseAmount,
+            );
         }
 
         return $this->groupedAccountLines($groups, asDebit: true, memo: $memo);

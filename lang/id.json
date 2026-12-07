@@ -1161,6 +1161,8 @@
     "fx.rate_overlap": "Kurs untuk pasangan mata uang dan jenis kurs ini sudah mencakup sebagian periode ini.",
     "fx.global_rate_forbidden": "Hanya pengguna tanpa pembatasan cabang yang dapat mengelola kurs global.",
     "fx.base_currency_cannot_deactivate": "Mata uang basis tidak dapat dinonaktifkan.",
+    "fx.gl_account_not_configured": "Akun GL default untuk :setting belum diatur atau tidak aktif. Atur di pengaturan akuntansi sebelum memposting transaksi valas.",
+    "fx.allocation_currency_mismatch": "Setiap dokumen yang dialokasikan harus memakai mata uang yang sama dengan penerimaan atau pembayaran.",
     "coretax_export.template_inactive": "Templat ekspor Coretax tidak aktif.",
     "coretax_export.template_type_mismatch": "Jenis ekspor tidak sesuai dengan templat yang dipilih.",
     "coretax_export.batch_not_completed": "Batch ekspor belum selesai diproses.",

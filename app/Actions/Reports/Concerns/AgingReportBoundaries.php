@@ -54,6 +54,48 @@ trait AgingReportBoundaries
     }
 
     /**
+     * Sisa AR dalam base IDR per as_of (mode `currency_mode=base`). Setiap komponen dikali kurs
+     * dokumen, sehingga dokumen IDR (kurs 1) dan valas dapat dijumlahkan. Varian original tidak berubah.
+     */
+    protected function historicalArDueBaseSql(string $invoiceAlias, string $asOfDate): string
+    {
+        $rate = "{$invoiceAlias}.exchange_rate";
+        $grand = $this->grandTotalBaseSql($invoiceAlias, 'grand_total', 'base_grand_total', $rate);
+
+        return "({$grand}"
+            . ' - ' . $this->scaleToBaseSql($this->historicalCreditNoteSql($invoiceAlias, $asOfDate), $rate)
+            . ' - ' . $this->scaleToBaseSql($this->historicalReceivedSql($invoiceAlias, $asOfDate), $rate) . ')';
+    }
+
+    /**
+     * Sisa AP dalam base IDR per as_of (mode `currency_mode=base`).
+     */
+    protected function historicalApDueBaseSql(string $billAlias, string $asOfDate): string
+    {
+        $rate = "{$billAlias}.exchange_rate";
+        $grand = $this->grandTotalBaseSql($billAlias, 'grand_total', 'base_grand_total', $rate);
+
+        return "({$grand}"
+            . ' - ' . $this->scaleToBaseSql($this->historicalApPaidSql($billAlias, $asOfDate), $rate) . ')';
+    }
+
+    /**
+     * Pembungkus skala: `value * COALESCE(rate, 1)`.
+     */
+    protected function scaleToBaseSql(string $valueSql, string $rateSql): string
+    {
+        return "({$valueSql} * COALESCE({$rateSql}, 1))";
+    }
+
+    /**
+     * Pelunasan/credit note yang sudah dikali kurs dokumen (kolom `ci.exchange_rate`).
+     */
+    protected function scaleToBaseReportSql(string $valueSql): string
+    {
+        return $this->scaleToBaseSql($valueSql, 'ci.exchange_rate');
+    }
+
+    /**
      * Pelunasan AR (alokasi + diskon) posted bertanggal <= as_of.
      */
     protected function historicalReceivedSql(string $invoiceAlias, string $asOfDate): string
@@ -96,13 +138,20 @@ trait AgingReportBoundaries
      */
     protected function historicalApDueSql(string $billAlias, string $asOfDate): string
     {
+        return "({$billAlias}.grand_total - " . $this->historicalApPaidSql($billAlias, $asOfDate) . ')';
+    }
+
+    /**
+     * Pelunasan AP (alokasi + diskon) posted bertanggal <= as_of, dalam mata uang bill.
+     */
+    protected function historicalApPaidSql(string $billAlias, string $asOfDate): string
+    {
         $posted = "'" . implode("','", SyncApPaymentAllocationsAction::POSTED_STATUSES) . "'";
         $asOf = "'" . Carbon::parse($asOfDate)->toDateString() . "'";
         $discountAccount = "'" . PostApPaymentJournalAction::AP_DISCOUNT_ACCOUNT_CODE . "'";
 
         // Diskon hanya ikut bila jurnal payment memuat baris akun diskon (#437).
-        return "({$billAlias}.grand_total"
-            . ' - COALESCE((SELECT SUM(apa.allocated_amount'
+        return 'COALESCE((SELECT SUM(apa.allocated_amount'
             . ' + CASE WHEN EXISTS (SELECT 1 FROM journal_entry_lines jel'
             . ' JOIN accounts acc ON acc.id = jel.account_id'
             . ' WHERE jel.journal_entry_id = app.journal_entry_id'
@@ -111,7 +160,7 @@ trait AgingReportBoundaries
             . ' JOIN ap_payments app ON app.id = apa.ap_payment_id'
             . " WHERE apa.supplier_bill_id = {$billAlias}.id"
             . " AND app.status IN ({$posted})"
-            . " AND app.payment_date <= {$asOf}), 0))";
+            . " AND app.payment_date <= {$asOf}), 0)";
     }
 
     /**
@@ -176,5 +225,15 @@ trait AgingReportBoundaries
             $boundaries['d90'], $boundaries['d61'],
             $boundaries['d90'],
         ];
+    }
+
+    /**
+     * Total dokumen dalam base IDR: `base_grand_total` bila terisi (snapshot posting), selain itu
+     * `grand_total * COALESCE(exchange_rate, 1)`. Fallback tidak boleh membiarkan nilai valas mentah.
+     */
+    protected function grandTotalBaseSql(string $alias, string $grandColumn, string $baseColumn, string $rateSql): string
+    {
+        return "COALESCE({$alias}.{$baseColumn}, "
+            . $this->scaleToBaseSql("{$alias}.{$grandColumn}", $rateSql) . ')';
     }
 }

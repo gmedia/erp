@@ -23,6 +23,7 @@ use App\Models\CustomerInvoice;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 class CreditNoteController extends Controller
@@ -151,23 +152,36 @@ class CreditNoteController extends Controller
             $validated['confirmed_at'] = now()->toIso8601String();
         }
 
+        // B4: credit note mewarisi mata uang invoice; invoice yang berganti dihitung sebelum update().
+        $invoiceChanged = array_key_exists('customer_invoice_id', $validated)
+            && (int) $validated['customer_invoice_id'] !== (int) $creditNote->customer_invoice_id;
+
         try {
-            $this->updateWithSyncedItems(
-                model: $creditNote,
-                attributes: $validated,
-                items: $items,
-                payloadResolver: static fn (array $attributes): array => UpdateCreditNoteData::fromArray(
-                    $attributes
-                )->toArray(),
-                syncItems: function (CreditNote $creditNote, array $items) use ($syncItems): void {
-                    $syncItems->execute($creditNote, $items);
-                },
-                afterCommit: $shouldApply
-                    ? static function (CreditNote $creditNote) use ($applyAction): void {
-                        $applyAction->execute($creditNote);
-                    }
-                : null,
-            );
+            // Blocker #2b: header, FX, dan apply dalam SATU transaksi; exception apply men-rollback semuanya.
+            DB::transaction(function () use ($creditNote, $validated, $items, $syncItems, $applyAction, $shouldApply, $invoiceChanged): void {
+                $this->updateWithSyncedItems(
+                    model: $creditNote,
+                    attributes: $validated,
+                    items: $items,
+                    payloadResolver: static fn (array $attributes): array => UpdateCreditNoteData::fromArray(
+                        $attributes
+                    )->toArray(),
+                    syncItems: function (CreditNote $creditNote, array $items) use ($syncItems, $validated, $invoiceChanged): void {
+                        $syncItems->resetRateBeforeSync($creditNote, $validated, $invoiceChanged);
+                        $syncItems->execute($creditNote, $items);
+                    },
+                    afterCommit: null,
+                );
+
+                // B4 + Blocker #2a: PUT tanpa items (termasuk saat status ikut applied) -> ulang kurs & base_*.
+                if ($items === null) {
+                    $syncItems->refreshHeaderFx($creditNote->refresh(), $validated, $invoiceChanged);
+                }
+
+                if ($shouldApply) {
+                    $applyAction->execute($creditNote->refresh());
+                }
+            });
         } catch (InvalidArgumentException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }

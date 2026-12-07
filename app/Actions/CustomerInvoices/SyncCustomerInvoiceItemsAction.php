@@ -4,12 +4,14 @@ namespace App\Actions\CustomerInvoices;
 
 use App\Actions\Concerns\CalculatesTransactionLineTotals;
 use App\Actions\Concerns\RecreatesItems;
+use App\Actions\Concerns\SnapshotsDocumentFx;
 use App\Models\CustomerInvoice;
 
 class SyncCustomerInvoiceItemsAction
 {
     use CalculatesTransactionLineTotals;
     use RecreatesItems;
+    use SnapshotsDocumentFx;
 
     public function execute(CustomerInvoice $customerInvoice, array $items): void
     {
@@ -50,6 +52,17 @@ class SyncCustomerInvoiceItemsAction
             'tax_amount' => (string) $taxAmount,
             'grand_total' => (string) $grandTotal,
             'amount_due' => (string) $amountDue,
+            ...$this->fxSnapshot($customerInvoice, $subtotal, $taxAmount, $grandTotal),
         ]);
+    }
+
+    /**
+     * Draft PUT tanpa items: kurs & base_* dihitung ulang dari total tersimpan (B4).
+     *
+     * @param  array<string, mixed>  $changes
+     */
+    public function refreshHeaderFx(CustomerInvoice $customerInvoice, array $changes, bool $currencyChanged): void
+    {
+        $this->refreshInvoiceLikeFx($customerInvoice, $changes, 'invoice_date', $currencyChanged);
     }
 }

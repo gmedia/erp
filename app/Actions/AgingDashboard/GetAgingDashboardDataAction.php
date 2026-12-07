@@ -74,10 +74,11 @@ class GetAgingDashboardDataAction
      *     }>
      * }
      */
-    public function execute(string $asOfDate, ?int $branchId = null): array
+    public function execute(string $asOfDate, ?int $branchId = null, string $currencyMode = 'original'): array
     {
         $asOf = Carbon::parse($asOfDate)->startOfDay();
         $asOfStr = $asOf->toDateString();
+        $isBase = $currencyMode === 'base';
 
         $d1 = $asOf->copy()->subDays(1)->toDateString();
         $d30 = $asOf->copy()->subDays(30)->toDateString();
@@ -86,18 +87,21 @@ class GetAgingDashboardDataAction
         $d61 = $asOf->copy()->subDays(61)->toDateString();
         $d90 = $asOf->copy()->subDays(90)->toDateString();
 
-        $this->guardHomogeneousCurrency(
-            'customer_invoices',
-            self::AR_OUTSTANDING_STATUSES,
-            $branchId,
-            'aging-dashboard:ar',
-        );
-        $this->guardHomogeneousCurrency(
-            'supplier_bills',
-            self::AP_OUTSTANDING_STATUSES,
-            $branchId,
-            'aging-dashboard:ap',
-        );
+        // Mode original: guard satu mata uang tetap dijalankan persis seperti sebelumnya.
+        if (! $isBase) {
+            $this->guardHomogeneousCurrency(
+                'customer_invoices',
+                self::AR_OUTSTANDING_STATUSES,
+                $branchId,
+                'aging-dashboard:ar',
+            );
+            $this->guardHomogeneousCurrency(
+                'supplier_bills',
+                self::AP_OUTSTANDING_STATUSES,
+                $branchId,
+                'aging-dashboard:ap',
+            );
+        }
 
         $arRow = $this->aggregateBuckets(
             'customer_invoices',
@@ -110,7 +114,9 @@ class GetAgingDashboardDataAction
             $d60,
             $d61,
             $d90,
-            $this->historicalArDueSql('ci', $asOfStr),
+            $isBase
+                ? $this->historicalArDueBaseSql('ci', $asOfStr)
+                : $this->historicalArDueSql('ci', $asOfStr),
         );
 
         $apRow = $this->aggregateBuckets(
@@ -124,7 +130,9 @@ class GetAgingDashboardDataAction
             $d60,
             $d61,
             $d90,
-            $this->historicalApDueSql('sb', $asOfStr),
+            $isBase
+                ? $this->historicalApDueBaseSql('sb', $asOfStr)
+                : $this->historicalApDueSql('sb', $asOfStr),
         );
 
         $arSummary = $this->buildSummary($arRow);
@@ -135,8 +143,8 @@ class GetAgingDashboardDataAction
             'ap_summary' => $apSummary,
             'ar_buckets' => $this->buildBuckets($arSummary),
             'ap_buckets' => $this->buildBuckets($apSummary),
-            'top_overdue_customers' => $this->topOverdueCustomers($branchId, $asOf),
-            'top_overdue_suppliers' => $this->topOverdueSuppliers($branchId, $asOf),
+            'top_overdue_customers' => $this->topOverdueCustomers($branchId, $asOf, $isBase),
+            'top_overdue_suppliers' => $this->topOverdueSuppliers($branchId, $asOf, $isBase),
         ];
     }
 
@@ -279,9 +287,9 @@ class GetAgingDashboardDataAction
      *     max_days_overdue: int,
      * }>
      */
-    private function topOverdueCustomers(?int $branchId, Carbon $asOf): array
+    private function topOverdueCustomers(?int $branchId, Carbon $asOf, bool $isBase = false): array
     {
-        return $this->topOverduePartners('customer', $branchId, $asOf);
+        return $this->topOverduePartners('customer', $branchId, $asOf, $isBase);
     }
 
     /**
@@ -295,16 +303,16 @@ class GetAgingDashboardDataAction
      *     max_days_overdue: int,
      * }>
      */
-    private function topOverdueSuppliers(?int $branchId, Carbon $asOf): array
+    private function topOverdueSuppliers(?int $branchId, Carbon $asOf, bool $isBase = false): array
     {
-        return $this->topOverduePartners('supplier', $branchId, $asOf);
+        return $this->topOverduePartners('supplier', $branchId, $asOf, $isBase);
     }
 
     /**
      * @param  'customer'|'supplier'  $type
      * @return array<int, array<string, mixed>>
      */
-    private function topOverduePartners(string $type, ?int $branchId, Carbon $asOf): array
+    private function topOverduePartners(string $type, ?int $branchId, Carbon $asOf, bool $isBase = false): array
     {
         $asOfStr = $asOf->toDateString();
 
@@ -329,9 +337,12 @@ class GetAgingDashboardDataAction
         }
 
         $dateColumn = $type === 'customer' ? 'invoice_date' : 'bill_date';
-        $dueSql = $type === 'customer'
-            ? $this->historicalArDueSql($tableAlias, $asOfStr)
-            : $this->historicalApDueSql($tableAlias, $asOfStr);
+        $dueSql = match (true) {
+            $type === 'customer' && $isBase => $this->historicalArDueBaseSql($tableAlias, $asOfStr),
+            $type === 'customer' => $this->historicalArDueSql($tableAlias, $asOfStr),
+            $isBase => $this->historicalApDueBaseSql($tableAlias, $asOfStr),
+            default => $this->historicalApDueSql($tableAlias, $asOfStr),
+        };
 
         // Per-document due amount is computed in a derived table first. The due SQL holds
         // correlated subqueries on {$tableAlias}.id; aggregating it directly under GROUP BY

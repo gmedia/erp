@@ -61,6 +61,7 @@ trait PostsTaxDocumentLines
         string $memo,
         bool $asDebit,
         bool $onlyCreditable = false,
+        ?callable $toBase = null,
     ): array {
         $grouped = [];
 
@@ -70,7 +71,9 @@ trait PostsTaxDocumentLines
             }
 
             $account = $resolveControlAccount->resolveTaxAccount($taxLine->account_id, $settingKey, $entryDate);
-            $grouped[$account->id] = ($grouped[$account->id] ?? 0.0) + $this->roundLineAmount($taxLine->tax_amount);
+            // $toBase: konversi base IDR untuk dokumen valas; null = jalur IDR (tidak berubah).
+            $taxAmount = $toBase !== null ? $toBase($taxLine->tax_amount) : $taxLine->tax_amount;
+            $grouped[$account->id] = ($grouped[$account->id] ?? 0.0) + $this->roundLineAmount($taxAmount);
         }
 
         $lines = [];

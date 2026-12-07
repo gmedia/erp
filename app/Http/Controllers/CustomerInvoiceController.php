@@ -21,6 +21,7 @@ use App\Http\Resources\CustomerInvoices\CustomerInvoiceResource;
 use App\Models\CustomerInvoice;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class CustomerInvoiceController extends Controller
 {
@@ -134,22 +135,35 @@ class CustomerInvoiceController extends Controller
             $validated['sent_at'] = now()->toIso8601String();
         }
 
-        $this->updateWithSyncedItems(
-            model: $customerInvoice,
-            attributes: $validated,
-            items: $items,
-            payloadResolver: static fn (array $attributes): array => UpdateCustomerInvoiceData::fromArray(
-                $attributes
-            )->toArray(),
-            syncItems: function (CustomerInvoice $customerInvoice, array $items) use ($syncItems): void {
-                $syncItems->execute($customerInvoice, $items);
-            },
-            afterCommit: $isNewlySent
-                ? function (CustomerInvoice $customerInvoice) use ($postJournal): void {
-                    $postJournal->execute($customerInvoice->refresh());
-                }
-            : null,
-        );
+        // B4: dihitung sebelum update() karena setelahnya mata uang tersimpan sudah berubah.
+        $currencyChanged = $syncItems->currencyChangesWithoutRate($customerInvoice, $validated);
+
+        // Blocker #2b: header, FX, dan jurnal dalam SATU transaksi agar error 422 tidak menyisakan
+        // DB ter-commit sebagian. Urutan: update header -> syncItems ATAU refreshHeaderFx -> postJournal.
+        DB::transaction(function () use ($customerInvoice, $validated, $items, $syncItems, $postJournal, $isNewlySent, $currencyChanged): void {
+            $this->updateWithSyncedItems(
+                model: $customerInvoice,
+                attributes: $validated,
+                items: $items,
+                payloadResolver: static fn (array $attributes): array => UpdateCustomerInvoiceData::fromArray(
+                    $attributes
+                )->toArray(),
+                syncItems: function (CustomerInvoice $customerInvoice, array $items) use ($syncItems, $validated, $currencyChanged): void {
+                    $syncItems->resetRateBeforeSync($customerInvoice, $validated, $currencyChanged);
+                    $syncItems->execute($customerInvoice, $items);
+                },
+                afterCommit: null,
+            );
+
+            // B4 + Blocker #2a: PUT tanpa items (termasuk saat status ikut sent) -> ulang kurs & base_*.
+            if ($items === null) {
+                $syncItems->refreshHeaderFx($customerInvoice->refresh(), $validated, $currencyChanged);
+            }
+
+            if ($isNewlySent) {
+                $postJournal->execute($customerInvoice->refresh());
+            }
+        });
 
         return (new CustomerInvoiceResource($this->loadResourceRelations($customerInvoice)))->response();
     }

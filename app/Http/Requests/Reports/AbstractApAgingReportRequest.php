@@ -26,6 +26,7 @@ abstract class AbstractApAgingReportRequest extends AbstractReportRequest
                     ]),
                 ],
                 'as_of_date' => ['nullable', 'date'],
+                'currency_mode' => ['nullable', 'string', 'in:original,base'],
             ],
             $this->sortByEnumRules([
                 'supplier_name',

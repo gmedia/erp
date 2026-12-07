@@ -2,6 +2,7 @@
 
 namespace App\Actions\AccountingPosting;
 
+use App\Actions\AccountingPosting\Concerns\ConvertsJournalLinesToBaseCurrency;
 use App\Actions\AccountingPosting\Concerns\PostsTaxDocumentLines;
 use App\Actions\Concerns\RoundsLineAmounts;
 use App\Actions\JournalEntries\CreateJournalEntryAction;
@@ -19,7 +20,7 @@ use Illuminate\Validation\ValidationException;
 
 class PostSupplierBillJournalAction
 {
-    use PostsTaxDocumentLines, RoundsLineAmounts;
+    use ConvertsJournalLinesToBaseCurrency, PostsTaxDocumentLines, RoundsLineAmounts;
 
     public const AP_CONTROL_ACCOUNT_CODE = '21100';
 
@@ -67,9 +68,11 @@ class PostSupplierBillJournalAction
 
             /** @var EloquentCollection<int, TaxDocumentLine> $taxLines */
             $taxLines = $supplierBill->taxDocumentLines()->get();
+            // T2A-PR4 (#1020): dokumen valas dikonversi ke base IDR; IDR -> null (jalur tidak berubah).
+            $toBase = $this->baseConverterFor($supplierBill->currency, (string) $supplierBill->exchange_rate, $entryDate);
 
             // Tanpa baris pajak, baseAmountForItem() = line_total dan PPN kosong: jurnal legacy.
-            $debitLines = $this->expenseAndVarianceLines($supplierBill, $taxLines, $entryDate, $memo);
+            $debitLines = $this->expenseAndVarianceLines($supplierBill, $taxLines, $entryDate, $memo, $toBase);
             $debitLines = array_merge($debitLines, $this->taxAccountLines(
                 $taxLines,
                 $this->resolveControlAccount,
@@ -78,6 +81,7 @@ class PostSupplierBillJournalAction
                 $memo,
                 asDebit: true,
                 onlyCreditable: true,
+                toBase: $toBase,
             ));
 
             // Total kredit AP = jumlah baris debit bersih (debit - credit), tiap baris sudah dibulatkan.
@@ -107,8 +111,13 @@ class PostSupplierBillJournalAction
      * @param  EloquentCollection<int, TaxDocumentLine>  $taxLines
      * @return list<array<string, mixed>>
      */
-    private function expenseAndVarianceLines(SupplierBill $supplierBill, EloquentCollection $taxLines, string $entryDate, string $memo): array
-    {
+    private function expenseAndVarianceLines(
+        SupplierBill $supplierBill,
+        EloquentCollection $taxLines,
+        string $entryDate,
+        string $memo,
+        ?callable $toBase,
+    ): array {
         $varianceAmount = 0.0;
         $accountTypes = DepartmentPostingRule::accountTypesById($supplierBill->items->pluck('account_id'));
         $groups = [];
@@ -116,18 +125,21 @@ class PostSupplierBillJournalAction
         foreach ($supplierBill->items as $item) {
             $baseAmount = $this->baseAmountForItem($taxLines, $item);
             $itemTax = $this->nonCreditableTaxForItem($taxLines, $item);
+            // $toBase: konversi base IDR untuk dokumen valas; null = IDR (nilai tidak berubah).
+            $itemBase = $toBase !== null ? $toBase($baseAmount) : $baseAmount;
+            $itemTaxBase = $toBase !== null ? $toBase($itemTax) : $itemTax;
 
             $grCreditAccountId = $item->goods_receipt_item_id !== null
                 ? $this->grCreditAccountIdFor($item)
                 : null;
 
             if ($grCreditAccountId !== null) {
-                $grValue = $this->grValueForBillItem($item);
+                $grValue = $this->grValueForBillItem($item, $entryDate);
                 // Baris GR/IR bukan akun beban: selalu tanpa departemen.
                 $this->addToAccountGroup($groups, $grCreditAccountId, null, $grValue);
                 // Selisih dibandingkan pada basis base_amount bersih; PPN non-creditable item GR
                 // ikut ke selisih agar tetap dikapitalisasi ke beban.
-                $varianceAmount += $baseAmount + $itemTax - $grValue;
+                $varianceAmount += $itemBase + $itemTaxBase - $grValue;
 
                 continue;
             }
@@ -139,7 +151,7 @@ class PostSupplierBillJournalAction
                 $accountTypes[$accountId] ?? null,
             );
 
-            $this->addToAccountGroup($groups, $accountId, $departmentId, $this->roundLineAmount($baseAmount + $itemTax));
+            $this->addToAccountGroup($groups, $accountId, $departmentId, $this->roundLineAmount($itemBase + $itemTaxBase));
         }
 
         $lines = $this->groupedAccountLines($groups, asDebit: true, memo: $memo);
@@ -182,9 +194,9 @@ class PostSupplierBillJournalAction
      * Nilai penerimaan GR untuk qty bill ini: qty x harga GR. Qty yang sudah ditagih
      * bill lain (yang sudah diposting) untuk item GR yang sama tidak dihitung lagi.
      */
-    private function grValueForBillItem(SupplierBillItem $item): float
+    private function grValueForBillItem(SupplierBillItem $item, string $entryDate): float
     {
-        $grItem = GoodsReceiptItem::query()->find($item->goods_receipt_item_id);
+        $grItem = GoodsReceiptItem::query()->with('goodsReceipt')->find($item->goods_receipt_item_id);
 
         if ($grItem === null) {
             return 0.0;
@@ -206,7 +218,13 @@ class PostSupplierBillJournalAction
             ]);
         }
 
-        return round($qty * (float) $grItem->unit_price, 2);
+        $value = round($qty * (float) $grItem->unit_price, 2);
+        $goodsReceipt = $grItem->goodsReceipt;
+
+        // Nilai GR valas dikonversi dengan kurs GR-nya sendiri; IDR tidak berubah (baseConverterFor = null).
+        $toBase = $this->baseConverterFor($goodsReceipt->currency, (string) $goodsReceipt->exchange_rate, $entryDate);
+
+        return $toBase !== null ? $toBase($value) : $value;
     }
 
     /**

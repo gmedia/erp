@@ -4,12 +4,14 @@ namespace App\Actions\SupplierBills;
 
 use App\Actions\Concerns\CalculatesTransactionLineTotals;
 use App\Actions\Concerns\RecreatesItems;
+use App\Actions\Concerns\SnapshotsDocumentFx;
 use App\Models\SupplierBill;
 
 class SyncSupplierBillItemsAction
 {
     use CalculatesTransactionLineTotals;
     use RecreatesItems;
+    use SnapshotsDocumentFx;
 
     public function execute(SupplierBill $supplierBill, array $items): void
     {
@@ -37,6 +39,22 @@ class SyncSupplierBillItemsAction
 
         $supplierBill->update(array_merge($totals, [
             'amount_due' => (string) ((float) $totals['grand_total'] - (float) $supplierBill->amount_paid),
-        ]));
+        ], $this->fxSnapshot(
+            $supplierBill,
+            $totals['subtotal'],
+            $totals['tax_amount'],
+            $totals['grand_total'],
+            'bill_date',
+        )));
+    }
+
+    /**
+     * Draft PUT tanpa items: kurs & base_* dihitung ulang dari total tersimpan (B4).
+     *
+     * @param  array<string, mixed>  $changes
+     */
+    public function refreshHeaderFx(SupplierBill $supplierBill, array $changes, bool $currencyChanged): void
+    {
+        $this->refreshInvoiceLikeFx($supplierBill, $changes, 'bill_date', $currencyChanged);
     }
 }

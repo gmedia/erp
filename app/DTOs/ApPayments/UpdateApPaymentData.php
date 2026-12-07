@@ -13,6 +13,8 @@ readonly class UpdateApPaymentData
         public ?string $payment_method = null,
         public ?int $bank_account_id = null,
         public ?string $currency = null,
+        public ?string $exchange_rate = null,
+        public ?string $base_amount = null,
         public ?string $total_amount = null,
         public ?string $reference = null,
         public ?string $status = null,
@@ -30,6 +32,8 @@ readonly class UpdateApPaymentData
             payment_method: $data['payment_method'] ?? null,
             bank_account_id: $data['bank_account_id'] ?? null,
             currency: $data['currency'] ?? null,
+            exchange_rate: isset($data['exchange_rate']) ? (string) $data['exchange_rate'] : null,
+            base_amount: isset($data['base_amount']) ? (string) $data['base_amount'] : null,
             total_amount: isset($data['total_amount']) ? (string) $data['total_amount'] : null,
             reference: $data['reference'] ?? null,
             status: $data['status'] ?? null,
@@ -64,6 +68,12 @@ readonly class UpdateApPaymentData
         }
         if ($this->currency !== null) {
             $payload['currency'] = $this->currency;
+        }
+        if ($this->exchange_rate !== null) {
+            $payload['exchange_rate'] = $this->exchange_rate;
+        }
+        if ($this->base_amount !== null) {
+            $payload['base_amount'] = $this->base_amount;
         }
         if ($this->total_amount !== null) {
             $payload['total_amount'] = $this->total_amount;

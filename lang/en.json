@@ -892,6 +892,8 @@
     "fx.rate_overlap": "An exchange rate for this currency pair and rate type already covers part of this period.",
     "fx.global_rate_forbidden": "Only users without a branch restriction can manage global exchange rates.",
     "fx.base_currency_cannot_deactivate": "The base currency cannot be deactivated.",
+    "fx.gl_account_not_configured": "The default GL account for :setting is not configured or is inactive. Set it in the accounting settings before posting foreign-currency transactions.",
+    "fx.allocation_currency_mismatch": "Each allocated document must use the same currency as the receipt or payment.",
     "coretax_export.template_inactive": "The Coretax export template is inactive.",
     "coretax_export.template_type_mismatch": "The export type does not match the selected template.",
     "coretax_export.batch_not_completed": "The export batch has not finished processing.",

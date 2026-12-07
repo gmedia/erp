@@ -3,6 +3,7 @@
 namespace App\Actions\Reports\Concerns;
 
 use App\Actions\Concerns\AssertsSingleCurrency;
+use App\Actions\Concerns\ResolvesReportCurrencyMode;
 use App\Models\CustomerInvoice;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Http\FormRequest;
@@ -10,6 +11,7 @@ use Illuminate\Foundation\Http\FormRequest;
 trait BuildsCustomerInvoiceReportQuery
 {
     use AssertsSingleCurrency;
+    use ResolvesReportCurrencyMode;
 
     /**
      * Build base customer invoice report query with common joins and columns.
@@ -23,13 +25,14 @@ trait BuildsCustomerInvoiceReportQuery
         ?string $amountDueSql = null,
         ?string $amountReceivedSql = null,
         ?string $creditNoteAmountSql = null,
+        ?string $grandTotalSql = null,
     ): Builder {
         $baseColumns = [
             'ci.id as customer_invoice_id',
             'ci.invoice_number',
             'ci.invoice_date',
             'ci.due_date',
-            'ci.grand_total',
+            $grandTotalSql !== null ? $grandTotalSql . ' as grand_total' : 'ci.grand_total',
             $amountReceivedSql !== null ? $amountReceivedSql . ' as amount_received' : 'ci.amount_received',
             $creditNoteAmountSql !== null ? $creditNoteAmountSql . ' as credit_note_amount' : 'ci.credit_note_amount',
             $amountDueSql !== null ? $amountDueSql . ' as amount_due' : 'ci.amount_due',
@@ -79,7 +82,10 @@ trait BuildsCustomerInvoiceReportQuery
         $this->applySearchFilter($request, $query, $this->getBaseSearchColumns());
     }
 
-    protected function guardCustomerInvoiceCurrency(FormRequest $request, string $context): void
+    /**
+     * @param  bool  $allowBaseMode  hanya true bila report menskalakan seluruh kolom ke base IDR
+     */
+    protected function guardCustomerInvoiceCurrency(FormRequest $request, string $context, bool $allowBaseMode = false): void
     {
         $query = CustomerInvoice::query()
             ->getQuery()
@@ -97,7 +103,12 @@ trait BuildsCustomerInvoiceReportQuery
             $query->where('status', $status);
         }
 
-        $this->assertSingleCurrency($query, $context);
+        // Mode base hanya sah bila report menskalakan semua kolom ke IDR; selain itu tetap dicegah.
+        $mode = $allowBaseMode
+            ? $this->resolveCurrencyMode($request->input('currency_mode'))
+            : self::CURRENCY_MODE_ORIGINAL;
+
+        $this->assertSingleCurrencyUnlessBase($mode, $query, $context);
     }
 
     /**
