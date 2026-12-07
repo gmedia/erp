@@ -1,7 +1,9 @@
 <?php
 
 use App\Events\ApprovalRequestApproved;
+use App\Events\ApprovalRequestRejected;
 use App\Exceptions\ApiErrorException;
+use App\Listeners\DispatchGenericNotification;
 use App\Listeners\MirrorOvertimeApprovalStatus;
 use App\Models\ApprovalRequest;
 use App\Models\ApprovalRequestStep;
@@ -12,12 +14,15 @@ use App\Models\Employment;
 use App\Models\OvertimeRateConfig;
 use App\Models\OvertimeRequest;
 use App\Models\User;
+use App\Notifiables\ApprovalEvent;
 use App\Services\Hr\OvertimeMultiplierCalculator;
+use App\Services\NotificationService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 
 use function Pest\Laravel\deleteJson;
+use function Pest\Laravel\getJson;
 use function Pest\Laravel\patchJson;
 use function Pest\Laravel\postJson;
 use function Pest\Laravel\putJson;
@@ -577,6 +582,296 @@ it('B7: reject menolak alasan lebih dari 1000 karakter dengan 422', function () 
         ->assertJsonValidationErrors(['reason']);
 
     expect($overtime->fresh()->status)->toBe(OvertimeRequest::STATUS_PENDING_APPROVAL);
+});
+
+/* -------------------------------------------------------------------------- */
+/* B8 — Regresi input nested array (FK exists tanpa bail) & bool pada scalarInt */
+/* -------------------------------------------------------------------------- */
+
+it('B8: nested array pada employee/branch/company menghasilkan 422 bukan 500', function () {
+    $admin = createTestUserWithPermissions(['hr_overtime', 'hr_overtime.create', 'view_all_branches']);
+    Sanctum::actingAs($admin, ['*']);
+
+    postJson('/api/overtime-requests', [
+        'employee_id' => [['x']],
+        'branch_id' => [['y']],
+        'company_id' => [['z']],
+    ])->assertStatus(422)
+        ->assertJsonValidationErrors(['employee_id', 'branch_id', 'company_id']);
+});
+
+it('B8: branch_id boolean true tidak lolos sebagai branch 1 untuk caller terikat cabang', function () {
+    $own = reviewActor(['hr_overtime', 'hr_overtime.create']);
+    Sanctum::actingAs($own['user'], ['*']);
+
+    // scalarInt(true) sebelumnya menghasilkan 1; sekarang null -> tidak cocok dengan cabang caller -> 404.
+    postJson('/api/overtime-requests', ['branch_id' => true])
+        ->assertStatus(404);
+});
+
+/* -------------------------------------------------------------------------- */
+/* B9 — Cakupan: MirrorOvertimeApprovalStatus, deep link, rate config, request */
+/* -------------------------------------------------------------------------- */
+
+it('B9: ApprovalRequestRejected menandai lembur rejected dengan rejection_reason', function () {
+    $branch = Branch::factory()->create();
+    $overtime = OvertimeRequest::factory()->create([
+        'branch_id' => $branch->id,
+        'status' => OvertimeRequest::STATUS_PENDING_APPROVAL,
+    ]);
+    $approval = ApprovalRequest::factory()->create([
+        'approvable_type' => OvertimeRequest::class,
+        'approvable_id' => $overtime->id,
+        'status' => 'rejected',
+    ]);
+
+    (new MirrorOvertimeApprovalStatus)->handle(
+        new ApprovalRequestRejected($approval, 1, 'Jam lembur tidak sesuai'),
+    );
+
+    expect($overtime->fresh())
+        ->status->toBe(OvertimeRequest::STATUS_REJECTED)
+        ->rejection_reason->toBe('Jam lembur tidak sesuai');
+});
+
+it('B9: ApprovalRequestApproved non-final tetap pending_approval', function () {
+    $branch = Branch::factory()->create();
+    $overtime = OvertimeRequest::factory()->create([
+        'branch_id' => $branch->id,
+        'status' => OvertimeRequest::STATUS_PENDING_APPROVAL,
+    ]);
+    $approval = ApprovalRequest::factory()->create([
+        'approvable_type' => OvertimeRequest::class,
+        'approvable_id' => $overtime->id,
+        'status' => 'in_progress',
+    ]);
+
+    (new MirrorOvertimeApprovalStatus)->handle(
+        new ApprovalRequestApproved($approval, 1, false),
+    );
+
+    expect($overtime->fresh()->status)->toBe(OvertimeRequest::STATUS_PENDING_APPROVAL);
+});
+
+it('B9: ApprovalRequestApproved final menandai lembur approved dengan approved_at dan approved_by', function () {
+    $branch = Branch::factory()->create();
+    $approverUser = createTestUserWithPermissions(['hr_overtime', 'hr_overtime.approve']);
+    $overtime = OvertimeRequest::factory()->create([
+        'branch_id' => $branch->id,
+        'status' => OvertimeRequest::STATUS_PENDING_APPROVAL,
+    ]);
+    $approval = ApprovalRequest::factory()->create([
+        'approvable_type' => OvertimeRequest::class,
+        'approvable_id' => $overtime->id,
+        'status' => 'approved',
+        'completed_at' => now(),
+    ]);
+    ApprovalRequestStep::factory()->create([
+        'approval_request_id' => $approval->id,
+        'step_order' => 1,
+        'status' => 'approved',
+        'acted_by' => $approverUser->id,
+    ]);
+
+    (new MirrorOvertimeApprovalStatus)->handle(
+        new ApprovalRequestApproved($approval->fresh(), $approverUser->id, true),
+    );
+
+    $fresh = $overtime->fresh();
+
+    expect($fresh->status)->toBe(OvertimeRequest::STATUS_APPROVED)
+        ->and($fresh->approved_at)->not->toBeNull()
+        ->and($fresh->approved_by)->toBe($approverUser->id);
+});
+
+it('B9: deep link notifikasi lembur memakai /hr/overtime/{ulid}', function () {
+    $branch = Branch::factory()->create();
+    $overtime = OvertimeRequest::factory()->create([
+        'branch_id' => $branch->id,
+        'status' => OvertimeRequest::STATUS_REJECTED,
+    ]);
+    $approval = ApprovalRequest::factory()->create([
+        'approvable_type' => OvertimeRequest::class,
+        'approvable_id' => $overtime->id,
+        'status' => 'rejected',
+    ]);
+
+    $captured = [];
+    $service = Mockery::mock(NotificationService::class);
+    $service->shouldReceive('send')
+        ->once()
+        ->andReturnUsing(function (ApprovalEvent $event) use (&$captured): void {
+            $captured[] = $event->targetUrl();
+        });
+    (new DispatchGenericNotification($service))->handle(
+        new ApprovalRequestRejected($approval, 1, 'Tolak'),
+    );
+
+    expect($captured)->toBe(["/hr/overtime/{$overtime->ulid}"]);
+});
+
+it('B9: rate config index memfilter day_type', function () {
+    $user = createTestUserWithPermissions(['hr_overtime']);
+    Sanctum::actingAs($user, ['*']);
+
+    OvertimeRateConfig::factory()->create(['day_type' => 'workday', 'hour_tier_from' => 1, 'effective_from' => '2040-01-01']);
+    OvertimeRateConfig::factory()->create(['day_type' => 'holiday', 'hour_tier_from' => 1, 'effective_from' => '2040-01-01']);
+
+    $items = getJson('/api/overtime-rate-configs?day_type=holiday')->assertOk()->json('data');
+
+    expect($items)->toHaveCount(1)
+        ->and($items[0]['day_type'])->toBe('holiday');
+});
+
+it('B9: rate config show dan destroy happy path', function () {
+    $user = createTestUserWithPermissions(['hr_overtime', 'hr_overtime.delete']);
+    Sanctum::actingAs($user, ['*']);
+
+    $config = OvertimeRateConfig::factory()->create([
+        'day_type' => 'holiday',
+        'hour_tier_from' => 1,
+        'effective_from' => '2041-01-01',
+    ]);
+
+    getJson("/api/overtime-rate-configs/{$config->ulid}")
+        ->assertOk()
+        ->assertJsonPath('data.ulid', $config->ulid);
+
+    deleteJson("/api/overtime-rate-configs/{$config->ulid}")->assertNoContent();
+
+    expect(OvertimeRateConfig::query()->whereKey($config->id)->exists())->toBeFalse();
+});
+
+it('B9: rate config store menangkap 1062 duplicate-key menjadi 422 hr.overtime_rate_overlap', function () {
+    $user = createTestUserWithPermissions(['hr_overtime', 'hr_overtime.create']);
+    Sanctum::actingAs($user, ['*']);
+
+    // Kunci unik ot_rate_day_eff_tier_uniq mengabaikan is_active, sedangkan hasOverlap() hanya
+    // memeriksa baris aktif. Baris nonaktif yang bertabrakan lolos pre-check lalu kena 1062 saat insert.
+    OvertimeRateConfig::factory()->create([
+        'day_type' => 'holiday',
+        'hour_tier_from' => 3,
+        'hour_tier_to' => 3,
+        'effective_from' => '2042-01-01',
+        'effective_to' => null,
+        'is_active' => false,
+    ]);
+
+    postJson('/api/overtime-rate-configs', [
+        'day_type' => 'holiday',
+        'hour_tier_from' => 3,
+        'hour_tier_to' => 3,
+        'multiplier' => '2.00',
+        'effective_from' => '2042-01-01',
+        'is_active' => false,
+    ])->assertStatus(422)
+        ->assertJsonPath('error_code', 'hr.overtime_rate_overlap');
+});
+
+it('B9: rate config update menangkap 1062 menjadi 422 hr.overtime_rate_overlap', function () {
+    $user = createTestUserWithPermissions(['hr_overtime', 'hr_overtime.edit']);
+    Sanctum::actingAs($user, ['*']);
+
+    OvertimeRateConfig::factory()->create([
+        'day_type' => 'holiday',
+        'hour_tier_from' => 4,
+        'effective_from' => '2043-01-01',
+        'is_active' => false,
+    ]);
+
+    $target = OvertimeRateConfig::factory()->create([
+        'day_type' => 'holiday',
+        'hour_tier_from' => 5,
+        'effective_from' => '2043-01-01',
+        'is_active' => false,
+    ]);
+
+    // Memindahkan target ke tier 4 yang sudah dipakai baris lain pada tanggal efektif sama.
+    putJson("/api/overtime-rate-configs/{$target->ulid}", [
+        'hour_tier_from' => 4,
+        'hour_tier_to' => 4,
+        'is_active' => false,
+    ])->assertStatus(422)
+        ->assertJsonPath('error_code', 'hr.overtime_rate_overlap');
+});
+
+it('B9: request index memfilter status', function () {
+    $branch = Branch::factory()->create();
+    $user = createTestUserWithPermissions(['hr_overtime', 'view_all_branches']);
+    Sanctum::actingAs($user, ['*']);
+
+    OvertimeRequest::factory()->create(['branch_id' => $branch->id, 'status' => OvertimeRequest::STATUS_DRAFT]);
+    OvertimeRequest::factory()->create(['branch_id' => $branch->id, 'status' => OvertimeRequest::STATUS_APPROVED]);
+
+    $items = getJson('/api/overtime-requests?status=approved')->assertOk()->json('data');
+
+    expect($items)->toHaveCount(1)
+        ->and($items[0]['status'])->toBe(OvertimeRequest::STATUS_APPROVED);
+});
+
+it('B9: request show happy path mengembalikan ulid', function () {
+    $branch = Branch::factory()->create();
+    $user = createTestUserWithPermissions(['hr_overtime', 'view_all_branches']);
+    Sanctum::actingAs($user, ['*']);
+
+    $overtime = OvertimeRequest::factory()->create(['branch_id' => $branch->id]);
+
+    getJson("/api/overtime-requests/{$overtime->ulid}")
+        ->assertOk()
+        ->assertJsonPath('data.ulid', $overtime->ulid);
+});
+
+it('B9: request destroy happy path untuk draft yang belum dikunci', function () {
+    $actor = reviewActor(['hr_overtime', 'hr_overtime.delete']);
+    Sanctum::actingAs($actor['user'], ['*']);
+
+    $overtime = OvertimeRequest::factory()->create([
+        'employee_id' => $actor['employee']->id,
+        'branch_id' => $actor['branch']->id,
+        'status' => OvertimeRequest::STATUS_DRAFT,
+        'is_locked_by_payroll' => false,
+    ]);
+
+    deleteJson("/api/overtime-requests/{$overtime->ulid}")->assertNoContent();
+
+    expect(OvertimeRequest::query()->whereKey($overtime->id)->exists())->toBeFalse();
+});
+
+it('B9: request update non-draft ditolak 422 hr.overtime_invalid_status_transition', function () {
+    reviewWorkdayFullTiers();
+    $actor = reviewActor(['hr_overtime', 'hr_overtime.edit']);
+    Sanctum::actingAs($actor['user'], ['*']);
+
+    $overtime = OvertimeRequest::factory()->create([
+        'employee_id' => $actor['employee']->id,
+        'branch_id' => $actor['branch']->id,
+        'status' => OvertimeRequest::STATUS_PENDING_APPROVAL,
+    ]);
+
+    putJson("/api/overtime-requests/{$overtime->ulid}", [
+        'overtime_date' => '2026-12-07',
+        'start_time' => '17:00',
+        'end_time' => '18:00',
+        'day_type' => 'workday',
+        'reason' => 'Ubah',
+    ])->assertStatus(422)
+        ->assertJsonPath('error_code', 'hr.overtime_invalid_status_transition');
+});
+
+it('B9: submit pada dokumen terkunci payroll ditolak 422 hr.overtime_locked_by_payroll', function () {
+    $actor = reviewActor(['hr_overtime', 'hr_overtime.create']);
+    Sanctum::actingAs($actor['user'], ['*']);
+
+    $overtime = OvertimeRequest::factory()->create([
+        'employee_id' => $actor['employee']->id,
+        'branch_id' => $actor['branch']->id,
+        'status' => OvertimeRequest::STATUS_DRAFT,
+        'is_locked_by_payroll' => true,
+    ]);
+
+    postJson("/api/overtime-requests/{$overtime->ulid}/submit")
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'hr.overtime_locked_by_payroll');
 });
 
 it('B7: reject tanpa alasan menghasilkan 422 validasi (bukan status transition)', function () {

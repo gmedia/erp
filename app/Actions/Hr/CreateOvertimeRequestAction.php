@@ -20,7 +20,8 @@ class CreateOvertimeRequestAction
     ) {}
 
     /**
-     * @param  array<string, mixed>  $validated  Payload tervalidasi (overtime_date, start_time, end_time, is_overnight, day_type, reason)
+     * @param  array<string, mixed>  $validated  Payload tervalidasi
+     *                                           (overtime_date, start_time, end_time, is_overnight, day_type, reason)
      */
     public function execute(
         int $employeeId,

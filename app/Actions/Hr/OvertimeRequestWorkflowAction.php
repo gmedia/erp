@@ -97,7 +97,9 @@ class OvertimeRequestWorkflowAction
 
             $this->assertNotLockedByPayroll($overtime);
 
-            if (in_array($overtime->status, [OvertimeRequest::STATUS_REJECTED, OvertimeRequest::STATUS_CANCELLED], true)) {
+            $terminalStatuses = [OvertimeRequest::STATUS_REJECTED, OvertimeRequest::STATUS_CANCELLED];
+
+            if (in_array($overtime->status, $terminalStatuses, true)) {
                 throw ApiErrorException::translated(
                     422,
                     'hr.overtime_invalid_status_transition',
@@ -178,7 +180,9 @@ class OvertimeRequestWorkflowAction
     {
         $beneficiaryUserId = $overtime->employee()->value('user_id');
 
-        if ($approver->id === $overtime->created_by || ($beneficiaryUserId !== null && $approver->id === $beneficiaryUserId)) {
+        $isBeneficiary = $beneficiaryUserId !== null && $approver->id === $beneficiaryUserId;
+
+        if ($approver->id === $overtime->created_by || $isBeneficiary) {
             throw ApiErrorException::translated(
                 403,
                 'hr.overtime_self_approval_forbidden',

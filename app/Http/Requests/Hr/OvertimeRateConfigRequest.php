@@ -58,11 +58,17 @@ class OvertimeRateConfigRequest extends AuthorizedFormRequest
                 $effectiveTo = $this->mergedDate('effective_to', $current?->effective_to);
 
                 if ($to !== null && $from !== null && (int) $to < (int) $from) {
-                    $validator->errors()->add('hour_tier_to', 'hour_tier_to must be greater than or equal to hour_tier_from.');
+                    $validator->errors()->add(
+                        'hour_tier_to',
+                        'hour_tier_to must be greater than or equal to hour_tier_from.',
+                    );
                 }
 
                 if ($effectiveTo !== null && $effectiveFrom !== null && $effectiveTo < $effectiveFrom) {
-                    $validator->errors()->add('effective_to', 'effective_to must be greater than or equal to effective_from.');
+                    $validator->errors()->add(
+                        'effective_to',
+                        'effective_to must be greater than or equal to effective_from.',
+                    );
                 }
             },
         ];

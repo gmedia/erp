@@ -18,9 +18,9 @@ class OvertimeRequestRequest extends AuthorizedFormRequest
     public function rules(): array
     {
         return OvertimeScheduleRules::rules() + [
-            'employee_id' => ['required', 'integer', 'exists:employees,id'],
-            'branch_id' => ['required', 'integer', 'exists:branches,id'],
-            'company_id' => ['nullable', 'integer', 'exists:companies,id'],
+            'employee_id' => ['bail', 'required', 'integer', 'exists:employees,id'],
+            'branch_id' => ['bail', 'required', 'integer', 'exists:branches,id'],
+            'company_id' => ['bail', 'nullable', 'integer', 'exists:companies,id'],
             'reason' => ['required', 'string', 'max:1000'],
         ];
     }

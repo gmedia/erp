@@ -237,7 +237,7 @@ class OvertimeRequestController extends Controller
      */
     private function scalarInt(mixed $value): ?int
     {
-        if (! is_scalar($value)) {
+        if (! is_scalar($value) || is_bool($value)) {
             return null;
         }
 
