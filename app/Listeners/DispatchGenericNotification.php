@@ -6,6 +6,8 @@ use App\Events\ApprovalRequestApproved;
 use App\Events\ApprovalRequestCreated;
 use App\Events\ApprovalRequestRejected;
 use App\Models\ApprovalRequest;
+use App\Models\CashAdvance;
+use App\Models\ExpenseClaim;
 use App\Models\LeaveRequest;
 use App\Models\OvertimeRequest;
 use App\Models\PettyCashTransaction;
@@ -135,6 +137,22 @@ class DispatchGenericNotification
 
             if (is_string($ulid) && $ulid !== '') {
                 return "/petty-cash/{$ulid}";
+            }
+        }
+
+        if ($request->approvable_type === CashAdvance::class) {
+            $ulid = CashAdvance::query()->whereKey($request->approvable_id)->value('ulid');
+
+            if (is_string($ulid) && $ulid !== '') {
+                return "/cash-advances/{$ulid}";
+            }
+        }
+
+        if ($request->approvable_type === ExpenseClaim::class) {
+            $ulid = ExpenseClaim::query()->whereKey($request->approvable_id)->value('ulid');
+
+            if (is_string($ulid) && $ulid !== '') {
+                return "/expense-claims/{$ulid}";
             }
         }
 

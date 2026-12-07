@@ -7,8 +7,10 @@ use App\Models\ArReceipt;
 use App\Models\Asset;
 use App\Models\AssetDepreciationRun;
 use App\Models\BankReconciliation;
+use App\Models\CashAdvance;
 use App\Models\CrmOpportunity;
 use App\Models\CustomerInvoice;
+use App\Models\ExpenseClaim;
 use App\Models\GoodsReceipt;
 use App\Models\LeaveRequest;
 use App\Models\OvertimeRequest;
@@ -44,6 +46,8 @@ class BranchResolverRegistry
         VehicleLoan::class => BranchResolutionStrategy::Direct,
         OvertimeRequest::class => BranchResolutionStrategy::Direct,
         PettyCashTransaction::class => BranchResolutionStrategy::Direct,
+        CashAdvance::class => BranchResolutionStrategy::Direct,
+        ExpenseClaim::class => BranchResolutionStrategy::Direct,
         GoodsReceipt::class => BranchResolutionStrategy::Warehouse,
         StockAdjustment::class => BranchResolutionStrategy::Warehouse,
         SupplierReturn::class => BranchResolutionStrategy::Warehouse,
