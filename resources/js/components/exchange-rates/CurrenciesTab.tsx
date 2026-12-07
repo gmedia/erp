@@ -179,6 +179,7 @@ export function CurrenciesTab() {
             filterFields={[]}
             exportEndpoint=""
             entityName="Currency"
+            searchPlaceholder={t('fx.search_placeholder')}
         />
     );
 }
