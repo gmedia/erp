@@ -2180,6 +2180,45 @@ export const exchangeRateFormSchema = z
 
 export type ExchangeRateFormData = z.infer<typeof exchangeRateFormSchema>;
 
+// Penyesuaian manual proyeksi arus kas (T3B-PR5, #1060). `amount` string desimal maks 13 digit + 2 desimal (cocok dengan backend).
+export const cashFlowForecastAdjustmentFormSchema = z.object({
+    scenario: z.enum(['base', 'optimistic', 'pessimistic']),
+    direction: z.enum(['inflow', 'outflow']),
+    category: z.enum([
+        'capex',
+        'tax_installment',
+        'loan_repayment',
+        'dividend',
+        'financing',
+        'other',
+    ]),
+    expected_date: z.string().min(1, {
+        message: 'validation.cash_flow_forecast.date_required',
+    }),
+    amount: z
+        .string()
+        .trim()
+        .regex(/^\d{1,13}(\.\d{1,2})?$/, {
+            message: 'validation.cash_flow_forecast.amount_format',
+        })
+        .refine((value) => Number(value) > 0, {
+            message: 'validation.cash_flow_forecast.amount_format',
+        }),
+    description: z
+        .string()
+        .trim()
+        .min(1, {
+            message: 'validation.cash_flow_forecast.description_required',
+        })
+        .max(255),
+    branch_id: z.string().optional().nullable(),
+    is_active: z.boolean(),
+});
+
+export type CashFlowForecastAdjustmentFormData = z.infer<
+    typeof cashFlowForecastAdjustmentFormSchema
+>;
+
 // Revaluasi kurs periode-akhir (T2A-PR6, #1033). `reverse_date` wajib > `revaluation_date` bila dijadwalkan.
 export const fxRevaluationFormSchema = z
     .object({

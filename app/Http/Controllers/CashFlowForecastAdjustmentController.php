@@ -33,6 +33,7 @@ class CashFlowForecastAdjustmentController extends Controller
         $validated = $request->validate([
             'scenario' => ['bail', 'nullable', 'string', Rule::in(CashFlowForecastAdjustment::SCENARIOS)],
             'per_page' => ['bail', 'nullable', 'integer', 'min:1', 'max:100'],
+            'search' => ['bail', 'nullable', 'string', 'max:100'],
         ]);
 
         $scopedBranchId = $this->resolveBranchScope(null);
@@ -43,6 +44,11 @@ class CashFlowForecastAdjustmentController extends Controller
                 ->where('branch_id', $scopedBranchId)
                 ->orWhereNull('branch_id')))
             ->when(isset($validated['scenario']), fn (Builder $query) => $query->where('scenario', $validated['scenario']))
+            ->when(isset($validated['search']) && $validated['search'] !== '', fn (Builder $query) => $query->where(
+                'description',
+                'like',
+                '%' . addcslashes($validated['search'], '%_\\') . '%',
+            ))
             ->orderBy('expected_date')
             ->orderBy('id')
             ->paginate((int) ($validated['per_page'] ?? 15));

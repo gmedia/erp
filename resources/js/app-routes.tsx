@@ -41,6 +41,9 @@ const WithholdingTaxSlips = lazy(
     () => import('./pages/withholding-tax-slips/index'),
 );
 const CoretaxExports = lazy(() => import('./pages/coretax-exports/index'));
+const CashFlowForecastReport = lazy(
+    () => import('./pages/reports/cash-flow-forecast/index'),
+);
 const TaxReconciliationReport = lazy(
     () => import('./pages/reports/tax-reconciliation/index'),
 );
@@ -1121,6 +1124,14 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <CashFlow />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/reports/cash-flow-forecast"
+                    element={
+                        <P>
+                            <CashFlowForecastReport />
                         </P>
                     }
                 />

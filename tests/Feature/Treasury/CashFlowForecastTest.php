@@ -790,6 +790,23 @@ it('index penyesuaian: scenario array/per_page array ditolak 422 (bukan 500) dan
     expect($ulids)->toContain($pessimistic->ulid)->and($ulids)->not->toContain($base->ulid);
 });
 
+it('index penyesuaian: pencarian deskripsi (LIKE di-escape) dan validasi search', function () {
+    $branch = Branch::factory()->create();
+    $match = cffAdjustment($branch->id, ['description' => 'Angsuran PPh bulanan']);
+    $other = cffAdjustment($branch->id, ['description' => 'Pembelian server']);
+    $wildcard = cffAdjustment($branch->id, ['description' => 'Diskon 100% khusus']);
+
+    $found = collect(getJson('/api/cash-flow-forecast-adjustments?search=PPh')->assertOk()->json('data'))->pluck('ulid');
+    expect($found)->toContain($match->ulid)->and($found)->not->toContain($other->ulid);
+
+    // Wildcard literal `%` tidak boleh mencocokkan semua baris.
+    $literal = collect(getJson('/api/cash-flow-forecast-adjustments?search=' . rawurlencode('100%'))->assertOk()->json('data'))->pluck('ulid');
+    expect($literal->all())->toBe([$wildcard->ulid]);
+
+    getJson('/api/cash-flow-forecast-adjustments?search[]=x')->assertStatus(422)->assertJsonValidationErrors(['search']);
+    getJson('/api/cash-flow-forecast-adjustments?search=' . str_repeat('a', 101))->assertStatus(422);
+});
+
 it('UpdateCashFlowForecastAdjustmentRequest: PUT kosong tidak mengubah apa pun dan nilai cacat ditolak 422', function () {
     $branch = Branch::factory()->create();
     $adjustment = cffAdjustment($branch->id, ['amount' => '250000.00']);
