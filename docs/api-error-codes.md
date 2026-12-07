@@ -322,6 +322,14 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `intercompany.reversal_date_before_transaction` | 422 | `POST /api/intercompany-transactions/{intercompany_transaction}/reverse` | The reversal date cannot be earlier than the transaction date. |
 | `intercompany.in_use` | 422 | `DELETE /api/companies/{company}`, `DELETE /api/branches/{branch}`, `DELETE /api/accounts/{account}` | This record is referenced by intercompany transactions and cannot be deleted. |
 | `intercompany.elimination_rule_duplicate` | 422 | `POST /api/intercompany-elimination-rules`, `PUT /api/intercompany-elimination-rules/{intercompany_elimination_rule}` | An elimination rule with the same source account, target account, and rule type already exists. |
+| `consolidation.exchange_rate_missing` | 422 | `POST /api/consolidation-runs` | No commercial exchange rate is available on or before the as-of date; add a rate or supply an explicit override. |
+| `consolidation.functional_currency_missing` | 422 | `POST /api/consolidation-runs` | A company in the group has no functional (base) currency configured. |
+| `consolidation.parent_company_inactive` | 422 | `POST /api/consolidation-runs` | The parent company must be active. |
+| `consolidation.reporting_currency_inactive` | 422 | `POST /api/consolidation-runs` | The reporting currency must be active. |
+| `consolidation.as_of_date_outside_fiscal_year` | 422 | `POST /api/consolidation-runs` | The as-of date must fall within the selected fiscal year. |
+| `consolidation.run_already_exists` | 422 | `POST /api/consolidation-runs` | A run for this parent company, fiscal year, as-of date, and reporting currency already exists. |
+| `consolidation.elimination_not_manual` | 422 | `DELETE /api/consolidation-runs/{consolidation_run}/eliminations/{elimination}` | Automatic eliminations cannot be deleted. |
+| `consolidation.run_locked` | 422 | `POST .../recompute`, `POST`/`DELETE .../eliminations`, `POST .../lock` on `/api/consolidation-runs/{consolidation_run}` | This consolidation run is locked and can no longer be changed. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 

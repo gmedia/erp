@@ -8397,5 +8397,16 @@
     "webhook.event_not_allowed": "Event :event tidak didukung.",
     "webhook.branch_not_in_company": "Cabang yang dipilih bukan milik perusahaan aktif.",
     "webhook.endpoint_inactive": "Endpoint webhook ini tidak aktif.",
-    "webhook.delivery_not_replayable": "Hanya pengiriman gagal atau dead-letter yang dapat dikirim ulang."
+    "webhook.delivery_not_replayable": "Hanya pengiriman gagal atau dead-letter yang dapat dikirim ulang.",
+    "project_cost.company_mismatch": "Proyek yang dipilih milik perusahaan yang berbeda dengan dokumen ini.",
+    "consolidation.exchange_rate_missing": "Tidak ada kurs komersial dari :from ke :to pada atau sebelum :date. Tambahkan kurs atau berikan kurs override eksplisit.",
+    "consolidation.functional_currency_missing": "Perusahaan :company belum memiliki mata uang fungsional (dasar).",
+    "consolidation.parent_company_inactive": "Perusahaan induk harus aktif.",
+    "consolidation.reporting_currency_inactive": "Mata uang pelaporan harus aktif.",
+    "consolidation.as_of_date_outside_fiscal_year": "Tanggal posisi harus berada dalam tahun fiskal yang dipilih.",
+    "consolidation.run_already_exists": "Konsolidasi untuk perusahaan induk, tahun fiskal, tanggal posisi, dan mata uang pelaporan ini sudah ada.",
+    "consolidation.elimination_not_manual": "Eliminasi otomatis tidak dapat dihapus; hanya eliminasi manual yang dapat dihapus.",
+    "consolidation.run_locked": "Konsolidasi ini sudah dikunci dan tidak dapat diubah lagi.",
+    "consolidation.rate_must_be_positive": "Kurs harus lebih besar dari nol.",
+    "consolidation.amount_must_be_positive": "Nominal harus lebih besar dari nol."
 }
