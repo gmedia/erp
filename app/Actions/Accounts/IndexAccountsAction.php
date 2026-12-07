@@ -42,7 +42,7 @@ class IndexAccountsAction extends SimpleCrudIndexAction
             $query,
             $this->filterService,
             $this->getSearchFields(),
-            ['type', 'is_active', 'coa_version_id'],
+            ['type', 'is_active', 'is_cash_flow', 'coa_version_id'],
             $this->getDefaultSortBy(),
             $this->getSortableFields(),
             'sort_order',

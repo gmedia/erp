@@ -13,6 +13,7 @@ use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Hr\Concerns\ParsesStrictPositiveInt;
+use App\Http\Controllers\Hr\Concerns\ResolvesListPerPage;
 use App\Http\Requests\Hr\PayrollRunTransitionRules;
 use App\Http\Requests\Hr\StorePayrollRunRules;
 use App\Http\Requests\Hr\UpdatePayrollRunRules;
@@ -34,7 +35,7 @@ use Illuminate\Support\Facades\Validator;
  */
 class PayrollRunController extends Controller
 {
-    use ParsesStrictPositiveInt, ResolvesBranchScope;
+    use ParsesStrictPositiveInt, ResolvesBranchScope, ResolvesListPerPage;
 
     public function __construct(
         private readonly CreatePayrollRunAction $createAction,
@@ -53,7 +54,11 @@ class PayrollRunController extends Controller
         $status = $request->query('status');
         $runType = $request->query('run_type');
 
+        $search = $this->listSearchTerm($request);
+
         $runs = PayrollRun::query()
+            ->with('branch:id,name')
+            ->when($search !== '', fn ($query) => $query->where('document_number', 'like', $this->likePattern($search)))
             ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
             ->when(is_string($status) && in_array($status, $this->statuses(), true), fn ($query) => $query->where('status', $status))
             ->when(is_string($runType) && in_array($runType, PayrollRun::RUN_TYPES, true), fn ($query) => $query->where('run_type', $runType))
@@ -62,9 +67,9 @@ class PayrollRunController extends Controller
             ->orderByDesc('period_year')
             ->orderByDesc('period_month')
             ->orderByDesc('id')
-            ->paginate(15);
+            ->paginate($this->listPerPage($request));
 
-        return response()->json($runs);
+        return $this->paginatedJson($runs);
     }
 
     public function store(Request $request): JsonResponse
@@ -73,14 +78,14 @@ class PayrollRunController extends Controller
 
         $validated = Validator::make($request->all(), StorePayrollRunRules::rules())->validate();
 
-        return response()->json(['data' => $this->createAction->execute($validated)], 201);
+        return $this->runResponse($this->createAction->execute($validated), 201);
     }
 
     public function show(PayrollRun $payrollRun): JsonResponse
     {
         $this->abortUnlessBranchInScope($payrollRun->branch_id);
 
-        return response()->json(['data' => $payrollRun]);
+        return $this->runResponse($payrollRun);
     }
 
     public function update(Request $request, PayrollRun $payrollRun): JsonResponse
@@ -101,7 +106,7 @@ class PayrollRunController extends Controller
             return $locked->refresh();
         });
 
-        return response()->json(['data' => $updated]);
+        return $this->runResponse($updated);
     }
 
     public function destroy(PayrollRun $payrollRun): JsonResponse
@@ -123,21 +128,21 @@ class PayrollRunController extends Controller
     {
         $this->abortUnlessBranchInScope($payrollRun->branch_id);
 
-        return response()->json(['data' => $this->calculateAction->execute($payrollRun)]);
+        return $this->runResponse($this->calculateAction->execute($payrollRun));
     }
 
     public function submit(Request $request, PayrollRun $payrollRun): JsonResponse
     {
         $this->abortUnlessBranchInScope($payrollRun->branch_id);
 
-        return response()->json(['data' => $this->submitAction->execute($payrollRun, (int) $request->user()?->id)]);
+        return $this->runResponse($this->submitAction->execute($payrollRun, (int) $request->user()?->id));
     }
 
     public function cancel(PayrollRun $payrollRun): JsonResponse
     {
         $this->abortUnlessBranchInScope($payrollRun->branch_id);
 
-        return response()->json(['data' => $this->cancelAction->execute($payrollRun)]);
+        return $this->runResponse($this->cancelAction->execute($payrollRun));
     }
 
     public function post(Request $request, PayrollRun $payrollRun): JsonResponse
@@ -146,11 +151,11 @@ class PayrollRunController extends Controller
 
         $validated = Validator::make($request->all(), PayrollRunTransitionRules::post())->validate();
 
-        return response()->json(['data' => $this->postAction->execute(
+        return $this->runResponse($this->postAction->execute(
             $payrollRun,
             $validated['posting_date'] ?? null,
             (int) $request->user()?->id,
-        )]);
+        ));
     }
 
     public function pay(Request $request, PayrollRun $payrollRun): JsonResponse
@@ -159,12 +164,12 @@ class PayrollRunController extends Controller
 
         $validated = Validator::make($request->all(), PayrollRunTransitionRules::pay())->validate();
 
-        return response()->json(['data' => $this->payAction->execute(
+        return $this->runResponse($this->payAction->execute(
             $payrollRun,
             $validated['payment_date'],
             (int) $validated['bank_account_id'],
             (int) $request->user()?->id,
-        )]);
+        ));
     }
 
     public function reverse(Request $request, PayrollRun $payrollRun): JsonResponse
@@ -173,12 +178,12 @@ class PayrollRunController extends Controller
 
         $validated = Validator::make($request->all(), PayrollRunTransitionRules::reverse())->validate();
 
-        return response()->json(['data' => $this->reverseAction->execute(
+        return $this->runResponse($this->reverseAction->execute(
             $payrollRun,
             $validated['reversal_date'],
             $validated['reason'],
             (int) $request->user()?->id,
-        )]);
+        ));
     }
 
     public function items(Request $request, PayrollRun $payrollRun): JsonResponse
@@ -189,10 +194,10 @@ class PayrollRunController extends Controller
         $items = $payrollRun->items()
             ->with($reveal ? ['employee.hrProfile'] : ['employee'])
             ->orderBy('id')
-            ->paginate(15)
+            ->paginate($this->listPerPage($request))
             ->through(fn (PayrollItem $item): array => PayslipPresenter::item($item, $reveal));
 
-        return response()->json($items);
+        return $this->paginatedJson($items);
     }
 
     public function payslip(Request $request, PayrollRun $payrollRun, PayrollItem $payrollItem): JsonResponse
@@ -226,6 +231,16 @@ class PayrollRunController extends Controller
             'Content-Type' => 'text/csv; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename="bank-transfer-' . $payrollRun->ulid . '.csv"',
         ]);
+    }
+
+    /**
+     * Respons run dengan nama cabang (`branch:id,name`) agar dialog detail tidak menampilkan "-".
+     */
+    private function runResponse(PayrollRun $run, int $status = 200): JsonResponse
+    {
+        $run->loadMissing('branch:id,name');
+
+        return response()->json(['data' => $run], $status);
     }
 
     private function canViewSensitive(Request $request): bool

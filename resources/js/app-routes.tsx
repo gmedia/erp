@@ -128,6 +128,10 @@ const FxRevaluations = lazy(() => import('./pages/fx-revaluations/index'));
 const HrOvertime = lazy(() => import('./pages/hr-overtime/index'));
 const Projects = lazy(() => import('./pages/projects/index'));
 const ProjectDetail = lazy(() => import('./pages/projects/detail'));
+const HrPayrollRuns = lazy(() => import('./pages/hr/payroll-runs/index'));
+const HrPayrollSettings = lazy(
+    () => import('./pages/hr/payroll-settings/index'),
+);
 
 // AR Module (Accounts Receivable)
 const CustomerInvoices = lazy(() => import('./pages/customer-invoices/index'));
@@ -848,6 +852,22 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <HrOvertime />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/hr/payroll-runs"
+                    element={
+                        <P>
+                            <HrPayrollRuns />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/hr/payroll-settings"
+                    element={
+                        <P>
+                            <HrPayrollSettings />
                         </P>
                     }
                 />
