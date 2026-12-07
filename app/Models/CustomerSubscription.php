@@ -36,6 +36,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  * @property-read Collection<int, SubscriptionBillingRecord> $billingRecords
  * @property-read int|null $billing_records_count
+ * @property-read Branch|null $branch
  * @property-read Customer $customer
  * @property-read SubscriptionPlan $subscriptionPlan
  *
@@ -106,6 +107,11 @@ class CustomerSubscription extends Model
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    public function branch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class);
     }
 
     public function subscriptionPlan(): BelongsTo

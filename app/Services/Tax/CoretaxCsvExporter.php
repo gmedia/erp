@@ -22,7 +22,7 @@ class CoretaxCsvExporter
     public function __construct(private readonly CoretaxRecordValueFormatter $formatter) {}
 
     /**
-     * @param  iterable<int, Model>  $records
+     * @param  iterable<int, Model|array<string, mixed>>  $records
      */
     public function render(CoretaxExportTemplate $template, iterable $records): string
     {

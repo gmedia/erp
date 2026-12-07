@@ -1150,6 +1150,9 @@
     "coretax_exports.type_nota_retur_xml": "Credit note (XML)",
     "coretax_exports.type_withholding_bupot_xml": "Withholding slip (XML)",
     "coretax_exports.type_withholding_bupot_csv": "Withholding slip (CSV)",
+    "coretax_exports.type_bupot_21_bulanan_xml": "Employee PPh 21 monthly (XML)",
+    "coretax_exports.type_bupot_21_bulanan_csv": "Employee PPh 21 monthly (CSV)",
+    "coretax_exports.type_bupot_21_a1_xml": "Employee 1721-A1 annual (XML)",
     "coretax_exports.u6_gate_title": "Template not approved (U6)",
     "coretax_exports.u6_gate_description": "This template has no U6 consultant approval. Only simulation batches can be created.",
     "coretax_exports.mode_locked_hint": "Production mode is locked until the template is approved (U6).",
@@ -7354,5 +7357,14 @@
   "validation.bom.material_duplicate": "This material is already used in another line.",
   "validation.bom.quantity_invalid": "Quantity must be a positive number with up to 4 decimals.",
   "validation.bom.waste_invalid": "Waste must be between 0 and 100 with up to 2 decimals.",
-  "validation.bom.sequence_invalid": "Sequence must be a whole number."
+  "validation.bom.sequence_invalid": "Sequence must be a whole number.",
+    "subscription.not_editable": "Only draft subscriptions can be edited.",
+    "subscription.not_deletable": "Only draft subscriptions can be deleted.",
+    "subscription.has_billing_records": "This subscription already has billing records and cannot be deleted.",
+    "subscription.invalid_transition": "This action is not allowed for the current subscription status.",
+    "subscription.same_plan": "The new plan must be different from the current plan.",
+    "subscription.effective_date_out_of_cycle": "The effective date must fall within the current billing cycle.",
+    "subscription.branch_required": "The branch is required.",
+    "subscription.currency_mismatch": "The new plan must use the same currency as the current plan.",
+    "subscription.interval_mismatch": "The new plan must use the same billing interval as the current plan."
 }

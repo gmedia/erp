@@ -972,6 +972,9 @@
     "coretax_exports.type_nota_retur_xml": "Nota retur (XML)",
     "coretax_exports.type_withholding_bupot_xml": "Bukti Potong PPh (XML)",
     "coretax_exports.type_withholding_bupot_csv": "Bukti Potong PPh (CSV)",
+    "coretax_exports.type_bupot_21_bulanan_xml": "Bukti Potong PPh 21 Bulanan (XML)",
+    "coretax_exports.type_bupot_21_bulanan_csv": "Bukti Potong PPh 21 Bulanan (CSV)",
+    "coretax_exports.type_bupot_21_a1_xml": "Bukti Potong 1721-A1 Tahunan (XML)",
     "coretax_exports.u6_gate_title": "Templat belum disetujui (U6)",
     "coretax_exports.u6_gate_description": "Templat ini belum memiliki persetujuan konsultan (U6). Hanya batch simulasi yang dapat dibuat.",
     "coretax_exports.mode_locked_hint": "Mode produksi terkunci sampai templat disetujui (U6).",
@@ -7354,5 +7357,14 @@
   "validation.bom.material_duplicate": "Bahan ini sudah dipakai di baris lain.",
   "validation.bom.quantity_invalid": "Kuantitas harus angka positif dengan maksimal 4 desimal.",
   "validation.bom.waste_invalid": "Susut harus antara 0 dan 100 dengan maksimal 2 desimal.",
-  "validation.bom.sequence_invalid": "Urutan harus bilangan bulat."
+  "validation.bom.sequence_invalid": "Urutan harus bilangan bulat.",
+    "subscription.not_editable": "Hanya langganan berstatus draf yang dapat diubah.",
+    "subscription.not_deletable": "Hanya langganan berstatus draf yang dapat dihapus.",
+    "subscription.has_billing_records": "Langganan ini sudah memiliki catatan penagihan sehingga tidak dapat dihapus.",
+    "subscription.invalid_transition": "Aksi ini tidak diizinkan untuk status langganan saat ini.",
+    "subscription.same_plan": "Paket baru harus berbeda dari paket saat ini.",
+    "subscription.effective_date_out_of_cycle": "Tanggal efektif harus berada dalam siklus penagihan berjalan.",
+    "subscription.branch_required": "Cabang wajib dipilih.",
+    "subscription.currency_mismatch": "Paket baru harus memakai mata uang yang sama dengan paket saat ini.",
+    "subscription.interval_mismatch": "Paket baru harus memakai interval penagihan yang sama dengan paket saat ini."
 }

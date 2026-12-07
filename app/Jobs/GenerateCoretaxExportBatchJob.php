@@ -7,9 +7,12 @@ use App\Models\Branch;
 use App\Models\CoretaxExportBatch;
 use App\Models\CoretaxExportTemplate;
 use App\Models\TaxInvoice;
+use App\Models\User;
 use App\Models\WithholdingTaxSlip;
 use App\Services\Tax\CoretaxBatchDatasetResolver;
+use App\Services\Tax\CoretaxBupot21Dataset;
 use App\Services\Tax\CoretaxCsvExporter;
+use App\Services\Tax\CoretaxPayrollAccessGate;
 use App\Services\Tax\CoretaxXmlExporter;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -65,9 +68,17 @@ class GenerateCoretaxExportBatchJob implements ShouldQueue
         // mengekspor record yang sama. Simulasi tidak mengklaim apa pun.
         // Gerbang U6 dicek ulang: persetujuan bisa dicabut saat batch masih antre. Produksi
         // menjalankannya di dalam klaim (claimRecords) agar pengecekan dan klaim atomik.
+        // Bukti Potong PPh 21: pemohon wajib masih memegang izin payroll sensitif saat job berjalan.
+        $this->assertPayrollAccess($batch);
+
         if ($batch->is_simulation) {
             $records = $resolver->resolve($batch);
             $resolver->assertGate($batch, $template, $records);
+        } elseif ($this->isPayrollBatch($batch)) {
+            $records = app(CoretaxBupot21Dataset::class)->claim(
+                $batch,
+                fn (Collection $rows) => $resolver->assertGate($batch, $template, $rows),
+            );
         } else {
             $records = $this->claimRecords($batch, $resolver, $template);
         }
@@ -107,7 +118,11 @@ class GenerateCoretaxExportBatchJob implements ShouldQueue
         $batch = CoretaxExportBatch::query()->find($this->batchId);
 
         if ($batch !== null && ! $batch->is_simulation) {
-            $this->releaseClaims($batch);
+            if ($this->isPayrollBatch($batch)) {
+                app(CoretaxBupot21Dataset::class)->releaseClaims($batch);
+            } else {
+                $this->releaseClaims($batch);
+            }
         }
 
         CoretaxExportBatch::query()
@@ -124,7 +139,7 @@ class GenerateCoretaxExportBatchJob implements ShouldQueue
      * Kunci baris eligible yang belum diklaim, jalankan ulang gerbang, lalu klaim atomik.
      * Klaim tetap berstatus siap sampai finalize() menandai exported.
      *
-     * @return Collection<int, Model>
+     * @return Collection<int, covariant Model|array<string, mixed>>
      */
     private function claimRecords(CoretaxExportBatch $batch, CoretaxBatchDatasetResolver $resolver, CoretaxExportTemplate $template): Collection
     {
@@ -175,7 +190,7 @@ class GenerateCoretaxExportBatchJob implements ShouldQueue
      * Catat keberhasilan batch dan (hanya produksi) tandai record sebagai exported. Hanya record dengan
      * where("coretax_export_batch_id", $batch->id) yang ditandai; klaim batch lain tidak pernah ditimpa.
      *
-     * @param  Collection<int, Model>  $records
+     * @param  Collection<int, covariant Model|array<string, mixed>>  $records
      */
     private function finalize(CoretaxExportBatch $batch, Collection $records, string $storagePath, string $checksum): void
     {
@@ -195,6 +210,12 @@ class GenerateCoretaxExportBatchJob implements ShouldQueue
             ])->save();
 
             if ($batch->is_simulation || $records->isEmpty()) {
+                return;
+            }
+
+            if ($this->isPayrollBatch($batch)) {
+                app(CoretaxBupot21Dataset::class)->markExported($batch);
+
                 return;
             }
 
@@ -231,6 +252,33 @@ class GenerateCoretaxExportBatchJob implements ShouldQueue
             : [TaxInvoice::STATUS_READY_TO_EXPORT];
     }
 
+    /**
+     * @param  Collection<int, covariant Model|array<string, mixed>>  $records
+     */
+    private function isPayrollRows(Collection $records): bool
+    {
+        return $records->isNotEmpty() && is_array($records->first());
+    }
+
+    private function isPayrollBatch(CoretaxExportBatch $batch): bool
+    {
+        return CoretaxPayrollAccessGate::isPayrollType($batch->export_type);
+    }
+
+    /**
+     * @throws ApiErrorException 403 bila pemohon tidak lagi berhak mengekspor data payroll sensitif
+     */
+    private function assertPayrollAccess(CoretaxExportBatch $batch): void
+    {
+        if (! $this->isPayrollBatch($batch)) {
+            return;
+        }
+
+        $requester = $batch->requested_by === null ? null : User::query()->find($batch->requested_by);
+
+        app(CoretaxPayrollAccessGate::class)->authorize($requester, $batch->export_type);
+    }
+
     private function isWithholdingBatch(CoretaxExportBatch $batch): bool
     {
         return in_array($batch->export_type, [
@@ -247,11 +295,15 @@ class GenerateCoretaxExportBatchJob implements ShouldQueue
     }
 
     /**
-     * @param  Collection<int, Model>  $records
+     * @param  Collection<int, covariant Model|array<string, mixed>>  $records
      * @return array{dpp: string, tax: string}
      */
     private function totals(Collection $records): array
     {
+        if ($this->isPayrollRows($records)) {
+            return app(CoretaxBupot21Dataset::class)->totals($records);
+        }
+
         $dpp = '0.00';
         $tax = '0.00';
 

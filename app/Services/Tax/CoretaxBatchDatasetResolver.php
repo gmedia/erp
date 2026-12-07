@@ -21,26 +21,32 @@ use InvalidArgumentException;
  */
 class CoretaxBatchDatasetResolver
 {
+    public function __construct(private readonly CoretaxBupot21Dataset $payroll) {}
+
     /**
      * Record eligible untuk batch. Produksi hanya status siap; simulasi juga menerima status
      * yang sudah diekspor agar konsultan dapat mengulang pengujian.
      *
-     * @return Collection<int, Model>
+     * @return Collection<int, covariant Model|array<string, mixed>> baris array untuk Bukti Potong PPh 21 karyawan
      */
     public function resolve(CoretaxExportBatch $batch): Collection
     {
+        if ($this->payroll->isBupot21($batch)) {
+            return $this->payroll->rows($batch);
+        }
+
         $records = $this->isWithholdingType($batch)
             ? $this->slips($batch, (bool) $batch->is_simulation)->get()
             : $this->invoicesFor($batch)->get();
 
-        return $records->map(fn (Model $record): Model => $record)->values()->toBase();
+        return $records->values()->toBase();
     }
 
     /**
      * Tegakkan gerbang U6. Melempar ApiErrorException (422) bila gagal.
      * Mode simulasi selalu lolos (blueprint §2 #4).
      *
-     * @param  Collection<int, Model>  $records
+     * @param  Collection<int, covariant Model|array<string, mixed>>  $records
      */
     public function assertGate(CoretaxExportBatch $batch, CoretaxExportTemplate $template, Collection $records): void
     {
@@ -60,7 +66,8 @@ class CoretaxBatchDatasetResolver
             throw ApiErrorException::translated(422, 'coretax_export.no_eligible_records', 'coretax_export.no_eligible_records');
         }
 
-        if ($this->hasUnapprovedRule($batch, $records)) {
+        // Bukti Potong PPh 21 karyawan dihitung dari payroll (bukan TaxRule); gerbangnya izin + U6 template.
+        if (! $this->payroll->isBupot21($batch) && $this->hasUnapprovedRule($batch, $records)) {
             throw ApiErrorException::translated(422, 'coretax_export.tax_rule_u6_required', 'coretax_export.tax_rule_u6_required');
         }
     }
@@ -135,13 +142,18 @@ class CoretaxBatchDatasetResolver
      * - Nota retur memakai rincian miliknya sendiri, lalu fallback ke faktur asal
      *   (`replacedTaxInvoice`) bila tidak punya rincian; tanpa keduanya dianggap tidak ter-rule.
      *
-     * @param  Collection<int, Model>  $records
+     * @param  Collection<int, covariant Model|array<string, mixed>>  $records
      */
     private function hasUnapprovedRule(CoretaxExportBatch $batch, Collection $records): bool
     {
         $ruleIds = collect();
 
         foreach ($records as $record) {
+            // Baris array (payroll) tidak ber-TaxRule: fail-closed bila sampai di sini.
+            if (! $record instanceof Model) {
+                return true;
+            }
+
             $recordRuleIds = $this->isWithholdingType($batch)
                 ? $this->slipRuleIds($record)
                 : $this->invoiceRuleIds($record);
