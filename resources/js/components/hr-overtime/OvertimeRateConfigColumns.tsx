@@ -4,6 +4,7 @@ import { GenericActions } from '@/components/common/ActionsDropdown';
 import { LabelText } from '@/components/common/TranslatedText';
 import { Badge } from '@/components/ui/badge';
 import { createDateColumn } from '@/utils/columns';
+import { formatNumberByRegionalSettings } from '@/utils/number-format';
 import type { ColumnDef } from '@tanstack/react-table';
 import { HrOvertimeDayTypeBadge } from './HrOvertimeBadges';
 import type { OvertimeRateConfigItem } from './hr-overtime-helpers';
@@ -100,7 +101,9 @@ export function createOvertimeRateConfigColumns(
             },
             cell: ({ row }) => (
                 <span className="font-medium whitespace-nowrap tabular-nums">
-                    {row.original.multiplier}
+                    {formatNumberByRegionalSettings(row.original.multiplier, {
+                        minimumFractionDigits: 2,
+                    })}
                 </span>
             ),
         },

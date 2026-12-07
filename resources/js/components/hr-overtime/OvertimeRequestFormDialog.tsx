@@ -12,6 +12,7 @@ import { useTranslation } from '@/contexts/i18n-context';
 import { useEntityForm } from '@/hooks/useEntityForm';
 import { usePermissions } from '@/hooks/usePermissions';
 import axiosInstance from '@/lib/axios';
+import { toDateInputValue } from '@/utils/date-format';
 import { handleApiError } from '@/utils/errorHandling';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -40,7 +41,7 @@ const getDefaults = (
 ): OvertimeRequestFormData => ({
     employee_id: entity ? String(entity.employee_id) : '',
     branch_id: entity ? String(entity.branch_id) : '',
-    overtime_date: entity?.overtime_date ?? '',
+    overtime_date: toDateInputValue(entity?.overtime_date),
     start_time: entity ? entity.start_time.slice(0, 5) : '',
     end_time: entity ? entity.end_time.slice(0, 5) : '',
     is_overnight: entity?.is_overnight ?? false,

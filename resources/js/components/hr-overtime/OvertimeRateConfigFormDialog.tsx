@@ -8,6 +8,7 @@ import { SwitchField } from '@/components/common/SwitchField';
 import { useTranslation } from '@/contexts/i18n-context';
 import { useEntityForm } from '@/hooks/useEntityForm';
 import axiosInstance from '@/lib/axios';
+import { toDateInputValue } from '@/utils/date-format';
 import { handleApiError } from '@/utils/errorHandling';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -41,8 +42,8 @@ const getDefaults = (
             : '',
     multiplier: entity?.multiplier ?? '',
     hourly_divisor: entity ? String(entity.hourly_divisor) : '173',
-    effective_from: entity?.effective_from ?? '',
-    effective_to: entity?.effective_to ?? '',
+    effective_from: toDateInputValue(entity?.effective_from),
+    effective_to: toDateInputValue(entity?.effective_to),
     is_active: entity?.is_active ?? true,
 });
 

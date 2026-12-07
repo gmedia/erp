@@ -193,7 +193,10 @@ export function createOvertimeRequestColumns(
             },
             cell: ({ row }) => (
                 <span className="font-medium whitespace-nowrap tabular-nums">
-                    {row.original.multiplier_hours}
+                    {formatNumberByRegionalSettings(
+                        row.original.multiplier_hours,
+                        { minimumFractionDigits: 2 },
+                    )}
                 </span>
             ),
         },

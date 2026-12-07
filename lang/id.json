@@ -6354,6 +6354,7 @@
     "page.hr_overtime.form.end_time": "Jam selesai",
     "page.hr_overtime.form.is_overnight": "Melewati tengah malam",
     "page.hr_overtime.form.reason": "Alasan",
+    "page.hr_overtime.rate.search_placeholder": "Cari lapisan tarif...",
     "page.hr_overtime.rate.entity_name": "Tarif Lembur",
     "page.hr_overtime.rate.delete_title": "Hapus lapisan tarif lembur",
     "page.hr_overtime.rate.delete_message": "Lapisan tarif mulai jam :tier akan dihapus permanen.",

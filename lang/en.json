@@ -6354,6 +6354,7 @@
     "page.hr_overtime.form.end_time": "End time",
     "page.hr_overtime.form.is_overnight": "Crosses midnight",
     "page.hr_overtime.form.reason": "Reason",
+    "page.hr_overtime.rate.search_placeholder": "Search rate layers...",
     "page.hr_overtime.rate.entity_name": "Overtime Rate Config",
     "page.hr_overtime.rate.delete_title": "Delete overtime rate tier",
     "page.hr_overtime.rate.delete_message": "This rate tier starting at hour :tier will be permanently deleted.",

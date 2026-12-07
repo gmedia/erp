@@ -99,6 +99,9 @@ export function OvertimeRateConfigsTab() {
                 onResetFilters={crud.resetFilters}
                 filterFields={filterFields}
                 exportEndpoint=""
+                searchPlaceholder={t(
+                    'page.hr_overtime.rate.search_placeholder',
+                )}
                 entityName={t('page.hr_overtime.rate.entity_name')}
                 onAdd={canCreate ? openAdd : undefined}
             />

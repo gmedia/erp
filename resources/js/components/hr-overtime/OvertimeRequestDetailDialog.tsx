@@ -5,6 +5,7 @@ import { ViewField } from '@/components/common/ViewField';
 import { ViewModalShell } from '@/components/common/ViewModalShell';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/contexts/i18n-context';
+import { formatDateByRegionalSettings } from '@/utils/date-format';
 import { formatNumberByRegionalSettings } from '@/utils/number-format';
 import { memo } from 'react';
 import {
@@ -116,7 +117,7 @@ export const OvertimeRequestDetailDialog = memo(
                     />
                     <ViewField
                         label={t('page.hr_overtime.column.overtime_date')}
-                        value={item.overtime_date}
+                        value={formatDateByRegionalSettings(item.overtime_date)}
                     />
                     <ViewField
                         label={t('page.hr_overtime.column.time_range')}
@@ -131,7 +132,10 @@ export const OvertimeRequestDetailDialog = memo(
                     />
                     <ViewField
                         label={t('page.hr_overtime.column.multiplier_hours')}
-                        value={item.multiplier_hours}
+                        value={formatNumberByRegionalSettings(
+                            item.multiplier_hours,
+                            { minimumFractionDigits: 2 },
+                        )}
                     />
                     <ViewField
                         label={t('page.hr_overtime.column.day_type')}
