@@ -7,11 +7,13 @@ use Illuminate\Support\Facades\DB;
 /**
  * Akun konsolidasi & section laporan (T4D-PR1, #1069).
  *
- * Akun COA (`11900`, `21900`, `33000`, `34000`, `41950`, `51950`) dibuat oleh
- * CoaSeeder::ensureConsolidationAccounts(). Migrasi ini menangani instalasi yang sudah berjalan:
+ * Akun COA (`11900`, `21900`, `33000`, `34000`, `41950`, `51950`) pada instalasi baru dibuat oleh
+ * CoaSeeder::ensureConsolidationAccounts(). Migrasi ini menangani instalasi on-premise yang
+ * di-upgrade (`php artisan migrate` tanpa `db:seed`):
  *
- * 1. Mengisi enam setting GL konsolidasi yang masih kosong bila akun COA 2026 Enhanced sudah ada.
- *    Mapping admin tidak ditimpa.
+ * 1. Membuat keenam akun COA di COA 2026 Enhanced secara idempoten di bawah akun grup
+ *    (11000/21000/30000/40000/50000); dilewati bila parent tidak ada (COA kustom).
+ *    Lalu mengisi enam setting GL konsolidasi yang masih kosong. Mapping admin tidak ditimpa.
  * 2. Merge idempoten JSON `report_sections.account_codes`: `41950` ke `operating_revenue` dan
  *    `51950` ke `cost_of_goods_sold` (konvensi seeder: seri 51xxx = HPP). Kustomisasi pengguna tidak ditimpa.
  * 3. Menyisipkan section `translation_reserve` (33000, sort 132) dan `non_controlling_interest`
@@ -33,6 +35,20 @@ return new class extends Migration
         'non_controlling_interest_account_id' => '34000',
         'intercompany_revenue_account_id' => '41950',
         'intercompany_expense_account_id' => '51950',
+    ];
+
+    /**
+     * Definisi akun (selaras CoaSeeder::ensureConsolidationAccounts()).
+     *
+     * @var array<string, array{parent: string, name: string, type: string, sub_type: string|null, normal_balance: string, level: int}>
+     */
+    private const ACCOUNTS = [
+        '11900' => ['parent' => '11000', 'name' => 'Due From Affiliates / Piutang Antar Perusahaan', 'type' => 'asset', 'sub_type' => 'current_asset', 'normal_balance' => 'debit', 'level' => 3],
+        '21900' => ['parent' => '21000', 'name' => 'Due To Affiliates / Utang Antar Perusahaan', 'type' => 'liability', 'sub_type' => 'current_liability', 'normal_balance' => 'credit', 'level' => 3],
+        '33000' => ['parent' => '30000', 'name' => 'Cumulative Translation Adjustment (CTA) / Selisih Kurs Penjabaran', 'type' => 'equity', 'sub_type' => null, 'normal_balance' => 'credit', 'level' => 2],
+        '34000' => ['parent' => '30000', 'name' => 'Non-Controlling Interest (NCI) / Kepentingan Non-Pengendali', 'type' => 'equity', 'sub_type' => null, 'normal_balance' => 'credit', 'level' => 2],
+        '41950' => ['parent' => '40000', 'name' => 'Intercompany Revenue / Pendapatan Antar Perusahaan', 'type' => 'revenue', 'sub_type' => null, 'normal_balance' => 'credit', 'level' => 2],
+        '51950' => ['parent' => '50000', 'name' => 'Intercompany Expense / Beban Antar Perusahaan', 'type' => 'expense', 'sub_type' => null, 'normal_balance' => 'debit', 'level' => 2],
     ];
 
     /**
@@ -67,6 +83,7 @@ return new class extends Migration
         $coaVersionId = DB::table('coa_versions')->where('name', 'COA 2026 Enhanced')->value('id');
 
         if ($coaVersionId !== null) {
+            $this->ensureAccounts((int) $coaVersionId);
             $this->linkAccountSettings((int) $coaVersionId);
         }
 
@@ -82,6 +99,47 @@ return new class extends Migration
     public function down(): void
     {
         // Setting dan kode akun pada report_sections dibiarkan agar kustomisasi pengguna tidak hilang.
+    }
+
+    /**
+     * Buat akun yang belum ada. Parent yang tidak ada (COA kustom) dilewati tanpa error.
+     */
+    private function ensureAccounts(int $coaVersionId): void
+    {
+        foreach (self::ACCOUNTS as $code => $definition) {
+            $exists = DB::table('accounts')
+                ->where('coa_version_id', $coaVersionId)
+                ->where('code', $code)
+                ->exists();
+
+            if ($exists) {
+                continue;
+            }
+
+            $parentId = DB::table('accounts')
+                ->where('coa_version_id', $coaVersionId)
+                ->where('code', $definition['parent'])
+                ->value('id');
+
+            if ($parentId === null) {
+                continue;
+            }
+
+            DB::table('accounts')->insert([
+                'coa_version_id' => $coaVersionId,
+                'parent_id' => $parentId,
+                'code' => $code,
+                'name' => $definition['name'],
+                'type' => $definition['type'],
+                'sub_type' => $definition['sub_type'],
+                'normal_balance' => $definition['normal_balance'],
+                'level' => $definition['level'],
+                'is_active' => true,
+                'is_cash_flow' => false,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
     }
 
     private function linkAccountSettings(int $coaVersionId): void

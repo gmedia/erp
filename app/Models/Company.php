@@ -68,6 +68,19 @@ class Company extends Model
     ];
 
     /**
+     * Default selaras kolom DB agar respons 201 langsung memuat nilai tepat.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'is_active' => true,
+        'is_default' => false,
+        'is_pkp' => false,
+        'ownership_percentage' => '100.00',
+        'consolidation_method' => self::CONSOLIDATION_FULL,
+    ];
+
+    /**
      * The attributes that are mass assignable.
      *
      * @var list<string>
@@ -105,6 +118,33 @@ class Company extends Model
         'acquisition_exchange_rate' => 'decimal:6',
         'acquisition_date' => 'date',
     ];
+
+    /**
+     * Telusuri rantai induk dari $startId ke atas; true bila menemui $targetId (siklus).
+     * Set `visited` mencegah loop tak berujung bila data lama sudah melingkar. Untuk keamanan
+     * terhadap perubahan induk bersamaan, pemanggil memegang row lock sebelum memanggil ini.
+     */
+    public static function parentChainReaches(int $startId, int $targetId): bool
+    {
+        $visited = [];
+        $cursor = $startId;
+
+        while ($cursor !== null) {
+            if ($cursor === $targetId) {
+                return true;
+            }
+
+            if (isset($visited[$cursor])) {
+                return false;
+            }
+
+            $visited[$cursor] = true;
+            $parent = static::query()->whereKey($cursor)->value('parent_company_id');
+            $cursor = $parent === null ? null : (int) $parent;
+        }
+
+        return false;
+    }
 
     public function parentCompany(): BelongsTo
     {

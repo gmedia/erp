@@ -111,35 +111,9 @@ abstract class AbstractCompanyRequest extends AuthorizedFormRequest
             return;
         }
 
-        if ($this->parentChainReaches($parentId, $current->id)) {
+        if (Company::parentChainReaches($parentId, $current->id)) {
             $validator->errors()->add('parent_company_id', __('company.parent_cycle'));
         }
-    }
-
-    /**
-     * Telusuri rantai induk dari $startId ke atas; true bila menemui $targetId (siklus).
-     * Set `visited` mencegah loop tak berujung bila data lama sudah melingkar.
-     */
-    private function parentChainReaches(int $startId, int $targetId): bool
-    {
-        $visited = [];
-        $cursor = $startId;
-
-        while ($cursor !== null) {
-            if ($cursor === $targetId) {
-                return true;
-            }
-
-            if (isset($visited[$cursor])) {
-                return false;
-            }
-
-            $visited[$cursor] = true;
-            $parent = Company::query()->whereKey($cursor)->value('parent_company_id');
-            $cursor = $parent === null ? null : (int) $parent;
-        }
-
-        return false;
     }
 
     private function validateDefaultFlags(Validator $validator, ?Company $current): void

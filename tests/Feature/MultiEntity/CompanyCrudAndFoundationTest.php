@@ -1,12 +1,16 @@
 <?php
 
 use App\Actions\AccountingPosting\ResolveControlAccountAction;
+use App\Actions\Uploads\PromoteChunkedUploadAction;
 use App\Exceptions\ApiErrorException;
 use App\Models\Account;
+use App\Models\AccountMapping;
 use App\Models\Branch;
 use App\Models\CoaVersion;
 use App\Models\Company;
 use App\Models\Currency;
+use App\Models\Employee;
+use App\Models\Employment;
 use App\Models\Permission;
 use App\Models\ReportConfiguration;
 use App\Models\ReportSection;
@@ -75,6 +79,8 @@ describe('CRUD via ULID', function () {
             ->assertJsonPath('data.consolidation_method', 'full')
             ->assertJsonPath('data.ownership_percentage', '80.50')
             ->assertJsonPath('data.parent_company.ulid', $parent->ulid)
+            ->assertJsonPath('data.is_active', true)
+            ->assertJsonPath('data.is_default', false)
             ->assertJsonStructure(['data' => ['id', 'ulid', 'code', 'name']]);
 
         $ulid = $created->json('data.ulid');
@@ -607,5 +613,283 @@ describe('Pengaturan admin GL konsolidasi', function () {
         getJson('/api/admin-settings')->assertOk()
             ->assertJsonPath('settings.accounting.intercompany_revenue_account_id', (string) $leaf->id)
             ->assertJsonPath('settings.accounting.intercompany_revenue_account_label', 'Intercompany Revenue');
+    });
+});
+
+describe('Respons 201 dan akses via ULID', function () {
+    it('mengembalikan nilai default kolom DB yang tepat (bukan null) pada POST minimal', function () {
+        Sanctum::actingAs(companyUser());
+
+        postJson('/api/companies', ['code' => 'MIN-001', 'name' => 'PT Minimal'])
+            ->assertCreated()
+            ->assertJsonPath('data.is_active', true)
+            ->assertJsonPath('data.is_default', false)
+            ->assertJsonPath('data.is_pkp', false)
+            ->assertJsonPath('data.ownership_percentage', '100.00')
+            ->assertJsonPath('data.consolidation_method', 'full');
+    });
+
+    it('memberi 404 untuk ULID tidak dikenal dan id numerik saat fallback numerik dimatikan', function () {
+        Sanctum::actingAs(companyUser());
+        $company = Company::factory()->create();
+
+        getJson('/api/companies/01JZZZZZZZZZZZZZZZZZZZZZZZ')->assertNotFound();
+
+        config(['ulid.numeric_route_fallback' => false]);
+        getJson("/api/companies/{$company->id}")->assertNotFound();
+        putJson("/api/companies/{$company->id}", ['name' => 'X'])->assertNotFound();
+        deleteJson("/api/companies/{$company->id}")->assertNotFound();
+        getJson("/api/companies/{$company->ulid}")->assertOk();
+    });
+
+    it('mempromosikan is_default pada PUT dan mencabut default perusahaan lama', function () {
+        Sanctum::actingAs(companyUser());
+        $old = Company::factory()->create(['is_default' => true]);
+        $new = Company::factory()->create(['is_default' => false]);
+
+        putJson("/api/companies/{$new->ulid}", ['is_default' => true])
+            ->assertOk()->assertJsonPath('data.is_default', true);
+
+        expect($new->fresh()->is_default)->toBeTrue()
+            ->and($old->fresh()->is_default)->toBeFalse()
+            ->and(Company::query()->where('is_default', true)->count())->toBe(1);
+    });
+});
+
+describe('Hapus perusahaan: employments dan logo', function () {
+    it('menolak hapus perusahaan ber-employments (tanpa cabang) dan data employments tetap utuh', function () {
+        Sanctum::actingAs(companyUser());
+        Company::factory()->create(['is_default' => true]);
+        $company = Company::factory()->create();
+        $employment = Employment::factory()->create([
+            'company_id' => $company->id,
+            'employee_id' => Employee::factory()->create()->id,
+        ]);
+
+        deleteJson("/api/companies/{$company->ulid}")
+            ->assertUnprocessable()
+            ->assertJsonPath('error_code', 'company.has_employments');
+
+        expect(Company::query()->whereKey($company->id)->exists())->toBeTrue()
+            ->and(Employment::query()->whereKey($employment->id)->exists())->toBeTrue();
+    });
+
+    it('menghapus berkas logo dari storage saat perusahaan dihapus', function () {
+        Storage::fake('local');
+        $user = companyUser();
+        Sanctum::actingAs($user);
+        $upload = completedChunkedUpload($user, 'company_entity_logo', 'logo.png', 'image/png', 'png-bytes');
+
+        $ulid = postJson('/api/companies', companyPayload(['logo_upload_id' => $upload->id]))
+            ->assertCreated()->json('data.ulid');
+        $path = Company::query()->where('ulid', $ulid)->value('logo_path');
+        Storage::disk('local')->assertExists($path);
+
+        deleteJson("/api/companies/{$ulid}")->assertNoContent();
+
+        Storage::disk('local')->assertMissing($path);
+    });
+
+    it('menandai Content-Type SVG pada logo .svg hasil promosi', function () {
+        Storage::fake('local');
+        $user = companyUser();
+        Sanctum::actingAs($user);
+        $upload = completedChunkedUpload($user, 'company_entity_logo', 'logo.svg', 'image/svg+xml', '<svg xmlns="http://www.w3.org/2000/svg"/>');
+
+        $ulid = postJson('/api/companies', companyPayload(['logo_upload_id' => $upload->id]))
+            ->assertCreated()->json('data.ulid');
+        $path = Company::query()->where('ulid', $ulid)->value('logo_path');
+
+        expect($path)->toEndWith('.svg');
+        Storage::disk('local')->assertExists($path);
+        expect(Storage::disk('local')->get($path))->toContain('<svg');
+    });
+
+    it('memetakan RuntimeException promosi token (mis. reuse bersamaan) ke 422, bukan 500', function () {
+        Storage::fake('local');
+        $user = companyUser();
+        Sanctum::actingAs($user);
+        $upload = completedChunkedUpload($user, 'company_entity_logo', 'logo.png', 'image/png', 'png-bytes');
+
+        $before = Company::query()->count();
+
+        $this->mock(PromoteChunkedUploadAction::class)
+            ->shouldReceive('execute')->andThrow(new RuntimeException('Upload token has already been used or is not ready.'));
+
+        postJson('/api/companies', companyPayload(['logo_upload_id' => $upload->id]))
+            ->assertUnprocessable()
+            ->assertJsonPath('error_code', 'company.logo_upload_failed');
+
+        expect(Company::query()->count())->toBe($before);
+    });
+
+    it('menolak PUT yang membentuk siklus induk dari transaksi terkunci', function () {
+        Sanctum::actingAs(companyUser());
+        $a = Company::factory()->create();
+        $b = Company::factory()->create(['parent_company_id' => $a->id]);
+
+        expect(Company::parentChainReaches($b->id, $a->id))->toBeTrue()
+            ->and(Company::parentChainReaches($a->id, $b->id))->toBeFalse();
+
+        putJson("/api/companies/{$a->ulid}", ['parent_company_id' => $b->id])->assertUnprocessable();
+        expect($a->fresh()->parent_company_id)->toBeNull();
+    });
+});
+
+describe('resolveSettingAccount: fail-closed, leaf, dan lintas COA', function () {
+    beforeEach(function () {
+        $this->coa = createAccountingControlFixture();
+        $this->makeAccount = fn (string $code, ?int $coaId = null, ?int $parentId = null): Account => Account::factory()->create([
+            'coa_version_id' => $coaId ?? $this->coa->id,
+            'parent_id' => $parentId,
+            'code' => $code,
+            'type' => 'asset',
+            'normal_balance' => 'debit',
+            'is_active' => true,
+        ]);
+        $this->setSetting = fn (string $key, ?string $value) => Setting::query()->updateOrCreate(
+            ['key' => $key],
+            ['group' => 'accounting', 'value' => $value, 'type' => 'string'],
+        );
+        $this->assertNotConfigured = function (callable $callback): void {
+            try {
+                $callback();
+                $this->fail('Expected ApiErrorException');
+            } catch (ApiErrorException $exception) {
+                expect($exception->getStatusCode())->toBe(422)
+                    ->and($exception->errorCode)->toBe('accounting.gl_setting_not_configured');
+            }
+        };
+    });
+
+    it('tidak fallback ke kode saat setting non-kosong tetapi dangling atau malformed', function () {
+        ($this->makeAccount)('11900');
+        $action = app(ResolveControlAccountAction::class);
+
+        foreach (['99999', 'abc', '-1', '1.5'] as $bad) {
+            ($this->setSetting)('intercompany_receivable_account_id', $bad);
+
+            ($this->assertNotConfigured)(
+                fn () => $action->resolveSettingAccount('intercompany_receivable_account_id', '11900'),
+            );
+        }
+
+        // Setting benar-benar kosong (null atau spasi) tetap boleh memakai fallback.
+        foreach ([null, '   ', ''] as $empty) {
+            ($this->setSetting)('intercompany_receivable_account_id', $empty);
+
+            expect($action->resolveSettingAccount('intercompany_receivable_account_id', '11900')->code)->toBe('11900');
+        }
+    });
+
+    it('menolak akun grup (punya anak), baik dari setting maupun dari kode fallback', function () {
+        $parent = ($this->makeAccount)('11000');
+        ($this->makeAccount)('11900', null, $parent->id);
+        $action = app(ResolveControlAccountAction::class);
+
+        ($this->setSetting)('intercompany_receivable_account_id', (string) $parent->id);
+        ($this->assertNotConfigured)(fn () => $action->resolveSettingAccount('intercompany_receivable_account_id'));
+
+        ($this->setSetting)('intercompany_receivable_account_id', null);
+        ($this->assertNotConfigured)(fn () => $action->resolveSettingAccount('intercompany_receivable_account_id', '11000'));
+
+        // Akun leaf di bawah grup yang sama tetap diterima.
+        expect($action->resolveSettingAccount('intercompany_receivable_account_id', '11900')->code)->toBe('11900');
+    });
+
+    it('meresolusi lintas COA lewat kode sama dan menolak kandidat grup', function () {
+        $old = CoaVersion::factory()->create(['status' => 'archived']);
+        $oldAccount = ($this->makeAccount)('11900', $old->id);
+        $current = ($this->makeAccount)('11900');
+        ($this->setSetting)('intercompany_receivable_account_id', (string) $oldAccount->id);
+        $action = app(ResolveControlAccountAction::class);
+
+        expect($action->resolveSettingAccount('intercompany_receivable_account_id', null, $this->coa->id)->id)->toBe($current->id);
+
+        // Padanan kode sama di COA berlaku ternyata akun grup -> fail-closed.
+        ($this->makeAccount)('11901', null, $current->id);
+        ($this->assertNotConfigured)(
+            fn () => $action->resolveSettingAccount('intercompany_receivable_account_id', null, $this->coa->id),
+        );
+    });
+
+    it('meresolusi lintas COA lewat AccountMapping dan menolak target grup', function () {
+        $old = CoaVersion::factory()->create(['status' => 'archived']);
+        $oldAccount = ($this->makeAccount)('11900', $old->id);
+        $target = ($this->makeAccount)('11910');
+        AccountMapping::query()->create([
+            'source_account_id' => $oldAccount->id,
+            'target_account_id' => $target->id,
+            'type' => 'rename',
+        ]);
+        ($this->setSetting)('intercompany_receivable_account_id', (string) $oldAccount->id);
+        $action = app(ResolveControlAccountAction::class);
+
+        expect($action->resolveSettingAccount('intercompany_receivable_account_id', null, $this->coa->id)->id)->toBe($target->id);
+
+        ($this->makeAccount)('11911', null, $target->id);
+        ($this->assertNotConfigured)(
+            fn () => $action->resolveSettingAccount('intercompany_receivable_account_id', null, $this->coa->id),
+        );
+    });
+});
+
+describe('Migrasi 000002 pada instalasi upgrade', function () {
+    it('membuat 6 akun konsolidasi dan menautkan setting tanpa CoaSeeder, idempoten, tanpa menimpa setting admin', function () {
+        $version = CoaVersion::factory()->create(['name' => 'COA 2026 Enhanced', 'status' => 'active']);
+        $parents = ['11000' => ['asset', 'debit'], '21000' => ['liability', 'credit'], '30000' => ['equity', 'credit'],
+            '40000' => ['revenue', 'credit'], '50000' => ['expense', 'debit']];
+        foreach ($parents as $code => [$type, $normal]) {
+            Account::factory()->create(['coa_version_id' => $version->id, 'code' => $code, 'type' => $type, 'normal_balance' => $normal]);
+        }
+        $custom = Account::factory()->create(['coa_version_id' => $version->id, 'code' => '32000', 'type' => 'equity', 'normal_balance' => 'credit']);
+
+        foreach (['intercompany_receivable_account_id', 'intercompany_payable_account_id', 'translation_reserve_account_id',
+            'non_controlling_interest_account_id', 'intercompany_revenue_account_id', 'intercompany_expense_account_id'] as $key) {
+            Setting::query()->updateOrCreate(['key' => $key], ['group' => 'accounting', 'value' => null, 'type' => 'string']);
+        }
+        // Mapping kustom admin tidak boleh ditimpa.
+        Setting::query()->where('key', 'translation_reserve_account_id')->update(['value' => (string) $custom->id]);
+
+        runMigrationFile('2026_12_30_000002_add_consolidation_coa_and_report_sections.php');
+        runMigrationFile('2026_12_30_000002_add_consolidation_coa_and_report_sections.php');
+
+        $expect = [
+            '11900' => ['11000', 3, 'asset', 'current_asset', 'debit', 'intercompany_receivable_account_id'],
+            '21900' => ['21000', 3, 'liability', 'current_liability', 'credit', 'intercompany_payable_account_id'],
+            '33000' => ['30000', 2, 'equity', null, 'credit', 'translation_reserve_account_id'],
+            '34000' => ['30000', 2, 'equity', null, 'credit', 'non_controlling_interest_account_id'],
+            '41950' => ['40000', 2, 'revenue', null, 'credit', 'intercompany_revenue_account_id'],
+            '51950' => ['50000', 2, 'expense', null, 'debit', 'intercompany_expense_account_id'],
+        ];
+
+        foreach ($expect as $code => [$parentCode, $level, $type, $subType, $normal, $settingKey]) {
+            expect(Account::query()->where('coa_version_id', $version->id)->where('code', $code)->count())->toBe(1, $code);
+            $account = Account::query()->where('coa_version_id', $version->id)->where('code', $code)->firstOrFail();
+
+            expect($account->parent->code)->toBe($parentCode)
+                ->and($account->level)->toBe($level)
+                ->and($account->type)->toBe($type)
+                ->and($account->sub_type)->toBe($subType)
+                ->and($account->normal_balance)->toBe($normal)
+                ->and($account->is_active)->toBeTrue();
+
+            if ($settingKey !== 'translation_reserve_account_id') {
+                expect(Setting::get($settingKey))->toBe((string) $account->id, $settingKey);
+            }
+        }
+
+        expect(Setting::get('translation_reserve_account_id'))->toBe((string) $custom->id);
+    });
+
+    it('melewati akun yang parent-nya tidak ada pada COA kustom tanpa error', function () {
+        $version = CoaVersion::factory()->create(['name' => 'COA 2026 Enhanced', 'status' => 'active']);
+        Account::factory()->create(['coa_version_id' => $version->id, 'code' => '11000', 'type' => 'asset', 'normal_balance' => 'debit']);
+
+        runMigrationFile('2026_12_30_000002_add_consolidation_coa_and_report_sections.php');
+
+        expect(Account::query()->where('coa_version_id', $version->id)->where('code', '11900')->exists())->toBeTrue()
+            ->and(Account::query()->where('coa_version_id', $version->id)->where('code', '21900')->exists())->toBeFalse()
+            ->and(Account::query()->where('coa_version_id', $version->id)->where('code', '51950')->exists())->toBeFalse();
     });
 });

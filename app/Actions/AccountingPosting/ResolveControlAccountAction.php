@@ -65,31 +65,11 @@ class ResolveControlAccountAction
             ]);
         }
 
-        if ($primary->coa_version_id === $coaVersion->id && $primary->is_active) {
-            return $primary;
-        }
-
-        // (b) Rollover tahunan tanpa perubahan kode: akun aktif dengan kode sama di CoA yang berlaku.
-        $sameCode = Account::query()
-            ->where('coa_version_id', $coaVersion->id)
-            ->where('code', $primary->code)
-            ->where('is_active', true)
-            ->first();
-
-        if ($sameCode !== null) {
-            return $sameCode;
-        }
-
-        // (c) Padanan lewat account_mappings, dua arah (lihat resolveThroughMapping).
-        $counterpart = $this->resolveThroughMapping($primary, $coaVersion);
-
-        if ($counterpart === null) {
-            throw ValidationException::withMessages([
+        // Akun aktif di CoA berlaku, lalu kode sama (rollover tahunan), lalu account_mappings dua arah.
+        return $this->mapToVersion($primary, $coaVersion)
+            ?? throw ValidationException::withMessages([
                 'account' => __('accounting_posting.control_account_missing', ['code' => $primary->code]),
             ]);
-        }
-
-        return $counterpart;
     }
 
     /**
@@ -110,29 +90,10 @@ class ResolveControlAccountAction
 
         $coaVersion = $this->resolveVersion($entryDate);
 
-        // Samakan dengan resolveTaxAccount: akun aktif di CoA berlaku dipakai langsung. Akun CoA lama
-        // yang diarsipkan tetap bisa lolos lewat sameCode / account_mappings.
-        if ($primary->coa_version_id === $coaVersion->id && $primary->is_active) {
-            return $primary;
-        }
-
-        $sameCode = Account::query()
-            ->where('coa_version_id', $coaVersion->id)
-            ->where('code', $primary->code)
-            ->where('is_active', true)
-            ->first();
-
-        if ($sameCode !== null) {
-            return $sameCode;
-        }
-
-        $counterpart = $this->resolveThroughMapping($primary, $coaVersion);
-
-        if ($counterpart === null) {
-            throw $this->fxAccountNotConfigured($settingKey);
-        }
-
-        return $counterpart;
+        // Samakan dengan resolveTaxAccount: akun CoA lama yang diarsipkan tetap bisa lolos
+        // lewat kode sama / account_mappings.
+        return $this->mapToVersion($primary, $coaVersion)
+            ?? throw $this->fxAccountNotConfigured($settingKey);
     }
 
     /**
@@ -156,30 +117,24 @@ class ResolveControlAccountAction
         }
 
         $settingValue = Setting::get($settingKey);
+
+        // Fallback kode HANYA bila setting benar-benar kosong. Nilai yang rusak (`abc`, `-1`) atau
+        // dangling (akun terhapus) fail-closed: tidak boleh diam-diam diganti akun lain.
+        if ($settingValue === null || (is_scalar($settingValue) && trim((string) $settingValue) === '')) {
+            return $this->resolveSettingFallback($settingKey, $fallbackCode, $coaVersion);
+        }
+
         $accountId = is_scalar($settingValue) && ! is_bool($settingValue) && ctype_digit((string) $settingValue)
             ? (int) $settingValue
             : 0;
         $primary = $accountId > 0 ? Account::query()->find($accountId) : null;
 
         if ($primary === null) {
-            return $this->resolveSettingFallback($settingKey, $fallbackCode, $coaVersion);
+            throw $this->settingAccountNotConfigured($settingKey);
         }
 
-        if ($primary->coa_version_id === $coaVersion->id && $primary->is_active) {
-            return $primary;
-        }
-
-        $sameCode = Account::query()
-            ->where('coa_version_id', $coaVersion->id)
-            ->where('code', $primary->code)
-            ->where('is_active', true)
-            ->first();
-
-        if ($sameCode !== null) {
-            return $sameCode;
-        }
-
-        return $this->resolveThroughMapping($primary, $coaVersion)
+        // Akun posting harus leaf: akun grup/parent ditolak di setiap langkah resolusi.
+        return $this->mapToVersion($primary, $coaVersion, requireLeaf: true)
             ?? throw $this->settingAccountNotConfigured($settingKey);
     }
 
@@ -226,6 +181,7 @@ class ResolveControlAccountAction
                 ->where('coa_version_id', $coaVersion->id)
                 ->where('code', $fallbackCode)
                 ->where('is_active', true)
+                ->whereDoesntHave('children')
                 ->first()
             : null;
 
@@ -273,7 +229,7 @@ class ResolveControlAccountAction
      * Hanya padanan tunggal yang diterima; nol atau lebih dari satu dianggap tidak ada
      * (null), agar tidak menebak akun yang salah.
      */
-    private function resolveThroughMapping(Account $primary, CoaVersion $coaVersion): ?Account
+    private function resolveThroughMapping(Account $primary, CoaVersion $coaVersion, bool $requireLeaf = false): ?Account
     {
         $forwardIds = AccountMapping::query()
             ->where('source_account_id', $primary->id)
@@ -293,9 +249,33 @@ class ResolveControlAccountAction
             ->where('coa_version_id', $coaVersion->id)
             ->whereIn('id', $candidateIds)
             ->where('is_active', true)
+            ->when($requireLeaf, fn ($query) => $query->whereDoesntHave('children'))
             ->get();
 
         return $accounts->count() === 1 ? $accounts->first() : null;
+    }
+
+    /**
+     * Petakan akun primer ke COA yang berlaku (dipakai resolveTaxAccount/resolveFxAccount/
+     * resolveSettingAccount): (a) akun primer sendiri bila aktif di COA tsb, (b) akun aktif
+     * dengan kode sama, (c) padanan tunggal lewat account_mappings. Dengan $requireLeaf, setiap
+     * kandidat yang punya anak (akun grup) dilewati. Null bila tidak ada kandidat sah.
+     */
+    private function mapToVersion(Account $primary, CoaVersion $coaVersion, bool $requireLeaf = false): ?Account
+    {
+        if ($primary->coa_version_id === $coaVersion->id && $primary->is_active
+            && (! $requireLeaf || ! $primary->children()->exists())) {
+            return $primary;
+        }
+
+        $sameCode = Account::query()
+            ->where('coa_version_id', $coaVersion->id)
+            ->where('code', $primary->code)
+            ->where('is_active', true)
+            ->when($requireLeaf, fn ($query) => $query->whereDoesntHave('children'))
+            ->first();
+
+        return $sameCode ?? $this->resolveThroughMapping($primary, $coaVersion, $requireLeaf);
     }
 
     /**

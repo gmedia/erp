@@ -245,18 +245,7 @@ class CoaSeeder extends Seeder
             'fx_unrealized_loss_account_id' => ['50000', ['code' => '81200', 'name' => 'Unrealized Foreign Exchange Loss', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2]],
         ];
 
-        foreach ($accounts as $settingKey => [$parentCode, $attributes]) {
-            $account = $this->firstOrCreateAccount($coaVersionId, $parentCode, $attributes);
-
-            $current = Setting::query()->where('key', $settingKey)->value('value');
-
-            if ($current === null || trim((string) $current) === '') {
-                Setting::updateOrCreate(
-                    ['key' => $settingKey],
-                    ['group' => 'accounting', 'value' => (string) $account->id, 'type' => 'string'],
-                );
-            }
-        }
+        $this->ensureAccountsWithSettings($coaVersionId, $accounts);
     }
 
     /**
@@ -277,18 +266,7 @@ class CoaSeeder extends Seeder
             'payroll_thr_expense_account_id' => ['50000', ['code' => '52130', 'name' => 'THR & Bonus Expense', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2]],
         ];
 
-        foreach ($accounts as $settingKey => [$parentCode, $attributes]) {
-            $account = $this->firstOrCreateAccount($coaVersionId, $parentCode, $attributes);
-
-            $current = Setting::query()->where('key', $settingKey)->value('value');
-
-            if ($current === null || trim((string) $current) === '') {
-                Setting::updateOrCreate(
-                    ['key' => $settingKey],
-                    ['group' => 'accounting', 'value' => (string) $account->id, 'type' => 'string'],
-                );
-            }
-        }
+        $this->ensureAccountsWithSettings($coaVersionId, $accounts);
     }
 
     /**
@@ -354,6 +332,16 @@ class CoaSeeder extends Seeder
             'intercompany_expense_account_id' => ['50000', ['code' => '51950', 'name' => 'Intercompany Expense / Beban Antar Perusahaan', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2]],
         ];
 
+        $this->ensureAccountsWithSettings($coaVersionId, $accounts);
+    }
+
+    /**
+     * Buat akun (idempoten) lalu isi setting GL-nya hanya bila masih kosong, agar mapping admin tidak tertimpa.
+     *
+     * @param  array<string, array{0: string, 1: array<string, mixed>}>  $accounts  setting key => [kode parent, atribut akun]
+     */
+    private function ensureAccountsWithSettings(int $coaVersionId, array $accounts): void
+    {
         foreach ($accounts as $settingKey => [$parentCode, $attributes]) {
             $account = $this->firstOrCreateAccount($coaVersionId, $parentCode, $attributes);
 

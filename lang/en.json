@@ -6798,6 +6798,7 @@
     "company.cannot_delete_default": "The default company cannot be deleted.",
     "company.cannot_delete_has_branches": "This company still has branches and cannot be deleted.",
     "company.cannot_delete_has_subsidiaries": "This company still has subsidiaries and cannot be deleted.",
+    "company.cannot_delete_has_employments": "The company still has employment records and cannot be deleted.",
     "company.cannot_deactivate_default": "The default company cannot be deactivated or unmarked as default.",
     "company.parent_cycle": "The selected parent company would create a circular hierarchy.",
     "company.parent_self": "A company cannot be its own parent.",

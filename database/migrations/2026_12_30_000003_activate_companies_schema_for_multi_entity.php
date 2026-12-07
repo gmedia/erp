@@ -76,32 +76,39 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('companies', function (Blueprint $table): void {
-            if ($this->hasUniqueIndex('companies_ulid_unique')) {
-                $table->dropUnique('companies_ulid_unique');
-            }
-            if ($this->hasUniqueIndex('companies_code_unique')) {
-                $table->dropUnique('companies_code_unique');
-            }
-            if (Schema::hasColumn('companies', 'base_currency_id')) {
-                $table->dropConstrainedForeignId('base_currency_id');
-            }
-            if (Schema::hasColumn('companies', 'parent_company_id')) {
-                $table->dropConstrainedForeignId('parent_company_id');
-            }
-        });
+        // Aman di SQLite & MariaDB: self-FK (parent_company_id) dan FK keluar dilepas tanpa terblokir.
+        Schema::disableForeignKeyConstraints();
 
-        Schema::table('companies', function (Blueprint $table): void {
-            $columns = array_values(array_filter([
-                'ulid', 'code', 'legal_name', 'tax_id', 'is_pkp', 'ownership_percentage',
-                'consolidation_method', 'acquisition_date', 'acquisition_exchange_rate',
-                'logo_path', 'is_default', 'is_active',
-            ], fn (string $column): bool => Schema::hasColumn('companies', $column)));
+        try {
+            Schema::table('companies', function (Blueprint $table): void {
+                if ($this->hasUniqueIndex('companies_ulid_unique')) {
+                    $table->dropUnique('companies_ulid_unique');
+                }
+                if ($this->hasUniqueIndex('companies_code_unique')) {
+                    $table->dropUnique('companies_code_unique');
+                }
+                if (Schema::hasColumn('companies', 'base_currency_id')) {
+                    $table->dropConstrainedForeignId('base_currency_id');
+                }
+                if (Schema::hasColumn('companies', 'parent_company_id')) {
+                    $table->dropConstrainedForeignId('parent_company_id');
+                }
+            });
 
-            if ($columns !== []) {
-                $table->dropColumn($columns);
-            }
-        });
+            Schema::table('companies', function (Blueprint $table): void {
+                $columns = array_values(array_filter([
+                    'ulid', 'code', 'legal_name', 'tax_id', 'is_pkp', 'ownership_percentage',
+                    'consolidation_method', 'acquisition_date', 'acquisition_exchange_rate',
+                    'logo_path', 'is_default', 'is_active',
+                ], fn (string $column): bool => Schema::hasColumn('companies', $column)));
+
+                if ($columns !== []) {
+                    $table->dropColumn($columns);
+                }
+            });
+        } finally {
+            Schema::enableForeignKeyConstraints();
+        }
     }
 
     private function backfill(): void
