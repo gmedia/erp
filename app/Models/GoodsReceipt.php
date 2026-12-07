@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\AssignsCompanyId;
 use Database\Factories\GoodsReceiptFactory;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -12,6 +13,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property int|null $company_id
  * @property string|null $gr_number
  * @property string $currency
  * @property numeric $exchange_rate
@@ -63,7 +65,7 @@ use Illuminate\Support\Carbon;
 class GoodsReceipt extends Model
 {
     /** @use HasFactory<GoodsReceiptFactory> */
-    use HasFactory;
+    use AssignsCompanyId, HasFactory;
 
     /**
      * The attributes that are mass assignable.

@@ -16,8 +16,10 @@ final class CoretaxRecordValueFormatter
 {
     /**
      * Nilai mentah sebuah atribut/dot-path record sebagai teks siap tulis.
+     *
+     * @param  Model|array<string, mixed>  $record  model Eloquent atau baris array (mis. baris bupot PPh 21)
      */
-    public function text(Model $record, string $attribute): string
+    public function text(Model|array $record, string $attribute): string
     {
         return $this->scalar(data_get($record, $attribute));
     }

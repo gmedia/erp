@@ -21,6 +21,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `account.has_child_accounts` | 422 | `DELETE /api/accounts/{account}` | Cannot delete account with child accounts. |
 | `account.has_journal_entries` | 422 | `DELETE /api/accounts/{account}` | Cannot delete account with journal entries. |
 | `journal_entry.posted_cannot_be_deleted` | 403 | `DELETE /api/journal-entries/{journal_entry}` | Posted journal entries cannot be deleted. |
+| `journal_entry.cross_company_branch_mismatch` | 422 | `POST /api/journal-entries`, `PUT /api/journal-entries/{journal_entry}` | A journal entry cannot mix branches from different companies; use the intercompany flow. |
 | `entity_approval_history.entity_type_not_supported` | 400 | `GET /api/entity-states/{entityType}/{entityId}/approvals` | Entity type is not supported. |
 | `user_guide.not_found` | 404 | `GET /api/user-guide/{slug}` | Guide not found. |
 | `notification.not_found` | 404 | `POST /api/notifications/{notification}/read` | Notification not found. |
@@ -219,6 +220,14 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `manufacturing.bom_in_use` | 422 | `DELETE /api/boms/{bom}` | This BOM is used by production orders and cannot be deleted. |
 | `manufacturing.bom_version_not_found` | 404 | `PUT /api/boms/{bom}`, `POST /api/boms/{bom}/versions/{version}/{activate,archive,clone}`, `GET /api/boms/{bom}/explode` | The BOM version was not found. |
 | `approval.self_approval_forbidden` | 403 | `POST /api/my-approvals/{approvalRequest}/approve` | You cannot approve a document you submitted or that is restricted for your account. |
+| `subscription.not_editable` | 422 | `PUT /api/subscriptions/{subscription}` | Only draft subscriptions can be edited. |
+| `subscription.not_deletable` | 422 | `DELETE /api/subscriptions/{subscription}` | Only draft subscriptions can be deleted. |
+| `subscription.has_billing_records` | 422 | `DELETE /api/subscriptions/{subscription}` | This subscription already has billing records and cannot be deleted. |
+| `subscription.invalid_transition` | 422 | `POST /api/subscriptions/{subscription}/activate`, `.../pause`, `.../resume`, `.../cancel`, `.../change-plan`, `.../preview-proration` | This action is not allowed for the current subscription status. |
+| `subscription.same_plan` | 422 | `POST /api/subscriptions/{subscription}/change-plan`, `.../preview-proration` | The new plan must be different from the current plan. |
+| `subscription.effective_date_out_of_cycle` | 422 | `POST /api/subscriptions/{subscription}/change-plan`, `.../preview-proration` | The effective date must fall within the current billing cycle. |
+| `subscription.currency_mismatch` | 422 | `POST /api/subscriptions/{subscription}/change-plan`, `.../preview-proration` | The new plan must use the same currency as the current plan. |
+| `subscription.interval_mismatch` | 422 | `POST /api/subscriptions/{subscription}/change-plan`, `.../preview-proration` | The new plan must use the same billing interval as the current plan. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 

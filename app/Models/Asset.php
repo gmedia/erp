@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\AssignsCompanyId;
 use App\Models\Concerns\BuildsAttributeCasts;
 use App\Models\Concerns\HasPublicUlid;
 use App\Models\Concerns\HasSupplierRelation;
@@ -17,6 +18,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property int|null $company_id
  * @property string|null $ulid
  * @property string $asset_code
  * @property string $name
@@ -116,7 +118,7 @@ use Illuminate\Support\Carbon;
 class Asset extends Model
 {
     /** @use HasFactory<AssetFactory> */
-    use BuildsAttributeCasts, HasFactory, HasPipeline, HasPublicUlid, HasSupplierRelation, SoftDeletes;
+    use AssignsCompanyId, BuildsAttributeCasts, HasFactory, HasPipeline, HasPublicUlid, HasSupplierRelation, SoftDeletes;
 
     /**
      * Single definition of an asset that still carries value on the books
