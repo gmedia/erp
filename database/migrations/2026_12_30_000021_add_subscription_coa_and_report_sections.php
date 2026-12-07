@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Schema;
  * - 41200 Subscription & Recurring Revenue (pendapatan, kredit) di bawah grup 40000.
  * - 21310 Deferred Subscription Revenue (kewajiban lancar, kredit) di bawah grup 21000.
  *
- * Setting GL langganan hanya diisi bila masih kosong, dan hanya dari COA 2026 Enhanced.
+ * Setting GL langganan hanya diisi bila masih kosong, dan dari COA 2026 Enhanced (fallback COA aktif terbaru bila tidak ada).
  * Section laporan `operating_revenue` menerima kode 41200 lewat merge array JSON langsung
  * (tanpa menimpa kustomisasi pengguna dan tanpa memanggil seeder konfigurasi laporan).
  */
@@ -47,7 +47,8 @@ return new class extends Migration
             ]);
         });
 
-        $target = CoaVersion::query()->where('name', self::TARGET_COA_NAME)->first();
+        $target = CoaVersion::query()->where('name', self::TARGET_COA_NAME)->first()
+            ?? CoaVersion::query()->where('status', 'active')->orderByDesc('id')->first();
 
         if ($target !== null) {
             $this->fillSettingIfEmpty('subscription_revenue_account_id', $this->accountId($target, self::REVENUE_CODE));
@@ -68,6 +69,7 @@ return new class extends Migration
         Account::query()
             ->whereIn('code', [self::REVENUE_CODE, self::DEFERRED_CODE])
             ->whereDoesntHave('children')
+            ->whereDoesntHave('journalLines')
             ->delete();
     }
 

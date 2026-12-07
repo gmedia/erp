@@ -1,11 +1,15 @@
 <?php
 
 use App\Models\Account;
+use App\Models\Branch;
 use App\Models\CoaVersion;
 use App\Models\Company;
+use App\Models\Currency;
 use App\Models\Customer;
 use App\Models\CustomerCategory;
 use App\Models\CustomerSubscription;
+use App\Models\Employee;
+use App\Models\Employment;
 use App\Models\Permission;
 use App\Models\Product;
 use App\Models\ProductPrice;
@@ -14,11 +18,13 @@ use App\Models\ReportSection;
 use App\Models\Setting;
 use App\Models\SubscriptionBillingRecord;
 use App\Models\SubscriptionPlan;
+use App\Models\User;
 use Database\Seeders\CoaSeeder;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\ReportConfigurationSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -54,6 +60,22 @@ function subscriptionPlanPayload(array $overrides = []): array
         'trial_days' => 7,
         ...$overrides,
     ];
+}
+
+function subscriptionBranchActor(Branch $branch): void
+{
+    $user = User::factory()->create();
+    $employee = Employee::factory()->create(['user_id' => $user->id]);
+    Employment::factory()->create([
+        'employee_id' => $employee->id,
+        'branch_id' => $branch->id,
+        'department_id' => null,
+        'position_id' => null,
+    ]);
+    $employee->permissions()->sync([
+        Permission::firstOrCreate(['name' => 'subscription_plan'], ['display_name' => 'Subscription Plan'])->id,
+    ]);
+    Sanctum::actingAs($user);
 }
 
 function subscriptionMigration(string $file): object
@@ -129,6 +151,9 @@ it('mendaftar paket dengan paginasi, pencarian, dan filter', function () {
     getJson('/api/subscription-plans?is_active=0')->assertOk()->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.name', 'Beta Tahunan');
     getJson('/api/subscription-plans?is_active=1&billing_cycle=annual')->assertOk()->assertJsonCount(1, 'data');
+    getJson('/api/subscription-plans?is_active=true&billing_cycle=annual')->assertOk()->assertJsonCount(1, 'data');
+    getJson('/api/subscription-plans?is_active=false')->assertOk();
+    getJson('/api/subscription-plans?is_active=maybe')->assertUnprocessable();
     getJson('/api/subscription-plans?billing_cycle=hourly')->assertUnprocessable();
     getJson('/api/subscription-plans?search[]=x')->assertUnprocessable();
 });
@@ -143,6 +168,89 @@ it('menolak penghapusan paket yang masih dipakai langganan pelanggan dengan 422'
         ->assertJsonPath('errors.subscription_plan.0', __('subscription_plan.in_use'));
 
     expect(SubscriptionPlan::query()->whereKey($plan->id)->exists())->toBeTrue();
+});
+
+it('memfilter is_active dengan literal true/false pada query string', function () {
+    subscriptionPlanActor();
+    SubscriptionPlan::factory()->create(['name' => 'Paket Aktif', 'is_active' => true]);
+    SubscriptionPlan::factory()->create(['name' => 'Paket Nonaktif', 'is_active' => false]);
+
+    getJson('/api/subscription-plans?is_active=true')->assertOk()
+        ->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Paket Aktif');
+    getJson('/api/subscription-plans?is_active=false')->assertOk()
+        ->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Paket Nonaktif');
+});
+
+it('menghapus paket dalam transaksi dan mengubah race FK 1451 menjadi 422', function () {
+    subscriptionPlanActor(['subscription_plan.delete']);
+    $plan = SubscriptionPlan::factory()->create();
+    $armed = true;
+
+    // Simulasi race: langganan dibuat setelah cek in-use tetapi sebelum DELETE dieksekusi.
+    SubscriptionPlan::deleting(function (SubscriptionPlan $deleting) use (&$armed): void {
+        if ($armed) {
+            $armed = false;
+            CustomerSubscription::factory()->create(['subscription_plan_id' => $deleting->id]);
+        }
+    });
+
+    try {
+        deleteJson("/api/subscription-plans/{$plan->ulid}")
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.subscription_plan.0', __('subscription_plan.in_use'));
+    } finally {
+        $armed = false;
+    }
+
+    expect(SubscriptionPlan::query()->whereKey($plan->id)->exists())->toBeTrue();
+});
+
+it('mengubah race kode duplikat saat store menjadi 422 bukan 500', function () {
+    subscriptionPlanActor(['subscription_plan.create']);
+    $armed = true;
+    $companyId = Company::query()->orderBy('id')->value('id') ?? Company::factory()->create()->id;
+
+    // Simulasi race: baris dengan kode sama masuk setelah validasi lolos, sebelum INSERT.
+    SubscriptionPlan::creating(function (SubscriptionPlan $creating) use (&$armed, $companyId): void {
+        if ($armed) {
+            $armed = false;
+            SubscriptionPlan::factory()->create(['code' => $creating->code, 'company_id' => $companyId]);
+        }
+    });
+
+    try {
+        postJson('/api/subscription-plans', subscriptionPlanPayload(['code' => 'PLN-RACE']))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['code']);
+    } finally {
+        $armed = false;
+    }
+
+    expect(SubscriptionPlan::query()->where('code', 'PLN-RACE')->count())->toBe(1);
+});
+
+it('mengubah race kode duplikat saat update menjadi 422 bukan 500', function () {
+    subscriptionPlanActor(['subscription_plan.edit']);
+    $company = Company::factory()->create();
+    $plan = SubscriptionPlan::factory()->create(['code' => 'PLN-OLD', 'company_id' => $company->id]);
+    $armed = true;
+
+    SubscriptionPlan::updating(function (SubscriptionPlan $updating) use (&$armed): void {
+        if ($armed) {
+            $armed = false;
+            SubscriptionPlan::factory()->create(['code' => 'PLN-NEW', 'company_id' => $updating->company_id]);
+        }
+    });
+
+    try {
+        putJson("/api/subscription-plans/{$plan->ulid}", ['code' => 'PLN-NEW'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['code']);
+    } finally {
+        $armed = false;
+    }
+
+    expect($plan->refresh()->code)->toBe('PLN-OLD');
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -288,13 +396,73 @@ it('preview-price jatuh ke harga paket dengan BCMath bila tidak ada ProductPrice
         ->assertJsonPath('data.price_source', 'plan_price')
         ->assertJsonPath('data.product_price_id', null)
         ->assertJsonPath('data.unit_price', '9999999999999.99')
-        ->assertJsonPath('data.recurring_amount', '14999999999999.98')
+        ->assertJsonPath('data.recurring_amount', '14999999999999.99')
         ->assertJsonPath('data.setup_fee', '10.50');
 
     getJson("/api/subscription-plans/{$plan->ulid}/preview-price")
         ->assertOk()
         ->assertJsonPath('data.quantity', '1.00')
         ->assertJsonPath('data.effective_date', now()->toDateString());
+});
+
+it('preview-price menolak customer_id lintas cabang dengan 422 generik', function () {
+    $branchA = Branch::factory()->create();
+    $branchB = Branch::factory()->create();
+    subscriptionBranchActor($branchA);
+    $plan = SubscriptionPlan::factory()->create();
+    $foreign = Customer::factory()->create(['branch_id' => $branchB->id]);
+    $own = Customer::factory()->create(['branch_id' => $branchA->id]);
+
+    getJson("/api/subscription-plans/{$plan->ulid}/preview-price?customer_id={$foreign->id}")
+        ->assertUnprocessable()->assertJsonValidationErrors(['customer_id']);
+    getJson("/api/subscription-plans/{$plan->ulid}/preview-price?customer_id=99999999")
+        ->assertUnprocessable()->assertJsonValidationErrors(['customer_id']);
+    getJson("/api/subscription-plans/{$plan->ulid}/preview-price?customer_id={$own->id}")->assertOk();
+});
+
+it('preview-price memakai ProductPrice khusus cabang pengguna ber-scope tanpa customer_id', function () {
+    $branchA = Branch::factory()->create();
+    $branchB = Branch::factory()->create();
+    subscriptionBranchActor($branchA);
+    $product = Product::factory()->subscription()->create(['selling_price' => 999999]);
+    $plan = SubscriptionPlan::factory()->create(['product_id' => $product->id, 'price' => '200000.00']);
+
+    foreach ([[null, '180000.00'], [$branchA->id, '120000.00'], [$branchB->id, '90000.00']] as [$branchId, $price]) {
+        ProductPrice::factory()->create([
+            'product_id' => $product->id, 'customer_category_id' => null, 'branch_id' => $branchId, 'price' => $price,
+            'min_qty' => 1, 'is_active' => true, 'effective_from' => '2026-01-01', 'effective_until' => null,
+        ]);
+    }
+
+    getJson("/api/subscription-plans/{$plan->ulid}/preview-price?effective_date=2026-06-01")
+        ->assertOk()
+        ->assertJsonPath('data.price_source', 'price_list')
+        ->assertJsonPath('data.unit_price', '120000.00');
+});
+
+it('preview-price membulatkan half-up dan menghormati mata uang paket non-IDR', function () {
+    subscriptionPlanActor();
+    $product = Product::factory()->subscription()->create(['selling_price' => 999999]);
+    $plan = SubscriptionPlan::factory()->create(['product_id' => $product->id, 'price' => '0.15', 'setup_fee' => '0.00']);
+
+    // 3.33 x 0.15 = 0.4995 -> half-up 0.50 (pemotongan biasa menghasilkan 0.49).
+    getJson("/api/subscription-plans/{$plan->ulid}/preview-price?quantity=3.33&effective_date=2026-06-01")
+        ->assertOk()
+        ->assertJsonPath('data.recurring_amount', '0.50')
+        ->assertJsonPath('data.currency', 'IDR');
+
+    $usd = Currency::query()->firstOrCreate(['code' => 'USD'], ['name' => 'US Dollar', 'symbol' => '$', 'is_active' => true]);
+    $usdPlan = SubscriptionPlan::factory()->create(['product_id' => $product->id, 'price' => '49.00', 'currency_id' => $usd->id]);
+    ProductPrice::factory()->create([
+        'product_id' => $product->id, 'customer_category_id' => null, 'branch_id' => null, 'price' => '1.00', 'currency' => 'IDR',
+        'min_qty' => 1, 'is_active' => true, 'effective_from' => '2026-01-01', 'effective_until' => null,
+    ]);
+
+    getJson("/api/subscription-plans/{$usdPlan->ulid}/preview-price?effective_date=2026-06-01")
+        ->assertOk()
+        ->assertJsonPath('data.price_source', 'plan_price')
+        ->assertJsonPath('data.unit_price', '49.00')
+        ->assertJsonPath('data.currency', 'USD');
 });
 
 it('preview-price menolak input tidak valid dengan 422 bukan 500', function (string $query) {
@@ -412,6 +580,47 @@ it('migrasi COA membackfill akun dan setting GL hanya bila kosong dari COA 2026 
         ->and(Account::query()->where('coa_version_id', $coa->id)->where('code', '21310')->count())->toBe(1);
 });
 
+it('migrasi COA membackfill setting GL dari COA aktif terbaru bila COA 2026 Enhanced tidak ada', function () {
+    $coa = CoaVersion::factory()->create(['name' => 'COA Perusahaan', 'status' => 'active']);
+    Account::factory()->create(['coa_version_id' => $coa->id, 'code' => '40000', 'type' => 'revenue', 'normal_balance' => 'credit', 'level' => 1]);
+    Account::factory()->create(['coa_version_id' => $coa->id, 'code' => '21000', 'type' => 'liability', 'sub_type' => 'current_liability', 'normal_balance' => 'credit', 'level' => 2]);
+
+    expect(CoaVersion::query()->where('name', 'COA 2026 Enhanced')->exists())->toBeFalse();
+
+    $migration = subscriptionMigration('2026_12_30_000021_add_subscription_coa_and_report_sections.php');
+    $migration->up();
+    $migration->up();
+
+    $find = fn (string $code) => Account::query()->where('coa_version_id', $coa->id)->where('code', $code)->firstOrFail();
+
+    expect(Account::query()->where('coa_version_id', $coa->id)->where('code', '41200')->count())->toBe(1)
+        ->and(Setting::get('subscription_revenue_account_id'))->toBe((string) $find('41200')->id)
+        ->and(Setting::get('subscription_deferred_revenue_account_id'))->toBe((string) $find('21310')->id);
+});
+
+it('menjalankan round-trip down() lalu up() migrasi skema langganan tanpa Error 1553', function () {
+    $migration = subscriptionMigration('2026_12_30_000022_upgrade_subscription_tables_for_phase4.php');
+
+    try {
+        $migration->down();
+
+        expect(Schema::hasColumn('subscription_plans', 'ulid'))->toBeFalse()
+            ->and(Schema::hasColumn('subscription_plans', 'company_id'))->toBeFalse()
+            ->and(Schema::hasIndex('subscription_plans', 'subscription_plans_company_code_unique'))->toBeFalse()
+            ->and(Schema::hasColumn('customer_subscriptions', 'ulid'))->toBeFalse()
+            ->and(Schema::hasColumn('subscription_billing_records', 'ulid'))->toBeFalse();
+
+        $migration->up();
+
+        expect(Schema::hasColumn('subscription_plans', 'ulid'))->toBeTrue()
+            ->and(Schema::hasIndex('subscription_plans', 'subscription_plans_company_code_unique'))->toBeTrue();
+    } finally {
+        // DDL MariaDB meng-commit implisit: pulihkan skema dan paksa migrasi ulang untuk test berikutnya.
+        $migration->up();
+        RefreshDatabaseState::$migrated = false;
+    }
+});
+
 it('merge JSON account_codes operating_revenue idempoten tanpa menimpa kustomisasi pengguna', function () {
     $this->seed(ReportConfigurationSeeder::class);
     $configuration = ReportConfiguration::query()->where('code', 'income_statement')->firstOrFail();
@@ -511,7 +720,7 @@ it('menerapkan default kolom baru dan menjaga unique serta FK', function () {
     expect($plan->refresh()->billing_interval_count)->toBe(1)
         ->and($plan->trial_days)->toBe(0)
         ->and($plan->is_proratable)->toBeTrue()
-        ->and($plan->company_id)->toBe(1)
+        ->and($plan->company_id)->toBeNull()
         ->and($subscription->quantity)->toBe('1.00')
         ->and($subscription->auto_post_invoice)->toBeFalse()
         ->and($subscription->recognize_deferred_revenue)->toBeFalse()
@@ -548,6 +757,31 @@ it('migrasi skema backward-compatible: backfill ulid dan company_id untuk baris 
         $ulid = DB::table($table)->where('id', $id)->value('ulid');
         expect($ulid)->not->toBeNull()->and(strlen((string) $ulid))->toBe(26);
     }
+});
+
+it('membackfill ulid untuk seluruh baris termasuk lebih dari 1.000 baris (keyset pagination)', function () {
+    $migration = subscriptionMigration('2026_12_30_000022_upgrade_subscription_tables_for_phase4.php');
+    $template = SubscriptionPlan::factory()->create();
+    $base = DB::table('subscription_plans')->where('id', $template->id)->first();
+    $rows = [];
+
+    for ($i = 0; $i < 1205; $i++) {
+        $row = (array) $base;
+        unset($row['id']);
+        $row['ulid'] = null;
+        $row['code'] = sprintf('BKF-%04d', $i);
+        $rows[] = $row;
+    }
+
+    foreach (array_chunk($rows, 200) as $chunk) {
+        DB::table('subscription_plans')->insert($chunk);
+    }
+    DB::table('subscription_plans')->update(['ulid' => null]);
+
+    $migration->up();
+
+    expect(DB::table('subscription_plans')->whereNull('ulid')->count())->toBe(0)
+        ->and(DB::table('subscription_plans')->distinct()->count('ulid'))->toBe(1206);
 });
 
 it('memuat relasi dan scope model langganan Fase 4', function () {

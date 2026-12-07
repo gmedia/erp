@@ -23,4 +23,19 @@ class ListSubscriptionPlansRequest extends AuthorizedFormRequest
             'page' => ['bail', 'nullable', 'integer', 'min:1'],
         ];
     }
+
+    protected function prepareForValidation(): void
+    {
+        $isActive = $this->query('is_active');
+
+        if (is_string($isActive)) {
+            $normalized = match (strtolower($isActive)) {
+                'true' => '1',
+                'false' => '0',
+                default => $isActive,
+            };
+
+            $this->merge(['is_active' => $normalized]);
+        }
+    }
 }

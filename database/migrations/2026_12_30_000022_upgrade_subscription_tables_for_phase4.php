@@ -11,7 +11,7 @@ use Illuminate\Support\Str;
  *
  * Tidak ada kolom V2 yang diubah atau dihapus; kolom yang sudah ada (mis. `is_active`, `notes`,
  * `next_billing_date`) dilewati lewat `Schema::hasColumn`. Baris eksisting diberi `ulid` (backfill)
- * dan `company_id` default 1 (dikosongkan bila perusahaan tersebut tidak ada).
+ * dan `company_id` diisi dari perusahaan eksisting (tanpa default hardcoded).
  */
 return new class extends Migration
 {
@@ -158,13 +158,13 @@ return new class extends Migration
             $table->char('ulid', 26)->nullable();
         }
         if (! Schema::hasColumn($name, 'company_id')) {
-            $table->unsignedBigInteger('company_id')->nullable()->default(1);
+            $table->unsignedBigInteger('company_id')->nullable();
         }
     }
 
     private function backfillUlids(string $table): void
     {
-        DB::table($table)->whereNull('ulid')->orderBy('id')->select('id')->each(function (object $row) use ($table): void {
+        DB::table($table)->whereNull('ulid')->select('id')->eachById(function (object $row) use ($table): void {
             DB::table($table)->where('id', $row->id)->update(['ulid' => strtolower((string) Str::ulid())]);
         });
     }
@@ -223,6 +223,15 @@ return new class extends Migration
 
     private function dropPlanColumns(): void
     {
+        // MariaDB: indeks unique (company_id, code) dipakai FK company_id, jadi FK harus dibuang DULU (Error 1553).
+        $foreign = collect(Schema::getForeignKeys('subscription_plans'))->pluck('name')->all();
+
+        if (in_array('subscription_plans_company_id_foreign', $foreign, true)) {
+            Schema::table('subscription_plans', function (Blueprint $table): void {
+                $table->dropForeign(['company_id']);
+            });
+        }
+
         if (Schema::hasIndex('subscription_plans', 'subscription_plans_company_code_unique')) {
             Schema::table('subscription_plans', function (Blueprint $table): void {
                 $table->dropUnique('subscription_plans_company_code_unique');
@@ -231,9 +240,9 @@ return new class extends Migration
 
         $this->dropColumns(
             'subscription_plans',
-            ['currency_id', 'tax_group_id', 'revenue_account_id', 'company_id'],
+            ['currency_id', 'tax_group_id', 'revenue_account_id'],
             ['ulid'],
-            ['code', 'billing_interval_count', 'trial_days', 'is_proratable'],
+            ['company_id', 'code', 'billing_interval_count', 'trial_days', 'is_proratable'],
         );
     }
 
