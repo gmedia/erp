@@ -26,6 +26,7 @@ use Throwable;
  * @property string $name
  * @property string $email
  * @property string|null $phone
+ * @property-read EmployeeHrProfile|null $hrProfile
  * @property int|null $user_id
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -114,6 +115,16 @@ class Employee extends Model
     public function employments(): HasMany
     {
         return $this->hasMany(Employment::class);
+    }
+
+    /**
+     * Profil HR (PTKP, BPJS, rekening, PII terenkripsi). Satu per karyawan.
+     *
+     * @return HasOne<EmployeeHrProfile, $this>
+     */
+    public function hrProfile(): HasOne
+    {
+        return $this->hasOne(EmployeeHrProfile::class);
     }
 
     /**
