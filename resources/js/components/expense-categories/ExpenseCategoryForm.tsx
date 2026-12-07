@@ -121,6 +121,19 @@ function ExpenseCategoryFormInner({
 
     const isEdit = entity !== null && entity !== undefined;
 
+    // Kode tidak dapat diubah: backend menolak `code` pada PUT (422).
+    const handleSubmit = (data: ExpenseCategoryFormData) => {
+        if (!isEdit) {
+            onSubmit(data);
+            return;
+        }
+        onSubmit(
+            Object.fromEntries(
+                Object.entries(data).filter(([key]) => key !== 'code'),
+            ) as unknown as ExpenseCategoryFormData,
+        );
+    };
+
     return (
         <EntityForm<ExpenseCategoryFormData>
             form={form}
@@ -132,7 +145,7 @@ function ExpenseCategoryFormInner({
                     : t('form_fields.expense_categories.add_title')
             }
             submitLabel={isEdit ? t('common.update') : t('common.add')}
-            onSubmit={onSubmit}
+            onSubmit={handleSubmit}
             isLoading={isLoading}
         >
             <ExpenseCategoryFormFields

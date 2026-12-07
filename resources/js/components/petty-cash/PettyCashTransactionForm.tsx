@@ -220,6 +220,21 @@ function PettyCashTransactionFormInner({
 
     const isEdit = entity !== null && entity !== undefined;
 
+    // Dana tidak dapat diubah: backend menolak `petty_cash_fund_id` pada PUT (422).
+    const handleSubmit = (data: PettyCashTransactionFormData) => {
+        if (!isEdit) {
+            onSubmit(data);
+            return;
+        }
+        onSubmit(
+            Object.fromEntries(
+                Object.entries(data).filter(
+                    ([key]) => key !== 'petty_cash_fund_id',
+                ),
+            ) as unknown as PettyCashTransactionFormData,
+        );
+    };
+
     return (
         <EntityForm<PettyCashTransactionFormData>
             form={form}
@@ -231,7 +246,7 @@ function PettyCashTransactionFormInner({
                     : t('page.petty_cash.add_transaction')
             }
             submitLabel={isEdit ? t('common.update') : t('common.add')}
-            onSubmit={onSubmit}
+            onSubmit={handleSubmit}
             isLoading={isLoading}
         >
             <PettyCashTransactionFormFields isEdit={isEdit} entity={entity} />

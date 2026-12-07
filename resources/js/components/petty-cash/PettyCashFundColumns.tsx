@@ -22,6 +22,7 @@ interface PettyCashFundColumnOptions {
 }
 
 const BRANCH_LABEL = { key: 'column.branch', fallback: 'Branch' };
+const BALANCE_LABEL = { key: 'column.balance', fallback: 'Balance' };
 
 export function pettyCashFundColumns({
     onEdit,
@@ -55,9 +56,12 @@ export function pettyCashFundColumns({
         }),
         {
             id: 'imprest_usage',
-            header: () => null,
+            header: () => <LabelText label={BALANCE_LABEL} />,
             enableSorting: false,
-            meta: mobileCardMeta('detail'),
+            meta: {
+                headerLabel: BALANCE_LABEL,
+                ...mobileCardMeta('detail', BALANCE_LABEL),
+            },
             cell: ({ row }) => (
                 <PettyCashImprestIndicator fund={row.original} />
             ),
