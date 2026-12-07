@@ -92,14 +92,14 @@ class AdminSettingRequest extends AuthorizedFormRequest
             'fx_unrealized_loss_account_id' => ['nullable', 'integer', $this->postableAccountRule()],
 
             // Default akun GL payroll (T3A-PR1, #1035): akun daun aktif di COA aktif.
-            'payroll_payable_account_id' => ['nullable', 'integer', $this->postableAccountRule()],
-            'payroll_pph21_payable_account_id' => ['nullable', 'integer', $this->postableAccountRule()],
-            'payroll_bpjs_kesehatan_payable_account_id' => ['nullable', 'integer', $this->postableAccountRule()],
-            'payroll_bpjs_ketenagakerjaan_payable_account_id' => ['nullable', 'integer', $this->postableAccountRule()],
-            'payroll_salary_expense_account_id' => ['nullable', 'integer', $this->postableAccountRule()],
-            'payroll_allowance_expense_account_id' => ['nullable', 'integer', $this->postableAccountRule()],
-            'payroll_bpjs_employer_expense_account_id' => ['nullable', 'integer', $this->postableAccountRule()],
-            'payroll_thr_expense_account_id' => ['nullable', 'integer', $this->postableAccountRule()],
+            'payroll_payable_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
+            'payroll_pph21_payable_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
+            'payroll_bpjs_kesehatan_payable_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
+            'payroll_bpjs_ketenagakerjaan_payable_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
+            'payroll_salary_expense_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
+            'payroll_allowance_expense_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
+            'payroll_bpjs_employer_expense_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
+            'payroll_thr_expense_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
 
             // Kesehatan sistem: ambang pemeriksaan (grup system_health) dan alamat admin notifikasi.
             'system_health_disk_warning_percent' => ['nullable', 'integer', 'min:1', 'max:100'],
@@ -181,6 +181,13 @@ class AdminSettingRequest extends AuthorizedFormRequest
     private function postableAccountRule(): Closure
     {
         return function (string $attribute, mixed $value, Closure $fail): void {
+            // Tolak bool/array/notasi non-ID sebelum query (mencegah 500 dan salah tipe).
+            if (is_bool($value) || (! is_int($value) && ! (is_string($value) && preg_match('/\A[1-9]\d*\z/', $value) === 1))) {
+                $fail(__('account.not_postable'));
+
+                return;
+            }
+
             $isPostable = Account::query()
                 ->whereKey($value)
                 ->where('is_active', true)

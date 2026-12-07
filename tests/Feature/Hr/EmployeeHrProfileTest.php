@@ -444,6 +444,81 @@ test('cross-branch put with invalid duplicate pii returns 404 not 422', function
     putJson("/api/employees/{$outsider->id}/hr-profile", hrPayload())->assertNotFound();
 });
 
+test('cross-branch put with non-scalar pii payload returns 404 not 422 (no existence oracle)', function () {
+    $ownBranch = Branch::factory()->create();
+    $otherBranch = Branch::factory()->create();
+
+    $viewer = createTestUserWithPermissions(['employee', 'employee.edit']);
+    Employment::factory()->withBranch($ownBranch->id)->create([
+        'employee_id' => $viewer->employee->id,
+        'is_current' => true,
+    ]);
+
+    $outsider = hrEmployeeInBranch($otherBranch);
+    Sanctum::actingAs($viewer, ['*']);
+
+    putJson("/api/employees/{$outsider->id}/hr-profile", ['nik' => ['x']])->assertNotFound();
+});
+
+test('admin settings rejects non-scalar and boolean payroll account ids with 422 instead of 500', function () {
+    $this->seed(CoaSeeder::class);
+
+    $admin = createTestUserWithPermissions(['admin_setting', 'admin_setting.edit']);
+    Sanctum::actingAs($admin, ['*']);
+
+    foreach ([[['x']], true] as $junk) {
+        putJson('/api/admin-settings', ['payroll_payable_account_id' => $junk])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['payroll_payable_account_id']);
+    }
+});
+
+test('admin settings stores and returns a valid leaf payroll account id', function () {
+    $this->seed(CoaSeeder::class);
+
+    $coaVersionId = DB::table('coa_versions')->where('name', 'COA 2026 Enhanced')->value('id');
+    $leaf = Account::query()
+        ->where('coa_version_id', $coaVersionId)
+        ->where('code', '21210')
+        ->firstOrFail();
+
+    $admin = createTestUserWithPermissions(['admin_setting', 'admin_setting.edit']);
+    Sanctum::actingAs($admin, ['*']);
+
+    putJson('/api/admin-settings', ['payroll_payable_account_id' => $leaf->id])->assertOk();
+
+    expect(DB::table('settings')->where('key', 'payroll_payable_account_id')->value('value'))
+        ->toBe((string) $leaf->id);
+
+    getJson('/api/admin-settings')
+        ->assertOk()
+        ->assertJsonPath('settings.accounting.payroll_payable_account_id', (string) $leaf->id);
+});
+
+test('check-any permission denies user lacking both and allows OR branch with hr_payroll alone', function () {
+    $employee = hrEmployeeInBranch();
+
+    $none = createTestUserWithPermissions(['hr_leave']);
+    Sanctum::actingAs($none, ['*']);
+    getJson("/api/employees/{$employee->id}/hr-profile")
+        ->assertStatus(403)
+        ->assertJsonPath('error_code', 'permission.denied');
+
+    $payrollOnly = createTestUserWithPermissions(['hr_payroll']);
+    Sanctum::actingAs($payrollOnly, ['*']);
+    getJson("/api/employees/{$employee->id}/hr-profile")->assertOk();
+});
+
+test('reading hr profile without reveal returns null data when no profile exists', function () {
+    $employee = hrEmployeeInBranch();
+    $viewer = createTestUserWithPermissions(['employee']);
+    Sanctum::actingAs($viewer, ['*']);
+
+    getJson("/api/employees/{$employee->id}/hr-profile")
+        ->assertOk()
+        ->assertExactJson(['data' => null]);
+});
+
 test('non-digit pii input returns 422 and does not clear stored value', function () {
     $employee = hrEmployeeInBranch();
     $user = createTestUserWithPermissions(['employee.edit']);

@@ -8,6 +8,7 @@ use App\Models\Employee;
 use App\Models\EmployeeHrProfile;
 use App\Support\Access\BranchScopeResolver;
 use App\Support\Privacy\PiiMasker;
+use Closure;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
@@ -64,7 +65,11 @@ class UpdateEmployeeHrProfileRequest extends AuthorizedFormRequest
                 'K/I/0', 'K/I/1', 'K/I/2', 'K/I/3',
             ])],
             'marital_status' => ['required', 'string', Rule::in(['single', 'married', 'divorced', 'widowed'])],
-            'dependents_count' => ['required', 'integer', 'min:0', 'max:10'],
+            'dependents_count' => ['bail', 'required', function (string $_attribute, mixed $value, Closure $fail): void {
+                if (is_bool($value)) {
+                    $fail(__('hr.dependents_invalid'));
+                }
+            }, 'integer', 'min:0', 'max:10'],
             'tax_calculation_method' => ['required', 'string', Rule::in(['gross', 'gross_up'])],
             'jkk_risk_group' => ['required', 'string', Rule::in(['very_low', 'low', 'medium', 'high', 'very_high'])],
             'is_bpjs_kesehatan_enrolled' => ['required', 'boolean'],
@@ -94,18 +99,7 @@ class UpdateEmployeeHrProfileRequest extends AuthorizedFormRequest
      */
     public function authorize(): bool
     {
-        $employee = $this->employeeForProfile();
-
-        if ($employee === null) {
-            return true;
-        }
-
-        $allowedBranchId = app(BranchScopeResolver::class)->resolve(Auth::user(), null);
-        $recordBranchId = $employee->currentEmployment?->branch_id;
-
-        if ($allowedBranchId !== null && $recordBranchId !== $allowedBranchId) {
-            throw new NotFoundHttpException;
-        }
+        $this->ensureEmployeeInAllowedBranch();
 
         return true;
     }
@@ -113,11 +107,17 @@ class UpdateEmployeeHrProfileRequest extends AuthorizedFormRequest
     /**
      * Menolak payload non-scalar sebelum validasi aturan (mis. `nik: {"a":1}`).
      *
+     * Cakupan cabang dicek lebih dulu: `prepareForValidation()` berjalan SEBELUM `authorize()`,
+     * sehingga tanpa ini PUT lintas cabang dengan payload tidak valid akan dijawab 422 (oracle
+     * eksistensi). Dengan urutan ini jawabannya selalu 404.
+     *
      * Iterasi langsung atas `$this->all()` (bukan dot-notation `Arr::get`) agar
      * kunci berisi titik tidak melewati pengecekan.
      */
     protected function prepareForValidation(): void
     {
+        $this->ensureEmployeeInAllowedBranch();
+
         foreach ($this->all() as $value) {
             if ($value !== null && ! is_scalar($value)) {
                 throw ApiErrorException::translated(422, 'hr.payload_invalid', 'hr.payload_invalid');
@@ -138,7 +138,7 @@ class UpdateEmployeeHrProfileRequest extends AuthorizedFormRequest
      * Format PII: NIK 16 digit, NPWP 15/16 digit, nomor BPJS 13 digit, rekening 5-20 digit.
      *
      * Nilai asli non-kosong yang tidak berisi digit (mis. "---") sudah dinormalkan menjadi
-     * string kosong di prepareForValidation(); sumber asli dibaca dari $this->raw() agar
+     * string kosong di prepareForValidation(); nilai asli itu disimpan di $originalPii agar
      * tetap ditolak 422 dan tidak diam-diam menghapus data tersimpan.
      */
     private function validatePiiFormats(Validator $validator): void
@@ -191,6 +191,25 @@ class UpdateEmployeeHrProfileRequest extends AuthorizedFormRequest
             if ($exists) {
                 $validator->errors()->add($field, __(self::PII_FIELDS[$field]));
             }
+        }
+    }
+
+    /**
+     * Anti-oracle lintas cabang: karyawan di luar cabang yang boleh diakses dijawab 404.
+     */
+    private function ensureEmployeeInAllowedBranch(): void
+    {
+        $employee = $this->employeeForProfile();
+
+        if ($employee === null) {
+            return;
+        }
+
+        $allowedBranchId = app(BranchScopeResolver::class)->resolve(Auth::user(), null);
+        $recordBranchId = $employee->currentEmployment?->branch_id;
+
+        if ($allowedBranchId !== null && $recordBranchId !== $allowedBranchId) {
+            throw new NotFoundHttpException;
         }
     }
 

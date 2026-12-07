@@ -909,6 +909,7 @@
     "hr.payload_invalid": "The HR profile payload contains an unsupported value.",
     "hr.pii_reveal_forbidden": "You do not have permission to view sensitive HR data.",
     "hr.nik_invalid": "The NIK must be exactly 16 digits.",
+    "hr.dependents_invalid": "The number of dependents must be a whole number from 0 to 10.",
     "hr.npwp_invalid": "The NPWP must be 15 or 16 digits.",
     "hr.bpjs_kesehatan_invalid": "The BPJS Kesehatan number must be 13 digits.",
     "hr.bpjs_ketenagakerjaan_invalid": "The BPJS Ketenagakerjaan number must be 11 digits.",

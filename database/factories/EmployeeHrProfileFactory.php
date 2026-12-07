@@ -40,7 +40,7 @@ class EmployeeHrProfileFactory extends Factory
      */
     public function definition(): array
     {
-        $nik = $this->faker->numerify('3174##########');
+        $nik = $this->faker->numerify('3174############');
         $npwp = $this->faker->numerify('###############');
         $bpjsKesehatan = $this->faker->numerify('0001#########');
         $bpjsKetenagakerjaan = $this->faker->numerify('###########');
