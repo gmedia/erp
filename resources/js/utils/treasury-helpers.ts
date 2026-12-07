@@ -4,8 +4,12 @@ import { format } from 'date-fns';
 /** Tanggal hari ini (yyyy-MM-dd) untuk nilai awal formulir. */
 export const todayIso = (): string => format(new Date(), 'yyyy-MM-dd');
 
-const toCents = (value: string | number | null | undefined): number =>
-    Math.round(Number(value ?? 0) * 100);
+const toCents = (value: string | number | null | undefined): number => {
+    const n = Number(value ?? 0);
+
+    // Input desimal parsial (mis. "1.") tidak boleh mengubah total menjadi NaN.
+    return Number.isFinite(n) ? Math.round(n * 100) : 0;
+};
 
 const fromCents = (cents: number): string => (cents / 100).toFixed(2);
 
@@ -32,14 +36,21 @@ export const settlementRateDefault = (
     documentRate: string,
 ): string => (currency === 'IDR' ? '1' : documentRate);
 
-/** Kurs kosong untuk IDR atau input kosong tidak dikirim (backend meresolusi kurs efektif). */
+/**
+ * Kurs kosong untuk IDR atau input kosong tidak dikirim (backend meresolusi kurs efektif).
+ * Mode edit (`clearWhenEmpty`) mengirim `null` eksplisit agar kurs tersimpan lama tidak dipakai ulang.
+ */
 export const optionalRate = (
     currency: string,
     rate: string,
-): { exchange_rate?: string } =>
-    currency !== 'IDR' && rate.trim() !== ''
-        ? { exchange_rate: rate.trim() }
-        : {};
+    clearWhenEmpty = false,
+): { exchange_rate?: string | null } => {
+    if (currency !== 'IDR' && rate.trim() !== '') {
+        return { exchange_rate: rate.trim() };
+    }
+
+    return clearWhenEmpty ? { exchange_rate: null } : {};
+};
 
 /** Nominal dokumen Treasury selalu dua desimal (sen tidak boleh dibulatkan ke rupiah penuh). */
 export const formatTreasuryAmount = (

@@ -9,6 +9,7 @@ import { InputField } from '@/components/common/InputField';
 import { TextareaField } from '@/components/common/TextareaField';
 import { CurrencySelectField } from '@/components/fx/CurrencySelectField';
 import { FormFxPreview } from '@/components/treasury/TreasuryFxPreview';
+import { useEmployeeLookupUrl } from '@/components/treasury/useEmployeeLookupUrl';
 import { useResetFormOnOpen } from '@/components/treasury/useResetFormOnOpen';
 import { useTranslation } from '@/contexts/i18n-context';
 import { useEntityForm } from '@/hooks/useEntityForm';
@@ -64,6 +65,7 @@ function CashAdvanceFormInner({
 }: Readonly<CashAdvanceFormProps>) {
     const { t } = useTranslation();
     const isEdit = entity !== null && entity !== undefined;
+    const employeesUrl = useEmployeeLookupUrl();
     const schema = useMemo(
         () => createCashAdvanceFormSchema(!viaEss && !isEdit),
         [viaEss, isEdit],
@@ -83,7 +85,7 @@ function CashAdvanceFormInner({
         onSubmit({
             ...rest,
             needed_date: needed_date === '' ? null : needed_date,
-            ...optionalRate(data.currency, exchange_rate),
+            ...optionalRate(data.currency, exchange_rate, isEdit),
             ...(isEdit || viaEss ? {} : { employee_id }),
         });
     };
@@ -106,7 +108,7 @@ function CashAdvanceFormInner({
                 <AsyncSelectField<EmployeeOption>
                     name="employee_id"
                     label={t('form_fields.cash_advances.employee')}
-                    url="/api/employees"
+                    url={employeesUrl}
                     placeholder={t(
                         'form_fields.cash_advances.employee_placeholder',
                     )}

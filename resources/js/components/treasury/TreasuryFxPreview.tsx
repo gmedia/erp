@@ -92,7 +92,8 @@ export function TreasuryFxPreview({
         message = t('form_fields.treasury_fx.base_currency');
     } else if (manualRate !== null) {
         message = t('form_fields.treasury_fx.manual', params);
-    } else if (!canResolve) {
+    } else if (!canResolve || !ISO_DATE.test(date)) {
+        // Tanpa izin resolusi atau tanggal belum valid: tidak ada query, jadi jangan menampilkan status memuat.
         message = t('form_fields.treasury_fx.automatic');
     } else if (resolved.data) {
         message = t('form_fields.treasury_fx.resolved', params);

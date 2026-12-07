@@ -14,7 +14,9 @@ import {
 } from '@/components/expense-claims/ExpenseClaimLinesEditor';
 import { CurrencySelectField } from '@/components/fx/CurrencySelectField';
 import { FormFxPreview } from '@/components/treasury/TreasuryFxPreview';
+import { useEmployeeLookupUrl } from '@/components/treasury/useEmployeeLookupUrl';
 import { useResetFormOnOpen } from '@/components/treasury/useResetFormOnOpen';
+import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/contexts/i18n-context';
 import { useEntityForm } from '@/hooks/useEntityForm';
 import {
@@ -69,6 +71,7 @@ function CashAdvanceField({
     const { t } = useTranslation();
     const { control, setValue } = useFormContext<ExpenseClaimFormData>();
     const employeeId = useWatch({ control, name: 'employee_id' });
+    const cashAdvanceId = useWatch({ control, name: 'cash_advance_id' });
     const url = viaEss
         ? `/api/ess/cash-advances?status=${SETTLABLE}`
         : `/api/cash-advances?status=${SETTLABLE}&employee_id=${employeeId}`;
@@ -83,6 +86,12 @@ function CashAdvanceField({
     if (!viaEss && employeeId === '') {
         return null;
     }
+
+    // Kembali ke klaim mandiri tanpa menutup modal: kosongkan uang muka (mata uang kembali dapat dipilih).
+    const clearAdvance = () => {
+        setValue('cash_advance_id', '', { shouldValidate: true });
+        onSelect(null);
+    };
 
     return (
         <AsyncSelectField<CashAdvance>
@@ -100,7 +109,19 @@ function CashAdvanceField({
                 onSelect(item);
                 setValue('currency', item.currency, { shouldValidate: true });
             }}
-        />
+        >
+            {cashAdvanceId !== '' && (
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    data-testid="cash-advance-clear"
+                    onClick={clearAdvance}
+                >
+                    {t('form_fields.expense_claims.cash_advance_clear')}
+                </Button>
+            )}
+        </AsyncSelectField>
     );
 }
 
@@ -115,6 +136,7 @@ function ExpenseClaimFormBody({
 }>) {
     const { t } = useTranslation();
     const { control } = useFormContext<ExpenseClaimFormData>();
+    const employeesUrl = useEmployeeLookupUrl();
     const lines = useWatch({ control, name: 'lines' });
     const total = expenseClaimTotal(lines ?? []);
 
@@ -124,7 +146,7 @@ function ExpenseClaimFormBody({
                 <AsyncSelectField<EmployeeOption>
                     name="employee_id"
                     label={t('form_fields.expense_claims.employee')}
-                    url="/api/employees"
+                    url={employeesUrl}
                     placeholder={t(
                         'form_fields.expense_claims.employee_placeholder',
                     )}
@@ -153,7 +175,7 @@ function ExpenseClaimFormBody({
                 control={control}
                 currencyName="currency"
                 rateName="exchange_rate"
-                disabled={advance !== null}
+                currencyDisabled={advance !== null}
             />
             <FormFxPreview
                 currencyName="currency"

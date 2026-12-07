@@ -31,6 +31,11 @@ interface ApiResult {
     json: Record<string, unknown>;
 }
 
+/** Tanggal hari ini (yyyy-MM-dd) agar data uji tidak bergantung pada tanggal statis. */
+function todayIso(): string {
+    return new Date().toISOString().slice(0, 10);
+}
+
 function suffix(): string {
     return `${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`.toUpperCase();
 }
@@ -208,7 +213,7 @@ async function seedDraftAdvance(
     return createdOf(
         await makerSend(page, 'POST', '/api/cash-advances', {
             employee_id: await employeeId(page, 'Rina Kartika'),
-            request_date: '2026-12-02',
+            request_date: todayIso(),
             amount: '2500000.00',
             purpose,
             ...extra,
@@ -260,12 +265,12 @@ async function seedApprovedClaim(
     const claim = createdOf(
         await makerSend(page, 'POST', '/api/expense-claims', {
             employee_id: await employeeId(page, 'Rina Kartika'),
-            claim_date: '2026-12-03',
+            claim_date: todayIso(),
             notes,
             lines: [
                 {
                     expense_category_id: category?.id,
-                    expense_date: '2026-12-03',
+                    expense_date: todayIso(),
                     description: `Perjalanan dinas ${notes}`,
                     amount: '350000.00',
                 },
@@ -462,7 +467,9 @@ test.describe('Uang Muka Karyawan', () => {
         await page
             .getByRole('menuitem', { name: 'Delete', exact: true })
             .click();
-        const confirm = page.getByRole('alertdialog');
+        const confirm = page.getByRole('alertdialog', {
+            name: 'Apakah Anda yakin?',
+        });
         await expect(confirm).toBeVisible();
         const deleted = page.waitForResponse(
             (r) =>
@@ -956,7 +963,7 @@ test.describe('Klaim Beban', () => {
         const claim = createdOf(
             await makerSend(page, 'POST', '/api/expense-claims', {
                 employee_id: await employeeId(page, 'Rina Kartika'),
-                claim_date: '2026-12-04',
+                claim_date: todayIso(),
                 notes,
                 lines: [
                     {
@@ -968,7 +975,7 @@ test.describe('Klaim Beban', () => {
                                 `/api/expense-categories?search=${encodeURIComponent(category.name)}`,
                             )
                         ).data.find((item) => item.name === category.name)?.id,
-                        expense_date: '2026-12-04',
+                        expense_date: todayIso(),
                         description: 'Parkir kantor cabang',
                         amount: '45000.00',
                     },
@@ -983,7 +990,9 @@ test.describe('Klaim Beban', () => {
         await page
             .getByRole('menuitem', { name: 'Delete', exact: true })
             .click();
-        const confirm = page.getByRole('alertdialog');
+        const confirm = page.getByRole('alertdialog', {
+            name: 'Apakah Anda yakin?',
+        });
         await expect(confirm).toBeVisible();
         const deleted = page.waitForResponse(
             (r) =>

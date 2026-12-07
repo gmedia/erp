@@ -255,7 +255,9 @@
         "recurring_journal": "Jurnal Berulang",
         "setting": "Pengaturan",
         "user": "Pengguna",
-        "vehicle_loan": "Peminjaman Kendaraan"
+        "vehicle_loan": "Peminjaman Kendaraan",
+        "cash_advance": "Uang Muka",
+        "expense_claim": "Klaim Beban"
     },
     "postingJournals": {
         "searchPlaceholder": "Cari jurnal...",
@@ -4978,6 +4980,7 @@
             "employee_placeholder": "Pilih karyawan",
             "cash_advance": "Selesaikan uang muka (opsional)",
             "cash_advance_placeholder": "Klaim mandiri, tanpa uang muka",
+            "cash_advance_clear": "Gunakan klaim mandiri (tanpa uang muka)",
             "advance_remaining": "Sisa uang muka: {remaining}",
             "claim_date": "Tanggal klaim",
             "notes": "Catatan",

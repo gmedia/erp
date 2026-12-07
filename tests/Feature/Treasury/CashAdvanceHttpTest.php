@@ -5,6 +5,7 @@ use App\Models\Branch;
 use App\Models\CashAdvance;
 use App\Models\CoaVersion;
 use App\Models\Employment;
+use App\Models\ExchangeRate;
 use App\Models\JournalEntry;
 use App\Models\Setting;
 use App\Models\User;
@@ -295,6 +296,80 @@ test('update mengubah mata uang ke IDR dengan kurs != 1 ditolak 422', function (
     $response = putJson('/api/cash-advances/' . $advance->ulid, ['currency' => 'IDR', 'exchange_rate' => '15000.000000']);
 
     $response->assertUnprocessable();
+});
+
+test('update draft USD ke IDR dengan kurs null eksplisit memakai kurs 1 dan base = nominal', function () {
+    $branch = Branch::factory()->create();
+    Sanctum::actingAs(cashAdvanceHttpActor($branch), ['*']);
+
+    $advance = CashAdvanceFactory::new()->create([
+        'branch_id' => $branch->id,
+        'company_id' => $branch->company_id,
+        'currency' => 'USD',
+        'exchange_rate' => '15000.000000',
+        'amount' => '100.00',
+        'base_amount' => '1500000.00',
+    ]);
+
+    $response = putJson('/api/cash-advances/' . $advance->ulid, ['currency' => 'IDR', 'exchange_rate' => null, 'amount' => '250000.00']);
+
+    $response->assertOk();
+    expect($response->json('data.currency'))->toBe('IDR')
+        ->and($response->json('data.exchange_rate'))->toBe('1.000000')
+        ->and($response->json('data.base_amount'))->toBe('250000.00');
+});
+
+test('update draft USD ke IDR tanpa menyertakan kurs (mata uang berubah) juga memakai kurs 1', function () {
+    $branch = Branch::factory()->create();
+    Sanctum::actingAs(cashAdvanceHttpActor($branch), ['*']);
+
+    $advance = CashAdvanceFactory::new()->create([
+        'branch_id' => $branch->id,
+        'company_id' => $branch->company_id,
+        'currency' => 'USD',
+        'exchange_rate' => '15000.000000',
+        'amount' => '100.00',
+        'base_amount' => '1500000.00',
+    ]);
+
+    $response = putJson('/api/cash-advances/' . $advance->ulid, ['currency' => 'IDR']);
+
+    $response->assertOk();
+    expect($response->json('data.exchange_rate'))->toBe('1.000000')
+        ->and($response->json('data.base_amount'))->toBe('100.00');
+});
+
+test('update draft IDR ke USD dengan kurs kosong meresolusi kurs PSAK 10 efektif (bukan kurs 1 lama)', function () {
+    $branch = Branch::factory()->create();
+    Sanctum::actingAs(cashAdvanceHttpActor($branch), ['*']);
+
+    ExchangeRate::factory()->create([
+        'from_currency' => 'USD',
+        'to_currency' => 'IDR',
+        'rate_type' => ExchangeRate::TYPE_COMMERCIAL_PSAK10,
+        'rate' => '15800.000000',
+        'effective_from' => '2020-01-01',
+        'effective_to' => null,
+        'branch_id' => null,
+        'company_id' => $branch->company_id,
+    ]);
+
+    $advance = CashAdvanceFactory::new()->create([
+        'branch_id' => $branch->id,
+        'company_id' => $branch->company_id,
+        'currency' => 'IDR',
+        'exchange_rate' => '1.000000',
+        'amount' => '1000000.00',
+        'base_amount' => '1000000.00',
+        'request_date' => '2026-12-01',
+    ]);
+
+    $response = putJson('/api/cash-advances/' . $advance->ulid, ['currency' => 'USD', 'exchange_rate' => null, 'amount' => '100.00']);
+
+    $response->assertOk();
+    expect($response->json('data.currency'))->toBe('USD')
+        ->and($response->json('data.exchange_rate'))->toBe('15800.000000')
+        ->and($response->json('data.base_amount'))->toBe('1580000.00');
 });
 
 test('update menolak needed_date sebelum request_date tersimpan pada partial PUT', function () {

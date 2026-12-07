@@ -106,13 +106,26 @@ class CashAdvanceController extends Controller
         $amount = (string) ($validated['amount'] ?? $cashAdvance->amount);
         $requestDate = Carbon::parse((string) $effectiveRequestDate);
 
+        // Kurs tersimpan hanya dipakai ulang bila mata uang tidak berubah DAN kurs tidak dikirim eksplisit `null`.
+        // Mata uang berubah / kurs `null` => resolver (IDR = 1.000000, valas = kurs PSAK 10 efektif).
+        $currencyChanged = $currency !== strtoupper((string) $cashAdvance->currency);
+        $rateExplicitlyCleared = array_key_exists('exchange_rate', $validated) && $validated['exchange_rate'] === null;
+
+        if (isset($validated['exchange_rate'])) {
+            $explicitRate = (string) $validated['exchange_rate'];
+        } elseif ($currencyChanged || $rateExplicitlyCleared) {
+            $explicitRate = null;
+        } else {
+            $explicitRate = (string) $cashAdvance->exchange_rate;
+        }
+
         // Kurs dan mata uang divalidasi ulang lewat resolver komersial (IDR wajib 1, kurs asing wajib positif) (B5).
         $rate = $fx->resolveCommercialRate(
             $currency,
             $requestDate,
             (int) $cashAdvance->branch_id,
             $cashAdvance->company_id,
-            isset($validated['exchange_rate']) ? (string) $validated['exchange_rate'] : (string) $cashAdvance->exchange_rate,
+            $explicitRate,
         );
 
         $cashAdvance->update([

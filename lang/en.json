@@ -255,7 +255,9 @@
         "recurring_journal": "Recurring Journal",
         "setting": "Setting",
         "user": "User",
-        "vehicle_loan": "Vehicle Loan"
+        "vehicle_loan": "Vehicle Loan",
+        "cash_advance": "Cash Advance",
+        "expense_claim": "Expense Claim"
     },
     "postingJournals": {
         "searchPlaceholder": "Search journals...",
@@ -4978,6 +4980,7 @@
             "employee_placeholder": "Select an employee",
             "cash_advance": "Settle a cash advance (optional)",
             "cash_advance_placeholder": "Standalone claim, no cash advance",
+            "cash_advance_clear": "Use standalone claim (no cash advance)",
             "advance_remaining": "Cash advance remaining: {remaining}",
             "claim_date": "Claim date",
             "notes": "Notes",

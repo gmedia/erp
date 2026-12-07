@@ -241,6 +241,7 @@ class MenuSeeder extends Seeder
                     'expense_category',
                     'cash_advance',
                     'expense_claim',
+                    'ess',
                 ],
                 'icon' => 'Wallet',
                 'url' => null,
