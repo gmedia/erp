@@ -33,7 +33,7 @@ class GenerateDefaultDocumentNumberAction
     public function execute(
         string $documentType,
         string $prefix,
-        int $branchId,
+        ?int $branchId,
         Carbon $date,
         ?int $companyId = null,
         ?string $existingModel = null,

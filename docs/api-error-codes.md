@@ -41,6 +41,13 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `fx.rate_not_found` | 422 | `GET /api/exchange-rates/resolve`; resolusi kurs internal (`ResolveExchangeRateAction`, dipakai transaksi valas) | No exchange rate for :from to :to on :date. Resolution fails closed and never falls back to an older rate. |
 | `fx.rate_invalid` | 422 | `GET /api/exchange-rates/resolve`; resolusi kurs internal (`ResolveExchangeRateAction`) | The exchange rate for :from to :to on :date is zero or negative. Resolution fails closed and never falls back to an older rate. |
 | `fx.gl_account_not_configured` | 422 | Posting jurnal valas (AR Receipt, AP Payment) saat selisih kurs terealisasi terjadi | The default GL account for :setting is not configured or is inactive. Posting fails closed; configure `fx_realized_gain_account_id` / `fx_realized_loss_account_id` first. |
+| `fx.revaluation_date_invalid` | 422 | `POST /api/fx-revaluations/preview`, `POST /api/fx-revaluations` | The date must be a valid calendar date in YYYY-MM-DD format. |
+| `fx.revaluation_no_lines` | 422 | `POST /api/fx-revaluations`, `POST /api/fx-revaluations/{fxRevaluation}/post` | There are no open foreign-currency items with an unrealized exchange difference for this revaluation. |
+| `fx.revaluation_duplicate_open` | 422 | `POST /api/fx-revaluations` | An active revaluation already exists for this branch and date. Reverse or delete it first. |
+| `fx.revaluation_invalid_status` | 422 | `POST .../post`, `POST .../reverse`, `DELETE /api/fx-revaluations/{fxRevaluation}` | This action is not allowed for the revaluation's current status. |
+| `fx.revaluation_reverse_date_invalid` | 422 | `POST .../reverse` | The reverse date must be after the revaluation date. |
+| `fx.revaluation_amount_overflow` | 422 | `POST /api/fx-revaluations/preview`, `POST /api/fx-revaluations` | The unrealized exchange difference exceeds the supported amount limit. |
+| `fx.global_revaluation_forbidden` | 403 | `POST /api/fx-revaluations/preview`, `POST /api/fx-revaluations` | Only users with the view-all-branches permission can create a company-wide revaluation. |
 | `fx.allocation_currency_mismatch` | 422 | `POST/PUT` AR Receipt dan AP Payment (alokasi) | Each allocated document must use the same currency as the receipt or payment. |
 | `permission.denied` | 403 | rute `permission:...,true` (`CheckPermission`) dan `entity-state-permission` | You do not have permission to perform this action. |
 | `coretax_export.template_type_mismatch` | 422 | `POST /api/coretax-exports` | The export type does not match the selected template. |
