@@ -1620,6 +1620,7 @@ export const supplierBillFormSchema = z.object({
     currency: z
         .string()
         .min(1, { message: 'validation.supplier_bill.currency_required' }),
+    exchange_rate: z.string().optional().nullable(),
     status: z
         .string()
         .min(1, { message: 'validation.supplier_bill.status_required' }),
@@ -1753,6 +1754,7 @@ export const customerInvoiceFormSchema = z.object({
     currency: z
         .string()
         .min(1, { message: 'validation.customer_invoice.currency_required' }),
+    exchange_rate: z.string().optional().nullable(),
     status: z.enum(
         [
             'draft',
@@ -2140,3 +2142,63 @@ export const salesReturnFormSchema = z.object({
 });
 
 export type SalesReturnFormSchemaData = z.infer<typeof salesReturnFormSchema>;
+
+// Kurs bertanggal efektif (T2A-PR6, #1033). `rate` string desimal maks 6 digit.
+export const exchangeRateFormSchema = z
+    .object({
+        from_currency: z.string().trim().length(3, {
+            message: 'validation.exchange_rate.currency_required',
+        }),
+        to_currency: z.string().trim().length(3, {
+            message: 'validation.exchange_rate.currency_required',
+        }),
+        rate_type: z.enum(['commercial_psak10', 'tax_kmk']),
+        rate: z
+            .string()
+            .min(1, { message: 'validation.exchange_rate.rate_required' })
+            .regex(/^\d{1,12}(\.\d{1,6})?$/, {
+                message: 'validation.exchange_rate.rate_format',
+            }),
+        effective_from: z.string().min(1, {
+            message: 'validation.exchange_rate.effective_from_required',
+        }),
+        effective_to: z.string().optional().nullable(),
+        branch_id: z.string().optional().nullable(),
+        source: z.string().max(100).optional().nullable(),
+        notes: z.string().max(1000).optional().nullable(),
+    })
+    .refine(
+        (data) =>
+            !data.effective_to ||
+            !data.effective_from ||
+            data.effective_to >= data.effective_from,
+        {
+            message: 'validation.exchange_rate.effective_to_before_from',
+            path: ['effective_to'],
+        },
+    );
+
+export type ExchangeRateFormData = z.infer<typeof exchangeRateFormSchema>;
+
+// Revaluasi kurs periode-akhir (T2A-PR6, #1033). `reverse_date` wajib > `revaluation_date` bila dijadwalkan.
+export const fxRevaluationFormSchema = z
+    .object({
+        revaluation_date: z
+            .string()
+            .min(1, { message: 'validation.fx_revaluation.date_required' }),
+        branch_id: z.string().optional().nullable(),
+        auto_reverse: z.boolean(),
+        reverse_date: z.string().optional().nullable(),
+        notes: z.string().max(5000).optional().nullable(),
+    })
+    .refine(
+        (data) =>
+            !data.auto_reverse ||
+            (!!data.reverse_date && data.reverse_date > data.revaluation_date),
+        {
+            message: 'validation.fx_revaluation.reverse_date_after_revaluation',
+            path: ['reverse_date'],
+        },
+    );
+
+export type FxRevaluationFormData = z.infer<typeof fxRevaluationFormSchema>;

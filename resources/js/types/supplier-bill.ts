@@ -39,6 +39,7 @@ export interface SupplierBill extends BaseEntity {
     due_date: string;
     payment_terms: string | null;
     currency: string;
+    exchange_rate?: string | null;
     subtotal: string;
     tax_amount: string;
     discount_amount: string;
@@ -68,6 +69,7 @@ export interface SupplierBillFormData {
     due_date: string;
     payment_terms?: string;
     currency: string;
+    exchange_rate?: string | null;
     status: SupplierBillStatus;
     notes?: string;
     items: Array<{
