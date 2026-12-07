@@ -64,6 +64,11 @@ class PayrollItem extends Model
 {
     use BuildsAttributeCasts, HasFactory, HasPublicUlid, LogsFinancialActivity;
 
+    /** Status ekspor Coretax item: belum diekspor / sudah masuk batch bupot PPh 21 yang selesai. */
+    public const CORETAX_PENDING = 'pending';
+
+    public const CORETAX_EXPORTED = 'exported';
+
     /** Kolom nominal (decimal 18,2). */
     public const MONEY_FIELDS = [
         'base_salary',

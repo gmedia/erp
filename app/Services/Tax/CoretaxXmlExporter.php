@@ -21,7 +21,7 @@ class CoretaxXmlExporter
     public function __construct(private readonly CoretaxRecordValueFormatter $formatter) {}
 
     /**
-     * @param  iterable<int, Model>  $records  record ber-atribut sesuai `fields` template
+     * @param  iterable<int, Model|array<string, mixed>>  $records  record/baris ber-atribut sesuai `fields` template
      * @param  array<string, mixed>  $header  metadata batch (schema_version, periode, NPWP/NITKU, is_simulation)
      */
     public function render(CoretaxExportTemplate $template, iterable $records, array $header): string
@@ -53,7 +53,7 @@ class CoretaxXmlExporter
         foreach ($records as $record) {
             $writer->startElement($item);
             foreach ($fields as $tag => $attribute) {
-                $writer->writeElement($tag, $this->formatter->text($record, $attribute));
+                $writer->writeElement($tag, $this->xmlSafe($this->formatter->text($record, $attribute)));
             }
             $writer->endElement();
         }
@@ -66,6 +66,15 @@ class CoretaxXmlExporter
         $this->assertWellFormed($xml, $root, $item, array_keys($fields), $namespace);
 
         return $xml;
+    }
+
+    /**
+     * Buang karakter di luar rentang XML 1.0 (mis. kontrol) agar nama bebas-ketik tidak merusak
+     * dokumen. Escape `& < >` ditangani XMLWriter, bukan penggabungan string.
+     */
+    private function xmlSafe(string $value): string
+    {
+        return preg_replace('/[^\x{9}\x{A}\x{D}\x{20}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]/u', '', $value) ?? '';
     }
 
     /**

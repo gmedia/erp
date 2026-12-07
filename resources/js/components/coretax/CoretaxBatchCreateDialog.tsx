@@ -63,6 +63,18 @@ const EXPORT_TYPE_LABELS: Record<CoretaxExportType, Option['label']> = {
         key: 'coretax_exports.type_withholding_bupot_csv',
         fallback: 'Withholding slip (CSV)',
     },
+    bupot_21_bulanan_xml: {
+        key: 'coretax_exports.type_bupot_21_bulanan_xml',
+        fallback: 'Employee income tax PPh 21 monthly (XML)',
+    },
+    bupot_21_bulanan_csv: {
+        key: 'coretax_exports.type_bupot_21_bulanan_csv',
+        fallback: 'Employee income tax PPh 21 monthly (CSV)',
+    },
+    bupot_21_a1_xml: {
+        key: 'coretax_exports.type_bupot_21_a1_xml',
+        fallback: 'Employee income tax 1721-A1 annual (XML)',
+    },
 };
 
 const EXPORT_TYPE_OPTIONS: Option[] = CORETAX_EXPORT_TYPES.map((value) => ({
