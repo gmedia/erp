@@ -7268,5 +7268,7 @@
     "subscription.invalid_transition": "Aksi ini tidak diizinkan untuk status langganan saat ini.",
     "subscription.same_plan": "Paket baru harus berbeda dari paket saat ini.",
     "subscription.effective_date_out_of_cycle": "Tanggal efektif harus berada dalam siklus penagihan berjalan.",
-    "subscription.branch_required": "Cabang wajib dipilih."
+    "subscription.branch_required": "Cabang wajib dipilih.",
+    "subscription.currency_mismatch": "Paket baru harus memakai mata uang yang sama dengan paket saat ini.",
+    "subscription.interval_mismatch": "Paket baru harus memakai interval penagihan yang sama dengan paket saat ini."
 }

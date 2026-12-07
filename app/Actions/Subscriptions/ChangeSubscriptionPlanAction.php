@@ -12,8 +12,11 @@ use App\Support\Database\TransactionRetrier;
 /**
  * Upgrade / downgrade paket langganan dengan prorata harian (T4A-PR2a, #1079).
  *
- * Prorata hanya berlaku bila periode berjalan sudah ditagih (status `active` dan `next_billing_date` > `start_date`)
- * dan KEDUA paket (lama & baru) `is_proratable`. Selain itu seluruh nilai prorata `0.00`.
+ * - Hanya langganan `active` yang boleh diganti paketnya (preview & execute, HTTP 422 bila tidak).
+ * - Paket lama & baru wajib bermata uang dan interval penagihan sama (422); prorata lintas mata uang/interval tidak bermakna.
+ * - Prorata hanya berlaku bila langganan sudah punya `SubscriptionBillingRecord` nyata (bukan sekadar
+ *   `next_billing_date` > `start_date`, yang juga terjadi pada langganan baru aktif dari trial) dan KEDUA paket
+ *   `is_proratable`. Selain itu seluruh nilai prorata `0.00`.
  * `preview()` tidak menulis DB; `execute()` mengunci baris langganan lalu mengganti paket, harga satuan, dan kuantitas.
  */
 class ChangeSubscriptionPlanAction
@@ -23,6 +26,8 @@ class ChangeSubscriptionPlanAction
     public const DIRECTION_DOWNGRADE = 'downgrade';
 
     public const DIRECTION_LATERAL = 'lateral';
+
+    private const ACTIVE_STATUS = 'active';
 
     public function __construct(
         private readonly SubscriptionUnitPriceResolver $prices,
@@ -40,9 +45,15 @@ class ChangeSubscriptionPlanAction
     ): array {
         $oldPlan = $subscription->subscriptionPlan;
 
+        if ($subscription->status !== self::ACTIVE_STATUS) {
+            throw ApiErrorException::translated(422, 'subscription.invalid_transition', 'subscription.invalid_transition');
+        }
+
         if ($oldPlan->id === $newPlan->id) {
             throw ApiErrorException::translated(422, 'subscription.same_plan', 'subscription.same_plan');
         }
+
+        $this->guardComparablePlans($oldPlan, $newPlan);
 
         $oldQuantity = bcadd((string) $subscription->quantity, '0', 2);
         $newQuantity = bcadd($quantity ?? $oldQuantity, '0', 2);
@@ -80,7 +91,7 @@ class ChangeSubscriptionPlanAction
         return TransactionRetrier::run(function () use ($subscription, $newPlan, $quantity, $effectiveDate): array {
             $current = CustomerSubscription::query()->whereKey($subscription->id)->lockForUpdate()->firstOrFail();
 
-            if ($current->status !== 'active') {
+            if ($current->status !== self::ACTIVE_STATUS) {
                 throw ApiErrorException::translated(422, 'subscription.invalid_transition', 'subscription.invalid_transition');
             }
 
@@ -89,7 +100,7 @@ class ChangeSubscriptionPlanAction
 
             $current->forceFill([
                 'subscription_plan_id' => $newPlan->id,
-                'currency_id' => $newPlan->currency_id ?? $current->currency_id,
+                'currency_id' => $newPlan->currency_id,
                 'quantity' => $preview['new_quantity'],
                 'unit_price' => $preview['new_unit_price'],
             ])->save();
@@ -109,8 +120,7 @@ class ChangeSubscriptionPlanAction
         string $oldRecurring,
         string $newRecurring,
     ): array {
-        $billed = $subscription->status === 'active'
-            && $subscription->next_billing_date->greaterThan($subscription->start_date);
+        $billed = $subscription->status === self::ACTIVE_STATUS && $subscription->billingRecords()->exists();
 
         if (! $billed) {
             return $this->calculator->withoutCycle($effectiveDate, $oldRecurring, $newRecurring);
@@ -135,6 +145,21 @@ class ChangeSubscriptionPlanAction
             $newRecurring,
             (bool) $oldPlan->is_proratable && (bool) $newPlan->is_proratable,
         );
+    }
+
+    /**
+     * Paket lama & baru wajib bermata uang dan interval penagihan sama.
+     */
+    private function guardComparablePlans(SubscriptionPlan $oldPlan, SubscriptionPlan $newPlan): void
+    {
+        if ($oldPlan->currency_id !== $newPlan->currency_id) {
+            throw ApiErrorException::translated(422, 'subscription.currency_mismatch', 'subscription.currency_mismatch');
+        }
+
+        if ($oldPlan->billing_interval !== $newPlan->billing_interval
+            || (int) $oldPlan->billing_interval_count !== (int) $newPlan->billing_interval_count) {
+            throw ApiErrorException::translated(422, 'subscription.interval_mismatch', 'subscription.interval_mismatch');
+        }
     }
 
     /**

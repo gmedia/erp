@@ -7268,5 +7268,7 @@
     "subscription.invalid_transition": "This action is not allowed for the current subscription status.",
     "subscription.same_plan": "The new plan must be different from the current plan.",
     "subscription.effective_date_out_of_cycle": "The effective date must fall within the current billing cycle.",
-    "subscription.branch_required": "The branch is required."
+    "subscription.branch_required": "The branch is required.",
+    "subscription.currency_mismatch": "The new plan must use the same currency as the current plan.",
+    "subscription.interval_mismatch": "The new plan must use the same billing interval as the current plan."
 }

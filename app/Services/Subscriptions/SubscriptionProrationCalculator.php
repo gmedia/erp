@@ -3,6 +3,7 @@
 namespace App\Services\Subscriptions;
 
 use DateTimeImmutable;
+use DateTimeZone;
 use InvalidArgumentException;
 
 /**
@@ -50,8 +51,8 @@ class SubscriptionProrationCalculator
 
         [$unit, $perInterval] = self::INTERVAL_UNITS[$billingInterval];
         $amount = $perInterval * $intervalCount;
-        $next = new DateTimeImmutable($nextBillingDate);
-        $first = new DateTimeImmutable($subscriptionStart);
+        $next = $this->date($nextBillingDate);
+        $first = $this->date($subscriptionStart);
 
         $start = $this->shift($next, $unit, -$amount);
         $end = $next->modify('-1 day');
@@ -72,8 +73,8 @@ class SubscriptionProrationCalculator
      */
     public function daysInPeriod(string $start, string $end): int
     {
-        $from = new DateTimeImmutable($start);
-        $to = new DateTimeImmutable($end);
+        $from = $this->date($start);
+        $to = $this->date($end);
 
         if ($to < $from) {
             throw new InvalidArgumentException('Akhir periode tidak boleh sebelum awal periode.');
@@ -88,9 +89,9 @@ class SubscriptionProrationCalculator
     public function remainingDays(string $periodStart, string $periodEnd, string $effectiveDate): int
     {
         $total = $this->daysInPeriod($periodStart, $periodEnd);
-        $effective = new DateTimeImmutable($effectiveDate);
-        $start = new DateTimeImmutable($periodStart);
-        $end = new DateTimeImmutable($periodEnd);
+        $effective = $this->date($effectiveDate);
+        $start = $this->date($periodStart);
+        $end = $this->date($periodEnd);
 
         if ($effective > $end) {
             return 0;
@@ -207,6 +208,14 @@ class SubscriptionProrationCalculator
         $half = bccomp($value, '0', self::WORK_SCALE) >= 0 ? '0.005' : '-0.005';
 
         return $this->normalize(bcadd($value, $half, self::MONEY_SCALE));
+    }
+
+    /**
+     * Seluruh tanggal diparse sebagai UTC agar selisih hari tidak bergantung pada zona waktu proses/DST.
+     */
+    private function date(string $value): DateTimeImmutable
+    {
+        return new DateTimeImmutable($value, new DateTimeZone('UTC'));
     }
 
     /**

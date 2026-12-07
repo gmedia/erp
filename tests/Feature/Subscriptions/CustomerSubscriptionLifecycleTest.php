@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Branch;
+use App\Models\Currency;
 use App\Models\Customer;
 use App\Models\CustomerCategory;
 use App\Models\CustomerSubscription;
@@ -10,7 +11,12 @@ use App\Models\SubscriptionBillingRecord;
 use App\Models\SubscriptionPlan;
 use App\Models\User;
 use App\Services\Subscriptions\SubscriptionProrationCalculator;
+use App\Services\Subscriptions\SubscriptionUnitPriceResolver;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Laravel\Sanctum\Sanctum;
 
 use function Pest\Laravel\deleteJson;
@@ -74,10 +80,12 @@ function subCustomer(Branch $branch, ?CustomerCategory $category = null): Custom
 
 /**
  * Langganan siap pakai. Default: aktif, bulanan Feb 2028 yang sudah ditagih (siklus 2028-02-01 .. 2028-02-29).
+ * Prorata hanya berlaku bila ada `SubscriptionBillingRecord` nyata: langganan `active` otomatis diberi satu
+ * catatan penagihan kecuali `$billed = false`.
  */
-function subRecord(Branch $branch, SubscriptionPlan $plan, array $overrides = []): CustomerSubscription
+function subRecord(Branch $branch, SubscriptionPlan $plan, array $overrides = [], bool $billed = true): CustomerSubscription
 {
-    return CustomerSubscription::factory()->create([
+    $subscription = CustomerSubscription::factory()->create([
         'customer_id' => subCustomer($branch)->id,
         'subscription_plan_id' => $plan->id,
         'branch_id' => $branch->id,
@@ -91,6 +99,16 @@ function subRecord(Branch $branch, SubscriptionPlan $plan, array $overrides = []
         'notes' => null,
         ...$overrides,
     ]);
+
+    if ($billed && $subscription->status === 'active') {
+        SubscriptionBillingRecord::factory()->create([
+            'customer_subscription_id' => $subscription->id,
+            'billing_period_start' => '2028-01-01',
+            'billing_period_end' => '2028-01-31',
+        ]);
+    }
+
+    return $subscription;
 }
 
 function subStorePayload(Branch $branch, SubscriptionPlan $plan, array $overrides = []): array
@@ -182,7 +200,9 @@ it('pengguna lintas cabang wajib memilih cabang dan customer harus milik cabang 
     $plan = subPlan();
 
     postJson('/api/subscriptions', subStorePayload($branch, $plan, ['branch_id' => null, 'customer_id' => subCustomer($branch)->id]))
-        ->assertUnprocessable();
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('branch_id')
+        ->assertJsonPath('errors.branch_id.0', __('subscription.branch_required'));
 
     postJson('/api/subscriptions', subStorePayload($branch, $plan, ['customer_id' => subCustomer($other)->id]))
         ->assertUnprocessable()->assertJsonValidationErrors('customer_id');
@@ -490,7 +510,14 @@ it('resolusi harga ProductPrice V2 (kategori, cabang, kuantitas) dengan fallback
         ->assertJsonPath('data.new_unit_price', '350000.00')
         ->assertJsonPath('data.proration.charge_amount', '1750000.00');
 
-    // Tanggal efektif sebelum masa berlaku daftar harga -> kembali ke harga paket.
+    // Tanggal efektif sebelum masa berlaku daftar harga -> kembali ke harga paket (bukan daftar harga).
+    ProductPrice::query()->where('product_id', $new->product_id)->update(['effective_from' => '2028-02-20']);
+    postJson("/api/subscriptions/{$subscription->ulid}/preview-proration", [...$payload, 'effective_date' => '2028-02-10'])->assertOk()
+        ->assertJsonPath('data.price_source', 'plan_price')
+        ->assertJsonPath('data.new_unit_price', '580000.00')
+        ->assertJsonPath('data.product_price_id', null);
+
+    // Tanggal efektif di luar siklus berjalan ditolak.
     postJson("/api/subscriptions/{$subscription->ulid}/preview-proration", [...$payload, 'effective_date' => '2027-12-31'])
         ->assertUnprocessable()->assertJsonPath('error_code', 'subscription.effective_date_out_of_cycle');
 });
@@ -523,14 +550,169 @@ it('langganan yang belum ditagih (draft / baru aktif) tidak punya siklus prorata
     subActor();
     $old = subPlan();
     $new = subPlan(['price' => '580000.00']);
-    $draft = subRecord($branch, $old, ['status' => 'draft', 'start_date' => '2028-02-01', 'next_billing_date' => '2028-02-01']);
-    $fresh = subRecord($branch, $old, ['status' => 'active', 'start_date' => '2028-02-01', 'next_billing_date' => '2028-02-01']);
+    $fresh = subRecord($branch, $old, ['status' => 'active', 'start_date' => '2028-02-01', 'next_billing_date' => '2028-02-01'], billed: false);
+    // Aktif dari trial: tanggal tagih berikutnya sudah melewati awal langganan, tetapi belum pernah ditagih.
+    $fromTrial = subRecord($branch, $old, ['status' => 'active', 'start_date' => '2028-01-18', 'next_billing_date' => '2028-03-01'], billed: false);
 
-    foreach ([$draft, $fresh] as $subscription) {
+    foreach ([$fresh, $fromTrial] as $subscription) {
         postJson("/api/subscriptions/{$subscription->ulid}/preview-proration", ['subscription_plan_id' => $new->id, 'effective_date' => '2028-02-10'])
             ->assertOk()
             ->assertJsonPath('data.proration.period_start', null)
             ->assertJsonPath('data.proration.net_amount', '0.00');
+    }
+
+    // Setelah ada catatan penagihan nyata, siklus prorata berlaku.
+    SubscriptionBillingRecord::factory()->create([
+        'customer_subscription_id' => $fromTrial->id,
+        'billing_period_start' => '2028-02-01',
+        'billing_period_end' => '2028-02-29',
+    ]);
+    postJson("/api/subscriptions/{$fromTrial->ulid}/preview-proration", ['subscription_plan_id' => $new->id, 'effective_date' => '2028-02-15'])
+        ->assertOk()
+        ->assertJsonPath('data.proration.period_start', '2028-02-01')
+        ->assertJsonPath('data.proration.net_amount', '150000.00');
+});
+
+it('preview-proration menolak status bukan active dengan 422 seperti change-plan', function (string $status) {
+    $branch = Branch::factory()->create();
+    subActor();
+    $old = subPlan();
+    $new = subPlan(['price' => '580000.00']);
+    $subscription = subRecord($branch, $old, ['status' => $status, 'start_date' => '2028-02-01', 'next_billing_date' => '2028-02-01']);
+    $payload = ['subscription_plan_id' => $new->id, 'effective_date' => '2028-02-10'];
+
+    postJson("/api/subscriptions/{$subscription->ulid}/preview-proration", $payload)
+        ->assertUnprocessable()->assertJsonPath('error_code', 'subscription.invalid_transition');
+    postJson("/api/subscriptions/{$subscription->ulid}/change-plan", $payload)
+        ->assertUnprocessable()->assertJsonPath('error_code', 'subscription.invalid_transition');
+})->with(['draft', 'trial', 'paused', 'cancelled']);
+
+it('menolak ganti paket lintas mata uang dan lintas interval dengan 422', function () {
+    $branch = Branch::factory()->create();
+    subActor();
+    $idr = Currency::factory()->base()->create();
+    $usd = Currency::factory()->create(['code' => 'USD']);
+    $old = subPlan(['currency_id' => $idr->id]);
+    $usdPlan = subPlan(['currency_id' => $usd->id, 'price' => '20.00']);
+    $quarterly = subPlan(['currency_id' => $idr->id, 'billing_interval' => 'quarterly']);
+    $subscription = subRecord($branch, $old, ['currency_id' => $idr->id]);
+    $url = "/api/subscriptions/{$subscription->ulid}";
+
+    foreach (['preview-proration', 'change-plan'] as $endpoint) {
+        postJson("{$url}/{$endpoint}", ['subscription_plan_id' => $usdPlan->id, 'effective_date' => '2028-02-15'])
+            ->assertUnprocessable()->assertJsonPath('error_code', 'subscription.currency_mismatch');
+        postJson("{$url}/{$endpoint}", ['subscription_plan_id' => $quarterly->id, 'effective_date' => '2028-02-15'])
+            ->assertUnprocessable()->assertJsonPath('error_code', 'subscription.interval_mismatch');
+    }
+
+    expect($subscription->fresh())->subscription_plan_id->toBe($old->id)->currency_id->toBe($idr->id);
+});
+
+it('change-plan menetapkan currency_id dari paket baru', function () {
+    $branch = Branch::factory()->create();
+    subActor();
+    $usd = Currency::factory()->create(['code' => 'USD']);
+    $old = subPlan(['currency_id' => $usd->id, 'price' => '10.00']);
+    $new = subPlan(['currency_id' => $usd->id, 'price' => '25.00']);
+    $subscription = subRecord($branch, $old, ['currency_id' => $usd->id]);
+
+    postJson("/api/subscriptions/{$subscription->ulid}/change-plan", ['subscription_plan_id' => $new->id, 'effective_date' => '2028-02-15'])
+        ->assertOk()->assertJsonPath('data.unit_price', '25.00');
+
+    expect($subscription->fresh())->currency_id->toBe($usd->id)->unit_price->toBe('25.00');
+});
+
+// ---------------------------------------------------------------------------------------------
+// Harga satuan: non-IDR, override, half-up, PUT hanya notes
+// ---------------------------------------------------------------------------------------------
+
+it('paket non-IDR memakai harga paket dan tidak jatuh ke daftar harga IDR', function () {
+    $branch = Branch::factory()->create();
+    subActor();
+    $usd = Currency::factory()->create(['code' => 'USD']);
+    $plan = subPlan(['currency_id' => $usd->id, 'price' => '49.99']);
+    ProductPrice::factory()->create([
+        'product_id' => $plan->product_id, 'customer_category_id' => null, 'branch_id' => null,
+        'price' => '750000.00', 'min_qty' => 1, 'is_active' => true, 'effective_from' => '2020-01-01', 'effective_until' => null,
+    ]);
+
+    postJson('/api/subscriptions', subStorePayload($branch, $plan))->assertCreated()
+        ->assertJsonPath('data.unit_price', '49.99')
+        ->assertJsonPath('data.currency_id', $usd->id);
+
+    // Kontrol: paket IDR dengan daftar harga yang sama memakai daftar harga.
+    $idr = Currency::factory()->base()->create();
+    $idrPlan = subPlan(['currency_id' => $idr->id, 'price' => '290000.00', 'product_id' => $plan->product_id]);
+    postJson('/api/subscriptions', subStorePayload($branch, $idrPlan))->assertCreated()
+        ->assertJsonPath('data.unit_price', '750000.00');
+});
+
+it('resolver: override eksplisit menang, pembulatan half-up, dan non-IDR tidak memanggil daftar harga', function () {
+    $usd = Currency::factory()->create(['code' => 'USD']);
+    $plan = subPlan(['currency_id' => $usd->id, 'price' => '10.005']);
+    $plan->load('product', 'currency');
+    $resolver = app(SubscriptionUnitPriceResolver::class);
+
+    expect($resolver->resolve($plan, null, null, '1.00', '2028-02-01', '123.456'))
+        ->toBe(['unit_price' => '123.46', 'price_source' => 'override', 'product_price_id' => null])
+        ->and($resolver->resolve($plan, null, null, '1.00', '2028-02-01'))
+        ->toBe(['unit_price' => '10.01', 'price_source' => 'plan_price', 'product_price_id' => null])
+        ->and($resolver->roundMoney('0.004'))->toBe('0.00')
+        ->and($resolver->roundMoney('0.005'))->toBe('0.01')
+        ->and($resolver->roundMoney('-0.005'))->toBe('-0.01')
+        ->and($resolver->recurringAmount('0.335', '3.00'))->toBe('1.01');
+});
+
+it('PUT yang hanya mengubah notes mempertahankan unit_price tersimpan', function () {
+    $branch = Branch::factory()->create();
+    subActor();
+    $plan = subPlan(['price' => '290000.00']);
+    $draft = subRecord($branch, $plan, [
+        'status' => 'draft', 'unit_price' => '123456.78', 'start_date' => '2027-03-01', 'next_billing_date' => '2027-03-01',
+    ]);
+
+    putJson("/api/subscriptions/{$draft->ulid}", ['notes' => 'Hanya catatan'])->assertOk()
+        ->assertJsonPath('data.unit_price', '123456.78')
+        ->assertJsonPath('data.notes', 'Hanya catatan');
+    expect($draft->fresh()->unit_price)->toBe('123456.78');
+
+    // Mengubah kuantitas memicu resolusi ulang harga.
+    putJson("/api/subscriptions/{$draft->ulid}", ['quantity' => '2'])->assertOk()
+        ->assertJsonPath('data.unit_price', '290000.00');
+});
+
+// ---------------------------------------------------------------------------------------------
+// Migrasi 000023
+// ---------------------------------------------------------------------------------------------
+
+it('menjalankan round-trip down() lalu up() migrasi status draft/paused tanpa merusak data', function () {
+    $migration = require database_path('migrations/2026_12_30_000023_add_draft_and_paused_status_to_customer_subscriptions.php');
+    $branch = Branch::factory()->create();
+    $plan = subPlan();
+
+    try {
+        $draft = subRecord($branch, $plan, ['status' => 'draft']);
+        $paused = subRecord($branch, $plan, ['status' => 'paused']);
+
+        $migration->down();
+
+        expect(DB::table('customer_subscriptions')->where('id', $draft->id)->value('status'))->toBe('trial')
+            ->and(DB::table('customer_subscriptions')->where('id', $paused->id)->value('status'))->toBe('active');
+
+        if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+            expect(fn () => DB::table('customer_subscriptions')->where('id', $draft->id)->update(['status' => 'draft']))
+                ->toThrow(QueryException::class);
+        }
+
+        $migration->up();
+
+        DB::table('customer_subscriptions')->where('id', $draft->id)->update(['status' => 'paused']);
+        expect(DB::table('customer_subscriptions')->where('id', $draft->id)->value('status'))->toBe('paused')
+            ->and(Schema::hasColumn('customer_subscriptions', 'status'))->toBeTrue();
+    } finally {
+        // DDL MariaDB meng-commit implisit: pulihkan skema dan paksa migrasi ulang untuk test berikutnya.
+        $migration->up();
+        RefreshDatabaseState::$migrated = false;
     }
 });
 

@@ -15,8 +15,8 @@ use Illuminate\Support\Carbon;
  * Buat / ubah langganan pelanggan (T4A-PR2a, #1079).
  *
  * - Nomor `SUB-YYYY-NNNN` diterbitkan di dalam transaksi yang sama dengan penyimpanan.
- * - Harga satuan di-resolve dari `ProductPrice` V2 (kategori pelanggan, cabang, kuantitas, tanggal mulai),
- *   fallback ke `price` paket.
+ * - Harga satuan di-resolve dari `ProductPrice` V2 (kategori pelanggan, cabang, kuantitas, tanggal mulai; hanya paket IDR),
+ *   fallback ke `price` paket. Ubah tanpa atribut penentu harga (mis. hanya `notes`) mempertahankan `unit_price` tersimpan.
  * - `next_billing_date`: draft = `start_date`; trial = `start_date` + `trial_days` paket.
  * - Ubah hanya untuk status `draft`; status dibaca ulang dengan kunci baris agar tahan balapan.
  */
@@ -25,6 +25,9 @@ class SaveCustomerSubscriptionAction
     public const STATUS_DRAFT = 'draft';
 
     public const STATUS_TRIAL = 'trial';
+
+    /** Atribut request yang memengaruhi harga satuan. */
+    private const PRICING_FIELDS = ['subscription_plan_id', 'quantity', 'start_date'];
 
     public function __construct(
         private readonly GenerateSubscriptionNumberAction $numbers,
@@ -84,11 +87,15 @@ class SaveCustomerSubscriptionAction
             $quantity = $this->quantity($validated['quantity'] ?? $current->quantity);
             $startDate = Carbon::parse((string) ($validated['start_date'] ?? $current->start_date->toDateString()));
 
+            // Harga tersimpan dipertahankan bila tidak ada atribut penentu harga yang diubah (mis. PUT hanya `notes`).
+            $pricingChanged = array_intersect_key($validated, array_flip(self::PRICING_FIELDS)) !== [];
+            $keepPrice = ! $pricingChanged && $current->unit_price !== null ? (string) $current->unit_price : null;
+
             $current->fill([
                 'subscription_plan_id' => $plan->id,
                 'currency_id' => $plan->currency_id,
                 'quantity' => $quantity,
-                'unit_price' => $this->unitPrice($plan, $customer, (int) $current->branch_id, $quantity, $startDate),
+                'unit_price' => $this->unitPrice($plan, $customer, (int) $current->branch_id, $quantity, $startDate, $keepPrice),
                 'start_date' => $startDate->toDateString(),
                 'next_billing_date' => $startDate->toDateString(),
                 'auto_post_invoice' => (bool) ($validated['auto_post_invoice'] ?? $current->auto_post_invoice),
@@ -105,9 +112,9 @@ class SaveCustomerSubscriptionAction
         return bcadd($quantity === null ? '1' : (string) $quantity, '0', 2);
     }
 
-    private function unitPrice(SubscriptionPlan $plan, Customer $customer, int $branchId, string $quantity, Carbon $date): string
+    private function unitPrice(SubscriptionPlan $plan, Customer $customer, int $branchId, string $quantity, Carbon $date, ?string $override = null): string
     {
-        return $this->prices->resolve($plan, $customer, $branchId, $quantity, $date->toDateString())['unit_price'];
+        return $this->prices->resolve($plan, $customer, $branchId, $quantity, $date->toDateString(), $override)['unit_price'];
     }
 
     private function firstBillingDate(string $status, Carbon $startDate, SubscriptionPlan $plan): string

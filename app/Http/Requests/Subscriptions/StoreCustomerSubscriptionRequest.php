@@ -11,7 +11,8 @@ use Illuminate\Validation\Validator;
 /**
  * Validasi pembuatan langganan (T4A-PR2a, #1079).
  *
- * - Cabang target = cabang pengguna ber-scope (dipaksa) atau `branch_id` request (wajib untuk pengguna lintas cabang).
+ * - Cabang target = cabang pengguna ber-scope (dipaksa) atau `branch_id` request (wajib untuk pengguna lintas cabang;
+ *   `required` + pesan `subscription.branch_required` lewat `messages()`).
  * - `customer_id` harus milik cabang target (`Rule::exists(...)->where('branch_id', ...)`).
  * - `bail` mendahului aturan DB; kuantitas memakai regex ketat (tanpa notasi ilmiah) dan tanggal `Y-m-d`.
  */
@@ -27,7 +28,11 @@ class StoreCustomerSubscriptionRequest extends AuthorizedFormRequest
         $branchId = $this->targetBranchId();
 
         return [
-            'branch_id' => ['bail', 'nullable', 'integer', 'exists:branches,id'],
+            'branch_id' => [
+                'bail',
+                Rule::requiredIf(fn (): bool => $branchId === null),
+                'nullable', 'integer', 'exists:branches,id',
+            ],
             'customer_id' => [
                 'bail', 'required', 'integer',
                 Rule::exists('customers', 'id')->where('branch_id', $branchId ?? 0),
@@ -46,6 +51,16 @@ class StoreCustomerSubscriptionRequest extends AuthorizedFormRequest
     }
 
     /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'branch_id.required' => __('subscription.branch_required'),
+        ];
+    }
+
+    /**
      * @return array<int, callable>
      */
     public function after(): array
@@ -54,10 +69,6 @@ class StoreCustomerSubscriptionRequest extends AuthorizedFormRequest
             function (Validator $validator): void {
                 if ($validator->errors()->isNotEmpty()) {
                     return;
-                }
-
-                if ($this->targetBranchId() === null) {
-                    $validator->errors()->add('branch_id', __('subscription.branch_required'));
                 }
 
                 $quantity = $this->input('quantity');

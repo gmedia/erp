@@ -7,6 +7,9 @@ use Illuminate\Support\Facades\DB;
  * Siklus hidup langganan (T4A-PR2a, #1079): tambah status `draft` dan `paused` pada enum
  * `customer_subscriptions.status`. Nilai V2 lama dipertahankan; default baru `draft` agar langganan
  * baru tidak langsung aktif. Down: baris `draft` -> `trial`, `paused` -> `active`, default kembali `active`.
+ *
+ * `MODIFY ... ENUM` adalah sintaks MySQL/MariaDB. Pada driver lain (mis. SQLite) kolom enum Laravel berupa
+ * `varchar` + CHECK constraint sehingga ALTER dilewati; data tetap dinormalisasi pada `down()`.
  */
 return new class extends Migration
 {
@@ -32,6 +35,10 @@ return new class extends Migration
      */
     private function setEnum(array $statuses, string $default): void
     {
+        if (! in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+            return;
+        }
+
         $list = implode(',', array_map(fn (string $status): string => "'{$status}'", $statuses));
 
         DB::statement("ALTER TABLE customer_subscriptions MODIFY status ENUM({$list}) NOT NULL DEFAULT '{$default}'");
