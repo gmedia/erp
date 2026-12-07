@@ -4,6 +4,7 @@ namespace App\Services\Currency;
 
 use App\Actions\Currency\ResolveExchangeRateAction;
 use App\Exceptions\ApiErrorException;
+use App\Models\Company;
 use App\Models\Currency;
 use App\Models\ExchangeRate;
 use Illuminate\Support\Carbon;
@@ -47,29 +48,58 @@ class DocumentFxCalculator
         return bcadd($trimmed, '0', self::RATE_SCALE);
     }
 
-    public static function rateInvalidError(string $code, Carbon|string $date): ApiErrorException
+    public static function rateInvalidError(string $code, Carbon|string $date, ?string $functionalCurrency = null): ApiErrorException
     {
         $asOf = $date instanceof Carbon ? $date->toDateString() : (string) $date;
 
         return ApiErrorException::translated(422, 'fx.rate_invalid', 'fx.rate_invalid', [
             'from' => $code,
-            'to' => Currency::BASE_IDR,
+            'to' => self::normalizeFunctional($functionalCurrency),
             'date' => $asOf,
         ]);
     }
 
+    /**
+     * Mata uang fungsional perusahaan (`companies.base_currency_id`); IDR bila perusahaan tidak ada
+     * atau belum menetapkannya (T4D-PR3a, #1082). Stateless: dibaca per pemanggilan.
+     */
+    public static function functionalCurrencyFor(?int $companyId): string
+    {
+        if ($companyId === null) {
+            return Currency::BASE_IDR;
+        }
+
+        $code = Company::query()->whereKey($companyId)->first()?->baseCurrency?->code;
+
+        return self::normalizeFunctional($code);
+    }
+
+    private static function normalizeFunctional(?string $functionalCurrency): string
+    {
+        $code = strtoupper(trim((string) $functionalCurrency));
+
+        return $code === '' ? Currency::BASE_IDR : $code;
+    }
+
+    /**
+     * @param  string|null  $functionalCurrency  Mata uang fungsional perusahaan (null = IDR, tanpa perubahan).
+     *                                           Dokumen bermata uang fungsional selalu berkurs 1.000000
+     *                                           (tanpa konversi ganda ke IDR pada entitas anak non-IDR).
+     */
     public function resolveCommercialRate(
         string $currency,
         Carbon|string $date,
         ?int $branchId = null,
         ?int $companyId = null,
         ?string $explicitRate = null,
+        ?string $functionalCurrency = null,
     ): string {
         $code = strtoupper(trim($currency));
+        $functional = self::normalizeFunctional($functionalCurrency);
 
-        if ($code === Currency::BASE_IDR) {
+        if ($code === $functional) {
             if ($explicitRate !== null && bccomp(self::validatedRateOrFail($explicitRate, $code, $date), '1', self::RATE_SCALE) !== 0) {
-                throw self::rateInvalidError($code, $date);
+                throw self::rateInvalidError($code, $date, $functional);
             }
 
             return '1.000000';
@@ -81,7 +111,7 @@ class DocumentFxCalculator
 
         return $this->resolver->execute(
             $code,
-            Currency::BASE_IDR,
+            $functional,
             ExchangeRate::TYPE_COMMERCIAL_PSAK10,
             $date,
             $branchId,
@@ -108,8 +138,9 @@ class DocumentFxCalculator
         string $subtotal,
         string $taxAmount,
         string $grandTotal,
+        ?string $functionalCurrency = null,
     ): array {
-        $rate = $this->normalizeRateForTotals($currency, $exchangeRate);
+        $rate = $this->normalizeRateForTotals($currency, $exchangeRate, $functionalCurrency);
 
         return [
             'exchange_rate' => $rate,
@@ -119,13 +150,14 @@ class DocumentFxCalculator
         ];
     }
 
-    private function normalizeRateForTotals(string $currency, string $exchangeRate): string
+    private function normalizeRateForTotals(string $currency, string $exchangeRate, ?string $functionalCurrency = null): string
     {
         $code = strtoupper(trim($currency));
+        $functional = self::normalizeFunctional($functionalCurrency);
 
-        if ($code === Currency::BASE_IDR) {
+        if ($code === $functional) {
             if (bccomp(self::validatedRateOrFail($exchangeRate, $code, Carbon::today()), '1', self::RATE_SCALE) !== 0) {
-                throw self::rateInvalidError($code, Carbon::today());
+                throw self::rateInvalidError($code, Carbon::today(), $functional);
             }
 
             return '1.000000';

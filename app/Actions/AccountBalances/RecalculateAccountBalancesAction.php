@@ -2,20 +2,29 @@
 
 namespace App\Actions\AccountBalances;
 
+use App\Domain\Company\CompanyScopeResolver;
 use App\Models\Account;
 use App\Models\AccountBalance;
 use App\Models\JournalEntryLine;
 
 class RecalculateAccountBalancesAction
 {
-    public function execute(int $fiscalYearId, int $periodMonth, int $periodYear): void
+    /**
+     * @param  int|null  $companyId  Hitung & simpan saldo hanya dari jurnal perusahaan ini (T4D-PR3a, #1082).
+     *                               Null = perusahaan default (instalasi single-company tidak berubah).
+     */
+    public function execute(int $fiscalYearId, int $periodMonth, int $periodYear, ?int $companyId = null): void
     {
+        $companyId ??= app(CompanyScopeResolver::class)->defaultCompanyId();
+
         Account::query()->each(function (Account $account) use (
             $fiscalYearId,
             $periodMonth,
             $periodYear,
+            $companyId,
         ): void {
             $opening = AccountBalance::query()
+                ->where('company_id', $companyId)
                 ->where('account_id', $account->id)
                 ->where('fiscal_year_id', $fiscalYearId)
                 ->where(function ($query) use ($periodMonth, $periodYear): void {
@@ -30,6 +39,7 @@ class RecalculateAccountBalancesAction
 
             $totals = JournalEntryLine::query()
                 ->join('journal_entries', 'journal_entry_lines.journal_entry_id', '=', 'journal_entries.id')
+                ->where('journal_entries.company_id', $companyId)
                 ->where('journal_entries.fiscal_year_id', $fiscalYearId)
                 ->where('journal_entries.status', 'posted')
                 ->where('journal_entry_lines.account_id', $account->id)
@@ -44,6 +54,7 @@ class RecalculateAccountBalancesAction
 
             AccountBalance::updateOrCreate(
                 [
+                    'company_id' => $companyId,
                     'account_id' => $account->id,
                     'fiscal_year_id' => $fiscalYearId,
                     'period_month' => $periodMonth,

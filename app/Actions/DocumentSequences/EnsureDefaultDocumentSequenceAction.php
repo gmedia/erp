@@ -2,6 +2,7 @@
 
 namespace App\Actions\DocumentSequences;
 
+use App\Domain\Company\CompanyScopeResolver;
 use App\Models\Company;
 use App\Models\DocumentSequence;
 use Illuminate\Database\QueryException;
@@ -34,7 +35,9 @@ class EnsureDefaultDocumentSequenceAction
         int $startingNumber = 0,
     ): ?int {
         // Kunci pencarian harus sama dengan kunci penyimpanan dan kunci resolve di GenerateDocumentNumberAction.
-        $resolvedCompanyId = Company::query()->whereKey($companyId)->exists() ? $companyId : null;
+        $resolvedCompanyId = Company::query()->whereKey($companyId)->exists()
+            ? $companyId
+            : $this->fallbackCompanyId($companyId);
 
         // Definisi cabang A tidak boleh menghalangi pembuatan fallback global untuk cabang B.
         $exists = DocumentSequence::query()
@@ -75,5 +78,19 @@ class EnsureDefaultDocumentSequenceAction
         }
 
         return $resolvedCompanyId;
+    }
+
+    /**
+     * `DEFAULT_COMPANY_ID` (placeholder) yang tidak ada di DB dipetakan ke perusahaan default
+     * (`is_default` lalu id terkecil), bukan ke NULL, agar definisi nomor tetap terikat satu perusahaan.
+     * Id eksplisit selain placeholder yang tidak ada tetap NULL (perilaku lama).
+     */
+    private function fallbackCompanyId(int $companyId): ?int
+    {
+        if ($companyId !== DocumentSequence::DEFAULT_COMPANY_ID) {
+            return null;
+        }
+
+        return app(CompanyScopeResolver::class)->defaultCompanyId();
     }
 }

@@ -35,7 +35,7 @@ class UpdateTaxInvoiceAction
             $newTaxDate = isset($payload['tax_date']) ? Carbon::parse($payload['tax_date']) : null;
 
             if ($newTaxDate !== null) {
-                $this->assertTaxDateOpen($newTaxDate);
+                $this->assertTaxDateOpen($newTaxDate, $locked->branch_id, $locked->company_id);
             }
 
             $attributes = $this->editableAttributes($payload, $newTaxDate);

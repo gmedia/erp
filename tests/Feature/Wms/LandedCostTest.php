@@ -350,8 +350,13 @@ it('membuat landed cost tanpa company id tetap FK-safe saat companies.id = 1 tid
     $accounts = lcAccounts($fiscalYear);
 
     // Hanya perusahaan lain yang ada; id 1 tidak ada.
+    // Cabang dipindah ke perusahaan lain, lalu id 1 dihapus. FK company_id (T4D-PR2) menahan
+    // penghapusan baris dokumen lama yang masih mereferensikannya; dilonggarkan hanya di sini.
+    $other = Company::factory()->create();
+    $branch->forceFill(['company_id' => $other->id])->save();
+    Schema::disableForeignKeyConstraints();
     Company::query()->where('id', 1)->delete();
-    Company::factory()->create();
+    Schema::enableForeignKeyConstraints();
 
     Sanctum::actingAs(lcUser($branch));
 
