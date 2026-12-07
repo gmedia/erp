@@ -47,7 +47,7 @@ return new class extends Migration
         Schema::create('project_timesheet_entries', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('project_timesheet_id')->constrained('project_timesheets')->cascadeOnDelete();
-            $table->foreignId('project_id')->constrained('projects')->cascadeOnDelete();
+            $table->foreignId('project_id')->constrained('projects')->restrictOnDelete();
             $table->foreignId('project_task_id')->nullable()->constrained('project_tasks')->nullOnDelete();
             $table->foreignId('attendance_record_id')->nullable()->constrained('attendance_records')->nullOnDelete();
             $table->date('work_date');

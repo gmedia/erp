@@ -7230,6 +7230,7 @@
     "cash_flow_forecast.search_placeholder": "Search adjustments...",
     "projects.has_tasks": "The project already has WBS tasks and cannot be deleted.",
     "projects.has_billed_milestones": "The project has billed milestones and cannot be deleted.",
+    "projects.has_timesheet_entries": "The project has project timesheet entries and cannot be deleted.",
     "projects.task_cycle": "A task cannot be its own parent or a descendant's child (circular WBS hierarchy).",
     "projects.task_has_children": "The task has sub-tasks and cannot be deleted.",
     "projects.milestone_billed": "A billed milestone can no longer be changed or deleted.",

@@ -68,7 +68,7 @@ class SaveProjectTimesheetAction
             }, 'concurrency.conflict');
         } catch (Throwable $exception) {
             // Balapan dua permintaan pada kunci unik (karyawan, minggu) dijawab 422, bukan 500.
-            throw $exception instanceof UniqueConstraintViolationException ? $this->duplicateWeek() : $exception;
+            throw $this->isDuplicateWeekViolation($exception) ? $this->duplicateWeek() : $exception;
         }
     }
 
@@ -83,6 +83,15 @@ class SaveProjectTimesheetAction
                 $locked = ProjectTimesheet::query()->whereKey($timesheet->id)->lockForUpdate()->firstOrFail();
 
                 ProjectTimesheetWorkflowAction::assertEditable($locked);
+
+                // Update metadata saja (mis. notes): ID baris dan snapshot tarif tersimpan tidak disentuh.
+                if (! array_key_exists('entries', $validated) && ! array_key_exists('week_start_date', $validated) && ! array_key_exists('strict_attendance', $validated)) {
+                    if (array_key_exists('notes', $validated)) {
+                        $locked->update(['notes' => $validated['notes']]);
+                    }
+
+                    return $locked->refresh()->load(ProjectTimesheet::RESOURCE_RELATIONS);
+                }
 
                 $employee = Employee::query()->findOrFail($locked->employee_id);
                 $weekStart = $this->resolveWeekStart(array_key_exists('week_start_date', $validated)
@@ -114,7 +123,7 @@ class SaveProjectTimesheetAction
             }, 'concurrency.conflict');
         } catch (Throwable $exception) {
             // Balapan dua permintaan pada kunci unik (karyawan, minggu) dijawab 422, bukan 500.
-            throw $exception instanceof UniqueConstraintViolationException ? $this->duplicateWeek() : $exception;
+            throw $this->isDuplicateWeekViolation($exception) ? $this->duplicateWeek() : $exception;
         }
     }
 
@@ -140,6 +149,12 @@ class SaveProjectTimesheetAction
         if ($exists) {
             throw $this->duplicateWeek();
         }
+    }
+
+    private function isDuplicateWeekViolation(Throwable $exception): bool
+    {
+        return $exception instanceof UniqueConstraintViolationException
+            && str_contains($exception->getMessage(), 'project_timesheets_employee_week_unique');
     }
 
     private function duplicateWeek(): ValidationException

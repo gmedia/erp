@@ -187,6 +187,49 @@ test('timesheet dibaca, difilter, diubah, dan dihapus lewat ULID', function () {
     expect(ProjectTimesheet::query()->count())->toBe(0);
 });
 
+test('PUT metadata saja mempertahankan ID baris dan snapshot tarif tersimpan', function () {
+    ProjectMember::factory()->create([
+        'project_id' => $this->project->id,
+        'employee_id' => $this->employee->id,
+        'is_active' => true,
+        'hourly_cost_rate' => '50000.00',
+        'hourly_bill_rate' => '100000.00',
+    ]);
+
+    $ulid = postJson('/api/project-timesheets', tsPayload($this->employee, [tsEntry($this->project)]))->assertCreated()->json('data.ulid');
+    $sheet = ProjectTimesheet::query()->where('ulid', $ulid)->firstOrFail();
+    $before = $sheet->entries()->first();
+
+    // Tarif anggota berubah setelah snapshot; update metadata tidak boleh menyalin ulang tarif baru.
+    ProjectMember::query()->where('project_id', $this->project->id)->update(['hourly_cost_rate' => '99000.00', 'hourly_bill_rate' => '199000.00']);
+
+    putJson("/api/project-timesheets/{$ulid}", ['notes' => 'Hanya catatan'])
+        ->assertOk()
+        ->assertJsonPath('data.notes', 'Hanya catatan');
+
+    $after = $sheet->refresh()->entries()->get();
+
+    expect($after)->toHaveCount(1)
+        ->and($after->first()->id)->toBe($before->id)
+        ->and((string) $after->first()->hourly_cost_rate)->toBe('50000.00')
+        ->and((string) $after->first()->hourly_bill_rate)->toBe('100000.00')
+        ->and((string) $sheet->total_cost_amount)->toBe('400000.00');
+});
+
+test('proyek dengan entri timesheet tidak dapat dihapus (422) dan entri tetap utuh', function () {
+    $sheet = tsSheet($this->branch, $this->employee);
+    $entry = $sheet->entries()->create(['project_id' => $this->project->id, 'work_date' => TS_WEEK, 'hours' => '8']);
+
+    Sanctum::actingAs(tsUser($this->branch, ['project', 'project.delete']), ['*']);
+
+    deleteJson("/api/projects/{$this->project->ulid}")
+        ->assertUnprocessable()
+        ->assertJsonPath('error_code', 'projects.has_timesheet_entries');
+
+    expect(Project::query()->whereKey($this->project->id)->exists())->toBeTrue()
+        ->and($sheet->entries()->whereKey($entry->id)->exists())->toBeTrue();
+});
+
 test('satu timesheet per karyawan per minggu: duplikat 422, minggu lain boleh', function () {
     postJson('/api/project-timesheets', tsPayload($this->employee, [tsEntry($this->project)]))->assertCreated();
 
@@ -262,6 +305,7 @@ test('isolasi cabang: timesheet cabang lain 404 pada show/update/delete/submit d
     deleteJson("/api/project-timesheets/{$other->ulid}")->assertNotFound();
     postJson("/api/project-timesheets/{$other->ulid}/submit")->assertNotFound();
     postJson("/api/project-timesheets/{$other->ulid}/reject", [])->assertNotFound();
+    postJson("/api/project-timesheets/{$other->ulid}/approve")->assertNotFound();
     getJson('/api/project-timesheets')->assertOk()->assertJsonCount(1, 'data');
 
     // Karyawan cabang lain ditolak sebelum validasi (anti-oracle): 404, bukan 422.

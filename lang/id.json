@@ -7230,6 +7230,7 @@
     "cash_flow_forecast.search_placeholder": "Cari penyesuaian...",
     "projects.has_tasks": "Proyek sudah memiliki tugas WBS sehingga tidak dapat dihapus.",
     "projects.has_billed_milestones": "Proyek memiliki milestone yang sudah ditagih sehingga tidak dapat dihapus.",
+    "projects.has_timesheet_entries": "Proyek memiliki entri timesheet proyek sehingga tidak dapat dihapus.",
     "projects.task_cycle": "Tugas tidak boleh menjadi induk dirinya sendiri atau anak dari turunannya (hierarki WBS melingkar).",
     "projects.task_has_children": "Tugas memiliki sub-tugas sehingga tidak dapat dihapus.",
     "projects.milestone_billed": "Milestone yang sudah ditagih tidak dapat diubah atau dihapus lagi.",
