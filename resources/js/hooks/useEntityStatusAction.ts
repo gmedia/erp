@@ -34,7 +34,10 @@ function getErrorMessage(error: unknown, fallback: string): string {
     return data?.errors?.status?.[0] || data?.message || fallback;
 }
 
-/** Aksi status per dokumen: POST {endpoint}/{id}/{action}, toast, lalu segarkan daftar. */
+/**
+ * Aksi status per dokumen: POST {endpoint}/{id}/{action}, toast, lalu segarkan daftar.
+ * `extraBody` (opsional) dikirim sebagai badan permintaan untuk aksi yang butuh masukan.
+ */
 export function useEntityStatusAction<
     T extends { id: number | string },
     A extends string,
@@ -52,7 +55,11 @@ export function useEntityStatusAction<
     const queryClient = useQueryClient();
     const [processing, setProcessing] = useState(false);
 
-    const run = async (item: T, action: A): Promise<boolean> => {
+    const run = async (
+        item: T,
+        action: A,
+        extraBody?: object,
+    ): Promise<boolean> => {
         setProcessing(true);
         try {
             const routeValue = (item as Record<string, unknown>)[routeKey] as
@@ -65,7 +72,7 @@ export function useEntityStatusAction<
             const response = await axiosInstance.request<{ data: T }>({
                 method,
                 url,
-                data: body,
+                data: extraBody ?? body,
             });
 
             toast.success(successMessages[action]);

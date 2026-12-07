@@ -173,7 +173,7 @@ class ReportConfigurationSeeder extends Seeder
 
         $sections = [
             ['revenue_header', 'PENDAPATAN', ReportSection::TYPE_HEADER, null, null, null, null, null],
-            ['operating_revenue', 'Pendapatan Operasional', ReportSection::TYPE_DETAIL, 'revenue', null, null, null, ['41000', '41900', '41950', '41300']],
+            ['operating_revenue', 'Pendapatan Operasional', ReportSection::TYPE_DETAIL, 'revenue', null, null, null, ['41000', '41200', '41900', '41950', '41300']],
             ['non_operating_revenue', 'Pendapatan Lain-lain', ReportSection::TYPE_DETAIL, 'revenue', null, null, null, ['41800']],
             ['total_revenue', 'TOTAL PENDAPATAN', ReportSection::TYPE_SUBTOTAL, 'revenue', null, null, null, null],
 

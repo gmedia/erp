@@ -78,6 +78,7 @@ test('execute applies search filter when provided', function () {
     $request = Mockery::mock(IndexEmployeeRequest::class);
     $request->shouldReceive('filled')->with('search')->andReturn(true);
     $request->shouldReceive('get')->with('search')->andReturn('john');
+    $request->shouldReceive('get')->with('branch_id')->andReturn(null);
     $request->shouldReceive('get')->with('salary_min')->andReturn(null);
     $request->shouldReceive('get')->with('salary_max')->andReturn(null);
     $request->shouldReceive('get')->with('hire_date_from')->andReturn(null);
@@ -99,6 +100,7 @@ test('execute applies search filter when provided', function () {
     $filterService->shouldReceive('applyAdvancedFilters')
         ->once()
         ->with(Mockery::type('Illuminate\Database\Eloquent\Builder'), [
+            'branch_id' => null,
             'salary_min' => null,
             'salary_max' => null,
             'hire_date_from' => null,
@@ -163,7 +165,6 @@ test('execute applies advanced filters when no search provided', function () {
         ->with(Mockery::type('Illuminate\Database\Eloquent\Builder'), [
             'department_id' => 1,
             'position_id' => 2,
-            'branch_id' => 3,
             'employment_status' => 'regular',
             'company_id' => null,
         ]);
@@ -171,6 +172,7 @@ test('execute applies advanced filters when no search provided', function () {
     $filterService->shouldReceive('applyAdvancedFilters')
         ->once()
         ->with(Mockery::type('Illuminate\Database\Eloquent\Builder'), [
+            'branch_id' => 3,
             'salary_min' => 50000,
             'salary_max' => 80000,
             'hire_date_from' => '2023-01-01',

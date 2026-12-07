@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicUlid;
+use App\Models\Concerns\LogsFinancialActivity;
 use Database\Factories\CustomerSubscriptionFactory;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -12,6 +14,17 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property string $ulid
+ * @property int|null $company_id
+ * @property int|null $branch_id
+ * @property string|null $subscription_number
+ * @property int|null $currency_id
+ * @property numeric $quantity
+ * @property numeric|null $unit_price
+ * @property Carbon|null $paused_at
+ * @property Carbon|null $cancelled_at
+ * @property bool $auto_post_invoice
+ * @property bool $recognize_deferred_revenue
  * @property int $customer_id
  * @property int $subscription_plan_id
  * @property Carbon $start_date
@@ -50,12 +63,22 @@ use Illuminate\Support\Carbon;
 class CustomerSubscription extends Model
 {
     /** @use HasFactory<CustomerSubscriptionFactory> */
-    use HasFactory;
+    use HasFactory, HasPublicUlid, LogsFinancialActivity;
 
     /**
      * @var list<string>
      */
     protected $fillable = [
+        'company_id',
+        'branch_id',
+        'subscription_number',
+        'currency_id',
+        'quantity',
+        'unit_price',
+        'paused_at',
+        'cancelled_at',
+        'auto_post_invoice',
+        'recognize_deferred_revenue',
         'customer_id',
         'subscription_plan_id',
         'start_date',
@@ -72,6 +95,12 @@ class CustomerSubscription extends Model
         'start_date' => 'date',
         'end_date' => 'date',
         'next_billing_date' => 'date',
+        'quantity' => 'decimal:2',
+        'unit_price' => 'decimal:2',
+        'paused_at' => 'datetime',
+        'cancelled_at' => 'datetime',
+        'auto_post_invoice' => 'boolean',
+        'recognize_deferred_revenue' => 'boolean',
     ];
 
     public function customer(): BelongsTo

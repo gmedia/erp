@@ -97,6 +97,8 @@ class CoaSeeder extends Seeder
         // Akun Proyek: 11410 (contract asset), 41300 (pendapatan), 51300 (biaya langsung) (T4C-PR1, #1073).
         $this->ensureProjectAccounts($coaVersion2026->id);
 
+        // Akun langganan berulang: pendapatan (41200) dan pendapatan diterima di muka (21310) (T4A-PR1, #1075).
+        $this->ensureSubscriptionAccounts($coaVersion2026->id);
         // Akun konsolidasi & antar perusahaan (T4D-PR1, #1069). Setting GL hanya diisi bila masih kosong.
         $this->ensureConsolidationAccounts($coaVersion2026->id);
 
@@ -409,6 +411,21 @@ class CoaSeeder extends Seeder
             'manufacturing_wip_account_id' => ['11000', ['code' => '11320', 'name' => 'Work in Process Inventory', 'type' => 'asset', 'sub_type' => 'current_asset', 'normal_balance' => 'debit', 'level' => 3]],
             'manufacturing_overhead_applied_account_id' => ['50000', ['code' => '51100', 'name' => 'Manufacturing Overhead Applied', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2]],
             'manufacturing_variance_account_id' => ['50000', ['code' => '51200', 'name' => 'Production Cost Variance', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2]],
+        ];
+
+        $this->ensureAccountsWithSettings($coaVersionId, $accounts);
+    }
+
+    /**
+     * Akun langganan berulang (T4A-PR1, #1075): pendapatan langganan (41200) dan pendapatan
+     * diterima di muka (21310). Idempoten. Setting hanya diisi bila masih kosong; kedua akun
+     * dipasang di bawah induk grup (40000 / 21000), bukan di bawah akun leaf (41000 / 21100).
+     */
+    private function ensureSubscriptionAccounts(int $coaVersionId): void
+    {
+        $accounts = [
+            'subscription_revenue_account_id' => ['40000', ['code' => '41200', 'name' => 'Subscription & Recurring Revenue', 'type' => 'revenue', 'normal_balance' => 'credit', 'level' => 2]],
+            'subscription_deferred_revenue_account_id' => ['21000', ['code' => '21310', 'name' => 'Deferred Subscription Revenue', 'type' => 'liability', 'sub_type' => 'current_liability', 'normal_balance' => 'credit', 'level' => 3, 'is_cash_flow' => false]],
         ];
 
         $this->ensureAccountsWithSettings($coaVersionId, $accounts);

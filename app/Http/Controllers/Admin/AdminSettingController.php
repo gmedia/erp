@@ -72,6 +72,8 @@ class AdminSettingController extends Controller
             'project_revenue_account_id',
             'project_direct_cost_account_id',
             'project_labor_absorption_account_id',
+            'subscription_revenue_account_id',
+            'subscription_deferred_revenue_account_id',
             'intercompany_receivable_account_id',
             'intercompany_payable_account_id',
             'intercompany_revenue_account_id',

@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicUlid;
+use App\Models\Concerns\LogsFinancialActivity;
 use Database\Factories\SubscriptionBillingRecordFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -10,6 +12,16 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property string $ulid
+ * @property int|null $company_id
+ * @property int|null $branch_id
+ * @property int|null $customer_invoice_id
+ * @property string|null $idempotency_key
+ * @property Carbon|null $period_start
+ * @property Carbon|null $period_end
+ * @property numeric|null $prorated_amount
+ * @property string|null $error_message
+ * @property Carbon|null $billed_at
  * @property int $customer_subscription_id
  * @property Carbon $billing_period_start
  * @property Carbon $billing_period_end
@@ -48,12 +60,21 @@ use Illuminate\Support\Carbon;
 class SubscriptionBillingRecord extends Model
 {
     /** @use HasFactory<SubscriptionBillingRecordFactory> */
-    use HasFactory;
+    use HasFactory, HasPublicUlid, LogsFinancialActivity;
 
     /**
      * @var list<string>
      */
     protected $fillable = [
+        'company_id',
+        'branch_id',
+        'customer_invoice_id',
+        'idempotency_key',
+        'period_start',
+        'period_end',
+        'prorated_amount',
+        'error_message',
+        'billed_at',
         'customer_subscription_id',
         'billing_period_start',
         'billing_period_end',
@@ -76,6 +97,10 @@ class SubscriptionBillingRecord extends Model
         'billing_period_start' => 'date',
         'billing_period_end' => 'date',
         'paid_at' => 'datetime',
+        'period_start' => 'date',
+        'period_end' => 'date',
+        'prorated_amount' => 'decimal:2',
+        'billed_at' => 'datetime',
     ];
 
     public function customerSubscription(): BelongsTo

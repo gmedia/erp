@@ -128,6 +128,7 @@ Route::middleware('auth:sanctum')->group(function () {
     require __DIR__ . '/api/tax-master.php';
     require __DIR__ . '/api/tax-invoices.php';
     require __DIR__ . '/api/coretax-exports.php';
+    require __DIR__ . '/api/subscriptions.php';
     require __DIR__ . '/api/units.php';
     require __DIR__ . '/api/users.php';
     require __DIR__ . '/api/notifications.php';

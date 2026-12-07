@@ -111,6 +111,9 @@ class AdminSettingRequest extends AuthorizedFormRequest
             'project_revenue_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
             'project_direct_cost_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
             'project_labor_absorption_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
+            // Langganan berulang (T4A-PR1, #1075).
+            'subscription_revenue_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
+            'subscription_deferred_revenue_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
 
             // Default akun GL konsolidasi & antar perusahaan (T4D-PR1, #1069): akun daun aktif di COA aktif.
             'intercompany_receivable_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],

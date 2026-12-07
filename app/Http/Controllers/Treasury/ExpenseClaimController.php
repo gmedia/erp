@@ -16,6 +16,7 @@ use App\Http\Resources\Treasury\ExpenseClaimResource;
 use App\Models\ExpenseClaim;
 use App\Support\Accounting\PostableAccountRule;
 use App\Support\Treasury\EmployeeBranchScope;
+use App\Support\Treasury\TreasuryListFilters;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -31,11 +32,18 @@ class ExpenseClaimController extends Controller
     {
         $perPage = min(max((int) $request->integer('per_page', 15), 1), 100);
         $scopedBranchId = $this->resolveBranchFromRequest($request);
+        $search = TreasuryListFilters::search($request);
+        $term = TreasuryListFilters::likeTerm($search);
+        $statuses = TreasuryListFilters::statuses($request);
 
         $claims = ExpenseClaim::query()
             ->with(ExpenseClaim::RESOURCE_RELATIONS)
             ->when($scopedBranchId !== null, fn ($query) => $query->where('branch_id', $scopedBranchId))
-            ->when(is_string($request->input('status')) && $request->input('status') !== '', fn ($query) => $query->where('status', (string) $request->input('status')))
+            ->when($search !== '', fn ($query) => $query->where(fn ($sub) => $sub
+                ->where('claim_number', 'like', $term)
+                ->orWhere('notes', 'like', $term)
+                ->orWhereHas('employee', fn ($employee) => $employee->where('name', 'like', $term))))
+            ->when($statuses !== [], fn ($query) => $query->whereIn('status', $statuses))
             ->orderByDesc('claim_date')
             ->orderByDesc('id')
             ->paginate($perPage);
