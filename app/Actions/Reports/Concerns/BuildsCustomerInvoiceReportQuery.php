@@ -101,6 +101,9 @@ trait BuildsCustomerInvoiceReportQuery
 
         if (($status = $request->string('status')->toString()) !== '') {
             $query->where('status', $status);
+        } else {
+            // Draft/cancelled/void tidak ikut laporan, jadi mata uangnya tidak boleh memblokir agregasi.
+            $query->whereIn('status', ['sent', 'partially_paid', 'overdue', 'paid']);
         }
 
         // Mode base hanya sah bila report menskalakan semua kolom ke IDR; selain itu tetap dicegah.

@@ -210,14 +210,33 @@ test('it rejects mixed currencies in the aggregated scope', function () {
 
     CustomerInvoice::factory()->create([
         'currency' => 'IDR',
+        'status' => 'sent',
         'due_date' => Carbon::now()->addDays(10)->format('Y-m-d'),
     ]);
     CustomerInvoice::factory()->create([
         'currency' => 'USD',
+        'status' => 'sent',
         'due_date' => Carbon::now()->subDays(35)->format('Y-m-d'),
     ]);
 
     getJson('/api/reports/ar-aging')
         ->assertStatus(422)
         ->assertJsonValidationErrors('currency');
+});
+
+test('it ignores cancelled invoices of another currency when guarding mixed currencies', function () {
+    Sanctum::actingAs($this->user, ['*']);
+
+    CustomerInvoice::factory()->create([
+        'currency' => 'IDR',
+        'status' => 'sent',
+        'due_date' => Carbon::now()->addDays(10)->format('Y-m-d'),
+    ]);
+    CustomerInvoice::factory()->create([
+        'currency' => 'USD',
+        'status' => 'cancelled',
+        'due_date' => Carbon::now()->subDays(35)->format('Y-m-d'),
+    ]);
+
+    getJson('/api/reports/ar-aging')->assertOk();
 });

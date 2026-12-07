@@ -28,6 +28,8 @@ export interface CrudPageConfig<
     onUpdateSuccess?: () => void;
     onDeleteSuccess?: () => void;
     onError?: (error: ApiError) => void;
+    /** Dipanggil setelah create/update/delete sukses (mis. invalidasi query turunan). */
+    onMutationSuccess?: () => void;
 
     loadDetailOnEdit?: boolean;
     detailLoadErrorMessage?: string;
@@ -157,6 +159,7 @@ export function useCrudPage<
         onSuccess: () => {
             // Reset pagination to first page after create/update/delete
             setPagination({ page: 1, per_page: pagination.per_page });
+            config.onMutationSuccess?.();
         },
         onError: config.onError,
     });
