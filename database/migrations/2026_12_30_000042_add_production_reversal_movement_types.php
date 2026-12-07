@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\DB;
  */
 return new class extends Migration
 {
+    private const NEW_TYPES = ['production_consume_reversal', 'production_output_reversal'];
+
     private const TYPES = [
         'goods_receipt',
         'supplier_return',
@@ -45,10 +47,10 @@ return new class extends Migration
         // Baris movement bertipe baru harus dihapus lebih dulu, agar ENUM yang lebih sempit tidak
         // gagal (truncation) saat MariaDB memvalidasi ulang kolom.
         DB::table('stock_movements')
-            ->whereIn('movement_type', ['production_consume_reversal', 'production_output_reversal'])
+            ->whereIn('movement_type', self::NEW_TYPES)
             ->delete();
 
-        $this->setEnum(array_slice(self::TYPES, 0, 19));
+        $this->setEnum(array_values(array_diff(self::TYPES, self::NEW_TYPES)));
     }
 
     /**
