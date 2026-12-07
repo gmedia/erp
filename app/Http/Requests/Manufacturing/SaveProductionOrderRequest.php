@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Manufacturing;
 
 use App\Models\BomVersion;
+use App\Models\Branch;
 use App\Models\ProductionOrder;
 use App\Models\ProductLot;
 use App\Models\SalesOrder;
@@ -91,15 +92,16 @@ class SaveProductionOrderRequest
     {
         $productId = (int) ($data['product_id'] ?? $current?->product_id);
 
-        $end = $data['planned_end_date'] ?? $current?->planned_end_date?->toDateString();
-        $start = $data['planned_start_date'] ?? $current?->planned_start_date?->toDateString();
+        // array_key_exists: `null` eksplisit berarti mengosongkan tanggal selesai, bukan memakai nilai lama.
+        $end = array_key_exists('planned_end_date', $data) ? $data['planned_end_date'] : $current?->planned_end_date?->toDateString();
+        $start = array_key_exists('planned_start_date', $data) ? $data['planned_start_date'] : $current?->planned_start_date?->toDateString();
 
         if (is_string($start) && is_string($end) && $end < $start) {
             $validator->errors()->add('planned_end_date', __('validation.manufacturing.production_order_date_range'));
         }
 
         if (isset($data['bom_version_id'])) {
-            self::validateBomVersion($validator, (int) $data['bom_version_id'], $productId);
+            self::validateBomVersion($validator, (int) $data['bom_version_id'], $productId, $branchId);
         }
 
         foreach (['source_warehouse_id', 'target_warehouse_id'] as $field) {
@@ -113,25 +115,57 @@ class SaveProductionOrderRequest
             $validator->errors()->add('sales_order_id', __('validation.manufacturing.production_order_branch_mismatch'));
         }
 
+        $defaultWarehouseId = $data['source_warehouse_id'] ?? $current?->source_warehouse_id;
+
         foreach (($data['items'] ?? []) as $index => $item) {
             if (isset($item['warehouse_id'])) {
                 self::validateWarehouse($validator, "items.{$index}.warehouse_id", (int) $item['warehouse_id'], $branchId);
             }
 
             if (isset($item['product_lot_id'])) {
-                self::validateLot($validator, $index, (int) $item['product_lot_id'], (int) $item['product_id'], $branchId);
+                $effectiveWarehouseId = $item['warehouse_id'] ?? $defaultWarehouseId;
+                self::validateLot(
+                    $validator,
+                    $index,
+                    (int) $item['product_lot_id'],
+                    (int) $item['product_id'],
+                    $branchId,
+                    $effectiveWarehouseId !== null ? (int) $effectiveWarehouseId : null,
+                );
             }
         }
     }
 
-    private static function validateBomVersion(Validator $validator, int $versionId, int $productId): void
+    private static function validateBomVersion(Validator $validator, int $versionId, int $productId, ?int $branchId): void
     {
-        $version = BomVersion::query()->with('header:id,finished_product_id')->find($versionId);
+        $version = BomVersion::query()
+            ->with('header:id,finished_product_id,branch_id,company_id,is_active')
+            ->find($versionId);
 
         if ($version === null || (int) $version->header->finished_product_id !== $productId) {
             $validator->errors()->add('bom_version_id', __('validation.manufacturing.production_order_bom_mismatch'));
 
             return;
+        }
+
+        $header = $version->header;
+
+        if (! $header->is_active) {
+            $validator->errors()->add('bom_version_id', __('validation.manufacturing.production_order_bom_not_active'));
+
+            return;
+        }
+
+        if ($branchId !== null) {
+            $branchCompanyId = Branch::query()->whereKey($branchId)->value('company_id');
+            $otherBranch = $header->branch_id !== null && (int) $header->branch_id !== $branchId;
+            $otherCompany = $header->company_id !== null && $branchCompanyId !== null && (int) $header->company_id !== (int) $branchCompanyId;
+
+            if ($otherBranch || $otherCompany) {
+                $validator->errors()->add('bom_version_id', __('validation.manufacturing.production_order_branch_mismatch'));
+
+                return;
+            }
         }
 
         if ($version->status !== BomVersion::STATUS_ACTIVE) {
@@ -150,7 +184,7 @@ class SaveProductionOrderRequest
         }
     }
 
-    private static function validateLot(Validator $validator, int|string $index, int $lotId, int $productId, ?int $branchId): void
+    private static function validateLot(Validator $validator, int|string $index, int $lotId, int $productId, ?int $branchId, ?int $warehouseId): void
     {
         $lot = ProductLot::query()->find($lotId);
 
@@ -161,6 +195,12 @@ class SaveProductionOrderRequest
         }
 
         if ($branchId !== null && (int) $lot->branch_id !== $branchId) {
+            $validator->errors()->add("items.{$index}.product_lot_id", __('validation.manufacturing.production_order_branch_mismatch'));
+
+            return;
+        }
+
+        if ($warehouseId !== null && (int) $lot->warehouse_id !== $warehouseId) {
             $validator->errors()->add("items.{$index}.product_lot_id", __('validation.manufacturing.production_order_branch_mismatch'));
         }
     }

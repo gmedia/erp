@@ -21,11 +21,11 @@ class ProductionOrderBomSnapshot
     /**
      * @return list<array{product_id: int, unit_id: int|null, quantity_planned: string, waste_percentage: string, warehouse_id: int|null}>
      */
-    public function itemsFor(BomVersion $version, string $quantity, ?int $warehouseId): array
+    public function itemsFor(BomVersion $version, string $quantity, ?int $warehouseId, ?int $scopedBranchId = null): array
     {
         $version->loadMissing('header');
 
-        $result = $this->exploder->explode($version->header, $quantity, $version, $warehouseId);
+        $result = $this->exploder->explode($version->header, $quantity, $version, $warehouseId, $scopedBranchId);
         $wasteByProduct = $this->wasteByProduct($result['tree']);
 
         $items = [];

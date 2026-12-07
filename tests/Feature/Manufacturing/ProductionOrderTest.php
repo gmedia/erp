@@ -15,11 +15,13 @@ use App\Models\BillOfMaterial;
 use App\Models\BomHeader;
 use App\Models\BomVersion;
 use App\Models\Branch;
+use App\Models\Company;
 use App\Models\Employment;
 use App\Models\Product;
 use App\Models\ProductionOrder;
 use App\Models\ProductionOrderItem;
 use App\Models\ProductLot;
+use App\Models\SalesOrder;
 use App\Models\Unit;
 use App\Models\User;
 use App\Models\Warehouse;
@@ -27,6 +29,7 @@ use App\Support\DocumentNumberResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
 use Laravel\Sanctum\Sanctum;
 
@@ -323,8 +326,12 @@ describe('Cakupan cabang dan relasi', function () {
         productionOrderActor(branch: $branchA);
         $bom = productionOrderBom();
         $foreignWarehouse = Warehouse::factory()->create(['branch_id' => $branchB->id]);
+        $foreignSalesOrder = SalesOrder::factory()->create(['branch_id' => $branchB->id]);
 
         postJson('/api/production-orders', productionOrderPayload($bom['finished'], $branchB))->assertForbidden();
+        postJson('/api/production-orders', productionOrderPayload($bom['finished'], $branchA, ['sales_order_id' => $foreignSalesOrder->id]))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('sales_order_id');
 
         postJson('/api/production-orders', productionOrderPayload($bom['finished'], $branchA, ['source_warehouse_id' => $foreignWarehouse->id]))
             ->assertStatus(422)
@@ -367,6 +374,106 @@ describe('Cakupan cabang dan relasi', function () {
             ->assertStatus(422)->assertJsonValidationErrors('items.0.product_lot_id');
         postJson('/api/production-orders', productionOrderPayload($finished, $branch, $line($goodLot->id)))
             ->assertCreated()->assertJsonPath('data.items.0.product_lot_id', $goodLot->id);
+    });
+
+    test('BOM cabang lain, perusahaan lain, atau header nonaktif ditolak 422 pada POST dan PUT', function () {
+        $branchA = Branch::factory()->create();
+        $branchB = Branch::factory()->create();
+        $user = productionOrderActor();
+
+        $foreignBranchBom = productionOrderBom($branchB);
+        $inactiveBom = productionOrderBom();
+        BomHeader::query()->whereKey($inactiveBom['version']->bom_header_id)->update(['is_active' => false]);
+        $foreignCompanyBom = productionOrderBom();
+        BomHeader::query()->whereKey($foreignCompanyBom['version']->bom_header_id)->update(['company_id' => Company::factory()->create()->id]);
+        $ownBom = productionOrderBom($branchA);
+
+        foreach ([$foreignBranchBom, $inactiveBom, $foreignCompanyBom] as $bom) {
+            postJson('/api/production-orders', productionOrderPayload($bom['finished'], $branchA, ['bom_version_id' => $bom['version']->id]))
+                ->assertStatus(422)->assertJsonValidationErrors('bom_version_id');
+            postJson('/api/production-orders', productionOrderPayload($bom['finished'], $branchA))
+                ->assertStatus(422);
+        }
+
+        $created = postJson('/api/production-orders', productionOrderPayload($ownBom['finished'], $branchA, ['bom_version_id' => $ownBom['version']->id]))
+            ->assertCreated();
+
+        $order = ProductionOrder::query()->findOrFail($created->json('data.id'));
+        $order->update(['product_id' => $foreignBranchBom['finished']->id]);
+        putJson("/api/production-orders/{$order->ulid}", ['bom_version_id' => $foreignBranchBom['version']->id])
+            ->assertStatus(422)->assertJsonValidationErrors('bom_version_id');
+        expect($user->id)->toBeInt();
+    });
+
+    test('DELETE mengunci baris order di dalam transaksi (anti-race submit/release)', function () {
+        $user = productionOrderActor();
+        $draft = productionOrderDraft($user);
+        $locks = [];
+
+        DB::listen(function ($query) use (&$locks): void {
+            if (str_contains(strtolower($query->sql), 'for update') && str_contains($query->sql, 'production_orders')) {
+                $locks[] = DB::transactionLevel();
+            }
+        });
+
+        deleteJson("/api/production-orders/{$draft->ulid}")->assertNoContent();
+
+        expect($locks)->not->toBeEmpty()->and(min($locks))->toBeGreaterThan(0);
+    });
+
+    test('PUT kuantitas "10" vs "10.00" tidak meledakkan ulang BOM dan mempertahankan override item', function () {
+        $branch = Branch::factory()->create();
+        productionOrderActor();
+        $bom = productionOrderBom();
+        $lot = ProductLot::factory()->create(['product_id' => $bom['material']->id, 'branch_id' => $branch->id]);
+
+        $ulid = postJson('/api/production-orders', productionOrderPayload($bom['finished'], $branch, [
+            'quantity' => '10.00',
+            'bom_version_id' => $bom['version']->id,
+            'items' => [['product_id' => $bom['material']->id, 'quantity_planned' => '3', 'product_lot_id' => $lot->id, 'notes' => 'Override lot']],
+        ]))->assertCreated()->json('data.ulid');
+
+        putJson("/api/production-orders/{$ulid}", ['quantity' => '10', 'bom_version_id' => (string) $bom['version']->id, 'notes' => 'Revisi'])
+            ->assertOk()
+            ->assertJsonPath('data.items.0.product_lot_id', $lot->id)
+            ->assertJsonPath('data.items.0.notes', 'Override lot')
+            ->assertJsonPath('data.items.0.quantity_planned', '3.0000');
+    });
+
+    test('PUT planned_end_date null mengosongkan tanggal selesai tanpa gagal validasi rentang', function () {
+        $branch = Branch::factory()->create();
+        productionOrderActor();
+        $bom = productionOrderBom();
+
+        $ulid = postJson('/api/production-orders', productionOrderPayload($bom['finished'], $branch, ['planned_end_date' => '2027-01-15']))
+            ->assertCreated()->json('data.ulid');
+
+        putJson("/api/production-orders/{$ulid}", ['planned_end_date' => null])
+            ->assertOk()
+            ->assertJsonPath('data.planned_end_date', null);
+
+        putJson("/api/production-orders/{$ulid}", ['planned_end_date' => '2026-12-01'])
+            ->assertStatus(422)->assertJsonValidationErrors('planned_end_date');
+    });
+
+    test('product_lot_id harus berada di gudang efektif baris', function () {
+        $branch = Branch::factory()->create();
+        productionOrderActor();
+        $finished = Product::factory()->create(['type' => 'finished_good']);
+        $material = Product::factory()->create(['type' => 'raw_material']);
+        $warehouse = Warehouse::factory()->create(['branch_id' => $branch->id]);
+        $otherWarehouse = Warehouse::factory()->create(['branch_id' => $branch->id]);
+        $lot = ProductLot::factory()->create(['product_id' => $material->id, 'branch_id' => $branch->id, 'warehouse_id' => $otherWarehouse->id]);
+
+        postJson('/api/production-orders', productionOrderPayload($finished, $branch, [
+            'source_warehouse_id' => $warehouse->id,
+            'items' => [['product_id' => $material->id, 'quantity_planned' => '3', 'product_lot_id' => $lot->id]],
+        ]))->assertStatus(422)->assertJsonValidationErrors('items.0.product_lot_id');
+
+        postJson('/api/production-orders', productionOrderPayload($finished, $branch, [
+            'source_warehouse_id' => $warehouse->id,
+            'items' => [['product_id' => $material->id, 'quantity_planned' => '3', 'product_lot_id' => $lot->id, 'warehouse_id' => $otherWarehouse->id]],
+        ]))->assertCreated();
     });
 });
 
@@ -547,8 +654,14 @@ describe('Lima registri ApprovalFlow', function () {
         expect($url)->toBe("/manufacturing/production-orders/{$order->ulid}")
             ->and($url)->not->toContain("/{$order->id}");
 
-        $source = file_get_contents(app_path('Providers/EventServiceProvider.php'));
-        expect(substr_count($source, 'MirrorProductionOrderApprovalStatus::class'))->toBe(2);
+        foreach ([ApprovalRequestApproved::class, ApprovalRequestRejected::class] as $event) {
+            $registered = collect(Event::getListeners($event))
+                ->map(fn (Closure $listener): mixed => (new ReflectionFunction($listener))->getStaticVariables()['listener'] ?? null)
+                ->filter(fn (mixed $listener): bool => $listener === MirrorProductionOrderApprovalStatus::class)
+                ->count();
+
+            expect($registered)->toBe(1);
+        }
 
         Sanctum::actingAs(createTestUserWithPermissions(['production_order']), ['*']);
         getJson("/api/entity-states/production_order/{$order->ulid}/approvals")->assertOk();

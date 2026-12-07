@@ -13,6 +13,7 @@ use App\Services\Manufacturing\ProductionOrderBomSnapshot;
 use App\Support\Database\TransactionRetrier;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Buat dan ubah perintah produksi draft (T4B-PR3a, #1084). Nomor `PRD-YYYY-000001`.
@@ -50,7 +51,7 @@ class SaveProductionOrderAction
             $branch = Branch::query()->findOrFail($branchId);
             $product = Product::query()->findOrFail((int) $data['product_id']);
             $date = Carbon::parse((string) $data['planned_start_date']);
-            $version = $this->resolveVersion($data, $product->id);
+            $version = $this->resolveVersion($data, $product->id, $branch);
 
             $order = ProductionOrder::query()->create([
                 'order_number' => $this->numbers->execute(
@@ -95,8 +96,11 @@ class SaveProductionOrderAction
             $locked = ProductionOrder::query()->lockForUpdate()->findOrFail($order->id);
             $this->guard->assertEditable($locked);
 
-            $quantityChanged = array_key_exists('quantity', $data) && (string) $data['quantity'] !== (string) $locked->quantity;
-            $versionChanged = array_key_exists('bom_version_id', $data) && $data['bom_version_id'] !== $locked->bom_version_id;
+            $this->assertDateRange($data, $locked);
+
+            $quantityChanged = array_key_exists('quantity', $data) && bccomp((string) $data['quantity'], (string) $locked->quantity, 2) !== 0;
+            $versionChanged = array_key_exists('bom_version_id', $data)
+                && ($data['bom_version_id'] !== null ? (int) $data['bom_version_id'] : null) !== ($locked->bom_version_id !== null ? (int) $locked->bom_version_id : null);
 
             $locked->fill(array_intersect_key($data, array_flip(self::ORDER_FIELDS)));
 
@@ -118,19 +122,53 @@ class SaveProductionOrderAction
     }
 
     /**
+     * Cek ulang rentang tanggal di bawah kunci baris (request memeriksanya pada snapshot sebelum lock).
+     *
+     * @param  array<string, mixed>  $data
+     *
+     * @throws ValidationException
+     */
+    private function assertDateRange(array $data, ProductionOrder $locked): void
+    {
+        $start = array_key_exists('planned_start_date', $data) ? $data['planned_start_date'] : $locked->planned_start_date?->toDateString();
+        $end = array_key_exists('planned_end_date', $data) ? $data['planned_end_date'] : $locked->planned_end_date?->toDateString();
+
+        if (is_string($start) && is_string($end) && $end < $start) {
+            throw ValidationException::withMessages([
+                'planned_end_date' => [__('validation.manufacturing.production_order_date_range')],
+            ]);
+        }
+    }
+
+    /**
      * @param  array<string, mixed>  $data
      */
-    private function resolveVersion(array $data, int $productId): ?BomVersion
+    private function resolveVersion(array $data, int $productId, Branch $branch): ?BomVersion
     {
+        $headerScope = function ($query) use ($branch): void {
+            $query->where(fn ($inner) => $inner->whereNull('branch_id')->orWhere('branch_id', $branch->id))
+                ->when($branch->company_id !== null, fn ($inner) => $inner->where(fn ($company) => $company->whereNull('company_id')->orWhere('company_id', $branch->company_id)));
+        };
+
         if (isset($data['bom_version_id'])) {
-            return BomVersion::query()->findOrFail((int) $data['bom_version_id']);
+            return BomVersion::query()
+                ->whereKey((int) $data['bom_version_id'])
+                ->whereHas('header', fn ($header) => $header->where('is_active', true)->where($headerScope))
+                ->firstOr(fn () => throw ValidationException::withMessages([
+                    'bom_version_id' => [__('validation.manufacturing.production_order_branch_mismatch')],
+                ]));
         }
 
         if (isset($data['items']) && is_array($data['items'])) {
             return null;
         }
 
-        $header = BomHeader::query()->where('finished_product_id', $productId)->where('is_active', true)->first();
+        $header = BomHeader::query()
+            ->where('finished_product_id', $productId)
+            ->where('is_active', true)
+            ->where($headerScope)
+            ->orderByRaw('branch_id IS NULL')
+            ->first();
         $version = $header instanceof BomHeader
             ? BomVersion::query()->where('bom_header_id', $header->id)->where('status', BomVersion::STATUS_ACTIVE)->first()
             : null;
@@ -162,7 +200,7 @@ class SaveProductionOrderAction
      */
     private function explodedItems(ProductionOrder $order, BomVersion $version): array
     {
-        return $this->snapshot->itemsFor($version, (string) $order->quantity, $order->source_warehouse_id);
+        return $this->snapshot->itemsFor($version, (string) $order->quantity, $order->source_warehouse_id, $order->branch_id);
     }
 
     /**

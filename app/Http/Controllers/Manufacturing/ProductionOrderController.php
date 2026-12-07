@@ -13,6 +13,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Manufacturing\SaveProductionOrderRequest;
 use App\Http\Resources\Manufacturing\ProductionOrderResource;
 use App\Models\ProductionOrder;
+use App\Support\Database\TransactionRetrier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -103,9 +104,15 @@ class ProductionOrderController extends Controller
     public function destroy(ProductionOrder $productionOrder, ProductionOrderGuard $guard): JsonResponse
     {
         $this->ensureInScope($productionOrder);
-        $guard->assertEditable($productionOrder);
 
-        return $this->destroyModel($productionOrder);
+        // Kunci baris agar submit/release bersamaan tidak meninggalkan ApprovalRequest yatim.
+        return TransactionRetrier::run(function () use ($productionOrder, $guard): JsonResponse {
+            /** @var ProductionOrder $locked */
+            $locked = ProductionOrder::query()->lockForUpdate()->findOrFail($productionOrder->id);
+            $guard->assertEditable($locked);
+
+            return $this->destroyModel($locked);
+        }, 'concurrency.conflict');
     }
 
     public function submit(ProductionOrder $productionOrder, SubmitProductionOrderAction $action): JsonResponse

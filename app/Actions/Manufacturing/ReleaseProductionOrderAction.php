@@ -6,7 +6,6 @@ use App\Actions\Approvals\TriggerApprovalAction;
 use App\Exceptions\ApiErrorException;
 use App\Models\ProductionOrder;
 use App\Support\Database\TransactionRetrier;
-use Illuminate\Support\Facades\Auth;
 
 /**
  * Rilis langsung perintah produksi tanpa ApprovalFlow (T4B-PR3a, #1084): draft -> released.
@@ -47,7 +46,7 @@ class ReleaseProductionOrderAction
                 'status' => ProductionOrder::STATUS_RELEASED,
                 'approved_by' => $userId,
                 'approved_at' => now(),
-                'released_by' => Auth::id() ?? $userId,
+                'released_by' => $userId,
                 'released_at' => now(),
             ]);
 

@@ -7,6 +7,7 @@ use App\Models\BomHeader;
 use App\Models\BomVersion;
 use App\Models\Branch;
 use App\Models\ChunkedUpload;
+use App\Models\Company;
 use App\Models\Employment;
 use App\Models\Product;
 use App\Models\ProductionOrder;
@@ -736,7 +737,8 @@ describe('Review #1085: cakupan cabang', function () {
 
     test('POST branch_id null oleh pengguna ber-cabang memakai perusahaan cabangnya, bukan Perusahaan 1, sehingga kode yang sama di perusahaan lain lolos', function () {
         $branchA = Branch::factory()->create();
-        $branchB = Branch::factory()->create();
+        // BranchFactory memakai perusahaan default; perusahaan berbeda wajib eksplisit.
+        $branchB = Branch::factory()->create(['company_id' => Company::factory()->create()->id]);
         BomHeader::factory()->create(['code' => 'BOM-DUP', 'branch_id' => $branchA->id, 'company_id' => $branchA->company_id]);
         versionedBomBranchActor($branchB);
         $material = versionedBomProduct('raw_material');
@@ -903,7 +905,8 @@ describe('Review #1085: rentang tanggal & kode unik', function () {
     test('kode unik per perusahaan; tabrakan konkuren di DB menjadi 422 pada field code', function () {
         versionedBomActor();
         $branchA = Branch::factory()->create();
-        $branchB = Branch::factory()->create();
+        // BranchFactory memakai perusahaan default; perusahaan berbeda wajib eksplisit.
+        $branchB = Branch::factory()->create(['company_id' => Company::factory()->create()->id]);
         $material = versionedBomProduct('raw_material');
         $line = [['raw_material_id' => $material->id, 'quantity' => '1']];
 
