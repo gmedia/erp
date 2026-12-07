@@ -41,7 +41,14 @@ class PayrollItemCalculator
     ) {}
 
     /**
-     * @return array{attributes: array<string, mixed>, lines: list<array<string, mixed>>}
+     * `sources` memuat ID baris absensi, lembur, dan cuti yang persis dikonsumsi (sudah di-`lockForUpdate()`
+     * di transaksi pemanggil) agar pengunci sumber hanya mengunci baris yang benar-benar dibayar.
+     *
+     * @return array{
+     *     attributes: array<string, mixed>,
+     *     lines: list<array<string, mixed>>,
+     *     sources: array{attendance: list<int>, overtime: list<int>, leave: list<int>}
+     * }
      */
     public function calculate(PayrollRun $run, Employment $employment, EmployeeHrProfile $profile): array
     {
@@ -54,13 +61,21 @@ class PayrollItemCalculator
         $lines = [];
         $amounts = $this->aggregateComponents($run, $employeeId, $start, $end, $lines);
 
-        $overtime = $isRegular
-            ? $this->overtime($employeeId, $start, $end, $amounts['overtime_wage'])
-            : ['amount' => '0.00', 'hours' => '0.00'];
-        $unpaidDays = $isRegular ? $this->unpaidLeaveDays($employeeId, $start, $end) : '0.00';
-        $unpaidDeduction = $isRegular
-            ? bcdiv(bcmul($amounts['base_salary'], $unpaidDays, 6), self::WORKING_DAYS_PER_MONTH, PayrollAmounts::SCALE)
-            : '0.00';
+        $sources = ['attendance' => [], 'overtime' => [], 'leave' => []];
+        $overtime = ['amount' => '0.00', 'hours' => '0.00'];
+        $unpaidDays = '0.00';
+        $unpaidDeduction = '0.00';
+
+        if ($isRegular) {
+            $overtime = $this->overtime($run, $employeeId, $start, $end, $amounts['overtime_wage'], $sources['overtime']);
+            $unpaidDays = $this->unpaidLeaveDays($run, $employeeId, $start, $end, $sources);
+            $unpaidDeduction = bcdiv(bcmul($amounts['base_salary'], $unpaidDays, 6), self::WORKING_DAYS_PER_MONTH, PayrollAmounts::SCALE);
+
+            // Potongan tidak boleh melebihi gaji pokok (cuti/absen berlebih tidak membuat bruto negatif).
+            if (bccomp($unpaidDeduction, $amounts['base_salary'], PayrollAmounts::SCALE) === 1) {
+                $unpaidDeduction = PayrollAmounts::money($amounts['base_salary']);
+            }
+        }
 
         if (PayrollAmounts::isPositive($overtime['amount'])) {
             $lines[] = $this->line(null, 'OVERTIME', 'Lembur', PayrollItemLine::CATEGORY_EARNING, true, $overtime['amount']);
@@ -99,11 +114,17 @@ class PayrollItemCalculator
         $tax = $this->tax($run, $employment, $profile, $item, $start, $asOf);
         $item['pph21_amount'] = PayrollAmounts::money($tax['pph21']);
         $item['gross_up_allowance'] = PayrollAmounts::money($tax['allowance']);
+        // Tunjangan gross-up (PPh ditanggung perusahaan) adalah bagian dari penghasilan bruto item.
+        $item['gross_income'] = PayrollAmounts::add($gross, $item['gross_up_allowance']);
+
+        if (PayrollAmounts::isPositive($item['gross_up_allowance'])) {
+            $lines[] = $this->line(null, 'GROSS_UP_ALLOWANCE', 'Tunjangan PPh 21 (Gross Up)', PayrollItemLine::CATEGORY_ALLOWANCE, true, $item['gross_up_allowance']);
+        }
 
         $item['net_pay'] = PayrollAmounts::sub(
             PayrollAmounts::sub(
                 PayrollAmounts::sub(
-                    PayrollAmounts::add($gross, $item['gross_up_allowance']),
+                    $item['gross_income'],
                     PayrollAmounts::add($item['bpjs_jkn_employee'], $item['bpjs_jht_employee'], $item['bpjs_jp_employee']),
                 ),
                 $item['pph21_amount'],
@@ -119,6 +140,7 @@ class PayrollItemCalculator
                 'overtime_hours' => $overtime['hours'],
             ]),
             'lines' => $lines,
+            'sources' => $sources,
         ];
     }
 
@@ -229,21 +251,28 @@ class PayrollItemCalculator
     /**
      * Lembur disetujui pada periode yang belum terkunci. Upah per jam = upah tetap / pembagi per pengajuan.
      *
+     * Baris dikunci (`lockForUpdate`) dan ID-nya dikembalikan lewat `$consumedIds`.
+     *
+     * @param  list<int>  $consumedIds
      * @return array{amount: string, hours: string}
      */
-    private function overtime(int $employeeId, CarbonImmutable $start, CarbonImmutable $end, string $monthlyWage): array
+    private function overtime(PayrollRun $run, int $employeeId, CarbonImmutable $start, CarbonImmutable $end, string $monthlyWage, array &$consumedIds): array
     {
         $amount = '0';
         $minutes = 0;
 
         $requests = OvertimeRequest::query()
+            ->where('branch_id', $run->branch_id)
             ->where('employee_id', $employeeId)
             ->where('status', OvertimeRequest::STATUS_APPROVED)
             ->where('is_locked_by_payroll', false)
             ->whereBetween('overtime_date', [$start->toDateString(), $end->toDateString()])
+            ->orderBy('id')
+            ->lockForUpdate()
             ->get();
 
         foreach ($requests as $request) {
+            $consumedIds[] = (int) $request->getKey();
             $divisor = (string) max(1, (int) $request->hourly_divisor_snapshot);
             $perRequest = bcdiv(bcmul((string) $request->multiplier_hours, $monthlyWage, 6), $divisor, 6);
             $amount = bcadd($amount, $perRequest, 6);
@@ -258,38 +287,67 @@ class PayrollItemCalculator
 
     /**
      * Cuti berstatus approved dengan jenis tidak berbayar (proporsional atas hari yang beririsan dengan
-     * periode) ditambah hari absen pada catatan absensi.
+     * periode) ditambah hari absen pada catatan absensi. Semua query dibatasi cabang run; baris cuti dan
+     * absensi dikunci dan ID-nya dicatat di `$sources`.
+     *
+     * @param  array{attendance: list<int>, overtime: list<int>, leave: list<int>}  $sources
      */
-    private function unpaidLeaveDays(int $employeeId, CarbonImmutable $start, CarbonImmutable $end): string
+    private function unpaidLeaveDays(PayrollRun $run, int $employeeId, CarbonImmutable $start, CarbonImmutable $end, array &$sources): string
     {
         $days = '0';
+        $periodStart = $start->startOfDay();
+        $periodEnd = $end->startOfDay();
 
         $leaves = LeaveRequest::query()
+            ->where('branch_id', $run->branch_id)
             ->where('employee_id', $employeeId)
             ->where('status', LeaveRequest::STATUS_APPROVED)
             ->whereHas('leaveType', fn ($query) => $query->where('is_paid', false))
-            ->whereDate('start_date', '<=', $end->toDateString())
-            ->whereDate('end_date', '>=', $start->toDateString())
+            ->whereDate('start_date', '<=', $periodEnd->toDateString())
+            ->whereDate('end_date', '>=', $periodStart->toDateString())
+            ->orderBy('id')
+            ->lockForUpdate()
             ->get();
 
         foreach ($leaves as $leave) {
-            $leaveStart = CarbonImmutable::parse($leave->start_date);
-            $leaveEnd = CarbonImmutable::parse($leave->end_date);
-            $span = (int) $leaveStart->diffInDays($leaveEnd) + 1;
-            $from = $leaveStart->greaterThan($start) ? $leaveStart : $start;
-            $to = $leaveEnd->lessThan($end) ? $leaveEnd : $end;
-            $overlap = (int) $from->diffInDays($to) + 1;
+            $leaveStart = CarbonImmutable::parse($leave->start_date)->startOfDay();
+            $leaveEnd = CarbonImmutable::parse($leave->end_date)->startOfDay();
+            $from = $leaveStart->greaterThan($periodStart) ? $leaveStart : $periodStart;
+            $to = $leaveEnd->lessThan($periodEnd) ? $leaveEnd : $periodEnd;
+            $span = $this->inclusiveDays($leaveStart, $leaveEnd);
+            $overlap = $this->inclusiveDays($from, $to);
 
             $days = bcadd($days, bcdiv(bcmul((string) $leave->total_days, (string) $overlap, 6), (string) $span, 6), 6);
+            $sources['leave'][] = (int) $leave->getKey();
         }
 
-        $absent = AttendanceRecord::query()
+        $absent = 0;
+
+        $attendance = AttendanceRecord::query()
+            ->where('branch_id', $run->branch_id)
             ->where('employee_id', $employeeId)
-            ->where('status', AttendanceRecord::STATUS_ABSENT)
-            ->whereBetween('attendance_date', [$start->toDateString(), $end->toDateString()])
-            ->count();
+            ->whereBetween('attendance_date', [$periodStart->toDateString(), $periodEnd->toDateString()])
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get(['id', 'status']);
+
+        foreach ($attendance as $record) {
+            $sources['attendance'][] = (int) $record->getKey();
+
+            if ($record->status === AttendanceRecord::STATUS_ABSENT) {
+                $absent++;
+            }
+        }
 
         return bcadd(bcadd($days, (string) $absent, 6), '0', PayrollAmounts::SCALE);
+    }
+
+    /**
+     * Jumlah hari kalender inklusif antara dua tanggal (dinormalisasi startOfDay, selisih integer).
+     */
+    private function inclusiveDays(CarbonImmutable $from, CarbonImmutable $to): int
+    {
+        return (int) $from->startOfDay()->toDateTimeImmutable()->diff($to->startOfDay()->toDateTimeImmutable())->days + 1;
     }
 
     /**
@@ -386,7 +444,9 @@ class PayrollItemCalculator
             ];
         }
 
-        if ($run->run_type === PayrollRun::TYPE_REGULAR) {
+        $prior = $this->priorSameMonthTaxableGross($run, $employeeId);
+
+        if (! PayrollAmounts::isPositive($prior)) {
             $monthly = $this->pph21->calculateMonthlyTer($taxable, $ptkp, $asOf, $method);
 
             return [
@@ -396,10 +456,10 @@ class PayrollItemCalculator
             ];
         }
 
-        // Non-regular Jan-Nov: selisih TER atas (reguler + tambahan) dikurangi TER atas reguler.
-        $baseGross = $this->regularTaxableGross($run, $employeeId);
-        $combined = $this->pph21->calculateMonthlyTer(PayrollAmounts::add($baseGross, $taxable), $ptkp, $asOf, $method);
-        $base = $this->pph21->calculateMonthlyTer($baseGross, $ptkp, $asOf, $method);
+        // Jan-Nov, semua jenis run: TER inkremental atas akumulasi run bulan yang sama
+        // (TER(prior + ini) - TER(prior)) sehingga urutan run (THR sebelum reguler) tidak mengurangi potongan.
+        $combined = $this->pph21->calculateMonthlyTer(PayrollAmounts::add($prior, $taxable), $ptkp, $asOf, $method);
+        $base = $this->pph21->calculateMonthlyTer($prior, $ptkp, $asOf, $method);
 
         return [
             'pph21' => bcsub((string) $combined['pph21'], (string) $base['pph21'], 0),
@@ -426,7 +486,12 @@ class PayrollItemCalculator
 
     private function monthsWorked(PayrollRun $run, Employment $employment): int
     {
-        $hire = $employment->hire_date;
+        // Tanggal masuk paling awal karyawan: perpanjangan kontrak/mutasi (penempatan baru) tidak
+        // mereset masa kerja tahun berjalan.
+        $earliest = Employment::query()
+            ->where('employee_id', $employment->employee_id)
+            ->min('hire_date');
+        $hire = $earliest !== null ? CarbonImmutable::parse((string) $earliest) : $employment->hire_date;
         $firstMonth = (int) $hire->year === $run->period_year ? (int) $hire->month : 1;
 
         return max(1, min(12, $run->period_month - $firstMonth + 1));
@@ -464,19 +529,29 @@ class PayrollItemCalculator
         return ['gross' => $gross, 'jht_jp' => $jhtJp, 'pph21' => $pph21];
     }
 
-    private function regularTaxableGross(PayrollRun $run, int $employeeId): string
+    /**
+     * Total penghasilan kena pajak (tanpa gross-up) dari SEMUA run terhitung lain pada bulan dan tahun
+     * yang sama milik karyawan ini, apa pun jenis run-nya.
+     */
+    private function priorSameMonthTaxableGross(PayrollRun $run, int $employeeId): string
     {
-        $regular = PayrollItem::query()
+        $total = '0.00';
+
+        $items = PayrollItem::query()
             ->where('employee_id', $employeeId)
             ->whereHas('run', function ($query) use ($run): void {
                 $query->where('period_year', $run->period_year)
                     ->where('period_month', $run->period_month)
-                    ->where('run_type', PayrollRun::TYPE_REGULAR)
+                    ->whereKeyNot($run->getKey())
                     ->whereIn('status', PayrollRun::COUNTED_STATUSES);
             })
-            ->first();
+            ->get();
 
-        return $regular === null ? '0.00' : PayrollAmounts::taxableGross($regular->getAttributes());
+        foreach ($items as $previous) {
+            $total = PayrollAmounts::add($total, PayrollAmounts::taxableGross($previous->getAttributes()));
+        }
+
+        return $total;
     }
 
     private function terCategory(string $ptkp, string $asOf): ?string

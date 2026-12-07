@@ -56,7 +56,7 @@ class OvertimeRequestController extends Controller
     public function store(Request $request): JsonResponse
     {
         // Cek cabang caller dulu (sebelum validasi) agar tidak jadi oracle lintas cabang.
-        $this->abortUnlessBranchAllowed($this->scalarInt($request->input('branch_id')));
+        $this->abortUnlessBranchInScope($this->scalarInt($request->input('branch_id')));
         $this->abortUnlessEmployeeInScope($this->scalarInt($request->input('employee_id')));
 
         $validated = Validator::make(
@@ -219,15 +219,6 @@ class OvertimeRequestController extends Controller
             ?->currentEmployment?->branch_id;
 
         if ($employeeBranchId === null || (int) $employeeBranchId !== $scoped) {
-            abort(404);
-        }
-    }
-
-    private function abortUnlessBranchAllowed(?int $branchId): void
-    {
-        $scoped = $this->resolveBranchScope(null);
-
-        if ($scoped !== null && $branchId !== $scoped) {
             abort(404);
         }
     }

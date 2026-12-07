@@ -47,19 +47,25 @@ final class PayrollAmounts
      * Penghasilan bruto kena pajak bulan berjalan: bruto tunai dikurangi tunjangan non-pajak,
      * ditambah premi pemberi kerja yang menjadi objek pajak (JKK, JKM, JKN).
      *
+     * `gross_income` sudah memuat `gross_up_allowance`. Tunjangan gross-up dikeluarkan (dasar TER sebelum
+     * gross-up) kecuali `$includeGrossUp` bernilai true (akumulasi YTD Pasal 17).
+     *
      * @param  array<string, mixed>  $item  atribut item (string desimal)
      */
     public static function taxableGross(array $item, bool $includeGrossUp = false): string
     {
-        $cash = self::maxZero(self::sub((string) $item['gross_income'], (string) $item['non_taxable_allowances']));
-        $total = self::add(
-            $cash,
+        $cash = self::sub((string) $item['gross_income'], (string) $item['non_taxable_allowances']);
+
+        if (! $includeGrossUp) {
+            $cash = self::sub($cash, (string) $item['gross_up_allowance']);
+        }
+
+        return self::add(
+            self::maxZero($cash),
             (string) $item['bpjs_jkk_employer'],
             (string) $item['bpjs_jkm_employer'],
             (string) $item['bpjs_jkn_employer'],
         );
-
-        return $includeGrossUp ? self::add($total, (string) $item['gross_up_allowance']) : $total;
     }
 
     /**

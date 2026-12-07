@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
  * Menghitung (ulang) payroll run (T3A-PR5a, #1055).
  *
  * Seluruhnya di satu transaksi dengan `lockForUpdate()` pada run. Hanya `draft|calculated|rejected`.
- * Hitung ulang: kunci absensi/lembur lama dibuka, item lama dihapus, lalu dihitung dan dikunci kembali.
+ * Hitung ulang: kunci absensi/lembur/cuti lama dibuka, item lama dihapus, lalu dihitung dan dikunci kembali.
  * Karyawan tanpa profil HR menggagalkan seluruh perhitungan (fail-closed, tidak ada gaji terlewat diam-diam).
  */
 class CalculatePayrollRunAction
@@ -39,6 +39,7 @@ class CalculatePayrollRunAction
             $locked->items()->delete();
 
             $employeeIds = [];
+            $sources = ['attendance' => [], 'overtime' => [], 'leave' => []];
 
             foreach ($this->employments($locked) as $employment) {
                 $profile = $employment->employee->hrProfile;
@@ -62,9 +63,13 @@ class CalculatePayrollRunAction
                 $item->lines()->createMany($result['lines']);
 
                 $employeeIds[] = (int) $employment->employee_id;
+
+                foreach (array_keys($sources) as $kind) {
+                    $sources[$kind] = [...$sources[$kind], ...$result['sources'][$kind]];
+                }
             }
 
-            $this->locks->lock($locked, $employeeIds);
+            $this->locks->lock($locked, $sources);
 
             $locked->update(array_merge($this->totals($locked), [
                 'status' => PayrollRun::STATUS_CALCULATED,
@@ -78,7 +83,7 @@ class CalculatePayrollRunAction
 
     /**
      * Karyawan aktif di cabang pada periode, ditambah yang masa kerjanya berakhir pada bulan periode.
-     * Satu penempatan per karyawan (yang terbaru).
+     * Satu penempatan per karyawan: yang aktif (`is_current`) terbaru lebih dulu, bukan penempatan lama yang sudah selesai.
      *
      * @return Collection<int, Employment>
      */
@@ -100,7 +105,8 @@ class CalculatePayrollRunAction
                         });
                 })->orWhereBetween('termination_date', [$start->toDateString(), $end->toDateString()]);
             })
-            ->orderBy('id')
+            ->orderByDesc('is_current')
+            ->orderByDesc('id')
             ->get()
             ->unique('employee_id')
             ->values();
@@ -121,7 +127,7 @@ class CalculatePayrollRunAction
         ];
 
         foreach ($run->items()->get() as $item) {
-            $totals['total_gross'] = PayrollAmounts::add($totals['total_gross'], $item->gross_income, $item->gross_up_allowance);
+            $totals['total_gross'] = PayrollAmounts::add($totals['total_gross'], $item->gross_income);
             $totals['total_tax_pph21'] = PayrollAmounts::add($totals['total_tax_pph21'], $item->pph21_amount);
             $totals['total_bpjs_employer'] = PayrollAmounts::add(
                 $totals['total_bpjs_employer'],

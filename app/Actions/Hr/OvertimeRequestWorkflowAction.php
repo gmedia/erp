@@ -4,8 +4,6 @@ namespace App\Actions\Hr;
 
 use App\Actions\Approvals\TriggerApprovalAction;
 use App\Exceptions\ApiErrorException;
-use App\Models\ApprovalRequest;
-use App\Models\ApprovalRequestStep;
 use App\Models\OvertimeRequest;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +21,7 @@ class OvertimeRequestWorkflowAction
 {
     public function __construct(
         private readonly TriggerApprovalAction $triggerApproval,
+        private readonly CancelActiveApprovalRequestsAction $cancelActiveApprovals,
     ) {}
 
     public function submit(OvertimeRequest $overtime): OvertimeRequest
@@ -108,20 +107,7 @@ class OvertimeRequestWorkflowAction
             }
 
             // Batalkan ApprovalRequest aktif agar listener tidak membangkitkan request yang sudah batal.
-            $activeApprovals = ApprovalRequest::query()
-                ->where('approvable_type', OvertimeRequest::class)
-                ->where('approvable_id', $overtime->getKey())
-                ->whereIn('status', ['pending', 'in_progress'])
-                ->get();
-
-            foreach ($activeApprovals as $approval) {
-                ApprovalRequestStep::query()
-                    ->where('approval_request_id', $approval->getKey())
-                    ->where('status', 'pending')
-                    ->update(['status' => 'skipped']);
-
-                $approval->update(['status' => 'cancelled', 'completed_at' => now()]);
-            }
+            $this->cancelActiveApprovals->execute($overtime);
 
             $overtime->update(['status' => OvertimeRequest::STATUS_CANCELLED]);
 

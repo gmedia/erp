@@ -3,8 +3,6 @@
 namespace App\Actions\Hr;
 
 use App\Exceptions\ApiErrorException;
-use App\Models\ApprovalRequest;
-use App\Models\ApprovalRequestStep;
 use App\Models\PayrollRun;
 use Illuminate\Support\Facades\DB;
 
@@ -16,6 +14,7 @@ class CancelPayrollRunAction
 {
     public function __construct(
         private readonly PayrollRunSourceLocks $locks,
+        private readonly CancelActiveApprovalRequestsAction $cancelActiveApprovals,
     ) {}
 
     public function execute(PayrollRun $run): PayrollRun
@@ -27,20 +26,7 @@ class CancelPayrollRunAction
                 throw ApiErrorException::translated(422, 'hr.payroll_run_invalid_status', 'hr.payroll_run_invalid_status');
             }
 
-            $activeApprovals = ApprovalRequest::query()
-                ->where('approvable_type', PayrollRun::class)
-                ->where('approvable_id', $locked->getKey())
-                ->whereIn('status', ['pending', 'in_progress'])
-                ->get();
-
-            foreach ($activeApprovals as $approval) {
-                ApprovalRequestStep::query()
-                    ->where('approval_request_id', $approval->getKey())
-                    ->where('status', 'pending')
-                    ->update(['status' => 'skipped']);
-
-                $approval->update(['status' => 'cancelled', 'completed_at' => now()]);
-            }
+            $this->cancelActiveApprovals->execute($locked);
 
             $this->locks->unlock($locked);
             $locked->update(['status' => PayrollRun::STATUS_CANCELLED]);

@@ -62,7 +62,7 @@ class PayrollRunController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        $this->abortUnlessBranchAllowed($this->scalarPositiveInt($request->input('branch_id')));
+        $this->abortUnlessBranchInScope($this->scalarPositiveInt($request->input('branch_id')));
 
         $validated = Validator::make($request->all(), StorePayrollRunRules::rules())->validate();
 
@@ -206,14 +206,5 @@ class PayrollRunController extends Controller
     private function invalidStatus(): ApiErrorException
     {
         return ApiErrorException::translated(422, 'hr.payroll_run_invalid_status', 'hr.payroll_run_invalid_status');
-    }
-
-    private function abortUnlessBranchAllowed(?int $branchId): void
-    {
-        $scoped = $this->resolveBranchScope(null);
-
-        if ($scoped !== null && $branchId !== $scoped) {
-            abort(404);
-        }
     }
 }
