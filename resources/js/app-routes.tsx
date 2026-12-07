@@ -111,6 +111,8 @@ const PostingJournals = lazy(() => import('./pages/posting-journals/index'));
 const ReportConfigurations = lazy(
     () => import('./pages/report-configurations/index'),
 );
+const ExchangeRates = lazy(() => import('./pages/exchange-rates/index'));
+const FxRevaluations = lazy(() => import('./pages/fx-revaluations/index'));
 
 // AR Module (Accounts Receivable)
 const CustomerInvoices = lazy(() => import('./pages/customer-invoices/index'));
@@ -735,6 +737,22 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <ReportConfigurations />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/exchange-rates"
+                    element={
+                        <P>
+                            <ExchangeRates />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/fx-revaluations"
+                    element={
+                        <P>
+                            <FxRevaluations />
                         </P>
                     }
                 />

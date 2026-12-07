@@ -61,6 +61,7 @@ export interface CustomerInvoiceFormData {
     due_date: string;
     payment_terms?: string;
     currency: string;
+    exchange_rate?: string | null;
     status: CustomerInvoiceStatus;
     notes?: string;
     items: Array<{

@@ -14,6 +14,7 @@ import { PostedDocumentLockNotice } from '@/components/common/PostedDocumentLock
 import SelectField from '@/components/common/SelectField';
 import { TextareaField } from '@/components/common/TextareaField';
 import { TransactionLineItemsTable } from '@/components/common/TransactionLineItemsTable';
+import { CurrencySelectField } from '@/components/fx/CurrencySelectField';
 import { useTranslation } from '@/contexts/i18n-context';
 import { useEntityFormItemDialog } from '@/hooks/useEntityFormItemDialog';
 import { useResetFormOnDefaultValues } from '@/hooks/useResetFormOnDefaultValues';
@@ -51,6 +52,7 @@ const getCustomerInvoiceFormDefaults = (
             due_date: toDateInputValue(new Date()),
             payment_terms: '',
             currency: getRegionalNumberFormatSettings().currency,
+            exchange_rate: '',
             status: 'draft',
             notes: '',
             items: [],
@@ -80,6 +82,7 @@ const getCustomerInvoiceFormDefaults = (
         currency:
             customerInvoice.currency ||
             getRegionalNumberFormatSettings().currency,
+        exchange_rate: '',
         status: customerInvoice.status,
         notes: customerInvoice.notes || '',
         items: (customerInvoice.items || []).length
@@ -225,6 +228,12 @@ export const CustomerInvoiceForm = memo<CustomerInvoiceFormProps>(
                                 'payment_terms_placeholder',
                                 'e.g., Net 30',
                             )}
+                        />
+                        <CurrencySelectField
+                            control={form.control}
+                            currencyName="currency"
+                            rateName="exchange_rate"
+                            disabled={isLocked}
                         />
                         <SelectField
                             name="status"

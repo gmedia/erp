@@ -18,6 +18,7 @@ import { InputField } from '@/components/common/InputField';
 import { PostedDocumentLockNotice } from '@/components/common/PostedDocumentLockNotice';
 import { StatusSelectField } from '@/components/common/StatusSelectField';
 import { TextareaField } from '@/components/common/TextareaField';
+import { CurrencySelectField } from '@/components/fx/CurrencySelectField';
 import {
     Table,
     TableBody,
@@ -90,6 +91,7 @@ const getSupplierBillFormDefaults = (
             ),
             payment_terms: '',
             currency: getRegionalNumberFormatSettings().currency,
+            exchange_rate: '',
             status: 'draft',
             notes: '',
             items: [],
@@ -129,6 +131,7 @@ const getSupplierBillFormDefaults = (
         payment_terms: supplierBill.payment_terms || '',
         currency:
             supplierBill.currency || getRegionalNumberFormatSettings().currency,
+        exchange_rate: '',
         status: supplierBill.status,
         notes: supplierBill.notes || '',
         items: (supplierBill.items || []).length
@@ -326,6 +329,13 @@ export const SupplierBillForm = memo<SupplierBillFormProps>(
                         name="payment_terms"
                         label={fl('payment_terms', 'Payment Terms')}
                         placeholder={fl('payment_terms_placeholder', 'Net 30')}
+                    />
+
+                    <CurrencySelectField
+                        control={form.control}
+                        currencyName="currency"
+                        rateName="exchange_rate"
+                        disabled={isLocked}
                     />
 
                     <div className="md:col-span-2">
