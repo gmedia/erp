@@ -24,7 +24,10 @@ interface CurrencySelectFieldProps<TFieldValues extends FieldValues> {
     control: Control<TFieldValues>;
     currencyName: Path<TFieldValues>;
     rateName: Path<TFieldValues>;
+    /** Mengunci seluruh field (mata uang + kurs). */
     disabled?: boolean;
+    /** Mengunci hanya pemilih mata uang; input kurs tetap dapat diedit. */
+    currencyDisabled?: boolean;
 }
 
 export function CurrencySelectField<TFieldValues extends FieldValues>({
@@ -32,6 +35,7 @@ export function CurrencySelectField<TFieldValues extends FieldValues>({
     currencyName,
     rateName,
     disabled = false,
+    currencyDisabled = false,
 }: Readonly<CurrencySelectFieldProps<TFieldValues>>) {
     const { can } = usePermissions();
     const canList = can('currency');
@@ -59,9 +63,17 @@ export function CurrencySelectField<TFieldValues extends FieldValues>({
             onRateChange('');
         }
     }, [selected, rateValue, onRateChange]);
-    const options = (
-        data ?? [{ code: BASE_CURRENCY_CODE, name: BASE_CURRENCY_CODE }]
-    ).map((currency) => ({
+    const baseOptions = data ?? [
+        { code: BASE_CURRENCY_CODE, name: BASE_CURRENCY_CODE },
+    ];
+    // Tanpa izin `currency` (mis. user ESS-only) daftar tidak dimuat; mata uang terpilih tetap ditampilkan.
+    const currencies =
+        !canList &&
+        selected &&
+        !baseOptions.some((currency) => currency.code === selected)
+            ? [...baseOptions, { code: selected, name: selected }]
+            : baseOptions;
+    const options = currencies.map((currency) => ({
         value: currency.code,
         label: `${currency.code} - ${currency.name}`,
     }));
@@ -75,7 +87,7 @@ export function CurrencySelectField<TFieldValues extends FieldValues>({
                     fallback: 'Currency',
                 }}
                 options={options}
-                disabled={disabled}
+                disabled={disabled || currencyDisabled}
             />
             {selected && selected !== BASE_CURRENCY_CODE && (
                 <InputField

@@ -41,7 +41,7 @@ class PostPayrollJournalAction
             $accounts = [];
 
             foreach (PayrollJournalLines::SETTING_KEYS as $settingKey) {
-                $accounts[$settingKey] = $this->resolver->resolveSettingAccount($settingKey, $entryDate, self::GL_ERROR_CODE);
+                $accounts[$settingKey] = $this->resolver->resolveEntryDateSettingAccount($settingKey, $entryDate, self::GL_ERROR_CODE);
             }
 
             $lines = PayrollJournalLines::build($locked, $accounts);

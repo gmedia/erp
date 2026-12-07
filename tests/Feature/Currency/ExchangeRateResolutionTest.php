@@ -11,6 +11,7 @@ use App\Models\Setting;
 use Database\Seeders\CurrencySeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Schema;
 
@@ -521,6 +522,9 @@ describe('Migrasi FX', function () {
         $permissions = require database_path('migrations/2026_12_20_000003_add_fx_permissions.php');
 
         try {
+            // Tabel `currencies` kini direferensikan FK dari `companies.base_currency_id`.
+            Schema::disableForeignKeyConstraints();
+
             $settings->down();
             $permissions->down();
             $migration->down();
@@ -534,6 +538,12 @@ describe('Migrasi FX', function () {
             $migration->up();
             $settings->up();
             $permissions->up();
+
+            Schema::enableForeignKeyConstraints();
+
+            // DDL MariaDB melakukan implicit commit sehingga transaksi RefreshDatabase tidak lagi
+            // melindungi state; paksa migrasi ulang agar tes berikutnya mulai dari DB bersih.
+            RefreshDatabaseState::$migrated = false;
         }
     });
 

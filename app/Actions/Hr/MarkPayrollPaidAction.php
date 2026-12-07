@@ -40,7 +40,7 @@ class MarkPayrollPaidAction
 
             $this->assertBankAccount($bankAccountId, $paymentDate);
 
-            $payable = $this->resolver->resolveSettingAccount(
+            $payable = $this->resolver->resolveEntryDateSettingAccount(
                 PayrollJournalLines::PAYABLE,
                 $paymentDate,
                 PostPayrollJournalAction::GL_ERROR_CODE,

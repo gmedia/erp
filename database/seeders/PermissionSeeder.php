@@ -1690,6 +1690,39 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'company',
+                'display_name' => 'Perusahaan',
+                'child' => [
+                    ['name' => 'company.create', 'display_name' => 'Buat Perusahaan', 'child' => []],
+                    ['name' => 'company.edit', 'display_name' => 'Ubah Perusahaan', 'child' => []],
+                    ['name' => 'company.delete', 'display_name' => 'Hapus Perusahaan', 'child' => []],
+                ],
+            ],
+            [
+                'name' => 'view_all_companies',
+                'display_name' => 'Lihat Semua Perusahaan (Admin Lintas Perusahaan)',
+                'child' => [],
+            ],
+            [
+                'name' => 'intercompany_transaction',
+                'display_name' => 'Transaksi Antar Perusahaan',
+                'child' => [
+                    ['name' => 'intercompany_transaction.create', 'display_name' => 'Buat Transaksi Antar Perusahaan', 'child' => []],
+                    ['name' => 'intercompany_transaction.edit', 'display_name' => 'Ubah Transaksi Antar Perusahaan', 'child' => []],
+                    ['name' => 'intercompany_transaction.delete', 'display_name' => 'Hapus Transaksi Antar Perusahaan', 'child' => []],
+                    ['name' => 'intercompany_transaction.approve', 'display_name' => 'Setujui Transaksi Antar Perusahaan', 'child' => []],
+                    ['name' => 'intercompany_transaction.post', 'display_name' => 'Posting Transaksi Antar Perusahaan', 'child' => []],
+                    ['name' => 'intercompany_transaction.reverse', 'display_name' => 'Balik Transaksi Antar Perusahaan', 'child' => []],
+                ],
+            ],
+            [
+                'name' => 'consolidation_report',
+                'display_name' => 'Laporan Konsolidasi',
+                'child' => [
+                    ['name' => 'consolidation_report.run', 'display_name' => 'Jalankan Laporan Konsolidasi', 'child' => []],
+                ],
+            ],
+            [
                 'name' => 'ess',
                 'display_name' => 'Employee Self Service',
                 'child' => [],

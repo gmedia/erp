@@ -65,31 +65,11 @@ class ResolveControlAccountAction
             ]);
         }
 
-        if ($primary->coa_version_id === $coaVersion->id && $primary->is_active) {
-            return $primary;
-        }
-
-        // (b) Rollover tahunan tanpa perubahan kode: akun aktif dengan kode sama di CoA yang berlaku.
-        $sameCode = Account::query()
-            ->where('coa_version_id', $coaVersion->id)
-            ->where('code', $primary->code)
-            ->where('is_active', true)
-            ->first();
-
-        if ($sameCode !== null) {
-            return $sameCode;
-        }
-
-        // (c) Padanan lewat account_mappings, dua arah (lihat resolveThroughMapping).
-        $counterpart = $this->resolveThroughMapping($primary, $coaVersion);
-
-        if ($counterpart === null) {
-            throw ValidationException::withMessages([
+        // Akun aktif di CoA berlaku, lalu kode sama (rollover tahunan), lalu account_mappings dua arah.
+        return $this->mapToVersion($primary, $coaVersion)
+            ?? throw ValidationException::withMessages([
                 'account' => __('accounting_posting.control_account_missing', ['code' => $primary->code]),
             ]);
-        }
-
-        return $counterpart;
     }
 
     /**
@@ -100,7 +80,7 @@ class ResolveControlAccountAction
      */
     public function resolveFxAccount(string $settingKey, string $entryDate): Account
     {
-        return $this->resolveSettingAccount($settingKey, $entryDate, 'fx.gl_account_not_configured');
+        return $this->resolveEntryDateSettingAccount($settingKey, $entryDate, 'fx.gl_account_not_configured');
     }
 
     /**
@@ -110,23 +90,65 @@ class ResolveControlAccountAction
      * account_mappings. Fail-closed: bila tidak ada hasil tunggal, 422 dengan $errorCode
      * (juga kunci terjemahan, dengan parameter :setting). Tidak ada tebakan kode akun.
      */
-    public function resolveSettingAccount(string $settingKey, string $entryDate, string $errorCode): Account
+    public function resolveEntryDateSettingAccount(string $settingKey, string $entryDate, string $errorCode): Account
     {
         $accountId = $this->parseSettingAccountId(Setting::get($settingKey));
         $primary = $accountId !== null ? Account::query()->find($accountId) : null;
 
         if ($primary === null) {
-            throw $this->settingAccountNotConfigured($settingKey, $errorCode);
+            throw $this->entryDateSettingNotConfigured($settingKey, $errorCode);
         }
 
         $resolved = $this->resolveSettingCounterpart($primary, $this->resolveVersion($entryDate));
 
         // Fail-closed: akun kelompok (punya anak) tidak boleh menerima jurnal.
         if ($resolved === null || $resolved->children()->exists()) {
-            throw $this->settingAccountNotConfigured($settingKey, $errorCode);
+            throw $this->entryDateSettingNotConfigured($settingKey, $errorCode);
         }
 
         return $resolved;
+    }
+
+    /**
+     * Resolusi generik akun GL dari Setting $settingKey (T4D-PR1, #1069), fail-closed.
+     *
+     * Urutan: (1) Setting berisi id akun; (2) bila kosong dan $fallbackCode diberikan, akun aktif
+     * dengan kode itu di COA yang berlaku. Akun yang dipilih lalu dipetakan ke COA yang berlaku
+     * (aktif langsung, kode sama, lalu account_mappings tunggal). Gagal -> 422
+     * `accounting.gl_setting_not_configured`; tidak ada tebakan akun.
+     *
+     * $coaVersionId null = COA aktif yang berlaku pada hari ini (resolveVersion).
+     */
+    public function resolveSettingAccount(string $settingKey, ?string $fallbackCode = null, ?int $coaVersionId = null): Account
+    {
+        $coaVersion = $coaVersionId !== null
+            ? CoaVersion::query()->find($coaVersionId)
+            : $this->resolveVersion(now()->toDateString());
+
+        if ($coaVersion === null) {
+            throw $this->settingAccountNotConfigured($settingKey);
+        }
+
+        $settingValue = Setting::get($settingKey);
+
+        // Fallback kode HANYA bila setting benar-benar kosong. Nilai yang rusak (`abc`, `-1`) atau
+        // dangling (akun terhapus) fail-closed: tidak boleh diam-diam diganti akun lain.
+        if ($settingValue === null || (is_scalar($settingValue) && trim((string) $settingValue) === '')) {
+            return $this->resolveSettingFallback($settingKey, $fallbackCode, $coaVersion);
+        }
+
+        $accountId = is_scalar($settingValue) && ! is_bool($settingValue) && ctype_digit((string) $settingValue)
+            ? (int) $settingValue
+            : 0;
+        $primary = $accountId > 0 ? Account::query()->find($accountId) : null;
+
+        if ($primary === null) {
+            throw $this->settingAccountNotConfigured($settingKey);
+        }
+
+        // Akun posting harus leaf: akun grup/parent ditolak di setiap langkah resolusi.
+        return $this->mapToVersion($primary, $coaVersion, requireLeaf: true)
+            ?? throw $this->settingAccountNotConfigured($settingKey);
     }
 
     /**
@@ -165,6 +187,25 @@ class ResolveControlAccountAction
         throw $this->ambiguous($entryDate);
     }
 
+    private function resolveSettingFallback(string $settingKey, ?string $fallbackCode, CoaVersion $coaVersion): Account
+    {
+        $fallback = $fallbackCode !== null && $fallbackCode !== ''
+            ? Account::query()
+                ->where('coa_version_id', $coaVersion->id)
+                ->where('code', $fallbackCode)
+                ->where('is_active', true)
+                ->whereDoesntHave('children')
+                ->first()
+            : null;
+
+        return $fallback ?? throw $this->settingAccountNotConfigured($settingKey);
+    }
+
+    private function settingAccountNotConfigured(string $settingKey): ApiErrorException
+    {
+        return $this->entryDateSettingNotConfigured($settingKey, 'accounting.gl_setting_not_configured');
+    }
+
     /**
      * Akun primer di CoA berlaku: langsung bila aktif, lalu kode sama, lalu account_mappings.
      * Akun CoA lama yang diarsipkan tetap bisa lolos lewat sameCode / account_mappings.
@@ -201,7 +242,7 @@ class ResolveControlAccountAction
         return null;
     }
 
-    private function settingAccountNotConfigured(string $settingKey, string $errorCode): ApiErrorException
+    private function entryDateSettingNotConfigured(string $settingKey, string $errorCode): ApiErrorException
     {
         return ApiErrorException::translated(422, $errorCode, $errorCode, [
             'setting' => $settingKey,
@@ -232,7 +273,7 @@ class ResolveControlAccountAction
      * Hanya padanan tunggal yang diterima; nol atau lebih dari satu dianggap tidak ada
      * (null), agar tidak menebak akun yang salah.
      */
-    private function resolveThroughMapping(Account $primary, CoaVersion $coaVersion): ?Account
+    private function resolveThroughMapping(Account $primary, CoaVersion $coaVersion, bool $requireLeaf = false): ?Account
     {
         $forwardIds = AccountMapping::query()
             ->where('source_account_id', $primary->id)
@@ -252,9 +293,33 @@ class ResolveControlAccountAction
             ->where('coa_version_id', $coaVersion->id)
             ->whereIn('id', $candidateIds)
             ->where('is_active', true)
+            ->when($requireLeaf, fn ($query) => $query->whereDoesntHave('children'))
             ->get();
 
         return $accounts->count() === 1 ? $accounts->first() : null;
+    }
+
+    /**
+     * Petakan akun primer ke COA yang berlaku (dipakai resolveTaxAccount/resolveFxAccount/
+     * resolveSettingAccount): (a) akun primer sendiri bila aktif di COA tsb, (b) akun aktif
+     * dengan kode sama, (c) padanan tunggal lewat account_mappings. Dengan $requireLeaf, setiap
+     * kandidat yang punya anak (akun grup) dilewati. Null bila tidak ada kandidat sah.
+     */
+    private function mapToVersion(Account $primary, CoaVersion $coaVersion, bool $requireLeaf = false): ?Account
+    {
+        if ($primary->coa_version_id === $coaVersion->id && $primary->is_active
+            && (! $requireLeaf || ! $primary->children()->exists())) {
+            return $primary;
+        }
+
+        $sameCode = Account::query()
+            ->where('coa_version_id', $coaVersion->id)
+            ->where('code', $primary->code)
+            ->where('is_active', true)
+            ->when($requireLeaf, fn ($query) => $query->whereDoesntHave('children'))
+            ->first();
+
+        return $sameCode ?? $this->resolveThroughMapping($primary, $coaVersion, $requireLeaf);
     }
 
     /**

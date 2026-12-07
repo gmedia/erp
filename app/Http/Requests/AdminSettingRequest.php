@@ -106,6 +106,14 @@ class AdminSettingRequest extends AuthorizedFormRequest
             'treasury_employee_advance_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
             'treasury_expense_payable_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
 
+            // Default akun GL konsolidasi & antar perusahaan (T4D-PR1, #1069): akun daun aktif di COA aktif.
+            'intercompany_receivable_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
+            'intercompany_payable_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
+            'intercompany_revenue_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
+            'intercompany_expense_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
+            'translation_reserve_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
+            'non_controlling_interest_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
+
             // Default akun GL manufaktur (T4B-PR1, #1071): akun daun aktif di COA aktif.
             'manufacturing_wip_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
             'manufacturing_overhead_applied_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
