@@ -1,19 +1,12 @@
 'use client';
 
 import { DatePickerField } from '@/components/common/DatePickerField';
-import EntityForm from '@/components/common/EntityForm';
 import { InputField } from '@/components/common/InputField';
-import { PageBanner } from '@/components/common/PageBanner';
 import SelectField from '@/components/common/SelectField';
 import { TextareaField } from '@/components/common/TextareaField';
-import { useTranslation } from '@/contexts/i18n-context';
-import { useEntityForm } from '@/hooks/useEntityForm';
 import { toDateInputValue } from '@/utils/date-format';
-import { useEffect, useState } from 'react';
-import {
-    extractApiErrorMessage,
-    useProjectChildMutations,
-} from './project-mutations';
+import { useCallback } from 'react';
+import { ProjectSubEntityDialog } from './ProjectSubEntityDialog';
 import {
     blankToNull,
     projectMilestoneFormSchema,
@@ -55,71 +48,32 @@ export function ProjectMilestoneFormDialog({
     entity: ProjectMilestoneItem | null;
     nextSequence: number;
 }>) {
-    const { t } = useTranslation();
-    const { save } = useProjectChildMutations(projectUlid, 'milestones');
-    const [apiError, setApiError] = useState<string | null>(null);
-    const isEdit = entity !== null;
-    const defaults = getDefaults(nextSequence);
-    const form = useEntityForm<ProjectMilestoneFormData, ProjectMilestoneItem>({
-        schema: projectMilestoneFormSchema,
-        getDefaults: defaults,
-        entity,
+    const defaults = useCallback(
+        (item?: ProjectMilestoneItem | null) => getDefaults(nextSequence)(item),
+        [nextSequence],
+    );
+
+    const buildPayload = (values: ProjectMilestoneFormData) => ({
+        sequence: Number(values.sequence),
+        name: values.name.trim(),
+        description: blankToNull(values.description),
+        due_date: blankToNull(values.due_date),
+        amount: blankToNull(values.amount),
+        percentage: blankToNull(values.percentage),
+        status: values.status,
     });
 
-    useEffect(() => {
-        if (open) {
-            setApiError(null);
-            form.reset(getDefaults(nextSequence)(entity));
-        }
-    }, [open, entity, form, nextSequence]);
-
-    const handleSave = async (values: ProjectMilestoneFormData) => {
-        setApiError(null);
-        const payload = {
-            sequence: Number(values.sequence),
-            name: values.name.trim(),
-            description: blankToNull(values.description),
-            due_date: blankToNull(values.due_date),
-            amount: blankToNull(values.amount),
-            percentage: blankToNull(values.percentage),
-            status: values.status,
-        };
-
-        try {
-            await save.mutateAsync({ ulid: entity?.ulid, payload });
-            onOpenChange(false);
-        } catch (error: unknown) {
-            setApiError(
-                extractApiErrorMessage(error) ??
-                    t('page.projects.milestone.save_failed'),
-            );
-        }
-    };
-
     return (
-        <EntityForm
-            form={form}
-            onSubmit={handleSave}
+        <ProjectSubEntityDialog
+            projectUlid={projectUlid}
             open={open}
             onOpenChange={onOpenChange}
-            title={
-                isEdit
-                    ? t('page.projects.milestone.edit_title')
-                    : t('page.projects.milestone.add_title')
-            }
-            submitLabel={isEdit ? t('common.update') : t('common.add')}
-            isLoading={save.isPending}
+            entity={entity}
+            resource="milestones"
+            schema={projectMilestoneFormSchema}
+            getDefaults={defaults}
+            buildPayload={buildPayload}
         >
-            {apiError ? (
-                <div role="alert">
-                    <PageBanner
-                        tone="destructive"
-                        title={t('page.projects.milestone.error_title')}
-                    >
-                        {apiError}
-                    </PageBanner>
-                </div>
-            ) : null}
             <div className="grid gap-3 sm:grid-cols-[8rem_1fr]">
                 <InputField
                     name="sequence"
@@ -179,6 +133,6 @@ export function ProjectMilestoneFormDialog({
                     fallback: 'Description',
                 }}
             />
-        </EntityForm>
+        </ProjectSubEntityDialog>
     );
 }

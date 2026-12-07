@@ -1,19 +1,12 @@
 'use client';
 
 import { DatePickerField } from '@/components/common/DatePickerField';
-import EntityForm from '@/components/common/EntityForm';
 import { InputField } from '@/components/common/InputField';
-import { PageBanner } from '@/components/common/PageBanner';
 import SelectField from '@/components/common/SelectField';
 import { TextareaField } from '@/components/common/TextareaField';
-import { useTranslation } from '@/contexts/i18n-context';
-import { useEntityForm } from '@/hooks/useEntityForm';
 import { toDateInputValue } from '@/utils/date-format';
-import { useEffect, useState } from 'react';
-import {
-    extractApiErrorMessage,
-    useProjectChildMutations,
-} from './project-mutations';
+import { useCallback } from 'react';
+import { ProjectSubEntityDialog } from './ProjectSubEntityDialog';
 import {
     blankToNull,
     idOrNull,
@@ -65,23 +58,10 @@ export function ProjectTaskFormDialog({
     defaultParentId,
     allTasks,
 }: Readonly<ProjectTaskFormDialogProps>) {
-    const { t } = useTranslation();
-    const { save } = useProjectChildMutations(projectUlid, 'tasks');
-    const [apiError, setApiError] = useState<string | null>(null);
-    const isEdit = entity !== null;
-
-    const form = useEntityForm<ProjectTaskFormData, ProjectTaskItem>({
-        schema: projectTaskFormSchema,
-        getDefaults: getDefaults(defaultParentId),
-        entity,
-    });
-
-    useEffect(() => {
-        if (open) {
-            setApiError(null);
-            form.reset(getDefaults(defaultParentId)(entity));
-        }
-    }, [open, entity, defaultParentId, form]);
+    const defaults = useCallback(
+        (item?: ProjectTaskItem | null) => getDefaults(defaultParentId)(item),
+        [defaultParentId],
+    );
 
     // Induk tidak boleh diri sendiri atau turunannya (backend menolak siklus dengan 422).
     const excluded = entity
@@ -104,56 +84,31 @@ export function ProjectTaskFormDialog({
             })),
     ];
 
-    const handleSave = async (values: ProjectTaskFormData) => {
-        setApiError(null);
-        const payload = {
-            code: values.code.trim(),
-            name: values.name.trim(),
-            description: blankToNull(values.description),
-            status: values.status,
-            parent_task_id: idOrNull(values.parent_task_id),
-            estimated_hours: blankToNull(values.estimated_hours),
-            budget_amount: blankToNull(values.budget_amount),
-            start_date: blankToNull(values.start_date),
-            due_date: blankToNull(values.due_date),
-        };
-
-        try {
-            await save.mutateAsync({ ulid: entity?.ulid, payload });
-            onOpenChange(false);
-        } catch (error: unknown) {
-            setApiError(
-                extractApiErrorMessage(error) ??
-                    t('page.projects.task.save_failed'),
-            );
-        }
-    };
+    const buildPayload = (values: ProjectTaskFormData) => ({
+        code: values.code.trim(),
+        name: values.name.trim(),
+        description: blankToNull(values.description),
+        status: values.status,
+        parent_task_id: idOrNull(values.parent_task_id),
+        estimated_hours: blankToNull(values.estimated_hours),
+        budget_amount: blankToNull(values.budget_amount),
+        start_date: blankToNull(values.start_date),
+        due_date: blankToNull(values.due_date),
+    });
 
     return (
-        <EntityForm
-            form={form}
-            onSubmit={handleSave}
+        <ProjectSubEntityDialog
+            projectUlid={projectUlid}
             open={open}
             onOpenChange={onOpenChange}
-            title={
-                isEdit
-                    ? t('page.projects.task.edit_title')
-                    : t('page.projects.task.add_title')
-            }
-            submitLabel={isEdit ? t('common.update') : t('common.add')}
-            isLoading={save.isPending}
+            entity={entity}
+            resource="tasks"
+            schema={projectTaskFormSchema}
+            getDefaults={defaults}
+            buildPayload={buildPayload}
             className="sm:max-w-[640px]"
+            errorTestId="project-task-error"
         >
-            {apiError ? (
-                <div role="alert" data-testid="project-task-error">
-                    <PageBanner
-                        tone="destructive"
-                        title={t('page.projects.task.error_title')}
-                    >
-                        {apiError}
-                    </PageBanner>
-                </div>
-            ) : null}
             <div className="grid gap-3 sm:grid-cols-[10rem_1fr]">
                 <InputField
                     name="code"
@@ -227,6 +182,6 @@ export function ProjectTaskFormDialog({
                     fallback: 'Description',
                 }}
             />
-        </EntityForm>
+        </ProjectSubEntityDialog>
     );
 }
