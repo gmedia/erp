@@ -134,7 +134,7 @@ class SubscriptionPlanController extends Controller
     private function duplicateCodeException(): ValidationException
     {
         return ValidationException::withMessages([
-            'code' => [__('validation.unique', ['attribute' => 'code'])],
+            'code' => [__('subscription_plan.code_duplicate')],
         ]);
     }
 

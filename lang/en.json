@@ -6934,6 +6934,7 @@
     "subscription_plan.in_use": "This subscription plan is still used by customer subscriptions and cannot be deleted.",
     "subscription_plan.revenue_account_invalid": "The revenue account must be a revenue-type account.",
     "subscription_plan.quantity_invalid": "Quantity must be greater than zero.",
+    "subscription_plan.code_duplicate": "A subscription plan with this code already exists.",
     "accounting.gl_setting_not_configured": "The GL account for :setting is not configured, inactive, or not available in the applicable COA. Set it in the accounting settings first.",
     "company.cannot_delete_default": "The default company cannot be deleted.",
     "company.cannot_delete_has_branches": "This company still has branches and cannot be deleted.",
