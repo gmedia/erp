@@ -297,7 +297,7 @@ test('registri berisi tepat tool F1 sesuai fixture matriks', function () {
     sort($registered);
     sort($expected);
 
-    expect($registered)->toBe($expected)->and($registered)->toHaveCount(19);
+    expect($registered)->toBe($expected)->and($registered)->toHaveCount(20);
 });
 
 test('setiap tool punya scopeMode valid dan izin atau auth-only', function (string $name) {
