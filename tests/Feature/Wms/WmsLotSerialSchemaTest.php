@@ -12,6 +12,7 @@ use App\Models\StockMovementLot;
 use App\Models\Warehouse;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -162,8 +163,19 @@ it('down() migrasi lot serial melepas tabel dan tiga kolom products, lalu up() m
     // DDL di MariaDB melakukan implicit commit, jadi rollback transaksi tidak bisa dipakai di sini.
     // try/finally memastikan skema dipulihkan lewat up() meski asersi gagal, agar shard Pest tidak tercemar.
     $migration = wmsMigration('2026_12_20_000020_create_wms_lot_serial_tables.php');
+    $dependentFile = '2026_12_30_000044_extend_production_orders_tables.php';
+    $dependent = is_file(database_path("migrations/{$dependentFile}"))
+        ? wmsMigration($dependentFile)
+        : null;
+    $rolledBackDependent = false;
 
     try {
+        // Migrasi 000044 menambah FK production_order_items.product_lot_id -> product_lots; lepas dulu sebelum 000020 down().
+        if ($dependent !== null && Schema::hasColumn('production_order_items', 'product_lot_id')) {
+            $dependent->down();
+            $rolledBackDependent = true;
+        }
+
         $migration->down();
 
         expect(Schema::hasTable('product_lots'))->toBeFalse()
@@ -177,6 +189,12 @@ it('down() migrasi lot serial melepas tabel dan tiga kolom products, lalu up() m
         if (! Schema::hasTable('product_lots')) {
             $migration->up();
         }
+
+        if ($rolledBackDependent && $dependent !== null) {
+            $dependent->up();
+        }
+
+        RefreshDatabaseState::$migrated = false;
     }
 
     expect(Schema::hasTable('product_lots'))->toBeTrue()
