@@ -14,7 +14,9 @@ use App\Models\User;
 final class ReportLinkCatalog
 {
     /**
-     * @var array<string, array{permission: string, route: string, allowed_query_keys: list<string>}>
+     * `also_requires` (opsional): izin tambahan yang juga wajib dimiliki (AND) agar tautan tidak mengarah ke halaman 403.
+     *
+     * @var array<string, array{permission: string, route: string, allowed_query_keys: list<string>, also_requires?: list<string>}>
      */
     private const ENTRIES = [
         'trial-balance' => [
@@ -122,10 +124,21 @@ final class ReportLinkCatalog
             'route' => '/manufacturing/mrp',
             'allowed_query_keys' => ['search'],
         ],
+        'consolidation' => [
+            'permission' => 'consolidation_report',
+            'route' => '/reports/consolidation',
+            'allowed_query_keys' => ['run'],
+            'also_requires' => ['view_all_companies'],
+        ],
+        'intercompany' => [
+            'permission' => 'intercompany_transaction',
+            'route' => '/accounting/intercompany',
+            'allowed_query_keys' => [],
+        ],
     ];
 
     /**
-     * @return array<string, array{permission: string, route: string, allowed_query_keys: list<string>}>
+     * @return array<string, array{permission: string, route: string, allowed_query_keys: list<string>, also_requires?: list<string>}>
      */
     public function entries(): array
     {
@@ -148,7 +161,7 @@ final class ReportLinkCatalog
     {
         $entry = self::ENTRIES[$slug] ?? null;
 
-        if ($entry === null || ! $user->employee?->hasPermission($entry['permission'])) {
+        if ($entry === null || ! $this->hasAllPermissions($user, [$entry['permission'], ...($entry['also_requires'] ?? [])])) {
             return null;
         }
 
@@ -164,5 +177,19 @@ final class ReportLinkCatalog
         }
 
         return $url;
+    }
+
+    /**
+     * @param  list<string>  $permissions
+     */
+    private function hasAllPermissions(User $user, array $permissions): bool
+    {
+        foreach ($permissions as $permission) {
+            if (! $user->employee?->hasPermission($permission)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

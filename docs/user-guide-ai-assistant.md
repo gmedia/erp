@@ -36,6 +36,7 @@ Asisten memiliki beberapa alat (tool) baca data. Beberapa contoh:
 | Pencarian aset | "Di mana lokasi aset dengan kode ini?" |
 | Persetujuan saya | "Apa saja persetujuan yang menunggu saya?" |
 | Permohonan kendaraan saya | "Bagaimana status permohonan kendaraan saya?" |
+| Ringkasan konsolidasi grup (butuh izin `view_all_companies` dan `consolidation_report`) | "Bagaimana ringkasan konsolidasi grup?" |
 | Tautan laporan | "Di mana laporan stok bulanan?" |
 | Pencarian panduan | "Bagaimana cara membuat pesanan pembelian?" |
 
