@@ -64,7 +64,7 @@ class AuthController extends Controller
             return response()->json(['message' => __('auth_api.unauthenticated')], 401);
         }
 
-        $user->load('employee.permissions');
+        $user->load(['employee.permissions', 'employee.currentEmployment:id,employee_id,branch_id']);
         $employee = $user->employee;
 
         [
