@@ -6930,5 +6930,16 @@
     "validation.cash_flow_forecast.date_required": "Tanggal perkiraan wajib diisi.",
     "validation.cash_flow_forecast.amount_format": "Nominal harus angka positif dengan maksimal 2 desimal.",
     "validation.cash_flow_forecast.description_required": "Deskripsi wajib diisi.",
-    "cash_flow_forecast.search_placeholder": "Cari penyesuaian..."
+    "cash_flow_forecast.search_placeholder": "Cari penyesuaian...",
+    "accounting.gl_setting_not_configured": "Akun GL untuk :setting belum diatur, tidak aktif, atau tidak tersedia di COA yang berlaku. Atur di pengaturan akuntansi terlebih dahulu.",
+    "company.cannot_delete_default": "Perusahaan default tidak dapat dihapus.",
+    "company.cannot_delete_has_branches": "Perusahaan ini masih memiliki cabang dan tidak dapat dihapus.",
+    "company.cannot_delete_has_subsidiaries": "Perusahaan ini masih memiliki anak perusahaan dan tidak dapat dihapus.",
+    "company.cannot_delete_has_employments": "Perusahaan ini masih memiliki data kepegawaian dan tidak dapat dihapus.",
+    "company.cannot_deactivate_default": "Perusahaan default tidak dapat dinonaktifkan atau dicabut status defaultnya.",
+    "company.parent_cycle": "Perusahaan induk yang dipilih akan membentuk hierarki melingkar.",
+    "company.parent_self": "Perusahaan tidak dapat menjadi induk bagi dirinya sendiri.",
+    "company.invalid_decimal": ":attribute harus berupa angka desimal biasa tanpa notasi ilmiah.",
+    "company.logo_upload_failed": "Gagal menyimpan logo perusahaan. Silakan unggah ulang.",
+    "company.invalid_id": ":attribute harus berupa ID numerik yang valid."
 }

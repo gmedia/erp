@@ -6930,5 +6930,16 @@
     "validation.cash_flow_forecast.date_required": "Expected date is required.",
     "validation.cash_flow_forecast.amount_format": "Amount must be a positive number with at most 2 decimals.",
     "validation.cash_flow_forecast.description_required": "Description is required.",
-    "cash_flow_forecast.search_placeholder": "Search adjustments..."
+    "cash_flow_forecast.search_placeholder": "Search adjustments...",
+    "accounting.gl_setting_not_configured": "The GL account for :setting is not configured, inactive, or not available in the applicable COA. Set it in the accounting settings first.",
+    "company.cannot_delete_default": "The default company cannot be deleted.",
+    "company.cannot_delete_has_branches": "This company still has branches and cannot be deleted.",
+    "company.cannot_delete_has_subsidiaries": "This company still has subsidiaries and cannot be deleted.",
+    "company.cannot_delete_has_employments": "The company still has employment records and cannot be deleted.",
+    "company.cannot_deactivate_default": "The default company cannot be deactivated or unmarked as default.",
+    "company.parent_cycle": "The selected parent company would create a circular hierarchy.",
+    "company.parent_self": "A company cannot be its own parent.",
+    "company.invalid_decimal": "The :attribute must be a plain decimal number without scientific notation.",
+    "company.logo_upload_failed": "Failed to store the company logo. Please upload it again.",
+    "company.invalid_id": ":attribute must be a valid numeric ID."
 }
