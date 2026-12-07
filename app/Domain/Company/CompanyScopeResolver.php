@@ -6,6 +6,7 @@ use App\Exceptions\ApiErrorException;
 use App\Models\Company;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Menentukan perusahaan aktif sebuah request (T4D-PR3a, #1082). Stateless dan aman untuk Octane:
@@ -88,7 +89,7 @@ class CompanyScopeResolver
         }
 
         $user ??= $request->user('sanctum');
-        $own = $this->userCompanyId($user) ?? $this->defaultCompanyId();
+        $own = $this->resolveOwnCompanyId($user);
 
         if ($requested === null) {
             return $own;
@@ -103,6 +104,58 @@ class CompanyScopeResolver
         }
 
         throw $this->forbidden();
+    }
+
+    private function resolveOwnCompanyId(?User $user): ?int
+    {
+        if ($user === null) {
+            return $this->defaultCompanyId();
+        }
+
+        $employee = $user->employee;
+
+        if ($employee === null) {
+            return $this->defaultCompanyId();
+        }
+
+        if ($employee->relationLoaded('currentEmployment')) {
+            $employment = $employee->currentEmployment;
+
+            if ($employment === null) {
+                return $this->defaultCompanyId();
+            }
+
+            $companyId = $employment->getAttribute('company_id');
+
+            if ($companyId !== null) {
+                return (int) $companyId;
+            }
+
+            if ($employment->relationLoaded('branch')) {
+                $branchCompanyId = $employment->branch?->company_id;
+
+                if ($branchCompanyId !== null) {
+                    return (int) $branchCompanyId;
+                }
+            }
+        }
+
+        /** @var object{company_id: int|string|null}|null $row */
+        $row = DB::selectOne(
+            'SELECT COALESCE(
+                (SELECT COALESCE(e.company_id, b.company_id)
+                   FROM employments e
+                   LEFT JOIN branches b ON b.id = e.branch_id
+                  WHERE e.employee_id = ? AND e.is_current = 1
+                  ORDER BY e.id ASC
+                  LIMIT 1),
+                (SELECT id FROM companies ORDER BY is_default DESC, id ASC LIMIT 1)
+            ) AS company_id',
+            [$employee->id],
+        );
+        $id = $row !== null ? $row->company_id : null;
+
+        return $id !== null ? (int) $id : null;
     }
 
     private function requestedCompanyId(Request $request, bool $includeQuery): ?int

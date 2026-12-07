@@ -58,7 +58,6 @@ class AccountBalance extends Model
      * @var list<string>
      */
     protected $fillable = [
-        'company_id',
         'account_id',
         'fiscal_year_id',
         'period_month',
@@ -69,6 +68,7 @@ class AccountBalance extends Model
         'closing_balance',
         'movement',
         'last_recalculated_at',
+        'company_id',
     ];
 
     /**

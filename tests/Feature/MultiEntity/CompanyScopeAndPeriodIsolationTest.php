@@ -10,6 +10,7 @@ use App\Actions\PeriodClosings\ReopenPeriodAction;
 use App\Domain\Company\CompanyScopeResolver;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
+use App\Http\Middleware\ResolveCompanyContext;
 use App\Models\Account;
 use App\Models\AccountBalance;
 use App\Models\Branch;
@@ -29,6 +30,7 @@ use App\Support\Access\BranchScopeResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
@@ -656,5 +658,78 @@ describe('Hardening review PR #1109 (T4D-PR3a)', function () {
         } catch (ApiErrorException $e) {
         }
         expect($e)->toBeInstanceOf(ApiErrorException::class)->and($e->errorCode)->toBe('company.scope_forbidden');
+    });
+
+    it('(g) baris period_closings lama dengan company_id null tetap mengunci posting (fail-closed) sementara Company A tetap terisolasi dari Company B', function () {
+        $companyA = defaultScopeCompany();
+        $companyB = Company::factory()->create();
+        [$fiscalYear] = scopeFiscalYear();
+
+        PeriodClosing::factory()->closed()->create([
+            'company_id' => $companyA->id,
+            'fiscal_year_id' => $fiscalYear->id,
+            'period_month' => 3,
+            'period_year' => 2026,
+            'closing_type' => 'monthly',
+        ]);
+
+        DB::table('period_closings')->insert([
+            'company_id' => null,
+            'fiscal_year_id' => $fiscalYear->id,
+            'closing_type' => 'monthly',
+            'period_year' => 2026,
+            'period_month' => 4,
+            'status' => 'closed',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $guard = app(AssertPeriodOpenForPostingAction::class);
+
+        expect($guard->isLocked($fiscalYear->id, Carbon::parse('2026-03-15'), $companyB->id))->toBeFalse()
+            ->and($guard->isLocked($fiscalYear->id, Carbon::parse('2026-04-15'), $companyA->id))->toBeTrue()
+            ->and($guard->isLocked($fiscalYear->id, Carbon::parse('2026-04-15'), $companyB->id))->toBeTrue()
+            ->and(fn () => $guard->execute($fiscalYear->id, '2026-04-15', $companyB->id))
+            ->toThrow(ValidationException::class);
+    });
+
+    it('(h) ResolveCompanyContext untuk user tanpa currentEmployment hanya menambah paling banyak 1 query di luar pemuatan employee', function () {
+        $default = defaultScopeCompany();
+        $user = User::factory()->create();
+        Employee::factory()->create(['user_id' => $user->id]);
+
+        $middleware = app(ResolveCompanyContext::class);
+
+        $user->load('employee');
+        Sanctum::actingAs($user);
+        $withLoadedEmployee = Request::create('/api/_probe/active-company', 'GET');
+
+        DB::enableQueryLog();
+        try {
+            DB::flushQueryLog();
+            $middleware->handle($withLoadedEmployee, fn () => response()->noContent());
+            $queriesWithEmployeeLoaded = count(DB::getQueryLog());
+        } finally {
+            DB::disableQueryLog();
+        }
+
+        expect($withLoadedEmployee->attributes->get(CompanyScopeResolver::ATTRIBUTE))->toBe($default->id)
+            ->and($queriesWithEmployeeLoaded)->toBeLessThanOrEqual(1);
+
+        $freshUser = User::query()->findOrFail($user->id);
+        Sanctum::actingAs($freshUser);
+        $withoutLoadedEmployee = Request::create('/api/_probe/active-company', 'GET');
+
+        DB::enableQueryLog();
+        try {
+            DB::flushQueryLog();
+            $middleware->handle($withoutLoadedEmployee, fn () => response()->noContent());
+            $queriesWithoutEmployeeLoaded = count(DB::getQueryLog());
+        } finally {
+            DB::disableQueryLog();
+        }
+
+        expect($withoutLoadedEmployee->attributes->get(CompanyScopeResolver::ATTRIBUTE))->toBe($default->id)
+            ->and($queriesWithoutEmployeeLoaded)->toBeLessThanOrEqual(2);
     });
 });

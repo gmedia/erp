@@ -43,7 +43,12 @@ class AssertPeriodOpenForPostingAction
             ?? app(CompanyScopeResolver::class)->activeOrDefaultCompanyId();
 
         return PeriodClosing::query()
-            ->when($companyId !== null, fn ($query) => $query->where('company_id', $companyId))
+            ->when(
+                $companyId !== null,
+                fn ($query) => $query->where(function ($scope) use ($companyId): void {
+                    $scope->where('company_id', $companyId)->orWhereNull('company_id');
+                }),
+            )
             ->where('fiscal_year_id', $fiscalYearId)
             ->where('status', 'closed')
             ->where(function ($query) use ($date): void {
