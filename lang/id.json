@@ -7334,6 +7334,7 @@
   "page.boms.explode.target_quantity": "Kuantitas Target",
   "page.boms.explode.warehouse": "Gudang Penilaian Biaya",
   "page.boms.explode.any_warehouse": "Semua gudang",
+  "page.boms.explode.empty": "Versi ini belum memiliki komponen.",
   "page.boms.explode.no_active_hint": "Belum ada versi aktif. Aktifkan satu versi agar dapat dipakai produksi.",
   "page.boms.explode.material": "Bahan",
   "page.boms.explode.base_qty": "Kuantitas Dasar",

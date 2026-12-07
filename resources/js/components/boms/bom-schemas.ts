@@ -13,9 +13,11 @@ const bomLineSchema = z.object({
         message: 'validation.bom.material_required',
     }),
     unit_id: z.string(),
-    quantity: z.string().regex(QUANTITY_PATTERN, {
-        message: 'validation.bom.quantity_invalid',
-    }),
+    quantity: z
+        .string()
+        .refine((value) => QUANTITY_PATTERN.test(value) && Number(value) > 0, {
+            message: 'validation.bom.quantity_invalid',
+        }),
     waste_percentage: z
         .string()
         .refine(
@@ -25,9 +27,13 @@ const bomLineSchema = z.object({
                 Number(value) <= 100,
             { message: 'validation.bom.waste_invalid' },
         ),
-    sequence: z.string().regex(SEQUENCE_PATTERN, {
-        message: 'validation.bom.sequence_invalid',
-    }),
+    sequence: z
+        .string()
+        .refine(
+            (value) => SEQUENCE_PATTERN.test(value) && Number(value) <= 65535,
+            { message: 'validation.bom.sequence_invalid' },
+        ),
+    notes: z.string().max(255),
 });
 
 const bomBaseSchema = z.object({
@@ -111,7 +117,12 @@ export function createBomFormSchema({
             });
         }
 
-        if (requireLines && data.lines.length === 0) {
+        // Edit header-only (tanpa versi draft): komponen & field versi tidak ikut divalidasi.
+        if (!requireLines) {
+            return;
+        }
+
+        if (data.lines.length === 0) {
             ctx.addIssue({
                 code: 'custom',
                 path: ['lines'],
@@ -137,3 +148,5 @@ export function createBomFormSchema({
 }
 
 export const BOM_ATTACHMENT_PURPOSE = 'bom_attachment';
+export const BOM_ATTACHMENT_ACCEPT =
+    '.pdf,.png,.jpg,.jpeg,.webp,.dxf,.csv,.xlsx';

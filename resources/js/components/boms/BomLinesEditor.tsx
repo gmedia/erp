@@ -7,8 +7,14 @@ import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/contexts/i18n-context';
 import type { BomLineItem, BomProductOption } from '@/types/manufacturing-bom';
 import { Plus, Trash2 } from 'lucide-react';
-import { useFieldArray, useFormContext } from 'react-hook-form';
+import { useState } from 'react';
+import { useFieldArray, useFormContext, useWatch } from 'react-hook-form';
 import type { BomFormData, BomFormLine } from './bom-schemas';
+
+interface BomUnitOption {
+    id: number;
+    name: string;
+}
 
 const productLabel = (item: BomProductOption) => `${item.code} - ${item.name}`;
 
@@ -22,6 +28,7 @@ export function emptyBomLine(sequence: number): BomFormLine {
         quantity: '1',
         waste_percentage: '0',
         sequence: String(sequence),
+        notes: '',
     };
 }
 
@@ -32,6 +39,7 @@ export function bomLineToForm(line: BomLineItem): BomFormLine {
         quantity: String(line.quantity),
         waste_percentage: String(line.waste_percentage),
         sequence: String(line.sequence),
+        notes: line.notes ?? '',
     };
 }
 
@@ -53,6 +61,19 @@ export function BomLinesEditor({
     const { fields, append, remove } = useFieldArray({
         control,
         name: 'lines',
+    });
+    const watchedLines = useWatch({ control, name: 'lines' });
+    // Label satuan per id satuan: memilih bahan baku baru memperbarui tampilan UOM
+    // tanpa menampilkan satuan bahan baku sebelumnya.
+    const [unitLabels, setUnitLabels] = useState<Record<string, string>>(() => {
+        const labels: Record<string, string> = {};
+        for (const line of initialLines) {
+            if (line.unit_id !== null && line.unit?.name) {
+                labels[String(line.unit_id)] = line.unit.name;
+            }
+        }
+
+        return labels;
     });
 
     return (
@@ -89,6 +110,7 @@ export function BomLinesEditor({
                     (line) =>
                         String(line.raw_material_id) === field.raw_material_id,
                 );
+                const watchedUnitId = watchedLines?.[index]?.unit_id ?? '';
 
                 return (
                     <div
@@ -117,6 +139,13 @@ export function BomLinesEditor({
                             filterItems={isComponentProduct}
                             onItemSelect={(item) => {
                                 if (item.unit?.id) {
+                                    if (item.unit.name) {
+                                        const unitName = item.unit.name;
+                                        setUnitLabels((labels) => ({
+                                            ...labels,
+                                            [String(item.unit?.id)]: unitName,
+                                        }));
+                                    }
                                     setValue(
                                         `lines.${index}.unit_id`,
                                         String(item.unit.id),
@@ -125,7 +154,8 @@ export function BomLinesEditor({
                                 }
                             }}
                         />
-                        <AsyncSelectField
+                        <AsyncSelectField<BomUnitOption>
+                            key={`${field.id}-${watchedUnitId}`}
                             name={`lines.${index}.unit_id`}
                             url="/api/units"
                             className="col-span-2 md:col-span-3"
@@ -137,7 +167,13 @@ export function BomLinesEditor({
                                 key: 'page.boms.form.select_unit',
                                 fallback: 'Select unit',
                             }}
-                            initialLabel={initial?.unit?.name}
+                            initialLabel={unitLabels[watchedUnitId]}
+                            onItemSelect={(unit) => {
+                                setUnitLabels((labels) => ({
+                                    ...labels,
+                                    [String(unit.id)]: unit.name,
+                                }));
+                            }}
                         />
                         <InputField
                             name={`lines.${index}.quantity`}

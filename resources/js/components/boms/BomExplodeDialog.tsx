@@ -71,7 +71,11 @@ function ExplodeBody({
         findDisplayVersion(bom);
     const quantityValid =
         QUANTITY_PATTERN.test(quantity) && Number(quantity) > 0;
-    const queryQuantity = quantityValid ? debouncedQuantity : null;
+    const debouncedValid =
+        QUANTITY_PATTERN.test(debouncedQuantity) &&
+        Number(debouncedQuantity) > 0;
+    const queryQuantity =
+        quantityValid && debouncedValid ? debouncedQuantity : null;
 
     const query = useQuery<BomExplodeResult>({
         queryKey: [

@@ -349,6 +349,36 @@ test.describe('Manufacturing — Bill of Materials', () => {
         await expect(dialog).toBeVisible();
     });
 
+    test('mengubah header BOM aktif tanpa versi draft tersimpan (header-only)', async ({ page }) => {
+        const token = await adminToken(page);
+        const finished = await createProduct(page, token, 'finished_good', 'Rak Header', '0');
+        const raw = await createProduct(page, token, 'raw_material', 'Bahan Header', '100');
+        const created = await createBom(page, token, finished, [{ raw_material_id: raw.id, quantity: '2' }]);
+        const bom = await fetchBom(page, token, created.ulid);
+        expect(bom.versions.map((version) => version.status)).toEqual(['active']);
+
+        await openRowAction(page, bom.code, 'Edit');
+        const dialog = page.getByRole('dialog', { name: 'Ubah Bill of Materials' });
+        await expect(dialog).toBeVisible();
+        await expect(dialog.getByTestId('bom-line-row')).toHaveCount(0);
+
+        const newName = `BOM Header Baru ${uniqueSuffix()}`;
+        await dialog.getByLabel('Nama BOM').fill(newName);
+
+        const saved = page.waitForResponse(
+            (response) =>
+                new URL(response.url()).pathname === `/api/boms/${bom.ulid}` &&
+                response.request().method() === 'PUT',
+        );
+        await dialog.getByRole('button', { name: 'Perbarui' }).click();
+        expect((await saved).status()).toBe(200);
+        await expect(dialog).toBeHidden();
+
+        const detail = await fetchBom(page, token, bom.ulid);
+        expect(detail.name).toBe(newName);
+        expect(detail.versions).toHaveLength(bom.versions.length);
+    });
+
     test('paritas bahasa Indonesia: judul, KPI, kolom, dan tidak ada kunci mentah', async ({ page }) => {
         const token = await adminToken(page);
         const finished = await createProduct(page, token, 'finished_good', 'Kursi', '0');

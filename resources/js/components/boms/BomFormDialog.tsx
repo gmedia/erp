@@ -25,6 +25,7 @@ import {
     findLatestDraft,
 } from './bom-helpers';
 import {
+    BOM_ATTACHMENT_ACCEPT,
     BOM_ATTACHMENT_PURPOSE,
     createBomFormSchema,
     type BomFormData,
@@ -61,7 +62,11 @@ function getDefaults(entity?: BomItem | null): BomFormData {
         effective_to: draft?.effective_to ?? '',
         notes: draft?.notes ?? '',
         attachment_upload_id: '',
-        lines: draft ? draft.lines.map(bomLineToForm) : [emptyBomLine(1)],
+        lines: draft
+            ? draft.lines.map(bomLineToForm)
+            : entity
+              ? []
+              : [emptyBomLine(1)],
     };
 }
 
@@ -95,6 +100,7 @@ function buildPayload(
             quantity: line.quantity,
             waste_percentage: line.waste_percentage,
             sequence: Number(line.sequence),
+            notes: line.notes.trim() || null,
             ...(line.unit_id ? { unit_id: Number(line.unit_id) } : {}),
         })),
     };
@@ -128,6 +134,8 @@ function BomAttachmentField({
             <ChunkedFileInput
                 id="bom-attachment"
                 purpose={BOM_ATTACHMENT_PURPOSE}
+                maxMb={10}
+                accept={BOM_ATTACHMENT_ACCEPT}
                 value={result}
                 hint={t('page.boms.form.attachment_hint')}
                 onChange={(next) => {

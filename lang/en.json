@@ -7334,6 +7334,7 @@
   "page.boms.explode.target_quantity": "Target Quantity",
   "page.boms.explode.warehouse": "Costing Warehouse",
   "page.boms.explode.any_warehouse": "All warehouses",
+  "page.boms.explode.empty": "This version has no components.",
   "page.boms.explode.no_active_hint": "No active version yet. Activate a version to use it in production.",
   "page.boms.explode.material": "Material",
   "page.boms.explode.base_qty": "Base Qty",

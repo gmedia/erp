@@ -35,7 +35,9 @@ function TreeRow({ node }: Readonly<{ node: BomExplodeNode }>) {
             >
                 <div
                     className="col-span-2 min-w-0 md:col-span-1"
-                    style={{ paddingLeft: `${(node.level - 1) * 1.25}rem` }}
+                    style={{
+                        paddingLeft: `${Math.min(Math.max(0, node.level - 1), 5) * 1.25}rem`,
+                    }}
                 >
                     <div className="flex flex-wrap items-center gap-1.5">
                         <Badge variant="outline" className="tabular-nums">
@@ -101,6 +103,22 @@ function TreeRow({ node }: Readonly<{ node: BomExplodeNode }>) {
 
 /** Pohon komponen multi-level dengan indentasi per level (kartu bertumpuk di ponsel). */
 export function BomExplodeTree({ tree }: Readonly<{ tree: BomExplodeNode[] }>) {
+    if (tree.length === 0) {
+        return (
+            <p
+                className="rounded-md border border-dashed p-3 text-sm text-muted-foreground"
+                data-testid="bom-explode-empty"
+            >
+                <LabelText
+                    label={{
+                        key: 'page.boms.explode.empty',
+                        fallback: 'This version has no components.',
+                    }}
+                />
+            </p>
+        );
+    }
+
     return (
         <div className="rounded-md border" data-testid="bom-explode-tree">
             <div
