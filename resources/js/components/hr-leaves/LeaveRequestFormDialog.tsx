@@ -8,10 +8,11 @@ import { SwitchField } from '@/components/common/SwitchField';
 import { TextareaField } from '@/components/common/TextareaField';
 import { useTranslatableText } from '@/components/common/TranslatedText';
 import { useTranslation } from '@/contexts/i18n-context';
+import { type ChunkedUploadResult } from '@/hooks/useChunkedUpload';
 import { useEntityForm } from '@/hooks/useEntityForm';
 import { type LeaveRequest, type LeaveRequestFormData } from '@/types/hr-leave';
 import { leaveRequestFormSchema } from '@/utils/schemas';
-import { memo } from 'react';
+import { memo, useState } from 'react';
 import { useFormContext } from 'react-hook-form';
 import { hrLeaveLabel } from './hrLeaveColumns';
 
@@ -53,8 +54,15 @@ const getLeaveRequestFormDefaults = (
     };
 };
 
-function LeaveAttachmentField() {
+function LeaveAttachmentField({
+    existingAttachment,
+}: Readonly<{ existingAttachment?: string | null }>) {
     const { setValue } = useFormContext<LeaveRequestFormData>();
+    const [uploadResult, setUploadResult] =
+        useState<ChunkedUploadResult | null>(null);
+    const currentFileLabel = useTranslatableText(
+        hrLeaveLabel('form_attachment_current', 'Current attachment'),
+    );
     const hint = useTranslatableText(
         hrLeaveLabel(
             'form_attachment_hint',
@@ -63,21 +71,36 @@ function LeaveAttachmentField() {
     );
 
     return (
-        <ChunkedFileInput
-            id="attachment"
-            purpose="leave_attachment"
-            onChange={(result) =>
-                setValue('attachment_upload_id', result?.uploadId ?? '', {
-                    shouldDirty: true,
-                })
-            }
-            accept="application/pdf,image/jpeg,image/png"
-            hint={hint}
-        />
+        <div className="grid gap-2">
+            {existingAttachment && !uploadResult ? (
+                <p
+                    className="text-sm text-muted-foreground"
+                    data-testid="leave-existing-attachment"
+                >
+                    {currentFileLabel}:{' '}
+                    {existingAttachment.split('/').pop() ?? existingAttachment}
+                </p>
+            ) : null}
+            <ChunkedFileInput
+                id="attachment"
+                purpose="leave_attachment"
+                value={uploadResult}
+                onChange={(result) => {
+                    setUploadResult(result);
+                    setValue('attachment_upload_id', result?.uploadId ?? '', {
+                        shouldDirty: true,
+                    });
+                }}
+                accept="application/pdf,image/jpeg,image/png"
+                hint={hint}
+            />
+        </div>
     );
 }
 
-function LeaveRequestFormFields() {
+function LeaveRequestFormFields({
+    entity,
+}: Readonly<{ entity?: LeaveRequest | null }>) {
     return (
         <>
             <AsyncSelectField<NamedOption>
@@ -85,6 +108,8 @@ function LeaveRequestFormFields() {
                 label={hrLeaveLabel('form_employee', 'Employee')}
                 url="/api/employees"
                 placeholder={hrLeaveLabel('form_employee', 'Employee')}
+                initialLabel={entity?.employee?.name}
+                disabled={Boolean(entity)}
                 labelFn={(item) => String(item.name ?? item.id)}
             />
             <AsyncSelectField<NamedOption>
@@ -92,6 +117,7 @@ function LeaveRequestFormFields() {
                 label={hrLeaveLabel('form_leave_type', 'Leave type')}
                 url="/api/leave-types"
                 placeholder={hrLeaveLabel('form_leave_type', 'Leave type')}
+                initialLabel={entity?.leave_type?.name}
                 labelFn={(item) => String(item.name ?? item.id)}
             />
             <DatePickerField
@@ -110,7 +136,9 @@ function LeaveRequestFormFields() {
                 name="reason"
                 label={hrLeaveLabel('form_reason', 'Reason')}
             />
-            <LeaveAttachmentField />
+            <LeaveAttachmentField
+                existingAttachment={entity?.attachment_path}
+            />
         </>
     );
 }
@@ -134,17 +162,29 @@ function LeaveRequestFormInner({
             : hrLeaveLabel('add_request', 'Add Leave Request'),
     );
 
+    const handleSubmit = (data: LeaveRequestFormData) => {
+        if (!entity) {
+            onSubmit(data);
+            return;
+        }
+
+        // Backend melarang employee_id saat memperbarui draf (prohibited).
+        const payload: Partial<LeaveRequestFormData> = { ...data };
+        delete payload.employee_id;
+        onSubmit(payload as LeaveRequestFormData);
+    };
+
     return (
         <EntityForm<LeaveRequestFormData>
             form={form}
             open={open}
             onOpenChange={onOpenChange}
             title={title}
-            onSubmit={onSubmit}
+            onSubmit={handleSubmit}
             isLoading={isLoading}
             submitLabel={entity ? t('common.update') : t('common.create')}
         >
-            <LeaveRequestFormFields />
+            <LeaveRequestFormFields entity={entity} />
         </EntityForm>
     );
 }

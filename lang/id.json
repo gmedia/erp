@@ -3047,6 +3047,8 @@
             "form_requires_attachment": "Wajib lampiran",
             "form_is_active": "Aktif",
             "form_attachment_hint": "PDF, JPG, atau PNG. Unggah sebelum menyimpan.",
+            "form_attachment_current": "Lampiran saat ini",
+            "detail_attachment": "Lampiran",
             "detail_title": "Detail Pengajuan Cuti",
             "detail_rejection_reason": "Alasan penolakan",
             "action_submit": "Ajukan",

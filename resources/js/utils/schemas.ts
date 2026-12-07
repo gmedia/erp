@@ -2203,9 +2203,14 @@ export const fxRevaluationFormSchema = z
 
 export type FxRevaluationFormData = z.infer<typeof fxRevaluationFormSchema>;
 
-const hrLeaveDaysField = z.string().regex(/^\d{1,4}(\.\d{1,2})?$/, {
-    message: 'validation.hr_leaves.days_invalid',
-});
+const hrLeaveDaysField = z
+    .string()
+    .regex(/^\d{1,3}(\.\d{1,2})?$/, {
+        message: 'validation.hr_leaves.days_invalid',
+    })
+    .refine((value) => Number(value) <= 366, {
+        message: 'validation.hr_leaves.days_invalid',
+    });
 
 export const leaveRequestFormSchema = z
     .object({
@@ -2259,9 +2264,12 @@ export const employeeLeaveBalanceFormSchema = z.object({
     leave_type_id: z
         .string()
         .min(1, { message: 'validation.hr_leaves.leave_type_required' }),
-    year: z.string().regex(/^(19|20|21)\d{2}$/, {
-        message: 'validation.hr_leaves.year_invalid',
-    }),
+    year: z
+        .string()
+        .regex(/^\d{4}$/, { message: 'validation.hr_leaves.year_invalid' })
+        .refine((value) => Number(value) >= 2000 && Number(value) <= 2100, {
+            message: 'validation.hr_leaves.year_invalid',
+        }),
     entitled_days: hrLeaveDaysField,
     carried_over_days: hrLeaveDaysField,
     used_days: hrLeaveDaysField,

@@ -5,6 +5,7 @@ import { useTranslation } from '@/contexts/i18n-context';
 import { useEntityStatusAction } from '@/hooks/useEntityStatusAction';
 import { usePermissions } from '@/hooks/usePermissions';
 import { type LeaveRequest } from '@/types/hr-leave';
+import { useQueryClient } from '@tanstack/react-query';
 
 export type LeaveRequestAction = 'submit' | 'approve' | 'cancel';
 
@@ -15,6 +16,7 @@ export function useLeaveRequestActions(
 ) {
     const { t } = useTranslation();
     const { can } = usePermissions();
+    const queryClient = useQueryClient();
     const { run, processing } = useEntityStatusAction<
         LeaveRequest,
         LeaveRequestAction
@@ -28,7 +30,12 @@ export function useLeaveRequestActions(
             cancel: t('page.hr_leaves.status_done'),
         },
         failedMessage: t('page.hr_leaves.status_failed'),
-        onSuccess,
+        onSuccess: (item) => {
+            void queryClient.invalidateQueries({
+                queryKey: ['employee-leave-balances'],
+            });
+            onSuccess?.(item);
+        },
     });
 
     const getActions = (

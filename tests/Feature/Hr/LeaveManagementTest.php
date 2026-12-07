@@ -1678,3 +1678,69 @@ it('answers explicit null on NOT NULL defaulted columns with 422 instead of a da
 
     expect(LeaveType::query()->where('code', 'TEST_NULL')->exists())->toBeFalse();
 });
+
+it('searches leave requests by request number, reason, and employee name', function () {
+    $branch = leaveBranch();
+    Sanctum::actingAs(leaveManagerUser($branch, ['hr_leave']));
+
+    $type = leaveType(['code' => 'LRSRCH']);
+    $budi = leaveEmployee($branch);
+    $budi->update(['name' => 'Budi Pencari']);
+    $sari = leaveEmployee($branch);
+    $sari->update(['name' => 'Sari Lainnya']);
+
+    leaveDraft($budi, $type, '2026-03-02', '2026-03-02', ['request_number' => 'HR-LV-SRCH01', 'reason' => 'Acara keluarga']);
+    leaveDraft($sari, $type, '2026-03-03', '2026-03-03', ['request_number' => 'HR-LV-SRCH02', 'reason' => 'Berobat jalan']);
+
+    getJson('/api/leave-requests?search=SRCH01')
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.request_number', 'HR-LV-SRCH01');
+
+    getJson('/api/leave-requests?search=' . urlencode('Berobat'))
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.request_number', 'HR-LV-SRCH02');
+
+    getJson('/api/leave-requests?search=' . urlencode('Budi Pencari'))
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.request_number', 'HR-LV-SRCH01');
+
+    getJson('/api/leave-requests?search=tidak-ada-hasil')
+        ->assertOk()
+        ->assertJsonCount(0, 'data');
+
+    getJson('/api/leave-requests?search[]=x')
+        ->assertOk()
+        ->assertJsonCount(2, 'data');
+});
+
+it('searches employee leave balances by employee and leave type name', function () {
+    $branch = leaveBranch();
+    Sanctum::actingAs(leaveManagerUser($branch, ['hr_leave']));
+
+    $annual = leaveType(['code' => 'BALSRCHA', 'name' => 'Cuti Tahunan Cari']);
+    $sick = leaveType(['code' => 'BALSRCHB', 'name' => 'Cuti Sakit Cari']);
+    $budi = leaveEmployee($branch);
+    $budi->update(['name' => 'Budi Saldo']);
+    $sari = leaveEmployee($branch);
+    $sari->update(['name' => 'Sari Saldo']);
+
+    leaveBalance($budi, $annual, 2026);
+    leaveBalance($sari, $sick, 2026);
+
+    getJson('/api/employee-leave-balances?search=' . urlencode('Budi Saldo'))
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.employee_id', $budi->id);
+
+    getJson('/api/employee-leave-balances?search=' . urlencode('Sakit Cari'))
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.employee_id', $sari->id);
+
+    getJson('/api/employee-leave-balances?search[]=x')
+        ->assertOk()
+        ->assertJsonCount(2, 'data');
+});

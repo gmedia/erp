@@ -32,7 +32,7 @@ export function toLeaveRequestRow(item: LeaveRequest): LeaveRequestRow {
     return {
         ...item,
         employee_name: item.employee?.name ?? '-',
-        leave_type_name: item.leave_type.name,
+        leave_type_name: item.leave_type?.name ?? '-',
     };
 }
 
@@ -123,8 +123,10 @@ export function leaveRequestColumns(
         }),
         createActionsColumn<LeaveRequestRow>({
             ...rowActions(access),
-            canEdit: (row) => row.status === 'draft',
-            canDelete: (row) => row.status === 'draft',
+            canEdit: (row) =>
+                row.status === 'draft' && !row.is_locked_by_payroll,
+            canDelete: (row) =>
+                row.status === 'draft' && !row.is_locked_by_payroll,
         }),
     ];
 }

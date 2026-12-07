@@ -2,10 +2,11 @@ import {
     expect,
     test,
     type APIRequestContext,
+    type Locator,
     type Page,
 } from '@playwright/test';
 
-import { login } from '../helpers';
+import { login, searchAndWaitForApi } from '../helpers';
 
 const ROUTE = '/hr/leaves';
 const ULID_PATTERN = /^[0-9a-hjkmnp-tv-z]{26}$/i;
@@ -130,6 +131,43 @@ async function createDraftLeaveRequest(
     return body.data;
 }
 
+async function openRequestsTab(page: Page): Promise<void> {
+    await page.goto(ROUTE);
+    await page
+        .getByRole('tab', { name: 'Pengajuan Cuti', exact: true })
+        .click();
+}
+
+/** Cari berdasarkan nomor pengajuan agar baris selalu ada di halaman pertama (anti-flake). */
+async function findRequestRow(
+    page: Page,
+    requestNumber: string,
+): Promise<Locator> {
+    await searchAndWaitForApi(
+        page,
+        page.getByTestId('search-input').first(),
+        requestNumber,
+        (url) =>
+            url.includes('/api/leave-requests') &&
+            url.includes(`search=${encodeURIComponent(requestNumber)}`),
+    );
+    const row = page.getByRole('row').filter({ hasText: requestNumber });
+    await expect(row).toHaveCount(1);
+
+    return row;
+}
+
+async function openDetail(page: Page, row: Locator): Promise<Locator> {
+    await row.getByRole('button', { name: 'Aksi' }).click();
+    await page.getByRole('menuitem', { name: 'View', exact: true }).click();
+    const detail = page.getByRole('dialog', {
+        name: 'Detail Pengajuan Cuti',
+    });
+    await expect(detail).toBeVisible();
+
+    return detail;
+}
+
 test.describe('Manajemen Cuti (/hr/leaves)', () => {
     test('menampilkan tiga tab dan label baris per halaman', async ({
         page,
@@ -209,22 +247,10 @@ test.describe('Manajemen Cuti (/hr/leaves)', () => {
         );
         expect(leave.ulid).toMatch(ULID_PATTERN);
 
-        await page.goto(ROUTE);
-        await page
-            .getByRole('tab', { name: 'Pengajuan Cuti', exact: true })
-            .click();
-
-        const row = page
-            .getByRole('row')
-            .filter({ hasText: leave.request_number });
-        await expect(row).toBeVisible();
-        await row.getByRole('button', { name: 'Aksi' }).click();
-        await page.getByRole('menuitem', { name: 'View', exact: true }).click();
-
-        const detail = page.getByRole('dialog', {
-            name: 'Detail Pengajuan Cuti',
-        });
-        await expect(detail).toBeVisible();
+        await openRequestsTab(page);
+        const row = await findRequestRow(page, leave.request_number);
+        const detail = await openDetail(page, row);
+        await expect(detail.getByText('Draf', { exact: true })).toBeVisible();
         await detail
             .getByRole('button', { name: 'Ajukan', exact: true })
             .click();
@@ -267,20 +293,9 @@ test.describe('Manajemen Cuti (/hr/leaves)', () => {
         );
         expect(submit.status()).toBe(200);
 
-        await page.goto(ROUTE);
-        await page
-            .getByRole('tab', { name: 'Pengajuan Cuti', exact: true })
-            .click();
-
-        const row = page
-            .getByRole('row')
-            .filter({ hasText: leave.request_number });
-        await row.getByRole('button', { name: 'Aksi' }).click();
-        await page.getByRole('menuitem', { name: 'View', exact: true }).click();
-
-        const detail = page.getByRole('dialog', {
-            name: 'Detail Pengajuan Cuti',
-        });
+        await openRequestsTab(page);
+        const row = await findRequestRow(page, leave.request_number);
+        const detail = await openDetail(page, row);
         const rejectButton = detail.getByRole('button', {
             name: 'Tolak',
             exact: true,
@@ -291,5 +306,91 @@ test.describe('Manajemen Cuti (/hr/leaves)', () => {
             .getByLabel('Alasan penolakan')
             .fill('Jadwal tim tidak memungkinkan.');
         await expect(rejectButton).toBeEnabled();
+    });
+    test('Edit draf: PUT tanpa employee_id berhasil, pemilih terisi label, detail menampilkan badge Draf', async ({
+        page,
+    }) => {
+        await page.addInitScript(() =>
+            localStorage.setItem('app_locale', 'id'),
+        );
+        await login(page);
+        const headers = await apiHeaders(page);
+        const leave = await createDraftLeaveRequest(
+            page.context().request,
+            headers,
+        );
+
+        await openRequestsTab(page);
+        const row = await findRequestRow(page, leave.request_number);
+        await row.getByRole('button', { name: 'Aksi' }).click();
+        await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+
+        const dialog = page.getByRole('dialog', {
+            name: 'Ubah Pengajuan Cuti',
+        });
+        await expect(dialog).toBeVisible();
+        const newReason = `Perubahan rencana ${Date.now()}`;
+        await dialog.getByLabel('Alasan', { exact: true }).fill(newReason);
+
+        const updated = page.waitForResponse(
+            (res) =>
+                res.url().includes(`/api/leave-requests/${leave.ulid}`) &&
+                res.request().method() === 'PUT',
+        );
+        await dialog
+            .getByRole('button', { name: 'Perbarui', exact: true })
+            .click();
+
+        const response = await updated;
+        expect(response.status()).toBe(200);
+        const payload = response.request().postDataJSON() as Record<
+            string,
+            unknown
+        >;
+        expect(payload).not.toHaveProperty('employee_id');
+        await expect(dialog).toBeHidden();
+
+        const refreshed = await findRequestRow(page, leave.request_number);
+        const detail = await openDetail(page, refreshed);
+        await expect(detail.getByText('Draf', { exact: true })).toBeVisible();
+        await expect(detail.getByText(newReason)).toBeVisible();
+    });
+
+    test('Aksi workflow Batalkan dari detail mengubah status draf menjadi dibatalkan', async ({
+        page,
+    }) => {
+        await page.addInitScript(() =>
+            localStorage.setItem('app_locale', 'id'),
+        );
+        await login(page);
+        const headers = await apiHeaders(page);
+        const leave = await createDraftLeaveRequest(
+            page.context().request,
+            headers,
+        );
+
+        await openRequestsTab(page);
+        const row = await findRequestRow(page, leave.request_number);
+        const detail = await openDetail(page, row);
+        await detail
+            .getByRole('button', { name: 'Batalkan', exact: true })
+            .click();
+
+        const confirm = page.getByRole('alertdialog');
+        await expect(confirm).toBeVisible();
+        const cancelled = page.waitForResponse(
+            (res) =>
+                res
+                    .url()
+                    .includes(`/api/leave-requests/${leave.ulid}/cancel`) &&
+                res.request().method() === 'POST',
+        );
+        await confirm
+            .getByRole('button', { name: 'Konfirmasi', exact: true })
+            .click();
+        expect((await cancelled).status()).toBe(200);
+        await expect(
+            page.getByText('Pengajuan cuti diperbarui.').first(),
+        ).toBeVisible();
     });
 });

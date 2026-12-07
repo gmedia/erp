@@ -3047,6 +3047,8 @@
             "form_requires_attachment": "Requires attachment",
             "form_is_active": "Active",
             "form_attachment_hint": "PDF, JPG, or PNG. Upload before saving.",
+            "form_attachment_current": "Current attachment",
+            "detail_attachment": "Attachment",
             "detail_title": "Leave Request Detail",
             "detail_rejection_reason": "Rejection reason",
             "action_submit": "Submit",

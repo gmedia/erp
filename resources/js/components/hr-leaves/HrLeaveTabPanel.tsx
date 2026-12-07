@@ -119,6 +119,7 @@ export function HrLeaveTabPanel<
                 filterFields={fields}
                 entityName={entityName}
                 exportEndpoint=""
+                onView={onView}
                 onAdd={can(createPermission) ? crud.handleAdd : undefined}
                 extraToolbarActions={toolbarActions}
             />

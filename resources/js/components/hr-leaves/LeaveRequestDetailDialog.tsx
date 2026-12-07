@@ -4,6 +4,7 @@ import {
     StatusActionDialog,
     type StatusActionConfig,
 } from '@/components/common/StatusActionDialog';
+import { StatusBadgeLabel } from '@/components/common/StatusBadgeLabel';
 import { useTranslatableText } from '@/components/common/TranslatedText';
 import { ViewField } from '@/components/common/ViewField';
 import { ViewModalShell } from '@/components/common/ViewModalShell';
@@ -46,6 +47,9 @@ function useLeaveDetailLabels() {
         endDate: useTranslatableText(hrLeaveLabel('form_end_date', 'End date')),
         days: useTranslatableText(hrLeaveLabel('col_days', 'Days')),
         reason: useTranslatableText(hrLeaveLabel('form_reason', 'Reason')),
+        attachment: useTranslatableText(
+            hrLeaveLabel('detail_attachment', 'Attachment'),
+        ),
         rejectionReason: useTranslatableText(
             hrLeaveLabel('detail_rejection_reason', 'Rejection reason'),
         ),
@@ -61,16 +65,31 @@ function LeaveRequestDetailFields({ item }: Readonly<{ item: LeaveRequest }>) {
                 label={labels.requestNumber}
                 value={item.request_number}
             />
-            <ViewField label={labels.status} value={item.status} />
+            <ViewField
+                label={labels.status}
+                value={<StatusBadgeLabel status={item.status} />}
+            />
             <ViewField
                 label={labels.employee}
                 value={item.employee?.name ?? '-'}
             />
-            <ViewField label={labels.leaveType} value={item.leave_type.name} />
+            <ViewField
+                label={labels.leaveType}
+                value={item.leave_type?.name ?? '-'}
+            />
             <ViewField label={labels.startDate} value={item.start_date} />
             <ViewField label={labels.endDate} value={item.end_date} />
             <ViewField label={labels.days} value={item.total_days} />
             <ViewField label={labels.reason} value={item.reason} />
+            {item.attachment_path ? (
+                <ViewField
+                    label={labels.attachment}
+                    value={
+                        item.attachment_path.split('/').pop() ??
+                        item.attachment_path
+                    }
+                />
+            ) : null}
             {item.rejection_reason ? (
                 <ViewField
                     label={labels.rejectionReason}
@@ -128,6 +147,9 @@ function LeaveRequestDetailDialogInner({
             toast.success(t('page.hr_leaves.status_done'));
             void queryClient.invalidateQueries({
                 queryKey: ['leave-requests'],
+            });
+            void queryClient.invalidateQueries({
+                queryKey: ['employee-leave-balances'],
             });
             setReason('');
             onClose();
@@ -216,6 +238,11 @@ function LeaveRequestDetailDialogInner({
 
 export const LeaveRequestDetailDialog = memo<LeaveRequestDetailDialogProps>(
     function LeaveRequestDetailDialog(props) {
-        return <LeaveRequestDetailDialogInner {...props} />;
+        return (
+            <LeaveRequestDetailDialogInner
+                key={props.item?.ulid ?? 'none'}
+                {...props}
+            />
+        );
     },
 );
