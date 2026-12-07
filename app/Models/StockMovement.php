@@ -63,6 +63,35 @@ class StockMovement extends Model
     use BuildsAttributeCasts, HasFactory, HasProductRelation;
 
     /**
+     * Nilai ENUM `stock_movements.movement_type` (21 nilai, sinkron dengan migrasi 2026_12_30_000042).
+     *
+     * @var list<string>
+     */
+    public const MOVEMENT_TYPES = [
+        'goods_receipt',
+        'supplier_return',
+        'transfer_out',
+        'transfer_in',
+        'adjustment_in',
+        'adjustment_out',
+        'production_consume',
+        'production_output',
+        'sales',
+        'sales_return',
+        'goods_receipt_reversal',
+        'supplier_return_reversal',
+        'adjustment_reversal',
+        'transfer_out_reversal',
+        'transfer_in_reversal',
+        'sales_reversal',
+        'sales_return_reversal',
+        'landed_cost_adjustment',
+        'landed_cost_reversal',
+        'production_consume_reversal',
+        'production_output_reversal',
+    ];
+
+    /**
      * @var list<string>
      */
     protected $fillable = [
