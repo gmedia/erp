@@ -1765,7 +1765,9 @@
         "expense_category": "Expense Categories",
         "cash_advance": "Cash Advances",
         "expense_claim": "Expense Claims",
-        "hr_attendance": "Attendance"
+        "hr_attendance": "Attendance",
+        "hr_payroll_runs": "Payroll Runs",
+        "hr_payroll_settings": "Payroll Settings"
     },
     "column": {
         "max_amount_per_claim": "Max per claim",
@@ -2094,7 +2096,35 @@
         "estimated_value": "Estimated Value",
         "expected_amount": "Expected Amount",
         "expected_close_date": "Expected Close",
-        "probability": "Probability"
+        "probability": "Probability",
+        "annual_ptkp": "Annual PTKP",
+        "calculated_at": "Calculated",
+        "component": "Component",
+        "document_number": "Document No.",
+        "employee_count": "Employees",
+        "gross_income": "Gross Income",
+        "net_pay": "Net Pay",
+        "period": "Period",
+        "program": "Program",
+        "rate_percent": "Rate (%)",
+        "run_type": "Run Type",
+        "sort_order": "Order",
+        "taxable": "Taxable",
+        "calculation_type": "Calculation",
+        "ter_category": "TER Category",
+        "ptkp_code": "PTKP Status",
+        "gross_from": "Gross From",
+        "gross_to": "Gross To",
+        "taxable_from": "Taxable From",
+        "taxable_to": "Taxable To",
+        "wage_cap": "Wage Cap",
+        "employee_rate": "Employee Rate (%)",
+        "employer_rate": "Employer Rate (%)",
+        "biaya_jabatan_rate": "Position Cost (%)",
+        "biaya_jabatan_monthly_cap": "Monthly Cap",
+        "total_gross": "Gross",
+        "total_net_pay": "Net Pay",
+        "pph21": "PPh 21"
     },
     "movement_type": {
         "transfer": "Transfer",
@@ -2171,6 +2201,7 @@
         "moved": "Moved",
         "found": "Found",
         "calculated": "Calculated",
+        "reversed": "Reversed",
         "urgent": "Urgent",
         "high": "High",
         "normal": "Normal",
@@ -3385,8 +3416,9 @@
             "action_cancel_processing": "Cancelling...",
             "action_cancel_done": "Expense claim cancelled.",
             "action_cancel_failed": "Failed to cancel the expense claim."
-        }
-    },
+        },
+        "hr_payroll_settings": {"title": "Payroll Settings", "description": "Salary components, employee salaries, income tax (PPh 21) and BPJS rates, plus a tax simulator.", "tab_components": "Salary Components", "tab_salaries": "Employee Salaries", "tab_pph21": "PPh 21 Rates & Simulation", "tab_bpjs": "BPJS Rates", "sub_ter": "TER Monthly", "sub_progressive": "Article 17", "sub_ptkp": "PTKP", "sub_simulation": "Tax Simulation", "search_component": "Search code or name...", "search_salary": "Search employee or component...", "delete_component_message": "This action cannot be undone. Salary component {name} will be permanently deleted.", "delete_salary_message": "This action cannot be undone. The salary component value for {name} will be permanently deleted.", "all_categories": "All categories", "ter_category_A": "Category A", "ter_category_B": "Category B", "ter_category_C": "Category C", "sim_title": "Income Tax Simulation", "sim_result": "Simulation Result", "sim_failed": "Failed to run the tax simulation.", "sim_rate": "TER rate", "sim_ter_category": "TER category", "sim_pph21": "PPh 21 this month", "sim_annual_tax": "Annual tax", "sim_ytd_paid": "PPh 21 paid so far", "sim_december_pph21": "PPh 21 for December", "sim_tax_allowance": "Tax allowance (gross-up)", "sim_bpjs_employer": "BPJS employer contribution", "sim_bpjs_employee": "BPJS employee contribution"},
+        "hr_payroll_runs": {"title": "Payroll Runs", "description": "Monthly payroll runs per branch: calculate, submit for approval, and print payslips.", "search_placeholder": "Search document number...", "delete_message": "This action cannot be undone. Payroll run {number} will be permanently deleted.", "detail_title": "Payroll Run Detail", "totals": "Totals", "total_gross": "Gross income", "total_pph21": "PPh 21", "total_bpjs_employer": "BPJS employer", "total_bpjs_employee": "BPJS employee", "total_net": "Total net pay", "items_title": "Employee items", "no_items": "This run has no employee items yet. Calculate the run first.", "tax_identity": "Tax identity", "payslip": "Payslip", "payslip_title": "Payslip", "bank_account": "Bank account", "slip_earnings": "Earnings", "slip_deductions": "Deductions", "slip_employer_bpjs": "Employer contributions", "take_home_pay": "Take-home pay", "print": "Print", "download_bank_csv": "Download bank CSV", "download_failed": "Failed to download the bank transfer file.", "coretax_review_title": "Coretax Bupot 21 awaiting tax consultant review (U6)", "coretax_review_description": "Withholding slip export for PPh 21 must be reviewed and approved by a tax consultant before production use.", "calculate": "Calculate", "calculate_title": "Calculate this payroll run?", "calculate_description": "Run {number} will be calculated from attendance, overtime, and salary components. Previous results will be replaced.", "calculate_confirm": "Yes, calculate", "processing_calculate": "Calculating...", "calculated_toast": "Payroll run calculated.", "submit": "Submit", "submit_title": "Submit this payroll run for approval?", "submit_description": "Run {number} will be sent to the approval flow and can no longer be edited.", "submit_confirm": "Yes, submit", "processing_submit": "Submitting...", "submitted_toast": "Payroll run submitted for approval.", "cancel_run": "Cancel run", "cancel_title": "Cancel this payroll run?", "cancel_description": "Run {number} will be cancelled and its attendance and overtime locks released.", "cancel_confirm": "Yes, cancel", "processing_cancel": "Cancelling...", "cancelled_toast": "Payroll run cancelled.", "action_failed": "The payroll run action failed.", "post": "Post to GL", "post_title": "Post this payroll run to the general ledger?", "post_description": "Run {number} will be posted as a journal entry. Expenses are booked per branch and the liability on the run branch.", "post_confirm": "Yes, post to GL", "processing_post": "Posting...", "posted_toast": "Payroll run posted to the general ledger.", "mark_paid": "Mark paid", "pay_title": "Mark this payroll run as paid?", "pay_description": "Run {number} will be settled from the selected cash or bank account.", "pay_confirm": "Mark as paid", "processing_pay": "Saving...", "paid_toast": "Payroll run marked as paid.", "reverse": "Reverse", "reverse_title": "Reverse this payroll run?", "reverse_description": "Run {number} will be reversed with a counter journal entry. This cannot be undone.", "reverse_confirm": "Reverse run", "processing_reverse": "Reversing...", "reversed_toast": "Payroll run reversed.", "detail_load_failed": "Failed to load the payroll run. Close this window and try again.", "payslip_load_failed": "Failed to load the payslip. Close this window and try again."}    },
     "stock_monitor_summary": {
         "total_sku_warehouse": "Total SKU-Warehouse",
         "total_quantity": "Total Quantity",
@@ -5124,8 +5156,11 @@
             "entry_date": "Journal date",
             "settlement_rate": "Exchange rate on this date (IDR)",
             "rate_hint": "Enter 1 for IDR documents. Foreign currency documents need the rate on the journal date; any difference from the original rate posts to realized FX gain or loss."
-        }
-    },
+        },
+        "payroll_components": {"add_title": "Add Salary Component", "edit_title": "Edit Salary Component", "code": "Code", "code_placeholder": "e.g. TRANSPORT_ALLOWANCE", "name": "Name", "type": "Type", "type_earning": "Earning", "type_deduction": "Deduction", "type_benefit_in_kind": "Benefit in kind", "calculation_type": "Calculation", "calc_fixed": "Fixed", "calc_prorated": "Prorated", "calc_overtime": "Overtime", "calc_manual": "Manual", "sort_order": "Sort order", "is_taxable": "Taxable", "is_bpjs_kesehatan_base": "BPJS Health wage base", "is_bpjs_ketenagakerjaan_base": "BPJS Employment wage base", "is_fixed_allowance": "Fixed allowance", "is_active": "Active"},
+        "employee_salary_components": {"add_title": "Add Employee Salary", "edit_title": "Edit Employee Salary", "employee": "Employee", "employee_placeholder": "Select employee", "component": "Salary component", "component_placeholder": "Select component", "amount": "Amount", "effective_from": "Effective from", "effective_to": "Effective until", "notes": "Notes", "is_active": "Active"},
+        "payroll_runs": {"add_title": "Add Payroll Run", "edit_title": "Edit Payroll Run", "branch": "Branch", "branch_placeholder": "Select branch", "own_branch": "The run is created for your branch.", "period_year": "Year", "period_month": "Month", "run_type": "Run type", "type_regular": "Regular", "type_thr": "Religious holiday allowance (THR)", "type_bonus": "Bonus", "type_off_cycle": "Off-cycle", "notes": "Notes", "payment_date": "Payment date", "bank_account": "Cash or bank account", "bank_account_placeholder": "Select cash or bank account", "reversal_date": "Reversal date", "reason": "Reason"},
+        "tax_simulation": {"mode": "Calculation mode", "mode_monthly": "Monthly (TER)", "mode_december": "December reconciliation", "method": "Tax method", "method_gross": "Gross", "method_gross_up": "Gross-up", "ptkp_code": "PTKP status", "as_of_date": "Calculation date", "taxable_gross": "Monthly taxable gross income", "ytd_taxable_gross": "Taxable gross income (year to date)", "ytd_employee_jht_jp": "Employee JHT & JP (year to date)", "ytd_pph21_paid": "PPh 21 paid (year to date)", "months_worked": "Months worked", "bpjs_wage": "BPJS wage (optional)", "submit": "Run simulation"}    },
     "validation": {
         "hr_ess": {
             "overtime_date_required": "Overtime date is required.",
@@ -5641,7 +5676,8 @@
             "lot_number_required": "Lot number is required.",
             "lot_number_max": "Lot number must not exceed 64 characters.",
             "expiry_before_manufacture": "Expiry date must be on or after the manufacture date."
-        }
+        },
+        "hr_payroll": {"code_required": "Code is required.", "code_format": "Use capital letters, digits, and underscores, starting with a letter.", "name_required": "Name is required.", "type_required": "Select a type.", "calculation_required": "Select a calculation method.", "sort_order_format": "Enter a whole number between 0 and 65535.", "employee_required": "Select an employee.", "component_required": "Select a salary component.", "amount_required": "Amount is required.", "money_format": "Enter a valid amount with at most 2 decimals.", "date_required": "Date is required.", "branch_required": "Select a branch.", "year_format": "Enter a year between 2000 and 2100.", "month_format": "Select a month.", "run_type_required": "Select a run type.", "ptkp_required": "Select a PTKP status.", "months_worked_format": "Enter months worked between 1 and 12.", "bank_account_required": "Select a cash or bank account.", "reason_required": "Enter a reason of at least 3 characters."}
     },
     "item_dialog": {
         "add": "Add",
@@ -7267,6 +7303,10 @@
   "manufacturing.bom_version_not_found": "The BOM version was not found.",
   "validation.manufacturing.bom_effective_range": "The effective-to date must not be before the effective-from date.",
   "manufacturing.bom_code_duplicate": "A BOM with this code already exists.",
+    "hr_payroll": {
+        "yes": "Yes",
+        "no": "No"
+    },
     "subscription.not_editable": "Only draft subscriptions can be edited.",
     "subscription.not_deletable": "Only draft subscriptions can be deleted.",
     "subscription.has_billing_records": "This subscription already has billing records and cannot be deleted.",
