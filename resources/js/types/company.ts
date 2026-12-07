@@ -1,0 +1,54 @@
+export const CONSOLIDATION_METHODS = ['full', 'equity', 'none'] as const;
+
+export type ConsolidationMethod = (typeof CONSOLIDATION_METHODS)[number];
+
+export interface CompanyRef {
+    id: number;
+    ulid?: string;
+    code: string;
+    name: string;
+}
+
+/** Bentuk `CompanyResource` backend (T4D-PR1). Desimal tetap string. */
+export interface Company {
+    id: number;
+    ulid: string;
+    code: string;
+    name: string;
+    legal_name: string | null;
+    tax_id: string | null;
+    is_pkp: boolean;
+    base_currency_id: number | null;
+    base_currency?: CompanyRef | null;
+    parent_company_id: number | null;
+    parent_company?: CompanyRef | null;
+    ownership_percentage: string;
+    consolidation_method: ConsolidationMethod;
+    acquisition_date: string | null;
+    acquisition_exchange_rate: string | null;
+    logo_path: string | null;
+    logo_url: string | null;
+    is_default: boolean;
+    is_active: boolean;
+    branches_count?: number;
+    subsidiaries_count?: number;
+    created_at: string | null;
+    updated_at: string | null;
+}
+
+/** Payload `StoreCompanyRequest` / `UpdateCompanyRequest`. */
+export interface CompanyPayload {
+    code: string;
+    name: string;
+    legal_name: string | null;
+    tax_id: string | null;
+    is_pkp: boolean;
+    base_currency_id: number | null;
+    parent_company_id: number | null;
+    ownership_percentage: string;
+    consolidation_method: ConsolidationMethod;
+    acquisition_date: string | null;
+    acquisition_exchange_rate: string | null;
+    is_active: boolean;
+    logo_upload_id?: string;
+}

@@ -1,3 +1,4 @@
+import { getActiveCompanyId } from '@/lib/active-company';
 import { getStoredLocale } from '@/lib/locale-storage';
 import { clearToken, getToken } from '@/lib/token-storage';
 import baseAxios from 'axios';
@@ -18,6 +19,10 @@ axios.interceptors.request.use((config) => {
         config.headers.Authorization = `Bearer ${token}`;
     }
     config.headers['X-Locale'] = getStoredLocale();
+    const activeCompanyId = getActiveCompanyId();
+    if (activeCompanyId) {
+        config.headers['X-Company-Id'] = activeCompanyId;
+    }
     return config;
 });
 
