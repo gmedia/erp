@@ -128,6 +128,16 @@ return [
             'max_kb' => 5120,
         ],
 
+        // Lampiran cuti karyawan (#1046, T3A-PR3a). Disk ekspor agar berkas dapat diunduh
+        // lewat URL yang sama dengan dokumen pendukung lain. Batas 5 MB.
+        'leave_attachment' => [
+            'folder' => 'hr/leave-attachments',
+            'disk' => 'export',
+            'extensions' => ['pdf', 'jpg', 'jpeg', 'png'],
+            'mimes' => ['application/pdf', 'image/jpeg', 'image/png'],
+            'max_kb' => 5120,
+        ],
+
         // Spreadsheet import massal (#847, U5 PR 1). Ekstensi dan batas 10 MB sama dengan
         // aturan multipart `ImportFileRequest` (mimes:xlsx,xls,csv,txt; max:10240).
         // Berkas hanya dibaca sementara oleh importer dan dihapus setelah impor selesai.

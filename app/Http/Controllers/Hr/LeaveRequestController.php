@@ -1,0 +1,223 @@
+<?php
+
+namespace App\Http\Controllers\Hr;
+
+use App\Actions\Hr\CreateLeaveRequestAction;
+use App\Actions\Hr\LeaveRequestWorkflowAction;
+use App\Actions\Uploads\PromoteChunkedUploadAction;
+use App\Exceptions\ApiErrorException;
+use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Hr\SaveLeaveRequestRequest;
+use App\Http\Resources\Hr\LeaveRequestResource;
+use App\Models\Employee;
+use App\Models\LeaveRequest;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+
+/**
+ * Pengajuan cuti HR (T3A-PR3a, #1046). URL publik memakai `ulid` (Rule 10).
+ *
+ * Urutan wajib: cek cabang (404) → kunci payroll (422) → validasi payload (422).
+ * Transisi (submit/approve/reject/cancel) memakai LeaveRequestWorkflowAction.
+ */
+class LeaveRequestController extends Controller
+{
+    use ResolvesBranchScope;
+
+    /** @var list<string> */
+    private const RELATIONS = ['employee:id,name', 'branch:id,name', 'leaveType:id,ulid,code,name,requires_attachment'];
+
+    public function __construct(
+        private readonly CreateLeaveRequestAction $create,
+        private readonly LeaveRequestWorkflowAction $workflow,
+        private readonly PromoteChunkedUploadAction $promote,
+    ) {}
+
+    public function index(Request $request): JsonResponse
+    {
+        $perPage = min(max((int) $request->integer('per_page', 15), 1), 100);
+        $scopedBranchId = $this->resolveBranchFromRequest($request);
+        $status = $this->stringParam($request, 'status');
+        $employeeId = $request->integer('employee_id') ?: null;
+        $leaveTypeId = $request->integer('leave_type_id') ?: null;
+
+        $leaves = LeaveRequest::query()
+            ->with(self::RELATIONS)
+            ->when($scopedBranchId !== null, fn (Builder $q) => $q->where('branch_id', $scopedBranchId))
+            ->when($status !== '', fn (Builder $q) => $q->where('status', $status))
+            ->when($employeeId !== null, fn (Builder $q) => $q->where('employee_id', $employeeId))
+            ->when($leaveTypeId !== null, fn (Builder $q) => $q->where('leave_type_id', $leaveTypeId))
+            ->orderByDesc('start_date')
+            ->orderByDesc('id')
+            ->paginate($perPage);
+
+        return LeaveRequestResource::collection($leaves)->response();
+    }
+
+    public function show(LeaveRequest $leaveRequest): JsonResponse
+    {
+        $this->abortUnlessBranchInScope($leaveRequest->branch_id);
+
+        return $this->present($leaveRequest);
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        $employeeId = $request->input('employee_id');
+
+        if (is_numeric($employeeId)) {
+            $this->abortUnlessBranchInScope($this->branchOf((int) $employeeId));
+        }
+
+        $validated = $this->validatePayload($request, SaveLeaveRequestRequest::rulesFor(isCreate: true));
+
+        $employee = Employee::query()->with('currentEmployment')->findOrFail((int) $validated['employee_id']);
+
+        $leave = $this->create->execute($employee, $validated, $request->user()?->id);
+
+        return $this->present($leave, 201);
+    }
+
+    public function update(Request $request, LeaveRequest $leaveRequest): JsonResponse
+    {
+        $this->abortUnlessBranchInScope($leaveRequest->branch_id);
+        $this->ensureNotLocked($leaveRequest);
+        $this->ensureDraft($leaveRequest);
+
+        $validated = $this->validatePayload($request, SaveLeaveRequestRequest::rulesFor(isCreate: false), $leaveRequest);
+
+        $start = (string) ($validated['start_date'] ?? $leaveRequest->start_date->format('Y-m-d'));
+        $end = (string) ($validated['end_date'] ?? $leaveRequest->end_date->format('Y-m-d'));
+        $halfDay = (bool) ($validated['is_half_day'] ?? $leaveRequest->is_half_day);
+
+        return DB::transaction(function () use ($leaveRequest, $validated, $start, $end, $halfDay): JsonResponse {
+            $attributes = [
+                'leave_type_id' => $validated['leave_type_id'] ?? $leaveRequest->leave_type_id,
+                'start_date' => $start,
+                'end_date' => $end,
+                'is_half_day' => $halfDay,
+                'total_days' => CreateLeaveRequestAction::calculateTotalDays($start, $end, $halfDay),
+                'reason' => $validated['reason'] ?? $leaveRequest->reason,
+            ];
+
+            if (! empty($validated['attachment_upload_id'])) {
+                $attributes['attachment_path'] = $this->promote->execute((string) $validated['attachment_upload_id'], 'leave_attachment');
+            }
+
+            $leaveRequest->update($attributes);
+
+            return $this->present($leaveRequest->refresh());
+        });
+    }
+
+    public function destroy(LeaveRequest $leaveRequest): JsonResponse
+    {
+        $this->abortUnlessBranchInScope($leaveRequest->branch_id);
+        $this->ensureNotLocked($leaveRequest);
+        $this->ensureDraft($leaveRequest);
+
+        return $this->destroyModel($leaveRequest);
+    }
+
+    public function submit(LeaveRequest $leaveRequest): JsonResponse
+    {
+        $this->abortUnlessBranchInScope($leaveRequest->branch_id);
+        $this->ensureNotLocked($leaveRequest);
+
+        return $this->present($this->workflow->submit($leaveRequest));
+    }
+
+    public function approve(Request $request, LeaveRequest $leaveRequest): JsonResponse
+    {
+        $this->abortUnlessBranchInScope($leaveRequest->branch_id);
+        $this->ensureNotLocked($leaveRequest);
+
+        return $this->present($this->workflow->approve($leaveRequest, (int) $request->user()?->id));
+    }
+
+    public function reject(Request $request, LeaveRequest $leaveRequest): JsonResponse
+    {
+        $this->abortUnlessBranchInScope($leaveRequest->branch_id);
+        $this->ensureNotLocked($leaveRequest);
+
+        $validated = $this->validatePayload($request, [
+            'reason' => ['required', 'string', 'max:1000'],
+        ]);
+
+        return $this->present($this->workflow->reject($leaveRequest, (int) $request->user()?->id, (string) $validated['reason']));
+    }
+
+    public function cancel(LeaveRequest $leaveRequest): JsonResponse
+    {
+        $this->abortUnlessBranchInScope($leaveRequest->branch_id);
+        $this->ensureNotLocked($leaveRequest);
+
+        return $this->present($this->workflow->cancel($leaveRequest));
+    }
+
+    private function present(LeaveRequest $leave, int $status = 200): JsonResponse
+    {
+        $leave->load(self::RELATIONS);
+
+        return (new LeaveRequestResource($leave))->response()->setStatusCode($status);
+    }
+
+    private function ensureNotLocked(LeaveRequest $leaveRequest): void
+    {
+        if ($leaveRequest->is_locked_by_payroll) {
+            throw ApiErrorException::translated(422, 'hr.leave_locked_by_payroll', 'hr.leave_locked_by_payroll');
+        }
+    }
+
+    private function ensureDraft(LeaveRequest $leaveRequest): void
+    {
+        if ($leaveRequest->status !== LeaveRequest::STATUS_DRAFT) {
+            throw ApiErrorException::translated(422, 'hr.leave_not_draft', 'hr.leave_not_draft');
+        }
+    }
+
+    private function branchOf(int $employeeId): ?int
+    {
+        $branchId = Employee::query()->whereKey($employeeId)->first()?->currentEmployment?->branch_id;
+
+        return $branchId === null ? null : (int) $branchId;
+    }
+
+    /**
+     * Validasi payload. Pada update, rentang tanggal efektif (gabungan nilai baru + saat ini)
+     * diperiksa di after() dan dilewati bila rule dasar sudah gagal.
+     *
+     * @param  array<string, mixed>  $rules
+     * @return array<string, mixed>
+     */
+    private function validatePayload(Request $request, array $rules, ?LeaveRequest $current = null): array
+    {
+        $validator = Validator::make($request->all(), $rules);
+
+        $validator->after(function ($validator) use ($request, $current): void {
+            if ($validator->errors()->isNotEmpty() || $current === null) {
+                return;
+            }
+
+            $start = (string) $request->input('start_date', $current->start_date->format('Y-m-d'));
+            $end = (string) $request->input('end_date', $current->end_date->format('Y-m-d'));
+
+            if ($end < $start) {
+                $validator->errors()->add('end_date', __('hr.leave_invalid_date_range'));
+            }
+        });
+
+        return $validator->validate();
+    }
+
+    private function stringParam(Request $request, string $key): string
+    {
+        $value = $request->query($key);
+
+        return is_string($value) ? trim($value) : '';
+    }
+}

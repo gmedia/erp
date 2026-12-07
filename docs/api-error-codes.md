@@ -107,6 +107,23 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `wms.landed_cost_field_immutable` | 422 | `PUT /api/landed-costs/{landedCost}` | This field cannot be changed after the landed cost is created. |
 | `wms.landed_cost_fx_idr_must_be_one` | 422 | `POST /api/landed-costs`, `PUT /api/landed-costs/{landedCost}` | The exchange rate for IDR must be exactly 1. |
 | `wms.landed_cost_fx_rate_invalid` | 422 | `POST /api/landed-costs`, `PUT /api/landed-costs/{landedCost}` | The exchange rate must be greater than zero. |
+| `hr.leave_type_in_use` | 422 | `DELETE /api/leave-types/{leave_type}` | This leave type is still used by balances or leave requests and cannot be deleted. |
+| `hr.leave_balance_duplicate` | 422 | `POST /api/employee-leave-balances`, `PUT /api/employee-leave-balances/{employee_leave_balance}` | A balance for this employee, leave type, and year already exists. |
+| `hr.leave_balance_overconsumed` | 422 | `POST /api/employee-leave-balances`, `PUT /api/employee-leave-balances/{employee_leave_balance}` | Used plus pending days cannot exceed entitled plus carried-over days. |
+| `hr.leave_balance_in_use` | 422 | `DELETE /api/employee-leave-balances/{employee_leave_balance}` | This balance still has used or pending days and cannot be deleted. |
+| `hr.leave_employee_branch_missing` | 422 | `POST /api/leave-requests`, `POST /api/ess/leave-requests` | The employee has no active branch assignment, so a leave request cannot be created. |
+| `hr.leave_half_day_single_date` | 422 | `POST /api/leave-requests`, `PUT /api/leave-requests/{leave_request}`, `POST /api/ess/leave-requests` | A half-day leave must use the same start and end date. |
+| `hr.leave_invalid_date_range` | 422 | `POST /api/leave-requests`, `PUT /api/leave-requests/{leave_request}`, `POST /api/ess/leave-requests` | The end date must be on or after the start date. |
+| `hr.leave_cross_year_not_allowed` | 422 | `POST /api/leave-requests`, `PUT /api/leave-requests/{leave_request}`, `POST /api/ess/leave-requests` | A leave request cannot span two calendar years. Split it into one request per year. |
+| `hr.leave_not_draft` | 422 | `PUT /api/leave-requests/{leave_request}`, `DELETE /api/leave-requests/{leave_request}`, `POST /api/leave-requests/{leave_request}/submit` | Only draft leave requests can be changed or deleted. |
+| `hr.leave_not_pending` | 422 | `POST /api/leave-requests/{leave_request}/approve`, `POST /api/leave-requests/{leave_request}/reject` | Only leave requests awaiting approval can be approved or rejected. |
+| `hr.leave_not_cancellable` | 422 | `POST /api/leave-requests/{leave_request}/cancel`, `POST /api/ess/leave-requests/{leave_request}/cancel` | This leave request can no longer be cancelled. |
+| `hr.leave_attachment_required` | 422 | `POST /api/leave-requests/{leave_request}/submit`, `POST /api/ess/leave-requests/{leave_request}/submit` | This leave type requires a supporting attachment. |
+| `hr.leave_date_overlap` | 422 | `POST /api/leave-requests/{leave_request}/submit`, `POST /api/ess/leave-requests/{leave_request}/submit` | The leave dates overlap with another pending or approved leave request. |
+| `hr.leave_insufficient_balance` | 422 | `POST /api/leave-requests/{leave_request}/submit`, `POST /api/ess/leave-requests/{leave_request}/submit` | The leave balance is insufficient for the requested days. |
+| `hr.leave_locked_by_payroll` | 422 | `PUT`/`DELETE /api/leave-requests/{leave_request}`, `POST /api/leave-requests/{leave_request}/{submit,approve,reject,cancel}` | This leave request is locked because it has been processed by payroll. |
+| `hr.leave_approval_flow_active` | 422 | `POST /api/leave-requests/{leave_request}/approve`, `POST /api/leave-requests/{leave_request}/reject` | This leave request is still in an approval flow. Complete the flow instead. |
+| `hr.leave_self_approval_forbidden` | 403 | `POST /api/leave-requests/{leave_request}/approve`, `POST /api/leave-requests/{leave_request}/reject` | You cannot approve or reject your own leave request. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 

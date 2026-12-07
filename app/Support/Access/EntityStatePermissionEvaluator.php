@@ -20,6 +20,7 @@ class EntityStatePermissionEvaluator
     private const DOCUMENT_MODULE_PERMISSIONS = [
         'purchase_order' => 'purchase_order',
         'purchase_request' => 'purchase_request',
+        'leave_request' => 'hr_leave',
     ];
 
     public function canAccess(?User $user, string $entityType): bool

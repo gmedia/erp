@@ -1559,6 +1559,21 @@ class PermissionSeeder extends Seeder
                     ['name' => 'crm_activity.delete', 'display_name' => 'Delete CRM Activity', 'child' => []],
                 ],
             ],
+            [
+                'name' => 'hr_leave',
+                'display_name' => 'HR Leave',
+                'child' => [
+                    ['name' => 'hr_leave.create', 'display_name' => 'Create HR Leave', 'child' => []],
+                    ['name' => 'hr_leave.edit', 'display_name' => 'Edit HR Leave', 'child' => []],
+                    ['name' => 'hr_leave.delete', 'display_name' => 'Delete HR Leave', 'child' => []],
+                    ['name' => 'hr_leave.approve', 'display_name' => 'Approve HR Leave', 'child' => []],
+                ],
+            ],
+            [
+                'name' => 'ess',
+                'display_name' => 'Employee Self Service',
+                'child' => [],
+            ],
         ];
 
         $this->createPermissions($permissions);
