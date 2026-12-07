@@ -38,10 +38,11 @@ export function useEmployeeHrProfile(employeeId: number, reveal: boolean) {
         refetchOnWindowFocus: false,
         refetchOnReconnect: false,
         retry: reveal ? false : undefined,
-        queryFn: async () => {
+        queryFn: async ({ signal }) => {
             const response = await axios.get<{
                 data: EmployeeHrProfile | null;
             }>(endpoint(employeeId), {
+                signal,
                 params: reveal ? { reveal: 1 } : undefined,
             });
             return response.data.data;
@@ -65,8 +66,11 @@ export function useSaveEmployeeHrProfile(
             return response.data.data;
         },
         onSuccess: () => {
+            // refetchType 'none': menyimpan saat `reveal=true` tidak boleh memicu
+            // GET `?reveal=1` susulan (audit log `hr.pii_revealed` palsu).
             void queryClient.invalidateQueries({
                 queryKey: baseKey(employeeId),
+                refetchType: 'none',
             });
             toast.success(
                 translateOr(

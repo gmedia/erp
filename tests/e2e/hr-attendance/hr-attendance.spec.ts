@@ -550,6 +550,54 @@ test.describe('HR Profil karyawan - drawer PII (UU PDP)', () => {
         await expect(drawer).toBeHidden();
     });
 
+    test('simpan profil saat PII ditampilkan tidak memicu GET reveal susulan', async ({
+        page,
+    }) => {
+        await loginIndonesian(page);
+        const drawer = await openProfileDrawer(page, 'Rina Kartika');
+
+        const revealResponse = page.waitForResponse(
+            (r) =>
+                r.url().includes('hr-profile') && r.url().includes('reveal=1'),
+        );
+        await drawer
+            .getByRole('button', { name: 'Tampilkan Data Sensitif' })
+            .click();
+        expect((await revealResponse).ok()).toBeTruthy();
+        await expect(drawer.locator('input[name="nik"]')).toHaveValue(
+            '3174065501900001',
+        );
+
+        const trailingReveals: string[] = [];
+        page.on('request', (request) => {
+            if (
+                request.method() === 'GET' &&
+                request.url().includes('hr-profile') &&
+                request.url().includes('reveal=1')
+            ) {
+                trailingReveals.push(request.url());
+            }
+        });
+
+        await drawer.locator('input[name="bank_branch"]').fill('KCP Sudirman');
+        const saved = page.waitForResponse(
+            (r) =>
+                r.url().includes('hr-profile') &&
+                r.request().method() === 'PUT',
+        );
+        await drawer.getByRole('button', { name: 'Simpan' }).click();
+        const response = await saved;
+        expect(response.ok(), await response.text()).toBeTruthy();
+        await expect(drawer).toBeHidden();
+
+        // Beri waktu bagi refetch (bila ada) untuk terkirim sebelum menegaskan nol.
+        await page.waitForTimeout(1000);
+        expect(
+            trailingReveals,
+            'menyimpan tidak boleh memicu GET reveal=1 (audit log palsu)',
+        ).toHaveLength(0);
+    });
+
     test('state drawer tidak bocor saat berpindah karyawan', async ({
         page,
     }) => {
