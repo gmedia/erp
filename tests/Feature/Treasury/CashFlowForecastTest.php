@@ -1,5 +1,6 @@
 <?php
 
+use App\Exports\CashFlowForecastExport;
 use App\Models\Account;
 use App\Models\Branch;
 use App\Models\CashFlowForecastAdjustment;
@@ -29,6 +30,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
+use Maatwebsite\Excel\Excel as ExcelFormat;
 
 use function Pest\Laravel\deleteJson;
 use function Pest\Laravel\getJson;
@@ -38,6 +40,15 @@ use function Pest\Laravel\putJson;
 uses(RefreshDatabase::class)->group('treasury');
 
 const CFF_AS_OF = '2026-06-01';
+
+/** Izin lengkap: baca + buat/ubah/hapus penyesuaian + ekspor. */
+const CFF_FULL = [
+    'cash_flow_forecast_report',
+    'cash_flow_forecast_report.create',
+    'cash_flow_forecast_report.edit',
+    'cash_flow_forecast_report.delete',
+    'cash_flow_forecast_report.export',
+];
 
 beforeEach(function () {
     Carbon::setTestNow(Carbon::parse(CFF_AS_OF)->setTime(9, 0));
@@ -55,7 +66,7 @@ afterEach(function () {
  *
  * @param  list<string>  $permissions
  */
-function cffUser(?int $branchId, array $permissions = ['cash_flow_forecast_report']): User
+function cffUser(?int $branchId, array $permissions = CFF_FULL): User
 {
     $user = User::factory()->create();
     $employee = Employee::factory()->create(['user_id' => $user->id]);
@@ -70,6 +81,11 @@ function cffUser(?int $branchId, array $permissions = ['cash_flow_forecast_repor
     }
 
     $ids = [];
+
+    // Strict branch scope: pengguna tanpa cabang hanya boleh melihat lintas cabang bila punya `view_all_branches`.
+    if ($branchId === null) {
+        $permissions = [...$permissions, 'view_all_branches'];
+    }
 
     foreach ($permissions as $name) {
         $ids[] = Permission::query()->firstOrCreate(
@@ -160,6 +176,55 @@ function cffBill(int $branchId, string $dueDate, string $amountDue, ?int $purcha
         'status' => 'confirmed',
         'purchase_order_id' => $purchaseOrderId,
     ]);
+}
+
+/**
+ * Pabrik penyesuaian manual (mengurangi duplikasi blok create di banyak test).
+ *
+ * @param  array<string, mixed>  $overrides
+ */
+function cffAdjustment(?int $branchId, array $overrides = []): CashFlowForecastAdjustment
+{
+    return CashFlowForecastAdjustment::query()->create(array_merge([
+        'branch_id' => $branchId,
+        'scenario' => 'base',
+        'direction' => 'outflow',
+        'category' => 'other',
+        'expected_date' => '2026-06-15',
+        'currency' => 'IDR',
+        'amount' => '100000.00',
+        'description' => 'Biaya operasional',
+        'is_active' => true,
+    ], $overrides));
+}
+
+/**
+ * Payload store penyesuaian yang valid.
+ *
+ * @param  array<string, mixed>  $overrides
+ * @return array<string, mixed>
+ */
+function cffPayload(array $overrides = []): array
+{
+    return array_merge([
+        'scenario' => 'base',
+        'direction' => 'outflow',
+        'category' => 'capex',
+        'expected_date' => '2026-06-20',
+        'amount' => '1000.00',
+        'description' => 'Pembelian kendaraan operasional',
+    ], $overrides);
+}
+
+/**
+ * Total satu kolom (inflows/outflows) seluruh bucket.
+ */
+function cffTotal(array $data, string $column): string
+{
+    return collect($data['buckets'])->reduce(
+        fn (string $carry, array $bucket): string => bcadd($carry, $bucket[$column], 2),
+        '0.00',
+    );
 }
 
 /**
@@ -428,14 +493,8 @@ it('membandingkan tiga skenario dengan koefisien terdokumentasi dan menunda AR p
     $optimistic = getJson('/api/reports/cash-flow-forecast?as_of_date=' . CFF_AS_OF . '&horizon_days=30&branch_id=' . $branch->id . '&scenario=optimistic')->json('data');
     $pessimistic = getJson('/api/reports/cash-flow-forecast?as_of_date=' . CFF_AS_OF . '&horizon_days=30&branch_id=' . $branch->id . '&scenario=pessimistic')->json('data');
 
-    $inflow = fn (array $data): string => collect($data['buckets'])->reduce(
-        fn (string $carry, array $bucket): string => bcadd($carry, $bucket['inflows'], 2),
-        '0.00',
-    );
-    $outflow = fn (array $data): string => collect($data['buckets'])->reduce(
-        fn (string $carry, array $bucket): string => bcadd($carry, $bucket['outflows'], 2),
-        '0.00',
-    );
+    $inflow = fn (array $data): string => cffTotal($data, 'inflows');
+    $outflow = fn (array $data): string => cffTotal($data, 'outflows');
 
     expect($inflow($base))->toBe('1000000.00')
         ->and($inflow($optimistic))->toBe('1050000.00')
@@ -498,8 +557,7 @@ it('menolak min_cash_threshold ber-notasi ilmiah atau negatif', function () {
 it('mengizinkan ekspor proyeksi dan menulis berkas lewat disk standar', function () {
     Storage::fake(ExportStorage::diskName());
 
-    $user = cffUser(null);
-    Sanctum::actingAs($user, ['*']);
+    Sanctum::actingAs(cffUser(null, CFF_FULL), ['*']);
 
     $response = postJson('/api/reports/cash-flow-forecast/export', [
         'as_of_date' => CFF_AS_OF,
@@ -566,17 +624,7 @@ it('menolak id numerik sebagai route key penyesuaian saat fallback numerik dimat
     $branch = Branch::factory()->create();
     Sanctum::actingAs(cffUser(null), ['*']);
 
-    $adjustment = CashFlowForecastAdjustment::query()->create([
-        'branch_id' => $branch->id,
-        'scenario' => 'base',
-        'direction' => 'inflow',
-        'category' => 'other',
-        'expected_date' => '2026-06-15',
-        'currency' => 'IDR',
-        'amount' => '100000.00',
-        'description' => 'Penerimaan lain-lain',
-        'is_active' => true,
-    ]);
+    $adjustment = cffAdjustment($branch->id, ['direction' => 'inflow', 'description' => 'Penerimaan lain-lain']);
 
     getJson("/api/cash-flow-forecast-adjustments/{$adjustment->id}")->assertNotFound();
     getJson('/api/cash-flow-forecast-adjustments/01HZZZZZZZZZZZZZZZZZZZZZZZ')->assertNotFound();
@@ -586,17 +634,7 @@ it('menolak id numerik sebagai route key penyesuaian saat fallback numerik dimat
 it('isolasi cabang: pengguna cabang A tidak bisa melihat atau mengubah penyesuaian cabang B (404)', function () {
     $cabangA = Branch::factory()->create();
     $cabangB = Branch::factory()->create();
-    $adjustmentB = CashFlowForecastAdjustment::query()->create([
-        'branch_id' => $cabangB->id,
-        'scenario' => 'base',
-        'direction' => 'outflow',
-        'category' => 'other',
-        'expected_date' => '2026-06-15',
-        'currency' => 'IDR',
-        'amount' => '100000.00',
-        'description' => 'Biaya cabang B',
-        'is_active' => true,
-    ]);
+    $adjustmentB = cffAdjustment($cabangB->id, ['description' => 'Biaya cabang B']);
 
     Sanctum::actingAs(cffUser($cabangA->id), ['*']);
 
@@ -609,16 +647,10 @@ it('isolasi cabang: pengguna cabang A tidak bisa melihat atau mengubah penyesuai
 
 it('isolasi cabang: pengguna cabang tidak boleh mengubah atau menghapus penyesuaian global (403)', function () {
     $cabangA = Branch::factory()->create();
-    $global = CashFlowForecastAdjustment::query()->create([
-        'branch_id' => null,
-        'scenario' => 'base',
-        'direction' => 'outflow',
+    $global = cffAdjustment(null, [
         'category' => 'dividend',
-        'expected_date' => '2026-06-15',
-        'currency' => 'IDR',
         'amount' => '2500000.00',
         'description' => 'Pembagian dividen tahunan',
-        'is_active' => true,
     ]);
 
     Sanctum::actingAs(cffUser($cabangA->id), ['*']);
@@ -633,14 +665,7 @@ it('isolasi cabang: pengguna cabang tidak bisa membuat penyesuaian global maupun
     $cabangB = Branch::factory()->create();
     Sanctum::actingAs(cffUser($cabangA->id), ['*']);
 
-    $payload = [
-        'scenario' => 'base',
-        'direction' => 'outflow',
-        'category' => 'other',
-        'expected_date' => '2026-06-20',
-        'amount' => '100.00',
-        'description' => 'Biaya operasional',
-    ];
+    $payload = cffPayload(['category' => 'other', 'amount' => '100.00', 'description' => 'Biaya operasional']);
 
     // Tanpa branch_id (akan menjadi global): 403, bukan 422, agar tidak ada oracle.
     postJson('/api/cash-flow-forecast-adjustments', $payload)->assertForbidden();
@@ -667,16 +692,7 @@ it('pengguna tanpa pembatasan cabang dapat membuat penyesuaian global', function
 it('validasi 422: non-scalar, notasi ilmiah, desimal berlebih, tanggal cacat, dan enum tidak valid', function (array $overrides, string $field) {
     Sanctum::actingAs(cffUser(null), ['*']);
 
-    $payload = array_merge([
-        'scenario' => 'base',
-        'direction' => 'outflow',
-        'category' => 'capex',
-        'expected_date' => '2026-06-20',
-        'amount' => '1000.00',
-        'description' => 'Pembelian kendaraan operasional',
-    ], $overrides);
-
-    postJson('/api/cash-flow-forecast-adjustments', $payload)
+    postJson('/api/cash-flow-forecast-adjustments', cffPayload($overrides))
         ->assertStatus(422)
         ->assertJsonValidationErrors([$field]);
 })->with([
@@ -703,17 +719,7 @@ it('index penyesuaian: pengguna cabang melihat cabangnya dan penyesuaian global 
     $cabangA = Branch::factory()->create();
     $cabangB = Branch::factory()->create();
 
-    $make = fn (?int $branchId, string $desc) => CashFlowForecastAdjustment::query()->create([
-        'branch_id' => $branchId,
-        'scenario' => 'base',
-        'direction' => 'outflow',
-        'category' => 'other',
-        'expected_date' => '2026-06-15',
-        'currency' => 'IDR',
-        'amount' => '1000.00',
-        'description' => $desc,
-        'is_active' => true,
-    ]);
+    $make = fn (?int $branchId, string $desc) => cffAdjustment($branchId, ['amount' => '1000.00', 'description' => $desc]);
 
     $own = $make($cabangA->id, 'Milik cabang A');
     $global = $make(null, 'Global');
@@ -751,4 +757,441 @@ it('seeder penyesuaian idempoten: dua kali jalan tidak menambah baris', function
     $this->seed(CashFlowForecastAdjustmentSeeder::class);
 
     expect(CashFlowForecastAdjustment::query()->count())->toBe($first)->toBeGreaterThan(0);
+});
+
+// ---------------------------------------------------------------------------
+// Audit senior: validasi, RBAC granular, CSV, FX, skenario, overdue, recurring
+// ---------------------------------------------------------------------------
+
+it('menolak branch_id yang tidak ada di tabel cabang (422) dan bool/array non-scalar tanpa HTTP 500', function (mixed $branchId) {
+    postJson('/api/cash-flow-forecast-adjustments', cffPayload(['branch_id' => $branchId]))
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['branch_id']);
+})->with([
+    'cabang tidak ada' => [999999],
+    'bool true' => [true],
+    'array' => [[1]],
+    'string desimal' => ['1.5'],
+    'nol' => [0],
+]);
+
+it('index penyesuaian: scenario array/per_page array ditolak 422 (bukan 500) dan filter scenario bekerja', function () {
+    $branch = Branch::factory()->create();
+    $base = cffAdjustment($branch->id, ['scenario' => 'base', 'description' => 'Skenario dasar']);
+    $pessimistic = cffAdjustment($branch->id, ['scenario' => 'pessimistic', 'description' => 'Skenario pesimis']);
+
+    getJson('/api/cash-flow-forecast-adjustments?scenario[]=base')->assertStatus(422)->assertJsonValidationErrors(['scenario']);
+    getJson('/api/cash-flow-forecast-adjustments?scenario=extreme')->assertStatus(422);
+    getJson('/api/cash-flow-forecast-adjustments?per_page[]=5')->assertStatus(422)->assertJsonValidationErrors(['per_page']);
+    getJson('/api/cash-flow-forecast-adjustments?per_page=101')->assertStatus(422);
+
+    $ulids = collect(getJson('/api/cash-flow-forecast-adjustments?scenario=pessimistic&per_page=5')->assertOk()->json('data'))->pluck('ulid');
+
+    expect($ulids)->toContain($pessimistic->ulid)->and($ulids)->not->toContain($base->ulid);
+});
+
+it('UpdateCashFlowForecastAdjustmentRequest: PUT kosong tidak mengubah apa pun dan nilai cacat ditolak 422', function () {
+    $branch = Branch::factory()->create();
+    $adjustment = cffAdjustment($branch->id, ['amount' => '250000.00']);
+    $url = "/api/cash-flow-forecast-adjustments/{$adjustment->ulid}";
+
+    putJson($url, [])->assertOk()->assertJsonPath('data.amount', '250000.00');
+
+    putJson($url, ['amount' => ['1']])->assertStatus(422)->assertJsonValidationErrors(['amount']);
+    putJson($url, ['amount' => '1e5'])->assertStatus(422);
+    putJson($url, ['branch_id' => 999999])->assertStatus(422)->assertJsonValidationErrors(['branch_id']);
+    putJson($url, ['scenario' => ['base']])->assertStatus(422)->assertJsonValidationErrors(['scenario']);
+    putJson($url, ['expected_date' => '2026-13-01'])->assertStatus(422);
+    putJson($url, ['currency' => 'idr'])->assertStatus(422);
+    putJson($url, ['is_active' => 'maybe'])->assertStatus(422);
+
+    putJson($url, ['currency' => 'USD', 'direction' => 'inflow', 'category' => 'financing'])
+        ->assertOk()
+        ->assertJsonPath('data.currency', 'USD')
+        ->assertJsonPath('data.direction', 'inflow');
+
+    expect($adjustment->fresh()->amount)->toBe('250000.00');
+});
+
+it('RBAC granular: izin baca saja tidak boleh membuat/mengubah/menghapus/mengekspor (403)', function () {
+    $branch = Branch::factory()->create();
+    $adjustment = cffAdjustment($branch->id);
+
+    Sanctum::actingAs(cffUser(null, ['cash_flow_forecast_report']), ['*']);
+
+    getJson('/api/reports/cash-flow-forecast')->assertOk();
+    getJson('/api/cash-flow-forecast-adjustments')->assertOk();
+    getJson("/api/cash-flow-forecast-adjustments/{$adjustment->ulid}")->assertOk();
+
+    postJson('/api/cash-flow-forecast-adjustments', cffPayload())->assertForbidden();
+    putJson("/api/cash-flow-forecast-adjustments/{$adjustment->ulid}", ['description' => 'Diubah'])->assertForbidden();
+    deleteJson("/api/cash-flow-forecast-adjustments/{$adjustment->ulid}")->assertForbidden();
+    postJson('/api/reports/cash-flow-forecast/export', ['as_of_date' => CFF_AS_OF])->assertForbidden();
+
+    expect($adjustment->fresh()->description)->toBe('Biaya operasional');
+});
+
+it('RBAC granular: setiap izin aksi hanya membuka aksinya sendiri', function (string $permission, string $method) {
+    Storage::fake(ExportStorage::diskName());
+    $adjustment = cffAdjustment(Branch::factory()->create()->id);
+    Sanctum::actingAs(cffUser(null, ['cash_flow_forecast_report', $permission]), ['*']);
+
+    $calls = [
+        'create' => fn () => postJson('/api/cash-flow-forecast-adjustments', cffPayload()),
+        'edit' => fn () => putJson("/api/cash-flow-forecast-adjustments/{$adjustment->ulid}", ['description' => 'Diubah']),
+        'delete' => fn () => deleteJson("/api/cash-flow-forecast-adjustments/{$adjustment->ulid}"),
+        'export' => fn () => postJson('/api/reports/cash-flow-forecast/export', ['as_of_date' => CFF_AS_OF, 'horizon_days' => 30]),
+    ];
+
+    foreach ($calls as $name => $call) {
+        $response = $call();
+
+        if ($name === $method) {
+            expect($response->status())->toBeIn([200, 201, 204]);
+        } else {
+            expect($response->status())->toBe(403);
+        }
+    }
+})->with([
+    'create' => ['cash_flow_forecast_report.create', 'create'],
+    'edit' => ['cash_flow_forecast_report.edit', 'edit'],
+    'delete' => ['cash_flow_forecast_report.delete', 'delete'],
+    'export' => ['cash_flow_forecast_report.export', 'export'],
+]);
+
+it('ekspor CSV: ekstensi .csv, header benar, dan format di luar xlsx/csv ditolak 422', function () {
+    Storage::fake(ExportStorage::diskName());
+
+    $response = postJson('/api/reports/cash-flow-forecast/export', [
+        'as_of_date' => CFF_AS_OF,
+        'horizon_days' => 30,
+        'format' => 'csv',
+    ]);
+
+    $response->assertOk();
+    expect($response->json('filename'))->toEndWith('.csv');
+
+    $content = Storage::disk(ExportStorage::diskName())->get('exports/' . $response->json('filename'));
+    expect($content)->toContain('Periode')->and($content)->toContain('Saldo Akhir');
+
+    $xlsx = postJson('/api/reports/cash-flow-forecast/export', ['as_of_date' => CFF_AS_OF, 'horizon_days' => 30, 'format' => 'xlsx']);
+    expect($xlsx->json('filename'))->toEndWith('.xlsx');
+
+    postJson('/api/reports/cash-flow-forecast/export', ['format' => 'pdf'])->assertStatus(422);
+    postJson('/api/reports/cash-flow-forecast/export', ['format' => ['csv']])->assertStatus(422);
+});
+
+it('ekspor CSV menetralkan awalan formula (=SUM) lewat ExportStorage dan cabang shortfall menulis Ya', function () {
+    Storage::fake(ExportStorage::diskName());
+
+    $forecast = [
+        'buckets' => [
+            [
+                'label' => '=SUM(A1)',
+                'period_start' => '2026-06-01',
+                'period_end' => '2026-06-07',
+                'opening_balance' => '0.00',
+                'inflows' => '0.00',
+                'outflows' => '500.00',
+                'net_cash_flow' => '-500.00',
+                'closing_balance' => '-500.00',
+                'is_shortfall' => true,
+            ],
+            [
+                'label' => 'W2',
+                'period_start' => '2026-06-08',
+                'period_end' => '2026-06-14',
+                'opening_balance' => '-500.00',
+                'inflows' => '1000.00',
+                'outflows' => '0.00',
+                'net_cash_flow' => '1000.00',
+                'closing_balance' => '500.00',
+                'is_shortfall' => false,
+            ],
+        ],
+    ];
+
+    $export = new CashFlowForecastExport($forecast);
+    expect($export->collection()->pluck(8)->all())->toBe(['Ya', 'Tidak'])
+        ->and($export->headings())->toHaveCount(9)
+        ->and($export->columnFormats())->not->toBeEmpty();
+
+    ExportStorage::store($export, 'exports/formula.csv', ExcelFormat::CSV);
+
+    $csv = Storage::disk(ExportStorage::diskName())->get('exports/formula.csv');
+
+    expect($csv)->toContain("'=SUM(A1)")->and($csv)->not->toContain('"=SUM(A1)"');
+});
+
+it('strict scope: pengguna cabang A meminta branch_id cabang B ditolak 403 dan tanpa employment aktif tidak melihat seluruh perusahaan', function () {
+    $cabangA = Branch::factory()->create();
+    $cabangB = Branch::factory()->create();
+
+    Sanctum::actingAs(cffUser($cabangA->id), ['*']);
+    getJson("/api/reports/cash-flow-forecast?branch_id={$cabangB->id}")->assertForbidden();
+    postJson('/api/reports/cash-flow-forecast/export', ['branch_id' => $cabangB->id])->assertForbidden();
+    getJson("/api/reports/cash-flow-forecast?branch_id={$cabangA->id}")->assertOk()->assertJsonPath('data.branch_id', $cabangA->id);
+    getJson('/api/reports/cash-flow-forecast')->assertOk()->assertJsonPath('data.branch_id', $cabangA->id);
+
+    // Tanpa employment aktif dan tanpa view_all_branches: ditolak, bukan data seluruh perusahaan.
+    $user = User::factory()->create();
+    $employee = Employee::factory()->create(['user_id' => $user->id]);
+    $employee->permissions()->sync([
+        Permission::query()->firstOrCreate(['name' => 'cash_flow_forecast_report'], ['display_name' => 'Cash Flow Forecast Report'])->id,
+    ]);
+    Sanctum::actingAs($user, ['*']);
+
+    getJson('/api/reports/cash-flow-forecast')->assertForbidden();
+});
+
+it('milestone SO draft/pending_approval/cancelled tidak diproyeksikan sebagai kas masuk; SO terkonfirmasi tetap masuk', function () {
+    $branch = Branch::factory()->create();
+    $customer = Customer::factory()->create();
+
+    $make = function (string $status, int $sequence, string $amount) use ($branch, $customer): void {
+        $order = SalesOrder::factory()->create([
+            'branch_id' => $branch->id,
+            'customer_id' => $customer->id,
+            'status' => $status,
+            'billing_mode' => SalesOrder::BILLING_MODE_MILESTONE,
+            'expected_delivery_date' => '2026-06-15',
+            'grand_total' => $amount,
+            'billed_amount' => '0.00',
+        ]);
+        SalesOrderBillingMilestone::factory()->create([
+            'sales_order_id' => $order->id,
+            'branch_id' => $branch->id,
+            'sequence' => $sequence,
+            'amount' => $amount,
+            'status' => SalesOrderBillingMilestone::STATUS_PENDING,
+            'customer_invoice_id' => null,
+        ]);
+    };
+
+    $make(SalesOrder::STATUS_DRAFT, 1, '111000.00');
+    $make(SalesOrder::STATUS_PENDING_APPROVAL, 1, '222000.00');
+    $make(SalesOrder::STATUS_CANCELLED, 1, '333000.00');
+    $make(SalesOrder::STATUS_CONFIRMED, 1, '444000.00');
+
+    $rows = collect(getJson('/api/reports/cash-flow-forecast?as_of_date=' . CFF_AS_OF . '&horizon_days=30&branch_id=' . $branch->id)
+        ->assertOk()->json('data.drilldown_items'))
+        ->where('source', CashFlowForecastService::SOURCE_SALES_MILESTONE);
+
+    expect($rows)->toHaveCount(1)->and($rows->first()['amount_idr'])->toBe('444000.00');
+});
+
+it('kurs <= 0 ditolak: kurs pasar nol jatuh ke kurs dokumen; keduanya tidak valid -> unavailable (1.000000)', function () {
+    $branch = Branch::factory()->create();
+
+    ExchangeRate::factory()->create([
+        'from_currency' => 'USD',
+        'to_currency' => 'IDR',
+        'rate_type' => ExchangeRate::TYPE_COMMERCIAL_PSAK10,
+        'rate' => '0.000000',
+        'effective_from' => '2026-05-01',
+        'effective_to' => null,
+        'branch_id' => null,
+        'company_id' => $branch->company_id,
+    ]);
+
+    cffInvoice($branch->id, '2026-06-10', '100.00', 'USD', '15000.000000');
+
+    $row = collect(getJson('/api/reports/cash-flow-forecast?as_of_date=' . CFF_AS_OF . '&horizon_days=30&branch_id=' . $branch->id)
+        ->assertOk()->json('data.drilldown_items'))->first();
+
+    expect($row['rate_source'])->toBe('document')->and($row['amount_idr'])->toBe('1500000.00');
+
+    $service = app(CashFlowForecastService::class);
+    $asOf = Carbon::parse(CFF_AS_OF);
+
+    $unavailable = $service->convertToIdr('100.00', 'EUR', '0', $asOf, $branch->id);
+    $nullRate = $service->convertToIdr('100.00', 'EUR', null, $asOf, $branch->id);
+    $idr = $service->convertToIdr('100.00', 'idr', null, $asOf, $branch->id);
+
+    expect($unavailable['rate_source'])->toBe('unavailable')->and($unavailable['rate'])->toBe('1.000000')
+        ->and($nullRate['rate_source'])->toBe('unavailable')
+        ->and($idr['rate_source'])->toBe('base')->and($idr['amount_idr'])->toBe('100.00');
+});
+
+it('piutang dan utang lewat jatuh tempo masuk bucket pertama (tidak hilang dari proyeksi)', function () {
+    $branch = Branch::factory()->create();
+    cffInvoice($branch->id, '2026-05-10', '700000.00');
+    cffBill($branch->id, '2026-05-20', '300000.00');
+
+    $data = getJson('/api/reports/cash-flow-forecast?as_of_date=' . CFF_AS_OF . '&horizon_days=30&branch_id=' . $branch->id)
+        ->assertOk()->json('data');
+
+    expect(cffBucket(['data' => $data], 0)['inflows'])->toBe('700000.00')
+        ->and(cffBucket(['data' => $data], 0)['outflows'])->toBe('300000.00')
+        ->and(cffBucket(['data' => $data], 0)['by_source'][CashFlowForecastService::SOURCE_CUSTOMER_INVOICE])->toBe('700000.00');
+});
+
+it('koefisien skenario hanya untuk pipeline AR/AP; penyesuaian manual dan jurnal berulang tidak terdistorsi', function () {
+    $branch = Branch::factory()->create();
+    $kas = cffAccount(true);
+
+    cffInvoice($branch->id, '2026-06-10', '1000000.00');
+    cffAdjustment($branch->id, [
+        'scenario' => 'pessimistic',
+        'direction' => 'inflow',
+        'category' => 'financing',
+        'expected_date' => '2026-06-10',
+        'amount' => '500000.00',
+        'description' => 'Pencairan kredit pesimis',
+    ]);
+    cffAdjustment($branch->id, [
+        'scenario' => 'pessimistic',
+        'direction' => 'outflow',
+        'expected_date' => '2026-06-11',
+        'amount' => '200000.00',
+        'description' => 'Biaya pesimis',
+    ]);
+
+    $template = RecurringJournal::factory()->create([
+        'fiscal_year_id' => cffFiscalYear()->id,
+        'name' => 'Sewa Gudang',
+        'frequency' => 'monthly',
+        'next_run_date' => '2026-06-05',
+        'end_date' => null,
+        'is_active' => true,
+    ]);
+    RecurringJournalLine::factory()->create([
+        'recurring_journal_id' => $template->id,
+        'account_id' => $kas->id,
+        'branch_id' => $branch->id,
+        'debit' => '0.00',
+        'credit' => '1000000.00',
+    ]);
+
+    $rows = collect(getJson('/api/reports/cash-flow-forecast?as_of_date=' . CFF_AS_OF . '&horizon_days=30&branch_id=' . $branch->id . '&scenario=pessimistic')
+        ->assertOk()->json('data.drilldown_items'));
+
+    $adjIn = $rows->where('source', CashFlowForecastService::SOURCE_ADJUSTMENT)->where('direction', 'inflow')->first();
+    $adjOut = $rows->where('source', CashFlowForecastService::SOURCE_ADJUSTMENT)->where('direction', 'outflow')->first();
+    $rj = $rows->where('source', CashFlowForecastService::SOURCE_RECURRING_JOURNAL)->first();
+    $ar = $rows->where('source', CashFlowForecastService::SOURCE_CUSTOMER_INVOICE)->first();
+
+    expect($adjIn['amount_idr'])->toBe('500000.00')->and($adjIn['date'])->toBe('2026-06-10')
+        ->and($adjOut['amount_idr'])->toBe('200000.00')
+        ->and($rj['amount_idr'])->toBe('1000000.00')->and($rj['date'])->toBe('2026-06-05')
+        ->and($ar['amount_idr'])->toBe('900000.00')->and($ar['date'])->toBe('2026-06-24');
+});
+
+it('adjustmentItems lewat forecast(): hanya skenario terpilih, aktif, dalam horizon, dan cabang terpilih atau global', function () {
+    $cabangA = Branch::factory()->create();
+    $cabangB = Branch::factory()->create();
+
+    cffAdjustment($cabangA->id, ['direction' => 'inflow', 'amount' => '1000.00', 'description' => 'Masuk cabang A']);
+    cffAdjustment(null, ['direction' => 'inflow', 'amount' => '2000.00', 'description' => 'Masuk global']);
+    cffAdjustment($cabangB->id, ['direction' => 'inflow', 'amount' => '4000.00', 'description' => 'Masuk cabang B']);
+    cffAdjustment($cabangA->id, ['direction' => 'inflow', 'amount' => '8000.00', 'description' => 'Nonaktif', 'is_active' => false]);
+    cffAdjustment($cabangA->id, ['direction' => 'inflow', 'amount' => '16000.00', 'description' => 'Skenario lain', 'scenario' => 'optimistic']);
+    cffAdjustment($cabangA->id, ['direction' => 'inflow', 'amount' => '32000.00', 'description' => 'Di luar horizon', 'expected_date' => '2026-12-31']);
+    cffAdjustment($cabangA->id, ['direction' => 'outflow', 'amount' => '64000.00', 'description' => 'Keluar cabang A']);
+
+    $service = app(CashFlowForecastService::class);
+
+    $scoped = $service->forecast(['as_of_date' => CFF_AS_OF, 'horizon_days' => 30, 'branch_id' => $cabangA->id, 'scenario' => 'base']);
+    $all = $service->forecast(['as_of_date' => CFF_AS_OF, 'horizon_days' => 30, 'scenario' => 'base']);
+
+    expect(cffTotal($scoped, 'inflows'))->toBe('3000.00')
+        ->and(cffTotal($scoped, 'outflows'))->toBe('64000.00')
+        ->and(cffTotal($all, 'inflows'))->toBe('7000.00');
+});
+
+it('occurrencesBetween: frekuensi daily/weekly/quarterly/annual, end_date, dan awal jauh sebelum as_of', function (string $frequency, string $nextRun, ?string $endDate, int $horizon, int $expected) {
+    $kas = cffAccount(true);
+
+    $template = RecurringJournal::factory()->create([
+        'fiscal_year_id' => cffFiscalYear()->id,
+        'name' => 'Pembayaran Berkala ' . $frequency,
+        'frequency' => $frequency,
+        'next_run_date' => $nextRun,
+        'end_date' => $endDate,
+        'is_active' => true,
+    ]);
+    RecurringJournalLine::factory()->create([
+        'recurring_journal_id' => $template->id,
+        'account_id' => $kas->id,
+        'branch_id' => null,
+        'debit' => '0.00',
+        'credit' => '1000.00',
+    ]);
+
+    $rows = collect(getJson('/api/reports/cash-flow-forecast?as_of_date=' . CFF_AS_OF . "&horizon_days={$horizon}")
+        ->assertOk()->json('data.drilldown_items'))
+        ->where('source', CashFlowForecastService::SOURCE_RECURRING_JOURNAL);
+
+    expect($rows)->toHaveCount($expected);
+})->with([
+    'daily 30 hari (1 Jun s.d. 1 Jul)' => ['daily', '2026-06-01', null, 30, 31],
+    'daily mulai jauh sebelum as_of' => ['daily', '2025-01-01', null, 30, 31],
+    'weekly 30 hari' => ['weekly', '2026-06-01', null, 30, 5],
+    'quarterly 180 hari' => ['quarterly', '2026-06-05', null, 180, 2],
+    'annual 180 hari' => ['annual', '2026-06-05', null, 180, 1],
+    'monthly dibatasi end_date' => ['monthly', '2026-06-05', '2026-07-10', 90, 2],
+    'template belum mulai setelah horizon' => ['monthly', '2027-01-05', null, 30, 0],
+]);
+
+it('jurnal berulang tanpa cabang pada baris tidak ikut proyeksi cabang tertentu', function () {
+    $branch = Branch::factory()->create();
+    $kas = cffAccount(true);
+
+    $template = RecurringJournal::factory()->create([
+        'fiscal_year_id' => cffFiscalYear()->id,
+        'name' => 'Biaya Pusat',
+        'frequency' => 'monthly',
+        'next_run_date' => '2026-06-05',
+        'is_active' => true,
+    ]);
+    RecurringJournalLine::factory()->create([
+        'recurring_journal_id' => $template->id,
+        'account_id' => $kas->id,
+        'branch_id' => null,
+        'debit' => '5000.00',
+        'credit' => '0.00',
+    ]);
+
+    $scoped = collect(getJson('/api/reports/cash-flow-forecast?as_of_date=' . CFF_AS_OF . '&horizon_days=30&branch_id=' . $branch->id)
+        ->assertOk()->json('data.drilldown_items'))->where('source', CashFlowForecastService::SOURCE_RECURRING_JOURNAL);
+    $global = collect(getJson('/api/reports/cash-flow-forecast?as_of_date=' . CFF_AS_OF . '&horizon_days=30')
+        ->assertOk()->json('data.drilldown_items'))->where('source', CashFlowForecastService::SOURCE_RECURRING_JOURNAL);
+
+    expect($scoped)->toHaveCount(0)->and($global)->toHaveCount(1)->and($global->first()['direction'])->toBe('inflow');
+});
+
+it('forecast() melempar InvalidArgumentException untuk parameter di luar daftar dan PO tanpa tagihan memakai gudang cabang', function () {
+    $service = app(CashFlowForecastService::class);
+
+    expect(fn () => $service->forecast(['horizon_days' => 45]))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $service->forecast(['granularity' => 'daily']))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $service->forecast(['scenario' => 'extreme']))->toThrow(InvalidArgumentException::class);
+
+    $branch = Branch::factory()->create();
+    $po = PurchaseOrder::factory()->create([
+        'warehouse_id' => Warehouse::factory()->create(['branch_id' => $branch->id])->id,
+        'supplier_id' => Supplier::factory()->create()->id,
+        'status' => 'confirmed',
+        'order_date' => '2026-05-25',
+        'expected_delivery_date' => '2026-06-10',
+        'currency' => 'IDR',
+        'grand_total' => '900000.00',
+    ]);
+
+    $rows = collect($service->forecast(['as_of_date' => CFF_AS_OF, 'horizon_days' => 30, 'branch_id' => $branch->id])['drilldown_items'])
+        ->where('source', CashFlowForecastService::SOURCE_PURCHASE_ORDER);
+
+    expect($po->id)->toBeInt()->and($rows)->toHaveCount(1)->and($rows->first()['amount_idr'])->toBe('900000.00');
+});
+
+it('seeder penyesuaian stabil lintas hari kalender: jalan di hari berbeda tidak menggandakan baris', function () {
+    Branch::factory()->create();
+
+    $this->seed(CashFlowForecastAdjustmentSeeder::class);
+    $first = CashFlowForecastAdjustment::query()->count();
+
+    Carbon::setTestNow(Carbon::parse(CFF_AS_OF)->addDays(3)->setTime(9, 0));
+    $this->seed(CashFlowForecastAdjustmentSeeder::class);
+
+    expect(CashFlowForecastAdjustment::query()->count())->toBe($first);
 });

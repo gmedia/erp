@@ -11,8 +11,9 @@ use Illuminate\Support\Carbon;
 /**
  * Penyesuaian manual proyeksi arus kas (T3B-PR3, #1047).
  *
- * Idempoten: kunci alami = (branch, scenario, direction, expected_date, description).
- * Tanggal dihitung relatif terhadap hari ini agar item selalu berada dalam horizon 90 hari.
+ * Idempoten: kunci alami = (branch, scenario, description) — stabil lintas hari kalender.
+ * Tanggal dihitung relatif terhadap hari ini (diperbarui saat seeder dijalankan ulang) agar item
+ * selalu berada dalam horizon 90 hari tanpa menggandakan baris.
  * Tidak memakai brand/tenant: perusahaan & cabang diambil dari data yang sudah ada.
  */
 class CashFlowForecastAdjustmentSeeder extends Seeder
@@ -68,11 +69,11 @@ class CashFlowForecastAdjustmentSeeder extends Seeder
                 [
                     'branch_id' => $branchId,
                     'scenario' => $item['scenario'],
-                    'direction' => $item['direction'],
-                    'expected_date' => $item['expected_date']->toDateString(),
                     'description' => $item['description'],
                 ],
                 [
+                    'direction' => $item['direction'],
+                    'expected_date' => $item['expected_date']->toDateString(),
                     'company_id' => $companyId,
                     'category' => $item['category'],
                     'currency' => 'IDR',

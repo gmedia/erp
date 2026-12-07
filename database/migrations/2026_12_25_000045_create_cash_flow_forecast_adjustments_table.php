@@ -10,16 +10,24 @@ use Illuminate\Support\Facades\Schema;
  *
  * - Tabel `cash_flow_forecast_adjustments`: item inflow/outflow tambahan per skenario.
  *   `branch_id` null = penyesuaian company-wide; `company_id` mengikuti pola FX (default perusahaan 1).
- * - Izin leaf `cash_flow_forecast_report` (idempoten; tanpa parent).
+ * - Izin `cash_flow_forecast_report` (baca/GET, parent) + anak `.create/.edit/.delete/.export` (idempoten).
  */
 return new class extends Migration
 {
+    /** @var array<string, string> */
+    private const CHILDREN = [
+        'cash_flow_forecast_report.create' => 'Create Cash Flow Forecast Adjustment',
+        'cash_flow_forecast_report.edit' => 'Edit Cash Flow Forecast Adjustment',
+        'cash_flow_forecast_report.delete' => 'Delete Cash Flow Forecast Adjustment',
+        'cash_flow_forecast_report.export' => 'Export Cash Flow Forecast',
+    ];
+
     public function up(): void
     {
         Schema::create('cash_flow_forecast_adjustments', function (Blueprint $table): void {
             $table->id();
             $table->char('ulid', 26)->unique();
-            $table->foreignId('branch_id')->nullable()->constrained('branches')->cascadeOnDelete();
+            $table->foreignId('branch_id')->nullable()->constrained('branches')->restrictOnDelete();
             $table->foreignId('company_id')->nullable()->constrained('companies')->nullOnDelete();
             $table->string('scenario', 20)->default('base');
             $table->string('direction', 12);
@@ -36,16 +44,24 @@ return new class extends Migration
             $table->index(['branch_id', 'expected_date'], 'cffa_branch_date_idx');
         });
 
-        Permission::query()->updateOrCreate(
+        $parent = Permission::query()->updateOrCreate(
             ['name' => 'cash_flow_forecast_report'],
             ['display_name' => 'Cash Flow Forecast Report', 'parent_id' => null],
         );
+
+        foreach (self::CHILDREN as $name => $displayName) {
+            Permission::query()->updateOrCreate(
+                ['name' => $name],
+                ['display_name' => $displayName, 'parent_id' => $parent->id],
+            );
+        }
     }
 
     public function down(): void
     {
         Schema::dropIfExists('cash_flow_forecast_adjustments');
 
+        Permission::query()->whereIn('name', array_keys(self::CHILDREN))->delete();
         Permission::query()->where('name', 'cash_flow_forecast_report')->delete();
     }
 };

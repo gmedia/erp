@@ -4,20 +4,19 @@ namespace App\Http\Controllers;
 
 use App\Actions\Treasury\ExportCashFlowForecastAction;
 use App\Exceptions\ApiErrorException;
-use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Services\Treasury\CashFlowForecastService;
+use App\Support\Access\BranchScopeResolver;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 
 /**
  * Proyeksi arus kas (T3B-PR3, #1047). Cabang di-resolve SEBELUM validasi payload
- * (anti-oracle 422 lintas cabang): cabang lain -> 404.
+ * (anti-oracle 422 lintas cabang): cabang lain -> 403 (strict).
  */
 class CashFlowForecastController extends Controller
 {
-    use ResolvesBranchScope;
-
     public function index(Request $request, CashFlowForecastService $service): JsonResponse
     {
         $params = $this->validatedParams($request);
@@ -33,20 +32,25 @@ class CashFlowForecastController extends Controller
     }
 
     /**
-     * @return array{as_of_date: string, horizon_days: int, granularity: string, scenario: string, branch_id: int|null, min_cash_threshold: string}
+     * @return array{as_of_date: string, horizon_days: int, granularity: string, scenario: string, branch_id: int|null, min_cash_threshold: string, format: string}
      */
     private function validatedParams(Request $request): array
     {
-        $requestedBranchId = $this->requestedBranchId($request);
-        $branchId = $this->resolveBranchScope($requestedBranchId);
+        // Strict: cabang lain -> 403; tanpa employment aktif & tanpa `view_all_branches` -> 403 (bukan data seluruh perusahaan).
+        $branchId = app(BranchScopeResolver::class)->resolve(
+            Auth::user(),
+            $this->requestedBranchId($request),
+            strict: true,
+        );
 
         $validated = $request->validate([
-            'as_of_date' => ['nullable', 'date_format:Y-m-d'],
-            'horizon_days' => ['nullable', 'integer', Rule::in(CashFlowForecastService::HORIZONS)],
-            'granularity' => ['nullable', 'string', Rule::in(CashFlowForecastService::GRANULARITIES)],
-            'scenario' => ['nullable', 'string', Rule::in(CashFlowForecastService::SCENARIOS)],
+            'as_of_date' => ['bail', 'nullable', 'string', 'date_format:Y-m-d'],
+            'horizon_days' => ['bail', 'nullable', 'integer', Rule::in(CashFlowForecastService::HORIZONS)],
+            'granularity' => ['bail', 'nullable', 'string', Rule::in(CashFlowForecastService::GRANULARITIES)],
+            'scenario' => ['bail', 'nullable', 'string', Rule::in(CashFlowForecastService::SCENARIOS)],
             'branch_id' => ['nullable'],
-            'min_cash_threshold' => ['nullable', 'string', 'regex:/^\d{1,13}(\.\d{1,2})?\z/'],
+            'min_cash_threshold' => ['bail', 'nullable', 'string', 'regex:/\A\d{1,13}(\.\d{1,2})?\z/'],
+            'format' => ['bail', 'nullable', 'string', Rule::in(['xlsx', 'csv'])],
         ]);
 
         return [
@@ -56,6 +60,7 @@ class CashFlowForecastController extends Controller
             'scenario' => $validated['scenario'] ?? CashFlowForecastService::SCENARIO_BASE,
             'branch_id' => $branchId,
             'min_cash_threshold' => $validated['min_cash_threshold'] ?? '0.00',
+            'format' => $validated['format'] ?? 'xlsx',
         ];
     }
 
@@ -73,7 +78,7 @@ class CashFlowForecastController extends Controller
 
         $text = (string) $value;
 
-        if (preg_match('/^[1-9]\d*\z/', $text) !== 1) {
+        if (preg_match('/\A[1-9]\d*\z/', $text) !== 1) {
             throw ApiErrorException::translated(422, 'cash_flow_forecast.branch_id_invalid', 'cash_flow_forecast.branch_id_invalid');
         }
 

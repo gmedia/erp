@@ -27,17 +27,17 @@ abstract class AbstractCashFlowForecastAdjustmentRequest extends AuthorizedFormR
         $required = $isCreate ? ['required'] : ['sometimes', 'required'];
 
         return [
-            'branch_id' => ['nullable', 'bail', $this->branchIdRule()],
-            'scenario' => [...$required, Rule::in(CashFlowForecastAdjustment::SCENARIOS)],
-            'direction' => [...$required, Rule::in(CashFlowForecastAdjustment::DIRECTIONS)],
-            'category' => [...$required, Rule::in(CashFlowForecastAdjustment::CATEGORIES)],
-            'expected_date' => [...$required, 'date_format:Y-m-d'],
-            'currency' => ['sometimes', 'nullable', 'string', 'size:3', 'regex:/^[A-Z]{3}\z/'],
+            'branch_id' => ['bail', 'nullable', $this->branchIdRule(), 'exists:branches,id'],
+            'scenario' => ['bail', ...$required, 'string', Rule::in(CashFlowForecastAdjustment::SCENARIOS)],
+            'direction' => ['bail', ...$required, 'string', Rule::in(CashFlowForecastAdjustment::DIRECTIONS)],
+            'category' => ['bail', ...$required, 'string', Rule::in(CashFlowForecastAdjustment::CATEGORIES)],
+            'expected_date' => ['bail', ...$required, 'string', 'date_format:Y-m-d'],
+            'currency' => ['bail', 'sometimes', 'nullable', 'string', 'size:3', 'regex:/\A[A-Z]{3}\z/'],
             'amount' => [
-                ...$required,
                 'bail',
+                ...$required,
                 'string',
-                'regex:/^\d{1,13}(\.\d{1,2})?\z/',
+                'regex:/\A\d{1,13}(\.\d{1,2})?\z/',
                 function (string $attribute, mixed $value, Closure $fail): void {
                     // Dijalankan hanya setelah regex lolos (bail), sehingga bccomp() menerima desimal yang well-formed.
                     if (bccomp((string) $value, '0.00', 2) <= 0) {
@@ -45,8 +45,8 @@ abstract class AbstractCashFlowForecastAdjustmentRequest extends AuthorizedFormR
                     }
                 },
             ],
-            'description' => [...$required, 'string', 'max:255'],
-            'is_active' => ['sometimes', 'boolean'],
+            'description' => ['bail', ...$required, 'string', 'max:255'],
+            'is_active' => ['bail', 'sometimes', 'boolean'],
         ];
     }
 
@@ -64,7 +64,7 @@ abstract class AbstractCashFlowForecastAdjustmentRequest extends AuthorizedFormR
                 return;
             }
 
-            if (is_string($value) && preg_match('/^[1-9]\d*\z/', $value) === 1) {
+            if (is_string($value) && preg_match('/\A[1-9]\d*\z/', $value) === 1) {
                 return;
             }
 
@@ -77,7 +77,7 @@ abstract class AbstractCashFlowForecastAdjustmentRequest extends AuthorizedFormR
      */
     protected function normalizedBranchId(mixed $value): ?int
     {
-        if ($value === null || $value === '') {
+        if ($value === null || $value === '' || is_bool($value) || is_array($value)) {
             return null;
         }
 

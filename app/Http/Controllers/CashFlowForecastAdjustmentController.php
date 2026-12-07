@@ -13,6 +13,7 @@ use App\Models\Company;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /**
  * CRUD penyesuaian manual proyeksi arus kas (T3B-PR3, #1047). Route key `ulid` (Rule 10).
@@ -29,6 +30,11 @@ class CashFlowForecastAdjustmentController extends Controller
 
     public function index(Request $request): JsonResponse
     {
+        $validated = $request->validate([
+            'scenario' => ['bail', 'nullable', 'string', Rule::in(CashFlowForecastAdjustment::SCENARIOS)],
+            'per_page' => ['bail', 'nullable', 'integer', 'min:1', 'max:100'],
+        ]);
+
         $scopedBranchId = $this->resolveBranchScope(null);
 
         $items = CashFlowForecastAdjustment::query()
@@ -36,10 +42,10 @@ class CashFlowForecastAdjustmentController extends Controller
             ->when($scopedBranchId !== null, fn (Builder $query) => $query->where(fn (Builder $inner) => $inner
                 ->where('branch_id', $scopedBranchId)
                 ->orWhereNull('branch_id')))
-            ->when($request->query('scenario') !== null, fn (Builder $query) => $query->where('scenario', (string) $request->query('scenario')))
+            ->when(isset($validated['scenario']), fn (Builder $query) => $query->where('scenario', $validated['scenario']))
             ->orderBy('expected_date')
             ->orderBy('id')
-            ->paginate(min(max((int) $request->integer('per_page', 15), 1), 100));
+            ->paginate((int) ($validated['per_page'] ?? 15));
 
         return CashFlowForecastAdjustmentResource::collection($items)->response();
     }
