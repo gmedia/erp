@@ -7,6 +7,7 @@ import {
     type FieldDescriptor,
 } from '@/components/common/filters';
 import { type TranslatableLabel } from '@/components/common/TranslatedText';
+import { type FilterState } from '@/hooks/useCrudFilters';
 import { type CrudPageConfig, useCrudPage } from '@/hooks/useCrudPage';
 import { usePermissions } from '@/hooks/usePermissions';
 import { type ColumnDef } from '@tanstack/react-table';
@@ -40,11 +41,14 @@ interface HrLeaveTabPanelProps<
     entityName: string;
     searchPlaceholder: TranslatableLabel;
     filterFields?: FieldDescriptor[];
-    FormComponent: ComponentType<HrLeaveFormProps<E, FormData>>;
-    createPermission: string;
-    editPermission: string;
-    deletePermission: string;
-    getDeleteMessage: (item: E) => string;
+    /** Filter awal (mis. bulan aktif); default hanya `search` kosong. */
+    initialFilters?: FilterState;
+    /** Tanpa FormComponent, tab bersifat baca-saja (tidak ada tombol Tambah/dialog form). */
+    FormComponent?: ComponentType<HrLeaveFormProps<E, FormData>>;
+    createPermission?: string;
+    editPermission?: string;
+    deletePermission?: string;
+    getDeleteMessage?: (item: E) => string;
     onView?: (row: R) => void;
     toolbarActions?: ReactNode;
 }
@@ -61,6 +65,7 @@ export function HrLeaveTabPanel<
     entityName,
     searchPlaceholder,
     filterFields,
+    initialFilters,
     FormComponent,
     createPermission,
     editPermission,
@@ -76,15 +81,19 @@ export function HrLeaveTabPanel<
         queryKey,
         identifierKey: 'ulid',
         loadDetailOnEdit: true,
-        initialFilters: { search: '' },
+        initialFilters: initialFilters ?? { search: '' },
         initialPagination: { page: 1, per_page: 15 },
         getDeleteMessage,
     };
 
     const crud = useCrudPage<E, FormData>(config);
     const { can } = usePermissions();
-    const canEdit = can(editPermission);
-    const canDelete = can(deletePermission);
+    const canEdit = editPermission !== undefined && can(editPermission);
+    const canDelete = deletePermission !== undefined && can(deletePermission);
+    const canCreate =
+        FormComponent !== undefined &&
+        createPermission !== undefined &&
+        can(createPermission);
 
     const rows = useMemo(() => crud.data.map(mapRow), [crud.data, mapRow]);
     const { handleEdit, handleDelete } = crud;
@@ -120,26 +129,30 @@ export function HrLeaveTabPanel<
                 entityName={entityName}
                 exportEndpoint=""
                 onView={onView}
-                onAdd={can(createPermission) ? crud.handleAdd : undefined}
+                onAdd={canCreate ? crud.handleAdd : undefined}
                 extraToolbarActions={toolbarActions}
             />
 
-            <FormComponent
-                open={crud.isFormOpen}
-                onOpenChange={crud.handleFormClose}
-                entity={crud.selectedItem}
-                onSubmit={crud.handleFormSubmit}
-                isLoading={crud.isCreating || crud.isUpdating}
-            />
+            {FormComponent ? (
+                <FormComponent
+                    open={crud.isFormOpen}
+                    onOpenChange={crud.handleFormClose}
+                    entity={crud.selectedItem}
+                    onSubmit={crud.handleFormSubmit}
+                    isLoading={crud.isCreating || crud.isUpdating}
+                />
+            ) : null}
 
-            <DeleteConfirmationDialog
-                open={!!crud.itemToDelete}
-                onOpenChange={(open) => !open && crud.handleDeleteCancel()}
-                item={crud.itemToDelete}
-                onConfirm={crud.handleDeleteConfirm}
-                isLoading={crud.isDeleting}
-                getDeleteMessage={crud.getDeleteMessage}
-            />
+            {canDelete ? (
+                <DeleteConfirmationDialog
+                    open={!!crud.itemToDelete}
+                    onOpenChange={(open) => !open && crud.handleDeleteCancel()}
+                    item={crud.itemToDelete}
+                    onConfirm={crud.handleDeleteConfirm}
+                    isLoading={crud.isDeleting}
+                    getDeleteMessage={crud.getDeleteMessage}
+                />
+            ) : null}
         </>
     );
 }

@@ -53,10 +53,14 @@ class EssLeaveController extends Controller
     {
         $employee = $this->currentEmployee($request);
         $perPage = min(max($this->intQuery($request, 'per_page') ?? 15, 1), 100);
+        $search = is_string($request->query('search')) ? trim($request->query('search')) : '';
 
         $leaves = LeaveRequest::query()
             ->with(self::RELATIONS)
             ->where('employee_id', $employee->id)
+            ->when($search !== '', fn ($query) => $query->where(
+                fn ($inner) => $inner->where('request_number', 'like', "%{$search}%")->orWhere('reason', 'like', "%{$search}%"),
+            ))
             ->orderByDesc('start_date')
             ->orderByDesc('id')
             ->paginate($perPage);

@@ -9,6 +9,7 @@ use App\Models\PayrollRun;
 use App\Services\Hr\PayslipPresenter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
  * Slip gaji self-service (ESS, T3A-PR5a #1055). Permission: ess.
@@ -22,19 +23,24 @@ class EssPayslipController extends Controller
     public function index(Request $request): JsonResponse
     {
         $employee = $this->currentEmployee($request);
+        $perPage = is_numeric($request->query('per_page')) ? (int) $request->query('per_page') : 15;
+        $search = is_string($request->query('search')) ? trim($request->query('search')) : '';
 
         $items = PayrollItem::query()
             ->with('run')
             ->where('employee_id', $employee->id)
-            ->whereHas('run', fn ($query) => $query->whereIn('status', PayrollRun::PAYABLE_STATUSES))
+            ->whereHas('run', fn ($query) => $query
+                ->whereIn('status', PayrollRun::PAYABLE_STATUSES)
+                ->when($search !== '', fn ($inner) => $inner->where('document_number', 'like', "%{$search}%")))
             ->orderByDesc('payroll_run_id')
-            ->paginate(15)
+            ->paginate(min(max($perPage, 1), 100))
             ->through(fn (PayrollItem $item): array => [
                 ...PayslipPresenter::item($item, false),
                 'run' => $item->run === null ? null : PayslipPresenter::run($item->run),
             ]);
 
-        return response()->json($items);
+        // Resource collection menyertakan `meta` paginasi yang dibaca SPA (useCrudQuery).
+        return JsonResource::collection($items)->response();
     }
 
     public function show(Request $request, PayrollItem $payrollItem): JsonResponse

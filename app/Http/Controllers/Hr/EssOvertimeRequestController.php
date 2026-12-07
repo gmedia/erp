@@ -11,6 +11,7 @@ use App\Models\Employee;
 use App\Models\OvertimeRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Validator;
 
 /**
@@ -29,14 +30,20 @@ class EssOvertimeRequestController extends Controller
     public function index(Request $request): JsonResponse
     {
         $employee = $this->currentEmployee($request);
+        $perPage = is_numeric($request->query('per_page')) ? (int) $request->query('per_page') : 15;
+        $search = is_string($request->query('search')) ? trim($request->query('search')) : '';
 
         $items = OvertimeRequest::query()
             ->where('employee_id', $employee->id)
+            ->when($search !== '', fn ($query) => $query->where(
+                fn ($inner) => $inner->where('request_number', 'like', "%{$search}%")->orWhere('reason', 'like', "%{$search}%"),
+            ))
             ->orderByDesc('overtime_date')
             ->orderByDesc('id')
-            ->paginate(15);
+            ->paginate(min(max($perPage, 1), 100));
 
-        return response()->json($items);
+        // Resource collection menyertakan `meta` paginasi yang dibaca SPA (useCrudQuery).
+        return JsonResource::collection($items)->response();
     }
 
     public function store(Request $request): JsonResponse
