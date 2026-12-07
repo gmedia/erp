@@ -1653,6 +1653,30 @@ class MenuSeeder extends Seeder
                     ],
                 ],
             ],
+            [
+                'name' => 'manufacturing',
+                'display_name' => 'Manufacturing',
+                'permissions' => [
+                    'bom',
+                ],
+                'icon' => 'Factory',
+                'url' => null,
+                'child' => [
+                    [
+                        'name' => 'manufacturing_boms',
+                        'display_name' => 'Bill of Materials',
+                        'permissions' => [
+                            'bom',
+                            'bom.create',
+                            'bom.edit',
+                            'bom.delete',
+                        ],
+                        'icon' => 'ListTree',
+                        'url' => 'manufacturing/boms',
+                        'child' => [],
+                    ],
+                ],
+            ],
         ];
 
         $this->createMenus($menus);

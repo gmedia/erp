@@ -126,6 +126,7 @@ const ReportConfigurations = lazy(
 const ExchangeRates = lazy(() => import('./pages/exchange-rates/index'));
 const FxRevaluations = lazy(() => import('./pages/fx-revaluations/index'));
 const HrOvertime = lazy(() => import('./pages/hr-overtime/index'));
+const ManufacturingBoms = lazy(() => import('./pages/boms/index'));
 
 // AR Module (Accounts Receivable)
 const CustomerInvoices = lazy(() => import('./pages/customer-invoices/index'));
@@ -846,6 +847,14 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <HrOvertime />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/manufacturing/boms"
+                    element={
+                        <P>
+                            <ManufacturingBoms />
                         </P>
                     }
                 />
