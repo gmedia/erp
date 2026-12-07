@@ -1629,6 +1629,9 @@ class PermissionSeeder extends Seeder
                     ['name' => 'hr_payroll.export', 'display_name' => 'Export HR Payroll', 'child' => []],
                     ['name' => 'hr_payroll.view_sensitive', 'display_name' => 'View Sensitive HR Payroll Data', 'child' => []],
                     ['name' => 'hr_payroll.export_coretax', 'display_name' => 'Export HR Payroll Coretax', 'child' => []],
+                    ['name' => 'hr_payroll.calculate', 'display_name' => 'Calculate HR Payroll Run', 'child' => []],
+                    ['name' => 'hr_payroll.submit', 'display_name' => 'Submit HR Payroll Run', 'child' => []],
+                    ['name' => 'hr_payroll.export_bank', 'display_name' => 'Export HR Payroll Bank Transfer', 'child' => []],
                 ],
             ],
             [
