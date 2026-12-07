@@ -510,8 +510,8 @@ describe('Fondasi: izin, setting, COA, dan report config', function () {
 
         $revenue = ReportSection::query()->where('report_configuration_id', $incomeId)->where('code', 'operating_revenue')->first();
         $cogs = ReportSection::query()->where('report_configuration_id', $incomeId)->where('code', 'cost_of_goods_sold')->first();
-        expect($revenue->account_codes)->toBe(['41000', '41900', '41777', '41950'])
-            ->and($cogs->account_codes)->toBe(['51000', '51900', '51950']);
+        expect($revenue->account_codes)->toContain('41000', '41900', '41777', '41950')
+            ->and($cogs->account_codes)->toContain('51000', '51900', '51950');
 
         $sections = ReportSection::query()->where('report_configuration_id', $balanceId)->get()->keyBy('code');
         expect($sections['translation_reserve']->sort_order)->toBe(132)

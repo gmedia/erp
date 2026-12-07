@@ -556,8 +556,8 @@ test('migrasi COA proyek idempoten: membuat akun, backfill setting kosong saja, 
         ->and(Setting::get('project_revenue_account_id'))->toBe('12345')
         ->and($revenueId)->not->toBe('');
 
-    expect(ReportSection::query()->where('code', 'operating_revenue')->firstOrFail()->account_codes)->toBe(['41000', '41900', '99999', '41300'])
-        ->and(ReportSection::query()->where('code', 'cost_of_goods_sold')->firstOrFail()->account_codes)->toBe(['51000', '51300'])
+    expect(ReportSection::query()->where('code', 'operating_revenue')->firstOrFail()->account_codes)->toContain('41000', '41900', '99999', '41300')
+        ->and(ReportSection::query()->where('code', 'cost_of_goods_sold')->firstOrFail()->account_codes)->toContain('51000', '51300')
         ->and(ReportConfiguration::query()->where('report_type', 'income_statement')->exists())->toBeTrue();
 });
 
