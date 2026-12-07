@@ -67,6 +67,7 @@ final class ContextualToolSelector
         'sales_order_status' => ['so', 'sales', 'penjualan', 'pesanan', 'order', 'orders', 'pengiriman', 'delivery'],
         'tax_compliance_summary' => ['pajak', 'tax', 'ppn', 'pph', 'faktur', 'coretax', 'bupot', 'withholding', 'spt', 'masa'],
         'cash_flow_forecast' => ['kas', 'cash', 'cashflow', 'proyeksi', 'forecast', 'likuiditas', 'liquidity', 'shortfall', 'runway'],
+        'payroll_summary' => ['payroll', 'penggajian', 'gaji', 'salary', 'salaries', 'slip', 'thr', 'bpjs', 'pph21', 'lembur'],
         'crm_pipeline_summary' => ['crm', 'pipeline', 'peluang', 'opportunity', 'opportunities', 'prospek', 'lead', 'leads', 'funnel', 'deal', 'deals'],
     ];
 
@@ -143,6 +144,8 @@ final class ContextualToolSelector
         'withholding-tax-slips' => ['tax_compliance_summary'],
         // Proyeksi arus kas (rute SPA: resources/js/app-routes.tsx)
         'cash-flow-forecast' => ['cash_flow_forecast'],
+        // Payroll (rute SPA /payroll-runs didaftarkan bersama UI payroll)
+        'payroll-runs' => ['payroll_summary'],
     ];
 
     /**

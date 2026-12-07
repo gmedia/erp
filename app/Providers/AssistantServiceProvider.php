@@ -15,6 +15,7 @@ use App\Services\Assistant\Tools\DraftSalesQuotationTool;
 use App\Services\Assistant\Tools\DraftVehicleLoanTool;
 use App\Services\Assistant\Tools\MyPendingApprovalsTool;
 use App\Services\Assistant\Tools\MyVehicleLoansTool;
+use App\Services\Assistant\Tools\PayrollSummaryTool;
 use App\Services\Assistant\Tools\PurchaseOrderStatusTool;
 use App\Services\Assistant\Tools\ReportLinkTool;
 use App\Services\Assistant\Tools\SalesOrderStatusTool;
@@ -49,6 +50,7 @@ class AssistantServiceProvider extends ServiceProvider
         TaxComplianceSummaryTool::class,
         CrmPipelineSummaryTool::class,
         CashFlowForecastTool::class,
+        PayrollSummaryTool::class,
     ];
 
     /**
