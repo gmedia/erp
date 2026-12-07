@@ -110,6 +110,14 @@ return [
             'mimes' => ['image/svg+xml', 'text/plain'],
             'max_kb' => 2048,
         ],
+        // Logo entitas perusahaan (T4D-PR1, #1069). Terpisah dari `company_logo` (branding global,
+        // SVG saja) karena logo entitas boleh berformat raster.
+        'company_entity_logo' => [
+            'folder' => 'companies/logos',
+            'extensions' => ['png', 'jpg', 'jpeg', 'webp', 'svg'],
+            'mimes' => ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml', 'text/plain'],
+            'max_kb' => 2048,
+        ],
         'company_favicon' => [
             'folder' => 'branding/favicons',
             'extensions' => ['png', 'ico', 'svg', 'webp'],
@@ -174,15 +182,6 @@ return [
                 'text/plain',
             ],
             'max_kb' => 10240,
-        ],
-
-        // Lampiran pengajuan cuti (T3A-PR1, #1035). Disk export, PDF/gambar, maks 5 MB.
-        'leave_attachment' => [
-            'folder' => 'hr/leave-attachments',
-            'disk' => 'export',
-            'extensions' => ['pdf', 'jpg', 'jpeg', 'png'],
-            'mimes' => ['application/pdf', 'image/jpeg', 'image/png'],
-            'max_kb' => 5120,
         ],
 
         // Lampiran Bill of Materials (T4B-PR1, #1071): gambar kerja, spesifikasi, DXF, dan daftar material.

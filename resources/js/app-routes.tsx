@@ -47,6 +47,8 @@ const ExpenseCategories = lazy(
     () => import('./pages/expense-categories/index'),
 );
 const PettyCash = lazy(() => import('./pages/petty-cash/index'));
+const CashAdvances = lazy(() => import('./pages/cash-advances/index'));
+const ExpenseClaims = lazy(() => import('./pages/expense-claims/index'));
 const CoretaxExports = lazy(() => import('./pages/coretax-exports/index'));
 const CashFlowForecastReport = lazy(
     () => import('./pages/reports/cash-flow-forecast/index'),
@@ -462,6 +464,38 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <PettyCash />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/cash-advances"
+                    element={
+                        <P>
+                            <CashAdvances />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/cash-advances/:ulid"
+                    element={
+                        <P>
+                            <CashAdvances />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/expense-claims"
+                    element={
+                        <P>
+                            <ExpenseClaims />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/expense-claims/:ulid"
+                    element={
+                        <P>
+                            <ExpenseClaims />
                         </P>
                     }
                 />

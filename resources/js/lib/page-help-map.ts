@@ -71,6 +71,8 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
 
 const PREFIX_HELP_SLUGS: Array<[string, string]> = [
     ['/vehicle-loans', 'vehicle-loans'],
+    ['/cash-advances', 'treasury-expense#uang-muka-karyawan-klaim-beban'],
+    ['/expense-claims', 'treasury-expense#uang-muka-karyawan-klaim-beban'],
     ['/reports', 'financial-reports'],
 ];
 

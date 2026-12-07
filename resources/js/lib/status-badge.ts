@@ -37,6 +37,7 @@ export function statusBadgeVariant(
         case 'completed':
         case 'closed':
         case 'posted':
+        case 'settled':
         case 'received':
         case 'fully_received':
         case 'fully_ordered':
@@ -71,6 +72,7 @@ export function statusBadgeVariant(
         case 'partially_paid':
         case 'partially_processed':
         case 'late':
+        case 'partially_settled':
             return PENDING;
 
         case 'confirmed':
@@ -84,6 +86,7 @@ export function statusBadgeVariant(
         case 'in_progress':
         case 'work_in_progress':
         case 'maintenance':
+        case 'disbursed':
         case 'open':
         case 'stocktake_result':
         case 'on_hold':
@@ -225,6 +228,9 @@ export function stocktakeVarianceBadgeVariant(
 }
 
 const STATUS_TRANSLATION_KEYS = new Set([
+    'disbursed',
+    'partially_settled',
+    'settled',
     'draft',
     'pending',
     'pending_approval',

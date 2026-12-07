@@ -135,6 +135,25 @@ test('index mengembalikan klaim dalam cabang pengguna dan memfilter status', fun
         ->and($ulids)->not->toContain($foreign->ulid);
 });
 
+test('index mendukung pencarian nomor dan catatan, mengabaikan wildcard LIKE, dan array tidak 500', function () {
+    $branch = Branch::factory()->create();
+    Sanctum::actingAs(claimHttpActor($branch), ['*']);
+
+    $match = claimHttpApprovedClaim($branch, ['status' => ExpenseClaim::STATUS_DRAFT, 'notes' => 'Kunjungan pelanggan Bandung']);
+    $other = claimHttpApprovedClaim($branch, ['status' => ExpenseClaim::STATUS_DRAFT, 'notes' => 'Biaya operasional kantor']);
+
+    $byNotes = getJson('/api/expense-claims?search=Bandung&per_page=15');
+    $byNotes->assertOk();
+    $ulids = collect($byNotes->json('data'))->pluck('ulid')->all();
+    expect($ulids)->toContain($match->ulid)->and($ulids)->not->toContain($other->ulid);
+
+    $byNumber = getJson('/api/expense-claims?search=' . urlencode($other->claim_number));
+    expect(collect($byNumber->json('data'))->pluck('ulid')->all())->toBe([$other->ulid]);
+
+    expect(getJson('/api/expense-claims?search=%25')->json('data'))->toBe([]);
+    getJson('/api/expense-claims?search[]=x')->assertOk();
+});
+
 test('show klaim cabang lain dijawab 404', function () {
     $branch = Branch::factory()->create();
     $other = Branch::factory()->create();
