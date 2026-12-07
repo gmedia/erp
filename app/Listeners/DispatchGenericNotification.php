@@ -8,6 +8,7 @@ use App\Events\ApprovalRequestRejected;
 use App\Models\ApprovalRequest;
 use App\Models\LeaveRequest;
 use App\Models\OvertimeRequest;
+use App\Models\PayrollRun;
 use App\Models\PettyCashTransaction;
 use App\Models\VehicleLoan;
 use App\Notifiables\ApprovalEvent;
@@ -127,6 +128,14 @@ class DispatchGenericNotification
 
             if (is_string($ulid) && $ulid !== '') {
                 return "/hr/overtime/{$ulid}";
+            }
+        }
+
+        if ($request->approvable_type === PayrollRun::class) {
+            $ulid = PayrollRun::query()->whereKey($request->approvable_id)->value('ulid');
+
+            if (is_string($ulid) && $ulid !== '') {
+                return "/hr/payroll-runs/{$ulid}";
             }
         }
 
