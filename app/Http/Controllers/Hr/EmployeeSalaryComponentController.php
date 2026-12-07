@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Hr;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Hr\Concerns\ResolvesListPerPage;
 use App\Http\Requests\Hr\EmployeeSalaryComponentRequest;
 use App\Http\Resources\Hr\EmployeeSalaryComponentResource;
 use App\Models\EmployeeSalaryComponent;
@@ -14,9 +15,11 @@ use Illuminate\Http\Request;
  */
 class EmployeeSalaryComponentController extends Controller
 {
+    use ResolvesListPerPage;
+
     public function index(Request $request): JsonResponse
     {
-        $query = EmployeeSalaryComponent::query()->orderByDesc('effective_from')->orderByDesc('id');
+        $query = EmployeeSalaryComponent::query()->with(['employee:id,name', 'payrollComponent:id,code,name'])->orderByDesc('effective_from')->orderByDesc('id');
 
         // Filter hanya menerima nilai skalar; array/objek di query string diabaikan (tidak 500).
         $employeeId = $request->input('employee_id');
@@ -25,7 +28,18 @@ class EmployeeSalaryComponentController extends Controller
             $query->where('employee_id', (int) $employeeId);
         }
 
-        return EmployeeSalaryComponentResource::collection($query->paginate(50))->response();
+        $search = $this->listSearchTerm($request);
+
+        if ($search !== '') {
+            $pattern = $this->likePattern($search);
+            $query->where(fn ($inner) => $inner
+                ->whereHas('employee', fn ($employee) => $employee->where('name', 'like', $pattern))
+                ->orWhereHas('payrollComponent', fn ($component) => $component
+                    ->where('name', 'like', $pattern)
+                    ->orWhere('code', 'like', $pattern)));
+        }
+
+        return EmployeeSalaryComponentResource::collection($query->paginate($this->listPerPage($request, 50)))->response();
     }
 
     public function store(EmployeeSalaryComponentRequest $request): JsonResponse

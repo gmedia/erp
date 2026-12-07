@@ -75,6 +75,7 @@ import {
     Shield,
     ShieldCheck,
     ShoppingCart,
+    SlidersHorizontal,
     Swords,
     Tags,
     Target,
@@ -187,6 +188,7 @@ const iconMap: Record<string, LucideIcon> = {
     UserRoundSearch,
     Clock,
     Umbrella,
+    SlidersHorizontal,
 };
 
 export function getIcon(name: string | null): LucideIcon | undefined {

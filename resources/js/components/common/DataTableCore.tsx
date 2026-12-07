@@ -295,6 +295,8 @@ export interface DataTableProps<T> {
     /** Optional entity name for default search placeholder */
     entityName?: string;
     searchPlaceholder?: string;
+    /** Sembunyikan kotak pencarian toolbar (tabel referensi tanpa pencarian server). */
+    hideSearch?: boolean;
     /** Ganti pesan kosong default (mis. prompt instruktif filter wajib). */
     emptyState?: React.ReactNode;
     /** Kolom yang disembunyikan secara default (dapat diaktifkan via Columns). */
@@ -355,6 +357,7 @@ export function DataTable<T>({
     extraToolbarActions,
     entityName,
     searchPlaceholder,
+    hideSearch,
     emptyState,
     defaultColumnVisibility,
     defaultSorting,
@@ -729,6 +732,7 @@ export function DataTable<T>({
                 searchValue={searchValue}
                 onSearchChange={setSearchValue}
                 onSearchSubmit={onSearchChange}
+                hideSearch={hideSearch}
                 searchPlaceholder={
                     searchPlaceholder ??
                     (defaultFilterFields && defaultFilterFields.length > 0

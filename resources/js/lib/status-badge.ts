@@ -55,6 +55,7 @@ export function statusBadgeVariant(
         case 'present':
             return POSITIVE;
 
+        case 'calculated':
         case 'ready':
         case 'ready_to_export':
         case 'queued':
@@ -305,6 +306,7 @@ const STATUS_TRANSLATION_KEYS = new Set([
     'late',
     'absent',
     'leave',
+    'calculated',
 ]);
 
 export function statusTranslationKey(

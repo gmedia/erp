@@ -13,6 +13,7 @@ use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Hr\Concerns\ParsesStrictPositiveInt;
+use App\Http\Controllers\Hr\Concerns\ResolvesListPerPage;
 use App\Http\Requests\Hr\PayrollRunTransitionRules;
 use App\Http\Requests\Hr\StorePayrollRunRules;
 use App\Http\Requests\Hr\UpdatePayrollRunRules;
@@ -34,7 +35,7 @@ use Illuminate\Support\Facades\Validator;
  */
 class PayrollRunController extends Controller
 {
-    use ParsesStrictPositiveInt, ResolvesBranchScope;
+    use ParsesStrictPositiveInt, ResolvesBranchScope, ResolvesListPerPage;
 
     public function __construct(
         private readonly CreatePayrollRunAction $createAction,
@@ -53,7 +54,11 @@ class PayrollRunController extends Controller
         $status = $request->query('status');
         $runType = $request->query('run_type');
 
+        $search = $this->listSearchTerm($request);
+
         $runs = PayrollRun::query()
+            ->with('branch:id,name')
+            ->when($search !== '', fn ($query) => $query->where('document_number', 'like', $this->likePattern($search)))
             ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
             ->when(is_string($status) && in_array($status, $this->statuses(), true), fn ($query) => $query->where('status', $status))
             ->when(is_string($runType) && in_array($runType, PayrollRun::RUN_TYPES, true), fn ($query) => $query->where('run_type', $runType))
@@ -62,9 +67,9 @@ class PayrollRunController extends Controller
             ->orderByDesc('period_year')
             ->orderByDesc('period_month')
             ->orderByDesc('id')
-            ->paginate(15);
+            ->paginate($this->listPerPage($request));
 
-        return response()->json($runs);
+        return $this->paginatedJson($runs);
     }
 
     public function store(Request $request): JsonResponse
@@ -189,10 +194,10 @@ class PayrollRunController extends Controller
         $items = $payrollRun->items()
             ->with($reveal ? ['employee.hrProfile'] : ['employee'])
             ->orderBy('id')
-            ->paginate(15)
+            ->paginate($this->listPerPage($request))
             ->through(fn (PayrollItem $item): array => PayslipPresenter::item($item, $reveal));
 
-        return response()->json($items);
+        return $this->paginatedJson($items);
     }
 
     public function payslip(Request $request, PayrollRun $payrollRun, PayrollItem $payrollItem): JsonResponse

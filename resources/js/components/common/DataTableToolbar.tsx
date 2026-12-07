@@ -45,6 +45,8 @@ interface DataTableToolbarProps<T> {
     onSearchChange: (value: string) => void;
     onSearchSubmit: (value: string) => void;
     searchPlaceholder: string;
+    /** Sembunyikan kotak pencarian (mis. tabel referensi tanpa pencarian server). */
+    hideSearch?: boolean;
 
     // Filter functionality
     filterFields: FieldDescriptor[];
@@ -204,6 +206,7 @@ export function DataTableToolbar<T>({
     onSearchChange,
     onSearchSubmit,
     searchPlaceholder,
+    hideSearch = false,
     filterFields,
     tempFilters,
     onTempFiltersChange,
@@ -266,20 +269,22 @@ export function DataTableToolbar<T>({
 
     return (
         <div className={toolbarClassName} data-testid="data-table-toolbar">
-            <div className={searchWrapperClassName}>
-                <Search
-                    aria-hidden="true"
-                    className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
-                />
-                <Input
-                    placeholder={searchPlaceholder}
-                    value={searchValue}
-                    onChange={handleSearchChange}
-                    onKeyDown={handleSearchKeyDown}
-                    className="rounded-[8px] pl-8 text-ellipsis"
-                    data-testid="search-input"
-                />
-            </div>
+            {!hideSearch && (
+                <div className={searchWrapperClassName}>
+                    <Search
+                        aria-hidden="true"
+                        className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+                    />
+                    <Input
+                        placeholder={searchPlaceholder}
+                        value={searchValue}
+                        onChange={handleSearchChange}
+                        onKeyDown={handleSearchKeyDown}
+                        className="rounded-[8px] pl-8 text-ellipsis"
+                        data-testid="search-input"
+                    />
+                </div>
+            )}
 
             {/*
              * Kartu ponsel: search satu baris penuh, aksi membungkus di baris
