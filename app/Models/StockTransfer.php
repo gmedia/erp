@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\AssignsCompanyId;
 use Database\Factories\StockTransferFactory;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -12,6 +13,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property int|null $company_id
  * @property string|null $transfer_number
  * @property int $from_warehouse_id
  * @property int $to_warehouse_id
@@ -68,7 +70,7 @@ use Illuminate\Support\Carbon;
 class StockTransfer extends Model
 {
     /** @use HasFactory<StockTransferFactory> */
-    use HasFactory;
+    use AssignsCompanyId, HasFactory;
 
     /**
      * @var list<string>

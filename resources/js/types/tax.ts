@@ -246,6 +246,9 @@ export const CORETAX_EXPORT_TYPES = [
     'nota_retur_xml',
     'withholding_bupot_xml',
     'withholding_bupot_csv',
+    'bupot_21_bulanan_xml',
+    'bupot_21_bulanan_csv',
+    'bupot_21_a1_xml',
 ] as const;
 
 export type CoretaxExportType = (typeof CORETAX_EXPORT_TYPES)[number];

@@ -7,7 +7,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class)->group('general-ledger');
 
 test('it has correct fillable attributes', function () {
-    expect((new AccountBalance)->getFillable())->toBe(['account_id', 'fiscal_year_id', 'period_month', 'period_year', 'opening_balance', 'debit_total', 'credit_total', 'closing_balance', 'movement', 'last_recalculated_at']);
+    expect((new AccountBalance)->getFillable())->toBe(['account_id', 'fiscal_year_id', 'period_month', 'period_year', 'opening_balance', 'debit_total', 'credit_total', 'closing_balance', 'movement', 'last_recalculated_at', 'company_id']);
 });
 
 test('it belongs to account', function () {

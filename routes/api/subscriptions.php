@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Subscriptions\CustomerSubscriptionController;
 use App\Http\Controllers\Subscriptions\SubscriptionPlanController;
 use Illuminate\Support\Facades\Route;
 
@@ -15,4 +16,26 @@ Route::middleware('permission:subscription_plan,true')->group(function () {
         ->middleware('permission:subscription_plan.edit,true');
     Route::delete('subscription-plans/{subscriptionPlan}', [SubscriptionPlanController::class, 'destroy'])
         ->middleware('permission:subscription_plan.delete,true');
+});
+
+// Langganan pelanggan (T4A-PR2a, #1079): CRUD + siklus hidup. Parameter rute memakai ULID (route key `ulid`).
+Route::middleware('permission:subscription,true')->group(function () {
+    Route::get('subscriptions', [CustomerSubscriptionController::class, 'index']);
+    Route::get('subscriptions/{subscription}', [CustomerSubscriptionController::class, 'show']);
+
+    Route::post('subscriptions', [CustomerSubscriptionController::class, 'store'])
+        ->middleware('permission:subscription.create,true');
+    Route::put('subscriptions/{subscription}', [CustomerSubscriptionController::class, 'update'])
+        ->middleware('permission:subscription.edit,true');
+    Route::delete('subscriptions/{subscription}', [CustomerSubscriptionController::class, 'destroy'])
+        ->middleware('permission:subscription.delete,true');
+
+    Route::middleware('permission:subscription.manage_lifecycle,true')->group(function () {
+        Route::post('subscriptions/{subscription}/activate', [CustomerSubscriptionController::class, 'activate']);
+        Route::post('subscriptions/{subscription}/pause', [CustomerSubscriptionController::class, 'pause']);
+        Route::post('subscriptions/{subscription}/resume', [CustomerSubscriptionController::class, 'resume']);
+        Route::post('subscriptions/{subscription}/change-plan', [CustomerSubscriptionController::class, 'changePlan']);
+        Route::post('subscriptions/{subscription}/cancel', [CustomerSubscriptionController::class, 'cancel']);
+        Route::post('subscriptions/{subscription}/preview-proration', [CustomerSubscriptionController::class, 'previewProration']);
+    });
 });

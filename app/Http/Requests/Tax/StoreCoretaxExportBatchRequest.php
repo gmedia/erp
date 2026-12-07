@@ -4,6 +4,7 @@ namespace App\Http\Requests\Tax;
 
 use App\Http\Requests\AuthorizedFormRequest;
 use App\Models\CoretaxExportTemplate;
+use App\Services\Tax\CoretaxPayrollAccessGate;
 use Closure;
 use Illuminate\Validation\Rule;
 
@@ -13,6 +14,17 @@ use Illuminate\Validation\Rule;
  */
 class StoreCoretaxExportBatchRequest extends AuthorizedFormRequest
 {
+    /**
+     * Jenis ekspor Bukti Potong PPh 21 karyawan wajib izin payroll sensitif (403 sebelum validasi lain,
+     * sehingga tidak ada oracle keberadaan template/cabang bagi pengguna tanpa izin).
+     */
+    public function authorize(): bool
+    {
+        app(CoretaxPayrollAccessGate::class)->authorize($this->user(), $this->input('export_type'));
+
+        return true;
+    }
+
     /**
      * @return array<string, array<int, mixed>>
      */
