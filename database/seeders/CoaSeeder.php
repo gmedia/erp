@@ -97,6 +97,9 @@ class CoaSeeder extends Seeder
         // Akun konsolidasi & antar perusahaan (T4D-PR1, #1069). Setting GL hanya diisi bila masih kosong.
         $this->ensureConsolidationAccounts($coaVersion2026->id);
 
+        // Akun Manufaktur: WIP (11320), overhead dibebankan (51100), selisih biaya produksi (51200) (T4B-PR1, #1071).
+        $this->ensureManufacturingAccounts($coaVersion2026->id);
+
         // Fetch account maps from database for reliability
         $accountMap2025 = Account::where('coa_version_id', $coaVersion2025->id)
             ->pluck('id', 'code')
@@ -330,6 +333,22 @@ class CoaSeeder extends Seeder
             'non_controlling_interest_account_id' => ['30000', ['code' => '34000', 'name' => 'Non-Controlling Interest (NCI) / Kepentingan Non-Pengendali', 'type' => 'equity', 'normal_balance' => 'credit', 'level' => 2]],
             'intercompany_revenue_account_id' => ['40000', ['code' => '41950', 'name' => 'Intercompany Revenue / Pendapatan Antar Perusahaan', 'type' => 'revenue', 'normal_balance' => 'credit', 'level' => 2]],
             'intercompany_expense_account_id' => ['50000', ['code' => '51950', 'name' => 'Intercompany Expense / Beban Antar Perusahaan', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2]],
+        ];
+
+        $this->ensureAccountsWithSettings($coaVersionId, $accounts);
+    }
+
+    /**
+     * Akun Manufaktur (T4B-PR1, #1071): WIP (11320) di bawah Current Assets (11000), serta overhead
+     * dibebankan (51100) dan selisih biaya produksi (51200) di bawah grup beban (50000) — BUKAN di
+     * bawah daun aktif seperti 51000/52000. Idempoten; setting hanya diisi bila masih kosong.
+     */
+    private function ensureManufacturingAccounts(int $coaVersionId): void
+    {
+        $accounts = [
+            'manufacturing_wip_account_id' => ['11000', ['code' => '11320', 'name' => 'Work in Process Inventory', 'type' => 'asset', 'sub_type' => 'current_asset', 'normal_balance' => 'debit', 'level' => 3]],
+            'manufacturing_overhead_applied_account_id' => ['50000', ['code' => '51100', 'name' => 'Manufacturing Overhead Applied', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2]],
+            'manufacturing_variance_account_id' => ['50000', ['code' => '51200', 'name' => 'Production Cost Variance', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2]],
         ];
 
         $this->ensureAccountsWithSettings($coaVersionId, $accounts);

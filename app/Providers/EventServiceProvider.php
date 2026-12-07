@@ -10,6 +10,7 @@ use App\Listeners\MirrorCashAdvanceApprovalStatus;
 use App\Listeners\MirrorExpenseClaimApprovalStatus;
 use App\Listeners\MirrorLeaveApprovalStatus;
 use App\Listeners\MirrorOvertimeApprovalStatus;
+use App\Listeners\MirrorPayrollRunApprovalStatus;
 use App\Listeners\MirrorPettyCashApprovalStatus;
 use App\Listeners\MirrorPurchaseOrderApprovalStatus;
 use App\Listeners\MirrorPurchaseRequestApprovalStatus;
@@ -51,6 +52,7 @@ class EventServiceProvider extends ServiceProvider
             MirrorLeaveApprovalStatus::class,
             MirrorPettyCashApprovalStatus::class,
             MirrorOvertimeApprovalStatus::class,
+            MirrorPayrollRunApprovalStatus::class,
             MirrorCashAdvanceApprovalStatus::class,
             MirrorExpenseClaimApprovalStatus::class,
         ],
@@ -62,6 +64,7 @@ class EventServiceProvider extends ServiceProvider
             MirrorLeaveApprovalStatus::class,
             MirrorPettyCashApprovalStatus::class,
             MirrorOvertimeApprovalStatus::class,
+            MirrorPayrollRunApprovalStatus::class,
             MirrorCashAdvanceApprovalStatus::class,
             MirrorExpenseClaimApprovalStatus::class,
         ],

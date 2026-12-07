@@ -74,6 +74,9 @@ class AdminSettingController extends Controller
             'intercompany_expense_account_id',
             'translation_reserve_account_id',
             'non_controlling_interest_account_id',
+            'manufacturing_wip_account_id',
+            'manufacturing_overhead_applied_account_id',
+            'manufacturing_variance_account_id',
         ];
 
         foreach ($accountKeys as $key) {

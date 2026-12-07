@@ -14,6 +14,7 @@ use App\Models\ExpenseClaim;
 use App\Models\GoodsReceipt;
 use App\Models\LeaveRequest;
 use App\Models\OvertimeRequest;
+use App\Models\PayrollRun;
 use App\Models\PeriodClosing;
 use App\Models\PettyCashTransaction;
 use App\Models\PurchaseOrder;
@@ -45,6 +46,7 @@ class BranchResolverRegistry
         SupplierBill::class => BranchResolutionStrategy::Direct,
         VehicleLoan::class => BranchResolutionStrategy::Direct,
         OvertimeRequest::class => BranchResolutionStrategy::Direct,
+        PayrollRun::class => BranchResolutionStrategy::Direct,
         PettyCashTransaction::class => BranchResolutionStrategy::Direct,
         CashAdvance::class => BranchResolutionStrategy::Direct,
         ExpenseClaim::class => BranchResolutionStrategy::Direct,
