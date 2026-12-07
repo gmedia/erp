@@ -7265,5 +7265,14 @@
   "manufacturing.bom_in_use": "This BOM is used by production orders and cannot be deleted.",
   "manufacturing.bom_version_not_found": "The BOM version was not found.",
   "validation.manufacturing.bom_effective_range": "The effective-to date must not be before the effective-from date.",
-  "manufacturing.bom_code_duplicate": "A BOM with this code already exists."
+  "manufacturing.bom_code_duplicate": "A BOM with this code already exists.",
+    "subscription.not_editable": "Only draft subscriptions can be edited.",
+    "subscription.not_deletable": "Only draft subscriptions can be deleted.",
+    "subscription.has_billing_records": "This subscription already has billing records and cannot be deleted.",
+    "subscription.invalid_transition": "This action is not allowed for the current subscription status.",
+    "subscription.same_plan": "The new plan must be different from the current plan.",
+    "subscription.effective_date_out_of_cycle": "The effective date must fall within the current billing cycle.",
+    "subscription.branch_required": "The branch is required.",
+    "subscription.currency_mismatch": "The new plan must use the same currency as the current plan.",
+    "subscription.interval_mismatch": "The new plan must use the same billing interval as the current plan."
 }
