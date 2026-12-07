@@ -125,7 +125,9 @@ export function ExchangeRatesTab() {
                 item={crud.itemToDelete}
                 onConfirm={crud.handleDeleteConfirm}
                 isLoading={crud.isDeleting}
-                getDeleteMessage={crud.getDeleteMessage}
+                getDeleteMessage={(item) =>
+                    `${item.from_currency}/${item.to_currency} (${item.effective_from})`
+                }
             />
         </>
     );

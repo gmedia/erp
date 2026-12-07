@@ -45,9 +45,13 @@ const getDefaults = (): FxRevaluationFormData => ({
     notes: '',
 });
 
-const toPayload = (values: FxRevaluationFormData) => ({
+const toPayload = (
+    values: FxRevaluationFormData,
+    forcedBranchId: number | null,
+) => ({
     revaluation_date: values.revaluation_date,
-    branch_id: values.branch_id ? Number(values.branch_id) : null,
+    branch_id:
+        forcedBranchId ?? (values.branch_id ? Number(values.branch_id) : null),
     auto_reverse: values.auto_reverse,
     reverse_date: values.auto_reverse ? values.reverse_date || null : null,
     notes: values.notes || null,
@@ -66,7 +70,12 @@ export function FxRevaluationCreateDialog({
     const [saving, setSaving] = useState(false);
 
     const canPickGlobal = can('view_all_branches');
-    const ownBranchId = employee?.branch_id ?? null;
+    const ownBranchId =
+        employee?.current_employment?.branch_id ?? employee?.branch_id ?? null;
+    const lockedBranchId =
+        !canPickGlobal && ownBranchId !== null ? ownBranchId : null;
+    const defaultBranchId =
+        lockedBranchId !== null ? String(lockedBranchId) : '';
 
     const form = useEntityForm<FxRevaluationFormData>({
         schema: fxRevaluationFormSchema,
@@ -92,15 +101,15 @@ export function FxRevaluationCreateDialog({
     }, [revaluationDate, branchId, reverseDate]);
 
     useEffect(() => {
-        if (!canPickGlobal && ownBranchId !== null) {
-            form.setValue('branch_id', String(ownBranchId));
+        if (open && lockedBranchId !== null) {
+            form.setValue('branch_id', String(lockedBranchId));
         }
-    }, [canPickGlobal, ownBranchId, form]);
+    }, [open, lockedBranchId, form]);
 
     const handleClose = (next: boolean) => {
         if (!next) {
             setPreview(null);
-            form.reset(getDefaults());
+            form.reset({ ...getDefaults(), branch_id: defaultBranchId });
         }
         onOpenChange(next);
     };
@@ -114,7 +123,7 @@ export function FxRevaluationCreateDialog({
         try {
             const response = await axiosInstance.post<{ data: PreviewResult }>(
                 '/api/fx-revaluations/preview',
-                toPayload(form.getValues()),
+                toPayload(form.getValues(), lockedBranchId),
             );
             setPreview(response.data.data);
         } catch (error: unknown) {
@@ -128,7 +137,10 @@ export function FxRevaluationCreateDialog({
     const handleSaveDraft = async (values: FxRevaluationFormData) => {
         setSaving(true);
         try {
-            await axiosInstance.post('/api/fx-revaluations', toPayload(values));
+            await axiosInstance.post(
+                '/api/fx-revaluations',
+                toPayload(values, lockedBranchId),
+            );
             await queryClient.invalidateQueries({
                 queryKey: ['fx-revaluations'],
             });
@@ -217,7 +229,7 @@ export function FxRevaluationCreateDialog({
                 type="button"
                 variant="outline"
                 onClick={handlePreview}
-                disabled={previewing}
+                disabled={previewing || saving}
                 className="w-full sm:w-auto"
             >
                 <LabelText
