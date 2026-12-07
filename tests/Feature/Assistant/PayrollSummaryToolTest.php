@@ -114,6 +114,23 @@ test('agregat BCMath exact per periode, status, dan jenis run', function (): voi
     expect($thr['run_count'])->toBe(1)->and($thr['run_type'])->toBe('thr');
 });
 
+test('total dan run_count mengecualikan run reversed/cancelled sehingga run pengganti tidak menggandakan total', function (): void {
+    $branch = Branch::factory()->create();
+    payrollToolRun($branch, ['status' => PayrollRun::STATUS_REVERSED, 'total_gross' => '20000000.10']);
+    payrollToolRun($branch, ['status' => PayrollRun::STATUS_CANCELLED, 'run_type' => PayrollRun::TYPE_BONUS, 'total_gross' => '7000000.00']);
+    payrollToolRun($branch, ['status' => PayrollRun::STATUS_PAID, 'total_gross' => '20000000.10', 'employee_count' => 2]);
+
+    $data = payrollToolData(payrollToolUser(['hr_payroll'], $branch), ['year' => 2026, 'month' => 3]);
+
+    expect($data['run_count'])->toBe(1)
+        ->and($data['totals']['employee_count'])->toBe(2)
+        ->and($data['totals']['total_gross'])->toBe('20000000.10')
+        ->and($data['totals']['total_tax_pph21'])->toBe('500000.05')
+        ->and($data['totals']['total_net_pay'])->toBe('18000000.40')
+        ->and($data['by_period'])->toHaveCount(3)
+        ->and(collect($data['by_period'])->pluck('status')->sort()->values()->all())->toBe(['cancelled', 'paid', 'reversed']);
+});
+
 test('tahun default tahun berjalan dan hasil kosong tetap valid', function (): void {
     $branch = Branch::factory()->create();
     $data = payrollToolData(payrollToolUser(['hr_payroll'], $branch));

@@ -40,6 +40,8 @@ final class PayrollSummaryTool extends AbstractAssistantTool
     {
         return 'Summarize payroll runs for one year, optionally one month, branch and run type: number of runs, '
             . 'run statuses, employee count, total gross, PPh 21, employer/employee BPJS and net pay. '
+            . 'Top-level run_count and totals exclude cancelled and reversed runs (their replacement run would otherwise be '
+            . 'counted twice); by_period still lists every status. '
             . 'Returns aggregates only, never employee names, individual salaries or identities.';
     }
 
@@ -111,12 +113,18 @@ final class PayrollSummaryTool extends AbstractAssistantTool
             ->values()
             ->all();
 
+        // Run cancelled/reversed melepas slot periode dan digantikan run baru; menjumlahkannya
+        // akan menggandakan total. Rejected tetap dihitung: masih memegang slot dan belum tergantikan.
+        $activeRuns = $runs->reject(
+            fn (PayrollRun $run): bool => in_array($run->status, PayrollRun::SLOT_RELEASING_STATUSES, true),
+        );
+
         $data = [
             'period' => ['year' => $year, 'month' => $month],
             'branch_id' => $branchId,
             'run_type' => $runType,
-            'run_count' => $runs->count(),
-            'totals' => $this->sumTotals($runs),
+            'run_count' => $activeRuns->count(),
+            'totals' => $this->sumTotals($activeRuns),
             'by_period' => $periods,
         ];
 

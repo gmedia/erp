@@ -57,8 +57,8 @@ class CoretaxBupot21Dataset
 
     /**
      * Produksi: kunci item kandidat, baca ulang baris, lalu klaim atomik item yang belum diklaim batch lain.
-     * Simulasi tidak mengklaim apa pun. 1721-A1 memuat seluruh item YTD, tetapi klaim hanya menyentuh
-     * item yang belum punya batch sehingga klaim bulanan yang sudah ada tidak pernah ditimpa.
+     * Simulasi dan 1721-A1 (rekap YTD read-only) tidak mengklaim apa pun, sehingga ekspor bulanan
+     * produksi untuk masa yang sama tetap bisa dijalankan.
      *
      * @param  callable(Collection<int, array<string, mixed>>): void  $assertGate
      * @return Collection<int, array<string, mixed>>
@@ -138,7 +138,9 @@ class CoretaxBupot21Dataset
 
     private function claimsItems(CoretaxExportBatch $batch): bool
     {
-        return ! $batch->is_simulation;
+        // 1721-A1 adalah rekap YTD read-only: tidak boleh mengklaim item, kalau tidak ekspor bulanan
+        // produksi untuk masa yang sama terkunci selamanya.
+        return ! $batch->is_simulation && $batch->export_type !== CoretaxExportTemplate::TYPE_BUPOT21_A1_XML;
     }
 
     /**
@@ -172,12 +174,15 @@ class CoretaxBupot21Dataset
     }
 
     /**
-     * @param  Collection<int, PayrollItem>  $group  item satu karyawan, urut id naik
+     * @param  Collection<int, PayrollItem>  $group  item satu karyawan
      * @return array<string, mixed>
      */
     private function buildRow(Collection $group, CoretaxExportBatch $batch): array
     {
-        $latest = $group->last();
+        // Item terbaru menurut masa pajak (bukan id) agar run susulan bulan lama tidak menimpa snapshot Desember.
+        $latest = $group
+            ->sortBy(fn (PayrollItem $item): array => [(int) $item->run?->period_month, (int) $item->id])
+            ->last();
         $employee = $latest->employee;
         $profile = $employee->hrProfile;
 
@@ -190,7 +195,7 @@ class CoretaxBupot21Dataset
         foreach ($group as $item) {
             $attributes = $item->attributesToArray();
             $gross = PayrollAmounts::add($gross, (string) $item->gross_income);
-            $taxable = PayrollAmounts::add($taxable, PayrollAmounts::taxableGross($attributes));
+            $taxable = PayrollAmounts::add($taxable, PayrollAmounts::taxableGross($attributes, includeGrossUp: true));
             $allowance = PayrollAmounts::add($allowance, (string) $item->gross_up_allowance);
             $jhtJp = PayrollAmounts::add($jhtJp, PayrollAmounts::employeeJhtJp($attributes));
             $pph21 = PayrollAmounts::add($pph21, (string) $item->pph21_amount);

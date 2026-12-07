@@ -25,6 +25,7 @@ import {
 } from '@/components/ui/form';
 import { Switch } from '@/components/ui/switch';
 import { useEntityForm } from '@/hooks/useEntityForm';
+import { usePermissions } from '@/hooks/usePermissions';
 import {
     CORETAX_EXPORT_TYPES,
     type CoretaxExportBatchFormData,
@@ -82,6 +83,16 @@ const EXPORT_TYPE_OPTIONS: Option[] = CORETAX_EXPORT_TYPES.map((value) => ({
     label: EXPORT_TYPE_LABELS[value],
 }));
 
+const PAYROLL_EXPORT_TYPES: readonly string[] = [
+    'bupot_21_bulanan_xml',
+    'bupot_21_bulanan_csv',
+    'bupot_21_a1_xml',
+];
+
+const NON_PAYROLL_EXPORT_TYPE_OPTIONS: Option[] = EXPORT_TYPE_OPTIONS.filter(
+    (option) => !PAYROLL_EXPORT_TYPES.includes(option.value),
+);
+
 const PERIOD_MONTH_OPTIONS: Option[] = taxPeriodMonthOptions();
 const PERIOD_YEAR_OPTIONS: Option[] = taxPeriodYearOptions(
     new Date().getFullYear(),
@@ -112,6 +123,13 @@ function CoretaxBatchFormFields({
     onTemplateChange,
 }: Readonly<CoretaxBatchFormFieldsProps>) {
     const { ft } = useTaxFormText(FORM_PREFIX);
+    const { can } = usePermissions();
+    // Cermin CoretaxPayrollAccessGate::REQUIRED_PERMISSIONS (backend tetap penegak 403).
+    const canExportPayroll =
+        can('hr_payroll.export_coretax') && can('hr_payroll.view_sensitive');
+    const exportTypeOptions = canExportPayroll
+        ? EXPORT_TYPE_OPTIONS
+        : NON_PAYROLL_EXPORT_TYPE_OPTIONS;
     const { watch, setValue } = useFormContext<CoretaxExportBatchFormData>();
     const exportType = watch('export_type');
     const gate = evaluateCoretaxBatchGate(template);
@@ -139,7 +157,7 @@ function CoretaxBatchFormFields({
             <SelectField
                 name="export_type"
                 label={ft('export_type', 'Export type')}
-                options={EXPORT_TYPE_OPTIONS}
+                options={exportTypeOptions}
             />
             <AsyncSelectField<CoretaxExportTemplate>
                 key={exportType}

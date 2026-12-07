@@ -31,10 +31,10 @@ class CoretaxExportTemplateSeeder extends Seeder
             );
         }
 
-        // Template Bukti Potong PPh 21 karyawan (T3A-PR6, #1064): updateOrCreate hanya kolom teknis,
-        // jejak persetujuan U6 tidak pernah ditimpa.
+        // Template Bukti Potong PPh 21 karyawan (T3A-PR6, #1064): firstOrCreate agar mapping_config,
+        // is_active, dan jejak persetujuan U6 yang sudah disesuaikan tidak pernah ditimpa.
         foreach (CoretaxBupot21Templates::definitions() as $definition) {
-            CoretaxExportTemplate::query()->updateOrCreate(
+            CoretaxExportTemplate::query()->firstOrCreate(
                 ['code' => $definition['code']],
                 [...$definition, 'company_id' => $companyId],
             );

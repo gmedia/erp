@@ -46,7 +46,7 @@ class CoretaxXmlExporter
 
         $writer->startElement('Header');
         foreach ($headerFields as $name) {
-            $writer->writeElement($name, $this->formatter->scalar($header[$name] ?? null));
+            $writer->writeElement($name, $this->xmlSafe($this->formatter->scalar($header[$name] ?? null)));
         }
         $writer->endElement();
 
