@@ -108,6 +108,42 @@ test('index memfilter status dan menerima per_page di luar rentang (dibatasi 1..
     expect(collect($filtered->json('data'))->pluck('status')->unique()->all())->toBe([CashAdvance::STATUS_CANCELLED]);
 });
 
+test('index mendukung pencarian nomor dan tujuan, mengabaikan wildcard LIKE, dan array tidak 500', function () {
+    $branch = Branch::factory()->create();
+    Sanctum::actingAs(cashAdvanceHttpActor($branch), ['*']);
+
+    $match = CashAdvanceFactory::new()->create(['branch_id' => $branch->id, 'company_id' => $branch->company_id, 'purpose' => 'Perjalanan dinas Surabaya']);
+    $other = CashAdvanceFactory::new()->create(['branch_id' => $branch->id, 'company_id' => $branch->company_id, 'purpose' => 'Pembelian perlengkapan']);
+
+    $byPurpose = getJson('/api/cash-advances?search=Surabaya&per_page=15');
+    $byPurpose->assertOk();
+    $ulids = collect($byPurpose->json('data'))->pluck('ulid')->all();
+    expect($ulids)->toContain($match->ulid)->and($ulids)->not->toContain($other->ulid);
+
+    $byNumber = getJson('/api/cash-advances?search=' . urlencode($other->advance_number));
+    expect(collect($byNumber->json('data'))->pluck('ulid')->all())->toBe([$other->ulid]);
+
+    expect(getJson('/api/cash-advances?search=%25')->json('data'))->toBe([]);
+    getJson('/api/cash-advances?search[]=x')->assertOk();
+});
+
+test('index menerima beberapa status dipisah koma dan memfilter employee_id; nilai non-skalar diabaikan', function () {
+    $branch = Branch::factory()->create();
+    Sanctum::actingAs(cashAdvanceHttpActor($branch), ['*']);
+
+    $disbursed = CashAdvanceFactory::new()->create(['branch_id' => $branch->id, 'company_id' => $branch->company_id, 'status' => CashAdvance::STATUS_DISBURSED]);
+    $partial = CashAdvanceFactory::new()->create(['branch_id' => $branch->id, 'company_id' => $branch->company_id, 'status' => CashAdvance::STATUS_PARTIALLY_SETTLED]);
+    $draft = CashAdvanceFactory::new()->create(['branch_id' => $branch->id, 'company_id' => $branch->company_id, 'status' => CashAdvance::STATUS_DRAFT]);
+
+    $settlable = collect(getJson('/api/cash-advances?status=disbursed,partially_settled')->json('data'))->pluck('ulid')->all();
+    expect($settlable)->toContain($disbursed->ulid)->toContain($partial->ulid)->not->toContain($draft->ulid);
+
+    $byEmployee = collect(getJson('/api/cash-advances?employee_id=' . $draft->employee_id)->json('data'))->pluck('ulid')->all();
+    expect($byEmployee)->toContain($draft->ulid);
+
+    getJson('/api/cash-advances?status[]=draft&employee_id[]=1')->assertOk();
+});
+
 test('show mengembalikan dokumen dalam cabang dan 404 untuk cabang lain', function () {
     $branch = Branch::factory()->create();
     $otherBranch = Branch::factory()->create();

@@ -17,6 +17,7 @@ use App\Models\CashAdvance;
 use App\Services\Currency\DocumentFxCalculator;
 use App\Support\Accounting\PostableAccountRule;
 use App\Support\Treasury\EmployeeBranchScope;
+use App\Support\Treasury\TreasuryListFilters;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -36,11 +37,20 @@ class CashAdvanceController extends Controller
     {
         $perPage = min(max((int) $request->integer('per_page', 15), 1), 100);
         $scopedBranchId = $this->resolveBranchFromRequest($request);
+        $search = TreasuryListFilters::search($request);
+        $term = TreasuryListFilters::likeTerm($search);
+        $statuses = TreasuryListFilters::statuses($request);
+        $employeeId = TreasuryListFilters::positiveId($request, 'employee_id');
 
         $advances = CashAdvance::query()
             ->with(CashAdvance::RESOURCE_RELATIONS)
             ->when($scopedBranchId !== null, fn ($query) => $query->where('branch_id', $scopedBranchId))
-            ->when(is_string($request->input('status')) && $request->input('status') !== '', fn ($query) => $query->where('status', (string) $request->input('status')))
+            ->when($search !== '', fn ($query) => $query->where(fn ($sub) => $sub
+                ->where('advance_number', 'like', $term)
+                ->orWhere('purpose', 'like', $term)
+                ->orWhereHas('employee', fn ($employee) => $employee->where('name', 'like', $term))))
+            ->when($statuses !== [], fn ($query) => $query->whereIn('status', $statuses))
+            ->when($employeeId !== null, fn ($query) => $query->where('employee_id', $employeeId))
             ->orderByDesc('request_date')
             ->orderByDesc('id')
             ->paginate($perPage);
