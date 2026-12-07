@@ -95,13 +95,14 @@ class FxRevaluationController extends Controller
     {
         $requested = $request->input('branch_id');
         $requestedBranchId = is_numeric($requested) ? (int) $requested : null;
-        $scoped = $this->resolveBranchScope($requestedBranchId);
 
-        if ($scoped === null && ! $this->userCanViewAllBranches($request->user())) {
+        // Revaluasi global (tanpa cabang) wajib view_all_branches. Diperiksa sebelum scoping, karena
+        // resolveBranchScope memaksa pengguna bercabang ke cabangnya dan menelan permintaan null.
+        if ($requested === null && ! $this->userCanViewAllBranches($request->user())) {
             throw ApiErrorException::translated(403, 'fx.global_revaluation_forbidden', 'fx.global_revaluation_forbidden');
         }
 
-        return $scoped;
+        return $this->resolveBranchScope($requestedBranchId);
     }
 
     /**
