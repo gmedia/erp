@@ -107,6 +107,8 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `wms.landed_cost_field_immutable` | 422 | `PUT /api/landed-costs/{landedCost}` | This field cannot be changed after the landed cost is created. |
 | `wms.landed_cost_fx_idr_must_be_one` | 422 | `POST /api/landed-costs`, `PUT /api/landed-costs/{landedCost}` | The exchange rate for IDR must be exactly 1. |
 | `wms.landed_cost_fx_rate_invalid` | 422 | `POST /api/landed-costs`, `PUT /api/landed-costs/{landedCost}` | The exchange rate must be greater than zero. |
+| `hr.pii_reveal_forbidden` | 403 | `GET /api/employees/{employee}/hr-profile?reveal=1` | You do not have permission to view sensitive HR data. |
+| `hr.payload_invalid` | 422 | `PUT /api/employees/{employee}/hr-profile` | The HR profile payload contains an unsupported value. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 
