@@ -164,6 +164,26 @@ test('expense category CRUD returns ulid and hides numeric id from routes', func
     expect(ExpenseCategory::query()->where('code', 'TOL-JLN')->exists())->toBeFalse();
 });
 
+test('fund and transaction lists filter by search term', function () {
+    $matching = draftTransaction(['description' => 'Pembelian materai dan perangko']);
+    draftTransaction(['description' => 'Bensin kendaraan operasional']);
+
+    $transactions = getJson('/api/petty-cash-transactions?search=materai')->assertOk();
+    expect($transactions->json('data'))->toHaveCount(1);
+    expect($transactions->json('data.0.ulid'))->toBe($matching);
+
+    getJson('/api/petty-cash-transactions?search=tidak-ada-yang-cocok')
+        ->assertOk()
+        ->assertJsonCount(0, 'data');
+
+    $funds = getJson('/api/petty-cash-funds?search=' . urlencode($this->fund->code))->assertOk();
+    expect($funds->json('data'))->toHaveCount(1);
+
+    getJson('/api/petty-cash-funds?search=tidak-ada-yang-cocok')
+        ->assertOk()
+        ->assertJsonCount(0, 'data');
+});
+
 test('expense category numeric id and random ulid return 404', function () {
     getJson("/api/expense-categories/{$this->category->id}/x")->assertNotFound();
     getJson('/api/expense-categories/01HZZZZZZZZZZZZZZZZZZZZZZZ')->assertNotFound();
