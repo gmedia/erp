@@ -127,6 +127,22 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `treasury.fund_has_transactions` | 422 | `DELETE /api/petty-cash-funds/{pettyCashFund}` | The petty cash fund already has transactions and cannot be deleted. |
 | `treasury.imprest_below_balance` | 422 | `PUT /api/petty-cash-funds/{pettyCashFund}` | The imprest limit cannot be lower than the current petty cash balance. |
 | `treasury.counterpart_equals_fund_account` | 422 | `POST/PUT /api/petty-cash-transactions` | The counterpart account cannot be the same as the petty cash fund's GL account. |
+| `treasury.employee_branch_missing` | 422 | `POST /api/cash-advances`, `POST /api/expense-claims`, `POST /api/ess/*` | The employee has no current employment with a branch, so the document cannot be created. |
+| `treasury.cash_advance_not_approved` | 422 | `POST /api/cash-advances/{cashAdvance}/disburse` | Only approved cash advances can be disbursed. |
+| `treasury.cash_advance_not_disbursed` | 422 | `POST /api/cash-advances/{cashAdvance}/return-excess` | Only disbursed cash advances with a payment account can return excess cash. |
+| `treasury.cash_advance_not_settlable` | 422 | `POST /api/expense-claims`, `POST /api/ess/expense-claims` | The cash advance must be disbursed or partially settled to be used in an expense claim. |
+| `treasury.cash_advance_has_usage` | 422 | `POST /api/cash-advances/{cashAdvance}/cancel` | The cash advance already has settlements or returns and cannot be cancelled. |
+| `treasury.cash_advance_employee_mismatch` | 422 | `POST /api/expense-claims`, `POST /api/ess/expense-claims` | The cash advance belongs to a different employee. |
+| `treasury.cash_advance_branch_mismatch` | 422 | `POST /api/expense-claims` | The cash advance belongs to a different branch. |
+| `treasury.return_exceeds_remaining` | 422 | `POST /api/cash-advances/{cashAdvance}/return-excess` | The return amount is greater than the remaining cash advance balance. |
+| `treasury.not_cancellable` | 422 | `POST /api/expense-claims/{expenseClaim}/cancel`, `POST /api/cash-advances/{cashAdvance}/cancel` | This document can no longer be cancelled. |
+| `treasury.approval_flow_missing` | 422 | `POST /api/cash-advances/{cashAdvance}/submit`, `POST /api/expense-claims/{expenseClaim}/submit` | No active approval flow is configured for this document type. |
+| `treasury.amount_exceeds_category_limit` | 422 | `POST /api/expense-claims`, `POST /api/ess/expense-claims` | The line amount exceeds the maximum amount allowed for this expense category. |
+| `treasury.currency_mismatch` | 422 | `POST /api/expense-claims`, `POST /api/ess/expense-claims` | The currency must match the linked cash advance. |
+| `treasury.claim_not_approved` | 422 | `POST /api/expense-claims/{expenseClaim}/post` | Only approved expense claims can be posted. |
+| `treasury.claim_not_posted` | 422 | `POST /api/expense-claims/{expenseClaim}/pay` | Only posted expense claims can be paid. |
+| `treasury.ess_employee_not_found` | 404 | `GET/POST /api/ess/*` | No employee profile is linked to this account. |
+| `treasury.not_found` | 404 | `POST /api/ess/cash-advances/{cashAdvance}/*`, `POST /api/ess/expense-claims/{expenseClaim}/*` | The requested document was not found. |
 | `approval.self_approval_forbidden` | 403 | `POST /api/my-approvals/{approvalRequest}/approve` | You cannot approve a document you submitted or that is restricted for your account. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.

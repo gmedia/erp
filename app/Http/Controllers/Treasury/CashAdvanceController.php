@@ -1,0 +1,176 @@
+<?php
+
+namespace App\Http\Controllers\Treasury;
+
+use App\Actions\CashAdvances\CancelCashAdvanceAction;
+use App\Actions\CashAdvances\CreateCashAdvanceAction;
+use App\Actions\CashAdvances\DisburseCashAdvanceAction;
+use App\Actions\CashAdvances\ReturnExcessCashAdvanceAction;
+use App\Actions\CashAdvances\SubmitCashAdvanceAction;
+use App\Exceptions\ApiErrorException;
+use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
+use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Treasury\SaveCashAdvanceRequest;
+use App\Http\Resources\Treasury\CashAdvanceResource;
+use App\Models\CashAdvance;
+use App\Models\Employment;
+use App\Services\Currency\DocumentFxCalculator;
+use App\Support\Accounting\PostableAccountRule;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+/**
+ * Uang muka karyawan (T3B-PR2, #1049). Data dibatasi cabang; rute memakai ULID.
+ *
+ * Cakupan cabang diperiksa sebelum validasi FormRequest (anti-oracle 422 lintas cabang).
+ */
+class CashAdvanceController extends Controller
+{
+    use EnforcesBranchRecordScope;
+    use ResolvesBranchScope;
+
+    public function index(Request $request): JsonResponse
+    {
+        $perPage = min(max((int) $request->integer('per_page', 15), 1), 100);
+        $scopedBranchId = $this->resolveBranchFromRequest($request);
+
+        $advances = CashAdvance::query()
+            ->with(CashAdvance::RESOURCE_RELATIONS)
+            ->when($scopedBranchId !== null, fn ($query) => $query->where('branch_id', $scopedBranchId))
+            ->when(is_string($request->input('status')) && $request->input('status') !== '', fn ($query) => $query->where('status', (string) $request->input('status')))
+            ->orderByDesc('request_date')
+            ->orderByDesc('id')
+            ->paginate($perPage);
+
+        return CashAdvanceResource::collection($advances)->response();
+    }
+
+    public function show(CashAdvance $cashAdvance): JsonResponse
+    {
+        $this->ensureRecordInAllowedBranch($cashAdvance->branch_id, $this->resolveBranchScope(null));
+
+        return $this->present($cashAdvance);
+    }
+
+    public function store(Request $request, CreateCashAdvanceAction $action): JsonResponse
+    {
+        $this->ensureEmployeeInAllowedBranch($request->input('employee_id'));
+
+        $validated = $request->validate(SaveCashAdvanceRequest::rulesFor(isCreate: true));
+
+        return $this->present($action->execute($validated), 201);
+    }
+
+    public function update(Request $request, CashAdvance $cashAdvance, DocumentFxCalculator $fx): JsonResponse
+    {
+        $this->ensureRecordInAllowedBranch($cashAdvance->branch_id, $this->resolveBranchScope(null));
+        $this->guardDraft($cashAdvance);
+
+        $validated = $request->validate(SaveCashAdvanceRequest::rulesFor(isCreate: false));
+
+        // Nilai dasar IDR selalu dihitung ulang dari kurs tersimpan (BCMath); payload tidak boleh mengirim base.
+        $amount = (string) ($validated['amount'] ?? $cashAdvance->amount);
+        $rate = isset($validated['exchange_rate']) ? (string) $validated['exchange_rate'] : (string) $cashAdvance->exchange_rate;
+
+        $cashAdvance->update([
+            ...collect($validated)->except(['amount', 'exchange_rate'])->all(),
+            'amount' => $amount,
+            'exchange_rate' => $rate,
+            'base_amount' => $fx->toBaseAmount($amount, $rate),
+        ]);
+
+        return $this->present($cashAdvance);
+    }
+
+    public function destroy(CashAdvance $cashAdvance): JsonResponse
+    {
+        $this->ensureRecordInAllowedBranch($cashAdvance->branch_id, $this->resolveBranchScope(null));
+        $this->guardDraft($cashAdvance);
+
+        return $this->destroyModel($cashAdvance);
+    }
+
+    public function submit(CashAdvance $cashAdvance, SubmitCashAdvanceAction $action): JsonResponse
+    {
+        $this->ensureRecordInAllowedBranch($cashAdvance->branch_id, $this->resolveBranchScope(null));
+
+        return $this->present($action->execute($cashAdvance));
+    }
+
+    /**
+     * Pencairan: payment_account_id divalidasi PostableAccountRule (bail di depan).
+     */
+    public function disburse(Request $request, CashAdvance $cashAdvance, DisburseCashAdvanceAction $action): JsonResponse
+    {
+        $this->ensureRecordInAllowedBranch($cashAdvance->branch_id, $this->resolveBranchScope(null));
+
+        $validated = $request->validate([
+            'payment_account_id' => ['required', 'integer', 'bail', PostableAccountRule::make()],
+        ]);
+
+        return $this->present($action->execute($cashAdvance, (int) $validated['payment_account_id']));
+    }
+
+    /**
+     * Pengembalian sisa tanpa klaim. Kurs R2 wajib eksplisit (plain decimal, tanpa notasi ilmiah).
+     */
+    public function returnExcess(Request $request, CashAdvance $cashAdvance, ReturnExcessCashAdvanceAction $action): JsonResponse
+    {
+        $this->ensureRecordInAllowedBranch($cashAdvance->branch_id, $this->resolveBranchScope(null));
+
+        $validated = $request->validate([
+            'amount' => ['required', 'numeric', 'min:0.01', 'regex:/\A\d{1,13}(\.\d{1,2})?\z/'],
+            'exchange_rate' => ['required', 'string', 'regex:/\A\d{1,12}(\.\d{1,6})?\z/'],
+            'entry_date' => ['required', 'date_format:Y-m-d'],
+        ]);
+
+        return $this->present($action->execute(
+            $cashAdvance,
+            (string) $validated['amount'],
+            (string) $validated['exchange_rate'],
+            (string) $validated['entry_date'],
+        ));
+    }
+
+    public function cancel(CashAdvance $cashAdvance, CancelCashAdvanceAction $action): JsonResponse
+    {
+        $this->ensureRecordInAllowedBranch($cashAdvance->branch_id, $this->resolveBranchScope(null));
+
+        return $this->present($action->execute($cashAdvance));
+    }
+
+    /**
+     * Karyawan target harus berada di cabang yang diizinkan sebelum validasi (anti-oracle).
+     */
+    private function ensureEmployeeInAllowedBranch(mixed $employeeId): void
+    {
+        if (! is_numeric($employeeId)) {
+            return;
+        }
+
+        $branchId = Employment::query()
+            ->where('employee_id', (int) $employeeId)
+            ->where('is_current', true)
+            ->value('branch_id');
+
+        $this->ensureRecordInAllowedBranch(
+            $branchId !== null ? (int) $branchId : null,
+            $this->resolveBranchScope(null),
+        );
+    }
+
+    private function guardDraft(CashAdvance $advance): void
+    {
+        if ($advance->status !== CashAdvance::STATUS_DRAFT) {
+            throw ApiErrorException::translated(422, 'treasury.not_draft', 'treasury.not_draft');
+        }
+    }
+
+    private function present(CashAdvance $advance, int $status = 200): JsonResponse
+    {
+        $advance->load(CashAdvance::RESOURCE_RELATIONS);
+
+        return (new CashAdvanceResource($advance))->response()->setStatusCode($status);
+    }
+}

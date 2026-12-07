@@ -5,8 +5,10 @@ namespace App\Support;
 use App\Models\ApPayment;
 use App\Models\ArReceipt;
 use App\Models\Asset;
+use App\Models\CashAdvance;
 use App\Models\CreditNote;
 use App\Models\CustomerInvoice;
+use App\Models\ExpenseClaim;
 use App\Models\GoodsReceipt;
 use App\Models\OvertimeRequest;
 use App\Models\PettyCashTransaction;
@@ -38,6 +40,8 @@ class DocumentNumberResolver
         VehicleLoan::class => 'code',
         PettyCashTransaction::class => 'transaction_number',
         OvertimeRequest::class => 'request_number',
+        CashAdvance::class => 'advance_number',
+        ExpenseClaim::class => 'claim_number',
     ];
 
     /**

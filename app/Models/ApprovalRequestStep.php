@@ -215,6 +215,31 @@ class ApprovalRequestStep extends Model
                                 ->select('id')
                                 ->where('created_by', $userId));
                     });
+            })
+            // SoD #1049: CashAdvance & ExpenseClaim juga dilarang bagi pembuat dan karyawan pemohon.
+            ->whereDoesntHave('request', function (Builder $requestQuery) use ($userId): void {
+                $requestQuery->whereIn('approvable_type', [CashAdvance::class, ExpenseClaim::class])
+                    ->where(function (Builder $sodQuery) use ($userId): void {
+                        $sodQuery->where('submitted_by', $userId)
+                            ->orWhere(function (Builder $inner) use ($userId): void {
+                                $inner->where('approvable_type', CashAdvance::class)
+                                    ->whereIn('approvable_id', CashAdvance::query()
+                                        ->select('cash_advances.id')
+                                        ->where('cash_advances.created_by', $userId)
+                                        ->orWhereIn('cash_advances.employee_id', Employee::query()
+                                            ->select('id')
+                                            ->where('user_id', $userId)));
+                            })
+                            ->orWhere(function (Builder $inner) use ($userId): void {
+                                $inner->where('approvable_type', ExpenseClaim::class)
+                                    ->whereIn('approvable_id', ExpenseClaim::query()
+                                        ->select('expense_claims.id')
+                                        ->where('expense_claims.created_by', $userId)
+                                        ->orWhereIn('expense_claims.employee_id', Employee::query()
+                                            ->select('id')
+                                            ->where('user_id', $userId)));
+                            });
+                    });
             });
     }
 
