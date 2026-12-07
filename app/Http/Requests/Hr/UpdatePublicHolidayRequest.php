@@ -58,8 +58,8 @@ class UpdatePublicHolidayRequest extends FormRequest
         return [
             'holiday_date' => ['sometimes', 'required', 'date_format:Y-m-d'],
             'name' => ['sometimes', 'required', 'string', 'max:150'],
-            'branch_id' => ['sometimes', 'nullable', 'integer', 'exists:branches,id'],
-            'company_id' => ['sometimes', 'nullable', 'integer', 'exists:companies,id'],
+            'branch_id' => ['sometimes', 'nullable', 'integer', 'bail', 'exists:branches,id'],
+            'company_id' => ['sometimes', 'nullable', 'integer', 'bail', 'exists:companies,id'],
             'is_national' => ['sometimes', 'nullable', 'boolean'],
             'is_cuti_bersama' => ['sometimes', 'nullable', 'boolean'],
             'notes' => ['sometimes', 'nullable', 'string', 'max:255'],

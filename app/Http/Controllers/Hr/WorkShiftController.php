@@ -52,7 +52,7 @@ class WorkShiftController extends Controller
         $validated = $request->validated();
 
         // Jam berubah tanpa is_overnight eksplisit -> hitung ulang dari pasangan hasil merge (cegah state korup).
-        if (! array_key_exists('is_overnight', $validated)
+        if (! isset($validated['is_overnight'])
             && (array_key_exists('start_time', $validated) || array_key_exists('end_time', $validated))) {
             $start = $validated['start_time'] ?? substr((string) $workShift->start_time, 0, 5);
             $end = $validated['end_time'] ?? substr((string) $workShift->end_time, 0, 5);

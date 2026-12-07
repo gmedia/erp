@@ -5,6 +5,7 @@ namespace App\Http\Requests\Hr;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Models\AttendanceRecord;
+use App\Models\Employee;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -35,6 +36,15 @@ class UpdateAttendanceRecordRequest extends FormRequest
             $this->ensureTargetBranchAllowed(is_numeric($targetBranchId) ? (int) $targetBranchId : null, $allowedBranchId);
         }
 
+        // Karyawan pada payload harus berada di cabang yang diizinkan (404 sebelum rules/after).
+        $rawEmployeeId = $this->input('employee_id');
+        if ($allowedBranchId !== null && ! is_bool($rawEmployeeId) && is_numeric($rawEmployeeId)) {
+            $employeeBranchId = Employee::query()
+                ->whereKey((int) $rawEmployeeId)
+                ->first()?->currentEmployment?->branch_id;
+            $this->ensureRecordInAllowedBranch($employeeBranchId, $allowedBranchId);
+        }
+
         return true;
     }
 
@@ -43,14 +53,11 @@ class UpdateAttendanceRecordRequest extends FormRequest
      */
     public function rules(): array
     {
-        /** @var AttendanceRecord|null $record */
-        $record = $this->route('attendance_record');
-
         return [
-            'employee_id' => ['sometimes', 'required', 'integer', 'exists:employees,id'],
-            'branch_id' => ['sometimes', 'required', 'integer', 'exists:branches,id'],
-            'company_id' => ['sometimes', 'nullable', 'integer', 'exists:companies,id'],
-            'work_shift_id' => ['sometimes', 'nullable', 'integer', 'exists:work_shifts,id'],
+            'employee_id' => ['sometimes', 'required', 'integer', 'bail', 'exists:employees,id'],
+            'branch_id' => ['sometimes', 'required', 'integer', 'bail', 'exists:branches,id'],
+            'company_id' => ['sometimes', 'nullable', 'integer', 'bail', 'exists:companies,id'],
+            'work_shift_id' => ['sometimes', 'nullable', 'integer', 'bail', 'exists:work_shifts,id'],
             'attendance_date' => ['sometimes', 'required', 'date_format:Y-m-d'],
             'clock_in_at' => ['sometimes', 'nullable', 'date'],
             'clock_out_at' => ['sometimes', 'nullable', 'date'],

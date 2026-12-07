@@ -92,12 +92,19 @@ return new class extends Migration
     public function down(): void
     {
         // Hanya hapus izin yang dibuat migrasi ini dan belum dipakai pivot (jangan rusak akses PR lain).
-        $names = ['hr_attendance.export', 'hr_attendance.delete', 'hr_attendance.edit', 'hr_attendance.create', 'hr_attendance', 'ess'];
-
+        // Child dulu.
         Permission::query()
-            ->whereIn('name', $names)
+            ->whereIn('name', ['hr_attendance.export', 'hr_attendance.delete', 'hr_attendance.edit', 'hr_attendance.create'])
             ->whereDoesntHave('employees')
             ->delete();
+
+        // Parent (hr_attendance) hanya dihapus bila tidak ada child tersisa.
+        $parent = Permission::query()->where('name', 'hr_attendance')->first();
+        if ($parent !== null && ! Permission::query()->where('parent_id', $parent->id)->exists()) {
+            Permission::query()->whereKey($parent->id)->whereDoesntHave('employees')->delete();
+        }
+
+        Permission::query()->where('name', 'ess')->whereDoesntHave('employees')->delete();
 
         Schema::dropIfExists('attendance_records');
         Schema::dropIfExists('public_holidays');

@@ -103,6 +103,7 @@ class EssAttendanceController extends Controller
                 ->where('employee_id', $employee->id)
                 ->whereDate('attendance_date', $today->copy()->subDay())
                 ->whereNotNull('clock_in_at')
+                ->where(fn ($q) => $q->whereNull('clock_out_at')->orWhereDate('clock_out_at', $today))
                 ->first();
         }
 

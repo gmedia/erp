@@ -19,7 +19,7 @@ class MonthlyAttendanceSummaryRequest extends FormRequest
         return [
             'year' => ['required', 'integer', 'between:2000,2100'],
             'month' => ['required', 'integer', 'between:1,12'],
-            'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
+            'branch_id' => ['nullable', 'integer', 'bail', 'exists:branches,id'],
         ];
     }
 }

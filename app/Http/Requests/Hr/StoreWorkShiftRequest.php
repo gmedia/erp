@@ -18,7 +18,7 @@ class StoreWorkShiftRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'code' => ['required', 'string', 'max:32', 'unique:work_shifts,code'],
+            'code' => ['bail', 'required', 'string', 'max:32', 'unique:work_shifts,code'],
             'name' => ['required', 'string', 'max:120'],
             'start_time' => ['required', 'date_format:H:i'],
             'end_time' => ['required', 'date_format:H:i'],

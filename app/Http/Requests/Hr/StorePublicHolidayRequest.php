@@ -46,8 +46,8 @@ class StorePublicHolidayRequest extends FormRequest
         return [
             'holiday_date' => ['required', 'date_format:Y-m-d'],
             'name' => ['required', 'string', 'max:150'],
-            'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
-            'company_id' => ['nullable', 'integer', 'exists:companies,id'],
+            'branch_id' => ['nullable', 'integer', 'bail', 'exists:branches,id'],
+            'company_id' => ['nullable', 'integer', 'bail', 'exists:companies,id'],
             'is_national' => ['nullable', 'boolean'],
             'is_cuti_bersama' => ['nullable', 'boolean'],
             'notes' => ['nullable', 'string', 'max:255'],

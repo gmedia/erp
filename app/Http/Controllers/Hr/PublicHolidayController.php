@@ -67,6 +67,9 @@ class PublicHolidayController extends Controller
             $this->ensureHolidayBranchWritable($validated['branch_id'], $allowedBranchId);
         }
 
+        $effectiveBranchId = array_key_exists('branch_id', $validated) ? $validated['branch_id'] : $publicHoliday->branch_id;
+        $validated['is_national'] = $effectiveBranchId === null;
+
         $publicHoliday->update($validated);
 
         return response()->json([
@@ -106,15 +109,12 @@ class PublicHolidayController extends Controller
      */
     private function normalizeHolidayPayload(array $validated): array
     {
-        foreach (['is_cuti_bersama', 'is_national'] as $column) {
-            if (array_key_exists($column, $validated) && $validated[$column] === null) {
-                unset($validated[$column]);
-            }
+        if (array_key_exists('is_cuti_bersama', $validated) && $validated['is_cuti_bersama'] === null) {
+            unset($validated['is_cuti_bersama']);
         }
 
-        if (array_key_exists('branch_id', $validated)) {
-            $validated['is_national'] = $validated['branch_id'] === null;
-        }
+        // is_national dari klien selalu diabaikan; diturunkan di store()/update().
+        unset($validated['is_national']);
 
         return $validated;
     }

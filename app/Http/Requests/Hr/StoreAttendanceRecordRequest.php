@@ -5,6 +5,7 @@ namespace App\Http\Requests\Hr;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Models\AttendanceRecord;
+use App\Models\Employee;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -28,6 +29,15 @@ class StoreAttendanceRecordRequest extends FormRequest
             throw new AuthorizationException;
         }
 
+        // Karyawan pada payload harus berada di cabang yang diizinkan (404 sebelum rules/after).
+        $rawEmployeeId = $this->input('employee_id');
+        if ($allowedBranchId !== null && ! is_bool($rawEmployeeId) && is_numeric($rawEmployeeId)) {
+            $employeeBranchId = Employee::query()
+                ->whereKey((int) $rawEmployeeId)
+                ->first()?->currentEmployment?->branch_id;
+            $this->ensureRecordInAllowedBranch($employeeBranchId, $allowedBranchId);
+        }
+
         return true;
     }
 
@@ -37,10 +47,10 @@ class StoreAttendanceRecordRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'employee_id' => ['required', 'integer', 'exists:employees,id'],
-            'branch_id' => ['required', 'integer', 'exists:branches,id'],
-            'company_id' => ['nullable', 'integer', 'exists:companies,id'],
-            'work_shift_id' => ['nullable', 'integer', 'exists:work_shifts,id'],
+            'employee_id' => ['required', 'integer', 'bail', 'exists:employees,id'],
+            'branch_id' => ['required', 'integer', 'bail', 'exists:branches,id'],
+            'company_id' => ['nullable', 'integer', 'bail', 'exists:companies,id'],
+            'work_shift_id' => ['nullable', 'integer', 'bail', 'exists:work_shifts,id'],
             'attendance_date' => ['required', 'date_format:Y-m-d'],
             'clock_in_at' => ['nullable', 'date'],
             'clock_out_at' => ['nullable', 'date'],

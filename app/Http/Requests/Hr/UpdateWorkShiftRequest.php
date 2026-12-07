@@ -64,7 +64,7 @@ class UpdateWorkShiftRequest extends FormRequest
         $shift = $this->route('work_shift');
 
         return [
-            'code' => ['sometimes', 'required', 'string', 'max:32', Rule::unique('work_shifts', 'code')->ignore($shift?->id)],
+            'code' => ['sometimes', 'required', 'bail', 'string', 'max:32', Rule::unique('work_shifts', 'code')->ignore($shift?->id)],
             'name' => ['sometimes', 'required', 'string', 'max:120'],
             'start_time' => ['sometimes', 'required', 'date_format:H:i'],
             'end_time' => ['sometimes', 'required', 'date_format:H:i'],

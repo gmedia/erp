@@ -127,6 +127,29 @@ test('work shift rejects duplicate code', function () {
     ])->assertStatus(422)->assertJsonValidationErrors('code');
 });
 
+test('work shift code as array returns 422, never 500 (bail before unique)', function () {
+    hrActor(HR_ALL);
+
+    postJson('/api/work-shifts', [
+        'code' => ['SHF-A', 'SHF-B'],
+        'name' => 'Array Kode',
+        'start_time' => '08:00',
+        'end_time' => '17:00',
+    ])->assertStatus(422)->assertJsonValidationErrors('code');
+});
+
+test('bulk attendance nested array FK returns 422, never 500', function () {
+    hrActor(HR_ALL);
+
+    postJson('/api/attendance-records/bulk', [
+        'records' => [[
+            'employee_id' => [['1']],
+            'branch_id' => [['1']],
+            'attendance_date' => '2026-06-27',
+        ]],
+    ])->assertStatus(422);
+});
+
 test('work shift write requires hr_attendance.create', function () {
     hrActor(['hr_attendance']);
 
@@ -240,6 +263,20 @@ test('client cannot spoof is_national: server derives it from branch_id', functi
     $holiday = PublicHoliday::query()->where('holiday_date', '2026-07-19')->firstOrFail();
 
     expect($holiday->branch_id)->toBe($actor['branch']->id)
+        ->and($holiday->is_national)->toBeFalse();
+});
+
+test('partial PUT with is_national=true on a branch holiday keeps is_national false (server-derived)', function () {
+    $actor = hrActor(HR_NATIONAL);
+    $holiday = PublicHoliday::factory()->create([
+        'branch_id' => $actor['branch']->id,
+        'holiday_date' => '2026-07-22',
+        'is_national' => false,
+    ]);
+
+    putJson("/api/public-holidays/{$holiday->ulid}", ['is_national' => true])->assertOk();
+
+    expect($holiday->refresh()->branch_id)->toBe($actor['branch']->id)
         ->and($holiday->is_national)->toBeFalse();
 });
 
@@ -700,7 +737,37 @@ test('PUT on a record of another branch with a broken payload returns 404, never
     ])->assertNotFound();
 });
 
-test('partial PUT that moves an attendance onto a sibling date returns 422, never 500', function () {
+test('store with own branch_id but employee of another branch on an existing date returns 404, not 422 (auth before rules)', function () {
+    $actor = hrActor(HR_ALL);
+    $foreignEmployee = hrEmployeeInBranch(Branch::factory()->create());
+
+    AttendanceRecord::factory()->create([
+        'employee_id' => $foreignEmployee->id,
+        'branch_id' => $foreignEmployee->currentEmployment->branch_id,
+        'attendance_date' => '2026-06-25',
+    ]);
+
+    postJson('/api/attendance-records', [
+        'employee_id' => $foreignEmployee->id,
+        'branch_id' => $actor['branch']->id,
+        'attendance_date' => '2026-06-25',
+    ])->assertNotFound();
+});
+
+test('cross-branch PUT of a public holiday with a broken payload returns 404, never 422 or 500', function () {
+    hrActor(HR_ALL);
+    $foreign = PublicHoliday::factory()->create([
+        'branch_id' => Branch::factory()->create()->id,
+        'holiday_date' => '2026-06-26',
+    ]);
+
+    putJson("/api/public-holidays/{$foreign->ulid}", [
+        'holiday_date' => ['bukan', 'skalar'],
+        'branch_id' => ['bukan', 'skalar'],
+    ])->assertNotFound();
+});
+
+test('partial PUT that moves an attendance onto a sibling date returns 422 with attendance_date error, never 500', function () {
     $actor = hrActor(HR_ALL);
     $employee = hrEmployeeInBranch($actor['branch']);
 
@@ -730,7 +797,7 @@ test('attendance store rejects array branch_id and employee_id with 422, never 5
     ])->assertStatus(422);
 });
 
-test('attendance store rejects explicit null for NOT NULL source with a validation error, never 500', function () {
+test('attendance store accepts explicit null source (NOT NULL default applied), returns 201 never 500', function () {
     $actor = hrActor(HR_ALL);
 
     postJson('/api/attendance-records', [
@@ -792,6 +859,17 @@ test('partial PUT of a work shift time recomputes is_overnight from the merged p
 
     // 23:00 > 17:00 → melewati tengah malam.
     expect($shift->refresh()->is_overnight)->toBeTrue();
+});
+
+test('partial PUT with is_overnight null on an overnight shift recomputes it from the merged times (false)', function () {
+    hrActor(HR_ALL);
+    $shift = hrShift(['code' => 'SHF-NULLOVN', 'start_time' => '23:00:00', 'end_time' => '07:00:00', 'is_overnight' => true]);
+
+    putJson("/api/work-shifts/{$shift->ulid}", ['start_time' => '06:00', 'is_overnight' => null])
+        ->assertOk();
+
+    // 06:00 → 07:00 tidak melewati tengah malam.
+    expect($shift->refresh()->is_overnight)->toBeFalse();
 });
 
 test('work shift rejects start equal to end and is_overnight contradicting the times (422)', function () {
@@ -955,6 +1033,21 @@ test('ess clock-out for overnight shift already closed yesterday returns 422 alr
     postJson('/api/ess/attendance/clock-out')
         ->assertStatus(422)
         ->assertJsonPath('error_code', 'hr.attendance_already_clocked_out');
+});
+
+test('ess clock-out does not match a day shift already closed yesterday; returns 422 not_clocked_in, not already_clocked_out', function () {
+    $actor = hrActor(['ess']);
+    AttendanceRecord::factory()->create([
+        'employee_id' => $actor['employee']->id,
+        'branch_id' => $actor['branch']->id,
+        'attendance_date' => Carbon::today()->subDay()->format('Y-m-d'),
+        'clock_in_at' => Carbon::today()->subDay()->setTime(8, 0),
+        'clock_out_at' => Carbon::today()->subDay()->setTime(17, 0),
+    ]);
+
+    postJson('/api/ess/attendance/clock-out')
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'hr.attendance_not_clocked_in');
 });
 
 test('ess clock-in is rejected with 422 payroll-locked BEFORE any mutation when today record is locked', function () {
