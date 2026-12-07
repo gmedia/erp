@@ -37,7 +37,7 @@ class PostJournalAction
 
                 DB::transaction(function () use ($entry) {
                     app(AssertPeriodOpenForPostingAction::class)
-                        ->execute($entry->fiscal_year_id, $entry->entry_date->format('Y-m-d'));
+                        ->execute($entry->fiscal_year_id, $entry->entry_date->format('Y-m-d'), $entry->company_id, $entry->branch_id);
 
                     $lines = $entry->lines->map(fn ($line): array => [
                         'account_id' => $line->account_id,

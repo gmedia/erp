@@ -2,8 +2,11 @@
 
 use App\Actions\AccountBalances\RecalculateAccountBalancesAction;
 use App\Actions\AccountingPosting\Concerns\ConvertsJournalLinesToBaseCurrency;
+use App\Actions\JournalEntries\PostJournalAction;
+use App\Actions\JournalEntries\UpdateJournalEntryAction;
 use App\Actions\PeriodClosings\AssertPeriodOpenForPostingAction;
 use App\Actions\PeriodClosings\ClosePeriodAction;
+use App\Actions\PeriodClosings\ReopenPeriodAction;
 use App\Domain\Company\CompanyScopeResolver;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
@@ -20,6 +23,7 @@ use App\Models\JournalEntry;
 use App\Models\PeriodClosing;
 use App\Models\Permission;
 use App\Models\User;
+use App\Models\Warehouse;
 use App\Services\Currency\DocumentFxCalculator;
 use App\Support\Access\BranchScopeResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -256,7 +260,7 @@ describe('BranchScopeResolver dibatasi perusahaan aktif', function () {
         $companyB = Company::factory()->create();
         $branchA = Branch::factory()->create(['company_id' => $companyA->id]);
         $branchB = Branch::factory()->create(['company_id' => $companyB->id]);
-        $admin = scopeUserIn($companyA, ['view_all_branches']);
+        $admin = scopeUserIn($companyA, ['view_all_branches', 'view_all_companies']);
         $resolver = app(BranchScopeResolver::class);
 
         expect($resolver->allowedBranchIds($admin, $companyA->id))->toContain($branchA->id)->not->toContain($branchB->id)
@@ -456,5 +460,201 @@ describe('Mata uang fungsional pada FX services', function () {
             ->and($converter->converter('USD', '16000', 'IDR')(2))->toBe(32000.0)
             ->and($converter->converter('USD', '16000')(2))->toBe(32000.0)
             ->and($converter->converter('SGD', '0.75', 'USD')(100))->toBe(75.0);
+    });
+});
+
+describe('Hardening review PR #1109 (T4D-PR3a)', function () {
+    it('(a) perusahaan non-aktif ditolak 403 company.scope_forbidden tanpa data oracle', function () {
+        $inactive = Company::factory()->create(['is_active' => false]);
+        Sanctum::actingAs(scopeUserIn(defaultScopeCompany(), ['view_all_companies']));
+
+        getJson('/api/_probe/active-company', ['X-Company-Id' => (string) $inactive->id])
+            ->assertForbidden()
+            ->assertJsonPath('error_code', 'company.scope_forbidden');
+        getJson('/api/_probe/active-company', ['X-Company-Id' => '999999'])
+            ->assertForbidden()
+            ->assertJsonPath('error_code', 'company.scope_forbidden');
+    });
+
+    it('(b) query array, leading-zero, dan header kosong + ?company_id= diperlakukan fail-closed tanpa HTTP 500', function () {
+        $companyA = defaultScopeCompany();
+        $companyB = Company::factory()->create();
+
+        Sanctum::actingAs(scopeUserIn($companyA, ['view_all_companies']));
+        getJson('/api/_probe/active-company?company_id[]=1')
+            ->assertForbidden()
+            ->assertJsonPath('error_code', 'company.scope_forbidden');
+        getJson('/api/_probe/active-company', ['X-Company-Id' => '0' . $companyA->id])->assertForbidden();
+        getJson('/api/_probe/active-company', ['X-Company-Id' => '0'])->assertForbidden();
+
+        // Header kosong = tidak ada header: jatuh ke ?company_id= dan konteks tetap satu sumber.
+        getJson('/api/_probe/active-company?company_id=' . $companyB->id, ['X-Company-Id' => ''])
+            ->assertOk()
+            ->assertJsonPath('controller', $companyB->id);
+
+        $resolver = app(CompanyScopeResolver::class);
+        $request = Request::create('/x', 'GET', ['company_id' => (string) $companyB->id], [], [], ['HTTP_X_COMPANY_ID' => '']);
+        $admin = User::query()->latest('id')->first();
+        expect($resolver->resolve($request, $admin))->toBe($companyB->id)
+            ->and($request->attributes->get(CompanyScopeResolver::ATTRIBUTE))->toBe($companyB->id);
+    });
+
+    it('(c) PostJournalAction & UpdateJournalEntryAction mengunci periode per perusahaan dua arah', function () {
+        $companyA = defaultScopeCompany();
+        $companyB = Company::factory()->create();
+        [$fiscalYear, $coa] = scopeFiscalYear();
+        $accounts = postScopedJournal($companyB, $fiscalYear, $coa, '2026-02-01', '10.00', '10.00');
+        $this->actingAs(User::factory()->create());
+
+        $draft = function (Company $company, string $date) use ($fiscalYear, $accounts): JournalEntry {
+            $entry = JournalEntry::factory()->create([
+                'company_id' => $company->id,
+                'fiscal_year_id' => $fiscalYear->id,
+                'entry_date' => $date,
+                'status' => 'draft',
+                'journal_type' => 'general',
+                'branch_id' => null,
+            ]);
+            $entry->lines()->create(['account_id' => $accounts['expense']->id, 'debit' => '25.00', 'credit' => '0.00']);
+            $entry->lines()->create(['account_id' => $accounts['revenue']->id, 'debit' => '0.00', 'credit' => '25.00']);
+
+            return $entry;
+        };
+        $payload = fn (string $date): array => [
+            'entry_date' => $date,
+            'description' => 'Penyesuaian periode',
+            'lines' => [
+                ['account_id' => $accounts['expense']->id, 'debit' => '25.00', 'credit' => '0.00'],
+                ['account_id' => $accounts['revenue']->id, 'debit' => '0.00', 'credit' => '25.00'],
+            ],
+        ];
+
+        // Company A closed Maret: Company B tetap bisa posting & update (tidak ada false-lock).
+        PeriodClosing::factory()->closed()->create([
+            'company_id' => $companyA->id,
+            'fiscal_year_id' => $fiscalYear->id,
+            'period_month' => 3,
+            'period_year' => 2026,
+            'closing_type' => 'monthly',
+        ]);
+        $postable = $draft($companyB, '2026-03-15');
+        $result = app(PostJournalAction::class)->execute([$postable->id]);
+        expect($result['success'])->toBe(1)->and($result['failures'])->toBe([])
+            ->and($postable->refresh()->status)->toBe('posted');
+        app(UpdateJournalEntryAction::class)->execute($draft($companyB, '2026-03-16'), $payload('2026-03-17'));
+
+        // Company B closed Maret: posting & update Company B diblokir (tidak ada bypass).
+        PeriodClosing::factory()->closed()->create([
+            'company_id' => $companyB->id,
+            'fiscal_year_id' => $fiscalYear->id,
+            'period_month' => 3,
+            'period_year' => 2026,
+            'closing_type' => 'monthly',
+        ]);
+        $blocked = $draft($companyB, '2026-03-20');
+        $result = app(PostJournalAction::class)->execute([$blocked->id]);
+        expect($result['success'])->toBe(0)->and($result['failures'])->toHaveKey($blocked->id)
+            ->and($blocked->refresh()->status)->toBe('draft');
+        expect(fn () => app(UpdateJournalEntryAction::class)->execute($draft($companyB, '2026-03-21'), $payload('2026-03-22')))
+            ->toThrow(ValidationException::class);
+        expect(fn () => app(UpdateJournalEntryAction::class)->execute($draft($companyB, '2026-04-02'), $payload('2026-03-25')))
+            ->toThrow(ValidationException::class);
+    });
+
+    it('(d) ReopenPeriodAction Company B membuat jurnal pembalik di ledger Company B', function () {
+        $companyA = defaultScopeCompany();
+        $companyB = Company::factory()->create();
+        [$fiscalYear, $coa] = scopeFiscalYear();
+        $retained = Account::factory()->create(['coa_version_id' => $coa->id, 'type' => 'equity', 'normal_balance' => 'credit']);
+        postScopedJournal($companyB, $fiscalYear, $coa, '2026-02-11', '5000.00', '1000.00');
+        $this->actingAs(User::factory()->create());
+
+        $closing = PeriodClosing::factory()->annual()->create([
+            'company_id' => $companyB->id,
+            'fiscal_year_id' => $fiscalYear->id,
+            'period_year' => 2026,
+            'retained_earnings_account_id' => $retained->id,
+            'status' => 'draft',
+        ]);
+        $closed = app(ClosePeriodAction::class)->execute($closing);
+        $original = JournalEntry::query()->findOrFail($closed->closing_journal_entry_id);
+        expect($original->company_id)->toBe($companyB->id);
+
+        app(ReopenPeriodAction::class)->execute($closed);
+
+        $reversal = JournalEntry::query()->where('reference', 'PC-' . $closing->id . '-REOPEN')->firstOrFail();
+        expect($reversal->company_id)->toBe($companyB->id)
+            ->and(JournalEntry::query()->where('company_id', $companyA->id)->where('reference', 'PC-' . $closing->id . '-REOPEN')->count())->toBe(0)
+            ->and($closing->refresh()->status)->toBe('reopened');
+    });
+
+    it('(e) PeriodClosingController terisolasi lintas perusahaan: index terfilter, show/close/reopen 403', function () {
+        $companyA = defaultScopeCompany();
+        $companyB = Company::factory()->create();
+        [$fiscalYear] = scopeFiscalYear();
+        $closingA = PeriodClosing::factory()->closed()->create([
+            'company_id' => $companyA->id,
+            'fiscal_year_id' => $fiscalYear->id,
+            'period_month' => 1,
+            'period_year' => 2026,
+            'closing_type' => 'monthly',
+        ]);
+        $closingB = PeriodClosing::factory()->closed()->create([
+            'company_id' => $companyB->id,
+            'fiscal_year_id' => $fiscalYear->id,
+            'period_month' => 2,
+            'period_year' => 2026,
+            'closing_type' => 'monthly',
+        ]);
+
+        Sanctum::actingAs(scopeUserIn($companyA, ['period_closing', 'period_closing.edit']));
+
+        $ids = collect(getJson('/api/period-closings')->assertOk()->json('data'))->pluck('id')->all();
+        expect($ids)->toContain($closingA->id)->not->toContain($closingB->id);
+
+        getJson("/api/period-closings/{$closingA->id}")->assertOk();
+        getJson("/api/period-closings/{$closingB->id}")->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+        postJson("/api/period-closings/{$closingB->id}/close")->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+        postJson("/api/period-closings/{$closingB->id}/reopen")->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+        expect($closingB->refresh()->status)->toBe('closed');
+
+        // view_all_companies + X-Company-Id: B melihat hanya miliknya.
+        Sanctum::actingAs(scopeUserIn($companyA, ['period_closing', 'period_closing.edit', 'view_all_companies']));
+        $idsB = collect(getJson('/api/period-closings', ['X-Company-Id' => (string) $companyB->id])->assertOk()->json('data'))->pluck('id')->all();
+        expect($idsB)->toContain($closingB->id)->not->toContain($closingA->id);
+        getJson("/api/period-closings/{$closingA->id}", ['X-Company-Id' => (string) $companyB->id])->assertForbidden();
+    });
+
+    it('(f) BranchScopeResolver: tanpa user kosong; view_all_branches tanpa view_all_companies tidak membaca cabang perusahaan lain', function () {
+        $companyA = defaultScopeCompany();
+        $companyB = Company::factory()->create();
+        $branchA = Branch::factory()->create(['company_id' => $companyA->id]);
+        $branchB = Branch::factory()->create(['company_id' => $companyB->id]);
+        $user = scopeUserIn($companyA, ['view_all_branches']);
+        $resolver = app(BranchScopeResolver::class);
+
+        expect($resolver->allowedBranchIds(null, $companyA->id))->toBe([])
+            ->and($resolver->allowedBranchIds($user, $companyB->id))->toBe([])
+            ->and($resolver->allowedBranchIds($user, $companyA->id))->toContain($branchA->id)->not->toContain($branchB->id);
+
+        // applyScope tanpa branchId tetap dibatasi ke cabang yang diizinkan di perusahaan aktif.
+        $warehouseA = Warehouse::factory()->create(['branch_id' => $branchA->id]);
+        $warehouseB = Warehouse::factory()->create(['branch_id' => $branchB->id]);
+        $scoped = fn (?int $companyId, ?User $who) => $resolver
+            ->applyScope(Warehouse::query(), null, Warehouse::class, $companyId, $who)
+            ->pluck('id')->all();
+        $legacy = $resolver->applyScope(Warehouse::query(), null, Warehouse::class)->pluck('id')->all();
+
+        expect($scoped($companyB->id, $user))->toBe([])
+            ->and($scoped($companyA->id, null))->toBe([])
+            ->and($scoped($companyA->id, $user))->toContain($warehouseA->id)->not->toContain($warehouseB->id)
+            ->and($legacy)->toContain($warehouseA->id)->toContain($warehouseB->id);
+
+        $e = null;
+        try {
+            $resolver->resolve($user, $branchB->id, companyId: $companyA->id);
+        } catch (ApiErrorException $e) {
+        }
+        expect($e)->toBeInstanceOf(ApiErrorException::class)->and($e->errorCode)->toBe('company.scope_forbidden');
     });
 });

@@ -27,6 +27,9 @@ class ResolveCompanyContext
 
         if ($companyId !== null) {
             $request->attributes->set(CompanyScopeResolver::ATTRIBUTE, $companyId);
+        } else {
+            // Kebersihan Octane: jangan mewarisi atribut dari request sebelumnya / pemanggil lain.
+            $request->attributes->remove(CompanyScopeResolver::ATTRIBUTE);
         }
 
         return $next($request);

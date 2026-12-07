@@ -30,7 +30,7 @@ trait InteractsWithTaxInvoicePeriod
      * Tolak 422 bila tax_date jatuh pada FiscalYear yang tidak open, atau periode monthly/annual
      * yang berstatus closed. FiscalYear dicek lebih dulu (selaras CreateJournalEntryAction).
      */
-    protected function assertTaxDateOpen(Carbon $taxDate): void
+    protected function assertTaxDateOpen(Carbon $taxDate, ?int $branchId = null, ?int $companyId = null): void
     {
         $fiscalYear = $this->resolveFiscalYearFor($taxDate);
 
@@ -46,7 +46,12 @@ trait InteractsWithTaxInvoicePeriod
             ]);
         }
 
-        app(AssertPeriodOpenForPostingAction::class)->execute($fiscalYear->id, $taxDate->toDateString());
+        app(AssertPeriodOpenForPostingAction::class)->execute(
+            $fiscalYear->id,
+            $taxDate->toDateString(),
+            $companyId ?? ($branchId !== null ? $this->companyIdForBranch($branchId) : null),
+            $branchId,
+        );
     }
 
     /**
@@ -56,7 +61,7 @@ trait InteractsWithTaxInvoicePeriod
      */
     protected function assertTaxInvoicePeriodOpen(TaxInvoice $taxInvoice): void
     {
-        $this->assertTaxDateOpen($taxInvoice->tax_date);
+        $this->assertTaxDateOpen($taxInvoice->tax_date, $taxInvoice->branch_id, $taxInvoice->company_id);
 
         $periodYear = (int) $taxInvoice->tax_period_year;
         $periodMonth = (int) $taxInvoice->tax_period_month;
@@ -66,7 +71,7 @@ trait InteractsWithTaxInvoicePeriod
         }
 
         if ($periodYear !== (int) $taxInvoice->tax_date->year || $periodMonth !== (int) $taxInvoice->tax_date->month) {
-            $this->assertTaxDateOpen(Carbon::create($periodYear, $periodMonth, 1));
+            $this->assertTaxDateOpen(Carbon::create($periodYear, $periodMonth, 1), $taxInvoice->branch_id, $taxInvoice->company_id);
         }
     }
 
@@ -75,7 +80,7 @@ trait InteractsWithTaxInvoicePeriod
      *
      * @param  array<string, mixed>  $payload
      */
-    protected function assertPeriodOpenFor(array $payload, Carbon $taxDate): void
+    protected function assertPeriodOpenFor(array $payload, Carbon $taxDate, ?int $branchId = null, ?int $companyId = null): void
     {
         if (! isset($payload['tax_period_month'], $payload['tax_period_year'])) {
             return;
@@ -85,19 +90,21 @@ trait InteractsWithTaxInvoicePeriod
             $taxDate,
             (int) $payload['tax_period_year'],
             (int) $payload['tax_period_month'],
+            $branchId,
+            $companyId,
         );
     }
 
     /**
      * Masa pajak (tahun/bulan) yang sudah ditentukan harus terbuka bila berbeda dengan tanggal dokumen.
      */
-    protected function assertExplicitPeriodOpen(Carbon $taxDate, int $periodYear, int $periodMonth): void
+    protected function assertExplicitPeriodOpen(Carbon $taxDate, int $periodYear, int $periodMonth, ?int $branchId = null, ?int $companyId = null): void
     {
         if ($periodYear === $taxDate->year && $periodMonth === $taxDate->month) {
             return;
         }
 
-        $this->assertTaxDateOpen(Carbon::create($periodYear, $periodMonth, 1));
+        $this->assertTaxDateOpen(Carbon::create($periodYear, $periodMonth, 1), $branchId, $companyId);
     }
 
     /**

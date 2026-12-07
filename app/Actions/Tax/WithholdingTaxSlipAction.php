@@ -35,8 +35,8 @@ class WithholdingTaxSlipAction
     {
         return DB::transaction(function () use ($payload, $branchId, $createdBy): WithholdingTaxSlip {
             $slipDate = Carbon::parse($payload['slip_date']);
-            $this->assertTaxDateOpen($slipDate);
-            $this->assertPeriodOpenFor($payload, $slipDate);
+            $this->assertTaxDateOpen($slipDate, $branchId);
+            $this->assertPeriodOpenFor($payload, $slipDate, $branchId);
 
             $rule = $this->withholdingRuleFor((int) $payload['tax_rule_id']);
             $payload['tax_exchange_rate'] = $this->resolveSlipExchangeRate($payload, $slipDate, $branchId);
@@ -76,7 +76,7 @@ class WithholdingTaxSlipAction
             $this->assertSlipPeriodOpen($locked);
 
             $slipDate = isset($payload['slip_date']) ? Carbon::parse($payload['slip_date']) : Carbon::parse($locked->slip_date);
-            $this->assertTaxDateOpen($slipDate);
+            $this->assertTaxDateOpen($slipDate, $locked->branch_id, $locked->company_id);
 
             $snapshot = $this->snapshotPayload($locked);
             // Tarif & akun lama hanya dibawa bila rule tidak berubah; rule baru dihitung ulang dari master
@@ -95,7 +95,7 @@ class WithholdingTaxSlipAction
 
             $merged = [...$snapshot, ...$payload];
             // Periode baru (tanggal + masa pajak eksplisit) juga harus terbuka.
-            $this->assertPeriodOpenFor($merged, $slipDate);
+            $this->assertPeriodOpenFor($merged, $slipDate, $locked->branch_id, $locked->company_id);
 
             $rule = $this->withholdingRuleFor((int) $merged['tax_rule_id']);
             // Kurs eksplisit/lama dipertahankan; hanya kosong yang diisi ulang dari kurs KMK.
@@ -224,10 +224,10 @@ class WithholdingTaxSlipAction
     private function assertSlipPeriodOpen(WithholdingTaxSlip $slip): void
     {
         $slipDate = Carbon::parse($slip->slip_date);
-        $this->assertTaxDateOpen($slipDate);
+        $this->assertTaxDateOpen($slipDate, $slip->branch_id, $slip->company_id);
 
         if ((int) $slip->tax_period_year !== (int) $slipDate->year || (int) $slip->tax_period_month !== (int) $slipDate->month) {
-            $this->assertTaxDateOpen(Carbon::create((int) $slip->tax_period_year, (int) $slip->tax_period_month, 1));
+            $this->assertTaxDateOpen(Carbon::create((int) $slip->tax_period_year, (int) $slip->tax_period_month, 1), $slip->branch_id, $slip->company_id);
         }
     }
 

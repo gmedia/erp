@@ -14,6 +14,7 @@ use App\Http\Requests\Wms\UpdateWarehouseReorderPointRequest;
 use App\Http\Resources\PurchaseRequests\PurchaseRequestResource;
 use App\Http\Resources\Wms\LowStockAlertResource;
 use App\Http\Resources\Wms\WarehouseReorderPointResource;
+use App\Models\Branch;
 use App\Models\Warehouse;
 use App\Models\WarehouseReorderPoint;
 use Illuminate\Http\JsonResponse;
@@ -41,7 +42,7 @@ class WarehouseReorderPointController extends Controller
     {
         $validated = $request->validated();
         $validated['branch_id'] = $this->resolveWarehouseBranch((int) $validated['warehouse_id']);
-        $validated['company_id'] = $this->activeCompanyId($request);
+        $validated['company_id'] = $this->resolvePointCompanyId($request, (int) $validated['branch_id']);
         $validated['created_by'] = Auth::id();
         $validated['updated_by'] = Auth::id();
         $validated['is_active'] = $validated['is_active'] ?? true;
@@ -65,11 +66,13 @@ class WarehouseReorderPointController extends Controller
     public function update(UpdateWarehouseReorderPointRequest $request, WarehouseReorderPoint $warehouseReorderPoint): JsonResponse
     {
         $this->ensurePointInAllowedBranch($warehouseReorderPoint);
+        $this->abortUnlessCompanyInScope($request, $warehouseReorderPoint->company_id);
 
         $validated = $request->validated();
 
         if (array_key_exists('warehouse_id', $validated)) {
             $validated['branch_id'] = $this->resolveWarehouseBranch((int) $validated['warehouse_id']);
+            $validated['company_id'] = $this->resolvePointCompanyId($request, (int) $validated['branch_id']);
         }
 
         $validated['updated_by'] = Auth::id();
@@ -138,6 +141,23 @@ class WarehouseReorderPointController extends Controller
         }
 
         return (int) $warehouse->branch_id;
+    }
+
+    /**
+     * company_id diturunkan dari cabang gudang (bukan dari header), lalu wajib sama dengan perusahaan
+     * aktif request (403 company.scope_forbidden). Cabang tanpa company_id memakai perusahaan aktif.
+     */
+    private function resolvePointCompanyId(Request $request, int $branchId): int
+    {
+        $branchCompanyId = Branch::query()->whereKey($branchId)->value('company_id');
+
+        if ($branchCompanyId === null) {
+            return $this->activeCompanyId($request);
+        }
+
+        $this->abortUnlessCompanyInScope($request, (int) $branchCompanyId);
+
+        return (int) $branchCompanyId;
     }
 
     private function ensurePointInAllowedBranch(WarehouseReorderPoint $point): void

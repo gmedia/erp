@@ -2,6 +2,7 @@
 
 namespace App\Support\Access;
 
+use App\Domain\Company\CompanyScopeResolver;
 use App\Exceptions\ApiErrorException;
 use App\Models\Branch;
 use App\Models\Employee;
@@ -32,7 +33,8 @@ class BranchScopeResolver
     /**
      * @return int|null null = unscoped (semua cabang); int = cabang yang dipaksa/diizinkan
      *
-     * @throws ApiErrorException hanya bila $strict = true
+     * @throws ApiErrorException 403 `assistant.*` hanya bila $strict = true; 403 `company.scope_forbidden`
+     *                           bila cabang hasil resolusi bukan milik $companyId
      */
     public function resolve(?User $user, ?int $requestedBranchId, bool $strict = false, ?int $companyId = null): ?int
     {
@@ -52,6 +54,12 @@ class BranchScopeResolver
      */
     public function allowedBranchIds(?User $user, int $companyId): array
     {
+        // Fail-closed: tanpa user tidak ada cabang; user tanpa view_all_companies hanya boleh
+        // perusahaannya sendiri (view_all_branches tidak melintasi batas perusahaan).
+        if ($user === null || ! $this->userMayAccessCompany($user, $companyId)) {
+            return [];
+        }
+
         $query = Branch::query()->where('company_id', $companyId);
 
         if (! $this->userCanViewAllBranches($user)) {
@@ -79,7 +87,7 @@ class BranchScopeResolver
         $inCompany = Branch::query()->whereKey($branchId)->where('company_id', $companyId)->exists();
 
         if (! $inCompany) {
-            throw ApiErrorException::translated(403, 'assistant.branch_forbidden', 'assistant.branch_forbidden');
+            throw ApiErrorException::translated(403, 'company.scope_forbidden', 'company.scope_forbidden');
         }
 
         return $branchId;
@@ -102,13 +110,21 @@ class BranchScopeResolver
      * Menerapkan scope cabang ke query. Employee memakai relasi currentEmployment
      * karena kolom branch_id berada di tabel employments.
      *
+     * Bila `$branchId` null tetapi `$companyId` (perusahaan aktif) diberikan, query tetap dibatasi ke
+     * cabang yang diizinkan user di perusahaan itu (tanpa kebocoran lintas perusahaan; tanpa user = kosong).
+     * Tanpa `$companyId` perilaku lama tidak berubah.
+     *
      * @param  Builder<Model>  $query
      * @return Builder<Model>
      */
-    public function applyScope(Builder $query, ?int $branchId, string $modelClass): Builder
+    public function applyScope(Builder $query, ?int $branchId, string $modelClass, ?int $companyId = null, ?User $user = null): Builder
     {
         if ($branchId === null) {
-            return $query;
+            if ($companyId === null) {
+                return $query;
+            }
+
+            return $this->applyBranchIds($query, $this->allowedBranchIds($user, $companyId), $modelClass);
         }
 
         if ($modelClass === Employee::class) {
@@ -116,6 +132,31 @@ class BranchScopeResolver
         }
 
         return $query->where('branch_id', $branchId);
+    }
+
+    private function userMayAccessCompany(User $user, int $companyId): bool
+    {
+        $companies = app(CompanyScopeResolver::class);
+
+        if ($companies->userCanViewAllCompanies($user)) {
+            return true;
+        }
+
+        return ($companies->userCompanyId($user) ?? $companies->defaultCompanyId()) === $companyId;
+    }
+
+    /**
+     * @param  Builder<Model>  $query
+     * @param  list<int>  $branchIds
+     * @return Builder<Model>
+     */
+    private function applyBranchIds(Builder $query, array $branchIds, string $modelClass): Builder
+    {
+        if ($modelClass === Employee::class) {
+            return $query->whereHas('currentEmployment', fn (Builder $q) => $q->whereIn('branch_id', $branchIds));
+        }
+
+        return $query->whereIn('branch_id', $branchIds);
     }
 
     private function resolveLegacy(?User $user, ?int $requestedBranchId): ?int

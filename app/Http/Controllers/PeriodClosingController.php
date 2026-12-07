@@ -14,6 +14,7 @@ use App\Http\Resources\PeriodClosings\PeriodClosingCollection;
 use App\Http\Resources\PeriodClosings\PeriodClosingResource;
 use App\Models\PeriodClosing;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class PeriodClosingController extends Controller
 {
@@ -21,17 +22,17 @@ class PeriodClosingController extends Controller
 
     public function index(IndexPeriodClosingRequest $request, IndexPeriodClosingsAction $action): JsonResponse
     {
-        return (new PeriodClosingCollection($action->execute($request)))->response();
+        return (new PeriodClosingCollection($action->execute($request, $this->activeCompanyId($request))))->response();
     }
 
     public function store(StorePeriodClosingRequest $request): JsonResponse
     {
-        $periodClosing = PeriodClosing::create($request->validated() + [
+        $periodClosing = PeriodClosing::create(array_merge($request->validated(), [
             'company_id' => $this->activeCompanyId($request),
             'status' => 'draft',
             'net_income' => 0,
             'created_by' => auth()->id(),
-        ]);
+        ]));
 
         return (new PeriodClosingResource($periodClosing->load([
             'fiscalYear',
@@ -40,8 +41,10 @@ class PeriodClosingController extends Controller
         ])))->response()->setStatusCode(201);
     }
 
-    public function show(PeriodClosing $periodClosing): JsonResponse
+    public function show(Request $request, PeriodClosing $periodClosing): JsonResponse
     {
+        $this->abortUnlessCompanyInScope($request, $periodClosing->company_id);
+
         return (new PeriodClosingResource($periodClosing->load([
             'fiscalYear',
             'closingJournalEntry',
@@ -52,18 +55,22 @@ class PeriodClosingController extends Controller
         ])))->response();
     }
 
-    public function close(PeriodClosing $periodClosing, ClosePeriodAction $action): JsonResponse
+    public function close(Request $request, PeriodClosing $periodClosing, ClosePeriodAction $action): JsonResponse
     {
+        $this->abortUnlessCompanyInScope($request, $periodClosing->company_id);
+
         return (new PeriodClosingResource($action->execute($periodClosing)))->response();
     }
 
-    public function reopen(PeriodClosing $periodClosing, ReopenPeriodAction $action): JsonResponse
+    public function reopen(Request $request, PeriodClosing $periodClosing, ReopenPeriodAction $action): JsonResponse
     {
+        $this->abortUnlessCompanyInScope($request, $periodClosing->company_id);
+
         return (new PeriodClosingResource($action->execute($periodClosing)))->response();
     }
 
     public function export(ExportPeriodClosingRequest $request, ExportPeriodClosingsAction $action): JsonResponse
     {
-        return $action->execute($request);
+        return $action->execute($request, ['company_id' => $this->activeCompanyId($request)]);
     }
 }

@@ -18,7 +18,7 @@ use Illuminate\Validation\ValidationException;
 class AssertPeriodOpenForPostingAction
 {
     /**
-     * @param  int|null  $companyId  Perusahaan pemilik jurnal; null = diturunkan dari $branchId, lalu perusahaan default.
+     * @param  int|null  $companyId  Perusahaan pemilik jurnal; null = diturunkan dari $branchId, lalu perusahaan aktif request (X-Company-Id), lalu default.
      * @param  int|null  $branchId  Dipakai hanya untuk menurunkan $companyId bila null.
      */
     public function execute(int $fiscalYearId, string $entryDate, ?int $companyId = null, ?int $branchId = null): void
@@ -40,7 +40,7 @@ class AssertPeriodOpenForPostingAction
     public function isLocked(int $fiscalYearId, Carbon $date, ?int $companyId = null, ?int $branchId = null): bool
     {
         $companyId ??= $this->companyIdFromBranch($branchId)
-            ?? app(CompanyScopeResolver::class)->defaultCompanyId();
+            ?? app(CompanyScopeResolver::class)->activeOrDefaultCompanyId();
 
         return PeriodClosing::query()
             ->when($companyId !== null, fn ($query) => $query->where('company_id', $companyId))

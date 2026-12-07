@@ -30,31 +30,15 @@ class CompanyScopeResolver
      */
     public function resolve(Request $request, ?User $user = null, bool $includeQuery = true): ?int
     {
-        $requested = $this->requestedCompanyId($request, $includeQuery);
+        $resolved = $this->resolveUncached($request, $user, $includeQuery);
 
-        if ($requested === null) {
-            $resolved = $request->attributes->get(self::ATTRIBUTE);
-            if (is_int($resolved)) {
-                return $resolved;
-            }
+        // Satu sumber kebenaran per request: Action tanpa Request (activeOrDefaultCompanyId) membaca
+        // atribut yang sama dengan controller, sehingga `?company_id=` tidak memecah konteks (split-brain).
+        if ($resolved !== null) {
+            $request->attributes->set(self::ATTRIBUTE, $resolved);
         }
 
-        $user ??= $request->user('sanctum');
-        $own = $this->userCompanyId($user) ?? $this->defaultCompanyId();
-
-        if ($requested === null) {
-            return $own;
-        }
-
-        if ($requested === 0 || ! Company::query()->whereKey($requested)->exists()) {
-            throw $this->forbidden();
-        }
-
-        if ($requested === $own || $this->userCanViewAllCompanies($user)) {
-            return $requested;
-        }
-
-        throw $this->forbidden();
+        return $resolved;
     }
 
     public function userCanViewAllCompanies(?User $user): bool
@@ -64,7 +48,9 @@ class CompanyScopeResolver
 
     public function userCompanyId(?User $user): ?int
     {
-        $companyId = $user?->employee?->currentEmployment?->company_id;
+        $employment = $user?->employee?->currentEmployment;
+        // Baris employment lama bisa belum punya company_id: turunkan dari cabangnya.
+        $companyId = $employment?->getAttribute('company_id') ?? $employment?->branch?->company_id;
 
         return $companyId !== null ? (int) $companyId : null;
     }
@@ -90,15 +76,48 @@ class CompanyScopeResolver
         return is_int($attribute) ? $attribute : $this->defaultCompanyId();
     }
 
+    private function resolveUncached(Request $request, ?User $user, bool $includeQuery): ?int
+    {
+        $requested = $this->requestedCompanyId($request, $includeQuery);
+
+        if ($requested === null) {
+            $resolved = $request->attributes->get(self::ATTRIBUTE);
+            if (is_int($resolved)) {
+                return $resolved;
+            }
+        }
+
+        $user ??= $request->user('sanctum');
+        $own = $this->userCompanyId($user) ?? $this->defaultCompanyId();
+
+        if ($requested === null) {
+            return $own;
+        }
+
+        if ($requested === 0 || ! Company::query()->whereKey($requested)->where('is_active', true)->exists()) {
+            throw $this->forbidden();
+        }
+
+        if ($requested === $own || $this->userCanViewAllCompanies($user)) {
+            return $requested;
+        }
+
+        throw $this->forbidden();
+    }
+
     private function requestedCompanyId(Request $request, bool $includeQuery): ?int
     {
-        $raw = $request->headers->get(self::HEADER) ?? ($includeQuery ? $request->query('company_id') : null);
+        $raw = $request->headers->get(self::HEADER);
+
+        if ($raw === null || $raw === '') {
+            $raw = $includeQuery ? $request->query('company_id') : null;
+        }
 
         if ($raw === null || $raw === '') {
             return null;
         }
 
-        if (! is_scalar($raw) || ! preg_match('/^\d{1,18}\z/', (string) $raw)) {
+        if (! is_string($raw) || ! preg_match('/^[1-9]\d{0,17}\z/', $raw)) {
             return 0;
         }
 
