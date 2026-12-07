@@ -295,8 +295,26 @@ test.describe('Proyek & WBS', () => {
 
         const save = card.getByRole('button', { name: 'Simpan dokumen' });
         await expect(save).toBeEnabled();
+
+        const saveResponse = page.waitForResponse(
+            (res) =>
+                res.url().endsWith(`/api/projects/${project.ulid}`) &&
+                res.request().method() === 'PUT',
+        );
         await save.click();
-        await expect(card.getByText('kontrak-proyek').first()).toBeVisible();
+        const response = await saveResponse;
+        expect(response.status()).toBe(200);
+
+        const body = (await response.json()) as {
+            data: { attachment_path: string };
+        };
+        expect(body.data.attachment_path).toMatch(
+            /^projects\/attachments\/[0-9A-HJKMNP-TV-Z]{26}\.pdf$/i,
+        );
+
+        const storedName = body.data.attachment_path.split('/').pop() ?? '';
+        await expect(card.getByText(storedName).first()).toBeVisible();
+        await expect(save).toBeDisabled();
     });
 
     test('ponsel 390px: daftar berkartu dan detail tanpa scroll horizontal', async ({

@@ -27,6 +27,7 @@ import { usePermissions } from '@/hooks/usePermissions';
 import axios from '@/lib/axios';
 import type { BreadcrumbItem } from '@/types';
 import { handleApiError } from '@/utils/errorHandling';
+import { formatNumberByRegionalSettings } from '@/utils/number-format';
 import { useQueryClient } from '@tanstack/react-query';
 import {
     ArrowLeft,
@@ -38,6 +39,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { toast } from 'sonner';
 
 export default function ProjectDetailPage() {
     const { t } = useTranslation();
@@ -75,6 +77,7 @@ export default function ProjectDetailPage() {
                 queryKey: [...PROJECTS_QUERY_KEY],
             });
             setEditOpen(false);
+            toast.success(t('page.projects.saved'));
         } catch (error: unknown) {
             handleApiError(error, t('page.projects.save_failed'));
         } finally {
@@ -119,7 +122,7 @@ export default function ProjectDetailPage() {
                             key: 'tasks',
                             title: t('page.projects.kpi.tasks_progress'),
                             icon: ListChecks,
-                            value: `${doneTasks.length} / ${allTasks.length} · ${plannedHours} ${t('page.projects.task.hours_unit')}`,
+                            value: `${doneTasks.length} / ${allTasks.length} · ${formatNumberByRegionalSettings(plannedHours, { maximumFractionDigits: 2 })} ${t('page.projects.task.hours_unit')}`,
                             iconColor: 'text-info',
                         },
                         {

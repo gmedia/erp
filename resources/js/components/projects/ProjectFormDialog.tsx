@@ -11,7 +11,7 @@ import { useTranslation } from '@/contexts/i18n-context';
 import { useEntityForm } from '@/hooks/useEntityForm';
 import { usePermissions } from '@/hooks/usePermissions';
 import { toDateInputValue } from '@/utils/date-format';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFormContext } from 'react-hook-form';
 import { ProjectAttachmentField } from './ProjectAttachmentField';
 import {
@@ -54,9 +54,29 @@ const getDefaults = (entity?: ProjectItem | null): ProjectFormData => ({
 });
 
 /** Pelanggan dibatasi ke cabang proyek (backend menolak pelanggan lintas cabang). */
-function CustomerField({ entity }: Readonly<{ entity: ProjectItem | null }>) {
-    const { watch } = useFormContext<ProjectFormData>();
-    const branchId = watch('branch_id');
+function CustomerField({
+    entity,
+    lockedBranchId,
+}: Readonly<{ entity: ProjectItem | null; lockedBranchId: string | null }>) {
+    const { watch, setValue } = useFormContext<ProjectFormData>();
+    const watchedBranchId = watch('branch_id');
+    const branchId = lockedBranchId ?? watchedBranchId;
+    const isEdit = entity !== null;
+    const prevBranchId = useRef(watchedBranchId);
+
+    useEffect(() => {
+        // Ganti cabang saat tambah: pelanggan cabang lama tidak valid lagi.
+        // Mode ubah tidak pernah menyentuh pelanggan awal proyek.
+        if (
+            !isEdit &&
+            prevBranchId.current !== '' &&
+            prevBranchId.current !== watchedBranchId
+        ) {
+            setValue('customer_id', '', { shouldDirty: true });
+        }
+        prevBranchId.current = watchedBranchId;
+    }, [isEdit, watchedBranchId, setValue]);
+
     const url = /^[1-9]\d*$/.test(branchId)
         ? `/api/customers?branch_id=${branchId}`
         : '/api/customers';
@@ -119,6 +139,13 @@ export function ProjectFormDialog({
         getDefaults,
         entity,
     });
+
+    // Reset tiap dialog dibuka: buang input lama dan token unggah yang sudah terpakai.
+    useEffect(() => {
+        if (open) {
+            form.reset(getDefaults(entity));
+        }
+    }, [open, entity, form]);
 
     const handleSave = (values: ProjectFormData) => {
         const payload: Record<string, unknown> = {
@@ -194,7 +221,7 @@ export function ProjectFormDialog({
                     options={PROJECT_STATUS_OPTIONS}
                 />
             </div>
-            <CustomerField entity={entity} />
+            <CustomerField entity={entity} lockedBranchId={lockedBranchId} />
             <div className="grid gap-3 sm:grid-cols-2">
                 <AsyncSelectField
                     name="project_manager_id"
@@ -257,7 +284,10 @@ export function ProjectFormDialog({
                     fallback: 'Description',
                 }}
             />
-            <AttachmentSlot existingPath={entity?.attachment_path ?? null} />
+            <AttachmentSlot
+                key={`${entity?.ulid ?? 'new'}-${open}`}
+                existingPath={entity?.attachment_path ?? null}
+            />
         </EntityForm>
     );
 }

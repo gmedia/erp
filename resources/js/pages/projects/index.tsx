@@ -77,6 +77,7 @@ export default function ProjectsPage() {
 
     const crud = useCrudPage<ProjectItem, Record<string, unknown>>({
         entityName: 'Project',
+        toastEntityName: t('page.projects.entity_name'),
         apiEndpoint: PROJECTS_ENDPOINT,
         queryKey: PROJECTS_QUERY_KEY,
         identifierKey: 'ulid',

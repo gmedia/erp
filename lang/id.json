@@ -7273,6 +7273,7 @@
     "page.projects.delete_title": "Hapus proyek",
     "page.projects.delete_failed": "Gagal menghapus.",
     "page.projects.save_failed": "Gagal menyimpan proyek.",
+    "page.projects.saved": "Proyek disimpan.",
     "page.projects.not_found": "Proyek tidak ditemukan",
     "page.projects.not_found_hint": "Proyek tidak ada atau berada di luar cakupan cabang Anda.",
     "page.projects.column.project_number": "No. Proyek",

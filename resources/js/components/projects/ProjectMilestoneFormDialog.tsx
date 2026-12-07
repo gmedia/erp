@@ -71,8 +71,7 @@ export function ProjectMilestoneFormDialog({
             setApiError(null);
             form.reset(getDefaults(nextSequence)(entity));
         }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [open, entity, form]);
+    }, [open, entity, form, nextSequence]);
 
     const handleSave = async (values: ProjectMilestoneFormData) => {
         setApiError(null);

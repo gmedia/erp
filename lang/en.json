@@ -7273,6 +7273,7 @@
     "page.projects.delete_title": "Delete project",
     "page.projects.delete_failed": "Failed to delete.",
     "page.projects.save_failed": "Failed to save the project.",
+    "page.projects.saved": "Project saved.",
     "page.projects.not_found": "Project not found",
     "page.projects.not_found_hint": "The project does not exist or is outside your branch scope.",
     "page.projects.column.project_number": "Project No.",
