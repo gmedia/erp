@@ -27,5 +27,6 @@ class AccountFilterService
         ]);
 
         $this->applyBooleanFilter($query, $filters, 'is_active', coerceValue: true, skipEmptyString: false);
+        $this->applyBooleanFilter($query, $filters, 'is_cash_flow', coerceValue: true);
     }
 }

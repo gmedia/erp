@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Hr;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Hr\Concerns\ResolvesListPerPage;
 use App\Http\Requests\Hr\PayrollComponentRequest;
 use App\Http\Resources\Hr\PayrollComponentResource;
 use App\Models\PayrollComponent;
@@ -14,6 +15,8 @@ use Illuminate\Http\Request;
  */
 class PayrollComponentController extends Controller
 {
+    use ResolvesListPerPage;
+
     public function index(Request $request): JsonResponse
     {
         $query = PayrollComponent::query()->orderBy('sort_order')->orderBy('code');
@@ -22,7 +25,14 @@ class PayrollComponentController extends Controller
             $query->where('type', $request->input('type'));
         }
 
-        return PayrollComponentResource::collection($query->paginate(50))->response();
+        $search = $this->listSearchTerm($request);
+
+        if ($search !== '') {
+            $pattern = $this->likePattern($search);
+            $query->where(fn ($inner) => $inner->where('code', 'like', $pattern)->orWhere('name', 'like', $pattern));
+        }
+
+        return PayrollComponentResource::collection($query->paginate($this->listPerPage($request, 50)))->response();
     }
 
     public function store(PayrollComponentRequest $request): JsonResponse
