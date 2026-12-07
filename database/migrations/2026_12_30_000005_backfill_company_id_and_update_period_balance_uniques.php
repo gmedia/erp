@@ -104,7 +104,7 @@ return new class extends Migration
             'journal' => [
                 $fromBranch('branch_id'),
                 '(SELECT b.company_id FROM journal_entry_lines l JOIN branches b ON b.id = l.branch_id '
-                . "WHERE l.journal_entry_id = {$table}.id AND l.branch_id IS NOT NULL ORDER BY l.id LIMIT 1)",
+                . "WHERE l.journal_entry_id = {$table}.id AND l.branch_id IS NOT NULL AND b.company_id IS NOT NULL ORDER BY l.id LIMIT 1)",
             ],
             default => [],
         };

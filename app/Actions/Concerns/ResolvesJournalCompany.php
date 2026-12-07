@@ -5,6 +5,7 @@ namespace App\Actions\Concerns;
 use App\Exceptions\ApiErrorException;
 use App\Models\Branch;
 use App\Models\JournalEntry;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Guard same-company untuk jurnal (T4D-PR2, #1077).
@@ -19,37 +20,49 @@ trait ResolvesJournalCompany
     /**
      * @param  list<array<string, mixed>>  $lines
      */
-    protected function resolveJournalCompanyId(array $lines, int|string|null $headerBranchId): ?int
-    {
+    protected function resolveJournalCompanyId(
+        array $lines,
+        int|string|null $headerBranchId,
+        int|string|null $expectedCompanyId = null,
+    ): ?int {
         $branchIds = [];
-        if ($headerBranchId !== null) {
+        if ($headerBranchId !== null && $headerBranchId !== '') {
             $branchIds[] = (int) $headerBranchId;
         }
         foreach ($lines as $line) {
-            if (($line['branch_id'] ?? null) !== null) {
-                $branchIds[] = (int) $line['branch_id'];
+            $lineBranchId = $line['branch_id'] ?? null;
+            if ($lineBranchId !== null && $lineBranchId !== '') {
+                $branchIds[] = (int) $lineBranchId;
             }
         }
-
         $branchIds = array_values(array_unique($branchIds));
-        if ($branchIds === []) {
-            return JournalEntry::defaultCompanyId();
+
+        $companyIds = [];
+        if ($expectedCompanyId !== null && $expectedCompanyId !== '') {
+            $companyIds[] = (int) $expectedCompanyId;
         }
 
         $defaultCompanyId = null;
-        $companyIds = [];
-        foreach (Branch::query()->whereIn('id', $branchIds)->pluck('company_id') as $companyId) {
-            $companyIds[] = $companyId !== null
-                ? (int) $companyId
-                : ($defaultCompanyId ??= JournalEntry::defaultCompanyId());
+        if ($branchIds !== []) {
+            $branchCompanies = Branch::query()->whereIn('id', $branchIds)->pluck('company_id', 'id');
+            if ($branchCompanies->count() !== count($branchIds)) {
+                throw ValidationException::withMessages([
+                    'lines' => 'One or more journal branches could not be resolved.',
+                ]);
+            }
+            foreach ($branchCompanies as $companyId) {
+                $companyIds[] = $companyId !== null
+                    ? (int) $companyId
+                    : ($defaultCompanyId ??= JournalEntry::defaultCompanyId());
+            }
         }
 
         $companyIds = array_values(array_unique($companyIds));
         if (count($companyIds) > 1) {
             throw ApiErrorException::translated(
                 422,
-                'journal_entry.cross_company_branch_not_allowed',
-                'journal_entry.cross_company_branch_not_allowed',
+                'journal_entry.cross_company_branch_mismatch',
+                'journal_entry.cross_company_branch_mismatch',
             );
         }
 

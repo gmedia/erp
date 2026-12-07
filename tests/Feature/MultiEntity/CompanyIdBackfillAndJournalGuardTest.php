@@ -24,7 +24,9 @@ use App\Models\Warehouse;
 use App\Services\StockPostingService;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 use function Pest\Laravel\seed;
 
@@ -288,8 +290,8 @@ describe('Guard jurnal satu perusahaan', function () {
             $this->fail('Seharusnya ditolak.');
         } catch (ApiErrorException $e) {
             expect($e->getStatusCode())->toBe(422)
-                ->and($e->errorCode)->toBe('journal_entry.cross_company_branch_not_allowed')
-                ->and($e->getMessage())->not->toBe('journal_entry.cross_company_branch_not_allowed');
+                ->and($e->errorCode)->toBe('journal_entry.cross_company_branch_mismatch')
+                ->and($e->getMessage())->not->toBe('journal_entry.cross_company_branch_mismatch');
         }
 
         expect(JournalEntry::count())->toBe($before);
@@ -313,7 +315,7 @@ describe('Guard jurnal satu perusahaan', function () {
             $this->fail('Seharusnya ditolak.');
         } catch (ApiErrorException $e) {
             expect($e->getStatusCode())->toBe(422)
-                ->and($e->errorCode)->toBe('journal_entry.cross_company_branch_not_allowed');
+                ->and($e->errorCode)->toBe('journal_entry.cross_company_branch_mismatch');
         }
 
         expect($entry->fresh()->company_id)->toBe(defaultCompanyId())
@@ -358,10 +360,114 @@ describe('Guard jurnal satu perusahaan', function () {
             ->and($withoutBranch->company_id)->toBe(defaultCompanyId());
     });
 
+    it('UpdateJournalEntryAction menolak jurnal company-wide perusahaan A yang baris-barisnya menunjuk cabang perusahaan B', function () {
+        $entry = app(CreateJournalEntryAction::class)->execute([
+            'entry_date' => '2026-03-02',
+            'description' => 'Jurnal company-wide perusahaan A',
+            'lines' => [
+                ['account_id' => $this->accounts['11110'], 'branch_id' => null, 'debit' => 0, 'credit' => 1000],
+                ['account_id' => $this->accounts['52000'], 'branch_id' => null, 'debit' => 1000, 'credit' => 0],
+            ],
+        ]);
+        expect($entry->company_id)->toBe(defaultCompanyId())->and($entry->branch_id)->toBeNull();
+
+        try {
+            app(UpdateJournalEntryAction::class)
+                ->execute($entry, journalPayload($this, $this->branchB, $this->branchB));
+            $this->fail('Seharusnya ditolak.');
+        } catch (ApiErrorException $e) {
+            expect($e->getStatusCode())->toBe(422)
+                ->and($e->errorCode)->toBe('journal_entry.cross_company_branch_mismatch');
+        }
+
+        expect($entry->fresh()->company_id)->toBe(defaultCompanyId());
+    });
+
+    it('UpdateJournalEntryAction mempertahankan company_id B pada jurnal company-wide tanpa cabang', function () {
+        $entry = app(CreateJournalEntryAction::class)->execute([
+            'entry_date' => '2026-03-02',
+            'description' => 'Jurnal company-wide perusahaan B',
+            'company_id' => $this->companyB->id,
+            'lines' => [
+                ['account_id' => $this->accounts['11110'], 'branch_id' => null, 'debit' => 0, 'credit' => 1000],
+                ['account_id' => $this->accounts['52000'], 'branch_id' => null, 'debit' => 1000, 'credit' => 0],
+            ],
+        ]);
+        expect($entry->company_id)->toBe($this->companyB->id);
+
+        $updated = app(UpdateJournalEntryAction::class)->execute($entry, [
+            'entry_date' => '2026-03-03',
+            'description' => 'Jurnal company-wide perusahaan B (revisi)',
+            'lines' => [
+                ['account_id' => $this->accounts['11110'], 'branch_id' => null, 'debit' => 0, 'credit' => 2000],
+                ['account_id' => $this->accounts['52000'], 'branch_id' => null, 'debit' => 2000, 'credit' => 0],
+            ],
+        ]);
+
+        expect($updated->company_id)->toBe($this->companyB->id)
+            ->and($entry->fresh()->company_id)->toBe($this->companyB->id);
+    });
+
+    it('CreateJournalEntryAction menghormati company_id eksplisit terhadap cabang baris', function () {
+        $before = JournalEntry::count();
+
+        try {
+            app(CreateJournalEntryAction::class)->execute(
+                journalPayload($this, $this->branchB, $this->branchB) + ['company_id' => defaultCompanyId()],
+            );
+            $this->fail('Seharusnya ditolak.');
+        } catch (ApiErrorException $e) {
+            expect($e->getStatusCode())->toBe(422)
+                ->and($e->errorCode)->toBe('journal_entry.cross_company_branch_mismatch');
+        }
+
+        expect(JournalEntry::count())->toBe($before);
+
+        $entry = app(CreateJournalEntryAction::class)->execute([
+            'entry_date' => '2026-03-02',
+            'description' => 'Jurnal eksplisit perusahaan B',
+            'company_id' => $this->companyB->id,
+            'lines' => [
+                ['account_id' => $this->accounts['11110'], 'branch_id' => null, 'debit' => 0, 'credit' => 500],
+                ['account_id' => $this->accounts['52000'], 'branch_id' => null, 'debit' => 500, 'credit' => 0],
+            ],
+        ]);
+
+        expect($entry->company_id)->toBe($this->companyB->id);
+    });
+
     it('menerjemahkan pesan error 1:1 di en dan id', function () {
         foreach (['en', 'id'] as $locale) {
             $translations = json_decode((string) file_get_contents(base_path("lang/{$locale}.json")), true);
-            expect($translations)->toHaveKey('journal_entry.cross_company_branch_not_allowed');
+            expect($translations)->toHaveKey('journal_entry.cross_company_branch_mismatch');
+        }
+    });
+});
+
+describe('Rollback migrasi 000005 dan 000004', function () {
+    it('down 000005 -> down 000004 -> up 000004 -> up 000005 berjalan bolak-balik tanpa error', function () {
+        $m4 = require database_path('migrations/2026_12_30_000004_add_company_id_to_legacy_core_tables.php');
+        $m5 = require database_path('migrations/2026_12_30_000005_backfill_company_id_and_update_period_balance_uniques.php');
+
+        try {
+            $m5->down();
+            $m4->down();
+
+            expect(Schema::hasColumn('customers', 'company_id'))->toBeFalse();
+
+            $m4->up();
+            $m5->up();
+
+            expect(Schema::hasColumn('customers', 'company_id'))->toBeTrue()
+                ->and(Schema::hasIndex('period_closings', 'period_closings_company_unique'))->toBeTrue();
+        } finally {
+            if (! Schema::hasColumn('customers', 'company_id')) {
+                $m4->up();
+            }
+            if (! Schema::hasIndex('period_closings', 'period_closings_company_unique')) {
+                $m5->up();
+            }
+            RefreshDatabaseState::$migrated = false;
         }
     });
 });

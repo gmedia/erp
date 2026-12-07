@@ -81,6 +81,7 @@ trait AssignsCompanyId
     public function initializeAssignsCompanyId(): void
     {
         $this->mergeFillable(['company_id']);
+        $this->mergeCasts(['company_id' => 'integer']);
     }
 
     public function company(): BelongsTo

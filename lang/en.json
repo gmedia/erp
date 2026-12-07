@@ -1321,7 +1321,7 @@
     "crm.lead_not_found": "Lead not found.",
     "crm.lead_branch_mismatch": "The selected lead belongs to a different branch than the opportunity.",
     "crm.opportunity_id_invalid": "The reference must be a positive whole number.",
-    "journal_entry.cross_company_branch_not_allowed": "A journal entry cannot mix branches from different companies. Use the intercompany flow for cross-company transactions.",
+    "journal_entry.cross_company_branch_mismatch": "A journal entry cannot mix branches from different companies. Use the intercompany flow for cross-company transactions.",
     "journal_entry.fiscal_year_closed": "The fiscal year for this date is closed or locked. Reopen it or use an open period.",
     "journal_entry.line_one_side_only": "Each line must have an amount on either debit or credit, not both.",
     "journal_entry.department_requires_revenue_or_expense": "Department can only be set on revenue or expense accounts.",

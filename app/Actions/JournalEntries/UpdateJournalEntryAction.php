@@ -63,7 +63,7 @@ class UpdateJournalEntryAction
             }
 
             // Setelah guard periode: validasi periode tetap lebih dulu; lintas perusahaan gagal fail-closed.
-            $companyId = $this->resolveJournalCompanyId($data['lines'], $journalEntry->branch_id);
+            $companyId = $this->resolveJournalCompanyId($data['lines'], $journalEntry->branch_id, $journalEntry->company_id);
 
             $journalEntry->update([
                 'entry_date' => $data['entry_date'],

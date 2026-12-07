@@ -64,7 +64,7 @@ class CreateJournalEntryAction
             }
         }
 
-        $companyId = $this->resolveJournalCompanyId($data['lines'], $data['branch_id'] ?? null);
+        $companyId = $this->resolveJournalCompanyId($data['lines'], $data['branch_id'] ?? null, $data['company_id'] ?? null);
 
         if ($validateAccounts) {
             $this->assertLinesUseActiveAccounts($data['lines'], $data['entry_date']);
