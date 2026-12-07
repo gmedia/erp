@@ -56,6 +56,7 @@ Route::middleware('auth:sanctum')->group(function () {
     require __DIR__ . '/api/assistant.php';
     require __DIR__ . '/api/bank-reconciliations.php';
     require __DIR__ . '/api/branches.php';
+    require __DIR__ . '/api/hr-leaves.php';
     require __DIR__ . '/api/budgets.php';
     require __DIR__ . '/api/coa-versions.php';
     require __DIR__ . '/api/customer-categories.php';
@@ -73,6 +74,8 @@ Route::middleware('auth:sanctum')->group(function () {
     require __DIR__ . '/api/departments.php';
     require __DIR__ . '/api/device-tokens.php';
     require __DIR__ . '/api/employees.php';
+    require __DIR__ . '/api/cash-flow-forecast.php';
+    require __DIR__ . '/api/hr-profiles.php';
     require __DIR__ . '/api/exchange-rates.php';
     require __DIR__ . '/api/fiscal-years.php';
     require __DIR__ . '/api/fx-revaluations.php';
@@ -126,6 +129,8 @@ Route::middleware('auth:sanctum')->group(function () {
     require __DIR__ . '/api/vehicle-drivers.php';
     require __DIR__ . '/api/vehicle-units.php';
     require __DIR__ . '/api/vehicle-loans.php';
+    require __DIR__ . '/api/expense-categories.php';
+    require __DIR__ . '/api/petty-cash.php';
     require __DIR__ . '/api/warehouses.php';
     require __DIR__ . '/api/wms-barcode.php';
 });

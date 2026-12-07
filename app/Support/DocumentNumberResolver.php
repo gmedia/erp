@@ -8,7 +8,9 @@ use App\Models\Asset;
 use App\Models\CreditNote;
 use App\Models\CustomerInvoice;
 use App\Models\GoodsReceipt;
+use App\Models\LeaveRequest;
 use App\Models\OvertimeRequest;
+use App\Models\PettyCashTransaction;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseRequest;
 use App\Models\StockAdjustment;
@@ -35,6 +37,8 @@ class DocumentNumberResolver
         StockAdjustment::class => 'adjustment_number',
         Asset::class => 'asset_code',
         VehicleLoan::class => 'code',
+        LeaveRequest::class => 'request_number',
+        PettyCashTransaction::class => 'transaction_number',
         OvertimeRequest::class => 'request_number',
     ];
 

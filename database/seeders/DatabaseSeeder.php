@@ -96,6 +96,8 @@ class DatabaseSeeder extends Seeder
             CoaSeeder::class,
             AssetCategorySeeder::class,
             CurrencySeeder::class,
+            CashFlowForecastAdjustmentSeeder::class,
+            ExpenseCategorySeeder::class,
         ]);
 
         $branchId = Branch::query()->value('id');
@@ -176,6 +178,9 @@ class DatabaseSeeder extends Seeder
                 ],
             );
         }
+
+        // Dana kas kecil setelah karyawan ada (custodian). Master saja, tanpa jurnal (T3B-PR1, #1036).
+        $this->call(PettyCashSeeder::class);
 
         // Batas id jurnal sebelum data demo: jurnal dengan id <= batas dibuat pengguna
         // (atau run seeder sebelumnya) dan nomornya tidak boleh berubah (#503 butir 3).
