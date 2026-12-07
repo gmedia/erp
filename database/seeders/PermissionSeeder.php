@@ -1557,6 +1557,37 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'bom',
+                'display_name' => 'Bill of Materials',
+                'child' => [
+                    ['name' => 'bom.create', 'display_name' => 'Buat Bill of Materials', 'child' => []],
+                    ['name' => 'bom.edit', 'display_name' => 'Ubah Bill of Materials', 'child' => []],
+                    ['name' => 'bom.delete', 'display_name' => 'Hapus Bill of Materials', 'child' => []],
+                ],
+            ],
+            [
+                'name' => 'production_order',
+                'display_name' => 'Perintah Produksi',
+                'child' => [
+                    ['name' => 'production_order.create', 'display_name' => 'Buat Perintah Produksi', 'child' => []],
+                    ['name' => 'production_order.edit', 'display_name' => 'Ubah Perintah Produksi', 'child' => []],
+                    ['name' => 'production_order.delete', 'display_name' => 'Hapus Perintah Produksi', 'child' => []],
+                    ['name' => 'production_order.release', 'display_name' => 'Rilis Perintah Produksi', 'child' => []],
+                    ['name' => 'production_order.approve', 'display_name' => 'Setujui Perintah Produksi', 'child' => []],
+                    ['name' => 'production_order.consume', 'display_name' => 'Konsumsi Material Produksi', 'child' => []],
+                    ['name' => 'production_order.complete', 'display_name' => 'Selesaikan Perintah Produksi', 'child' => []],
+                    ['name' => 'production_order.reverse', 'display_name' => 'Balik Perintah Produksi', 'child' => []],
+                ],
+            ],
+            [
+                'name' => 'mrp_run',
+                'display_name' => 'Perencanaan Kebutuhan Material (MRP)',
+                'child' => [
+                    ['name' => 'mrp_run.create', 'display_name' => 'Buat MRP Run', 'child' => []],
+                    ['name' => 'mrp_run.generate', 'display_name' => 'Hasilkan Rekomendasi MRP', 'child' => []],
+                ],
+            ],
+            [
                 'name' => 'crm_lead',
                 'display_name' => 'CRM Lead',
                 'child' => [

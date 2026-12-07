@@ -40,7 +40,7 @@ function collectErrors(page: Page): string[] {
 
 async function apiCall<T>(
     page: Page,
-    method: 'GET' | 'POST' | 'PUT',
+    method: 'GET' | 'POST' | 'PUT' | 'DELETE',
     url: string,
     body?: unknown,
 ): Promise<{ status: number; json: T }> {
@@ -296,7 +296,7 @@ test.describe('Multi-Currency FX (T2A-PR6)', () => {
         await ensureUsdActive(page);
 
         const suffix = uniqueSuffix();
-        const window = fxWindow(Number(suffix.slice(-3)) % 300);
+        const window = fxWindow(Number(suffix.slice(-3)) % 200);
         const customerId = await firstId(page, '/api/customers?per_page=1');
         const fiscalYearId = await firstId(
             page,
@@ -331,141 +331,163 @@ test.describe('Multi-Currency FX (T2A-PR6)', () => {
             },
         );
         expect(invoice.status, JSON.stringify(invoice.json)).toBeLessThan(400);
+        const invoiceId = Number(invoice.json.data?.id);
 
-        const closingDate = new Date(
-            Date.UTC(2026, 8, 1) + (Number(suffix.slice(-6)) % 90) * 86400000,
-        )
-            .toISOString()
-            .slice(0, 10);
-        const closing = await apiCall(page, 'POST', '/api/exchange-rates', {
-            from_currency: 'USD',
-            to_currency: 'IDR',
-            rate_type: 'commercial_psak10',
-            rate: '16000',
-            effective_from: closingDate,
-            effective_to: closingDate,
-            branch_id: null,
-            source: `E2E Penutup ${suffix}`,
-        });
-        expect(closing.status, JSON.stringify(closing.json)).toBeLessThan(400);
+        try {
+            const closingDate = new Date(
+                Date.UTC(2026, 8, 1) +
+                    (Number(suffix.slice(-6)) % 90) * 86400000,
+            )
+                .toISOString()
+                .slice(0, 10);
+            const closing = await apiCall(page, 'POST', '/api/exchange-rates', {
+                from_currency: 'USD',
+                to_currency: 'IDR',
+                rate_type: 'commercial_psak10',
+                rate: '16000',
+                effective_from: closingDate,
+                effective_to: closingDate,
+                branch_id: null,
+                source: `E2E Penutup ${suffix}`,
+            });
+            expect(closing.status, JSON.stringify(closing.json)).toBeLessThan(
+                400,
+            );
 
-        const listResponse = page.waitForResponse(
-            (r) =>
-                r.request().method() === 'GET' &&
-                new URL(r.url()).pathname === '/api/fx-revaluations',
-        );
-        await page.goto('/fx-revaluations');
-        await expectResponseOk(await listResponse);
+            const listResponse = page.waitForResponse(
+                (r) =>
+                    r.request().method() === 'GET' &&
+                    new URL(r.url()).pathname === '/api/fx-revaluations',
+            );
+            await page.goto('/fx-revaluations');
+            await expectResponseOk(await listResponse);
 
-        await page.getByRole('button', { name: 'Tambah', exact: true }).click();
-        const createDialog = page.getByRole('dialog', {
-            name: 'Revaluasi Kurs Baru',
-        });
-        await expect(createDialog).toBeVisible();
+            await page
+                .getByRole('button', { name: 'Tambah', exact: true })
+                .click();
+            const createDialog = page.getByRole('dialog', {
+                name: 'Revaluasi Kurs Baru',
+            });
+            await expect(createDialog).toBeVisible();
 
-        await createDialog
-            .getByRole('textbox', { name: 'Tanggal Revaluasi' })
-            .fill(closingDate);
+            await createDialog
+                .getByRole('textbox', { name: 'Tanggal Revaluasi' })
+                .fill(closingDate);
 
-        const previewResponse = page.waitForResponse(
-            (r) =>
-                r.request().method() === 'POST' &&
-                new URL(r.url()).pathname === '/api/fx-revaluations/preview',
-        );
-        await createDialog.getByRole('button', { name: 'Pratinjau' }).click();
-        await expectResponseOk(await previewResponse);
+            const previewResponse = page.waitForResponse(
+                (r) =>
+                    r.request().method() === 'POST' &&
+                    new URL(r.url()).pathname ===
+                        '/api/fx-revaluations/preview',
+            );
+            await createDialog
+                .getByRole('button', { name: 'Pratinjau' })
+                .click();
+            await expectResponseOk(await previewResponse);
 
-        const preview = createDialog.getByTestId('fx-revaluation-preview');
-        await expect(
-            preview.getByRole('cell', { name: 'USD', exact: true }).first(),
-        ).toBeVisible({ timeout: 15000 });
-        await expect(
-            preview.getByText('Laba Belum Terealisasi', { exact: false }),
-        ).toBeVisible();
+            const preview = createDialog.getByTestId('fx-revaluation-preview');
+            await expect(
+                preview.getByRole('cell', { name: 'USD', exact: true }).first(),
+            ).toBeVisible({ timeout: 15000 });
+            await expect(
+                preview.getByText('Laba Belum Terealisasi', { exact: false }),
+            ).toBeVisible();
 
-        const saveResponse = page.waitForResponse(
-            (r) =>
-                r.request().method() === 'POST' &&
-                new URL(r.url()).pathname === '/api/fx-revaluations',
-        );
-        await createDialog.getByRole('button', { name: 'Simpan Draf' }).click();
-        await expectResponseOk(await saveResponse);
+            const saveResponse = page.waitForResponse(
+                (r) =>
+                    r.request().method() === 'POST' &&
+                    new URL(r.url()).pathname === '/api/fx-revaluations',
+            );
+            await createDialog
+                .getByRole('button', { name: 'Simpan Draf' })
+                .click();
+            await expectResponseOk(await saveResponse);
 
-        const draftRow = page
-            .getByRole('row')
-            .filter({ hasText: 'Draf' })
-            .first();
-        await expect(draftRow).toBeVisible();
+            const draftRow = page
+                .getByRole('row')
+                .filter({ hasText: 'Draf' })
+                .first();
+            await expect(draftRow).toBeVisible();
 
-        const postResponse = page.waitForResponse(
-            (r) =>
-                r.request().method() === 'POST' &&
-                /\/api\/fx-revaluations\/[^/]+\/post$/.test(
-                    new URL(r.url()).pathname,
-                ),
-        );
-        await draftRow.getByRole('button', { name: 'Aksi' }).click();
-        await page
-            .getByRole('menuitem', { name: 'Posting', exact: true })
-            .click();
-        await page
-            .getByRole('alertdialog', { name: 'Posting revaluasi kurs?' })
-            .getByRole('button', { name: 'Posting', exact: true })
-            .click();
-        await expectResponseOk(await postResponse);
+            const postResponse = page.waitForResponse(
+                (r) =>
+                    r.request().method() === 'POST' &&
+                    /\/api\/fx-revaluations\/[^/]+\/post$/.test(
+                        new URL(r.url()).pathname,
+                    ),
+            );
+            await draftRow.getByRole('button', { name: 'Aksi' }).click();
+            await page
+                .getByRole('menuitem', { name: 'Posting', exact: true })
+                .click();
+            await page
+                .getByRole('alertdialog', { name: 'Posting revaluasi kurs?' })
+                .getByRole('button', { name: 'Posting', exact: true })
+                .click();
+            await expectResponseOk(await postResponse);
 
-        const postedRow = page
-            .getByRole('row')
-            .filter({ hasText: 'Diposting' })
-            .first();
-        await expect(postedRow).toBeVisible();
-        const revalNumber = (
-            await postedRow.getByRole('cell').first().innerText()
-        ).trim();
+            const postedRow = page
+                .getByRole('row')
+                .filter({ hasText: 'Diposting' })
+                .first();
+            await expect(postedRow).toBeVisible();
+            const revalNumber = (
+                await postedRow.getByRole('cell').first().innerText()
+            ).trim();
 
-        await postedRow.getByRole('button', { name: 'Aksi' }).click();
-        await page
-            .getByRole('menuitem', { name: 'Lihat', exact: true })
-            .click();
-        const detail = page.getByRole('dialog', { name: revalNumber });
-        await expect(detail).toBeVisible();
-        await expect(
-            detail.getByText('USD', { exact: true }).first(),
-        ).toBeVisible();
-        await detail
-            .getByRole('button', { name: 'Tutup', exact: true })
-            .first()
-            .click();
+            await postedRow.getByRole('button', { name: 'Aksi' }).click();
+            await page
+                .getByRole('menuitem', { name: 'Lihat', exact: true })
+                .click();
+            const detail = page.getByRole('dialog', { name: revalNumber });
+            await expect(detail).toBeVisible();
+            await expect(
+                detail.getByText('USD', { exact: true }).first(),
+            ).toBeVisible();
+            await detail
+                .getByRole('button', { name: 'Tutup', exact: true })
+                .first()
+                .click();
 
-        const reverseResponse = page.waitForResponse(
-            (r) =>
-                r.request().method() === 'POST' &&
-                /\/api\/fx-revaluations\/[^/]+\/reverse$/.test(
-                    new URL(r.url()).pathname,
-                ),
-        );
-        await page
-            .getByRole('row')
-            .filter({ hasText: 'Diposting' })
-            .first()
-            .getByRole('button', { name: 'Aksi' })
-            .click();
-        await page
-            .getByRole('menuitem', { name: 'Balik Jurnal', exact: true })
-            .click();
-        const reverseDialog = page.getByRole('dialog', {
-            name: 'Balik jurnal revaluasi',
-        });
-        await expect(reverseDialog).toBeVisible();
-        await reverseDialog
-            .getByRole('button', { name: 'Balik Jurnal' })
-            .click();
-        await expectResponseOk(await reverseResponse);
-        await expect(
-            page.getByRole('row').filter({ hasText: 'Dibalik' }).first(),
-        ).toBeVisible();
+            const reverseResponse = page.waitForResponse(
+                (r) =>
+                    r.request().method() === 'POST' &&
+                    /\/api\/fx-revaluations\/[^/]+\/reverse$/.test(
+                        new URL(r.url()).pathname,
+                    ),
+            );
+            await page
+                .getByRole('row')
+                .filter({ hasText: 'Diposting' })
+                .first()
+                .getByRole('button', { name: 'Aksi' })
+                .click();
+            await page
+                .getByRole('menuitem', { name: 'Balik Jurnal', exact: true })
+                .click();
+            const reverseDialog = page.getByRole('dialog', {
+                name: 'Balik jurnal revaluasi',
+            });
+            await expect(reverseDialog).toBeVisible();
+            await reverseDialog
+                .getByRole('button', { name: 'Balik Jurnal' })
+                .click();
+            await expectResponseOk(await reverseResponse);
+            await expect(
+                page.getByRole('row').filter({ hasText: 'Dibalik' }).first(),
+            ).toBeVisible();
 
-        expect(errors, errors.join('\n')).toEqual([]);
+            expect(errors, errors.join('\n')).toEqual([]);
+        } finally {
+            // Faktur USD terbuka mencemari laporan AR Aging (422 mata uang campuran).
+            const cancelled = await apiCall(
+                page,
+                'PUT',
+                `/api/customer-invoices/${invoiceId}`,
+                { status: 'cancelled' },
+            );
+            expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(200);
+        }
     });
 
     test('Faktur IDR terposting: ubah catatan tanpa kurs tersembunyi tidak ditolak (regresi kunci posting)', async ({
