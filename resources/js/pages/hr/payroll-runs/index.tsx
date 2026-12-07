@@ -10,6 +10,10 @@ import { HrPayrollCrudTab } from '@/components/hr-payroll/HrPayrollCrudTab';
 import { payrollRunColumns } from '@/components/hr-payroll/PayrollRunColumns';
 import { PayrollRunDetailDialog } from '@/components/hr-payroll/PayrollRunDetailDialog';
 import { PayrollRunForm } from '@/components/hr-payroll/PayrollRunForm';
+import {
+    canDeletePayrollRun,
+    canEditPayrollRun,
+} from '@/components/hr-payroll/payrollRunStatus';
 import { useTranslation } from '@/contexts/i18n-context';
 import { useCrudPage } from '@/hooks/useCrudPage';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -26,6 +30,7 @@ const STATUS_FILTERS = [
     'rejected',
     'posted',
     'paid',
+    'reversed',
     'cancelled',
 ];
 const RUN_TYPE_FILTERS = ['regular', 'thr', 'bonus', 'off_cycle'];
@@ -123,6 +128,8 @@ export default function HrPayrollRunsPage() {
                         onView={(item) => setDetailUlid(item.ulid)}
                         onEdit={canEdit ? crud.handleEdit : undefined}
                         onDelete={canDelete ? crud.handleDelete : undefined}
+                        canEditRow={canEditPayrollRun}
+                        canDeleteRow={canDeletePayrollRun}
                         defaultColumnVisibility={DEFAULT_COLUMN_VISIBILITY}
                         form={
                             <PayrollRunForm

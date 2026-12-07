@@ -133,6 +133,7 @@ export function statusBadgeVariant(
 
         case 'void':
         case 'voided':
+        case 'reversed':
             return VOIDED;
 
         default:
@@ -307,6 +308,7 @@ const STATUS_TRANSLATION_KEYS = new Set([
     'absent',
     'leave',
     'calculated',
+    'reversed',
 ]);
 
 export function statusTranslationKey(

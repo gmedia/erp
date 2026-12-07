@@ -52,6 +52,22 @@ export const employeeSalaryComponentFormSchema = z.object({
     notes: z.string().max(255),
 });
 
+export const payrollRunPaySchema = z.object({
+    payment_date: dateField,
+    bank_account_id: z.string().min(1, {
+        message: 'validation.hr_payroll.bank_account_required',
+    }),
+});
+
+export const payrollRunReverseSchema = z.object({
+    reversal_date: dateField,
+    reason: z
+        .string()
+        .trim()
+        .min(3, { message: 'validation.hr_payroll.reason_required' })
+        .max(1000),
+});
+
 export const payrollRunFormSchema = z.object({
     branch_id: z.string().min(1, {
         message: 'validation.hr_payroll.branch_required',

@@ -4,6 +4,10 @@ import {
     type RowActionHandlers,
     StatusRowActions,
 } from '@/components/common/StatusRowActions';
+import {
+    canDeletePayrollRun,
+    canEditPayrollRun,
+} from '@/components/hr-payroll/payrollRunStatus';
 import { usePayrollRunActions } from '@/components/hr-payroll/usePayrollRunActions';
 import { type PayrollRun } from '@/types/hr-payroll';
 
@@ -13,20 +17,14 @@ export function PayrollRunRowActions(
 ) {
     const { run, processing, processingLabel, configFor } =
         usePayrollRunActions();
-    const isDraft = props.item.status === 'draft';
-    const isEditable = ['draft', 'calculated', 'rejected'].includes(
-        props.item.status,
-    );
 
     return (
         <StatusRowActions
             item={props.item}
             onView={props.onView}
-            onEdit={isEditable ? props.onEdit : undefined}
+            onEdit={canEditPayrollRun(props.item) ? props.onEdit : undefined}
             onDelete={
-                isDraft || props.item.status === 'cancelled'
-                    ? props.onDelete
-                    : undefined
+                canDeletePayrollRun(props.item) ? props.onDelete : undefined
             }
             actions={configFor(props.item)}
             run={run}

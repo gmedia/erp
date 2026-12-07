@@ -273,6 +273,45 @@ async function approveRunAsManager(
     expect(approve.ok(), await approve.text()).toBeTruthy();
 }
 
+/** Run yang sudah dihitung, diajukan, dan disetujui manajer HR (siap diposting ke GL). */
+async function createApprovedRun(
+    page: Page,
+    month: number,
+    notes: string,
+): Promise<{
+    run: Created & { document_number: string };
+    branch: { id: number; name: string };
+}> {
+    await ensureApprovalFlow(page);
+    const { branch } = await seedBranchWithEmployee(page, suffix());
+    const run = await createRun(page, branch.id, month, notes);
+    await calculateRun(page, run);
+    const submitted = await sendJson(
+        page,
+        'POST',
+        `/api/payroll-runs/${run.ulid}/submit`,
+        {},
+    );
+    expect(submitted.status, JSON.stringify(submitted.json)).toBeLessThan(300);
+    await approveRunAsManager(page, run as Created & { id: number });
+
+    return { run, branch };
+}
+
+async function openRunDetail(
+    page: Page,
+    run: { document_number: string },
+): Promise<Locator> {
+    await openId(page, '/hr/payroll-runs');
+    await searchTable(page, run.document_number, '/api/payroll-runs');
+    await rowActions(page, run.document_number);
+    await page.getByRole('menuitem', { name: 'View', exact: true }).click();
+    const detail = page.getByRole('dialog', { name: 'Detail Penggajian' });
+    await expect(detail).toBeVisible();
+
+    return detail;
+}
+
 async function searchTable(
     page: Page,
     term: string,
@@ -946,6 +985,10 @@ test.describe('Penggajian (Payroll Run)', () => {
         await page.getByRole('menuitem', { name: 'View', exact: true }).click();
         const detail = page.getByRole('dialog', { name: 'Detail Penggajian' });
         await expect(detail).toBeVisible();
+        // Cabang tampil sebagai nama (bukan "-") karena show() memuat relasi branch.
+        await expect(
+            detail.getByText(branch.name, { exact: true }),
+        ).toBeVisible();
         await expect(
             detail.getByText('Disetujui', { exact: true }).first(),
         ).toBeVisible();
@@ -1002,6 +1045,20 @@ test.describe('Penggajian (Payroll Run)', () => {
             slip.getByRole('button', { name: 'Cetak', exact: true }),
         ).toBeVisible();
 
+        // Media cetak: hanya slip yang tampil; dialog detail run di belakangnya tidak ikut tercetak.
+        // Dialog detail di-aria-hidden Radix saat slip terbuka, jadi diukur lewat CSS (display), bukan role.
+        const behindSlip = page.locator(
+            "[data-slot='dialog-content']:not([data-print-area='payslip'])",
+        );
+        await expect(behindSlip).toHaveCount(1);
+        await expect(behindSlip).not.toHaveCSS('display', 'none');
+        await page.emulateMedia({ media: 'print' });
+        await expect(behindSlip).toHaveCSS('display', 'none');
+        await expect(slip).toBeVisible();
+        await expect(slip.getByTestId('payslip-body')).toBeVisible();
+        await page.emulateMedia({ media: 'screen' });
+        await expect(behindSlip).not.toHaveCSS('display', 'none');
+
         // Cetak memanggil window.print() (diganti agar tidak membuka dialog cetak asli).
         await page.evaluate(() => {
             (window as unknown as { __printed: number }).__printed = 0;
@@ -1047,5 +1104,160 @@ test.describe('Penggajian (Payroll Run)', () => {
         await expect(
             page.getByRole('dialog', { name: 'Detail Penggajian' }),
         ).toBeVisible();
+    });
+
+    test('kartu ponsel run disetujui tidak menawarkan Edit dan Delete, run terhitung tetap Edit', async ({
+        page,
+    }) => {
+        await login(page);
+        const { run: approved } = await createApprovedRun(
+            page,
+            10,
+            `Kunci ${suffix()}`,
+        );
+        const { branch } = await seedBranchWithEmployee(page, suffix());
+        const open = await createRun(
+            page,
+            branch.id,
+            11,
+            `Terbuka ${suffix()}`,
+        );
+        await calculateRun(page, open);
+        await page.setViewportSize({ width: 390, height: 844 });
+        await openId(page, '/hr/payroll-runs');
+
+        await searchTable(page, approved.document_number, '/api/payroll-runs');
+        const lockedCard = page
+            .getByTestId('mobile-card')
+            .filter({ hasText: approved.document_number });
+        await expect(lockedCard).toBeVisible();
+        await lockedCard.getByRole('button', { name: 'Aksi' }).click();
+        await expect(
+            page.getByRole('menuitem', { name: 'View', exact: true }),
+        ).toBeVisible();
+        await expect(
+            page.getByRole('menuitem', { name: 'Edit', exact: true }),
+        ).toHaveCount(0);
+        await expect(
+            page.getByRole('menuitem', { name: 'Delete', exact: true }),
+        ).toHaveCount(0);
+        await page.keyboard.press('Escape');
+
+        await searchTable(page, open.document_number, '/api/payroll-runs');
+        const openCard = page
+            .getByTestId('mobile-card')
+            .filter({ hasText: open.document_number });
+        await expect(openCard).toBeVisible();
+        await openCard.getByRole('button', { name: 'Aksi' }).click();
+        await expect(
+            page.getByRole('menuitem', { name: 'Edit', exact: true }),
+        ).toBeVisible();
+        await expect(
+            page.getByRole('menuitem', { name: 'Delete', exact: true }),
+        ).toHaveCount(0);
+    });
+
+    test('run disetujui: posting ke GL, tandai dibayar, lalu balik', async ({
+        page,
+    }) => {
+        await login(page);
+        // Periode Januari: tanggal jurnal (akhir bulan) sudah lewat, sehingga tanggal pembalikan
+        // bawaan (hari ini) tidak lebih awal dari jurnal asli.
+        const { run } = await createApprovedRun(page, 1, `GL ${suffix()}`);
+        const cash = await apiGet<{ data: Array<{ name: string }> }>(
+            page,
+            '/api/accounts?is_active=1&type=asset&is_cash_flow=1&postable=1&per_page=1',
+        );
+        expect(cash.data.length, 'akun kas/bank demo tersedia').toBeGreaterThan(
+            0,
+        );
+        const cashName = cash.data[0].name;
+
+        const detail = await openRunDetail(page, run);
+        await expect(
+            detail.getByRole('button', { name: 'Tandai dibayar', exact: true }),
+        ).toHaveCount(0);
+
+        // Posting ke GL dari run disetujui.
+        await detail
+            .getByRole('button', { name: 'Posting ke GL', exact: true })
+            .click();
+        const postConfirm = page.getByRole('alertdialog', {
+            name: 'Posting penggajian ini ke buku besar?',
+        });
+        await expect(postConfirm).toBeVisible();
+        const posted = page.waitForResponse(
+            (r) =>
+                r.url().includes(`/api/payroll-runs/${run.ulid}/post`) &&
+                r.request().method() === 'POST',
+        );
+        await postConfirm
+            .getByRole('button', { name: 'Ya, posting ke GL', exact: true })
+            .click();
+        await expectResponseOk(await posted);
+        await expect(postConfirm).not.toBeVisible({ timeout: 10000 });
+        await expect(
+            detail.getByText('Diposting', { exact: true }).first(),
+        ).toBeVisible();
+        await expect(
+            detail.getByRole('button', { name: 'Posting ke GL', exact: true }),
+        ).toHaveCount(0);
+
+        // Tandai dibayar: tanggal + akun kas/bank aktif.
+        await detail
+            .getByRole('button', { name: 'Tandai dibayar', exact: true })
+            .click();
+        const payDialog = page.getByRole('dialog', {
+            name: 'Tandai penggajian ini sebagai dibayar?',
+        });
+        await expect(payDialog).toBeVisible();
+        await pickAsyncOption(page, payDialog, 'Akun kas atau bank', cashName);
+        const paid = page.waitForResponse(
+            (r) =>
+                r.url().includes(`/api/payroll-runs/${run.ulid}/pay`) &&
+                r.request().method() === 'POST',
+        );
+        await payDialog
+            .getByRole('button', { name: 'Tandai dibayar', exact: true })
+            .click();
+        await expectResponseOk(await paid);
+        await expect(payDialog).not.toBeVisible({ timeout: 10000 });
+        await expect(
+            detail.getByText('Dibayar', { exact: true }).first(),
+        ).toBeVisible();
+
+        // Balik: tanggal + alasan wajib.
+        await detail
+            .getByRole('button', { name: 'Balik', exact: true })
+            .click();
+        const reverseDialog = page.getByRole('dialog', {
+            name: 'Balik penggajian ini?',
+        });
+        await expect(reverseDialog).toBeVisible();
+        await reverseDialog
+            .getByRole('button', { name: 'Balik run', exact: true })
+            .click();
+        await expect(
+            reverseDialog.getByText('Masukkan alasan minimal 3 karakter.'),
+        ).toBeVisible();
+        await reverseDialog
+            .locator('textarea[name="reason"]')
+            .fill('Salah periode penggajian');
+        const reversed = page.waitForResponse(
+            (r) =>
+                r.url().includes(`/api/payroll-runs/${run.ulid}/reverse`) &&
+                r.request().method() === 'POST',
+        );
+        await reverseDialog
+            .getByRole('button', { name: 'Balik run', exact: true })
+            .click();
+        await expectResponseOk(await reversed);
+        await expect(reverseDialog).not.toBeVisible({ timeout: 10000 });
+        await expect(
+            detail.getByText('Dibalik', { exact: true }).first(),
+        ).toBeVisible();
+        await expect(
+            detail.getByRole('button', { name: 'Balik', exact: true }),
+        ).toHaveCount(0);
     });
 });

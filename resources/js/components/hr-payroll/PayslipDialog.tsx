@@ -65,7 +65,7 @@ export function PayslipDialog({
     const { companyName } = useAuth();
     const prefix = 'page.hr_payroll_runs';
 
-    const { data, isLoading } = useQuery<PayslipResponse>({
+    const { data, isLoading, isError } = useQuery<PayslipResponse>({
         queryKey: ['payroll-runs', 'payslip', runUlid, itemUlid],
         queryFn: async () => {
             const response = await axios.get<PayslipResponse>(
@@ -98,7 +98,14 @@ export function PayslipDialog({
                     </DialogDescription>
                 </DialogHeader>
 
-                {isLoading || !item ? (
+                {isError ? (
+                    <p
+                        role="alert"
+                        className="py-6 text-sm text-destructive-foreground"
+                    >
+                        {t(`${prefix}.payslip_load_failed`)}
+                    </p>
+                ) : isLoading || !item ? (
                     <p className="py-6 text-sm text-muted-foreground">
                         {t('common.loading')}
                     </p>

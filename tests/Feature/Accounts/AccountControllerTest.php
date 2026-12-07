@@ -31,6 +31,25 @@ describe('Account API Endpoints', function () {
         $this->coaVersion = CoaVersion::factory()->create();
     });
 
+    test('index dapat difilter ke akun kas/bank lewat is_cash_flow', function () {
+        $cash = Account::factory()->create([
+            'coa_version_id' => $this->coaVersion->id,
+            'type' => 'asset',
+            'is_cash_flow' => true,
+        ]);
+        Account::factory()->create([
+            'coa_version_id' => $this->coaVersion->id,
+            'type' => 'asset',
+            'is_cash_flow' => false,
+        ]);
+
+        $response = getJson("/api/accounts?coa_version_id={$this->coaVersion->id}&is_cash_flow=1");
+
+        $response->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $cash->id);
+    });
+
     test('index returns accounts for a coa version', function () {
         Account::factory()->count(10)->create([
             'coa_version_id' => $this->coaVersion->id,

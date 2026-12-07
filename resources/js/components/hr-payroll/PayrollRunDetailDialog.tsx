@@ -9,6 +9,8 @@ import { ViewField } from '@/components/common/ViewField';
 import { ViewModalShell } from '@/components/common/ViewModalShell';
 import { MoneyRow } from '@/components/hr-payroll/PayrollMoney';
 import { PayrollRunItemsTable } from '@/components/hr-payroll/PayrollRunItemsTable';
+import { PayrollRunLedgerDialog } from '@/components/hr-payroll/PayrollRunLedgerDialog';
+import { PAYABLE_STATUSES } from '@/components/hr-payroll/payrollRunStatus';
 import { PayslipDialog } from '@/components/hr-payroll/PayslipDialog';
 import { useBankCsvDownload } from '@/components/hr-payroll/useBankCsvDownload';
 import { usePayrollRunDetail } from '@/components/hr-payroll/usePayrollRunDetail';
@@ -23,8 +25,6 @@ interface PayrollRunDetailDialogProps {
     runUlid: string;
     onClose: () => void;
 }
-
-const PAYABLE = ['approved', 'posted', 'paid'];
 
 function RunSummary({ run }: Readonly<{ run: PayrollRun }>) {
     const { t } = useTranslation();
@@ -111,7 +111,7 @@ function PayrollRunDetailBody({
     });
     const bankCsv = useBankCsvDownload();
 
-    const payable = PAYABLE.includes(run.status);
+    const payable = PAYABLE_STATUSES.includes(run.status);
     const canExportBank = payable && can('hr_payroll.export_bank');
 
     return (
@@ -170,6 +170,18 @@ function PayrollRunDetailBody({
                 </div>
             </ViewModalShell>
 
+            {status.inputAction !== null && status.inputConfig && (
+                <PayrollRunLedgerDialog
+                    kind={status.inputAction === 'pay' ? 'pay' : 'reverse'}
+                    title={status.inputConfig.title}
+                    description={status.inputConfig.description}
+                    submitLabel={status.inputConfig.confirmLabel}
+                    isProcessing={status.processing}
+                    onSubmit={status.submitInput}
+                    onClose={status.cancelPending}
+                />
+            )}
+
             <StatusActionDialog
                 config={status.config}
                 processing={status.processing}
@@ -194,7 +206,7 @@ function PayrollRunDetailContent({
     onClose,
 }: Readonly<PayrollRunDetailDialogProps>) {
     const { t } = useTranslation();
-    const { data: run } = usePayrollRunDetail(runUlid);
+    const { data: run, isError } = usePayrollRunDetail(runUlid);
 
     if (!run) {
         return (
@@ -204,9 +216,18 @@ function PayrollRunDetailContent({
                 title={t('page.hr_payroll_runs.detail_title')}
                 description=""
             >
-                <p className="py-6 text-sm text-muted-foreground">
-                    {t('common.loading')}
-                </p>
+                {isError ? (
+                    <p
+                        role="alert"
+                        className="py-6 text-sm text-destructive-foreground"
+                    >
+                        {t('page.hr_payroll_runs.detail_load_failed')}
+                    </p>
+                ) : (
+                    <p className="py-6 text-sm text-muted-foreground">
+                        {t('common.loading')}
+                    </p>
+                )}
             </ViewModalShell>
         );
     }

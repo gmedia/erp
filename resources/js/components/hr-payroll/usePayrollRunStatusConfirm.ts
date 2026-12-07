@@ -3,6 +3,7 @@
 import { useState } from 'react';
 
 import {
+    PAYROLL_INPUT_ACTIONS,
     type PayrollRunAction,
     usePayrollRunActions,
 } from '@/components/hr-payroll/usePayrollRunActions';
@@ -21,23 +22,43 @@ export function usePayrollRunStatusConfirm(
     const [pending, setPending] = useState<PayrollRunAction | null>(null);
 
     const actions = configFor(item);
-    const config = actions.find(({ action }) => action === pending);
+    const isInput = pending !== null && PAYROLL_INPUT_ACTIONS.includes(pending);
+    // Aksi berinput (bayar, balik) memakai dialog form; sisanya konfirmasi ya/tidak.
+    const config = isInput
+        ? undefined
+        : actions.find(({ action }) => action === pending);
+    const inputConfig = isInput
+        ? actions.find(({ action }) => action === pending)
+        : undefined;
 
-    const confirm = async () => {
-        if (pending && (await run(item, pending))) {
+    const execute = async (body?: object): Promise<boolean> => {
+        if (!pending) {
+            return false;
+        }
+
+        const succeeded = await run(item, pending, body);
+
+        if (succeeded) {
             const done = pending;
             setPending(null);
             onSuccess?.(done);
         }
+
+        return succeeded;
     };
 
     return {
         actions,
         config,
+        inputAction: isInput ? pending : null,
+        inputConfig,
         processing,
         processingLabel: pending ? processingLabel(pending) : '',
         select: setPending,
         cancelPending: () => setPending(null),
-        confirm,
+        confirm: async () => {
+            await execute();
+        },
+        submitInput: execute,
     };
 }

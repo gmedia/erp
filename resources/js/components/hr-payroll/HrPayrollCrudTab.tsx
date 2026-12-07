@@ -17,6 +17,9 @@ interface HrPayrollCrudTabProps<T extends object, F> {
     onView?: (item: T) => void;
     onEdit?: (item: T) => void;
     onDelete?: (item: T) => void;
+    /** Penjaga per baris untuk Ubah/Hapus (menu desktop dan kartu ponsel); default: selalu boleh. */
+    canEditRow?: (item: T) => boolean;
+    canDeleteRow?: (item: T) => boolean;
     /** Kolom yang disembunyikan di tabel desktop secara default (tetap bisa dinyalakan via Kolom). */
     defaultColumnVisibility?: Record<string, boolean>;
     /** Dialog form buat/ubah milik tab. */
@@ -39,6 +42,8 @@ export function HrPayrollCrudTab<T extends object, F>({
     onView,
     onEdit,
     onDelete,
+    canEditRow,
+    canDeleteRow,
     defaultColumnVisibility,
     form,
     children,
@@ -64,6 +69,8 @@ export function HrPayrollCrudTab<T extends object, F>({
                 onView={onView}
                 onEdit={onEdit}
                 onDelete={onDelete}
+                canEdit={canEditRow}
+                canDelete={canDeleteRow}
                 defaultColumnVisibility={defaultColumnVisibility}
             />
 

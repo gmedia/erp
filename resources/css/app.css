@@ -407,12 +407,18 @@
 }
 
 @media print {
-    /* Slip gaji (T3A-PR8): cetak hanya isi dialog slip, tanpa overlay dan halaman di belakangnya. */
+    /*
+     * Slip gaji (T3A-PR8): cetak hanya isi dialog slip. Semua konten lain di bawah <body>
+     * (aplikasi, overlay, dan dialog detail run yang menjadi saudara portal slip) disembunyikan.
+     */
     body:has([data-print-area='payslip'])
-        #app
-        > *:not([data-print-area='payslip']),
-    body:has([data-print-area='payslip']) [data-slot='dialog-overlay'] {
-        visibility: hidden !important;
+        > :not([data-print-area='payslip']):not(
+            :has([data-print-area='payslip'])
+        ),
+    body:has([data-print-area='payslip']) [data-slot='dialog-overlay'],
+    body:has([data-print-area='payslip'])
+        [data-slot='dialog-content']:not([data-print-area='payslip']) {
+        display: none !important;
     }
 
     [data-print-area='payslip'] {

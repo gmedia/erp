@@ -286,6 +286,10 @@ export interface DataTableProps<T> {
     onEdit?: (item: T) => void;
     onDelete?: (item: T) => void;
     onView?: (item: T) => void;
+    /** Optional per-row guard for Edit (desktop menu and mobile card); default: always allowed. */
+    canEdit?: (item: T) => boolean;
+    /** Optional per-row guard for Delete (desktop menu and mobile card); default: always allowed. */
+    canDelete?: (item: T) => boolean;
     /** Optional extra items for the actions dropdown */
     extraActionItems?: React.ReactNode[];
     /** Optional per-row extra items for the actions dropdown */
@@ -352,6 +356,8 @@ export function DataTable<T>({
     onEdit,
     onDelete,
     onView,
+    canEdit,
+    canDelete,
     extraActionItems,
     getExtraActionItems,
     extraToolbarActions,
@@ -459,8 +465,8 @@ export function DataTable<T>({
                         extraActionItems,
                         getExtraActionItems,
                         viewPath: meta?.viewPath,
-                        canEdit: meta?.canEdit,
-                        canDelete: meta?.canDelete,
+                        canEdit: canEdit ?? meta?.canEdit,
+                        canDelete: canDelete ?? meta?.canDelete,
                     }),
                 };
             }
@@ -471,6 +477,8 @@ export function DataTable<T>({
         onEdit,
         onDelete,
         onView,
+        canEdit,
+        canDelete,
         extraActionItems,
         getExtraActionItems,
     ]);
@@ -804,12 +812,15 @@ export function DataTable<T>({
                             item={item}
                             onView={mobileOnView}
                             onEdit={
-                                (actionsMeta?.canEdit?.(item) ?? true)
+                                ((canEdit ?? actionsMeta?.canEdit)?.(item) ??
+                                true)
                                     ? mobileOnEdit
                                     : undefined
                             }
                             onDelete={
-                                (actionsMeta?.canDelete?.(item) ?? true)
+                                ((canDelete ?? actionsMeta?.canDelete)?.(
+                                    item,
+                                ) ?? true)
                                     ? mobileOnDelete
                                     : undefined
                             }

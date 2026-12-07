@@ -78,14 +78,14 @@ class PayrollRunController extends Controller
 
         $validated = Validator::make($request->all(), StorePayrollRunRules::rules())->validate();
 
-        return response()->json(['data' => $this->createAction->execute($validated)], 201);
+        return $this->runResponse($this->createAction->execute($validated), 201);
     }
 
     public function show(PayrollRun $payrollRun): JsonResponse
     {
         $this->abortUnlessBranchInScope($payrollRun->branch_id);
 
-        return response()->json(['data' => $payrollRun]);
+        return $this->runResponse($payrollRun);
     }
 
     public function update(Request $request, PayrollRun $payrollRun): JsonResponse
@@ -106,7 +106,7 @@ class PayrollRunController extends Controller
             return $locked->refresh();
         });
 
-        return response()->json(['data' => $updated]);
+        return $this->runResponse($updated);
     }
 
     public function destroy(PayrollRun $payrollRun): JsonResponse
@@ -128,21 +128,21 @@ class PayrollRunController extends Controller
     {
         $this->abortUnlessBranchInScope($payrollRun->branch_id);
 
-        return response()->json(['data' => $this->calculateAction->execute($payrollRun)]);
+        return $this->runResponse($this->calculateAction->execute($payrollRun));
     }
 
     public function submit(Request $request, PayrollRun $payrollRun): JsonResponse
     {
         $this->abortUnlessBranchInScope($payrollRun->branch_id);
 
-        return response()->json(['data' => $this->submitAction->execute($payrollRun, (int) $request->user()?->id)]);
+        return $this->runResponse($this->submitAction->execute($payrollRun, (int) $request->user()?->id));
     }
 
     public function cancel(PayrollRun $payrollRun): JsonResponse
     {
         $this->abortUnlessBranchInScope($payrollRun->branch_id);
 
-        return response()->json(['data' => $this->cancelAction->execute($payrollRun)]);
+        return $this->runResponse($this->cancelAction->execute($payrollRun));
     }
 
     public function post(Request $request, PayrollRun $payrollRun): JsonResponse
@@ -151,11 +151,11 @@ class PayrollRunController extends Controller
 
         $validated = Validator::make($request->all(), PayrollRunTransitionRules::post())->validate();
 
-        return response()->json(['data' => $this->postAction->execute(
+        return $this->runResponse($this->postAction->execute(
             $payrollRun,
             $validated['posting_date'] ?? null,
             (int) $request->user()?->id,
-        )]);
+        ));
     }
 
     public function pay(Request $request, PayrollRun $payrollRun): JsonResponse
@@ -164,12 +164,12 @@ class PayrollRunController extends Controller
 
         $validated = Validator::make($request->all(), PayrollRunTransitionRules::pay())->validate();
 
-        return response()->json(['data' => $this->payAction->execute(
+        return $this->runResponse($this->payAction->execute(
             $payrollRun,
             $validated['payment_date'],
             (int) $validated['bank_account_id'],
             (int) $request->user()?->id,
-        )]);
+        ));
     }
 
     public function reverse(Request $request, PayrollRun $payrollRun): JsonResponse
@@ -178,12 +178,12 @@ class PayrollRunController extends Controller
 
         $validated = Validator::make($request->all(), PayrollRunTransitionRules::reverse())->validate();
 
-        return response()->json(['data' => $this->reverseAction->execute(
+        return $this->runResponse($this->reverseAction->execute(
             $payrollRun,
             $validated['reversal_date'],
             $validated['reason'],
             (int) $request->user()?->id,
-        )]);
+        ));
     }
 
     public function items(Request $request, PayrollRun $payrollRun): JsonResponse
@@ -231,6 +231,16 @@ class PayrollRunController extends Controller
             'Content-Type' => 'text/csv; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename="bank-transfer-' . $payrollRun->ulid . '.csv"',
         ]);
+    }
+
+    /**
+     * Respons run dengan nama cabang (`branch:id,name`) agar dialog detail tidak menampilkan "-".
+     */
+    private function runResponse(PayrollRun $run, int $status = 200): JsonResponse
+    {
+        $run->loadMissing('branch:id,name');
+
+        return response()->json(['data' => $run], $status);
     }
 
     private function canViewSensitive(Request $request): bool

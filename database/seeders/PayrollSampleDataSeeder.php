@@ -6,12 +6,16 @@ use App\Actions\Hr\CalculatePayrollRunAction;
 use App\Actions\Hr\CreatePayrollRunAction;
 use App\Models\ApprovalFlow;
 use App\Models\ApprovalFlowStep;
+use App\Models\Branch;
+use App\Models\Company;
+use App\Models\Department;
 use App\Models\Employee;
 use App\Models\EmployeeHrProfile;
 use App\Models\EmployeeSalaryComponent;
 use App\Models\Employment;
 use App\Models\PayrollComponent;
 use App\Models\PayrollRun;
+use App\Models\Position;
 use App\Models\User;
 use Database\Factories\EmployeeHrProfileFactory;
 use Illuminate\Database\Seeder;
@@ -20,6 +24,10 @@ use Illuminate\Support\Collection;
 /**
  * Data demo penggajian (T3A-PR8, #1066): alur persetujuan payroll, profil HR + gaji pokok untuk
  * karyawan demo, dan satu payroll run reguler yang sudah dihitung.
+ *
+ * SoD: approver payroll (`manager.hr@example.com`) adalah karyawan Kantor Pusat, sehingga run demo
+ * dibuat di cabang lain (Jakarta Selatan) berisi karyawan tanpa akun login. Dengan begitu run bisa
+ * diajukan dan disetujui tanpa terhalang `EnforcesApprovalSoD` (penerima gaji tidak boleh menyetujui).
  *
  * Idempoten: kunci profil = `employee_id`, gaji = (karyawan, komponen, `effective_from`), alur =
  * `code`, run = (cabang, periode, jenis). Dijalankan SETELAH karyawan demo, `Pph21TerSeeder`,
@@ -49,6 +57,21 @@ class PayrollSampleDataSeeder extends Seeder
         'EMP-000006' => ['ptkp' => 'TK/0', 'marital' => 'single', 'dependents' => 0, 'nik' => '3174061001940006', 'npwp' => '0912345678906006', 'bank' => 'Bank Central Asia', 'account' => '8205551234', 'holder' => 'Budi Santoso'],
         'EMP-000007' => ['ptkp' => 'K/0', 'marital' => 'married', 'dependents' => 0, 'nik' => '3174072306910007', 'npwp' => '0912345678907007', 'bank' => 'Bank Mandiri', 'account' => '1230098765', 'holder' => 'Agus Setiawan'],
         'EMP-000008' => ['ptkp' => 'K/1', 'marital' => 'married', 'dependents' => 1, 'nik' => '3174081811880008', 'npwp' => '0912345678908008', 'bank' => 'Bank Rakyat Indonesia', 'account' => '0345512345', 'holder' => 'Joko Susilo'],
+        'EMP-000009' => ['ptkp' => 'K/1', 'marital' => 'married', 'dependents' => 1, 'nik' => '3174096204930009', 'npwp' => '0912345678909009', 'bank' => 'Bank Central Asia', 'account' => '8203334455', 'holder' => 'Siti Nurhaliza'],
+        'EMP-000010' => ['ptkp' => 'TK/0', 'marital' => 'single', 'dependents' => 0, 'nik' => '3174101407950010', 'npwp' => '0912345678910010', 'bank' => 'Bank Mandiri', 'account' => '1230077889', 'holder' => 'Rudi Hartono'],
+    ];
+
+    /** Cabang demo untuk payroll run; approver payroll bukan karyawan aktif di cabang ini. */
+    private const RUN_BRANCH_NAME = 'Jakarta Selatan';
+
+    /**
+     * Karyawan penerima gaji run demo: staf cabang tanpa akun login (bukan approver).
+     *
+     * @var array<string, array{name: string, email: string, phone: string, department: string, position: string, salary: int, years: int}>
+     */
+    private const BRANCH_STAFF = [
+        'EMP-000009' => ['name' => 'Siti Nurhaliza', 'email' => 'siti.nurhaliza@example.com', 'phone' => '081234567821', 'department' => DemoMasterData::DEPARTMENT_SALES, 'position' => DemoMasterData::POSITION_LEAD, 'salary' => 11000000, 'years' => 2],
+        'EMP-000010' => ['name' => 'Rudi Hartono', 'email' => 'rudi.hartono@example.com', 'phone' => '081234567822', 'department' => DemoMasterData::DEPARTMENT_OPERATIONS, 'position' => DemoMasterData::POSITION_LEAD, 'salary' => 9500000, 'years' => 1],
     ];
 
     /** Tunjangan tetap bulanan di luar gaji pokok. */
@@ -65,6 +88,12 @@ class PayrollSampleDataSeeder extends Seeder
 
         if ($components->count() < 3) {
             return;
+        }
+
+        $branch = Branch::query()->where('name', self::RUN_BRANCH_NAME)->first();
+
+        if ($branch !== null) {
+            $this->seedBranchStaff($branch);
         }
 
         $employees = Employee::query()
@@ -89,10 +118,9 @@ class PayrollSampleDataSeeder extends Seeder
         }
 
         $flow = $this->seedApprovalFlow();
-        $branchId = $this->demoBranchId($employees);
 
-        if ($flow !== null && $branchId !== null) {
-            $this->seedCalculatedRun($branchId);
+        if ($flow !== null && $branch !== null) {
+            $this->seedCalculatedRun($branch->id);
         }
     }
 
@@ -101,7 +129,7 @@ class PayrollSampleDataSeeder extends Seeder
      */
     private function seedProfile(Employee $employee, array $profile): void
     {
-        EmployeeHrProfile::query()->updateOrCreate(
+        EmployeeHrProfile::query()->firstOrCreate(
             ['employee_id' => $employee->id],
             [
                 'company_id' => $employee->currentEmployment?->company_id,
@@ -174,20 +202,47 @@ class PayrollSampleDataSeeder extends Seeder
 
         ApprovalFlowStep::query()->updateOrCreate(
             ['approval_flow_id' => $flow->id, 'step_order' => 1],
-            ['name' => 'Persetujuan Direktur Keuangan', 'approver_type' => 'user', 'approver_user_id' => $approver->id],
+            ['name' => 'Persetujuan Manajer HR', 'approver_type' => 'user', 'approver_user_id' => $approver->id],
         );
 
         return $flow;
     }
 
     /**
-     * @param  Collection<int, Employee>  $employees
+     * Karyawan cabang demo (tanpa akun login) beserta penempatan aktifnya. Idempoten: kunci = kode karyawan.
      */
-    private function demoBranchId($employees): ?int
+    private function seedBranchStaff(Branch $branch): void
     {
-        $branchId = $employees->first()?->currentEmployment?->branch_id;
+        $companyId = $branch->company_id ?? Company::query()->value('id');
 
-        return $branchId === null ? null : (int) $branchId;
+        if ($companyId === null) {
+            return;
+        }
+
+        foreach (self::BRANCH_STAFF as $code => $person) {
+            $employee = Employee::query()->firstOrCreate(
+                ['employee_id' => $code],
+                [
+                    'name' => $person['name'],
+                    'email' => $person['email'],
+                    'phone' => $person['phone'],
+                    'user_id' => null,
+                ],
+            );
+
+            Employment::query()->firstOrCreate(
+                ['employee_id' => $employee->id, 'is_current' => true],
+                [
+                    'company_id' => $companyId,
+                    'department_id' => Department::query()->where('name', $person['department'])->value('id'),
+                    'position_id' => Position::query()->where('name', $person['position'])->value('id'),
+                    'branch_id' => $branch->id,
+                    'salary' => $person['salary'],
+                    'hire_date' => now()->subYears($person['years'])->toDateString(),
+                    'employment_status' => 'regular',
+                ],
+            );
+        }
     }
 
     /**
