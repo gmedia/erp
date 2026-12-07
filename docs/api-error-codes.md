@@ -227,6 +227,11 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `subscription.effective_date_out_of_cycle` | 422 | `POST /api/subscriptions/{subscription}/change-plan`, `.../preview-proration` | The effective date must fall within the current billing cycle. |
 | `subscription.currency_mismatch` | 422 | `POST /api/subscriptions/{subscription}/change-plan`, `.../preview-proration` | The new plan must use the same currency as the current plan. |
 | `subscription.interval_mismatch` | 422 | `POST /api/subscriptions/{subscription}/change-plan`, `.../preview-proration` | The new plan must use the same billing interval as the current plan. |
+| `subscription_billing.not_billable` | 422 | `POST /api/subscription-billing-records/{billingRecord}/retry` | Only active or trial subscriptions can be billed. |
+| `subscription_billing.nothing_to_bill` | 422 | `POST /api/subscription-billing-records/{billingRecord}/retry` | This subscription has no remaining period to bill. |
+| `subscription_billing.not_retryable` | 422 | `POST /api/subscription-billing-records/{billingRecord}/retry` | This billing record cannot be retried. |
+| `subscription_billing.fiscal_year_missing` | 422 | `POST /api/subscription-billing-runs/execute`, `POST /api/subscription-billing-records/{billingRecord}/retry`, `POST /api/subscription-revenue-schedules/recognize` | No open fiscal year covers :date. |
+| `subscription_billing.tax_inclusive_unsupported` | 422 | `POST /api/subscription-billing-runs/execute`, `POST /api/subscription-billing-records/{billingRecord}/retry` | Tax-inclusive VAT rules are not supported for subscription plans. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 

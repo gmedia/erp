@@ -7274,5 +7274,10 @@
     "subscription.effective_date_out_of_cycle": "Tanggal efektif harus berada dalam siklus penagihan berjalan.",
     "subscription.branch_required": "Cabang wajib dipilih.",
     "subscription.currency_mismatch": "Paket baru harus memakai mata uang yang sama dengan paket saat ini.",
-    "subscription.interval_mismatch": "Paket baru harus memakai interval penagihan yang sama dengan paket saat ini."
+    "subscription.interval_mismatch": "Paket baru harus memakai interval penagihan yang sama dengan paket saat ini.",
+    "subscription_billing.not_billable": "Hanya langganan aktif atau masa percobaan yang dapat ditagih.",
+    "subscription_billing.nothing_to_bill": "Langganan ini tidak memiliki periode tersisa untuk ditagih.",
+    "subscription_billing.not_retryable": "Catatan penagihan ini tidak dapat dicoba ulang.",
+    "subscription_billing.fiscal_year_missing": "Tidak ada tahun fiskal terbuka yang mencakup :date.",
+    "subscription_billing.tax_inclusive_unsupported": "Aturan PPN inklusif tidak didukung untuk paket langganan."
 }

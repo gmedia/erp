@@ -8,6 +8,7 @@ use Database\Factories\SubscriptionBillingRecordFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -34,6 +35,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read CustomerSubscription $customerSubscription
+ * @property-read CustomerInvoice|null $customerInvoice
  *
  * @method static \Database\Factories\SubscriptionBillingRecordFactory factory($count = null, $state = [])
  * @method static \Illuminate\Database\Eloquent\Builder<static>|SubscriptionBillingRecord newModelQuery()
@@ -106,6 +108,16 @@ class SubscriptionBillingRecord extends Model
     public function customerSubscription(): BelongsTo
     {
         return $this->belongsTo(CustomerSubscription::class);
+    }
+
+    public function customerInvoice(): BelongsTo
+    {
+        return $this->belongsTo(CustomerInvoice::class);
+    }
+
+    public function revenueSchedules(): HasMany
+    {
+        return $this->hasMany(SubscriptionRevenueSchedule::class);
     }
 
     public function scopePending($query)

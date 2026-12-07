@@ -6,7 +6,9 @@ use App\Models\Concerns\AssignsCompanyId;
 use App\Models\Concerns\BuildsAttributeCasts;
 use App\Models\Concerns\HasCustomerRelation;
 use App\Models\Concerns\LogsFinancialActivity;
+use App\Observers\CustomerInvoiceSubscriptionObserver;
 use Database\Factories\CustomerInvoiceFactory;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -99,6 +101,7 @@ use Illuminate\Support\Carbon;
  *
  * @mixin \Eloquent
  */
+#[ObservedBy(CustomerInvoiceSubscriptionObserver::class)]
 class CustomerInvoice extends Model
 {
     /** @use HasFactory<CustomerInvoiceFactory> */

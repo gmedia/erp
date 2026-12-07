@@ -9,6 +9,7 @@ use App\Actions\VehicleLoans\CleanupVehicleLoansAction;
 use App\Actions\VehicleLoans\NotifyOverdueVehicleLoansAction;
 use App\Console\Commands\CleanupSocialLoginTickets;
 use App\Console\Commands\PruneStaleDeviceTokens;
+use App\Console\Commands\RunSubscriptionBillingCommand;
 use App\Console\Commands\RunSystemHealthChecks;
 use App\Models\RecurringJournal;
 use Illuminate\Foundation\Inspiring;
@@ -55,6 +56,12 @@ Artisan::command('recurring-journals:execute', function () {
 })->purpose('Execute all due recurring journals');
 
 Schedule::command('recurring-journals:execute')->daily();
+
+// Penagihan langganan berulang (T4A-PR2b, #1090): antrean harian, tanpa tumpang tindih.
+Schedule::command(RunSubscriptionBillingCommand::class)
+    ->dailyAt('01:30')
+    ->withoutOverlapping()
+    ->name('run-subscription-billing');
 
 Schedule::command(CleanupSocialLoginTickets::class)
     ->everyFiveMinutes()
