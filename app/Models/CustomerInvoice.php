@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\AssignsCompanyId;
 use App\Models\Concerns\BuildsAttributeCasts;
 use App\Models\Concerns\HasCustomerRelation;
 use App\Models\Concerns\LogsFinancialActivity;
@@ -17,6 +18,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property int|null $company_id
  * @property string|null $invoice_number
  * @property int $customer_id
  * @property int $branch_id
@@ -100,7 +102,7 @@ use Illuminate\Support\Carbon;
 class CustomerInvoice extends Model
 {
     /** @use HasFactory<CustomerInvoiceFactory> */
-    use BuildsAttributeCasts, HasCustomerRelation, HasFactory, LogsFinancialActivity;
+    use AssignsCompanyId, BuildsAttributeCasts, HasCustomerRelation, HasFactory, LogsFinancialActivity;
 
     /**
      * The attributes that are mass assignable.

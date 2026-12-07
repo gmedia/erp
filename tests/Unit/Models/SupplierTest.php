@@ -50,5 +50,6 @@ test('fillable attributes are defined correctly', function () {
         'pkp_number',
         'pkp_registered_at',
         'tax_address',
+        'company_id',
     ]);
 });

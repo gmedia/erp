@@ -1150,6 +1150,9 @@
     "coretax_exports.type_nota_retur_xml": "Credit note (XML)",
     "coretax_exports.type_withholding_bupot_xml": "Withholding slip (XML)",
     "coretax_exports.type_withholding_bupot_csv": "Withholding slip (CSV)",
+    "coretax_exports.type_bupot_21_bulanan_xml": "Employee PPh 21 monthly (XML)",
+    "coretax_exports.type_bupot_21_bulanan_csv": "Employee PPh 21 monthly (CSV)",
+    "coretax_exports.type_bupot_21_a1_xml": "Employee 1721-A1 annual (XML)",
     "coretax_exports.u6_gate_title": "Template not approved (U6)",
     "coretax_exports.u6_gate_description": "This template has no U6 consultant approval. Only simulation batches can be created.",
     "coretax_exports.mode_locked_hint": "Production mode is locked until the template is approved (U6).",
@@ -1323,6 +1326,7 @@
     "crm.lead_not_found": "Lead not found.",
     "crm.lead_branch_mismatch": "The selected lead belongs to a different branch than the opportunity.",
     "crm.opportunity_id_invalid": "The reference must be a positive whole number.",
+    "journal_entry.cross_company_branch_mismatch": "A journal entry cannot mix branches from different companies. Use the intercompany flow for cross-company transactions.",
     "journal_entry.fiscal_year_closed": "The fiscal year for this date is closed or locked. Reopen it or use an open period.",
     "journal_entry.line_one_side_only": "Each line must have an amount on either debit or credit, not both.",
     "journal_entry.department_requires_revenue_or_expense": "Department can only be set on revenue or expense accounts.",
@@ -7396,5 +7400,14 @@
     "validation.projects.employee_required": "Select an employee.",
     "validation.projects.hours_invalid": "Enter valid hours (up to 2 decimals).",
     "validation.projects.percentage_invalid": "Enter a percentage between 0 and 100.",
-    "validation.projects.sequence_invalid": "Enter a sequence number between 1 and 9999."
+    "validation.projects.sequence_invalid": "Enter a sequence number between 1 and 9999.",
+    "subscription.not_editable": "Only draft subscriptions can be edited.",
+    "subscription.not_deletable": "Only draft subscriptions can be deleted.",
+    "subscription.has_billing_records": "This subscription already has billing records and cannot be deleted.",
+    "subscription.invalid_transition": "This action is not allowed for the current subscription status.",
+    "subscription.same_plan": "The new plan must be different from the current plan.",
+    "subscription.effective_date_out_of_cycle": "The effective date must fall within the current billing cycle.",
+    "subscription.branch_required": "The branch is required.",
+    "subscription.currency_mismatch": "The new plan must use the same currency as the current plan.",
+    "subscription.interval_mismatch": "The new plan must use the same billing interval as the current plan."
 }

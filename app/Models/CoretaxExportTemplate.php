@@ -56,6 +56,23 @@ class CoretaxExportTemplate extends Model
 
     public const TYPE_WITHHOLDING_BUPOT_CSV = 'withholding_bupot_csv';
 
+    public const TYPE_BUPOT21_MONTHLY_XML = 'bupot_21_bulanan_xml';
+
+    public const TYPE_BUPOT21_MONTHLY_CSV = 'bupot_21_bulanan_csv';
+
+    public const TYPE_BUPOT21_A1_XML = 'bupot_21_a1_xml';
+
+    /**
+     * Jenis ekspor PPh 21 karyawan: sumber datanya payroll_items (data sensitif UU PDP).
+     *
+     * @var list<string>
+     */
+    public const BUPOT21_TYPES = [
+        self::TYPE_BUPOT21_MONTHLY_XML,
+        self::TYPE_BUPOT21_MONTHLY_CSV,
+        self::TYPE_BUPOT21_A1_XML,
+    ];
+
     /**
      * @var list<string>
      */
@@ -65,6 +82,7 @@ class CoretaxExportTemplate extends Model
         self::TYPE_NOTA_RETUR_XML,
         self::TYPE_WITHHOLDING_BUPOT_XML,
         self::TYPE_WITHHOLDING_BUPOT_CSV,
+        ...self::BUPOT21_TYPES,
     ];
 
     /**

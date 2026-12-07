@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Actions\EntityStates\AssignPipelineAction;
+use App\Models\Concerns\AssignsCompanyId;
 use App\Traits\HasPipeline;
 use Database\Factories\PurchaseRequestFactory;
 use Illuminate\Database\Eloquent\Collection;
@@ -14,6 +15,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property int|null $company_id
  * @property string|null $pr_number
  * @property int $branch_id
  * @property int|null $department_id
@@ -65,7 +67,7 @@ use Illuminate\Support\Carbon;
 class PurchaseRequest extends Model
 {
     /** @use HasFactory<PurchaseRequestFactory> */
-    use HasFactory, HasPipeline;
+    use AssignsCompanyId, HasFactory, HasPipeline;
 
     /**
      * Statuses that are only produced by the approval flow / pipeline, never set manually.

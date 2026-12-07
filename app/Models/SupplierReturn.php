@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\AssignsCompanyId;
 use App\Models\Concerns\HasSupplierRelation;
 use Database\Factories\SupplierReturnFactory;
 use Illuminate\Database\Eloquent\Collection;
@@ -13,6 +14,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property int|null $company_id
  * @property string|null $return_number
  * @property int $purchase_order_id
  * @property int|null $goods_receipt_id
@@ -64,7 +66,7 @@ use Illuminate\Support\Carbon;
 class SupplierReturn extends Model
 {
     /** @use HasFactory<SupplierReturnFactory> */
-    use HasFactory, HasSupplierRelation;
+    use AssignsCompanyId, HasFactory, HasSupplierRelation;
 
     /**
      * The attributes that are mass assignable.

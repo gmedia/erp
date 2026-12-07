@@ -15,6 +15,7 @@ use App\Models\Branch;
 use App\Models\CoretaxExportBatch;
 use App\Models\CoretaxExportTemplate;
 use App\Services\Tax\CoretaxBatchDatasetResolver;
+use App\Services\Tax\CoretaxPayrollAccessGate;
 use App\Support\ExportStorage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -36,7 +37,10 @@ class CoretaxExportController extends Controller
     use EnforcesBranchRecordScope;
     use ResolvesBranchScope;
 
-    public function __construct(private readonly CoretaxBatchDatasetResolver $resolver) {}
+    public function __construct(
+        private readonly CoretaxBatchDatasetResolver $resolver,
+        private readonly CoretaxPayrollAccessGate $payrollGate,
+    ) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -44,6 +48,11 @@ class CoretaxExportController extends Controller
 
         $query = CoretaxExportBatch::query()->orderByDesc('id');
         $query = $this->scoped($query, $allowedBranchId, CoretaxExportBatch::class);
+
+        // Batch Bukti Potong PPh 21 karyawan hanya tampil bagi pemegang izin payroll sensitif.
+        if (! $this->payrollGate->canAccessPayroll($request->user())) {
+            $query->whereNotIn('export_type', CoretaxExportTemplate::BUPOT21_TYPES);
+        }
 
         $query
             ->when($this->scalar($request, 'export_type'), fn (Builder $q, string $v) => $q->where('export_type', $v))
@@ -62,9 +71,10 @@ class CoretaxExportController extends Controller
         return CoretaxExportBatchResource::collection($query->paginate(15))->response();
     }
 
-    public function show(CoretaxExportBatch $coretaxExportBatch): JsonResponse
+    public function show(Request $request, CoretaxExportBatch $coretaxExportBatch): JsonResponse
     {
         $this->ensureRecordInAllowedBranch($coretaxExportBatch->branch_id, $this->resolveBranchScope(null));
+        $this->payrollGate->authorize($request->user(), $coretaxExportBatch->export_type);
 
         return (new CoretaxExportBatchResource($coretaxExportBatch))->response();
     }
@@ -127,9 +137,10 @@ class CoretaxExportController extends Controller
     /**
      * Unduh berkas batch yang selesai. Berkas dibaca dari disk ekspor, bukan disk lokal.
      */
-    public function download(CoretaxExportBatch $coretaxExportBatch): StreamedResponse
+    public function download(Request $request, CoretaxExportBatch $coretaxExportBatch): StreamedResponse
     {
         $this->ensureRecordInAllowedBranch($coretaxExportBatch->branch_id, $this->resolveBranchScope(null));
+        $this->payrollGate->authorize($request->user(), $coretaxExportBatch->export_type);
 
         if ($coretaxExportBatch->status !== CoretaxExportBatch::STATUS_COMPLETED || $coretaxExportBatch->storage_path === null) {
             throw ApiErrorException::translated(422, 'coretax_export.batch_not_completed', 'coretax_export.batch_not_completed');

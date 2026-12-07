@@ -26,5 +26,6 @@ test('fillable attributes are defined correctly', function () {
         'branch_id',
         'code',
         'name',
+        'company_id',
     ]);
 });

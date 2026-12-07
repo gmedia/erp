@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\AssignsCompanyId;
 use Database\Factories\AccountBalanceFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -10,6 +11,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property int|null $company_id
  * @property int $account_id
  * @property int $fiscal_year_id
  * @property int $period_month
@@ -48,7 +50,7 @@ use Illuminate\Support\Carbon;
 class AccountBalance extends Model
 {
     /** @use HasFactory<AccountBalanceFactory> */
-    use HasFactory;
+    use AssignsCompanyId, HasFactory;
 
     /**
      * The attributes that are mass assignable.

@@ -972,6 +972,9 @@
     "coretax_exports.type_nota_retur_xml": "Nota retur (XML)",
     "coretax_exports.type_withholding_bupot_xml": "Bukti Potong PPh (XML)",
     "coretax_exports.type_withholding_bupot_csv": "Bukti Potong PPh (CSV)",
+    "coretax_exports.type_bupot_21_bulanan_xml": "Bukti Potong PPh 21 Bulanan (XML)",
+    "coretax_exports.type_bupot_21_bulanan_csv": "Bukti Potong PPh 21 Bulanan (CSV)",
+    "coretax_exports.type_bupot_21_a1_xml": "Bukti Potong 1721-A1 Tahunan (XML)",
     "coretax_exports.u6_gate_title": "Templat belum disetujui (U6)",
     "coretax_exports.u6_gate_description": "Templat ini belum memiliki persetujuan konsultan (U6). Hanya batch simulasi yang dapat dibuat.",
     "coretax_exports.mode_locked_hint": "Mode produksi terkunci sampai templat disetujui (U6).",
@@ -1145,6 +1148,7 @@
     "crm.lead_not_found": "Prospek tidak ditemukan.",
     "crm.lead_branch_mismatch": "Prospek yang dipilih berada di cabang yang berbeda dengan peluang.",
     "crm.opportunity_id_invalid": "Referensi harus berupa bilangan bulat positif.",
+    "journal_entry.cross_company_branch_mismatch": "Satu jurnal tidak boleh mencampur cabang dari perusahaan berbeda. Gunakan alur intercompany untuk transaksi antar perusahaan.",
     "journal_entry.fiscal_year_closed": "Tahun fiskal untuk tanggal ini sudah ditutup atau dikunci. Buka kembali atau gunakan periode yang terbuka.",
     "journal_entry.line_one_side_only": "Setiap baris hanya boleh berisi nilai di debit atau kredit, tidak keduanya.",
     "journal_entry.department_requires_revenue_or_expense": "Departemen hanya dapat diisi pada akun pendapatan atau beban.",
@@ -7396,5 +7400,14 @@
     "validation.projects.employee_required": "Pilih karyawan.",
     "validation.projects.hours_invalid": "Isi jam yang valid (maksimal 2 desimal).",
     "validation.projects.percentage_invalid": "Isi persentase antara 0 dan 100.",
-    "validation.projects.sequence_invalid": "Isi nomor urut antara 1 dan 9999."
+    "validation.projects.sequence_invalid": "Isi nomor urut antara 1 dan 9999.",
+    "subscription.not_editable": "Hanya langganan berstatus draf yang dapat diubah.",
+    "subscription.not_deletable": "Hanya langganan berstatus draf yang dapat dihapus.",
+    "subscription.has_billing_records": "Langganan ini sudah memiliki catatan penagihan sehingga tidak dapat dihapus.",
+    "subscription.invalid_transition": "Aksi ini tidak diizinkan untuk status langganan saat ini.",
+    "subscription.same_plan": "Paket baru harus berbeda dari paket saat ini.",
+    "subscription.effective_date_out_of_cycle": "Tanggal efektif harus berada dalam siklus penagihan berjalan.",
+    "subscription.branch_required": "Cabang wajib dipilih.",
+    "subscription.currency_mismatch": "Paket baru harus memakai mata uang yang sama dengan paket saat ini.",
+    "subscription.interval_mismatch": "Paket baru harus memakai interval penagihan yang sama dengan paket saat ini."
 }
