@@ -65,7 +65,7 @@ function hrActor(array $permissions = [], ?Branch $branch = null): array
 /**
  * Karyawan lain di cabang tertentu (tanpa izin apa pun), untuk data lintas-karyawan.
  */
-function hrEmployeeInBranch(Branch $branch, ?Company $company = null): Employee
+function hrAttendanceEmployeeInBranch(Branch $branch, ?Company $company = null): Employee
 {
     $employee = Employee::factory()->create();
     Employment::factory()->create([
@@ -447,7 +447,7 @@ test('attendance API: clock_out before clock_in returns 422 with error code', fu
     $shift = hrShift();
 
     postJson('/api/attendance-records', [
-        'employee_id' => hrEmployeeInBranch($actor['branch'])->id,
+        'employee_id' => hrAttendanceEmployeeInBranch($actor['branch'])->id,
         'branch_id' => $actor['branch']->id,
         'work_shift_id' => $shift->id,
         'attendance_date' => '2026-03-02',
@@ -465,7 +465,7 @@ test('attendance record is created with computed late and work minutes from its 
     $shift = hrShift(['start_time' => '08:00:00', 'end_time' => '17:00:00', 'late_grace_minutes' => 0, 'break_minutes' => 60]);
 
     $response = postJson('/api/attendance-records', [
-        'employee_id' => hrEmployeeInBranch($actor['branch'])->id,
+        'employee_id' => hrAttendanceEmployeeInBranch($actor['branch'])->id,
         'branch_id' => $actor['branch']->id,
         'work_shift_id' => $shift->id,
         'attendance_date' => '2026-03-03',
@@ -480,7 +480,7 @@ test('attendance record is created with computed late and work minutes from its 
 
 test('attendance record is unique per employee and date', function () {
     $actor = hrActor(HR_ALL);
-    $employee = hrEmployeeInBranch($actor['branch']);
+    $employee = hrAttendanceEmployeeInBranch($actor['branch']);
 
     AttendanceRecord::factory()->create([
         'employee_id' => $employee->id,
@@ -498,7 +498,7 @@ test('attendance record is unique per employee and date', function () {
 test('attendance record can be updated and deleted when not locked', function () {
     $actor = hrActor(HR_ALL);
     $record = AttendanceRecord::factory()->create([
-        'employee_id' => hrEmployeeInBranch($actor['branch'])->id,
+        'employee_id' => hrAttendanceEmployeeInBranch($actor['branch'])->id,
         'branch_id' => $actor['branch']->id,
         'attendance_date' => '2026-03-05',
         'status' => AttendanceRecord::STATUS_PRESENT,
@@ -514,7 +514,7 @@ test('attendance record can be updated and deleted when not locked', function ()
 test('update and delete are rejected with 422 when record is locked by payroll', function () {
     $actor = hrActor(HR_ALL);
     $record = AttendanceRecord::factory()->create([
-        'employee_id' => hrEmployeeInBranch($actor['branch'])->id,
+        'employee_id' => hrAttendanceEmployeeInBranch($actor['branch'])->id,
         'branch_id' => $actor['branch']->id,
         'attendance_date' => '2026-03-06',
         'is_locked_by_payroll' => true,
@@ -533,8 +533,8 @@ test('update and delete are rejected with 422 when record is locked by payroll',
 
 test('bulk entry saves all rows and rejects the batch when one row is payroll-locked', function () {
     $actor = hrActor(HR_ALL);
-    $employeeA = hrEmployeeInBranch($actor['branch']);
-    $employeeB = hrEmployeeInBranch($actor['branch']);
+    $employeeA = hrAttendanceEmployeeInBranch($actor['branch']);
+    $employeeB = hrAttendanceEmployeeInBranch($actor['branch']);
 
     AttendanceRecord::factory()->create([
         'employee_id' => $employeeB->id,
@@ -565,8 +565,8 @@ test('bulk entry saves all rows and rejects the batch when one row is payroll-lo
 
 test('bulk entry creates records for several employees in one transaction', function () {
     $actor = hrActor(HR_ALL);
-    $employeeA = hrEmployeeInBranch($actor['branch']);
-    $employeeB = hrEmployeeInBranch($actor['branch']);
+    $employeeA = hrAttendanceEmployeeInBranch($actor['branch']);
+    $employeeB = hrAttendanceEmployeeInBranch($actor['branch']);
 
     postJson('/api/attendance-records/bulk', [
         'records' => [
@@ -585,7 +585,7 @@ test('bulk entry creates records for several employees in one transaction', func
 test('monthly summary aggregates present, late, absent, leave and minutes per employee', function () {
     $actor = hrActor(HR_ALL);
     $branch = $actor['branch'];
-    $employee = hrEmployeeInBranch($branch);
+    $employee = hrAttendanceEmployeeInBranch($branch);
 
     $rows = [
         ['2026-04-01', 'present', 0, 480],
@@ -624,7 +624,7 @@ test('monthly summary aggregates present, late, absent, leave and minutes per em
 test('monthly summary is branch-scoped for users without view_all_branches', function () {
     $actor = hrActor(HR_ALL);
     $otherBranch = Branch::factory()->create();
-    $otherEmployee = hrEmployeeInBranch($otherBranch);
+    $otherEmployee = hrAttendanceEmployeeInBranch($otherBranch);
 
     AttendanceRecord::factory()->create([
         'employee_id' => $otherEmployee->id,
@@ -653,7 +653,7 @@ test('user cannot view attendance record of another branch (404)', function () {
     $actor = hrActor(HR_ALL);
     $otherBranch = Branch::factory()->create();
     $record = AttendanceRecord::factory()->create([
-        'employee_id' => hrEmployeeInBranch($otherBranch)->id,
+        'employee_id' => hrAttendanceEmployeeInBranch($otherBranch)->id,
         'branch_id' => $otherBranch->id,
         'attendance_date' => '2026-06-01',
     ]);
@@ -666,7 +666,7 @@ test('user cannot create attendance in another branch (403) before any mutation'
     $otherBranch = Branch::factory()->create();
 
     postJson('/api/attendance-records', [
-        'employee_id' => hrEmployeeInBranch($otherBranch)->id,
+        'employee_id' => hrAttendanceEmployeeInBranch($otherBranch)->id,
         'branch_id' => $otherBranch->id,
         'attendance_date' => '2026-06-02',
     ])->assertForbidden();
@@ -678,7 +678,7 @@ test('bulk upsert cannot hijack an existing record of another branch (404), even
     $actor = hrActor(HR_ALL);
     $otherBranch = Branch::factory()->create();
     $victimRecord = AttendanceRecord::factory()->create([
-        'employee_id' => hrEmployeeInBranch($otherBranch)->id,
+        'employee_id' => hrAttendanceEmployeeInBranch($otherBranch)->id,
         'branch_id' => $otherBranch->id,
         'attendance_date' => '2026-06-10',
         'is_locked_by_payroll' => true,
@@ -701,7 +701,7 @@ test('store rejects an employee whose current branch is outside the user scope (
     $otherBranch = Branch::factory()->create();
 
     postJson('/api/attendance-records', [
-        'employee_id' => hrEmployeeInBranch($otherBranch)->id,
+        'employee_id' => hrAttendanceEmployeeInBranch($otherBranch)->id,
         'branch_id' => $actor['branch']->id,
         'attendance_date' => '2026-06-11',
     ])->assertNotFound();
@@ -715,7 +715,7 @@ test('bulk rejects a row whose branch_id is outside the user scope (403) before 
 
     postJson('/api/attendance-records/bulk', [
         'records' => [[
-            'employee_id' => hrEmployeeInBranch($actor['branch'])->id,
+            'employee_id' => hrAttendanceEmployeeInBranch($actor['branch'])->id,
             'branch_id' => $otherBranch->id,
             'attendance_date' => '2026-06-12',
         ]],
@@ -726,7 +726,7 @@ test('PUT on a record of another branch with a broken payload returns 404, never
     hrActor(HR_ALL);
     $otherBranch = Branch::factory()->create();
     $record = AttendanceRecord::factory()->create([
-        'employee_id' => hrEmployeeInBranch($otherBranch)->id,
+        'employee_id' => hrAttendanceEmployeeInBranch($otherBranch)->id,
         'branch_id' => $otherBranch->id,
         'attendance_date' => '2026-06-13',
     ]);
@@ -739,7 +739,7 @@ test('PUT on a record of another branch with a broken payload returns 404, never
 
 test('store with own branch_id but employee of another branch on an existing date returns 404, not 422 (auth before rules)', function () {
     $actor = hrActor(HR_ALL);
-    $foreignEmployee = hrEmployeeInBranch(Branch::factory()->create());
+    $foreignEmployee = hrAttendanceEmployeeInBranch(Branch::factory()->create());
 
     AttendanceRecord::factory()->create([
         'employee_id' => $foreignEmployee->id,
@@ -769,7 +769,7 @@ test('cross-branch PUT of a public holiday with a broken payload returns 404, ne
 
 test('partial PUT that moves an attendance onto a sibling date returns 422 with attendance_date error, never 500', function () {
     $actor = hrActor(HR_ALL);
-    $employee = hrEmployeeInBranch($actor['branch']);
+    $employee = hrAttendanceEmployeeInBranch($actor['branch']);
 
     AttendanceRecord::factory()->create([
         'employee_id' => $employee->id,
@@ -801,7 +801,7 @@ test('attendance store accepts explicit null source (NOT NULL default applied), 
     $actor = hrActor(HR_ALL);
 
     postJson('/api/attendance-records', [
-        'employee_id' => hrEmployeeInBranch($actor['branch'])->id,
+        'employee_id' => hrAttendanceEmployeeInBranch($actor['branch'])->id,
         'branch_id' => $actor['branch']->id,
         'attendance_date' => '2026-06-15',
         'source' => null,
@@ -812,7 +812,7 @@ test('attendance with clock times but no shift computes work minutes from the di
     $actor = hrActor(HR_ALL);
 
     postJson('/api/attendance-records', [
-        'employee_id' => hrEmployeeInBranch($actor['branch'])->id,
+        'employee_id' => hrAttendanceEmployeeInBranch($actor['branch'])->id,
         'branch_id' => $actor['branch']->id,
         'attendance_date' => '2026-06-16',
         'clock_in_at' => '2026-06-16 08:00:00',
@@ -824,7 +824,7 @@ test('attendance store derives company_id from the branch when omitted', functio
     $actor = hrActor(HR_ALL);
 
     $response = postJson('/api/attendance-records', [
-        'employee_id' => hrEmployeeInBranch($actor['branch'])->id,
+        'employee_id' => hrAttendanceEmployeeInBranch($actor['branch'])->id,
         'branch_id' => $actor['branch']->id,
         'attendance_date' => '2026-06-17',
     ])->assertCreated();
@@ -837,7 +837,7 @@ test('work shift cannot be deleted while attendance records reference it (422 hr
     $actor = hrActor(HR_ALL);
     $shift = hrShift(['code' => 'SHF-INUSE']);
     AttendanceRecord::factory()->create([
-        'employee_id' => hrEmployeeInBranch($actor['branch'])->id,
+        'employee_id' => hrAttendanceEmployeeInBranch($actor['branch'])->id,
         'branch_id' => $actor['branch']->id,
         'work_shift_id' => $shift->id,
         'attendance_date' => '2026-06-18',
@@ -889,7 +889,7 @@ test('work shift year-2099 and scalar coercion never trigger a 500 on attendance
     $actor = hrActor(HR_ALL);
 
     postJson('/api/attendance-records', [
-        'employee_id' => hrEmployeeInBranch($actor['branch'])->id,
+        'employee_id' => hrAttendanceEmployeeInBranch($actor['branch'])->id,
         'branch_id' => $actor['branch']->id,
         'attendance_date' => '2099-12-31',
     ])->assertCreated();
@@ -899,7 +899,7 @@ test('user with view_all_branches sees records across branches', function () {
     hrActor([...HR_ALL, 'view_all_branches']);
     $otherBranch = Branch::factory()->create();
     $record = AttendanceRecord::factory()->create([
-        'employee_id' => hrEmployeeInBranch($otherBranch)->id,
+        'employee_id' => hrAttendanceEmployeeInBranch($otherBranch)->id,
         'branch_id' => $otherBranch->id,
         'attendance_date' => '2026-06-03',
     ]);
@@ -1070,7 +1070,7 @@ test('ess clock-in is rejected with 422 payroll-locked BEFORE any mutation when 
 
 test('ess index ignores employee_id from the client (IDOR immunity)', function () {
     $actor = hrActor(['ess']);
-    $victim = hrEmployeeInBranch($actor['branch']);
+    $victim = hrAttendanceEmployeeInBranch($actor['branch']);
 
     AttendanceRecord::factory()->create([
         'employee_id' => $victim->id,
@@ -1091,7 +1091,7 @@ test('ess index ignores employee_id from the client (IDOR immunity)', function (
 
 test('ess clock-in ignores employee_id from the client (IDOR immunity)', function () {
     $actor = hrActor(['ess']);
-    $victim = hrEmployeeInBranch($actor['branch']);
+    $victim = hrAttendanceEmployeeInBranch($actor['branch']);
 
     postJson('/api/ess/attendance/clock-in', ['employee_id' => $victim->id])
         ->assertCreated()
