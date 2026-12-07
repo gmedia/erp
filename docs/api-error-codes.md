@@ -102,6 +102,19 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `wms.reorder_product_unit_missing` | 422 | `POST /api/warehouse-reorder-points/generate-purchase-request` | One or more products have no unit of measure and cannot be purchased. |
 | `wms.warehouse_branch_missing` | 422 | `POST /api/warehouse-reorder-points`, `PUT /api/warehouse-reorder-points/{warehouseReorderPoint}`, `POST /api/product-lots` | The selected warehouse is not assigned to a branch. |
 | `wms.product_not_lot_tracked` | 422 | `POST /api/product-lots` | This product is not tracked by lot. Set its tracking mode to lot or serial first. |
+| `bpjs.rate_config_missing` | 422 | `POST /api/payroll-rules/preview-tax` | No active BPJS rate configuration for :program on :date. |
+| `bpjs.jkk_risk_group_invalid` | 422 | `POST /api/payroll-rules/preview-tax` | A valid JKK risk group (jkk_very_low to jkk_very_high) is required. |
+| `bpjs.invalid_amount` | 422 | `POST /api/payroll-rules/preview-tax` | The :field amount must be a non-negative decimal number. |
+| `pph21.ptkp_config_missing` | 422 | `POST /api/payroll-rules/preview-tax` | No active PTKP configuration for :ptkp_code on :date. |
+| `pph21.ter_bracket_missing` | 422 | `POST /api/payroll-rules/preview-tax` | No active TER bracket covers this gross income on the given date. |
+| `pph21.progressive_bracket_missing` | 422 | `POST /api/payroll-rules/preview-tax` | No active progressive (Pasal 17) brackets on the given date. |
+| `pph21.gross_up_not_converged` | 422 | `POST /api/payroll-rules/preview-tax` | Tax allowance (gross-up) did not converge within the allowed steps. |
+| `pph21.months_worked_invalid` | 422 | `POST /api/payroll-rules/preview-tax` | Months worked must be between 1 and 12. |
+| `pph21.method_invalid` | 422 | `POST /api/payroll-rules/preview-tax` | Calculation method must be gross or gross_up. |
+| `pph21.invalid_amount` | 422 | `POST /api/payroll-rules/preview-tax` | The :field amount must be a non-negative decimal number. |
+| `payroll.effective_to_before_from` | 422 | `POST/PUT /api/pph21-ter-brackets`, `/api/bpjs-rate-configs`, `/api/pph21-ptkp-configs`, `/api/pph21-progressive-brackets`, `/api/employee-salary-components` | Effective end date cannot be earlier than the effective start date. |
+| `payroll.effective_range_overlap` | 422 | `POST/PUT /api/pph21-ter-brackets`, `/api/bpjs-rate-configs`, `/api/pph21-ptkp-configs`, `/api/pph21-progressive-brackets`, `/api/employee-salary-components` | The effective date range overlaps an existing rate or configuration with the same key. |
+| `payroll.gross_range_invalid` | 422 | `POST/PUT /api/pph21-ter-brackets`, `/api/pph21-progressive-brackets` | Gross upper bound must be greater than the lower bound. |
 | `wms.lot_number_duplicate` | 422 | `POST /api/product-lots` | A lot with this number already exists for the selected product and warehouse. |
 | `wms.lot_expiry_before_manufacture` | 422 | `POST /api/product-lots`, `PUT /api/product-lots/{productLot}` | The expiry date must be on or after the manufacture date. |
 | `wms.lot_depleted_immutable` | 422 | `PUT /api/product-lots/{productLot}` | A depleted lot cannot change its status. |
