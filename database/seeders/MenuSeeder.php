@@ -1504,6 +1504,31 @@ class MenuSeeder extends Seeder
                     ],
                 ],
             ],
+            [
+                'name' => 'hr_payroll',
+                'display_name' => 'HR & Payroll',
+                'permissions' => [
+                    'hr_overtime',
+                ],
+                'icon' => 'Briefcase',
+                'url' => null,
+                'child' => [
+                    [
+                        'name' => 'hr_overtime',
+                        'display_name' => 'Overtime',
+                        'permissions' => [
+                            'hr_overtime',
+                            'hr_overtime.create',
+                            'hr_overtime.edit',
+                            'hr_overtime.delete',
+                            'hr_overtime.approve',
+                        ],
+                        'icon' => 'Clock',
+                        'url' => 'hr/overtime',
+                        'child' => [],
+                    ],
+                ],
+            ],
         ];
 
         $this->createMenus($menus);

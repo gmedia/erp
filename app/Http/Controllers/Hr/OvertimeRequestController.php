@@ -41,6 +41,7 @@ class OvertimeRequestController extends Controller
         $status = $request->query('status');
 
         $items = OvertimeRequest::query()
+            ->with(['employee:id,name', 'branch:id,name'])
             ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
             ->when(
                 is_string($status) && $status !== '',

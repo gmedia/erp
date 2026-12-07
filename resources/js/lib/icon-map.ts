@@ -24,6 +24,7 @@ import {
     ClipboardList,
     ClipboardPenLine,
     ClipboardPlus,
+    Clock,
     Copy,
     Database,
     Download,
@@ -173,6 +174,7 @@ const iconMap: Record<string, LucideIcon> = {
     Handshake,
     Kanban,
     UserRoundSearch,
+    Clock,
 };
 
 export function getIcon(name: string | null): LucideIcon | undefined {
