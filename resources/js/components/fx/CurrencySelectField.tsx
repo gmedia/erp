@@ -6,7 +6,9 @@ import { BASE_CURRENCY_CODE } from '@/components/fx/fx-helpers';
 import { usePermissions } from '@/hooks/usePermissions';
 import axiosInstance from '@/lib/axios';
 import { useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import {
+    useController,
     useWatch,
     type Control,
     type FieldValues,
@@ -49,6 +51,14 @@ export function CurrencySelectField<TFieldValues extends FieldValues>({
     const selected = useWatch({ control, name: currencyName }) as
         | string
         | undefined;
+    const { field: rateField } = useController({ control, name: rateName });
+    const { onChange: onRateChange, value: rateValue } = rateField;
+
+    useEffect(() => {
+        if (selected === BASE_CURRENCY_CODE && rateValue) {
+            onRateChange('');
+        }
+    }, [selected, rateValue, onRateChange]);
     const options = (
         data ?? [{ code: BASE_CURRENCY_CODE, name: BASE_CURRENCY_CODE }]
     ).map((currency) => ({

@@ -1,23 +1,17 @@
 'use client';
 
+import AsyncSelectField from '@/components/common/AsyncSelectField';
 import { DatePickerField } from '@/components/common/DatePickerField';
 import EntityForm from '@/components/common/EntityForm';
 import { TextareaField } from '@/components/common/TextareaField';
 import { LabelText } from '@/components/common/TranslatedText';
-import { formatIdr } from '@/components/fx/fx-helpers';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@/components/ui/table';
+import { useAuth } from '@/contexts/auth-context';
 import { useTranslation } from '@/contexts/i18n-context';
 import { useEntityForm } from '@/hooks/useEntityForm';
+import { usePermissions } from '@/hooks/usePermissions';
 import axiosInstance from '@/lib/axios';
 import { handleApiError } from '@/utils/errorHandling';
 import {
@@ -25,9 +19,11 @@ import {
     type FxRevaluationFormData,
 } from '@/utils/schemas';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useWatch } from 'react-hook-form';
 import type { FxRevaluationLine } from './FxRevaluationColumns';
+import { FxRevaluationLinesTable } from './FxRevaluationLinesTable';
+import { FxRevaluationSummary } from './FxRevaluationSummary';
 
 interface PreviewResult {
     lines: FxRevaluationLine[];
@@ -62,9 +58,15 @@ export function FxRevaluationCreateDialog({
     onOpenChange,
 }: Readonly<FxRevaluationCreateDialogProps>) {
     const { t } = useTranslation();
+    const { can } = usePermissions();
+    const { employee } = useAuth();
     const queryClient = useQueryClient();
     const [preview, setPreview] = useState<PreviewResult | null>(null);
     const [previewing, setPreviewing] = useState(false);
+    const [saving, setSaving] = useState(false);
+
+    const canPickGlobal = can('view_all_branches');
+    const ownBranchId = employee?.branch_id ?? null;
 
     const form = useEntityForm<FxRevaluationFormData>({
         schema: fxRevaluationFormSchema,
@@ -75,6 +77,25 @@ export function FxRevaluationCreateDialog({
         control: form.control,
         name: 'auto_reverse',
     });
+    const revaluationDate = useWatch({
+        control: form.control,
+        name: 'revaluation_date',
+    });
+    const branchId = useWatch({ control: form.control, name: 'branch_id' });
+    const reverseDate = useWatch({
+        control: form.control,
+        name: 'reverse_date',
+    });
+
+    useEffect(() => {
+        setPreview(null);
+    }, [revaluationDate, branchId, reverseDate]);
+
+    useEffect(() => {
+        if (!canPickGlobal && ownBranchId !== null) {
+            form.setValue('branch_id', String(ownBranchId));
+        }
+    }, [canPickGlobal, ownBranchId, form]);
 
     const handleClose = (next: boolean) => {
         if (!next) {
@@ -105,6 +126,7 @@ export function FxRevaluationCreateDialog({
     };
 
     const handleSaveDraft = async (values: FxRevaluationFormData) => {
+        setSaving(true);
         try {
             await axiosInstance.post('/api/fx-revaluations', toPayload(values));
             await queryClient.invalidateQueries({
@@ -113,6 +135,8 @@ export function FxRevaluationCreateDialog({
             handleClose(false);
         } catch (error: unknown) {
             handleApiError(error, t('fx.revaluation.save_failed'));
+        } finally {
+            setSaving(false);
         }
     };
 
@@ -124,7 +148,7 @@ export function FxRevaluationCreateDialog({
             title={t('fx.revaluation.create_title')}
             onSubmit={handleSaveDraft}
             submitLabel={t('fx.revaluation.save_draft')}
-            isLoading={previewing}
+            isLoading={previewing || saving}
             submitDisabled={!preview}
             className="sm:max-w-[720px]"
         >
@@ -135,6 +159,26 @@ export function FxRevaluationCreateDialog({
                     fallback: 'Revaluation Date',
                 }}
             />
+            {canPickGlobal ? (
+                <AsyncSelectField
+                    name="branch_id"
+                    url="/api/branches"
+                    label={{ key: 'fx.form.branch', fallback: 'Branch' }}
+                    placeholder={{
+                        key: 'fx.form.branch_global',
+                        fallback: 'Global (all branches)',
+                    }}
+                />
+            ) : (
+                <p className="text-sm text-muted-foreground">
+                    <LabelText
+                        label={{
+                            key: 'fx.revaluation.own_branch',
+                            fallback: 'Your branch',
+                        }}
+                    />
+                </p>
+            )}
             <div className="flex items-center gap-2">
                 <Checkbox
                     id="fx-auto-reverse"
@@ -189,102 +233,12 @@ export function FxRevaluationCreateDialog({
                     className="grid gap-2"
                     data-testid="fx-revaluation-preview"
                 >
-                    <div className="overflow-x-auto rounded-md border">
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>
-                                        <LabelText
-                                            label={{
-                                                key: 'fx.column.document_number',
-                                                fallback: 'Document',
-                                            }}
-                                        />
-                                    </TableHead>
-                                    <TableHead>
-                                        <LabelText
-                                            label={{
-                                                key: 'fx.column.partner',
-                                                fallback: 'Partner',
-                                            }}
-                                        />
-                                    </TableHead>
-                                    <TableHead>
-                                        <LabelText
-                                            label={{
-                                                key: 'fx.column.currency_code',
-                                                fallback: 'Currency',
-                                            }}
-                                        />
-                                    </TableHead>
-                                    <TableHead className="text-right">
-                                        <LabelText
-                                            label={{
-                                                key: 'fx.column.unrealized',
-                                                fallback: 'Unrealized FX',
-                                            }}
-                                        />
-                                    </TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {preview.lines.map((line) => (
-                                    <TableRow key={line.id}>
-                                        <TableCell>
-                                            {line.document_number}
-                                        </TableCell>
-                                        <TableCell>
-                                            {line.partner_name ?? '-'}
-                                        </TableCell>
-                                        <TableCell>{line.currency}</TableCell>
-                                        <TableCell className="text-right tabular-nums">
-                                            {formatIdr(
-                                                line.unrealized_fx_gain_loss,
-                                            )}
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </div>
-                    <div className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-3">
-                        <p>
-                            <LabelText
-                                label={{
-                                    key: 'fx.column.gain',
-                                    fallback: 'Unrealized Gain',
-                                }}
-                            />
-                            :{' '}
-                            <span className="tabular-nums">
-                                {formatIdr(preview.total_unrealized_gain)}
-                            </span>
-                        </p>
-                        <p>
-                            <LabelText
-                                label={{
-                                    key: 'fx.column.loss',
-                                    fallback: 'Unrealized Loss',
-                                }}
-                            />
-                            :{' '}
-                            <span className="tabular-nums">
-                                {formatIdr(preview.total_unrealized_loss)}
-                            </span>
-                        </p>
-                        <p className="font-medium">
-                            <LabelText
-                                label={{
-                                    key: 'fx.column.net',
-                                    fallback: 'Net Unrealized',
-                                }}
-                            />
-                            :{' '}
-                            <span className="tabular-nums">
-                                {formatIdr(preview.net_unrealized_fx)}
-                            </span>
-                        </p>
-                    </div>
+                    <FxRevaluationLinesTable lines={preview.lines} />
+                    <FxRevaluationSummary
+                        totalUnrealizedGain={preview.total_unrealized_gain}
+                        totalUnrealizedLoss={preview.total_unrealized_loss}
+                        netUnrealizedFx={preview.net_unrealized_fx}
+                    />
                 </div>
             )}
         </EntityForm>

@@ -19,6 +19,7 @@ import { PostedDocumentLockNotice } from '@/components/common/PostedDocumentLock
 import { StatusSelectField } from '@/components/common/StatusSelectField';
 import { TextareaField } from '@/components/common/TextareaField';
 import { CurrencySelectField } from '@/components/fx/CurrencySelectField';
+import { BASE_CURRENCY_CODE } from '@/components/fx/fx-helpers';
 import {
     Table,
     TableBody,
@@ -131,7 +132,7 @@ const getSupplierBillFormDefaults = (
         payment_terms: supplierBill.payment_terms || '',
         currency:
             supplierBill.currency || getRegionalNumberFormatSettings().currency,
-        exchange_rate: '',
+        exchange_rate: supplierBill.exchange_rate ?? '',
         status: supplierBill.status,
         notes: supplierBill.notes || '',
         items: (supplierBill.items || []).length
@@ -208,8 +209,14 @@ export const SupplierBillForm = memo<SupplierBillFormProps>(
         });
 
         const handleSubmit = (data: SupplierBillFormData) => {
+            const { exchange_rate: exchangeRate, ...rest } = data;
+            const sendsRate =
+                !isLocked &&
+                data.currency !== BASE_CURRENCY_CODE &&
+                Boolean(exchangeRate?.trim());
             onSubmit({
-                ...data,
+                ...rest,
+                ...(sendsRate ? { exchange_rate: exchangeRate } : {}),
                 items: data.items.map(omitItemDisplayLabels),
             });
         };

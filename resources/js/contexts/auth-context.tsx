@@ -36,6 +36,7 @@ import React, {
 interface Employee {
     id: number;
     name: string;
+    branch_id?: number | null;
     permissions?: Permission[];
     email?: string;
 }

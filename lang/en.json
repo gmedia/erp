@@ -1676,9 +1676,7 @@
         "crm_lead": "Leads",
         "crm_opportunity": "Opportunities",
         "landed_costs": "Landed Costs",
-        "exchange_rates": "Exchange Rates",
         "exchange_rate": "Exchange Rates",
-        "fx_revaluations": "FX Revaluations",
         "fx_revaluation": "FX Revaluations"
     },
     "column": {
@@ -6282,6 +6280,8 @@
     "fx.revaluation_status.draft": "Draft",
     "fx.revaluation_status.posted": "Posted",
     "fx.revaluation_status.reversed": "Reversed",
+    "fx.source_type.ar_invoice": "Customer Invoice",
+    "fx.source_type.ap_bill": "Supplier Bill",
     "validation.exchange_rate.currency_required": "Currency must be a 3-letter code.",
     "validation.exchange_rate.rate_required": "Rate is required.",
     "validation.exchange_rate.rate_format": "Rate must be a positive number with up to 6 decimals.",

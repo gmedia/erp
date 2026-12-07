@@ -15,6 +15,7 @@ import SelectField from '@/components/common/SelectField';
 import { TextareaField } from '@/components/common/TextareaField';
 import { TransactionLineItemsTable } from '@/components/common/TransactionLineItemsTable';
 import { CurrencySelectField } from '@/components/fx/CurrencySelectField';
+import { BASE_CURRENCY_CODE } from '@/components/fx/fx-helpers';
 import { useTranslation } from '@/contexts/i18n-context';
 import { useEntityFormItemDialog } from '@/hooks/useEntityFormItemDialog';
 import { useResetFormOnDefaultValues } from '@/hooks/useResetFormOnDefaultValues';
@@ -82,7 +83,7 @@ const getCustomerInvoiceFormDefaults = (
         currency:
             customerInvoice.currency ||
             getRegionalNumberFormatSettings().currency,
-        exchange_rate: '',
+        exchange_rate: customerInvoice.exchange_rate ?? '',
         status: customerInvoice.status,
         notes: customerInvoice.notes || '',
         items: (customerInvoice.items || []).length
@@ -179,8 +180,14 @@ export const CustomerInvoiceForm = memo<CustomerInvoiceFormProps>(
         ];
 
         const handleSubmit = (data: CustomerInvoiceFormData) => {
+            const { exchange_rate: exchangeRate, ...rest } = data;
+            const sendsRate =
+                !isLocked &&
+                data.currency !== BASE_CURRENCY_CODE &&
+                Boolean(exchangeRate?.trim());
             onSubmit({
-                ...data,
+                ...rest,
+                ...(sendsRate ? { exchange_rate: exchangeRate } : {}),
                 items: data.items.map(omitItemDisplayLabels),
             });
         };

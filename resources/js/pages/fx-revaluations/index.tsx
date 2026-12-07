@@ -9,7 +9,7 @@ const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Accounting', titleKey: 'menu.accounting', href: '#' },
     {
         title: 'FX Revaluations',
-        titleKey: 'menu.fx_revaluations',
+        titleKey: 'menu.fx_revaluation',
         href: '/fx-revaluations',
     },
 ];

@@ -119,6 +119,9 @@ penutup pada tanggal revaluasi. Selisihnya dicatat sebagai laba atau rugi belum 
 ### Membuat Revaluasi
 
 1. Klik **Tambah** dan isi **Tanggal Revaluasi**.
+   Pilih **Cabang** untuk merevaluasi satu cabang saja, atau kosongkan untuk **Global (semua cabang)**.
+   Pilihan Global hanya tersedia bagi pengguna dengan izin lihat semua cabang. Pengguna yang terikat
+   satu cabang otomatis memakai **Cabang Anda** dan tidak dapat memilih cabang lain.
 2. Opsional: centang **Jurnal pembalik otomatis**, lalu isi **Tanggal Pembalik**. Tanggal pembalik
    harus **setelah** tanggal revaluasi.
 3. Klik **Pratinjau** untuk melihat baris AR/AP valas terbuka beserta total laba, rugi, dan bersih

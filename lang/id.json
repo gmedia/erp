@@ -1676,9 +1676,7 @@
         "crm_lead": "Prospek",
         "crm_opportunity": "Peluang",
         "landed_costs": "Biaya Tambahan",
-        "exchange_rates": "Kurs & Mata Uang",
         "exchange_rate": "Kurs & Mata Uang",
-        "fx_revaluations": "Revaluasi Kurs",
         "fx_revaluation": "Revaluasi Kurs"
     },
     "column": {
@@ -6282,6 +6280,8 @@
     "fx.revaluation_status.draft": "Draf",
     "fx.revaluation_status.posted": "Diposting",
     "fx.revaluation_status.reversed": "Dibalik",
+    "fx.source_type.ar_invoice": "Faktur Penjualan",
+    "fx.source_type.ap_bill": "Tagihan Pembelian",
     "validation.exchange_rate.currency_required": "Mata uang harus berupa kode 3 huruf.",
     "validation.exchange_rate.rate_required": "Kurs wajib diisi.",
     "validation.exchange_rate.rate_format": "Kurs harus angka positif dengan maksimal 6 desimal.",

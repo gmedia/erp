@@ -35,8 +35,9 @@ export interface FxRevaluation {
 }
 
 export interface FxRevaluationLine {
-    id: number;
+    id?: number;
     source_type: string;
+    source_id: number;
     document_number: string;
     partner_name: string | null;
     currency: string;
@@ -92,6 +93,29 @@ export function createFxRevaluationColumns(
             cell: ({ row }) => (
                 <FxRevaluationStatusBadge status={row.original.status} />
             ),
+        },
+        {
+            id: 'branch',
+            accessorFn: (row) => row.branch?.name ?? '',
+            header: () => (
+                <LabelText
+                    label={{ key: 'fx.column.branch', fallback: 'Branch' }}
+                />
+            ),
+            meta: {
+                headerLabel: { key: 'fx.column.branch', fallback: 'Branch' },
+                mobileLabel: { key: 'fx.column.branch', fallback: 'Branch' },
+                mobile: 'detail',
+            },
+            cell: ({ row }) =>
+                row.original.branch?.name ?? (
+                    <LabelText
+                        label={{
+                            key: 'fx.form.branch_global',
+                            fallback: 'Global (all branches)',
+                        }}
+                    />
+                ),
         },
         {
             id: 'total_unrealized_gain',

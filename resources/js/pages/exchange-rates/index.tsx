@@ -15,7 +15,7 @@ const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Accounting', titleKey: 'menu.accounting', href: '#' },
     {
         title: 'Exchange Rates',
-        titleKey: 'menu.exchange_rates',
+        titleKey: 'menu.exchange_rate',
         href: '/exchange-rates',
     },
 ];

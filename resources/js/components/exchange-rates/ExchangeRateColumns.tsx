@@ -22,8 +22,10 @@ export interface ExchangeRate {
 }
 
 export type ExchangeRateColumnActions = {
-    canEdit: boolean;
+    canEdit: (item: ExchangeRate) => boolean;
+    canDelete: (item: ExchangeRate) => boolean;
     onEdit: (item: ExchangeRate) => void;
+    onDelete: (item: ExchangeRate) => void;
     globalLabel: string;
 };
 
@@ -134,7 +136,9 @@ export function createExchangeRateColumns(
         },
         createActionsColumn<ExchangeRate>({
             onEdit: actions.onEdit,
-            canEdit: () => actions.canEdit,
+            onDelete: actions.onDelete,
+            canEdit: actions.canEdit,
+            canDelete: actions.canDelete,
         }),
     ];
 }

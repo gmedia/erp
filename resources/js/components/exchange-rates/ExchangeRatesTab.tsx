@@ -1,6 +1,7 @@
 'use client';
 
 import { DataTable } from '@/components/common/DataTableCore';
+import { DeleteConfirmationDialog } from '@/components/common/DeleteConfirmationDialog';
 import {
     createSelectFilterField,
     createTextFilterField,
@@ -50,6 +51,8 @@ export function ExchangeRatesTab() {
     const { can } = usePermissions();
     const canCreate = can('exchange_rate.create');
     const canEdit = can('exchange_rate.edit');
+    const canDelete = can('exchange_rate.delete');
+    const canPickGlobal = can('view_all_branches');
 
     const crud = useCrudPage<ExchangeRate, ExchangeRateFormData>({
         entityName: 'Exchange Rate',
@@ -67,11 +70,15 @@ export function ExchangeRatesTab() {
     const columns = useMemo(
         () =>
             createExchangeRateColumns({
-                canEdit,
+                canEdit: (item) =>
+                    canEdit && (item.branch_id !== null || canPickGlobal),
+                canDelete: (item) =>
+                    canDelete && (item.branch_id !== null || canPickGlobal),
                 onEdit: crud.handleEdit,
+                onDelete: crud.handleDelete,
                 globalLabel: 'Global',
             }),
-        [canEdit, crud.handleEdit],
+        [canEdit, canDelete, canPickGlobal, crud.handleEdit, crud.handleDelete],
     );
 
     const filterFields = useMemo(() => createExchangeRateFilterFields(), []);
@@ -108,7 +115,17 @@ export function ExchangeRatesTab() {
                 entity={crud.selectedItem}
                 onSubmit={crud.handleFormSubmit}
                 isLoading={crud.isCreating || crud.isUpdating}
-                canPickGlobal={can('view_all_branches')}
+                canPickGlobal={canPickGlobal}
+            />
+            <DeleteConfirmationDialog
+                open={crud.itemToDelete !== null}
+                onOpenChange={(next) => {
+                    if (!next) crud.handleDeleteCancel();
+                }}
+                item={crud.itemToDelete}
+                onConfirm={crud.handleDeleteConfirm}
+                isLoading={crud.isDeleting}
+                getDeleteMessage={crud.getDeleteMessage}
             />
         </>
     );

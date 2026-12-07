@@ -1258,6 +1258,57 @@ function DisposalAccountField({
     );
 }
 
+type FxAccountFieldKey =
+    | 'fx_realized_gain_account_id'
+    | 'fx_realized_loss_account_id'
+    | 'fx_unrealized_gain_account_id'
+    | 'fx_unrealized_loss_account_id';
+
+const FX_ACCOUNT_FIELDS: ReadonlyArray<{
+    key: FxAccountFieldKey;
+    labelKey: FxAccountLabelField;
+    translationKey: string;
+    hintKey: string;
+}> = [
+    {
+        key: 'fx_realized_gain_account_id',
+        labelKey: 'fx_realized_gain_account_label',
+        translationKey: 'admin.accounting.fxRealizedGainLabel',
+        hintKey: 'admin.accounting.fxRealizedGainHint',
+    },
+    {
+        key: 'fx_realized_loss_account_id',
+        labelKey: 'fx_realized_loss_account_label',
+        translationKey: 'admin.accounting.fxRealizedLossLabel',
+        hintKey: 'admin.accounting.fxRealizedLossHint',
+    },
+    {
+        key: 'fx_unrealized_gain_account_id',
+        labelKey: 'fx_unrealized_gain_account_label',
+        translationKey: 'admin.accounting.fxUnrealizedGainLabel',
+        hintKey: 'admin.accounting.fxUnrealizedGainHint',
+    },
+    {
+        key: 'fx_unrealized_loss_account_id',
+        labelKey: 'fx_unrealized_loss_account_label',
+        translationKey: 'admin.accounting.fxUnrealizedLossLabel',
+        hintKey: 'admin.accounting.fxUnrealizedLossHint',
+    },
+];
+
+type FxAccountLabelField =
+    | 'fx_realized_gain_account_label'
+    | 'fx_realized_loss_account_label'
+    | 'fx_unrealized_gain_account_label'
+    | 'fx_unrealized_loss_account_label';
+
+function fxAccountFields(settings: SettingsData['accounting']) {
+    return FX_ACCOUNT_FIELDS.map((field) => ({
+        ...field,
+        initialLabel: settings?.[field.labelKey] ?? '',
+    }));
+}
+
 function AccountingSettings({
     settings,
     onSaved,
@@ -1280,18 +1331,22 @@ function AccountingSettings({
     const [inTransitId, setInTransitId] = useState(
         String(settings?.inventory_in_transit_account_id ?? ''),
     );
-    const [fxRealizedGainId, setFxRealizedGainId] = useState(
-        String(settings?.fx_realized_gain_account_id ?? ''),
-    );
-    const [fxRealizedLossId, setFxRealizedLossId] = useState(
-        String(settings?.fx_realized_loss_account_id ?? ''),
-    );
-    const [fxUnrealizedGainId, setFxUnrealizedGainId] = useState(
-        String(settings?.fx_unrealized_gain_account_id ?? ''),
-    );
-    const [fxUnrealizedLossId, setFxUnrealizedLossId] = useState(
-        String(settings?.fx_unrealized_loss_account_id ?? ''),
-    );
+    const [fxAccountIds, setFxAccountIds] = useState<
+        Record<FxAccountFieldKey, string>
+    >(() => ({
+        fx_realized_gain_account_id: String(
+            settings?.fx_realized_gain_account_id ?? '',
+        ),
+        fx_realized_loss_account_id: String(
+            settings?.fx_realized_loss_account_id ?? '',
+        ),
+        fx_unrealized_gain_account_id: String(
+            settings?.fx_unrealized_gain_account_id ?? '',
+        ),
+        fx_unrealized_loss_account_id: String(
+            settings?.fx_unrealized_loss_account_id ?? '',
+        ),
+    }));
 
     const handleSubmit = async (e: React.SubmitEvent<HTMLFormElement>) => {
         e.preventDefault();
@@ -1304,10 +1359,12 @@ function AccountingSettings({
                 asset_disposal_gain_account_id: gainId || null,
                 asset_disposal_loss_account_id: lossId || null,
                 inventory_in_transit_account_id: inTransitId || null,
-                fx_realized_gain_account_id: fxRealizedGainId || null,
-                fx_realized_loss_account_id: fxRealizedLossId || null,
-                fx_unrealized_gain_account_id: fxUnrealizedGainId || null,
-                fx_unrealized_loss_account_id: fxUnrealizedLossId || null,
+                ...Object.fromEntries(
+                    FX_ACCOUNT_FIELDS.map(({ key }) => [
+                        key,
+                        fxAccountIds[key] || null,
+                    ]),
+                ),
             });
             await onSaved?.();
             setRecentlySuccessful(true);
@@ -1377,54 +1434,26 @@ function AccountingSettings({
                     disabled={!canEdit}
                     error={errors.inventory_in_transit_account_id}
                 />
-                <DisposalAccountField
-                    id="fx_realized_gain_account_id"
-                    label={t('admin.accounting.fxRealizedGainLabel')}
-                    description={t('admin.accounting.fxRealizedGainHint')}
-                    value={fxRealizedGainId}
-                    initialLabel={
-                        settings?.fx_realized_gain_account_label ?? ''
-                    }
-                    onChange={setFxRealizedGainId}
-                    disabled={!canEdit}
-                    error={errors.fx_realized_gain_account_id}
-                />
-                <DisposalAccountField
-                    id="fx_realized_loss_account_id"
-                    label={t('admin.accounting.fxRealizedLossLabel')}
-                    description={t('admin.accounting.fxRealizedLossHint')}
-                    value={fxRealizedLossId}
-                    initialLabel={
-                        settings?.fx_realized_loss_account_label ?? ''
-                    }
-                    onChange={setFxRealizedLossId}
-                    disabled={!canEdit}
-                    error={errors.fx_realized_loss_account_id}
-                />
-                <DisposalAccountField
-                    id="fx_unrealized_gain_account_id"
-                    label={t('admin.accounting.fxUnrealizedGainLabel')}
-                    description={t('admin.accounting.fxUnrealizedGainHint')}
-                    value={fxUnrealizedGainId}
-                    initialLabel={
-                        settings?.fx_unrealized_gain_account_label ?? ''
-                    }
-                    onChange={setFxUnrealizedGainId}
-                    disabled={!canEdit}
-                    error={errors.fx_unrealized_gain_account_id}
-                />
-                <DisposalAccountField
-                    id="fx_unrealized_loss_account_id"
-                    label={t('admin.accounting.fxUnrealizedLossLabel')}
-                    description={t('admin.accounting.fxUnrealizedLossHint')}
-                    value={fxUnrealizedLossId}
-                    initialLabel={
-                        settings?.fx_unrealized_loss_account_label ?? ''
-                    }
-                    onChange={setFxUnrealizedLossId}
-                    disabled={!canEdit}
-                    error={errors.fx_unrealized_loss_account_id}
-                />
+                {fxAccountFields(settings).map(
+                    ({ key, translationKey, hintKey, initialLabel }) => (
+                        <DisposalAccountField
+                            key={key}
+                            id={key}
+                            label={t(translationKey)}
+                            description={t(hintKey)}
+                            value={fxAccountIds[key]}
+                            initialLabel={initialLabel}
+                            onChange={(next) =>
+                                setFxAccountIds((prev) => ({
+                                    ...prev,
+                                    [key]: next,
+                                }))
+                            }
+                            disabled={!canEdit}
+                            error={errors[key]}
+                        />
+                    ),
+                )}
             </form>
         </SettingsSection>
     );

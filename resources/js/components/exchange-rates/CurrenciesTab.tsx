@@ -6,11 +6,12 @@ import { FxActiveBadge } from '@/components/fx/FxStatusBadge';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { useTranslation } from '@/contexts/i18n-context';
+import { useCrudPage } from '@/hooks/useCrudPage';
 import { usePermissions } from '@/hooks/usePermissions';
 import axiosInstance from '@/lib/axios';
 import { createTextColumn } from '@/utils/columns';
 import { handleApiError } from '@/utils/errorHandling';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { type ColumnDef } from '@tanstack/react-table';
 import { useState } from 'react';
 
@@ -27,18 +28,6 @@ export interface Currency {
 
 const QUERY_KEY = ['currencies'];
 
-/** Katalog mata uang kecil: satu halaman tanpa paginasi/filter server. */
-function singlePage(total: number) {
-    return {
-        page: 1,
-        per_page: Math.max(total, 1),
-        total,
-        last_page: 1,
-        from: total > 0 ? 1 : 0,
-        to: total,
-    };
-}
-
 const headerMeta = (key: string, fallback: string) => ({
     headerLabel: { key, fallback },
     mobileLabel: { key, fallback },
@@ -52,16 +41,13 @@ export function CurrenciesTab() {
     const queryClient = useQueryClient();
     const [pendingUlid, setPendingUlid] = useState<string | null>(null);
 
-    const { data, isLoading } = useQuery({
+    const crud = useCrudPage<Currency, unknown>({
+        entityName: 'Currency',
+        apiEndpoint: '/api/currencies',
         queryKey: QUERY_KEY,
-        queryFn: async () => {
-            const response = await axiosInstance.get<{ data: Currency[] }>(
-                '/api/currencies',
-                { params: { per_page: 100 } },
-            );
-
-            return response.data.data;
-        },
+        identifierKey: 'ulid',
+        initialFilters: { search: '' },
+        loadDetailOnEdit: false,
     });
 
     const toggleActive = async (item: Currency, next: boolean) => {
@@ -161,21 +147,19 @@ export function CurrenciesTab() {
         },
     ];
 
-    const rows = data ?? [];
-
     return (
         <DataTable<Currency>
             columns={columns}
-            data={rows}
-            pagination={singlePage(rows.length)}
-            onPageChange={() => undefined}
-            onPageSizeChange={() => undefined}
-            onSearchChange={() => undefined}
-            isLoading={isLoading}
-            filterValue=""
+            data={crud.data}
+            pagination={crud.tablePagination}
+            onPageChange={crud.handlePageChange}
+            onPageSizeChange={crud.handlePageSizeChange}
+            onSearchChange={crud.handleSearchChange}
+            isLoading={crud.isLoading}
+            filterValue={crud.filterValue}
             filters={{}}
             onFilterChange={() => undefined}
-            onResetFilters={() => undefined}
+            onResetFilters={crud.resetFilters}
             filterFields={[]}
             exportEndpoint=""
             entityName="Currency"
