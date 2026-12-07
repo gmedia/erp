@@ -16,9 +16,9 @@ class IndexPeriodClosingsAction
         private PeriodClosingFilterService $filterService,
     ) {}
 
-    public function execute(IndexPeriodClosingRequest $request): LengthAwarePaginator
+    public function execute(IndexPeriodClosingRequest $request, int $companyId): LengthAwarePaginator
     {
-        $query = PeriodClosing::query()->with([
+        $query = PeriodClosing::query()->where('company_id', $companyId)->with([
             'fiscalYear',
             'closingJournalEntry',
             'retainedEarningsAccount',

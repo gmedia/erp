@@ -18,6 +18,7 @@ use App\Models\PayrollRun;
 use App\Models\PeriodClosing;
 use App\Models\PettyCashTransaction;
 use App\Models\ProductionOrder;
+use App\Models\ProjectTimesheet;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseRequest;
 use App\Models\RecurringJournal;
@@ -52,6 +53,7 @@ class BranchResolverRegistry
         PettyCashTransaction::class => BranchResolutionStrategy::Direct,
         CashAdvance::class => BranchResolutionStrategy::Direct,
         ExpenseClaim::class => BranchResolutionStrategy::Direct,
+        ProjectTimesheet::class => BranchResolutionStrategy::Direct,
         GoodsReceipt::class => BranchResolutionStrategy::Warehouse,
         StockAdjustment::class => BranchResolutionStrategy::Warehouse,
         SupplierReturn::class => BranchResolutionStrategy::Warehouse,

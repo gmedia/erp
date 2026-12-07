@@ -98,7 +98,7 @@ class CreateJournalEntryAction
             }
 
             if (! $isPeriodClosingEntry) {
-                app(AssertPeriodOpenForPostingAction::class)->execute($fiscalYear->id, $entryDate);
+                app(AssertPeriodOpenForPostingAction::class)->execute($fiscalYear->id, $entryDate, $companyId, $data['branch_id'] ?? null);
             }
 
             // Sebelum baris jurnal ditulis, agar saldo posted yang dibaca belum memuat jurnal ini.

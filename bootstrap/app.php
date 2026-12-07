@@ -5,6 +5,7 @@ use App\Http\Middleware\CheckEntityStatePermission;
 use App\Http\Middleware\CheckPermission;
 use App\Http\Middleware\ContentSecurityPolicy;
 use App\Http\Middleware\HandleAppearance;
+use App\Http\Middleware\ResolveCompanyContext;
 use App\Http\Middleware\SetLocaleMiddleware;
 use App\Support\Database\TransactionRetrier;
 use Illuminate\Auth\Middleware\Authenticate;
@@ -45,6 +46,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->api(append: [
             ThrottleRequests::class . ':api',
+            ResolveCompanyContext::class,
         ]);
 
         $middleware->alias([

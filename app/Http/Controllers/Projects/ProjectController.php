@@ -89,6 +89,10 @@ class ProjectController extends Controller
                 throw ApiErrorException::translated(422, 'projects.has_billed_milestones', 'projects.has_billed_milestones');
             }
 
+            if ($locked->timesheetEntries()->exists()) {
+                throw ApiErrorException::translated(422, 'projects.has_timesheet_entries', 'projects.has_timesheet_entries');
+            }
+
             return $this->destroyModel($locked);
         });
     }
