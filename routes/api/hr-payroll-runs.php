@@ -4,7 +4,7 @@ use App\Http\Controllers\Hr\EssPayslipController;
 use App\Http\Controllers\Hr\PayrollRunController;
 use Illuminate\Support\Facades\Route;
 
-// Payroll run, slip gaji, dan CSV transfer bank (T3A-PR5a #1055).
+// Payroll run, slip gaji, dan CSV transfer bank (T3A-PR5a #1055); posting GL, pembayaran, pembalikan (T3A-PR5b #1061).
 Route::middleware('permission:hr_payroll,true')->group(function () {
     Route::get('payroll-runs', [PayrollRunController::class, 'index']);
     Route::get('payroll-runs/{payroll_run}', [PayrollRunController::class, 'show']);
@@ -26,6 +26,18 @@ Route::middleware('permission:hr_payroll,true')->group(function () {
 
     Route::middleware('permission:hr_payroll.submit,true')->group(function () {
         Route::post('payroll-runs/{payroll_run}/submit', [PayrollRunController::class, 'submit']);
+    });
+
+    Route::middleware('permission:hr_payroll.post,true')->group(function () {
+        Route::post('payroll-runs/{payroll_run}/post', [PayrollRunController::class, 'post']);
+    });
+
+    Route::middleware('permission:hr_payroll.pay,true')->group(function () {
+        Route::post('payroll-runs/{payroll_run}/pay', [PayrollRunController::class, 'pay']);
+    });
+
+    Route::middleware('permission:hr_payroll.reverse,true')->group(function () {
+        Route::post('payroll-runs/{payroll_run}/reverse', [PayrollRunController::class, 'reverse']);
     });
 
     Route::middleware('permission:hr_payroll.delete,true')->group(function () {

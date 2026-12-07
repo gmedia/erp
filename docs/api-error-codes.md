@@ -34,10 +34,11 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `entity_state.transition_forbidden` | 403 | `POST /api/entity-states/{entityType}/{entityId}/transition` | Transition not allowed for your role. |
 | `entity_state.entity_not_found` | 404 | entity state endpoints | Entity not found. |
 | `hr.payroll_run_duplicate` | 422 | `POST /api/payroll-runs` | A payroll run already exists for this branch, period, and run type. |
-| `hr.payroll_run_invalid_status` | 422 | `PUT`/`DELETE /api/payroll-runs/{payroll_run}`, `POST .../calculate`, `.../submit`, `.../cancel` | This action is not allowed for the current payroll run status. |
+| `hr.payroll_run_invalid_status` | 422 | `PUT`/`DELETE /api/payroll-runs/{payroll_run}`, `POST .../calculate`, `.../submit`, `.../cancel`, `.../post`, `.../pay`, `.../reverse` | This action is not allowed for the current payroll run status. |
 | `hr.payroll_profile_missing` | 422 | `POST /api/payroll-runs/{payroll_run}/calculate` | Employee :employee has no HR profile, so payroll cannot be calculated. |
 | `hr.payroll_run_no_approval_flow` | 422 | `POST /api/payroll-runs/{payroll_run}/submit` | No active approval flow is configured for payroll runs. |
 | `hr.payroll_run_not_payable` | 422 | `GET /api/payroll-runs/{payroll_run}/bank-transfer-csv` | Only approved, posted, or paid payroll runs can be exported. |
+| `hr.payroll_gl_account_not_configured` | 422 | `POST /api/payroll-runs/{payroll_run}/post`, `.../pay` | Payroll GL account setting :setting is not configured, inactive, or has no match in the active chart of accounts. |
 | `hr.overtime_rate_overlap` | 422 | `POST /api/overtime-rate-configs`, `PUT /api/overtime-rate-configs/{overtime_rate_config}` | The overtime rate tier overlaps with an existing rate for the same day type and date range. |
 | `hr.overtime_rate_not_configured` | 422 | `POST /api/overtime-requests`, `POST /api/ess/overtime-requests` | No active overtime rate is configured for this date and day type. |
 | `hr.overtime_invalid_duration` | 422 | `POST /api/overtime-requests`, `POST /api/ess/overtime-requests` | Overtime duration must be greater than 0 and at most 12 hours per day. |
