@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Company;
 use App\Models\CoretaxExportTemplate;
+use App\Services\Tax\CoretaxBupot21Templates;
 use Illuminate\Database\Seeder;
 
 /**
@@ -27,6 +28,15 @@ class CoretaxExportTemplateSeeder extends Seeder
             CoretaxExportTemplate::query()->firstOrCreate(
                 ['code' => $template['code']],
                 [...$template, 'company_id' => $companyId],
+            );
+        }
+
+        // Template Bukti Potong PPh 21 karyawan (T3A-PR6, #1064): firstOrCreate agar mapping_config,
+        // is_active, dan jejak persetujuan U6 yang sudah disesuaikan tidak pernah ditimpa.
+        foreach (CoretaxBupot21Templates::definitions() as $definition) {
+            CoretaxExportTemplate::query()->firstOrCreate(
+                ['code' => $definition['code']],
+                [...$definition, 'company_id' => $companyId],
             );
         }
     }

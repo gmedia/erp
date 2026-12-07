@@ -21,6 +21,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `account.has_child_accounts` | 422 | `DELETE /api/accounts/{account}` | Cannot delete account with child accounts. |
 | `account.has_journal_entries` | 422 | `DELETE /api/accounts/{account}` | Cannot delete account with journal entries. |
 | `journal_entry.posted_cannot_be_deleted` | 403 | `DELETE /api/journal-entries/{journal_entry}` | Posted journal entries cannot be deleted. |
+| `journal_entry.cross_company_branch_mismatch` | 422 | `POST /api/journal-entries`, `PUT /api/journal-entries/{journal_entry}` | A journal entry cannot mix branches from different companies; use the intercompany flow. |
 | `entity_approval_history.entity_type_not_supported` | 400 | `GET /api/entity-states/{entityType}/{entityId}/approvals` | Entity type is not supported. |
 | `user_guide.not_found` | 404 | `GET /api/user-guide/{slug}` | Guide not found. |
 | `notification.not_found` | 404 | `POST /api/notifications/{notification}/read` | Notification not found. |
@@ -200,6 +201,11 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `treasury.claim_not_posted` | 422 | `POST /api/expense-claims/{expenseClaim}/pay` | Only posted expense claims can be paid. |
 | `treasury.ess_employee_not_found` | 404 | `GET/POST /api/ess/*` | No employee profile is linked to this account. |
 | `treasury.not_found` | 404 | `POST /api/ess/cash-advances/{cashAdvance}/*`, `POST /api/ess/expense-claims/{expenseClaim}/*` | The requested document was not found. |
+| `projects.has_tasks` | 422 | `DELETE /api/projects/{project}` | The project already has WBS tasks and cannot be deleted. |
+| `projects.has_billed_milestones` | 422 | `DELETE /api/projects/{project}` | The project has billed milestones and cannot be deleted. |
+| `projects.task_cycle` | 422 | `PUT /api/projects/{project}/tasks/{task}` | A task cannot be its own parent or a descendant's child (circular WBS hierarchy). |
+| `projects.task_has_children` | 422 | `DELETE /api/projects/{project}/tasks/{task}` | The task has sub-tasks and cannot be deleted. |
+| `projects.milestone_billed` | 422 | `PUT/DELETE /api/projects/{project}/milestones/{milestone}` | A billed milestone can no longer be changed or deleted. |
 | `manufacturing.bom_cycle_detected` | 422 | `POST /api/boms`, `PUT /api/boms/{bom}`, `POST /api/boms/{bom}/versions/{version}/activate`, `POST /api/boms/{bom}/versions/{version}/clone`, `GET /api/boms/{bom}/explode` | A BOM cannot contain itself directly or indirectly (circular reference). |
 | `manufacturing.bom_depth_exceeded` | 422 | `POST /api/boms`, `PUT /api/boms/{bom}`, `POST /api/boms/{bom}/versions/{version}/activate`, `POST /api/boms/{bom}/versions/{version}/clone`, `GET /api/boms/{bom}/explode` | The BOM structure is deeper than the 10 level limit. |
 | `manufacturing.bom_no_active_version` | 422 | `GET /api/boms/{bom}/explode` | This BOM has no active version to explode. |
@@ -213,6 +219,14 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `manufacturing.bom_in_use` | 422 | `DELETE /api/boms/{bom}` | This BOM is used by production orders and cannot be deleted. |
 | `manufacturing.bom_version_not_found` | 404 | `PUT /api/boms/{bom}`, `POST /api/boms/{bom}/versions/{version}/{activate,archive,clone}`, `GET /api/boms/{bom}/explode` | The BOM version was not found. |
 | `approval.self_approval_forbidden` | 403 | `POST /api/my-approvals/{approvalRequest}/approve` | You cannot approve a document you submitted or that is restricted for your account. |
+| `subscription.not_editable` | 422 | `PUT /api/subscriptions/{subscription}` | Only draft subscriptions can be edited. |
+| `subscription.not_deletable` | 422 | `DELETE /api/subscriptions/{subscription}` | Only draft subscriptions can be deleted. |
+| `subscription.has_billing_records` | 422 | `DELETE /api/subscriptions/{subscription}` | This subscription already has billing records and cannot be deleted. |
+| `subscription.invalid_transition` | 422 | `POST /api/subscriptions/{subscription}/activate`, `.../pause`, `.../resume`, `.../cancel`, `.../change-plan`, `.../preview-proration` | This action is not allowed for the current subscription status. |
+| `subscription.same_plan` | 422 | `POST /api/subscriptions/{subscription}/change-plan`, `.../preview-proration` | The new plan must be different from the current plan. |
+| `subscription.effective_date_out_of_cycle` | 422 | `POST /api/subscriptions/{subscription}/change-plan`, `.../preview-proration` | The effective date must fall within the current billing cycle. |
+| `subscription.currency_mismatch` | 422 | `POST /api/subscriptions/{subscription}/change-plan`, `.../preview-proration` | The new plan must use the same currency as the current plan. |
+| `subscription.interval_mismatch` | 422 | `POST /api/subscriptions/{subscription}/change-plan`, `.../preview-proration` | The new plan must use the same billing interval as the current plan. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 

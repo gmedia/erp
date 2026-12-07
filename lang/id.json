@@ -972,6 +972,9 @@
     "coretax_exports.type_nota_retur_xml": "Nota retur (XML)",
     "coretax_exports.type_withholding_bupot_xml": "Bukti Potong PPh (XML)",
     "coretax_exports.type_withholding_bupot_csv": "Bukti Potong PPh (CSV)",
+    "coretax_exports.type_bupot_21_bulanan_xml": "Bukti Potong PPh 21 Bulanan (XML)",
+    "coretax_exports.type_bupot_21_bulanan_csv": "Bukti Potong PPh 21 Bulanan (CSV)",
+    "coretax_exports.type_bupot_21_a1_xml": "Bukti Potong 1721-A1 Tahunan (XML)",
     "coretax_exports.u6_gate_title": "Templat belum disetujui (U6)",
     "coretax_exports.u6_gate_description": "Templat ini belum memiliki persetujuan konsultan (U6). Hanya batch simulasi yang dapat dibuat.",
     "coretax_exports.mode_locked_hint": "Mode produksi terkunci sampai templat disetujui (U6).",
@@ -1145,6 +1148,7 @@
     "crm.lead_not_found": "Prospek tidak ditemukan.",
     "crm.lead_branch_mismatch": "Prospek yang dipilih berada di cabang yang berbeda dengan peluang.",
     "crm.opportunity_id_invalid": "Referensi harus berupa bilangan bulat positif.",
+    "journal_entry.cross_company_branch_mismatch": "Satu jurnal tidak boleh mencampur cabang dari perusahaan berbeda. Gunakan alur intercompany untuk transaksi antar perusahaan.",
     "journal_entry.fiscal_year_closed": "Tahun fiskal untuk tanggal ini sudah ditutup atau dikunci. Buka kembali atau gunakan periode yang terbuka.",
     "journal_entry.line_one_side_only": "Setiap baris hanya boleh berisi nilai di debit atau kredit, tidak keduanya.",
     "journal_entry.department_requires_revenue_or_expense": "Departemen hanya dapat diisi pada akun pendapatan atau beban.",
@@ -7264,6 +7268,12 @@
     "validation.cash_flow_forecast.amount_format": "Nominal harus angka positif dengan maksimal 2 desimal.",
     "validation.cash_flow_forecast.description_required": "Deskripsi wajib diisi.",
     "cash_flow_forecast.search_placeholder": "Cari penyesuaian...",
+    "projects.has_tasks": "Proyek sudah memiliki tugas WBS sehingga tidak dapat dihapus.",
+    "projects.has_billed_milestones": "Proyek memiliki milestone yang sudah ditagih sehingga tidak dapat dihapus.",
+    "projects.task_cycle": "Tugas tidak boleh menjadi induk dirinya sendiri atau anak dari turunannya (hierarki WBS melingkar).",
+    "projects.task_has_children": "Tugas memiliki sub-tugas sehingga tidak dapat dihapus.",
+    "projects.milestone_billed": "Milestone yang sudah ditagih tidak dapat diubah atau dihapus lagi.",
+    "projects.date_range_invalid": "Tanggal akhir tidak boleh lebih awal dari tanggal mulai.",
     "subscription_plan.in_use": "Paket langganan ini masih dipakai oleh langganan pelanggan sehingga tidak dapat dihapus.",
     "subscription_plan.revenue_account_invalid": "Akun pendapatan harus berupa akun bertipe pendapatan.",
     "subscription_plan.quantity_invalid": "Jumlah harus lebih besar dari nol.",
@@ -7295,5 +7305,14 @@
     "hr_payroll": {
         "yes": "Ya",
         "no": "Tidak"
-    }
+    },
+    "subscription.not_editable": "Hanya langganan berstatus draf yang dapat diubah.",
+    "subscription.not_deletable": "Hanya langganan berstatus draf yang dapat dihapus.",
+    "subscription.has_billing_records": "Langganan ini sudah memiliki catatan penagihan sehingga tidak dapat dihapus.",
+    "subscription.invalid_transition": "Aksi ini tidak diizinkan untuk status langganan saat ini.",
+    "subscription.same_plan": "Paket baru harus berbeda dari paket saat ini.",
+    "subscription.effective_date_out_of_cycle": "Tanggal efektif harus berada dalam siklus penagihan berjalan.",
+    "subscription.branch_required": "Cabang wajib dipilih.",
+    "subscription.currency_mismatch": "Paket baru harus memakai mata uang yang sama dengan paket saat ini.",
+    "subscription.interval_mismatch": "Paket baru harus memakai interval penagihan yang sama dengan paket saat ini."
 }

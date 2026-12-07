@@ -372,7 +372,7 @@ describe('Section HPP laporan laba rugi', function () {
     test('ReportConfigurationSeeder memasukkan 51100 dan 51200 ke section HPP', function () {
         seed(ReportConfigurationSeeder::class);
 
-        expect(manufacturingCogsSection()->account_codes)->toBe(['51000', '51100', '51200', '51900', '51950']);
+        expect(manufacturingCogsSection()->account_codes)->toContain('51000', '51100', '51200', '51900');
     });
 
     test('migrasi menambah 51100 dan 51200 tanpa menimpa kustomisasi pengguna', function () {

@@ -188,6 +188,9 @@ class PayrollSampleDataSeeder extends Seeder
             return null;
         }
 
+        // Master dibuat sebelum transaksi pertama; created_at hanya saat insert (idempoten).
+        $isNew = ! ApprovalFlow::query()->where('code', self::FLOW_CODE)->exists();
+
         $flow = ApprovalFlow::query()->updateOrCreate(
             ['code' => self::FLOW_CODE],
             [
@@ -197,7 +200,7 @@ class PayrollSampleDataSeeder extends Seeder
                 'is_active' => true,
                 'conditions' => null,
                 'created_by' => $approver->id,
-            ],
+            ] + ($isNew ? ['created_at' => now()->subMonths(14)] : []),
         );
 
         ApprovalFlowStep::query()->updateOrCreate(

@@ -94,6 +94,9 @@ class CoaSeeder extends Seeder
         // Akun Treasury: uang muka karyawan (11350) dan utang klaim beban (21250) (T3B-PR1, #1036).
         $this->ensureTreasuryAccounts($coaVersion2026->id);
 
+        // Akun Proyek: 11410 (contract asset), 41300 (pendapatan), 51300 (biaya langsung) (T4C-PR1, #1073).
+        $this->ensureProjectAccounts($coaVersion2026->id);
+
         // Akun langganan berulang: pendapatan (41200) dan pendapatan diterima di muka (21310) (T4A-PR1, #1075).
         $this->ensureSubscriptionAccounts($coaVersion2026->id);
         // Akun konsolidasi & antar perusahaan (T4D-PR1, #1069). Setting GL hanya diisi bila masih kosong.
@@ -272,6 +275,63 @@ class CoaSeeder extends Seeder
         ];
 
         $this->ensureAccountsWithSettings($coaVersionId, $accounts);
+    }
+
+    /**
+     * Akun Proyek (T4C-PR1, #1073): 11410 aset kontrak PSAK 72 (di bawah 11000), 41300 pendapatan jasa proyek
+     * (di bawah 40000), 51300 biaya langsung proyek (di bawah 50000). Bukan di bawah akun leaf (41000/51000/52000).
+     * Idempoten. Setting `project_*` hanya diisi bila masih kosong, agar konfigurasi admin tidak tertimpa.
+     */
+    private function ensureProjectAccounts(int $coaVersionId): void
+    {
+        $unbilled = $this->firstOrCreateAccount($coaVersionId, '11000', [
+            'code' => '11410',
+            'name' => 'Unbilled Project Revenue',
+            'type' => 'asset',
+            'sub_type' => 'current_asset',
+            'normal_balance' => 'debit',
+            'level' => 3,
+            'is_cash_flow' => false,
+        ]);
+
+        $revenue = $this->firstOrCreateAccount($coaVersionId, '40000', [
+            'code' => '41300',
+            'name' => 'Project & Service Revenue',
+            'type' => 'revenue',
+            'normal_balance' => 'credit',
+            'level' => 2,
+            'is_cash_flow' => false,
+        ]);
+
+        $directCost = $this->firstOrCreateAccount($coaVersionId, '50000', [
+            'code' => '51300',
+            'name' => 'Project Direct Cost',
+            'type' => 'expense',
+            'normal_balance' => 'debit',
+            'level' => 2,
+            'is_cash_flow' => false,
+        ]);
+
+        $settings = [
+            'project_unbilled_revenue_account_id' => $unbilled->id,
+            'project_revenue_account_id' => $revenue->id,
+            'project_direct_cost_account_id' => $directCost->id,
+            'project_labor_absorption_account_id' => Account::query()
+                ->where('coa_version_id', $coaVersionId)
+                ->where('code', '52100')
+                ->value('id'),
+        ];
+
+        foreach ($settings as $settingKey => $accountId) {
+            $current = Setting::query()->where('key', $settingKey)->value('value');
+
+            if ($accountId !== null && ($current === null || trim((string) $current) === '')) {
+                Setting::updateOrCreate(
+                    ['key' => $settingKey],
+                    ['group' => 'accounting', 'value' => (string) $accountId, 'type' => 'string'],
+                );
+            }
+        }
     }
 
     /**

@@ -155,6 +155,27 @@ return [
             'max_kb' => 5120,
         ],
 
+        // Lampiran proyek (T4C-PR1, #1073): kontrak, SOW, dan dokumen pendukung. Disk ekspor, batas 10 MB.
+        'project_attachment' => [
+            'folder' => 'projects/attachments',
+            'disk' => 'export',
+            'extensions' => ['pdf', 'png', 'jpg', 'jpeg', 'webp', 'doc', 'docx', 'xls', 'xlsx'],
+            'mimes' => [
+                'application/pdf',
+                'image/png',
+                'image/jpeg',
+                'image/webp',
+                'application/msword',
+                'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                'application/vnd.ms-excel',
+                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'application/zip',
+                'application/x-ole-storage',
+                'application/CDFV2',
+            ],
+            'max_kb' => 10240,
+        ],
+
         // Lampiran cuti karyawan (#1046, T3A-PR3a). Disk ekspor agar berkas dapat diunduh
         // lewat URL yang sama dengan dokumen pendukung lain. Batas 5 MB.
         'leave_attachment' => [

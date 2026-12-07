@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\AssignsCompanyId;
 use App\Models\Concerns\BuildsAttributeCasts;
 use App\Models\Concerns\HasProductRelation;
 use Database\Factories\StockMovementFactory;
@@ -13,6 +14,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property int|null $company_id
  * @property int $product_id
  * @property int $warehouse_id
  * @property string $movement_type
@@ -60,7 +62,7 @@ use Illuminate\Support\Carbon;
 class StockMovement extends Model
 {
     /** @use HasFactory<StockMovementFactory> */
-    use BuildsAttributeCasts, HasFactory, HasProductRelation;
+    use AssignsCompanyId, BuildsAttributeCasts, HasFactory, HasProductRelation;
 
     /**
      * Nilai ENUM `stock_movements.movement_type` (21 nilai, sinkron dengan migrasi 2026_12_30_000042).

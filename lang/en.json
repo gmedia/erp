@@ -1150,6 +1150,9 @@
     "coretax_exports.type_nota_retur_xml": "Credit note (XML)",
     "coretax_exports.type_withholding_bupot_xml": "Withholding slip (XML)",
     "coretax_exports.type_withholding_bupot_csv": "Withholding slip (CSV)",
+    "coretax_exports.type_bupot_21_bulanan_xml": "Employee PPh 21 monthly (XML)",
+    "coretax_exports.type_bupot_21_bulanan_csv": "Employee PPh 21 monthly (CSV)",
+    "coretax_exports.type_bupot_21_a1_xml": "Employee 1721-A1 annual (XML)",
     "coretax_exports.u6_gate_title": "Template not approved (U6)",
     "coretax_exports.u6_gate_description": "This template has no U6 consultant approval. Only simulation batches can be created.",
     "coretax_exports.mode_locked_hint": "Production mode is locked until the template is approved (U6).",
@@ -1323,6 +1326,7 @@
     "crm.lead_not_found": "Lead not found.",
     "crm.lead_branch_mismatch": "The selected lead belongs to a different branch than the opportunity.",
     "crm.opportunity_id_invalid": "The reference must be a positive whole number.",
+    "journal_entry.cross_company_branch_mismatch": "A journal entry cannot mix branches from different companies. Use the intercompany flow for cross-company transactions.",
     "journal_entry.fiscal_year_closed": "The fiscal year for this date is closed or locked. Reopen it or use an open period.",
     "journal_entry.line_one_side_only": "Each line must have an amount on either debit or credit, not both.",
     "journal_entry.department_requires_revenue_or_expense": "Department can only be set on revenue or expense accounts.",
@@ -7264,6 +7268,12 @@
     "validation.cash_flow_forecast.amount_format": "Amount must be a positive number with at most 2 decimals.",
     "validation.cash_flow_forecast.description_required": "Description is required.",
     "cash_flow_forecast.search_placeholder": "Search adjustments...",
+    "projects.has_tasks": "The project already has WBS tasks and cannot be deleted.",
+    "projects.has_billed_milestones": "The project has billed milestones and cannot be deleted.",
+    "projects.task_cycle": "A task cannot be its own parent or a descendant's child (circular WBS hierarchy).",
+    "projects.task_has_children": "The task has sub-tasks and cannot be deleted.",
+    "projects.milestone_billed": "A billed milestone can no longer be changed or deleted.",
+    "projects.date_range_invalid": "The end date must be on or after the start date.",
     "subscription_plan.in_use": "This subscription plan is still used by customer subscriptions and cannot be deleted.",
     "subscription_plan.revenue_account_invalid": "The revenue account must be a revenue-type account.",
     "subscription_plan.quantity_invalid": "Quantity must be greater than zero.",
@@ -7295,5 +7305,14 @@
     "hr_payroll": {
         "yes": "Yes",
         "no": "No"
-    }
+    },
+    "subscription.not_editable": "Only draft subscriptions can be edited.",
+    "subscription.not_deletable": "Only draft subscriptions can be deleted.",
+    "subscription.has_billing_records": "This subscription already has billing records and cannot be deleted.",
+    "subscription.invalid_transition": "This action is not allowed for the current subscription status.",
+    "subscription.same_plan": "The new plan must be different from the current plan.",
+    "subscription.effective_date_out_of_cycle": "The effective date must fall within the current billing cycle.",
+    "subscription.branch_required": "The branch is required.",
+    "subscription.currency_mismatch": "The new plan must use the same currency as the current plan.",
+    "subscription.interval_mismatch": "The new plan must use the same billing interval as the current plan."
 }

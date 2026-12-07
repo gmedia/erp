@@ -3,6 +3,7 @@
 namespace App\Actions\JournalEntries;
 
 use App\Actions\Concerns\AssertsJournalLineAccounts;
+use App\Actions\Concerns\ResolvesJournalCompany;
 use App\Actions\PeriodClosings\AssertPeriodOpenForPostingAction;
 use App\Models\FiscalYear;
 use App\Models\JournalEntry;
@@ -13,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 
 class CreateJournalEntryAction
 {
-    use AssertsJournalLineAccounts;
+    use AssertsJournalLineAccounts, ResolvesJournalCompany;
 
     public function __construct(
         private InterBranchClearingService $clearing,
@@ -63,6 +64,8 @@ class CreateJournalEntryAction
             }
         }
 
+        $companyId = $this->resolveJournalCompanyId($data['lines'], $data['branch_id'] ?? null, $data['company_id'] ?? null);
+
         if ($validateAccounts) {
             $this->assertLinesUseActiveAccounts($data['lines'], $data['entry_date']);
         }
@@ -73,6 +76,7 @@ class CreateJournalEntryAction
             $isPeriodClosingEntry,
             $allowGroupAccounts,
             $entryNumberPrefix,
+            $companyId,
         ) {
             $entryDate = $data['entry_date'];
 
@@ -137,6 +141,7 @@ class CreateJournalEntryAction
                 'status' => $status,
                 'journal_type' => $data['journal_type'] ?? 'general',
                 'branch_id' => $data['branch_id'] ?? null,
+                'company_id' => $companyId,
                 'source_type' => $data['source_type'] ?? null,
                 'source_id' => $data['source_id'] ?? null,
                 'created_by' => $userId,

@@ -1690,6 +1690,32 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'project',
+                'display_name' => 'Proyek',
+                'child' => [
+                    ['name' => 'project.create', 'display_name' => 'Buat Proyek', 'child' => []],
+                    ['name' => 'project.edit', 'display_name' => 'Ubah Proyek', 'child' => []],
+                    ['name' => 'project.delete', 'display_name' => 'Hapus Proyek', 'child' => []],
+                    ['name' => 'project.bill', 'display_name' => 'Tagih Proyek', 'child' => []],
+                    ['name' => 'project.recognize_revenue', 'display_name' => 'Akui Pendapatan Proyek', 'child' => []],
+                ],
+            ],
+            [
+                'name' => 'project_timesheet',
+                'display_name' => 'Timesheet Proyek',
+                'child' => [
+                    ['name' => 'project_timesheet.create', 'display_name' => 'Buat Timesheet Proyek', 'child' => []],
+                    ['name' => 'project_timesheet.edit', 'display_name' => 'Ubah Timesheet Proyek', 'child' => []],
+                    ['name' => 'project_timesheet.delete', 'display_name' => 'Hapus Timesheet Proyek', 'child' => []],
+                    ['name' => 'project_timesheet.approve', 'display_name' => 'Setujui Timesheet Proyek', 'child' => []],
+                ],
+            ],
+            [
+                'name' => 'project_profitability_report',
+                'display_name' => 'Laporan Profitabilitas Proyek',
+                'child' => [],
+            ],
+            [
                 'name' => 'subscription',
                 'display_name' => 'Langganan Pelanggan',
                 'child' => [
