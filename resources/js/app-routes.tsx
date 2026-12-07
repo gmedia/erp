@@ -37,6 +37,7 @@ const CustomerCategories = lazy(
 );
 const Suppliers = lazy(() => import('./pages/suppliers/index'));
 const TaxRules = lazy(() => import('./pages/tax-rules/index'));
+const HrAttendance = lazy(() => import('./pages/hr-attendance/index'));
 const TaxInvoices = lazy(() => import('./pages/tax-invoices/index'));
 const WithholdingTaxSlips = lazy(
     () => import('./pages/withholding-tax-slips/index'),
@@ -406,6 +407,14 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <Suppliers />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/hr/attendance"
+                    element={
+                        <P>
+                            <HrAttendance />
                         </P>
                     }
                 />

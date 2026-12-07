@@ -18,12 +18,14 @@ interface SwitchFieldProps {
     name: string;
     label: TranslatableLabel;
     className?: string;
+    disabled?: boolean;
 }
 
 export function SwitchField({
     name,
     label,
     className = DEFAULT_ITEM_CLASS,
+    disabled,
 }: Readonly<SwitchFieldProps>) {
     return (
         <FormField
@@ -40,6 +42,7 @@ export function SwitchField({
                             onBlur={field.onBlur}
                             name={field.name}
                             ref={field.ref}
+                            disabled={disabled}
                         />
                     </FormControl>
                     <FormMessage />

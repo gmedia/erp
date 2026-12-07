@@ -1595,12 +1595,27 @@ class MenuSeeder extends Seeder
                 'name' => 'hr_payroll',
                 'display_name' => 'HR & Payroll',
                 'permissions' => [
+                    'hr_attendance',
                     'hr_leave',
                     'hr_overtime',
                 ],
                 'icon' => 'Briefcase',
                 'url' => null,
                 'child' => [
+                    [
+                        'name' => 'hr_attendance',
+                        'display_name' => 'Attendance',
+                        'permissions' => [
+                            'hr_attendance',
+                            'hr_attendance.create',
+                            'hr_attendance.edit',
+                            'hr_attendance.delete',
+                            'hr_attendance.export',
+                        ],
+                        'icon' => 'CalendarClock',
+                        'url' => 'hr/attendance',
+                        'child' => [],
+                    ],
                     [
                         'name' => 'hr_leaves',
                         'display_name' => 'Leave Management',

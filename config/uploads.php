@@ -184,6 +184,28 @@ return [
             'mimes' => ['application/pdf', 'image/jpeg', 'image/png'],
             'max_kb' => 5120,
         ],
+
+        // Lampiran Bill of Materials (T4B-PR1, #1071): gambar kerja, spesifikasi, DXF, dan daftar material.
+        // finfo mendeteksi .xlsx sebagai kontainer ZIP, serta .dxf (ASCII) dan .csv sebagai teks biasa.
+        // `application/octet-stream` sengaja TIDAK diizinkan agar biner tak dikenal ditolak.
+        'bom_attachment' => [
+            'folder' => 'manufacturing/boms',
+            'extensions' => ['pdf', 'png', 'jpg', 'jpeg', 'webp', 'dxf', 'csv', 'xlsx'],
+            'mimes' => [
+                'application/pdf',
+                'image/png',
+                'image/jpeg',
+                'image/webp',
+                'image/vnd.dxf',
+                'image/x-dxf',
+                'application/dxf',
+                'text/csv',
+                'text/plain',
+                'application/zip',
+                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            ],
+            'max_kb' => 10240,
+        ],
     ],
 
 ];
