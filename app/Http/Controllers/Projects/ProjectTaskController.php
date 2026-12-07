@@ -13,6 +13,7 @@ use App\Support\Projects\ProjectRuleSet;
 use App\Support\Projects\ProjectTaskHierarchy;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Tugas WBS proyek (T4C-PR1, #1073). Hierarki dijaga dari siklus (DFS) dan wajib satu proyek.
@@ -49,15 +50,20 @@ class ProjectTaskController extends Controller
     {
         $this->authorizeProject($project);
 
-        $validated = $request->validate(SaveProjectTaskRequest::rulesFor($project));
-        $this->assertDatesOrdered($validated, null);
+        // Kunci baris proyek: validasi parent_task_id dan penulisan serial terhadap mutasi WBS lain.
+        return DB::transaction(function () use ($request, $project): JsonResponse {
+            $locked = $this->lockProject($project);
 
-        $task = ProjectTask::query()->create([
-            ...ProjectRuleSet::dropNulls($validated, self::NOT_NULL_DEFAULTED),
-            'project_id' => $project->id,
-        ]);
+            $validated = $request->validate(SaveProjectTaskRequest::rulesFor($locked));
+            $this->assertDatesOrdered($validated, null);
 
-        return $this->present($task->refresh(), 201);
+            $task = ProjectTask::query()->create([
+                ...ProjectRuleSet::dropNulls($validated, self::NOT_NULL_DEFAULTED),
+                'project_id' => $locked->id,
+            ]);
+
+            return $this->present($task->refresh(), 201);
+        });
     }
 
     public function update(Request $request, Project $project, ProjectTask $task): JsonResponse
@@ -65,17 +71,23 @@ class ProjectTaskController extends Controller
         $this->authorizeProject($project);
         $this->ensureChildBelongsToProject($project, $task);
 
-        $validated = $request->validate(SaveProjectTaskRequest::rulesFor($project, $task));
-        $this->assertDatesOrdered($validated, $task);
+        return DB::transaction(function () use ($request, $project, $task): JsonResponse {
+            $locked = $this->lockProject($project);
+            $current = ProjectTask::query()->where('project_id', $locked->id)->whereKey($task->id)->firstOrFail();
 
-        if (isset($validated['parent_task_id'])
-            && ProjectTaskHierarchy::wouldCreateCycle((int) $project->id, (int) $task->id, (int) $validated['parent_task_id'])) {
-            throw ApiErrorException::translated(422, 'projects.task_cycle', 'projects.task_cycle');
-        }
+            $validated = $request->validate(SaveProjectTaskRequest::rulesFor($locked, $current));
+            $this->assertDatesOrdered($validated, $current);
 
-        $task->update(ProjectRuleSet::dropNulls($validated, self::NOT_NULL_DEFAULTED));
+            // Cek siklus di dalam lock agar update A->B dan B->A paralel tidak membentuk A <-> B.
+            if (isset($validated['parent_task_id'])
+                && ProjectTaskHierarchy::wouldCreateCycle((int) $locked->id, (int) $current->id, (int) $validated['parent_task_id'])) {
+                throw ApiErrorException::translated(422, 'projects.task_cycle', 'projects.task_cycle');
+            }
 
-        return $this->present($task->refresh());
+            $current->update(ProjectRuleSet::dropNulls($validated, self::NOT_NULL_DEFAULTED));
+
+            return $this->present($current->refresh());
+        });
     }
 
     public function destroy(Project $project, ProjectTask $task): JsonResponse
@@ -83,11 +95,22 @@ class ProjectTaskController extends Controller
         $this->authorizeProject($project);
         $this->ensureChildBelongsToProject($project, $task);
 
-        if ($task->children()->exists()) {
-            throw ApiErrorException::translated(422, 'projects.task_has_children', 'projects.task_has_children');
-        }
+        return DB::transaction(function () use ($project, $task): JsonResponse {
+            $locked = $this->lockProject($project);
+            $current = ProjectTask::query()->where('project_id', $locked->id)->whereKey($task->id)->firstOrFail();
 
-        return $this->destroyModel($task);
+            // Cek ulang di dalam lock: sub-tugas baru tidak boleh memicu 500 restrictOnDelete().
+            if ($current->children()->exists()) {
+                throw ApiErrorException::translated(422, 'projects.task_has_children', 'projects.task_has_children');
+            }
+
+            return $this->destroyModel($current);
+        });
+    }
+
+    private function lockProject(Project $project): Project
+    {
+        return Project::query()->whereKey($project->id)->lockForUpdate()->firstOrFail();
     }
 
     /**

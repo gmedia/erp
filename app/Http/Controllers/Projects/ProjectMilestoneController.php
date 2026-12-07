@@ -12,6 +12,7 @@ use App\Models\ProjectMilestone;
 use App\Support\Projects\ProjectRuleSet;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Milestone penagihan proyek (T4C-PR1, #1073). Milestone yang sudah ditagih bersifat final (422).
@@ -46,36 +47,67 @@ class ProjectMilestoneController extends Controller
     {
         $this->authorizeProject($project);
 
-        $validated = $request->validate(SaveProjectMilestoneRequest::rulesFor($project));
+        return DB::transaction(function () use ($request, $project): JsonResponse {
+            $locked = $this->lockProject($project);
 
-        $milestone = ProjectMilestone::query()->create([
-            ...ProjectRuleSet::dropNulls($validated, self::NOT_NULL_DEFAULTED),
-            'project_id' => $project->id,
-        ]);
+            $validated = $request->validate(SaveProjectMilestoneRequest::rulesFor($locked));
 
-        return $this->present($milestone->refresh(), 201);
+            $milestone = ProjectMilestone::query()->create([
+                ...ProjectRuleSet::dropNulls($validated, self::NOT_NULL_DEFAULTED),
+                'project_id' => $locked->id,
+            ]);
+
+            return $this->present($milestone->refresh(), 201);
+        });
     }
 
     public function update(Request $request, Project $project, ProjectMilestone $milestone): JsonResponse
     {
         $this->authorizeProject($project);
         $this->ensureChildBelongsToProject($project, $milestone);
-        $this->guardNotBilled($milestone);
 
-        $validated = $request->validate(SaveProjectMilestoneRequest::rulesFor($project, $milestone));
+        return DB::transaction(function () use ($request, $project, $milestone): JsonResponse {
+            $locked = $this->lockProject($project);
+            $current = $this->lockMilestone($locked, $milestone);
+            $this->guardNotBilled($current);
 
-        $milestone->update(ProjectRuleSet::dropNulls($validated, self::NOT_NULL_DEFAULTED));
+            $validated = $request->validate(SaveProjectMilestoneRequest::rulesFor($locked, $current));
 
-        return $this->present($milestone->refresh());
+            $current->update(ProjectRuleSet::dropNulls($validated, self::NOT_NULL_DEFAULTED));
+
+            return $this->present($current->refresh());
+        });
     }
 
     public function destroy(Project $project, ProjectMilestone $milestone): JsonResponse
     {
         $this->authorizeProject($project);
         $this->ensureChildBelongsToProject($project, $milestone);
-        $this->guardNotBilled($milestone);
 
-        return $this->destroyModel($milestone);
+        return DB::transaction(function () use ($project, $milestone): JsonResponse {
+            $locked = $this->lockProject($project);
+            $current = $this->lockMilestone($locked, $milestone);
+            $this->guardNotBilled($current);
+
+            return $this->destroyModel($current);
+        });
+    }
+
+    private function lockProject(Project $project): Project
+    {
+        return Project::query()->whereKey($project->id)->lockForUpdate()->firstOrFail();
+    }
+
+    /**
+     * Baca ulang milestone dengan lock agar status `billed` yang terbaru yang dicek (bukan salinan basi).
+     */
+    private function lockMilestone(Project $project, ProjectMilestone $milestone): ProjectMilestone
+    {
+        return ProjectMilestone::query()
+            ->where('project_id', $project->id)
+            ->whereKey($milestone->id)
+            ->lockForUpdate()
+            ->firstOrFail();
     }
 
     private function guardNotBilled(ProjectMilestone $milestone): void

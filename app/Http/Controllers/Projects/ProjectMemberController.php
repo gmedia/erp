@@ -63,6 +63,9 @@ class ProjectMemberController extends Controller
 
         $validated = $request->validate(SaveProjectMemberRequest::rulesFor($project, isCreate: false));
 
+        // Pertahanan berlapis: employee_id tidak pernah ikut diperbarui (immutable).
+        unset($validated['employee_id']);
+
         $member->update(ProjectRuleSet::dropNulls($validated, self::NOT_NULL_DEFAULTED));
 
         return $this->present($member);
@@ -78,8 +81,6 @@ class ProjectMemberController extends Controller
 
     private function present(ProjectMember $member, int $status = 200): JsonResponse
     {
-        $member->load('employee');
-
         return (new ProjectMemberResource($member->refresh()->load('employee')))->response()->setStatusCode($status);
     }
 }

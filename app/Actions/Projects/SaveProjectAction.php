@@ -9,6 +9,8 @@ use App\Support\Database\TransactionRetrier;
 use App\Support\Projects\ProjectRuleSet;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Menyimpan proyek (create/update) dalam satu transaksi (T4C-PR1, #1073).
@@ -46,7 +48,8 @@ class SaveProjectAction
                 'updated_by' => Auth::id(),
             ]);
 
-            return $project->load(Project::RESOURCE_RELATIONS);
+            // Muat ulang agar kolom default DB (contract_value, budget_amount) ikut terisi pada respons.
+            return $project->refresh()->load(Project::RESOURCE_RELATIONS);
         }, 'concurrency.conflict');
     }
 
@@ -59,7 +62,14 @@ class SaveProjectAction
             $data = $this->prepare($validated);
             unset($data['branch_id']);
 
+            $oldAttachment = $project->attachment_path;
             $project->update([...$data, 'updated_by' => Auth::id()]);
+
+            $newAttachment = $data['attachment_path'] ?? null;
+
+            if (is_string($oldAttachment) && $oldAttachment !== '' && is_string($newAttachment) && $newAttachment !== $oldAttachment) {
+                DB::afterCommit(fn () => Storage::disk(PromoteChunkedUploadAction::diskFor('project_attachment'))->delete($oldAttachment));
+            }
 
             return $project->refresh()->load(Project::RESOURCE_RELATIONS);
         }, 'concurrency.conflict');

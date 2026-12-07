@@ -20,7 +20,7 @@ class SaveProjectMemberRequest extends AuthorizedFormRequest
         return [
             'employee_id' => $isCreate
                 ? ['bail', 'required', 'integer:strict', 'min:1', 'exists:employees,id', Rule::unique('project_members', 'employee_id')->where('project_id', $project->id)]
-                : ['prohibited'],
+                : ['missing'],
             'role' => ['bail', 'sometimes', 'nullable', 'string', 'max:60'],
             'hourly_cost_rate' => ProjectRuleSet::money(false),
             'hourly_bill_rate' => ProjectRuleSet::money(false),

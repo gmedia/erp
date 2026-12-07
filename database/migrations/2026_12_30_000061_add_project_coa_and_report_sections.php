@@ -116,7 +116,12 @@ return new class extends Migration
 
     private function backfillSettings(): void
     {
+        // Backfill KHUSUS dari COA 2026 Enhanced. Fallback ke versi COA aktif hanya bila nama itu tidak ada (mis. di-rename).
         $coaVersionId = DB::table('coa_versions')->where('name', self::TARGET_COA_NAME)->value('id');
+
+        if ($coaVersionId === null) {
+            $coaVersionId = DB::table('coa_versions')->where('status', 'active')->orderBy('id')->value('id');
+        }
 
         if ($coaVersionId === null) {
             return;

@@ -12,6 +12,7 @@ use App\Models\Project;
 use App\Support\Projects\ProjectRuleSet;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Proyek (T4C-PR1, #1073). Branch-scoped: record di luar cabang user -> 404, cabang tujuan terlarang -> 403.
@@ -35,7 +36,7 @@ class ProjectController extends Controller
                 ->orWhere('name', 'like', $term)))
             ->when(is_string($request->input('status')) && $request->input('status') !== '', fn ($query) => $query->where('status', (string) $request->input('status')))
             ->when(is_string($request->input('billing_type')) && $request->input('billing_type') !== '', fn ($query) => $query->where('billing_type', (string) $request->input('billing_type')))
-            ->when(is_numeric($customerId), fn ($query) => $query->where('customer_id', (int) $customerId))
+            ->when(is_string($customerId) && preg_match('/\A[1-9]\d*\z/', $customerId) === 1, fn ($query) => $query->where('customer_id', (int) $customerId))
             ->orderByDesc('id')
             ->paginate($this->perPage($request));
 
@@ -53,9 +54,10 @@ class ProjectController extends Controller
     {
         // Cakupan cabang tujuan diperiksa SEBELUM validasi agar keberadaan data cabang lain tidak bocor.
         $rawBranchId = $request->input('branch_id');
-        $this->ensureTargetBranchAllowed(is_int($rawBranchId) ? $rawBranchId : (is_string($rawBranchId) && ctype_digit($rawBranchId) ? (int) $rawBranchId : null), $this->resolveBranchScope(null));
+        $targetBranchId = is_int($rawBranchId) ? $rawBranchId : (is_string($rawBranchId) && ctype_digit($rawBranchId) ? (int) $rawBranchId : null);
+        $this->ensureTargetBranchAllowed($targetBranchId, $this->resolveBranchScope(null));
 
-        $validated = $request->validate(SaveProjectRequest::rulesFor(isCreate: true));
+        $validated = $request->validate(SaveProjectRequest::rulesFor(isCreate: true, branchId: $targetBranchId));
         $this->assertDatesOrdered($validated, null);
 
         return $this->present($action->create($validated), 201);
@@ -65,7 +67,7 @@ class ProjectController extends Controller
     {
         $this->authorizeProject($project);
 
-        $validated = $request->validate(SaveProjectRequest::rulesFor(isCreate: false));
+        $validated = $request->validate(SaveProjectRequest::rulesFor(isCreate: false, branchId: (int) $project->branch_id));
         $this->assertDatesOrdered($validated, $project);
 
         return $this->present($action->update($project, $validated));
@@ -75,15 +77,20 @@ class ProjectController extends Controller
     {
         $this->authorizeProject($project);
 
-        if ($project->tasks()->exists()) {
-            throw ApiErrorException::translated(422, 'projects.has_tasks', 'projects.has_tasks');
-        }
+        // Kunci baris proyek lalu cek ulang di dalam lock agar tugas/milestone baru tidak lolos di antara cek dan hapus.
+        return DB::transaction(function () use ($project): JsonResponse {
+            $locked = Project::query()->whereKey($project->id)->lockForUpdate()->firstOrFail();
 
-        if ($project->milestones()->where(fn ($query) => $query->where('status', 'billed')->orWhereNotNull('customer_invoice_id'))->exists()) {
-            throw ApiErrorException::translated(422, 'projects.has_billed_milestones', 'projects.has_billed_milestones');
-        }
+            if ($locked->tasks()->exists()) {
+                throw ApiErrorException::translated(422, 'projects.has_tasks', 'projects.has_tasks');
+            }
 
-        return $this->destroyModel($project);
+            if ($locked->milestones()->where(fn ($query) => $query->where('status', 'billed')->orWhereNotNull('customer_invoice_id'))->exists()) {
+                throw ApiErrorException::translated(422, 'projects.has_billed_milestones', 'projects.has_billed_milestones');
+            }
+
+            return $this->destroyModel($locked);
+        });
     }
 
     /**
@@ -105,7 +112,7 @@ class ProjectController extends Controller
 
     private function present(Project $project, int $status = 200): JsonResponse
     {
-        $project->load(Project::RESOURCE_RELATIONS);
+        $project->loadMissing(Project::RESOURCE_RELATIONS);
 
         return (new ProjectResource($project))->response()->setStatusCode($status);
     }

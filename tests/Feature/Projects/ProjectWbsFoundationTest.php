@@ -1,9 +1,11 @@
 <?php
 
+use App\Actions\Uploads\PromoteChunkedUploadAction;
 use App\Models\Account;
 use App\Models\Branch;
 use App\Models\ChunkedUpload;
 use App\Models\CoaVersion;
+use App\Models\Customer;
 use App\Models\Employee;
 use App\Models\Employment;
 use App\Models\Permission;
@@ -13,6 +15,7 @@ use App\Models\ProjectMilestone;
 use App\Models\ProjectTask;
 use App\Models\ReportConfiguration;
 use App\Models\ReportSection;
+use App\Models\SalesOrder;
 use App\Models\Setting;
 use App\Models\User;
 use Database\Seeders\CoaSeeder;
@@ -598,4 +601,107 @@ test('kunci pengaturan GL proyek tersimpan lewat Admin Settings dan menolak akun
         putJson('/api/admin-settings', [$key => [$leaf->id]])->assertUnprocessable()->assertJsonValidationErrors($key);
         putJson('/api/admin-settings', [$key => 999999999])->assertUnprocessable()->assertJsonValidationErrors($key);
     }
+});
+
+// --- Perbaikan review PR #1076 ---------------------------------------------
+
+test('POST proyek payload minimal mengembalikan default DB 0.00 pada respons 201', function () {
+    $minimal = ['branch_id' => $this->branch->id, 'name' => 'Proyek Minimal', 'billing_type' => 'time_and_material'];
+
+    $omitted = postJson('/api/projects', $minimal)->assertCreated();
+    expect($omitted->json('data.contract_value'))->toBe('0.00')
+        ->and($omitted->json('data.budget_amount'))->toBe('0.00');
+
+    $explicitNull = postJson('/api/projects', [...$minimal, 'name' => 'Proyek Null', 'contract_value' => null, 'budget_amount' => null])->assertCreated();
+    expect($explicitNull->json('data.contract_value'))->toBe('0.00')
+        ->and($explicitNull->json('data.budget_amount'))->toBe('0.00');
+});
+
+test('PUT anggota dengan employee_id null atau string kosong ditolak 422 bukan 500', function () {
+    $project = Project::factory()->create(['branch_id' => $this->branch->id]);
+    $member = ProjectMember::factory()->create(['project_id' => $project->id]);
+    $employeeId = $member->employee_id;
+
+    foreach ([null, ''] as $value) {
+        putJson("/api/projects/{$project->ulid}/members/{$member->ulid}", ['employee_id' => $value])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('employee_id');
+    }
+
+    expect($member->fresh()->employee_id)->toBe($employeeId);
+});
+
+test('PUT proyek dengan branch_id null atau string kosong ditolak 422 bukan 500', function () {
+    $project = Project::factory()->create(['branch_id' => $this->branch->id]);
+
+    foreach ([null, ''] as $value) {
+        putJson("/api/projects/{$project->ulid}", ['branch_id' => $value])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('branch_id');
+    }
+
+    expect($project->fresh()->branch_id)->toBe($this->branch->id);
+});
+
+test('customer_id dan sales_order_id lintas cabang ditolak 422 pada POST dan PUT', function () {
+    $otherBranch = Branch::factory()->create();
+    $foreignCustomer = Customer::factory()->create(['branch_id' => $otherBranch->id]);
+    $foreignOrder = SalesOrder::factory()->create(['branch_id' => $otherBranch->id, 'customer_id' => $foreignCustomer->id]);
+    $ownCustomer = Customer::factory()->create(['branch_id' => $this->branch->id]);
+    $ownOrder = SalesOrder::factory()->create(['branch_id' => $this->branch->id, 'customer_id' => $ownCustomer->id]);
+
+    postJson('/api/projects', prjPayload($this->branch, ['customer_id' => $foreignCustomer->id]))
+        ->assertStatus(422)->assertJsonValidationErrors('customer_id');
+    postJson('/api/projects', prjPayload($this->branch, ['sales_order_id' => $foreignOrder->id]))
+        ->assertStatus(422)->assertJsonValidationErrors('sales_order_id');
+
+    $project = Project::factory()->create(['branch_id' => $this->branch->id]);
+
+    putJson("/api/projects/{$project->ulid}", ['customer_id' => $foreignCustomer->id])
+        ->assertStatus(422)->assertJsonValidationErrors('customer_id');
+    putJson("/api/projects/{$project->ulid}", ['sales_order_id' => $foreignOrder->id])
+        ->assertStatus(422)->assertJsonValidationErrors('sales_order_id');
+
+    postJson('/api/projects', prjPayload($this->branch, ['customer_id' => $ownCustomer->id, 'sales_order_id' => $ownOrder->id]))
+        ->assertCreated()
+        ->assertJsonPath('data.customer.id', $ownCustomer->id);
+    putJson("/api/projects/{$project->ulid}", ['customer_id' => $ownCustomer->id, 'sales_order_id' => $ownOrder->id])->assertOk();
+});
+
+test('filter customer_id index hanya menerima bilangan bulat positif', function () {
+    Project::factory()->create(['branch_id' => $this->branch->id]);
+
+    getJson('/api/projects?customer_id=1e1')->assertOk()->assertJsonCount(1, 'data');
+    getJson('/api/projects?customer_id=0')->assertOk()->assertJsonCount(1, 'data');
+});
+
+test('mengganti lampiran proyek menghapus berkas lama setelah commit', function () {
+    Storage::fake(config('uploads.disk'));
+    $first = completedChunkedUpload($this->user, 'project_attachment', 'kontrak.pdf', 'application/pdf', '%PDF-1.4 satu');
+    $created = postJson('/api/projects', prjPayload($this->branch, ['attachment_upload_id' => $first->id]))->assertCreated();
+    $oldPath = $created->json('data.attachment_path');
+    $disk = Storage::disk(PromoteChunkedUploadAction::diskFor('project_attachment'));
+    expect($disk->exists($oldPath))->toBeTrue();
+
+    $second = completedChunkedUpload($this->user, 'project_attachment', 'addendum.pdf', 'application/pdf', '%PDF-1.4 dua');
+    $updated = putJson('/api/projects/' . $created->json('data.ulid'), ['attachment_upload_id' => $second->id])->assertOk();
+
+    expect($updated->json('data.attachment_path'))->not->toBe($oldPath)
+        ->and($disk->exists($oldPath))->toBeFalse()
+        ->and($disk->exists($updated->json('data.attachment_path')))->toBeTrue();
+});
+
+test('migrasi COA proyek memakai COA aktif sebagai fallback saat COA 2026 Enhanced di-rename', function () {
+    $this->seed(CoaSeeder::class);
+
+    $coa = CoaVersion::query()->where('name', 'COA 2026 Enhanced')->firstOrFail();
+    $coa->update(['name' => 'COA Perusahaan', 'status' => 'active']);
+    CoaVersion::query()->whereKeyNot($coa->id)->update(['status' => 'archived']);
+    Setting::set('project_unbilled_revenue_account_id', '');
+
+    $migration = require database_path('migrations/2026_12_30_000061_add_project_coa_and_report_sections.php');
+    $migration->up();
+
+    expect(Setting::get('project_unbilled_revenue_account_id'))
+        ->toBe((string) Account::query()->where('coa_version_id', $coa->id)->where('code', '11410')->value('id'));
 });

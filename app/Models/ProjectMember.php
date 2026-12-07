@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\BuildsAttributeCasts;
 use App\Models\Concerns\HasPublicUlid;
+use App\Models\Concerns\LogsFinancialActivity;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -24,7 +25,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class ProjectMember extends Model
 {
-    use BuildsAttributeCasts, HasFactory, HasPublicUlid;
+    use BuildsAttributeCasts, HasFactory, HasPublicUlid, LogsFinancialActivity;
 
     /**
      * @var list<string>
