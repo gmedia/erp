@@ -6801,5 +6801,17 @@
     "validation.cash_flow_forecast.date_required": "Expected date is required.",
     "validation.cash_flow_forecast.amount_format": "Amount must be a positive number with at most 2 decimals.",
     "validation.cash_flow_forecast.description_required": "Description is required.",
-    "cash_flow_forecast.search_placeholder": "Search adjustments..."
+    "cash_flow_forecast.search_placeholder": "Search adjustments...",
+  "manufacturing.bom_cycle_detected": "A BOM cannot contain itself directly or indirectly (circular reference).",
+  "manufacturing.bom_depth_exceeded": "The BOM structure is deeper than the :max level limit.",
+  "manufacturing.bom_no_active_version": "This BOM has no active version to explode.",
+  "manufacturing.bom_invalid_yield": "The BOM version yield quantity must be greater than zero.",
+  "manufacturing.bom_product_already_has_bom": "This finished product already has a BOM. Add a new version instead.",
+  "manufacturing.bom_no_draft_version": "There is no draft version to edit. Clone a version first.",
+  "manufacturing.bom_version_locked": "Only draft BOM versions can be edited.",
+  "manufacturing.bom_version_empty": "A BOM version without components cannot be activated.",
+  "manufacturing.bom_active_locked": "A BOM with an active version cannot be deleted. Deactivate or archive it first.",
+  "manufacturing.bom_in_use": "This BOM is used by production orders and cannot be deleted.",
+  "manufacturing.bom_version_not_found": "The BOM version was not found.",
+  "validation.manufacturing.bom_effective_range": "The effective-to date must not be before the effective-from date."
 }

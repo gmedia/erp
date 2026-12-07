@@ -3,7 +3,10 @@
 namespace Database\Seeders;
 
 use App\Models\BillOfMaterial;
+use App\Models\BomHeader;
+use App\Models\BomVersion;
 use App\Models\Branch;
+use App\Models\Company;
 use App\Models\Customer;
 use App\Models\CustomerSubscription;
 use App\Models\Product;
@@ -142,8 +145,23 @@ class ProductSampleDataSeeder extends Seeder
                 'status' => 'active',
             ]);
 
+        // BOM berversi (#1080): satu header + versi 1 aktif per produk jadi; baris resep berkunci pada versi itu.
+        $bomHeader = BomHeader::updateOrCreate(
+            ['finished_product_id' => $officeDesk->id],
+            [
+                'company_id' => Company::query()->orderBy('id')->value('id'),
+                'code' => 'BOM-' . $officeDesk->code,
+                'name' => 'BOM ' . $officeDesk->name,
+                'is_active' => true,
+            ]);
+        $bomVersion = BomVersion::updateOrCreate(
+            ['bom_header_id' => $bomHeader->id, 'version_number' => 1],
+            ['status' => BomVersion::STATUS_ACTIVE, 'yield_quantity' => 1],
+        );
+
         BillOfMaterial::updateOrCreate(
             [
+                'bom_version_id' => $bomVersion->id,
                 'finished_product_id' => $officeDesk->id,
                 'raw_material_id' => $woodPanel->id,
             ],
@@ -156,6 +174,7 @@ class ProductSampleDataSeeder extends Seeder
 
         BillOfMaterial::updateOrCreate(
             [
+                'bom_version_id' => $bomVersion->id,
                 'finished_product_id' => $officeDesk->id,
                 'raw_material_id' => $tableLegs->id,
             ],
@@ -168,6 +187,7 @@ class ProductSampleDataSeeder extends Seeder
 
         BillOfMaterial::updateOrCreate(
             [
+                'bom_version_id' => $bomVersion->id,
                 'finished_product_id' => $officeDesk->id,
                 'raw_material_id' => $screws->id,
             ],

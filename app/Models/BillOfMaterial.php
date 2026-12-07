@@ -10,6 +10,9 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property int $bom_version_id
+ * @property int|null $company_id
+ * @property int $sequence
  * @property int $finished_product_id
  * @property int $raw_material_id
  * @property numeric $quantity Quantity of raw material needed per 1 unit of finished product
@@ -21,6 +24,7 @@ use Illuminate\Support\Carbon;
  * @property-read Product $finishedProduct
  * @property-read Product $rawMaterial
  * @property-read Unit $unit
+ * @property-read BomVersion $version
  *
  * @method static \Database\Factories\BillOfMaterialFactory factory($count = null, $state = [])
  * @method static \Illuminate\Database\Eloquent\Builder<static>|BillOfMaterial newModelQuery()
@@ -47,6 +51,9 @@ class BillOfMaterial extends Model
      * @var list<string>
      */
     protected $fillable = [
+        'bom_version_id',
+        'company_id',
+        'sequence',
         'finished_product_id',
         'raw_material_id',
         'quantity',
@@ -76,5 +83,10 @@ class BillOfMaterial extends Model
     public function unit(): BelongsTo
     {
         return $this->belongsTo(Unit::class);
+    }
+
+    public function version(): BelongsTo
+    {
+        return $this->belongsTo(BomVersion::class, 'bom_version_id');
     }
 }

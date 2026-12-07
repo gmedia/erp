@@ -6801,5 +6801,17 @@
     "validation.cash_flow_forecast.date_required": "Tanggal perkiraan wajib diisi.",
     "validation.cash_flow_forecast.amount_format": "Nominal harus angka positif dengan maksimal 2 desimal.",
     "validation.cash_flow_forecast.description_required": "Deskripsi wajib diisi.",
-    "cash_flow_forecast.search_placeholder": "Cari penyesuaian..."
+    "cash_flow_forecast.search_placeholder": "Cari penyesuaian...",
+  "manufacturing.bom_cycle_detected": "BOM tidak boleh memuat dirinya sendiri, baik langsung maupun tidak langsung (referensi melingkar).",
+  "manufacturing.bom_depth_exceeded": "Struktur BOM lebih dalam dari batas :max tingkat.",
+  "manufacturing.bom_no_active_version": "BOM ini tidak memiliki versi aktif untuk diledakkan.",
+  "manufacturing.bom_invalid_yield": "Jumlah hasil versi BOM harus lebih besar dari nol.",
+  "manufacturing.bom_product_already_has_bom": "Produk jadi ini sudah memiliki BOM. Tambahkan versi baru.",
+  "manufacturing.bom_no_draft_version": "Tidak ada versi draft untuk diubah. Klon versi terlebih dahulu.",
+  "manufacturing.bom_version_locked": "Hanya versi BOM berstatus draft yang dapat diubah.",
+  "manufacturing.bom_version_empty": "Versi BOM tanpa komponen tidak dapat diaktifkan.",
+  "manufacturing.bom_active_locked": "BOM dengan versi aktif tidak dapat dihapus. Nonaktifkan atau arsipkan terlebih dahulu.",
+  "manufacturing.bom_in_use": "BOM ini dipakai perintah produksi dan tidak dapat dihapus.",
+  "manufacturing.bom_version_not_found": "Versi BOM tidak ditemukan.",
+  "validation.manufacturing.bom_effective_range": "Tanggal berlaku sampai tidak boleh sebelum tanggal berlaku mulai."
 }
