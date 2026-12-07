@@ -7,7 +7,10 @@ import { createDateColumn } from '@/utils/columns';
 import { formatNumberByRegionalSettings } from '@/utils/number-format';
 import type { ColumnDef } from '@tanstack/react-table';
 import { HrOvertimeDayTypeBadge } from './HrOvertimeBadges';
-import type { OvertimeRateConfigItem } from './hr-overtime-helpers';
+import {
+    createMetaColumn,
+    type OvertimeRateConfigItem,
+} from './hr-overtime-helpers';
 
 export type OvertimeRateConfigColumnActions = {
     onEdit: (item: OvertimeRateConfigItem) => void;
@@ -20,54 +23,26 @@ export function createOvertimeRateConfigColumns(
     actions: OvertimeRateConfigColumnActions,
 ): ColumnDef<OvertimeRateConfigItem>[] {
     return [
-        {
+        createMetaColumn<OvertimeRateConfigItem>({
             id: 'day_type',
-            accessorKey: 'day_type',
-            header: () => (
-                <LabelText
-                    label={{
-                        key: 'page.hr_overtime.column.day_type',
-                        fallback: 'Day Type',
-                    }}
-                />
-            ),
-            meta: {
-                headerLabel: {
-                    key: 'page.hr_overtime.column.day_type',
-                    fallback: 'Day Type',
-                },
-                mobileLabel: {
-                    key: 'page.hr_overtime.column.day_type',
-                    fallback: 'Day Type',
-                },
-                mobile: 'title',
+            accessor: 'day_type',
+            label: {
+                key: 'page.hr_overtime.column.day_type',
+                fallback: 'Day Type',
             },
+            mobile: 'title',
             cell: ({ row }) => (
                 <HrOvertimeDayTypeBadge dayType={row.original.day_type} />
             ),
-        },
-        {
+        }),
+        createMetaColumn<OvertimeRateConfigItem>({
             id: 'hour_tier',
-            accessorKey: 'hour_tier_from',
-            header: () => (
-                <LabelText
-                    label={{
-                        key: 'page.hr_overtime.rate.hour_tier',
-                        fallback: 'Hour Tier',
-                    }}
-                />
-            ),
-            meta: {
-                headerLabel: {
-                    key: 'page.hr_overtime.rate.hour_tier',
-                    fallback: 'Hour Tier',
-                },
-                mobileLabel: {
-                    key: 'page.hr_overtime.rate.hour_tier',
-                    fallback: 'Hour Tier',
-                },
-                mobile: 'subtitle',
+            accessor: 'hour_tier_from',
+            label: {
+                key: 'page.hr_overtime.rate.hour_tier',
+                fallback: 'Hour Tier',
             },
+            mobile: 'subtitle',
             cell: ({ row }) => (
                 <span className="whitespace-nowrap tabular-nums">
                     {row.original.hour_tier_from}
@@ -76,29 +51,15 @@ export function createOvertimeRateConfigColumns(
                         : '+'}
                 </span>
             ),
-        },
-        {
+        }),
+        createMetaColumn<OvertimeRateConfigItem>({
             id: 'multiplier',
-            accessorKey: 'multiplier',
-            header: () => (
-                <LabelText
-                    label={{
-                        key: 'page.hr_overtime.rate.multiplier',
-                        fallback: 'Multiplier',
-                    }}
-                />
-            ),
-            meta: {
-                headerLabel: {
-                    key: 'page.hr_overtime.rate.multiplier',
-                    fallback: 'Multiplier',
-                },
-                mobileLabel: {
-                    key: 'page.hr_overtime.rate.multiplier',
-                    fallback: 'Multiplier',
-                },
-                mobile: 'detail',
+            accessor: 'multiplier',
+            label: {
+                key: 'page.hr_overtime.rate.multiplier',
+                fallback: 'Multiplier',
             },
+            mobile: 'detail',
             cell: ({ row }) => (
                 <span className="font-medium whitespace-nowrap tabular-nums">
                     {formatNumberByRegionalSettings(row.original.multiplier, {
@@ -106,35 +67,21 @@ export function createOvertimeRateConfigColumns(
                     })}
                 </span>
             ),
-        },
-        {
+        }),
+        createMetaColumn<OvertimeRateConfigItem>({
             id: 'hourly_divisor',
-            accessorKey: 'hourly_divisor',
-            header: () => (
-                <LabelText
-                    label={{
-                        key: 'page.hr_overtime.rate.hourly_divisor',
-                        fallback: 'Hourly Divisor',
-                    }}
-                />
-            ),
-            meta: {
-                headerLabel: {
-                    key: 'page.hr_overtime.rate.hourly_divisor',
-                    fallback: 'Hourly Divisor',
-                },
-                mobileLabel: {
-                    key: 'page.hr_overtime.rate.hourly_divisor',
-                    fallback: 'Hourly Divisor',
-                },
-                mobile: 'detail',
+            accessor: 'hourly_divisor',
+            label: {
+                key: 'page.hr_overtime.rate.hourly_divisor',
+                fallback: 'Hourly Divisor',
             },
+            mobile: 'detail',
             cell: ({ row }) => (
                 <span className="tabular-nums">
                     {row.original.hourly_divisor}
                 </span>
             ),
-        },
+        }),
         createDateColumn<OvertimeRateConfigItem>({
             accessorKey: 'effective_from',
             label: {
@@ -143,28 +90,14 @@ export function createOvertimeRateConfigColumns(
             },
             mobile: 'subtitle',
         }),
-        {
+        createMetaColumn<OvertimeRateConfigItem>({
             id: 'effective_to',
-            accessorKey: 'effective_to',
-            header: () => (
-                <LabelText
-                    label={{
-                        key: 'page.hr_overtime.rate.effective_to',
-                        fallback: 'Effective To',
-                    }}
-                />
-            ),
-            meta: {
-                headerLabel: {
-                    key: 'page.hr_overtime.rate.effective_to',
-                    fallback: 'Effective To',
-                },
-                mobileLabel: {
-                    key: 'page.hr_overtime.rate.effective_to',
-                    fallback: 'Effective To',
-                },
-                mobile: 'detail',
+            accessor: 'effective_to',
+            label: {
+                key: 'page.hr_overtime.rate.effective_to',
+                fallback: 'Effective To',
             },
+            mobile: 'detail',
             cell: ({ row }) =>
                 row.original.effective_to ?? (
                     <LabelText
@@ -174,29 +107,15 @@ export function createOvertimeRateConfigColumns(
                         }}
                     />
                 ),
-        },
-        {
+        }),
+        createMetaColumn<OvertimeRateConfigItem>({
             id: 'is_active',
-            accessorKey: 'is_active',
-            header: () => (
-                <LabelText
-                    label={{
-                        key: 'page.hr_overtime.rate.is_active',
-                        fallback: 'Active',
-                    }}
-                />
-            ),
-            meta: {
-                headerLabel: {
-                    key: 'page.hr_overtime.rate.is_active',
-                    fallback: 'Active',
-                },
-                mobileLabel: {
-                    key: 'page.hr_overtime.rate.is_active',
-                    fallback: 'Active',
-                },
-                mobile: 'detail',
+            accessor: 'is_active',
+            label: {
+                key: 'page.hr_overtime.rate.is_active',
+                fallback: 'Active',
             },
+            mobile: 'detail',
             cell: ({ row }) => (
                 <Badge variant={row.original.is_active ? 'success' : 'neutral'}>
                     <LabelText
@@ -211,7 +130,7 @@ export function createOvertimeRateConfigColumns(
                     />
                 </Badge>
             ),
-        },
+        }),
         {
             id: 'actions',
             enableHiding: false,

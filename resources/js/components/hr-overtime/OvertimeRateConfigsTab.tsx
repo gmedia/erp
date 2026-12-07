@@ -108,7 +108,10 @@ export function OvertimeRateConfigsTab() {
 
             <OvertimeRateConfigFormDialog
                 open={formOpen}
-                onOpenChange={setFormOpen}
+                onOpenChange={(next) => {
+                    setFormOpen(next);
+                    if (!next) setFormEntity(null);
+                }}
                 entity={formEntity}
             />
 

@@ -6427,5 +6427,8 @@
     "validation.hr_overtime.reject_reason_required": "Masukkan alasan penolakan.",
     "validation.hr_overtime.tier_invalid": "Masukkan lapisan jam yang valid.",
     "validation.hr_overtime.multiplier_invalid": "Masukkan pengali yang valid (maks. 2 desimal).",
-    "validation.hr_overtime.divisor_invalid": "Masukkan pembagi upah per jam yang valid."
+    "validation.hr_overtime.divisor_invalid": "Masukkan pembagi upah per jam yang valid.",
+    "validation.hr_overtime.branch_required": "Pilih cabang.",
+    "validation.hr_overtime.tier_range_invalid": "Lapisan jam akhir harus lebih besar atau sama dengan lapisan awal.",
+    "validation.hr_overtime.effective_range_invalid": "Berlaku sampai harus sama dengan atau setelah berlaku mulai."
 }

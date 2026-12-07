@@ -13,11 +13,9 @@ import {
     HrOvertimeStatusBadge,
 } from './HrOvertimeBadges';
 import {
-    canApproveOvertime,
-    canCancelOvertime,
-    canRejectOvertime,
-    canSubmitOvertime,
+    type OvertimePermissions,
     type OvertimeRequestItem,
+    resolveOvertimeActions,
     shortTime,
 } from './hr-overtime-helpers';
 import type { useOvertimeWorkflow } from './useOvertimeWorkflow';
@@ -27,6 +25,7 @@ type OvertimeWorkflow = ReturnType<typeof useOvertimeWorkflow>;
 interface OvertimeRequestDetailDialogProps {
     item: OvertimeRequestItem | null;
     workflow: OvertimeWorkflow;
+    permissions: OvertimePermissions;
     onClose: () => void;
     onReject: (item: OvertimeRequestItem) => void;
 }
@@ -53,6 +52,7 @@ export const OvertimeRequestDetailDialog = memo(
     function OvertimeRequestDetailDialog({
         item,
         workflow,
+        permissions,
         onClose,
         onReject,
     }: Readonly<OvertimeRequestDetailDialogProps>) {
@@ -62,6 +62,8 @@ export const OvertimeRequestDetailDialog = memo(
             return null;
         }
 
+        const allowed = resolveOvertimeActions(item, permissions);
+
         return (
             <ViewModalShell
                 open
@@ -70,7 +72,7 @@ export const OvertimeRequestDetailDialog = memo(
                 description={t('page.hr_overtime.detail.description')}
                 footer={
                     <div className="flex flex-wrap justify-end gap-2">
-                        {canSubmitOvertime(item) ? (
+                        {allowed.submit ? (
                             <ActionButton
                                 labelKey="page.hr_overtime.action.submit"
                                 fallback="Submit"
@@ -78,7 +80,7 @@ export const OvertimeRequestDetailDialog = memo(
                                 onClick={() => workflow.request('submit', item)}
                             />
                         ) : null}
-                        {canApproveOvertime(item) ? (
+                        {allowed.approve ? (
                             <ActionButton
                                 labelKey="page.hr_overtime.action.approve"
                                 fallback="Approve"
@@ -87,7 +89,7 @@ export const OvertimeRequestDetailDialog = memo(
                                 }
                             />
                         ) : null}
-                        {canRejectOvertime(item) ? (
+                        {allowed.reject ? (
                             <ActionButton
                                 labelKey="page.hr_overtime.action.reject"
                                 fallback="Reject"
@@ -95,7 +97,7 @@ export const OvertimeRequestDetailDialog = memo(
                                 onClick={() => onReject(item)}
                             />
                         ) : null}
-                        {canCancelOvertime(item) ? (
+                        {allowed.cancel ? (
                             <ActionButton
                                 labelKey="page.hr_overtime.action.cancel"
                                 fallback="Cancel"

@@ -162,6 +162,36 @@ test.describe('HR Overtime — tab Pengajuan Lembur', () => {
         expect(json.data.reason).toBe('Alasan diperbarui E2E');
     });
 
+    test('Edit, Batal, lalu Edit baris yang sama tetap menampilkan nilai baris', async ({
+        page,
+    }) => {
+        const token = await adminToken(page);
+        const draft = await createDraft(page, token, {
+            overtime_date: uniqueDate(12),
+            reason: 'Alasan reedit E2E',
+        });
+        await openRequestsTab(page);
+
+        const dialog = page.getByRole('dialog', {
+            name: 'Ubah Pengajuan Lembur',
+        });
+        await clickRowAction(page, draft.request_number, 'Edit');
+        await expect(dialog.locator('textarea[name="reason"]')).toHaveValue(
+            'Alasan reedit E2E',
+        );
+        await dialog.getByRole('button', { name: 'Batal' }).click();
+        await expect(dialog).toBeHidden();
+
+        await clickRowAction(page, draft.request_number, 'Edit');
+        await expect(dialog).toBeVisible();
+        await expect(dialog.locator('textarea[name="reason"]')).toHaveValue(
+            'Alasan reedit E2E',
+        );
+        await expect(dialog.locator('input[name="start_time"]')).toHaveValue(
+            '08:00',
+        );
+    });
+
     test('ajukan draf; detail menampilkan jam pengali PP 35/2021 akurat', async ({
         page,
     }) => {
@@ -336,7 +366,7 @@ test.describe('HR Overtime — tab Aturan Tarif Lembur', () => {
             .filter({ hasText: /^15$/ })
             .first()
             .click({ force: true });
-        await page.keyboard.press('Escape');
+        // Popover menutup sendiri setelah memilih tanggal; Escape bisa menutup dialog induk.
         await expect(calendar).toBeHidden();
         await addDialog.getByRole('switch', { name: 'Aktif' }).click();
         await addDialog.getByRole('button', { name: 'Tambah' }).click();

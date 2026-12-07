@@ -6,6 +6,7 @@ use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Hr\OvertimeRateConfigRequest;
 use App\Models\OvertimeRateConfig;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -34,14 +35,24 @@ class OvertimeRateConfigController extends Controller
         $dayType = $request->query('day_type');
         $dayType = is_string($dayType) ? $dayType : null;
 
+        $search = $request->query('search');
+        $search = is_string($search) ? mb_substr(trim($search), 0, 100) : '';
+
+        $rawPerPage = $request->query('per_page');
+        $perPage = is_string($rawPerPage) && filter_var($rawPerPage, FILTER_VALIDATE_INT) !== false
+            ? (int) $rawPerPage
+            : 15;
+        $perPage = min(max($perPage, 1), 100);
+
         $items = OvertimeRateConfig::query()
             ->when($dayType !== null, fn ($query) => $query->where('day_type', $dayType))
+            ->when($search !== '', fn ($query) => $this->applySearch($query, $search))
             ->orderBy('day_type')
             ->orderBy('effective_from', 'desc')
             ->orderBy('hour_tier_from')
-            ->get();
+            ->paginate($perPage);
 
-        return response()->json(['data' => $items]);
+        return response()->json($items);
     }
 
     public function store(OvertimeRateConfigRequest $request): JsonResponse
@@ -84,6 +95,25 @@ class OvertimeRateConfigController extends Controller
     public function destroy(OvertimeRateConfig $overtimeRateConfig): JsonResponse
     {
         return $this->destroyModel($overtimeRateConfig);
+    }
+
+    /**
+     * Cari berdasarkan tipe hari (kode) atau lapisan jam (angka sama dengan tier awal/akhir).
+     *
+     * @param  Builder<OvertimeRateConfig>  $query
+     */
+    private function applySearch(Builder $query, string $search): void
+    {
+        $like = '%' . addcslashes($search, '\\%_') . '%';
+
+        $query->where(function (Builder $inner) use ($like, $search): void {
+            $inner->where('day_type', 'like', $like);
+
+            if (preg_match('/^\d{1,2}$/', $search) === 1) {
+                $inner->orWhere('hour_tier_from', (int) $search)
+                    ->orWhere('hour_tier_to', (int) $search);
+            }
+        });
     }
 
     /**

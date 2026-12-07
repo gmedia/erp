@@ -39,6 +39,10 @@ class OvertimeRequestController extends Controller
     {
         $branchId = $this->resolveBranchScope($this->scalarInt($request->query('branch_id')));
         $status = $request->query('status');
+        $search = $this->scalarString($request->query('search'));
+        $startDate = $this->dateString($request->query('start_date'));
+        $endDate = $this->dateString($request->query('end_date'));
+        $perPage = min(max($this->scalarInt($request->query('per_page')) ?? 15, 1), 100);
 
         $items = OvertimeRequest::query()
             ->with(['employee:id,name', 'branch:id,name'])
@@ -47,9 +51,20 @@ class OvertimeRequestController extends Controller
                 is_string($status) && $status !== '',
                 fn ($query) => $query->where('status', $status),
             )
+            ->when($search !== null, function ($query) use ($search): void {
+                $like = '%' . addcslashes($search, '\\%_') . '%';
+
+                $query->where(function ($inner) use ($like): void {
+                    $inner->where('request_number', 'like', $like)
+                        ->orWhere('reason', 'like', $like)
+                        ->orWhereHas('employee', fn ($employee) => $employee->where('name', 'like', $like));
+                });
+            })
+            ->when($startDate !== null, fn ($query) => $query->whereDate('overtime_date', '>=', $startDate))
+            ->when($endDate !== null, fn ($query) => $query->whereDate('overtime_date', '<=', $endDate))
             ->orderByDesc('overtime_date')
             ->orderByDesc('id')
-            ->paginate(15);
+            ->paginate($perPage);
 
         return response()->json($items);
     }
@@ -90,6 +105,8 @@ class OvertimeRequestController extends Controller
     public function show(OvertimeRequest $overtimeRequest): JsonResponse
     {
         $this->abortUnlessBranchInScope($overtimeRequest->branch_id);
+
+        $overtimeRequest->loadMissing(['employee:id,name', 'branch:id,name']);
 
         return response()->json(['data' => $overtimeRequest]);
     }
@@ -245,5 +262,33 @@ class OvertimeRequestController extends Controller
         $parsed = filter_var($value, FILTER_VALIDATE_INT);
 
         return $parsed === false ? null : $parsed;
+    }
+
+    /**
+     * String filter aman: hanya scalar non-bool, di-trim, maks 100 karakter; kosong = null.
+     */
+    private function scalarString(mixed $value): ?string
+    {
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $trimmed = mb_substr(trim($value), 0, 100);
+
+        return $trimmed === '' ? null : $trimmed;
+    }
+
+    /**
+     * Tanggal filter harus `Y-m-d` valid; selain itu diabaikan (bukan 500).
+     */
+    private function dateString(mixed $value): ?string
+    {
+        if (! is_string($value) || preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) !== 1) {
+            return null;
+        }
+
+        $parsed = CarbonImmutable::createFromFormat('!Y-m-d', $value);
+
+        return $parsed?->format('Y-m-d') === $value ? $value : null;
     }
 }

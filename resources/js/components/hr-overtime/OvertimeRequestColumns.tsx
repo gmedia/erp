@@ -12,17 +12,14 @@ import {
     HrOvertimeStatusBadge,
 } from './HrOvertimeBadges';
 import {
-    canApproveOvertime,
-    canCancelOvertime,
-    canDeleteOvertime,
-    canEditOvertime,
-    canRejectOvertime,
-    canSubmitOvertime,
+    createMetaColumn,
+    type OvertimePermissions,
     type OvertimeRequestItem,
+    resolveOvertimeActions,
     shortTime,
 } from './hr-overtime-helpers';
 
-export type OvertimeRequestColumnActions = {
+export type OvertimeRequestColumnActions = OvertimePermissions & {
     onView: (item: OvertimeRequestItem) => void;
     onEdit: (item: OvertimeRequestItem) => void;
     onDelete: (item: OvertimeRequestItem) => void;
@@ -32,6 +29,8 @@ export type OvertimeRequestColumnActions = {
     ) => void;
     onReject: (item: OvertimeRequestItem) => void;
 };
+
+const HOURS_FORMAT = { minimumFractionDigits: 2 };
 
 export function createOvertimeRequestColumns(
     actions: OvertimeRequestColumnActions,
@@ -46,54 +45,26 @@ export function createOvertimeRequestColumns(
             mobile: 'title',
             primary: true,
         }),
-        {
+        createMetaColumn<OvertimeRequestItem>({
             id: 'employee',
-            accessorFn: (row) => row.employee?.name ?? '',
-            header: () => (
-                <LabelText
-                    label={{
-                        key: 'page.hr_overtime.column.employee',
-                        fallback: 'Employee',
-                    }}
-                />
-            ),
-            meta: {
-                headerLabel: {
-                    key: 'page.hr_overtime.column.employee',
-                    fallback: 'Employee',
-                },
-                mobileLabel: {
-                    key: 'page.hr_overtime.column.employee',
-                    fallback: 'Employee',
-                },
-                mobile: 'subtitle',
+            accessor: (row) => row.employee?.name ?? '',
+            label: {
+                key: 'page.hr_overtime.column.employee',
+                fallback: 'Employee',
             },
+            mobile: 'subtitle',
             cell: ({ row }) => row.original.employee?.name ?? '-',
-        },
-        {
+        }),
+        createMetaColumn<OvertimeRequestItem>({
             id: 'branch',
-            accessorFn: (row) => row.branch?.name ?? '',
-            header: () => (
-                <LabelText
-                    label={{
-                        key: 'page.hr_overtime.column.branch',
-                        fallback: 'Branch',
-                    }}
-                />
-            ),
-            meta: {
-                headerLabel: {
-                    key: 'page.hr_overtime.column.branch',
-                    fallback: 'Branch',
-                },
-                mobileLabel: {
-                    key: 'page.hr_overtime.column.branch',
-                    fallback: 'Branch',
-                },
-                mobile: 'detail',
+            accessor: (row) => row.branch?.name ?? '',
+            label: {
+                key: 'page.hr_overtime.column.branch',
+                fallback: 'Branch',
             },
+            mobile: 'detail',
             cell: ({ row }) => row.original.branch?.name ?? '-',
-        },
+        }),
         createDateColumn<OvertimeRequestItem>({
             accessorKey: 'overtime_date',
             label: {
@@ -102,28 +73,14 @@ export function createOvertimeRequestColumns(
             },
             mobile: 'subtitle',
         }),
-        {
+        createMetaColumn<OvertimeRequestItem>({
             id: 'time_range',
-            accessorFn: (row) => `${row.start_time}-${row.end_time}`,
-            header: () => (
-                <LabelText
-                    label={{
-                        key: 'page.hr_overtime.column.time_range',
-                        fallback: 'Time',
-                    }}
-                />
-            ),
-            meta: {
-                headerLabel: {
-                    key: 'page.hr_overtime.column.time_range',
-                    fallback: 'Time',
-                },
-                mobileLabel: {
-                    key: 'page.hr_overtime.column.time_range',
-                    fallback: 'Time',
-                },
-                mobile: 'detail',
+            accessor: (row) => `${row.start_time}-${row.end_time}`,
+            label: {
+                key: 'page.hr_overtime.column.time_range',
+                fallback: 'Time',
             },
+            mobile: 'detail',
             cell: ({ row }) => (
                 <span className="whitespace-nowrap tabular-nums">
                     {shortTime(row.original.start_time)} –{' '}
@@ -131,34 +88,20 @@ export function createOvertimeRequestColumns(
                     {row.original.is_overnight ? ' +1' : ''}
                 </span>
             ),
-        },
-        {
+        }),
+        createMetaColumn<OvertimeRequestItem>({
             id: 'duration',
-            accessorKey: 'duration_minutes',
-            header: () => (
-                <LabelText
-                    label={{
-                        key: 'page.hr_overtime.column.duration',
-                        fallback: 'Duration',
-                    }}
-                />
-            ),
-            meta: {
-                headerLabel: {
-                    key: 'page.hr_overtime.column.duration',
-                    fallback: 'Duration',
-                },
-                mobileLabel: {
-                    key: 'page.hr_overtime.column.duration',
-                    fallback: 'Duration',
-                },
-                mobile: 'detail',
+            accessor: 'duration_minutes',
+            label: {
+                key: 'page.hr_overtime.column.duration',
+                fallback: 'Duration',
             },
+            mobile: 'detail',
             cell: ({ row }) => (
                 <span className="whitespace-nowrap tabular-nums">
                     {formatNumberByRegionalSettings(
                         row.original.duration_minutes / 60,
-                        { minimumFractionDigits: 2 },
+                        HOURS_FORMAT,
                     )}{' '}
                     <LabelText
                         label={{
@@ -168,90 +111,48 @@ export function createOvertimeRequestColumns(
                     />
                 </span>
             ),
-        },
-        {
+        }),
+        createMetaColumn<OvertimeRequestItem>({
             id: 'multiplier_hours',
-            accessorKey: 'multiplier_hours',
-            header: () => (
-                <LabelText
-                    label={{
-                        key: 'page.hr_overtime.column.multiplier_hours',
-                        fallback: 'Multiplier Hours',
-                    }}
-                />
-            ),
-            meta: {
-                headerLabel: {
-                    key: 'page.hr_overtime.column.multiplier_hours',
-                    fallback: 'Multiplier Hours',
-                },
-                mobileLabel: {
-                    key: 'page.hr_overtime.column.multiplier_hours',
-                    fallback: 'Multiplier Hours',
-                },
-                mobile: 'detail',
+            accessor: 'multiplier_hours',
+            label: {
+                key: 'page.hr_overtime.column.multiplier_hours',
+                fallback: 'Multiplier Hours',
             },
+            mobile: 'detail',
             cell: ({ row }) => (
                 <span className="font-medium whitespace-nowrap tabular-nums">
                     {formatNumberByRegionalSettings(
                         row.original.multiplier_hours,
-                        { minimumFractionDigits: 2 },
+                        HOURS_FORMAT,
                     )}
                 </span>
             ),
-        },
-        {
+        }),
+        createMetaColumn<OvertimeRequestItem>({
             id: 'day_type',
-            accessorKey: 'day_type',
-            header: () => (
-                <LabelText
-                    label={{
-                        key: 'page.hr_overtime.column.day_type',
-                        fallback: 'Day Type',
-                    }}
-                />
-            ),
-            meta: {
-                headerLabel: {
-                    key: 'page.hr_overtime.column.day_type',
-                    fallback: 'Day Type',
-                },
-                mobileLabel: {
-                    key: 'page.hr_overtime.column.day_type',
-                    fallback: 'Day Type',
-                },
-                mobile: 'detail',
+            accessor: 'day_type',
+            label: {
+                key: 'page.hr_overtime.column.day_type',
+                fallback: 'Day Type',
             },
+            mobile: 'detail',
             cell: ({ row }) => (
                 <HrOvertimeDayTypeBadge dayType={row.original.day_type} />
             ),
-        },
-        {
+        }),
+        createMetaColumn<OvertimeRequestItem>({
             id: 'status',
-            accessorKey: 'status',
-            header: () => (
-                <LabelText
-                    label={{
-                        key: 'page.hr_overtime.column.status',
-                        fallback: 'Status',
-                    }}
-                />
-            ),
-            meta: {
-                headerLabel: {
-                    key: 'page.hr_overtime.column.status',
-                    fallback: 'Status',
-                },
-                mobileLabel: {
-                    key: 'page.hr_overtime.column.status',
-                    fallback: 'Status',
-                },
-                mobile: 'badge',
+            accessor: 'status',
+            label: {
+                key: 'page.hr_overtime.column.status',
+                fallback: 'Status',
             },
+            mobile: 'badge',
             cell: ({ row }) => (
                 <HrOvertimeStatusBadge status={row.original.status} />
             ),
-        },
+        }),
         {
             id: 'actions',
             enableHiding: false,
@@ -274,9 +175,10 @@ function OvertimeRequestRowActions({
     actions: OvertimeRequestColumnActions;
 }>) {
     const { t } = useTranslation();
+    const allowed = resolveOvertimeActions(item, actions);
 
     const workflowItems = [
-        canSubmitOvertime(item) ? (
+        allowed.submit ? (
             <DropdownMenuItem
                 key="submit"
                 onSelect={() => actions.onAction('submit', item)}
@@ -284,7 +186,7 @@ function OvertimeRequestRowActions({
                 {t('page.hr_overtime.action.submit')}
             </DropdownMenuItem>
         ) : null,
-        canApproveOvertime(item) ? (
+        allowed.approve ? (
             <DropdownMenuItem
                 key="approve"
                 onSelect={() => actions.onAction('approve', item)}
@@ -292,7 +194,7 @@ function OvertimeRequestRowActions({
                 {t('page.hr_overtime.action.approve')}
             </DropdownMenuItem>
         ) : null,
-        canRejectOvertime(item) ? (
+        allowed.reject ? (
             <DropdownMenuItem
                 key="reject"
                 className="text-destructive-foreground focus:text-destructive-foreground"
@@ -301,7 +203,7 @@ function OvertimeRequestRowActions({
                 {t('page.hr_overtime.action.reject')}
             </DropdownMenuItem>
         ) : null,
-        canCancelOvertime(item) ? (
+        allowed.cancel ? (
             <DropdownMenuItem
                 key="cancel"
                 className="text-destructive-foreground focus:text-destructive-foreground"
@@ -316,8 +218,8 @@ function OvertimeRequestRowActions({
         <GenericActions
             item={item}
             onView={actions.onView}
-            onEdit={canEditOvertime(item) ? actions.onEdit : undefined}
-            onDelete={canDeleteOvertime(item) ? actions.onDelete : undefined}
+            onEdit={allowed.edit ? actions.onEdit : undefined}
+            onDelete={allowed.delete ? actions.onDelete : undefined}
             extraItems={workflowItems}
         />
     );

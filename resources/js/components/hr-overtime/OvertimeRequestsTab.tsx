@@ -15,6 +15,7 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { useMemo, useState } from 'react';
 import {
     OVERTIME_STATUS_OPTIONS,
+    type OvertimePermissions,
     type OvertimeRequestItem,
 } from './hr-overtime-helpers';
 import { OvertimeRejectDialog } from './OvertimeRejectDialog';
@@ -56,7 +57,18 @@ export function OvertimeRequestsTab() {
     const { t } = useTranslation();
     const { can } = usePermissions();
     const canCreate = can('hr_overtime.create');
+    const canEdit = can('hr_overtime.edit');
     const canDeleteItem = can('hr_overtime.delete');
+    const canApprove = can('hr_overtime.approve');
+    const permissions = useMemo<OvertimePermissions>(
+        () => ({
+            canCreate,
+            canEdit,
+            canDelete: canDeleteItem,
+            canApprove,
+        }),
+        [canCreate, canEdit, canDeleteItem, canApprove],
+    );
 
     const crud = useCrudPage<OvertimeRequestItem, unknown>({
         entityName: 'Overtime Request',
@@ -78,8 +90,14 @@ export function OvertimeRequestsTab() {
     const [formEntity, setFormEntity] = useState<OvertimeRequestItem | null>(
         null,
     );
-    const [detailItem, setDetailItem] = useState<OvertimeRequestItem | null>(
-        null,
+    const [detailUlid, setDetailUlid] = useState<string | null>(null);
+    // Diturunkan dari data terbaru agar status di modal tidak basi setelah aksi workflow.
+    const detailItem = useMemo(
+        () =>
+            detailUlid === null
+                ? null
+                : (crud.data.find((row) => row.ulid === detailUlid) ?? null),
+        [crud.data, detailUlid],
     );
     const [rejectItem, setRejectItem] = useState<OvertimeRequestItem | null>(
         null,
@@ -88,7 +106,8 @@ export function OvertimeRequestsTab() {
     const columns = useMemo(
         () =>
             createOvertimeRequestColumns({
-                onView: setDetailItem,
+                ...permissions,
+                onView: (item) => setDetailUlid(item.ulid),
                 onEdit: (item) => {
                     setFormEntity(item);
                     setFormOpen(true);
@@ -97,7 +116,7 @@ export function OvertimeRequestsTab() {
                 onAction: workflow.request,
                 onReject: setRejectItem,
             }),
-        [crud.handleDelete, workflow.request],
+        [crud.handleDelete, workflow.request, permissions],
     );
 
     const filterFields = useMemo(() => createFilterFields(), []);
@@ -135,16 +154,20 @@ export function OvertimeRequestsTab() {
 
             <OvertimeRequestFormDialog
                 open={formOpen}
-                onOpenChange={setFormOpen}
+                onOpenChange={(next) => {
+                    setFormOpen(next);
+                    if (!next) setFormEntity(null);
+                }}
                 entity={formEntity}
             />
 
             <OvertimeRequestDetailDialog
                 item={detailItem}
                 workflow={workflow}
-                onClose={() => setDetailItem(null)}
+                permissions={permissions}
+                onClose={() => setDetailUlid(null)}
                 onReject={(item) => {
-                    setDetailItem(null);
+                    setDetailUlid(null);
                     setRejectItem(item);
                 }}
             />
@@ -154,7 +177,10 @@ export function OvertimeRequestsTab() {
                 onClose={() => setRejectItem(null)}
             />
 
-            <OvertimeStatusActionDialog workflow={workflow} />
+            <OvertimeStatusActionDialog
+                workflow={workflow}
+                onConfirmed={() => setDetailUlid(null)}
+            />
 
             <DeleteConfirmationDialog
                 open={crud.itemToDelete !== null && canDeleteItem}

@@ -11,7 +11,7 @@ import axiosInstance from '@/lib/axios';
 import { toDateInputValue } from '@/utils/date-format';
 import { handleApiError } from '@/utils/errorHandling';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
     OVERTIME_DAY_TYPE_OPTIONS,
     type OvertimeRateConfigItem,
@@ -66,10 +66,14 @@ export function OvertimeRateConfigFormDialog({
         entity,
     });
 
-    const handleClose = (next: boolean) => {
-        if (!next) {
-            form.reset(getDefaults(null));
+    // Isi ulang tiap dialog dibuka: Edit baris yang sama setelah Batal tidak boleh kosong.
+    useEffect(() => {
+        if (open) {
+            form.reset(getDefaults(entity));
         }
+    }, [open, entity, form]);
+
+    const handleClose = (next: boolean) => {
         onOpenChange(next);
     };
 

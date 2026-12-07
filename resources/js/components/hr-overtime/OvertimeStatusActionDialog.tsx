@@ -13,7 +13,12 @@ type OvertimeWorkflow = ReturnType<typeof useOvertimeWorkflow>;
  */
 export function OvertimeStatusActionDialog({
     workflow,
-}: Readonly<{ workflow: OvertimeWorkflow }>) {
+    onConfirmed,
+}: Readonly<{
+    workflow: OvertimeWorkflow;
+    /** Dipanggil setelah aksi berhasil (mis. menutup modal detail agar tidak basi). */
+    onConfirmed?: () => void;
+}>) {
     const { t } = useTranslation();
     const target = workflow.target;
     const config =
@@ -27,7 +32,11 @@ export function OvertimeStatusActionDialog({
             processing={workflow.busy}
             processingLabel={t('common.saving')}
             onConfirm={() => {
-                void workflow.confirm();
+                void workflow.confirm().then((ok) => {
+                    if (ok) {
+                        onConfirmed?.();
+                    }
+                });
             }}
             onCancel={workflow.clear}
         />
