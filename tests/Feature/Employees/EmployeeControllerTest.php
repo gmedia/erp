@@ -606,4 +606,32 @@ describe('Employee API Endpoints', function () {
         expect($response->json())->toHaveKeys(['url', 'filename']);
     });
 
+    test('index keeps branch_id filter when search is provided (branch-scoped picker lookup)', function () {
+        $company = Company::factory()->create();
+        $branchA = Branch::factory()->create(['company_id' => $company->id]);
+        $branchB = Branch::factory()->create(['company_id' => $company->id]);
+
+        $inBranchA = Employee::factory()->create(['name' => 'Budi Pencarian Bersama']);
+        $inBranchB = Employee::factory()->create(['name' => 'Budi Pencarian Bersama']);
+
+        foreach ([[$inBranchA, $branchA], [$inBranchB, $branchB]] as [$employee, $branch]) {
+            $employee->employments()->delete();
+            Employment::factory()->create([
+                'employee_id' => $employee->id,
+                'company_id' => $company->id,
+                'branch_id' => $branch->id,
+                'is_current' => true,
+            ]);
+        }
+
+        $response = getJson('/api/employees?' . http_build_query([
+            'branch_id' => $branchA->id,
+            'search' => 'Pencarian Bersama',
+        ]));
+
+        $response->assertOk();
+        $ids = collect($response->json('data'))->pluck('id')->all();
+        expect($ids)->toContain($inBranchA->id)->not->toContain($inBranchB->id);
+    });
+
 });

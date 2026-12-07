@@ -18,6 +18,7 @@ use App\Models\CashAdvance;
 use App\Models\Employee;
 use App\Models\ExpenseClaim;
 use App\Support\Treasury\EmployeeBranchScope;
+use App\Support\Treasury\TreasuryListFilters;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -41,9 +42,17 @@ class EmployeeSelfServiceController extends Controller
         $employee = $this->employeeOrFail($request);
         $perPage = min(max((int) $request->integer('per_page', 15), 1), 100);
 
+        $search = TreasuryListFilters::search($request);
+        $term = TreasuryListFilters::likeTerm($search);
+        $statuses = TreasuryListFilters::statuses($request);
+
         $advances = CashAdvance::query()
             ->with(CashAdvance::RESOURCE_RELATIONS)
             ->where('employee_id', $employee->id)
+            ->when($statuses !== [], fn ($query) => $query->whereIn('status', $statuses))
+            ->when($search !== '', fn ($query) => $query->where(fn ($sub) => $sub
+                ->where('advance_number', 'like', $term)
+                ->orWhere('purpose', 'like', $term)))
             ->orderByDesc('id')
             ->paginate($perPage);
 
@@ -86,9 +95,17 @@ class EmployeeSelfServiceController extends Controller
         $employee = $this->employeeOrFail($request);
         $perPage = min(max((int) $request->integer('per_page', 15), 1), 100);
 
+        $search = TreasuryListFilters::search($request);
+        $term = TreasuryListFilters::likeTerm($search);
+        $statuses = TreasuryListFilters::statuses($request);
+
         $claims = ExpenseClaim::query()
             ->with(ExpenseClaim::RESOURCE_RELATIONS)
             ->where('employee_id', $employee->id)
+            ->when($statuses !== [], fn ($query) => $query->whereIn('status', $statuses))
+            ->when($search !== '', fn ($query) => $query->where(fn ($sub) => $sub
+                ->where('claim_number', 'like', $term)
+                ->orWhere('notes', 'like', $term)))
             ->orderByDesc('id')
             ->paginate($perPage);
 
