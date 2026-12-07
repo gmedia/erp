@@ -91,7 +91,7 @@ return new class extends Migration
         Schema::create('bom_headers', function (Blueprint $table): void {
             $table->id();
             $table->char('ulid', 26)->unique();
-            $table->foreignId('company_id')->nullable()->default(1)->constrained('companies')->nullOnDelete();
+            $table->foreignId('company_id')->nullable()->constrained('companies')->nullOnDelete();
             $table->foreignId('branch_id')->nullable()->constrained('branches')->nullOnDelete();
             $table->foreignId('finished_product_id')->constrained('products')->restrictOnDelete();
             $table->string('code', 40);
@@ -119,7 +119,8 @@ return new class extends Migration
             $table->foreignId('bom_header_id')->constrained('bom_headers')->cascadeOnDelete();
             $table->unsignedInteger('version_number');
             $table->enum('status', ['draft', 'active', 'archived'])->default('draft');
-            $table->decimal('yield_quantity', 18, 4)->default(1);
+            $table->decimal('standard_batch_size', 15, 4)->default('1.0000');
+            $table->decimal('standard_overhead_cost', 15, 2)->default('0.00');
             $table->date('effective_from')->nullable();
             $table->date('effective_to')->nullable();
             $table->text('notes')->nullable();
@@ -149,9 +150,9 @@ return new class extends Migration
         }
 
         if (! Schema::hasColumn(self::LINES, 'company_id')) {
-            // Kolom dulu tanpa FK: baris lama memperoleh default 1 yang belum tentu ada di `companies`.
+            // Kolom dulu tanpa FK (diisi backfill dari perusahaan yang benar-benar ada), tanpa default buta 1.
             Schema::table(self::LINES, function (Blueprint $table): void {
-                $table->unsignedBigInteger('company_id')->nullable()->default(1)->after('bom_version_id');
+                $table->unsignedBigInteger('company_id')->nullable()->after('bom_version_id');
                 $table->index('company_id');
             });
         }
@@ -207,7 +208,8 @@ return new class extends Migration
                 'bom_header_id' => $headerId,
                 'version_number' => 1,
                 'status' => 'active',
-                'yield_quantity' => 1,
+                'standard_batch_size' => '1.0000',
+                'standard_overhead_cost' => '0.00',
                 'notes' => null,
                 'created_at' => $now,
                 'updated_at' => $now,

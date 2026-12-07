@@ -14,6 +14,7 @@ use App\Http\Resources\Manufacturing\BomResource;
 use App\Models\BomHeader;
 use App\Models\BomVersion;
 use App\Services\Manufacturing\BomExploderService;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -70,7 +71,7 @@ class BillOfMaterialController extends Controller
         $scopedBranchId = $this->resolveBranchScope(null);
         $this->ensureTargetBranchAllowed($this->intOrNull($request->input('branch_id')), $scopedBranchId);
 
-        $data = SaveBomRequest::validate($request);
+        $data = SaveBomRequest::validate($request, scopedBranchId: $scopedBranchId);
 
         return $this->present($action->create($data, $scopedBranchId), 201);
     }
@@ -78,14 +79,17 @@ class BillOfMaterialController extends Controller
     public function update(Request $request, BomHeader $bom, SaveBomAction $action): JsonResponse
     {
         $this->ensureWritable($bom);
-        $this->ensureTargetBranchAllowed($this->intOrNull($request->input('branch_id')), $this->resolveBranchScope(null));
+        $scopedBranchId = $this->resolveBranchScope(null);
 
-        $versionUlid = $request->input('version_ulid');
-        $currentVersion = is_string($versionUlid) && strlen($versionUlid) === 26
-            ? BomVersion::query()->where('bom_header_id', $bom->id)->where('ulid', strtolower($versionUlid))->first()
-            : null;
+        // Pengguna ber-cabang tidak boleh memindahkan/melepas cabang BOM (termasuk `branch_id: null`).
+        if ($scopedBranchId !== null && $request->exists('branch_id') && $this->intOrNull($request->input('branch_id')) !== $scopedBranchId) {
+            throw new AuthorizationException;
+        }
 
-        $data = SaveBomRequest::validate($request, $bom, $currentVersion);
+        $currentVersion = $this->resolveEditedVersion($bom, $request->input('version_ulid'));
+
+        $data = SaveBomRequest::validate($request, $bom, $currentVersion, $scopedBranchId);
+        $this->stripBranchIfScoped($data);
 
         return $this->present($action->update($bom, $data, isset($data['version_ulid']) ? (string) $data['version_ulid'] : null));
     }
@@ -106,6 +110,14 @@ class BillOfMaterialController extends Controller
         return $this->present($bom);
     }
 
+    public function archiveVersion(BomHeader $bom, string $version, ManageBomVersionAction $action): JsonResponse
+    {
+        $this->ensureWritable($bom);
+        $action->archive($bom, $this->resolveVersion($bom, $version));
+
+        return $this->present($bom);
+    }
+
     public function cloneVersion(BomHeader $bom, string $version, ManageBomVersionAction $action): JsonResponse
     {
         $this->ensureWritable($bom);
@@ -117,6 +129,9 @@ class BillOfMaterialController extends Controller
     public function explode(Request $request, BomHeader $bom, BomExploderService $exploder): JsonResponse
     {
         $this->ensureReadable($bom);
+        $scopedBranchId = $this->resolveBranchScope(null);
+        // Gudang lintas cabang ditolak SEBELUM validasi (anti-oracle) agar biaya cabang lain tidak bocor.
+        $this->ensureWarehouseInAllowedBranch($this->intOrNull($request->input('warehouse_id')), $scopedBranchId);
         $query = ExplodeBomRequest::validate($request);
 
         $version = isset($query['version_ulid']) ? $this->resolveVersion($bom, (string) $query['version_ulid']) : null;
@@ -126,6 +141,7 @@ class BillOfMaterialController extends Controller
             (string) ($query['quantity'] ?? '1'),
             $version,
             isset($query['warehouse_id']) ? (int) $query['warehouse_id'] : null,
+            $scopedBranchId,
         );
 
         return response()->json(['data' => $result]);
@@ -148,6 +164,27 @@ class BillOfMaterialController extends Controller
         if ($scopedBranchId !== null && $bom->branch_id !== $scopedBranchId) {
             throw new NotFoundHttpException;
         }
+    }
+
+    /**
+     * Versi yang diedit PUT: ULID eksplisit (404 bila bukan milik header) atau draft terbaru (sama dengan
+     * {@see SaveBomAction}), dipakai untuk validasi rentang tanggal parsial.
+     */
+    private function resolveEditedVersion(BomHeader $bom, mixed $versionUlid): ?BomVersion
+    {
+        if (is_string($versionUlid) && strlen($versionUlid) === 26) {
+            return $this->resolveVersion($bom, $versionUlid);
+        }
+
+        if ($versionUlid !== null) {
+            return null; // bentuk tidak valid: ditolak validasi (422)
+        }
+
+        return BomVersion::query()
+            ->where('bom_header_id', $bom->id)
+            ->where('status', BomVersion::STATUS_DRAFT)
+            ->orderByDesc('version_number')
+            ->first();
     }
 
     private function resolveVersion(BomHeader $bom, string $ulid): BomVersion

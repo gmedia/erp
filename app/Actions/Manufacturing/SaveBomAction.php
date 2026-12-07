@@ -8,11 +8,11 @@ use App\Http\Requests\Manufacturing\SaveBomRequest;
 use App\Models\BillOfMaterial;
 use App\Models\BomHeader;
 use App\Models\BomVersion;
-use App\Models\Branch;
-use App\Models\Company;
 use App\Models\Product;
 use App\Services\Manufacturing\BomCycleDetector;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Membuat (header + versi 1 draft + baris) dan memperbarui (header + versi draft) BOM (T4B-PR2, #1080).
@@ -33,6 +33,30 @@ class SaveBomAction
      */
     public function create(array $data, ?int $scopedBranchId): BomHeader
     {
+        try {
+            return $this->createInTransaction($data, $scopedBranchId);
+        } catch (UniqueConstraintViolationException) {
+            throw $this->duplicateCode();
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function update(BomHeader $header, array $data, ?string $versionUlid): BomHeader
+    {
+        try {
+            return $this->updateInTransaction($header, $data, $versionUlid);
+        } catch (UniqueConstraintViolationException) {
+            throw $this->duplicateCode();
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function createInTransaction(array $data, ?int $scopedBranchId): BomHeader
+    {
         return DB::transaction(function () use ($data, $scopedBranchId): BomHeader {
             $productId = (int) $data['finished_product_id'];
 
@@ -50,7 +74,7 @@ class SaveBomAction
             $userId = auth()->id();
 
             $header = BomHeader::query()->create([
-                'company_id' => $this->companyId($branchId),
+                'company_id' => BomHeader::resolveCompanyId($branchId),
                 'branch_id' => $branchId,
                 'finished_product_id' => $productId,
                 'code' => $data['code'],
@@ -65,7 +89,8 @@ class SaveBomAction
                 'bom_header_id' => $header->id,
                 'version_number' => 1,
                 'status' => BomVersion::STATUS_DRAFT,
-                'yield_quantity' => $data['yield_quantity'] ?? '1',
+                'standard_batch_size' => $data['standard_batch_size'] ?? '1',
+                'standard_overhead_cost' => $data['standard_overhead_cost'] ?? '0',
                 'effective_from' => $data['effective_from'] ?? null,
                 'effective_to' => $data['effective_to'] ?? null,
                 'notes' => $data['notes'] ?? null,
@@ -76,15 +101,20 @@ class SaveBomAction
 
             $this->replaceLines($header, $version, $lines);
 
-            // Kolom ber-default (is_active, status, yield_quantity) harus terisi pada respons 201.
+            // Kolom ber-default (is_active, status, standard_batch_size) harus terisi pada respons 201.
             return $header->refresh();
         });
+    }
+
+    private function duplicateCode(): ValidationException
+    {
+        return ValidationException::withMessages(['code' => [__('validation.unique', ['attribute' => 'code'])]]);
     }
 
     /**
      * @param  array<string, mixed>  $data
      */
-    public function update(BomHeader $header, array $data, ?string $versionUlid): BomHeader
+    private function updateInTransaction(BomHeader $header, array $data, ?string $versionUlid): BomHeader
     {
         return DB::transaction(function () use ($header, $data, $versionUlid): BomHeader {
             $locked = BomHeader::query()->whereKey($header->id)->lockForUpdate()->firstOrFail();
@@ -93,9 +123,19 @@ class SaveBomAction
             $locked->fill([
                 ...array_intersect_key($data, array_flip(['code', 'name', 'description', 'branch_id', 'is_active'])),
                 'updated_by' => $userId,
-            ])->save();
+            ]);
 
-            $versionKeys = ['yield_quantity', 'effective_from', 'effective_to', 'notes', 'attachment_upload_id', 'lines'];
+            // Cabang berpindah (hanya pengguna tanpa batasan cabang): perusahaan header + baris ikut disinkronkan.
+            if (array_key_exists('branch_id', $data) && $locked->isDirty('branch_id')) {
+                $locked->company_id = BomHeader::resolveCompanyId($locked->branch_id);
+                BillOfMaterial::query()
+                    ->whereIn('bom_version_id', BomVersion::query()->where('bom_header_id', $locked->id)->select('id'))
+                    ->update(['company_id' => $locked->company_id]);
+            }
+
+            $locked->save();
+
+            $versionKeys = ['standard_batch_size', 'standard_overhead_cost', 'effective_from', 'effective_to', 'notes', 'attachment_upload_id', 'lines'];
 
             if (array_intersect_key($data, array_flip($versionKeys)) !== []) {
                 $this->updateDraftVersion($locked, $data, $versionUlid, $userId);
@@ -111,9 +151,13 @@ class SaveBomAction
     private function updateDraftVersion(BomHeader $header, array $data, ?string $versionUlid, ?int $userId): void
     {
         $query = BomVersion::query()->where('bom_header_id', $header->id)->lockForUpdate();
-        $version = $versionUlid !== null
-            ? $query->where('ulid', strtolower($versionUlid))->first()
-            : $query->where('status', BomVersion::STATUS_DRAFT)->orderByDesc('version_number')->first();
+
+        if ($versionUlid !== null) {
+            $version = $query->where('ulid', strtolower($versionUlid))->first()
+                ?? throw ApiErrorException::translated(404, 'manufacturing.bom_version_not_found', 'manufacturing.bom_version_not_found');
+        } else {
+            $version = $query->where('status', BomVersion::STATUS_DRAFT)->orderByDesc('version_number')->first();
+        }
 
         if ($version === null) {
             throw ApiErrorException::translated(422, 'manufacturing.bom_no_draft_version', 'manufacturing.bom_no_draft_version');
@@ -123,13 +167,15 @@ class SaveBomAction
             throw ApiErrorException::translated(422, 'manufacturing.bom_version_locked', 'manufacturing.bom_version_locked');
         }
 
+        $this->assertDateRange($version, $data);
+
         $lines = array_key_exists('lines', $data) ? $this->lines($data) : null;
 
         if ($lines !== null) {
             $this->cycles->assertValid((int) $header->finished_product_id, array_column($lines, 'raw_material_id'), $header->id);
         }
 
-        $attributes = array_intersect_key($data, array_flip(['yield_quantity', 'effective_from', 'effective_to', 'notes']));
+        $attributes = array_intersect_key($data, array_flip(['standard_batch_size', 'standard_overhead_cost', 'effective_from', 'effective_to', 'notes']));
         $attributes['updated_by'] = $userId;
 
         if (! empty($data['attachment_upload_id'])) {
@@ -140,6 +186,21 @@ class SaveBomAction
 
         if ($lines !== null) {
             $this->replaceLines($header, $version, $lines);
+        }
+    }
+
+    /**
+     * Cek ulang rentang tanggal terhadap versi yang sudah terkunci (validasi awal memakai baca tanpa kunci).
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function assertDateRange(BomVersion $version, array $data): void
+    {
+        $from = array_key_exists('effective_from', $data) ? $data['effective_from'] : $version->effective_from?->toDateString();
+        $to = array_key_exists('effective_to', $data) ? $data['effective_to'] : $version->effective_to?->toDateString();
+
+        if (is_string($from) && is_string($to) && $to < $from) {
+            throw ValidationException::withMessages(['effective_to' => [__('validation.manufacturing.bom_effective_range')]]);
         }
     }
 
@@ -198,12 +259,5 @@ class SaveBomAction
         return is_string($token) && $token !== ''
             ? $this->promoteUpload->execute($token, 'bom_attachment')
             : null;
-    }
-
-    private function companyId(?int $branchId): ?int
-    {
-        $fromBranch = $branchId !== null ? Branch::query()->whereKey($branchId)->value('company_id') : null;
-
-        return $fromBranch !== null ? (int) $fromBranch : Company::query()->orderBy('id')->value('id');
     }
 }

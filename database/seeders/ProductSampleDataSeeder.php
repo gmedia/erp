@@ -146,17 +146,18 @@ class ProductSampleDataSeeder extends Seeder
             ]);
 
         // BOM berversi (#1080): satu header + versi 1 aktif per produk jadi; baris resep berkunci pada versi itu.
+        $bomCompanyId = Company::query()->orderBy('id')->value('id');
         $bomHeader = BomHeader::updateOrCreate(
             ['finished_product_id' => $officeDesk->id],
             [
-                'company_id' => Company::query()->orderBy('id')->value('id'),
+                'company_id' => $bomCompanyId,
                 'code' => 'BOM-' . $officeDesk->code,
                 'name' => 'BOM ' . $officeDesk->name,
                 'is_active' => true,
             ]);
         $bomVersion = BomVersion::updateOrCreate(
             ['bom_header_id' => $bomHeader->id, 'version_number' => 1],
-            ['status' => BomVersion::STATUS_ACTIVE, 'yield_quantity' => 1],
+            ['status' => BomVersion::STATUS_ACTIVE, 'standard_batch_size' => '1.0000', 'standard_overhead_cost' => '0.00'],
         );
 
         BillOfMaterial::updateOrCreate(
@@ -166,6 +167,7 @@ class ProductSampleDataSeeder extends Seeder
                 'raw_material_id' => $woodPanel->id,
             ],
             [
+                'company_id' => $bomCompanyId,
                 'quantity' => 2,
                 'waste_percentage' => 5,
                 'unit_id' => $sheetUnit->id,
@@ -179,6 +181,7 @@ class ProductSampleDataSeeder extends Seeder
                 'raw_material_id' => $tableLegs->id,
             ],
             [
+                'company_id' => $bomCompanyId,
                 'quantity' => 1,
                 'waste_percentage' => 0,
                 'unit_id' => $setUnit->id,
@@ -192,6 +195,7 @@ class ProductSampleDataSeeder extends Seeder
                 'raw_material_id' => $screws->id,
             ],
             [
+                'company_id' => $bomCompanyId,
                 'quantity' => 2,
                 'waste_percentage' => 10,
                 'unit_id' => $boxUnit->id,

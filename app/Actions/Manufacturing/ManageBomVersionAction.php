@@ -50,12 +50,41 @@ class ManageBomVersionAction
     }
 
     /**
+     * Mengarsipkan versi (mis. versi aktif sebelum BOM dihapus). Idempoten bila sudah diarsipkan.
+     */
+    public function archive(BomHeader $header, BomVersion $version): BomVersion
+    {
+        return DB::transaction(function () use ($header, $version): BomVersion {
+            BomHeader::query()->whereKey($header->id)->lockForUpdate()->firstOrFail();
+            $locked = BomVersion::query()->where('bom_header_id', $header->id)->whereKey($version->id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->status === BomVersion::STATUS_ARCHIVED) {
+                return $locked;
+            }
+
+            $locked->update(['status' => BomVersion::STATUS_ARCHIVED, 'updated_by' => auth()->id()]);
+
+            return $locked->refresh();
+        });
+    }
+
+    /**
      * Menyalin versi (komponen, hasil, catatan, lampiran) menjadi draft dengan nomor versi berikutnya.
      */
     public function cloneVersion(BomHeader $header, BomVersion $source): BomVersion
     {
         return DB::transaction(function () use ($header, $source): BomVersion {
             BomHeader::query()->whereKey($header->id)->lockForUpdate()->firstOrFail();
+            $source = BomVersion::query()->where('bom_header_id', $header->id)->whereKey($source->id)->lockForUpdate()->firstOrFail();
+
+            $sourceLines = BillOfMaterial::query()->where('bom_version_id', $source->id)->orderBy('sequence')->orderBy('id')->get();
+
+            // Versi lama bisa membentuk siklus/kedalaman baru terhadap BOM lain yang berubah sejak diarsipkan.
+            $this->cycles->assertValid(
+                (int) $header->finished_product_id,
+                $sourceLines->pluck('raw_material_id')->map(fn ($id): int => (int) $id)->all(),
+                $header->id,
+            );
 
             $next = (int) BomVersion::query()->where('bom_header_id', $header->id)->max('version_number') + 1;
             $userId = auth()->id();
@@ -64,7 +93,8 @@ class ManageBomVersionAction
                 'bom_header_id' => $header->id,
                 'version_number' => $next,
                 'status' => BomVersion::STATUS_DRAFT,
-                'yield_quantity' => $source->yield_quantity,
+                'standard_batch_size' => $source->standard_batch_size,
+                'standard_overhead_cost' => $source->standard_overhead_cost,
                 'effective_from' => null,
                 'effective_to' => null,
                 'notes' => $source->notes,
@@ -73,7 +103,7 @@ class ManageBomVersionAction
                 'updated_by' => $userId,
             ]);
 
-            foreach (BillOfMaterial::query()->where('bom_version_id', $source->id)->orderBy('sequence')->orderBy('id')->get() as $line) {
+            foreach ($sourceLines as $line) {
                 BillOfMaterial::query()->create([
                     'bom_version_id' => $clone->id,
                     'company_id' => $line->company_id,

@@ -19,7 +19,8 @@ use Illuminate\Support\Carbon;
  * @property int $bom_header_id
  * @property int $version_number
  * @property string $status
- * @property numeric $yield_quantity Jumlah produk jadi yang dihasilkan satu kali resep ini
+ * @property numeric $standard_batch_size Jumlah produk jadi yang dihasilkan satu kali resep ini
+ * @property numeric $standard_overhead_cost Biaya overhead standar per satu batch
  * @property Carbon|null $effective_from
  * @property Carbon|null $effective_to
  * @property string|null $notes
@@ -50,7 +51,8 @@ class BomVersion extends Model
         'bom_header_id',
         'version_number',
         'status',
-        'yield_quantity',
+        'standard_batch_size',
+        'standard_overhead_cost',
         'effective_from',
         'effective_to',
         'notes',
@@ -76,7 +78,8 @@ class BomVersion extends Model
     {
         return [
             'version_number' => 'integer',
-            'yield_quantity' => 'decimal:4',
+            'standard_batch_size' => 'decimal:4',
+            'standard_overhead_cost' => 'decimal:2',
             'effective_from' => 'date',
             'effective_to' => 'date',
         ];

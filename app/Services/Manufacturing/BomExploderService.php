@@ -8,6 +8,7 @@ use App\Models\BomHeader;
 use App\Models\BomVersion;
 use App\Models\Product;
 use App\Models\StockMovement;
+use App\Models\Warehouse;
 
 /**
  * Ledakan BOM multi-level dengan penyesuaian waste dan biaya material (T4B-PR2, #1080).
@@ -30,20 +31,30 @@ class BomExploderService
     /** @var array<string, string> */
     private array $unitCostCache = [];
 
+    /** @var array<int, BomVersion|null> */
+    private array $activeVersionCache = [];
+
+    /** Cabang yang diizinkan; bila terisi, biaya hanya dibaca dari gudang cabang tersebut. */
+    private ?int $scopedBranchId = null;
+
     /**
      * @return array{
      *     bom: array<string, mixed>,
      *     quantity: string,
      *     tree: list<array<string, mixed>>,
      *     raw_materials: list<array<string, mixed>>,
-     *     total_material_cost: string
+     *     total_material_cost: string,
+     *     overhead_cost: string,
+     *     total_cost: string
      * }
      *
      * @throws ApiErrorException 422 untuk versi/siklus/kedalaman tidak valid
      */
-    public function explode(BomHeader $header, string $quantity, ?BomVersion $version = null, ?int $warehouseId = null): array
+    public function explode(BomHeader $header, string $quantity, ?BomVersion $version = null, ?int $warehouseId = null, ?int $scopedBranchId = null): array
     {
         $this->unitCostCache = [];
+        $this->activeVersionCache = [];
+        $this->scopedBranchId = $scopedBranchId;
         $version ??= $this->activeVersionOf($header);
 
         if ($version === null || $version->bom_header_id !== $header->id) {
@@ -70,6 +81,11 @@ class BomExploderService
             ];
         }
 
+        $batchSize = $this->normalize((string) $version->standard_batch_size);
+        $overhead = bccomp($batchSize, '0', self::WORK_SCALE) > 0
+            ? bcdiv(bcmul($this->normalize((string) $version->standard_overhead_cost), $this->normalize($quantity), self::WORK_SCALE), $batchSize, self::WORK_SCALE)
+            : '0';
+
         usort($materials, fn (array $a, array $b): int => strcmp($a['product_code'], $b['product_code']));
 
         return [
@@ -80,12 +96,15 @@ class BomExploderService
                 'finished_product_id' => $header->finished_product_id,
                 'version_ulid' => $version->ulid,
                 'version_number' => $version->version_number,
-                'yield_quantity' => $this->roundQuantity($this->normalize((string) $version->yield_quantity)),
+                'standard_batch_size' => $this->roundQuantity($batchSize),
+                'standard_overhead_cost' => $this->roundMoney($this->normalize((string) $version->standard_overhead_cost)),
             ],
             'quantity' => $this->roundQuantity($this->normalize($quantity)),
             'tree' => $tree,
             'raw_materials' => $materials,
             'total_material_cost' => $this->roundMoney($total),
+            'overhead_cost' => $this->roundMoney($overhead),
+            'total_cost' => $this->roundMoney(bcadd($total, $overhead, self::WORK_SCALE)),
         ];
     }
 
@@ -109,7 +128,7 @@ class BomExploderService
             throw ApiErrorException::translated(422, 'manufacturing.bom_depth_exceeded', 'manufacturing.bom_depth_exceeded', ['max' => BomCycleDetector::MAX_DEPTH]);
         }
 
-        $yield = $this->normalize((string) $version->yield_quantity);
+        $yield = $this->normalize((string) $version->standard_batch_size);
 
         if (bccomp($yield, '0', self::WORK_SCALE) <= 0) {
             throw ApiErrorException::translated(422, 'manufacturing.bom_invalid_yield', 'manufacturing.bom_invalid_yield');
@@ -188,7 +207,11 @@ class BomExploderService
 
     private function activeVersionForProduct(int $productId): ?BomVersion
     {
-        return BomVersion::query()
+        if (array_key_exists($productId, $this->activeVersionCache)) {
+            return $this->activeVersionCache[$productId];
+        }
+
+        return $this->activeVersionCache[$productId] = BomVersion::query()
             ->where('status', BomVersion::STATUS_ACTIVE)
             ->whereHas('header', fn ($query) => $query->where('finished_product_id', $productId)->where('is_active', true))
             ->orderBy('id')
@@ -218,6 +241,10 @@ class BomExploderService
             ->where('product_id', $productId)
             ->whereNotNull('average_cost_after')
             ->when($warehouseId !== null, fn ($query) => $query->where('warehouse_id', $warehouseId))
+            ->when($warehouseId === null && $this->scopedBranchId !== null, fn ($query) => $query->whereIn(
+                'warehouse_id',
+                Warehouse::query()->where('branch_id', $this->scopedBranchId)->select('id'),
+            ))
             ->orderByDesc('moved_at')
             ->orderByDesc('id')
             ->value('average_cost_after');

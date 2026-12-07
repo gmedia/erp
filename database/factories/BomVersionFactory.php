@@ -22,7 +22,8 @@ class BomVersionFactory extends Factory
             'bom_header_id' => BomHeader::factory(),
             'version_number' => 1,
             'status' => BomVersion::STATUS_DRAFT,
-            'yield_quantity' => '1.0000',
+            'standard_batch_size' => '1.0000',
+            'standard_overhead_cost' => '0.00',
             'notes' => null,
         ];
     }

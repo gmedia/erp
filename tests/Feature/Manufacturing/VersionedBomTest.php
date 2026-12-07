@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Manufacturing\SaveBomAction;
 use App\Exceptions\ApiErrorException;
 use App\Models\BillOfMaterial;
 use App\Models\BomHeader;
@@ -20,6 +21,7 @@ use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
 
 use function Pest\Laravel\deleteJson;
@@ -90,7 +92,7 @@ describe('CRUD via ULID', function () {
         $response->assertJsonPath('data.is_active', true)
             ->assertJsonPath('data.versions.0.status', 'draft')
             ->assertJsonPath('data.versions.0.version_number', 1)
-            ->assertJsonPath('data.versions.0.yield_quantity', '1.0000')
+            ->assertJsonPath('data.versions.0.standard_batch_size', '1.0000')
             ->assertJsonPath('data.versions.0.lines.0.quantity', '2.5000')
             ->assertJsonPath('data.versions.0.lines.0.waste_percentage', '4.00')
             ->assertJsonPath('data.versions.0.lines.0.unit_id', $material->unit_id)
@@ -133,13 +135,13 @@ describe('CRUD via ULID', function () {
 
         putJson("/api/boms/{$ulid}", [
             'name' => 'Nama Baru',
-            'yield_quantity' => '2',
+            'standard_batch_size' => '2',
             'effective_from' => '2027-01-01',
             'effective_to' => '2027-12-31',
             'lines' => [['raw_material_id' => $new->id, 'quantity' => '3', 'waste_percentage' => '2.5']],
         ])->assertOk()
             ->assertJsonPath('data.name', 'Nama Baru')
-            ->assertJsonPath('data.versions.0.yield_quantity', '2.0000')
+            ->assertJsonPath('data.versions.0.standard_batch_size', '2.0000')
             ->assertJsonPath('data.versions.0.effective_from', '2027-01-01')
             ->assertJsonCount(1, 'data.versions.0.lines')
             ->assertJsonPath('data.versions.0.lines.0.raw_material_id', $new->id);
@@ -174,7 +176,7 @@ describe('CRUD via ULID', function () {
         $finished = versionedBomProduct();
         $material = versionedBomProduct('raw_material');
         $ulid = versionedBomCreate($finished, [['raw_material_id' => $material->id, 'quantity' => '1']], activate: false);
-        ProductionOrder::factory()->create(['product_id' => $finished->id, 'branch_id' => Branch::factory()->create()->id]);
+        ProductionOrder::factory()->create(['product_id' => $finished->id, 'branch_id' => Branch::factory()->create()->id, 'status' => 'draft']);
 
         deleteJson("/api/boms/{$ulid}")->assertStatus(422)->assertJsonPath('error_code', 'manufacturing.bom_in_use');
         $this->assertDatabaseHas('bom_headers', ['ulid' => $ulid]);
@@ -209,7 +211,7 @@ describe('CRUD via ULID', function () {
         postJson('/api/boms', versionedBomPayload($finished, [[...$line, 'quantity' => '1e5']]))->assertStatus(422)->assertJsonValidationErrors('lines.0.quantity');
         postJson('/api/boms', versionedBomPayload($finished, [[...$line, 'quantity' => '0']]))->assertStatus(422);
         postJson('/api/boms', versionedBomPayload($finished, [[...$line, 'waste_percentage' => '100.01']]))->assertStatus(422);
-        postJson('/api/boms', versionedBomPayload($finished, [$line], ['yield_quantity' => '1e2']))->assertStatus(422)->assertJsonValidationErrors('yield_quantity');
+        postJson('/api/boms', versionedBomPayload($finished, [$line], ['standard_batch_size' => '1e2']))->assertStatus(422)->assertJsonValidationErrors('standard_batch_size');
         postJson('/api/boms', versionedBomPayload($finished, [$line], ['effective_from' => '01-02-2027']))->assertStatus(422)->assertJsonValidationErrors('effective_from');
         postJson('/api/boms', versionedBomPayload($finished, [$line, $line]))->assertStatus(422);
         postJson('/api/boms', versionedBomPayload($finished, [['raw_material_id' => $service->id, 'quantity' => '1']]))->assertStatus(422);
@@ -310,7 +312,7 @@ describe('Ledakan multi-level & costing', function () {
         $ulid = versionedBomCreate($finished, [
             ['raw_material_id' => $sub->id, 'quantity' => '1'],
             ['raw_material_id' => $shared->id, 'quantity' => '3', 'waste_percentage' => '0'],
-        ], ['yield_quantity' => '4']);
+        ], ['standard_batch_size' => '4']);
 
         // Q=8, yield=4 -> faktor 2: sub 2, shared langsung 6, shared via sub 2 => agregat 8 x 100.00.
         $data = getJson("/api/boms/{$ulid}/explode?quantity=8")->assertOk()->json('data');
@@ -592,7 +594,7 @@ describe('Migrasi 000043', function () {
                 ->and($header->is_active)->toBeTrue()
                 ->and($version->version_number)->toBe(1)
                 ->and($version->status)->toBe('active')
-                ->and((string) $version->yield_quantity)->toBe('1.0000')
+                ->and((string) $version->standard_batch_size)->toBe('1.0000')
                 ->and(BillOfMaterial::query()->where('bom_version_id', $version->id)->count())->toBe(2)
                 ->and(BillOfMaterial::query()->whereNull('bom_version_id')->count())->toBe(0)
                 ->and(BomHeader::query()->count())->toBe(1);
@@ -611,5 +613,290 @@ describe('Migrasi 000043', function () {
             $migration->up();
             RefreshDatabaseState::$migrated = false;
         }
+    });
+});
+
+/**
+ * Pengguna ber-cabang (cakupan satu cabang) dengan izin BOM penuh.
+ */
+function versionedBomBranchActor(Branch $branch): User
+{
+    $user = createTestUserWithPermissions(['bom', 'bom.create', 'bom.edit', 'bom.delete']);
+    Employment::factory()->create([
+        'employee_id' => $user->employee->id,
+        'company_id' => $branch->company_id,
+        'branch_id' => $branch->id,
+        'is_current' => true,
+    ]);
+    Sanctum::actingAs($user, ['*']);
+
+    return $user;
+}
+
+/**
+ * Menyuntik sisi BOM langsung ke DB (melewati validasi API) untuk membangun data lama/korup.
+ *
+ * @param  list<Product>  $children
+ */
+function versionedBomInject(Product $parent, array $children, string $status = BomVersion::STATUS_DRAFT): BomVersion
+{
+    $header = BomHeader::factory()->create(['finished_product_id' => $parent->id]);
+    $version = BomVersion::factory()->create(['bom_header_id' => $header->id, 'status' => $status]);
+
+    foreach ($children as $child) {
+        BillOfMaterial::factory()->create([
+            'bom_version_id' => $version->id,
+            'finished_product_id' => $parent->id,
+            'raw_material_id' => $child->id,
+        ]);
+    }
+
+    return $version;
+}
+
+describe('Review #1085: kedalaman & siklus', function () {
+    test('kedalaman top-down: menambah komponen di bawah rantai 10 tingkat ditolak 422', function () {
+        versionedBomActor();
+        $chain = collect(range(0, 11))->map(fn (): Product => versionedBomProduct('work_in_progress'))->all();
+
+        // P0 -> P1 -> ... -> P10 dibangun dari atas (10 sisi, tepat batas).
+        for ($index = 0; $index <= 9; $index++) {
+            versionedBomCreate($chain[$index], [['raw_material_id' => $chain[$index + 1]->id, 'quantity' => '1']], activate: false);
+        }
+
+        postJson('/api/boms', versionedBomPayload($chain[10], [['raw_material_id' => $chain[11]->id, 'quantity' => '1']]))
+            ->assertStatus(422)->assertJsonPath('error_code', 'manufacturing.bom_depth_exceeded');
+        $this->assertDatabaseMissing('bom_headers', ['finished_product_id' => $chain[10]->id]);
+
+        expect(app(BomCycleDetector::class)->maxAncestorDepth($chain[10]->id))->toBe(10)
+            // Header P0 dikecualikan (sisinya diganti kandidat): rantai induk tersisa P1..P9 = 9 tingkat.
+            ->and(app(BomCycleDetector::class)->maxAncestorDepth($chain[10]->id, (int) BomHeader::query()->where('finished_product_id', $chain[0]->id)->value('id')))->toBe(9);
+    });
+
+    test('siklus pada cabang sibling belakangan tetap dilaporkan sebagai siklus, bukan kedalaman', function () {
+        $x = versionedBomProduct('work_in_progress');
+        $y = versionedBomProduct('work_in_progress');
+        $s = versionedBomProduct('work_in_progress');
+        $chain = collect(range(0, 11))->map(fn (): Product => versionedBomProduct('work_in_progress'))->all();
+
+        // Y -> [D0, S]; D0 -> D1 -> ... -> D11 (lebih dalam dari batas); S -> X.
+        for ($index = 0; $index <= 10; $index++) {
+            versionedBomInject($chain[$index], [$chain[$index + 1]]);
+        }
+        versionedBomInject($y, [$chain[0], $s]);
+        versionedBomInject($s, [$x]);
+
+        try {
+            app(BomCycleDetector::class)->assertValid($x->id, [$y->id]);
+            $this->fail('Siklus X -> Y -> S -> X seharusnya ditolak.');
+        } catch (ApiErrorException $exception) {
+            expect($exception->errorCode)->toBe('manufacturing.bom_cycle_detected');
+        }
+    });
+
+    test('klon versi arsip yang kini membentuk siklus ditolak 422 dan tidak membuat draft', function () {
+        versionedBomActor();
+        $a = versionedBomProduct('work_in_progress');
+        $b = versionedBomProduct('work_in_progress');
+        $material = versionedBomProduct('raw_material');
+
+        $ulidA = versionedBomCreate($a, [['raw_material_id' => $b->id, 'quantity' => '1']]);
+        $versions = fn () => getJson("/api/boms/{$ulidA}")->json('data.versions');
+        $v1 = (string) $versions()[0]['ulid'];
+
+        // v1 aktif -> klon v2 draft, ganti komponen, aktifkan v2 (v1 diarsipkan).
+        postJson("/api/boms/{$ulidA}/versions/{$v1}/clone")->assertCreated();
+        $v2 = (string) $versions()[1]['ulid'];
+        putJson("/api/boms/{$ulidA}", ['version_ulid' => $v2, 'lines' => [['raw_material_id' => $material->id, 'quantity' => '1']]])->assertOk();
+        postJson("/api/boms/{$ulidA}/versions/{$v2}/activate")->assertOk();
+
+        // B -> A kini valid karena sisi arsip A -> B diabaikan.
+        versionedBomCreate($b, [['raw_material_id' => $a->id, 'quantity' => '1']], activate: false);
+
+        postJson("/api/boms/{$ulidA}/versions/{$v1}/clone")
+            ->assertStatus(422)->assertJsonPath('error_code', 'manufacturing.bom_cycle_detected');
+        expect(BomVersion::query()->whereHas('header', fn ($query) => $query->where('ulid', $ulidA))->count())->toBe(2);
+    });
+});
+
+describe('Review #1085: cakupan cabang', function () {
+    test('PUT branch_id null oleh pengguna ber-cabang 403 dan BOM tetap milik cabangnya', function () {
+        $branch = Branch::factory()->create();
+        $other = Branch::factory()->create();
+        $header = BomHeader::factory()->create(['branch_id' => $branch->id, 'company_id' => $branch->company_id]);
+        versionedBomBranchActor($branch);
+
+        putJson("/api/boms/{$header->ulid}", ['branch_id' => null])->assertForbidden();
+        putJson("/api/boms/{$header->ulid}", ['branch_id' => $other->id])->assertForbidden();
+        putJson("/api/boms/{$header->ulid}", ['branch_id' => $branch->id, 'name' => 'Nama Cabang'])->assertOk();
+
+        expect($header->refresh()->branch_id)->toBe($branch->id)
+            ->and($header->name)->toBe('Nama Cabang');
+    });
+
+    test('pengguna tanpa batas cabang memindahkan BOM: company_id header dan baris ikut disinkronkan', function () {
+        versionedBomActor();
+        $branchA = Branch::factory()->create();
+        $branchB = Branch::factory()->create();
+        $material = versionedBomProduct('raw_material');
+        $ulid = versionedBomCreate(versionedBomProduct(), [['raw_material_id' => $material->id, 'quantity' => '1']], ['branch_id' => $branchA->id], activate: false);
+
+        putJson("/api/boms/{$ulid}", ['branch_id' => $branchB->id])->assertOk()
+            ->assertJsonPath('data.company_id', $branchB->company_id);
+
+        $header = BomHeader::query()->where('ulid', $ulid)->firstOrFail();
+        expect($header->branch_id)->toBe($branchB->id)
+            ->and($header->company_id)->toBe($branchB->company_id)
+            ->and(BillOfMaterial::query()->whereIn('bom_version_id', $header->versions()->select('id'))->pluck('company_id')->unique()->all())->toBe([$branchB->company_id]);
+    });
+
+    test('explode: gudang lintas cabang 403 dan tanpa gudang tidak membocorkan biaya cabang lain', function () {
+        $branchA = Branch::factory()->create();
+        $branchB = Branch::factory()->create();
+        $warehouseA = Warehouse::factory()->create(['branch_id' => $branchA->id]);
+        $warehouseB = Warehouse::factory()->create(['branch_id' => $branchB->id]);
+        $finished = versionedBomProduct();
+        $material = versionedBomProduct('raw_material', '50.00');
+
+        versionedBomBranchActor($branchA);
+        $ulid = versionedBomCreate($finished, [['raw_material_id' => $material->id, 'quantity' => '1']], ['branch_id' => $branchA->id]);
+
+        StockMovement::factory()->create([
+            'product_id' => $material->id, 'warehouse_id' => $warehouseB->id, 'movement_type' => 'goods_receipt',
+            'average_cost_after' => '9999.00', 'moved_at' => now()->subDay(),
+        ]);
+
+        getJson("/api/boms/{$ulid}/explode?warehouse_id={$warehouseB->id}")->assertForbidden();
+
+        // Tanpa gudang: pergerakan gudang cabang B diabaikan, jatuh ke products.cost.
+        getJson("/api/boms/{$ulid}/explode")->assertOk()
+            ->assertJsonPath('data.raw_materials.0.unit_cost', '50.00')
+            ->assertJsonPath('data.total_material_cost', '50.00');
+
+        StockMovement::factory()->create([
+            'product_id' => $material->id, 'warehouse_id' => $warehouseA->id, 'movement_type' => 'goods_receipt',
+            'average_cost_after' => '70.00', 'moved_at' => now()->subHour(),
+        ]);
+
+        getJson("/api/boms/{$ulid}/explode")->assertOk()->assertJsonPath('data.raw_materials.0.unit_cost', '70.00');
+        getJson("/api/boms/{$ulid}/explode?warehouse_id={$warehouseA->id}")->assertOk()->assertJsonPath('data.total_material_cost', '70.00');
+    });
+});
+
+describe('Review #1085: siklus hidup versi', function () {
+    test('versi aktif -> archive (idempoten) -> DELETE BOM berhasil', function () {
+        versionedBomActor();
+        $material = versionedBomProduct('raw_material');
+        $ulid = versionedBomCreate(versionedBomProduct(), [['raw_material_id' => $material->id, 'quantity' => '1']]);
+        $versionUlid = (string) getJson("/api/boms/{$ulid}")->json('data.versions.0.ulid');
+
+        deleteJson("/api/boms/{$ulid}")->assertStatus(422)->assertJsonPath('error_code', 'manufacturing.bom_active_locked');
+
+        postJson("/api/boms/{$ulid}/versions/{$versionUlid}/archive")->assertOk()
+            ->assertJsonPath('data.versions.0.status', 'archived')
+            ->assertJsonPath('data.active_version_number', null);
+        postJson("/api/boms/{$ulid}/versions/{$versionUlid}/archive")->assertOk()->assertJsonPath('data.versions.0.status', 'archived');
+
+        deleteJson("/api/boms/{$ulid}")->assertNoContent();
+        $this->assertDatabaseMissing('bom_headers', ['ulid' => $ulid]);
+    });
+
+    test('archive menegakkan izin edit, versi milik header lain 404', function () {
+        versionedBomActor();
+        $material = versionedBomProduct('raw_material');
+        $ulidA = versionedBomCreate(versionedBomProduct(), [['raw_material_id' => $material->id, 'quantity' => '1']]);
+        $ulidB = versionedBomCreate(versionedBomProduct(), [['raw_material_id' => $material->id, 'quantity' => '1']]);
+        $versionOfB = (string) getJson("/api/boms/{$ulidB}")->json('data.versions.0.ulid');
+
+        postJson("/api/boms/{$ulidA}/versions/{$versionOfB}/archive")->assertNotFound()->assertJsonPath('error_code', 'manufacturing.bom_version_not_found');
+
+        Sanctum::actingAs(createTestUserWithPermissions(['bom']), ['*']);
+        postJson("/api/boms/{$ulidB}/versions/{$versionOfB}/archive")->assertForbidden();
+    });
+});
+
+describe('Review #1085: costing Rev. 2 & skema', function () {
+    test('explode menghitung overhead per batch dan total_cost = material + overhead', function () {
+        versionedBomActor();
+        $material = versionedBomProduct('raw_material', '10.00');
+        $ulid = versionedBomCreate(versionedBomProduct(), [['raw_material_id' => $material->id, 'quantity' => '2']], [
+            'standard_batch_size' => '4',
+            'standard_overhead_cost' => '100',
+        ]);
+
+        // required = 2 * 10 / 4 = 5 ; material = 50.00 ; overhead = 100 * 10 / 4 = 250.00
+        getJson("/api/boms/{$ulid}/explode?quantity=10")->assertOk()
+            ->assertJsonPath('data.bom.standard_batch_size', '4.0000')
+            ->assertJsonPath('data.bom.standard_overhead_cost', '100.00')
+            ->assertJsonPath('data.total_material_cost', '50.00')
+            ->assertJsonPath('data.overhead_cost', '250.00')
+            ->assertJsonPath('data.total_cost', '300.00');
+    });
+
+    test('overhead tidak valid ditolak tanpa HTTP 500 dan kolom company_id tanpa default buta 1', function () {
+        versionedBomActor();
+        $material = versionedBomProduct('raw_material');
+        $line = ['raw_material_id' => $material->id, 'quantity' => '1'];
+
+        foreach (['-1', '1e3', '1.234', ['1']] as $value) {
+            postJson('/api/boms', versionedBomPayload(versionedBomProduct(), [$line], ['standard_overhead_cost' => $value]))
+                ->assertStatus(422)->assertJsonValidationErrors('standard_overhead_cost');
+        }
+
+        foreach (['bom_headers', 'bill_of_materials'] as $table) {
+            expect(collect(Schema::getColumns($table))->firstWhere('name', 'company_id')['default'])->toBeIn([null, 'NULL']);
+        }
+    });
+});
+
+describe('Review #1085: rentang tanggal & kode unik', function () {
+    test('PUT mengosongkan tanggal null tidak gagal terhadap nilai lama, draft terbaru dipakai tanpa version_ulid', function () {
+        versionedBomActor();
+        $material = versionedBomProduct('raw_material');
+        $ulid = versionedBomCreate(versionedBomProduct(), [['raw_material_id' => $material->id, 'quantity' => '1']], [
+            'effective_from' => '2027-01-01', 'effective_to' => '2027-12-31',
+        ], activate: false);
+
+        putJson("/api/boms/{$ulid}", ['effective_to' => '2026-01-01'])
+            ->assertStatus(422)->assertJsonValidationErrors('effective_to');
+
+        putJson("/api/boms/{$ulid}", ['effective_from' => '2028-01-01', 'effective_to' => null])->assertOk()
+            ->assertJsonPath('data.versions.0.effective_from', '2028-01-01')
+            ->assertJsonPath('data.versions.0.effective_to', null);
+
+        putJson("/api/boms/{$ulid}", ['effective_from' => null, 'effective_to' => '2020-01-01'])->assertOk()
+            ->assertJsonPath('data.versions.0.effective_from', null);
+    });
+
+    test('PUT dengan version_ulid milik header lain 404 manufacturing.bom_version_not_found', function () {
+        versionedBomActor();
+        $material = versionedBomProduct('raw_material');
+        $ulidA = versionedBomCreate(versionedBomProduct(), [['raw_material_id' => $material->id, 'quantity' => '1']], activate: false);
+        $ulidB = versionedBomCreate(versionedBomProduct(), [['raw_material_id' => $material->id, 'quantity' => '1']], activate: false);
+        $versionOfB = (string) getJson("/api/boms/{$ulidB}")->json('data.versions.0.ulid');
+
+        putJson("/api/boms/{$ulidA}", ['version_ulid' => $versionOfB, 'notes' => 'x'])
+            ->assertNotFound()->assertJsonPath('error_code', 'manufacturing.bom_version_not_found');
+    });
+
+    test('kode unik per perusahaan; tabrakan konkuren di DB menjadi 422 pada field code', function () {
+        versionedBomActor();
+        $branchA = Branch::factory()->create();
+        $branchB = Branch::factory()->create();
+        $material = versionedBomProduct('raw_material');
+        $line = [['raw_material_id' => $material->id, 'quantity' => '1']];
+
+        postJson('/api/boms', versionedBomPayload(versionedBomProduct(), $line, ['code' => 'BOM-DUP', 'branch_id' => $branchA->id]))->assertCreated();
+        postJson('/api/boms', versionedBomPayload(versionedBomProduct(), $line, ['code' => 'BOM-DUP', 'branch_id' => $branchA->id]))
+            ->assertStatus(422)->assertJsonValidationErrors('code');
+        // Perusahaan berbeda boleh memakai kode yang sama (unique komposit company_id + code).
+        postJson('/api/boms', versionedBomPayload(versionedBomProduct(), $line, ['code' => 'BOM-DUP', 'branch_id' => $branchB->id]))->assertCreated();
+
+        // Simulasi race: validasi lolos (cek unique dilewati) tetapi INSERT menabrak unique DB.
+        $action = app(SaveBomAction::class);
+        $data = versionedBomPayload(versionedBomProduct(), $line, ['code' => 'BOM-DUP', 'branch_id' => $branchA->id]);
+        $data['lines'] = $line;
+
+        expect(fn () => $action->create($data, null))->toThrow(ValidationException::class);
     });
 });

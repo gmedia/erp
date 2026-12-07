@@ -28,7 +28,7 @@ class BillOfMaterialFactory extends Factory
 
         return BomVersion::query()->firstOrCreate(
             ['bom_header_id' => $header->id, 'version_number' => 1],
-            ['status' => BomVersion::STATUS_ACTIVE, 'yield_quantity' => '1'],
+            ['status' => BomVersion::STATUS_ACTIVE, 'standard_batch_size' => '1.0000', 'standard_overhead_cost' => '0.00'],
         );
     }
 
@@ -40,6 +40,9 @@ class BillOfMaterialFactory extends Factory
         return [
             // Versi mengikuti produk jadi baris ini: header dibuat bila belum ada, versi 1 dipakai ulang.
             'bom_version_id' => fn (array $attributes): int => self::versionFor((int) $attributes['finished_product_id'])->id,
+            'company_id' => fn (array $attributes): ?int => BomVersion::query()
+                ->whereKey($attributes['bom_version_id'])
+                ->first()?->header?->company_id,
             'finished_product_id' => Product::factory()->finishedGood()->manufactured(),
             'raw_material_id' => Product::factory()->rawMaterial(),
             'quantity' => fake()->randomFloat(4, 0.1, 100),

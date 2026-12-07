@@ -18,6 +18,8 @@ Route::middleware('permission:bom,true')->group(function () {
         ->middleware('permission:bom.delete,true');
     Route::post('boms/{bom}/versions/{version}/activate', [BillOfMaterialController::class, 'activate'])
         ->middleware('permission:bom.edit,true');
+    Route::post('boms/{bom}/versions/{version}/archive', [BillOfMaterialController::class, 'archiveVersion'])
+        ->middleware('permission:bom.edit,true');
     Route::post('boms/{bom}/versions/{version}/clone', [BillOfMaterialController::class, 'cloneVersion'])
         ->middleware('permission:bom.create,true');
 });

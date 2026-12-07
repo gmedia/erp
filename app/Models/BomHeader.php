@@ -57,6 +57,22 @@ class BomHeader extends Model
         'updated_by',
     ];
 
+    /**
+     * Perusahaan untuk sebuah cabang; tanpa cabang memakai perusahaan pertama (instalasi satu perusahaan).
+     */
+    public static function resolveCompanyId(?int $branchId): ?int
+    {
+        $fromBranch = $branchId !== null ? Branch::query()->whereKey($branchId)->value('company_id') : null;
+
+        if ($fromBranch !== null) {
+            return (int) $fromBranch;
+        }
+
+        $default = Company::query()->orderBy('id')->value('id');
+
+        return $default !== null ? (int) $default : null;
+    }
+
     public function finishedProduct(): BelongsTo
     {
         return $this->belongsTo(Product::class, 'finished_product_id');
