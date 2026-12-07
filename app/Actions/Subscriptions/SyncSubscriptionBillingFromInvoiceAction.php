@@ -13,7 +13,8 @@ use Illuminate\Support\Facades\DB;
  *
  * - Faktur `paid` -> rekaman `paid` (+ `paid_at`); langganan `past_due` tanpa tagihan belum lunas lain kembali `active`.
  * - Faktur `cancelled`/`void` -> rekaman `cancelled`; jadwal pendapatan `pending` dibatalkan (yang sudah diakui tetap).
- * - Faktur kembali tertagih (`sent`/`partially_paid`/`overdue`) dari `paid` -> rekaman `pending` / `overdue`.
+ * - Faktur tertagih (`sent`/`partially_paid`/`overdue`): rekaman `pending` -> `overdue` bila lewat jatuh tempo (langganan `active` -> `past_due`);
+ *   dari `paid` (pembayaran dibalik) kembali `pending`, atau `overdue` bila sudah lewat jatuh tempo.
  *
  * Idempoten: dipanggil berulang dengan status yang sama tidak mengubah apa pun.
  */
@@ -67,10 +68,25 @@ class SyncSubscriptionBillingFromInvoiceAction
 
     private function markCollectible(SubscriptionBillingRecord $record, CustomerInvoice $invoice): void
     {
-        $target = $invoice->status === 'overdue' ? 'overdue' : 'pending';
+        $target = ($invoice->status === 'overdue' || $invoice->due_date->lt(today())) ? 'overdue' : 'pending';
 
-        if ($record->status === 'paid' || ($record->status === 'overdue' && $target === 'pending' && ! $invoice->due_date->isPast())) {
-            $record->forceFill(['status' => $target, 'paid_at' => null])->save();
+        if (! in_array($record->status, ['paid', 'pending', 'overdue'], true) || $record->status === $target) {
+            return;
+        }
+
+        $record->forceFill(['status' => $target, 'paid_at' => null])->save();
+
+        if ($target === 'overdue') {
+            $this->markSubscriptionPastDue($record->customer_subscription_id);
+        }
+    }
+
+    private function markSubscriptionPastDue(int $subscriptionId): void
+    {
+        $subscription = CustomerSubscription::query()->whereKey($subscriptionId)->lockForUpdate()->first();
+
+        if ($subscription !== null && $subscription->status === 'active') {
+            $subscription->forceFill(['status' => 'past_due'])->save();
         }
     }
 

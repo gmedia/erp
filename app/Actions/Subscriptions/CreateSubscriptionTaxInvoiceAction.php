@@ -44,7 +44,7 @@ class CreateSubscriptionTaxInvoiceAction
             return null;
         }
 
-        $companyId = $invoice->branch()->value('company_id');
+        $companyId = $invoice->company_id ?? $invoice->branch()->value('company_id');
         $companyId = $companyId !== null ? (int) $companyId : null;
 
         if (! $this->isConfigured($companyId, (int) $invoice->branch_id)) {

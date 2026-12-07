@@ -152,6 +152,16 @@ class ResolveControlAccountAction
     }
 
     /**
+     * Padanan leaf aktif akun $primary di COA yang berlaku pada $entryDate: akun itu sendiri bila aktif di COA tsb,
+     * lalu kode sama, lalu account_mappings tunggal. Null bila tidak ada (pemanggil wajib fail-closed). Dipakai
+     * untuk akun override per dokumen/paket (bukan Setting) agar tetap benar saat rollover COA tahunan.
+     */
+    public function resolveLeafCounterpart(Account $primary, string $entryDate): ?Account
+    {
+        return $this->mapToVersion($primary, $this->resolveVersion($entryDate), requireLeaf: true);
+    }
+
+    /**
      * COA version aktif yang berlaku untuk tanggal jurnal. Dipakai juga oleh
      * validasi baris jurnal agar seluruh akun berasal dari COA yang sama.
      */

@@ -7,6 +7,7 @@ use App\Actions\Subscriptions\SyncOverdueSubscriptionInvoicesAction;
 use App\Exceptions\ApiErrorException;
 use App\Jobs\Subscriptions\RunSubscriptionBillingBatchJob;
 use App\Models\Account;
+use App\Models\AccountMapping;
 use App\Models\Branch;
 use App\Models\CoaVersion;
 use App\Models\Company;
@@ -24,10 +25,12 @@ use App\Models\Setting;
 use App\Models\SubscriptionBillingRecord;
 use App\Models\SubscriptionPlan;
 use App\Models\SubscriptionRevenueSchedule;
+use App\Models\TaxDocumentLine;
 use App\Models\TaxGroup;
 use App\Models\TaxInvoice;
 use App\Models\TaxRule;
 use App\Models\User;
+use App\Services\Subscriptions\SubscriptionAccountResolver;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -37,6 +40,7 @@ use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 
 use function Pest\Laravel\artisan;
@@ -283,6 +287,32 @@ it('menyimpan snapshot kurs PSAK 10 pada faktur valas dan base IDR konsisten', f
         ->and((string) $invoice->base_grand_total)->toBe('1600000.00');
 });
 
+it('faktur valas ber-PPN menyimpan kurs pajak KMK dan nilai IDR terkonversi di tax_document_lines, termasuk jadwal ditangguhkan', function () {
+    $world = billingWorld();
+    $currency = Currency::factory()->create(['company_id' => $world['company']->id, 'code' => 'USD']);
+    ExchangeRate::factory()->create([
+        'company_id' => $world['company']->id, 'from_currency' => 'USD', 'to_currency' => 'IDR', 'rate' => '16000.000000',
+        'effective_from' => '2028-01-01', 'effective_to' => null,
+    ]);
+    ExchangeRate::factory()->taxKmk()->create([
+        'company_id' => $world['company']->id, 'from_currency' => 'USD', 'to_currency' => 'IDR', 'rate' => '15500.000000',
+        'effective_from' => '2028-01-01', 'effective_to' => null,
+    ]);
+    $plan = billingPlan($world, ['currency_id' => $currency->id, 'billing_interval' => 'quarterly', 'price' => '100.00']);
+    $record = bill(billingSubscription($world, $plan, ['currency_id' => $currency->id, 'unit_price' => '100.00', 'recognize_deferred_revenue' => true]));
+
+    $invoice = CustomerInvoice::query()->findOrFail($record->customer_invoice_id);
+    $line = TaxDocumentLine::query()->where('taxable_type', $invoice->getMorphClass())->where('taxable_id', $invoice->id)->firstOrFail();
+
+    expect((string) $line->tax_exchange_rate)->toBe('15500.000000')
+        ->and((string) $line->dpp_idr)->toBe('1550000.00')
+        ->and((string) $line->tax_amount_idr)->toBe('170500.00')
+        ->and((string) $invoice->exchange_rate)->toBe('16000.000000')
+        ->and((string) $invoice->tax_amount)->toBe('11.00')
+        ->and((string) $invoice->base_grand_total)->toBe('1776000.00')
+        ->and(SubscriptionRevenueSchedule::query()->where('subscription_billing_record_id', $record->id)->count())->toBe(3);
+});
+
 // ---------------------------------------------------------------------------------------------
 // Pendapatan ditangguhkan 21310 -> 41200
 // ---------------------------------------------------------------------------------------------
@@ -384,6 +414,50 @@ it('pengakuan melewati jadwal yang fakturnya belum diposting', function () {
 });
 
 // ---------------------------------------------------------------------------------------------
+// Akun pendapatan override paket: rollover COA + fail-closed
+// ---------------------------------------------------------------------------------------------
+
+it('override revenue_account_id dipetakan ke COA tahun berjalan (kode sama) dan melalui account_mappings tunggal', function () {
+    $world = billingWorld();
+    $override = Account::factory()->create(['coa_version_id' => $world['coa']->id, 'code' => '41210', 'name' => 'Akun 41210', 'type' => 'revenue', 'normal_balance' => 'credit', 'is_active' => true]);
+    $plan = billingPlan($world, ['revenue_account_id' => $override->id, 'tax_group_id' => null]);
+
+    $nextYear = FiscalYear::factory()->create(['name' => '2029', 'start_date' => '2029-01-01', 'end_date' => '2029-12-31', 'status' => 'open']);
+    $nextCoa = CoaVersion::factory()->create(['fiscal_year_id' => $nextYear->id, 'status' => 'active']);
+    $sameCode = Account::factory()->create(['coa_version_id' => $nextCoa->id, 'code' => '41210', 'name' => 'Akun 41210', 'type' => 'revenue', 'normal_balance' => 'credit', 'is_active' => true]);
+    $resolver = app(SubscriptionAccountResolver::class);
+
+    expect($resolver->revenue($plan, '2028-06-01')->id)->toBe($override->id)
+        ->and($resolver->revenue($plan, '2029-06-01')->id)->toBe($sameCode->id);
+
+    // Kode berbeda di COA baru: hanya lewat account_mappings tunggal.
+    $sameCode->update(['code' => '41299']);
+    expect(fn () => $resolver->revenue($plan, '2029-06-01'))->toThrow(ApiErrorException::class);
+
+    AccountMapping::query()->create(['source_account_id' => $override->id, 'target_account_id' => $sameCode->id, 'type' => 'rename']);
+    expect($resolver->revenue($plan, '2029-06-01')->id)->toBe($sameCode->id);
+});
+
+it('override revenue_account_id tidak aktif atau akun grup fail-closed 422 dan tidak jatuh ke 41200', function () {
+    $world = billingWorld();
+    $override = Account::factory()->create(['coa_version_id' => $world['coa']->id, 'code' => '41210', 'name' => 'Akun 41210', 'type' => 'revenue', 'normal_balance' => 'credit', 'is_active' => false]);
+    $plan = billingPlan($world, ['revenue_account_id' => $override->id, 'tax_group_id' => null]);
+    $resolver = app(SubscriptionAccountResolver::class);
+
+    try {
+        $resolver->revenue($plan, '2028-06-01');
+        $this->fail('Override tidak aktif harus ditolak.');
+    } catch (ApiErrorException $exception) {
+        expect($exception->getStatusCode())->toBe(422);
+    }
+
+    $override->update(['is_active' => true]);
+    Account::factory()->create(['coa_version_id' => $world['coa']->id, 'parent_id' => $override->id, 'code' => '41211', 'name' => 'Akun 41211', 'type' => 'revenue', 'normal_balance' => 'credit', 'is_active' => true]);
+
+    expect(fn () => $resolver->revenue($plan, '2028-06-01'))->toThrow(ApiErrorException::class);
+});
+
+// ---------------------------------------------------------------------------------------------
 // Sinkron siklus hidup AR
 // ---------------------------------------------------------------------------------------------
 
@@ -453,6 +527,71 @@ it('menandai tagihan jatuh tempo overdue dan langganan past_due, lalu pelunasan 
     $invoice->refresh()->updatePaymentStatus();
 
     expect($record->fresh()->status)->toBe('paid')->and($subscription->fresh()->status)->toBe('active');
+});
+
+it('observer: faktur sent -> overdue menandai catatan overdue dan langganan past_due; pelunasan lalu void pembayaran past-due kembali overdue', function () {
+    $world = billingWorld();
+    $subscription = billingSubscription($world, billingPlan($world));
+    $record = bill($subscription);
+    $invoice = CustomerInvoice::query()->findOrFail($record->customer_invoice_id);
+
+    $invoice->update(['status' => 'overdue']);
+
+    expect($record->fresh()->status)->toBe('overdue')->and($subscription->fresh()->status)->toBe('past_due');
+
+    $invoice->refresh()->forceFill(['amount_received' => (string) $invoice->grand_total])->save();
+    $invoice->refresh()->updatePaymentStatus();
+
+    expect($record->fresh()->status)->toBe('paid')->and($subscription->fresh()->status)->toBe('active');
+
+    // Jatuh tempo sudah lewat (query update tidak memicu observer), lalu pembayaran dibatalkan: paid -> sent.
+    CustomerInvoice::query()->whereKey($invoice->id)->update(['due_date' => now()->subDays(3)->toDateString()]);
+    $invoice->refresh()->forceFill(['amount_received' => '0.00'])->save();
+    $invoice->refresh()->updatePaymentStatus();
+
+    expect($invoice->fresh()->status)->toBe('sent')
+        ->and($record->fresh()->status)->toBe('overdue')
+        ->and($record->fresh()->paid_at)->toBeNull()
+        ->and($subscription->fresh()->status)->toBe('past_due');
+});
+
+it('observer: pembayaran dibatalkan sebelum jatuh tempo mengembalikan catatan paid menjadi pending', function () {
+    $world = billingWorld();
+    $subscription = billingSubscription($world, billingPlan($world));
+    $record = bill($subscription);
+    $invoice = CustomerInvoice::query()->findOrFail($record->customer_invoice_id);
+    CustomerInvoice::query()->whereKey($invoice->id)->update(['due_date' => now()->addDays(10)->toDateString()]);
+
+    $invoice->refresh()->forceFill(['amount_received' => (string) $invoice->grand_total])->save();
+    $invoice->refresh()->updatePaymentStatus();
+    expect($record->fresh()->status)->toBe('paid');
+
+    $invoice->refresh()->forceFill(['amount_received' => '0.00'])->save();
+    $invoice->refresh()->updatePaymentStatus();
+
+    expect($record->fresh()->status)->toBe('pending')->and($subscription->fresh()->status)->toBe('active');
+});
+
+it('sinkron overdue dengan branch_id hanya menandai tagihan cabang itu (tanpa kebocoran lintas cabang)', function () {
+    $world = billingWorld();
+    $otherBranch = Branch::factory()->create(['company_id' => $world['company']->id]);
+    $plan = billingPlan($world, ['tax_group_id' => null]);
+    $mine = billingSubscription($world, $plan);
+    $theirs = billingSubscription(['branch' => $otherBranch] + $world, $plan, ['branch_id' => $otherBranch->id]);
+    $mineRecord = bill($mine);
+    $theirRecord = bill($theirs);
+    $due = CustomerInvoice::query()->findOrFail($mineRecord->customer_invoice_id)->due_date->copy()->addDays(40)->toDateString();
+
+    $result = app(SyncOverdueSubscriptionInvoicesAction::class)->execute($due, $world['branch']->id);
+
+    expect($result)->toBe(['records' => 1, 'subscriptions' => 1])
+        ->and($mineRecord->fresh()->status)->toBe('overdue')
+        ->and($theirRecord->fresh()->status)->toBe('pending')
+        ->and($theirs->fresh()->status)->toBe('active');
+
+    $batch = app(RunSubscriptionBillingAction::class)->execute('2028-03-01', $otherBranch->id);
+
+    expect($batch['overdue_records'])->toBe(0)->and($theirRecord->fresh()->status)->toBe('pending');
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -655,13 +794,15 @@ it('isolasi cabang: pengguna ber-scope hanya melihat/menagih cabangnya dan retry
 
     getJson('/api/subscription-billing-records')->assertOk()->assertJsonCount(1, 'data');
     postJson("/api/subscription-billing-records/{$theirRecord->ulid}/retry", ['customer_subscription_id' => 'x'])->assertNotFound();
+    postJson("/api/subscription-billing-records/{$theirRecord->id}/retry")->assertNotFound();
+    postJson('/api/subscription-billing-records/' . Str::ulid() . '/retry')->assertNotFound();
 });
 
 // ---------------------------------------------------------------------------------------------
-// Migrasi 000023
+// Migrasi 000024
 // ---------------------------------------------------------------------------------------------
 
-it('migrasi 000023 membuat tabel jadwal dengan unique komposit lalu rollback dan up ulang bersih', function () {
+it('migrasi 000024 membuat tabel jadwal dengan unique komposit lalu rollback dan up ulang bersih', function () {
     $migration = require database_path('migrations/2026_12_30_000024_create_subscription_revenue_schedules_table.php');
 
     expect(Schema::hasTable('subscription_revenue_schedules'))->toBeTrue()

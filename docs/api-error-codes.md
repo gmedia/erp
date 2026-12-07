@@ -232,6 +232,8 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `subscription_billing.not_retryable` | 422 | `POST /api/subscription-billing-records/{billingRecord}/retry` | This billing record cannot be retried. |
 | `subscription_billing.fiscal_year_missing` | 422 | `POST /api/subscription-billing-runs/execute`, `POST /api/subscription-billing-records/{billingRecord}/retry`, `POST /api/subscription-revenue-schedules/recognize` | No open fiscal year covers :date. |
 | `subscription_billing.tax_inclusive_unsupported` | 422 | `POST /api/subscription-billing-runs/execute`, `POST /api/subscription-billing-records/{billingRecord}/retry` | Tax-inclusive VAT rules are not supported for subscription plans. |
+| `subscription.branch_required` | 422 | `POST /api/subscription-billing-runs/execute`, `POST /api/subscription-billing-records/{billingRecord}/retry` (langganan tanpa cabang) | The branch is required. |
+| `concurrency.conflict` | 409 | `POST /api/subscription-billing-runs/execute`, `POST /api/subscription-billing-records/{billingRecord}/retry` (penagihan periode yang sama sedang diproses) | The data is being processed by another user. Reload the page and try again. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 

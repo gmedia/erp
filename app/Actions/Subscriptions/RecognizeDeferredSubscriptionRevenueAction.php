@@ -103,7 +103,8 @@ class RecognizeDeferredSubscriptionRevenueAction
         $invoice = $record?->customerInvoice;
 
         // Saldo 21310 baru ada setelah faktur diposting; sebelum itu tidak ada yang diakui.
-        if ($record === null || $invoice === null || $invoice->journal_entry_id === null || $record->status === 'cancelled') {
+        if ($record === null || $invoice === null || $invoice->journal_entry_id === null
+            || in_array($invoice->status, ['draft', 'cancelled', 'void'], true) || $record->status === 'cancelled') {
             return null;
         }
 
@@ -117,9 +118,21 @@ class RecognizeDeferredSubscriptionRevenueAction
 
         $this->assertPeriodOpenForPosting->execute($fiscalYear->id, $entryDate);
 
+        $base = $this->baseAmount($schedule, $record);
+
+        // Nominal nol (pembulatan kurs kumulatif) tidak membentuk jurnal; jadwal tetap ditandai diakui.
+        if (bccomp($base, '0', 2) === 0) {
+            $schedule->forceFill([
+                'status' => SubscriptionRevenueSchedule::STATUS_RECOGNIZED,
+                'recognized_at' => now(),
+                'recognized_by' => $userId,
+            ])->save();
+
+            return $base;
+        }
+
         $deferred = $this->accounts->deferred($entryDate);
         $revenue = $this->accounts->revenue($schedule->customerSubscription->subscriptionPlan, $entryDate);
-        $base = $this->baseAmount($schedule, $record);
         $departmentId = DepartmentPostingRule::resolve($invoice->department_id, $revenue->type);
         $memo = sprintf('Pengakuan pendapatan langganan %s (%s)', $schedule->customerSubscription->subscription_number, $schedule->recognition_month->format('Y-m'));
 

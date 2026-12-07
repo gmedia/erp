@@ -12,7 +12,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * Resolusi akun GL langganan (T4A-PR2b, #1090): pendapatan `41200` dan pendapatan ditangguhkan `21310`.
  *
- * Akun pendapatan: override paket (`revenue_account_id`, bila aktif), selain itu Setting
+ * Akun pendapatan: override paket (`revenue_account_id`, dipetakan ke COA berlaku, fail-closed bila tidak sah), selain itu Setting
  * `subscription_revenue_account_id`. Akun ditangguhkan hanya dari Setting `subscription_deferred_revenue_account_id`
  * (paket belum punya override). Keduanya lewat `ResolveControlAccountAction::resolveSettingAccount()` (fail-closed).
  */
@@ -31,11 +31,17 @@ class SubscriptionAccountResolver
     public function revenue(SubscriptionPlan $plan, string $entryDate): Account
     {
         if ($plan->revenue_account_id !== null) {
-            $override = Account::query()->whereKey($plan->revenue_account_id)->where('is_active', true)->first();
+            // Fail-closed: override paket yang tidak aktif/bukan leaf/tanpa padanan di COA berlaku TIDAK jatuh ke 41200.
+            $primary = Account::query()->find($plan->revenue_account_id);
+            $resolved = $primary !== null ? $this->control->resolveLeafCounterpart($primary, $entryDate) : null;
 
-            if ($override !== null) {
-                return $override;
+            if ($resolved === null) {
+                throw ApiErrorException::translated(422, 'accounting.gl_setting_not_configured', 'accounting.gl_setting_not_configured', [
+                    'setting' => 'subscription_plans.revenue_account_id',
+                ]);
             }
+
+            return $resolved;
         }
 
         return $this->control->resolveSettingAccount(self::REVENUE_SETTING, self::REVENUE_CODE, $this->versionId($entryDate));

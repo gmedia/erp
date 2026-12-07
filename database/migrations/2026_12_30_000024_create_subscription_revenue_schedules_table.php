@@ -25,10 +25,10 @@ return new class extends Migration
             $table->foreignId('branch_id')->nullable()->constrained('branches')->nullOnDelete();
             $table->foreignId('subscription_billing_record_id');
             $table->foreign('subscription_billing_record_id', 'sub_rev_sched_billing_record_fk')
-                ->references('id')->on('subscription_billing_records')->cascadeOnDelete();
+                ->references('id')->on('subscription_billing_records')->restrictOnDelete();
             $table->foreignId('customer_subscription_id');
             $table->foreign('customer_subscription_id', 'sub_rev_sched_subscription_fk')
-                ->references('id')->on('customer_subscriptions')->cascadeOnDelete();
+                ->references('id')->on('customer_subscriptions')->restrictOnDelete();
             $table->date('recognition_month');
             $table->decimal('amount', 15, 2);
             $table->foreignId('currency_id')->nullable()->constrained('currencies')->nullOnDelete();

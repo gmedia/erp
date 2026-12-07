@@ -4,14 +4,17 @@ namespace App\Actions\Subscriptions;
 
 use App\Actions\AccountingPosting\PostCustomerInvoiceJournalAction;
 use App\Actions\Concerns\SnapshotsDocumentFx;
+use App\Actions\Currency\ResolveExchangeRateAction;
 use App\Actions\PeriodClosings\AssertPeriodOpenForPostingAction;
 use App\Actions\Tax\SyncDocumentTaxLinesAction;
 use App\Exceptions\ApiErrorException;
 use App\Models\Currency;
 use App\Models\CustomerInvoice;
 use App\Models\CustomerSubscription;
+use App\Models\ExchangeRate;
 use App\Models\FiscalYear;
 use App\Models\SubscriptionBillingRecord;
+use App\Services\Currency\DocumentFxSnapshotService;
 use App\Services\Sales\CustomerInvoiceNumberGenerator;
 use App\Services\Subscriptions\SubscriptionAccountResolver;
 use App\Services\Subscriptions\SubscriptionBillingCalculator;
@@ -276,7 +279,9 @@ class GenerateSubscriptionInvoiceAction
         ]);
 
         if ($plan->tax_group_id !== null && bccomp($quote['tax_percent'], '0', 2) > 0) {
-            $this->syncTaxLines->execute($invoice, (int) $plan->tax_group_id, $date->toDateString());
+            // Kurs diresolusi SEBELUM sinkron pajak agar tax_document_lines (tax_exchange_rate, dpp_idr, tax_amount_idr) terkonversi.
+            $taxExchangeRate = $this->taxExchangeRate($subscription, $date);
+            $this->syncTaxLines->execute($invoice, (int) $plan->tax_group_id, $date->toDateString(), $taxExchangeRate);
             $invoice->refresh();
 
             // Satu baris: total baris = grand total hasil sinkron pajak (paritas persis dengan document_tax_lines).
@@ -291,6 +296,40 @@ class GenerateSubscriptionInvoiceAction
         ))->save();
 
         return $invoice->refresh();
+    }
+
+    /**
+     * Kurs untuk baris pajak: IDR = 1. Valas memakai Kurs Pajak KMK bila tersedia pada tanggal faktur, selain itu kurs
+     * komersial PSAK 10 (fail-closed 422 bila keduanya tidak ada). Kurs komersial header tetap lewat fxSnapshot().
+     */
+    private function taxExchangeRate(CustomerSubscription $subscription, Carbon $date): string
+    {
+        $currency = $this->currencyCode($subscription);
+
+        if ($currency === Currency::BASE_IDR) {
+            return '1.000000';
+        }
+
+        $kmk = app(ResolveExchangeRateAction::class)->resolveRecord(
+            $currency,
+            Currency::BASE_IDR,
+            ExchangeRate::TYPE_TAX_KMK,
+            $date,
+            (int) $subscription->branch_id,
+            (int) $subscription->company_id,
+        );
+
+        if ($kmk !== null) {
+            return bcadd((string) $kmk->rate, '0', 6);
+        }
+
+        return app(DocumentFxSnapshotService::class)->resolveRate(
+            $currency,
+            $date->toDateString(),
+            (int) $subscription->branch_id,
+            (int) $subscription->company_id,
+            null,
+        );
     }
 
     private function postIfRequested(CustomerSubscription $subscription, CustomerInvoice $invoice, ?int $userId): void

@@ -98,7 +98,7 @@ class RunSubscriptionBillingAction
         }
 
         if ($syncOverdue) {
-            $summary['overdue_records'] = $this->syncOverdue->execute($asOf)['records'];
+            $summary['overdue_records'] = $this->syncOverdue->execute($asOf, $branchId)['records'];
         }
 
         return $summary;
