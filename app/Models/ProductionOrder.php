@@ -117,7 +117,7 @@ class ProductionOrder extends Model implements EnforcesApprovalSoD
         'branch:id,name',
         'sourceWarehouse:id,code,name,branch_id',
         'targetWarehouse:id,code,name,branch_id',
-        'bomVersion:id,ulid,bom_header_id,version_number,status,yield_quantity',
+        'bomVersion:id,ulid,bom_header_id,version_number,status,standard_batch_size,standard_overhead_cost',
         'bomVersion.header:id,ulid,code,name',
         'creator:id,name',
         'items.product:id,code,name',

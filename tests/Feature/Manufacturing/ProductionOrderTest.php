@@ -72,7 +72,7 @@ function productionOrderBom(?Branch $branch = null): array
     $finished = Product::factory()->create(['type' => 'finished_good']);
     $material = Product::factory()->create(['type' => 'raw_material', 'cost' => '100.00']);
     $header = BomHeader::factory()->create(['finished_product_id' => $finished->id, 'branch_id' => $branch?->id, 'company_id' => $branch?->company_id]);
-    $version = BomVersion::factory()->create(['bom_header_id' => $header->id, 'version_number' => 1, 'status' => 'active', 'yield_quantity' => '1']);
+    $version = BomVersion::factory()->create(['bom_header_id' => $header->id, 'version_number' => 1, 'status' => 'active', 'standard_batch_size' => '1']);
     BillOfMaterial::factory()->create([
         'bom_version_id' => $version->id,
         'finished_product_id' => $finished->id,
