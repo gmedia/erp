@@ -8,11 +8,14 @@ import { toast } from 'sonner';
 interface UseExportOptions {
     endpoint?: string;
     filename?: string;
+    /** `get` mengirim filter sebagai query string (mis. export konsolidasi). */
+    method?: 'get' | 'post';
 }
 
 export function useExport({
     endpoint = '/api/export',
     filename,
+    method = 'post',
 }: UseExportOptions = {}) {
     const [exporting, setExporting] = useState(false);
     const tToast = useHookToast();
@@ -30,12 +33,17 @@ export function useExport({
                 ),
             );
 
-            const response = await axios.post(endpoint, cleanFilters, {
-                headers: {
-                    'Content-Type': 'application/json',
-                    Accept: 'application/json',
-                },
-            });
+            const headers = {
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+            };
+            const response =
+                method === 'get'
+                    ? await axios.get(endpoint, {
+                          params: cleanFilters,
+                          headers,
+                      })
+                    : await axios.post(endpoint, cleanFilters, { headers });
 
             let downloadUrl = response.data.url;
             try {

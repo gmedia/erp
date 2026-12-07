@@ -46,6 +46,7 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/reports/trial-balance': 'financial-reports#laporan-neraca-saldo',
     '/reports/trial-balance-detailed':
         'financial-reports#laporan-neraca-saldo-rinci',
+    '/reports/consolidation': 'financial-reports',
     '/reports/general-ledger': 'financial-reports#laporan-buku-besar',
     '/reports/assets/register':
         'inventory-purchase-asset-reports#laporan-register-aset',
