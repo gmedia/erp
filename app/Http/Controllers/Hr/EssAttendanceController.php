@@ -23,12 +23,30 @@ class EssAttendanceController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $employee = $this->resolveLinkedEmployee($request);
+        // Riwayat hanya butuh karyawan terhubung (bukan penempatan cabang); 404 selaras endpoint ESS lain.
+        $employee = $request->user()?->employee;
+
+        if (! $employee instanceof Employee) {
+            abort(404);
+        }
 
         $perPage = is_numeric($request->query('per_page')) ? (int) $request->query('per_page') : 15;
 
+        $search = is_string($request->query('search')) ? trim($request->query('search')) : '';
+        $month = $request->query('month');
+        $monthRange = is_string($month) && preg_match('/\A\d{4}-(0[1-9]|1[0-2])\z/', $month) === 1
+            ? Carbon::createFromFormat('!Y-m', $month)
+            : null;
+
         $records = AttendanceRecord::query()
             ->where('employee_id', $employee->id)
+            ->when($monthRange !== null, fn ($query) => $query->whereBetween('attendance_date', [
+                $monthRange->copy()->startOfMonth()->toDateString(),
+                $monthRange->copy()->endOfMonth()->toDateString(),
+            ]))
+            ->when($search !== '', fn ($query) => $query->where(
+                fn ($inner) => $inner->where('status', 'like', "%{$search}%")->orWhere('notes', 'like', "%{$search}%"),
+            ))
             ->orderByDesc('attendance_date')
             ->paginate(min(max($perPage, 1), 100));
 
