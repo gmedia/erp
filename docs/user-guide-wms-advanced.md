@@ -16,6 +16,8 @@ Fitur-fitur ini melengkapi modul Penerimaan Barang (GR), Persediaan, dan Jurnal.
 |------|-----|--------|
 | Stock Monitor | `/stock-monitor` | Pantau stok, ATP, dan peringatan stok rendah |
 | Reorder Points | `/reorder-points` | Atur batas minimum stok dan buat draf permintaan pembelian |
+| Lots & Expiry | `/product-lots` | Lihat dan kelola lot, tanggal kedaluwarsa, dan status lot (dialog detail & ubah status) |
+| Serial Numbers | `/product-serials` | Lihat dan kelola nomor seri per unit serta statusnya (dialog detail & ubah status) |
 | Landed Costs | `/landed-costs` | Catat, posting, dan batalkan biaya tambahan |
 | Penerimaan Barang | `/goods-receipts` | Sumber dokumen biaya tambahan (tautan "Landed Costs" per GR terkonfirmasi) |
 
@@ -55,8 +57,9 @@ Hak akses untuk setiap menu mengikuti permission pengguna. Jika menu tidak terli
 
 - Lot dan nomor seri dibuat saat barang diterima (GR) atau dari transaksi yang mencatat lot/seri.
 - Sistem memilih lot sesuai metode FIFO atau FEFO yang dikonfigurasi untuk produk tersebut.
-- Untuk melacak asal barang, gunakan penelusuran lot (trace) yang tersedia melalui layanan API WMS. Penelusuran menampilkan riwayat pergerakan dari penerimaan hingga pengeluaran.
-- Untuk pencarian cepat di gudang, gunakan **pencarian barcode gudang** (layanan `wms/barcode-lookup`). Pencarian ini menerima kode barcode, lalu mengembalikan produk, lot, atau nomor seri yang cocok dengan hak akses cabang Anda.
+- Buka menu **Lots & Expiry** (`/product-lots`) untuk melihat daftar lot, kuantitas, dan tanggal kedaluwarsa. Tab **Expiring Soon** menampilkan lot yang mendekati kedaluwarsa. Gunakan aksi **Lihat** pada baris lot untuk membuka dialog penelusuran (riwayat pergerakan dari penerimaan hingga pengeluaran), dan aksi **Ubah** untuk mengubah data lot.
+- Buka menu **Serial Numbers** (`/product-serials`) untuk melihat nomor seri per unit beserta statusnya. Gunakan aksi **Lihat** pada baris untuk membuka dialog penelusuran nomor seri, dan **Ubah** untuk mengubah data atau status nomor seri.
+- Untuk pencarian cepat di gudang, gunakan tombol **Barcode Lookup** pada halaman Lots & Expiry atau Serial Numbers. Masukkan kode barcode, lalu sistem menampilkan produk, lot, atau nomor seri yang cocok dengan hak akses cabang Anda.
 
 ### 1.5 Hal yang Perlu Diperhatikan
 

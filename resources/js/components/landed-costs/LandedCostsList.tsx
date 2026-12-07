@@ -10,9 +10,11 @@ import { createLandedCostColumns } from '@/components/landed-costs/LandedCostCol
 import { LandedCostDetailDialog } from '@/components/landed-costs/LandedCostDetailDialog';
 import { createLandedCostFilterFields } from '@/components/landed-costs/LandedCostFilters';
 import { LandedCostFormDialog } from '@/components/landed-costs/LandedCostFormDialog';
+import { useTranslation } from '@/contexts/i18n-context';
 import { useCrudPage } from '@/hooks/useCrudPage';
 import { usePermissions } from '@/hooks/usePermissions';
 import { type LandedCost, type LandedCostPayload } from '@/types/landed-cost';
+import { translateOr } from '@/utils/i18nFallback';
 import { useMemo, useState } from 'react';
 
 const DEFAULT_COLUMN_VISIBILITY = {
@@ -33,6 +35,7 @@ export function LandedCostsList({
     initialGoodsReceiptId = '',
 }: Readonly<{ initialGoodsReceiptId?: string }>) {
     const { can } = usePermissions();
+    const { t } = useTranslation();
     const canView = can('landed_cost');
     const canCreate = can('landed_cost.create');
     const canEdit = can('landed_cost.edit');
@@ -55,7 +58,12 @@ export function LandedCostsList({
         } satisfies LandedCostListFilters,
         loadDetailOnEdit: true,
         getDeleteMessage: (item) =>
-            `This action cannot be undone. The draft landed cost ${item.landed_cost_number} will be permanently deleted.`,
+            translateOr(
+                t,
+                'page.landed_costs.delete_message',
+                `This action cannot be undone. The draft landed cost ${item.landed_cost_number} will be permanently deleted.`,
+                { number: item.landed_cost_number },
+            ),
     });
 
     const [viewItem, setViewItem] = useState<LandedCost | null>(null);

@@ -2722,6 +2722,7 @@
             "posted_failed": "Failed to post landed cost.",
             "cancelled_success": "Landed cost posting cancelled.",
             "cancelled_failed": "Failed to cancel landed cost posting.",
+            "delete_message": "This action cannot be undone. The draft landed cost {number} will be permanently deleted.",
             "detail_title": "Landed Cost Details",
             "section_lines": "Cost Lines",
             "section_allocations": "Allocation Breakdown",

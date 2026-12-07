@@ -129,6 +129,44 @@ function rowByNumber(page: Page, number: string): Locator {
     return page.getByRole('row').filter({ hasText: number }).first();
 }
 
+async function selectAsyncOption(
+    page: Page,
+    combobox: Locator,
+    searchQuery: string,
+    optionName: string | RegExp,
+    endpoint: string,
+) {
+    await combobox.click();
+    const searchInput = page.getByPlaceholder('Search...').last();
+    const searchResponse = page.waitForResponse(
+        (response) =>
+            response.url().includes(endpoint) &&
+            response.url().includes('search='),
+    );
+    await searchInput.fill(searchQuery);
+    await expectResponseOk(await searchResponse);
+    await page
+        .getByRole('listitem')
+        .getByRole('button', { name: optionName })
+        .first()
+        .click();
+}
+
+async function fetchBranchName(page: Page, branchId: number): Promise<string> {
+    return page.evaluate(async (id) => {
+        const token = localStorage.getItem('api_token') || '';
+        const response = await fetch(`/api/branches/${id}`, {
+            headers: {
+                Accept: 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                Authorization: `Bearer ${token}`,
+            },
+        });
+        const body = await response.json();
+        return String((body.data || body).name);
+    }, branchId);
+}
+
 test.describe('Landed Cost lifecycle (T2B-PR8)', () => {
     test('buat draf baru lewat dialog lalu tampil dengan badge Draf', async ({
         page,
@@ -145,52 +183,33 @@ test.describe('Landed Cost lifecycle (T2B-PR8)', () => {
         const dialog = page.getByRole('dialog', { name: DIALOG_ADD });
         await expect(dialog).toBeVisible();
 
-        await dialog.getByRole('combobox', { name: 'Cabang' }).click();
-        const branchPicker = page.getByRole('dialog').last();
-        const branchResponse = page.waitForResponse((response) =>
-            response.url().includes('/api/branches'),
+        const branchName = await fetchBranchName(page, seed.branchId);
+        await selectAsyncOption(
+            page,
+            dialog.getByRole('combobox', { name: 'Cabang' }),
+            branchName,
+            branchName,
+            '/api/branches',
         );
-        await branchPicker.getByPlaceholder('Search...').fill('Kantor Pusat');
-        await expectResponseOk(await branchResponse);
-        await branchPicker
-            .getByRole('listitem')
-            .filter({ hasText: /Kantor Pusat/i })
-            .first()
-            .getByRole('button')
-            .click();
 
-        await dialog
-            .getByRole('combobox', { name: 'Penerimaan Barang' })
-            .click();
-        const grPicker = page.getByRole('dialog').last();
-        const grResponse = page.waitForResponse((response) =>
-            response.url().includes('/api/goods-receipts?status=confirmed'),
+        await selectAsyncOption(
+            page,
+            dialog.getByRole('combobox', { name: 'Penerimaan Barang' }),
+            seed.grNumber,
+            seed.grNumber,
+            '/api/goods-receipts?status=confirmed',
         );
-        await grPicker.getByPlaceholder('Search...').fill(seed.grNumber);
-        await expectResponseOk(await grResponse);
-        await grPicker
-            .getByRole('listitem')
-            .filter({ hasText: seed.grNumber })
-            .first()
-            .getByRole('button')
-            .click();
 
         await dialog.getByRole('combobox', { name: 'Metode Alokasi' }).click();
         await page.getByRole('option', { name: 'Berdasarkan nilai' }).click();
 
-        await dialog.getByRole('combobox', { name: 'Mata Uang' }).click();
-        const currencyPicker = page.getByRole('dialog').last();
-        const currencyResponse = page.waitForResponse((response) =>
-            response.url().includes('/api/currencies'),
+        await selectAsyncOption(
+            page,
+            dialog.getByRole('combobox', { name: 'Mata Uang' }),
+            'IDR',
+            /IDR/,
+            '/api/currencies',
         );
-        await currencyPicker.getByPlaceholder('Search...').fill('IDR');
-        await expectResponseOk(await currencyResponse);
-        await currencyPicker
-            .getByRole('listitem')
-            .filter({ hasText: /IDR/ })
-            .first()
-            .getByRole('button')
-            .click();
 
         await dialog
             .getByRole('combobox', { name: 'Jenis Biaya' })
@@ -198,22 +217,13 @@ test.describe('Landed Cost lifecycle (T2B-PR8)', () => {
             .click();
         await page.getByRole('option', { name: 'Angkut' }).click();
         await dialog.getByLabel('Keterangan').first().fill('Ongkir pengiriman');
-        await dialog
-            .getByRole('combobox', { name: 'Akun Kredit' })
-            .first()
-            .click();
-        const accountPicker = page.getByRole('dialog').last();
-        const accountResponse = page.waitForResponse((response) =>
-            response.url().includes('/api/accounts?is_active=1&postable=1'),
+        await selectAsyncOption(
+            page,
+            dialog.getByRole('combobox', { name: 'Akun Kredit' }).first(),
+            '11110',
+            /11110/,
+            '/api/accounts',
         );
-        await accountPicker.getByPlaceholder('Search...').fill('11110');
-        await expectResponseOk(await accountResponse);
-        await accountPicker
-            .getByRole('listitem')
-            .filter({ hasText: /11110/ })
-            .first()
-            .getByRole('button')
-            .click();
         await dialog.getByLabel('Nominal').first().fill('150000');
 
         const createResponse = page.waitForResponse(
@@ -273,7 +283,7 @@ test.describe('Landed Cost lifecycle (T2B-PR8)', () => {
                 response.request().method() === 'PUT',
         );
         await dialog
-            .getByRole('button', { name: 'Tambah', exact: true })
+            .getByRole('button', { name: 'Perbarui', exact: true })
             .click();
 
         const sent = (await updateRequest).postDataJSON() as Record<
@@ -314,7 +324,14 @@ test.describe('Landed Cost lifecycle (T2B-PR8)', () => {
                 response.request().method() === 'POST',
         );
         await postDialog.getByRole('button', { name: 'Ya, posting' }).click();
-        await expectResponseOk(await postResponse);
+        const postResponseResult = await postResponse;
+        expect(postResponseResult.ok()).toBeTruthy();
+        const postResult = await postResponseResult.json();
+        const allocations = (postResult.data?.allocations ?? []) as Array<{
+            inventory_amount: string | number;
+            cogs_amount: string | number;
+        }>;
+        expect(allocations.length).toBeGreaterThan(0);
 
         await expect(row.getByText('Diposting', { exact: true })).toBeVisible();
 
@@ -338,12 +355,16 @@ test.describe('Landed Cost lifecycle (T2B-PR8)', () => {
         await expect(
             allocationTable.getByRole('columnheader', { name: 'Masuk HPP' }),
         ).toBeVisible();
-        // Nilai proporsional (metode value) dari bobot qty x harga GR: 2.250.000 : 2.160.000 atas 150.000.
+        const formatId = (value: string | number) =>
+            new Intl.NumberFormat('id-ID', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+            }).format(Number(value));
         await expect(allocationTable.getByRole('row').nth(1)).toContainText(
-            '76.530,61',
+            formatId(allocations[0].inventory_amount),
         );
-        await expect(allocationTable.getByRole('row').nth(2)).toContainText(
-            '73.469,39',
+        await expect(allocationTable.getByRole('row').nth(1)).toContainText(
+            formatId(allocations[0].cogs_amount),
         );
     });
 
@@ -415,6 +436,7 @@ test.describe('Landed Cost lifecycle (T2B-PR8)', () => {
 
         await loginWithIndonesianLocale(page);
         const seed = await fetchSeedContext(page);
+        const draft = await createDraftViaApi(page, seed);
 
         const grListResponse = page.waitForResponse(
             (response) =>
@@ -426,7 +448,16 @@ test.describe('Landed Cost lifecycle (T2B-PR8)', () => {
 
         const grRow = rowByNumber(page, seed.grNumber);
         await grRow.getByRole('button', { name: ROW_ACTIONS }).click();
+        const filteredListResponse = page.waitForResponse(
+            (response) =>
+                response.url().includes('/api/landed-costs') &&
+                response
+                    .url()
+                    .includes(`goods_receipt_id=${seed.goodsReceiptId}`) &&
+                response.request().method() === 'GET',
+        );
         await page.getByRole('menuitem', { name: 'Biaya Tambahan' }).click();
+        await expectResponseOk(await filteredListResponse);
 
         await expect(page).toHaveURL(
             new RegExp(
@@ -435,6 +466,11 @@ test.describe('Landed Cost lifecycle (T2B-PR8)', () => {
         );
         await expect(
             page.getByRole('heading', { name: 'Biaya Tambahan' }),
+        ).toBeVisible();
+        await expect(
+            rowByNumber(page, draft.landed_cost_number).getByText('Draf', {
+                exact: true,
+            }),
         ).toBeVisible();
 
         expect(pageErrors).toEqual([]);

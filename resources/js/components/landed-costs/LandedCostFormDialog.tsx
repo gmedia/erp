@@ -146,6 +146,7 @@ export const LandedCostFormDialog = memo<LandedCostFormDialogProps>(
                 }
                 onSubmit={handleSubmit}
                 isLoading={isLoading}
+                submitLabel={isEdit ? t('common.update') : t('common.add')}
                 className="sm:max-w-[960px]"
             >
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -154,6 +155,7 @@ export const LandedCostFormDialog = memo<LandedCostFormDialogProps>(
                         label={fl('branch', 'Branch')}
                         url="/api/branches"
                         placeholder={fl('branch_placeholder', 'Select branch')}
+                        initialLabel={entity?.branch?.name}
                         disabled={isEdit}
                     />
                     <AsyncSelectField
@@ -192,7 +194,7 @@ export const LandedCostFormDialog = memo<LandedCostFormDialogProps>(
                     <AsyncSelectField
                         name="currency"
                         label={fl('currency', 'Currency')}
-                        url="/api/currencies"
+                        url="/api/currencies?is_active=1"
                         placeholder={fl(
                             'currency_placeholder',
                             'Select currency',

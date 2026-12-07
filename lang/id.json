@@ -2722,6 +2722,7 @@
             "posted_failed": "Gagal memposting biaya tambahan.",
             "cancelled_success": "Posting biaya tambahan dibatalkan.",
             "cancelled_failed": "Gagal membatalkan posting biaya tambahan.",
+            "delete_message": "Tindakan ini tidak dapat dibatalkan. Biaya tambahan draf {number} akan dihapus permanen.",
             "detail_title": "Detail Biaya Tambahan",
             "section_lines": "Baris Biaya",
             "section_allocations": "Rincian Alokasi",

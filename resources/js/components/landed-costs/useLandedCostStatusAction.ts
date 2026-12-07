@@ -29,6 +29,13 @@ export function useLandedCostStatusAction({
             cancel: tr('cancelled_success', 'Landed cost posting cancelled.'),
         },
         failedMessage: tr('posted_failed', 'Failed to update landed cost.'),
+        failedMessages: {
+            post: tr('posted_failed', 'Failed to post landed cost.'),
+            cancel: tr(
+                'cancelled_failed',
+                'Failed to cancel landed cost posting.',
+            ),
+        },
         onSuccess: () => onPosted?.(),
     });
 }

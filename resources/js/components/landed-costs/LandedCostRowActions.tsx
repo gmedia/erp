@@ -1,7 +1,7 @@
 'use client';
 
-import { type StatusActionConfig } from '@/components/common/StatusActionDialog';
 import { StatusRowActions } from '@/components/common/StatusRowActions';
+import { buildLandedCostStatusActions } from '@/components/landed-costs/landedCostStatusActions';
 import { useLandedCostStatusAction } from '@/components/landed-costs/useLandedCostStatusAction';
 import { useTranslation } from '@/contexts/i18n-context';
 import { type LandedCost } from '@/types/landed-cost';
@@ -18,8 +18,6 @@ export type LandedCostRowActionsProps = {
     onDelete: (item: LandedCost) => void;
     onPosted: () => void;
 };
-
-type LandedCostAction = 'post' | 'cancel';
 
 export function LandedCostRowActions({
     item,
@@ -38,33 +36,7 @@ export function LandedCostRowActions({
         translateOr(t, `page.landed_costs.${key}`, fallback);
 
     const isDraft = item.status === 'draft';
-    const isPosted = item.status === 'posted';
-
-    const actions: StatusActionConfig<LandedCostAction>[] = [];
-    if (canPost && isDraft) {
-        actions.push({
-            action: 'post',
-            label: tr('post', 'Post'),
-            title: tr('post_title', 'Post this landed cost?'),
-            description: tr(
-                'post_description',
-                'Landed cost will be allocated to the goods receipt items and journalized.',
-            ),
-            confirmLabel: tr('post_confirm', 'Yes, post'),
-        });
-    }
-    if (canPost && isPosted) {
-        actions.push({
-            action: 'cancel',
-            label: tr('cancel_post', 'Cancel Posting'),
-            title: tr('cancel_title', 'Cancel this posted landed cost?'),
-            description: tr(
-                'cancel_description',
-                'A reversing journal will be created and the allocation undone.',
-            ),
-            confirmLabel: tr('cancel_confirm', 'Yes, cancel posting'),
-        });
-    }
+    const actions = buildLandedCostStatusActions(item, canPost, tr);
 
     return (
         <StatusRowActions
