@@ -256,6 +256,19 @@ class ApprovalRequestStep extends Model
                                     ->select('id')
                                     ->where('user_id', $userId)));
                     });
+            })
+            // SoD #1083: timesheet proyek dilarang bagi pengaju dan karyawan pemilik timesheet.
+            ->whereDoesntHave('request', function (Builder $requestQuery) use ($userId): void {
+                $requestQuery->where('approvable_type', ProjectTimesheet::class)
+                    ->where(function (Builder $sodQuery) use ($userId): void {
+                        $sodQuery->where('submitted_by', $userId)
+                            ->orWhereIn('approvable_id', ProjectTimesheet::query()
+                                ->select('project_timesheets.id')
+                                ->where('project_timesheets.submitted_by', $userId)
+                                ->orWhereIn('project_timesheets.employee_id', Employee::query()
+                                    ->select('id')
+                                    ->where('user_id', $userId)));
+                    });
             });
     }
 

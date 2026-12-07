@@ -11,6 +11,7 @@ use App\Models\LeaveRequest;
 use App\Models\OvertimeRequest;
 use App\Models\PayrollRun;
 use App\Models\PettyCashTransaction;
+use App\Models\ProjectTimesheet;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseRequest;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -34,6 +35,7 @@ class EntityApprovalHistoryController extends Controller
             'petty_cash_transaction' => PettyCashTransaction::class,
             'cash_advance' => CashAdvance::class,
             'expense_claim' => ExpenseClaim::class,
+            'project_timesheet' => ProjectTimesheet::class,
         ];
 
         if (! isset($entityMap[$entityType])) {

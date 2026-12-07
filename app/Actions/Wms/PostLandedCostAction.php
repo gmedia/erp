@@ -62,7 +62,7 @@ class PostLandedCostAction
                 throw ApiErrorException::translated(422, 'wms.landed_cost_empty_lines', 'wms.landed_cost_empty_lines');
             }
 
-            $this->assertPeriodOpen($locked->cost_date);
+            $this->assertPeriodOpen($locked->cost_date, $locked->company_id, $locked->branch_id);
 
             $items = GoodsReceiptItem::query()
                 ->where('goods_receipt_id', $locked->goods_receipt_id)
@@ -242,7 +242,7 @@ class PostLandedCostAction
     /**
      * Guard periode hanya berlaku bila tanggal jatuh di tahun fiskal yang terdaftar (pola StockPostingService).
      */
-    private function assertPeriodOpen(Carbon $date): void
+    private function assertPeriodOpen(Carbon $date, ?int $companyId = null, ?int $branchId = null): void
     {
         $fiscalYearId = FiscalYear::query()
             ->where('start_date', '<=', $date->toDateString())
@@ -250,7 +250,7 @@ class PostLandedCostAction
             ->value('id');
 
         if ($fiscalYearId !== null) {
-            $this->periodGuard->execute((int) $fiscalYearId, $date->toDateString());
+            $this->periodGuard->execute((int) $fiscalYearId, $date->toDateString(), $companyId, $branchId);
         }
     }
 }

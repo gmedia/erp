@@ -120,6 +120,11 @@ class Project extends Model
         return $this->hasMany(ProjectMember::class);
     }
 
+    public function timesheetEntries(): HasMany
+    {
+        return $this->hasMany(ProjectTimesheetEntry::class);
+    }
+
     public function milestones(): HasMany
     {
         return $this->hasMany(ProjectMilestone::class);

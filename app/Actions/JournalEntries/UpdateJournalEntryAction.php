@@ -33,7 +33,7 @@ class UpdateJournalEntryAction
             // Tanggal lama juga harus berada di periode terbuka (#423): jurnal tidak boleh
             // keluar dari periode yang sudah ditutup.
             app(AssertPeriodOpenForPostingAction::class)
-                ->execute($journalEntry->fiscal_year_id, $oldDate);
+                ->execute($journalEntry->fiscal_year_id, $oldDate, $journalEntry->company_id, $journalEntry->branch_id);
 
             // Check if date changed and if it affects Fiscal Year
             if ($oldDate !== $entryDate) {
@@ -53,7 +53,7 @@ class UpdateJournalEntryAction
                     ]);
                 }
 
-                app(AssertPeriodOpenForPostingAction::class)->execute($fiscalYear->id, $entryDate);
+                app(AssertPeriodOpenForPostingAction::class)->execute($fiscalYear->id, $entryDate, $journalEntry->company_id, $journalEntry->branch_id);
 
                 // If fiscal year changed, verify if we should change entry number?
                 // For simplicity, we keep entry number or basic logic.
