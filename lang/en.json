@@ -7547,5 +7547,16 @@
     "api_key.field_not_allowed": "The field :field is not allowed for the resource :resource.",
     "api_key.invalid_ip_entry": "The value :value is not a valid IP address or CIDR range.",
     "api_key.expires_in_past": "The expiry date must be in the future.",
-    "api_key.branch_not_in_company": "The selected branch does not belong to the active company."
+    "api_key.branch_not_in_company": "The selected branch does not belong to the active company.",
+    "webhook.url_invalid": "The webhook URL is not valid.",
+    "webhook.url_scheme_not_allowed": "The webhook URL must use https.",
+    "webhook.url_credentials_not_allowed": "The webhook URL must not contain a username or password.",
+    "webhook.url_port_not_allowed": "The webhook URL port is not allowed. Only the default port of the scheme is accepted.",
+    "webhook.url_host_unresolvable": "The webhook URL host could not be resolved.",
+    "webhook.url_ip_not_allowed": "The webhook URL resolves to a private, loopback, link-local or otherwise reserved address.",
+    "webhook.wildcard_event_not_allowed": "Wildcard events are not allowed. List each event explicitly.",
+    "webhook.event_not_allowed": "The event :event is not supported.",
+    "webhook.branch_not_in_company": "The selected branch does not belong to the active company.",
+    "webhook.endpoint_inactive": "This webhook endpoint is inactive.",
+    "webhook.delivery_not_replayable": "Only failed or dead-letter deliveries can be replayed."
 }
