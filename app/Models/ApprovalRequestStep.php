@@ -201,6 +201,20 @@ class ApprovalRequestStep extends Model
                         }
                     });
                 }
+            })
+            // SoD (EnforcesApprovalSoD): sembunyikan step yang dilarang bagi user ini.
+            // Hanya model kontrak yang difilter; model lain tetap memakai perilaku #858.
+            // PETUGAS: forbidsSelfApprovalUserIds() tidak bisa diterjemahkan ke SQL secara generik,
+            // jadi setiap model kontrak baru WAJIB menambah klausa setara di sini (lihat
+            // ResolveApprovalStepActorAction::forbidsSelfApproval sebagai sumber kebenaran).
+            ->whereDoesntHave('request', function (Builder $requestQuery) use ($userId): void {
+                $requestQuery->where('approvable_type', PettyCashTransaction::class)
+                    ->where(function (Builder $sodQuery) use ($userId): void {
+                        $sodQuery->where('submitted_by', $userId)
+                            ->orWhereIn('approvable_id', PettyCashTransaction::query()
+                                ->select('id')
+                                ->where('created_by', $userId));
+                    });
             });
     }
 

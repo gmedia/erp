@@ -91,6 +91,11 @@ class AdminSettingRequest extends AuthorizedFormRequest
             'fx_unrealized_gain_account_id' => ['nullable', 'integer', $this->postableAccountRule()],
             'fx_unrealized_loss_account_id' => ['nullable', 'integer', $this->postableAccountRule()],
 
+            // Default akun GL Treasury (T3B-PR1, #1036): akun daun aktif di COA aktif.
+            'treasury_petty_cash_default_account_id' => ['nullable', 'integer', $this->postableAccountRule()],
+            'treasury_employee_advance_account_id' => ['nullable', 'integer', $this->postableAccountRule()],
+            'treasury_expense_payable_account_id' => ['nullable', 'integer', $this->postableAccountRule()],
+
             // Kesehatan sistem: ambang pemeriksaan (grup system_health) dan alamat admin notifikasi.
             'system_health_disk_warning_percent' => ['nullable', 'integer', 'min:1', 'max:100'],
             'system_health_disk_failed_percent' => ['nullable', 'integer', 'min:1', 'max:100'],

@@ -57,6 +57,9 @@ class AdminSettingController extends Controller
             'fx_realized_loss_account_id',
             'fx_unrealized_gain_account_id',
             'fx_unrealized_loss_account_id',
+            'treasury_petty_cash_default_account_id',
+            'treasury_employee_advance_account_id',
+            'treasury_expense_payable_account_id',
         ];
 
         foreach ($accountKeys as $key) {

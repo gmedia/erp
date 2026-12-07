@@ -126,6 +126,8 @@ Route::middleware('auth:sanctum')->group(function () {
     require __DIR__ . '/api/vehicle-drivers.php';
     require __DIR__ . '/api/vehicle-units.php';
     require __DIR__ . '/api/vehicle-loans.php';
+    require __DIR__ . '/api/expense-categories.php';
+    require __DIR__ . '/api/petty-cash.php';
     require __DIR__ . '/api/warehouses.php';
     require __DIR__ . '/api/wms-barcode.php';
 });
