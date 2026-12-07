@@ -1765,7 +1765,9 @@
         "expense_category": "Kategori Biaya",
         "cash_advance": "Uang Muka",
         "expense_claim": "Klaim Beban",
-        "hr_attendance": "Absensi"
+        "hr_attendance": "Absensi",
+        "hr_payroll_runs": "Penggajian",
+        "hr_payroll_settings": "Pengaturan Penggajian"
     },
     "column": {
         "max_amount_per_claim": "Maks per klaim",
@@ -2094,7 +2096,35 @@
         "estimated_value": "Estimasi Nilai",
         "expected_amount": "Nilai Perkiraan",
         "expected_close_date": "Perkiraan Tutup",
-        "probability": "Probabilitas"
+        "probability": "Probabilitas",
+        "annual_ptkp": "PTKP Tahunan",
+        "calculated_at": "Dihitung Pada",
+        "component": "Komponen",
+        "document_number": "No. Dokumen",
+        "employee_count": "Karyawan",
+        "gross_income": "Bruto",
+        "net_pay": "Gaji Bersih",
+        "period": "Periode",
+        "program": "Program",
+        "rate_percent": "Tarif (%)",
+        "run_type": "Jenis Run",
+        "sort_order": "Urutan",
+        "taxable": "Kena Pajak",
+        "calculation_type": "Perhitungan",
+        "ter_category": "Kategori TER",
+        "ptkp_code": "Status PTKP",
+        "gross_from": "Bruto Dari",
+        "gross_to": "Bruto Sampai",
+        "taxable_from": "Penghasilan Kena Pajak Dari",
+        "taxable_to": "Penghasilan Kena Pajak Sampai",
+        "wage_cap": "Batas Upah",
+        "employee_rate": "Iuran Karyawan (%)",
+        "employer_rate": "Iuran Perusahaan (%)",
+        "biaya_jabatan_rate": "Biaya Jabatan (%)",
+        "biaya_jabatan_monthly_cap": "Batas Bulanan",
+        "total_gross": "Bruto",
+        "total_net_pay": "Total Bersih",
+        "pph21": "PPh 21"
     },
     "movement_type": {
         "transfer": "Pemindahan",
@@ -2171,6 +2201,7 @@
         "moved": "Dipindahkan",
         "found": "Ditemukan",
         "calculated": "Dihitung",
+        "reversed": "Dibalik",
         "urgent": "Mendesak",
         "high": "Tinggi",
         "normal": "Normal",
@@ -3385,8 +3416,9 @@
             "action_cancel_processing": "Membatalkan...",
             "action_cancel_done": "Klaim beban dibatalkan.",
             "action_cancel_failed": "Gagal membatalkan klaim beban."
-        }
-    },
+        },
+        "hr_payroll_settings": {"title": "Pengaturan Penggajian", "description": "Komponen gaji, gaji karyawan, tarif PPh 21 dan BPJS, serta simulasi pajak.", "tab_components": "Komponen Gaji", "tab_salaries": "Gaji Karyawan", "tab_pph21": "Tarif PPh 21 & Simulasi", "tab_bpjs": "Tarif BPJS", "sub_ter": "TER Bulanan", "sub_progressive": "Pasal 17", "sub_ptkp": "PTKP", "sub_simulation": "Simulasi Pajak", "search_component": "Cari kode atau nama...", "search_salary": "Cari karyawan atau komponen...", "delete_component_message": "Tindakan ini tidak dapat dibatalkan. Komponen gaji {name} akan dihapus permanen.", "delete_salary_message": "Tindakan ini tidak dapat dibatalkan. Nilai komponen gaji untuk {name} akan dihapus permanen.", "all_categories": "Semua kategori", "ter_category_A": "Kategori A", "ter_category_B": "Kategori B", "ter_category_C": "Kategori C", "sim_title": "Simulasi Pajak Penghasilan", "sim_result": "Hasil Simulasi", "sim_failed": "Gagal menjalankan simulasi pajak.", "sim_rate": "Tarif TER", "sim_ter_category": "Kategori TER", "sim_pph21": "PPh 21 bulan ini", "sim_annual_tax": "Pajak setahun", "sim_ytd_paid": "PPh 21 yang sudah dibayar", "sim_december_pph21": "PPh 21 Desember", "sim_tax_allowance": "Tunjangan pajak (gross-up)", "sim_bpjs_employer": "Iuran BPJS perusahaan", "sim_bpjs_employee": "Iuran BPJS karyawan"},
+        "hr_payroll_runs": {"title": "Penggajian", "description": "Penggajian bulanan per cabang: hitung, ajukan persetujuan, dan cetak slip gaji.", "search_placeholder": "Cari nomor dokumen...", "delete_message": "Tindakan ini tidak dapat dibatalkan. Penggajian {number} akan dihapus permanen.", "detail_title": "Detail Penggajian", "totals": "Ringkasan Total", "total_gross": "Bruto", "total_pph21": "PPh 21", "total_bpjs_employer": "BPJS perusahaan", "total_bpjs_employee": "BPJS karyawan", "total_net": "Total bersih", "items_title": "Daftar karyawan", "no_items": "Run ini belum memiliki item karyawan. Hitung run terlebih dahulu.", "tax_identity": "Identitas pajak", "payslip": "Slip Gaji", "payslip_title": "Slip Gaji", "bank_account": "Rekening bank", "slip_earnings": "Penghasilan", "slip_deductions": "Potongan", "slip_employer_bpjs": "Iuran pemberi kerja", "take_home_pay": "Gaji bersih diterima", "print": "Cetak", "download_bank_csv": "Unduh CSV Bank", "download_failed": "Gagal mengunduh berkas transfer bank.", "coretax_review_title": "Coretax Bupot 21 menunggu peninjauan konsultan pajak (U6)", "coretax_review_description": "Ekspor bukti potong PPh 21 wajib ditinjau dan disetujui konsultan pajak sebelum dipakai di produksi.", "calculate": "Hitung", "calculate_title": "Hitung penggajian ini?", "calculate_description": "Run {number} akan dihitung dari absensi, lembur, dan komponen gaji. Hasil sebelumnya akan diganti.", "calculate_confirm": "Ya, hitung", "processing_calculate": "Menghitung...", "calculated_toast": "Penggajian berhasil dihitung.", "submit": "Ajukan", "submit_title": "Ajukan penggajian ini untuk persetujuan?", "submit_description": "Run {number} akan dikirim ke alur persetujuan dan tidak dapat diubah lagi.", "submit_confirm": "Ya, ajukan", "processing_submit": "Mengajukan...", "submitted_toast": "Penggajian diajukan untuk persetujuan.", "cancel_run": "Batalkan", "cancel_title": "Batalkan penggajian ini?", "cancel_description": "Run {number} akan dibatalkan dan kunci absensi serta lembur dilepas.", "cancel_confirm": "Ya, batalkan", "processing_cancel": "Membatalkan...", "cancelled_toast": "Penggajian dibatalkan.", "action_failed": "Aksi penggajian gagal.", "post": "Posting ke GL", "post_title": "Posting penggajian ini ke buku besar?", "post_description": "Run {number} akan diposting sebagai jurnal. Beban dibukukan per cabang dan kewajiban pada cabang run.", "post_confirm": "Ya, posting ke GL", "processing_post": "Memposting...", "posted_toast": "Penggajian berhasil diposting ke buku besar.", "mark_paid": "Tandai dibayar", "pay_title": "Tandai penggajian ini sebagai dibayar?", "pay_description": "Run {number} akan dilunasi dari akun kas atau bank yang dipilih.", "pay_confirm": "Tandai dibayar", "processing_pay": "Menyimpan...", "paid_toast": "Penggajian ditandai dibayar.", "reverse": "Balik", "reverse_title": "Balik penggajian ini?", "reverse_description": "Run {number} akan dibalik dengan jurnal pembalik. Tindakan ini tidak dapat dibatalkan.", "reverse_confirm": "Balik run", "processing_reverse": "Membalik...", "reversed_toast": "Penggajian berhasil dibalik.", "detail_load_failed": "Gagal memuat penggajian. Tutup jendela ini dan coba lagi.", "payslip_load_failed": "Gagal memuat slip gaji. Tutup jendela ini dan coba lagi."}    },
     "stock_monitor_summary": {
         "total_sku_warehouse": "Total SKU-Gudang",
         "total_quantity": "Total Kuantitas",
@@ -5124,8 +5156,11 @@
             "entry_date": "Tanggal jurnal",
             "settlement_rate": "Kurs pada tanggal ini (IDR)",
             "rate_hint": "Isi 1 untuk dokumen IDR. Dokumen mata uang asing butuh kurs pada tanggal jurnal; selisih terhadap kurs awal dibukukan sebagai laba atau rugi kurs terealisasi."
-        }
-    },
+        },
+        "payroll_components": {"add_title": "Tambah Komponen Gaji", "edit_title": "Ubah Komponen Gaji", "code": "Kode", "code_placeholder": "mis. TUNJANGAN_TRANSPORT", "name": "Nama", "type": "Jenis", "type_earning": "Penghasilan", "type_deduction": "Potongan", "type_benefit_in_kind": "Natura", "calculation_type": "Perhitungan", "calc_fixed": "Tetap", "calc_prorated": "Prorata", "calc_overtime": "Lembur", "calc_manual": "Manual", "sort_order": "Urutan", "is_taxable": "Kena pajak", "is_bpjs_kesehatan_base": "Dasar upah BPJS Kesehatan", "is_bpjs_ketenagakerjaan_base": "Dasar upah BPJS Ketenagakerjaan", "is_fixed_allowance": "Tunjangan tetap", "is_active": "Aktif"},
+        "employee_salary_components": {"add_title": "Tambah Gaji Karyawan", "edit_title": "Ubah Gaji Karyawan", "employee": "Karyawan", "employee_placeholder": "Pilih karyawan", "component": "Komponen gaji", "component_placeholder": "Pilih komponen", "amount": "Nominal", "effective_from": "Berlaku dari", "effective_to": "Berlaku sampai", "notes": "Catatan", "is_active": "Aktif"},
+        "payroll_runs": {"add_title": "Tambah Penggajian", "edit_title": "Ubah Penggajian", "branch": "Cabang", "branch_placeholder": "Pilih cabang", "own_branch": "Run dibuat untuk cabang Anda.", "period_year": "Tahun", "period_month": "Bulan", "run_type": "Jenis run", "type_regular": "Reguler", "type_thr": "Tunjangan Hari Raya (THR)", "type_bonus": "Bonus", "type_off_cycle": "Di luar siklus", "notes": "Catatan", "payment_date": "Tanggal pembayaran", "bank_account": "Akun kas atau bank", "bank_account_placeholder": "Pilih akun kas atau bank", "reversal_date": "Tanggal pembalikan", "reason": "Alasan"},
+        "tax_simulation": {"mode": "Mode perhitungan", "mode_monthly": "Bulanan (TER)", "mode_december": "Rekonsiliasi Desember", "method": "Metode pajak", "method_gross": "Gross", "method_gross_up": "Gross-up", "ptkp_code": "Status PTKP", "as_of_date": "Tanggal perhitungan", "taxable_gross": "Penghasilan bruto kena pajak bulanan", "ytd_taxable_gross": "Penghasilan bruto kena pajak (s.d. bulan ini)", "ytd_employee_jht_jp": "JHT & JP karyawan (s.d. bulan ini)", "ytd_pph21_paid": "PPh 21 yang sudah dibayar (s.d. bulan ini)", "months_worked": "Jumlah bulan bekerja", "bpjs_wage": "Upah BPJS (opsional)", "submit": "Jalankan simulasi"}    },
     "validation": {
         "hr_ess": {
             "overtime_date_required": "Tanggal lembur wajib diisi.",
@@ -5641,7 +5676,8 @@
             "lot_number_required": "Nomor lot wajib diisi.",
             "lot_number_max": "Nomor lot tidak boleh lebih dari 64 karakter.",
             "expiry_before_manufacture": "Tanggal kedaluwarsa harus sama dengan atau setelah tanggal produksi."
-        }
+        },
+        "hr_payroll": {"code_required": "Kode wajib diisi.", "code_format": "Gunakan huruf kapital, angka, dan garis bawah, diawali huruf.", "name_required": "Nama wajib diisi.", "type_required": "Pilih jenis.", "calculation_required": "Pilih metode perhitungan.", "sort_order_format": "Masukkan bilangan bulat antara 0 dan 65535.", "employee_required": "Pilih karyawan.", "component_required": "Pilih komponen gaji.", "amount_required": "Nominal wajib diisi.", "money_format": "Masukkan nominal valid dengan maksimal 2 desimal.", "date_required": "Tanggal wajib diisi.", "branch_required": "Pilih cabang.", "year_format": "Masukkan tahun antara 2000 dan 2100.", "month_format": "Pilih bulan.", "run_type_required": "Pilih jenis run.", "ptkp_required": "Pilih status PTKP.", "months_worked_format": "Masukkan jumlah bulan bekerja antara 1 dan 12.", "bank_account_required": "Pilih akun kas atau bank.", "reason_required": "Masukkan alasan minimal 3 karakter."}
     },
     "item_dialog": {
         "add": "Tambah",
@@ -7266,6 +7302,10 @@
   "manufacturing.bom_version_not_found": "Versi BOM tidak ditemukan.",
   "validation.manufacturing.bom_effective_range": "Tanggal berlaku sampai tidak boleh sebelum tanggal berlaku mulai.",
   "manufacturing.bom_code_duplicate": "Kode BOM sudah digunakan.",
+    "hr_payroll": {
+        "yes": "Ya",
+        "no": "Tidak"
+    },
     "subscription.not_editable": "Hanya langganan berstatus draf yang dapat diubah.",
     "subscription.not_deletable": "Hanya langganan berstatus draf yang dapat dihapus.",
     "subscription.has_billing_records": "Langganan ini sudah memiliki catatan penagihan sehingga tidak dapat dihapus.",

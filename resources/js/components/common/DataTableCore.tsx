@@ -286,6 +286,10 @@ export interface DataTableProps<T> {
     onEdit?: (item: T) => void;
     onDelete?: (item: T) => void;
     onView?: (item: T) => void;
+    /** Optional per-row guard for Edit (desktop menu and mobile card); default: always allowed. */
+    canEdit?: (item: T) => boolean;
+    /** Optional per-row guard for Delete (desktop menu and mobile card); default: always allowed. */
+    canDelete?: (item: T) => boolean;
     /** Optional extra items for the actions dropdown */
     extraActionItems?: React.ReactNode[];
     /** Optional per-row extra items for the actions dropdown */
@@ -295,6 +299,8 @@ export interface DataTableProps<T> {
     /** Optional entity name for default search placeholder */
     entityName?: string;
     searchPlaceholder?: string;
+    /** Sembunyikan kotak pencarian toolbar (tabel referensi tanpa pencarian server). */
+    hideSearch?: boolean;
     /** Ganti pesan kosong default (mis. prompt instruktif filter wajib). */
     emptyState?: React.ReactNode;
     /** Kolom yang disembunyikan secara default (dapat diaktifkan via Columns). */
@@ -350,11 +356,14 @@ export function DataTable<T>({
     onEdit,
     onDelete,
     onView,
+    canEdit,
+    canDelete,
     extraActionItems,
     getExtraActionItems,
     extraToolbarActions,
     entityName,
     searchPlaceholder,
+    hideSearch,
     emptyState,
     defaultColumnVisibility,
     defaultSorting,
@@ -456,8 +465,8 @@ export function DataTable<T>({
                         extraActionItems,
                         getExtraActionItems,
                         viewPath: meta?.viewPath,
-                        canEdit: meta?.canEdit,
-                        canDelete: meta?.canDelete,
+                        canEdit: canEdit ?? meta?.canEdit,
+                        canDelete: canDelete ?? meta?.canDelete,
                     }),
                 };
             }
@@ -468,6 +477,8 @@ export function DataTable<T>({
         onEdit,
         onDelete,
         onView,
+        canEdit,
+        canDelete,
         extraActionItems,
         getExtraActionItems,
     ]);
@@ -729,6 +740,7 @@ export function DataTable<T>({
                 searchValue={searchValue}
                 onSearchChange={setSearchValue}
                 onSearchSubmit={onSearchChange}
+                hideSearch={hideSearch}
                 searchPlaceholder={
                     searchPlaceholder ??
                     (defaultFilterFields && defaultFilterFields.length > 0
@@ -800,12 +812,15 @@ export function DataTable<T>({
                             item={item}
                             onView={mobileOnView}
                             onEdit={
-                                (actionsMeta?.canEdit?.(item) ?? true)
+                                ((canEdit ?? actionsMeta?.canEdit)?.(item) ??
+                                true)
                                     ? mobileOnEdit
                                     : undefined
                             }
                             onDelete={
-                                (actionsMeta?.canDelete?.(item) ?? true)
+                                ((canDelete ?? actionsMeta?.canDelete)?.(
+                                    item,
+                                ) ?? true)
                                     ? mobileOnDelete
                                     : undefined
                             }
