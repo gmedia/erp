@@ -1,0 +1,55 @@
+<?php
+
+namespace App\Http\Requests\Hr;
+
+use App\Http\Requests\AuthorizedFormRequest;
+use App\Http\Requests\Hr\Concerns\ValidatesEffectiveRange;
+use App\Models\EmployeeSalaryComponent;
+use Illuminate\Validation\Validator;
+
+/**
+ * Validasi nilai komponen gaji per karyawan (T3A-PR4, #1037).
+ *
+ * Satu karyawan tidak boleh memiliki dua nilai untuk komponen yang sama dengan rentang tumpang tindih.
+ */
+class EmployeeSalaryComponentRequest extends AuthorizedFormRequest
+{
+    use ValidatesEffectiveRange;
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function rules(): array
+    {
+        $required = $this->isMethod('post') ? 'required' : 'sometimes';
+
+        return [
+            'employee_id' => [$required, 'integer', 'exists:employees,id'],
+            'payroll_component_id' => [$required, 'integer', 'exists:payroll_components,id'],
+            'amount' => [$required, 'numeric', 'min:0', 'regex:/^\d{1,13}(\.\d{1,2})?$/'],
+            'effective_from' => [$required, 'date_format:Y-m-d'],
+            'effective_to' => ['nullable', 'date_format:Y-m-d'],
+            'is_active' => ['sometimes', 'boolean'],
+            'notes' => ['nullable', 'string', 'max:255'],
+        ];
+    }
+
+    /**
+     * @return list<callable(Validator): void>
+     */
+    public function after(): array
+    {
+        /** @var EmployeeSalaryComponent|null $current */
+        $current = $this->route('employeeSalaryComponent');
+        $employeeId = $this->input('employee_id', $current?->employee_id);
+        $componentId = $this->input('payroll_component_id', $current?->payroll_component_id);
+
+        return [
+            $this->effectiveRangeRule(
+                EmployeeSalaryComponent::class,
+                ['employee_id' => $employeeId, 'payroll_component_id' => $componentId],
+                $current,
+            ),
+        ];
+    }
+}

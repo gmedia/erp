@@ -112,6 +112,7 @@ Route::middleware('auth:sanctum')->group(function () {
     require __DIR__ . '/api/uploads.php';
     require __DIR__ . '/api/user-guide.php';
     require __DIR__ . '/api/warehouse-reorder-points.php';
+    require __DIR__ . '/api/payroll-rules.php';
     require __DIR__ . '/api/supplier-categories.php';
     require __DIR__ . '/api/supplier-returns.php';
     require __DIR__ . '/api/suppliers.php';

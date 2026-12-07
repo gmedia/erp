@@ -6175,5 +6175,18 @@
         "u6_approve_failed": "Gagal menyetujui U6.",
         "delete_rule_message": "Tindakan ini tidak dapat dibatalkan. Aturan {name} akan dihapus permanen.",
         "delete_group_message": "Tindakan ini tidak dapat dibatalkan. Grup {name} akan dihapus permanen."
-    }
+    },
+    "payroll.effective_to_before_from": "Tanggal akhir berlaku tidak boleh lebih awal dari tanggal mulai berlaku.",
+    "payroll.effective_range_overlap": "Rentang tanggal berlaku bertabrakan dengan tarif atau konfigurasi lain dengan kunci yang sama.",
+    "bpjs.rate_config_missing": "Tidak ada konfigurasi tarif BPJS aktif untuk :program pada :date.",
+    "bpjs.jkk_risk_group_invalid": "Grup risiko JKK yang valid (jkk_very_low sampai jkk_very_high) wajib diisi.",
+    "bpjs.invalid_amount": "Nilai :field harus berupa angka desimal non-negatif.",
+    "pph21.ptkp_config_missing": "Tidak ada konfigurasi PTKP aktif untuk :ptkp_code pada :date.",
+    "pph21.ter_bracket_missing": "Tidak ada lapisan TER aktif yang mencakup penghasilan bruto ini pada tanggal tersebut.",
+    "pph21.progressive_bracket_missing": "Tidak ada lapisan progresif Pasal 17 aktif pada tanggal tersebut.",
+    "pph21.gross_up_not_converged": "Tunjangan pajak (gross-up) tidak konvergen dalam batas langkah yang diizinkan.",
+    "pph21.months_worked_invalid": "Jumlah bulan bekerja harus antara 1 dan 12.",
+    "pph21.method_invalid": "Metode perhitungan harus gross atau gross_up.",
+    "pph21.invalid_amount": "Nilai :field harus berupa angka desimal non-negatif.",
+    "payroll.gross_range_invalid": "Batas atas bruto harus lebih besar dari batas bawah."
 }
