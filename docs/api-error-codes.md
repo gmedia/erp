@@ -305,6 +305,20 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `subscription.branch_required` | 422 | `POST /api/subscription-billing-runs/execute`, `POST /api/subscription-billing-records/{billingRecord}/retry` (langganan tanpa cabang) | The branch is required. |
 | `concurrency.conflict` | 409 | `POST /api/subscription-billing-runs/execute`, `POST /api/subscription-billing-records/{billingRecord}/retry` (penagihan periode yang sama sedang diproses) | The data is being processed by another user. Reload the page and try again. |
 | `manufacturing.mrp_branch_required` | 422 | `POST /api/mrp-runs/{mrpRun}/generate` | The warehouse of this MRP line has no branch, so a draft document cannot be created. Assign a branch to the warehouse first. |
+| `intercompany.same_company_not_allowed` | 422 | `POST /api/intercompany-transactions`, `PUT /api/intercompany-transactions/{intercompany_transaction}` | Source and target company must be different. Use inter-branch clearing for transfers within one company. |
+| `intercompany.company_inactive` | 422 | `POST`/`PUT /api/intercompany-transactions` | Both the source and target company must exist and be active. |
+| `intercompany.currency_inactive` | 422 | `POST`/`PUT /api/intercompany-transactions` | The selected currency is not active. |
+| `intercompany.branch_company_mismatch` | 422 | `POST`/`PUT /api/intercompany-transactions` | The selected branch does not belong to the chosen company. |
+| `intercompany.counterpart_account_required` | 422 | `POST`/`PUT /api/intercompany-transactions` | Loan and transfer transactions require a counterpart account for both companies. |
+| `intercompany.counterpart_account_invalid` | 422 | `POST /api/intercompany-transactions/{intercompany_transaction}/post` | The counterpart account must be an active postable account in the applicable chart of accounts. |
+| `intercompany.not_draft` | 422 | `PUT`/`DELETE /api/intercompany-transactions/{intercompany_transaction}`, `POST .../submit` | Only draft intercompany transactions can be edited, submitted, or deleted. |
+| `intercompany.not_pending_approval` | 422 | `POST /api/intercompany-transactions/{intercompany_transaction}/approve` | Only intercompany transactions pending approval can be approved. |
+| `intercompany.not_approved` | 422 | `POST /api/intercompany-transactions/{intercompany_transaction}/post` | Only approved intercompany transactions can be posted. |
+| `intercompany.not_posted` | 422 | `POST /api/intercompany-transactions/{intercompany_transaction}/reverse` | Only posted intercompany transactions can be reversed. |
+| `intercompany.not_cancellable` | 422 | `POST /api/intercompany-transactions/{intercompany_transaction}/cancel` | Only draft, pending, or approved intercompany transactions can be cancelled. |
+| `intercompany.approval_flow_active` | 422 | `POST /api/intercompany-transactions/{intercompany_transaction}/approve` | This transaction is still in an approval flow. Complete the flow instead. |
+| `intercompany.reversal_date_before_transaction` | 422 | `POST /api/intercompany-transactions/{intercompany_transaction}/reverse` | The reversal date cannot be earlier than the transaction date. |
+| `intercompany.elimination_rule_duplicate` | 422 | `POST /api/intercompany-elimination-rules`, `PUT /api/intercompany-elimination-rules/{intercompany_elimination_rule}` | An elimination rule with the same source account, target account, and rule type already exists. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 

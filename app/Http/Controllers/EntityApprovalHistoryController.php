@@ -7,6 +7,7 @@ use App\Models\ApprovalRequest;
 use App\Models\Asset;
 use App\Models\CashAdvance;
 use App\Models\ExpenseClaim;
+use App\Models\IntercompanyTransaction;
 use App\Models\LeaveRequest;
 use App\Models\OvertimeRequest;
 use App\Models\PayrollRun;
@@ -38,6 +39,7 @@ class EntityApprovalHistoryController extends Controller
             'expense_claim' => ExpenseClaim::class,
             'production_order' => ProductionOrder::class,
             'project_timesheet' => ProjectTimesheet::class,
+            'intercompany_transaction' => IntercompanyTransaction::class,
         ];
 
         if (! isset($entityMap[$entityType])) {

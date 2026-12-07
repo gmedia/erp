@@ -216,6 +216,17 @@ class ApprovalRequestStep extends Model
                                 ->where('created_by', $userId));
                     });
             })
+            // SoD #1093: IntercompanyTransaction dilarang bagi pengaju dan pembuat dokumen.
+            ->whereDoesntHave('request', function (Builder $requestQuery) use ($userId): void {
+                $requestQuery->where('approvable_type', IntercompanyTransaction::class)
+                    ->where(function (Builder $sodQuery) use ($userId): void {
+                        $sodQuery->where('submitted_by', $userId)
+                            ->orWhereIn('approvable_id', IntercompanyTransaction::query()
+                                ->select('intercompany_transactions.id')
+                                ->where('intercompany_transactions.created_by', $userId)
+                                ->orWhere('intercompany_transactions.submitted_by', $userId));
+                    });
+            })
             // SoD #1049: CashAdvance & ExpenseClaim juga dilarang bagi pembuat dan karyawan pemohon.
             ->whereDoesntHave('request', function (Builder $requestQuery) use ($userId): void {
                 $requestQuery->whereIn('approvable_type', [CashAdvance::class, ExpenseClaim::class])

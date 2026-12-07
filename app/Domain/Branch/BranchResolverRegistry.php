@@ -12,6 +12,7 @@ use App\Models\CrmOpportunity;
 use App\Models\CustomerInvoice;
 use App\Models\ExpenseClaim;
 use App\Models\GoodsReceipt;
+use App\Models\IntercompanyTransaction;
 use App\Models\LeaveRequest;
 use App\Models\OvertimeRequest;
 use App\Models\PayrollRun;
@@ -54,6 +55,7 @@ class BranchResolverRegistry
         CashAdvance::class => BranchResolutionStrategy::Direct,
         ExpenseClaim::class => BranchResolutionStrategy::Direct,
         ProjectTimesheet::class => BranchResolutionStrategy::Direct,
+        IntercompanyTransaction::class => BranchResolutionStrategy::IntercompanySource,
         GoodsReceipt::class => BranchResolutionStrategy::Warehouse,
         StockAdjustment::class => BranchResolutionStrategy::Warehouse,
         SupplierReturn::class => BranchResolutionStrategy::Warehouse,
@@ -74,6 +76,7 @@ class BranchResolverRegistry
     {
         return match ($this->strategyFor($source::class)) {
             BranchResolutionStrategy::Direct => $this->intOrNull($source->getAttribute('branch_id')),
+            BranchResolutionStrategy::IntercompanySource => $this->intOrNull($source->getAttribute('source_branch_id')),
             BranchResolutionStrategy::Warehouse => $this->resolveViaWarehouse($source),
             BranchResolutionStrategy::None => null,
         };
