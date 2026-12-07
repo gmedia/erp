@@ -11,6 +11,7 @@ import {
     ALLOCATION_METHOD_OPTIONS,
     buildLandedCostPayload,
     createEmptyLandedCostForm,
+    DEFAULT_CURRENCY,
     isForeignCurrency,
     toLandedCostFormValues,
 } from '@/components/landed-costs/landed-cost-helpers';
@@ -200,6 +201,7 @@ export const LandedCostFormDialog = memo<LandedCostFormDialogProps>(
                             item.code ?? ''
                         }
                         valueFn={(item: { code?: string }) => item.code ?? ''}
+                        initialLabel={entity?.currency ?? DEFAULT_CURRENCY}
                     />
                     {showFx && (
                         <InputField
