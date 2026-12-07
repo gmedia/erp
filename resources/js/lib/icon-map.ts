@@ -49,6 +49,7 @@ import {
     IdCard,
     Inbox,
     Kanban,
+    KeyRound,
     Layers,
     LayoutGrid,
     LayoutList,
@@ -96,6 +97,7 @@ import {
     Users,
     Wallet,
     Warehouse,
+    Webhook,
     Wrench,
 } from 'lucide-react';
 
@@ -197,6 +199,8 @@ const iconMap: Record<string, LucideIcon> = {
     Umbrella,
     SlidersHorizontal,
     Repeat,
+    KeyRound,
+    Webhook,
 };
 
 export function getIcon(name: string | null): LucideIcon | undefined {

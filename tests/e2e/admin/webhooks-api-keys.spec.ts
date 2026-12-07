@@ -1,0 +1,471 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
+import { apiGet, sendJson } from '../business-flows/helpers';
+import { expectResponseOk, login } from '../helpers';
+import { resolveArtisanRunner } from '../php-runner';
+
+/**
+ * T4E-PR4 (#1117): UI admin Kunci API terlingkup & Webhook.
+ *
+ * Setiap test MANDIRI: prasyarat (kunci/endpoint/pengiriman) disiapkan sendiri lewat API
+ * (kunci URL = ULID) dengan nama unik, lalu UI berbahasa Indonesia dikemudikan. Tidak ada
+ * nama cabang/perusahaan statis dan tidak ada ketergantungan antar-test.
+ */
+
+const ULID = /^[0-9a-hjkmnp-tv-z]{26}$/i;
+const API_KEY_PATTERN = /^erp_live_[0-9a-f]{8}_[0-9a-f]{64}$/;
+const WEBHOOK_SECRET_PATTERN = /^whsec_[0-9a-f]{64}$/;
+
+interface Created {
+    id: number;
+    ulid: string;
+}
+
+function slug(name: string): string {
+    return name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+}
+
+function suffix(): string {
+    return `${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`.toUpperCase();
+}
+
+async function openId(page: Page, path: string): Promise<void> {
+    await page.addInitScript(() => localStorage.setItem('app_locale', 'id'));
+    await login(page);
+    await page.goto(path);
+    await page.waitForLoadState('networkidle');
+}
+
+async function seedApiKey(
+    page: Page,
+    name: string,
+): Promise<{ key: Created; plain: string }> {
+    const result = await sendJson(page, 'POST', '/api/api-keys', {
+        name,
+        scopes: ['products:read'],
+        rate_limit_per_minute: 60,
+    });
+    expect(result.status, JSON.stringify(result.json)).toBe(201);
+    const key = result.json.data as Created;
+    expect(key.ulid).toMatch(ULID);
+
+    return { key, plain: String(result.json.plain_text_key) };
+}
+
+async function seedWebhook(page: Page, name: string): Promise<Created> {
+    const result = await sendJson(page, 'POST', '/api/webhooks', {
+        name,
+        url: `https://example.com/erp-hook-${slug(name)}`,
+        events: ['sales_order.confirmed'],
+    });
+    expect(result.status, JSON.stringify(result.json)).toBe(201);
+    const endpoint = result.json.data as Created;
+    expect(endpoint.ulid).toMatch(ULID);
+
+    return endpoint;
+}
+
+function runTinker(php: string): void {
+    const runner = resolveArtisanRunner();
+    execFileSync(
+        runner.command,
+        [...runner.baseArgs, 'tinker', `--execute=${php}`],
+        {
+            encoding: 'utf8',
+        },
+    );
+}
+
+function seedDeadLetter(endpointUlid: string): void {
+    runTinker(
+        [
+            `$endpoint = \\App\\Models\\WebhookEndpoint::where('ulid', '${endpointUlid}')->firstOrFail();`,
+            `\\App\\Models\\WebhookDelivery::factory()->create([`,
+            `    'webhook_endpoint_id' => $endpoint->id,`,
+            `    'company_id' => $endpoint->company_id,`,
+            `    'status' => 'dead_letter',`,
+            `    'attempts' => 5,`,
+            `    'http_status' => 503,`,
+            `    'error_message' => 'http_503',`,
+            `]);`,
+        ].join('\n'),
+    );
+}
+
+async function searchTable(
+    page: Page,
+    term: string,
+    apiPart: string,
+): Promise<Locator> {
+    const search = page.getByPlaceholder(/^Cari /).first();
+    const response = page.waitForResponse((r) => r.url().includes(apiPart));
+    await search.fill(term);
+    await search.press('Enter');
+    await expectResponseOk(await response);
+    const row = page.locator('tbody tr', { hasText: term }).first();
+    await expect(row).toBeVisible();
+
+    return row;
+}
+
+async function openRowMenu(
+    page: Page,
+    row: Locator,
+    item: string,
+): Promise<void> {
+    await row.getByRole('button').last().click();
+    await page.getByRole('menuitem', { name: item, exact: true }).click();
+}
+
+async function revealedValue(dialog: Locator, prefix: string): Promise<string> {
+    const value = (
+        await dialog.getByTestId(`${prefix}-value`).innerText()
+    ).trim();
+    expect(value.length).toBeGreaterThan(20);
+
+    return value;
+}
+
+async function externalStatus(page: Page, plain: string): Promise<number> {
+    const response = await page
+        .context()
+        .request.get('/api/external/v1/products?per_page=1', {
+            headers: {
+                Accept: 'application/json',
+                Authorization: `Bearer ${plain}`,
+            },
+        });
+
+    return response.status();
+}
+
+test.describe('Kunci API', () => {
+    test('membuat kunci dan menampilkan secret hanya sekali tanpa disimpan di browser', async ({
+        page,
+    }) => {
+        await openId(page, '/admin/api-keys');
+        const name = `Integrasi ${suffix()}`;
+
+        await expect(
+            page.getByRole('heading', { name: 'Kunci API' }),
+        ).toBeVisible();
+        await page
+            .getByRole('button', { name: /Tambah/ })
+            .first()
+            .click();
+        const form = page.getByRole('dialog', { name: 'Buat Kunci API' });
+        await expect(form).toBeVisible();
+
+        await form.locator('input[name="name"]').fill(name);
+        await form.getByRole('checkbox', { name: 'Produk (baca)' }).click();
+
+        const saved = page.waitForResponse(
+            (r) =>
+                r.url().endsWith('/api/api-keys') &&
+                r.request().method() === 'POST',
+        );
+        await form
+            .getByRole('button', { name: 'Buat kunci', exact: true })
+            .click();
+        const response = await saved;
+        await expectResponseOk(response);
+        const body = (await response.json()) as {
+            data: Created;
+            plain_text_key: string;
+        };
+        expect(body.data.ulid).toMatch(ULID);
+
+        const reveal = page.getByRole('dialog', { name: 'Kunci API dibuat' });
+        await expect(reveal).toBeVisible();
+        const shown = await revealedValue(reveal, 'api-key-secret');
+        expect(shown).toMatch(API_KEY_PATTERN);
+        expect(shown).toBe(body.plain_text_key);
+        await expect(
+            reveal.getByText(/hanya ditampilkan sekali/),
+        ).toBeVisible();
+        await expect(reveal.getByTestId('api-key-secret-copy')).toBeVisible();
+
+        await reveal
+            .getByRole('button', { name: 'Sudah saya simpan, tutup' })
+            .click();
+        await expect(reveal).not.toBeVisible();
+
+        // Plaintext tidak pernah dipersist di storage browser.
+        const persisted = await page.evaluate(
+            (secret) =>
+                JSON.stringify({ ...localStorage }).includes(secret) ||
+                JSON.stringify({ ...sessionStorage }).includes(secret),
+            shown,
+        );
+        expect(persisted).toBe(false);
+
+        const row = await searchTable(page, name, '/api/api-keys');
+        await expect(row).toContainText('erp_live_');
+        await expect(row).not.toContainText(shown);
+        await expect(row).toContainText('Aktif');
+    });
+
+    test('merotasi kunci: kunci lama tidak berlaku dan kunci baru tampil sekali', async ({
+        page,
+    }) => {
+        await login(page);
+        const name = `Rotasi ${suffix()}`;
+        const { plain: oldKey } = await seedApiKey(page, name);
+        expect(await externalStatus(page, oldKey)).toBe(200);
+
+        await openId(page, '/admin/api-keys');
+        const row = await searchTable(page, name, '/api/api-keys');
+        await openRowMenu(page, row, 'Rotasi kunci');
+
+        const confirm = page.getByRole('alertdialog', {
+            name: 'Rotasi kunci API ini?',
+        });
+        await expect(confirm).toBeVisible();
+        const rotated = page.waitForResponse(
+            (r) =>
+                r.url().endsWith('/rotate') && r.request().method() === 'POST',
+        );
+        await confirm.getByRole('button', { name: 'Ya, rotasi' }).click();
+        await expectResponseOk(await rotated);
+
+        const reveal = page.getByRole('dialog', { name: 'Kunci API dirotasi' });
+        await expect(reveal).toBeVisible();
+        const newKey = await revealedValue(reveal, 'api-key-secret');
+        expect(newKey).toMatch(API_KEY_PATTERN);
+        expect(newKey).not.toBe(oldKey);
+        await reveal
+            .getByRole('button', { name: 'Sudah saya simpan, tutup' })
+            .click();
+        await expect(reveal).not.toBeVisible();
+
+        expect(await externalStatus(page, oldKey)).toBe(401);
+        expect(await externalStatus(page, newKey)).toBe(200);
+    });
+
+    test('mencabut kunci lewat dialog konfirmasi dan status berubah menjadi Dicabut', async ({
+        page,
+    }) => {
+        await login(page);
+        const name = `Cabut ${suffix()}`;
+        const { key, plain } = await seedApiKey(page, name);
+
+        await openId(page, '/admin/api-keys');
+        const row = await searchTable(page, name, '/api/api-keys');
+        await openRowMenu(page, row, 'Cabut kunci');
+
+        const confirm = page.getByRole('alertdialog', {
+            name: 'Cabut kunci API ini?',
+        });
+        await expect(confirm).toBeVisible();
+        const revoked = page.waitForResponse(
+            (r) =>
+                r.url().includes(`/api/api-keys/${key.ulid}/revoke`) &&
+                r.request().method() === 'POST',
+        );
+        await confirm.getByRole('button', { name: 'Ya, cabut' }).click();
+        await expectResponseOk(await revoked);
+
+        await expect(confirm).not.toBeVisible();
+        await expect(
+            page.locator('tbody tr', { hasText: name }).first(),
+        ).toContainText('Dicabut');
+        expect(await externalStatus(page, plain)).toBe(401);
+    });
+
+    test('membuka panel log pemakaian yang memuat permintaan API eksternal', async ({
+        page,
+    }) => {
+        await login(page);
+        const name = `Log ${suffix()}`;
+        const { plain } = await seedApiKey(page, name);
+        expect(await externalStatus(page, plain)).toBe(200);
+
+        await openId(page, '/admin/api-keys');
+        const row = await searchTable(page, name, '/api/api-keys');
+        await openRowMenu(page, row, 'Log pemakaian');
+
+        const drawer = page.getByTestId('api-key-usage-drawer');
+        await expect(drawer).toBeVisible();
+        const item = drawer.getByTestId('api-key-usage-drawer-item').first();
+        await expect(item).toBeVisible();
+        await expect(item).toContainText('/api/external/v1/products');
+        await expect(item).toContainText('200');
+    });
+});
+
+test.describe('Webhook', () => {
+    test('membuat endpoint dan menampilkan signing secret hanya sekali', async ({
+        page,
+    }) => {
+        await openId(page, '/admin/webhooks');
+        const name = `Sinkron ${suffix()}`;
+
+        await expect(
+            page.getByRole('heading', { name: 'Webhook' }),
+        ).toBeVisible();
+        await page
+            .getByRole('button', { name: /Tambah/ })
+            .first()
+            .click();
+        const form = page.getByRole('dialog', {
+            name: 'Buat Endpoint Webhook',
+        });
+        await expect(form).toBeVisible();
+
+        await form.locator('input[name="name"]').fill(name);
+        await form
+            .locator('input[name="url"]')
+            .fill(`https://example.com/erp-hook-${slug(name)}`);
+        await form
+            .getByRole('checkbox', { name: /sales_order\.confirmed/ })
+            .click();
+
+        const saved = page.waitForResponse(
+            (r) =>
+                r.url().endsWith('/api/webhooks') &&
+                r.request().method() === 'POST',
+        );
+        await form
+            .getByRole('button', { name: 'Buat endpoint', exact: true })
+            .click();
+        const response = await saved;
+        await expectResponseOk(response);
+        const body = (await response.json()) as {
+            data: Created;
+            signing_secret: string;
+        };
+        expect(body.data.ulid).toMatch(ULID);
+
+        const reveal = page.getByRole('dialog', {
+            name: 'Endpoint webhook dibuat',
+        });
+        await expect(reveal).toBeVisible();
+        const shown = await revealedValue(reveal, 'webhook-secret');
+        expect(shown).toMatch(WEBHOOK_SECRET_PATTERN);
+        expect(shown).toBe(body.signing_secret);
+        await expect(
+            reveal.getByText(/hanya ditampilkan sekali/),
+        ).toBeVisible();
+        await reveal
+            .getByRole('button', { name: 'Sudah saya simpan, tutup' })
+            .click();
+        await expect(reveal).not.toBeVisible();
+
+        const row = await searchTable(page, name, '/api/webhooks');
+        await expect(row).toContainText('sales_order.confirmed');
+        await expect(row).toContainText('Aktif');
+        await expect(row).not.toContainText(shown);
+    });
+
+    test('merotasi secret: secret baru tampil sekali dengan banner jendela tenggang', async ({
+        page,
+    }) => {
+        await login(page);
+        const name = `Rotasi ${suffix()}`;
+        await seedWebhook(page, name);
+
+        await openId(page, '/admin/webhooks');
+        const row = await searchTable(page, name, '/api/webhooks');
+        await openRowMenu(page, row, 'Rotasi secret');
+
+        const confirm = page.getByRole('alertdialog', {
+            name: 'Rotasi signing secret?',
+        });
+        await expect(confirm).toBeVisible();
+        const rotated = page.waitForResponse(
+            (r) =>
+                r.url().endsWith('/rotate-secret') &&
+                r.request().method() === 'POST',
+        );
+        await confirm.getByRole('button', { name: 'Ya, rotasi' }).click();
+        await expectResponseOk(await rotated);
+
+        const reveal = page.getByRole('dialog', {
+            name: 'Signing secret dirotasi',
+        });
+        await expect(reveal).toBeVisible();
+        expect(await revealedValue(reveal, 'webhook-secret')).toMatch(
+            WEBHOOK_SECRET_PATTERN,
+        );
+        await expect(reveal.getByTestId('webhook-secret-notice')).toContainText(
+            'tanpa downtime',
+        );
+        await reveal
+            .getByRole('button', { name: 'Sudah saya simpan, tutup' })
+            .click();
+        await expect(reveal).not.toBeVisible();
+
+        await expect(
+            page.locator('tbody tr', { hasText: name }).first(),
+        ).toContainText('Dua secret aktif');
+    });
+
+    test('mengirim ping uji dan membuka log pengiriman dengan kirim ulang untuk dead letter', async ({
+        page,
+    }) => {
+        await login(page);
+        const name = `Pengiriman ${suffix()}`;
+        const endpoint = await seedWebhook(page, name);
+        seedDeadLetter(endpoint.ulid);
+
+        await openId(page, '/admin/webhooks');
+        const row = await searchTable(page, name, '/api/webhooks');
+        await openRowMenu(page, row, 'Kirim ping uji');
+
+        const pingConfirm = page.getByRole('alertdialog', {
+            name: 'Kirim ping uji?',
+        });
+        const pinged = page.waitForResponse(
+            (r) =>
+                r.url().endsWith('/test-ping') &&
+                r.request().method() === 'POST',
+        );
+        await pingConfirm.getByRole('button', { name: 'Kirim ping' }).click();
+        expect((await pinged).status()).toBe(202);
+
+        await openRowMenu(page, row, 'Log pengiriman');
+        const drawer = page.getByTestId('webhook-deliveries-drawer');
+        await expect(drawer).toBeVisible();
+
+        const deadLetter = drawer
+            .getByTestId('webhook-deliveries-drawer-item')
+            .filter({ hasText: 'Dead letter' })
+            .first();
+        await expect(deadLetter).toBeVisible();
+        await expect(deadLetter).toContainText('503');
+
+        const replayed = page.waitForResponse(
+            (r) =>
+                r.url().includes('/replay') && r.request().method() === 'POST',
+        );
+        await deadLetter.getByTestId('webhook-delivery-replay').click();
+        expect((await replayed).status()).toBe(202);
+
+        // Endpoint juga menerima ping uji: ada pengiriman lain di riwayat (bukan hanya dead letter).
+        const history = await apiGet<{ data: Array<{ event: string }> }>(
+            page,
+            `/api/webhooks/${endpoint.ulid}/deliveries?per_page=15`,
+        );
+        expect(
+            history.data.some((delivery) => delivery.event === 'webhook.ping'),
+        ).toBe(true);
+    });
+
+    test('menampilkan daftar endpoint sebagai kartu di ponsel', async ({
+        page,
+    }) => {
+        await login(page);
+        const name = `Ponsel ${suffix()}`;
+        await seedWebhook(page, name);
+        await page.setViewportSize({ width: 390, height: 844 });
+
+        await openId(page, '/admin/webhooks');
+        await expect(page.getByTestId('mobile-card-list')).toBeVisible();
+        const card = page
+            .getByTestId('mobile-card')
+            .filter({ hasText: name })
+            .first();
+        await expect(card).toBeVisible();
+        await expect(card).toContainText('sales_order.confirmed');
+    });
+});

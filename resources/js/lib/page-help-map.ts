@@ -36,6 +36,8 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
         'subscriptions#penagihan-langganan-billing-runs',
     '/admin-settings': 'admin-settings',
     '/system-health': 'system-health',
+    '/admin/api-keys': 'webhooks-api-keys#kunci-api-terlingkup',
+    '/admin/webhooks': 'webhooks-api-keys#webhook-keluar',
     '/reports/balance-sheet': 'financial-reports#laporan-neraca',
     '/reports/cash-flow': 'financial-reports#laporan-arus-kas',
     '/reports/cash-flow-forecast': 'treasury-expense#proyeksi-arus-kas',
