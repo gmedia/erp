@@ -1560,6 +1560,7 @@ class MenuSeeder extends Seeder
                 'display_name' => 'HR & Payroll',
                 'permissions' => [
                     'hr_leave',
+                    'hr_overtime',
                 ],
                 'icon' => 'Briefcase',
                 'url' => null,
@@ -1572,6 +1573,20 @@ class MenuSeeder extends Seeder
                         ],
                         'icon' => 'Umbrella',
                         'url' => 'hr/leaves',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'hr_overtime',
+                        'display_name' => 'Overtime',
+                        'permissions' => [
+                            'hr_overtime',
+                            'hr_overtime.create',
+                            'hr_overtime.edit',
+                            'hr_overtime.delete',
+                            'hr_overtime.approve',
+                        ],
+                        'icon' => 'Clock',
+                        'url' => 'hr/overtime',
                         'child' => [],
                     ],
                 ],
