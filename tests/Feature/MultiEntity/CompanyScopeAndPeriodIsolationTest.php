@@ -703,6 +703,7 @@ describe('Hardening review PR #1109 (T4D-PR3a)', function () {
         $user->load('employee');
         Sanctum::actingAs($user);
         $withLoadedEmployee = Request::create('/api/_probe/active-company', 'GET');
+        $withLoadedEmployee->setUserResolver(fn () => $user);
 
         DB::enableQueryLog();
         try {
@@ -719,6 +720,7 @@ describe('Hardening review PR #1109 (T4D-PR3a)', function () {
         $freshUser = User::query()->findOrFail($user->id);
         Sanctum::actingAs($freshUser);
         $withoutLoadedEmployee = Request::create('/api/_probe/active-company', 'GET');
+        $withoutLoadedEmployee->setUserResolver(fn () => $freshUser);
 
         DB::enableQueryLog();
         try {
