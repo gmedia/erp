@@ -7261,5 +7261,20 @@
   "manufacturing.bom_in_use": "BOM ini dipakai perintah produksi dan tidak dapat dihapus.",
   "manufacturing.bom_version_not_found": "Versi BOM tidak ditemukan.",
   "validation.manufacturing.bom_effective_range": "Tanggal berlaku sampai tidak boleh sebelum tanggal berlaku mulai.",
-  "manufacturing.bom_code_duplicate": "Kode BOM sudah digunakan."
+  "manufacturing.bom_code_duplicate": "Kode BOM sudah digunakan.",
+    "project_timesheet.overlaps_approved_leave": "Jam tidak dapat dicatat pada :date: karyawan memiliki cuti yang sudah disetujui pada tanggal tersebut.",
+    "project_timesheet.no_attendance_record": "Tidak ada data absensi pada :date.",
+    "project_timesheet.exceeds_attendance_hours": "Jam yang dicatat pada :date melebihi jam absensi yang terekam.",
+    "project_timesheet.week_start_not_monday": "Tanggal awal minggu harus hari Senin.",
+    "project_timesheet.duplicate_week": "Timesheet untuk karyawan dan minggu ini sudah ada.",
+    "project_timesheet.project_invalid": "Proyek tidak tersedia untuk karyawan atau cabang ini.",
+    "project_timesheet.entry_date_outside_week": "Tanggal kerja harus berada dalam minggu timesheet.",
+    "project_timesheet.hours_invalid": "Jam harus lebih dari 0 dan paling banyak 24.",
+    "project_timesheet.task_project_mismatch": "Tugas bukan milik proyek yang dipilih.",
+    "project_timesheet.daily_hours_exceeded": "Total jam dalam satu hari tidak boleh melebihi 24.",
+    "project_timesheet.not_editable": "Hanya timesheet berstatus draft atau ditolak yang dapat diubah.",
+    "project_timesheet.not_draft": "Hanya timesheet berstatus draft yang dapat dihapus.",
+    "project_timesheet.no_entries": "Timesheet tidak memiliki baris untuk diajukan.",
+    "project_timesheet.not_submitted": "Hanya timesheet berstatus diajukan yang dapat disetujui atau ditolak.",
+    "project_timesheet.approval_flow_active": "Alur persetujuan sedang berjalan untuk timesheet ini; putuskan lewat kotak masuk persetujuan."
 }

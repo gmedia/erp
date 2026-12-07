@@ -1,9 +1,11 @@
 <?php
 
+use App\Http\Controllers\Projects\EssProjectTimesheetController;
 use App\Http\Controllers\Projects\ProjectController;
 use App\Http\Controllers\Projects\ProjectMemberController;
 use App\Http\Controllers\Projects\ProjectMilestoneController;
 use App\Http\Controllers\Projects\ProjectTaskController;
+use App\Http\Controllers\Projects\ProjectTimesheetController;
 use Illuminate\Support\Facades\Route;
 
 // Proyek, WBS, anggota, dan milestone (T4C-PR1, #1073). Parameter proyek/tugas/milestone memakai ULID.
@@ -36,5 +38,36 @@ Route::middleware('permission:project,true')->group(function () {
         Route::delete('projects/{project}/tasks/{task}', [ProjectTaskController::class, 'destroy']);
         Route::delete('projects/{project}/members/{member}', [ProjectMemberController::class, 'destroy']);
         Route::delete('projects/{project}/milestones/{milestone}', [ProjectMilestoneController::class, 'destroy']);
+    });
+});
+
+// Timesheet proyek mingguan (T4C-PR2, #1083). Parameter timesheet memakai ULID.
+// Self-service (ESS) didaftarkan lebih dulu: hanya timesheet milik karyawan yang login; lintas kepemilikan -> 404.
+Route::middleware('permission:ess,true')->prefix('ess')->group(function () {
+    Route::get('timesheets', [EssProjectTimesheetController::class, 'index']);
+    Route::post('timesheets', [EssProjectTimesheetController::class, 'store']);
+    Route::get('timesheets/{projectTimesheet}', [EssProjectTimesheetController::class, 'show']);
+    Route::put('timesheets/{projectTimesheet}', [EssProjectTimesheetController::class, 'update']);
+    Route::delete('timesheets/{projectTimesheet}', [EssProjectTimesheetController::class, 'destroy']);
+    Route::post('timesheets/{projectTimesheet}/submit', [EssProjectTimesheetController::class, 'submit']);
+});
+
+Route::middleware('permission:project_timesheet,true')->group(function () {
+    Route::get('project-timesheets', [ProjectTimesheetController::class, 'index']);
+    Route::get('project-timesheets/{projectTimesheet}', [ProjectTimesheetController::class, 'show']);
+
+    Route::middleware('permission:project_timesheet.create,true')->group(function () {
+        Route::post('project-timesheets', [ProjectTimesheetController::class, 'store']);
+        Route::post('project-timesheets/{projectTimesheet}/submit', [ProjectTimesheetController::class, 'submit']);
+    });
+
+    Route::put('project-timesheets/{projectTimesheet}', [ProjectTimesheetController::class, 'update'])
+        ->middleware('permission:project_timesheet.edit,true');
+    Route::delete('project-timesheets/{projectTimesheet}', [ProjectTimesheetController::class, 'destroy'])
+        ->middleware('permission:project_timesheet.delete,true');
+
+    Route::middleware('permission:project_timesheet.approve,true')->group(function () {
+        Route::post('project-timesheets/{projectTimesheet}/approve', [ProjectTimesheetController::class, 'approve']);
+        Route::post('project-timesheets/{projectTimesheet}/reject', [ProjectTimesheetController::class, 'reject']);
     });
 });
