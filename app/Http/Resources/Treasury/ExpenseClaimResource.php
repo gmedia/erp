@@ -47,6 +47,8 @@ class ExpenseClaimResource extends JsonResource
                 'id' => $line->id,
                 'expense_category' => $line->expenseCategory?->only(['id', 'ulid', 'code', 'name']),
                 'department_id' => $line->department_id,
+                'project_id' => $line->project_id,
+                'project_task_id' => $line->project_task_id,
                 'expense_date' => $line->expense_date->toDateString(),
                 'description' => $line->description,
                 'amount' => $line->amount,

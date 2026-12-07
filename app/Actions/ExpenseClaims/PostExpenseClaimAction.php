@@ -221,6 +221,8 @@ class PostExpenseClaimAction
                     $line->department_id !== null ? (int) $line->department_id : null,
                     $accountType,
                 ),
+                'project_id' => $line->project_id,
+                'project_task_id' => $line->project_id !== null ? $line->project_task_id : null,
                 'debit' => $this->fx->toBaseAmount((string) $line->amount, $rate),
                 'credit' => '0.00',
                 'memo' => $line->description,

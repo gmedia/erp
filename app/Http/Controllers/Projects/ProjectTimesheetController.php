@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Projects;
 
+use App\Actions\Projects\PostProjectLaborAbsorptionAction;
 use App\Actions\Projects\ProjectTimesheetWorkflowAction;
 use App\Actions\Projects\SaveProjectTimesheetAction;
 use App\Http\Controllers\Concerns\ScopesProjectChildren;
@@ -95,6 +96,13 @@ class ProjectTimesheetController extends Controller
         $this->authorizeTimesheet($projectTimesheet);
 
         return $this->present($this->workflow->submit($projectTimesheet, (int) $request->user()?->id));
+    }
+
+    public function absorbLabor(ProjectTimesheet $projectTimesheet, PostProjectLaborAbsorptionAction $absorb): JsonResponse
+    {
+        $this->authorizeTimesheet($projectTimesheet);
+
+        return $this->present($absorb->execute($projectTimesheet));
     }
 
     public function approve(Request $request, ProjectTimesheet $projectTimesheet): JsonResponse

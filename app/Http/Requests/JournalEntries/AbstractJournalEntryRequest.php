@@ -18,6 +18,8 @@ abstract class AbstractJournalEntryRequest extends AuthorizedFormRequest
             'lines.*.account_id' => ['required', 'exists:accounts,id'],
             'lines.*.branch_id' => ['nullable', 'integer', 'exists:branches,id'],
             'lines.*.department_id' => ['nullable', 'integer', 'exists:departments,id'],
+            'lines.*.project_id' => ['bail', 'nullable', 'integer', 'exists:projects,id'],
+            'lines.*.project_task_id' => ['bail', 'nullable', 'integer', 'exists:project_tasks,id'],
             'lines.*.debit' => ['required', 'numeric', 'min:0'],
             'lines.*.credit' => ['required', 'numeric', 'min:0'],
             'lines.*.memo' => ['nullable', 'string', 'max:255'],

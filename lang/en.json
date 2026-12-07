@@ -7518,5 +7518,13 @@
     "project_timesheet.not_draft": "Only draft timesheets can be deleted.",
     "project_timesheet.no_entries": "The timesheet has no entries to submit.",
     "project_timesheet.not_submitted": "Only submitted timesheets can be approved or rejected.",
-    "project_timesheet.approval_flow_active": "An approval flow is running for this timesheet; decide it through the approval inbox."
+    "project_timesheet.approval_flow_active": "An approval flow is running for this timesheet; decide it through the approval inbox.",
+    "project_cost.project_required_for_task": "A project must be selected when a project task is set.",
+    "project_cost.project_invalid": "The selected project is not available.",
+    "project_cost.company_mismatch": "The selected project belongs to a different company than this document.",
+    "project_cost.task_project_mismatch": "The selected task does not belong to the selected project.",
+    "project_labor.not_approved": "Only approved timesheets can be absorbed into project cost.",
+    "project_labor.already_absorbed": "Labor cost for this timesheet has already been absorbed into project cost.",
+    "project_labor.nothing_to_absorb": "This timesheet has no labor cost to absorb.",
+    "project_profitability.invalid_filter": "The profitability filter is invalid."
 }

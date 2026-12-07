@@ -54,6 +54,8 @@ class ProjectTimesheetResource extends JsonResource
             'total_cost_amount' => $sheet->total_cost_amount,
             'total_billable_amount' => $sheet->total_billable_amount,
             'notes' => $sheet->notes,
+            'labor_absorption_journal_entry_id' => $sheet->labor_absorption_journal_entry_id,
+            'labor_absorbed_at' => $sheet->labor_absorbed_at?->toIso8601String(),
             'submitted_by' => $sheet->submitted_by,
             'submitted_at' => $sheet->submitted_at?->toIso8601String(),
             'approved_by' => $sheet->approved_by,

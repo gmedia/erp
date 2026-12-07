@@ -7518,5 +7518,13 @@
     "project_timesheet.not_draft": "Hanya timesheet berstatus draft yang dapat dihapus.",
     "project_timesheet.no_entries": "Timesheet tidak memiliki baris untuk diajukan.",
     "project_timesheet.not_submitted": "Hanya timesheet berstatus diajukan yang dapat disetujui atau ditolak.",
-    "project_timesheet.approval_flow_active": "Alur persetujuan sedang berjalan untuk timesheet ini; putuskan lewat kotak masuk persetujuan."
+    "project_timesheet.approval_flow_active": "Alur persetujuan sedang berjalan untuk timesheet ini; putuskan lewat kotak masuk persetujuan.",
+    "project_cost.project_required_for_task": "Proyek wajib dipilih bila tugas proyek diisi.",
+    "project_cost.project_invalid": "Proyek yang dipilih tidak tersedia.",
+    "project_cost.company_mismatch": "Proyek yang dipilih milik perusahaan yang berbeda dengan dokumen ini.",
+    "project_cost.task_project_mismatch": "Tugas yang dipilih bukan milik proyek yang dipilih.",
+    "project_labor.not_approved": "Hanya timesheet yang sudah disetujui yang dapat diserap ke biaya proyek.",
+    "project_labor.already_absorbed": "Biaya tenaga kerja timesheet ini sudah diserap ke biaya proyek.",
+    "project_labor.nothing_to_absorb": "Timesheet ini tidak memiliki biaya tenaga kerja untuk diserap.",
+    "project_profitability.invalid_filter": "Filter profitabilitas tidak valid."
 }

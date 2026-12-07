@@ -10,6 +10,7 @@ use App\Models\ExpenseCategory;
 use App\Models\ExpenseClaim;
 use App\Services\Currency\DocumentFxCalculator;
 use App\Support\Database\TransactionRetrier;
+use App\Support\Projects\ProjectCostTagGuard;
 use App\Support\Treasury\EmployeeBranchScope;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -62,6 +63,9 @@ class CreateExpenseClaimAction
 
             // B6: normalisasi sekali; payload `lines: {"1": {...}}` (sparse) tidak boleh memicu Undefined array key.
             $rawLines = array_values($validated['lines'] ?? []);
+
+            // T4C-PR3a (#1105): tag proyek per baris (opsional), satu perusahaan dengan klaim.
+            ProjectCostTagGuard::assertLines($rawLines, $companyId, 'lines');
             $lines = $this->buildLines($rawLines, $rate);
             $total = $this->sum($lines);
 
@@ -184,6 +188,8 @@ class CreateExpenseClaimAction
             $payload[] = [
                 'expense_category_id' => $line['category']->id,
                 'department_id' => $raw['department_id'] ?? null,
+                'project_id' => $raw['project_id'] ?? null,
+                'project_task_id' => ($raw['project_id'] ?? null) !== null ? ($raw['project_task_id'] ?? null) : null,
                 'expense_date' => (string) $raw['expense_date'],
                 'description' => (string) $raw['description'],
                 'amount' => $line['amount'],

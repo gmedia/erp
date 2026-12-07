@@ -99,15 +99,23 @@ trait PostsTaxDocumentLines
      * Menjumlahkan nilai ke grup per pasangan akun + departemen. Kunci grup sama dengan
      * jurnal legacy; baris GR/IR memakai $departmentId null.
      *
-     * @param  array<string, array{account_id: int, department_id: int|null, amount: float}>  $groups
+     * T4C-PR3a (#1105): tag proyek/tugas ikut kunci grup agar biaya proyek tidak tercampur; tanpa tag
+     * kunci grup dan baris jurnal identik dengan sebelumnya.
+     *
+     * @param  array<string, array{account_id: int, department_id: int|null, amount: float, project_id?: int|null, project_task_id?: int|null}>  $groups
      */
-    protected function addToAccountGroup(array &$groups, int $accountId, ?int $departmentId, float $amount): void
+    protected function addToAccountGroup(array &$groups, int $accountId, ?int $departmentId, float $amount, ?int $projectId = null, ?int $projectTaskId = null): void
     {
         $key = $accountId . '|' . ($departmentId ?? '');
+        if ($projectId !== null) {
+            $key .= '|p' . $projectId . '|t' . ($projectTaskId ?? '');
+        }
         $groups[$key] ??= [
             'account_id' => $accountId,
             'department_id' => $departmentId,
             'amount' => 0.0,
+            'project_id' => $projectId,
+            'project_task_id' => $projectTaskId,
         ];
         $groups[$key]['amount'] += $amount;
     }
@@ -115,8 +123,8 @@ trait PostsTaxDocumentLines
     /**
      * Mengubah grup menjadi baris jurnal. Grup non-positif dilewati; $asDebit true untuk sisi debit.
      *
-     * @param  array<string, array{account_id: int, department_id: int|null, amount: float}>  $groups
-     * @return list<array{account_id: int, department_id: int|null, debit: float|int, credit: float|int, memo: string}>
+     * @param  array<string, array{account_id: int, department_id: int|null, amount: float, project_id?: int|null, project_task_id?: int|null}>  $groups
+     * @return list<array<string, mixed>>
      */
     protected function groupedAccountLines(array $groups, bool $asDebit, string $memo): array
     {
@@ -129,13 +137,20 @@ trait PostsTaxDocumentLines
 
             $amount = $this->roundLineAmount($group['amount']);
 
-            $lines[] = [
+            $line = [
                 'account_id' => $group['account_id'],
                 'department_id' => $group['department_id'],
                 'debit' => $asDebit ? $amount : 0,
                 'credit' => $asDebit ? 0 : $amount,
                 'memo' => $memo,
             ];
+
+            if (($group['project_id'] ?? null) !== null) {
+                $line['project_id'] = $group['project_id'];
+                $line['project_task_id'] = $group['project_task_id'] ?? null;
+            }
+
+            $lines[] = $line;
         }
 
         return $lines;
