@@ -116,6 +116,20 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `wms.landed_cost_fx_rate_invalid` | 422 | `POST /api/landed-costs`, `PUT /api/landed-costs/{landedCost}` | The exchange rate must be greater than zero. |
 | `hr.pii_reveal_forbidden` | 403 | `GET /api/employees/{employee}/hr-profile?reveal=1` | You do not have permission to view sensitive HR data. |
 | `hr.payload_invalid` | 422 | `PUT /api/employees/{employee}/hr-profile` | The HR profile payload contains an unsupported value. |
+| `treasury.not_draft` | 422 | `PUT/DELETE /api/petty-cash-transactions/{pettyCashTransaction}`, `POST .../post` | Only draft petty cash transactions can be posted. |
+| `treasury.not_posted` | 422 | `POST /api/petty-cash-transactions/{pettyCashTransaction}/cancel` | Only posted petty cash transactions can be cancelled. |
+| `treasury.self_approval_forbidden` | 403 | `POST /api/petty-cash-transactions/{pettyCashTransaction}/post` | You cannot approve or post a petty cash transaction you created yourself. |
+| `treasury.insufficient_balance` | 422 | `POST /api/petty-cash-transactions/{pettyCashTransaction}/post` | The petty cash balance is not enough for this disbursement. |
+| `treasury.exceeds_imprest_limit` | 422 | `POST /api/petty-cash-transactions/{pettyCashTransaction}/post` | This replenishment would exceed the petty cash imprest limit. |
+| `treasury.receipt_required` | 422 | `POST /api/petty-cash-transactions/{pettyCashTransaction}/post` | A receipt is required for this expense category before posting. |
+| `treasury.expense_account_missing` | 422 | `POST /api/petty-cash-transactions/{pettyCashTransaction}/post` | The expense category has no default expense account. |
+| `treasury.counterpart_account_required` | 422 | `POST /api/petty-cash-transactions/{pettyCashTransaction}/post` | A counterpart account is required for this transaction type. |
+| `treasury.cancel_negative_balance` | 422 | `POST /api/petty-cash-transactions/{pettyCashTransaction}/cancel` | Cancelling this transaction would make the petty cash balance negative. |
+| `treasury.fund_inactive` | 422 | `POST /api/petty-cash-transactions`, `POST .../post` | The petty cash fund is inactive. |
+| `treasury.fund_has_transactions` | 422 | `DELETE /api/petty-cash-funds/{pettyCashFund}` | The petty cash fund already has transactions and cannot be deleted. |
+| `treasury.imprest_below_balance` | 422 | `PUT /api/petty-cash-funds/{pettyCashFund}` | The imprest limit cannot be lower than the current petty cash balance. |
+| `treasury.counterpart_equals_fund_account` | 422 | `POST/PUT /api/petty-cash-transactions` | The counterpart account cannot be the same as the petty cash fund's GL account. |
+| `approval.self_approval_forbidden` | 403 | `POST /api/my-approvals/{approvalRequest}/approve` | You cannot approve a document you submitted or that is restricted for your account. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 

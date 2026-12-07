@@ -91,6 +91,9 @@ class CoaSeeder extends Seeder
         // Akun payroll (T3A-PR1, #1035). Setting payroll hanya diisi bila masih kosong.
         $this->ensurePayrollAccounts($coaVersion2026->id);
 
+        // Akun Treasury: uang muka karyawan (11350) dan utang klaim beban (21250) (T3B-PR1, #1036).
+        $this->ensureTreasuryAccounts($coaVersion2026->id);
+
         // Fetch account maps from database for reliability
         $accountMap2025 = Account::where('coa_version_id', $coaVersion2025->id)
             ->pluck('id', 'code')
@@ -280,6 +283,53 @@ class CoaSeeder extends Seeder
                 Setting::updateOrCreate(
                     ['key' => $settingKey],
                     ['group' => 'accounting', 'value' => (string) $account->id, 'type' => 'string'],
+                );
+            }
+        }
+    }
+
+    /**
+     * Akun Treasury (T3B-PR1, #1036): uang muka karyawan (11350) dan utang klaim beban (21250).
+     * Idempoten. Setting `treasury_*` hanya diisi bila masih kosong, agar konfigurasi admin tidak tertimpa.
+     */
+    private function ensureTreasuryAccounts(int $coaVersionId): void
+    {
+        $advance = $this->firstOrCreateAccount($coaVersionId, '11000', [
+            'code' => '11350',
+            'name' => 'Employee Cash Advance',
+            'type' => 'asset',
+            'sub_type' => 'current_asset',
+            'normal_balance' => 'debit',
+            'level' => 3,
+            'is_cash_flow' => false,
+        ]);
+
+        $payable = $this->firstOrCreateAccount($coaVersionId, '21000', [
+            'code' => '21250',
+            'name' => 'Expense Reimbursement Payable',
+            'type' => 'liability',
+            'sub_type' => 'current_liability',
+            'normal_balance' => 'credit',
+            'level' => 3,
+            'is_cash_flow' => false,
+        ]);
+
+        $settings = [
+            'treasury_petty_cash_default_account_id' => Account::query()
+                ->where('coa_version_id', $coaVersionId)
+                ->where('code', '11120')
+                ->value('id'),
+            'treasury_employee_advance_account_id' => $advance->id,
+            'treasury_expense_payable_account_id' => $payable->id,
+        ];
+
+        foreach ($settings as $settingKey => $accountId) {
+            $current = Setting::query()->where('key', $settingKey)->value('value');
+
+            if ($accountId !== null && ($current === null || trim((string) $current) === '')) {
+                Setting::updateOrCreate(
+                    ['key' => $settingKey],
+                    ['group' => 'accounting', 'value' => (string) $accountId, 'type' => 'string'],
                 );
             }
         }

@@ -6,6 +6,7 @@ use App\Exceptions\ApiErrorException;
 use App\Models\ApprovalRequest;
 use App\Models\Asset;
 use App\Models\OvertimeRequest;
+use App\Models\PettyCashTransaction;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseRequest;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -24,6 +25,7 @@ class EntityApprovalHistoryController extends Controller
             'purchase_order' => PurchaseOrder::class,
             'purchase_request' => PurchaseRequest::class,
             'overtime_request' => OvertimeRequest::class,
+            'petty_cash_transaction' => PettyCashTransaction::class,
         ];
 
         if (! isset($entityMap[$entityType])) {

@@ -65,6 +65,9 @@ class AdminSettingController extends Controller
             'payroll_allowance_expense_account_id',
             'payroll_bpjs_employer_expense_account_id',
             'payroll_thr_expense_account_id',
+            'treasury_petty_cash_default_account_id',
+            'treasury_employee_advance_account_id',
+            'treasury_expense_payable_account_id',
         ];
 
         foreach ($accountKeys as $key) {
