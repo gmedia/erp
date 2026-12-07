@@ -7261,5 +7261,12 @@
   "manufacturing.bom_in_use": "BOM ini dipakai perintah produksi dan tidak dapat dihapus.",
   "manufacturing.bom_version_not_found": "Versi BOM tidak ditemukan.",
   "validation.manufacturing.bom_effective_range": "Tanggal berlaku sampai tidak boleh sebelum tanggal berlaku mulai.",
-  "manufacturing.bom_code_duplicate": "Kode BOM sudah digunakan."
+  "manufacturing.bom_code_duplicate": "Kode BOM sudah digunakan.",
+    "subscription.not_editable": "Hanya langganan berstatus draf yang dapat diubah.",
+    "subscription.not_deletable": "Hanya langganan berstatus draf yang dapat dihapus.",
+    "subscription.has_billing_records": "Langganan ini sudah memiliki catatan penagihan sehingga tidak dapat dihapus.",
+    "subscription.invalid_transition": "Aksi ini tidak diizinkan untuk status langganan saat ini.",
+    "subscription.same_plan": "Paket baru harus berbeda dari paket saat ini.",
+    "subscription.effective_date_out_of_cycle": "Tanggal efektif harus berada dalam siklus penagihan berjalan.",
+    "subscription.branch_required": "Cabang wajib dipilih."
 }
