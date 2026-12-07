@@ -48,6 +48,7 @@ class StockAdjustmentMonthlyDemoSeeder extends Seeder
         $warehouse = Warehouse::query()->orderBy('id')->first();
         $products = Product::query()
             ->where('type', '!=', 'service')
+            ->where('tracking_mode', Product::TRACKING_NONE)
             ->orderBy('id')
             ->get();
 

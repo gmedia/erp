@@ -4,6 +4,7 @@ namespace App\Http\Requests\ArReceipts;
 
 use App\Http\Requests\Concerns\LocksPostedDocumentValues;
 use App\Http\Requests\Concerns\ValidatesStatusTransition;
+use App\Models\CustomerInvoice;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Validation\Rule;
 
@@ -20,6 +21,12 @@ class UpdateArReceiptRequest extends AbstractArReceiptRequest
             $document = $this->route('ar_receipt');
             $this->validateResultStatusTransition($validator, $document?->status);
             $this->validatePostedDocumentLock($validator, $document);
+            $this->validateStoredAllocationCurrency(
+                $validator,
+                $document,
+                CustomerInvoice::class,
+                $document?->allocations()->pluck('customer_invoice_id') ?? [],
+            );
         });
     }
 

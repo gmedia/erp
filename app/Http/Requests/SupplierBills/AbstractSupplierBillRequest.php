@@ -5,15 +5,19 @@ namespace App\Http\Requests\SupplierBills;
 use App\Http\Requests\AuthorizedFormRequest;
 use App\Http\Requests\Concerns\HasInvoiceLikeRules;
 use App\Http\Requests\Concerns\HasTransactionAmountRules;
+use App\Http\Requests\Concerns\ValidatesDocumentExchangeRate;
+use Illuminate\Contracts\Validation\Validator;
 
 abstract class AbstractSupplierBillRequest extends AuthorizedFormRequest
 {
     use HasInvoiceLikeRules;
     use HasTransactionAmountRules;
+    use ValidatesDocumentExchangeRate;
 
     public function rules(): array
     {
         return [
+            ...$this->documentExchangeRateRules(),
             'bill_number' => $this->withSometimes([
                 'nullable',
                 'string',
@@ -42,6 +46,13 @@ abstract class AbstractSupplierBillRequest extends AuthorizedFormRequest
             ...$this->invoiceLikeItemRules(),
             'items.*.goods_receipt_item_id' => ['nullable', 'integer', 'exists:goods_receipt_items,id'],
         ];
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function ($validator): void {
+            $this->validateDocumentExchangeRate($validator);
+        });
     }
 
     abstract protected function billNumberUniqueRule(): string|object;

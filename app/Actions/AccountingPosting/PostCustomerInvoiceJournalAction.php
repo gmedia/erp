@@ -2,6 +2,7 @@
 
 namespace App\Actions\AccountingPosting;
 
+use App\Actions\AccountingPosting\Concerns\ConvertsJournalLinesToBaseCurrency;
 use App\Actions\AccountingPosting\Concerns\PostsTaxDocumentLines;
 use App\Actions\Concerns\RoundsLineAmounts;
 use App\Actions\JournalEntries\CreateJournalEntryAction;
@@ -15,7 +16,7 @@ use Illuminate\Validation\ValidationException;
 
 class PostCustomerInvoiceJournalAction
 {
-    use PostsTaxDocumentLines, RoundsLineAmounts;
+    use ConvertsJournalLinesToBaseCurrency, PostsTaxDocumentLines, RoundsLineAmounts;
 
     public const AR_CONTROL_ACCOUNT_CODE = '11200';
 
@@ -67,6 +68,7 @@ class PostCustomerInvoiceJournalAction
                 'tax_ppn_output_default_account_id',
                 $memo,
                 asDebit: false,
+                toBase: $this->baseConverterFor($invoice->currency, (string) $invoice->exchange_rate, $entryDate),
             ));
 
             $arTotal = $this->sumRoundedLineAmounts(array_column($creditLines, 'credit'));
@@ -95,6 +97,11 @@ class PostCustomerInvoiceJournalAction
     {
         $accountTypes = DepartmentPostingRule::accountTypesById($invoice->items->pluck('account_id'));
         $groups = [];
+        $toBase = $this->baseConverterFor(
+            $invoice->currency,
+            (string) $invoice->exchange_rate,
+            $invoice->invoice_date->format('Y-m-d'),
+        );
 
         foreach ($invoice->items as $item) {
             $accountId = (int) $item->account_id;
@@ -103,7 +110,14 @@ class PostCustomerInvoiceJournalAction
                 $accountTypes[$accountId] ?? null,
             );
 
-            $this->addToAccountGroup($groups, $accountId, $departmentId, $this->baseAmountForItem($taxLines, $item));
+            $amount = $this->baseAmountForItem($taxLines, $item);
+
+            $this->addToAccountGroup(
+                $groups,
+                $accountId,
+                $departmentId,
+                $toBase !== null ? $toBase($amount) : $amount,
+            );
         }
 
         return $this->groupedAccountLines($groups, asDebit: false, memo: $memo);

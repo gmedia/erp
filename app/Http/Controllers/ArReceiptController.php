@@ -140,13 +140,17 @@ class ArReceiptController extends Controller
             $validated['confirmed_at'] = now()->toIso8601String();
         }
 
+        // B4: dihitung sebelum update() karena setelahnya mata uang tersimpan sudah berubah.
+        $currencyChanged = $syncAllocations->currencyChangesWithoutRate($arReceipt, $validated);
+
         DB::transaction(function () use (
             $arReceipt,
             $validated,
             $allocations,
             $syncAllocations,
             $postJournal,
-            $isNewlyConfirmed
+            $isNewlyConfirmed,
+            $currencyChanged
         ): void {
             $this->updateWithSyncedItems(
                 model: $arReceipt,
@@ -155,28 +159,36 @@ class ArReceiptController extends Controller
                 payloadResolver: static fn (array $attributes): array => UpdateArReceiptData::fromArray(
                     $attributes
                 )->toArray(),
-                syncItems: function (ArReceipt $arReceipt, array $allocations) use ($syncAllocations): void {
+                syncItems: function (ArReceipt $arReceipt, array $allocations) use ($syncAllocations, $validated, $currencyChanged): void {
+                    // Blocker #2c: ganti mata uang bersama allocations tanpa kurs -> kurs direset sebelum sync.
+                    $syncAllocations->resetRateBeforeSync($arReceipt, $validated, $currencyChanged);
                     $syncAllocations->execute($arReceipt, $allocations);
                 },
-                afterCommit: $isNewlyConfirmed
-                    ? function (ArReceipt $arReceipt) use ($postJournal): void {
-                        $postJournal->execute($arReceipt->refresh());
-                    }
-                : null,
+                afterCommit: null,
             );
 
-            // Confirm status-only (tanpa payload allocations): validasi ulang alokasi tersimpan,
-            // kunci slip, dan tandai slip allocated dengan ar_receipt_id terisi.
+            // Urutan atomik (Blocker #1): FX/snapshot dulu, lalu konfirmasi alokasi tersimpan,
+            // dan jurnal PALING AKHIR saat journal_entry_id masih null.
+            if ($allocations === null) {
+                // B4: PUT tanpa allocations (mata uang/kurs/tanggal/total berubah) -> ulang kurs & base,
+                // termasuk saat status ikut berubah menjadi confirmed.
+                $syncAllocations->refreshDocumentFx($arReceipt->refresh(), $validated, $currencyChanged);
+            }
+
             if ($allocations === null && $isNewlyConfirmed) {
+                // Confirm status-only: validasi ulang alokasi tersimpan, kunci slip, tandai allocated.
                 $syncAllocations->confirmStoredAllocations($arReceipt->refresh());
             }
 
-            // Status-only change (no allocations payload, e.g. cancel/void) must still
-            // release invoice balances that were counted from this receipt.
             if ($allocations === null && ! $isNewlyConfirmed) {
+                // Status-only change (cancel/void) must still release invoice balances counted from this receipt.
                 $syncAllocations->refreshInvoices(
                     $arReceipt->allocations()->pluck('customer_invoice_id')
                 );
+            }
+
+            if ($isNewlyConfirmed) {
+                $postJournal->execute($arReceipt->refresh());
             }
         });
 

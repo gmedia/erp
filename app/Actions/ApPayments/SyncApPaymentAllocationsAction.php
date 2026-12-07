@@ -3,6 +3,7 @@
 namespace App\Actions\ApPayments;
 
 use App\Actions\Concerns\RecreatesItems;
+use App\Actions\Concerns\SnapshotsDocumentFx;
 use App\Actions\Concerns\SyncsWithholdingAllocations;
 use App\Models\ApPayment;
 use App\Models\ApPaymentAllocation;
@@ -15,6 +16,7 @@ use Illuminate\Validation\ValidationException;
 class SyncApPaymentAllocationsAction
 {
     use RecreatesItems;
+    use SnapshotsDocumentFx;
     use SyncsWithholdingAllocations;
 
     /** Payment statuses whose allocations reduce bill balances (has journal). */
@@ -61,9 +63,15 @@ class SyncApPaymentAllocationsAction
             $totalAllocated = collect($normalized)->sum(static fn (array $row) => (float) $row['allocated_amount']);
             $totalAmount = (float) $apPayment->total_amount;
 
+            // T2A-PR4 (#1020): kurs di-snapshot selama belum dijurnal (status confirmed tanpa jurnal ikut).
+            $fxSnapshot = $this->shouldSnapshotPaymentFx($apPayment)
+                ? $this->fxPaymentSnapshot($apPayment, $totalAmount, 'payment_date')
+                : [];
+
             $apPayment->update([
                 'total_allocated' => (string) $totalAllocated,
                 'total_unallocated' => (string) ($totalAmount - $totalAllocated),
+                ...$fxSnapshot,
             ]);
 
             // Sync bills touched now or before (e.g. allocation removed/cancelled)
@@ -139,8 +147,30 @@ class SyncApPaymentAllocationsAction
                 $this->postedSlipQuery(),
             );
 
+            // B3: confirm status-only harus tetap men-snapshot kurs valas bila belum pernah di-snapshot.
+            if ($apPayment->base_amount === null && $this->shouldSnapshotPaymentFx($apPayment)) {
+                $apPayment->update($this->fxPaymentSnapshot($apPayment, (float) $apPayment->total_amount, 'payment_date'));
+            }
+
             $this->refreshBills(collect($stored)->pluck('supplier_bill_id'));
         });
+    }
+
+    /**
+     * Draft PUT tanpa allocations: hitung ulang kurs & base_amount bila mata uang/kurs/tanggal/total berubah (B4).
+     *
+     * @param  array<string, mixed>  $changes
+     */
+    public function refreshDocumentFx(ApPayment $apPayment, array $changes, bool $currencyChanged): void
+    {
+        $this->refreshPaymentFxOnUpdate(
+            $apPayment,
+            $changes,
+            ['total_amount', 'exchange_rate', 'payment_date'],
+            'payment_date',
+            $currencyChanged,
+            $this->shouldSnapshotPaymentFx($apPayment),
+        );
     }
 
     /**
@@ -153,11 +183,25 @@ class SyncApPaymentAllocationsAction
             $slipIds = $allocations->pluck('withholding_tax_slip_id')->all();
             $billIds = $allocations->pluck('supplier_bill_id')->all();
 
+            // T2A-PR4 (#1020): jurnal dibatalkan/void -> nilai base & selisih kurs alokasi direset.
+            $apPayment->allocations()->update([
+                'settled_base_amount' => null,
+                'realized_fx_gain_loss' => 0,
+            ]);
             $apPayment->allocations()->delete();
 
             $this->syncSlipStatuses($slipIds, 'ap_payment_id', $this->postedSlipQuery());
             $this->refreshBills($billIds);
         });
+    }
+
+    /**
+     * Snapshot kurs pembayaran selama belum dijurnal dan tidak dibatalkan/void (B3).
+     */
+    private function shouldSnapshotPaymentFx(ApPayment $apPayment): bool
+    {
+        return $apPayment->journal_entry_id === null
+            && ! in_array($apPayment->status, ['cancelled', 'void'], true);
     }
 
     /**

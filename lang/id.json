@@ -1161,6 +1161,8 @@
     "fx.rate_overlap": "Kurs untuk pasangan mata uang dan jenis kurs ini sudah mencakup sebagian periode ini.",
     "fx.global_rate_forbidden": "Hanya pengguna tanpa pembatasan cabang yang dapat mengelola kurs global.",
     "fx.base_currency_cannot_deactivate": "Mata uang basis tidak dapat dinonaktifkan.",
+    "fx.gl_account_not_configured": "Akun GL default untuk :setting belum diatur atau tidak aktif. Atur di pengaturan akuntansi sebelum memposting transaksi valas.",
+    "fx.allocation_currency_mismatch": "Setiap dokumen yang dialokasikan harus memakai mata uang yang sama dengan penerimaan atau pembayaran.",
     "coretax_export.template_inactive": "Templat ekspor Coretax tidak aktif.",
     "coretax_export.template_type_mismatch": "Jenis ekspor tidak sesuai dengan templat yang dipilih.",
     "coretax_export.batch_not_completed": "Batch ekspor belum selesai diproses.",
@@ -1653,6 +1655,8 @@
         "coretax_exports": "Ekspor Coretax",
         "tax_reconciliation_report": "Rekonsiliasi Pajak",
         "reorder_points": "Titik Pemesanan Ulang",
+        "product_lots": "Lot & Kedaluwarsa",
+        "product_serials": "Nomor Seri",
         "crm": "CRM",
         "crm_lead": "Prospek",
         "crm_opportunity": "Peluang",
@@ -1959,6 +1963,12 @@
         "return_qty": "Qty Retur",
         "credit_note": "Nota Kredit",
         "nota_retur": "Nota Retur",
+        "available_quantity": "Tersedia",
+        "days_left": "Sisa Hari",
+        "expiry_date": "Tanggal Kedaluwarsa",
+        "lot_number": "Nomor Lot",
+        "serial_number": "Nomor Seri",
+        "warranty_end_date": "Garansi Hingga",
         "lead_number": "No. Prospek",
         "opportunity_number": "No. Peluang",
         "company": "Perusahaan",
@@ -2769,6 +2779,44 @@
             "max_qty": "Max Qty",
             "reorder_qty": "Reorder Qty"
         },
+        "product_lots": {
+            "title": "Lot & Kedaluwarsa",
+            "description": "Batch produk yang dilacak dengan tanggal kedaluwarsa, kuantitas, dan riwayat pergerakan stok.",
+            "tab_all": "Semua Lot",
+            "tab_expiring": "Segera Kedaluwarsa",
+            "search_placeholder": "Cari lot, produk, atau gudang...",
+            "status_active": "Aktif",
+            "status_quarantine": "Karantina",
+            "status_expired": "Kedaluwarsa",
+            "status_depleted": "Habis",
+            "window_30": "30 hari",
+            "window_60": "60 hari",
+            "window_90": "90 hari"
+        },
+        "product_serials": {
+            "title": "Nomor Seri",
+            "description": "Unit yang dilacak per item dengan status, garansi, dan riwayat pergerakan stok.",
+            "search_placeholder": "Cari nomor seri, produk, atau gudang...",
+            "status_in_stock": "Tersedia",
+            "status_reserved": "Dipesan",
+            "status_dispatched": "Dikirim",
+            "status_returned": "Dikembalikan",
+            "status_scrapped": "Dihapus",
+            "no_lot": "Tanpa lot"
+        },
+        "lot_serial": {
+            "barcode_button": "Pencarian Barcode",
+            "barcode_title": "Pencarian Barcode Gudang",
+            "barcode_description": "Pindai atau ketik nomor seri, nomor lot, atau kode produk.",
+            "barcode_code": "Kode",
+            "barcode_search": "Cari",
+            "barcode_failed": "Pencarian barcode gagal.",
+            "match_serial": "Nomor Seri",
+            "match_lot": "Lot",
+            "match_product": "Produk",
+            "trace_description": "Pergerakan stok yang tercatat untuk item ini, terbaru di atas.",
+            "trace_empty": "Belum ada pergerakan stok yang tercatat."
+        },
         "crm_common": {
             "lead_status_new": "Baru",
             "lead_status_contacted": "Sudah Dihubungi",
@@ -3022,7 +3070,8 @@
         "month_9": "September",
         "month_10": "Oktober",
         "month_11": "November",
-        "month_12": "Desember"
+        "month_12": "Desember",
+        "all_products": "Semua produk"
     },
     "form_fields": {
         "withholding_tax_slips": {
@@ -4424,6 +4473,27 @@
             "notes": "Catatan",
             "notes_placeholder": "Catatan tambahan (opsional)"
         },
+        "product_lots": {
+            "add_title": "Tambah Lot",
+            "edit_title": "Ubah Lot",
+            "product": "Produk",
+            "product_placeholder": "Pilih produk",
+            "warehouse": "Gudang",
+            "warehouse_placeholder": "Pilih gudang",
+            "lot_number": "Nomor Lot",
+            "lot_number_placeholder": "contoh: LOT-2026-0001",
+            "manufacture_date": "Tanggal Produksi",
+            "expiry_date": "Tanggal Kedaluwarsa",
+            "status": "Status",
+            "notes": "Catatan",
+            "notes_placeholder": "Catatan tambahan (opsional)"
+        },
+        "product_serials": {
+            "edit_title": "Ubah Nomor Seri",
+            "warranty_end_date": "Garansi Hingga",
+            "notes": "Catatan",
+            "notes_placeholder": "Catatan tambahan (opsional)"
+        },
         "crm_leads": {
             "branch": "Cabang",
             "owner": "Penanggung Jawab",
@@ -4927,6 +4997,13 @@
             "type_required": "Pilih jenis ekspor.",
             "template_required": "Pilih templat ekspor Coretax.",
             "period_required": "Pilih masa pajak (bulan dan tahun)."
+        },
+        "product_lot": {
+            "product_required": "Produk wajib dipilih.",
+            "warehouse_required": "Gudang wajib dipilih.",
+            "lot_number_required": "Nomor lot wajib diisi.",
+            "lot_number_max": "Nomor lot tidak boleh lebih dari 64 karakter.",
+            "expiry_before_manufacture": "Tanggal kedaluwarsa harus sama dengan atau setelah tanggal produksi."
         }
     },
     "item_dialog": {
@@ -6042,21 +6119,6 @@
             "no_results": "Tidak ada panduan yang cocok. Coba kata kunci lain.",
             "too_short": "Masukkan minimal 2 karakter."
         },
-        "draft": {
-            "not_saved_notice": "Belum disimpan. Tinjau formulir dan simpan sendiri.",
-            "warnings_title": "Periksa sebelum menyimpan",
-            "open_and_review": "Buka Formulir & Tinjau",
-            "type": {
-                "vehicle_loan": "Permohonan kendaraan dinas",
-                "purchase_request": "Permintaan pembelian",
-                "sales_quotation": "Penawaran penjualan",
-                "sales_order": "Pesanan penjualan"
-            },
-            "prefill_banner": {
-                "title": "Diisi dari draf Asisten AI",
-                "description": "Tinjau setiap isian sebelum menyimpan. Tidak ada yang tersimpan sampai Anda menekan simpan."
-            }
-        },
         "errors": {
             "generic": "Terjadi kendala. Silakan coba lagi.",
             "load_failed": "Riwayat belum bisa dimuat. Muat ulang halaman.",
@@ -6081,6 +6143,21 @@
             "error": "Galat",
             "avg_duration": "Rata-rata durasi",
             "no_tools": "Belum ada pemanggilan tool."
+        },
+        "draft": {
+            "not_saved_notice": "Belum disimpan. Tinjau formulir dan simpan sendiri.",
+            "warnings_title": "Periksa sebelum menyimpan",
+            "open_and_review": "Buka Formulir & Tinjau",
+            "type": {
+                "vehicle_loan": "Permohonan kendaraan dinas",
+                "purchase_request": "Permintaan pembelian",
+                "sales_quotation": "Penawaran penjualan",
+                "sales_order": "Pesanan penjualan"
+            },
+            "prefill_banner": {
+                "title": "Diisi dari draf Asisten AI",
+                "description": "Tinjau setiap isian sebelum menyimpan. Tidak ada yang tersimpan sampai Anda menekan simpan."
+            }
         }
     },
     "tax_master": {

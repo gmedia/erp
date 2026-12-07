@@ -85,6 +85,9 @@ class CoaSeeder extends Seeder
         // Akun persediaan dalam perjalanan (#495), idempoten seperti akun pelepasan.
         $this->ensureInventoryInTransitAccount($coaVersion2026->id);
 
+        // Akun selisih kurs (T2A-PR4, #1020). Setting FX hanya diisi bila masih kosong.
+        $this->ensureFxGainLossAccounts($coaVersion2026->id);
+
         // Fetch account maps from database for reliability
         $accountMap2025 = Account::where('coa_version_id', $coaVersion2025->id)
             ->pluck('id', 'code')
@@ -218,6 +221,33 @@ class CoaSeeder extends Seeder
             ['key' => 'inventory_in_transit_account_id'],
             ['group' => 'accounting', 'value' => (string) $inTransit->id, 'type' => 'string'],
         );
+    }
+
+    /**
+     * Akun selisih kurs terealisasi & belum terealisasi (T2A-PR4, #1020). Idempoten.
+     * Setting FX diisi hanya bila belum ada atau kosong, agar konfigurasi admin tidak tertimpa.
+     */
+    private function ensureFxGainLossAccounts(int $coaVersionId): void
+    {
+        $accounts = [
+            'fx_realized_gain_account_id' => ['40000', ['code' => '71100', 'name' => 'Realized Foreign Exchange Gain', 'type' => 'revenue', 'normal_balance' => 'credit', 'level' => 2]],
+            'fx_unrealized_gain_account_id' => ['40000', ['code' => '71200', 'name' => 'Unrealized Foreign Exchange Gain', 'type' => 'revenue', 'normal_balance' => 'credit', 'level' => 2]],
+            'fx_realized_loss_account_id' => ['50000', ['code' => '81100', 'name' => 'Realized Foreign Exchange Loss', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2]],
+            'fx_unrealized_loss_account_id' => ['50000', ['code' => '81200', 'name' => 'Unrealized Foreign Exchange Loss', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2]],
+        ];
+
+        foreach ($accounts as $settingKey => [$parentCode, $attributes]) {
+            $account = $this->firstOrCreateAccount($coaVersionId, $parentCode, $attributes);
+
+            $current = Setting::query()->where('key', $settingKey)->value('value');
+
+            if ($current === null || trim((string) $current) === '') {
+                Setting::updateOrCreate(
+                    ['key' => $settingKey],
+                    ['group' => 'accounting', 'value' => (string) $account->id, 'type' => 'string'],
+                );
+            }
+        }
     }
 
     private function firstOrCreateAccount(int $coaVersionId, string $parentCode, array $attributes): Account

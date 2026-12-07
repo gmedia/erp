@@ -4,6 +4,7 @@ namespace App\Http\Requests\ApPayments;
 
 use App\Http\Requests\Concerns\LocksPostedDocumentValues;
 use App\Http\Requests\Concerns\ValidatesStatusTransition;
+use App\Models\SupplierBill;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Validation\Rule;
 
@@ -20,6 +21,12 @@ class UpdateApPaymentRequest extends AbstractApPaymentRequest
             $document = $this->route('apPayment');
             $this->validateResultStatusTransition($validator, $document?->status);
             $this->validatePostedDocumentLock($validator, $document);
+            $this->validateStoredAllocationCurrency(
+                $validator,
+                $document,
+                SupplierBill::class,
+                $document?->allocations()->pluck('supplier_bill_id') ?? [],
+            );
         });
     }
 

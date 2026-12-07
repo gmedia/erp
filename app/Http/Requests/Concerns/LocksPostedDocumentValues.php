@@ -45,7 +45,7 @@ trait LocksPostedDocumentValues
             'customer_id', 'supplier_id', 'branch_id', 'department_id', 'fiscal_year_id', 'currency',
             'customer_invoice_id', 'goods_receipt_id', 'purchase_order_id', 'payment_method',
             'invoice_date', 'bill_date', 'receipt_date', 'payment_date', 'supplier_invoice_date',
-            'credit_note_date', 'due_date', 'bank_account_id', 'account_id',
+            'credit_note_date', 'due_date', 'bank_account_id', 'account_id', 'exchange_rate',
         ];
     }
 
@@ -95,6 +95,19 @@ trait LocksPostedDocumentValues
 
         if (is_string($incoming) && preg_match('/^\d{4}-\d{2}-\d{2}/', $incoming) === 1) {
             $incoming = substr($incoming, 0, 10);
+        }
+
+        // Kurs dibandingkan pada 6 desimal: "1.5" dan "1.500000" dianggap sama.
+        if ($field === 'exchange_rate') {
+            // Notasi ilmiah ("1e5") lolos is_numeric() tetapi melempar ValueError di bccomp() (PHP 8.4).
+            $pattern = '/\A\d{1,12}(\.\d{1,6})?\z/';
+            $in = is_string($incoming) ? $incoming : (is_int($incoming) ? (string) $incoming : null);
+            $st = is_string($stored) ? $stored : (is_int($stored) ? (string) $stored : null);
+
+            return $in !== null && $st !== null
+                && preg_match($pattern, $in) === 1
+                && preg_match($pattern, $st) === 1
+                && bccomp($in, $st, 6) === 0;
         }
 
         return $this->scalarEquals($incoming, $stored);

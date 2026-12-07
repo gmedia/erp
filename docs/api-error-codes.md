@@ -40,6 +40,8 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `fx.rate_overlap` | 422 | `POST/PUT /api/exchange-rates` (kunci pesan validasi pada `effective_from`) | An exchange rate for this currency pair and rate type already covers part of this period. |
 | `fx.rate_not_found` | 422 | `GET /api/exchange-rates/resolve`; resolusi kurs internal (`ResolveExchangeRateAction`, dipakai transaksi valas) | No exchange rate for :from to :to on :date. Resolution fails closed and never falls back to an older rate. |
 | `fx.rate_invalid` | 422 | `GET /api/exchange-rates/resolve`; resolusi kurs internal (`ResolveExchangeRateAction`) | The exchange rate for :from to :to on :date is zero or negative. Resolution fails closed and never falls back to an older rate. |
+| `fx.gl_account_not_configured` | 422 | Posting jurnal valas (AR Receipt, AP Payment) saat selisih kurs terealisasi terjadi | The default GL account for :setting is not configured or is inactive. Posting fails closed; configure `fx_realized_gain_account_id` / `fx_realized_loss_account_id` first. |
+| `fx.allocation_currency_mismatch` | 422 | `POST/PUT` AR Receipt dan AP Payment (alokasi) | Each allocated document must use the same currency as the receipt or payment. |
 | `permission.denied` | 403 | rute `permission:...,true` (`CheckPermission`) dan `entity-state-permission` | You do not have permission to perform this action. |
 | `coretax_export.template_type_mismatch` | 422 | `POST /api/coretax-exports` | The export type does not match the selected template. |
 | `coretax_export.batch_not_completed` | 422 | `GET /api/coretax-exports/{coretax_export_batch}/download` | The export batch has not finished processing. |

@@ -2,6 +2,7 @@
 
 namespace App\Actions\AccountingPosting;
 
+use App\Exceptions\ApiErrorException;
 use App\Models\Account;
 use App\Models\AccountMapping;
 use App\Models\CoaVersion;
@@ -92,6 +93,49 @@ class ResolveControlAccountAction
     }
 
     /**
+     * Resolusi akun GL selisih kurs (T2A-PR4, #1020) dari Setting $settingKey untuk $entryDate.
+     *
+     * Jalur yang sama dengan resolveTaxAccount (kode sama lalu account_mappings). Fail-closed:
+     * setting kosong, akun tidak ada, atau tidak aktif tanpa padanan tunggal -> 422
+     * fx.gl_account_not_configured. Tidak ada tebakan kode akun.
+     */
+    public function resolveFxAccount(string $settingKey, string $entryDate): Account
+    {
+        $accountId = (int) Setting::get($settingKey);
+        $primary = $accountId > 0 ? Account::query()->find($accountId) : null;
+
+        if ($primary === null) {
+            throw $this->fxAccountNotConfigured($settingKey);
+        }
+
+        $coaVersion = $this->resolveVersion($entryDate);
+
+        // Samakan dengan resolveTaxAccount: akun aktif di CoA berlaku dipakai langsung. Akun CoA lama
+        // yang diarsipkan tetap bisa lolos lewat sameCode / account_mappings.
+        if ($primary->coa_version_id === $coaVersion->id && $primary->is_active) {
+            return $primary;
+        }
+
+        $sameCode = Account::query()
+            ->where('coa_version_id', $coaVersion->id)
+            ->where('code', $primary->code)
+            ->where('is_active', true)
+            ->first();
+
+        if ($sameCode !== null) {
+            return $sameCode;
+        }
+
+        $counterpart = $this->resolveThroughMapping($primary, $coaVersion);
+
+        if ($counterpart === null) {
+            throw $this->fxAccountNotConfigured($settingKey);
+        }
+
+        return $counterpart;
+    }
+
+    /**
      * COA version aktif yang berlaku untuk tanggal jurnal. Dipakai juga oleh
      * validasi baris jurnal agar seluruh akun berasal dari COA yang sama.
      */
@@ -125,6 +169,13 @@ class ResolveControlAccountAction
         }
 
         throw $this->ambiguous($entryDate);
+    }
+
+    private function fxAccountNotConfigured(string $settingKey): ApiErrorException
+    {
+        return ApiErrorException::translated(422, 'fx.gl_account_not_configured', 'fx.gl_account_not_configured', [
+            'setting' => $settingKey,
+        ]);
     }
 
     /**
