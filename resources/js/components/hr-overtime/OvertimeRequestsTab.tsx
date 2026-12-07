@@ -1,7 +1,5 @@
 'use client';
 
-import { DataTable } from '@/components/common/DataTableCore';
-import { DeleteConfirmationDialog } from '@/components/common/DeleteConfirmationDialog';
 import {
     createBranchFilterField,
     createDateRangeFilterFields,
@@ -18,11 +16,13 @@ import {
     type OvertimePermissions,
     type OvertimeRequestItem,
 } from './hr-overtime-helpers';
+import { OvertimeDataTable, OvertimeDeleteDialog } from './OvertimeCrudParts';
 import { OvertimeRejectDialog } from './OvertimeRejectDialog';
 import { createOvertimeRequestColumns } from './OvertimeRequestColumns';
 import { OvertimeRequestDetailDialog } from './OvertimeRequestDetailDialog';
 import { OvertimeRequestFormDialog } from './OvertimeRequestFormDialog';
 import { OvertimeStatusActionDialog } from './OvertimeStatusActionDialog';
+import { useFormDialogState } from './useOvertimeFormDialog';
 import {
     OVERTIME_API_ENDPOINT,
     OVERTIME_QUERY_KEY,
@@ -86,10 +86,7 @@ export function OvertimeRequestsTab() {
     });
 
     const workflow = useOvertimeWorkflow();
-    const [formOpen, setFormOpen] = useState(false);
-    const [formEntity, setFormEntity] = useState<OvertimeRequestItem | null>(
-        null,
-    );
+    const dialog = useFormDialogState<OvertimeRequestItem>();
     const [detailUlid, setDetailUlid] = useState<string | null>(null);
     // Diturunkan dari data terbaru agar status di modal tidak basi setelah aksi workflow.
     const detailItem = useMemo(
@@ -108,57 +105,30 @@ export function OvertimeRequestsTab() {
             createOvertimeRequestColumns({
                 ...permissions,
                 onView: (item) => setDetailUlid(item.ulid),
-                onEdit: (item) => {
-                    setFormEntity(item);
-                    setFormOpen(true);
-                },
+                onEdit: dialog.openEdit,
                 onDelete: crud.handleDelete,
                 onAction: workflow.request,
                 onReject: setRejectItem,
             }),
-        [crud.handleDelete, workflow.request, permissions],
+        [crud.handleDelete, dialog.openEdit, workflow.request, permissions],
     );
 
     const filterFields = useMemo(() => createFilterFields(), []);
 
-    const openAdd = () => {
-        setFormEntity(null);
-        setFormOpen(true);
-    };
-
     return (
         <>
-            <DataTable<OvertimeRequestItem>
+            <OvertimeDataTable<OvertimeRequestItem>
+                crud={crud}
                 columns={columns}
-                data={crud.data}
-                pagination={crud.tablePagination}
-                onPageChange={crud.handlePageChange}
-                onPageSizeChange={crud.handlePageSizeChange}
-                onSearchChange={crud.handleSearchChange}
-                isLoading={crud.isLoading}
-                filterValue={crud.filterValue}
-                filters={
-                    crud.filters as Record<string, string | number | undefined>
-                }
-                onFilterChange={(next) =>
-                    crud.handleFilterChange(
-                        next as Partial<typeof crud.filters>,
-                    )
-                }
-                onResetFilters={crud.resetFilters}
                 filterFields={filterFields}
-                exportEndpoint=""
                 entityName={t('page.hr_overtime.entity_name')}
-                onAdd={canCreate ? openAdd : undefined}
+                onAdd={canCreate ? dialog.openAdd : undefined}
             />
 
             <OvertimeRequestFormDialog
-                open={formOpen}
-                onOpenChange={(next) => {
-                    setFormOpen(next);
-                    if (!next) setFormEntity(null);
-                }}
-                entity={formEntity}
+                open={dialog.open}
+                onOpenChange={dialog.onOpenChange}
+                entity={dialog.entity}
             />
 
             <OvertimeRequestDetailDialog
@@ -182,16 +152,11 @@ export function OvertimeRequestsTab() {
                 onConfirmed={() => setDetailUlid(null)}
             />
 
-            <DeleteConfirmationDialog
-                open={crud.itemToDelete !== null && canDeleteItem}
-                onOpenChange={(next) => {
-                    if (!next) crud.handleDeleteCancel();
-                }}
-                item={crud.itemToDelete}
-                onConfirm={crud.handleDeleteConfirm}
-                isLoading={crud.isDeleting}
-                getDeleteMessage={(item) => item.request_number}
+            <OvertimeDeleteDialog
+                crud={crud}
+                canDelete={canDeleteItem}
                 title={t('page.hr_overtime.delete_title')}
+                getDeleteMessage={(item) => item.request_number}
             />
         </>
     );

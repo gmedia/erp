@@ -1,7 +1,5 @@
 'use client';
 
-import { DataTable } from '@/components/common/DataTableCore';
-import { DeleteConfirmationDialog } from '@/components/common/DeleteConfirmationDialog';
 import {
     createSelectFilterField,
     type FieldDescriptor,
@@ -9,13 +7,15 @@ import {
 import { useTranslation } from '@/contexts/i18n-context';
 import { useCrudPage } from '@/hooks/useCrudPage';
 import { usePermissions } from '@/hooks/usePermissions';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
+import { OvertimeDataTable, OvertimeDeleteDialog } from './OvertimeCrudParts';
 import { createOvertimeRateConfigColumns } from './OvertimeRateConfigColumns';
 import { OvertimeRateConfigFormDialog } from './OvertimeRateConfigFormDialog';
 import {
     OVERTIME_DAY_TYPE_OPTIONS,
     type OvertimeRateConfigItem,
 } from './hr-overtime-helpers';
+import { useFormDialogState } from './useOvertimeFormDialog';
 import {
     OVERTIME_RATE_API_ENDPOINT,
     OVERTIME_RATE_QUERY_KEY,
@@ -51,84 +51,49 @@ export function OvertimeRateConfigsTab() {
         initialPagination: { page: 1, per_page: 15 },
     });
 
-    const [formOpen, setFormOpen] = useState(false);
-    const [formEntity, setFormEntity] = useState<OvertimeRateConfigItem | null>(
-        null,
-    );
+    const dialog = useFormDialogState<OvertimeRateConfigItem>();
 
     const columns = useMemo(
         () =>
             createOvertimeRateConfigColumns({
-                onEdit: (item) => {
-                    setFormEntity(item);
-                    setFormOpen(true);
-                },
+                onEdit: dialog.openEdit,
                 onDelete: crud.handleDelete,
                 canEdit,
                 canDelete: canDeleteItem,
             }),
-        [crud.handleDelete, canEdit, canDeleteItem],
+        [crud.handleDelete, dialog.openEdit, canEdit, canDeleteItem],
     );
 
     const filterFields = useMemo(() => createFilterFields(), []);
 
-    const openAdd = () => {
-        setFormEntity(null);
-        setFormOpen(true);
-    };
-
     return (
         <>
-            <DataTable<OvertimeRateConfigItem>
+            <OvertimeDataTable<OvertimeRateConfigItem>
+                crud={crud}
                 columns={columns}
-                data={crud.data}
-                pagination={crud.tablePagination}
-                onPageChange={crud.handlePageChange}
-                onPageSizeChange={crud.handlePageSizeChange}
-                onSearchChange={crud.handleSearchChange}
-                isLoading={crud.isLoading}
-                filterValue={crud.filterValue}
-                filters={
-                    crud.filters as Record<string, string | number | undefined>
-                }
-                onFilterChange={(next) =>
-                    crud.handleFilterChange(
-                        next as Partial<typeof crud.filters>,
-                    )
-                }
-                onResetFilters={crud.resetFilters}
                 filterFields={filterFields}
-                exportEndpoint=""
                 searchPlaceholder={t(
                     'page.hr_overtime.rate.search_placeholder',
                 )}
                 entityName={t('page.hr_overtime.rate.entity_name')}
-                onAdd={canCreate ? openAdd : undefined}
+                onAdd={canCreate ? dialog.openAdd : undefined}
             />
 
             <OvertimeRateConfigFormDialog
-                open={formOpen}
-                onOpenChange={(next) => {
-                    setFormOpen(next);
-                    if (!next) setFormEntity(null);
-                }}
-                entity={formEntity}
+                open={dialog.open}
+                onOpenChange={dialog.onOpenChange}
+                entity={dialog.entity}
             />
 
-            <DeleteConfirmationDialog
-                open={crud.itemToDelete !== null && canDeleteItem}
-                onOpenChange={(next) => {
-                    if (!next) crud.handleDeleteCancel();
-                }}
-                item={crud.itemToDelete}
-                onConfirm={crud.handleDeleteConfirm}
-                isLoading={crud.isDeleting}
+            <OvertimeDeleteDialog
+                crud={crud}
+                canDelete={canDeleteItem}
+                title={t('page.hr_overtime.rate.delete_title')}
                 getDeleteMessage={(item) =>
                     t('page.hr_overtime.rate.delete_message', {
                         tier: String(item.hour_tier_from),
                     })
                 }
-                title={t('page.hr_overtime.rate.delete_title')}
             />
         </>
     );

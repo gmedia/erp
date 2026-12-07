@@ -5,13 +5,9 @@ import EntityForm from '@/components/common/EntityForm';
 import { InputField } from '@/components/common/InputField';
 import SelectField from '@/components/common/SelectField';
 import { SwitchField } from '@/components/common/SwitchField';
-import { useTranslation } from '@/contexts/i18n-context';
 import { useEntityForm } from '@/hooks/useEntityForm';
 import axiosInstance from '@/lib/axios';
 import { toDateInputValue } from '@/utils/date-format';
-import { handleApiError } from '@/utils/errorHandling';
-import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
 import {
     OVERTIME_DAY_TYPE_OPTIONS,
     type OvertimeRateConfigItem,
@@ -20,6 +16,7 @@ import {
     overtimeRateConfigFormSchema,
     type OvertimeRateConfigFormData,
 } from './hr-overtime-schemas';
+import { useOvertimeFormDialog } from './useOvertimeFormDialog';
 import {
     OVERTIME_RATE_API_ENDPOINT,
     OVERTIME_RATE_QUERY_KEY,
@@ -52,11 +49,6 @@ export function OvertimeRateConfigFormDialog({
     onOpenChange,
     entity,
 }: Readonly<OvertimeRateConfigFormDialogProps>) {
-    const { t } = useTranslation();
-    const queryClient = useQueryClient();
-    const [saving, setSaving] = useState(false);
-    const isEdit = entity !== null;
-
     const form = useEntityForm<
         OvertimeRateConfigFormData,
         OvertimeRateConfigItem
@@ -66,18 +58,19 @@ export function OvertimeRateConfigFormDialog({
         entity,
     });
 
-    // Isi ulang tiap dialog dibuka: Edit baris yang sama setelah Batal tidak boleh kosong.
-    useEffect(() => {
-        if (open) {
-            form.reset(getDefaults(entity));
-        }
-    }, [open, entity, form]);
+    const { isEdit, save, shellProps } = useOvertimeFormDialog({
+        open,
+        onOpenChange,
+        entity,
+        form,
+        getDefaults,
+        queryKey: OVERTIME_RATE_QUERY_KEY,
+        saveFailedKey: 'page.hr_overtime.rate.save_failed',
+        addTitleKey: 'page.hr_overtime.rate.form.add_title',
+        editTitleKey: 'page.hr_overtime.rate.form.edit_title',
+    });
 
-    const handleClose = (next: boolean) => {
-        onOpenChange(next);
-    };
-
-    const handleSave = async (values: OvertimeRateConfigFormData) => {
+    const handleSave = (values: OvertimeRateConfigFormData) => {
         const payload = {
             day_type: values.day_type,
             hour_tier_from: Number(values.hour_tier_from),
@@ -91,42 +84,18 @@ export function OvertimeRateConfigFormDialog({
             is_active: values.is_active,
         };
 
-        setSaving(true);
-        try {
-            if (isEdit && entity) {
-                await axiosInstance.put(
-                    `${OVERTIME_RATE_API_ENDPOINT}/${entity.ulid}`,
-                    payload,
-                );
-            } else {
-                await axiosInstance.post(OVERTIME_RATE_API_ENDPOINT, payload);
-            }
-            await queryClient.invalidateQueries({
-                queryKey: OVERTIME_RATE_QUERY_KEY,
-            });
-            handleClose(false);
-        } catch (error: unknown) {
-            handleApiError(error, t('page.hr_overtime.rate.save_failed'));
-        } finally {
-            setSaving(false);
-        }
+        return save(() =>
+            isEdit && entity
+                ? axiosInstance.put(
+                      `${OVERTIME_RATE_API_ENDPOINT}/${entity.ulid}`,
+                      payload,
+                  )
+                : axiosInstance.post(OVERTIME_RATE_API_ENDPOINT, payload),
+        );
     };
 
     return (
-        <EntityForm
-            form={form}
-            open={open}
-            onOpenChange={handleClose}
-            title={
-                isEdit
-                    ? t('page.hr_overtime.rate.form.edit_title')
-                    : t('page.hr_overtime.rate.form.add_title')
-            }
-            onSubmit={handleSave}
-            submitLabel={isEdit ? t('common.update') : t('common.add')}
-            isLoading={saving}
-            className="sm:max-w-[640px]"
-        >
+        <EntityForm form={form} onSubmit={handleSave} {...shellProps}>
             <SelectField
                 name="day_type"
                 label={{

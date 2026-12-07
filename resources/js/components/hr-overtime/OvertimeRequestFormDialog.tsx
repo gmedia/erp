@@ -8,14 +8,11 @@ import SelectField from '@/components/common/SelectField';
 import { SwitchField } from '@/components/common/SwitchField';
 import { TextareaField } from '@/components/common/TextareaField';
 import { useAuth } from '@/contexts/auth-context';
-import { useTranslation } from '@/contexts/i18n-context';
 import { useEntityForm } from '@/hooks/useEntityForm';
 import { usePermissions } from '@/hooks/usePermissions';
 import axiosInstance from '@/lib/axios';
 import { toDateInputValue } from '@/utils/date-format';
-import { handleApiError } from '@/utils/errorHandling';
-import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import {
     OVERTIME_DAY_TYPE_OPTIONS,
     type OvertimeRequestItem,
@@ -24,6 +21,7 @@ import {
     createOvertimeRequestFormSchema,
     type OvertimeRequestFormData,
 } from './hr-overtime-schemas';
+import { useOvertimeFormDialog } from './useOvertimeFormDialog';
 import {
     OVERTIME_API_ENDPOINT,
     OVERTIME_QUERY_KEY,
@@ -54,13 +52,8 @@ export function OvertimeRequestFormDialog({
     onOpenChange,
     entity,
 }: Readonly<OvertimeRequestFormDialogProps>) {
-    const { t } = useTranslation();
     const { can } = usePermissions();
     const { employee } = useAuth();
-    const queryClient = useQueryClient();
-    const [saving, setSaving] = useState(false);
-
-    const isEdit = entity !== null;
     const canPickGlobal = can('view_all_branches');
     const ownBranchId =
         employee?.current_employment?.branch_id ?? employee?.branch_id ?? null;
@@ -79,18 +72,19 @@ export function OvertimeRequestFormDialog({
         entity,
     });
 
-    // Isi ulang tiap dialog dibuka: Edit baris yang sama setelah Batal tidak boleh kosong.
-    useEffect(() => {
-        if (open) {
-            form.reset(getDefaults(entity));
-        }
-    }, [open, entity, form]);
+    const { isEdit, save, shellProps } = useOvertimeFormDialog({
+        open,
+        onOpenChange,
+        entity,
+        form,
+        getDefaults,
+        queryKey: OVERTIME_QUERY_KEY,
+        saveFailedKey: 'page.hr_overtime.save_failed',
+        addTitleKey: 'page.hr_overtime.form.add_title',
+        editTitleKey: 'page.hr_overtime.form.edit_title',
+    });
 
-    const handleClose = (next: boolean) => {
-        onOpenChange(next);
-    };
-
-    const handleSave = async (values: OvertimeRequestFormData) => {
+    const handleSave = (values: OvertimeRequestFormData) => {
         const schedule = {
             overtime_date: values.overtime_date,
             start_time: values.start_time,
@@ -100,49 +94,25 @@ export function OvertimeRequestFormDialog({
             reason: values.reason,
         };
 
-        setSaving(true);
-        try {
-            if (isEdit && entity) {
-                // Karyawan & cabang tidak dapat diubah lewat PUT (hanya jadwal).
-                await axiosInstance.put(
-                    `${OVERTIME_API_ENDPOINT}/${entity.ulid}`,
-                    schedule,
-                );
-            } else {
-                await axiosInstance.post(OVERTIME_API_ENDPOINT, {
-                    employee_id: Number(values.employee_id),
-                    branch_id: lockedBranchId
-                        ? Number(lockedBranchId)
-                        : Number(values.branch_id),
-                    ...schedule,
-                });
-            }
-            await queryClient.invalidateQueries({
-                queryKey: OVERTIME_QUERY_KEY,
-            });
-            handleClose(false);
-        } catch (error: unknown) {
-            handleApiError(error, t('page.hr_overtime.save_failed'));
-        } finally {
-            setSaving(false);
-        }
+        return save(() =>
+            isEdit && entity
+                ? // Karyawan & cabang tidak dapat diubah lewat PUT (hanya jadwal).
+                  axiosInstance.put(
+                      `${OVERTIME_API_ENDPOINT}/${entity.ulid}`,
+                      schedule,
+                  )
+                : axiosInstance.post(OVERTIME_API_ENDPOINT, {
+                      employee_id: Number(values.employee_id),
+                      branch_id: lockedBranchId
+                          ? Number(lockedBranchId)
+                          : Number(values.branch_id),
+                      ...schedule,
+                  }),
+        );
     };
 
     return (
-        <EntityForm
-            form={form}
-            open={open}
-            onOpenChange={handleClose}
-            title={
-                isEdit
-                    ? t('page.hr_overtime.form.edit_title')
-                    : t('page.hr_overtime.form.add_title')
-            }
-            onSubmit={handleSave}
-            submitLabel={isEdit ? t('common.update') : t('common.add')}
-            isLoading={saving}
-            className="sm:max-w-[640px]"
-        >
+        <EntityForm form={form} onSubmit={handleSave} {...shellProps}>
             {showBranchField ? (
                 <AsyncSelectField
                     name="branch_id"
