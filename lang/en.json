@@ -6175,5 +6175,24 @@
         "u6_approve_failed": "Failed to approve U6.",
         "delete_rule_message": "This action cannot be undone. This will permanently delete {name}.",
         "delete_group_message": "This action cannot be undone. This will permanently delete {name}."
-    }
+    },
+    "hr.work_shift_created": "Work shift created.",
+    "hr.work_shift_updated": "Work shift updated.",
+    "hr.work_shift_deleted": "Work shift deleted.",
+    "hr.public_holiday_created": "Public holiday created.",
+    "hr.public_holiday_updated": "Public holiday updated.",
+    "hr.public_holiday_deleted": "Public holiday deleted.",
+    "hr.public_holiday_duplicate": "A holiday already exists on this date for this branch scope.",
+    "hr.attendance_created": "Attendance record created.",
+    "hr.attendance_updated": "Attendance record updated.",
+    "hr.attendance_deleted": "Attendance record deleted.",
+    "hr.attendance_bulk_saved": "Attendance records saved.",
+    "hr.attendance_clock_out_before_in": "Clock-out time cannot be earlier than clock-in time.",
+    "hr.attendance_locked_by_payroll": "This attendance record is locked by payroll and cannot be changed.",
+    "hr.attendance_already_clocked_in": "You have already clocked in today.",
+    "hr.attendance_already_clocked_out": "You have already clocked out today.",
+    "hr.attendance_not_clocked_in": "You have not clocked in today.",
+    "hr.attendance_clocked_in": "Clock-in recorded.",
+    "hr.attendance_clocked_out": "Clock-out recorded.",
+    "hr.ess_employee_not_linked": "Your user account is not linked to an active employee assignment with a branch."
 }
