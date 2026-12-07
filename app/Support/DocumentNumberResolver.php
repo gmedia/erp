@@ -8,6 +8,7 @@ use App\Models\Asset;
 use App\Models\CreditNote;
 use App\Models\CustomerInvoice;
 use App\Models\GoodsReceipt;
+use App\Models\OvertimeRequest;
 use App\Models\PettyCashTransaction;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseRequest;
@@ -36,6 +37,7 @@ class DocumentNumberResolver
         Asset::class => 'asset_code',
         VehicleLoan::class => 'code',
         PettyCashTransaction::class => 'transaction_number',
+        OvertimeRequest::class => 'request_number',
     ];
 
     /**

@@ -188,6 +188,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             PermissionSeeder::class,
             MenuSeeder::class,
+            OvertimeRateConfigSeeder::class,
             SettingSampleDataSeeder::class,
             PipelineSampleDataSeeder::class,
             CrmPipelineSeeder::class,

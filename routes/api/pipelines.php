@@ -41,7 +41,7 @@ Route::middleware('permission:pipeline,true')->group(function () {
 });
 
 // Entity-state endpoints: `pipeline` permission, or the document module permission
-// for entity types listed in CheckEntityStatePermission (purchase_order, purchase_request).
+// for entity types listed in EntityStatePermissionEvaluator (purchase_order, purchase_request, overtime_request).
 Route::middleware('entity-state-permission')->group(function () {
     Route::get('entity-states/{entityType}/{entityId}', [EntityStateController::class, 'getState']);
     Route::post(
