@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Hr\CancelActiveApprovalRequestsAction;
+use App\Actions\Hr\PayrollRunSourceLocks;
 use App\Models\ApprovalRequest;
 use App\Models\ApprovalRequestStep;
 use App\Models\AttendanceRecord;
@@ -354,4 +355,107 @@ it('CancelActiveApprovalRequestsAction membatalkan request aktif dan melewati st
     expect($approval->fresh()->status)->toBe('cancelled')
         ->and($approval->fresh()->completed_at)->not->toBeNull()
         ->and($step->fresh()->status)->toBe('skipped');
+});
+
+it('CancelActiveApprovalRequestsAction membiarkan request yang sudah approved tetap utuh', function () {
+    $branch = Branch::factory()->create();
+    $run = payrollRunDraft($branch, 3);
+    $approval = ApprovalRequest::factory()->create([
+        'approvable_type' => $run->getMorphClass(),
+        'approvable_id' => $run->id,
+        'status' => 'approved',
+        'completed_at' => '2026-03-01 10:00:00',
+    ]);
+
+    app(CancelActiveApprovalRequestsAction::class)->execute($run);
+
+    expect($approval->fresh()->status)->toBe('approved')
+        ->and($approval->fresh()->completed_at->toDateTimeString())->toBe('2026-03-01 10:00:00');
+});
+
+it('unlock run April tidak membuka cuti tanpa gaji lintas bulan yang sudah dibayar di run Maret', function () {
+    $branch = Branch::factory()->create();
+    $employee = payrollRunEmployee($branch, '8000000')['employee'];
+    $unpaid = LeaveType::factory()->create(['is_paid' => false]);
+
+    $crossMonth = LeaveRequest::factory()->create([
+        'employee_id' => $employee->id, 'branch_id' => $branch->id, 'leave_type_id' => $unpaid->id,
+        'start_date' => '2026-03-28', 'end_date' => '2026-04-03', 'total_days' => '5.00',
+        'status' => LeaveRequest::STATUS_APPROVED, 'is_locked_by_payroll' => true,
+    ]);
+    $aprilOnly = LeaveRequest::factory()->create([
+        'employee_id' => $employee->id, 'branch_id' => $branch->id, 'leave_type_id' => $unpaid->id,
+        'start_date' => '2026-04-14', 'end_date' => '2026-04-15', 'total_days' => '2.00',
+        'status' => LeaveRequest::STATUS_APPROVED, 'is_locked_by_payroll' => true,
+    ]);
+
+    $march = payrollRunDraft($branch, 3, ['status' => PayrollRun::STATUS_APPROVED]);
+    PayrollItem::factory()->create(['payroll_run_id' => $march->id, 'employee_id' => $employee->id, 'branch_id' => $branch->id]);
+    $april = payrollRunDraft($branch, 4, ['status' => PayrollRun::STATUS_CALCULATED]);
+    PayrollItem::factory()->create(['payroll_run_id' => $april->id, 'employee_id' => $employee->id, 'branch_id' => $branch->id]);
+
+    app(PayrollRunSourceLocks::class)->unlock($april);
+
+    expect($crossMonth->fresh()->is_locked_by_payroll)->toBeTrue()
+        ->and($aprilOnly->fresh()->is_locked_by_payroll)->toBeFalse();
+
+    // Run Maret dibatalkan (tidak lagi terhitung): cuti lintas bulan boleh dibuka oleh unlock run April.
+    $march->update(['status' => PayrollRun::STATUS_CANCELLED]);
+    $crossMonth->update(['is_locked_by_payroll' => true]);
+
+    app(PayrollRunSourceLocks::class)->unlock($april);
+
+    expect($crossMonth->fresh()->is_locked_by_payroll)->toBeFalse();
+});
+
+it('membatalkan run dengan gross-up membuka kunci cuti dan menghapus line GROSS_UP_ALLOWANCE bersama item', function () {
+    $branch = Branch::factory()->create();
+    $employee = payrollRunEmployee($branch, '8000000', ['tax_calculation_method' => 'gross_up'])['employee'];
+    $unpaid = LeaveType::factory()->create(['is_paid' => false]);
+    $leave = LeaveRequest::factory()->create([
+        'employee_id' => $employee->id, 'branch_id' => $branch->id, 'leave_type_id' => $unpaid->id,
+        'start_date' => '2026-05-11', 'end_date' => '2026-05-12', 'total_days' => '2.00',
+        'status' => LeaveRequest::STATUS_APPROVED,
+    ]);
+
+    $run = reviewCalculate(payrollRunDraft($branch, 5));
+    $item = reviewItem($run, $employee->id);
+
+    expect($item->lines()->where('code', 'GROSS_UP_ALLOWANCE')->exists())->toBeTrue()
+        ->and($leave->fresh()->is_locked_by_payroll)->toBeTrue();
+
+    app(PayrollRunSourceLocks::class)->unlock($run);
+
+    expect($leave->fresh()->is_locked_by_payroll)->toBeFalse();
+});
+
+it('menghitung masa kerja Desember karyawan re-hire dari placement yang berhenti tahun sebelumnya', function () {
+    $branch = Branch::factory()->create();
+    $single = payrollRunEmployee($branch, '20000000', [], ['hire_date' => '2026-02-01'])['employee'];
+
+    $rehired = payrollRunEmployee($branch, '20000000', [], [
+        'hire_date' => '2024-01-01', 'termination_date' => '2025-06-30', 'is_current' => false,
+    ])['employee'];
+    Employment::factory()->withBranch($branch->id)->create([
+        'employee_id' => $rehired->id,
+        'hire_date' => '2026-02-01',
+        'termination_date' => null,
+        'is_current' => true,
+    ]);
+
+    // YTD Feb-Nov besar agar batas Biaya Jabatan (500rb x bulan kerja) menentukan hasil true-up Desember.
+    foreach (range(2, 11) as $month) {
+        $prior = payrollRunDraft($branch, $month, ['status' => PayrollRun::STATUS_PAID]);
+        foreach ([$single, $rehired] as $employee) {
+            PayrollItem::factory()->create([
+                'payroll_run_id' => $prior->id, 'employee_id' => $employee->id, 'branch_id' => $branch->id,
+                'gross_income' => '20000000.00', 'non_taxable_allowances' => '0.00',
+                'bpjs_jht_employee' => '0.00', 'bpjs_jp_employee' => '0.00', 'pph21_amount' => '0.00',
+            ]);
+        }
+    }
+
+    $run = reviewCalculate(payrollRunDraft($branch, 12));
+
+    expect(reviewItem($run, $rehired->id)->pph21_amount)->toBe(reviewItem($run, $single->id)->pph21_amount);
 });

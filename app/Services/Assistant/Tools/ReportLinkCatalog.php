@@ -37,6 +37,11 @@ final class ReportLinkCatalog
             'route' => '/reports/cash-flow',
             'allowed_query_keys' => ['fiscal_year_id'],
         ],
+        'cash-flow-forecast' => [
+            'permission' => 'cash_flow_forecast_report',
+            'route' => '/reports/cash-flow-forecast',
+            'allowed_query_keys' => ['scenario', 'horizon_days', 'granularity'],
+        ],
         'general-ledger' => [
             'permission' => 'general_ledger_report',
             'route' => '/reports/general-ledger',

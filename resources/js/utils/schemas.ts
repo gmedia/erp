@@ -2180,6 +2180,45 @@ export const exchangeRateFormSchema = z
 
 export type ExchangeRateFormData = z.infer<typeof exchangeRateFormSchema>;
 
+// Penyesuaian manual proyeksi arus kas (T3B-PR5, #1060). `amount` string desimal maks 13 digit + 2 desimal (cocok dengan backend).
+export const cashFlowForecastAdjustmentFormSchema = z.object({
+    scenario: z.enum(['base', 'optimistic', 'pessimistic']),
+    direction: z.enum(['inflow', 'outflow']),
+    category: z.enum([
+        'capex',
+        'tax_installment',
+        'loan_repayment',
+        'dividend',
+        'financing',
+        'other',
+    ]),
+    expected_date: z.string().min(1, {
+        message: 'validation.cash_flow_forecast.date_required',
+    }),
+    amount: z
+        .string()
+        .trim()
+        .regex(/^\d{1,13}(\.\d{1,2})?$/, {
+            message: 'validation.cash_flow_forecast.amount_format',
+        })
+        .refine((value) => Number(value) > 0, {
+            message: 'validation.cash_flow_forecast.amount_format',
+        }),
+    description: z
+        .string()
+        .trim()
+        .min(1, {
+            message: 'validation.cash_flow_forecast.description_required',
+        })
+        .max(255),
+    branch_id: z.string().optional().nullable(),
+    is_active: z.boolean(),
+});
+
+export type CashFlowForecastAdjustmentFormData = z.infer<
+    typeof cashFlowForecastAdjustmentFormSchema
+>;
+
 // Revaluasi kurs periode-akhir (T2A-PR6, #1033). `reverse_date` wajib > `revaluation_date` bila dijadwalkan.
 export const fxRevaluationFormSchema = z
     .object({
@@ -2202,3 +2241,76 @@ export const fxRevaluationFormSchema = z
     );
 
 export type FxRevaluationFormData = z.infer<typeof fxRevaluationFormSchema>;
+
+const hrLeaveDaysField = z
+    .string()
+    .regex(/^\d{1,3}(\.\d{1,2})?$/, {
+        message: 'validation.hr_leaves.days_invalid',
+    })
+    .refine((value) => Number(value) <= 366, {
+        message: 'validation.hr_leaves.days_invalid',
+    });
+
+export const leaveRequestFormSchema = z
+    .object({
+        employee_id: z
+            .string()
+            .min(1, { message: 'validation.hr_leaves.employee_required' }),
+        leave_type_id: z
+            .string()
+            .min(1, { message: 'validation.hr_leaves.leave_type_required' }),
+        start_date: z
+            .string()
+            .min(1, { message: 'validation.hr_leaves.start_date_required' }),
+        end_date: z
+            .string()
+            .min(1, { message: 'validation.hr_leaves.end_date_required' }),
+        is_half_day: z.boolean(),
+        reason: z
+            .string()
+            .min(1, { message: 'validation.hr_leaves.reason_required' })
+            .max(2000),
+        attachment_upload_id: z.string(),
+    })
+    .refine((data) => data.end_date >= data.start_date, {
+        message: 'validation.hr_leaves.date_range_invalid',
+        path: ['end_date'],
+    });
+
+export const leaveTypeFormSchema = z.object({
+    code: z
+        .string()
+        .min(1, { message: 'validation.hr_leaves.code_required' })
+        .max(32)
+        .regex(/^[A-Z][A-Z0-9_]*$/, {
+            message: 'validation.hr_leaves.code_invalid',
+        }),
+    name: z
+        .string()
+        .min(1, { message: 'validation.hr_leaves.name_required' })
+        .max(120),
+    default_days_per_year: hrLeaveDaysField,
+    is_paid: z.boolean(),
+    requires_attachment: z.boolean(),
+    carry_over_max_days: hrLeaveDaysField,
+    is_active: z.boolean(),
+});
+
+export const employeeLeaveBalanceFormSchema = z.object({
+    employee_id: z
+        .string()
+        .min(1, { message: 'validation.hr_leaves.employee_required' }),
+    leave_type_id: z
+        .string()
+        .min(1, { message: 'validation.hr_leaves.leave_type_required' }),
+    year: z
+        .string()
+        .regex(/^\d{4}$/, { message: 'validation.hr_leaves.year_invalid' })
+        .refine((value) => Number(value) >= 2000 && Number(value) <= 2100, {
+            message: 'validation.hr_leaves.year_invalid',
+        }),
+    entitled_days: hrLeaveDaysField,
+    carried_over_days: hrLeaveDaysField,
+    used_days: hrLeaveDaysField,
+    pending_days: hrLeaveDaysField,
+});

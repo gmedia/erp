@@ -5,6 +5,7 @@ use App\Models\Asset;
 use App\Models\AssistantConversation;
 use App\Models\AssistantMessage;
 use App\Models\Branch;
+use App\Models\CashFlowForecastAdjustment;
 use App\Models\CrmOpportunity;
 use App\Models\Customer;
 use App\Models\CustomerInvoice;
@@ -62,6 +63,7 @@ function matrixFixtures(): array
         'sales_order_status' => ['perm' => 'sales_order', 'args' => []],
         'tax_compliance_summary' => ['perm' => 'tax_report', 'args' => ['period_year' => 2026, 'period_month' => 1]],
         'crm_pipeline_summary' => ['perm' => 'crm_opportunity', 'args' => []],
+        'cash_flow_forecast' => ['perm' => 'cash_flow_forecast_report', 'args' => ['horizon_days' => 90]],
         // F2 draft (T2D-PR4, #1010): izin create sesuai menu/form, argumen minimal (semua opsional).
         'draft_vehicle_loan' => ['perm' => 'vehicle_loan.request', 'args' => []],
         'draft_purchase_request' => ['perm' => 'purchase_request.create', 'args' => []],
@@ -87,7 +89,7 @@ function matrixToolsWithScope(string $mode): array
         'branch' => [
             'stock_on_hand', 'ar_aging_summary', 'ap_aging_summary', 'asset_lookup',
             'purchase_order_status', 'customer_outstanding', 'supplier_outstanding',
-            'sales_order_status', 'tax_compliance_summary', 'crm_pipeline_summary',
+            'sales_order_status', 'tax_compliance_summary', 'crm_pipeline_summary', 'cash_flow_forecast',
         ],
         'owner' => ['my_pending_approvals', 'my_vehicle_loans'],
         'none' => ['report_link', 'search_user_guide'],
@@ -125,6 +127,8 @@ function matrixProbe(string $tool): array
         'crm_pipeline_summary' => ['a' => 'Peluang Cabang A', 'b' => 'Peluang Cabang B'],
         // Agregat pajak tanpa identitas: penanda berupa total DPP unik per cabang.
         'tax_compliance_summary' => ['a' => '111111.00', 'b' => '222222.00'],
+        // Agregat arus kas: penyesuaian manual per cabang muncul sebagai total `by_source.adjustment` unik.
+        'cash_flow_forecast' => ['a' => '7777701.00', 'b' => '7777702.00'],
         default => ['a' => 'Mitra Cabang A', 'b' => 'Mitra Cabang B'],
     };
 }
@@ -219,6 +223,19 @@ function matrixTwoBranches(): array
             'status' => CrmOpportunity::STATUS_OPEN,
         ]);
 
+        // Penyesuaian proyeksi arus kas: nominal unik per cabang (lihat matrixProbe).
+        CashFlowForecastAdjustment::query()->create([
+            'branch_id' => $branch->id,
+            'scenario' => CashFlowForecastAdjustment::SCENARIO_BASE,
+            'direction' => CashFlowForecastAdjustment::DIRECTION_INFLOW,
+            'category' => 'other',
+            'expected_date' => now()->addDays(3)->toDateString(),
+            'currency' => 'IDR',
+            'amount' => $label === 'A' ? '7777701.00' : '7777702.00',
+            'description' => "Penyesuaian kas cabang {$label}",
+            'is_active' => true,
+        ]);
+
         // Tanggal tetap sebelum as_of_date fixture agar pasti masuk perhitungan aging.
         CustomerInvoice::factory()->create([
             'branch_id' => $branch->id,
@@ -270,7 +287,7 @@ test('registri berisi tepat tool F1 sesuai fixture matriks', function () {
     sort($registered);
     sort($expected);
 
-    expect($registered)->toBe($expected)->and($registered)->toHaveCount(18);
+    expect($registered)->toBe($expected)->and($registered)->toHaveCount(19);
 });
 
 test('setiap tool punya scopeMode valid dan izin atau auth-only', function (string $name) {
@@ -375,8 +392,8 @@ test('tool branch: view_all_branches sukses lintas cabang walau tanpa Employment
     expect(matrixOutput($name, $user))->toContain($probe['a'])->toContain($probe['b']);
 })->with(array_values(array_filter(
     matrixToolsWithScope('branch'),
-    // Agregat pajak digabung lintas cabang (bukan penanda per cabang); diuji di SalesTaxCrmToolsTest.
-    fn (array $row): bool => $row[0] !== 'tax_compliance_summary',
+    // Agregat pajak/arus kas digabung lintas cabang (bukan penanda per cabang); diuji di test khusus tool.
+    fn (array $row): bool => ! in_array($row[0], ['tax_compliance_summary', 'cash_flow_forecast'], true),
 )));
 
 // ---------------------------------------------------------------------------

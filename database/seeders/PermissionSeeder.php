@@ -1635,6 +1635,30 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'cash_advance',
+                'display_name' => 'Uang Muka Karyawan',
+                'child' => [
+                    ['name' => 'cash_advance.create', 'display_name' => 'Buat Uang Muka', 'child' => []],
+                    ['name' => 'cash_advance.edit', 'display_name' => 'Ubah Uang Muka', 'child' => []],
+                    ['name' => 'cash_advance.delete', 'display_name' => 'Hapus Uang Muka', 'child' => []],
+                    ['name' => 'cash_advance.disburse', 'display_name' => 'Cairkan Uang Muka', 'child' => []],
+                    ['name' => 'cash_advance.settle', 'display_name' => 'Selesaikan Uang Muka', 'child' => []],
+                    ['name' => 'cash_advance.cancel', 'display_name' => 'Batalkan Uang Muka', 'child' => []],
+                ],
+            ],
+            [
+                'name' => 'expense_claim',
+                'display_name' => 'Klaim Beban',
+                'child' => [
+                    ['name' => 'expense_claim.create', 'display_name' => 'Buat Klaim Beban', 'child' => []],
+                    ['name' => 'expense_claim.edit', 'display_name' => 'Ubah Klaim Beban', 'child' => []],
+                    ['name' => 'expense_claim.delete', 'display_name' => 'Hapus Klaim Beban', 'child' => []],
+                    ['name' => 'expense_claim.post', 'display_name' => 'Posting Klaim Beban', 'child' => []],
+                    ['name' => 'expense_claim.pay', 'display_name' => 'Bayar Klaim Beban', 'child' => []],
+                    ['name' => 'expense_claim.cancel', 'display_name' => 'Batalkan Klaim Beban', 'child' => []],
+                ],
+            ],
+            [
                 'name' => 'ess',
                 'display_name' => 'Employee Self Service',
                 'child' => [],

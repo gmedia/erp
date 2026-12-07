@@ -6,6 +6,8 @@ use App\Events\ApprovalRequestApproved;
 use App\Events\ApprovalRequestCreated;
 use App\Events\ApprovalRequestRejected;
 use App\Listeners\DispatchGenericNotification;
+use App\Listeners\MirrorCashAdvanceApprovalStatus;
+use App\Listeners\MirrorExpenseClaimApprovalStatus;
 use App\Listeners\MirrorLeaveApprovalStatus;
 use App\Listeners\MirrorOvertimeApprovalStatus;
 use App\Listeners\MirrorPayrollRunApprovalStatus;
@@ -51,6 +53,8 @@ class EventServiceProvider extends ServiceProvider
             MirrorPettyCashApprovalStatus::class,
             MirrorOvertimeApprovalStatus::class,
             MirrorPayrollRunApprovalStatus::class,
+            MirrorCashAdvanceApprovalStatus::class,
+            MirrorExpenseClaimApprovalStatus::class,
         ],
         ApprovalRequestRejected::class => [
             DispatchGenericNotification::class,
@@ -61,6 +65,8 @@ class EventServiceProvider extends ServiceProvider
             MirrorPettyCashApprovalStatus::class,
             MirrorOvertimeApprovalStatus::class,
             MirrorPayrollRunApprovalStatus::class,
+            MirrorCashAdvanceApprovalStatus::class,
+            MirrorExpenseClaimApprovalStatus::class,
         ],
     ];
 

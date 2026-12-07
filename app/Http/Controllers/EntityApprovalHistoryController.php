@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Exceptions\ApiErrorException;
 use App\Models\ApprovalRequest;
 use App\Models\Asset;
+use App\Models\CashAdvance;
+use App\Models\ExpenseClaim;
 use App\Models\LeaveRequest;
 use App\Models\OvertimeRequest;
 use App\Models\PayrollRun;
@@ -30,6 +32,8 @@ class EntityApprovalHistoryController extends Controller
             'overtime_request' => OvertimeRequest::class,
             'payroll_run' => PayrollRun::class,
             'petty_cash_transaction' => PettyCashTransaction::class,
+            'cash_advance' => CashAdvance::class,
+            'expense_claim' => ExpenseClaim::class,
         ];
 
         if (! isset($entityMap[$entityType])) {

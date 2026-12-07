@@ -22,6 +22,9 @@ use Illuminate\Database\Eloquent\Model;
  */
 class PayrollRunSourceLocks
 {
+    /** Batas placeholder per query agar aman dari limit 65.535 parameter MariaDB. */
+    private const CHUNK_SIZE = 1000;
+
     /**
      * @param  array{attendance: list<int>, overtime: list<int>, leave: list<int>}  $sources
      */
@@ -70,7 +73,19 @@ class PayrollRunSourceLocks
             ->where('is_locked_by_payroll', true)
             ->update(['is_locked_by_payroll' => false]);
 
-        LeaveRequest::query()
+        $this->unlockLeaves($run, $employeeIds, $range);
+    }
+
+    /**
+     * Cuti lintas bulan yang masih tumpang tindih dengan run reguler lain (terhitung, cabang sama) yang memuat
+     * item karyawan tersebut tetap terkunci karena sudah dibayar di run lain.
+     *
+     * @param  list<int>  $employeeIds
+     * @param  array{0: string, 1: string}  $range
+     */
+    private function unlockLeaves(PayrollRun $run, array $employeeIds, array $range): void
+    {
+        $leaves = LeaveRequest::query()
             ->where('branch_id', $run->branch_id)
             ->whereIn('employee_id', $employeeIds)
             ->where('status', LeaveRequest::STATUS_APPROVED)
@@ -78,7 +93,38 @@ class PayrollRunSourceLocks
             ->whereDate('start_date', '<=', $range[1])
             ->whereDate('end_date', '>=', $range[0])
             ->where('is_locked_by_payroll', true)
-            ->update(['is_locked_by_payroll' => false]);
+            ->get(['id', 'employee_id', 'start_date', 'end_date']);
+
+        if ($leaves->isEmpty()) {
+            return;
+        }
+
+        $otherRuns = PayrollRun::query()
+            ->where('branch_id', $run->branch_id)
+            ->where('run_type', PayrollRun::TYPE_REGULAR)
+            ->whereKeyNot($run->id)
+            ->whereIn('status', PayrollRun::COUNTED_STATUSES)
+            ->whereHas('items', fn ($query) => $query->whereIn('employee_id', $employeeIds))
+            ->with(['items' => fn ($query) => $query->whereIn('employee_id', $employeeIds)->select(['id', 'payroll_run_id', 'employee_id'])])
+            ->get(['id', 'period_year', 'period_month']);
+
+        $releasable = $leaves->filter(function (LeaveRequest $leave) use ($otherRuns): bool {
+            foreach ($otherRuns as $other) {
+                $start = CarbonImmutable::create($other->period_year, $other->period_month, 1)->startOfDay();
+                $overlaps = $leave->start_date->toDateString() <= $start->endOfMonth()->toDateString()
+                    && $leave->end_date->toDateString() >= $start->toDateString();
+
+                if ($overlaps && $other->items->contains('employee_id', $leave->employee_id)) {
+                    return false;
+                }
+            }
+
+            return true;
+        });
+
+        foreach (array_chunk($releasable->pluck('id')->all(), self::CHUNK_SIZE) as $chunk) {
+            LeaveRequest::query()->whereIn('id', $chunk)->update(['is_locked_by_payroll' => false]);
+        }
     }
 
     /**
@@ -89,12 +135,10 @@ class PayrollRunSourceLocks
      */
     private function flag(Builder $query, PayrollRun $run, array $ids, bool $locked): void
     {
-        if ($ids === []) {
-            return;
+        foreach (array_chunk($ids, self::CHUNK_SIZE) as $chunk) {
+            (clone $query)->where('branch_id', $run->branch_id)
+                ->whereIn('id', $chunk)
+                ->update(['is_locked_by_payroll' => $locked]);
         }
-
-        $query->where('branch_id', $run->branch_id)
-            ->whereIn('id', $ids)
-            ->update(['is_locked_by_payroll' => $locked]);
     }
 }

@@ -20,9 +20,10 @@ use Illuminate\Support\Collection;
  * Menghitung satu item payroll (satu karyawan) tanpa menulis ke database (T3A-PR5a, #1055).
  *
  * - Murni BCMath, tanpa `(float)`. Stateless (aman untuk Octane).
- * - Jan-Nov memakai PPh 21 TER; Desember atau bulan terminasi memakai true-up Pasal 17 dengan YTD
- *   dari run sebelumnya pada tahun yang sama (hasil negatif = lebih bayar, menambah net_pay).
- * - Run non-regular (THR, bonus, off-cycle) memakai selisih TER atas penghasilan reguler bulan yang sama.
+ * - Jan-Nov memakai PPh 21 TER; semua run type (regular, THR, bonus, off-cycle) menerapkan TER inkremental
+ *   (TER(prior + ini) - TER(prior)) atas penghasilan kena pajak run terhitung lain pada bulan yang sama.
+ *   Desember atau bulan terminasi memakai true-up Pasal 17 dengan YTD dari run sebelumnya pada tahun yang sama (hasil negatif =
+ *   lebih bayar, menambah net_pay).
  * - Upah harian cuti tanpa gaji/absen = gaji pokok / 22 hari kerja (konstanta, tidak diubah per run).
  */
 class PayrollItemCalculator
@@ -490,6 +491,8 @@ class PayrollItemCalculator
         // mereset masa kerja tahun berjalan.
         $earliest = Employment::query()
             ->where('employee_id', $employment->employee_id)
+            ->where(fn ($query) => $query->whereNull('termination_date')
+                ->orWhereDate('termination_date', '>=', sprintf('%04d-01-01', $run->period_year)))
             ->min('hire_date');
         $hire = $earliest !== null ? CarbonImmutable::parse((string) $earliest) : $employment->hire_date;
         $firstMonth = (int) $hire->year === $run->period_year ? (int) $hire->month : 1;
