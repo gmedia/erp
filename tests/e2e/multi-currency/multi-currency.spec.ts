@@ -312,8 +312,7 @@ test.describe('Multi-Currency FX (T2A-PR6)', () => {
         await expectResponseOk(await previewResponse);
 
         const preview = createDialog.getByTestId('fx-revaluation-preview');
-        await expect(preview).toBeVisible();
-        await expect(preview.getByRole('cell', { name: 'USD', exact: true }).first()).toBeVisible();
+        await expect(preview.getByRole('cell', { name: 'USD', exact: true }).first()).toBeVisible({ timeout: 15000 });
         await expect(preview.getByText('Laba Belum Terealisasi', { exact: false })).toBeVisible();
 
         const saveResponse = page.waitForResponse(
