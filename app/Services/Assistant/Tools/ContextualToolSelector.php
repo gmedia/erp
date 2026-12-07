@@ -66,6 +66,7 @@ final class ContextualToolSelector
         'my_vehicle_loans' => ['kendaraan', 'mobil', 'vehicle', 'vehicles', 'car', 'pinjam', 'pinjaman', 'peminjaman', 'loan', 'loans'],
         'sales_order_status' => ['so', 'sales', 'penjualan', 'pesanan', 'order', 'orders', 'pengiriman', 'delivery'],
         'tax_compliance_summary' => ['pajak', 'tax', 'ppn', 'pph', 'faktur', 'coretax', 'bupot', 'withholding', 'spt', 'masa'],
+        'cash_flow_forecast' => ['kas', 'cash', 'cashflow', 'proyeksi', 'forecast', 'likuiditas', 'liquidity', 'shortfall', 'runway'],
         'crm_pipeline_summary' => ['crm', 'pipeline', 'peluang', 'opportunity', 'opportunities', 'prospek', 'lead', 'leads', 'funnel', 'deal', 'deals'],
     ];
 
@@ -140,6 +141,8 @@ final class ContextualToolSelector
         // Pajak (rute SPA: resources/js/app-routes.tsx)
         'tax-invoices' => ['tax_compliance_summary'],
         'withholding-tax-slips' => ['tax_compliance_summary'],
+        // Proyeksi arus kas (rute SPA: resources/js/app-routes.tsx)
+        'cash-flow-forecast' => ['cash_flow_forecast'],
     ];
 
     /**

@@ -894,6 +894,7 @@ class MenuSeeder extends Seeder
                     'balance_sheet_report',
                     'income_statement_report',
                     'cash_flow_report',
+                    'cash_flow_forecast_report',
                     'comparative_report',
                     'general_ledger_report',
                     'inventory_valuation_report',
@@ -1023,6 +1024,16 @@ class MenuSeeder extends Seeder
                         ],
                         'icon' => 'ArrowDownUp',
                         'url' => 'reports/cash-flow',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'cash_flow_forecast',
+                        'display_name' => 'Cash Flow Forecast',
+                        'permissions' => [
+                            'cash_flow_forecast_report',
+                        ],
+                        'icon' => 'ChartLine',
+                        'url' => 'reports/cash-flow-forecast',
                         'child' => [],
                     ],
                     [
