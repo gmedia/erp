@@ -327,12 +327,12 @@ class CoaSeeder extends Seeder
     private function ensureConsolidationAccounts(int $coaVersionId): void
     {
         $accounts = [
-            'intercompany_receivable_account_id' => ['11000', ['code' => '11900', 'name' => 'Due From Affiliates / Piutang Antar Perusahaan', 'type' => 'asset', 'sub_type' => 'current_asset', 'normal_balance' => 'debit', 'level' => 3]],
-            'intercompany_payable_account_id' => ['21000', ['code' => '21900', 'name' => 'Due To Affiliates / Utang Antar Perusahaan', 'type' => 'liability', 'sub_type' => 'current_liability', 'normal_balance' => 'credit', 'level' => 3]],
-            'translation_reserve_account_id' => ['30000', ['code' => '33000', 'name' => 'Cumulative Translation Adjustment (CTA) / Selisih Kurs Penjabaran', 'type' => 'equity', 'normal_balance' => 'credit', 'level' => 2]],
-            'non_controlling_interest_account_id' => ['30000', ['code' => '34000', 'name' => 'Non-Controlling Interest (NCI) / Kepentingan Non-Pengendali', 'type' => 'equity', 'normal_balance' => 'credit', 'level' => 2]],
-            'intercompany_revenue_account_id' => ['40000', ['code' => '41950', 'name' => 'Intercompany Revenue / Pendapatan Antar Perusahaan', 'type' => 'revenue', 'normal_balance' => 'credit', 'level' => 2]],
-            'intercompany_expense_account_id' => ['50000', ['code' => '51950', 'name' => 'Intercompany Expense / Beban Antar Perusahaan', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2]],
+            'intercompany_receivable_account_id' => ['11000', ['code' => '11900', 'name' => 'Intercompany Receivable', 'type' => 'asset', 'sub_type' => 'current_asset', 'normal_balance' => 'debit', 'level' => 3]],
+            'intercompany_payable_account_id' => ['21000', ['code' => '21900', 'name' => 'Intercompany Payable', 'type' => 'liability', 'sub_type' => 'current_liability', 'normal_balance' => 'credit', 'level' => 3]],
+            'translation_reserve_account_id' => ['30000', ['code' => '33000', 'name' => 'Translation Reserve (CTA)', 'type' => 'equity', 'normal_balance' => 'credit', 'level' => 2]],
+            'non_controlling_interest_account_id' => ['30000', ['code' => '34000', 'name' => 'Non-Controlling Interest (NCI)', 'type' => 'equity', 'normal_balance' => 'credit', 'level' => 2]],
+            'intercompany_revenue_account_id' => ['40000', ['code' => '41950', 'name' => 'Intercompany Revenue', 'type' => 'revenue', 'normal_balance' => 'credit', 'level' => 2]],
+            'intercompany_expense_account_id' => ['50000', ['code' => '51950', 'name' => 'Intercompany Expense', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2]],
         ];
 
         $this->ensureAccountsWithSettings($coaVersionId, $accounts);

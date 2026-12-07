@@ -43,12 +43,12 @@ return new class extends Migration
      * @var array<string, array{parent: string, name: string, type: string, sub_type: string|null, normal_balance: string, level: int}>
      */
     private const ACCOUNTS = [
-        '11900' => ['parent' => '11000', 'name' => 'Due From Affiliates / Piutang Antar Perusahaan', 'type' => 'asset', 'sub_type' => 'current_asset', 'normal_balance' => 'debit', 'level' => 3],
-        '21900' => ['parent' => '21000', 'name' => 'Due To Affiliates / Utang Antar Perusahaan', 'type' => 'liability', 'sub_type' => 'current_liability', 'normal_balance' => 'credit', 'level' => 3],
-        '33000' => ['parent' => '30000', 'name' => 'Cumulative Translation Adjustment (CTA) / Selisih Kurs Penjabaran', 'type' => 'equity', 'sub_type' => null, 'normal_balance' => 'credit', 'level' => 2],
-        '34000' => ['parent' => '30000', 'name' => 'Non-Controlling Interest (NCI) / Kepentingan Non-Pengendali', 'type' => 'equity', 'sub_type' => null, 'normal_balance' => 'credit', 'level' => 2],
-        '41950' => ['parent' => '40000', 'name' => 'Intercompany Revenue / Pendapatan Antar Perusahaan', 'type' => 'revenue', 'sub_type' => null, 'normal_balance' => 'credit', 'level' => 2],
-        '51950' => ['parent' => '50000', 'name' => 'Intercompany Expense / Beban Antar Perusahaan', 'type' => 'expense', 'sub_type' => null, 'normal_balance' => 'debit', 'level' => 2],
+        '11900' => ['parent' => '11000', 'name' => 'Intercompany Receivable', 'type' => 'asset', 'sub_type' => 'current_asset', 'normal_balance' => 'debit', 'level' => 3],
+        '21900' => ['parent' => '21000', 'name' => 'Intercompany Payable', 'type' => 'liability', 'sub_type' => 'current_liability', 'normal_balance' => 'credit', 'level' => 3],
+        '33000' => ['parent' => '30000', 'name' => 'Translation Reserve (CTA)', 'type' => 'equity', 'sub_type' => null, 'normal_balance' => 'credit', 'level' => 2],
+        '34000' => ['parent' => '30000', 'name' => 'Non-Controlling Interest (NCI)', 'type' => 'equity', 'sub_type' => null, 'normal_balance' => 'credit', 'level' => 2],
+        '41950' => ['parent' => '40000', 'name' => 'Intercompany Revenue', 'type' => 'revenue', 'sub_type' => null, 'normal_balance' => 'credit', 'level' => 2],
+        '51950' => ['parent' => '50000', 'name' => 'Intercompany Expense', 'type' => 'expense', 'sub_type' => null, 'normal_balance' => 'debit', 'level' => 2],
     ];
 
     /**
