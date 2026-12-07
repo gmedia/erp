@@ -6532,6 +6532,8 @@
     "hr.payroll_profile_missing": "Employee :employee has no HR profile, so payroll cannot be calculated.",
     "hr.payroll_run_no_approval_flow": "No active approval flow is configured for payroll runs.",
     "hr.payroll_run_not_payable": "Only approved, posted, or paid payroll runs can be exported.",
+    "hr.payroll_gl_account_not_configured": "Payroll GL account setting :setting is not configured, inactive, or has no match in the active chart of accounts.",
+    "hr.payroll_bank_account_invalid": "The selected bank account must be an active, postable cash or bank account.",
     "hr.payroll_invalid_integer": "The :attribute must be a positive whole number.",
     "hr.ess_employee_not_linked": "Your user account is not linked to an active employee assignment with a branch.",
     "payroll.effective_to_before_from": "Effective end date cannot be earlier than the effective start date.",

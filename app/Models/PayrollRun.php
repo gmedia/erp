@@ -38,6 +38,18 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $calculated_at
  * @property Carbon|null $approved_at
  * @property string|null $notes
+ * @property int|null $journal_entry_id
+ * @property int|null $payment_journal_entry_id
+ * @property int|null $reversal_journal_entry_id
+ * @property int|null $payment_reversal_journal_entry_id
+ * @property int|null $payment_bank_account_id
+ * @property Carbon|null $posted_at
+ * @property int|null $posted_by
+ * @property Carbon|null $paid_at
+ * @property int|null $paid_by
+ * @property Carbon|null $reversed_at
+ * @property int|null $reversed_by
+ * @property string|null $reversal_reason
  *
  * @mixin \Eloquent
  */
@@ -124,6 +136,18 @@ class PayrollRun extends Model implements EnforcesApprovalSoD
         'calculated_at',
         'approved_at',
         'notes',
+        'journal_entry_id',
+        'payment_journal_entry_id',
+        'reversal_journal_entry_id',
+        'payment_reversal_journal_entry_id',
+        'payment_bank_account_id',
+        'posted_at',
+        'posted_by',
+        'paid_at',
+        'paid_by',
+        'reversed_at',
+        'reversed_by',
+        'reversal_reason',
     ];
 
     public function branch(): BelongsTo
@@ -144,6 +168,16 @@ class PayrollRun extends Model implements EnforcesApprovalSoD
     public function approver(): BelongsTo
     {
         return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    public function journalEntry(): BelongsTo
+    {
+        return $this->belongsTo(JournalEntry::class);
+    }
+
+    public function paymentJournalEntry(): BelongsTo
+    {
+        return $this->belongsTo(JournalEntry::class, 'payment_journal_entry_id');
     }
 
     /**
@@ -186,8 +220,10 @@ class PayrollRun extends Model implements EnforcesApprovalSoD
     protected function casts(): array
     {
         return [
-            ...$this->integerCasts(['branch_id', 'company_id', 'period_year', 'period_month', 'employee_count', 'submitted_by', 'approved_by']),
-            ...$this->datetimeCasts(['calculated_at', 'approved_at']),
+            ...$this->integerCasts(['branch_id', 'company_id', 'period_year', 'period_month', 'employee_count', 'submitted_by', 'approved_by',
+                'journal_entry_id', 'payment_journal_entry_id', 'reversal_journal_entry_id', 'payment_reversal_journal_entry_id',
+                'payment_bank_account_id', 'posted_by', 'paid_by', 'reversed_by']),
+            ...$this->datetimeCasts(['calculated_at', 'approved_at', 'posted_at', 'paid_at', 'reversed_at']),
             ...$this->decimalCasts([
                 'total_gross',
                 'total_tax_pph21',
