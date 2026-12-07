@@ -1559,6 +1559,21 @@ class PermissionSeeder extends Seeder
                     ['name' => 'crm_activity.delete', 'display_name' => 'Delete CRM Activity', 'child' => []],
                 ],
             ],
+            [
+                'name' => 'hr_overtime',
+                'display_name' => 'Overtime',
+                'child' => [
+                    ['name' => 'hr_overtime.create', 'display_name' => 'Create Overtime', 'child' => []],
+                    ['name' => 'hr_overtime.edit', 'display_name' => 'Edit Overtime', 'child' => []],
+                    ['name' => 'hr_overtime.delete', 'display_name' => 'Delete Overtime', 'child' => []],
+                    ['name' => 'hr_overtime.approve', 'display_name' => 'Approve Overtime', 'child' => []],
+                ],
+            ],
+            [
+                'name' => 'ess',
+                'display_name' => 'Employee Self Service',
+                'child' => [],
+            ],
         ];
 
         $this->createPermissions($permissions);
