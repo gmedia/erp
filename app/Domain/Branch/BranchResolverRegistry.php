@@ -10,6 +10,7 @@ use App\Models\BankReconciliation;
 use App\Models\CrmOpportunity;
 use App\Models\CustomerInvoice;
 use App\Models\GoodsReceipt;
+use App\Models\LeaveRequest;
 use App\Models\OvertimeRequest;
 use App\Models\PeriodClosing;
 use App\Models\PettyCashTransaction;
@@ -37,6 +38,7 @@ class BranchResolverRegistry
         Asset::class => BranchResolutionStrategy::Direct,
         CrmOpportunity::class => BranchResolutionStrategy::Direct,
         CustomerInvoice::class => BranchResolutionStrategy::Direct,
+        LeaveRequest::class => BranchResolutionStrategy::Direct,
         PurchaseRequest::class => BranchResolutionStrategy::Direct,
         SupplierBill::class => BranchResolutionStrategy::Direct,
         VehicleLoan::class => BranchResolutionStrategy::Direct,

@@ -88,6 +88,9 @@ class CoaSeeder extends Seeder
         // Akun selisih kurs (T2A-PR4, #1020). Setting FX hanya diisi bila masih kosong.
         $this->ensureFxGainLossAccounts($coaVersion2026->id);
 
+        // Akun payroll (T3A-PR1, #1035). Setting payroll hanya diisi bila masih kosong.
+        $this->ensurePayrollAccounts($coaVersion2026->id);
+
         // Akun Treasury: uang muka karyawan (11350) dan utang klaim beban (21250) (T3B-PR1, #1036).
         $this->ensureTreasuryAccounts($coaVersion2026->id);
 
@@ -237,6 +240,38 @@ class CoaSeeder extends Seeder
             'fx_unrealized_gain_account_id' => ['40000', ['code' => '71200', 'name' => 'Unrealized Foreign Exchange Gain', 'type' => 'revenue', 'normal_balance' => 'credit', 'level' => 2]],
             'fx_realized_loss_account_id' => ['50000', ['code' => '81100', 'name' => 'Realized Foreign Exchange Loss', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2]],
             'fx_unrealized_loss_account_id' => ['50000', ['code' => '81200', 'name' => 'Unrealized Foreign Exchange Loss', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2]],
+        ];
+
+        foreach ($accounts as $settingKey => [$parentCode, $attributes]) {
+            $account = $this->firstOrCreateAccount($coaVersionId, $parentCode, $attributes);
+
+            $current = Setting::query()->where('key', $settingKey)->value('value');
+
+            if ($current === null || trim((string) $current) === '') {
+                Setting::updateOrCreate(
+                    ['key' => $settingKey],
+                    ['group' => 'accounting', 'value' => (string) $account->id, 'type' => 'string'],
+                );
+            }
+        }
+    }
+
+    /**
+     * Akun kewajiban & beban payroll (T3A-PR1, #1035). Idempoten: akun dibuat lewat
+     * firstOrCreate dan setting hanya diisi bila masih kosong, agar mapping admin tidak tertimpa.
+     */
+    private function ensurePayrollAccounts(int $coaVersionId): void
+    {
+        $accounts = [
+            'payroll_payable_account_id' => ['21000', ['code' => '21210', 'name' => 'Payroll Payable', 'type' => 'liability', 'sub_type' => 'current_liability', 'normal_balance' => 'credit', 'level' => 3]],
+            'payroll_pph21_payable_account_id' => ['21000', ['code' => '21220', 'name' => 'PPh 21 Payable', 'type' => 'liability', 'sub_type' => 'current_liability', 'normal_balance' => 'credit', 'level' => 3]],
+            'payroll_bpjs_kesehatan_payable_account_id' => ['21000', ['code' => '21230', 'name' => 'BPJS Kesehatan Payable', 'type' => 'liability', 'sub_type' => 'current_liability', 'normal_balance' => 'credit', 'level' => 3]],
+            'payroll_bpjs_ketenagakerjaan_payable_account_id' => ['21000', ['code' => '21240', 'name' => 'BPJS Ketenagakerjaan Payable', 'type' => 'liability', 'sub_type' => 'current_liability', 'normal_balance' => 'credit', 'level' => 3]],
+            // Parent '50000' (group) — BUKAN '52000' (leaf aktif yang menerima posting).
+            'payroll_salary_expense_account_id' => ['50000', ['code' => '52100', 'name' => 'Salaries & Wages Expense', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2]],
+            'payroll_allowance_expense_account_id' => ['50000', ['code' => '52110', 'name' => 'Allowances & Overtime Expense', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2]],
+            'payroll_bpjs_employer_expense_account_id' => ['50000', ['code' => '52120', 'name' => 'Employer BPJS Expense', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2]],
+            'payroll_thr_expense_account_id' => ['50000', ['code' => '52130', 'name' => 'THR & Bonus Expense', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2]],
         ];
 
         foreach ($accounts as $settingKey => [$parentCode, $attributes]) {
