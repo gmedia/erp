@@ -20,7 +20,8 @@ class ProductionOrderFactory extends Factory
      */
     public function definition(): array
     {
-        $plannedStart = fake()->dateTimeBetween('-2 months', '+1 month');
+        // Mulai rencana selalu di masa lalu/sekarang agar tanggal aktual (dateTimeBetween(..., 'now')) valid.
+        $plannedStart = fake()->dateTimeBetween('-2 months', 'now');
         $status = fake()->randomElement(['draft', 'in_progress', 'completed', 'cancelled']);
 
         $plannedEnd = fake()->optional(0.7)->dateTimeBetween($plannedStart, '+3 months');
