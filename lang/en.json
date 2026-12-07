@@ -1446,6 +1446,7 @@
   "treasury.claim_not_approved": "Only approved expense claims can be posted.",
   "treasury.claim_not_posted": "Only posted expense claims can be paid.",
   "treasury.ess_employee_not_found": "No employee profile is linked to this account.",
+  "treasury.needed_date_before_request_date": "The needed date cannot be earlier than the request date.",
   "treasury.not_found": "The requested document was not found.",
     "profile": {
         "title": "Profile information",

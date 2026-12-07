@@ -1446,6 +1446,7 @@
   "treasury.claim_not_approved": "Hanya klaim beban yang sudah disetujui yang dapat diposting.",
   "treasury.claim_not_posted": "Hanya klaim beban yang sudah diposting yang dapat dibayar.",
   "treasury.ess_employee_not_found": "Tidak ada profil karyawan yang terhubung ke akun ini.",
+  "treasury.needed_date_before_request_date": "Tanggal dibutuhkan tidak boleh lebih awal dari tanggal pengajuan.",
   "treasury.not_found": "Dokumen yang diminta tidak ditemukan.",
     "profile": {
         "title": "Informasi profil",

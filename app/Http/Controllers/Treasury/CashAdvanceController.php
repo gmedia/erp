@@ -84,7 +84,7 @@ class CashAdvanceController extends Controller
 
         if ($neededDate !== null && $neededDate < $effectiveRequestDate) {
             throw ValidationException::withMessages([
-                'needed_date' => [__('validation.after_or_equal', ['attribute' => 'needed_date', 'date' => $effectiveRequestDate])],
+                'needed_date' => [__('treasury.needed_date_before_request_date')],
             ]);
         }
 
