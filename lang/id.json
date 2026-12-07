@@ -7518,5 +7518,21 @@
     "project_timesheet.not_draft": "Hanya timesheet berstatus draft yang dapat dihapus.",
     "project_timesheet.no_entries": "Timesheet tidak memiliki baris untuk diajukan.",
     "project_timesheet.not_submitted": "Hanya timesheet berstatus diajukan yang dapat disetujui atau ditolak.",
-    "project_timesheet.approval_flow_active": "Alur persetujuan sedang berjalan untuk timesheet ini; putuskan lewat kotak masuk persetujuan."
+    "project_timesheet.approval_flow_active": "Alur persetujuan sedang berjalan untuk timesheet ini; putuskan lewat kotak masuk persetujuan.",
+    "api_key.invalid": "API key tidak ada atau tidak valid.",
+    "api_key.revoked": "API key ini sudah dicabut.",
+    "api_key.expired": "API key ini sudah kedaluwarsa.",
+    "api_key.company_inactive": "Perusahaan pemilik API key ini tidak aktif.",
+    "api_key.ip_not_allowed": "Permintaan dari alamat IP ini tidak diizinkan untuk API key ini.",
+    "api_key.insufficient_scope": "API key ini tidak memiliki scope yang dibutuhkan endpoint ini.",
+    "api_key.rate_limited": "Batas laju untuk API key ini terlampaui. Coba lagi nanti.",
+    "api_key.already_revoked": "API key ini sudah dicabut sebelumnya.",
+    "api_key.wildcard_scope_not_allowed": "Scope wildcard tidak diperbolehkan. Cantumkan setiap scope secara eksplisit.",
+    "api_key.scope_not_allowed": "Scope :scope tidak didukung.",
+    "api_key.field_resource_unknown": "Pemilihan field tidak tersedia untuk resource :resource.",
+    "api_key.field_resource_scope_missing": "Resource :resource membutuhkan scope :scope.",
+    "api_key.field_not_allowed": "Field :field tidak diizinkan untuk resource :resource.",
+    "api_key.invalid_ip_entry": "Nilai :value bukan alamat IP atau rentang CIDR yang valid.",
+    "api_key.expires_in_past": "Tanggal kedaluwarsa harus di masa depan.",
+    "api_key.branch_not_in_company": "Cabang yang dipilih bukan milik perusahaan aktif."
 }

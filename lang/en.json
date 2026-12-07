@@ -7518,5 +7518,21 @@
     "project_timesheet.not_draft": "Only draft timesheets can be deleted.",
     "project_timesheet.no_entries": "The timesheet has no entries to submit.",
     "project_timesheet.not_submitted": "Only submitted timesheets can be approved or rejected.",
-    "project_timesheet.approval_flow_active": "An approval flow is running for this timesheet; decide it through the approval inbox."
+    "project_timesheet.approval_flow_active": "An approval flow is running for this timesheet; decide it through the approval inbox.",
+    "api_key.invalid": "The API key is missing or invalid.",
+    "api_key.revoked": "This API key has been revoked.",
+    "api_key.expired": "This API key has expired.",
+    "api_key.company_inactive": "The company for this API key is not active.",
+    "api_key.ip_not_allowed": "Requests from this IP address are not allowed for this API key.",
+    "api_key.insufficient_scope": "This API key does not have the scope required for this endpoint.",
+    "api_key.rate_limited": "Rate limit exceeded for this API key. Retry later.",
+    "api_key.already_revoked": "This API key has already been revoked.",
+    "api_key.wildcard_scope_not_allowed": "Wildcard scopes are not allowed. List each scope explicitly.",
+    "api_key.scope_not_allowed": "The scope :scope is not supported.",
+    "api_key.field_resource_unknown": "Field selection is not available for the resource :resource.",
+    "api_key.field_resource_scope_missing": "The resource :resource requires the scope :scope.",
+    "api_key.field_not_allowed": "The field :field is not allowed for the resource :resource.",
+    "api_key.invalid_ip_entry": "The value :value is not a valid IP address or CIDR range.",
+    "api_key.expires_in_past": "The expiry date must be in the future.",
+    "api_key.branch_not_in_company": "The selected branch does not belong to the active company."
 }

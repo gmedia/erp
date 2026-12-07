@@ -3,6 +3,8 @@
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\SocialAuthController;
+use App\Http\Middleware\ResolveCompanyContext;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Route;
 
 // All routes here are automatically prefixed with /api/ by Laravel
@@ -24,6 +26,15 @@ Route::post('social/two-factor/verify', [SocialAuthController::class, 'verifyTwo
 
 require __DIR__ . '/api/mobile-app.php';
 
+// === EXTERNAL v1 (API key terlingkup, T4E-PR1 #1088) ===
+// Limiter per-key (Valkey) di middleware `api.key` adalah satu-satunya pembatas laju: `throttle:api`
+// dikecualikan. Bukan sanctum: konteks perusahaan diisi dari API key, bukan dari user.
+Route::prefix('external/v1')
+    ->withoutMiddleware([ThrottleRequests::class . ':api', ResolveCompanyContext::class])
+    ->group(function () {
+        require __DIR__ . '/api/external-v1.php';
+    });
+
 // === PROTECTED ===
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('logout', [AuthController::class, 'logout']);
@@ -39,6 +50,7 @@ Route::middleware('auth:sanctum')->group(function () {
     require __DIR__ . '/api/accounts.php';
     require __DIR__ . '/api/admin-settings.php';
     require __DIR__ . '/api/aging-dashboard.php';
+    require __DIR__ . '/api/api-keys.php';
     require __DIR__ . '/api/approval-audit-trail.php';
     require __DIR__ . '/api/approval-delegations.php';
     require __DIR__ . '/api/approval-flows.php';

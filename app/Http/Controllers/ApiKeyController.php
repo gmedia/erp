@@ -1,0 +1,216 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Exceptions\ApiErrorException;
+use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
+use App\Http\Requests\ApiKeys\StoreApiKeyRequest;
+use App\Http\Requests\ApiKeys\UpdateApiKeyRequest;
+use App\Http\Resources\ApiKeys\ApiKeyResource;
+use App\Http\Resources\ApiKeys\ApiKeyUsageLogResource;
+use App\Models\ApiKey;
+use App\Support\ApiKeys\ApiKeyAccess;
+use App\Support\ApiKeys\FieldAllowlistFilter;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+
+/**
+ * Admin API key terlingkup (T4E-PR1, #1088). Route key `ulid` (Rule 10).
+ *
+ * Terlingkup ke perusahaan aktif + cabang operator; key di luar cakupan -> 404 seragam.
+ * Plaintext (`plain_text_key`) hanya muncul pada respons create/rotate, sekali, dan tidak disimpan.
+ */
+class ApiKeyController extends Controller
+{
+    use ResolvesBranchScope, ResolvesCompanyScope;
+
+    private const SORTABLE = ['name', 'created_at', 'last_used_at', 'expires_at'];
+
+    public function index(Request $request): JsonResponse
+    {
+        $sort = in_array($request->query('sort'), self::SORTABLE, true) ? (string) $request->query('sort') : 'created_at';
+        $direction = $request->query('direction') === 'asc' ? 'asc' : 'desc';
+        $search = $request->query('search');
+        $perPage = max(1, min(100, is_numeric($request->query('per_page')) ? (int) $request->query('per_page') : 15));
+
+        $keys = $this->scopedQuery($request)
+            ->with('branch:id,name')
+            ->when(is_string($search) && $search !== '', fn (Builder $q) => $q->where('name', 'like', '%' . $search . '%'))
+            ->orderBy($sort, $direction)
+            ->orderByDesc('id')
+            ->paginate($perPage);
+
+        return ApiKeyResource::collection($keys)->response();
+    }
+
+    public function store(StoreApiKeyRequest $request): JsonResponse
+    {
+        $validated = $request->validated();
+        $companyId = $this->activeCompanyId($request);
+        $this->enforceBranchOnStore($validated);
+
+        $credentials = ApiKey::generateCredentials();
+
+        $apiKey = ApiKey::query()->create([
+            'name' => $validated['name'],
+            'company_id' => $companyId,
+            'branch_id' => $validated['branch_id'] ?? null,
+            'key_prefix' => $credentials['key_prefix'],
+            'key_hash' => $credentials['key_hash'],
+            'last4' => $credentials['last4'],
+            'scopes' => array_values(array_unique($validated['scopes'])),
+            'allowed_fields' => FieldAllowlistFilter::normalizeForScopes($validated['scopes'], $validated['allowed_fields'] ?? []),
+            'allowed_ips' => $this->ips($validated['allowed_ips'] ?? null),
+            'rate_limit_per_minute' => $validated['rate_limit_per_minute']
+                ?? (int) config('api_keys.default_rate_limit_per_minute', 60),
+            'expires_at' => $validated['expires_at'] ?? null,
+            'created_by' => Auth::id(),
+        ]);
+
+        return $this->withPlainKey($apiKey->refresh(), $credentials['plain'], 201);
+    }
+
+    public function show(Request $request, ApiKey $apiKey): JsonResponse
+    {
+        $this->ensureInScope($request, $apiKey);
+
+        return (new ApiKeyResource($apiKey->load('branch:id,name')))->response();
+    }
+
+    public function update(UpdateApiKeyRequest $request, ApiKey $apiKey): JsonResponse
+    {
+        $validated = $request->validated();
+        $this->stripBranchIfScoped($validated);
+
+        $scopes = array_values(array_unique($validated['scopes'] ?? $apiKey->scopes));
+        $attributes = array_intersect_key($validated, array_flip(['name', 'rate_limit_per_minute', 'expires_at']));
+
+        if (array_key_exists('branch_id', $validated)) {
+            $attributes['branch_id'] = $validated['branch_id'];
+        }
+
+        if (array_key_exists('allowed_ips', $validated)) {
+            $attributes['allowed_ips'] = $this->ips($validated['allowed_ips']);
+        }
+
+        if (array_key_exists('scopes', $validated) || array_key_exists('allowed_fields', $validated)) {
+            $requested = array_key_exists('allowed_fields', $validated)
+                ? ($validated['allowed_fields'] ?? [])
+                : $apiKey->allowed_fields;
+
+            $attributes['scopes'] = $scopes;
+            $attributes['allowed_fields'] = FieldAllowlistFilter::normalizeForScopes($scopes, $requested);
+        }
+
+        $apiKey->update($attributes);
+
+        return (new ApiKeyResource($apiKey->refresh()->load('branch:id,name')))->response();
+    }
+
+    public function destroy(Request $request, ApiKey $apiKey): JsonResponse
+    {
+        $this->ensureInScope($request, $apiKey);
+
+        return $this->destroyModel($apiKey);
+    }
+
+    public function rotate(Request $request, ApiKey $apiKey): JsonResponse
+    {
+        $this->ensureInScope($request, $apiKey);
+
+        $credentials = ApiKey::generateCredentials();
+
+        $rotated = DB::transaction(function () use ($apiKey, $credentials): ApiKey {
+            $locked = ApiKey::query()->whereKey($apiKey->id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->isRevoked()) {
+                throw ApiErrorException::translated(422, 'api_key.already_revoked', 'api_key.already_revoked');
+            }
+
+            // Mengganti prefix + hash sekaligus: kunci lama langsung tidak dapat ditemukan.
+            $locked->update([
+                'key_prefix' => $credentials['key_prefix'],
+                'key_hash' => $credentials['key_hash'],
+                'last4' => $credentials['last4'],
+                'last_used_at' => null,
+            ]);
+
+            return $locked;
+        });
+
+        return $this->withPlainKey($rotated->refresh(), $credentials['plain'], 200);
+    }
+
+    public function revoke(Request $request, ApiKey $apiKey): JsonResponse
+    {
+        $this->ensureInScope($request, $apiKey);
+
+        $revoked = DB::transaction(function () use ($apiKey): ApiKey {
+            $locked = ApiKey::query()->whereKey($apiKey->id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->isRevoked()) {
+                throw ApiErrorException::translated(422, 'api_key.already_revoked', 'api_key.already_revoked');
+            }
+
+            $locked->update(['revoked_at' => now()]);
+
+            return $locked;
+        });
+
+        return (new ApiKeyResource($revoked->refresh()->load('branch:id,name')))->response();
+    }
+
+    public function usageLogs(Request $request, ApiKey $apiKey): JsonResponse
+    {
+        $this->ensureInScope($request, $apiKey);
+
+        $perPage = max(1, min(100, is_numeric($request->query('per_page')) ? (int) $request->query('per_page') : 15));
+
+        $logs = $apiKey->usageLogs()
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->paginate($perPage);
+
+        return ApiKeyUsageLogResource::collection($logs)->response();
+    }
+
+    /**
+     * @return Builder<ApiKey>
+     */
+    private function scopedQuery(Request $request): Builder
+    {
+        $query = ApiKey::query()->where('company_id', $this->activeCompanyId($request));
+        $branchId = $this->resolveBranchScope(null);
+
+        return $branchId === null ? $query : $query->where('branch_id', $branchId);
+    }
+
+    private function ensureInScope(Request $request, ApiKey $apiKey): void
+    {
+        if (! ApiKeyAccess::inScope($request, $apiKey)) {
+            throw new NotFoundHttpException;
+        }
+    }
+
+    private function withPlainKey(ApiKey $apiKey, string $plain, int $status): JsonResponse
+    {
+        return (new ApiKeyResource($apiKey->load('branch:id,name')))
+            ->additional(['plain_text_key' => $plain])
+            ->response()
+            ->setStatusCode($status);
+    }
+
+    /**
+     * @param  list<string>|null  $ips
+     * @return list<string>|null
+     */
+    private function ips(?array $ips): ?array
+    {
+        return $ips === null || $ips === [] ? null : array_values(array_unique($ips));
+    }
+}

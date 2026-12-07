@@ -1769,6 +1769,29 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'api_key',
+                'display_name' => 'API Key',
+                'child' => [
+                    ['name' => 'api_key.create', 'display_name' => 'Buat API Key', 'child' => []],
+                    ['name' => 'api_key.edit', 'display_name' => 'Ubah API Key', 'child' => []],
+                    ['name' => 'api_key.delete', 'display_name' => 'Hapus API Key', 'child' => []],
+                    ['name' => 'api_key.rotate', 'display_name' => 'Rotasi API Key', 'child' => []],
+                    ['name' => 'api_key.revoke', 'display_name' => 'Cabut API Key', 'child' => []],
+                ],
+            ],
+            [
+                'name' => 'webhook',
+                'display_name' => 'Webhook',
+                'child' => [
+                    ['name' => 'webhook.create', 'display_name' => 'Buat Webhook', 'child' => []],
+                    ['name' => 'webhook.edit', 'display_name' => 'Ubah Webhook', 'child' => []],
+                    ['name' => 'webhook.delete', 'display_name' => 'Hapus Webhook', 'child' => []],
+                    ['name' => 'webhook.rotate', 'display_name' => 'Rotasi Secret Webhook', 'child' => []],
+                    ['name' => 'webhook.replay', 'display_name' => 'Kirim Ulang Pengiriman Webhook', 'child' => []],
+                    ['name' => 'webhook.test', 'display_name' => 'Uji Webhook', 'child' => []],
+                ],
+            ],
+            [
                 'name' => 'ess',
                 'display_name' => 'Employee Self Service',
                 'child' => [],
