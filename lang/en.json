@@ -1653,6 +1653,8 @@
         "coretax_exports": "Coretax Exports",
         "tax_reconciliation_report": "Tax Reconciliation",
         "reorder_points": "Reorder Points",
+        "product_lots": "Lots & Expiry",
+        "product_serials": "Serial Numbers",
         "crm": "CRM",
         "crm_lead": "Leads",
         "crm_opportunity": "Opportunities"
@@ -1958,6 +1960,12 @@
         "return_qty": "Return Qty",
         "credit_note": "Credit Note",
         "nota_retur": "Nota Retur",
+        "available_quantity": "Available",
+        "days_left": "Days Left",
+        "expiry_date": "Expiry Date",
+        "lot_number": "Lot Number",
+        "serial_number": "Serial Number",
+        "warranty_end_date": "Warranty Until",
         "lead_number": "Lead Number",
         "opportunity_number": "Opportunity Number",
         "company": "Company",
@@ -2714,6 +2722,44 @@
             "max_qty": "Max Qty",
             "reorder_qty": "Reorder Qty"
         },
+        "product_lots": {
+            "title": "Lots & Expiry",
+            "description": "Batches of tracked products with expiry dates, quantities, and stock movement history.",
+            "tab_all": "All Lots",
+            "tab_expiring": "Expiring Soon",
+            "search_placeholder": "Search lot, product, or warehouse...",
+            "status_active": "Active",
+            "status_quarantine": "Quarantine",
+            "status_expired": "Expired",
+            "status_depleted": "Depleted",
+            "window_30": "30 days",
+            "window_60": "60 days",
+            "window_90": "90 days"
+        },
+        "product_serials": {
+            "title": "Serial Numbers",
+            "description": "Individually tracked units with status, warranty, and stock movement history.",
+            "search_placeholder": "Search serial, product, or warehouse...",
+            "status_in_stock": "In Stock",
+            "status_reserved": "Reserved",
+            "status_dispatched": "Dispatched",
+            "status_returned": "Returned",
+            "status_scrapped": "Scrapped",
+            "no_lot": "No lot"
+        },
+        "lot_serial": {
+            "barcode_button": "Barcode Lookup",
+            "barcode_title": "Warehouse Barcode Lookup",
+            "barcode_description": "Scan or type a serial number, lot number, or product code.",
+            "barcode_code": "Code",
+            "barcode_search": "Search",
+            "barcode_failed": "Barcode lookup failed.",
+            "match_serial": "Serial",
+            "match_lot": "Lot",
+            "match_product": "Product",
+            "trace_description": "Stock movements recorded for this item, newest first.",
+            "trace_empty": "No stock movements recorded yet."
+        },
         "crm_common": {
             "lead_status_new": "New",
             "lead_status_contacted": "Contacted",
@@ -2967,7 +3013,8 @@
         "month_9": "September",
         "month_10": "October",
         "month_11": "November",
-        "month_12": "December"
+        "month_12": "December",
+        "all_products": "All products"
     },
     "form_fields": {
         "withholding_tax_slips": {
@@ -4334,6 +4381,27 @@
             "notes": "Notes",
             "notes_placeholder": "Additional notes (optional)"
         },
+        "product_lots": {
+            "add_title": "Add Lot",
+            "edit_title": "Edit Lot",
+            "product": "Product",
+            "product_placeholder": "Select product",
+            "warehouse": "Warehouse",
+            "warehouse_placeholder": "Select warehouse",
+            "lot_number": "Lot Number",
+            "lot_number_placeholder": "e.g. LOT-2026-0001",
+            "manufacture_date": "Manufacture Date",
+            "expiry_date": "Expiry Date",
+            "status": "Status",
+            "notes": "Notes",
+            "notes_placeholder": "Additional notes (optional)"
+        },
+        "product_serials": {
+            "edit_title": "Edit Serial",
+            "warranty_end_date": "Warranty Until",
+            "notes": "Notes",
+            "notes_placeholder": "Additional notes (optional)"
+        },
         "crm_leads": {
             "branch": "Branch",
             "owner": "Owner",
@@ -4833,6 +4901,13 @@
             "type_required": "Select an export type.",
             "template_required": "Select a Coretax export template.",
             "period_required": "Select a tax period (month and year)."
+        },
+        "product_lot": {
+            "product_required": "Product is required.",
+            "warehouse_required": "Warehouse is required.",
+            "lot_number_required": "Lot number is required.",
+            "lot_number_max": "Lot number must not exceed 64 characters.",
+            "expiry_before_manufacture": "Expiry date must be on or after the manufacture date."
         }
     },
     "item_dialog": {
@@ -5948,21 +6023,6 @@
             "no_results": "No matching guides. Try different keywords.",
             "too_short": "Enter at least 2 characters."
         },
-        "draft": {
-            "not_saved_notice": "Not saved yet. Review the form and save it yourself.",
-            "warnings_title": "Check before saving",
-            "open_and_review": "Open form & review",
-            "type": {
-                "vehicle_loan": "Vehicle loan request",
-                "purchase_request": "Purchase request",
-                "sales_quotation": "Sales quotation",
-                "sales_order": "Sales order"
-            },
-            "prefill_banner": {
-                "title": "Filled from an AI Assistant draft",
-                "description": "Review every field before saving. Nothing is saved until you press save."
-            }
-        },
         "errors": {
             "generic": "Something went wrong. Please try again.",
             "load_failed": "History could not be loaded. Reload the page.",
@@ -5987,6 +6047,21 @@
             "error": "Error",
             "avg_duration": "Average duration",
             "no_tools": "No tool calls yet."
+        },
+        "draft": {
+            "not_saved_notice": "Not saved yet. Review the form and save it yourself.",
+            "warnings_title": "Check before saving",
+            "open_and_review": "Open form & review",
+            "type": {
+                "vehicle_loan": "Vehicle loan request",
+                "purchase_request": "Purchase request",
+                "sales_quotation": "Sales quotation",
+                "sales_order": "Sales order"
+            },
+            "prefill_banner": {
+                "title": "Filled from an AI Assistant draft",
+                "description": "Review every field before saving. Nothing is saved until you press save."
+            }
         }
     },
     "tax_master": {

@@ -49,7 +49,7 @@ async function createStocktakeDraftAdjustment(page: Page): Promise<string> {
     const products = await apiJson<ListResponse>(
         page.request,
         bearer,
-        '/api/products?per_page=1',
+        '/api/products?search=Meja%20Kerja%20Eksekutif&per_page=1',
     );
     const units = await apiJson<ListResponse>(
         page.request,

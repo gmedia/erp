@@ -76,6 +76,7 @@ class PurchasingMonthlyDemoSeeder extends Seeder
         $suppliers = Supplier::query()->with('category')->orderBy('id')->get();
         $products = Product::query()->with('category')
             ->where('type', '!=', 'service')
+            ->where('tracking_mode', Product::TRACKING_NONE)
             ->orderBy('id')
             ->get();
 

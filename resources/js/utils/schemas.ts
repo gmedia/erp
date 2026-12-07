@@ -218,6 +218,43 @@ export const reorderPointFormSchema = z
 
 export type ReorderPointFormData = z.infer<typeof reorderPointFormSchema>;
 
+export const productLotFormSchema = z
+    .object({
+        product_id: z
+            .string()
+            .min(1, { message: 'validation.product_lot.product_required' }),
+        warehouse_id: z
+            .string()
+            .min(1, { message: 'validation.product_lot.warehouse_required' }),
+        lot_number: z
+            .string()
+            .min(1, { message: 'validation.product_lot.lot_number_required' })
+            .max(64, { message: 'validation.product_lot.lot_number_max' }),
+        manufacture_date: z.string().optional().nullable(),
+        expiry_date: z.string().optional().nullable(),
+        status: z.enum(['active', 'quarantine', 'expired', 'depleted']),
+        notes: z.string().max(1000).optional().nullable(),
+    })
+    .refine(
+        (data) =>
+            !data.manufacture_date ||
+            !data.expiry_date ||
+            data.expiry_date >= data.manufacture_date,
+        {
+            message: 'validation.product_lot.expiry_before_manufacture',
+            path: ['expiry_date'],
+        },
+    );
+
+export type ProductLotFormData = z.infer<typeof productLotFormSchema>;
+
+export const productSerialFormSchema = z.object({
+    warranty_end_date: z.string().optional().nullable(),
+    notes: z.string().max(1000).optional().nullable(),
+});
+
+export type ProductSerialFormData = z.infer<typeof productSerialFormSchema>;
+
 // Schema for employee form data
 export const employeeFormSchema = z.object({
     employee_id: z
