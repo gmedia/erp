@@ -49,6 +49,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `fx.revaluation_amount_overflow` | 422 | `POST /api/fx-revaluations/preview`, `POST /api/fx-revaluations` | The unrealized exchange difference exceeds the supported amount limit. |
 | `fx.global_revaluation_forbidden` | 403 | `POST /api/fx-revaluations/preview`, `POST /api/fx-revaluations` | Only users with the view-all-branches permission can create a company-wide revaluation. |
 | `fx.allocation_currency_mismatch` | 422 | `POST/PUT` AR Receipt dan AP Payment (alokasi) | Each allocated document must use the same currency as the receipt or payment. |
+| `cash_flow_forecast.branch_id_invalid` | 422 | `GET /api/reports/cash-flow-forecast`, `POST /api/reports/cash-flow-forecast/export` | The branch must be a positive integer. |
 | `permission.denied` | 403 | rute `permission:...,true` (`CheckPermission`) dan `entity-state-permission` | You do not have permission to perform this action. |
 | `coretax_export.template_type_mismatch` | 422 | `POST /api/coretax-exports` | The export type does not match the selected template. |
 | `coretax_export.batch_not_completed` | 422 | `GET /api/coretax-exports/{coretax_export_batch}/download` | The export batch has not finished processing. |

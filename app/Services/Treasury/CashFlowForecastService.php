@@ -1,0 +1,815 @@
+<?php
+
+namespace App\Services\Treasury;
+
+use App\Actions\Currency\ResolveExchangeRateAction;
+use App\Models\CashFlowForecastAdjustment;
+use App\Models\CustomerInvoice;
+use App\Models\ExchangeRate;
+use App\Models\PurchaseOrder;
+use App\Models\RecurringJournal;
+use App\Models\SalesOrder;
+use App\Models\SalesOrderBillingMilestone;
+use App\Models\SupplierBill;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use InvalidArgumentException;
+
+/**
+ * Mesin proyeksi arus kas (T3B-PR3, #1047). Stateless & aman untuk Octane.
+ *
+ * Seluruh aritmetika uang memakai BCMath (skala 2). DILARANG cast `(float)`.
+ *
+ * Prinsip tanpa penghitungan ganda:
+ * - SalesOrder terbuka hanya menyumbang sisa `grand_total - billed_amount` (tagihan sudah dicatat di CustomerInvoice).
+ * - PurchaseOrder terbuka hanya menyumbang sisa `grand_total - billed` (tagihan sudah dicatat di SupplierBill).
+ * - Jurnal berulang hanya baris yang menyentuh akun `is_cash_flow = true`.
+ */
+class CashFlowForecastService
+{
+    public const SCALE = 2;
+
+    public const RATE_SCALE = 6;
+
+    public const SCENARIO_BASE = 'base';
+
+    public const SCENARIO_OPTIMISTIC = 'optimistic';
+
+    public const SCENARIO_PESSIMISTIC = 'pessimistic';
+
+    public const SCENARIOS = [self::SCENARIO_BASE, self::SCENARIO_OPTIMISTIC, self::SCENARIO_PESSIMISTIC];
+
+    public const HORIZONS = [30, 60, 90, 180];
+
+    public const GRANULARITIES = ['weekly', 'monthly'];
+
+    public const DEFAULT_HORIZON = 90;
+
+    /**
+     * Koefisien skenario (didokumentasikan di respons `scenario_assumptions`).
+     * - base: AR & AP tanpa penyesuaian.
+     * - optimistic: penerimaan AR x1.05, pembayaran AP x0.95 (pelunasan lebih cepat & lebih hemat).
+     * - pessimistic: penerimaan AR x0.90 dan ditunda 14 hari; pembayaran AP x1.05.
+     */
+    public const SCENARIO_FACTORS = [
+        self::SCENARIO_BASE => ['inflow' => '1.00', 'outflow' => '1.00', 'inflow_delay_days' => 0],
+        self::SCENARIO_OPTIMISTIC => ['inflow' => '1.05', 'outflow' => '0.95', 'inflow_delay_days' => 0],
+        self::SCENARIO_PESSIMISTIC => ['inflow' => '0.90', 'outflow' => '1.05', 'inflow_delay_days' => 14],
+    ];
+
+    public const SOURCE_CUSTOMER_INVOICE = 'customer_invoice';
+
+    public const SOURCE_SALES_ORDER = 'sales_order_unbilled';
+
+    public const SOURCE_SALES_MILESTONE = 'sales_order_milestone';
+
+    public const SOURCE_RECURRING_JOURNAL = 'recurring_journal';
+
+    public const SOURCE_ADJUSTMENT = 'adjustment';
+
+    public const SOURCE_SUPPLIER_BILL = 'supplier_bill';
+
+    public const SOURCE_PURCHASE_ORDER = 'purchase_order_unbilled';
+
+    public const SOURCE_PAYABLE_HOOK = 'payable_hook';
+
+    private const OPENING_REFERENCE_PATTERN = 'OPENING-FY-%';
+
+    /** Status yang tidak lagi menyisakan kewajiban/piutang. */
+    private const CLOSED_INVOICE_STATUSES = ['paid', 'cancelled', 'void', 'draft'];
+
+    private const CLOSED_BILL_STATUSES = ['paid', 'cancelled', 'void', 'draft'];
+
+    public function __construct(
+        private readonly ResolveExchangeRateAction $exchangeRates,
+    ) {}
+
+    /**
+     * Saldo kas (akun `is_cash_flow`) per tanggal, BCMath. Mengecualikan jurnal saldo awal lintas tahun
+     * buku (`OPENING-FY-%`) agar tidak dihitung ganda dengan mutasi tahun berjalan.
+     */
+    public function getCashBalanceAsOf(string $asOfDate, ?int $branchId = null): string
+    {
+        $query = DB::table('journal_entry_lines as jel')
+            ->join('journal_entries as je', 'je.id', '=', 'jel.journal_entry_id')
+            ->join('accounts as a', 'a.id', '=', 'jel.account_id')
+            ->where('je.status', 'posted')
+            ->where('a.is_cash_flow', true)
+            ->whereDate('je.entry_date', '<=', $asOfDate)
+            ->where(fn ($q) => $q->whereNull('je.reference')
+                ->orWhere('je.reference', 'not like', self::OPENING_REFERENCE_PATTERN))
+            ->when($branchId !== null, fn ($q) => $q->where('jel.branch_id', $branchId));
+
+        $total = '0.00';
+
+        foreach ($query->select(['jel.debit', 'jel.credit'])->get() as $line) {
+            $total = bcadd($total, bcsub((string) $line->debit, (string) $line->credit, self::SCALE), self::SCALE);
+        }
+
+        return $total;
+    }
+
+    /**
+     * @param  array{as_of_date?: string|null, horizon_days?: int|string|null, granularity?: string|null, scenario?: string|null, branch_id?: int|null, min_cash_threshold?: string|null}  $params
+     * @return array<string, mixed>
+     */
+    public function forecast(array $params): array
+    {
+        $asOf = Carbon::parse($params['as_of_date'] ?? Carbon::today()->toDateString())->startOfDay();
+        $horizon = (int) ($params['horizon_days'] ?? self::DEFAULT_HORIZON);
+        $granularity = (string) ($params['granularity'] ?? 'weekly');
+        $scenario = (string) ($params['scenario'] ?? self::SCENARIO_BASE);
+        $branchId = isset($params['branch_id']) ? (int) $params['branch_id'] : null;
+        $threshold = $this->normalizeMoney($params['min_cash_threshold'] ?? '0.00');
+
+        if (! in_array($horizon, self::HORIZONS, true)) {
+            throw new InvalidArgumentException('horizon_days must be one of 30, 60, 90, 180.');
+        }
+
+        if (! in_array($granularity, self::GRANULARITIES, true)) {
+            throw new InvalidArgumentException('granularity must be weekly or monthly.');
+        }
+
+        if (! array_key_exists($scenario, self::SCENARIO_FACTORS)) {
+            throw new InvalidArgumentException('scenario must be base, optimistic, or pessimistic.');
+        }
+
+        $end = $asOf->copy()->addDays($horizon);
+        $factors = self::SCENARIO_FACTORS[$scenario];
+        $openingBalance = $this->getCashBalanceAsOf($asOf->toDateString(), $branchId);
+        $buckets = $this->buildBuckets($asOf, $end, $granularity);
+
+        $items = [
+            ...$this->customerInvoiceItems($asOf, $end, $branchId),
+            ...$this->salesOrderUnbilledItems($asOf, $end, $branchId),
+            ...$this->salesMilestoneItems($asOf, $end, $branchId),
+            ...$this->recurringItems($asOf, $end, $branchId, 'inflow'),
+            ...$this->adjustmentItems($asOf, $end, $branchId, $scenario, 'inflow'),
+            ...$this->supplierBillItems($asOf, $end, $branchId),
+            ...$this->purchaseOrderUnbilledItems($asOf, $end, $branchId),
+            ...$this->recurringItems($asOf, $end, $branchId, 'outflow'),
+            ...$this->adjustmentItems($asOf, $end, $branchId, $scenario, 'outflow'),
+            ...$this->payableHookItems($asOf, $end, $branchId),
+        ];
+
+        $unscheduled = [];
+        $drilldown = [];
+
+        foreach ($items as $item) {
+            $factor = $item['direction'] === 'inflow' ? $factors['inflow'] : $factors['outflow'];
+            $amount = bcmul($item['amount_idr'], $factor, self::SCALE);
+
+            if ($item['date'] === null) {
+                $unscheduled[] = $this->drilldownRow($item, $amount, null);
+                $drilldown[] = $this->drilldownRow($item, $amount, null);
+
+                continue;
+            }
+
+            $adjustedDate = $item['direction'] === 'inflow' && $factors['inflow_delay_days'] > 0
+                ? $item['date']->copy()->addDays($factors['inflow_delay_days'])
+                : $item['date'];
+
+            $drilldown[] = $this->drilldownRow($item, $amount, $adjustedDate);
+
+            $bucketIndex = $this->bucketIndexFor($buckets, $adjustedDate);
+
+            if ($bucketIndex === null) {
+                continue;
+            }
+
+            $source = $item['source'];
+            $buckets[$bucketIndex]['_source_totals'][$source] = bcadd(
+                $buckets[$bucketIndex]['_source_totals'][$source] ?? '0.00',
+                $amount,
+                self::SCALE,
+            );
+
+            $column = $item['direction'] === 'inflow' ? 'inflows' : 'outflows';
+            $buckets[$bucketIndex][$column] = bcadd($buckets[$bucketIndex][$column], $amount, self::SCALE);
+        }
+
+        $running = $openingBalance;
+        $alerts = [];
+
+        foreach ($buckets as $index => $bucket) {
+            $net = bcsub($bucket['inflows'], $bucket['outflows'], self::SCALE);
+            $closing = bcadd($running, $net, self::SCALE);
+            $isShortfall = bccomp($closing, $threshold, self::SCALE) < 0;
+
+            $buckets[$index] = [
+                'period_start' => $bucket['period_start'],
+                'period_end' => $bucket['period_end'],
+                'label' => $bucket['label'],
+                'inflows' => $bucket['inflows'],
+                'outflows' => $bucket['outflows'],
+                'net_cash_flow' => $net,
+                'opening_balance' => $running,
+                'closing_balance' => $closing,
+                'by_source' => $this->formatBySource($bucket['_source_totals']),
+                'is_shortfall' => $isShortfall,
+            ];
+
+            if ($isShortfall) {
+                $alerts[] = [
+                    'period_start' => $bucket['period_start'],
+                    'period_end' => $bucket['period_end'],
+                    'label' => $bucket['label'],
+                    'closing_balance' => $closing,
+                    'min_cash_threshold' => $threshold,
+                    'shortfall_amount' => bcsub($threshold, $closing, self::SCALE),
+                ];
+            }
+
+            $running = $closing;
+        }
+
+        return [
+            'as_of_date' => $asOf->toDateString(),
+            'horizon_days' => $horizon,
+            'granularity' => $granularity,
+            'scenario' => $scenario,
+            'branch_id' => $branchId,
+            'currency' => 'IDR',
+            'min_cash_threshold' => $threshold,
+            'opening_cash_balance' => $openingBalance,
+            'scenario_assumptions' => $this->scenarioAssumptions(),
+            'buckets' => $buckets,
+            'shortfall_alerts' => $alerts,
+            'unscheduled_items' => $unscheduled,
+            'drilldown_items' => $drilldown,
+        ];
+    }
+
+    /**
+     * @return array<string, array{inflow_factor: string, outflow_factor: string, inflow_delay_days: int, description: string}>
+     */
+    public function scenarioAssumptions(): array
+    {
+        return [
+            self::SCENARIO_BASE => [
+                'inflow_factor' => '1.00',
+                'outflow_factor' => '1.00',
+                'inflow_delay_days' => 0,
+                'description' => 'Jadwal jatuh tempo dokumen apa adanya.',
+            ],
+            self::SCENARIO_OPTIMISTIC => [
+                'inflow_factor' => '1.05',
+                'outflow_factor' => '0.95',
+                'inflow_delay_days' => 0,
+                'description' => 'Penagihan 5% lebih cepat terkumpul; pembayaran pemasok 5% lebih hemat.',
+            ],
+            self::SCENARIO_PESSIMISTIC => [
+                'inflow_factor' => '0.90',
+                'outflow_factor' => '1.05',
+                'inflow_delay_days' => 14,
+                'description' => 'Penerimaan piutang 10% lebih rendah dan tertunda 14 hari; pembayaran 5% lebih tinggi.',
+            ],
+        ];
+    }
+
+    /**
+     * Konversi nominal ke IDR (BCMath). Kurs komersial PSAK 10 <= tanggal; fallback ke `exchange_rate` dokumen.
+     *
+     * @return array{amount_idr: string, rate: string, rate_source: string}
+     */
+    public function convertToIdr(string $amount, string $currency, ?string $documentRate, Carbon $asOf, ?int $branchId): array
+    {
+        $code = strtoupper($currency);
+
+        if ($code === 'IDR' || $code === '') {
+            return ['amount_idr' => $this->normalizeMoney($amount), 'rate' => '1.000000', 'rate_source' => 'base'];
+        }
+
+        // resolveRecord() tidak melempar saat kurs belum ada; proyeksi memakai fallback dokumen.
+        $marketRecord = $this->exchangeRates->resolveRecord(
+            $code,
+            'IDR',
+            ExchangeRate::TYPE_COMMERCIAL_PSAK10,
+            $asOf,
+            $branchId,
+        );
+
+        if ($marketRecord !== null) {
+            $rate = bcadd((string) $marketRecord->rate, '0', self::RATE_SCALE);
+            $source = 'market_psak10';
+        } else {
+            $rate = bcadd((string) ($documentRate ?? '1'), '0', self::RATE_SCALE);
+            $source = 'document';
+
+            if (bccomp($rate, '0', self::RATE_SCALE) <= 0) {
+                $rate = '1.000000';
+                $source = 'unavailable';
+            }
+        }
+
+        return [
+            'amount_idr' => bcmul($amount, $rate, self::SCALE),
+            'rate' => $rate,
+            'rate_source' => $source,
+        ];
+    }
+
+    /**
+     * @return list<array{date: Carbon|null, direction: string, source: string, amount_idr: string, reference: string, label: string, branch_id: int|null, currency: string, rate: string, rate_source: string}>
+     */
+    private function customerInvoiceItems(Carbon $asOf, Carbon $end, ?int $branchId): array
+    {
+        $items = [];
+
+        CustomerInvoice::query()
+            ->whereNotIn('status', self::CLOSED_INVOICE_STATUSES)
+            ->where('amount_due', '>', 0)
+            ->when($branchId !== null, fn ($q) => $q->where('branch_id', $branchId))
+            ->get(['id', 'invoice_number', 'branch_id', 'due_date', 'currency', 'amount_due', 'exchange_rate'])
+            ->each(function (CustomerInvoice $invoice) use (&$items, $asOf, $end): void {
+                $dueDate = Carbon::parse($invoice->due_date)->startOfDay();
+
+                if ($dueDate->lt($asOf) || $dueDate->gt($end)) {
+                    return;
+                }
+
+                $items[] = $this->makeItem(
+                    'inflow',
+                    self::SOURCE_CUSTOMER_INVOICE,
+                    $dueDate,
+                    (string) $invoice->amount_due,
+                    (string) $invoice->currency,
+                    (string) $invoice->exchange_rate,
+                    $asOf,
+                    $invoice->branch_id,
+                    'invoice:' . ($invoice->invoice_number ?? $invoice->id),
+                    'Piutang jatuh tempo',
+                );
+            });
+
+        return $items;
+    }
+
+    /**
+     * Sisa tagihan SO yang belum ditagihkan. Milestone SO dihitung terpisah.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function salesOrderUnbilledItems(Carbon $asOf, Carbon $end, ?int $branchId): array
+    {
+        $items = [];
+
+        SalesOrder::query()
+            ->whereIn('status', SalesOrder::OPEN_EXPOSURE_STATUSES)
+            ->where('billing_mode', SalesOrder::BILLING_MODE_STANDARD)
+            ->when($branchId !== null, fn ($q) => $q->where('branch_id', $branchId))
+            ->get(['id', 'order_number', 'branch_id', 'expected_delivery_date', 'currency', 'grand_total', 'billed_amount', 'exchange_rate'])
+            ->each(function (SalesOrder $order) use (&$items, $asOf, $end): void {
+                $remaining = bcsub((string) $order->grand_total, (string) $order->billed_amount, self::SCALE);
+
+                if (bccomp($remaining, '0', self::SCALE) <= 0) {
+                    return;
+                }
+
+                $dueDate = $order->expected_delivery_date !== null
+                    ? Carbon::parse($order->expected_delivery_date)->startOfDay()
+                    : null;
+
+                if ($dueDate !== null && ($dueDate->lt($asOf) || $dueDate->gt($end))) {
+                    return;
+                }
+
+                $items[] = $this->makeItem(
+                    'inflow',
+                    self::SOURCE_SALES_ORDER,
+                    $dueDate,
+                    $remaining,
+                    (string) $order->currency,
+                    (string) $order->exchange_rate,
+                    $asOf,
+                    $order->branch_id,
+                    'so:' . $order->order_number,
+                    'Sisa tagihan SO belum ditagihkan',
+                );
+            });
+
+        return $items;
+    }
+
+    /**
+     * Milestone pending tanpa invoice. Tanpa tanggal -> `unscheduled` (transparan).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function salesMilestoneItems(Carbon $asOf, Carbon $end, ?int $branchId): array
+    {
+        $items = [];
+
+        SalesOrderBillingMilestone::query()
+            ->with('salesOrder:id,order_number,branch_id,expected_delivery_date,currency,exchange_rate')
+            ->where('status', SalesOrderBillingMilestone::STATUS_PENDING)
+            ->whereNull('customer_invoice_id')
+            ->when($branchId !== null, fn ($q) => $q->where('branch_id', $branchId))
+            ->get()
+            ->each(function (SalesOrderBillingMilestone $milestone) use (&$items, $asOf, $end): void {
+                $order = $milestone->salesOrder;
+
+                $dueDate = $order->expected_delivery_date !== null
+                    ? Carbon::parse($order->expected_delivery_date)->startOfDay()
+                    : null;
+
+                if ($dueDate !== null && ($dueDate->lt($asOf) || $dueDate->gt($end))) {
+                    return;
+                }
+
+                $items[] = $this->makeItem(
+                    'inflow',
+                    self::SOURCE_SALES_MILESTONE,
+                    $dueDate,
+                    (string) $milestone->amount,
+                    (string) $order->currency,
+                    (string) $order->exchange_rate,
+                    $asOf,
+                    $milestone->branch_id,
+                    'so:' . $order->order_number . '#' . $milestone->sequence,
+                    'Termin milestone belum ditagihkan',
+                );
+            });
+
+        return $items;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function supplierBillItems(Carbon $asOf, Carbon $end, ?int $branchId): array
+    {
+        $items = [];
+
+        SupplierBill::query()
+            ->whereNotIn('status', self::CLOSED_BILL_STATUSES)
+            ->where('amount_due', '>', 0)
+            ->when($branchId !== null, fn ($q) => $q->where('branch_id', $branchId))
+            ->get(['id', 'bill_number', 'branch_id', 'due_date', 'currency', 'amount_due', 'exchange_rate'])
+            ->each(function (SupplierBill $bill) use (&$items, $asOf, $end): void {
+                $dueDate = Carbon::parse($bill->due_date)->startOfDay();
+
+                if ($dueDate->lt($asOf) || $dueDate->gt($end)) {
+                    return;
+                }
+
+                $items[] = $this->makeItem(
+                    'outflow',
+                    self::SOURCE_SUPPLIER_BILL,
+                    $dueDate,
+                    (string) $bill->amount_due,
+                    (string) $bill->currency,
+                    (string) $bill->exchange_rate,
+                    $asOf,
+                    $bill->branch_id,
+                    'bill:' . ($bill->bill_number ?? $bill->id),
+                    'Utang pemasok jatuh tempo',
+                );
+            });
+
+        return $items;
+    }
+
+    /**
+     * PO terbuka: sisa = grand_total - total tagihan SupplierBill aktif yang menautkan PO itu.
+     * Cabang PO diturunkan dari gudang (`warehouse.branch_id`).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function purchaseOrderUnbilledItems(Carbon $asOf, Carbon $end, ?int $branchId): array
+    {
+        $items = [];
+
+        PurchaseOrder::query()
+            ->with('warehouse:id,branch_id')
+            ->whereIn('status', ['confirmed', 'partially_received', 'fully_received'])
+            ->when($branchId !== null, fn ($q) => $q->whereHas('warehouse', fn ($w) => $w->where('branch_id', $branchId)))
+            ->get(['id', 'po_number', 'warehouse_id', 'order_date', 'expected_delivery_date', 'currency', 'grand_total', 'exchange_rate'])
+            ->each(function (PurchaseOrder $po) use (&$items, $asOf, $end): void {
+                $billed = $this->billedAmountForPurchaseOrder((int) $po->id);
+                $remaining = bcsub((string) $po->grand_total, $billed, self::SCALE);
+
+                if (bccomp($remaining, '0', self::SCALE) <= 0) {
+                    return;
+                }
+
+                $dueDate = Carbon::parse($po->expected_delivery_date ?? $po->order_date)->startOfDay();
+
+                if ($dueDate->lt($asOf) || $dueDate->gt($end)) {
+                    return;
+                }
+
+                $items[] = $this->makeItem(
+                    'outflow',
+                    self::SOURCE_PURCHASE_ORDER,
+                    $dueDate,
+                    $remaining,
+                    (string) $po->currency,
+                    (string) ($po->exchange_rate ?? '1'),
+                    $asOf,
+                    $po->warehouse->branch_id,
+                    'po:' . $po->po_number,
+                    'Sisa PO belum ditagihkan',
+                );
+            });
+
+        return $items;
+    }
+
+    private function billedAmountForPurchaseOrder(int $purchaseOrderId): string
+    {
+        $total = '0.00';
+
+        SupplierBill::query()
+            ->where('purchase_order_id', $purchaseOrderId)
+            ->whereNotIn('status', ['cancelled', 'void', 'draft'])
+            ->get(['grand_total'])
+            ->each(function (SupplierBill $bill) use (&$total): void {
+                $total = bcadd($total, (string) $bill->grand_total, self::SCALE);
+            });
+
+        return $total;
+    }
+
+    /**
+     * Jurnal berulang aktif: hanya baris ke akun kas. Debit = inflow, credit = outflow.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function recurringItems(Carbon $asOf, Carbon $end, ?int $branchId, string $direction): array
+    {
+        $items = [];
+
+        RecurringJournal::query()
+            ->where('is_active', true)
+            ->with(['lines' => fn ($q) => $q->with('account:id,is_cash_flow')])
+            ->get()
+            ->each(function (RecurringJournal $template) use (&$items, $asOf, $end, $branchId, $direction): void {
+                $occurrences = $this->occurrencesBetween($template, $asOf, $end);
+
+                if ($occurrences === []) {
+                    return;
+                }
+
+                foreach ($template->lines as $line) {
+                    if (! $line->account->is_cash_flow) {
+                        continue;
+                    }
+
+                    // Template company-wide (branch null pada baris) hanya ikut proyeksi global.
+                    if ($branchId !== null && (int) $line->branch_id !== $branchId) {
+                        continue;
+                    }
+
+                    $amount = $direction === 'inflow' ? (string) $line->debit : (string) $line->credit;
+
+                    if (bccomp($amount, '0', self::SCALE) <= 0) {
+                        continue;
+                    }
+
+                    foreach ($occurrences as $occurrence) {
+                        $items[] = $this->makeItem(
+                            $direction,
+                            self::SOURCE_RECURRING_JOURNAL,
+                            $occurrence,
+                            $amount,
+                            'IDR',
+                            '1',
+                            $asOf,
+                            $line->branch_id,
+                            'rj:' . $template->id,
+                            $template->name,
+                        );
+                    }
+                }
+            });
+
+        return $items;
+    }
+
+    /**
+     * @return list<Carbon>
+     */
+    private function occurrencesBetween(RecurringJournal $template, Carbon $asOf, Carbon $end): array
+    {
+        $cursor = Carbon::parse($template->next_run_date)->startOfDay();
+        $limit = $template->end_date !== null ? Carbon::parse($template->end_date)->startOfDay() : null;
+        $dates = [];
+        $guard = 0;
+
+        while ($guard++ < 400) {
+            if ($cursor->gt($end) || ($limit !== null && $cursor->gt($limit))) {
+                break;
+            }
+
+            if ($cursor->gte($asOf)) {
+                $dates[] = $cursor->copy();
+            }
+
+            $cursor = match ($template->frequency) {
+                'daily' => $cursor->addDay(),
+                'weekly' => $cursor->addWeek(),
+                'quarterly' => $cursor->addQuarter(),
+                'annual' => $cursor->addYear(),
+                default => $cursor->addMonth(),
+            };
+        }
+
+        return $dates;
+    }
+
+    /**
+     * Penyesuaian manual aktif untuk skenario terpilih (company-wide + cabang terpilih).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function adjustmentItems(Carbon $asOf, Carbon $end, ?int $branchId, string $scenario, string $direction): array
+    {
+        $items = [];
+
+        CashFlowForecastAdjustment::query()
+            ->where('scenario', $scenario)
+            ->where('direction', $direction)
+            ->where('is_active', true)
+            ->whereBetween('expected_date', [$asOf->toDateString(), $end->toDateString()])
+            ->when($branchId !== null, fn ($q) => $q->where(fn ($inner) => $inner
+                ->whereNull('branch_id')
+                ->orWhere('branch_id', $branchId)))
+            ->get()
+            ->each(function (CashFlowForecastAdjustment $adjustment) use (&$items, $asOf, $direction): void {
+                $items[] = $this->makeItem(
+                    $direction,
+                    self::SOURCE_ADJUSTMENT,
+                    Carbon::parse($adjustment->expected_date)->startOfDay(),
+                    (string) $adjustment->amount,
+                    (string) $adjustment->currency,
+                    '1',
+                    $asOf,
+                    $adjustment->branch_id,
+                    'adj:' . $adjustment->ulid,
+                    $adjustment->description,
+                );
+            });
+
+        return $items;
+    }
+
+    /**
+     * Kewajiban terutang lain (expense claim, uang muka, payroll) bila tabelnya ada. Dilewati bila tidak.
+     * Expense claim yang sudah diselesaikan via uang muka tidak dihitung ulang.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function payableHookItems(Carbon $asOf, Carbon $end, ?int $branchId): array
+    {
+        $items = [];
+
+        if (Schema::hasTable('expense_claims') && Schema::hasColumn('expense_claims', 'amount')) {
+            $claims = DB::table('expense_claims')
+                ->whereIn('status', ['approved', 'submitted'])
+                ->when(Schema::hasColumn('expense_claims', 'cash_advance_id'), fn ($q) => $q->whereNull('cash_advance_id'))
+                ->when($branchId !== null && Schema::hasColumn('expense_claims', 'branch_id'), fn ($q) => $q->where('branch_id', $branchId))
+                ->get(['id', 'amount']);
+
+            foreach ($claims as $claim) {
+                $items[] = $this->makeItem(
+                    'outflow',
+                    self::SOURCE_PAYABLE_HOOK,
+                    $asOf->copy(),
+                    (string) $claim->amount,
+                    'IDR',
+                    '1',
+                    $asOf,
+                    $branchId,
+                    'claim:' . $claim->id,
+                    'Klaim biaya belum dibayar',
+                );
+            }
+        }
+
+        return $items;
+    }
+
+    /**
+     * @return array{
+     *   source: string, direction: string, date: Carbon|null, amount_idr: string, currency: string,
+     *   rate: string, rate_source: string, reference: string, label: string, branch_id: int|null
+     * }
+     */
+    private function makeItem(
+        string $direction,
+        string $source,
+        ?Carbon $date,
+        string $amount,
+        string $currency,
+        string $documentRate,
+        Carbon $asOf,
+        ?int $branchId,
+        string $reference,
+        string $label,
+    ): array {
+        $converted = $this->convertToIdr($amount, $currency, $documentRate, $asOf, $branchId);
+
+        return [
+            'source' => $source,
+            'direction' => $direction,
+            'date' => $date,
+            'amount_idr' => $converted['amount_idr'],
+            'currency' => strtoupper($currency) ?: 'IDR',
+            'rate' => $converted['rate'],
+            'rate_source' => $converted['rate_source'],
+            'reference' => $reference,
+            'label' => $label,
+            'branch_id' => $branchId,
+        ];
+    }
+
+    /**
+     * @return array{source: string, direction: string, amount_idr: string, currency: string, reference: string, label: string, branch_id: int|null, date: string|null}
+     */
+    private function drilldownRow(array $item, string $amount, ?Carbon $effectiveDate): array
+    {
+        return [
+            'source' => $item['source'],
+            'direction' => $item['direction'],
+            'date' => $effectiveDate?->toDateString(),
+            'amount_idr' => $amount,
+            'currency' => $item['currency'],
+            'rate' => $item['rate'],
+            'rate_source' => $item['rate_source'],
+            'reference' => $item['reference'],
+            'label' => $item['label'],
+            'branch_id' => $item['branch_id'],
+        ];
+    }
+
+    /**
+     * @return list<array{period_start: string, period_end: string, label: string, inflows: string, outflows: string, _source_totals: array<string, string>}>
+     */
+    private function buildBuckets(Carbon $asOf, Carbon $end, string $granularity): array
+    {
+        $buckets = [];
+        $cursor = $asOf->copy();
+        $index = 1;
+
+        while ($cursor->lte($end)) {
+            $periodEnd = $granularity === 'monthly'
+                ? $cursor->copy()->endOfMonth()->startOfDay()
+                : $cursor->copy()->addDays(6);
+
+            if ($periodEnd->gt($end)) {
+                $periodEnd = $end->copy();
+            }
+
+            $buckets[] = [
+                'period_start' => $cursor->toDateString(),
+                'period_end' => $periodEnd->toDateString(),
+                'label' => ($granularity === 'monthly' ? 'M' : 'W') . $index,
+                'inflows' => '0.00',
+                'outflows' => '0.00',
+                '_source_totals' => [],
+            ];
+
+            $cursor = $periodEnd->copy()->addDay();
+            $index++;
+        }
+
+        return $buckets;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $buckets
+     */
+    private function bucketIndexFor(array $buckets, Carbon $date): ?int
+    {
+        foreach ($buckets as $index => $bucket) {
+            if ($date->toDateString() >= $bucket['period_start'] && $date->toDateString() <= $bucket['period_end']) {
+                return $index;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, string>  $totals
+     * @return array<string, string>
+     */
+    private function formatBySource(array $totals): array
+    {
+        ksort($totals);
+
+        return $totals;
+    }
+
+    private function normalizeMoney(mixed $value): string
+    {
+        if ($value === null || $value === '') {
+            return '0.00';
+        }
+
+        return bcadd((string) $value, '0', self::SCALE);
+    }
+}

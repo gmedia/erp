@@ -1,0 +1,128 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
+use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Requests\CashFlowForecast\StoreCashFlowForecastAdjustmentRequest;
+use App\Http\Requests\CashFlowForecast\UpdateCashFlowForecastAdjustmentRequest;
+use App\Http\Resources\CashFlowForecast\CashFlowForecastAdjustmentResource;
+use App\Models\Branch;
+use App\Models\CashFlowForecastAdjustment;
+use App\Models\Company;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+/**
+ * CRUD penyesuaian manual proyeksi arus kas (T3B-PR3, #1047). Route key `ulid` (Rule 10).
+ *
+ * Isolasi cabang:
+ * - Daftar: cabang pengguna + penyesuaian company-wide (branch null).
+ * - Show: record cabang lain -> 404; record global oleh user ber-cabang tetap boleh dibaca.
+ * - Ubah/hapus: dicek di FormRequest/Show SEBELUM validasi (lihat authorize()).
+ */
+class CashFlowForecastAdjustmentController extends Controller
+{
+    use EnforcesBranchRecordScope;
+    use ResolvesBranchScope;
+
+    public function index(Request $request): JsonResponse
+    {
+        $scopedBranchId = $this->resolveBranchScope(null);
+
+        $items = CashFlowForecastAdjustment::query()
+            ->with(['branch', 'creator'])
+            ->when($scopedBranchId !== null, fn (Builder $query) => $query->where(fn (Builder $inner) => $inner
+                ->where('branch_id', $scopedBranchId)
+                ->orWhereNull('branch_id')))
+            ->when($request->query('scenario') !== null, fn (Builder $query) => $query->where('scenario', (string) $request->query('scenario')))
+            ->orderBy('expected_date')
+            ->orderBy('id')
+            ->paginate(min(max((int) $request->integer('per_page', 15), 1), 100));
+
+        return CashFlowForecastAdjustmentResource::collection($items)->response();
+    }
+
+    public function store(StoreCashFlowForecastAdjustmentRequest $request): JsonResponse
+    {
+        $validated = $request->validated();
+
+        $adjustment = CashFlowForecastAdjustment::query()->create([
+            ...$validated,
+            'branch_id' => $validated['branch_id'] ?? null,
+            'company_id' => $this->resolveCompanyIdFor($validated['branch_id'] ?? null),
+            'currency' => strtoupper((string) ($validated['currency'] ?? 'IDR')),
+            'is_active' => $validated['is_active'] ?? true,
+            'created_by' => $request->user()?->id,
+        ]);
+
+        return (new CashFlowForecastAdjustmentResource($adjustment->load(['branch', 'creator'])))
+            ->response()
+            ->setStatusCode(201);
+    }
+
+    public function show(CashFlowForecastAdjustment $cashFlowForecastAdjustment): JsonResponse
+    {
+        $this->ensureReadable($cashFlowForecastAdjustment);
+
+        return (new CashFlowForecastAdjustmentResource($cashFlowForecastAdjustment->load(['branch', 'creator'])))->response();
+    }
+
+    public function update(UpdateCashFlowForecastAdjustmentRequest $request, CashFlowForecastAdjustment $cashFlowForecastAdjustment): JsonResponse
+    {
+        $validated = $request->validated();
+
+        if (array_key_exists('branch_id', $validated)) {
+            $validated['company_id'] = $this->resolveCompanyIdFor($validated['branch_id']);
+        }
+
+        if (array_key_exists('currency', $validated)) {
+            $validated['currency'] = strtoupper((string) ($validated['currency'] ?? 'IDR'));
+        }
+
+        $cashFlowForecastAdjustment->update($validated);
+
+        return (new CashFlowForecastAdjustmentResource($cashFlowForecastAdjustment->refresh()->load(['branch', 'creator'])))
+            ->response();
+    }
+
+    public function destroy(CashFlowForecastAdjustment $cashFlowForecastAdjustment): JsonResponse
+    {
+        $scopedBranchId = $this->resolveBranchScope(null);
+
+        if ($scopedBranchId !== null) {
+            if ($cashFlowForecastAdjustment->branch_id === null) {
+                abort(403);
+            }
+
+            $this->ensureRecordInAllowedBranch($cashFlowForecastAdjustment->branch_id, $scopedBranchId);
+        }
+
+        return $this->destroyModel($cashFlowForecastAdjustment);
+    }
+
+    /**
+     * Penyesuaian cabang lain -> 404; global boleh dibaca semua cabang.
+     */
+    private function ensureReadable(CashFlowForecastAdjustment $adjustment): void
+    {
+        if ($adjustment->branch_id === null) {
+            return;
+        }
+
+        $this->ensureRecordInAllowedBranch($adjustment->branch_id, $this->resolveBranchScope(null));
+    }
+
+    /**
+     * Perusahaan dari cabang; penyesuaian global memakai perusahaan dari data yang ada (tanpa hardcode).
+     */
+    private function resolveCompanyIdFor(?int $branchId): ?int
+    {
+        if ($branchId === null) {
+            return Company::query()->value('id');
+        }
+
+        return Branch::query()->whereKey($branchId)->value('company_id');
+    }
+}

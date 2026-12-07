@@ -565,6 +565,11 @@ class PermissionSeeder extends Seeder
                 'child' => [],
             ],
             [
+                'name' => 'cash_flow_forecast_report',
+                'display_name' => 'Cash Flow Forecast Report',
+                'child' => [],
+            ],
+            [
                 'name' => 'comparative_report',
                 'display_name' => 'Comparative Report',
                 'child' => [],

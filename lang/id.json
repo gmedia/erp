@@ -1171,6 +1171,8 @@
     "fx.base_currency_cannot_deactivate": "Mata uang basis tidak dapat dinonaktifkan.",
     "fx.gl_account_not_configured": "Akun GL default untuk :setting belum diatur atau tidak aktif. Atur di pengaturan akuntansi sebelum memposting transaksi valas.",
     "fx.allocation_currency_mismatch": "Setiap dokumen yang dialokasikan harus memakai mata uang yang sama dengan penerimaan atau pembayaran.",
+    "cash_flow_forecast.branch_id_invalid": "Cabang harus berupa bilangan bulat positif.",
+    "cash_flow_forecast.amount_must_be_positive": "Nominal penyesuaian harus lebih besar dari nol.",
     "fx.revaluation_date_invalid": "Tanggal harus berupa tanggal kalender valid dengan format YYYY-MM-DD.",
     "fx.revaluation_no_lines": "Tidak ada item valas terbuka dengan selisih kurs belum terealisasi untuk revaluasi ini.",
     "fx.revaluation_duplicate_open": "Sudah ada revaluasi aktif untuk cabang dan tanggal ini. Balik atau hapus dulu.",
