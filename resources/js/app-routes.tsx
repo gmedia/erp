@@ -30,6 +30,7 @@ const Branches = lazy(() => import('./pages/branches/index'));
 const Departments = lazy(() => import('./pages/departments/index'));
 const Positions = lazy(() => import('./pages/positions/index'));
 const Employees = lazy(() => import('./pages/employees/index'));
+const HrLeaves = lazy(() => import('./pages/hr-leaves/index'));
 const Customers = lazy(() => import('./pages/customers/index'));
 const CustomerCategories = lazy(
     () => import('./pages/customer-categories/index'),
@@ -46,6 +47,9 @@ const ExpenseCategories = lazy(
 );
 const PettyCash = lazy(() => import('./pages/petty-cash/index'));
 const CoretaxExports = lazy(() => import('./pages/coretax-exports/index'));
+const CashFlowForecastReport = lazy(
+    () => import('./pages/reports/cash-flow-forecast/index'),
+);
 const TaxReconciliationReport = lazy(
     () => import('./pages/reports/tax-reconciliation/index'),
 );
@@ -368,6 +372,14 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <Employees />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/hr/leaves"
+                    element={
+                        <P>
+                            <HrLeaves />
                         </P>
                     }
                 />
@@ -1150,6 +1162,14 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <CashFlow />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/reports/cash-flow-forecast"
+                    element={
+                        <P>
+                            <CashFlowForecastReport />
                         </P>
                     }
                 />

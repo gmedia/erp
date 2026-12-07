@@ -17,6 +17,7 @@ import {
     Calendar,
     CalendarClock,
     CarFront,
+    ChartLine,
     ChartNoAxesCombined,
     CheckCircle,
     CheckSquare,
@@ -78,6 +79,7 @@ import {
     TrendingDown,
     TrendingUp,
     Truck,
+    Umbrella,
     Upload,
     User,
     UserCircle,
@@ -94,6 +96,7 @@ const iconMap: Record<string, LucideIcon> = {
     Bot,
     BookOpen,
     CarFront,
+    ChartLine,
     ChartNoAxesCombined,
     Boxes,
     CircleHelp,
@@ -177,6 +180,7 @@ const iconMap: Record<string, LucideIcon> = {
     Handshake,
     Kanban,
     UserRoundSearch,
+    Umbrella,
 };
 
 export function getIcon(name: string | null): LucideIcon | undefined {
