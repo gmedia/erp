@@ -5,9 +5,12 @@ import {
     type RowActionHandlers,
     StatusRowActions,
 } from '@/components/common/StatusRowActions';
+import { LabelText } from '@/components/common/TranslatedText';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { useEntityStatusAction } from '@/hooks/useEntityStatusAction';
 import { usePermissions } from '@/hooks/usePermissions';
 import { type GoodsReceipt } from '@/types/goods-receipt';
+import { Link } from 'react-router-dom';
 
 type GoodsReceiptAction = 'cancel';
 
@@ -42,6 +45,24 @@ export function GoodsReceiptRowActions(
         });
     }
 
+    const extraItems =
+        can('landed_cost') && status === 'confirmed'
+            ? [
+                  <DropdownMenuItem key="landed-costs" asChild>
+                      <Link
+                          to={`/landed-costs?goods_receipt_id=${props.item.id}`}
+                      >
+                          <LabelText
+                              label={{
+                                  key: 'page.landed_costs.title',
+                                  fallback: 'Landed Costs',
+                              }}
+                          />
+                      </Link>
+                  </DropdownMenuItem>,
+              ]
+            : [];
+
     return (
         <StatusRowActions
             {...props}
@@ -49,6 +70,7 @@ export function GoodsReceiptRowActions(
             run={run}
             processing={processing}
             processingLabel="Cancelling..."
+            extraItems={extraItems}
         />
     );
 }

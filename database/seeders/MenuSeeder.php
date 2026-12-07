@@ -543,6 +543,16 @@ class MenuSeeder extends Seeder
                         'child' => [],
                     ],
                     [
+                        'name' => 'landed_costs',
+                        'display_name' => 'Landed Costs',
+                        'permissions' => [
+                            'landed_cost',
+                        ],
+                        'icon' => 'ReceiptText',
+                        'url' => 'landed-costs',
+                        'child' => [],
+                    ],
+                    [
                         'name' => 'product_lots',
                         'display_name' => 'Lots & Expiry',
                         'permissions' => [

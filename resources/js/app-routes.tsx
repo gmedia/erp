@@ -61,6 +61,7 @@ const DocumentSequences = lazy(
 const Warehouses = lazy(() => import('./pages/warehouses/index'));
 const StockMonitor = lazy(() => import('./pages/stock-monitor/index'));
 const ReorderPoints = lazy(() => import('./pages/reorder-points/index'));
+const LandedCosts = lazy(() => import('./pages/landed-costs/index'));
 const ProductLots = lazy(() => import('./pages/product-lots/index'));
 const ProductSerials = lazy(() => import('./pages/product-serials/index'));
 const StockTransfers = lazy(() => import('./pages/stock-transfers/index'));
@@ -498,6 +499,14 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <ReorderPoints />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/landed-costs"
+                    element={
+                        <P>
+                            <LandedCosts />
                         </P>
                     }
                 />

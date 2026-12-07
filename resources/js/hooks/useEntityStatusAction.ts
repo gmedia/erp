@@ -11,6 +11,7 @@ interface UseEntityStatusActionOptions<T, A extends string> {
     queryKey: string;
     successMessages: Record<A, string>;
     failedMessage: string;
+    failedMessages?: Partial<Record<A, string>>;
     onSuccess?: (item: T) => void;
     onResponse?: (body: unknown) => void;
     request?: (action: A, id: number | string) => ActionRequest;
@@ -42,6 +43,7 @@ export function useEntityStatusAction<
     queryKey,
     successMessages,
     failedMessage,
+    failedMessages,
     onSuccess,
     onResponse,
     request,
@@ -72,7 +74,12 @@ export function useEntityStatusAction<
             onSuccess?.(response.data.data);
             return true;
         } catch (error: unknown) {
-            toast.error(getErrorMessage(error, failedMessage));
+            toast.error(
+                getErrorMessage(
+                    error,
+                    failedMessages?.[action] ?? failedMessage,
+                ),
+            );
             return false;
         } finally {
             setProcessing(false);

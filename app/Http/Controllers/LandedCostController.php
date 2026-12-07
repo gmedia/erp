@@ -13,6 +13,7 @@ use App\Http\Requests\Wms\UpdateLandedCostRequest;
 use App\Http\Resources\Wms\LandedCostResource;
 use App\Models\LandedCost;
 use App\Support\Database\TransactionRetrier;
+use DateTimeImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -33,11 +34,19 @@ class LandedCostController extends Controller
         $allowedBranchId = $this->resolveBranchScope($this->intQuery($request, 'branch_id'));
         $search = $this->stringQuery($request, 'search');
         $status = $this->stringQuery($request, 'status');
+        $allocationMethod = $this->stringQuery($request, 'allocation_method');
+        $goodsReceiptId = $this->intQuery($request, 'goods_receipt_id');
+        $dateFrom = $this->dateQuery($request, 'start_date');
+        $dateTo = $this->dateQuery($request, 'end_date');
 
         $query = LandedCost::query()
             ->with(['branch', 'goodsReceipt'])
             ->when($allowedBranchId !== null, fn (Builder $q) => $q->where('branch_id', $allowedBranchId))
             ->when($status !== '', fn (Builder $q) => $q->where('status', $status))
+            ->when($allocationMethod !== '', fn (Builder $q) => $q->where('allocation_method', $allocationMethod))
+            ->when($goodsReceiptId !== null, fn (Builder $q) => $q->where('goods_receipt_id', $goodsReceiptId))
+            ->when($dateFrom !== '', fn (Builder $q) => $q->whereDate('cost_date', '>=', $dateFrom))
+            ->when($dateTo !== '', fn (Builder $q) => $q->whereDate('cost_date', '<=', $dateTo))
             ->when($search !== '', fn (Builder $q) => $q->where('landed_cost_number', 'like', '%' . addcslashes($search, '%_\\') . '%'))
             ->orderByDesc('cost_date')
             ->orderByDesc('id');
@@ -132,5 +141,16 @@ class LandedCostController extends Controller
         $value = $request->query($key);
 
         return is_string($value) ? trim($value) : '';
+    }
+
+    /**
+     * Tanggal `Y-m-d` yang valid; selain itu dibuang agar tidak menyebabkan error SQL.
+     */
+    private function dateQuery(Request $request, string $key): string
+    {
+        $value = $this->stringQuery($request, $key);
+        $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+
+        return $parsed !== false && $parsed->format('Y-m-d') === $value ? $value : '';
     }
 }
