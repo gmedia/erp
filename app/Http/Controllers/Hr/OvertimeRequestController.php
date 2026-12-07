@@ -2,24 +2,28 @@
 
 namespace App\Http\Controllers\Hr;
 
-use App\Actions\Hr\GenerateOvertimeRequestNumberAction;
+use App\Actions\Hr\CreateOvertimeRequestAction;
 use App\Actions\Hr\OvertimeRequestWorkflowAction;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Hr\OvertimeRequestRequest;
+use App\Http\Requests\Hr\OvertimeRequestUpdateRequest;
+use App\Models\Employee;
 use App\Models\OvertimeRequest;
 use App\Services\Hr\OvertimeMultiplierCalculator;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
 /**
  * Pengajuan lembur untuk HR/admin (T3A-PR3b #1044). Permission: hr_overtime*.
  *
  * Isolasi cabang dicek SEBELUM FormRequest agar tidak menjadi oracle lintas cabang.
+ * Kunci payroll dicek di dalam transaksi + lockForUpdate di setiap aksi mutasi.
  */
 class OvertimeRequestController extends Controller
 {
@@ -27,7 +31,7 @@ class OvertimeRequestController extends Controller
 
     public function __construct(
         private readonly OvertimeMultiplierCalculator $calculator,
-        private readonly GenerateOvertimeRequestNumberAction $numbers,
+        private readonly CreateOvertimeRequestAction $createOvertime,
         private readonly OvertimeRequestWorkflowAction $workflow,
     ) {}
 
@@ -51,34 +55,33 @@ class OvertimeRequestController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        // Cek cabang dulu (sebelum validasi FormRequest) agar tidak jadi oracle lintas cabang.
+        // Cek cabang caller dulu (sebelum validasi) agar tidak jadi oracle lintas cabang.
         $this->abortUnlessBranchAllowed($this->scalarInt($request->input('branch_id')));
+        $this->abortUnlessEmployeeInScope($this->scalarInt($request->input('employee_id')));
 
-        $validated = $this->validatePayload($request);
+        $validated = Validator::make(
+            $request->all(),
+            (new OvertimeRequestRequest)->rules(),
+        )->validate();
 
-        $calc = $this->calculate($validated);
+        $employee = Employee::query()->with('currentEmployment')->find($validated['employee_id']);
+        $employment = $employee?->currentEmployment;
 
-        $overtime = OvertimeRequest::query()->create([
-            'request_number' => $this->numbers->execute(
-                (int) $validated['branch_id'],
-                CarbonImmutable::parse($validated['overtime_date']),
-                isset($validated['company_id']) ? (int) $validated['company_id'] : null,
-            ),
-            'employee_id' => $validated['employee_id'],
-            'branch_id' => $validated['branch_id'],
-            'company_id' => $validated['company_id'] ?? null,
-            'overtime_date' => $validated['overtime_date'],
-            'start_time' => $validated['start_time'],
-            'end_time' => $validated['end_time'],
-            'is_overnight' => (bool) ($validated['is_overnight'] ?? false),
-            'day_type' => $validated['day_type'],
-            'duration_minutes' => $calc['duration_minutes'],
-            'multiplier_hours' => $calc['multiplier_hours'],
-            'hourly_divisor_snapshot' => $calc['hourly_divisor'],
-            'reason' => $validated['reason'],
-            'status' => OvertimeRequest::STATUS_DRAFT,
-            'created_by' => Auth::id(),
-        ]);
+        if ($employment === null || (int) $employment->branch_id !== (int) $validated['branch_id']) {
+            throw ApiErrorException::translated(
+                422,
+                'hr.overtime_no_branch_assignment',
+                'hr.overtime_no_branch_assignment',
+            );
+        }
+
+        $overtime = $this->createOvertime->execute(
+            employeeId: (int) $validated['employee_id'],
+            branchId: (int) $validated['branch_id'],
+            companyId: isset($validated['company_id']) ? (int) $validated['company_id'] : null,
+            validated: $validated,
+            createdBy: Auth::id(),
+        );
 
         return response()->json(['data' => $overtime], 201);
     }
@@ -94,45 +97,50 @@ class OvertimeRequestController extends Controller
     {
         $this->abortUnlessBranchInScope($overtimeRequest->branch_id);
 
-        if ($overtimeRequest->status !== OvertimeRequest::STATUS_DRAFT) {
-            throw ApiErrorException::translated(
-                422,
-                'hr.overtime_invalid_status_transition',
-                'hr.overtime_invalid_status_transition',
+        $validated = Validator::make($request->all(), (new OvertimeRequestUpdateRequest)->rules())->validate();
+
+        $updated = DB::transaction(function () use ($overtimeRequest, $validated): OvertimeRequest {
+            $locked = OvertimeRequest::query()->lockForUpdate()->findOrFail($overtimeRequest->getKey());
+
+            $this->assertEditable($locked);
+
+            $calc = $this->calculator->calculate(
+                CarbonImmutable::parse($validated['overtime_date']),
+                (string) $validated['start_time'],
+                (string) $validated['end_time'],
+                (bool) ($validated['is_overnight'] ?? false),
+                (string) $validated['day_type'],
             );
-        }
 
-        $validated = $this->validatePayload($request);
-        $calc = $this->calculate($validated);
+            $locked->update([
+                'overtime_date' => $validated['overtime_date'],
+                'start_time' => $validated['start_time'],
+                'end_time' => $validated['end_time'],
+                'is_overnight' => (bool) ($validated['is_overnight'] ?? false),
+                'day_type' => $validated['day_type'],
+                'duration_minutes' => $calc['duration_minutes'],
+                'multiplier_hours' => $calc['multiplier_hours'],
+                'hourly_divisor_snapshot' => $calc['hourly_divisor'],
+                'reason' => $validated['reason'],
+            ]);
 
-        $overtimeRequest->update([
-            'overtime_date' => $validated['overtime_date'],
-            'start_time' => $validated['start_time'],
-            'end_time' => $validated['end_time'],
-            'is_overnight' => (bool) ($validated['is_overnight'] ?? false),
-            'day_type' => $validated['day_type'],
-            'duration_minutes' => $calc['duration_minutes'],
-            'multiplier_hours' => $calc['multiplier_hours'],
-            'hourly_divisor_snapshot' => $calc['hourly_divisor'],
-            'reason' => $validated['reason'],
-        ]);
+            return $locked->refresh();
+        });
 
-        return response()->json(['data' => $overtimeRequest->refresh()]);
+        return response()->json(['data' => $updated]);
     }
 
     public function destroy(OvertimeRequest $overtimeRequest): JsonResponse
     {
         $this->abortUnlessBranchInScope($overtimeRequest->branch_id);
 
-        if ($overtimeRequest->status !== OvertimeRequest::STATUS_DRAFT) {
-            throw ApiErrorException::translated(
-                422,
-                'hr.overtime_invalid_status_transition',
-                'hr.overtime_invalid_status_transition',
-            );
-        }
+        return DB::transaction(function () use ($overtimeRequest): JsonResponse {
+            $locked = OvertimeRequest::query()->lockForUpdate()->findOrFail($overtimeRequest->getKey());
 
-        return $this->destroyModel($overtimeRequest);
+            $this->assertEditable($locked);
+
+            return $this->destroyModel($locked);
+        });
     }
 
     public function submit(OvertimeRequest $overtimeRequest): JsonResponse
@@ -155,18 +163,12 @@ class OvertimeRequestController extends Controller
     {
         $this->abortUnlessBranchInScope($overtimeRequest->branch_id);
 
-        $reason = $request->input('reason');
-
-        if (! is_string($reason) || trim($reason) === '') {
-            throw ApiErrorException::translated(
-                422,
-                'hr.overtime_invalid_status_transition',
-                'hr.overtime_invalid_status_transition',
-            );
-        }
+        $validated = Validator::make($request->all(), [
+            'reason' => ['required', 'string', 'max:1000'],
+        ])->validate();
 
         return response()->json([
-            'data' => $this->workflow->reject($overtimeRequest, $request->user(), $reason),
+            'data' => $this->workflow->reject($overtimeRequest, $request->user(), $validated['reason']),
         ]);
     }
 
@@ -178,31 +180,47 @@ class OvertimeRequestController extends Controller
     }
 
     /**
-     * @param  array<string, mixed>  $validated
-     * @return array{duration_minutes: int, multiplier_hours: string, hourly_divisor: int}
+     * Ubah/hapus hanya untuk draft yang belum dikunci payroll.
      */
-    private function calculate(array $validated): array
+    private function assertEditable(OvertimeRequest $overtime): void
     {
-        return $this->calculator->calculate(
-            CarbonImmutable::parse($validated['overtime_date']),
-            (string) $validated['start_time'],
-            (string) $validated['end_time'],
-            (bool) ($validated['is_overnight'] ?? false),
-            (string) $validated['day_type'],
-        );
+        if ($overtime->is_locked_by_payroll) {
+            throw ApiErrorException::translated(
+                422,
+                'hr.overtime_locked_by_payroll',
+                'hr.overtime_locked_by_payroll',
+            );
+        }
+
+        if ($overtime->status !== OvertimeRequest::STATUS_DRAFT) {
+            throw ApiErrorException::translated(
+                422,
+                'hr.overtime_invalid_status_transition',
+                'hr.overtime_invalid_status_transition',
+            );
+        }
     }
 
     /**
-     * Jalankan validasi OvertimeRequestRequest pada request yang sedang diproses.
-     *
-     * @return array<string, mixed>
+     * Caller terikat cabang: karyawan harus berpenempatan di cabang itu (404, sebelum validasi).
+     * Caller unscoped dicek setelah validasi (lihat store()).
      */
-    private function validatePayload(Request $request): array
+    private function abortUnlessEmployeeInScope(?int $employeeId): void
     {
-        return Validator::make(
-            $request->all(),
-            (new OvertimeRequestRequest)->rules(),
-        )->validate();
+        $scoped = $this->resolveBranchScope(null);
+
+        if ($scoped === null || $employeeId === null) {
+            return;
+        }
+
+        $employeeBranchId = Employee::query()
+            ->with('currentEmployment')
+            ->find($employeeId)
+            ?->currentEmployment?->branch_id;
+
+        if ($employeeBranchId === null || (int) $employeeBranchId !== $scoped) {
+            abort(404);
+        }
     }
 
     private function abortUnlessBranchAllowed(?int $branchId): void
@@ -215,10 +233,16 @@ class OvertimeRequestController extends Controller
     }
 
     /**
-     * Sanitasi input non-scalar (array/objek) agar tidak menjadi 500.
+     * Sanitasi input non-scalar dan notasi ilmiah (`1e5`) agar tidak menjadi 500 atau salah baca.
      */
     private function scalarInt(mixed $value): ?int
     {
-        return is_numeric($value) ? (int) $value : null;
+        if (! is_scalar($value)) {
+            return null;
+        }
+
+        $parsed = filter_var($value, FILTER_VALIDATE_INT);
+
+        return $parsed === false ? null : $parsed;
     }
 }

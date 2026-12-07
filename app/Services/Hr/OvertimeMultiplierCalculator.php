@@ -23,8 +23,6 @@ class OvertimeMultiplierCalculator
 {
     public const MAX_DURATION_MINUTES = 720;
 
-    private const HOUR_SCALE = 6;
-
     private const RESULT_SCALE = 2;
 
     /**
@@ -48,15 +46,13 @@ class OvertimeMultiplierCalculator
             );
         }
 
-        $multiplierHours = '0';
-        $remainingMinutes = $durationMinutes;
+        // Akumulasi menit berbobot (menit × pengali) tanpa pembagian di dalam loop,
+        // sehingga tidak ada kehilangan presisi per tier.
+        $weightedMinutes = '0';
+        $coveredMinutes = 0;
         $consumedMinutes = 0;
 
         foreach ($rates as $rate) {
-            if ($remainingMinutes <= 0) {
-                break;
-            }
-
             $tierStartMinute = ($rate->hour_tier_from - 1) * 60;
             $tierEndMinute = $rate->hour_tier_to === null ? PHP_INT_MAX : $rate->hour_tier_to * 60;
             $segmentStart = max($tierStartMinute, $consumedMinutes);
@@ -68,17 +64,31 @@ class OvertimeMultiplierCalculator
                 continue;
             }
 
-            $segmentHours = bcdiv((string) $segmentMinutes, '60', self::HOUR_SCALE);
-            $segmentValue = bcmul($segmentHours, (string) $rate->multiplier, self::HOUR_SCALE);
-            $multiplierHours = bcadd($multiplierHours, $segmentValue, self::HOUR_SCALE);
-
+            $weightedMinutes = bcadd(
+                $weightedMinutes,
+                bcmul((string) $segmentMinutes, (string) $rate->multiplier, 4),
+                4,
+            );
+            $coveredMinutes += $segmentMinutes;
             $consumedMinutes = $segmentEnd;
-            $remainingMinutes = $durationMinutes - $consumedMinutes;
         }
+
+        // Fail-closed: celah tier (tier awal/tengah/atas hilang) = konfigurasi tidak lengkap.
+        if ($coveredMinutes !== $durationMinutes) {
+            throw ApiErrorException::translated(
+                422,
+                'hr.overtime_rate_not_configured',
+                'hr.overtime_rate_not_configured',
+            );
+        }
+
+        // Bagi sekali di akhir, lalu bulatkan half-up (nilai selalu positif) ke skala 2.
+        $raw = bcdiv($weightedMinutes, '60', 4);
+        $rounded = bcadd($raw, '0.005', self::RESULT_SCALE);
 
         return [
             'duration_minutes' => $durationMinutes,
-            'multiplier_hours' => bcadd($multiplierHours, '0', self::RESULT_SCALE),
+            'multiplier_hours' => $rounded,
             'hourly_divisor' => (int) $rates->first()->hourly_divisor,
         ];
     }

@@ -58,7 +58,7 @@ return new class extends Migration
             $table->string('request_number', 40)->unique();
             $table->foreignId('employee_id')->constrained('employees')->cascadeOnDelete();
             $table->foreignId('branch_id')->constrained('branches');
-            $table->foreignId('company_id')->nullable()->default(1)->constrained('companies');
+            $table->foreignId('company_id')->nullable()->constrained('companies')->nullOnDelete();
             $table->date('overtime_date');
             $table->time('start_time');
             $table->time('end_time');

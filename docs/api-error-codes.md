@@ -37,7 +37,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `hr.overtime_rate_not_configured` | 422 | `POST /api/overtime-requests`, `POST /api/ess/overtime-requests` | No active overtime rate is configured for this date and day type. |
 | `hr.overtime_invalid_duration` | 422 | `POST /api/overtime-requests`, `POST /api/ess/overtime-requests` | Overtime duration must be greater than 0 and at most 12 hours per day. |
 | `hr.overtime_invalid_status_transition` | 422 | `POST /api/overtime-requests/{overtime_request}/submit`, `.../approve`, `.../reject`, `.../cancel`, `PUT`/`DELETE /api/overtime-requests/{overtime_request}` | This action is not allowed for the current overtime request status. |
-| `hr.overtime_locked_by_payroll` | 422 | `POST /api/overtime-requests/{overtime_request}/cancel` | This overtime request is locked by payroll and cannot be changed. |
+| `hr.overtime_locked_by_payroll` | 422 | `PUT`/`DELETE /api/overtime-requests/{overtime_request}`, `POST .../submit`, `.../approve`, `.../reject`, `.../cancel` (termasuk ESS `cancel`) | This overtime request is locked by payroll and cannot be changed. |
 | `hr.overtime_self_approval_forbidden` | 403 | `POST /api/overtime-requests/{overtime_request}/approve`, `.../reject` | You cannot approve or reject your own overtime request. |
 | `hr.overtime_no_branch_assignment` | 422 | `POST /api/ess/overtime-requests` | Your employee record has no active branch assignment. Ask HR to set one before submitting overtime. |
 | `fx.base_currency_cannot_deactivate` | 422 | `PUT /api/currencies/{currency}` | The base currency cannot be deactivated. |

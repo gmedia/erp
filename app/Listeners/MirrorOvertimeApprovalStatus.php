@@ -24,14 +24,19 @@ class MirrorOvertimeApprovalStatus
             return;
         }
 
-        /** @var OvertimeRequest|null $overtime */
-        $overtime = OvertimeRequest::query()->find($approval->approvable_id);
+        DB::transaction(function () use ($event, $approval): void {
+            /** @var OvertimeRequest|null $overtime */
+            $overtime = OvertimeRequest::query()->lockForUpdate()->find($approval->approvable_id);
 
-        if ($overtime === null) {
-            return;
-        }
+            // Dokumen sudah tidak pending (mis. dibatalkan) atau terkunci payroll: jangan ditimpa.
+            if (
+                $overtime === null
+                || $overtime->status !== OvertimeRequest::STATUS_PENDING_APPROVAL
+                || $overtime->is_locked_by_payroll
+            ) {
+                return;
+            }
 
-        DB::transaction(function () use ($event, $overtime, $approval): void {
             if ($event instanceof ApprovalRequestRejected) {
                 $overtime->update([
                     'status' => OvertimeRequest::STATUS_REJECTED,

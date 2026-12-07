@@ -6,6 +6,7 @@ use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Hr\OvertimeRateConfigRequest;
 use App\Models\OvertimeRateConfig;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -47,7 +48,7 @@ class OvertimeRateConfigController extends Controller
     {
         $this->rejectOverlapping($request);
 
-        $config = OvertimeRateConfig::query()->create($request->validated());
+        $config = $this->persist(fn () => OvertimeRateConfig::query()->create($request->validated()));
 
         return response()->json(['data' => $config], 201);
     }
@@ -62,19 +63,22 @@ class OvertimeRateConfigController extends Controller
         $validated = $request->validated();
         $payload = [];
 
+        // PUT/PATCH parsial: field yang tidak dikirim mempertahankan nilai tersimpan.
         foreach (self::UPDATABLE_FIELDS as $field) {
             $payload[$field] = array_key_exists($field, $validated)
                 ? $validated[$field]
                 : $overtimeRateConfig->getAttribute($field);
         }
 
-        // Cek overlap memakai nilai efektif (input baru + nilai lama), bukan hanya input parsial.
-        $request->merge($payload);
         $this->rejectOverlapping($request);
 
-        $overtimeRateConfig->update($payload);
+        $config = $this->persist(function () use ($overtimeRateConfig, $payload): OvertimeRateConfig {
+            $overtimeRateConfig->update($payload);
 
-        return response()->json(['data' => $overtimeRateConfig->refresh()]);
+            return $overtimeRateConfig->refresh();
+        });
+
+        return response()->json(['data' => $config]);
     }
 
     public function destroy(OvertimeRateConfig $overtimeRateConfig): JsonResponse
@@ -93,6 +97,32 @@ class OvertimeRateConfigController extends Controller
                 'hr.overtime_rate_overlap',
                 'hr.overtime_rate_overlap',
             );
+        }
+    }
+
+    /**
+     * Tangkap 1062 (duplicate key ot_rate_day_eff_tier_uniq) bila dua permintaan lolos pre-check
+     * bersamaan; dipetakan ke 422 overlap, bukan 500.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $write
+     * @return T
+     */
+    private function persist(callable $write): mixed
+    {
+        try {
+            return $write();
+        } catch (QueryException $exception) {
+            if ((int) ($exception->errorInfo[1] ?? 0) === 1062) {
+                throw ApiErrorException::translated(
+                    422,
+                    'hr.overtime_rate_overlap',
+                    'hr.overtime_rate_overlap',
+                );
+            }
+
+            throw $exception;
         }
     }
 }

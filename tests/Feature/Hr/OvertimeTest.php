@@ -152,12 +152,12 @@ it('menghitung pecahan menit 90 menit sebagai 1x1.50 + 0.5x2.00 = 2.50', functio
 });
 
 it('menolak 422 bila tidak ada konfigurasi tarif untuk tanggal tersebut', function () {
-    $user = createTestUserWithPermissions(['hr_overtime', 'hr_overtime.create']);
-    Sanctum::actingAs($user, ['*']);
+    $actor = overtimeActor(['hr_overtime', 'hr_overtime.create']);
+    Sanctum::actingAs($actor['user'], ['*']);
 
     postJson('/api/overtime-requests', overtimePayload([
-        'employee_id' => $user->employee->id,
-        'branch_id' => Branch::factory()->create()->id,
+        'employee_id' => $actor['employee']->id,
+        'branch_id' => $actor['branch']->id,
     ]))
         ->assertStatus(422)
         ->assertJsonPath('error_code', 'hr.overtime_rate_not_configured');

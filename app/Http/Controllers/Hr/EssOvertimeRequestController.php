@@ -2,19 +2,16 @@
 
 namespace App\Http\Controllers\Hr;
 
-use App\Actions\Hr\GenerateOvertimeRequestNumberAction;
+use App\Actions\Hr\CreateOvertimeRequestAction;
 use App\Actions\Hr\OvertimeRequestWorkflowAction;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Hr\OvertimeScheduleRules;
 use App\Models\Employee;
-use App\Models\OvertimeRateConfig;
 use App\Models\OvertimeRequest;
-use App\Services\Hr\OvertimeMultiplierCalculator;
-use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\Rule;
 
 /**
  * Self-service lembur (ESS, T3A-PR3b #1044). Permission: ess.
@@ -25,8 +22,7 @@ use Illuminate\Validation\Rule;
 class EssOvertimeRequestController extends Controller
 {
     public function __construct(
-        private readonly OvertimeMultiplierCalculator $calculator,
-        private readonly GenerateOvertimeRequestNumberAction $numbers,
+        private readonly CreateOvertimeRequestAction $createOvertime,
         private readonly OvertimeRequestWorkflowAction $workflow,
     ) {}
 
@@ -47,26 +43,14 @@ class EssOvertimeRequestController extends Controller
     {
         $employee = $this->currentEmployee($request);
 
-        $validated = Validator::make($request->all(), [
-            'overtime_date' => ['required', 'date_format:Y-m-d'],
-            'start_time' => ['required', 'date_format:H:i'],
-            'end_time' => ['required', 'date_format:H:i'],
-            'is_overnight' => ['sometimes', 'boolean'],
-            'day_type' => ['required', 'string', Rule::in(OvertimeRateConfig::DAY_TYPES)],
-            'reason' => ['required', 'string', 'max:1000'],
-        ])->validate();
+        $validated = Validator::make(
+            $request->all(),
+            OvertimeScheduleRules::rules() + ['reason' => ['required', 'string', 'max:1000']],
+        )->validate();
 
-        $calc = $this->calculator->calculate(
-            CarbonImmutable::parse($validated['overtime_date']),
-            (string) $validated['start_time'],
-            (string) $validated['end_time'],
-            (bool) ($validated['is_overnight'] ?? false),
-            (string) $validated['day_type'],
-        );
+        $employment = $employee->currentEmployment;
 
-        $branchId = $employee->currentEmployment?->branch_id;
-
-        if ($branchId === null) {
+        if ($employment === null || $employment->branch_id === null) {
             throw ApiErrorException::translated(
                 422,
                 'hr.overtime_no_branch_assignment',
@@ -74,26 +58,13 @@ class EssOvertimeRequestController extends Controller
             );
         }
 
-        $overtime = OvertimeRequest::query()->create([
-            'request_number' => $this->numbers->execute(
-                $branchId,
-                CarbonImmutable::parse($validated['overtime_date']),
-                null,
-            ),
-            'employee_id' => $employee->id,
-            'branch_id' => $branchId,
-            'overtime_date' => $validated['overtime_date'],
-            'start_time' => $validated['start_time'],
-            'end_time' => $validated['end_time'],
-            'is_overnight' => (bool) ($validated['is_overnight'] ?? false),
-            'day_type' => $validated['day_type'],
-            'duration_minutes' => $calc['duration_minutes'],
-            'multiplier_hours' => $calc['multiplier_hours'],
-            'hourly_divisor_snapshot' => $calc['hourly_divisor'],
-            'reason' => $validated['reason'],
-            'status' => OvertimeRequest::STATUS_DRAFT,
-            'created_by' => $request->user()?->id,
-        ]);
+        $overtime = $this->createOvertime->execute(
+            employeeId: $employee->id,
+            branchId: (int) $employment->branch_id,
+            companyId: $employment->company_id,
+            validated: $validated,
+            createdBy: $request->user()?->id,
+        );
 
         return response()->json(['data' => $overtime], 201);
     }

@@ -4,6 +4,8 @@ namespace App\Actions\Hr;
 
 use App\Actions\Approvals\TriggerApprovalAction;
 use App\Exceptions\ApiErrorException;
+use App\Models\ApprovalRequest;
+use App\Models\ApprovalRequestStep;
 use App\Models\OvertimeRequest;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -28,6 +30,8 @@ class OvertimeRequestWorkflowAction
         return DB::transaction(function () use ($overtime): OvertimeRequest {
             $overtime = OvertimeRequest::query()->lockForUpdate()->findOrFail($overtime->getKey());
 
+            $this->assertNotLockedByPayroll($overtime);
+
             if ($overtime->status !== OvertimeRequest::STATUS_DRAFT) {
                 throw ApiErrorException::translated(
                     422,
@@ -49,6 +53,7 @@ class OvertimeRequestWorkflowAction
         return DB::transaction(function () use ($overtime, $approver): OvertimeRequest {
             $overtime = OvertimeRequest::query()->lockForUpdate()->findOrFail($overtime->getKey());
 
+            $this->assertNotLockedByPayroll($overtime);
             $this->assertPending($overtime);
             $this->assertNotSelfDecision($overtime, $approver);
             $this->assertNoActiveFlow($overtime);
@@ -69,6 +74,7 @@ class OvertimeRequestWorkflowAction
         return DB::transaction(function () use ($overtime, $approver, $reason): OvertimeRequest {
             $overtime = OvertimeRequest::query()->lockForUpdate()->findOrFail($overtime->getKey());
 
+            $this->assertNotLockedByPayroll($overtime);
             $this->assertPending($overtime);
             $this->assertNotSelfDecision($overtime, $approver);
             $this->assertNoActiveFlow($overtime);
@@ -89,13 +95,7 @@ class OvertimeRequestWorkflowAction
         return DB::transaction(function () use ($overtime): OvertimeRequest {
             $overtime = OvertimeRequest::query()->lockForUpdate()->findOrFail($overtime->getKey());
 
-            if ($overtime->is_locked_by_payroll) {
-                throw ApiErrorException::translated(
-                    422,
-                    'hr.overtime_locked_by_payroll',
-                    'hr.overtime_locked_by_payroll',
-                );
-            }
+            $this->assertNotLockedByPayroll($overtime);
 
             if (in_array($overtime->status, [OvertimeRequest::STATUS_REJECTED, OvertimeRequest::STATUS_CANCELLED], true)) {
                 throw ApiErrorException::translated(
@@ -105,6 +105,22 @@ class OvertimeRequestWorkflowAction
                 );
             }
 
+            // Batalkan ApprovalRequest aktif agar listener tidak membangkitkan request yang sudah batal.
+            $activeApprovals = ApprovalRequest::query()
+                ->where('approvable_type', OvertimeRequest::class)
+                ->where('approvable_id', $overtime->getKey())
+                ->whereIn('status', ['pending', 'in_progress'])
+                ->get();
+
+            foreach ($activeApprovals as $approval) {
+                ApprovalRequestStep::query()
+                    ->where('approval_request_id', $approval->getKey())
+                    ->where('status', 'pending')
+                    ->update(['status' => 'skipped']);
+
+                $approval->update(['status' => 'cancelled', 'completed_at' => now()]);
+            }
+
             $overtime->update(['status' => OvertimeRequest::STATUS_CANCELLED]);
 
             return $overtime->refresh();
@@ -112,12 +128,28 @@ class OvertimeRequestWorkflowAction
     }
 
     /**
-     * Bila ApprovalFlow aktif sudah memegang dokumen, keputusan harus lewat step approval
-     * (listener MirrorOvertimeApprovalStatus yang menyinkronkan status), bukan jalur langsung.
+     * Dokumen yang sudah dikunci payroll tidak boleh berubah statusnya.
+     */
+    public function assertNotLockedByPayroll(OvertimeRequest $overtime): void
+    {
+        if ($overtime->is_locked_by_payroll) {
+            throw ApiErrorException::translated(
+                422,
+                'hr.overtime_locked_by_payroll',
+                'hr.overtime_locked_by_payroll',
+            );
+        }
+    }
+
+    /**
+     * Bila ApprovalFlow aktif (pending/in_progress) sudah memegang dokumen, keputusan harus lewat
+     * step approval (listener MirrorOvertimeApprovalStatus yang menyinkronkan status), bukan jalur langsung.
      */
     private function assertNoActiveFlow(OvertimeRequest $overtime): void
     {
-        $hasActiveFlow = $overtime->approvalRequests()->where('status', 'pending')->exists();
+        $hasActiveFlow = $overtime->approvalRequests()
+            ->whereIn('status', ['pending', 'in_progress'])
+            ->exists();
 
         if ($hasActiveFlow) {
             throw ApiErrorException::translated(
