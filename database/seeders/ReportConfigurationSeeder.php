@@ -152,6 +152,11 @@ class ReportConfigurationSeeder extends Seeder
             ['total_equity', 'TOTAL EKUITAS', ReportSection::TYPE_TOTAL, 'equity', null, null, null, null],
 
             ['total_liab_equity', 'TOTAL KEWAJIBAN + EKUITAS', ReportSection::TYPE_TOTAL, null, null, null, '{total_liabilities} + {total_equity}', null],
+
+            // Ekuitas konsolidasi (T4D-PR1, #1069). Elemen ke-9 = sort_order eksplisit agar
+            // section yang sudah ada mempertahankan urutannya (sisip di antara 130 dan 140).
+            ['translation_reserve', 'Selisih Kurs Penjabaran (CTA)', ReportSection::TYPE_DETAIL, 'equity', null, null, null, ['33000'], 132],
+            ['non_controlling_interest', 'Kepentingan Non-Pengendali', ReportSection::TYPE_DETAIL, 'equity', null, null, null, ['34000'], 134],
         ];
 
         $this->seedSections($config, $sections, 'balance_sheet', $upgrade);
@@ -168,12 +173,12 @@ class ReportConfigurationSeeder extends Seeder
 
         $sections = [
             ['revenue_header', 'PENDAPATAN', ReportSection::TYPE_HEADER, null, null, null, null, null],
-            ['operating_revenue', 'Pendapatan Operasional', ReportSection::TYPE_DETAIL, 'revenue', null, null, null, ['41000', '41900']],
+            ['operating_revenue', 'Pendapatan Operasional', ReportSection::TYPE_DETAIL, 'revenue', null, null, null, ['41000', '41900', '41950']],
             ['non_operating_revenue', 'Pendapatan Lain-lain', ReportSection::TYPE_DETAIL, 'revenue', null, null, null, ['41800']],
             ['total_revenue', 'TOTAL PENDAPATAN', ReportSection::TYPE_SUBTOTAL, 'revenue', null, null, null, null],
 
             ['cogs_header', 'HARGA POKOK PENJUALAN', ReportSection::TYPE_HEADER, null, null, null, null, null],
-            ['cost_of_goods_sold', 'Harga Pokok Penjualan', ReportSection::TYPE_DETAIL, 'expense', null, null, null, ['51000', '51900']],
+            ['cost_of_goods_sold', 'Harga Pokok Penjualan', ReportSection::TYPE_DETAIL, 'expense', null, null, null, ['51000', '51900', '51950']],
             ['gross_profit', 'LABA KOTOR', ReportSection::TYPE_SUBTOTAL, null, null, null, '{total_revenue} - {cost_of_goods_sold}', null],
 
             ['operating_expense_header', 'BEBAN OPERASIONAL', ReportSection::TYPE_HEADER, null, null, null, null, null],
@@ -246,7 +251,7 @@ class ReportConfigurationSeeder extends Seeder
     /**
      * @param  array<int, array{
      *     0: string, 1: string, 2: string, 3: ?string, 4: ?string, 5: ?string,
-     *     6: ?string, 7: ?array<int, string>
+     *     6: ?string, 7: ?array<int, string>, 8?: int
      * }>  $sections
      */
     private function seedSections(
@@ -264,10 +269,12 @@ class ReportConfigurationSeeder extends Seeder
                 ->delete();
         }
 
-        foreach ($sections as $order => [$code, $name, $type, $accountType, $subType, $sign, $formula, $accountCodes]) {
+        foreach ($sections as $order => $section) {
+            [$code, $name, $type, $accountType, $subType, $sign, $formula, $accountCodes] = $section;
+
             $attributes = [
                 'name' => $name,
-                'sort_order' => ($order + 1) * 10,
+                'sort_order' => $section[8] ?? ($order + 1) * 10,
                 'section_type' => $type,
                 'account_type_filter' => $accountType,
                 'account_sub_type_filter' => $subType,

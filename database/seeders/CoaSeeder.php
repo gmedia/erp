@@ -94,6 +94,9 @@ class CoaSeeder extends Seeder
         // Akun Treasury: uang muka karyawan (11350) dan utang klaim beban (21250) (T3B-PR1, #1036).
         $this->ensureTreasuryAccounts($coaVersion2026->id);
 
+        // Akun konsolidasi & antar perusahaan (T4D-PR1, #1069). Setting GL hanya diisi bila masih kosong.
+        $this->ensureConsolidationAccounts($coaVersion2026->id);
+
         // Fetch account maps from database for reliability
         $accountMap2025 = Account::where('coa_version_id', $coaVersion2025->id)
             ->pluck('id', 'code')
@@ -330,6 +333,36 @@ class CoaSeeder extends Seeder
                 Setting::updateOrCreate(
                     ['key' => $settingKey],
                     ['group' => 'accounting', 'value' => (string) $accountId, 'type' => 'string'],
+                );
+            }
+        }
+    }
+
+    /**
+     * Akun antar perusahaan & konsolidasi (T4D-PR1, #1069). Idempoten; setting GL hanya diisi bila
+     * masih kosong, dan hanya dari COA 2026 Enhanced. Parent selalu akun grup (11000/21000/30000/
+     * 40000/50000), BUKAN akun daun aktif seperti 11110, 41000, atau 52000.
+     */
+    private function ensureConsolidationAccounts(int $coaVersionId): void
+    {
+        $accounts = [
+            'intercompany_receivable_account_id' => ['11000', ['code' => '11900', 'name' => 'Due From Affiliates / Piutang Antar Perusahaan', 'type' => 'asset', 'sub_type' => 'current_asset', 'normal_balance' => 'debit', 'level' => 3]],
+            'intercompany_payable_account_id' => ['21000', ['code' => '21900', 'name' => 'Due To Affiliates / Utang Antar Perusahaan', 'type' => 'liability', 'sub_type' => 'current_liability', 'normal_balance' => 'credit', 'level' => 3]],
+            'translation_reserve_account_id' => ['30000', ['code' => '33000', 'name' => 'Cumulative Translation Adjustment (CTA) / Selisih Kurs Penjabaran', 'type' => 'equity', 'normal_balance' => 'credit', 'level' => 2]],
+            'non_controlling_interest_account_id' => ['30000', ['code' => '34000', 'name' => 'Non-Controlling Interest (NCI) / Kepentingan Non-Pengendali', 'type' => 'equity', 'normal_balance' => 'credit', 'level' => 2]],
+            'intercompany_revenue_account_id' => ['40000', ['code' => '41950', 'name' => 'Intercompany Revenue / Pendapatan Antar Perusahaan', 'type' => 'revenue', 'normal_balance' => 'credit', 'level' => 2]],
+            'intercompany_expense_account_id' => ['50000', ['code' => '51950', 'name' => 'Intercompany Expense / Beban Antar Perusahaan', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2]],
+        ];
+
+        foreach ($accounts as $settingKey => [$parentCode, $attributes]) {
+            $account = $this->firstOrCreateAccount($coaVersionId, $parentCode, $attributes);
+
+            $current = Setting::query()->where('key', $settingKey)->value('value');
+
+            if ($current === null || trim((string) $current) === '') {
+                Setting::updateOrCreate(
+                    ['key' => $settingKey],
+                    ['group' => 'accounting', 'value' => (string) $account->id, 'type' => 'string'],
                 );
             }
         }

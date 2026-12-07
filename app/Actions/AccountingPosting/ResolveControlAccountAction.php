@@ -136,6 +136,54 @@ class ResolveControlAccountAction
     }
 
     /**
+     * Resolusi generik akun GL dari Setting $settingKey (T4D-PR1, #1069), fail-closed.
+     *
+     * Urutan: (1) Setting berisi id akun; (2) bila kosong dan $fallbackCode diberikan, akun aktif
+     * dengan kode itu di COA yang berlaku. Akun yang dipilih lalu dipetakan ke COA yang berlaku
+     * (aktif langsung, kode sama, lalu account_mappings tunggal). Gagal -> 422
+     * `accounting.gl_setting_not_configured`; tidak ada tebakan akun.
+     *
+     * $coaVersionId null = COA aktif yang berlaku pada hari ini (resolveVersion).
+     */
+    public function resolveSettingAccount(string $settingKey, ?string $fallbackCode = null, ?int $coaVersionId = null): Account
+    {
+        $coaVersion = $coaVersionId !== null
+            ? CoaVersion::query()->find($coaVersionId)
+            : $this->resolveVersion(now()->toDateString());
+
+        if ($coaVersion === null) {
+            throw $this->settingAccountNotConfigured($settingKey);
+        }
+
+        $settingValue = Setting::get($settingKey);
+        $accountId = is_scalar($settingValue) && ! is_bool($settingValue) && ctype_digit((string) $settingValue)
+            ? (int) $settingValue
+            : 0;
+        $primary = $accountId > 0 ? Account::query()->find($accountId) : null;
+
+        if ($primary === null) {
+            return $this->resolveSettingFallback($settingKey, $fallbackCode, $coaVersion);
+        }
+
+        if ($primary->coa_version_id === $coaVersion->id && $primary->is_active) {
+            return $primary;
+        }
+
+        $sameCode = Account::query()
+            ->where('coa_version_id', $coaVersion->id)
+            ->where('code', $primary->code)
+            ->where('is_active', true)
+            ->first();
+
+        if ($sameCode !== null) {
+            return $sameCode;
+        }
+
+        return $this->resolveThroughMapping($primary, $coaVersion)
+            ?? throw $this->settingAccountNotConfigured($settingKey);
+    }
+
+    /**
      * COA version aktif yang berlaku untuk tanggal jurnal. Dipakai juga oleh
      * validasi baris jurnal agar seluruh akun berasal dari COA yang sama.
      */
@@ -169,6 +217,29 @@ class ResolveControlAccountAction
         }
 
         throw $this->ambiguous($entryDate);
+    }
+
+    private function resolveSettingFallback(string $settingKey, ?string $fallbackCode, CoaVersion $coaVersion): Account
+    {
+        $fallback = $fallbackCode !== null && $fallbackCode !== ''
+            ? Account::query()
+                ->where('coa_version_id', $coaVersion->id)
+                ->where('code', $fallbackCode)
+                ->where('is_active', true)
+                ->first()
+            : null;
+
+        return $fallback ?? throw $this->settingAccountNotConfigured($settingKey);
+    }
+
+    private function settingAccountNotConfigured(string $settingKey): ApiErrorException
+    {
+        return ApiErrorException::translated(
+            422,
+            'accounting.gl_setting_not_configured',
+            'accounting.gl_setting_not_configured',
+            ['setting' => $settingKey],
+        );
     }
 
     private function fxAccountNotConfigured(string $settingKey): ApiErrorException
