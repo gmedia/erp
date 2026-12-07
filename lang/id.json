@@ -7261,5 +7261,17 @@
   "manufacturing.bom_in_use": "BOM ini dipakai perintah produksi dan tidak dapat dihapus.",
   "manufacturing.bom_version_not_found": "Versi BOM tidak ditemukan.",
   "validation.manufacturing.bom_effective_range": "Tanggal berlaku sampai tidak boleh sebelum tanggal berlaku mulai.",
-  "manufacturing.bom_code_duplicate": "Kode BOM sudah digunakan."
+  "manufacturing.bom_code_duplicate": "Kode BOM sudah digunakan.",
+  "manufacturing.production_order_no_bom": "Produk ini belum punya versi BOM aktif. Pilih versi BOM atau isi item material secara manual.",
+  "manufacturing.production_order_no_items": "Perintah produksi tanpa item material tidak dapat diajukan atau dirilis.",
+  "manufacturing.production_order_not_draft": "Hanya perintah produksi berstatus draft yang dapat diubah, diajukan, atau dirilis.",
+  "manufacturing.production_order_submitted_locked": "Perintah produksi yang sudah diajukan tidak dapat diubah atau dihapus lagi.",
+  "manufacturing.production_order_pending_approval": "Perintah produksi ini menunggu persetujuan dan tidak dapat dirilis langsung.",
+  "manufacturing.production_order_approval_required": "Alur persetujuan sudah dikonfigurasi untuk perintah produksi. Rilis dilakukan melalui persetujuan.",
+  "manufacturing.production_order_not_cancellable": "Hanya perintah produksi berstatus draft atau dirilis yang dapat dibatalkan.",
+  "validation.manufacturing.production_order_date_range": "Tanggal selesai rencana tidak boleh sebelum tanggal mulai rencana.",
+  "validation.manufacturing.production_order_branch_mismatch": "Data yang dipilih bukan milik cabang perintah produksi.",
+  "validation.manufacturing.production_order_bom_mismatch": "Versi BOM bukan milik produk jadi yang dipilih.",
+  "validation.manufacturing.production_order_bom_not_active": "Hanya versi BOM aktif yang dapat dipakai untuk perintah produksi.",
+  "validation.manufacturing.production_order_lot_product_mismatch": "Lot bukan milik produk material pada baris ini."
 }

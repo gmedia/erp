@@ -7261,5 +7261,17 @@
   "manufacturing.bom_in_use": "This BOM is used by production orders and cannot be deleted.",
   "manufacturing.bom_version_not_found": "The BOM version was not found.",
   "validation.manufacturing.bom_effective_range": "The effective-to date must not be before the effective-from date.",
-  "manufacturing.bom_code_duplicate": "A BOM with this code already exists."
+  "manufacturing.bom_code_duplicate": "A BOM with this code already exists.",
+  "manufacturing.production_order_no_bom": "No active BOM version is available for this product. Choose a BOM version or supply the material items manually.",
+  "manufacturing.production_order_no_items": "A production order without material items cannot be submitted or released.",
+  "manufacturing.production_order_not_draft": "Only draft production orders can be changed, submitted, or released.",
+  "manufacturing.production_order_submitted_locked": "A submitted production order can no longer be edited or deleted.",
+  "manufacturing.production_order_pending_approval": "This production order is waiting for approval and cannot be released directly.",
+  "manufacturing.production_order_approval_required": "An approval flow is configured for production orders. Release happens through the approval.",
+  "manufacturing.production_order_not_cancellable": "Only draft or released production orders can be cancelled.",
+  "validation.manufacturing.production_order_date_range": "The planned end date must not be before the planned start date.",
+  "validation.manufacturing.production_order_branch_mismatch": "The selected record does not belong to the production order branch.",
+  "validation.manufacturing.production_order_bom_mismatch": "The BOM version does not belong to the selected finished product.",
+  "validation.manufacturing.production_order_bom_not_active": "Only an active BOM version can be used for a production order.",
+  "validation.manufacturing.production_order_lot_product_mismatch": "The lot does not belong to the material product of this line."
 }

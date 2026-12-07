@@ -23,6 +23,7 @@ class EntityStatePermissionEvaluator
         'leave_request' => 'hr_leave',
         'overtime_request' => 'hr_overtime',
         'payroll_run' => 'hr_payroll',
+        'production_order' => 'production_order',
     ];
 
     public function canAccess(?User $user, string $entityType): bool
