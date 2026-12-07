@@ -72,7 +72,11 @@ function nonGetApiRoutesWithPermissionFlag(): array
             }
 
             $hasPermission = collect($route->gatherMiddleware())
-                ->contains(fn (string $middleware) => str_starts_with($middleware, 'permission:'));
+                ->contains(fn (string $middleware): bool => (
+                    str_starts_with($middleware, 'permission:') && trim(substr($middleware, 11)) !== ''
+                ) || (
+                    str_starts_with($middleware, 'permission-any:') && trim(substr($middleware, 15)) !== ''
+                ));
 
             $key = "{$method} {$uri}";
             $rows[$key] = [$key, $hasPermission];

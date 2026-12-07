@@ -2,6 +2,7 @@
 
 namespace App\Actions\Approvals;
 
+use App\Contracts\EnforcesApprovalSoD;
 use App\Exceptions\ConcurrentApprovalStepException;
 use App\Models\ApprovalDelegation;
 use App\Models\ApprovalRequest;
@@ -24,6 +25,10 @@ class ResolveApprovalStepActorAction
      */
     public function execute(ApprovalRequest $approvalRequest, int $userId): ?ApprovalRequestStep
     {
+        if ($this->forbidsSelfApproval($approvalRequest, $userId)) {
+            return null;
+        }
+
         /** @var ApprovalRequestStep|null $step */
         $step = $approvalRequest->steps()
             ->where('status', 'pending')
@@ -38,6 +43,22 @@ class ResolveApprovalStepActorAction
             ->first();
 
         return $step;
+    }
+
+    /**
+     * SoD terpusat (EnforcesApprovalSoD). Hanya berlaku untuk model yang mengimplementasikan
+     * kontrak; model lama tetap memakai perilaku self-approval #858.
+     */
+    public function forbidsSelfApproval(ApprovalRequest $approvalRequest, int $userId): bool
+    {
+        $approvable = $approvalRequest->approvable;
+
+        if (! $approvable instanceof EnforcesApprovalSoD) {
+            return false;
+        }
+
+        return in_array($userId, $approvable->forbidsSelfApprovalUserIds(), true)
+            || (int) $approvalRequest->submitted_by === $userId;
     }
 
     /**
