@@ -75,25 +75,38 @@ class ResolveControlAccountAction
     /**
      * Resolusi akun GL selisih kurs (T2A-PR4, #1020) dari Setting $settingKey untuk $entryDate.
      *
-     * Jalur yang sama dengan resolveTaxAccount (kode sama lalu account_mappings). Fail-closed:
-     * setting kosong, akun tidak ada, atau tidak aktif tanpa padanan tunggal -> 422
+     * Fail-closed: setting kosong, akun tidak ada, atau tidak aktif tanpa padanan tunggal -> 422
      * fx.gl_account_not_configured. Tidak ada tebakan kode akun.
      */
     public function resolveFxAccount(string $settingKey, string $entryDate): Account
     {
-        $accountId = (int) Setting::get($settingKey);
-        $primary = $accountId > 0 ? Account::query()->find($accountId) : null;
+        return $this->resolveEntryDateSettingAccount($settingKey, $entryDate, 'fx.gl_account_not_configured');
+    }
+
+    /**
+     * Resolusi akun GL dari Setting $settingKey (akun id) untuk jurnal pada $entryDate.
+     *
+     * Jalur yang sama dengan resolveTaxAccount: akun aktif di CoA berlaku, lalu kode sama, lalu
+     * account_mappings. Fail-closed: bila tidak ada hasil tunggal, 422 dengan $errorCode
+     * (juga kunci terjemahan, dengan parameter :setting). Tidak ada tebakan kode akun.
+     */
+    public function resolveEntryDateSettingAccount(string $settingKey, string $entryDate, string $errorCode): Account
+    {
+        $accountId = $this->parseSettingAccountId(Setting::get($settingKey));
+        $primary = $accountId !== null ? Account::query()->find($accountId) : null;
 
         if ($primary === null) {
-            throw $this->fxAccountNotConfigured($settingKey);
+            throw $this->entryDateSettingNotConfigured($settingKey, $errorCode);
         }
 
-        $coaVersion = $this->resolveVersion($entryDate);
+        $resolved = $this->resolveSettingCounterpart($primary, $this->resolveVersion($entryDate));
 
-        // Samakan dengan resolveTaxAccount: akun CoA lama yang diarsipkan tetap bisa lolos
-        // lewat kode sama / account_mappings.
-        return $this->mapToVersion($primary, $coaVersion)
-            ?? throw $this->fxAccountNotConfigured($settingKey);
+        // Fail-closed: akun kelompok (punya anak) tidak boleh menerima jurnal.
+        if ($resolved === null || $resolved->children()->exists()) {
+            throw $this->entryDateSettingNotConfigured($settingKey, $errorCode);
+        }
+
+        return $resolved;
     }
 
     /**
@@ -190,17 +203,48 @@ class ResolveControlAccountAction
 
     private function settingAccountNotConfigured(string $settingKey): ApiErrorException
     {
-        return ApiErrorException::translated(
-            422,
-            'accounting.gl_setting_not_configured',
-            'accounting.gl_setting_not_configured',
-            ['setting' => $settingKey],
-        );
+        return $this->entryDateSettingNotConfigured($settingKey, 'accounting.gl_setting_not_configured');
     }
 
-    private function fxAccountNotConfigured(string $settingKey): ApiErrorException
+    /**
+     * Akun primer di CoA berlaku: langsung bila aktif, lalu kode sama, lalu account_mappings.
+     * Akun CoA lama yang diarsipkan tetap bisa lolos lewat sameCode / account_mappings.
+     */
+    private function resolveSettingCounterpart(Account $primary, CoaVersion $coaVersion): ?Account
     {
-        return ApiErrorException::translated(422, 'fx.gl_account_not_configured', 'fx.gl_account_not_configured', [
+        if ($primary->coa_version_id === $coaVersion->id && $primary->is_active) {
+            return $primary;
+        }
+
+        $sameCode = Account::query()
+            ->where('coa_version_id', $coaVersion->id)
+            ->where('code', $primary->code)
+            ->where('is_active', true)
+            ->first();
+
+        return $sameCode ?? $this->resolveThroughMapping($primary, $coaVersion);
+    }
+
+    /**
+     * Nilai setting akun yang sah: integer positif atau string digit desimal tanpa nol di depan.
+     * Nilai cacat ("12abc", "1e3", "0", spasi internal, array) ditolak, bukan di-cast.
+     */
+    private function parseSettingAccountId(mixed $raw): ?int
+    {
+        if (is_int($raw)) {
+            return $raw > 0 ? $raw : null;
+        }
+
+        if (is_string($raw) && preg_match('/\A[1-9]\d{0,17}\z/', trim($raw)) === 1) {
+            return (int) trim($raw);
+        }
+
+        return null;
+    }
+
+    private function entryDateSettingNotConfigured(string $settingKey, string $errorCode): ApiErrorException
+    {
+        return ApiErrorException::translated(422, $errorCode, $errorCode, [
             'setting' => $settingKey,
         ]);
     }

@@ -52,6 +52,7 @@ export function statusBadgeVariant(
         case 'allocated':
         case 'exported':
         case 'reported':
+        case 'present':
             return POSITIVE;
 
         case 'ready':
@@ -70,6 +71,7 @@ export function statusBadgeVariant(
         case 'partially_ordered':
         case 'partially_paid':
         case 'partially_processed':
+        case 'late':
         case 'partially_settled':
             return PENDING;
 
@@ -92,6 +94,7 @@ export function statusBadgeVariant(
         case 'in_transit':
         case 'dispatched':
         case 'step_approved':
+        case 'leave':
             return INFO;
 
         // Surat jalan sudah diterima pelanggan (selesai, tanpa konotasi "approved").
@@ -117,6 +120,7 @@ export function statusBadgeVariant(
         case 'discontinued':
         case 'expired':
         case 'disposed':
+        case 'absent':
             return DANGER;
 
         case 'lost':
@@ -297,6 +301,10 @@ const STATUS_TRANSLATION_KEYS = new Set([
     'replaced',
     'queued',
     'processing',
+    'present',
+    'late',
+    'absent',
+    'leave',
 ]);
 
 export function statusTranslationKey(

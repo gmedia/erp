@@ -5,11 +5,15 @@ namespace App\Http\Controllers\Hr;
 use App\Actions\Hr\CalculatePayrollRunAction;
 use App\Actions\Hr\CancelPayrollRunAction;
 use App\Actions\Hr\CreatePayrollRunAction;
+use App\Actions\Hr\MarkPayrollPaidAction;
+use App\Actions\Hr\PostPayrollJournalAction;
+use App\Actions\Hr\ReversePayrollRunAction;
 use App\Actions\Hr\SubmitPayrollRunAction;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Hr\Concerns\ParsesStrictPositiveInt;
+use App\Http\Requests\Hr\PayrollRunTransitionRules;
 use App\Http\Requests\Hr\StorePayrollRunRules;
 use App\Http\Requests\Hr\UpdatePayrollRunRules;
 use App\Models\PayrollItem;
@@ -38,6 +42,9 @@ class PayrollRunController extends Controller
         private readonly SubmitPayrollRunAction $submitAction,
         private readonly CancelPayrollRunAction $cancelAction,
         private readonly PayrollBankTransferCsv $bankCsv,
+        private readonly PostPayrollJournalAction $postAction,
+        private readonly MarkPayrollPaidAction $payAction,
+        private readonly ReversePayrollRunAction $reverseAction,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -131,6 +138,47 @@ class PayrollRunController extends Controller
         $this->abortUnlessBranchInScope($payrollRun->branch_id);
 
         return response()->json(['data' => $this->cancelAction->execute($payrollRun)]);
+    }
+
+    public function post(Request $request, PayrollRun $payrollRun): JsonResponse
+    {
+        $this->abortUnlessBranchInScope($payrollRun->branch_id);
+
+        $validated = Validator::make($request->all(), PayrollRunTransitionRules::post())->validate();
+
+        return response()->json(['data' => $this->postAction->execute(
+            $payrollRun,
+            $validated['posting_date'] ?? null,
+            (int) $request->user()?->id,
+        )]);
+    }
+
+    public function pay(Request $request, PayrollRun $payrollRun): JsonResponse
+    {
+        $this->abortUnlessBranchInScope($payrollRun->branch_id);
+
+        $validated = Validator::make($request->all(), PayrollRunTransitionRules::pay())->validate();
+
+        return response()->json(['data' => $this->payAction->execute(
+            $payrollRun,
+            $validated['payment_date'],
+            (int) $validated['bank_account_id'],
+            (int) $request->user()?->id,
+        )]);
+    }
+
+    public function reverse(Request $request, PayrollRun $payrollRun): JsonResponse
+    {
+        $this->abortUnlessBranchInScope($payrollRun->branch_id);
+
+        $validated = Validator::make($request->all(), PayrollRunTransitionRules::reverse())->validate();
+
+        return response()->json(['data' => $this->reverseAction->execute(
+            $payrollRun,
+            $validated['reversal_date'],
+            $validated['reason'],
+            (int) $request->user()?->id,
+        )]);
     }
 
     public function items(Request $request, PayrollRun $payrollRun): JsonResponse

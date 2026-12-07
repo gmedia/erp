@@ -31,6 +31,7 @@ const Departments = lazy(() => import('./pages/departments/index'));
 const Positions = lazy(() => import('./pages/positions/index'));
 const Employees = lazy(() => import('./pages/employees/index'));
 const HrLeaves = lazy(() => import('./pages/hr-leaves/index'));
+const HrEss = lazy(() => import('./pages/hr-ess/index'));
 const Customers = lazy(() => import('./pages/customers/index'));
 const CustomerCategories = lazy(
     () => import('./pages/customer-categories/index'),
@@ -383,6 +384,14 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <HrLeaves />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/ess"
+                    element={
+                        <P>
+                            <HrEss />
                         </P>
                     }
                 />

@@ -54,7 +54,7 @@ const getLeaveRequestFormDefaults = (
     };
 };
 
-function LeaveAttachmentField({
+export function LeaveAttachmentField({
     existingAttachment,
 }: Readonly<{ existingAttachment?: string | null }>) {
     const { setValue } = useFormContext<LeaveRequestFormData>();

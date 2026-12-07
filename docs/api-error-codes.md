@@ -34,10 +34,11 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `entity_state.transition_forbidden` | 403 | `POST /api/entity-states/{entityType}/{entityId}/transition` | Transition not allowed for your role. |
 | `entity_state.entity_not_found` | 404 | entity state endpoints | Entity not found. |
 | `hr.payroll_run_duplicate` | 422 | `POST /api/payroll-runs` | A payroll run already exists for this branch, period, and run type. |
-| `hr.payroll_run_invalid_status` | 422 | `PUT`/`DELETE /api/payroll-runs/{payroll_run}`, `POST .../calculate`, `.../submit`, `.../cancel` | This action is not allowed for the current payroll run status. |
+| `hr.payroll_run_invalid_status` | 422 | `PUT`/`DELETE /api/payroll-runs/{payroll_run}`, `POST .../calculate`, `.../submit`, `.../cancel`, `.../post`, `.../pay`, `.../reverse` | This action is not allowed for the current payroll run status. |
 | `hr.payroll_profile_missing` | 422 | `POST /api/payroll-runs/{payroll_run}/calculate` | Employee :employee has no HR profile, so payroll cannot be calculated. |
 | `hr.payroll_run_no_approval_flow` | 422 | `POST /api/payroll-runs/{payroll_run}/submit` | No active approval flow is configured for payroll runs. |
 | `hr.payroll_run_not_payable` | 422 | `GET /api/payroll-runs/{payroll_run}/bank-transfer-csv` | Only approved, posted, or paid payroll runs can be exported. |
+| `hr.payroll_gl_account_not_configured` | 422 | `POST /api/payroll-runs/{payroll_run}/post`, `.../pay` | Payroll GL account setting :setting is not configured, inactive, or has no match in the active chart of accounts. |
 | `hr.overtime_rate_overlap` | 422 | `POST /api/overtime-rate-configs`, `PUT /api/overtime-rate-configs/{overtime_rate_config}` | The overtime rate tier overlaps with an existing rate for the same day type and date range. |
 | `hr.overtime_rate_not_configured` | 422 | `POST /api/overtime-requests`, `POST /api/ess/overtime-requests` | No active overtime rate is configured for this date and day type. |
 | `hr.overtime_invalid_duration` | 422 | `POST /api/overtime-requests`, `POST /api/ess/overtime-requests` | Overtime duration must be greater than 0 and at most 12 hours per day. |
@@ -204,6 +205,18 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `projects.task_cycle` | 422 | `PUT /api/projects/{project}/tasks/{task}` | A task cannot be its own parent or a descendant's child (circular WBS hierarchy). |
 | `projects.task_has_children` | 422 | `DELETE /api/projects/{project}/tasks/{task}` | The task has sub-tasks and cannot be deleted. |
 | `projects.milestone_billed` | 422 | `PUT/DELETE /api/projects/{project}/milestones/{milestone}` | A billed milestone can no longer be changed or deleted. |
+| `manufacturing.bom_cycle_detected` | 422 | `POST /api/boms`, `PUT /api/boms/{bom}`, `POST /api/boms/{bom}/versions/{version}/activate`, `POST /api/boms/{bom}/versions/{version}/clone`, `GET /api/boms/{bom}/explode` | A BOM cannot contain itself directly or indirectly (circular reference). |
+| `manufacturing.bom_depth_exceeded` | 422 | `POST /api/boms`, `PUT /api/boms/{bom}`, `POST /api/boms/{bom}/versions/{version}/activate`, `POST /api/boms/{bom}/versions/{version}/clone`, `GET /api/boms/{bom}/explode` | The BOM structure is deeper than the 10 level limit. |
+| `manufacturing.bom_no_active_version` | 422 | `GET /api/boms/{bom}/explode` | This BOM has no active version to explode. |
+| `manufacturing.bom_invalid_yield` | 422 | `GET /api/boms/{bom}/explode` | The BOM version yield quantity must be greater than zero. |
+| `manufacturing.bom_product_already_has_bom` | 422 | `POST /api/boms` | This finished product already has a BOM. Add a new version instead. |
+| `manufacturing.bom_code_duplicate` | 422 | `POST /api/boms`, `PUT /api/boms/{bom}` | A BOM with this code already exists. (field `code`) |
+| `manufacturing.bom_no_draft_version` | 422 | `PUT /api/boms/{bom}` | There is no draft version to edit. Clone a version first. |
+| `manufacturing.bom_version_locked` | 422 | `PUT /api/boms/{bom}` | Only draft BOM versions can be edited. |
+| `manufacturing.bom_version_empty` | 422 | `POST /api/boms/{bom}/versions/{version}/activate` | A BOM version without components cannot be activated. |
+| `manufacturing.bom_active_locked` | 422 | `DELETE /api/boms/{bom}` | A BOM with an active version cannot be deleted. Deactivate or archive it first. |
+| `manufacturing.bom_in_use` | 422 | `DELETE /api/boms/{bom}` | This BOM is used by production orders and cannot be deleted. |
+| `manufacturing.bom_version_not_found` | 404 | `PUT /api/boms/{bom}`, `POST /api/boms/{bom}/versions/{version}/{activate,archive,clone}`, `GET /api/boms/{bom}/explode` | The BOM version was not found. |
 | `approval.self_approval_forbidden` | 403 | `POST /api/my-approvals/{approvalRequest}/approve` | You cannot approve a document you submitted or that is restricted for your account. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.

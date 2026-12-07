@@ -8,7 +8,8 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Membuat payroll run draft (T3A-PR5a, #1055). Kunci alami: cabang + periode + jenis run.
+ * Membuat payroll run draft (T3A-PR5a, #1055). Kunci alami: cabang + periode + jenis run, hanya untuk run aktif
+ * (run `cancelled`/`reversed` melepas slot; unique index `active_slot_key` menjaga race).
  */
 class CreatePayrollRunAction
 {
@@ -31,6 +32,7 @@ class CreatePayrollRunAction
                     ->where('period_year', (int) $validated['period_year'])
                     ->where('period_month', (int) $validated['period_month'])
                     ->where('run_type', (string) $validated['run_type'])
+                    ->whereNotIn('status', PayrollRun::SLOT_RELEASING_STATUSES)
                     ->lockForUpdate()
                     ->exists();
 
