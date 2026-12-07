@@ -3,22 +3,26 @@
 namespace App\Http\Controllers\Hr;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Hr\Concerns\ResolvesListPerPage;
 use App\Http\Requests\Hr\Pph21ProgressiveBracketRequest;
 use App\Http\Resources\Hr\Pph21ProgressiveBracketResource;
 use App\Models\Pph21ProgressiveBracket;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 /**
  * CRUD lapisan progresif Pasal 17 (T3A-PR4, #1037). Route key `ulid`.
  */
 class Pph21ProgressiveBracketController extends Controller
 {
-    public function index(): JsonResponse
+    use ResolvesListPerPage;
+
+    public function index(Request $request): JsonResponse
     {
         $rows = Pph21ProgressiveBracket::query()
             ->orderByDesc('effective_from')
             ->orderBy('taxable_from')
-            ->paginate(100);
+            ->paginate($this->listPerPage($request, 100));
 
         return Pph21ProgressiveBracketResource::collection($rows)->response();
     }

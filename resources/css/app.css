@@ -405,3 +405,45 @@
         width: 100% !important;
     }
 }
+
+@media print {
+    /*
+     * Slip gaji (T3A-PR8): cetak hanya isi dialog slip. Semua konten lain di bawah <body>
+     * (aplikasi, overlay, dan dialog detail run yang menjadi saudara portal slip) disembunyikan.
+     */
+    body:has([data-print-area='payslip'])
+        > :not([data-print-area='payslip']):not(
+            :has([data-print-area='payslip'])
+        ),
+    body:has([data-print-area='payslip']) [data-slot='dialog-overlay'],
+    body:has([data-print-area='payslip'])
+        [data-slot='dialog-content']:not([data-print-area='payslip']) {
+        display: none !important;
+    }
+
+    [data-print-area='payslip'] {
+        visibility: visible !important;
+        position: static !important;
+        width: 100% !important;
+        max-width: none !important;
+        height: auto !important;
+        max-height: none !important;
+        transform: none !important;
+        border: 0 !important;
+        box-shadow: none !important;
+        overflow: visible !important;
+    }
+
+    /* Tailwind v4: translate-x/y memakai properti native `translate` (tidak ikut di-reset `transform`). */
+    [data-slot='dialog-content'][data-print-area='payslip'] {
+        translate: none !important;
+    }
+
+    [data-print-area='payslip'] * {
+        visibility: visible !important;
+    }
+
+    [data-print-area='payslip'] [data-slot='dialog-close'] {
+        display: none !important;
+    }
+}
