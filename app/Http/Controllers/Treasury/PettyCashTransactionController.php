@@ -33,10 +33,15 @@ class PettyCashTransactionController extends Controller
     {
         $perPage = min(max((int) $request->integer('per_page', 15), 1), 100);
         $scopedBranchId = $this->resolveBranchFromRequest($request);
+        $search = is_string($request->input('search')) ? trim((string) $request->input('search')) : '';
+        $term = '%' . addcslashes($search, '%_\\') . '%';
 
         $transactions = PettyCashTransaction::query()
             ->with(PettyCashTransaction::RESOURCE_RELATIONS)
             ->when($scopedBranchId !== null, fn ($query) => $query->where('branch_id', $scopedBranchId))
+            ->when($search !== '', fn ($query) => $query->where(fn ($sub) => $sub
+                ->where('transaction_number', 'like', $term)
+                ->orWhere('description', 'like', $term)))
             ->when(is_string($request->input('status')) && $request->input('status') !== '', fn ($query) => $query->where('status', (string) $request->input('status')))
             ->when(is_string($request->input('type')) && $request->input('type') !== '', fn ($query) => $query->where('type', (string) $request->input('type')))
             ->orderByDesc('transaction_date')

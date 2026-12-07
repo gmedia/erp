@@ -234,6 +234,46 @@ class MenuSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'treasury_expense',
+                'display_name' => 'Treasury & Expense',
+                'permissions' => [
+                    'petty_cash',
+                    'expense_category',
+                ],
+                'icon' => 'Wallet',
+                'url' => null,
+                'child' => [
+                    [
+                        'name' => 'petty_cash',
+                        'display_name' => 'Petty Cash',
+                        'permissions' => [
+                            'petty_cash',
+                            'petty_cash.create',
+                            'petty_cash.edit',
+                            'petty_cash.delete',
+                            'petty_cash.post',
+                            'petty_cash.cancel',
+                        ],
+                        'icon' => 'Banknote',
+                        'url' => 'petty-cash',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'expense_category',
+                        'display_name' => 'Expense Categories',
+                        'permissions' => [
+                            'expense_category',
+                            'expense_category.create',
+                            'expense_category.edit',
+                            'expense_category.delete',
+                        ],
+                        'icon' => 'Tags',
+                        'url' => 'expense-categories',
+                        'child' => [],
+                    ],
+                ],
+            ],
+            [
                 'name' => 'asset',
                 'display_name' => 'Asset',
                 'permissions' => [
