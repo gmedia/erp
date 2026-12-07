@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\AssignsCompanyId;
 use App\Models\Concerns\BuildsAttributeCasts;
 use App\Models\Concerns\HasSupplierRelation;
 use App\Models\Concerns\LogsFinancialActivity;
@@ -17,6 +18,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property int|null $company_id
  * @property string|null $bill_number
  * @property int $supplier_id
  * @property int $branch_id
@@ -101,7 +103,7 @@ use Illuminate\Support\Carbon;
 class SupplierBill extends Model
 {
     /** @use HasFactory<SupplierBillFactory> */
-    use BuildsAttributeCasts, HasFactory, HasSupplierRelation, LogsFinancialActivity;
+    use AssignsCompanyId, BuildsAttributeCasts, HasFactory, HasSupplierRelation, LogsFinancialActivity;
 
     /**
      * The attributes that are mass assignable.

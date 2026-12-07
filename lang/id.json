@@ -1145,6 +1145,7 @@
     "crm.lead_not_found": "Prospek tidak ditemukan.",
     "crm.lead_branch_mismatch": "Prospek yang dipilih berada di cabang yang berbeda dengan peluang.",
     "crm.opportunity_id_invalid": "Referensi harus berupa bilangan bulat positif.",
+    "journal_entry.cross_company_branch_mismatch": "Satu jurnal tidak boleh mencampur cabang dari perusahaan berbeda. Gunakan alur intercompany untuk transaksi antar perusahaan.",
     "journal_entry.fiscal_year_closed": "Tahun fiskal untuk tanggal ini sudah ditutup atau dikunci. Buka kembali atau gunakan periode yang terbuka.",
     "journal_entry.line_one_side_only": "Setiap baris hanya boleh berisi nilai di debit atau kredit, tidak keduanya.",
     "journal_entry.department_requires_revenue_or_expense": "Departemen hanya dapat diisi pada akun pendapatan atau beban.",

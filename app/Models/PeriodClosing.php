@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\AssignsCompanyId;
 use App\Models\Concerns\LogsFinancialActivity;
 use Database\Factories\PeriodClosingFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -11,6 +12,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property int|null $company_id
  * @property int $fiscal_year_id
  * @property int|null $period_month
  * @property int $period_year
@@ -61,7 +63,7 @@ use Illuminate\Support\Carbon;
 class PeriodClosing extends Model
 {
     /** @use HasFactory<PeriodClosingFactory> */
-    use HasFactory, LogsFinancialActivity;
+    use AssignsCompanyId, HasFactory, LogsFinancialActivity;
 
     /**
      * The attributes that are mass assignable.
