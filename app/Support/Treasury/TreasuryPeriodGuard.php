@@ -14,7 +14,7 @@ use App\Models\FiscalYear;
  */
 final class TreasuryPeriodGuard
 {
-    public static function assertOpen(AssertPeriodOpenForPostingAction $periodGuard, string $entryDate): void
+    public static function assertOpen(AssertPeriodOpenForPostingAction $periodGuard, string $entryDate, ?int $companyId = null, ?int $branchId = null): void
     {
         $fiscalYearId = FiscalYear::query()
             ->where('start_date', '<=', $entryDate)
@@ -22,7 +22,7 @@ final class TreasuryPeriodGuard
             ->value('id');
 
         if ($fiscalYearId !== null) {
-            $periodGuard->execute((int) $fiscalYearId, $entryDate);
+            $periodGuard->execute((int) $fiscalYearId, $entryDate, $companyId, $branchId);
         }
     }
 }

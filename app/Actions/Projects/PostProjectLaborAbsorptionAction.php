@@ -49,7 +49,12 @@ class PostProjectLaborAbsorptionAction
             }
 
             $date = $entryDate ?? $locked->week_end_date->toDateString();
-            TreasuryPeriodGuard::assertOpen($this->periodGuard, $date);
+            TreasuryPeriodGuard::assertOpen(
+                $this->periodGuard,
+                $date,
+                $locked->company_id !== null ? (int) $locked->company_id : null,
+                $locked->branch_id !== null ? (int) $locked->branch_id : null,
+            );
 
             $groups = $this->costGroups($locked);
 
