@@ -2,6 +2,8 @@
 
 namespace App\Support\Privacy;
 
+use RuntimeException;
+
 /**
  * Helper PII untuk UU PDP (T3A-PR1, #1035).
  *
@@ -55,9 +57,52 @@ final class PiiMasker
     /**
      * Blind index HMAC-SHA256 atas nilai yang sudah dinormalkan. `$purpose` memisahkan
      * domain (mis. `nik`, `npwp_16`) sehingga nilai sama di jenis PII berbeda tidak bertabrakan.
+     *
+     * Kunci: `config('privacy.pii_hmac_key')` bila terisi, selain itu diturunkan dari APP_KEY
+     * via HKDF (domain terpisah). Melempar RuntimeException bila material kunci kosong.
      */
-    public static function blindIndex(string $normalizedValue, string $purpose): string
+    public static function blindIndex(string $value, string $purpose): string
     {
-        return hash_hmac('sha256', $purpose . ':' . $normalizedValue, (string) config('app.key'));
+        $normalized = self::normalizeDigits($value);
+
+        return hash_hmac('sha256', $purpose . ':' . $normalized, self::blindIndexKey());
+    }
+
+    /**
+     * Kunci HMAC blind index (32 byte mentah).
+     */
+    private static function blindIndexKey(): string
+    {
+        $configured = (string) config('privacy.pii_hmac_key', '');
+
+        if ($configured !== '') {
+            return self::decodeKeyMaterial($configured);
+        }
+
+        $appKey = (string) config('app.key', '');
+
+        if ($appKey === '') {
+            throw new RuntimeException('Kunci blind index PII kosong: set PII_HMAC_KEY atau APP_KEY.');
+        }
+
+        return hash_hkdf('sha256', self::decodeKeyMaterial($appKey), 32, 'erp:pii-blind-index:v1');
+    }
+
+    /**
+     * Membuang prefix `base64:` bila ada, lalu mengembalikan byte mentah.
+     */
+    private static function decodeKeyMaterial(string $key): string
+    {
+        if (str_starts_with($key, 'base64:')) {
+            $decoded = base64_decode(substr($key, 7), true);
+
+            if ($decoded === false || $decoded === '') {
+                throw new RuntimeException('Format kunci blind index PII tidak valid (base64).');
+            }
+
+            return $decoded;
+        }
+
+        return $key;
     }
 }

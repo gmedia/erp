@@ -57,6 +57,14 @@ class AdminSettingController extends Controller
             'fx_realized_loss_account_id',
             'fx_unrealized_gain_account_id',
             'fx_unrealized_loss_account_id',
+            'payroll_payable_account_id',
+            'payroll_pph21_payable_account_id',
+            'payroll_bpjs_kesehatan_payable_account_id',
+            'payroll_bpjs_ketenagakerjaan_payable_account_id',
+            'payroll_salary_expense_account_id',
+            'payroll_allowance_expense_account_id',
+            'payroll_bpjs_employer_expense_account_id',
+            'payroll_thr_expense_account_id',
         ];
 
         foreach ($accountKeys as $key) {

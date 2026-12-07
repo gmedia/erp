@@ -260,14 +260,15 @@ class CoaSeeder extends Seeder
     private function ensurePayrollAccounts(int $coaVersionId): void
     {
         $accounts = [
-            'payroll_payable_account_id' => ['21000', ['code' => '21210', 'name' => 'Payroll Payable', 'type' => 'liability', 'normal_balance' => 'credit', 'level' => 2]],
-            'payroll_pph21_payable_account_id' => ['21000', ['code' => '21220', 'name' => 'PPh 21 Payable', 'type' => 'liability', 'normal_balance' => 'credit', 'level' => 2]],
-            'payroll_bpjs_kesehatan_payable_account_id' => ['21000', ['code' => '21230', 'name' => 'BPJS Kesehatan Payable', 'type' => 'liability', 'normal_balance' => 'credit', 'level' => 2]],
-            'payroll_bpjs_ketenagakerjaan_payable_account_id' => ['21000', ['code' => '21240', 'name' => 'BPJS Ketenagakerjaan Payable', 'type' => 'liability', 'normal_balance' => 'credit', 'level' => 2]],
-            'payroll_salary_expense_account_id' => ['52000', ['code' => '52100', 'name' => 'Salaries & Wages Expense', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2]],
-            'payroll_allowance_expense_account_id' => ['52000', ['code' => '52110', 'name' => 'Allowances & Overtime Expense', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2]],
-            'payroll_bpjs_employer_expense_account_id' => ['52000', ['code' => '52120', 'name' => 'Employer BPJS Expense', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2]],
-            'payroll_thr_expense_account_id' => ['52000', ['code' => '52130', 'name' => 'THR & Bonus Expense', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2]],
+            'payroll_payable_account_id' => ['21000', ['code' => '21210', 'name' => 'Payroll Payable', 'type' => 'liability', 'sub_type' => 'current_liability', 'normal_balance' => 'credit', 'level' => 3]],
+            'payroll_pph21_payable_account_id' => ['21000', ['code' => '21220', 'name' => 'PPh 21 Payable', 'type' => 'liability', 'sub_type' => 'current_liability', 'normal_balance' => 'credit', 'level' => 3]],
+            'payroll_bpjs_kesehatan_payable_account_id' => ['21000', ['code' => '21230', 'name' => 'BPJS Kesehatan Payable', 'type' => 'liability', 'sub_type' => 'current_liability', 'normal_balance' => 'credit', 'level' => 3]],
+            'payroll_bpjs_ketenagakerjaan_payable_account_id' => ['21000', ['code' => '21240', 'name' => 'BPJS Ketenagakerjaan Payable', 'type' => 'liability', 'sub_type' => 'current_liability', 'normal_balance' => 'credit', 'level' => 3]],
+            // Parent '50000' (group) — BUKAN '52000' (leaf aktif yang menerima posting).
+            'payroll_salary_expense_account_id' => ['50000', ['code' => '52100', 'name' => 'Salaries & Wages Expense', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2]],
+            'payroll_allowance_expense_account_id' => ['50000', ['code' => '52110', 'name' => 'Allowances & Overtime Expense', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2]],
+            'payroll_bpjs_employer_expense_account_id' => ['50000', ['code' => '52120', 'name' => 'Employer BPJS Expense', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2]],
+            'payroll_thr_expense_account_id' => ['50000', ['code' => '52130', 'name' => 'THR & Bonus Expense', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2]],
         ];
 
         foreach ($accounts as $settingKey => [$parentCode, $attributes]) {

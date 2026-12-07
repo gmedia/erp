@@ -64,10 +64,20 @@ return new class extends Migration
                 ->constrained('employees')->nullOnDelete();
             $table->string('employment_type', 20)->nullable()->after('employment_status');
         });
+
+        // Prasyarat ESS 1:1: satu user hanya terhubung ke satu karyawan. NULL tetap diizinkan (MySQL/MariaDB
+        // mengizinkan banyak NULL pada unique index).
+        Schema::table('employees', function (Blueprint $table) {
+            $table->unique('user_id', 'employees_user_id_unique');
+        });
     }
 
     public function down(): void
     {
+        Schema::table('employees', function (Blueprint $table) {
+            $table->dropUnique('employees_user_id_unique');
+        });
+
         Schema::table('employments', function (Blueprint $table) {
             $table->dropForeign(['manager_employee_id']);
             $table->dropColumn(['manager_employee_id', 'employment_type']);

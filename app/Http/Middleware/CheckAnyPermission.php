@@ -23,16 +23,15 @@ class CheckAnyPermission
     {
         $employee = $request->user()?->employee;
 
-        foreach ($permissions as $permission) {
-            if ($employee !== null && $employee->hasPermission($permission)) {
-                return $next($request);
-            }
+        $names = array_values(array_filter(
+            array_map(static fn (string $name): string => trim($name), $permissions),
+            static fn (string $name): bool => $name !== '',
+        ));
+
+        if ($employee !== null && $names !== [] && $employee->permissions()->whereIn('name', $names)->exists()) {
+            return $next($request);
         }
 
-        throw new ApiErrorException(
-            403,
-            'permission.denied',
-            'You do not have permission to perform this action.',
-        );
+        throw ApiErrorException::translated(403, 'permission.denied', 'You do not have permission to perform this action.');
     }
 }

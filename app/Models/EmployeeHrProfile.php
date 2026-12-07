@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\SafeEncryptedString;
 use App\Models\Concerns\HasPublicUlid;
 use App\Models\Concerns\LogsFinancialActivity;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -134,11 +135,11 @@ class EmployeeHrProfile extends Model
         'is_bpjs_kesehatan_enrolled' => 'boolean',
         'is_bpjs_ketenagakerjaan_enrolled' => 'boolean',
         'dependents_count' => 'integer',
-        'nik_encrypted' => 'encrypted',
-        'npwp_16_encrypted' => 'encrypted',
-        'bpjs_kesehatan_no_encrypted' => 'encrypted',
-        'bpjs_ketenagakerjaan_no_encrypted' => 'encrypted',
-        'bank_account_number_encrypted' => 'encrypted',
+        'nik_encrypted' => SafeEncryptedString::class,
+        'npwp_16_encrypted' => SafeEncryptedString::class,
+        'bpjs_kesehatan_no_encrypted' => SafeEncryptedString::class,
+        'bpjs_ketenagakerjaan_no_encrypted' => SafeEncryptedString::class,
+        'bank_account_number_encrypted' => SafeEncryptedString::class,
     ];
 
     public function employee(): BelongsTo

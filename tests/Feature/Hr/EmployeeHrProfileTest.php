@@ -1,5 +1,7 @@
 <?php
 
+use App\Actions\JournalEntries\CreateJournalEntryAction;
+use App\Models\Account;
 use App\Models\Branch;
 use App\Models\Employee;
 use App\Models\EmployeeHrProfile;
@@ -7,6 +9,7 @@ use App\Models\Employment;
 use App\Support\Privacy\PiiMasker;
 use Database\Seeders\CoaSeeder;
 use Database\Seeders\PermissionSeeder;
+use Database\Seeders\ReportConfigurationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
@@ -281,13 +284,206 @@ test('hr permissions seeder is idempotent', function () {
         'hr_leave', 'hr_leave.approve',
         'hr_overtime', 'hr_overtime.approve',
         'hr_payroll', 'hr_payroll.view_sensitive', 'hr_payroll.post', 'hr_payroll.reverse',
+        'hr_payroll.export_coretax',
         'ess',
     ])->count();
 
     $first = $count();
     $this->seed(PermissionSeeder::class);
 
-    expect($count())->toBe($first)->toBe(11);
+    expect($count())->toBe($first)->toBe(12);
+});
+
+test('permission hr_payroll.export_coretax is registered', function () {
+    expect(DB::table('permissions')->where('name', 'hr_payroll.export_coretax')->exists())->toBeTrue();
+});
+
+test('accepts all K/I and TK/K ptkp codes including K/I/0..3', function () {
+    $employee = hrEmployeeInBranch();
+    $user = createTestUserWithPermissions(['employee.edit']);
+    Sanctum::actingAs($user, ['*']);
+
+    foreach (['TK/0', 'K/3', 'K/I/0', 'K/I/1', 'K/I/2', 'K/I/3'] as $ptkp) {
+        putJson("/api/employees/{$employee->id}/hr-profile", hrPayload(['ptkp_status' => $ptkp]))
+            ->assertOk()
+            ->assertJsonPath('data.ptkp_status', $ptkp);
+    }
+});
+
+test('payroll expense accounts 52100..52130 are children of 50000, not of leaf 52000', function () {
+    $this->seed(CoaSeeder::class);
+
+    $coaVersionId = DB::table('coa_versions')->where('name', 'COA 2026 Enhanced')->value('id');
+    $parentOf = fn (string $code) => DB::table('accounts')
+        ->where('coa_version_id', $coaVersionId)
+        ->where('code', $code)
+        ->value('parent_id');
+
+    $expenseId = DB::table('accounts')->where('coa_version_id', $coaVersionId)->where('code', '50000')->value('id');
+    $leafId = DB::table('accounts')->where('coa_version_id', $coaVersionId)->where('code', '52000')->value('id');
+
+    expect($parentOf('52000'))->toBe($expenseId)
+        ->and(DB::table('accounts')->where('parent_id', $leafId)->count())->toBe(0);
+
+    foreach (['52100', '52110', '52120', '52130'] as $code) {
+        expect($parentOf($code))->toBe($expenseId);
+    }
+});
+
+test('journal posting to leaf 52000 succeeds after CoaSeeder', function () {
+    $this->seed(CoaSeeder::class);
+
+    $coaVersionId = DB::table('coa_versions')->where('name', 'COA 2026 Enhanced')->value('id');
+    $expense = Account::query()->where('coa_version_id', $coaVersionId)->where('code', '52000')->firstOrFail();
+    $cash = Account::query()->where('coa_version_id', $coaVersionId)->where('code', '11110')->firstOrFail();
+
+    $entry = app(CreateJournalEntryAction::class)->execute([
+        'entry_date' => '2026-03-02',
+        'description' => 'Beban uji ke akun daun 52000',
+        'status' => 'posted',
+        'lines' => [
+            ['account_id' => $expense->id, 'debit' => 100000, 'credit' => 0],
+            ['account_id' => $cash->id, 'debit' => 0, 'credit' => 100000],
+        ],
+    ]);
+
+    expect($entry->status)->toBe('posted');
+});
+
+test('payroll income statement row includes payroll expense codes', function () {
+    $this->seed(CoaSeeder::class);
+    $this->seed(ReportConfigurationSeeder::class);
+
+    $codes = DB::table('report_sections as rs')
+        ->join('report_configurations as rc', 'rc.id', '=', 'rs.report_configuration_id')
+        ->where('rc.report_type', 'income_statement')
+        ->where('rs.code', 'operating_expense')
+        ->value('rs.account_codes');
+
+    expect(json_decode((string) $codes, true))->toContain('52000', '52100', '52110', '52120', '52130');
+});
+
+test('payroll liability accounts 21210..21240 are current liabilities at level 3', function () {
+    $this->seed(CoaSeeder::class);
+
+    $coaVersionId = DB::table('coa_versions')->where('name', 'COA 2026 Enhanced')->value('id');
+
+    foreach (['21210', '21220', '21230', '21240'] as $code) {
+        $row = DB::table('accounts')->where('coa_version_id', $coaVersionId)->where('code', $code)->first();
+
+        expect($row->sub_type)->toBe('current_liability')
+            ->and((int) $row->level)->toBe(3);
+    }
+});
+
+test('payroll gl account settings are seeded as null placeholders and exposed in admin settings keys', function () {
+    expect(DB::table('settings')->where('key', 'payroll_payable_account_id')->exists())->toBeTrue();
+
+    foreach ([
+        'payroll_payable_account_id',
+        'payroll_pph21_payable_account_id',
+        'payroll_bpjs_kesehatan_payable_account_id',
+        'payroll_bpjs_ketenagakerjaan_payable_account_id',
+        'payroll_salary_expense_account_id',
+        'payroll_allowance_expense_account_id',
+        'payroll_bpjs_employer_expense_account_id',
+        'payroll_thr_expense_account_id',
+    ] as $key) {
+        expect(DB::table('settings')->where('key', $key)->exists())->toBeTrue();
+    }
+});
+
+test('reveal with a broken ciphertext returns 200 with null instead of 500', function () {
+    $employee = hrEmployeeInBranch();
+    $writer = createTestUserWithPermissions(['employee.edit']);
+    Sanctum::actingAs($writer, ['*']);
+    putJson("/api/employees/{$employee->id}/hr-profile", hrPayload())->assertOk();
+
+    DB::table('employee_hr_profiles')
+        ->where('employee_id', $employee->id)
+        ->update(['nik_encrypted' => 'not-a-valid-ciphertext']);
+
+    $viewer = createTestUserWithPermissions(['employee', 'hr_payroll.view_sensitive']);
+    Sanctum::actingAs($viewer, ['*']);
+
+    getJson("/api/employees/{$employee->id}/hr-profile?reveal=1")
+        ->assertOk()
+        ->assertJsonPath('data.nik', null);
+});
+
+test('reveal without view_sensitive is 403 even when the employee has no profile', function () {
+    $employee = hrEmployeeInBranch();
+    $viewer = createTestUserWithPermissions(['employee', 'hr_payroll']);
+    Sanctum::actingAs($viewer, ['*']);
+
+    getJson("/api/employees/{$employee->id}/hr-profile?reveal=1")
+        ->assertStatus(403)
+        ->assertJsonPath('error_code', 'hr.pii_reveal_forbidden');
+});
+
+test('cross-branch put with invalid duplicate pii returns 404 not 422', function () {
+    $ownBranch = Branch::factory()->create();
+    $otherBranch = Branch::factory()->create();
+
+    $viewer = createTestUserWithPermissions(['employee', 'employee.edit']);
+    Employment::factory()->withBranch($ownBranch->id)->create([
+        'employee_id' => $viewer->employee->id,
+        'is_current' => true,
+    ]);
+
+    $outsider = hrEmployeeInBranch($otherBranch);
+    $existing = hrEmployeeInBranch($ownBranch);
+
+    $writer = createTestUserWithPermissions(['employee.edit']);
+    Sanctum::actingAs($writer, ['*']);
+    putJson("/api/employees/{$existing->id}/hr-profile", hrPayload())->assertOk();
+
+    Sanctum::actingAs($viewer, ['*']);
+
+    putJson("/api/employees/{$outsider->id}/hr-profile", hrPayload(['nik' => '123']))->assertNotFound();
+    putJson("/api/employees/{$outsider->id}/hr-profile", hrPayload())->assertNotFound();
+});
+
+test('non-digit pii input returns 422 and does not clear stored value', function () {
+    $employee = hrEmployeeInBranch();
+    $user = createTestUserWithPermissions(['employee.edit']);
+    Sanctum::actingAs($user, ['*']);
+
+    putJson("/api/employees/{$employee->id}/hr-profile", hrPayload())->assertOk();
+
+    foreach (['---', 'abc'] as $junk) {
+        putJson("/api/employees/{$employee->id}/hr-profile", hrPayload(['nik' => $junk]))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['nik']);
+    }
+
+    expect(DB::table('employee_hr_profiles')->where('employee_id', $employee->id)->value('nik_last4'))
+        ->toBe('8901');
+});
+
+test('explicit null pii clears the stored value', function () {
+    $employee = hrEmployeeInBranch();
+    $user = createTestUserWithPermissions(['employee.edit']);
+    Sanctum::actingAs($user, ['*']);
+
+    putJson("/api/employees/{$employee->id}/hr-profile", hrPayload())->assertOk();
+    putJson("/api/employees/{$employee->id}/hr-profile", hrPayload(['nik' => null]))->assertOk();
+
+    expect(DB::table('employee_hr_profiles')->where('employee_id', $employee->id)->value('nik_last4'))
+        ->toBeNull();
+});
+
+test('blind index uses config key when set and rejects empty key material', function () {
+    config(['privacy.pii_hmac_key' => 'configured-secret']);
+    $withConfig = PiiMasker::blindIndex(HR_NIK, 'nik');
+
+    config(['privacy.pii_hmac_key' => null, 'app.key' => 'base64:' . base64_encode(str_repeat('a', 32))]);
+    $withDerived = PiiMasker::blindIndex(HR_NIK, 'nik');
+
+    expect($withConfig)->not->toBe($withDerived);
+
+    config(['app.key' => '']);
+    expect(fn () => PiiMasker::blindIndex(HR_NIK, 'nik'))->toThrow(RuntimeException::class);
 });
 
 test('payroll pii helper masks and normalizes values', function () {

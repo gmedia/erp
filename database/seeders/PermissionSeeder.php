@@ -1602,6 +1602,7 @@ class PermissionSeeder extends Seeder
                     ['name' => 'hr_payroll.reverse', 'display_name' => 'Reverse HR Payroll', 'child' => []],
                     ['name' => 'hr_payroll.export', 'display_name' => 'Export HR Payroll', 'child' => []],
                     ['name' => 'hr_payroll.view_sensitive', 'display_name' => 'View Sensitive HR Payroll Data', 'child' => []],
+                    ['name' => 'hr_payroll.export_coretax', 'display_name' => 'Export HR Payroll Coretax', 'child' => []],
                 ],
             ],
             [

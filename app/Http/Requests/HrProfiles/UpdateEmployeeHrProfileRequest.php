@@ -6,9 +6,12 @@ use App\Exceptions\ApiErrorException;
 use App\Http\Requests\AuthorizedFormRequest;
 use App\Models\Employee;
 use App\Models\EmployeeHrProfile;
+use App\Support\Access\BranchScopeResolver;
 use App\Support\Privacy\PiiMasker;
 use Illuminate\Contracts\Validation\Validator;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Validasi upsert profil HR (T3A-PR1, #1035).
@@ -43,12 +46,23 @@ class UpdateEmployeeHrProfileRequest extends AuthorizedFormRequest
     ];
 
     /**
+     * Nilai PII asli (sebelum normalisasi digit) per field yang dikirim non-kosong.
+     *
+     * @var array<string, string>
+     */
+    private array $originalPii = [];
+
+    /**
      * @return array<string, mixed>
      */
     public function rules(): array
     {
         return [
-            'ptkp_status' => ['required', 'string', Rule::in(['TK/0', 'TK/1', 'TK/2', 'TK/3', 'K/0', 'K/1', 'K/2', 'K/3'])],
+            'ptkp_status' => ['required', 'string', Rule::in([
+                'TK/0', 'TK/1', 'TK/2', 'TK/3',
+                'K/0', 'K/1', 'K/2', 'K/3',
+                'K/I/0', 'K/I/1', 'K/I/2', 'K/I/3',
+            ])],
             'marital_status' => ['required', 'string', Rule::in(['single', 'married', 'divorced', 'widowed'])],
             'dependents_count' => ['required', 'integer', 'min:0', 'max:10'],
             'tax_calculation_method' => ['required', 'string', Rule::in(['gross', 'gross_up'])],
@@ -75,13 +89,36 @@ class UpdateEmployeeHrProfileRequest extends AuthorizedFormRequest
     }
 
     /**
+     * Cakupan cabang dicek di sini (sebelum validasi aturan), agar PUT lintas cabang
+     * selalu dijawab 404 meski payload PII-nya tidak valid atau duplikat.
+     */
+    public function authorize(): bool
+    {
+        $employee = $this->employeeForProfile();
+
+        if ($employee === null) {
+            return true;
+        }
+
+        $allowedBranchId = app(BranchScopeResolver::class)->resolve(Auth::user(), null);
+        $recordBranchId = $employee->currentEmployment?->branch_id;
+
+        if ($allowedBranchId !== null && $recordBranchId !== $allowedBranchId) {
+            throw new NotFoundHttpException;
+        }
+
+        return true;
+    }
+
+    /**
      * Menolak payload non-scalar sebelum validasi aturan (mis. `nik: {"a":1}`).
+     *
+     * Iterasi langsung atas `$this->all()` (bukan dot-notation `Arr::get`) agar
+     * kunci berisi titik tidak melewati pengecekan.
      */
     protected function prepareForValidation(): void
     {
-        foreach (array_keys($this->all()) as $key) {
-            $value = $this->input($key);
-
+        foreach ($this->all() as $value) {
             if ($value !== null && ! is_scalar($value)) {
                 throw ApiErrorException::translated(422, 'hr.payload_invalid', 'hr.payload_invalid');
             }
@@ -91,6 +128,7 @@ class UpdateEmployeeHrProfileRequest extends AuthorizedFormRequest
             $value = $this->input($field);
 
             if (is_string($value) && $value !== '') {
+                $this->originalPii[$field] = $value;
                 $this->merge([$field => PiiMasker::normalizeDigits($value)]);
             }
         }
@@ -98,6 +136,10 @@ class UpdateEmployeeHrProfileRequest extends AuthorizedFormRequest
 
     /**
      * Format PII: NIK 16 digit, NPWP 15/16 digit, nomor BPJS 13 digit, rekening 5-20 digit.
+     *
+     * Nilai asli non-kosong yang tidak berisi digit (mis. "---") sudah dinormalkan menjadi
+     * string kosong di prepareForValidation(); sumber asli dibaca dari $this->raw() agar
+     * tetap ditolak 422 dan tidak diam-diam menghapus data tersimpan.
      */
     private function validatePiiFormats(Validator $validator): void
     {
@@ -111,6 +153,13 @@ class UpdateEmployeeHrProfileRequest extends AuthorizedFormRequest
 
         foreach ($formats as $field => [$pattern, $translationKey]) {
             $value = $this->input($field);
+
+            // Input asli berisi karakter non-digit saja (mis. "---") -> normalisasi kosong, tetap 422.
+            if (isset($this->originalPii[$field]) && $value === '') {
+                $validator->errors()->add($field, __($translationKey));
+
+                continue;
+            }
 
             if (is_string($value) && $value !== '' && preg_match($pattern, $value) !== 1) {
                 $validator->errors()->add($field, __($translationKey));

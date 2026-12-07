@@ -56,6 +56,7 @@ return new class extends Migration
                 'hr_payroll.reverse' => 'Reverse HR Payroll',
                 'hr_payroll.export' => 'Export HR Payroll',
                 'hr_payroll.view_sensitive' => 'View Sensitive HR Payroll Data',
+                'hr_payroll.export_coretax' => 'Export HR Payroll Coretax',
             ],
         ],
         'ess' => [

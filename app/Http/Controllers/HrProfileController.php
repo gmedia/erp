@@ -55,14 +55,21 @@ class HrProfileController extends Controller
     {
         $this->ensureEmployeeInAllowedBranch($employee);
 
+        // Cek izin reveal sebelum profil dicek null, agar `?reveal=1` tanpa izin selalu 403
+        // (tidak bisa dipakai untuk menebak keberadaan profil).
+        $reveal = $request->boolean('reveal');
+
+        if ($reveal) {
+            $this->ensureCanRevealSensitive();
+        }
+
         $profile = $employee->hrProfile;
 
         if ($profile === null) {
             return response()->json(['data' => null]);
         }
 
-        if ($request->boolean('reveal')) {
-            $this->ensureCanRevealSensitive();
+        if ($reveal) {
             $this->auditReveal($employee, $profile);
 
             return response()->json(['data' => $this->presentProfile($profile, reveal: true)]);
