@@ -58,7 +58,7 @@ function postData(body: string | null): Record<string, unknown> {
 }
 
 test.describe('Portal ESS (/ess)', () => {
-    test('menampilkan empat tab dan label baris per halaman bawaan 15', async ({
+    test('menampilkan lima tab dan label baris per halaman bawaan 15', async ({
         page,
     }) => {
         await openEssAs(page);
@@ -68,6 +68,7 @@ test.describe('Portal ESS (/ess)', () => {
             'Cuti Saya',
             'Lembur Saya',
             'Slip Gaji Saya',
+            'Timesheet Saya',
         ]) {
             await expect(
                 page.getByRole('tab', { name, exact: true }),

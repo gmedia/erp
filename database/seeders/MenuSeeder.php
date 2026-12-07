@@ -1690,6 +1690,7 @@ class MenuSeeder extends Seeder
                 'display_name' => 'Projects',
                 'permissions' => [
                     'project',
+                    'project_timesheet',
                 ],
                 'icon' => 'FolderKanban',
                 'url' => null,
@@ -1702,6 +1703,16 @@ class MenuSeeder extends Seeder
                         ],
                         'icon' => 'FolderKanban',
                         'url' => 'projects',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'project_timesheets',
+                        'display_name' => 'Project Timesheets',
+                        'permissions' => [
+                            'project_timesheet',
+                        ],
+                        'icon' => 'CalendarClock',
+                        'url' => 'projects/timesheets',
                         'child' => [],
                     ],
                 ],
