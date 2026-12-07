@@ -6793,5 +6793,8 @@
     "validation.cash_flow_forecast.date_required": "Tanggal perkiraan wajib diisi.",
     "validation.cash_flow_forecast.amount_format": "Nominal harus angka positif dengan maksimal 2 desimal.",
     "validation.cash_flow_forecast.description_required": "Deskripsi wajib diisi.",
-    "cash_flow_forecast.search_placeholder": "Cari penyesuaian..."
+    "cash_flow_forecast.search_placeholder": "Cari penyesuaian...",
+    "subscription_plan.in_use": "Paket langganan ini masih dipakai oleh langganan pelanggan sehingga tidak dapat dihapus.",
+    "subscription_plan.revenue_account_invalid": "Akun pendapatan harus berupa akun bertipe pendapatan.",
+    "subscription_plan.quantity_invalid": "Jumlah harus lebih besar dari nol."
 }

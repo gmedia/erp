@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicUlid;
+use App\Models\Concerns\LogsFinancialActivity;
 use Database\Factories\SubscriptionPlanFactory;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -12,6 +14,15 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property string $ulid
+ * @property int|null $company_id
+ * @property string|null $code
+ * @property int|null $currency_id
+ * @property int|null $tax_group_id
+ * @property int|null $revenue_account_id
+ * @property int $billing_interval_count
+ * @property int $trial_days
+ * @property bool $is_proratable
  * @property int $product_id
  * @property string $name
  * @property string $billing_interval
@@ -46,12 +57,20 @@ use Illuminate\Support\Carbon;
 class SubscriptionPlan extends Model
 {
     /** @use HasFactory<SubscriptionPlanFactory> */
-    use HasFactory;
+    use HasFactory, HasPublicUlid, LogsFinancialActivity;
 
     /**
      * @var list<string>
      */
     protected $fillable = [
+        'company_id',
+        'code',
+        'currency_id',
+        'tax_group_id',
+        'revenue_account_id',
+        'billing_interval_count',
+        'trial_days',
+        'is_proratable',
         'product_id',
         'name',
         'billing_interval',
@@ -68,11 +87,33 @@ class SubscriptionPlan extends Model
         'price' => 'decimal:2',
         'setup_fee' => 'decimal:2',
         'is_active' => 'boolean',
+        'is_proratable' => 'boolean',
+        'billing_interval_count' => 'integer',
+        'trial_days' => 'integer',
+        'company_id' => 'integer',
+        'currency_id' => 'integer',
+        'tax_group_id' => 'integer',
+        'revenue_account_id' => 'integer',
     ];
 
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    public function currency(): BelongsTo
+    {
+        return $this->belongsTo(Currency::class);
+    }
+
+    public function taxGroup(): BelongsTo
+    {
+        return $this->belongsTo(TaxGroup::class);
+    }
+
+    public function revenueAccount(): BelongsTo
+    {
+        return $this->belongsTo(Account::class, 'revenue_account_id');
     }
 
     public function customerSubscriptions(): HasMany

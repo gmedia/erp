@@ -94,6 +94,9 @@ class CoaSeeder extends Seeder
         // Akun Treasury: uang muka karyawan (11350) dan utang klaim beban (21250) (T3B-PR1, #1036).
         $this->ensureTreasuryAccounts($coaVersion2026->id);
 
+        // Akun langganan berulang: pendapatan (41200) dan pendapatan diterima di muka (21310) (T4A-PR1, #1075).
+        $this->ensureSubscriptionAccounts($coaVersion2026->id);
+
         // Fetch account maps from database for reliability
         $accountMap2025 = Account::where('coa_version_id', $coaVersion2025->id)
             ->pluck('id', 'code')
@@ -327,6 +330,48 @@ class CoaSeeder extends Seeder
             $current = Setting::query()->where('key', $settingKey)->value('value');
 
             if ($accountId !== null && ($current === null || trim((string) $current) === '')) {
+                Setting::updateOrCreate(
+                    ['key' => $settingKey],
+                    ['group' => 'accounting', 'value' => (string) $accountId, 'type' => 'string'],
+                );
+            }
+        }
+    }
+
+    /**
+     * Akun langganan berulang (T4A-PR1, #1075): pendapatan langganan (41200) dan pendapatan
+     * diterima di muka (21310). Idempoten. Setting hanya diisi bila masih kosong; kedua akun
+     * dipasang di bawah induk grup (40000 / 21000), bukan di bawah akun leaf (41000 / 21100).
+     */
+    private function ensureSubscriptionAccounts(int $coaVersionId): void
+    {
+        $revenue = $this->firstOrCreateAccount($coaVersionId, '40000', [
+            'code' => '41200',
+            'name' => 'Subscription & Recurring Revenue',
+            'type' => 'revenue',
+            'normal_balance' => 'credit',
+            'level' => 2,
+        ]);
+
+        $deferred = $this->firstOrCreateAccount($coaVersionId, '21000', [
+            'code' => '21310',
+            'name' => 'Deferred Subscription Revenue',
+            'type' => 'liability',
+            'sub_type' => 'current_liability',
+            'normal_balance' => 'credit',
+            'level' => 3,
+            'is_cash_flow' => false,
+        ]);
+
+        $settings = [
+            'subscription_revenue_account_id' => $revenue->id,
+            'subscription_deferred_revenue_account_id' => $deferred->id,
+        ];
+
+        foreach ($settings as $settingKey => $accountId) {
+            $current = Setting::query()->where('key', $settingKey)->value('value');
+
+            if ($current === null || trim((string) $current) === '') {
                 Setting::updateOrCreate(
                     ['key' => $settingKey],
                     ['group' => 'accounting', 'value' => (string) $accountId, 'type' => 'string'],
