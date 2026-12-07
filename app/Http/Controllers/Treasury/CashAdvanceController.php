@@ -14,11 +14,13 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Treasury\SaveCashAdvanceRequest;
 use App\Http\Resources\Treasury\CashAdvanceResource;
 use App\Models\CashAdvance;
-use App\Models\Employment;
 use App\Services\Currency\DocumentFxCalculator;
 use App\Support\Accounting\PostableAccountRule;
+use App\Support\Treasury\EmployeeBranchScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Uang muka karyawan (T3B-PR2, #1049). Data dibatasi cabang; rute memakai ULID.
@@ -67,14 +69,43 @@ class CashAdvanceController extends Controller
         $this->ensureRecordInAllowedBranch($cashAdvance->branch_id, $this->resolveBranchScope(null));
         $this->guardDraft($cashAdvance);
 
-        $validated = $request->validate(SaveCashAdvanceRequest::rulesFor(isCreate: false));
+        // Partial PUT: `currency: null` eksplisit dibuang agar tidak pernah menulis NULL ke kolom NOT NULL (B5).
+        $input = $request->all();
+
+        if (array_key_exists('currency', $input) && $input['currency'] === null) {
+            unset($input['currency']);
+        }
+
+        $validated = validator($input, SaveCashAdvanceRequest::rulesFor(isCreate: false))->validate();
+
+        // needed_date dibandingkan terhadap request_date efektif (payload atau nilai tersimpan) pada partial PUT (B5).
+        $effectiveRequestDate = $validated['request_date'] ?? $cashAdvance->request_date->toDateString();
+        $neededDate = $validated['needed_date'] ?? $cashAdvance->needed_date?->toDateString();
+
+        if ($neededDate !== null && $neededDate < $effectiveRequestDate) {
+            throw ValidationException::withMessages([
+                'needed_date' => [__('validation.after_or_equal', ['attribute' => 'needed_date', 'date' => $effectiveRequestDate])],
+            ]);
+        }
 
         // Nilai dasar IDR selalu dihitung ulang dari kurs tersimpan (BCMath); payload tidak boleh mengirim base.
+        $currency = strtoupper((string) ($validated['currency'] ?? $cashAdvance->currency));
         $amount = (string) ($validated['amount'] ?? $cashAdvance->amount);
-        $rate = isset($validated['exchange_rate']) ? (string) $validated['exchange_rate'] : (string) $cashAdvance->exchange_rate;
+        $requestDate = Carbon::parse((string) $effectiveRequestDate);
+
+        // Kurs dan mata uang divalidasi ulang lewat resolver komersial (IDR wajib 1, kurs asing wajib positif) (B5).
+        $rate = $fx->resolveCommercialRate(
+            $currency,
+            $requestDate,
+            (int) $cashAdvance->branch_id,
+            (int) $cashAdvance->company_id,
+            isset($validated['exchange_rate']) ? (string) $validated['exchange_rate'] : (string) $cashAdvance->exchange_rate,
+        );
 
         $cashAdvance->update([
-            ...collect($validated)->except(['amount', 'exchange_rate'])->all(),
+            ...collect($validated)->except(['amount', 'exchange_rate', 'currency', 'needed_date'])->all(),
+            'currency' => $currency,
+            'needed_date' => $neededDate,
             'amount' => $amount,
             'exchange_rate' => $rate,
             'base_amount' => $fx->toBaseAmount($amount, $rate),
@@ -145,18 +176,10 @@ class CashAdvanceController extends Controller
      */
     private function ensureEmployeeInAllowedBranch(mixed $employeeId): void
     {
-        if (! is_numeric($employeeId)) {
-            return;
-        }
-
-        $branchId = Employment::query()
-            ->where('employee_id', (int) $employeeId)
-            ->where('is_current', true)
-            ->value('branch_id');
-
-        $this->ensureRecordInAllowedBranch(
-            $branchId !== null ? (int) $branchId : null,
-            $this->resolveBranchScope(null),
+        EmployeeBranchScope::ensureEmployeeInAllowedBranch(
+            $employeeId,
+            fn (?int $recordBranchId, ?int $allowedBranchId) => $this->ensureRecordInAllowedBranch($recordBranchId, $allowedBranchId),
+            fn (): ?int => $this->resolveBranchScope(null),
         );
     }
 

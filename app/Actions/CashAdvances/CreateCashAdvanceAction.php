@@ -37,11 +37,12 @@ class CreateCashAdvanceAction
 
             $date = Carbon::parse((string) $validated['request_date']);
             $currency = strtoupper((string) ($validated['currency'] ?? 'IDR'));
+            $companyId = EmployeeBranchScope::companyIdOf($employment);
             $rate = $this->fx->resolveCommercialRate(
                 $currency,
                 $date,
                 (int) $employment->branch_id,
-                (int) $employment->company_id,
+                $companyId,
                 isset($validated['exchange_rate']) ? (string) $validated['exchange_rate'] : null,
             );
             $amount = (string) $validated['amount'];
@@ -52,13 +53,13 @@ class CreateCashAdvanceAction
                     prefix: self::DOCUMENT_PREFIX,
                     branchId: (int) $employment->branch_id,
                     date: $date,
-                    companyId: (int) $employment->company_id,
+                    companyId: $companyId,
                     existingModel: CashAdvance::class,
                     numberColumn: 'advance_number',
                 ),
                 'employee_id' => (int) $employment->employee_id,
                 'branch_id' => (int) $employment->branch_id,
-                'company_id' => (int) $employment->company_id,
+                'company_id' => $companyId,
                 'department_id' => $validated['department_id'] ?? null,
                 'request_date' => $date->toDateString(),
                 'needed_date' => $validated['needed_date'] ?? null,

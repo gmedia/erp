@@ -19,27 +19,27 @@ class SaveExpenseClaimRequest extends AuthorizedFormRequest
     private const RATE_REGEX = 'regex:/\A\d{1,12}(\.\d{1,6})?\z/';
 
     /**
+     * Klaim hanya dibuat (POST); tidak ada jalur update. Aturan create saja, tanpa cabang `isCreate` mati.
+     *
      * @return array<string, mixed>
      */
-    public static function rulesFor(bool $isCreate = true): array
+    public static function rulesFor(): array
     {
-        $required = $isCreate ? 'required' : 'sometimes|required';
-
         return [
-            'employee_id' => $isCreate ? 'required|integer|bail|exists:employees,id' : 'prohibited',
-            'cash_advance_id' => $isCreate ? ['nullable', 'integer', 'bail', 'exists:cash_advances,id'] : 'prohibited',
-            'department_id' => 'nullable|integer|bail|exists:departments,id',
-            'claim_date' => $required . '|date_format:Y-m-d',
-            'currency' => 'nullable|string|size:3|alpha',
+            'employee_id' => ['required', 'integer', 'bail', 'exists:employees,id'],
+            'cash_advance_id' => ['nullable', 'integer', 'bail', 'exists:cash_advances,id'],
+            'department_id' => ['nullable', 'integer', 'bail', 'exists:departments,id'],
+            'claim_date' => 'required|date_format:Y-m-d',
+            'currency' => ['nullable', 'string', 'bail', 'size:3', 'alpha', 'exists:currencies,code'],
             'exchange_rate' => ['nullable', 'string', self::RATE_REGEX],
             'notes' => 'nullable|string|max:2000',
-            'lines' => [$required, 'array', 'min:1', 'max:100'],
+            'lines' => ['required', 'array', 'min:1', 'max:100'],
             'lines.*.expense_category_id' => ['required', 'integer', 'bail', 'exists:expense_categories,id'],
-            'lines.*.department_id' => 'nullable|integer|bail|exists:departments,id',
+            'lines.*.department_id' => ['nullable', 'integer', 'bail', 'exists:departments,id'],
             'lines.*.expense_date' => 'required|date_format:Y-m-d',
             'lines.*.description' => 'required|string|max:255',
             'lines.*.amount' => ['required', 'numeric', 'min:0.01', self::MONEY_REGEX, 'max:9999999999999.99'],
-            'lines.*.receipt_upload_id' => ['nullable', 'string', 'size:26', new UploadTokenRule('expense_receipt')],
+            'lines.*.receipt_upload_id' => ['nullable', 'string', 'bail', 'size:26', new UploadTokenRule('expense_receipt')],
         ];
     }
 
@@ -50,7 +50,7 @@ class SaveExpenseClaimRequest extends AuthorizedFormRequest
      */
     public static function rulesForSelfService(): array
     {
-        return [...self::rulesFor(isCreate: true), 'employee_id' => 'prohibited'];
+        return [...self::rulesFor(), 'employee_id' => 'prohibited'];
     }
 
     /**
@@ -58,6 +58,6 @@ class SaveExpenseClaimRequest extends AuthorizedFormRequest
      */
     public function rules(): array
     {
-        return self::rulesFor($this->isMethod('POST'));
+        return self::rulesFor();
     }
 }

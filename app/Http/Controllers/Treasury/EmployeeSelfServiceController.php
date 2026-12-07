@@ -17,6 +17,7 @@ use App\Http\Resources\Treasury\ExpenseClaimResource;
 use App\Models\CashAdvance;
 use App\Models\Employee;
 use App\Models\ExpenseClaim;
+use App\Support\Treasury\EmployeeBranchScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -29,6 +30,12 @@ use Illuminate\Http\Request;
  */
 class EmployeeSelfServiceController extends Controller
 {
+    /** Status uang muka yang masih boleh dibatalkan ESS (sebelum jurnal pencairan). */
+    private const ESS_CANCELLABLE_CASH_ADVANCE = [CashAdvance::STATUS_DRAFT, CashAdvance::STATUS_PENDING_APPROVAL];
+
+    /** Status klaim yang masih boleh dibatalkan ESS (sebelum jurnal posting). */
+    private const ESS_CANCELLABLE_EXPENSE_CLAIM = [ExpenseClaim::STATUS_DRAFT, ExpenseClaim::STATUS_PENDING_APPROVAL, ExpenseClaim::STATUS_REJECTED];
+
     public function indexCashAdvances(Request $request): JsonResponse
     {
         $employee = $this->employeeOrFail($request);
@@ -66,6 +73,11 @@ class EmployeeSelfServiceController extends Controller
     {
         $this->ownsCashAdvanceOrFail($request, $cashAdvance);
 
+        // ESS hanya boleh membatalkan dokumen pra-GL (B4). Setelah dicairkan, pembatalan lewat HR/Keuangan.
+        if (! in_array($cashAdvance->status, self::ESS_CANCELLABLE_CASH_ADVANCE, true)) {
+            throw ApiErrorException::translated(422, 'treasury.not_cancellable', 'treasury.not_cancellable');
+        }
+
         return (new CashAdvanceResource($action->execute($cashAdvance)))->response();
     }
 
@@ -87,6 +99,13 @@ class EmployeeSelfServiceController extends Controller
     {
         $employee = $this->employeeOrFail($request);
 
+        // B8: uang muka harus milik karyawan ini dan cabangnya, dicek sebelum validasi (404, anti-oracle).
+        EmployeeBranchScope::ensureCashAdvanceOwnedOrFail(
+            $request->input('cash_advance_id'),
+            (int) $employee->id,
+            EmployeeBranchScope::currentBranchIdOf($employee->id),
+        );
+
         // Klaim ESS dibuat untuk karyawan sendiri; cash_advance_id tetap boleh (penyelesaian uang muka).
         $validated = $request->validate(SaveExpenseClaimRequest::rulesForSelfService());
         $validated['employee_id'] = $employee->id;
@@ -106,6 +125,11 @@ class EmployeeSelfServiceController extends Controller
     public function cancelExpenseClaim(Request $request, ExpenseClaim $expenseClaim, CancelExpenseClaimAction $action): JsonResponse
     {
         $this->ownsExpenseClaimOrFail($request, $expenseClaim);
+
+        // ESS hanya boleh membatalkan klaim pra-GL (B4). Klaim yang sudah diposting/dibayar dibalik oleh Keuangan.
+        if (! in_array($expenseClaim->status, self::ESS_CANCELLABLE_EXPENSE_CLAIM, true)) {
+            throw ApiErrorException::translated(422, 'treasury.not_cancellable', 'treasury.not_cancellable');
+        }
 
         return (new ExpenseClaimResource($action->execute($expenseClaim)))->response();
     }

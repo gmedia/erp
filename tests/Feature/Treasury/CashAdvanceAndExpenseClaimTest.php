@@ -27,6 +27,7 @@ use App\Models\Setting;
 use App\Models\User;
 use Database\Factories\CashAdvanceFactory;
 use Database\Seeders\CoaSeeder;
+use Database\Seeders\CurrencySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -43,6 +44,8 @@ uses(RefreshDatabase::class)->group('treasury');
  */
 beforeEach(function () {
     $this->seed(CoaSeeder::class);
+    // exists:currencies,code (SaveCashAdvanceRequest/SaveExpenseClaimRequest) butuh master mata uang.
+    $this->seed(CurrencySeeder::class);
 
     $coa = CoaVersion::query()->where('name', 'COA 2026 Enhanced')->firstOrFail();
 

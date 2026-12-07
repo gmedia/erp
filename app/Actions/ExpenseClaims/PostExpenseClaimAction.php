@@ -8,11 +8,11 @@ use App\Actions\PeriodClosings\AssertPeriodOpenForPostingAction;
 use App\Exceptions\ApiErrorException;
 use App\Models\CashAdvance;
 use App\Models\ExpenseClaim;
-use App\Models\FiscalYear;
 use App\Services\Currency\DocumentFxCalculator;
 use App\Support\Accounting\DepartmentPostingRule;
 use App\Support\Database\TransactionRetrier;
 use App\Support\Treasury\TreasuryFxPlug;
+use App\Support\Treasury\TreasuryPeriodGuard;
 use Illuminate\Support\Facades\Auth;
 
 /**
@@ -71,14 +71,18 @@ class PostExpenseClaimAction
             $settlement = null;
 
             if ($advance !== null) {
+                $this->assertAdvanceSettlable($advance, $locked);
                 $settlement = $this->settlementAmounts($advance, $total);
                 $lines = [...$lines, ...$this->settlementCreditLines($settlement, $advance, $locked, $rate, $entryDate, $branchId)];
             }
 
-            $plug = TreasuryFxPlug::balance($lines, $this->controlAccounts, $entryDate, $branchId, $locked->claim_number);
+            // Plug kurs hanya untuk penyelesaian uang muka; klaim standalone tidak pernah membukukan 71100/81100 (B9).
+            if ($advance !== null) {
+                $plug = TreasuryFxPlug::balance($lines, $this->controlAccounts, $entryDate, $branchId, $locked->claim_number);
 
-            if ($plug !== null) {
-                $lines[] = $plug;
+                if ($plug !== null) {
+                    $lines[] = $plug;
+                }
             }
 
             $journal = $this->createJournalEntry->execute([
@@ -135,7 +139,8 @@ class PostExpenseClaimAction
     }
 
     /**
-     * Baris standalone: beban @R1 dan utang 21250 @R1 (seluruh total).
+     * Baris standalone: beban @R1 dan utang 21250 @R1 sebesar jumlah eksak base_amount tiap baris.
+     * Kredit memakai jumlah baris (bukan total dibulatkan), sehingga jurnal seimbang tanpa plug kurs (B9).
      *
      * @return list<array<string, mixed>>
      */
@@ -144,16 +149,55 @@ class PostExpenseClaimAction
         $lines = $this->expenseLines($claim, $rate, $branchId);
         $payable = $this->controlAccounts->resolveFxAccount('treasury_expense_payable_account_id', $entryDate);
 
+        $baseSum = '0.00';
+
+        foreach ($lines as $line) {
+            $baseSum = bcadd($baseSum, (string) $line['debit'], self::SCALE);
+        }
+
         $lines[] = [
             'account_id' => $payable->id,
             'branch_id' => $branchId,
             'department_id' => null,
             'debit' => '0.00',
-            'credit' => $this->fx->toBaseAmount((string) $claim->total_amount, $rate),
+            'credit' => $baseSum,
             'memo' => $claim->claim_number,
         ];
 
         return $lines;
+    }
+
+    /**
+     * Uang muka yang dikunci harus masih bisa diselesaikan (B2). Mencegah kebangkitan status `cancelled`
+     * dan baris GL bernilai 0.00 pada 11350 bila sisanya sudah habis.
+     */
+    private function assertAdvanceSettlable(CashAdvance $advance, ExpenseClaim $claim): void
+    {
+        if (! in_array($advance->status, CashAdvance::SETTLABLE_STATUSES, true)) {
+            throw ApiErrorException::translated(422, 'treasury.cash_advance_not_settlable', 'treasury.cash_advance_not_settlable');
+        }
+
+        $remaining = bcsub(
+            bcsub((string) $advance->amount, (string) $advance->settled_amount, self::SCALE),
+            (string) $advance->returned_amount,
+            self::SCALE,
+        );
+
+        if (bccomp($remaining, '0.00', self::SCALE) <= 0) {
+            throw ApiErrorException::translated(422, 'treasury.cash_advance_not_settlable', 'treasury.cash_advance_not_settlable');
+        }
+
+        if ((string) $advance->currency !== (string) $claim->currency) {
+            throw ApiErrorException::translated(422, 'treasury.currency_mismatch', 'treasury.currency_mismatch');
+        }
+
+        if ((int) $advance->branch_id !== (int) $claim->branch_id) {
+            throw ApiErrorException::translated(422, 'treasury.cash_advance_branch_mismatch', 'treasury.cash_advance_branch_mismatch');
+        }
+
+        if ((int) $advance->employee_id !== (int) $claim->employee_id) {
+            throw ApiErrorException::translated(422, 'treasury.cash_advance_employee_mismatch', 'treasury.cash_advance_employee_mismatch');
+        }
     }
 
     /**
@@ -252,13 +296,6 @@ class PostExpenseClaimAction
 
     private function assertPeriodOpen(string $entryDate): void
     {
-        $fiscalYearId = FiscalYear::query()
-            ->where('start_date', '<=', $entryDate)
-            ->where('end_date', '>=', $entryDate)
-            ->value('id');
-
-        if ($fiscalYearId !== null) {
-            $this->periodGuard->execute((int) $fiscalYearId, $entryDate);
-        }
+        TreasuryPeriodGuard::assertOpen($this->periodGuard, $entryDate);
     }
 }

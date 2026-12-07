@@ -7,10 +7,10 @@ use App\Actions\JournalEntries\CreateJournalEntryAction;
 use App\Actions\PeriodClosings\AssertPeriodOpenForPostingAction;
 use App\Exceptions\ApiErrorException;
 use App\Models\ExpenseClaim;
-use App\Models\FiscalYear;
 use App\Services\Currency\DocumentFxCalculator;
 use App\Support\Database\TransactionRetrier;
 use App\Support\Treasury\TreasuryFxPlug;
+use App\Support\Treasury\TreasuryPeriodGuard;
 use Illuminate\Support\Facades\Auth;
 
 /**
@@ -52,7 +52,8 @@ class PayExpenseClaimAction
 
             $branchId = (int) $locked->branch_id;
             $payable = $this->payableBase($locked);
-            $r2 = DocumentFxCalculator::validatedRateOrFail($paymentRate, (string) $locked->currency, $entryDate);
+            // Kurs R2 lewat resolver komersial: dokumen IDR dengan kurs != 1 ditolak 422 (B3).
+            $r2 = $this->fx->resolveCommercialRate((string) $locked->currency, $entryDate, $branchId, (int) $locked->company_id, $paymentRate);
             $cash = $this->fx->toBaseAmount($this->payableForeign($locked), $r2);
 
             $payableAccount = $this->controlAccounts->resolveFxAccount('treasury_expense_payable_account_id', $entryDate);
@@ -129,13 +130,6 @@ class PayExpenseClaimAction
 
     private function assertPeriodOpen(string $entryDate): void
     {
-        $fiscalYearId = FiscalYear::query()
-            ->where('start_date', '<=', $entryDate)
-            ->where('end_date', '>=', $entryDate)
-            ->value('id');
-
-        if ($fiscalYearId !== null) {
-            $this->periodGuard->execute((int) $fiscalYearId, $entryDate);
-        }
+        TreasuryPeriodGuard::assertOpen($this->periodGuard, $entryDate);
     }
 }

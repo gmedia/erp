@@ -48,6 +48,7 @@ class CreateExpenseClaimAction
             $employment = EmployeeBranchScope::currentEmploymentOrFail((int) $validated['employee_id']);
             $date = Carbon::parse((string) $validated['claim_date']);
             $currency = strtoupper((string) ($validated['currency'] ?? 'IDR'));
+            $companyId = EmployeeBranchScope::companyIdOf($employment);
 
             $advance = $this->lockAdvanceOrNull($validated, $currency, (int) $employment->employee_id, (int) $employment->branch_id);
 
@@ -55,11 +56,13 @@ class CreateExpenseClaimAction
                 $currency,
                 $date,
                 (int) $employment->branch_id,
-                (int) $employment->company_id,
+                $companyId,
                 isset($validated['exchange_rate']) ? (string) $validated['exchange_rate'] : null,
             );
 
-            $lines = $this->buildLines($validated['lines'] ?? [], $rate);
+            // B6: normalisasi sekali; payload `lines: {"1": {...}}` (sparse) tidak boleh memicu Undefined array key.
+            $rawLines = array_values($validated['lines'] ?? []);
+            $lines = $this->buildLines($rawLines, $rate);
             $total = $this->sum($lines);
 
             $claim = ExpenseClaim::query()->create([
@@ -68,14 +71,14 @@ class CreateExpenseClaimAction
                     prefix: self::DOCUMENT_PREFIX,
                     branchId: (int) $employment->branch_id,
                     date: $date,
-                    companyId: (int) $employment->company_id,
+                    companyId: $companyId,
                     existingModel: ExpenseClaim::class,
                     numberColumn: 'claim_number',
                 ),
                 'employee_id' => (int) $employment->employee_id,
                 'cash_advance_id' => $advance?->id,
                 'branch_id' => (int) $employment->branch_id,
-                'company_id' => (int) $employment->company_id,
+                'company_id' => $companyId,
                 'department_id' => $validated['department_id'] ?? null,
                 'claim_date' => $date->toDateString(),
                 'currency' => $currency,
@@ -87,7 +90,7 @@ class CreateExpenseClaimAction
                 'created_by' => Auth::id(),
             ]);
 
-            $claim->lines()->createMany($this->linesWithReceipts($lines, $validated['lines'] ?? [], $rate));
+            $claim->lines()->createMany($this->linesWithReceipts($lines, $rawLines, $rate));
 
             return $claim->refresh()->load(ExpenseClaim::RESOURCE_RELATIONS);
         }, 'concurrency.conflict');

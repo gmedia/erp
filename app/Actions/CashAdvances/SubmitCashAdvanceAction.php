@@ -11,7 +11,8 @@ use Illuminate\Support\Facades\DB;
  * Ajukan uang muka ke alur persetujuan (T3B-PR2, #1049): draft -> pending_approval.
  *
  * Status dikunci dan dicek ulang di dalam transaksi agar pengajuan ganda tidak lolos.
- * Bila tidak ada alur persetujuan aktif, dokumen langsung disetujui (approved) tanpa approval request.
+ * Tanpa alur persetujuan aktif untuk tipe dokumen ini, pengajuan ditolak 422 (treasury.approval_flow_missing):
+ * dokumen tidak pernah lolos ke approved tanpa approval request.
  */
 class SubmitCashAdvanceAction
 {

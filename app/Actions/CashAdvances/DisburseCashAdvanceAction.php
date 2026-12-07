@@ -7,9 +7,9 @@ use App\Actions\JournalEntries\CreateJournalEntryAction;
 use App\Actions\PeriodClosings\AssertPeriodOpenForPostingAction;
 use App\Exceptions\ApiErrorException;
 use App\Models\CashAdvance;
-use App\Models\FiscalYear;
 use App\Support\Accounting\PostableAccountRule;
 use App\Support\Database\TransactionRetrier;
+use App\Support\Treasury\TreasuryPeriodGuard;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 
@@ -99,13 +99,6 @@ class DisburseCashAdvanceAction
 
     private function assertPeriodOpen(string $entryDate): void
     {
-        $fiscalYearId = FiscalYear::query()
-            ->where('start_date', '<=', $entryDate)
-            ->where('end_date', '>=', $entryDate)
-            ->value('id');
-
-        if ($fiscalYearId !== null) {
-            $this->periodGuard->execute((int) $fiscalYearId, $entryDate);
-        }
+        TreasuryPeriodGuard::assertOpen($this->periodGuard, $entryDate);
     }
 }

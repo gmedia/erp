@@ -3,6 +3,7 @@
 namespace App\Support\Treasury;
 
 use App\Exceptions\ApiErrorException;
+use App\Models\CashAdvance;
 use App\Models\Employment;
 
 /**
@@ -11,6 +12,9 @@ use App\Models\Employment;
  * Tabel `employees` tidak lagi memiliki branch_id/company_id (dipindah ke `employments`).
  * Dokumen uang muka dan klaim memakai baris employment yang sedang berjalan (is_current).
  * Tanpa baris itu, dokumen tidak punya cabang yang sah; karena itu fail-closed dengan 422.
+ *
+ * Satu-satunya tempat pemeriksaan cakupan karyawan & uang muka yang dipakai bersama oleh
+ * CashAdvanceController, ExpenseClaimController, dan EmployeeSelfServiceController.
  */
 final class EmployeeBranchScope
 {
@@ -30,5 +34,91 @@ final class EmployeeBranchScope
         }
 
         return $employment;
+    }
+
+    /**
+     * Perusahaan dokumen mengikuti penempatan karyawan. `employments.company_id` bersifat NOT NULL,
+     * sehingga tidak ada kasus null yang bisa berubah menjadi 0 (B7); satu sumber untuk kedua Action.
+     */
+    public static function companyIdOf(Employment $employment): int
+    {
+        return (int) $employment->company_id;
+    }
+
+    /**
+     * Cabang karyawan (employment is_current), atau null bila tidak ada. Input non-skalar/bool dianggap null.
+     */
+    public static function currentBranchIdOf(mixed $employeeId): ?int
+    {
+        if (! self::isIntLike($employeeId)) {
+            return null;
+        }
+
+        $branchId = Employment::query()
+            ->where('employee_id', (int) $employeeId)
+            ->where('is_current', true)
+            ->value('branch_id');
+
+        return $branchId !== null ? (int) $branchId : null;
+    }
+
+    /**
+     * Karyawan target harus berada di cabang yang diizinkan sebelum validasi (anti-oracle).
+     * Dipakai bersama oleh CashAdvanceController dan ExpenseClaimController (refactor CPD).
+     *
+     * @param  callable(?int, ?int): void  $ensureRecordInAllowedBranch  Pemeriksa cakupan milik controller (recordBranch, allowedBranch).
+     * @param  callable(): ?int  $resolveAllowedBranch  Cabang yang diizinkan untuk pengguna saat ini.
+     */
+    public static function ensureEmployeeInAllowedBranch(mixed $employeeId, callable $ensureRecordInAllowedBranch, callable $resolveAllowedBranch): void
+    {
+        if (! self::isIntLike($employeeId)) {
+            return;
+        }
+
+        $ensureRecordInAllowedBranch(self::currentBranchIdOf($employeeId), $resolveAllowedBranch());
+    }
+
+    /**
+     * Uang muka yang dirujuk klaim harus milik karyawan dan cabang yang sama (B8).
+     * Dipanggil SEBELUM validasi: uang muka lintas cabang/karyawan dijawab 404, bukan 422 (anti-oracle).
+     */
+    public static function ensureCashAdvanceOwnedOrFail(mixed $cashAdvanceId, ?int $employeeId, ?int $allowedBranchId): void
+    {
+        if (! self::isIntLike($cashAdvanceId)) {
+            return;
+        }
+
+        $advance = CashAdvance::query()->find((int) $cashAdvanceId);
+
+        if ($advance === null) {
+            return;
+        }
+
+        $sameEmployee = $employeeId === null || (int) $advance->employee_id === $employeeId;
+        $sameBranch = $allowedBranchId === null || (int) $advance->branch_id === $allowedBranchId;
+
+        if (! $sameEmployee || ! $sameBranch) {
+            throw ApiErrorException::translated(404, 'treasury.not_found', 'treasury.not_found');
+        }
+    }
+
+    /**
+     * Cakupan cabang untuk satu uang muka: 404 bila cabangnya di luar cabang yang diizinkan.
+     * Dipakai bersama oleh CashAdvanceController dan ExpenseClaimController (refactor CPD).
+     *
+     * @param  callable(?int, ?int): void  $ensureRecordInAllowedBranch  Pemeriksa cakupan milik controller.
+     * @param  callable(): ?int  $resolveAllowedBranch  Cabang yang diizinkan untuk pengguna saat ini.
+     */
+    public static function ensureCashAdvanceInAllowedScope(CashAdvance $advance, callable $ensureRecordInAllowedBranch, callable $resolveAllowedBranch): void
+    {
+        $ensureRecordInAllowedBranch((int) $advance->branch_id, $resolveAllowedBranch());
+    }
+
+    /**
+     * Angka bulat non-bool dalam bentuk skalar (int atau string numerik). Array/objek/bool ditolak agar aman.
+     */
+    private static function isIntLike(mixed $value): bool
+    {
+        return is_scalar($value) && ! is_bool($value) && is_numeric($value);
     }
 }

@@ -7,9 +7,10 @@ use App\Actions\JournalEntries\CreateJournalEntryAction;
 use App\Actions\PeriodClosings\AssertPeriodOpenForPostingAction;
 use App\Exceptions\ApiErrorException;
 use App\Models\CashAdvance;
-use App\Models\FiscalYear;
 use App\Services\Currency\DocumentFxCalculator;
 use App\Support\Database\TransactionRetrier;
+use App\Support\Treasury\TreasuryFxPlug;
+use App\Support\Treasury\TreasuryPeriodGuard;
 
 /**
  * Pengembalian sisa uang muka tanpa klaim (T3B-PR2, #1049, PSAK 10).
@@ -63,11 +64,11 @@ class ReturnExcessCashAdvanceAction
             $this->assertPeriodOpen($entryDate);
 
             $r1 = (string) $locked->exchange_rate;
-            $r2 = DocumentFxCalculator::validatedRateOrFail($returnRate, (string) $locked->currency, $entryDate);
+            // Kurs R2 lewat resolver komersial: dokumen IDR dengan kurs != 1 ditolak 422 (B3).
+            $r2 = $this->fx->resolveCommercialRate((string) $locked->currency, $entryDate, (int) $locked->branch_id, (int) $locked->company_id, $returnRate);
 
             $cashBase = $this->fx->toBaseAmount($amount, $r2);
             $advanceBase = $this->fx->toBaseAmount($amount, $r1);
-            $fxDiff = bcsub($cashBase, $advanceBase, self::SCALE);
 
             $advanceAccount = $this->controlAccounts->resolveFxAccount(
                 'treasury_employee_advance_account_id',
@@ -79,10 +80,10 @@ class ReturnExcessCashAdvanceAction
                 $this->line((int) $advanceAccount->id, (int) $locked->branch_id, $locked->advance_number, $advanceBase, debit: false),
             ];
 
-            $fxLine = $this->fxLine($fxDiff, $entryDate, (int) $locked->branch_id, $locked->advance_number);
+            $plug = TreasuryFxPlug::balance($lines, $this->controlAccounts, $entryDate, (int) $locked->branch_id, $locked->advance_number);
 
-            if ($fxLine !== null) {
-                $lines[] = $fxLine;
+            if ($plug !== null) {
+                $lines[] = $plug;
             }
 
             $journal = $this->createJournalEntry->execute([
@@ -127,40 +128,8 @@ class ReturnExcessCashAdvanceAction
         ];
     }
 
-    /**
-     * Selisih kurs terealisasi: laba = kredit (71100), rugi = debit (81100). Nol -> tidak ada baris.
-     *
-     * @return array<string, mixed>|null
-     */
-    private function fxLine(string $fxDiff, string $entryDate, int $branchId, string $memo): ?array
-    {
-        if (bccomp($fxDiff, '0.00', self::SCALE) === 0) {
-            return null;
-        }
-
-        $isGain = bccomp($fxDiff, '0.00', self::SCALE) > 0;
-        $settingKey = $isGain ? 'fx_realized_gain_account_id' : 'fx_realized_loss_account_id';
-        $amount = ltrim($fxDiff, '-');
-
-        return [
-            'account_id' => $this->controlAccounts->resolveFxAccount($settingKey, $entryDate)->id,
-            'branch_id' => $branchId,
-            'department_id' => null,
-            'debit' => $isGain ? '0.00' : $amount,
-            'credit' => $isGain ? $amount : '0.00',
-            'memo' => $memo,
-        ];
-    }
-
     private function assertPeriodOpen(string $entryDate): void
     {
-        $fiscalYearId = FiscalYear::query()
-            ->where('start_date', '<=', $entryDate)
-            ->where('end_date', '>=', $entryDate)
-            ->value('id');
-
-        if ($fiscalYearId !== null) {
-            $this->periodGuard->execute((int) $fiscalYearId, $entryDate);
-        }
+        TreasuryPeriodGuard::assertOpen($this->periodGuard, $entryDate);
     }
 }

@@ -13,9 +13,9 @@ use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Treasury\SaveExpenseClaimRequest;
 use App\Http\Resources\Treasury\ExpenseClaimResource;
-use App\Models\Employment;
 use App\Models\ExpenseClaim;
 use App\Support\Accounting\PostableAccountRule;
+use App\Support\Treasury\EmployeeBranchScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -52,9 +52,17 @@ class ExpenseClaimController extends Controller
 
     public function store(Request $request, CreateExpenseClaimAction $action): JsonResponse
     {
-        $this->ensureEmployeeInAllowedBranch($request->input('employee_id'));
+        $employeeId = $request->input('employee_id');
+        $this->ensureEmployeeInAllowedBranch($employeeId);
 
-        $validated = $request->validate(SaveExpenseClaimRequest::rulesFor(isCreate: true));
+        // B8: uang muka harus milik karyawan & cabang yang dipilih, dicek sebelum validasi (404).
+        EmployeeBranchScope::ensureCashAdvanceOwnedOrFail(
+            $request->input('cash_advance_id'),
+            is_scalar($employeeId) && is_numeric($employeeId) ? (int) $employeeId : null,
+            EmployeeBranchScope::currentBranchIdOf($employeeId),
+        );
+
+        $validated = $request->validate(SaveExpenseClaimRequest::rulesFor());
 
         return $this->present($action->execute($validated), 201);
     }
@@ -114,18 +122,10 @@ class ExpenseClaimController extends Controller
      */
     private function ensureEmployeeInAllowedBranch(mixed $employeeId): void
     {
-        if (! is_numeric($employeeId)) {
-            return;
-        }
-
-        $branchId = Employment::query()
-            ->where('employee_id', (int) $employeeId)
-            ->where('is_current', true)
-            ->value('branch_id');
-
-        $this->ensureRecordInAllowedBranch(
-            $branchId !== null ? (int) $branchId : null,
-            $this->resolveBranchScope(null),
+        EmployeeBranchScope::ensureEmployeeInAllowedBranch(
+            $employeeId,
+            fn (?int $recordBranchId, ?int $allowedBranchId) => $this->ensureRecordInAllowedBranch($recordBranchId, $allowedBranchId),
+            fn (): ?int => $this->resolveBranchScope(null),
         );
     }
 

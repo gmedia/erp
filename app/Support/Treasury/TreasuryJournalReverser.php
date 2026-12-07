@@ -43,6 +43,7 @@ final class TreasuryJournalReverser
             'memo' => 'Pembalik: ' . ($line->memo ?? $reference),
         ])->all();
 
+        // allowGroupAccounts: pembalik baris asli ke akun kelompok selalu diterima (menyamai ReverseDocumentJournalAction, #437).
         return $this->createJournalEntry->execute([
             'entry_date' => $entryDate,
             'reference' => $reference,
@@ -53,6 +54,6 @@ final class TreasuryJournalReverser
             'source_id' => $sourceId,
             'branch_id' => $branchId,
             'lines' => $lines,
-        ]);
+        ], false, allowGroupAccounts: true);
     }
 }
