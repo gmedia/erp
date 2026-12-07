@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Schema;
 /**
  * Kolom `company_id` aditif pada 20 tabel inti legacy (T4D-PR2, #1077).
  *
- * Nullable + FK `restrictOnDelete()` + indeks komposit; kolom lama tidak berubah. Idempoten:
+ * Nullable + FK `nullOnDelete()` + indeks komposit; kolom lama tidak berubah. Idempoten:
  * kolom dan indeks yang sudah ada dilewati. Pengisian nilai ada di migrasi `000005`.
  */
 return new class extends Migration
@@ -47,7 +47,7 @@ return new class extends Migration
             if (! Schema::hasColumn($tableName, 'company_id')) {
                 Schema::table($tableName, function (Blueprint $table): void {
                     $table->unsignedBigInteger('company_id')->nullable()->after('id');
-                    $table->foreign('company_id')->references('id')->on('companies')->restrictOnDelete();
+                    $table->foreign('company_id')->references('id')->on('companies')->nullOnDelete();
                 });
             }
 
