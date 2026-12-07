@@ -27,7 +27,7 @@ class Pph21ProgressiveBracketRequest extends AuthorizedFormRequest
         return [
             'taxable_from' => [$required, 'numeric', 'min:0', 'regex:/^\d{1,16}(\.\d{1,2})?$/'],
             'taxable_to' => ['nullable', 'numeric', 'min:0', 'regex:/^\d{1,16}(\.\d{1,2})?$/'],
-            'rate_percent' => [$required, 'numeric', 'min:0', 'max:100', 'regex:/^\d{1,2}(\.\d{1,4})?$/'],
+            'rate_percent' => [$required, 'numeric', 'min:0', 'max:99.9999', 'regex:/^\d{1,2}(\.\d{1,4})?$/'],
             'effective_from' => [$required, 'date_format:Y-m-d'],
             'effective_to' => ['nullable', 'date_format:Y-m-d'],
             'is_active' => ['sometimes', 'boolean'],
@@ -43,19 +43,29 @@ class Pph21ProgressiveBracketRequest extends AuthorizedFormRequest
         $current = $this->route('pph21ProgressiveBracket');
 
         return [
-            function (Validator $validator): void {
-                $from = $this->input('taxable_from');
-                $to = $this->input('taxable_to');
-
-                if (! is_numeric($from) || ! is_numeric($to)) {
+            function (Validator $validator) use ($current): void {
+                if ($validator->errors()->isNotEmpty()) {
                     return;
                 }
 
-                if (bccomp((string) $to, (string) $from, 2) !== 1) {
+                $from = $this->amountValue('taxable_from', $current);
+                $to = $this->amountValue('taxable_to', $current);
+
+                if ($from === null || $to === null) {
+                    return;
+                }
+
+                if (bccomp($to, $from, 2) !== 1) {
                     $validator->errors()->add('taxable_to', __('payroll.gross_range_invalid'));
                 }
             },
-            $this->effectiveRangeRule(Pph21ProgressiveBracket::class, [], $current),
+            $this->effectiveRangeRule(
+                Pph21ProgressiveBracket::class,
+                [],
+                $current,
+                'taxable_from',
+                'taxable_to',
+            ),
         ];
     }
 }

@@ -31,8 +31,8 @@ class BpjsRateConfigRequest extends AuthorizedFormRequest
                 Rule::in(['jkn', 'jht', 'jp', 'jkm', 'jkk_very_low', 'jkk_low', 'jkk_medium', 'jkk_high', 'jkk_very_high']),
             ],
             'name' => [$required, 'string', 'max:120'],
-            'employer_rate_percent' => [$required, 'numeric', 'min:0', 'max:100', 'regex:/^\d{1,2}(\.\d{1,4})?$/'],
-            'employee_rate_percent' => [$required, 'numeric', 'min:0', 'max:100', 'regex:/^\d{1,2}(\.\d{1,4})?$/'],
+            'employer_rate_percent' => [$required, 'numeric', 'min:0', 'max:99.9999', 'regex:/^\d{1,2}(\.\d{1,4})?$/'],
+            'employee_rate_percent' => [$required, 'numeric', 'min:0', 'max:99.9999', 'regex:/^\d{1,2}(\.\d{1,4})?$/'],
             'wage_cap' => ['nullable', 'numeric', 'min:0', 'regex:/^\d{1,13}(\.\d{1,2})?$/'],
             'employer_is_taxable_object' => [$required, 'boolean'],
             'employee_is_tax_deductible' => [$required, 'boolean'],
@@ -49,7 +49,7 @@ class BpjsRateConfigRequest extends AuthorizedFormRequest
     {
         /** @var BpjsRateConfig|null $current */
         $current = $this->route('bpjsRateConfig');
-        $program = $this->input('program', $current?->program);
+        $program = $this->exists('program') ? $this->input('program') : $current?->program;
 
         return [
             $this->effectiveRangeRule(BpjsRateConfig::class, ['program' => $program], $current),

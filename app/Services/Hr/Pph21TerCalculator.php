@@ -28,8 +28,8 @@ class Pph21TerCalculator
 
     private const MONEY_SCALE = 0;
 
-    /** Batas iterasi gross-up deterministik. */
-    private const MAX_GROSS_UP_STEPS = 20;
+    /** Batas iterasi gross-up deterministik (cukup untuk melintasi lompatan lapisan TER). */
+    private const MAX_GROSS_UP_STEPS = 50;
 
     /**
      * Penghasilan bruto bulanan -> PPh 21 TER bulan berjalan (bukan Desember).
@@ -157,15 +157,26 @@ class Pph21TerCalculator
     private function solveGrossUp(string $gross, Collection $brackets): string
     {
         // Tebakan awal bentuk tertutup: T = r*G/(100-r) dengan r tarif lapisan TER untuk G.
-        $allowance = $this->closedFormEstimate($gross, (string) $this->matchTerBracket($gross, $brackets)->rate_percent);
+        $lastRate = (string) $this->matchTerBracket($gross, $brackets)->rate_percent;
+        $allowance = $this->closedFormEstimate($gross, $lastRate);
 
         for ($step = 0; $step < self::MAX_GROSS_UP_STEPS; $step++) {
-            [, $tax] = $this->terTax(bcadd($gross, $allowance, self::MONEY_SCALE), $brackets);
+            [$rate, $tax] = $this->terTax(bcadd($gross, $allowance, self::MONEY_SCALE), $brackets);
+
+            if (bccomp($rate, $lastRate, self::SCALE) === 1) {
+                // Gross+T melewati batas lapisan: iterasi kecil akan butuh puluhan langkah.
+                // Lompat langsung dengan tebakan bentuk tertutup pada tarif lapisan baru; tetap monoton.
+                $lastRate = $rate;
+                $allowance = max($this->closedFormEstimate($gross, $rate), $tax);
+
+                continue;
+            }
 
             if (bccomp($tax, $allowance, self::MONEY_SCALE) === 0) {
                 return $allowance;
             }
 
+            // Di dalam lapisan yang sama: titik tetap T = TER(G+T) menuntaskan pembulatan ±1 Rp.
             $allowance = $tax;
         }
 
@@ -349,14 +360,14 @@ class Pph21TerCalculator
             $to = $bracket->gross_to !== null ? (string) $bracket->gross_to : null;
 
             // Lapisan TER berbatas bawah eksklusif (`> from`) kecuali lapisan pertama (`from` = 0).
-            $aboveFrom = bccomp($gross, $from, self::MONEY_SCALE) === 1
-                || (bccomp($from, '0', self::MONEY_SCALE) === 0 && bccomp($gross, '0', self::MONEY_SCALE) === 0);
+            $aboveFrom = bccomp($gross, $from, self::SCALE) === 1
+                || (bccomp($from, '0', self::SCALE) === 0 && bccomp($gross, '0', self::SCALE) === 0);
 
             if (! $aboveFrom) {
                 continue;
             }
 
-            if ($to === null || bccomp($gross, $to, self::MONEY_SCALE) !== 1) {
+            if ($to === null || bccomp($gross, $to, self::SCALE) !== 1) {
                 return $bracket;
             }
         }

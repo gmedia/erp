@@ -1,7 +1,9 @@
 <?php
 
+use App\Models\Permission;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -9,9 +11,14 @@ use Illuminate\Support\Facades\Schema;
  *
  * Murni aditif. `type` dan `calculation_type` divalidasi di FormRequest/Action,
  * bukan enum DB, supaya penambahan kategori tidak memerlukan migrasi ulang.
+ * Juga mendaftarkan izin route payroll `hr_payroll` & `hr_payroll.edit` (idempoten).
  */
 return new class extends Migration
 {
+    private const PARENT_PERMISSION = 'hr_payroll';
+
+    private const EDIT_PERMISSION = 'hr_payroll.edit';
+
     public function up(): void
     {
         Schema::create('payroll_components', function (Blueprint $table): void {
@@ -45,13 +52,53 @@ return new class extends Migration
             $table->string('notes', 255)->nullable();
             $table->timestamps();
 
-            $table->index(['employee_id', 'payroll_component_id', 'effective_from'], 'esc_employee_component_effective_idx');
+            $table->unique(['employee_id', 'payroll_component_id', 'effective_from'], 'esc_employee_component_effective_uniq');
         });
+
+        $this->seedPermissions();
     }
 
     public function down(): void
     {
+        $this->removePermissionsIfUnused();
+
         Schema::dropIfExists('employee_salary_components');
         Schema::dropIfExists('payroll_components');
+    }
+
+    /**
+     * Izin route payroll (`hr_payroll` baca, `hr_payroll.edit` tulis). Idempoten: `updateOrCreate`
+     * per nama, sehingga aman bila PermissionSeeder atau migrasi lain sudah membuatnya.
+     */
+    private function seedPermissions(): void
+    {
+        $parent = Permission::query()->updateOrCreate(
+            ['name' => self::PARENT_PERMISSION],
+            ['display_name' => 'HR Payroll', 'parent_id' => null],
+        );
+
+        Permission::query()->updateOrCreate(
+            ['name' => self::EDIT_PERMISSION],
+            ['display_name' => 'Edit HR Payroll', 'parent_id' => $parent->id],
+        );
+    }
+
+    /**
+     * Hapus izin payroll hanya bila tidak sedang dipakai karyawan (pivot) atau izin lain sebagai parent.
+     */
+    private function removePermissionsIfUnused(): void
+    {
+        $child = Permission::query()->where('name', self::EDIT_PERMISSION)->first();
+        $parent = Permission::query()->where('name', self::PARENT_PERMISSION)->first();
+
+        if ($child !== null && ! DB::table('employee_permission')->where('permission_id', $child->id)->exists()) {
+            $child->delete();
+        }
+
+        if ($parent !== null
+            && ! DB::table('employee_permission')->where('permission_id', $parent->id)->exists()
+            && ! Permission::query()->where('parent_id', $parent->id)->exists()) {
+            $parent->delete();
+        }
     }
 };

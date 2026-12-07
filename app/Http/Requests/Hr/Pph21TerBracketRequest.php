@@ -29,7 +29,7 @@ class Pph21TerBracketRequest extends AuthorizedFormRequest
             'category' => [$required, Rule::in(['A', 'B', 'C'])],
             'gross_from' => [$required, 'numeric', 'min:0', 'regex:/^\d{1,16}(\.\d{1,2})?$/'],
             'gross_to' => ['nullable', 'numeric', 'min:0', 'regex:/^\d{1,16}(\.\d{1,2})?$/'],
-            'rate_percent' => [$required, 'numeric', 'min:0', 'max:100', 'regex:/^\d{1,2}(\.\d{1,4})?$/'],
+            'rate_percent' => [$required, 'numeric', 'min:0', 'max:99.9999', 'regex:/^\d{1,2}(\.\d{1,4})?$/'],
             'effective_from' => [$required, 'date_format:Y-m-d'],
             'effective_to' => ['nullable', 'date_format:Y-m-d'],
             'is_active' => ['sometimes', 'boolean'],
@@ -43,18 +43,22 @@ class Pph21TerBracketRequest extends AuthorizedFormRequest
     {
         /** @var Pph21TerBracket|null $current */
         $current = $this->route('pph21TerBracket');
-        $category = $this->input('category', $current?->category);
+        $category = $this->exists('category') ? $this->input('category') : $current?->category;
 
         return [
-            function (Validator $validator): void {
-                $from = $this->input('gross_from');
-                $to = $this->input('gross_to');
-
-                if (! is_numeric($from) || ! is_numeric($to)) {
+            function (Validator $validator) use ($current): void {
+                if ($validator->errors()->isNotEmpty()) {
                     return;
                 }
 
-                if (bccomp((string) $to, (string) $from, 2) !== 1) {
+                $from = $this->amountValue('gross_from', $current);
+                $to = $this->amountValue('gross_to', $current);
+
+                if ($from === null || $to === null) {
+                    return;
+                }
+
+                if (bccomp($to, $from, 2) !== 1) {
                     $validator->errors()->add('gross_to', __('payroll.gross_range_invalid'));
                 }
             },
@@ -62,6 +66,8 @@ class Pph21TerBracketRequest extends AuthorizedFormRequest
                 Pph21TerBracket::class,
                 ['category' => $category],
                 $current,
+                'gross_from',
+                'gross_to',
             ),
         ];
     }

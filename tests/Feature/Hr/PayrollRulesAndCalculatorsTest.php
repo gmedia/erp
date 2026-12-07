@@ -114,6 +114,20 @@ test('PTKP K/I/n dipetakan ke kategori TER sesuai status K/n', function () {
 // gross vs gross_up (termasuk kasus lompat lapisan TER)
 // ---------------------------------------------------------------------------
 
+test('gross_up melintasi lompatan lapisan TER (45.603.001, 68.530.001, 479.550.001) konvergen dengan TER(gross+T) == T', function (string $gross) {
+    $calc = app(Pph21TerCalculator::class);
+
+    $result = $calc->calculateMonthlyTer($gross, 'TK/0', '2024-06-01', 'gross_up');
+    $allowance = $result['tax_allowance'];
+
+    expect($allowance)->toMatch('/^\d+$/')
+        ->and($calc->calculateMonthlyTer(bcadd($gross, $allowance, 0), 'TK/0', '2024-06-01')['pph21'])->toBe($allowance);
+})->with([
+    'lompatan 45.603.001' => ['45603001'],
+    'lompatan 68.530.001' => ['68530001'],
+    'lompatan 479.550.001' => ['479550001'],
+]);
+
 test('gross_up pada lompatan lapisan TER konvergen ke titik tetap T = TER(gross + T)', function () {
     // Gross 9.650.000 berada di lapisan 1,75%, tetapi gross+T melewati 9.650.000 ke lapisan 2%.
     // Titik tetap yang benar dihitung manual: T = 196.938 (iterasi BCMath di luar kode).
@@ -394,6 +408,62 @@ test('CRUD tarif TER: effective_to sebelum effective_from ditolak 422', function
     ])->assertUnprocessable()->assertJsonValidationErrors(['effective_to']);
 });
 
+test('CRUD tarif TER: dua lapisan nominal berdampingan pada effective_from sama lulus 201', function () {
+    payrollUser();
+
+    // Rentang tanggal 2019 berada sebelum seed (2024-01-01) sehingga tes ini mandiri dari data seed.
+    postJson('/api/pph21-ter-brackets', [
+        'category' => 'C',
+        'gross_from' => '0',
+        'gross_to' => '5400000',
+        'rate_percent' => '0',
+        'effective_from' => '2019-03-01',
+        'effective_to' => '2019-12-31',
+    ])->assertCreated();
+
+    postJson('/api/pph21-ter-brackets', [
+        'category' => 'C',
+        'gross_from' => '5400000',
+        'gross_to' => '5650000',
+        'rate_percent' => '0.25',
+        'effective_from' => '2019-03-01',
+        'effective_to' => '2019-12-31',
+    ])->assertCreated();
+});
+
+test('CRUD tarif TER: rentang nominal tumpang tindih pada effective_from sama ditolak 422', function () {
+    payrollUser();
+
+    postJson('/api/pph21-ter-brackets', [
+        'category' => 'C',
+        'gross_from' => '89000000',
+        'gross_to' => '103000000',
+        'rate_percent' => '24',
+        'effective_from' => '2019-01-01',
+        'effective_to' => '2019-06-30',
+    ])->assertCreated();
+
+    postJson('/api/pph21-ter-brackets', [
+        'category' => 'C',
+        'gross_from' => '99000000',
+        'gross_to' => '100000000',
+        'rate_percent' => '20',
+        'effective_from' => '2019-01-01',
+        'effective_to' => '2019-06-30',
+    ])->assertUnprocessable()->assertJsonValidationErrors(['effective_from']);
+});
+
+test('CRUD tarif TER: PUT effective_to pada baris seeded diterima 200', function () {
+    payrollUser();
+
+    $seeded = Pph21TerBracket::query()
+        ->where('category', 'A')->where('gross_from', '5400000')->firstOrFail();
+
+    putJson("/api/pph21-ter-brackets/{$seeded->ulid}", [
+        'effective_to' => '2099-12-31',
+    ])->assertOk();
+});
+
 test('CRUD tarif TER: gross_to tidak lebih besar dari gross_from ditolak 422', function () {
     payrollUser();
 
@@ -432,6 +502,57 @@ test('CRUD BPJS: program di luar daftar ditolak 422', function () {
         'employee_is_tax_deductible' => false,
         'effective_from' => '2031-01-01',
     ])->assertUnprocessable()->assertJsonValidationErrors(['program']);
+});
+
+test('CRUD tarif: array pada program/category ditolak 422 (bukan 500)', function () {
+    payrollUser();
+
+    postJson('/api/bpjs-rate-configs', [
+        'program' => ['jkn'],
+        'name' => 'X',
+        'employer_rate_percent' => '1',
+        'employee_rate_percent' => '0',
+        'employer_is_taxable_object' => true,
+        'employee_is_tax_deductible' => false,
+        'effective_from' => '2031-01-01',
+    ])->assertUnprocessable()->assertJsonValidationErrors(['program']);
+
+    postJson('/api/pph21-ter-brackets', [
+        'category' => ['A'],
+        'gross_from' => '0',
+        'gross_to' => '100',
+        'rate_percent' => '1',
+        'effective_from' => '2031-01-01',
+    ])->assertUnprocessable()->assertJsonValidationErrors(['category']);
+});
+
+test('CRUD tarif: tanggal malformed dan notasi ilmiah ditolak 422 (bukan 500)', function () {
+    payrollUser();
+
+    postJson('/api/pph21-ter-brackets', [
+        'category' => 'C',
+        'gross_from' => '0',
+        'gross_to' => '1e5',
+        'rate_percent' => '1',
+        'effective_from' => 'not-a-date',
+    ])->assertUnprocessable()->assertJsonValidationErrors(['effective_from', 'gross_to']);
+});
+
+test('CRUD tarif: PUT parsial yang melanggar rentang atau overlap ditolak 422', function () {
+    payrollUser();
+
+    $seeded = Pph21TerBracket::query()
+        ->where('category', 'A')->where('gross_from', '5400000')->firstOrFail();
+
+    // Hanya effective_to yang dikirim, dan nilainya lebih awal dari effective_from tersimpan.
+    putJson("/api/pph21-ter-brackets/{$seeded->ulid}", [
+        'effective_to' => '2020-01-01',
+    ])->assertUnprocessable()->assertJsonValidationErrors(['effective_to']);
+
+    // Hanya gross_to yang dikirim, lebih kecil dari gross_from tersimpan.
+    putJson("/api/pph21-ter-brackets/{$seeded->ulid}", [
+        'gross_to' => '100',
+    ])->assertUnprocessable()->assertJsonValidationErrors(['gross_to']);
 });
 
 test('CRUD PTKP: kode di luar 12 kode PTKP resmi ditolak 422', function () {

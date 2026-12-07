@@ -26,7 +26,7 @@ return new class extends Migration
             $table->boolean('is_active')->default(true);
             $table->timestamps();
 
-            $table->index(['category', 'effective_from', 'gross_from'], 'pph21_ter_category_effective_gross_idx');
+            $table->unique(['category', 'effective_from', 'gross_from'], 'pph21_ter_category_effective_gross_uniq');
         });
 
         Schema::create('pph21_progressive_brackets', function (Blueprint $table): void {
@@ -40,7 +40,7 @@ return new class extends Migration
             $table->boolean('is_active')->default(true);
             $table->timestamps();
 
-            $table->index(['effective_from', 'taxable_from'], 'pph21_progressive_effective_from_idx');
+            $table->unique(['effective_from', 'taxable_from'], 'pph21_progressive_effective_from_uniq');
         });
 
         Schema::create('pph21_ptkp_configs', function (Blueprint $table): void {
@@ -57,7 +57,7 @@ return new class extends Migration
             $table->boolean('is_active')->default(true);
             $table->timestamps();
 
-            $table->index(['ptkp_code', 'effective_from'], 'pph21_ptkp_code_effective_idx');
+            $table->unique(['ptkp_code', 'effective_from'], 'pph21_ptkp_code_effective_uniq');
         });
 
         Schema::create('bpjs_rate_configs', function (Blueprint $table): void {
@@ -75,7 +75,7 @@ return new class extends Migration
             $table->boolean('is_active')->default(true);
             $table->timestamps();
 
-            $table->index(['program', 'effective_from'], 'bpjs_rate_program_effective_idx');
+            $table->unique(['program', 'effective_from'], 'bpjs_rate_program_effective_uniq');
         });
     }
 

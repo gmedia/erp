@@ -33,7 +33,7 @@ class Pph21PtkpConfigRequest extends AuthorizedFormRequest
             ],
             'ter_category' => [$required, Rule::in(['A', 'B', 'C'])],
             'annual_ptkp_amount' => [$required, 'numeric', 'min:0', 'regex:/^\d{1,16}(\.\d{1,2})?$/'],
-            'biaya_jabatan_rate_percent' => ['sometimes', 'numeric', 'min:0', 'max:100', 'regex:/^\d{1,2}(\.\d{1,4})?$/'],
+            'biaya_jabatan_rate_percent' => ['sometimes', 'numeric', 'min:0', 'max:99.9999', 'regex:/^\d{1,2}(\.\d{1,4})?$/'],
             'biaya_jabatan_monthly_cap' => ['sometimes', 'numeric', 'min:0', 'regex:/^\d{1,13}(\.\d{1,2})?$/'],
             'biaya_jabatan_annual_cap' => ['sometimes', 'numeric', 'min:0', 'regex:/^\d{1,13}(\.\d{1,2})?$/'],
             'effective_from' => [$required, 'date_format:Y-m-d'],
@@ -49,7 +49,7 @@ class Pph21PtkpConfigRequest extends AuthorizedFormRequest
     {
         /** @var Pph21PtkpConfig|null $current */
         $current = $this->route('pph21PtkpConfig');
-        $code = $this->input('ptkp_code', $current?->ptkp_code);
+        $code = $this->exists('ptkp_code') ? $this->input('ptkp_code') : $current?->ptkp_code;
 
         return [
             $this->effectiveRangeRule(Pph21PtkpConfig::class, ['ptkp_code' => $code], $current),

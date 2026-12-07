@@ -41,8 +41,8 @@ class EmployeeSalaryComponentRequest extends AuthorizedFormRequest
     {
         /** @var EmployeeSalaryComponent|null $current */
         $current = $this->route('employeeSalaryComponent');
-        $employeeId = $this->input('employee_id', $current?->employee_id);
-        $componentId = $this->input('payroll_component_id', $current?->payroll_component_id);
+        $employeeId = $this->exists('employee_id') ? $this->input('employee_id') : $current?->employee_id;
+        $componentId = $this->exists('payroll_component_id') ? $this->input('payroll_component_id') : $current?->payroll_component_id;
 
         return [
             $this->effectiveRangeRule(
