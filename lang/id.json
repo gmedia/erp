@@ -1328,6 +1328,7 @@
     "hr.leave_balance_duplicate": "Saldo untuk karyawan, jenis cuti, dan tahun ini sudah ada.",
     "hr.leave_balance_in_use": "Saldo ini masih memiliki hari terpakai atau tertunda dan tidak dapat dihapus.",
     "hr.leave_balance_overconsumed": "Hari terpakai ditambah tertunda tidak boleh melebihi hak ditambah sisa tahun lalu.",
+  "hr.leave_balance_invalid_id": "ID data yang dipilih tidak valid.",
     "supplier_return.items_locked": "Item dan qty tidak bisa diubah setelah retur supplier dikonfirmasi. Batalkan lalu buat retur baru.",
     "asset_depreciation_run.journal_description": "Run Penyusutan untuk :period",
     "asset_depreciation_run.memo_expense": "Beban Penyusutan",

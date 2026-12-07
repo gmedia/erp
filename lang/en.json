@@ -1328,6 +1328,7 @@
     "hr.leave_balance_duplicate": "A balance for this employee, leave type, and year already exists.",
     "hr.leave_balance_in_use": "This balance still has used or pending days and cannot be deleted.",
     "hr.leave_balance_overconsumed": "Used plus pending days cannot exceed entitled plus carried-over days.",
+  "hr.leave_balance_invalid_id": "The selected record ID is invalid.",
     "supplier_return.items_locked": "Items and quantities cannot change after the supplier return is confirmed. Cancel it and create a new return instead.",
     "asset_depreciation_run.journal_description": "Depreciation Run for :period",
     "asset_depreciation_run.memo_expense": "Depreciation Expense",

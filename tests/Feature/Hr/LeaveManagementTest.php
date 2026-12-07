@@ -1542,3 +1542,139 @@ it('resolves leave request branch and document number through the shared registr
     $numbers = app(DocumentNumberResolver::class);
     expect($numbers->resolve(LeaveRequest::class, $leave->id))->toBe($leave->request_number);
 });
+
+// ---------------------------------------------------------------------------
+// Hardening PR #1048 (B1–B4): input ketat, bail, anchor \z, dan null eksplisit
+// ---------------------------------------------------------------------------
+
+it('rejects a boolean employee_id from a branch user with 422 and writes nothing (cross-branch bypass)', function () {
+    $branch = leaveBranch();
+    $manager = leaveManagerUser($branch, leaveFullPermissions());
+    Sanctum::actingAs($manager);
+
+    $type = leaveType(['code' => 'BOOLID']);
+    $before = EmployeeLeaveBalance::query()->count();
+
+    postJson('/api/employee-leave-balances', [
+        'employee_id' => true,
+        'leave_type_id' => $type->id,
+        'year' => 2026,
+    ])->assertStatus(422);
+
+    postJson('/api/leave-requests', [
+        'employee_id' => true,
+        'leave_type_id' => $type->id,
+        'start_date' => '2026-11-17',
+        'reason' => 'Uji',
+    ])->assertStatus(422);
+
+    expect(EmployeeLeaveBalance::query()->count())->toBe($before);
+});
+
+it('rejects non-canonical employee and leave type ids (float, signed, array) with 422', function (mixed $badId) {
+    $branch = leaveBranch();
+    $manager = leaveManagerUser($branch, leaveFullPermissions());
+    Sanctum::actingAs($manager);
+
+    $employee = leaveEmployee($branch);
+    $type = leaveType(['code' => 'BADID' . random_int(100, 999)]);
+
+    postJson('/api/employee-leave-balances', [
+        'employee_id' => $badId,
+        'leave_type_id' => $type->id,
+        'year' => 2026,
+    ])->assertStatus(422);
+
+    postJson('/api/leave-requests', [
+        'employee_id' => $badId,
+        'leave_type_id' => $type->id,
+        'start_date' => '2026-11-17',
+        'reason' => 'Uji',
+    ])->assertStatus(422);
+
+    expect(EmployeeLeaveBalance::query()->where('employee_id', $employee->id)->exists())->toBeFalse();
+})->with([
+    'bool true' => [true],
+    'float string' => ['1.5'],
+    'plus sign' => ['+1'],
+    'nested array' => [[1]],
+]);
+
+it('keeps non-scalar query filters safe on HR leave listings', function () {
+    $branch = leaveBranch();
+    $manager = leaveManagerUser($branch, leaveFullPermissions());
+    Sanctum::actingAs($manager);
+
+    getJson('/api/employee-leave-balances?year[]=2026')->assertOk();
+    getJson('/api/employee-leave-balances?year=1.5')->assertOk();
+    getJson('/api/leave-requests?employee_id[]=1&leave_type_id=1.5&per_page=1.5')->assertOk();
+});
+
+it('answers nested array input on DB-backed fields with 422 instead of 500', function (string $kind) {
+    $branch = leaveBranch();
+    $manager = leaveManagerUser($branch, leaveFullPermissions());
+    Sanctum::actingAs($manager);
+
+    $employee = leaveEmployee($branch);
+    $type = leaveType(['code' => 'NESTED' . random_int(100, 999)]);
+
+    $response = match ($kind) {
+        'balance employee_id' => postJson('/api/employee-leave-balances', ['employee_id' => [[$employee->id], [2]], 'leave_type_id' => $type->id, 'year' => 2026]),
+        'balance leave_type_id' => postJson('/api/employee-leave-balances', ['employee_id' => $employee->id, 'leave_type_id' => [[$type->id], [2]], 'year' => 2026]),
+        'leave employee_id' => postJson('/api/leave-requests', ['employee_id' => [[$employee->id], [2]], 'leave_type_id' => $type->id, 'start_date' => '2026-11-17', 'reason' => 'Uji']),
+        'leave type code' => postJson('/api/leave-types', ['code' => ['ANNUAL'], 'name' => 'Tahunan']),
+    };
+
+    $response->assertStatus(422);
+})->with([
+    'balance employee_id' => ['balance employee_id'],
+    'balance leave_type_id' => ['balance leave_type_id'],
+    'leave employee_id' => ['leave employee_id'],
+    'leave type code' => ['leave type code'],
+]);
+
+it('never stores a newline in regex-anchored fields and rejects an embedded newline with 422', function () {
+    $branch = leaveBranch();
+    $manager = leaveManagerUser($branch, leaveFullPermissions());
+    Sanctum::actingAs($manager);
+
+    // Trailing newline dibuang TrimStrings (framework) sebelum regex, jadi nilai tersimpan bersih.
+    postJson('/api/leave-types', [
+        'code' => "ANNUAL\n",
+        'name' => 'Tahunan',
+    ])->assertCreated()->assertJsonPath('data.code', 'ANNUAL');
+
+    expect(LeaveType::query()->where('code', "ANNUAL\n")->exists())->toBeFalse();
+
+    // Newline di tengah tidak diperbaiki framework: \z menolaknya dengan 422 (bukan 500).
+    postJson('/api/leave-types', [
+        'code' => "AN\nNUAL",
+        'name' => 'Tahunan',
+    ])->assertStatus(422);
+
+    $employee = leaveEmployee($branch);
+    $type = leaveType(['code' => 'NLDAYS']);
+
+    postJson('/api/employee-leave-balances', [
+        'employee_id' => $employee->id,
+        'leave_type_id' => $type->id,
+        'year' => 2026,
+        'entitled_days' => "12\n3",
+    ])->assertStatus(422);
+
+    expect(EmployeeLeaveBalance::query()->where('employee_id', $employee->id)->exists())->toBeFalse();
+});
+
+it('answers explicit null on NOT NULL defaulted columns with 422 instead of a database error', function () {
+    $branch = leaveBranch();
+    $manager = leaveManagerUser($branch, leaveFullPermissions());
+    Sanctum::actingAs($manager);
+
+    postJson('/api/leave-types', [
+        'code' => 'TEST_NULL',
+        'name' => 'Test',
+        'default_days_per_year' => null,
+    ])->assertStatus(422);
+
+    expect(LeaveType::query()->where('code', 'TEST_NULL')->exists())->toBeFalse();
+});

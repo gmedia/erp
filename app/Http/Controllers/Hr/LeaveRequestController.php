@@ -8,6 +8,7 @@ use App\Actions\Uploads\PromoteChunkedUploadAction;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Hr\Concerns\ParsesStrictPositiveInt;
 use App\Http\Requests\Hr\SaveLeaveRequestRequest;
 use App\Http\Resources\Hr\LeaveRequestResource;
 use App\Models\Employee;
@@ -26,6 +27,7 @@ use Illuminate\Support\Facades\Validator;
  */
 class LeaveRequestController extends Controller
 {
+    use ParsesStrictPositiveInt;
     use ResolvesBranchScope;
 
     /** @var list<string> */
@@ -39,11 +41,11 @@ class LeaveRequestController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $perPage = min(max((int) $request->integer('per_page', 15), 1), 100);
+        $perPage = min(max($this->intQuery($request, 'per_page') ?? 15, 1), 100);
         $scopedBranchId = $this->resolveBranchFromRequest($request);
         $status = $this->stringParam($request, 'status');
-        $employeeId = $request->integer('employee_id') ?: null;
-        $leaveTypeId = $request->integer('leave_type_id') ?: null;
+        $employeeId = $this->intQuery($request, 'employee_id');
+        $leaveTypeId = $this->intQuery($request, 'leave_type_id');
 
         $leaves = LeaveRequest::query()
             ->with(self::RELATIONS)
@@ -67,15 +69,18 @@ class LeaveRequestController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        $employeeId = $request->input('employee_id');
+        $employeeId = $this->scalarPositiveInt($request->input('employee_id'));
 
-        if (is_numeric($employeeId)) {
-            $this->abortUnlessBranchInScope($this->branchOf((int) $employeeId));
+        if ($employeeId !== null) {
+            $this->abortUnlessBranchInScope($this->branchOf($employeeId));
         }
 
         $validated = $this->validatePayload($request, SaveLeaveRequestRequest::rulesFor(isCreate: true));
 
         $employee = Employee::query()->with('currentEmployment')->findOrFail((int) $validated['employee_id']);
+
+        // Defense-in-depth: cabang employee hasil resolve wajib tetap dalam cakupan pengguna.
+        $this->abortUnlessBranchInScope($employee->currentEmployment?->branch_id);
 
         $leave = $this->create->execute($employee, $validated, $request->user()?->id);
 
@@ -90,27 +95,33 @@ class LeaveRequestController extends Controller
 
         $validated = $this->validatePayload($request, SaveLeaveRequestRequest::rulesFor(isCreate: false), $leaveRequest);
 
-        $start = (string) ($validated['start_date'] ?? $leaveRequest->start_date->format('Y-m-d'));
-        $end = (string) ($validated['end_date'] ?? $leaveRequest->end_date->format('Y-m-d'));
-        $halfDay = (bool) ($validated['is_half_day'] ?? $leaveRequest->is_half_day);
+        return DB::transaction(function () use ($leaveRequest, $validated): JsonResponse {
+            /** @var LeaveRequest $locked */
+            $locked = LeaveRequest::query()->whereKey($leaveRequest->id)->lockForUpdate()->firstOrFail();
 
-        return DB::transaction(function () use ($leaveRequest, $validated, $start, $end, $halfDay): JsonResponse {
+            $this->ensureNotLocked($locked);
+            $this->ensureDraft($locked);
+
+            $start = (string) ($validated['start_date'] ?? $locked->start_date->format('Y-m-d'));
+            $end = (string) ($validated['end_date'] ?? $locked->end_date->format('Y-m-d'));
+            $halfDay = (bool) ($validated['is_half_day'] ?? $locked->is_half_day);
+
             $attributes = [
-                'leave_type_id' => $validated['leave_type_id'] ?? $leaveRequest->leave_type_id,
+                'leave_type_id' => $validated['leave_type_id'] ?? $locked->leave_type_id,
                 'start_date' => $start,
                 'end_date' => $end,
                 'is_half_day' => $halfDay,
                 'total_days' => CreateLeaveRequestAction::calculateTotalDays($start, $end, $halfDay),
-                'reason' => $validated['reason'] ?? $leaveRequest->reason,
+                'reason' => $validated['reason'] ?? $locked->reason,
             ];
 
             if (! empty($validated['attachment_upload_id'])) {
                 $attributes['attachment_path'] = $this->promote->execute((string) $validated['attachment_upload_id'], 'leave_attachment');
             }
 
-            $leaveRequest->update($attributes);
+            $locked->update($attributes);
 
-            return $this->present($leaveRequest->refresh());
+            return $this->present($locked->refresh());
         });
     }
 
@@ -120,7 +131,15 @@ class LeaveRequestController extends Controller
         $this->ensureNotLocked($leaveRequest);
         $this->ensureDraft($leaveRequest);
 
-        return $this->destroyModel($leaveRequest);
+        return DB::transaction(function () use ($leaveRequest): JsonResponse {
+            /** @var LeaveRequest $locked */
+            $locked = LeaveRequest::query()->whereKey($leaveRequest->id)->lockForUpdate()->firstOrFail();
+
+            $this->ensureNotLocked($locked);
+            $this->ensureDraft($locked);
+
+            return $this->destroyModel($locked);
+        });
     }
 
     public function submit(LeaveRequest $leaveRequest): JsonResponse

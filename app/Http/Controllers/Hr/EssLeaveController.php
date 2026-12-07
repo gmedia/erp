@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Hr;
 use App\Actions\Hr\CreateLeaveRequestAction;
 use App\Actions\Hr\LeaveRequestWorkflowAction;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Hr\Concerns\ParsesStrictPositiveInt;
 use App\Http\Requests\Hr\SaveLeaveRequestRequest;
 use App\Http\Resources\Hr\EmployeeLeaveBalanceResource;
 use App\Http\Resources\Hr\LeaveRequestResource;
@@ -23,6 +24,8 @@ use Illuminate\Support\Facades\Validator;
  */
 class EssLeaveController extends Controller
 {
+    use ParsesStrictPositiveInt;
+
     /** @var list<string> */
     private const RELATIONS = ['employee:id,name', 'branch:id,name', 'leaveType:id,ulid,code,name,requires_attachment'];
 
@@ -34,7 +37,7 @@ class EssLeaveController extends Controller
     public function balances(Request $request): JsonResponse
     {
         $employee = $this->currentEmployee($request);
-        $year = $request->integer('year') ?: (int) now()->year;
+        $year = $this->intQuery($request, 'year') ?? (int) now()->year;
 
         $balances = EmployeeLeaveBalance::query()
             ->with(['leaveType:id,ulid,code,name'])
@@ -49,7 +52,7 @@ class EssLeaveController extends Controller
     public function index(Request $request): JsonResponse
     {
         $employee = $this->currentEmployee($request);
-        $perPage = min(max((int) $request->integer('per_page', 15), 1), 100);
+        $perPage = min(max($this->intQuery($request, 'per_page') ?? 15, 1), 100);
 
         $leaves = LeaveRequest::query()
             ->with(self::RELATIONS)

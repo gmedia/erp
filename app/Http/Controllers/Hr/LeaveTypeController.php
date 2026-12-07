@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Hr;
 
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Hr\Concerns\ParsesStrictPositiveInt;
 use App\Http\Requests\Hr\SaveLeaveTypeRequest;
 use App\Http\Resources\Hr\LeaveTypeResource;
 use App\Models\LeaveType;
@@ -18,9 +19,11 @@ use Illuminate\Support\Facades\DB;
  */
 class LeaveTypeController extends Controller
 {
+    use ParsesStrictPositiveInt;
+
     public function index(Request $request): JsonResponse
     {
-        $perPage = min(max((int) $request->integer('per_page', 15), 1), 100);
+        $perPage = min(max($this->intQuery($request, 'per_page') ?? 15, 1), 100);
         $search = $this->stringParam($request, 'search');
         $term = '%' . addcslashes($search, '%_\\') . '%';
 

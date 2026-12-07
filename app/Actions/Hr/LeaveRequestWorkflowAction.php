@@ -7,9 +7,11 @@ use App\Exceptions\ApiErrorException;
 use App\Models\ApprovalAuditLog;
 use App\Models\ApprovalRequest;
 use App\Models\ApprovalRequestStep;
+use App\Models\Employee;
 use App\Models\EmployeeLeaveBalance;
 use App\Models\LeaveRequest;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -29,6 +31,9 @@ class LeaveRequestWorkflowAction
     public function submit(LeaveRequest $leaveRequest): LeaveRequest
     {
         return DB::transaction(function () use ($leaveRequest): LeaveRequest {
+            // Urutan kunci tetap: Employee -> LeaveRequest -> EmployeeLeaveBalance (anti-deadlock).
+            Employee::query()->whereKey($leaveRequest->employee_id)->lockForUpdate()->firstOrFail();
+
             /** @var LeaveRequest $locked */
             $locked = LeaveRequest::query()->with('leaveType')->whereKey($leaveRequest->id)->lockForUpdate()->firstOrFail();
 
@@ -243,7 +248,10 @@ class LeaveRequestWorkflowAction
     {
         $employeeUserId = $leaveRequest->employee()->value('user_id');
 
-        if ($approverId === (int) $leaveRequest->created_by || ($employeeUserId !== null && $approverId === (int) $employeeUserId)) {
+        $isCreator = $leaveRequest->created_by !== null && $approverId === (int) $leaveRequest->created_by;
+        $isBeneficiary = $employeeUserId !== null && $approverId === (int) $employeeUserId;
+
+        if ($isCreator || $isBeneficiary) {
             throw ApiErrorException::translated(403, 'hr.leave_self_approval_forbidden', 'hr.leave_self_approval_forbidden');
         }
     }
@@ -274,7 +282,7 @@ class LeaveRequestWorkflowAction
                 'approvable_type' => $request->approvable_type,
                 'approvable_id' => $request->approvable_id,
                 'event' => 'cancelled',
-                'actor_user_id' => $leaveRequest->created_by,
+                'actor_user_id' => Auth::id() ?? $leaveRequest->created_by,
                 'metadata' => json_encode([]),
             ]);
         }

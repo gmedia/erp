@@ -18,7 +18,8 @@ class SaveLeaveTypeRequest extends AuthorizedFormRequest
     public static function rulesFor(bool $isCreate, ?int $ignoreId = null): array
     {
         $required = $isCreate ? ['required'] : ['sometimes', 'required'];
-        $optional = $isCreate ? ['sometimes'] : ['sometimes', 'required'];
+        // `null` eksplisit pada kolom NOT NULL ber-default ditolak (422), bukan SQLSTATE 1048 (500).
+        $optional = ['sometimes', 'required'];
 
         $uniqueCode = Rule::unique(LeaveType::class, 'code');
 
@@ -27,13 +28,13 @@ class SaveLeaveTypeRequest extends AuthorizedFormRequest
         }
 
         return [
-            'code' => [...$required, 'string', 'max:32', 'regex:/^[A-Z][A-Z0-9_]*$/', $uniqueCode],
-            'name' => [...$required, 'string', 'max:120'],
-            'default_days_per_year' => [...$optional, 'numeric', 'min:0', 'max:366', 'regex:/^\d{1,3}(\.\d{1,2})?$/'],
-            'is_paid' => [...$optional, 'boolean'],
-            'requires_attachment' => [...$optional, 'boolean'],
-            'carry_over_max_days' => [...$optional, 'numeric', 'min:0', 'max:366', 'regex:/^\d{1,3}(\.\d{1,2})?$/'],
-            'is_active' => [...$optional, 'boolean'],
+            'code' => ['bail', ...$required, 'string', 'max:32', 'regex:/\A[A-Z][A-Z0-9_]*\z/', $uniqueCode],
+            'name' => ['bail', ...$required, 'string', 'max:120'],
+            'default_days_per_year' => ['bail', ...$optional, 'numeric', 'min:0', 'max:366', 'regex:/\A\d{1,3}(\.\d{1,2})?\z/'],
+            'is_paid' => ['bail', ...$optional, 'boolean'],
+            'requires_attachment' => ['bail', ...$optional, 'boolean'],
+            'carry_over_max_days' => ['bail', ...$optional, 'numeric', 'min:0', 'max:366', 'regex:/\A\d{1,3}(\.\d{1,2})?\z/'],
+            'is_active' => ['bail', ...$optional, 'boolean'],
         ];
     }
 

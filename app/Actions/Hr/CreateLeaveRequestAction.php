@@ -40,8 +40,8 @@ class CreateLeaveRequestAction
             return '0.50';
         }
 
-        $start = Carbon::parse($startDate)->startOfDay();
-        $end = Carbon::parse($endDate)->startOfDay();
+        $start = Carbon::createFromFormat('!Y-m-d', $startDate, 'UTC');
+        $end = Carbon::createFromFormat('!Y-m-d', $endDate, 'UTC');
 
         if ($end->lt($start)) {
             throw ApiErrorException::translated(422, 'hr.leave_invalid_date_range', 'hr.leave_invalid_date_range');
@@ -51,9 +51,10 @@ class CreateLeaveRequestAction
             throw ApiErrorException::translated(422, 'hr.leave_cross_year_not_allowed', 'hr.leave_cross_year_not_allowed');
         }
 
-        $days = (string) ($start->diffInDays($end) + 1);
+        // Selisih kalender UTC murni (tanpa DST/zona lokal); diff()->days selalu integer non-negatif di sini.
+        $days = (int) $start->diff($end)->days + 1;
 
-        return bcadd($days, '0', 2);
+        return bcadd((string) $days, '0', 2);
     }
 
     /**

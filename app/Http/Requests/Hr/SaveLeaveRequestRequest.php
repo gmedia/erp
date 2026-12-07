@@ -21,13 +21,17 @@ class SaveLeaveRequestRequest extends AuthorizedFormRequest
         $required = $isCreate ? ['required'] : ['sometimes', 'required'];
 
         return [
-            'employee_id' => $isCreate ? ['required', 'integer', 'min:1', 'exists:employees,id'] : ['prohibited'],
-            'leave_type_id' => [...$required, 'integer', 'min:1', 'exists:leave_types,id'],
-            'start_date' => [...$required, 'date_format:Y-m-d'],
-            'end_date' => $isCreate ? ['nullable', 'date_format:Y-m-d'] : ['sometimes', 'required', 'date_format:Y-m-d'],
-            'is_half_day' => ['sometimes', 'boolean'],
-            'reason' => [...$required, 'string', 'max:2000'],
-            'attachment_upload_id' => ['nullable', 'string', new UploadTokenRule('leave_attachment')],
+            'employee_id' => $isCreate
+                ? ['bail', 'required', SaveEmployeeLeaveBalanceRequest::positiveIntRule(), 'exists:employees,id']
+                : ['prohibited'],
+            'leave_type_id' => ['bail', ...$required, SaveEmployeeLeaveBalanceRequest::positiveIntRule(), 'exists:leave_types,id'],
+            'start_date' => ['bail', ...$required, 'date_format:Y-m-d'],
+            'end_date' => $isCreate
+                ? ['bail', 'nullable', 'date_format:Y-m-d']
+                : ['bail', 'sometimes', 'required', 'date_format:Y-m-d'],
+            'is_half_day' => ['bail', 'sometimes', 'boolean'],
+            'reason' => ['bail', ...$required, 'string', 'max:2000'],
+            'attachment_upload_id' => ['bail', 'nullable', 'string', new UploadTokenRule('leave_attachment')],
         ];
     }
 

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Hr;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Hr\Concerns\ParsesStrictPositiveInt;
 use App\Http\Requests\Hr\SaveEmployeeLeaveBalanceRequest;
 use App\Http\Resources\Hr\EmployeeLeaveBalanceResource;
 use App\Models\Employee;
@@ -12,6 +13,7 @@ use App\Models\EmployeeLeaveBalance;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
 /**
@@ -20,15 +22,16 @@ use Illuminate\Support\Facades\Validator;
  */
 class EmployeeLeaveBalanceController extends Controller
 {
+    use ParsesStrictPositiveInt;
     use ResolvesBranchScope;
 
     public function index(Request $request): JsonResponse
     {
-        $perPage = min(max((int) $request->integer('per_page', 15), 1), 100);
+        $perPage = min(max($this->intQuery($request, 'per_page') ?? 15, 1), 100);
         $scopedBranchId = $this->resolveBranchFromRequest($request);
-        $year = $request->integer('year') ?: null;
-        $employeeId = $request->integer('employee_id') ?: null;
-        $leaveTypeId = $request->integer('leave_type_id') ?: null;
+        $year = $this->intQuery($request, 'year');
+        $employeeId = $this->intQuery($request, 'employee_id');
+        $leaveTypeId = $this->intQuery($request, 'leave_type_id');
 
         $balances = EmployeeLeaveBalance::query()
             ->with(['employee:id,name', 'leaveType:id,ulid,code,name'])
@@ -55,13 +58,16 @@ class EmployeeLeaveBalanceController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        $employeeId = $request->input('employee_id');
+        $employeeId = $this->scalarPositiveInt($request->input('employee_id'));
 
-        if (is_numeric($employeeId)) {
-            $this->abortUnlessBranchInScope($this->branchOf((int) $employeeId));
+        if ($employeeId !== null) {
+            $this->abortUnlessBranchInScope($this->branchOf($employeeId));
         }
 
         $validated = $this->validatePayload($request, SaveEmployeeLeaveBalanceRequest::rulesFor(isCreate: true));
+
+        // Defense-in-depth: employee hasil resolve wajib tetap dalam cakupan cabang pengguna.
+        $this->abortUnlessBranchInScope($this->branchOf((int) $validated['employee_id']));
 
         $this->ensureUnique($validated['employee_id'], $validated['leave_type_id'], $validated['year']);
 
@@ -74,34 +80,71 @@ class EmployeeLeaveBalanceController extends Controller
     {
         $this->abortUnlessBranchInScope($this->branchOf($employeeLeaveBalance->employee_id));
 
-        if ($request->has('employee_id') && is_numeric($request->input('employee_id'))) {
-            $this->abortUnlessBranchInScope($this->branchOf((int) $request->input('employee_id')));
+        if ($request->has('employee_id')) {
+            $targetEmployeeId = $this->scalarPositiveInt($request->input('employee_id'));
+
+            if ($targetEmployeeId !== null) {
+                $this->abortUnlessBranchInScope($this->branchOf($targetEmployeeId));
+            }
         }
 
         $validated = $this->validatePayload($request, SaveEmployeeLeaveBalanceRequest::rulesFor(isCreate: false), $employeeLeaveBalance);
 
-        $this->ensureUnique(
-            (int) ($validated['employee_id'] ?? $employeeLeaveBalance->employee_id),
-            (int) ($validated['leave_type_id'] ?? $employeeLeaveBalance->leave_type_id),
-            (int) ($validated['year'] ?? $employeeLeaveBalance->year),
-            $employeeLeaveBalance->id,
-        );
+        if (isset($validated['employee_id'])) {
+            $this->abortUnlessBranchInScope($this->branchOf((int) $validated['employee_id']));
+        }
 
-        $employeeLeaveBalance->update($validated);
+        return DB::transaction(function () use ($employeeLeaveBalance, $validated): JsonResponse {
+            /** @var EmployeeLeaveBalance $locked */
+            $locked = EmployeeLeaveBalance::query()->whereKey($employeeLeaveBalance->id)->lockForUpdate()->firstOrFail();
 
-        return (new EmployeeLeaveBalanceResource($this->load($employeeLeaveBalance->refresh())))->response();
+            $this->ensureUnique(
+                (int) ($validated['employee_id'] ?? $locked->employee_id),
+                (int) ($validated['leave_type_id'] ?? $locked->leave_type_id),
+                (int) ($validated['year'] ?? $locked->year),
+                $locked->id,
+            );
+
+            $this->ensureNotOverconsumed($validated, $locked);
+
+            $locked->update($validated);
+
+            return (new EmployeeLeaveBalanceResource($this->load($locked->refresh())))->response();
+        });
     }
 
     public function destroy(EmployeeLeaveBalance $employeeLeaveBalance): JsonResponse
     {
         $this->abortUnlessBranchInScope($this->branchOf($employeeLeaveBalance->employee_id));
 
-        if (bccomp((string) $employeeLeaveBalance->used_days, '0', 2) !== 0
-            || bccomp((string) $employeeLeaveBalance->pending_days, '0', 2) !== 0) {
-            throw ApiErrorException::translated(422, 'hr.leave_balance_in_use', 'hr.leave_balance_in_use');
-        }
+        return DB::transaction(function () use ($employeeLeaveBalance): JsonResponse {
+            /** @var EmployeeLeaveBalance $locked */
+            $locked = EmployeeLeaveBalance::query()->whereKey($employeeLeaveBalance->id)->lockForUpdate()->firstOrFail();
 
-        return $this->destroyModel($employeeLeaveBalance);
+            if (bccomp((string) $locked->used_days, '0', 2) !== 0
+                || bccomp((string) $locked->pending_days, '0', 2) !== 0) {
+                throw ApiErrorException::translated(422, 'hr.leave_balance_in_use', 'hr.leave_balance_in_use');
+            }
+
+            return $this->destroyModel($locked);
+        });
+    }
+
+    /**
+     * Pemeriksaan invariant ulang pada baris terkunci (nilai payload menang, sisanya dari baris).
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    private function ensureNotOverconsumed(array $validated, EmployeeLeaveBalance $locked): void
+    {
+        $entitled = bcadd((string) ($validated['entitled_days'] ?? $locked->entitled_days), '0', 2);
+        $carried = bcadd((string) ($validated['carried_over_days'] ?? $locked->carried_over_days), '0', 2);
+        $used = bcadd((string) ($validated['used_days'] ?? $locked->used_days), '0', 2);
+        $pending = bcadd((string) ($validated['pending_days'] ?? $locked->pending_days), '0', 2);
+
+        if (bccomp(bcadd($used, $pending, 2), bcadd($entitled, $carried, 2), 2) > 0) {
+            throw ApiErrorException::translated(422, 'hr.leave_balance_overconsumed', 'hr.leave_balance_overconsumed');
+        }
     }
 
     /**
