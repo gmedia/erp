@@ -107,6 +107,16 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `wms.landed_cost_field_immutable` | 422 | `PUT /api/landed-costs/{landedCost}` | This field cannot be changed after the landed cost is created. |
 | `wms.landed_cost_fx_idr_must_be_one` | 422 | `POST /api/landed-costs`, `PUT /api/landed-costs/{landedCost}` | The exchange rate for IDR must be exactly 1. |
 | `wms.landed_cost_fx_rate_invalid` | 422 | `POST /api/landed-costs`, `PUT /api/landed-costs/{landedCost}` | The exchange rate must be greater than zero. |
+| `treasury.not_draft` | 422 | `PUT/DELETE /api/petty-cash-transactions/{pettyCashTransaction}`, `POST .../post` | Only draft petty cash transactions can be posted. |
+| `treasury.not_posted` | 422 | `POST /api/petty-cash-transactions/{pettyCashTransaction}/cancel` | Only posted petty cash transactions can be cancelled. |
+| `treasury.self_approval_forbidden` | 403 | `POST /api/petty-cash-transactions/{pettyCashTransaction}/post` | You cannot approve or post a petty cash transaction you created yourself. |
+| `treasury.insufficient_balance` | 422 | `POST /api/petty-cash-transactions/{pettyCashTransaction}/post` | The petty cash balance is not enough for this disbursement. |
+| `treasury.exceeds_imprest_limit` | 422 | `POST /api/petty-cash-transactions/{pettyCashTransaction}/post` | This replenishment would exceed the petty cash imprest limit. |
+| `treasury.receipt_required` | 422 | `POST /api/petty-cash-transactions/{pettyCashTransaction}/post` | A receipt is required for this expense category before posting. |
+| `treasury.expense_account_missing` | 422 | `POST /api/petty-cash-transactions/{pettyCashTransaction}/post` | The expense category has no default expense account. |
+| `treasury.counterpart_account_required` | 422 | `POST /api/petty-cash-transactions/{pettyCashTransaction}/post` | A counterpart account is required for this transaction type. |
+| `treasury.cancel_negative_balance` | 422 | `POST /api/petty-cash-transactions/{pettyCashTransaction}/cancel` | Cancelling this transaction would make the petty cash balance negative. |
+| `treasury.fund_inactive` | 422 | `POST /api/petty-cash-transactions` | The petty cash fund is inactive. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 

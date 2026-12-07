@@ -11,6 +11,7 @@ use App\Models\CrmOpportunity;
 use App\Models\CustomerInvoice;
 use App\Models\GoodsReceipt;
 use App\Models\PeriodClosing;
+use App\Models\PettyCashTransaction;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseRequest;
 use App\Models\RecurringJournal;
@@ -38,6 +39,7 @@ class BranchResolverRegistry
         PurchaseRequest::class => BranchResolutionStrategy::Direct,
         SupplierBill::class => BranchResolutionStrategy::Direct,
         VehicleLoan::class => BranchResolutionStrategy::Direct,
+        PettyCashTransaction::class => BranchResolutionStrategy::Direct,
         GoodsReceipt::class => BranchResolutionStrategy::Warehouse,
         StockAdjustment::class => BranchResolutionStrategy::Warehouse,
         SupplierReturn::class => BranchResolutionStrategy::Warehouse,
