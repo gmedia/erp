@@ -53,7 +53,7 @@ class PayExpenseClaimAction
             $branchId = (int) $locked->branch_id;
             $payable = $this->payableBase($locked);
             // Kurs R2 lewat resolver komersial: dokumen IDR dengan kurs != 1 ditolak 422 (B3).
-            $r2 = $this->fx->resolveCommercialRate((string) $locked->currency, $entryDate, $branchId, (int) $locked->company_id, $paymentRate);
+            $r2 = $this->fx->resolveCommercialRate((string) $locked->currency, $entryDate, $branchId, $locked->company_id, $paymentRate);
             $cash = $this->fx->toBaseAmount($this->payableForeign($locked), $r2);
 
             $payableAccount = $this->controlAccounts->resolveFxAccount('treasury_expense_payable_account_id', $entryDate);

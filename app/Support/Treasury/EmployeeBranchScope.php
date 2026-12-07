@@ -37,12 +37,22 @@ final class EmployeeBranchScope
     }
 
     /**
-     * Perusahaan dokumen mengikuti penempatan karyawan. `employments.company_id` bersifat NOT NULL,
-     * sehingga tidak ada kasus null yang bisa berubah menjadi 0 (B7); satu sumber untuk kedua Action.
+     * Perusahaan dokumen mengikuti penempatan karyawan, dengan fallback ke perusahaan cabang.
+     * Null tetap null (tidak pernah menjadi 0) agar resolver kurs/penomoran memperlakukannya sebagai "tanpa perusahaan" (B7).
      */
-    public static function companyIdOf(Employment $employment): int
+    public static function companyIdOf(Employment $employment): ?int
     {
-        return (int) $employment->company_id;
+        /** @var int|string|null $employmentCompanyId */
+        $employmentCompanyId = $employment->company_id;
+
+        if ($employmentCompanyId !== null) {
+            return (int) $employmentCompanyId;
+        }
+
+        /** @var int|string|null $branchCompanyId */
+        $branchCompanyId = $employment->branch?->company_id;
+
+        return $branchCompanyId !== null ? (int) $branchCompanyId : null;
     }
 
     /**

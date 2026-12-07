@@ -22,13 +22,17 @@ class SaveCashAdvanceRequest extends AuthorizedFormRequest
     public static function rulesFor(bool $isCreate = true): array
     {
         $required = $isCreate ? 'required' : 'sometimes|required';
+        // Partial PUT tidak membawa `request_date`: perbandingan dilakukan di controller terhadap nilai efektif.
+        $neededDateRules = $isCreate
+            ? ['bail', 'nullable', 'date_format:Y-m-d', 'after_or_equal:request_date']
+            : ['bail', 'nullable', 'date_format:Y-m-d'];
 
         return [
-            'employee_id' => $isCreate ? 'required|integer|bail|exists:employees,id' : 'prohibited',
-            'department_id' => 'nullable|integer|bail|exists:departments,id',
+            'employee_id' => $isCreate ? 'bail|required|integer|exists:employees,id' : 'prohibited',
+            'department_id' => 'bail|nullable|integer|exists:departments,id',
             'request_date' => $required . '|date_format:Y-m-d',
-            'needed_date' => 'nullable|date_format:Y-m-d|after_or_equal:request_date',
-            'currency' => $isCreate ? ['nullable', 'string', 'bail', 'size:3', 'alpha', 'exists:currencies,code'] : ['sometimes', 'string', 'bail', 'size:3', 'alpha', 'exists:currencies,code'],
+            'needed_date' => $neededDateRules,
+            'currency' => $isCreate ? ['bail', 'nullable', 'string', 'size:3', 'alpha', 'exists:currencies,code'] : ['bail', 'sometimes', 'string', 'size:3', 'alpha', 'exists:currencies,code'],
             'exchange_rate' => ['nullable', 'string', self::RATE_REGEX],
             'amount' => [...($isCreate ? ['required'] : ['sometimes', 'required']), 'numeric', 'min:0.01', self::MONEY_REGEX, 'max:9999999999999.99'],
             'purpose' => $required . '|string|max:2000',

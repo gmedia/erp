@@ -80,7 +80,10 @@ class CashAdvanceController extends Controller
 
         // needed_date dibandingkan terhadap request_date efektif (payload atau nilai tersimpan) pada partial PUT (B5).
         $effectiveRequestDate = $validated['request_date'] ?? $cashAdvance->request_date->toDateString();
-        $neededDate = $validated['needed_date'] ?? $cashAdvance->needed_date?->toDateString();
+        // array_key_exists: `needed_date: null` eksplisit mengosongkan nilai lama; absen = pertahankan nilai tersimpan.
+        $neededDate = array_key_exists('needed_date', $validated)
+            ? $validated['needed_date']
+            : $cashAdvance->needed_date?->toDateString();
 
         if ($neededDate !== null && $neededDate < $effectiveRequestDate) {
             throw ValidationException::withMessages([
@@ -98,7 +101,7 @@ class CashAdvanceController extends Controller
             $currency,
             $requestDate,
             (int) $cashAdvance->branch_id,
-            (int) $cashAdvance->company_id,
+            $cashAdvance->company_id,
             isset($validated['exchange_rate']) ? (string) $validated['exchange_rate'] : (string) $cashAdvance->exchange_rate,
         );
 
@@ -137,7 +140,7 @@ class CashAdvanceController extends Controller
         $this->ensureRecordInAllowedBranch($cashAdvance->branch_id, $this->resolveBranchScope(null));
 
         $validated = $request->validate([
-            'payment_account_id' => ['required', 'integer', 'bail', PostableAccountRule::make()],
+            'payment_account_id' => ['bail', 'required', 'integer', PostableAccountRule::make()],
         ]);
 
         return $this->present($action->execute($cashAdvance, (int) $validated['payment_account_id']));

@@ -471,3 +471,92 @@ test('pengguna tanpa izin cash_advance ditolak 403 oleh gerbang izin', function 
 
     getJson('/api/cash-advances')->assertForbidden();
 });
+
+test('update partial PUT hanya needed_date valid tanpa request_date berhasil (B5)', function () {
+    $branch = Branch::factory()->create();
+    Sanctum::actingAs(cashAdvanceHttpActor($branch), ['*']);
+
+    $advance = CashAdvanceFactory::new()->create([
+        'branch_id' => $branch->id,
+        'company_id' => $branch->company_id,
+        'request_date' => '2026-12-10',
+        'needed_date' => null,
+    ]);
+
+    $response = putJson('/api/cash-advances/' . $advance->ulid, ['needed_date' => '2026-12-15']);
+
+    $response->assertOk()->assertJsonPath('data.needed_date', '2026-12-15');
+    expect($advance->refresh()->needed_date?->toDateString())->toBe('2026-12-15');
+});
+
+test('update partial PUT needed_date null eksplisit mengosongkan nilai lama (B5)', function () {
+    $branch = Branch::factory()->create();
+    Sanctum::actingAs(cashAdvanceHttpActor($branch), ['*']);
+
+    $advance = CashAdvanceFactory::new()->create([
+        'branch_id' => $branch->id,
+        'company_id' => $branch->company_id,
+        'request_date' => '2026-12-10',
+        'needed_date' => '2026-12-12',
+    ]);
+
+    putJson('/api/cash-advances/' . $advance->ulid, ['needed_date' => null])->assertOk();
+
+    expect($advance->refresh()->needed_date)->toBeNull();
+});
+
+test('store memakai company_id penempatan walau cabang tanpa perusahaan (tidak pernah 0, B7)', function () {
+    $branch = Branch::factory()->create();
+    $actor = cashAdvanceHttpActor($branch);
+    Sanctum::actingAs($actor, ['*']);
+
+    $employee = CashAdvanceFactory::employeeWithBranch($branch);
+    $companyId = $branch->company_id;
+    $branch->update(['company_id' => null]);
+
+    $response = postJson('/api/cash-advances', [
+        'employee_id' => $employee->id,
+        'request_date' => now()->toDateString(),
+        'amount' => '500000.00',
+        'currency' => 'IDR',
+        'purpose' => 'Perjalanan dinas Surabaya',
+    ]);
+
+    $response->assertCreated();
+    $created = CashAdvance::query()->where('ulid', $response->json('data.ulid'))->firstOrFail();
+    expect($created->company_id)->toBe($companyId);
+
+    putJson('/api/cash-advances/' . $created->ulid, ['amount' => '750000.00'])->assertOk();
+});
+
+test('update dan return-excess pada uang muka tanpa company_id meneruskan null murni (B7)', function () {
+    $branch = Branch::factory()->create();
+    Sanctum::actingAs(cashAdvanceHttpActor($branch), ['*']);
+
+    $advance = CashAdvanceFactory::new()->create([
+        'branch_id' => $branch->id,
+        'company_id' => null,
+        'currency' => 'IDR',
+        'exchange_rate' => '1.000000',
+        'amount' => '1000000.00',
+        'base_amount' => '1000000.00',
+        'status' => CashAdvance::STATUS_DISBURSED,
+        'payment_account_id' => cashAdvanceHttpCashAccountId(),
+    ]);
+
+    postJson('/api/cash-advances/' . $advance->ulid . '/return-excess', [
+        'amount' => '100000.00',
+        'exchange_rate' => '1.000000',
+        'entry_date' => now()->toDateString(),
+    ])->assertOk();
+
+    $draft = CashAdvanceFactory::new()->create([
+        'branch_id' => $branch->id,
+        'company_id' => null,
+        'amount' => '200000.00',
+        'base_amount' => '200000.00',
+    ]);
+
+    putJson('/api/cash-advances/' . $draft->ulid, ['amount' => '300000.00'])->assertOk();
+    expect($draft->refresh()->company_id)->toBeNull();
+});

@@ -582,3 +582,72 @@ test('pay klaim USD dengan kurs bayar R2 < R1 mengakui laba kurs 71100 secara ek
         ->and((string) $gain->credit)->toBe('10000.00')
         ->and((string) $journal->lines->sum('debit'))->toBe((string) $journal->lines->sum('credit'));
 });
+
+test('POST store -> post -> pay klaim standalone multi-line FX: tanpa drift 0.01 di 21250 dan tanpa baris plug (B9)', function () {
+    $branch = Branch::factory()->create();
+    Sanctum::actingAs(claimHttpActor($branch), ['*']);
+    $employee = CashAdvanceFactory::employeeWithBranch($branch);
+    $category = claimHttpCategory();
+
+    // 2 x 1.01 @15000.333333: base per baris 15150.34, total per-baris 30300.68 (bukan 30300.67 dari 2.02 x rate).
+    $store = postJson('/api/expense-claims', [
+        'employee_id' => $employee->id,
+        'claim_date' => now()->toDateString(),
+        'currency' => 'USD',
+        'exchange_rate' => '15000.333333',
+        'lines' => [
+            ['expense_category_id' => $category->id, 'expense_date' => now()->toDateString(), 'description' => 'Taksi', 'amount' => '1.01'],
+            ['expense_category_id' => $category->id, 'expense_date' => now()->toDateString(), 'description' => 'Parkir', 'amount' => '1.01'],
+        ],
+    ]);
+
+    $store->assertCreated();
+    $claim = ExpenseClaim::query()->where('ulid', $store->json('data.ulid'))->firstOrFail();
+    expect((string) $claim->base_total_amount)->toBe('30300.68');
+
+    // Persetujuan dilewati agar test mandiri dari alur approval; created_by dikosongkan karena SoD
+    // melarang pembuat klaim memposting klaimnya sendiri (pemposting nyata adalah pengguna lain).
+    $claim->forceFill(['status' => ExpenseClaim::STATUS_APPROVED, 'created_by' => null])->save();
+
+    $post = postJson('/api/expense-claims/' . $claim->ulid . '/post');
+    $post->assertOk()->assertJsonPath('data.status', ExpenseClaim::STATUS_POSTED);
+
+    $postJournal = JournalEntry::query()->findOrFail($post->json('data.journal_entry_id'));
+    $postCodes = $postJournal->lines->map(fn ($line) => $line->account?->code)->all();
+    $payable = $postJournal->lines->first(fn ($line) => $line->account?->code === '21250');
+
+    expect($postCodes)->not->toContain('71100')->and($postCodes)->not->toContain('81100')
+        ->and((string) $payable->credit)->toBe('30300.68')
+        ->and((string) $postJournal->lines->sum('debit'))->toBe((string) $postJournal->lines->sum('credit'));
+
+    $pay = postJson('/api/expense-claims/' . $claim->ulid . '/pay', [
+        'bank_account_id' => claimHttpCoaAccountId('11110'),
+        'exchange_rate' => '15000.333333',
+        'entry_date' => now()->toDateString(),
+    ]);
+    $pay->assertOk()->assertJsonPath('data.status', ExpenseClaim::STATUS_PAID);
+
+    $payJournal = JournalEntry::query()->findOrFail($pay->json('data.payment_journal_entry_id'));
+    $payableDebit = $payJournal->lines->first(fn ($line) => $line->account?->code === '21250');
+
+    // Hutang 21250: kredit saat accrual = debit saat pembayaran, saldo sisa 0.00 (tanpa drift 0.01).
+    // Pembulatan kas pada kurs bayar (bukan accrual) boleh tercatat di akun kurs; yang dijaga adalah 21250 nol.
+    expect((string) $payableDebit->debit)->toBe((string) $payable->credit)
+        ->and(bcsub((string) $payable->credit, (string) $payableDebit->debit, 2))->toBe('0.00')
+        ->and((string) $payJournal->lines->sum('debit'))->toBe((string) $payJournal->lines->sum('credit'));
+});
+
+test('pay klaim tanpa company_id meneruskan null murni ke resolver kurs (B7)', function () {
+    $branch = Branch::factory()->create();
+    Sanctum::actingAs(claimHttpActor($branch), ['*']);
+
+    $claim = claimHttpApprovedClaim($branch, ['status' => ExpenseClaim::STATUS_POSTED, 'company_id' => null]);
+
+    $response = postJson('/api/expense-claims/' . $claim->ulid . '/pay', [
+        'bank_account_id' => claimHttpCoaAccountId('11110'),
+        'exchange_rate' => '1.000000',
+        'entry_date' => now()->toDateString(),
+    ]);
+
+    $response->assertOk()->assertJsonPath('data.status', ExpenseClaim::STATUS_PAID);
+});

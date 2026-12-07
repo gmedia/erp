@@ -26,20 +26,20 @@ class SaveExpenseClaimRequest extends AuthorizedFormRequest
     public static function rulesFor(): array
     {
         return [
-            'employee_id' => ['required', 'integer', 'bail', 'exists:employees,id'],
-            'cash_advance_id' => ['nullable', 'integer', 'bail', 'exists:cash_advances,id'],
-            'department_id' => ['nullable', 'integer', 'bail', 'exists:departments,id'],
+            'employee_id' => ['bail', 'required', 'integer', 'exists:employees,id'],
+            'cash_advance_id' => ['bail', 'nullable', 'integer', 'exists:cash_advances,id'],
+            'department_id' => ['bail', 'nullable', 'integer', 'exists:departments,id'],
             'claim_date' => 'required|date_format:Y-m-d',
-            'currency' => ['nullable', 'string', 'bail', 'size:3', 'alpha', 'exists:currencies,code'],
+            'currency' => ['bail', 'nullable', 'string', 'size:3', 'alpha', 'exists:currencies,code'],
             'exchange_rate' => ['nullable', 'string', self::RATE_REGEX],
             'notes' => 'nullable|string|max:2000',
             'lines' => ['required', 'array', 'min:1', 'max:100'],
-            'lines.*.expense_category_id' => ['required', 'integer', 'bail', 'exists:expense_categories,id'],
-            'lines.*.department_id' => ['nullable', 'integer', 'bail', 'exists:departments,id'],
+            'lines.*.expense_category_id' => ['bail', 'required', 'integer', 'exists:expense_categories,id'],
+            'lines.*.department_id' => ['bail', 'nullable', 'integer', 'exists:departments,id'],
             'lines.*.expense_date' => 'required|date_format:Y-m-d',
             'lines.*.description' => 'required|string|max:255',
             'lines.*.amount' => ['required', 'numeric', 'min:0.01', self::MONEY_REGEX, 'max:9999999999999.99'],
-            'lines.*.receipt_upload_id' => ['nullable', 'string', 'bail', 'size:26', new UploadTokenRule('expense_receipt')],
+            'lines.*.receipt_upload_id' => ['bail', 'nullable', 'string', 'size:26', new UploadTokenRule('expense_receipt')],
         ];
     }
 

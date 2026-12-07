@@ -65,7 +65,7 @@ class ReturnExcessCashAdvanceAction
 
             $r1 = (string) $locked->exchange_rate;
             // Kurs R2 lewat resolver komersial: dokumen IDR dengan kurs != 1 ditolak 422 (B3).
-            $r2 = $this->fx->resolveCommercialRate((string) $locked->currency, $entryDate, (int) $locked->branch_id, (int) $locked->company_id, $returnRate);
+            $r2 = $this->fx->resolveCommercialRate((string) $locked->currency, $entryDate, (int) $locked->branch_id, $locked->company_id, $returnRate);
 
             $cashBase = $this->fx->toBaseAmount($amount, $r2);
             $advanceBase = $this->fx->toBaseAmount($amount, $r1);

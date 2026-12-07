@@ -84,7 +84,9 @@ class CreateExpenseClaimAction
                 'currency' => $currency,
                 'exchange_rate' => $rate,
                 'total_amount' => $total,
-                'base_total_amount' => $this->fx->toBaseAmount($total, $rate),
+                'base_total_amount' => $advance === null
+                    ? $this->sumBase($lines)
+                    : $this->fx->toBaseAmount($total, $rate),
                 'notes' => $validated['notes'] ?? null,
                 'status' => ExpenseClaim::STATUS_DRAFT,
                 'created_by' => Auth::id(),
@@ -193,6 +195,22 @@ class CreateExpenseClaimAction
         }
 
         return $payload;
+    }
+
+    /**
+     * Jumlah BCMath eksak dari base per baris (klaim standalone): identik dengan jurnal accrual/pembayaran (B9).
+     *
+     * @param  list<array{category: ExpenseCategory, amount: string, base: string}>  $lines
+     */
+    private function sumBase(array $lines): string
+    {
+        $total = '0.00';
+
+        foreach ($lines as $line) {
+            $total = bcadd($total, $line['base'], self::SCALE);
+        }
+
+        return $total;
     }
 
     /**

@@ -97,7 +97,7 @@ class ExpenseClaimController extends Controller
         $this->ensureRecordInAllowedBranch($expenseClaim->branch_id, $this->resolveBranchScope(null));
 
         $validated = $request->validate([
-            'bank_account_id' => ['required', 'integer', 'bail', PostableAccountRule::make()],
+            'bank_account_id' => ['bail', 'required', 'integer', PostableAccountRule::make()],
             'exchange_rate' => ['required', 'string', 'regex:/\A\d{1,12}(\.\d{1,6})?\z/'],
             'entry_date' => ['required', 'date_format:Y-m-d'],
         ]);
