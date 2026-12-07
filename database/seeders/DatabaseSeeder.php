@@ -182,6 +182,13 @@ class DatabaseSeeder extends Seeder
         // Dana kas kecil setelah karyawan ada (custodian). Master saja, tanpa jurnal (T3B-PR1, #1036).
         $this->call(PettyCashSeeder::class);
 
+        // Shift, hari libur nasional, absensi, dan profil HR demo (T3A-PR7a, #1058). Idempoten.
+        $this->call([
+            WorkShiftSeeder::class,
+            PublicHolidaySeeder::class,
+            HrAttendanceDemoSeeder::class,
+        ]);
+
         // Batas id jurnal sebelum data demo: jurnal dengan id <= batas dibuat pengguna
         // (atau run seeder sebelumnya) dan nomornya tidak boleh berubah (#503 butir 3).
         $journalIdBoundary = (int) DB::table('journal_entries')->max('id');
