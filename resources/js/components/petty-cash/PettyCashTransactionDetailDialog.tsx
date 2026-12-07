@@ -3,12 +3,14 @@
 import { memo } from 'react';
 
 import { StatusActionDialog } from '@/components/common/StatusActionDialog';
+import { StatusBadgeLabel } from '@/components/common/StatusBadgeLabel';
 import { ViewField } from '@/components/common/ViewField';
 import { ViewModalShell } from '@/components/common/ViewModalShell';
 import { usePettyCashStatusConfirm } from '@/components/petty-cash/usePettyCashStatusConfirm';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/contexts/i18n-context';
 import { type PettyCashTransaction } from '@/types/treasury';
+import { formatDateByRegionalSettings } from '@/utils/date-format';
 import { formatCurrencyByRegionalSettings } from '@/utils/number-format';
 
 interface PettyCashTransactionDetailDialogProps {
@@ -23,7 +25,7 @@ function PettyCashTransactionDetailContent({
     transaction,
 }: Readonly<PettyCashTransactionDetailDialogProps>) {
     const { t } = useTranslation();
-    const status = usePettyCashStatusConfirm(transaction);
+    const status = usePettyCashStatusConfirm(transaction, onClose);
 
     return (
         <>
@@ -54,11 +56,13 @@ function PettyCashTransactionDetailContent({
                     />
                     <ViewField
                         label={t('page.petty_cash.status')}
-                        value={transaction.status}
+                        value={<StatusBadgeLabel status={transaction.status} />}
                     />
                     <ViewField
                         label={t('page.petty_cash.date')}
-                        value={transaction.transaction_date}
+                        value={formatDateByRegionalSettings(
+                            transaction.transaction_date,
+                        )}
                     />
                     <ViewField
                         label={t('page.petty_cash.amount')}

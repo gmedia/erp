@@ -115,7 +115,7 @@ export function PettyCashTransactionsTab() {
                     },
                 },
             ],
-            { key: 'filter_field.all_statuses', fallback: 'All types' },
+            { key: 'filter.all_types', fallback: 'All types' },
         ),
     ];
 
@@ -138,6 +138,8 @@ export function PettyCashTransactionsTab() {
                 exportEndpoint=""
                 onAdd={canCreate ? crud.handleAdd : undefined}
                 onView={setDetailTarget}
+                onEdit={canEdit ? crud.handleEdit : undefined}
+                onDelete={canDelete ? crud.handleDelete : undefined}
             />
 
             <PettyCashTransactionForm

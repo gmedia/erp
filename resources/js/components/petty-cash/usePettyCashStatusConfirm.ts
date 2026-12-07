@@ -10,7 +10,10 @@ import {
 import { usePermissions } from '@/hooks/usePermissions';
 import { type PettyCashTransaction } from '@/types/treasury';
 
-export function usePettyCashStatusConfirm(transaction: PettyCashTransaction) {
+export function usePettyCashStatusConfirm(
+    transaction: PettyCashTransaction,
+    onSuccess?: () => void,
+) {
     const { can } = usePermissions();
     const { run, processing, processingLabel, configFor } =
         usePettyCashTransactionActions();
@@ -27,6 +30,7 @@ export function usePettyCashStatusConfirm(transaction: PettyCashTransaction) {
     const confirm = async () => {
         if (pending && (await run(transaction, pending))) {
             setPending(null);
+            onSuccess?.();
         }
     };
 

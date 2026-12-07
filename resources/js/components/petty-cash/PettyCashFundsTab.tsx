@@ -76,6 +76,8 @@ export function PettyCashFundsTab() {
                 entityName={t('page.petty_cash.tab_funds')}
                 exportEndpoint=""
                 onAdd={canCreate ? crud.handleAdd : undefined}
+                onEdit={canEdit ? crud.handleEdit : undefined}
+                onDelete={canDelete ? crud.handleDelete : undefined}
             />
 
             <PettyCashFundForm

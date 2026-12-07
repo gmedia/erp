@@ -2,12 +2,20 @@ import { z } from 'zod';
 
 /** Nominal uang: angka positif dengan maksimal 2 desimal (sinkron dengan backend). */
 const moneyString = (required: boolean) => {
-    const base = z.string().regex(/^\d{1,13}(\.\d{1,2})?$/, {
-        message: 'validation.treasury.money_format',
-    });
+    const base = z
+        .string()
+        .regex(/^\d{1,13}(\.\d{1,2})?$/, {
+            message: 'validation.treasury.money_format',
+        })
+        .refine((value) => Number(value) > 0, {
+            message: 'validation.treasury.money_format',
+        });
 
     return required
-        ? base.min(1, { message: 'validation.treasury.amount_required' })
+        ? z
+              .string()
+              .min(1, { message: 'validation.treasury.amount_required' })
+              .pipe(base)
         : base.or(z.literal(''));
 };
 

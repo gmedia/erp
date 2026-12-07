@@ -1,5 +1,7 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
+
 import { type StatusActionConfig } from '@/components/common/StatusActionDialog';
 import { useTranslation } from '@/contexts/i18n-context';
 import { useEntityStatusAction } from '@/hooks/useEntityStatusAction';
@@ -12,6 +14,7 @@ const QUERY_KEY = 'petty-cash-transactions';
 
 export function usePettyCashTransactionActions() {
     const { t } = useTranslation();
+    const queryClient = useQueryClient();
 
     const { run, processing } = useEntityStatusAction<
         PettyCashTransaction,
@@ -20,6 +23,14 @@ export function usePettyCashTransactionActions() {
         endpoint: ENDPOINT,
         queryKey: QUERY_KEY,
         routeKey: 'ulid',
+        onSuccess: () => {
+            void queryClient.invalidateQueries({
+                queryKey: ['petty-cash-funds'],
+            });
+            void queryClient.invalidateQueries({
+                queryKey: ['petty-cash-replenishment'],
+            });
+        },
         successMessages: {
             post: t('page.petty_cash.posted'),
             cancel: t('page.petty_cash.cancelled'),
