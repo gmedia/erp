@@ -1,0 +1,99 @@
+<?php
+
+namespace App\Actions\Currency;
+
+use App\Actions\Currency\Concerns\ResolvesFxRevaluationCompany;
+use App\Actions\DocumentSequences\GenerateDefaultDocumentNumberAction;
+use App\Exceptions\ApiErrorException;
+use App\Models\FxRevaluation;
+use App\Services\Currency\FxRevaluationCalculator;
+use App\Support\Database\TransactionRetrier;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
+
+/**
+ * Membuat revaluasi draft beserta baris snapshot (T2A-PR5, #1031). Jurnal belum dibuat di tahap ini.
+ */
+class CreateFxRevaluationAction
+{
+    use ResolvesFxRevaluationCompany;
+
+    private const DOCUMENT_TYPE = 'fx_revaluation';
+
+    private const PREFIX = 'FXR';
+
+    public function __construct(
+        private readonly FxRevaluationCalculator $calculator,
+        private readonly GenerateDefaultDocumentNumberAction $numbers,
+    ) {}
+
+    /**
+     * @param  array{revaluation_date: string, branch_id: int|null, reverse_date?: string|null, auto_reverse?: bool, notes?: string|null}  $data
+     */
+    public function execute(array $data): FxRevaluation
+    {
+        $branchId = $data['branch_id'] ?? null;
+        $revaluationDate = $data['revaluation_date'];
+        $companyId = $this->companyIdForRevaluation($branchId);
+
+        return TransactionRetrier::run(function () use ($data, $branchId, $revaluationDate, $companyId): FxRevaluation {
+            $this->assertNoOpenRevaluation($branchId, $revaluationDate);
+
+            $result = $this->calculator->calculate($revaluationDate, $branchId, $companyId);
+
+            if ($result['lines'] === []) {
+                throw ApiErrorException::translated(422, 'fx.revaluation_no_lines', 'fx.revaluation_no_lines');
+            }
+
+            $date = Carbon::parse($revaluationDate);
+            $revaluation = FxRevaluation::query()->create([
+                'revaluation_number' => $this->numbers->execute(
+                    documentType: self::DOCUMENT_TYPE,
+                    prefix: self::PREFIX,
+                    branchId: $branchId,
+                    date: $date,
+                    companyId: $companyId,
+                    existingModel: FxRevaluation::class,
+                    numberColumn: 'revaluation_number',
+                ),
+                'company_id' => $companyId,
+                'branch_id' => $branchId,
+                'fiscal_year_id' => $this->fiscalYearIdForDate($revaluationDate),
+                'revaluation_date' => $revaluationDate,
+                'reverse_date' => $data['reverse_date'] ?? null,
+                'auto_reverse' => (bool) ($data['auto_reverse'] ?? false),
+                'status' => FxRevaluation::STATUS_DRAFT,
+                'total_unrealized_gain' => $result['total_unrealized_gain'],
+                'total_unrealized_loss' => $result['total_unrealized_loss'],
+                'net_unrealized_fx' => $result['net_unrealized_fx'],
+                'notes' => $data['notes'] ?? null,
+                'created_by' => Auth::id(),
+            ]);
+
+            $revaluation->lines()->createMany($result['lines']);
+
+            return $revaluation->load('lines');
+        });
+    }
+
+    /**
+     * Satu revaluasi aktif (draft/posted) per (cabang, tanggal). Sudah reversed tidak menghalangi.
+     */
+    private function assertNoOpenRevaluation(?int $branchId, string $revaluationDate): void
+    {
+        $exists = FxRevaluation::query()
+            ->whereDate('revaluation_date', $revaluationDate)
+            ->whereIn('status', [FxRevaluation::STATUS_DRAFT, FxRevaluation::STATUS_POSTED])
+            ->when(
+                $branchId === null,
+                fn ($query) => $query->whereNull('branch_id'),
+                fn ($query) => $query->where('branch_id', $branchId),
+            )
+            ->lockForUpdate()
+            ->exists();
+
+        if ($exists) {
+            throw ApiErrorException::translated(422, 'fx.revaluation_duplicate_open', 'fx.revaluation_duplicate_open');
+        }
+    }
+}
