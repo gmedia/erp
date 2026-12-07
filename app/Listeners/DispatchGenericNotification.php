@@ -8,6 +8,7 @@ use App\Events\ApprovalRequestRejected;
 use App\Models\ApprovalRequest;
 use App\Models\CashAdvance;
 use App\Models\ExpenseClaim;
+use App\Models\LeaveRequest;
 use App\Models\OvertimeRequest;
 use App\Models\PettyCashTransaction;
 use App\Models\VehicleLoan;
@@ -113,6 +114,14 @@ class DispatchGenericNotification
     {
         if ($request->approvable_type === VehicleLoan::class) {
             return '/vehicle-loans/' . $request->approvable_id;
+        }
+
+        if ($request->approvable_type === LeaveRequest::class) {
+            $ulid = LeaveRequest::query()->whereKey($request->approvable_id)->value('ulid');
+
+            if (is_string($ulid) && $ulid !== '') {
+                return "/hr/leaves/{$ulid}";
+            }
         }
 
         if ($request->approvable_type === OvertimeRequest::class) {
