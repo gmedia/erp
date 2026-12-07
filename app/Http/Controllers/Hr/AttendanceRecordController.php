@@ -13,6 +13,7 @@ use App\Http\Requests\Hr\StoreAttendanceRecordRequest;
 use App\Http\Requests\Hr\UpdateAttendanceRecordRequest;
 use App\Http\Resources\Hr\AttendanceRecordResource;
 use App\Models\AttendanceRecord;
+use App\Models\Employee;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -54,7 +55,8 @@ class AttendanceRecordController extends Controller
     public function store(StoreAttendanceRecordRequest $request): JsonResponse
     {
         $validated = $request->validated();
-        $this->ensureTargetBranchAllowed($validated['branch_id'], $this->resolveBranchScope(null));
+        $allowedBranchId = $this->resolveBranchScope(null);
+        $this->ensureEmployeeInAllowedBranch((int) $validated['employee_id'], $allowedBranchId);
 
         $attributes = $this->payloadBuilder->build($validated) + ['created_by' => $request->user()?->id];
         $record = AttendanceRecord::query()->create($attributes);
@@ -72,8 +74,8 @@ class AttendanceRecordController extends Controller
         $this->abortIfLockedByPayroll($attendanceRecord);
 
         $validated = $request->validated();
-        if (array_key_exists('branch_id', $validated)) {
-            $this->ensureTargetBranchAllowed($validated['branch_id'], $allowedBranchId);
+        if (array_key_exists('employee_id', $validated)) {
+            $this->ensureEmployeeInAllowedBranch((int) $validated['employee_id'], $allowedBranchId);
         }
 
         $merged = array_merge([
@@ -116,7 +118,7 @@ class AttendanceRecordController extends Controller
             $rows = [];
 
             foreach ($request->validated()['records'] as $row) {
-                $this->ensureTargetBranchAllowed($row['branch_id'], $allowedBranchId);
+                $this->ensureEmployeeInAllowedBranch((int) $row['employee_id'], $allowedBranchId);
 
                 $existing = AttendanceRecord::query()
                     ->where('employee_id', $row['employee_id'])
@@ -124,6 +126,8 @@ class AttendanceRecordController extends Controller
                     ->first();
 
                 if ($existing !== null) {
+                    // Cegah hijack record cabang lain lewat upsert: cek cabang record SEBELUM kunci payroll.
+                    $this->ensureRecordInAllowedBranch($existing->branch_id, $allowedBranchId);
                     $this->abortIfLockedByPayroll($existing);
                 }
 
@@ -191,6 +195,23 @@ class AttendanceRecordController extends Controller
                 'total_work_minutes' => (int) $row->total_work_minutes,
             ])->values(),
         ]);
+    }
+
+    /**
+     * Karyawan di luar cabang scope dianggap tidak ditemukan (404), konsisten dengan record cabang lain.
+     */
+    private function ensureEmployeeInAllowedBranch(int $employeeId, ?int $allowedBranchId): void
+    {
+        if ($allowedBranchId === null) {
+            return;
+        }
+
+        $employeeBranchId = Employee::query()
+            ->whereKey($employeeId)
+            ->first()
+            ?->currentEmployment?->branch_id;
+
+        $this->ensureRecordInAllowedBranch($employeeBranchId, $allowedBranchId);
     }
 
     private function abortIfLockedByPayroll(AttendanceRecord $attendanceRecord): void

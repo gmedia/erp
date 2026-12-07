@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers\Hr;
 
+use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Hr\StoreWorkShiftRequest;
 use App\Http\Requests\Hr\UpdateWorkShiftRequest;
 use App\Http\Resources\Hr\WorkShiftResource;
+use App\Models\AttendanceRecord;
 use App\Models\WorkShift;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -47,7 +49,17 @@ class WorkShiftController extends Controller
 
     public function update(UpdateWorkShiftRequest $request, WorkShift $workShift): JsonResponse
     {
-        $workShift->update($this->payload($request->validated()));
+        $validated = $request->validated();
+
+        // Jam berubah tanpa is_overnight eksplisit -> hitung ulang dari pasangan hasil merge (cegah state korup).
+        if (! array_key_exists('is_overnight', $validated)
+            && (array_key_exists('start_time', $validated) || array_key_exists('end_time', $validated))) {
+            $start = $validated['start_time'] ?? substr((string) $workShift->start_time, 0, 5);
+            $end = $validated['end_time'] ?? substr((string) $workShift->end_time, 0, 5);
+            $validated['is_overnight'] = $start > $end;
+        }
+
+        $workShift->update($this->payload($validated));
 
         return response()->json([
             'message' => __('hr.work_shift_updated'),
@@ -57,6 +69,13 @@ class WorkShiftController extends Controller
 
     public function destroy(WorkShift $workShift): JsonResponse
     {
+        // FK attendance_records.work_shift_id = restrictOnDelete: shift yang sudah dipakai tidak boleh hilang diam-diam.
+        $inUse = AttendanceRecord::query()->where('work_shift_id', $workShift->id)->exists();
+
+        if ($inUse) {
+            throw ApiErrorException::translated(422, 'hr.work_shift_in_use', 'hr.work_shift_in_use');
+        }
+
         $workShift->delete();
 
         return response()->json(['message' => __('hr.work_shift_deleted')]);

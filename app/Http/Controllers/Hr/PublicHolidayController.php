@@ -9,6 +9,7 @@ use App\Http\Requests\Hr\StorePublicHolidayRequest;
 use App\Http\Requests\Hr\UpdatePublicHolidayRequest;
 use App\Http\Resources\Hr\PublicHolidayResource;
 use App\Models\PublicHoliday;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -43,8 +44,10 @@ class PublicHolidayController extends Controller
 
     public function store(StorePublicHolidayRequest $request): JsonResponse
     {
-        $validated = $request->validated();
-        $this->ensureTargetBranchAllowed($validated['branch_id'] ?? null, $this->resolveBranchScope(null));
+        $validated = $this->normalizeHolidayPayload($request->validated());
+        $validated['branch_id'] = $validated['branch_id'] ?? null;
+        $validated['is_national'] = $validated['branch_id'] === null;
+        $this->ensureHolidayBranchWritable($validated['branch_id'], $this->resolveBranchScope(null));
 
         $holiday = PublicHoliday::query()->create($validated);
 
@@ -59,9 +62,9 @@ class PublicHolidayController extends Controller
         $allowedBranchId = $this->resolveBranchScope(null);
         $this->abortUnlessHolidayWritable($publicHoliday, $allowedBranchId);
 
-        $validated = $request->validated();
+        $validated = $this->normalizeHolidayPayload($request->validated());
         if (array_key_exists('branch_id', $validated)) {
-            $this->ensureTargetBranchAllowed($validated['branch_id'], $allowedBranchId);
+            $this->ensureHolidayBranchWritable($validated['branch_id'], $allowedBranchId);
         }
 
         $publicHoliday->update($validated);
@@ -79,6 +82,41 @@ class PublicHolidayController extends Controller
         $publicHoliday->delete();
 
         return response()->json(['message' => __('hr.public_holiday_deleted')]);
+    }
+
+    /**
+     * Pengguna ber-scope hanya boleh menulis libur di cabangnya sendiri.
+     * `null` (libur nasional) dan cabang lain ditolak 403 — seperti ProductPriceController.
+     *
+     * @throws AuthorizationException
+     */
+    private function ensureHolidayBranchWritable(?int $targetBranchId, ?int $allowedBranchId): void
+    {
+        if ($allowedBranchId !== null && $targetBranchId !== $allowedBranchId) {
+            throw new AuthorizationException;
+        }
+    }
+
+    /**
+     * Kolom NOT NULL ber-default (source/is_national/is_cuti_bersama) tidak boleh diisi `null` eksplisit.
+     * `is_national` diturunkan di server dari branch_id agar klien tidak bisa memalsukannya.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    private function normalizeHolidayPayload(array $validated): array
+    {
+        foreach (['is_cuti_bersama', 'is_national'] as $column) {
+            if (array_key_exists($column, $validated) && $validated[$column] === null) {
+                unset($validated[$column]);
+            }
+        }
+
+        if (array_key_exists('branch_id', $validated)) {
+            $validated['is_national'] = $validated['branch_id'] === null;
+        }
+
+        return $validated;
     }
 
     /**

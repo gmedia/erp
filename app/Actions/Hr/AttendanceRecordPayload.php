@@ -4,6 +4,7 @@ namespace App\Actions\Hr;
 
 use App\Exceptions\ApiErrorException;
 use App\Models\AttendanceRecord;
+use App\Models\Branch;
 use App\Models\WorkShift;
 use App\Services\Hr\AttendanceMetricsCalculator;
 use Illuminate\Support\Carbon;
@@ -58,8 +59,24 @@ class AttendanceRecordPayload
             ], true)) {
                 $attributes['status'] = $metrics['status'];
             }
-        } elseif ($clockInAt !== null && $clockOutAt !== null && $clockOutAt->lt($clockInAt)) {
-            throw ApiErrorException::translated(422, 'hr.attendance_clock_out_before_in', 'hr.attendance_clock_out_before_in');
+        } elseif ($clockInAt !== null && $clockOutAt !== null) {
+            if ($clockOutAt->lt($clockInAt)) {
+                throw ApiErrorException::translated(422, 'hr.attendance_clock_out_before_in', 'hr.attendance_clock_out_before_in');
+            }
+
+            // Tanpa shift: durasi kerja = selisih jam masuk-pulang (bukan 0).
+            $attributes['work_minutes'] = (int) $clockInAt->diffInMinutes($clockOutAt);
+        }
+
+        // Kolom NOT NULL ber-default: `null` eksplisit dari klien dibuang agar default DB berlaku.
+        foreach (['source', 'is_national', 'is_cuti_bersama'] as $column) {
+            if (array_key_exists($column, $data) && $data[$column] === null) {
+                unset($data[$column]);
+            }
+        }
+
+        if (isset($data['branch_id']) && ! isset($data['company_id'])) {
+            $data['company_id'] = Branch::query()->whereKey($data['branch_id'])->value('company_id');
         }
 
         return array_merge($data, $attributes);

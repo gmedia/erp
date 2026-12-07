@@ -110,10 +110,15 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `hr.attendance_clock_out_before_in` | 422 | `POST /api/attendance-records`, `PUT /api/attendance-records/{attendance_record}`, `POST /api/attendance-records/bulk`, `POST /api/ess/attendance/clock-out` | Clock-out time cannot be earlier than clock-in time. |
 | `hr.attendance_locked_by_payroll` | 422 | `PUT/DELETE /api/attendance-records/{attendance_record}`, `POST /api/attendance-records/bulk` (baris terkunci), `POST /api/ess/attendance/clock-out` | This attendance record is locked by payroll and cannot be changed. |
 | `hr.attendance_already_clocked_in` | 422 | `POST /api/ess/attendance/clock-in` | You have already clocked in today. |
+| `hr.attendance_locked_by_payroll` (ESS) | 422 | `POST /api/ess/attendance/clock-in` | This attendance record is locked by payroll and cannot be changed. (Dicek sebelum mutasi.) |
+| `hr.attendance_duplicate_date` | 422 | `POST /api/attendance-records`, `PUT /api/attendance-records/{attendance_record}` | An attendance record already exists for this employee on this date. |
+| `hr.work_shift_in_use` | 422 | `DELETE /api/work-shifts/{work_shift}` | This work shift is already used by attendance records and cannot be deleted. |
+| `hr.work_shift_end_equals_start` | 422 | `POST /api/work-shifts`, `PUT /api/work-shifts/{work_shift}` | End time must differ from start time. |
+| `hr.work_shift_overnight_mismatch` | 422 | `POST /api/work-shifts`, `PUT /api/work-shifts/{work_shift}` | is_overnight does not match the start and end times. |
 | `hr.attendance_already_clocked_out` | 422 | `POST /api/ess/attendance/clock-out` | You have already clocked out today. |
 | `hr.attendance_not_clocked_in` | 422 | `POST /api/ess/attendance/clock-out` | You have not clocked in today. |
 | `hr.ess_employee_not_linked` | 422 | `GET/POST /api/ess/attendance/*` | Your user account is not linked to an active employee assignment with a branch. |
-| `hr.public_holiday_duplicate` | 422 | `POST /api/public-holidays` | A holiday already exists on this date for this branch scope. |
+| `hr.public_holiday_duplicate` | 422 | `POST /api/public-holidays`, `PUT /api/public-holidays/{public_holiday}` | A holiday already exists on this date for this branch scope. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 

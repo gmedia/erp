@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Permission;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -28,7 +29,8 @@ return new class extends Migration
             $table->char('ulid', 26)->unique();
             $table->date('holiday_date');
             $table->string('name', 150);
-            $table->foreignId('branch_id')->nullable()->constrained('branches')->nullOnDelete();
+            // Cabang dihapus → libur cabang ikut terhapus (bukan dipromosikan jadi libur nasional).
+            $table->foreignId('branch_id')->nullable()->constrained('branches')->cascadeOnDelete();
             $table->foreignId('company_id')->nullable()->default(1)->constrained('companies')->restrictOnDelete();
             $table->boolean('is_national')->default(true);
             $table->boolean('is_cuti_bersama')->default(false);
@@ -48,10 +50,12 @@ return new class extends Migration
             $table->foreignId('employee_id')->constrained('employees')->cascadeOnDelete();
             $table->foreignId('branch_id')->constrained('branches')->restrictOnDelete();
             $table->foreignId('company_id')->nullable()->default(1)->constrained('companies')->restrictOnDelete();
-            $table->foreignId('work_shift_id')->nullable()->constrained('work_shifts')->nullOnDelete();
+            // Shift yang sudah dipakai absensi tidak boleh hilang diam-diam (lihat WorkShiftController::destroy).
+            $table->foreignId('work_shift_id')->nullable()->constrained('work_shifts')->restrictOnDelete();
             $table->date('attendance_date');
-            $table->timestamp('clock_in_at')->nullable();
-            $table->timestamp('clock_out_at')->nullable();
+            // dateTime, bukan timestamp: hindari batas Y2038 pada MariaDB strict (SQLSTATE[22007]).
+            $table->dateTime('clock_in_at')->nullable();
+            $table->dateTime('clock_out_at')->nullable();
             $table->string('status', 20);
             $table->unsignedInteger('late_minutes')->default(0);
             $table->unsignedInteger('early_leave_minutes')->default(0);
@@ -65,10 +69,36 @@ return new class extends Migration
             $table->unique(['employee_id', 'attendance_date']);
             $table->index(['branch_id', 'attendance_date']);
         });
+
+        // Izin route HR attendance & ESS. Idempoten: aman bila PermissionSeeder/PR lain sudah menanam baris yang sama.
+        $parent = Permission::updateOrCreate(['name' => 'hr_attendance'], [
+            'display_name' => 'HR Attendance',
+            'parent_id' => null,
+        ]);
+
+        foreach (['create', 'edit', 'delete', 'export'] as $action) {
+            Permission::updateOrCreate(['name' => "hr_attendance.{$action}"], [
+                'display_name' => ucfirst($action) . ' HR Attendance',
+                'parent_id' => $parent->id,
+            ]);
+        }
+
+        Permission::updateOrCreate(['name' => 'ess'], [
+            'display_name' => 'Employee Self Service',
+            'parent_id' => null,
+        ]);
     }
 
     public function down(): void
     {
+        // Hanya hapus izin yang dibuat migrasi ini dan belum dipakai pivot (jangan rusak akses PR lain).
+        $names = ['hr_attendance.export', 'hr_attendance.delete', 'hr_attendance.edit', 'hr_attendance.create', 'hr_attendance', 'ess'];
+
+        Permission::query()
+            ->whereIn('name', $names)
+            ->whereDoesntHave('employees')
+            ->delete();
+
         Schema::dropIfExists('attendance_records');
         Schema::dropIfExists('public_holidays');
         Schema::dropIfExists('work_shifts');

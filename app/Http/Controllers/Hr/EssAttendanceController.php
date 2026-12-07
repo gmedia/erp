@@ -51,6 +51,11 @@ class EssAttendanceController extends Controller
             throw ApiErrorException::translated(422, 'hr.attendance_already_clocked_in', 'hr.attendance_already_clocked_in');
         }
 
+        // Cek kunci payroll SEBELUM mutasi (jangan menimpa record yang sudah dikunci).
+        if ($existing !== null && $existing->is_locked_by_payroll) {
+            throw ApiErrorException::translated(422, 'hr.attendance_locked_by_payroll', 'hr.attendance_locked_by_payroll');
+        }
+
         $employment = $employee->currentEmployment;
         $now = Carbon::now();
 
@@ -84,12 +89,24 @@ class EssAttendanceController extends Controller
         $employee = $this->resolveLinkedEmployee($request);
         $this->validatedClock($request);
 
+        $today = Carbon::today();
+
+        // Shift malam (mis. 23:00 → 07:00) masuk kemarin: bila hari ini belum clock-in, tutup record kemarin.
         $record = AttendanceRecord::query()
             ->where('employee_id', $employee->id)
-            ->whereDate('attendance_date', Carbon::today())
+            ->whereDate('attendance_date', $today)
+            ->whereNotNull('clock_in_at')
             ->first();
 
-        if ($record === null || $record->clock_in_at === null) {
+        if ($record === null) {
+            $record = AttendanceRecord::query()
+                ->where('employee_id', $employee->id)
+                ->whereDate('attendance_date', $today->copy()->subDay())
+                ->whereNotNull('clock_in_at')
+                ->first();
+        }
+
+        if ($record === null) {
             throw ApiErrorException::translated(422, 'hr.attendance_not_clocked_in', 'hr.attendance_not_clocked_in');
         }
 
