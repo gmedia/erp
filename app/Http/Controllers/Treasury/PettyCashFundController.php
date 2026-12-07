@@ -47,13 +47,14 @@ class PettyCashFundController extends Controller
     {
         // Cakupan cabang diperiksa SEBELUM validasi kode unik, agar keberadaan fund cabang lain
         // tidak bocor lewat pesan 422 (B5/B8).
-        $branchId = (int) $request->input('branch_id');
-        $this->ensureTargetBranchAllowed($branchId, $this->resolveBranchScope(null));
+        $rawBranchId = $request->input('branch_id');
+        $targetBranchId = is_numeric($rawBranchId) ? (int) $rawBranchId : null;
+        $this->ensureTargetBranchAllowed($targetBranchId, $this->resolveBranchScope(null));
 
         // Instance rules dari request live (method & input nyata) agar aturan unik per cabang ikut berlaku.
         $validated = $request->validate(SavePettyCashFundRequest::forRequest($request)->rules());
 
-        $validated['company_id'] = Branch::query()->whereKey($branchId)->value('company_id');
+        $validated['company_id'] = Branch::query()->whereKey($validated['branch_id'])->value('company_id');
         $validated['current_balance'] = '0.00';
         $validated['currency'] = strtoupper((string) ($validated['currency'] ?? 'IDR'));
 

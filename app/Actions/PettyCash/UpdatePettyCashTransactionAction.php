@@ -28,7 +28,13 @@ class UpdatePettyCashTransactionAction
         unset($validated['petty_cash_fund_id']);
 
         return TransactionRetrier::run(function () use ($transaction, $validated): PettyCashTransaction {
-            $fund = PettyCashFund::query()->whereKey($transaction->petty_cash_fund_id)->firstOrFail();
+            $locked = PettyCashTransaction::query()->whereKey($transaction->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($locked->status !== PettyCashTransaction::STATUS_DRAFT) {
+                throw ApiErrorException::translated(422, 'treasury.not_draft', 'treasury.not_draft');
+            }
+
+            $fund = PettyCashFund::query()->whereKey($locked->petty_cash_fund_id)->firstOrFail();
             $counterpartId = isset($validated['counterpart_account_id']) ? (int) $validated['counterpart_account_id'] : null;
 
             if ($counterpartId !== null && $counterpartId === (int) $fund->gl_account_id) {

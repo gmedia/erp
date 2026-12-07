@@ -63,7 +63,11 @@ return new class extends Migration
 
         $lookup = fn (string $code): ?int => $target !== null
             ? Account::query()->where('coa_version_id', $target->id)->where('code', $code)->value('id')
-            : Account::query()->where('code', $code)->orderBy('id')->value('id');
+            : Account::query()
+                ->where('code', $code)
+                ->whereHas('coaVersion', fn ($query) => $query->where('status', 'active'))
+                ->orderBy('id')
+                ->value('id');
 
         $this->fillSettingIfEmpty('treasury_petty_cash_default_account_id', $lookup(self::SETTING_CODES['treasury_petty_cash_default_account_id']));
         $this->fillSettingIfEmpty('treasury_employee_advance_account_id', $lookup('11350'));

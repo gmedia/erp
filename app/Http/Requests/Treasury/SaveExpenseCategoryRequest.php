@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Treasury;
 
 use App\Http\Requests\AuthorizedFormRequest;
+use App\Support\Accounting\PostableAccountRule;
 
 /**
  * Validasi bersama store & update kategori beban (T3B-PR1, #1036).
@@ -21,7 +22,7 @@ class SaveExpenseCategoryRequest extends AuthorizedFormRequest
         return [
             'code' => $isCreate ? 'required|string|max:32|unique:expense_categories,code' : 'missing',
             'name' => $required . '|string|max:120',
-            'default_account_id' => 'nullable|integer|exists:accounts,id',
+            'default_account_id' => ['nullable', 'integer', PostableAccountRule::make()],
             'requires_receipt' => 'sometimes|boolean',
             'max_amount_per_claim' => ['nullable', 'numeric', 'min:0', 'regex:/\A\d{1,13}(\.\d{1,2})?\z/', 'max:9999999999999.99'],
             'is_active' => 'sometimes|boolean',

@@ -40,21 +40,16 @@ class SavePettyCashTransactionRequest extends AuthorizedFormRequest
             'description' => $required . '|string|max:2000',
             'expense_category_id' => 'nullable|integer|exists:expense_categories,id',
             'department_id' => 'nullable|integer|exists:departments,id',
-            'counterpart_account_id' => 'nullable|integer',
+            'counterpart_account_id' => ['nullable', 'integer', PostableAccountRule::make()],
             'receipt_upload_id' => ['nullable', 'string', 'size:26', new UploadTokenRule('petty_cash_voucher')],
         ];
     }
 
     /**
-     * Akun counterpart wajib postable (B6) lewat aturan bersama HasSometimesArrayRules.
-     *
      * @return array<string, mixed>
      */
     public function rules(): array
     {
-        $rules = self::rulesFor($this->isMethod('POST'));
-        $rules['counterpart_account_id'] = ['nullable', 'integer', PostableAccountRule::make()];
-
-        return $rules;
+        return self::rulesFor($this->isMethod('POST'));
     }
 }

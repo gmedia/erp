@@ -175,6 +175,10 @@ class PostPettyCashTransactionAction
 
             $expenseAccountId = (int) $category->default_account_id;
 
+            if ($expenseAccountId === $fundAccountId) {
+                throw ApiErrorException::translated(422, 'treasury.counterpart_equals_fund_account', 'treasury.counterpart_equals_fund_account');
+            }
+
             return [
                 $this->line($expenseAccountId, $branchId, $transaction, $amount, debit: true, memo: $memo),
                 $this->line($fundAccountId, $branchId, $transaction, $amount, debit: false, memo: $memo),
@@ -188,6 +192,10 @@ class PostPettyCashTransactionAction
         }
 
         $counterpartId = (int) $counterpartId;
+
+        if ($counterpartId === $fundAccountId) {
+            throw ApiErrorException::translated(422, 'treasury.counterpart_equals_fund_account', 'treasury.counterpart_equals_fund_account');
+        }
 
         if ($transaction->type === PettyCashTransaction::TYPE_RETURN) {
             return [
