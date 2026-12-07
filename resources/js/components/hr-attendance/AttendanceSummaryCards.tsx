@@ -6,7 +6,10 @@ import axiosInstance from '@/lib/axios';
 import { type AttendanceMonthlySummaryRow } from '@/types/hr-attendance';
 import { useQuery } from '@tanstack/react-query';
 import { CalendarCheck, CalendarOff, Clock, UserX } from 'lucide-react';
-import { formatMinutesAsClock } from './hr-attendance-helpers';
+import {
+    ATTENDANCE_SUMMARY_QUERY_KEY,
+    formatMinutesAsClock,
+} from './hr-attendance-helpers';
 
 interface Props {
     /** Bulan `YYYY-MM`; kosong = bulan berjalan. */
@@ -36,7 +39,7 @@ export function AttendanceSummaryCards({ month, branchId }: Readonly<Props>) {
     const period = resolvePeriod(month);
 
     const { data = [] } = useQuery<AttendanceMonthlySummaryRow[]>({
-        queryKey: ['attendance-monthly-summary', period, branchId],
+        queryKey: [...ATTENDANCE_SUMMARY_QUERY_KEY, period, branchId],
         queryFn: async () => {
             const response = await axiosInstance.get<{
                 data: AttendanceMonthlySummaryRow[];

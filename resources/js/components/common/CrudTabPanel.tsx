@@ -38,6 +38,8 @@ export interface CrudTabPanelProps<T extends object, FormData> {
     initialFilters?: FilterState;
     /** Konten di atas tabel (mis. kartu ringkasan) yang mengikuti filter aktif. */
     header?: (filters: FilterState) => ReactNode;
+    /** Dipanggil setelah create/update/delete sukses. */
+    onMutationSuccess?: () => void;
 }
 
 /**
@@ -58,6 +60,7 @@ export function CrudTabPanel<T extends object, FormData>({
     filterFields,
     initialFilters,
     header,
+    onMutationSuccess,
 }: Readonly<CrudTabPanelProps<T, FormData>>) {
     const config: CrudPageConfig<T> = {
         entityName,
@@ -68,6 +71,7 @@ export function CrudTabPanel<T extends object, FormData>({
         initialFilters: initialFilters ?? { search: '' },
         initialPagination: { page: 1, per_page: 15 },
         getDeleteMessage,
+        onMutationSuccess,
     };
 
     const crud = useCrudPage<T, FormData>(config);

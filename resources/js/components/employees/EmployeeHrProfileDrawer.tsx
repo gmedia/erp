@@ -151,110 +151,131 @@ function EmployeeHrProfileForm({
         <Form {...form}>
             <form
                 id={FORM_ID}
-                onSubmit={form.handleSubmit((values) =>
-                    save.mutate(buildPayload(values, revealed)),
-                )}
-                className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-4"
+                onSubmit={form.handleSubmit((values) => {
+                    if (!canEdit) return;
+                    save.mutate(buildPayload(values, revealed));
+                })}
+                className="min-h-0 flex-1 overflow-y-auto border-t px-4 pt-4 pb-4"
             >
-                <div className="grid gap-4 sm:grid-cols-2">
+                <fieldset
+                    disabled={!canEdit}
+                    className="m-0 min-w-0 space-y-4 border-0 p-0"
+                >
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <SelectField
+                            name="ptkp_status"
+                            label={L('ptkp_status', 'PTKP status')}
+                            options={PTKP_OPTIONS}
+                            disabled={!canEdit}
+                        />
+                        <SelectField
+                            name="marital_status"
+                            label={L('marital_status', 'Marital status')}
+                            options={MARITAL_OPTIONS}
+                            disabled={!canEdit}
+                        />
+                        <InputField
+                            name="dependents_count"
+                            inputMode="numeric"
+                            label={L('dependents_count', 'Dependents')}
+                        />
+                        <SelectField
+                            name="tax_calculation_method"
+                            label={L('tax_method', 'Tax method')}
+                            options={TAX_METHOD_OPTIONS}
+                            disabled={!canEdit}
+                        />
+                    </div>
                     <SelectField
-                        name="ptkp_status"
-                        label={L('ptkp_status', 'PTKP status')}
-                        options={PTKP_OPTIONS}
+                        name="jkk_risk_group"
+                        label={L('jkk_risk_group', 'JKK risk group')}
+                        options={JKK_OPTIONS}
+                        disabled={!canEdit}
                     />
-                    <SelectField
-                        name="marital_status"
-                        label={L('marital_status', 'Marital status')}
-                        options={MARITAL_OPTIONS}
-                    />
-                    <InputField
-                        name="dependents_count"
-                        inputMode="numeric"
-                        label={L('dependents_count', 'Dependents')}
-                    />
-                    <SelectField
-                        name="tax_calculation_method"
-                        label={L('tax_method', 'Tax method')}
-                        options={TAX_METHOD_OPTIONS}
-                    />
-                </div>
-                <SelectField
-                    name="jkk_risk_group"
-                    label={L('jkk_risk_group', 'JKK risk group')}
-                    options={JKK_OPTIONS}
-                />
-                <div className="grid gap-3 sm:grid-cols-2">
-                    <SwitchField
-                        name="is_bpjs_kesehatan_enrolled"
-                        label={L('bpjs_kesehatan_enrolled', 'BPJS Kesehatan')}
-                    />
-                    <SwitchField
-                        name="is_bpjs_ketenagakerjaan_enrolled"
-                        label={L(
-                            'bpjs_ketenagakerjaan_enrolled',
-                            'BPJS Ketenagakerjaan',
-                        )}
-                    />
-                </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                        <SwitchField
+                            name="is_bpjs_kesehatan_enrolled"
+                            label={L(
+                                'bpjs_kesehatan_enrolled',
+                                'BPJS Kesehatan',
+                            )}
+                            disabled={!canEdit}
+                        />
+                        <SwitchField
+                            name="is_bpjs_ketenagakerjaan_enrolled"
+                            label={L(
+                                'bpjs_ketenagakerjaan_enrolled',
+                                'BPJS Ketenagakerjaan',
+                            )}
+                            disabled={!canEdit}
+                        />
+                    </div>
 
-                <p className="pt-2 text-sm font-semibold">
-                    <LabelText
-                        label={L('section_identity', 'Identity & tax numbers')}
-                    />
-                </p>
-                <div className="grid gap-4 sm:grid-cols-2">
-                    <EmployeeHrPiiField
-                        name="nik"
-                        label={L('nik', 'NIK')}
-                        masked={profile?.nik_masked}
-                        revealed={revealed}
-                    />
-                    <EmployeeHrPiiField
-                        name="npwp_16"
-                        label={L('npwp', 'NPWP')}
-                        masked={profile?.npwp_16_masked}
-                        revealed={revealed}
-                    />
-                    <EmployeeHrPiiField
-                        name="bpjs_kesehatan_no"
-                        label={L('bpjs_kesehatan_no', 'BPJS Kesehatan number')}
-                        masked={profile?.bpjs_kesehatan_no_masked}
-                        revealed={revealed}
-                    />
-                    <EmployeeHrPiiField
-                        name="bpjs_ketenagakerjaan_no"
-                        label={L(
-                            'bpjs_ketenagakerjaan_no',
-                            'BPJS Ketenagakerjaan number',
-                        )}
-                        masked={profile?.bpjs_ketenagakerjaan_no_masked}
-                        revealed={revealed}
-                    />
-                </div>
+                    <p className="pt-2 text-sm font-semibold">
+                        <LabelText
+                            label={L(
+                                'section_identity',
+                                'Identity & tax numbers',
+                            )}
+                        />
+                    </p>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <EmployeeHrPiiField
+                            name="nik"
+                            label={L('nik', 'NIK')}
+                            masked={profile?.nik_masked}
+                            revealed={revealed}
+                        />
+                        <EmployeeHrPiiField
+                            name="npwp_16"
+                            label={L('npwp', 'NPWP')}
+                            masked={profile?.npwp_16_masked}
+                            revealed={revealed}
+                        />
+                        <EmployeeHrPiiField
+                            name="bpjs_kesehatan_no"
+                            label={L(
+                                'bpjs_kesehatan_no',
+                                'BPJS Kesehatan number',
+                            )}
+                            masked={profile?.bpjs_kesehatan_no_masked}
+                            revealed={revealed}
+                        />
+                        <EmployeeHrPiiField
+                            name="bpjs_ketenagakerjaan_no"
+                            label={L(
+                                'bpjs_ketenagakerjaan_no',
+                                'BPJS Ketenagakerjaan number',
+                            )}
+                            masked={profile?.bpjs_ketenagakerjaan_no_masked}
+                            revealed={revealed}
+                        />
+                    </div>
 
-                <p className="pt-2 text-sm font-semibold">
-                    <LabelText label={L('section_bank', 'Bank account')} />
-                </p>
-                <div className="grid gap-4 sm:grid-cols-2">
+                    <p className="pt-2 text-sm font-semibold">
+                        <LabelText label={L('section_bank', 'Bank account')} />
+                    </p>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <InputField
+                            name="bank_name"
+                            label={L('bank_name', 'Bank name')}
+                        />
+                        <InputField
+                            name="bank_branch"
+                            label={L('bank_branch', 'Bank branch')}
+                        />
+                    </div>
                     <InputField
-                        name="bank_name"
-                        label={L('bank_name', 'Bank name')}
+                        name="bank_account_holder"
+                        label={L('bank_account_holder', 'Account holder')}
                     />
-                    <InputField
-                        name="bank_branch"
-                        label={L('bank_branch', 'Bank branch')}
+                    <EmployeeHrPiiField
+                        name="bank_account_number"
+                        label={L('bank_account_number', 'Account number')}
+                        masked={profile?.bank_account_number_masked}
+                        revealed={revealed}
                     />
-                </div>
-                <InputField
-                    name="bank_account_holder"
-                    label={L('bank_account_holder', 'Account holder')}
-                />
-                <EmployeeHrPiiField
-                    name="bank_account_number"
-                    label={L('bank_account_number', 'Account number')}
-                    masked={profile?.bank_account_number_masked}
-                    revealed={revealed}
-                />
+                </fieldset>
             </form>
             <SheetFooter className="shrink-0 flex-row justify-end border-t bg-background">
                 <SaveBar
@@ -305,7 +326,7 @@ function EmployeeHrProfileBody({
 
     return (
         <>
-            <SheetHeader>
+            <SheetHeader className="shrink-0">
                 <SheetTitle>
                     {t('page.employees.hr_profile.title')} - {employee.name}
                 </SheetTitle>
@@ -314,7 +335,7 @@ function EmployeeHrProfileBody({
                 </SheetDescription>
             </SheetHeader>
             <div className="flex min-h-0 flex-1 flex-col gap-4">
-                <div className="mx-4 flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/40 p-3">
+                <div className="mx-4 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/40 p-3">
                     <p className="text-xs text-muted-foreground">
                         {revealed
                             ? t('page.employees.hr_profile.revealed_notice')
@@ -375,7 +396,7 @@ export function EmployeeHrProfileDrawer({
         <Sheet open={employee !== null} onOpenChange={(o) => !o && onClose()}>
             <SheetContent
                 side="right"
-                className="w-full gap-0 sm:max-w-xl"
+                className="w-full gap-0 overflow-hidden sm:max-w-xl"
                 data-testid="employee-hr-profile-drawer"
             >
                 {employee ? (

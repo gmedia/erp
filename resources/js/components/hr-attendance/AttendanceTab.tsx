@@ -16,8 +16,9 @@ import {
     type AttendancePayload,
     type AttendanceRecordItem,
 } from '@/types/hr-attendance';
+import { useQueryClient } from '@tanstack/react-query';
 import { ListPlus } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { AttendanceBulkDialog } from './AttendanceBulkDialog';
 import { AttendanceFormDialog } from './AttendanceFormDialog';
 import { AttendanceSummaryCards } from './AttendanceSummaryCards';
@@ -26,6 +27,7 @@ import {
     ATTENDANCE_ENDPOINT,
     ATTENDANCE_QUERY_KEY,
     ATTENDANCE_STATUS_OPTIONS,
+    ATTENDANCE_SUMMARY_QUERY_KEY,
     hrLabel,
     recentMonthOptions,
 } from './hr-attendance-helpers';
@@ -66,7 +68,13 @@ function createFilterFields(locale: string): FieldDescriptor[] {
 export function AttendanceTab() {
     const { t, locale } = useTranslation();
     const { can } = usePermissions();
+    const queryClient = useQueryClient();
     const [bulkOpen, setBulkOpen] = useState(false);
+    const refreshSummary = useCallback(() => {
+        void queryClient.invalidateQueries({
+            queryKey: ATTENDANCE_SUMMARY_QUERY_KEY,
+        });
+    }, [queryClient]);
     const filterFields = useMemo(() => createFilterFields(locale), [locale]);
     const initialFilters = useMemo(
         () => ({
@@ -96,6 +104,7 @@ export function AttendanceTab() {
                 )}
                 FormComponent={AttendanceFormDialog}
                 filterFields={filterFields}
+                onMutationSuccess={refreshSummary}
                 initialFilters={initialFilters}
                 getDeleteMessage={(item) =>
                     t('page.hr_attendance.delete_message', {

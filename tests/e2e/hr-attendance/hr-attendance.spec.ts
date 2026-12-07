@@ -25,6 +25,18 @@ function uniqueDate(band: number): string {
     return date.toISOString().slice(0, 10);
 }
 
+/**
+ * Bulan sebelumnya `YYYY-MM`. Seeder demo mengisi dari awal bulan lalu sampai kemarin,
+ * sehingga bulan berjalan bisa < 15 baris pada tanggal 1-5; bulan lalu selalu penuh.
+ */
+function previousMonth(): string {
+    const now = new Date();
+    const date = new Date(
+        Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1),
+    );
+    return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
 async function loginIndonesian(page: Page): Promise<void> {
     await page.addInitScript(() => localStorage.setItem('app_locale', 'id'));
     await login(page, undefined, undefined, { requireDashboard: false });
@@ -51,7 +63,11 @@ async function pickFirstAsyncOption(page: Page) {
 }
 
 async function rowAction(page: Page, rowText: string, item: string) {
-    const row = page.getByRole('row').filter({ hasText: rowText });
+    const row = page
+        .getByRole('row')
+        .filter({ hasText: rowText })
+        .filter({ has: page.getByRole('button', { name: 'Aksi' }) })
+        .first();
     await row.getByRole('button', { name: 'Aksi' }).click();
     await page.getByRole('menuitem', { name: item }).click();
 }
@@ -75,7 +91,14 @@ test.describe('HR Absensi - halaman dan menu', () => {
         page,
     }) => {
         await loginIndonesian(page);
-        await page.goto('/hr/attendance');
+        // Filter bulan dipindah ke bulan lalu agar stabil sepanjang tahun (anti time-bomb awal bulan).
+        const listed = page.waitForResponse(
+            (r) =>
+                r.url().includes('/api/attendance-records?') &&
+                r.url().includes(`month=${previousMonth()}`),
+        );
+        await page.goto(`/hr/attendance?month=${previousMonth()}`);
+        expect((await listed).ok()).toBeTruthy();
 
         await expect(
             page.getByRole('heading', { name: 'Absensi' }),
@@ -260,25 +283,35 @@ test.describe('HR Absensi - tab Hari Libur', () => {
 });
 
 test.describe('HR Absensi - tab Absensi', () => {
-    test('buat, ubah, dan hapus absensi lewat dialog memakai ULID', async ({
+    test('buat shift malam, ubah, dan hapus absensi lewat dialog memakai ULID', async ({
         page,
     }) => {
         await loginIndonesian(page);
         const attendanceDate = uniqueDate(2);
-        await openTab(page, 'Absensi');
+        const nextDay = new Date(`${attendanceDate}T00:00:00Z`);
+        nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+        const nextDate = nextDay.toISOString().slice(0, 10);
 
+        // Hanya tanggal uji yang ditampilkan: bulan dikosongkan, rentang tanggal dikunci.
+        await page.goto(
+            `/hr/attendance?month=&start_date=${attendanceDate}&end_date=${attendanceDate}`,
+        );
+        const rows = page
+            .getByRole('row')
+            .filter({ has: page.getByRole('button', { name: 'Aksi' }) });
+
+        // Tambah: shift malam 23:00-07:00 harus mengirim jam pulang di hari berikutnya.
         await page.getByRole('button', { name: 'Tambah' }).first().click();
         const addDialog = page.getByRole('dialog', { name: 'Tambah Absensi' });
         await expect(addDialog).toBeVisible();
-
         await addDialog.getByRole('combobox', { name: 'Karyawan' }).click();
         await pickFirstAsyncOption(page);
         await addDialog
             .getByPlaceholder(/Pilih tanggal|dd/i)
             .first()
             .fill(attendanceDate.split('-').reverse().join('/'));
-        await addDialog.locator('input[name="clock_in"]').fill('08:05');
-        await addDialog.locator('input[name="clock_out"]').fill('17:10');
+        await addDialog.locator('input[name="clock_in"]').fill('23:00');
+        await addDialog.locator('input[name="clock_out"]').fill('07:00');
 
         const created = page.waitForResponse(
             (r) =>
@@ -288,35 +321,66 @@ test.describe('HR Absensi - tab Absensi', () => {
         await addDialog.getByRole('button', { name: 'Tambah' }).click();
         const response = await created;
         expect(response.status(), await response.text()).toBe(201);
+        const sentCreate = response.request().postDataJSON() as Record<
+            string,
+            unknown
+        >;
+        expect(sentCreate.clock_in_at).toBe(`${attendanceDate}T23:00:00`);
+        expect(
+            sentCreate.clock_out_at,
+            'shift malam: jam pulang maju satu hari',
+        ).toBe(`${nextDate}T07:00:00`);
         const createdBody = (await response.json()) as {
             data: { ulid: string };
         };
         await expect(addDialog).toBeHidden();
+        await expect(rows).toHaveCount(1);
 
-        // Hapus lewat API ber-ULID: memverifikasi route key sekaligus membersihkan data.
-        const token = await page.evaluate(() =>
-            localStorage.getItem('api_token'),
+        // Ubah lewat dialog edit: jam pulang kembali ke hari yang sama (tanpa lintas hari).
+        await rowAction(page, '', 'Edit');
+        const editDialog = page.getByRole('dialog', { name: 'Ubah Absensi' });
+        await expect(editDialog).toBeVisible();
+        await expect(editDialog.locator('input[name="clock_out"]')).toHaveValue(
+            '07:00',
         );
-        const noNumeric = await page.request.get(
-            `/api/attendance-records/${createdBody.data.ulid}`,
-            {
-                headers: {
-                    Accept: 'application/json',
-                    Authorization: `Bearer ${token}`,
-                },
-            },
+        await editDialog.locator('input[name="clock_in"]').fill('08:05');
+        await editDialog.locator('input[name="clock_out"]').fill('17:10');
+        const updated = page.waitForResponse(
+            (r) =>
+                r
+                    .url()
+                    .includes(
+                        `/api/attendance-records/${createdBody.data.ulid}`,
+                    ) && r.request().method() === 'PUT',
         );
-        expect(noNumeric.ok()).toBeTruthy();
-        const removed = await page.request.delete(
-            `/api/attendance-records/${createdBody.data.ulid}`,
-            {
-                headers: {
-                    Accept: 'application/json',
-                    Authorization: `Bearer ${token}`,
-                },
-            },
+        await editDialog.getByRole('button', { name: 'Perbarui' }).click();
+        const updatedResponse = await updated;
+        expect(updatedResponse.ok(), await updatedResponse.text()).toBeTruthy();
+        const sentUpdate = updatedResponse.request().postDataJSON() as Record<
+            string,
+            unknown
+        >;
+        expect(sentUpdate.clock_out_at).toBe(`${attendanceDate}T17:10:00`);
+        await expect(editDialog).toBeHidden();
+        await expect(rows.first()).toContainText('08:05');
+        await expect(rows.first()).toContainText('17:10');
+
+        // Hapus lewat dialog konfirmasi.
+        await rowAction(page, '', 'Delete');
+        const deleted = page.waitForResponse(
+            (r) =>
+                r
+                    .url()
+                    .includes(
+                        `/api/attendance-records/${createdBody.data.ulid}`,
+                    ) && r.request().method() === 'DELETE',
         );
-        expect(removed.ok()).toBeTruthy();
+        await page
+            .getByRole('alertdialog')
+            .getByRole('button', { name: /Hapus/ })
+            .click();
+        expect((await deleted).ok()).toBeTruthy();
+        await expect(rows).toHaveCount(0);
     });
 
     test('input massal menyimpan absensi seluruh karyawan cabang', async ({
@@ -381,8 +445,12 @@ test.describe('HR Absensi - tab Absensi', () => {
 
         await page.getByRole('button', { name: 'Filter' }).click();
         const filterDialog = page.getByRole('dialog', { name: 'Filter' });
-        // Select filter tanpa nama aksesibel: urutan di dialog = Bulan, Status, lalu AsyncSelect.
-        await filterDialog.getByRole('combobox').nth(1).click();
+        // Label filter bukan <label for>: ambil combobox satu blok field dengan label "Status".
+        await filterDialog
+            .locator('label', { hasText: /^Status$/ })
+            .locator('xpath=..')
+            .getByRole('combobox')
+            .click();
         await page.getByRole('option', { name: 'Terlambat' }).click();
 
         const filtered = page.waitForResponse(
@@ -404,7 +472,16 @@ test.describe('HR Absensi - tab Absensi', () => {
 test.describe('HR Profil karyawan - drawer PII (UU PDP)', () => {
     async function openProfileDrawer(page: Page, employeeName: string) {
         await page.goto('/employees');
-        await page.getByPlaceholder(/Cari karyawan/).fill(employeeName);
+        const search = page.getByPlaceholder(/Cari karyawan/);
+        const searched = page.waitForResponse(
+            (r) =>
+                r.request().method() === 'GET' &&
+                r.url().includes('/api/employees') &&
+                r.url().includes('search='),
+        );
+        await search.fill(employeeName);
+        await search.press('Enter');
+        expect((await searched).ok()).toBeTruthy();
         const row = page.getByRole('row').filter({ hasText: employeeName });
         await expect(row).toBeVisible();
         await row.getByRole('button', { name: 'Aksi' }).click();
@@ -481,6 +558,19 @@ test.describe('HR Profil karyawan - drawer PII (UU PDP)', () => {
         await expect(
             first.locator('input[name="bank_account_holder"]'),
         ).toHaveValue('Rina Kartika');
+
+        // Tampilkan data sensitif Rina: NIK asli terisi di input.
+        const revealed = page.waitForResponse(
+            (r) =>
+                r.url().includes('hr-profile') && r.url().includes('reveal=1'),
+        );
+        await first
+            .getByRole('button', { name: 'Tampilkan Data Sensitif' })
+            .click();
+        expect((await revealed).ok()).toBeTruthy();
+        await expect(first.locator('input[name="nik"]')).toHaveValue(
+            '3174065501900001',
+        );
         await first.getByRole('button', { name: 'Batal' }).click();
         await expect(first).toBeHidden();
 
@@ -488,5 +578,8 @@ test.describe('HR Profil karyawan - drawer PII (UU PDP)', () => {
         await expect(
             second.locator('input[name="bank_account_holder"]'),
         ).toHaveValue('Hendra Wijaya');
+        // PII Rina tidak boleh bocor: kembali ter-masking dan input kosong.
+        await expect(second.getByTestId('pii-masked-nik')).toBeVisible();
+        await expect(second.locator('input[name="nik"]')).toHaveValue('');
     });
 });

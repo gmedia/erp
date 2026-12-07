@@ -165,7 +165,13 @@ export const workShiftColumns: ColumnDef<WorkShiftItem>[] = [
     createActionsColumn<WorkShiftItem>(),
 ];
 
-export const publicHolidayColumns: ColumnDef<PublicHolidayItem>[] = [
+/**
+ * Hari libur nasional (`branch_id` null) hanya boleh diubah/dihapus user lintas cabang;
+ * user cabang akan menerima 404 dari backend, jadi tombolnya disembunyikan.
+ */
+export const buildPublicHolidayColumns = (
+    canManageNational: boolean,
+): ColumnDef<PublicHolidayItem>[] => [
     createDateColumn<PublicHolidayItem>({
         accessorKey: 'holiday_date',
         label: hrLabel('column.date', 'Date'),
@@ -214,5 +220,8 @@ export const publicHolidayColumns: ColumnDef<PublicHolidayItem>[] = [
             />
         ),
     },
-    createActionsColumn<PublicHolidayItem>(),
+    createActionsColumn<PublicHolidayItem>({
+        canEdit: (row) => canManageNational || !row.is_national,
+        canDelete: (row) => canManageNational || !row.is_national,
+    }),
 ];

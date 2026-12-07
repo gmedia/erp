@@ -2,10 +2,7 @@
 
 import AsyncSelectField from '@/components/common/AsyncSelectField';
 import { type CrudTabFormProps } from '@/components/common/CrudTabPanel';
-import { DatePickerField } from '@/components/common/DatePickerField';
 import EntityForm from '@/components/common/EntityForm';
-import { InputField } from '@/components/common/InputField';
-import SelectField from '@/components/common/SelectField';
 import { TextareaField } from '@/components/common/TextareaField';
 import { useFormOpenCycleKey } from '@/components/tax/useTaxFormText';
 import { useAuth } from '@/contexts/auth-context';
@@ -17,12 +14,9 @@ import {
 } from '@/types/hr-attendance';
 import { toDateInputValue } from '@/utils/date-format';
 import { memo } from 'react';
-import {
-    ATTENDANCE_STATUS_OPTIONS,
-    clockPayload,
-    hrLabel,
-    isoClockTime,
-} from './hr-attendance-helpers';
+import { AttendanceCommonFields } from './AttendanceCommonFields';
+import { clockPayload } from './hr-attendance-clock';
+import { hrLabel, isoClockTime } from './hr-attendance-helpers';
 import {
     attendanceFormSchema,
     type AttendanceFormData,
@@ -105,41 +99,9 @@ function AttendanceFormInner({
                 label={hrLabel('column.employee', 'Employee')}
                 initialLabel={entity?.employee_name ?? undefined}
             />
-            <AsyncSelectField
-                name="branch_id"
-                url="/api/branches"
-                label={hrLabel('column.branch', 'Branch')}
-                initialLabel={entity?.branch_name ?? undefined}
-            />
-            <DatePickerField
-                name="attendance_date"
-                label={hrLabel('column.date', 'Date')}
-            />
-            <AsyncSelectField
-                name="work_shift_id"
-                url="/api/work-shifts"
-                label={hrLabel('column.shift', 'Shift')}
-                labelFn={(item: { code?: string; name?: string }) =>
-                    `${item.code ?? ''} - ${item.name ?? ''}`
-                }
-                initialLabel={entity?.work_shift_name ?? undefined}
-            />
-            <div className="grid gap-4 sm:grid-cols-2">
-                <InputField
-                    name="clock_in"
-                    type="time"
-                    label={hrLabel('form.clock_in', 'Clock in')}
-                />
-                <InputField
-                    name="clock_out"
-                    type="time"
-                    label={hrLabel('form.clock_out', 'Clock out')}
-                />
-            </div>
-            <SelectField
-                name="status"
-                label={hrLabel('column.status', 'Status')}
-                options={ATTENDANCE_STATUS_OPTIONS}
+            <AttendanceCommonFields
+                branchInitialLabel={entity?.branch_name ?? undefined}
+                shiftInitialLabel={entity?.work_shift_name ?? undefined}
             />
             <TextareaField
                 name="notes"

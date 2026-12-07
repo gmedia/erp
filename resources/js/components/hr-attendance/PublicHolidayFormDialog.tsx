@@ -47,7 +47,11 @@ const getDefaults = (
 
 function BranchWhenNotNational({
     entity,
-}: Readonly<{ entity?: PublicHolidayItem | null }>) {
+    canPickBranch,
+}: Readonly<{
+    entity?: PublicHolidayItem | null;
+    canPickBranch: boolean;
+}>) {
     const { watch } = useFormContext<PublicHolidayFormData>();
     if (watch('is_national')) return null;
 
@@ -57,6 +61,7 @@ function BranchWhenNotNational({
             url="/api/branches"
             label={hrLabel('column.branch', 'Branch')}
             initialLabel={entity?.branch_name ?? undefined}
+            disabled={!canPickBranch}
         />
     );
 }
@@ -115,7 +120,10 @@ function PublicHolidayFormInner({
                     label={hrLabel('holiday.is_national', 'National holiday')}
                 />
             ) : null}
-            <BranchWhenNotNational entity={entity} />
+            <BranchWhenNotNational
+                entity={entity}
+                canPickBranch={canPickNational}
+            />
             <SwitchField
                 name="is_cuti_bersama"
                 label={hrLabel('holiday.is_cuti_bersama', 'Joint leave')}

@@ -2,11 +2,13 @@
 
 import { CrudTabPanel } from '@/components/common/CrudTabPanel';
 import { useTranslation } from '@/contexts/i18n-context';
+import { usePermissions } from '@/hooks/usePermissions';
 import {
     type PublicHolidayItem,
     type PublicHolidayPayload,
 } from '@/types/hr-attendance';
-import { publicHolidayColumns } from './HrAttendanceColumns';
+import { useMemo } from 'react';
+import { buildPublicHolidayColumns } from './HrAttendanceColumns';
 import { PublicHolidayFormDialog } from './PublicHolidayFormDialog';
 import {
     HOLIDAY_ENDPOINT,
@@ -16,10 +18,16 @@ import {
 
 export function PublicHolidaysTab() {
     const { t } = useTranslation();
+    const { can } = usePermissions();
+    const canManageNational = can('view_all_branches');
+    const columns = useMemo(
+        () => buildPublicHolidayColumns(canManageNational),
+        [canManageNational],
+    );
 
     return (
         <CrudTabPanel<PublicHolidayItem, PublicHolidayPayload>
-            columns={publicHolidayColumns}
+            columns={columns}
             apiEndpoint={HOLIDAY_ENDPOINT}
             queryKey={HOLIDAY_QUERY_KEY}
             entityName="Public Holiday"

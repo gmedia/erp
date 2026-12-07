@@ -1,10 +1,6 @@
 'use client';
 
-import AsyncSelectField from '@/components/common/AsyncSelectField';
-import { DatePickerField } from '@/components/common/DatePickerField';
 import EntityForm from '@/components/common/EntityForm';
-import { InputField } from '@/components/common/InputField';
-import SelectField from '@/components/common/SelectField';
 import { useFormOpenCycleKey } from '@/components/tax/useTaxFormText';
 import { useAuth } from '@/contexts/auth-context';
 import { useTranslation } from '@/contexts/i18n-context';
@@ -14,12 +10,13 @@ import { handleApiError } from '@/utils/errorHandling';
 import { useQueryClient } from '@tanstack/react-query';
 import { memo, useState } from 'react';
 import { toast } from 'sonner';
+import { AttendanceCommonFields } from './AttendanceCommonFields';
+import { clockPayload } from './hr-attendance-clock';
 import {
     ATTENDANCE_ENDPOINT,
     ATTENDANCE_QUERY_KEY,
-    ATTENDANCE_STATUS_OPTIONS,
-    clockPayload,
-    hrLabel,
+    ATTENDANCE_SUMMARY_QUERY_KEY,
+    fetchBranchEmployeeIds,
 } from './hr-attendance-helpers';
 import {
     attendanceBulkSchema,
@@ -31,6 +28,9 @@ interface Props {
     onOpenChange: (open: boolean) => void;
 }
 
+/** Batas `records` per request di `BulkAttendanceRecordRequest` (max:500). */
+const BULK_CHUNK_SIZE = 500;
+
 const getDefaults = (ownBranchId: number | null): AttendanceBulkFormData => ({
     branch_id: ownBranchId ? String(ownBranchId) : '',
     work_shift_id: '',
@@ -39,10 +39,6 @@ const getDefaults = (ownBranchId: number | null): AttendanceBulkFormData => ({
     clock_in: '08:00',
     clock_out: '17:00',
 });
-
-interface EmployeeRow {
-    id: number;
-}
 
 /** Input massal: satu status/jam untuk seluruh karyawan di cabang terpilih pada satu tanggal. */
 function AttendanceBulkInner({ open, onOpenChange }: Readonly<Props>) {
@@ -60,12 +56,9 @@ function AttendanceBulkInner({ open, onOpenChange }: Readonly<Props>) {
     const handleSave = async (values: AttendanceBulkFormData) => {
         setSaving(true);
         try {
-            const { data } = await axiosInstance.get<{ data: EmployeeRow[] }>(
-                '/api/employees',
-                { params: { branch_id: values.branch_id, per_page: 100 } },
-            );
-            const records = data.data.map((row) => ({
-                employee_id: row.id,
+            const employeeIds = await fetchBranchEmployeeIds(values.branch_id);
+            const records = employeeIds.map((employeeId) => ({
+                employee_id: employeeId,
                 branch_id: Number(values.branch_id),
                 work_shift_id: values.work_shift_id
                     ? Number(values.work_shift_id)
@@ -81,11 +74,16 @@ function AttendanceBulkInner({ open, onOpenChange }: Readonly<Props>) {
                 return;
             }
 
-            await axiosInstance.post(`${ATTENDANCE_ENDPOINT}/bulk`, {
-                records,
-            });
+            for (let i = 0; i < records.length; i += BULK_CHUNK_SIZE) {
+                await axiosInstance.post(`${ATTENDANCE_ENDPOINT}/bulk`, {
+                    records: records.slice(i, i + BULK_CHUNK_SIZE),
+                });
+            }
             await queryClient.invalidateQueries({
                 queryKey: ATTENDANCE_QUERY_KEY,
+            });
+            await queryClient.invalidateQueries({
+                queryKey: ATTENDANCE_SUMMARY_QUERY_KEY,
             });
             toast.success(
                 t('page.hr_attendance.bulk.saved', {
@@ -111,40 +109,7 @@ function AttendanceBulkInner({ open, onOpenChange }: Readonly<Props>) {
             isLoading={saving}
             className="sm:max-w-[560px]"
         >
-            <AsyncSelectField
-                name="branch_id"
-                url="/api/branches"
-                label={hrLabel('column.branch', 'Branch')}
-            />
-            <DatePickerField
-                name="attendance_date"
-                label={hrLabel('column.date', 'Date')}
-            />
-            <AsyncSelectField
-                name="work_shift_id"
-                url="/api/work-shifts"
-                label={hrLabel('column.shift', 'Shift')}
-                labelFn={(item: { code?: string; name?: string }) =>
-                    `${item.code ?? ''} - ${item.name ?? ''}`
-                }
-            />
-            <div className="grid gap-4 sm:grid-cols-2">
-                <InputField
-                    name="clock_in"
-                    type="time"
-                    label={hrLabel('form.clock_in', 'Clock in')}
-                />
-                <InputField
-                    name="clock_out"
-                    type="time"
-                    label={hrLabel('form.clock_out', 'Clock out')}
-                />
-            </div>
-            <SelectField
-                name="status"
-                label={hrLabel('column.status', 'Status')}
-                options={ATTENDANCE_STATUS_OPTIONS}
-            />
+            <AttendanceCommonFields />
         </EntityForm>
     );
 }

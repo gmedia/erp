@@ -33,6 +33,11 @@ export function useEmployeeHrProfile(employeeId: number, reveal: boolean) {
     return useQuery<EmployeeHrProfile | null>({
         queryKey: [...baseKey(employeeId), reveal ? 'revealed' : 'masked'],
         gcTime: reveal ? 0 : 5 * 60 * 1000,
+        // Pindah tab/reconnect tidak boleh refetch: `?reveal=1` menulis audit log
+        // `hr.pii_revealed` dan refetch me-reset form (input belum tersimpan hilang).
+        refetchOnWindowFocus: false,
+        refetchOnReconnect: false,
+        retry: reveal ? false : undefined,
         queryFn: async () => {
             const response = await axios.get<{
                 data: EmployeeHrProfile | null;

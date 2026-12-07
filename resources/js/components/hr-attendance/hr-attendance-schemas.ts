@@ -28,10 +28,8 @@ const minutesField = (max: number) =>
             message: 'validation.hr_attendance.minutes_invalid',
         });
 
-export const attendanceFormSchema = z.object({
-    employee_id: z.string().min(1, {
-        message: 'validation.hr_attendance.employee_required',
-    }),
+/** Field yang dipakai bersama form absensi tunggal dan dialog input massal. */
+export const attendanceCommonFields = {
     branch_id: z.string().min(1, {
         message: 'validation.hr_attendance.branch_required',
     }),
@@ -42,23 +40,19 @@ export const attendanceFormSchema = z.object({
     }),
     clock_in: optionalTime,
     clock_out: optionalTime,
+};
+
+export const attendanceFormSchema = z.object({
+    ...attendanceCommonFields,
+    employee_id: z.string().min(1, {
+        message: 'validation.hr_attendance.employee_required',
+    }),
     notes: z.string().max(2000),
 });
 
 export type AttendanceFormData = z.infer<typeof attendanceFormSchema>;
 
-export const attendanceBulkSchema = z.object({
-    branch_id: z.string().min(1, {
-        message: 'validation.hr_attendance.branch_required',
-    }),
-    work_shift_id: z.string(),
-    attendance_date: dateField,
-    status: z.enum(ATTENDANCE_STATUSES, {
-        message: 'validation.hr_attendance.status_required',
-    }),
-    clock_in: optionalTime,
-    clock_out: optionalTime,
-});
+export const attendanceBulkSchema = z.object(attendanceCommonFields);
 
 export type AttendanceBulkFormData = z.infer<typeof attendanceBulkSchema>;
 
