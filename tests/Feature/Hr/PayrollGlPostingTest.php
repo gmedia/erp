@@ -1,5 +1,7 @@
 <?php
 
+use App\Actions\Hr\MarkPayrollPaidAction;
+use App\Exceptions\ApiErrorException;
 use App\Models\Account;
 use App\Models\AttendanceRecord;
 use App\Models\Branch;
@@ -15,6 +17,7 @@ use App\Models\PayrollRun;
 use App\Models\PeriodClosing;
 use App\Models\Setting;
 use App\Services\InterBranchClearingService;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 
@@ -708,4 +711,396 @@ it('mengizinkan aksi pada run cabang sendiri untuk pengguna terikat cabang', fun
     payrollGlActor(['hr_payroll.post'], $own);
 
     postJson("/api/payroll-runs/{$run->ulid}/post")->assertOk();
+});
+
+/* -------------------------------------------------------------------------- */
+/* Regresi review PR #1081 */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Selisih (debit - kredit) seluruh baris jurnal pada satu cabang.
+ */
+function journalBranchNet(JournalEntry $journal, int $branchId): string
+{
+    $net = '0.00';
+
+    foreach ($journal->lines->where('branch_id', $branchId) as $line) {
+        $net = bcadd($net, bcsub((string) $line->debit, (string) $line->credit, 2), 2);
+    }
+
+    return $net;
+}
+
+it('membayar hanya item net pay positif dan cocok dengan CSV transfer bank', function () {
+    $gl = payrollGlFixture();
+    $branch = Branch::factory()->create();
+    $run = payrollGlRun($branch, [
+        [$branch, null, []],
+        // Seimbang: 8.000.000 = net + PPh 21 100.000 + BPJS karyawan 320.000 + potongan lain.
+        [$branch, null, ['net_pay' => '0.00', 'other_deductions' => '7580000.00']],
+        [$branch, null, ['net_pay' => '-250000.00', 'other_deductions' => '7830000.00']],
+    ]);
+    payrollGlActor(['hr_payroll.view_sensitive', 'hr_payroll.post', 'hr_payroll.pay']);
+    // total_net_pay run = 7.530.000 + 0 - 250.000 = 7.280.000, tetapi yang ditransfer hanya 7.530.000.
+    postJson("/api/payroll-runs/{$run->ulid}/post")->assertOk();
+
+    postJson("/api/payroll-runs/{$run->ulid}/pay", [
+        'payment_date' => '2026-04-01', 'bank_account_id' => $gl['bank']->id,
+    ])->assertOk();
+
+    $payment = JournalEntry::query()->with('lines')->findOrFail($run->fresh()->payment_journal_entry_id);
+    $totals = journalTotals($payment);
+
+    expect($run->fresh()->total_net_pay)->toBe('7280000.00')
+        ->and($payment->lines)->toHaveCount(2)
+        ->and($totals['debit'])->toBe('7530000.00')
+        ->and($totals['credit'])->toBe('7530000.00')
+        ->and(journalNet($payment, $gl['accounts']['21210']))->toBe('7530000.00')
+        ->and(journalNet($payment, $gl['bank']))->toBe('-7530000.00')
+        ->and($payment->lines->every(fn ($line) => bccomp((string) $line->debit, '0', 2) >= 0
+            && bccomp((string) $line->credit, '0', 2) >= 0))->toBeTrue();
+});
+
+it('menolak pembayaran 422 bila tidak ada net pay positif tanpa jurnal 0 / 0', function (string $netPay) {
+    $gl = payrollGlFixture();
+    $branch = Branch::factory()->create();
+    $run = payrollGlRun($branch, [[$branch, null, [
+        'net_pay' => $netPay, 'other_deductions' => bcsub('7580000.00', $netPay, 2),
+    ]]]);
+    payrollGlActor(['hr_payroll.post', 'hr_payroll.pay']);
+    postJson("/api/payroll-runs/{$run->ulid}/post")->assertOk();
+
+    postJson("/api/payroll-runs/{$run->ulid}/pay", [
+        'payment_date' => '2026-04-01', 'bank_account_id' => $gl['bank']->id,
+    ])->assertStatus(422)->assertJsonPath('error_code', 'hr.payroll_no_payable_amount');
+
+    expect($run->fresh()->status)->toBe('posted')
+        ->and($run->fresh()->payment_journal_entry_id)->toBeNull()
+        ->and(JournalEntry::query()->count())->toBe(1);
+})->with(['nol' => ['0.00'], 'negatif' => ['-100000.00']]);
+
+it('menolak pembayaran ganda: paid -> pay 422 dan hanya dua jurnal', function () {
+    $gl = payrollGlFixture();
+    $branch = Branch::factory()->create();
+    $run = postedRunFor($branch);
+    payrollGlActor(['hr_payroll.pay']);
+    $payload = ['payment_date' => '2026-04-01', 'bank_account_id' => $gl['bank']->id];
+
+    postJson("/api/payroll-runs/{$run->ulid}/pay", $payload)->assertOk();
+    postJson("/api/payroll-runs/{$run->ulid}/pay", $payload)
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'hr.payroll_run_invalid_status');
+
+    expect(JournalEntry::query()->count())->toBe(2);
+});
+
+it('menolak pembayaran bila run posted sudah memiliki jurnal pembayaran', function () {
+    $gl = payrollGlFixture();
+    $branch = Branch::factory()->create();
+    $run = postedRunFor($branch);
+    $existing = JournalEntry::query()->firstOrFail();
+    $run->update(['payment_journal_entry_id' => $existing->id]);
+    payrollGlActor(['hr_payroll.pay']);
+
+    postJson("/api/payroll-runs/{$run->ulid}/pay", [
+        'payment_date' => '2026-04-01', 'bank_account_id' => $gl['bank']->id,
+    ])->assertStatus(422)->assertJsonPath('error_code', 'hr.payroll_run_invalid_status');
+
+    expect(JournalEntry::query()->count())->toBe(1);
+});
+
+it('gagal tertutup bila setting akun GL malformed, nol, atau dangling', function (mixed $raw) {
+    payrollGlFixture();
+    Setting::set('payroll_payable_account_id', $raw);
+    $branch = Branch::factory()->create();
+    $run = payrollGlRun($branch, [[$branch, null, []]]);
+    payrollGlActor(['hr_payroll.post']);
+
+    postJson("/api/payroll-runs/{$run->ulid}/post")
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'hr.payroll_gl_account_not_configured');
+
+    expect($run->fresh()->status)->toBe('approved')->and(JournalEntry::query()->count())->toBe(0);
+})->with([
+    'sufiks huruf' => ['12abc'],
+    'ilmiah' => ['1e3'],
+    'nol' => ['0'],
+    'negatif' => ['-5'],
+    'desimal' => ['1.5'],
+    'spasi internal' => ['1 2'],
+    'dangling' => ['99999999'],
+]);
+
+it('gagal tertutup bila setting akun GL menunjuk akun kelompok (punya anak)', function () {
+    $gl = payrollGlFixture();
+    Account::factory()->create([
+        'coa_version_id' => $gl['accounts']['52100']->coa_version_id, 'parent_id' => $gl['accounts']['52100']->id,
+        'code' => '52101', 'type' => 'expense', 'normal_balance' => 'debit', 'is_active' => true,
+    ]);
+    $branch = Branch::factory()->create();
+    $run = payrollGlRun($branch, [[$branch, null, []]]);
+    payrollGlActor(['hr_payroll.post']);
+
+    postJson("/api/payroll-runs/{$run->ulid}/post")
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'hr.payroll_gl_account_not_configured');
+
+    expect(JournalEntry::query()->count())->toBe(0);
+});
+
+it('menerima setting akun GL bernilai string id dengan spasi tepi', function () {
+    $gl = payrollGlFixture();
+    Setting::set('payroll_payable_account_id', ' ' . $gl['accounts']['21210']->id . ' ');
+    $branch = Branch::factory()->create();
+    $run = payrollGlRun($branch, [[$branch, null, []]]);
+    payrollGlActor(['hr_payroll.post']);
+
+    postJson("/api/payroll-runs/{$run->ulid}/post")->assertOk();
+});
+
+it('menolak akun bank bertipe non-aset walau is_cash_flow pada /pay', function () {
+    $gl = payrollGlFixture();
+    $branch = Branch::factory()->create();
+    $run = postedRunFor($branch);
+    $liability = Account::factory()->create([
+        'coa_version_id' => $gl['bank']->coa_version_id, 'code' => '21999', 'type' => 'liability',
+        'normal_balance' => 'credit', 'is_active' => true, 'is_cash_flow' => true,
+    ]);
+    payrollGlActor(['hr_payroll.pay']);
+
+    postJson("/api/payroll-runs/{$run->ulid}/pay", [
+        'payment_date' => '2026-04-01', 'bank_account_id' => $liability->id,
+    ])->assertStatus(422);
+
+    expect($run->fresh()->status)->toBe('posted');
+});
+
+it('memvalidasi ulang akun bank di dalam transaksi aksi pembayaran', function (string $case) {
+    $gl = payrollGlFixture();
+    $branch = Branch::factory()->create();
+    $run = postedRunFor($branch);
+    $otherCoa = CoaVersion::factory()->create(['fiscal_year_id' => null, 'status' => 'draft']);
+
+    $accountId = match ($case) {
+        'non-asset' => Account::factory()->create([
+            'coa_version_id' => $gl['bank']->coa_version_id, 'code' => '21998', 'type' => 'liability',
+            'normal_balance' => 'credit', 'is_active' => true, 'is_cash_flow' => true,
+        ])->id,
+        'non-cash' => Account::factory()->create([
+            'coa_version_id' => $gl['bank']->coa_version_id, 'code' => '11199', 'type' => 'asset',
+            'normal_balance' => 'debit', 'is_active' => true, 'is_cash_flow' => false,
+        ])->id,
+        'inactive' => Account::factory()->create([
+            'coa_version_id' => $gl['bank']->coa_version_id, 'code' => '11198', 'type' => 'asset',
+            'normal_balance' => 'debit', 'is_active' => false, 'is_cash_flow' => true,
+        ])->id,
+        'parent' => (function () use ($gl): int {
+            Account::factory()->create([
+                'coa_version_id' => $gl['bank']->coa_version_id, 'parent_id' => $gl['bank']->id,
+                'code' => '11121', 'type' => 'asset', 'normal_balance' => 'debit', 'is_cash_flow' => true,
+            ]);
+
+            return $gl['bank']->id;
+        })(),
+        'other-coa' => Account::factory()->create([
+            'coa_version_id' => $otherCoa->id, 'code' => '11197', 'type' => 'asset',
+            'normal_balance' => 'debit', 'is_active' => true, 'is_cash_flow' => true,
+        ])->id,
+    };
+
+    $call = fn () => app(MarkPayrollPaidAction::class)->execute($run, '2026-04-01', $accountId, 1);
+
+    expect($call)->toThrow(ApiErrorException::class);
+    expect($run->fresh()->status)->toBe('posted')->and(JournalEntry::query()->count())->toBe(1);
+})->with(['non-asset', 'non-cash', 'inactive', 'parent', 'other-coa']);
+
+it('mengizinkan pembuatan run pengganti dan memposting setelah reversal pada slot yang sama', function () {
+    payrollGlFixture();
+    $branch = Branch::factory()->create();
+    $run = postedRunFor($branch);
+    payrollGlActor(['hr_payroll.reverse', 'hr_payroll.create']);
+
+    postJson("/api/payroll-runs/{$run->ulid}/reverse", [
+        'reversal_date' => '2026-04-02', 'reason' => 'Salah input komponen',
+    ])->assertOk();
+
+    $response = postJson('/api/payroll-runs', [
+        'branch_id' => $branch->id, 'period_year' => 2026, 'period_month' => 3, 'run_type' => 'regular',
+    ])->assertCreated();
+    $replacement = PayrollRun::query()->where('ulid', $response->json('data.ulid'))->firstOrFail();
+
+    expect($replacement->id)->not->toBe($run->id)
+        ->and($replacement->status)->toBe('draft')
+        ->and($run->fresh()->status)->toBe('reversed');
+
+    // Run pengganti naik status (approved) lalu diposting ke GL.
+    $replacement->update(['status' => PayrollRun::STATUS_APPROVED]);
+    payrollGlItem($replacement, $branch, null);
+    $replacement->update(['total_net_pay' => '7530000.00', 'employee_count' => 1]);
+    payrollGlActor(['hr_payroll.post']);
+
+    postJson("/api/payroll-runs/{$replacement->ulid}/post")->assertOk()->assertJsonPath('data.status', 'posted');
+
+    expect(JournalEntry::query()->count())->toBe(3);
+});
+
+it('mengizinkan pembuatan run pengganti setelah run dibatalkan, tetapi menolak run aktif ganda', function () {
+    payrollGlFixture();
+    $branch = Branch::factory()->create();
+    $run = payrollRunDraft($branch, 3);
+    payrollGlActor(['hr_payroll.create', 'hr_payroll.edit']);
+    $payload = ['branch_id' => $branch->id, 'period_year' => 2026, 'period_month' => 3, 'run_type' => 'regular'];
+
+    postJson('/api/payroll-runs', $payload)->assertStatus(422)->assertJsonPath('error_code', 'hr.payroll_run_duplicate');
+
+    postJson("/api/payroll-runs/{$run->ulid}/cancel")->assertOk();
+    postJson('/api/payroll-runs', $payload)->assertCreated();
+    postJson('/api/payroll-runs', $payload)->assertStatus(422)->assertJsonPath('error_code', 'hr.payroll_run_duplicate');
+});
+
+it('menjaga unique index active_slot_key terhadap run aktif ganda di tingkat basis data', function () {
+    $branch = Branch::factory()->create();
+    payrollRunDraft($branch, 3);
+
+    expect(fn () => payrollRunDraft($branch, 3))->toThrow(UniqueConstraintViolationException::class);
+
+    payrollRunDraft($branch, 4, ['status' => PayrollRun::STATUS_REVERSED]);
+    payrollRunDraft($branch, 4, ['status' => PayrollRun::STATUS_REVERSED]);
+    payrollRunDraft($branch, 4, ['status' => PayrollRun::STATUS_CANCELLED]);
+
+    expect(PayrollRun::query()->where('period_month', 4)->count())->toBe(3)
+        ->and(PayrollRun::query()->where('period_month', 4)->whereNotNull('active_slot_key')->count())->toBe(0);
+});
+
+it('membalik run lintas cabang 1999-IBC hingga netto 0.00 per cabang dan per jurnal', function () {
+    $gl = payrollGlFixture();
+    $runBranch = Branch::factory()->create();
+    $otherBranch = Branch::factory()->create();
+    $run = payrollGlRun($runBranch, [[$runBranch, null, []], [$otherBranch, null, []]]);
+    payrollGlActor(['hr_payroll.post', 'hr_payroll.pay', 'hr_payroll.reverse']);
+    postJson("/api/payroll-runs/{$run->ulid}/post")->assertOk();
+    postJson("/api/payroll-runs/{$run->ulid}/pay", [
+        'payment_date' => '2026-04-01', 'bank_account_id' => $gl['bank']->id,
+    ])->assertOk();
+
+    postJson("/api/payroll-runs/{$run->ulid}/reverse", [
+        'reversal_date' => '2026-04-03', 'reason' => 'Koreksi lintas cabang',
+    ])->assertOk();
+
+    $run->refresh();
+    $journals = JournalEntry::query()->with('lines')->whereIn('id', [
+        $run->journal_entry_id, $run->payment_journal_entry_id,
+        $run->reversal_journal_entry_id, $run->payment_reversal_journal_entry_id,
+    ])->get();
+    $clearing = Account::query()->where('code', InterBranchClearingService::CLEARING_CODE)->firstOrFail();
+
+    expect($journals)->toHaveCount(4);
+
+    foreach ($journals as $journal) {
+        $totals = journalTotals($journal);
+        expect(bccomp($totals['debit'], $totals['credit'], 2))->toBe(0);
+    }
+
+    foreach ([$runBranch->id, $otherBranch->id] as $branchId) {
+        $net = '0.00';
+        foreach ($journals as $journal) {
+            $net = bcadd($net, journalBranchNet($journal, $branchId), 2);
+        }
+        expect($net)->toBe('0.00');
+    }
+
+    $clearingNet = '0.00';
+    foreach ($journals as $journal) {
+        $clearingNet = bcadd($clearingNet, journalNet($journal, $clearing), 2);
+    }
+
+    expect($clearingNet)->toBe('0.00');
+});
+
+it('menyeimbangkan jurnal Desember dengan PPh 21 positif dan negatif dalam satu run', function () {
+    $gl = payrollGlFixture();
+    $branch = Branch::factory()->create();
+    $run = payrollGlRun($branch, [
+        [$branch, null, []],
+        [$branch, null, ['pph21_amount' => '-300000.00', 'other_deductions' => '0.00', 'net_pay' => '7980000.00']],
+    ], month: 12);
+    payrollGlActor(['hr_payroll.post']);
+
+    postJson("/api/payroll-runs/{$run->ulid}/post")->assertOk();
+
+    $journal = JournalEntry::query()->with('lines')->findOrFail($run->fresh()->journal_entry_id);
+    $totals = journalTotals($journal);
+
+    // 21220: kredit 100.000 (karyawan A) dikompensasi debit 300.000 (restitusi karyawan B) = debit netto 200.000.
+    expect(journalNet($journal, $gl['accounts']['21220']))->toBe('200000.00')
+        ->and(journalNet($journal, $gl['accounts']['21210']))->toBe('-15560000.00')
+        ->and($totals['debit'])->toBe($totals['credit'])
+        ->and($journal->lines->every(fn ($line) => bccomp((string) $line->debit, '0', 2) >= 0
+            && bccomp((string) $line->credit, '0', 2) >= 0))->toBeTrue();
+});
+
+it('menolak pembalikan dengan tanggal lebih awal dari jurnal asli', function () {
+    $gl = payrollGlFixture();
+    $branch = Branch::factory()->create();
+    $run = postedRunFor($branch);
+    payrollGlActor(['hr_payroll.pay', 'hr_payroll.reverse']);
+    postJson("/api/payroll-runs/{$run->ulid}/pay", [
+        'payment_date' => '2026-04-10', 'bank_account_id' => $gl['bank']->id,
+    ])->assertOk();
+
+    // Jurnal accrual 2026-03-31; jurnal pembayaran 2026-04-10: pembalikan 2026-04-05 lebih awal dari pembayaran.
+    postJson("/api/payroll-runs/{$run->ulid}/reverse", [
+        'reversal_date' => '2026-04-05', 'reason' => 'Koreksi',
+    ])->assertStatus(422)->assertJsonPath('error_code', 'hr.payroll_reversal_date_before_original');
+
+    postJson("/api/payroll-runs/{$run->ulid}/reverse", [
+        'reversal_date' => '2026-03-30', 'reason' => 'Koreksi',
+    ])->assertStatus(422)->assertJsonPath('error_code', 'hr.payroll_reversal_date_before_original');
+
+    expect($run->fresh()->status)->toBe('paid')->and(JournalEntry::query()->count())->toBe(2);
+});
+
+it('menolak pembalikan 422 bila id jurnal hilang atau pembalik sudah terisi', function (array $override) {
+    payrollGlFixture();
+    $branch = Branch::factory()->create();
+    $run = postedRunFor($branch);
+    $run->update($override === ['journal_entry_id' => null] ? $override : array_map(
+        fn () => JournalEntry::query()->firstOrFail()->id,
+        $override,
+    ));
+    payrollGlActor(['hr_payroll.reverse']);
+
+    postJson("/api/payroll-runs/{$run->ulid}/reverse", [
+        'reversal_date' => '2026-04-02', 'reason' => 'Koreksi',
+    ])->assertStatus(422)->assertJsonPath('error_code', 'hr.payroll_run_invalid_status');
+
+    expect($run->fresh()->status)->toBe('posted')->and(JournalEntry::query()->count())->toBe(1);
+})->with([
+    'tanpa jurnal' => [['journal_entry_id' => null]],
+    'pembalik terisi' => [['reversal_journal_entry_id' => 1]],
+    'pembalik pembayaran terisi' => [['payment_reversal_journal_entry_id' => 1]],
+]);
+
+it('mengekspos relasi Eloquent jurnal, bank, dan aktor pada payroll run', function () {
+    $gl = payrollGlFixture();
+    $branch = Branch::factory()->create();
+    $run = postedRunFor($branch);
+    payrollGlActor(['hr_payroll.pay', 'hr_payroll.reverse']);
+    postJson("/api/payroll-runs/{$run->ulid}/pay", [
+        'payment_date' => '2026-04-01', 'bank_account_id' => $gl['bank']->id,
+    ])->assertOk();
+    postJson("/api/payroll-runs/{$run->ulid}/reverse", [
+        'reversal_date' => '2026-04-03', 'reason' => 'Koreksi',
+    ])->assertOk();
+
+    $run = PayrollRun::query()->findOrFail($run->id);
+
+    expect($run->journalEntry?->id)->toBe($run->journal_entry_id)
+        ->and($run->paymentJournalEntry?->id)->toBe($run->payment_journal_entry_id)
+        ->and($run->reversalJournalEntry?->id)->toBe($run->reversal_journal_entry_id)
+        ->and($run->paymentReversalJournalEntry?->id)->toBe($run->payment_reversal_journal_entry_id)
+        ->and($run->paymentBankAccount?->id)->toBe($gl['bank']->id)
+        ->and($run->poster?->id)->toBe($run->posted_by)
+        ->and($run->payer?->id)->toBe($run->paid_by)
+        ->and($run->reverser?->id)->toBe($run->reversed_by);
 });

@@ -51,12 +51,16 @@ final class PayrollRunTransitionRules
     }
 
     /**
-     * Akun pembayaran harus akun kas/bank (`is_cash_flow`).
+     * Akun pembayaran harus akun aset kas/bank (`type = asset`, `is_cash_flow`).
      */
     private static function cashAccountRule(): Closure
     {
         return static function (string $attribute, mixed $value, Closure $fail): void {
-            $isCash = Account::query()->whereKey((int) $value)->where('is_cash_flow', true)->exists();
+            $isCash = Account::query()
+                ->whereKey((int) $value)
+                ->where('type', 'asset')
+                ->where('is_cash_flow', true)
+                ->exists();
 
             if (! $isCash) {
                 $fail(__('hr.payroll_bank_account_invalid'));

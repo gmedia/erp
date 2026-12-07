@@ -112,38 +112,21 @@ class ResolveControlAccountAction
      */
     public function resolveSettingAccount(string $settingKey, string $entryDate, string $errorCode): Account
     {
-        $accountId = (int) Setting::get($settingKey);
-        $primary = $accountId > 0 ? Account::query()->find($accountId) : null;
+        $accountId = $this->parseSettingAccountId(Setting::get($settingKey));
+        $primary = $accountId !== null ? Account::query()->find($accountId) : null;
 
         if ($primary === null) {
             throw $this->settingAccountNotConfigured($settingKey, $errorCode);
         }
 
-        $coaVersion = $this->resolveVersion($entryDate);
+        $resolved = $this->resolveSettingCounterpart($primary, $this->resolveVersion($entryDate));
 
-        // Akun aktif di CoA berlaku dipakai langsung. Akun CoA lama yang diarsipkan tetap bisa
-        // lolos lewat sameCode / account_mappings.
-        if ($primary->coa_version_id === $coaVersion->id && $primary->is_active) {
-            return $primary;
-        }
-
-        $sameCode = Account::query()
-            ->where('coa_version_id', $coaVersion->id)
-            ->where('code', $primary->code)
-            ->where('is_active', true)
-            ->first();
-
-        if ($sameCode !== null) {
-            return $sameCode;
-        }
-
-        $counterpart = $this->resolveThroughMapping($primary, $coaVersion);
-
-        if ($counterpart === null) {
+        // Fail-closed: akun kelompok (punya anak) tidak boleh menerima jurnal.
+        if ($resolved === null || $resolved->children()->exists()) {
             throw $this->settingAccountNotConfigured($settingKey, $errorCode);
         }
 
-        return $counterpart;
+        return $resolved;
     }
 
     /**
@@ -180,6 +163,42 @@ class ResolveControlAccountAction
         }
 
         throw $this->ambiguous($entryDate);
+    }
+
+    /**
+     * Akun primer di CoA berlaku: langsung bila aktif, lalu kode sama, lalu account_mappings.
+     * Akun CoA lama yang diarsipkan tetap bisa lolos lewat sameCode / account_mappings.
+     */
+    private function resolveSettingCounterpart(Account $primary, CoaVersion $coaVersion): ?Account
+    {
+        if ($primary->coa_version_id === $coaVersion->id && $primary->is_active) {
+            return $primary;
+        }
+
+        $sameCode = Account::query()
+            ->where('coa_version_id', $coaVersion->id)
+            ->where('code', $primary->code)
+            ->where('is_active', true)
+            ->first();
+
+        return $sameCode ?? $this->resolveThroughMapping($primary, $coaVersion);
+    }
+
+    /**
+     * Nilai setting akun yang sah: integer positif atau string digit desimal tanpa nol di depan.
+     * Nilai cacat ("12abc", "1e3", "0", spasi internal, array) ditolak, bukan di-cast.
+     */
+    private function parseSettingAccountId(mixed $raw): ?int
+    {
+        if (is_int($raw)) {
+            return $raw > 0 ? $raw : null;
+        }
+
+        if (is_string($raw) && preg_match('/\A[1-9]\d{0,17}\z/', trim($raw)) === 1) {
+            return (int) trim($raw);
+        }
+
+        return null;
     }
 
     private function settingAccountNotConfigured(string $settingKey, string $errorCode): ApiErrorException

@@ -6534,6 +6534,8 @@
     "hr.payroll_run_not_payable": "Hanya payroll run berstatus approved, posted, atau paid yang dapat diekspor.",
     "hr.payroll_gl_account_not_configured": "Setting akun GL payroll :setting belum dikonfigurasi, tidak aktif, atau tidak ada padanannya di COA aktif.",
     "hr.payroll_bank_account_invalid": "Akun bank yang dipilih harus akun kas atau bank yang aktif dan dapat dijurnal.",
+    "hr.payroll_no_payable_amount": "Payroll run ini tidak memiliki gaji bersih positif untuk dibayarkan.",
+    "hr.payroll_reversal_date_before_original": "Tanggal pembalikan tidak boleh lebih awal dari tanggal jurnal asli.",
     "hr.payroll_invalid_integer": ":attribute harus berupa bilangan bulat positif.",
     "hr.ess_employee_not_linked": "Akun Anda belum terhubung ke penugasan karyawan aktif yang memiliki cabang.",
     "payroll.effective_to_before_from": "Tanggal akhir berlaku tidak boleh lebih awal dari tanggal mulai berlaku.",
