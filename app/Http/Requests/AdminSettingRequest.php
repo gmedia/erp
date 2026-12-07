@@ -106,6 +106,12 @@ class AdminSettingRequest extends AuthorizedFormRequest
             'treasury_employee_advance_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
             'treasury_expense_payable_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
 
+            // Default akun GL Proyek (T4C-PR1, #1073): akun daun aktif di COA aktif.
+            'project_unbilled_revenue_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
+            'project_revenue_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
+            'project_direct_cost_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
+            'project_labor_absorption_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
+
             // Kesehatan sistem: ambang pemeriksaan (grup system_health) dan alamat admin notifikasi.
             'system_health_disk_warning_percent' => ['nullable', 'integer', 'min:1', 'max:100'],
             'system_health_disk_failed_percent' => ['nullable', 'integer', 'min:1', 'max:100'],

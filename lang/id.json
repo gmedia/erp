@@ -6793,5 +6793,11 @@
     "validation.cash_flow_forecast.date_required": "Tanggal perkiraan wajib diisi.",
     "validation.cash_flow_forecast.amount_format": "Nominal harus angka positif dengan maksimal 2 desimal.",
     "validation.cash_flow_forecast.description_required": "Deskripsi wajib diisi.",
-    "cash_flow_forecast.search_placeholder": "Cari penyesuaian..."
+    "cash_flow_forecast.search_placeholder": "Cari penyesuaian...",
+    "projects.has_tasks": "Proyek sudah memiliki tugas WBS sehingga tidak dapat dihapus.",
+    "projects.has_billed_milestones": "Proyek memiliki milestone yang sudah ditagih sehingga tidak dapat dihapus.",
+    "projects.task_cycle": "Tugas tidak boleh menjadi induk dirinya sendiri atau anak dari turunannya (hierarki WBS melingkar).",
+    "projects.task_has_children": "Tugas memiliki sub-tugas sehingga tidak dapat dihapus.",
+    "projects.milestone_billed": "Milestone yang sudah ditagih tidak dapat diubah atau dihapus lagi.",
+    "projects.date_range_invalid": "Tanggal akhir tidak boleh lebih awal dari tanggal mulai."
 }

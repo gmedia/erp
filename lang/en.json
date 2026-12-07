@@ -6793,5 +6793,11 @@
     "validation.cash_flow_forecast.date_required": "Expected date is required.",
     "validation.cash_flow_forecast.amount_format": "Amount must be a positive number with at most 2 decimals.",
     "validation.cash_flow_forecast.description_required": "Description is required.",
-    "cash_flow_forecast.search_placeholder": "Search adjustments..."
+    "cash_flow_forecast.search_placeholder": "Search adjustments...",
+    "projects.has_tasks": "The project already has WBS tasks and cannot be deleted.",
+    "projects.has_billed_milestones": "The project has billed milestones and cannot be deleted.",
+    "projects.task_cycle": "A task cannot be its own parent or a descendant's child (circular WBS hierarchy).",
+    "projects.task_has_children": "The task has sub-tasks and cannot be deleted.",
+    "projects.milestone_billed": "A billed milestone can no longer be changed or deleted.",
+    "projects.date_range_invalid": "The end date must be on or after the start date."
 }

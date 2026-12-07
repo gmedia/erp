@@ -168,12 +168,12 @@ class ReportConfigurationSeeder extends Seeder
 
         $sections = [
             ['revenue_header', 'PENDAPATAN', ReportSection::TYPE_HEADER, null, null, null, null, null],
-            ['operating_revenue', 'Pendapatan Operasional', ReportSection::TYPE_DETAIL, 'revenue', null, null, null, ['41000', '41900']],
+            ['operating_revenue', 'Pendapatan Operasional', ReportSection::TYPE_DETAIL, 'revenue', null, null, null, ['41000', '41900', '41300']],
             ['non_operating_revenue', 'Pendapatan Lain-lain', ReportSection::TYPE_DETAIL, 'revenue', null, null, null, ['41800']],
             ['total_revenue', 'TOTAL PENDAPATAN', ReportSection::TYPE_SUBTOTAL, 'revenue', null, null, null, null],
 
             ['cogs_header', 'HARGA POKOK PENJUALAN', ReportSection::TYPE_HEADER, null, null, null, null, null],
-            ['cost_of_goods_sold', 'Harga Pokok Penjualan', ReportSection::TYPE_DETAIL, 'expense', null, null, null, ['51000', '51900']],
+            ['cost_of_goods_sold', 'Harga Pokok Penjualan', ReportSection::TYPE_DETAIL, 'expense', null, null, null, ['51000', '51900', '51300']],
             ['gross_profit', 'LABA KOTOR', ReportSection::TYPE_SUBTOTAL, null, null, null, '{total_revenue} - {cost_of_goods_sold}', null],
 
             ['operating_expense_header', 'BEBAN OPERASIONAL', ReportSection::TYPE_HEADER, null, null, null, null, null],
