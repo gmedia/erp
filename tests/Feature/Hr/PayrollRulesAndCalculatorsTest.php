@@ -2,6 +2,8 @@
 
 use App\Exceptions\ApiErrorException;
 use App\Models\BpjsRateConfig;
+use App\Models\Employee;
+use App\Models\EmployeeSalaryComponent;
 use App\Models\PayrollComponent;
 use App\Models\Permission;
 use App\Models\Pph21ProgressiveBracket;
@@ -659,4 +661,723 @@ test('BpjsRateSeeder idempoten: jalan dua kali tidak menggandakan tarif', functi
 
     expect(BpjsRateConfig::query()->count())->toBe(9)
         ->and(BpjsRateConfig::query()->where('program', 'jp')->value('wage_cap'))->toBe('10547400.00');
+});
+
+// ---------------------------------------------------------------------------
+// Cakupan CRUD: index (filter & per_page), show, update parsial/penuh, destroy
+// ---------------------------------------------------------------------------
+
+test('CRUD komponen gaji: index memfilter type dan mengabaikan filter non-string', function () {
+    payrollUser();
+
+    PayrollComponent::query()->create([
+        'code' => 'FILTER_EARN', 'name' => 'Pendapatan Uji', 'type' => 'earning', 'calculation_type' => 'fixed',
+    ]);
+    PayrollComponent::query()->create([
+        'code' => 'FILTER_DED', 'name' => 'Potongan Uji', 'type' => 'deduction', 'calculation_type' => 'fixed',
+    ]);
+
+    getJson('/api/payroll-components?type=deduction')
+        ->assertOk()
+        ->assertJsonFragment(['code' => 'FILTER_DED'])
+        ->assertJsonMissing(['code' => 'FILTER_EARN']);
+
+    // Array pada query string tidak boleh memicu 500; filter diabaikan.
+    getJson('/api/payroll-components?type[]=deduction')->assertOk();
+});
+
+test('CRUD komponen gaji: PUT parsial hanya mengubah field yang dikirim', function () {
+    payrollUser();
+
+    $component = PayrollComponent::query()->create([
+        'code' => 'PARTIAL_UPD', 'name' => 'Asli', 'type' => 'earning', 'calculation_type' => 'fixed', 'sort_order' => 7,
+    ]);
+
+    putJson("/api/payroll-components/{$component->ulid}", ['name' => 'Diubah'])
+        ->assertOk()
+        ->assertJsonPath('data.name', 'Diubah');
+
+    $component->refresh();
+
+    expect($component->code)->toBe('PARTIAL_UPD')
+        ->and($component->sort_order)->toBe(7)
+        ->and($component->type)->toBe('earning');
+});
+
+test('CRUD komponen gaji: kode yang sama pada PUT diabaikan untuk baris itu sendiri (lulus 200)', function () {
+    payrollUser();
+
+    $component = PayrollComponent::query()->create([
+        'code' => 'SELF_CODE', 'name' => 'Diri Sendiri', 'type' => 'earning', 'calculation_type' => 'fixed',
+    ]);
+
+    putJson("/api/payroll-components/{$component->ulid}", ['code' => 'SELF_CODE', 'name' => 'Tetap'])
+        ->assertOk();
+});
+
+test('CRUD komponen gaji: tipe dan calculation_type di luar daftar ditolak 422', function () {
+    payrollUser();
+
+    postJson('/api/payroll-components', [
+        'code' => 'BAD_TYPE', 'name' => 'X', 'type' => 'bogus', 'calculation_type' => 'nope',
+    ])->assertUnprocessable()->assertJsonValidationErrors(['type', 'calculation_type']);
+});
+
+test('CRUD komponen gaji: destroy mengembalikan 204 dan menghapus baris', function () {
+    payrollUser();
+
+    $component = PayrollComponent::query()->create([
+        'code' => 'TO_DELETE', 'name' => 'Hapus', 'type' => 'benefit_in_kind', 'calculation_type' => 'manual',
+    ]);
+
+    deleteJson("/api/payroll-components/{$component->ulid}")->assertNoContent();
+
+    expect(PayrollComponent::query()->whereKey($component->id)->exists())->toBeFalse();
+});
+
+test('CRUD komponen gaji: show menerima ULID; id numerik diterima selama fallback transisi aktif', function () {
+    payrollUser();
+
+    $component = PayrollComponent::query()->create([
+        'code' => 'ULID_ONLY', 'name' => 'Hanya ULID', 'type' => 'earning', 'calculation_type' => 'fixed',
+    ]);
+
+    getJson("/api/payroll-components/{$component->ulid}")->assertOk();
+
+    // Transisi #817: fallback numerik aktif secara default (config ulid.numeric_route_fallback).
+    getJson("/api/payroll-components/{$component->id}")->assertOk();
+});
+
+test('CRUD komponen gaji: show menolak id numerik saat fallback transisi dimatikan (404)', function () {
+    payrollUser();
+    config(['ulid.numeric_route_fallback' => false]);
+
+    $component = PayrollComponent::query()->create([
+        'code' => 'ULID_STRICT', 'name' => 'Mode Ketat', 'type' => 'earning', 'calculation_type' => 'fixed',
+    ]);
+
+    getJson("/api/payroll-components/{$component->id}")->assertNotFound();
+    getJson("/api/payroll-components/{$component->ulid}")->assertOk();
+    getJson('/api/payroll-components/bukan-ulid')->assertNotFound();
+});
+
+test('CRUD komponen salary: store, index filter employee_id, show, update, dan destroy', function () {
+    payrollUser();
+
+    $employee = Employee::factory()->create();
+    $otherEmployee = Employee::factory()->create();
+    $component = PayrollComponent::query()->create([
+        'code' => 'SAL_BASIC', 'name' => 'Gaji Pokok Uji', 'type' => 'earning', 'calculation_type' => 'fixed',
+    ]);
+
+    $created = postJson('/api/employee-salary-components', [
+        'employee_id' => $employee->id,
+        'payroll_component_id' => $component->id,
+        'amount' => '5000000.50',
+        'effective_from' => '2025-01-01',
+        'notes' => 'Catatan uji',
+    ])->assertCreated()->assertJsonPath('data.amount', '5000000.50')->json();
+
+    $ulid = $created['data']['ulid'];
+
+    getJson("/api/employee-salary-components?employee_id={$employee->id}")
+        ->assertOk()
+        ->assertJsonFragment(['ulid' => $ulid]);
+
+    getJson("/api/employee-salary-components?employee_id={$otherEmployee->id}")
+        ->assertOk()
+        ->assertJsonMissing(['ulid' => $ulid]);
+
+    // employee_id non-numerik/array diabaikan (tidak 500).
+    getJson('/api/employee-salary-components?employee_id[]=1')->assertOk();
+    getJson('/api/employee-salary-components?employee_id=abc')->assertOk();
+
+    getJson("/api/employee-salary-components/{$ulid}")->assertOk();
+
+    putJson("/api/employee-salary-components/{$ulid}", ['amount' => '6000000'])
+        ->assertOk()
+        ->assertJsonPath('data.amount', '6000000.00');
+
+    deleteJson("/api/employee-salary-components/{$ulid}")->assertNoContent();
+});
+
+test('CRUD komponen salary: rentang nilai overlap untuk karyawan & komponen sama ditolak 422', function () {
+    payrollUser();
+
+    $employee = Employee::factory()->create();
+    $component = PayrollComponent::query()->create([
+        'code' => 'SAL_OVERLAP', 'name' => 'Tunjangan Overlap', 'type' => 'earning', 'calculation_type' => 'fixed',
+    ]);
+
+    postJson('/api/employee-salary-components', [
+        'employee_id' => $employee->id,
+        'payroll_component_id' => $component->id,
+        'amount' => '1000000',
+        'effective_from' => '2025-01-01',
+    ])->assertCreated();
+
+    postJson('/api/employee-salary-components', [
+        'employee_id' => $employee->id,
+        'payroll_component_id' => $component->id,
+        'amount' => '2000000',
+        'effective_from' => '2025-06-01',
+    ])->assertUnprocessable()->assertJsonValidationErrors(['effective_from']);
+});
+
+test('CRUD komponen salary: PUT effective_to lebih awal dari effective_from ditolak 422', function () {
+    payrollUser();
+
+    $employee = Employee::factory()->create();
+    $component = PayrollComponent::query()->create([
+        'code' => 'SAL_EFF', 'name' => 'Efektif', 'type' => 'earning', 'calculation_type' => 'fixed',
+    ]);
+
+    $row = EmployeeSalaryComponent::query()->create([
+        'employee_id' => $employee->id,
+        'payroll_component_id' => $component->id,
+        'amount' => '1000000',
+        'effective_from' => '2025-03-01',
+    ]);
+
+    putJson("/api/employee-salary-components/{$row->ulid}", ['effective_to' => '2025-01-01'])
+        ->assertUnprocessable()->assertJsonValidationErrors(['effective_to']);
+});
+
+test('CRUD komponen salary: amount dengan notasi ilmiah atau melebihi skala ditolak 422', function () {
+    payrollUser();
+
+    $employee = Employee::factory()->create();
+    $component = PayrollComponent::query()->create([
+        'code' => 'SAL_AMT', 'name' => 'Nominal', 'type' => 'earning', 'calculation_type' => 'fixed',
+    ]);
+
+    postJson('/api/employee-salary-components', [
+        'employee_id' => $employee->id,
+        'payroll_component_id' => $component->id,
+        'amount' => '1e5',
+        'effective_from' => '2025-01-01',
+    ])->assertUnprocessable()->assertJsonValidationErrors(['amount']);
+});
+
+test('CRUD TER: index memfilter kategori dan mengabaikan kategori di luar A/B/C', function () {
+    payrollUser();
+
+    getJson('/api/pph21-ter-brackets?category=B')
+        ->assertOk()
+        ->assertJsonFragment(['category' => 'B'])
+        ->assertJsonMissing(['category' => 'A']);
+
+    getJson('/api/pph21-ter-brackets?category=ZZ')->assertOk();
+});
+
+test('CRUD TER: show, PUT penuh, dan destroy dengan ULID', function () {
+    payrollUser();
+
+    $row = Pph21TerBracket::query()->create([
+        'category' => 'C',
+        'gross_from' => '2000000000',
+        'gross_to' => '2500000000',
+        'rate_percent' => '34',
+        'effective_from' => '2019-05-01',
+        'effective_to' => '2019-05-31',
+    ]);
+
+    getJson("/api/pph21-ter-brackets/{$row->ulid}")->assertOk()->assertJsonPath('data.category', 'C');
+
+    putJson("/api/pph21-ter-brackets/{$row->ulid}", [
+        'category' => 'C',
+        'gross_from' => '2000000000',
+        'gross_to' => '2600000000',
+        'rate_percent' => '34',
+        'effective_from' => '2019-05-01',
+        'effective_to' => '2019-06-30',
+    ])->assertOk()->assertJsonPath('data.gross_to', '2600000000.00');
+
+    expect($row->fresh()->effective_to->format('Y-m-d'))->toBe('2019-06-30');
+
+    deleteJson("/api/pph21-ter-brackets/{$row->ulid}")->assertNoContent();
+});
+
+test('CRUD TER: PUT yang mengosongkan effective_to (null) diterima 200 setelah seed kategori dibersihkan', function () {
+    payrollUser();
+
+    // Baris seed berlaku tanpa batas akhir sejak 2024; PUT null pada baris lain akan bertabrakan
+    // secara 2D dengan seed. Kosongkan kategori B di dalam tes ini agar tes mandiri.
+    Pph21TerBracket::query()->where('category', 'B')->delete();
+
+    $row = Pph21TerBracket::query()->create([
+        'category' => 'B',
+        'gross_from' => '3000000000',
+        'gross_to' => '3500000000',
+        'rate_percent' => '34',
+        'effective_from' => '2018-01-01',
+        'effective_to' => '2018-12-31',
+    ]);
+
+    putJson("/api/pph21-ter-brackets/{$row->ulid}", ['effective_to' => null])->assertOk();
+
+    expect($row->fresh()->effective_to)->toBeNull();
+});
+
+test('CRUD progresif: index mengembalikan struktur paginasi dan show ULID', function () {
+    payrollUser();
+
+    getJson('/api/pph21-progressive-brackets')->assertOk()->assertJsonStructure(['data', 'links', 'meta']);
+
+    $seeded = Pph21ProgressiveBracket::query()->where('taxable_from', '250000000')->firstOrFail();
+
+    getJson("/api/pph21-progressive-brackets/{$seeded->ulid}")
+        ->assertOk()
+        ->assertJsonPath('data.rate_percent', '25.0000');
+});
+
+test('CRUD progresif: lapisan berdampingan pada effective_from sama lulus 201', function () {
+    payrollUser();
+
+    postJson('/api/pph21-progressive-brackets', [
+        'taxable_from' => '1000000000',
+        'taxable_to' => '2000000000',
+        'rate_percent' => '31',
+        'effective_from' => '2019-01-01',
+        'effective_to' => '2019-12-31',
+    ])->assertCreated();
+
+    postJson('/api/pph21-progressive-brackets', [
+        'taxable_from' => '2000000000',
+        'taxable_to' => '3000000000',
+        'rate_percent' => '32',
+        'effective_from' => '2019-01-01',
+        'effective_to' => '2019-12-31',
+    ])->assertCreated();
+});
+
+test('CRUD progresif: rentang nominal yang tumpang tindih pada effective_from sama ditolak 422', function () {
+    payrollUser();
+
+    postJson('/api/pph21-progressive-brackets', [
+        'taxable_from' => '1000000000',
+        'taxable_to' => '2000000000',
+        'rate_percent' => '31',
+        'effective_from' => '2019-01-01',
+        'effective_to' => '2019-12-31',
+    ])->assertCreated();
+
+    postJson('/api/pph21-progressive-brackets', [
+        'taxable_from' => '1500000000',
+        'taxable_to' => '2500000000',
+        'rate_percent' => '32',
+        'effective_from' => '2019-01-01',
+        'effective_to' => '2019-12-31',
+    ])->assertUnprocessable()->assertJsonValidationErrors(['effective_from']);
+});
+
+test('CRUD progresif: taxable_to tanpa batas (null) pada lapisan terakhir diterima 201', function () {
+    payrollUser();
+
+    // Lapisan progresif global: seed (berlaku tanpa batas sejak 2024) akan overlap secara sah dengan
+    // rentang open-ended mana pun. Kosongkan seed agar tes ini mandiri.
+    Pph21ProgressiveBracket::query()->delete();
+
+    postJson('/api/pph21-progressive-brackets', [
+        'taxable_from' => '9000000000',
+        'taxable_to' => null,
+        'rate_percent' => '35',
+        'effective_from' => '2017-01-01',
+    ])->assertCreated();
+});
+
+test('CRUD progresif: taxable_to tidak lebih besar dari taxable_from ditolak 422', function () {
+    payrollUser();
+
+    postJson('/api/pph21-progressive-brackets', [
+        'taxable_from' => '5000000',
+        'taxable_to' => '4000000',
+        'rate_percent' => '5',
+        'effective_from' => '2031-01-01',
+    ])->assertUnprocessable()->assertJsonValidationErrors(['taxable_to']);
+});
+
+test('CRUD progresif: PUT parsial dengan effective_to null dan destroy', function () {
+    payrollUser();
+
+    // Seed progresif berlaku tanpa batas sejak 2024; PUT null akan overlap secara sah. Kosongkan dulu.
+    Pph21ProgressiveBracket::query()->delete();
+
+    $row = Pph21ProgressiveBracket::query()->create([
+        'taxable_from' => '700000000',
+        'taxable_to' => '800000000',
+        'rate_percent' => '31',
+        'effective_from' => '2016-01-01',
+        'effective_to' => '2016-12-31',
+    ]);
+
+    putJson("/api/pph21-progressive-brackets/{$row->ulid}", ['effective_to' => null])
+        ->assertOk();
+
+    expect($row->fresh()->effective_to)->toBeNull();
+
+    deleteJson("/api/pph21-progressive-brackets/{$row->ulid}")->assertNoContent();
+});
+
+test('CRUD PTKP: index filter ptkp_code, show, PUT penuh, dan destroy', function () {
+    payrollUser();
+
+    getJson('/api/pph21-ptkp-configs?ptkp_code=TK%2F0')
+        ->assertOk()
+        ->assertJsonFragment(['ptkp_code' => 'TK/0'])
+        ->assertJsonMissing(['ptkp_code' => 'K/3']);
+
+    $row = Pph21PtkpConfig::query()->create([
+        'ptkp_code' => 'TK/3',
+        'ter_category' => 'B',
+        'annual_ptkp_amount' => '67500000.00',
+        'biaya_jabatan_rate_percent' => '5.0000',
+        'biaya_jabatan_monthly_cap' => '500000.00',
+        'biaya_jabatan_annual_cap' => '6000000.00',
+        'effective_from' => '2015-01-01',
+        'effective_to' => '2015-12-31',
+    ]);
+
+    getJson("/api/pph21-ptkp-configs/{$row->ulid}")->assertOk()->assertJsonPath('data.ptkp_code', 'TK/3');
+
+    // Seed TK/3 berlaku tanpa batas sejak 2024; PUT dengan effective_to null sah-sah overlap.
+    // Kosongkan kode TK/3 dari seed agar tes mandiri (tidak bergantung pada data seed).
+    Pph21PtkpConfig::query()->where('ptkp_code', 'TK/3')->where('id', '!=', $row->id)->delete();
+
+    putJson("/api/pph21-ptkp-configs/{$row->ulid}", [
+        'ptkp_code' => 'TK/3',
+        'ter_category' => 'B',
+        'annual_ptkp_amount' => '70000000',
+        'effective_from' => '2015-01-01',
+        'effective_to' => null,
+    ])->assertOk()->assertJsonPath('data.annual_ptkp_amount', '70000000.00');
+
+    deleteJson("/api/pph21-ptkp-configs/{$row->ulid}")->assertNoContent();
+});
+
+test('CRUD PTKP: biaya jabatan dan kategori TER di luar daftar ditolak 422', function () {
+    payrollUser();
+
+    postJson('/api/pph21-ptkp-configs', [
+        'ptkp_code' => 'TK/0',
+        'ter_category' => 'Z',
+        'annual_ptkp_amount' => '54000000',
+        'biaya_jabatan_rate_percent' => '150',
+        'biaya_jabatan_monthly_cap' => '1e6',
+        'effective_from' => '2031-01-01',
+    ])->assertUnprocessable()->assertJsonValidationErrors(['ter_category', 'biaya_jabatan_rate_percent', 'biaya_jabatan_monthly_cap']);
+});
+
+test('CRUD BPJS: index filter program, show, update parsial, dan destroy', function () {
+    payrollUser();
+
+    getJson('/api/bpjs-rate-configs?program=jkm')
+        ->assertOk()
+        ->assertJsonFragment(['program' => 'jkm'])
+        ->assertJsonMissing(['program' => 'jkn']);
+
+    getJson('/api/bpjs-rate-configs?program[]=jkm')->assertOk();
+
+    $row = BpjsRateConfig::query()->create([
+        'program' => 'jkm',
+        'name' => 'JKM Uji',
+        'employer_rate_percent' => '0.3000',
+        'employee_rate_percent' => '0.0000',
+        'wage_cap' => null,
+        'employer_is_taxable_object' => true,
+        'employee_is_tax_deductible' => false,
+        'effective_from' => '2015-01-01',
+        'effective_to' => '2015-12-31',
+    ]);
+
+    getJson("/api/bpjs-rate-configs/{$row->ulid}")->assertOk()->assertJsonPath('data.program', 'jkm');
+
+    // Seed JKM berlaku tanpa batas sejak 2024; kosongkan agar PUT effective_to null tidak overlap.
+    BpjsRateConfig::query()->where('program', 'jkm')->where('id', '!=', $row->id)->delete();
+
+    putJson("/api/bpjs-rate-configs/{$row->ulid}", ['name' => 'JKM Uji Diubah', 'effective_to' => null])
+        ->assertOk()
+        ->assertJsonPath('data.name', 'JKM Uji Diubah');
+
+    expect($row->fresh()->effective_to)->toBeNull();
+
+    deleteJson("/api/bpjs-rate-configs/{$row->ulid}")->assertNoContent();
+});
+
+test('CRUD BPJS: tarif di luar rentang 0..99.9999 dan plafon desimal berlebih ditolak 422', function () {
+    payrollUser();
+
+    postJson('/api/bpjs-rate-configs', [
+        'program' => 'jkk_low',
+        'name' => 'X',
+        'employer_rate_percent' => '150',
+        'employee_rate_percent' => '0',
+        'wage_cap' => '1.234',
+        'employer_is_taxable_object' => true,
+        'employee_is_tax_deductible' => false,
+        'effective_from' => '2031-01-01',
+    ])->assertUnprocessable()->assertJsonValidationErrors(['employer_rate_percent', 'wage_cap']);
+});
+
+test('CRUD BPJS: tarif tanpa flag pajak wajib diisi (422 tanpa 500)', function () {
+    payrollUser();
+
+    postJson('/api/bpjs-rate-configs', [
+        'program' => 'jkk_high',
+        'name' => 'Tanpa Flag',
+        'employer_rate_percent' => '1',
+        'employee_rate_percent' => '0',
+        'effective_from' => '2031-01-01',
+    ])->assertUnprocessable()->assertJsonValidationErrors(['employer_is_taxable_object', 'employee_is_tax_deductible']);
+});
+
+// ---------------------------------------------------------------------------
+// Cabang kalkulator: BPJS & TER (error, nonaktif, Desember, overpayment, preview)
+// ---------------------------------------------------------------------------
+
+test('BPJS: setiap tingkat JKK memakai tarif karyawan nol dan perusahaan sesuai grup', function () {
+    $calc = app(BpjsCalculator::class);
+
+    foreach (['jkk_very_low', 'jkk_low', 'jkk_medium', 'jkk_high', 'jkk_very_high'] as $group) {
+        $result = $calc->calculate('5000000', '2024-06-01', ['jkn' => false, 'jht' => false, 'jp' => false, 'jkm' => false], $group);
+
+        expect($result['programs'])->toHaveCount(1)
+            ->and($result['programs'][0]['program'])->toBe($group)
+            ->and($result['total_employee'])->toBe('0');
+    }
+});
+
+test('BPJS: peserta jkk nonaktif tidak memerlukan grup risiko', function () {
+    $result = app(BpjsCalculator::class)->calculate('5000000', '2024-06-01', [
+        'jkn' => false, 'jht' => false, 'jp' => false, 'jkm' => false, 'jkk' => false,
+    ], null);
+
+    expect($result['programs'])->toBe([]);
+});
+
+test('BPJS: JKK dengan grup risiko di luar lima tingkat ditolak 422', function () {
+    expect(fn () => app(BpjsCalculator::class)->calculate(
+        '5000000', '2024-06-01', ['jkn' => false, 'jht' => false, 'jp' => false, 'jkm' => false], 'jkk_unknown',
+    ))->toThrow(ApiErrorException::class);
+});
+
+test('BPJS: upah negatif ditolak 422 bpjs.invalid_amount', function () {
+    expect(fn () => app(BpjsCalculator::class)->calculate('-1', '2024-06-01'))
+        ->toThrow(ApiErrorException::class);
+});
+
+test('BPJS: upah berformat ilmiah ditolak 422 bpjs.invalid_amount', function () {
+    expect(fn () => app(BpjsCalculator::class)->calculate('1e6', '2024-06-01'))
+        ->toThrow(ApiErrorException::class);
+});
+
+test('BPJS: program jkn yang nonaktif pada tanggal tanpa konfigurasi tidak memicu error', function () {
+    // Tanggal 2010 tidak punya konfigurasi, tetapi semua program dinonaktifkan sehingga tidak ada lookup.
+    $result = app(BpjsCalculator::class)->calculate('5000000', '2010-01-01', [
+        'jkn' => false, 'jht' => false, 'jp' => false, 'jkm' => false, 'jkk' => false,
+    ]);
+
+    expect($result['programs'])->toBe([]);
+});
+
+test('BPJS: JKN memakai plafon upah saat bruto di atas 12.000.000 (wage_base = plafon)', function () {
+    $result = app(BpjsCalculator::class)->calculate('15000000', '2024-06-01', [
+        'jht' => false, 'jp' => false, 'jkm' => false, 'jkk' => false,
+    ]);
+
+    $jkn = collect($result['programs'])->firstWhere('program', 'jkn');
+
+    // Bruto 15 juta melewati plafon 12 juta: basis dipotong ke plafon.
+    expect($jkn['wage_base'])->toBe('12000000.00')
+        ->and($jkn['employer_amount'])->toBe('480000');
+});
+
+test('TER: nilai bruto 0 pada lapisan pertama menghasilkan PPh 21 nol', function () {
+    $result = app(Pph21TerCalculator::class)->calculateMonthlyTer('0', 'TK/0', '2024-06-01');
+
+    expect($result['pph21'])->toBe('0')
+        ->and($result['rate_percent'])->toBe('0.0000');
+});
+
+test('TER: PTKP tidak ditemukan pada tanggal berlaku ditolak 422 pph21.ptkp_config_missing', function () {
+    expect(fn () => app(Pph21TerCalculator::class)->calculateMonthlyTer('10000000', 'TK/0', '2010-01-01'))
+        ->toThrow(ApiErrorException::class);
+});
+
+test('TER: kode PTKP yang tidak terdaftar ditolak 422 pph21.ptkp_config_missing', function () {
+    expect(fn () => app(Pph21TerCalculator::class)->calculateMonthlyTer('10000000', 'XX/9', '2024-06-01'))
+        ->toThrow(ApiErrorException::class);
+});
+
+test('TER: bruto negatif ditolak 422 pph21.invalid_amount', function () {
+    expect(fn () => app(Pph21TerCalculator::class)->calculateMonthlyTer('-1', 'TK/0', '2024-06-01'))
+        ->toThrow(ApiErrorException::class);
+});
+
+test('TER: bruto berformat ilmiah ditolak 422 pph21.invalid_amount', function () {
+    expect(fn () => app(Pph21TerCalculator::class)->calculateMonthlyTer('1e6', 'TK/0', '2024-06-01'))
+        ->toThrow(ApiErrorException::class);
+});
+
+test('TER gross_up pada kategori B dan C konvergen dan memenuhi invariant', function (string $ptkp) {
+    $calc = app(Pph21TerCalculator::class);
+    $result = $calc->calculateMonthlyTer('10000000', $ptkp, '2024-06-01', 'gross_up');
+
+    $check = $calc->calculateMonthlyTer(
+        bcadd('10000000', $result['tax_allowance'], 0), $ptkp, '2024-06-01', 'gross',
+    );
+
+    expect($result['method'])->toBe('gross_up')
+        ->and($check['pph21'])->toBe($result['tax_allowance']);
+})->with(['K/1', 'K/3']);
+
+test('Desember: pajak progresif memakai lapisan atas (PKP di atas 60 juta) dan batas tertinggi', function () {
+    // Bruto setahun 500.000.000 -> PKP besar, melintasi lapisan 5/15/25/30%.
+    $result = app(Pph21TerCalculator::class)->calculateDecemberAnnualization(
+        '500000000', '0', '0', 12, 'TK/0', '2024-12-01',
+    );
+
+    expect((int) $result['annual_tax'])->toBeGreaterThan(0)
+        ->and($result['december_pph21'])->toBe($result['annual_tax']);
+});
+
+test('Desember: PKP di atas 5 miliar memakai lapisan 35%', function () {
+    $result = app(Pph21TerCalculator::class)->calculateDecemberAnnualization(
+        '6000000000', '0', '0', 12, 'TK/0', '2024-12-01',
+    );
+
+    // Pajak lapisan 35% harus menyumbang bagian dari total pajak tahunan.
+    expect((int) $result['annual_tax'])->toBeGreaterThan(1000000000);
+});
+
+test('Desember: months_worked nol ditolak 422', function () {
+    expect(fn () => app(Pph21TerCalculator::class)->calculateDecemberAnnualization(
+        '60000000', '0', '0', 0, 'TK/0', '2024-12-01',
+    ))->toThrow(ApiErrorException::class);
+});
+
+test('Desember: lebih potong nol menghasilkan december_pph21 negatif tepat sebesar kelebihan', function () {
+    // PKP 3.000.000 -> pajak 150.000 (5%). Sudah dipotong 200.000 -> restitusi 50.000.
+    $result = app(Pph21TerCalculator::class)->calculateDecemberAnnualization(
+        '60000999', '0', '200000', 12, 'TK/0', '2024-12-01',
+    );
+
+    expect($result['annual_tax'])->toBe('150000')
+        ->and($result['december_pph21'])->toBe('-50000');
+});
+
+test('Desember: gross_up saat kurang potong menghasilkan tax_allowance dan december_pph21 sama', function () {
+    $result = app(Pph21TerCalculator::class)->calculateDecemberAnnualization(
+        '60000000', '0', '0', 12, 'TK/0', '2024-12-01', 'gross_up',
+    );
+
+    expect($result['tax_allowance'])->toBe($result['december_pph21']);
+});
+
+test('Desember: gross_up saat lebih potong tidak menambah tunjangan (T = 0)', function () {
+    $result = app(Pph21TerCalculator::class)->calculateDecemberAnnualization(
+        '60000000', '0', '500000', 12, 'TK/0', '2024-12-01', 'gross_up',
+    );
+
+    expect($result['tax_allowance'])->toBe('0')
+        ->and((int) $result['december_pph21'])->toBeLessThan(0);
+});
+
+test('Desember: metode tidak dikenal ditolak 422', function () {
+    expect(fn () => app(Pph21TerCalculator::class)->calculateDecemberAnnualization(
+        '60000000', '0', '0', 12, 'TK/0', '2024-12-01', 'bogus',
+    ))->toThrow(ApiErrorException::class);
+});
+
+test('Desember: ytd_pph21_paid bernilai tidak valid ditolak 422', function () {
+    expect(fn () => app(Pph21TerCalculator::class)->calculateDecemberAnnualization(
+        '60000000', '0', '-5', 12, 'TK/0', '2024-12-01',
+    ))->toThrow(ApiErrorException::class);
+});
+
+test('Desember: tanggal tanpa tabel progresif ditolak 422 pph21.progressive_bracket_missing', function () {
+    expect(fn () => app(Pph21TerCalculator::class)->calculateDecemberAnnualization(
+        '60000000', '0', '0', 12, 'TK/0', '2010-12-01',
+    ))->toThrow(ApiErrorException::class);
+});
+
+test('preview-tax: mode monthly dengan blok BPJS mengembalikan iuran tanpa menulis DB', function () {
+    payrollUser();
+
+    postJson('/api/payroll-rules/preview-tax', [
+        'mode' => 'monthly',
+        'as_of_date' => '2024-06-01',
+        'ptkp_code' => 'TK/0',
+        'taxable_gross' => '10000000',
+        'method' => 'gross_up',
+        'bpjs_wage' => '10000000',
+        'jkk_program' => 'jkk_low',
+        'participation' => ['jkn' => true, 'jht' => true, 'jp' => true, 'jkm' => true, 'jkk' => true],
+    ])->assertOk()
+        ->assertJsonPath('mode', 'monthly')
+        ->assertJsonPath('pph21.method', 'gross_up')
+        ->assertJsonStructure(['bpjs' => ['programs', 'taxable_employer_benefit', 'deductible_employee_contribution']]);
+});
+
+test('preview-tax: mode december dengan blok BPJS dan metode gross_up', function () {
+    payrollUser();
+
+    postJson('/api/payroll-rules/preview-tax', [
+        'mode' => 'december',
+        'as_of_date' => '2024-12-01',
+        'ptkp_code' => 'TK/0',
+        'ytd_taxable_gross' => '80000000',
+        'ytd_employee_jht_jp' => '0',
+        'ytd_pph21_paid' => '0',
+        'months_worked' => 12,
+        'method' => 'gross_up',
+        'bpjs_wage' => '8000000',
+        'jkk_program' => 'jkk_very_low',
+        'participation' => ['jkn' => true, 'jht' => false, 'jp' => false, 'jkm' => false, 'jkk' => true],
+    ])->assertOk()
+        ->assertJsonPath('mode', 'december')
+        ->assertJsonPath('pph21.method', 'gross_up')
+        ->assertJsonStructure(['bpjs' => ['programs']]);
+});
+
+test('preview-tax: metode tidak dikenal dan bulan kerja di luar 1..12 ditolak 422', function () {
+    payrollUser();
+
+    postJson('/api/payroll-rules/preview-tax', [
+        'mode' => 'monthly', 'as_of_date' => '2024-06-01', 'ptkp_code' => 'TK/0', 'taxable_gross' => '1', 'method' => 'bogus',
+    ])->assertUnprocessable();
+
+    postJson('/api/payroll-rules/preview-tax', [
+        'mode' => 'december', 'as_of_date' => '2024-12-01', 'ptkp_code' => 'TK/0',
+        'ytd_taxable_gross' => '1', 'ytd_employee_jht_jp' => '0', 'ytd_pph21_paid' => '0', 'months_worked' => 13,
+    ])->assertUnprocessable();
+});
+
+test('preview-tax: mode december tanpa field wajib ditolak 422', function () {
+    payrollUser();
+
+    postJson('/api/payroll-rules/preview-tax', [
+        'mode' => 'december', 'as_of_date' => '2024-12-01', 'ptkp_code' => 'TK/0',
+    ])->assertUnprocessable();
+});
+
+test('preview-tax: tanggal tanpa tabel TER ditolak 422 (fail-closed)', function () {
+    payrollUser();
+
+    postJson('/api/payroll-rules/preview-tax', [
+        'mode' => 'monthly', 'as_of_date' => '2010-06-01', 'ptkp_code' => 'TK/0', 'taxable_gross' => '10000000',
+    ])->assertUnprocessable();
+});
+
+test('preview-tax: BPJS tanpa konfigurasi tarif pada tanggal tersebut ditolak 422', function () {
+    payrollUser();
+
+    postJson('/api/payroll-rules/preview-tax', [
+        'mode' => 'monthly',
+        'as_of_date' => '2010-06-01',
+        'ptkp_code' => 'TK/0',
+        'taxable_gross' => '10000000',
+        'bpjs_wage' => '5000000',
+        'jkk_program' => 'jkk_low',
+    ])->assertUnprocessable();
 });

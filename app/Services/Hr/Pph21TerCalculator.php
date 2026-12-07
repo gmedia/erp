@@ -167,7 +167,8 @@ class Pph21TerCalculator
                 // Gross+T melewati batas lapisan: iterasi kecil akan butuh puluhan langkah.
                 // Lompat langsung dengan tebakan bentuk tertutup pada tarif lapisan baru; tetap monoton.
                 $lastRate = $rate;
-                $allowance = max($this->closedFormEstimate($gross, $rate), $tax);
+                $jump = $this->closedFormEstimate($gross, $rate);
+                $allowance = bccomp($jump, $tax, self::MONEY_SCALE) >= 0 ? $jump : $tax;
 
                 continue;
             }
