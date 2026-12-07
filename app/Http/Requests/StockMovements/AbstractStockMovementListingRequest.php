@@ -3,6 +3,7 @@
 namespace App\Http\Requests\StockMovements;
 
 use App\Http\Requests\BaseListingRequest;
+use App\Models\StockMovement;
 
 abstract class AbstractStockMovementListingRequest extends BaseListingRequest
 {
@@ -19,8 +20,7 @@ abstract class AbstractStockMovementListingRequest extends BaseListingRequest
             'movement_type' => [
                 'nullable',
                 'string',
-                'in:goods_receipt,supplier_return,transfer_out,transfer_in,adjustment_in,adjustment_out,'
-                    . 'production_consume,production_output,sales,sales_return',
+                'in:' . implode(',', StockMovement::MOVEMENT_TYPES),
             ],
             'start_date' => ['nullable', 'date'],
             'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],

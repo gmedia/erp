@@ -33,6 +33,11 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `entity_state.state_not_found` | 404 | `POST /api/entity-states/{entityType}/{entityId}/transition` | Entity state not found. |
 | `entity_state.transition_forbidden` | 403 | `POST /api/entity-states/{entityType}/{entityId}/transition` | Transition not allowed for your role. |
 | `entity_state.entity_not_found` | 404 | entity state endpoints | Entity not found. |
+| `hr.payroll_run_duplicate` | 422 | `POST /api/payroll-runs` | A payroll run already exists for this branch, period, and run type. |
+| `hr.payroll_run_invalid_status` | 422 | `PUT`/`DELETE /api/payroll-runs/{payroll_run}`, `POST .../calculate`, `.../submit`, `.../cancel` | This action is not allowed for the current payroll run status. |
+| `hr.payroll_profile_missing` | 422 | `POST /api/payroll-runs/{payroll_run}/calculate` | Employee :employee has no HR profile, so payroll cannot be calculated. |
+| `hr.payroll_run_no_approval_flow` | 422 | `POST /api/payroll-runs/{payroll_run}/submit` | No active approval flow is configured for payroll runs. |
+| `hr.payroll_run_not_payable` | 422 | `GET /api/payroll-runs/{payroll_run}/bank-transfer-csv` | Only approved, posted, or paid payroll runs can be exported. |
 | `hr.overtime_rate_overlap` | 422 | `POST /api/overtime-rate-configs`, `PUT /api/overtime-rate-configs/{overtime_rate_config}` | The overtime rate tier overlaps with an existing rate for the same day type and date range. |
 | `hr.overtime_rate_not_configured` | 422 | `POST /api/overtime-requests`, `POST /api/ess/overtime-requests` | No active overtime rate is configured for this date and day type. |
 | `hr.overtime_invalid_duration` | 422 | `POST /api/overtime-requests`, `POST /api/ess/overtime-requests` | Overtime duration must be greater than 0 and at most 12 hours per day. |
@@ -44,6 +49,12 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `fx.global_rate_forbidden` | 403 | `POST /api/exchange-rates`, `PUT/DELETE /api/exchange-rates/{exchange_rate}` (user ber-cabang) | Only users without a branch restriction can manage global exchange rates. |
 | `fx.same_currency` | 422 | `POST/PUT /api/exchange-rates` (kunci pesan validasi pada `to_currency`) | The source and target currency must be different. |
 | `fx.effective_to_before_from` | 422 | `POST/PUT /api/exchange-rates` (kunci pesan validasi pada `effective_to`) | The effective end date must be on or after the effective start date. |
+| `company.cannot_delete_default` | 422 | `DELETE /api/companies/{company}` | The default company cannot be deleted. |
+| `company.has_branches` | 422 | `DELETE /api/companies/{company}` | This company still has branches and cannot be deleted. |
+| `company.has_subsidiaries` | 422 | `DELETE /api/companies/{company}` | This company still has subsidiaries and cannot be deleted. |
+| `company.has_employments` | 422 | `DELETE /api/companies/{company}` | The company still has employment records and cannot be deleted. |
+| `company.logo_upload_failed` | 422 | `POST/PUT /api/companies` | Failed to store the company logo. Please upload it again. |
+| `accounting.gl_setting_not_configured` | 422 | `ResolveControlAccountAction::resolveSettingAccount()` (posting konsolidasi/antar perusahaan) | The GL account for :setting is not configured, inactive, or not available in the applicable COA. |
 | `fx.rate_overlap` | 422 | `POST/PUT /api/exchange-rates` (kunci pesan validasi pada `effective_from`) | An exchange rate for this currency pair and rate type already covers part of this period. |
 | `fx.rate_not_found` | 422 | `GET /api/exchange-rates/resolve`; resolusi kurs internal (`ResolveExchangeRateAction`, dipakai transaksi valas) | No exchange rate for :from to :to on :date. Resolution fails closed and never falls back to an older rate. |
 | `fx.rate_invalid` | 422 | `GET /api/exchange-rates/resolve`; resolusi kurs internal (`ResolveExchangeRateAction`) | The exchange rate for :from to :to on :date is zero or negative. Resolution fails closed and never falls back to an older rate. |

@@ -21,6 +21,8 @@ export type EntityCrudConfig<T extends object = object> =
         /** Kolom yang disembunyikan default agar kolom kunci muat di 1440px. */
         defaultColumnVisibility?: Record<string, boolean>;
         defaultSorting?: SortingState;
+        /** Item menu aksi tambahan per baris (di atas View/Edit/Delete). */
+        getExtraActionItems?: (item: T) => React.ReactNode[];
         draftPrefillType?: AssistantDraftType;
     };
 
@@ -149,6 +151,7 @@ export function createEntityCrudPage<T extends object>(
                             entityName: config.entityNameForSearch,
                             onView: props.onView,
                             extraToolbarActions: config.toolbarActions,
+                            getExtraActionItems: config.getExtraActionItems,
                             defaultColumnVisibility:
                                 config.defaultColumnVisibility,
                             defaultSorting: config.defaultSorting,

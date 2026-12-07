@@ -2,7 +2,10 @@
 
 import { createEntityCrudPage } from '@/components/common/EntityCrudPage';
 import ImportDialog from '@/components/common/ImportDialog';
+import { EmployeeHrProfileProvider } from '@/components/employees/EmployeeHrProfileContext';
+import { EmployeeHrProfileMenuItem } from '@/components/employees/EmployeeHrProfileMenuItem';
 import { useTranslation } from '@/contexts/i18n-context';
+import { type Employee } from '@/types/employee';
 import { employeeConfig } from '@/utils/entityConfigs';
 
 function EmployeeImportAction() {
@@ -33,8 +36,14 @@ function EmployeeImportAction() {
     );
 }
 
+/** Aksi baris "Profil HR"; izinnya diperiksa di dalam item menu. */
+function hrProfileActionItems(employee: Employee) {
+    return [<EmployeeHrProfileMenuItem key="hr-profile" employee={employee} />];
+}
+
 const config = {
     ...employeeConfig,
+    getExtraActionItems: hrProfileActionItems,
     defaultColumnVisibility: {
         'employments.branch_id': false,
         'employments.position_id': false,
@@ -44,4 +53,12 @@ const config = {
     toolbarActions: <EmployeeImportAction />,
 };
 
-export default createEntityCrudPage(config);
+const EmployeesCrudPage = createEntityCrudPage(config);
+
+export default function EmployeesPage() {
+    return (
+        <EmployeeHrProfileProvider>
+            <EmployeesCrudPage />
+        </EmployeeHrProfileProvider>
+    );
+}

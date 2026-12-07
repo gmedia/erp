@@ -12,6 +12,7 @@ use App\Models\ExpenseClaim;
 use App\Models\GoodsReceipt;
 use App\Models\LeaveRequest;
 use App\Models\OvertimeRequest;
+use App\Models\PayrollRun;
 use App\Models\PettyCashTransaction;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseRequest;
@@ -42,6 +43,7 @@ class DocumentNumberResolver
         LeaveRequest::class => 'request_number',
         PettyCashTransaction::class => 'transaction_number',
         OvertimeRequest::class => 'request_number',
+        PayrollRun::class => 'document_number',
         CashAdvance::class => 'advance_number',
         ExpenseClaim::class => 'claim_number',
     ];

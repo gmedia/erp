@@ -5,12 +5,14 @@ use App\Models\AttendanceRecord;
 use App\Models\Branch;
 use App\Models\Company;
 use App\Models\Employee;
+use App\Models\EmployeeHrProfile;
 use App\Models\Employment;
 use App\Models\Permission;
 use App\Models\PublicHoliday;
 use App\Models\User;
 use App\Models\WorkShift;
 use App\Services\Hr\AttendanceMetricsCalculator;
+use Database\Seeders\HrAttendanceDemoSeeder;
 use Database\Seeders\PublicHolidaySeeder;
 use Database\Seeders\WorkShiftSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -1122,4 +1124,90 @@ test('public holiday seeder is idempotent', function () {
 
     expect(PublicHoliday::query()->count())->toBe($first)
         ->and($first)->toBeGreaterThan(0);
+});
+
+// ---------------------------------------------------------------------------
+// Filter daftar absensi untuk UI (T3A-PR7a, #1058)
+// ---------------------------------------------------------------------------
+
+test('attendance list filters by status, employee search and date range, and returns display names', function () {
+    $actor = hrActor(['hr_attendance']);
+    $branch = $actor['branch'];
+    $shift = hrShift();
+    $budi = hrEmployeeInBranch($branch);
+    $budi->update(['name' => 'Budi Santoso', 'employee_id' => 'EMP-777001']);
+    $sari = hrEmployeeInBranch($branch);
+    $sari->update(['name' => 'Sari Wulandari', 'employee_id' => 'EMP-777002']);
+
+    foreach ([
+        [$budi, '2026-05-04', 'late'],
+        [$budi, '2026-05-20', 'present'],
+        [$sari, '2026-05-04', 'present'],
+    ] as [$employee, $date, $status]) {
+        AttendanceRecord::factory()->create([
+            'employee_id' => $employee->id,
+            'branch_id' => $branch->id,
+            'work_shift_id' => $shift->id,
+            'attendance_date' => $date,
+            'status' => $status,
+        ]);
+    }
+
+    $late = getJson('/api/attendance-records?status=late')->assertOk();
+    expect($late->json('data'))->toHaveCount(1)
+        ->and($late->json('data.0.employee_name'))->toBe('Budi Santoso')
+        ->and($late->json('data.0.employee_code'))->toBe('EMP-777001')
+        ->and($late->json('data.0.branch_name'))->toBe($branch->name)
+        ->and($late->json('data.0.work_shift_name'))->toBe($shift->name);
+
+    expect(getJson('/api/attendance-records?search=Sari')->assertOk()->json('data'))->toHaveCount(1)
+        ->and(getJson('/api/attendance-records?search=EMP-777001')->assertOk()->json('data'))->toHaveCount(2)
+        ->and(getJson('/api/attendance-records?start_date=2026-05-10&end_date=2026-05-31')->assertOk()->json('data'))->toHaveCount(1);
+});
+
+test('attendance list ignores malformed filter values instead of failing', function () {
+    hrActor(['hr_attendance']);
+
+    getJson('/api/attendance-records?status[]=late&search[]=x&start_date=not-a-date&end_date[]=1')
+        ->assertOk();
+
+    getJson('/api/attendance-records?status=unknown&start_date=2026-13-45')
+        ->assertOk();
+});
+
+test('public holiday list supports name search', function () {
+    hrActor(['hr_attendance']);
+    PublicHoliday::factory()->create(['holiday_date' => '2026-08-17', 'name' => 'Hari Kemerdekaan Republik Indonesia', 'branch_id' => null]);
+    PublicHoliday::factory()->create(['holiday_date' => '2026-12-25', 'name' => 'Hari Raya Natal', 'branch_id' => null]);
+
+    $result = getJson('/api/public-holidays?search=Kemerdekaan')->assertOk()->json('data');
+
+    expect($result)->toHaveCount(1)
+        ->and($result[0]['name'])->toBe('Hari Kemerdekaan Republik Indonesia');
+});
+
+test('HR demo seeder is idempotent and keeps user-visible values realistic', function () {
+    $branch = Branch::factory()->create(['company_id' => Company::factory()->create()->id]);
+    $employee = Employee::factory()->create(['employee_id' => 'EMP-000001', 'name' => 'Rina Kartika']);
+    Employment::factory()->create([
+        'employee_id' => $employee->id,
+        'company_id' => $branch->company_id,
+        'branch_id' => $branch->id,
+        'is_current' => true,
+    ]);
+
+    $this->seed(WorkShiftSeeder::class);
+    $this->seed(PublicHolidaySeeder::class);
+    $this->seed(HrAttendanceDemoSeeder::class);
+    $attendance = AttendanceRecord::query()->count();
+    $profiles = EmployeeHrProfile::query()->count();
+
+    $this->seed(HrAttendanceDemoSeeder::class);
+
+    expect($attendance)->toBeGreaterThan(0)
+        ->and($profiles)->toBe(1)
+        ->and(AttendanceRecord::query()->count())->toBe($attendance)
+        ->and(EmployeeHrProfile::query()->count())->toBe($profiles)
+        ->and(AttendanceRecord::query()->whereNotNull('notes')->pluck('notes')->implode(' '))
+        ->not->toMatch('/sample|dummy|test|contoh|lorem/i');
 });

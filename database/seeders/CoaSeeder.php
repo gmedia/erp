@@ -96,6 +96,11 @@ class CoaSeeder extends Seeder
 
         // Akun langganan berulang: pendapatan (41200) dan pendapatan diterima di muka (21310) (T4A-PR1, #1075).
         $this->ensureSubscriptionAccounts($coaVersion2026->id);
+        // Akun konsolidasi & antar perusahaan (T4D-PR1, #1069). Setting GL hanya diisi bila masih kosong.
+        $this->ensureConsolidationAccounts($coaVersion2026->id);
+
+        // Akun Manufaktur: WIP (11320), overhead dibebankan (51100), selisih biaya produksi (51200) (T4B-PR1, #1071).
+        $this->ensureManufacturingAccounts($coaVersion2026->id);
 
         // Fetch account maps from database for reliability
         $accountMap2025 = Account::where('coa_version_id', $coaVersion2025->id)
@@ -245,18 +250,7 @@ class CoaSeeder extends Seeder
             'fx_unrealized_loss_account_id' => ['50000', ['code' => '81200', 'name' => 'Unrealized Foreign Exchange Loss', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2]],
         ];
 
-        foreach ($accounts as $settingKey => [$parentCode, $attributes]) {
-            $account = $this->firstOrCreateAccount($coaVersionId, $parentCode, $attributes);
-
-            $current = Setting::query()->where('key', $settingKey)->value('value');
-
-            if ($current === null || trim((string) $current) === '') {
-                Setting::updateOrCreate(
-                    ['key' => $settingKey],
-                    ['group' => 'accounting', 'value' => (string) $account->id, 'type' => 'string'],
-                );
-            }
-        }
+        $this->ensureAccountsWithSettings($coaVersionId, $accounts);
     }
 
     /**
@@ -277,18 +271,7 @@ class CoaSeeder extends Seeder
             'payroll_thr_expense_account_id' => ['50000', ['code' => '52130', 'name' => 'THR & Bonus Expense', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2]],
         ];
 
-        foreach ($accounts as $settingKey => [$parentCode, $attributes]) {
-            $account = $this->firstOrCreateAccount($coaVersionId, $parentCode, $attributes);
-
-            $current = Setting::query()->where('key', $settingKey)->value('value');
-
-            if ($current === null || trim((string) $current) === '') {
-                Setting::updateOrCreate(
-                    ['key' => $settingKey],
-                    ['group' => 'accounting', 'value' => (string) $account->id, 'type' => 'string'],
-                );
-            }
-        }
+        $this->ensureAccountsWithSettings($coaVersionId, $accounts);
     }
 
     /**
@@ -339,42 +322,71 @@ class CoaSeeder extends Seeder
     }
 
     /**
+     * Akun antar perusahaan & konsolidasi (T4D-PR1, #1069). Idempoten; setting GL hanya diisi bila
+     * masih kosong, dan hanya dari COA 2026 Enhanced. Parent selalu akun grup (11000/21000/30000/
+     * 40000/50000), BUKAN akun daun aktif seperti 11110, 41000, atau 52000.
+     */
+    private function ensureConsolidationAccounts(int $coaVersionId): void
+    {
+        $accounts = [
+            'intercompany_receivable_account_id' => ['11000', ['code' => '11900', 'name' => 'Intercompany Receivable', 'type' => 'asset', 'sub_type' => 'current_asset', 'normal_balance' => 'debit', 'level' => 3]],
+            'intercompany_payable_account_id' => ['21000', ['code' => '21900', 'name' => 'Intercompany Payable', 'type' => 'liability', 'sub_type' => 'current_liability', 'normal_balance' => 'credit', 'level' => 3]],
+            'translation_reserve_account_id' => ['30000', ['code' => '33000', 'name' => 'Translation Reserve (CTA)', 'type' => 'equity', 'normal_balance' => 'credit', 'level' => 2]],
+            'non_controlling_interest_account_id' => ['30000', ['code' => '34000', 'name' => 'Non-Controlling Interest (NCI)', 'type' => 'equity', 'normal_balance' => 'credit', 'level' => 2]],
+            'intercompany_revenue_account_id' => ['40000', ['code' => '41950', 'name' => 'Intercompany Revenue', 'type' => 'revenue', 'normal_balance' => 'credit', 'level' => 2]],
+            'intercompany_expense_account_id' => ['50000', ['code' => '51950', 'name' => 'Intercompany Expense', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2]],
+        ];
+
+        $this->ensureAccountsWithSettings($coaVersionId, $accounts);
+    }
+
+    /**
+     * Akun Manufaktur (T4B-PR1, #1071): WIP (11320) di bawah Current Assets (11000), serta overhead
+     * dibebankan (51100) dan selisih biaya produksi (51200) di bawah grup beban (50000) — BUKAN di
+     * bawah daun aktif seperti 51000/52000. Idempoten; setting hanya diisi bila masih kosong.
+     */
+    private function ensureManufacturingAccounts(int $coaVersionId): void
+    {
+        $accounts = [
+            'manufacturing_wip_account_id' => ['11000', ['code' => '11320', 'name' => 'Work in Process Inventory', 'type' => 'asset', 'sub_type' => 'current_asset', 'normal_balance' => 'debit', 'level' => 3]],
+            'manufacturing_overhead_applied_account_id' => ['50000', ['code' => '51100', 'name' => 'Manufacturing Overhead Applied', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2]],
+            'manufacturing_variance_account_id' => ['50000', ['code' => '51200', 'name' => 'Production Cost Variance', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2]],
+        ];
+
+        $this->ensureAccountsWithSettings($coaVersionId, $accounts);
+    }
+
+    /**
      * Akun langganan berulang (T4A-PR1, #1075): pendapatan langganan (41200) dan pendapatan
      * diterima di muka (21310). Idempoten. Setting hanya diisi bila masih kosong; kedua akun
      * dipasang di bawah induk grup (40000 / 21000), bukan di bawah akun leaf (41000 / 21100).
      */
     private function ensureSubscriptionAccounts(int $coaVersionId): void
     {
-        $revenue = $this->firstOrCreateAccount($coaVersionId, '40000', [
-            'code' => '41200',
-            'name' => 'Subscription & Recurring Revenue',
-            'type' => 'revenue',
-            'normal_balance' => 'credit',
-            'level' => 2,
-        ]);
-
-        $deferred = $this->firstOrCreateAccount($coaVersionId, '21000', [
-            'code' => '21310',
-            'name' => 'Deferred Subscription Revenue',
-            'type' => 'liability',
-            'sub_type' => 'current_liability',
-            'normal_balance' => 'credit',
-            'level' => 3,
-            'is_cash_flow' => false,
-        ]);
-
-        $settings = [
-            'subscription_revenue_account_id' => $revenue->id,
-            'subscription_deferred_revenue_account_id' => $deferred->id,
+        $accounts = [
+            'subscription_revenue_account_id' => ['40000', ['code' => '41200', 'name' => 'Subscription & Recurring Revenue', 'type' => 'revenue', 'normal_balance' => 'credit', 'level' => 2]],
+            'subscription_deferred_revenue_account_id' => ['21000', ['code' => '21310', 'name' => 'Deferred Subscription Revenue', 'type' => 'liability', 'sub_type' => 'current_liability', 'normal_balance' => 'credit', 'level' => 3, 'is_cash_flow' => false]],
         ];
 
-        foreach ($settings as $settingKey => $accountId) {
+        $this->ensureAccountsWithSettings($coaVersionId, $accounts);
+    }
+
+    /**
+     * Buat akun (idempoten) lalu isi setting GL-nya hanya bila masih kosong, agar mapping admin tidak tertimpa.
+     *
+     * @param  array<string, array{0: string, 1: array<string, mixed>}>  $accounts  setting key => [kode parent, atribut akun]
+     */
+    private function ensureAccountsWithSettings(int $coaVersionId, array $accounts): void
+    {
+        foreach ($accounts as $settingKey => [$parentCode, $attributes]) {
+            $account = $this->firstOrCreateAccount($coaVersionId, $parentCode, $attributes);
+
             $current = Setting::query()->where('key', $settingKey)->value('value');
 
             if ($current === null || trim((string) $current) === '') {
                 Setting::updateOrCreate(
                     ['key' => $settingKey],
-                    ['group' => 'accounting', 'value' => (string) $accountId, 'type' => 'string'],
+                    ['group' => 'accounting', 'value' => (string) $account->id, 'type' => 'string'],
                 );
             }
         }

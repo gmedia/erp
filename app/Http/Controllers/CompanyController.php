@@ -1,0 +1,273 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Actions\Uploads\PromoteChunkedUploadAction;
+use App\Exceptions\ApiErrorException;
+use App\Http\Requests\Companies\IndexCompanyRequest;
+use App\Http\Requests\Companies\StoreCompanyRequest;
+use App\Http\Requests\Companies\UpdateCompanyRequest;
+use App\Http\Resources\Companies\CompanyResource;
+use App\Models\Company;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
+use RuntimeException;
+use Throwable;
+
+/**
+ * Master perusahaan / entitas hukum (T4D-PR1, #1069). Route key `ulid` (Rule 10).
+ *
+ * Perusahaan bersifat global (tanpa cabang), sehingga tidak ada branch scoping. Akses dijaga
+ * permission `company*`. Logo diunggah via token chunk upload (purpose `company_entity_logo`).
+ */
+class CompanyController extends Controller
+{
+    private const SORTABLE = ['code', 'name', 'consolidation_method', 'is_active', 'created_at'];
+
+    public function __construct(private readonly PromoteChunkedUploadAction $promote) {}
+
+    public function index(IndexCompanyRequest $request): JsonResponse
+    {
+        $sort = in_array($request->input('sort'), self::SORTABLE, true)
+            ? (string) $request->input('sort')
+            : 'code';
+        $direction = $request->input('direction') === 'desc' ? 'desc' : 'asc';
+
+        $companies = Company::query()
+            ->with(['parentCompany:id,ulid,code,name', 'baseCurrency:id,code,name'])
+            ->withCount(['branches', 'subsidiaries'])
+            ->when(
+                is_string($request->input('search')) && $request->input('search') !== '',
+                fn (Builder $query) => $this->applySearch($query, (string) $request->input('search')),
+            )
+            ->when(
+                $request->has('is_active') && $request->input('is_active') !== null,
+                fn (Builder $query) => $query->where('is_active', $request->boolean('is_active')),
+            )
+            ->when(
+                is_string($request->input('consolidation_method')) && $request->input('consolidation_method') !== '',
+                fn (Builder $query) => $query->where('consolidation_method', (string) $request->input('consolidation_method')),
+            )
+            ->orderBy($sort, $direction)
+            ->orderBy('id')
+            ->paginate((int) $request->integer('per_page', 15));
+
+        return CompanyResource::collection($companies)->response();
+    }
+
+    public function store(StoreCompanyRequest $request): JsonResponse
+    {
+        $validated = $request->validated();
+        $logoUploadId = $validated['logo_upload_id'] ?? null;
+        unset($validated['logo_upload_id']);
+
+        $company = $this->persistWithLogo(function () use ($validated, $logoUploadId): Company {
+            $company = new Company($validated);
+
+            if (is_string($logoUploadId) && $logoUploadId !== '') {
+                $company->logo_path = $this->promoteLogo($logoUploadId);
+            }
+
+            $company->save();
+
+            if ($company->is_default) {
+                $this->demoteOtherDefaults($company);
+            }
+
+            // Muat nilai default kolom DB agar respons 201 tidak berisi null.
+            return $company->refresh();
+        });
+
+        return (new CompanyResource($this->loadRelations($company)))
+            ->response()
+            ->setStatusCode(201);
+    }
+
+    public function show(Company $company): JsonResponse
+    {
+        return (new CompanyResource($this->loadRelations($company)))->response();
+    }
+
+    public function update(UpdateCompanyRequest $request, Company $company): JsonResponse
+    {
+        $validated = $request->validated();
+        $logoUploadId = $validated['logo_upload_id'] ?? null;
+        unset($validated['logo_upload_id']);
+
+        $previousLogo = null;
+        $newLogo = null;
+
+        $company = $this->persistWithLogo(function () use ($company, $validated, $logoUploadId, &$previousLogo, &$newLogo): Company {
+            $company = $this->lockCompanies($company);
+            $previousLogo = $company->logo_path;
+
+            $parentId = $validated['parent_company_id'] ?? null;
+
+            // Verifikasi ulang siklus di bawah lock: aman terhadap PUT A->B dan B->A bersamaan.
+            if ($parentId !== null && Company::parentChainReaches((int) $parentId, $company->id)) {
+                throw ValidationException::withMessages([
+                    'parent_company_id' => __('company.parent_cycle'),
+                ]);
+            }
+
+            $company->fill($validated);
+
+            if (is_string($logoUploadId) && $logoUploadId !== '') {
+                $newLogo = $this->promoteLogo($logoUploadId);
+                $company->logo_path = $newLogo;
+            }
+
+            $company->save();
+
+            if ($company->is_default) {
+                $this->demoteOtherDefaults($company);
+            }
+
+            return $company;
+        });
+
+        if ($newLogo !== null) {
+            $this->deleteStoredLogo($previousLogo, $newLogo);
+        }
+
+        return (new CompanyResource($this->loadRelations($company)))->response();
+    }
+
+    public function destroy(Company $company): JsonResponse
+    {
+        $logoPath = null;
+
+        $response = DB::transaction(function () use ($company, &$logoPath): JsonResponse {
+            // Lock baris agar insert employments/cabang bersamaan menunggu (FK mengambil shared lock).
+            $locked = Company::query()->lockForUpdate()->findOrFail($company->id);
+
+            $this->guardDeletable($locked);
+
+            $logoPath = $locked->logo_path;
+
+            return $this->destroyModel($locked);
+        });
+
+        $this->deleteStoredLogo($logoPath);
+
+        return $response;
+    }
+
+    private function guardDeletable(Company $company): void
+    {
+        if ($company->is_default) {
+            throw ApiErrorException::translated(422, 'company.cannot_delete_default', 'company.cannot_delete_default');
+        }
+
+        if ($company->branches()->exists()) {
+            throw ApiErrorException::translated(422, 'company.has_branches', 'company.cannot_delete_has_branches');
+        }
+
+        if ($company->subsidiaries()->exists()) {
+            throw ApiErrorException::translated(422, 'company.has_subsidiaries', 'company.cannot_delete_has_subsidiaries');
+        }
+
+        // FK employments.company_id bersifat CASCADE: tanpa guard ini data kepegawaian ikut terhapus diam-diam.
+        if ($company->employments()->exists()) {
+            throw ApiErrorException::translated(422, 'company.has_employments', 'company.cannot_delete_has_employments');
+        }
+    }
+
+    /**
+     * Kunci seluruh baris perusahaan dalam urutan id (tabel kecil, urutan tetap mencegah deadlock)
+     * lalu kembalikan instans $company yang terkunci.
+     */
+    private function lockCompanies(Company $company): Company
+    {
+        $locked = Company::query()->orderBy('id')->lockForUpdate()->get();
+
+        return $locked->firstWhere('id', $company->id)
+            ?? throw (new ModelNotFoundException)->setModel(Company::class, [$company->id]);
+    }
+
+    /**
+     * Promosikan token logo. Token yang sudah dipakai bersamaan (race) menghasilkan RuntimeException
+     * dari action; dipetakan ke 422, bukan 500.
+     */
+    private function promoteLogo(string $uploadId): string
+    {
+        try {
+            $path = $this->promote->execute($uploadId, 'company_entity_logo');
+        } catch (RuntimeException $exception) {
+            report($exception);
+
+            throw ApiErrorException::translated(422, 'company.logo_upload_failed', 'company.logo_upload_failed');
+        }
+
+        $this->markSvgContentType($path);
+
+        return $path;
+    }
+
+    /**
+     * Chunk upload menyimpan berkas tanpa Content-Type; object storage (MinIO/S3) lalu melayani SVG
+     * sebagai application/octet-stream. Metadata diperbaiki setelah promosi (mirror AdminSettingController).
+     */
+    private function markSvgContentType(string $path): void
+    {
+        if (! str_ends_with(strtolower($path), '.svg')) {
+            return;
+        }
+
+        $disk = Storage::disk(PromoteChunkedUploadAction::diskFor('company_entity_logo'));
+        $disk->put($path, $disk->get($path), ['ContentType' => 'image/svg+xml']);
+    }
+
+    /**
+     * @param  callable(): Company  $callback
+     */
+    private function persistWithLogo(callable $callback): Company
+    {
+        // Token dipromosikan DI DALAM transaksi: rollback mengembalikan berkas ke temp.
+        return DB::transaction($callback);
+    }
+
+    /**
+     * Hanya satu perusahaan default pada satu waktu.
+     */
+    private function demoteOtherDefaults(Company $company): void
+    {
+        Company::query()
+            ->where('is_default', true)
+            ->whereKeyNot($company->id)
+            ->update(['is_default' => false]);
+    }
+
+    private function loadRelations(Company $company): Company
+    {
+        return $company->load(['parentCompany:id,ulid,code,name', 'baseCurrency:id,code,name'])
+            ->loadCount(['branches', 'subsidiaries']);
+    }
+
+    private function deleteStoredLogo(?string $path, ?string $keepPath = null): void
+    {
+        if ($path === null || $path === '' || $path === $keepPath) {
+            return;
+        }
+
+        try {
+            Storage::disk(PromoteChunkedUploadAction::diskFor('company_entity_logo'))->delete($path);
+        } catch (Throwable $exception) {
+            report($exception);
+        }
+    }
+
+    private function applySearch(Builder $query, string $search): void
+    {
+        $term = '%' . addcslashes($search, '%_\\') . '%';
+
+        $query->where(fn (Builder $inner) => $inner
+            ->where('code', 'like', $term)
+            ->orWhere('name', 'like', $term)
+            ->orWhere('legal_name', 'like', $term));
+    }
+}
