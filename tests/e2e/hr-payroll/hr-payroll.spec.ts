@@ -1056,6 +1056,11 @@ test.describe('Penggajian (Payroll Run)', () => {
         await expect(behindSlip).toHaveCSS('display', 'none');
         await expect(slip).toBeVisible();
         await expect(slip.getByTestId('payslip-body')).toBeVisible();
+        await expect(slip).toHaveCSS('translate', 'none');
+        const box = await slip.boundingBox();
+        expect(box).not.toBeNull();
+        expect(box!.x).toBeGreaterThanOrEqual(0);
+        expect(box!.y).toBeGreaterThanOrEqual(0);
         await page.emulateMedia({ media: 'screen' });
         await expect(behindSlip).not.toHaveCSS('display', 'none');
 

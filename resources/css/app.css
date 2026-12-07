@@ -424,7 +424,6 @@
     [data-print-area='payslip'] {
         visibility: visible !important;
         position: static !important;
-        inset: 0 auto auto 0 !important;
         width: 100% !important;
         max-width: none !important;
         height: auto !important;
@@ -433,6 +432,11 @@
         border: 0 !important;
         box-shadow: none !important;
         overflow: visible !important;
+    }
+
+    /* Tailwind v4: translate-x/y memakai properti native `translate` (tidak ikut di-reset `transform`). */
+    [data-slot='dialog-content'][data-print-area='payslip'] {
+        translate: none !important;
     }
 
     [data-print-area='payslip'] * {
