@@ -32,6 +32,8 @@ class EmployeeLeaveBalanceController extends Controller
         $year = $this->intQuery($request, 'year');
         $employeeId = $this->intQuery($request, 'employee_id');
         $leaveTypeId = $this->intQuery($request, 'leave_type_id');
+        $search = $this->stringParam($request, 'search');
+        $term = '%' . addcslashes($search, '%_\\') . '%';
 
         $balances = EmployeeLeaveBalance::query()
             ->with(['employee:id,name', 'leaveType:id,ulid,code,name'])
@@ -42,6 +44,9 @@ class EmployeeLeaveBalanceController extends Controller
             ->when($year !== null, fn (Builder $q) => $q->where('year', $year))
             ->when($employeeId !== null, fn (Builder $q) => $q->where('employee_id', $employeeId))
             ->when($leaveTypeId !== null, fn (Builder $q) => $q->where('leave_type_id', $leaveTypeId))
+            ->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $sub) => $sub
+                ->whereHas('employee', fn (Builder $e) => $e->where('name', 'like', $term))
+                ->orWhereHas('leaveType', fn (Builder $t) => $t->where('name', 'like', $term))))
             ->orderByDesc('year')
             ->orderByDesc('id')
             ->paginate($perPage);
@@ -222,5 +227,12 @@ class EmployeeLeaveBalanceController extends Controller
     private function load(EmployeeLeaveBalance $balance): EmployeeLeaveBalance
     {
         return $balance->load(['employee:id,name', 'leaveType:id,ulid,code,name']);
+    }
+
+    private function stringParam(Request $request, string $key): string
+    {
+        $value = $request->query($key);
+
+        return is_string($value) ? trim($value) : '';
     }
 }

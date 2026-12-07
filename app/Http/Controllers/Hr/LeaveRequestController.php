@@ -46,6 +46,8 @@ class LeaveRequestController extends Controller
         $status = $this->stringParam($request, 'status');
         $employeeId = $this->intQuery($request, 'employee_id');
         $leaveTypeId = $this->intQuery($request, 'leave_type_id');
+        $search = $this->stringParam($request, 'search');
+        $term = '%' . addcslashes($search, '%_\\') . '%';
 
         $leaves = LeaveRequest::query()
             ->with(self::RELATIONS)
@@ -53,6 +55,10 @@ class LeaveRequestController extends Controller
             ->when($status !== '', fn (Builder $q) => $q->where('status', $status))
             ->when($employeeId !== null, fn (Builder $q) => $q->where('employee_id', $employeeId))
             ->when($leaveTypeId !== null, fn (Builder $q) => $q->where('leave_type_id', $leaveTypeId))
+            ->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $sub) => $sub
+                ->where('request_number', 'like', $term)
+                ->orWhere('reason', 'like', $term)
+                ->orWhereHas('employee', fn (Builder $e) => $e->where('name', 'like', $term))))
             ->orderByDesc('start_date')
             ->orderByDesc('id')
             ->paginate($perPage);

@@ -1544,6 +1544,27 @@ class MenuSeeder extends Seeder
                     ],
                 ],
             ],
+            [
+                'name' => 'hr_payroll',
+                'display_name' => 'HR & Payroll',
+                'permissions' => [
+                    'hr_leave',
+                ],
+                'icon' => 'Briefcase',
+                'url' => null,
+                'child' => [
+                    [
+                        'name' => 'hr_leaves',
+                        'display_name' => 'Leave Management',
+                        'permissions' => [
+                            'hr_leave',
+                        ],
+                        'icon' => 'Umbrella',
+                        'url' => 'hr/leaves',
+                        'child' => [],
+                    ],
+                ],
+            ],
         ];
 
         $this->createMenus($menus);

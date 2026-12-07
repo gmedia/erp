@@ -2202,3 +2202,76 @@ export const fxRevaluationFormSchema = z
     );
 
 export type FxRevaluationFormData = z.infer<typeof fxRevaluationFormSchema>;
+
+const hrLeaveDaysField = z
+    .string()
+    .regex(/^\d{1,3}(\.\d{1,2})?$/, {
+        message: 'validation.hr_leaves.days_invalid',
+    })
+    .refine((value) => Number(value) <= 366, {
+        message: 'validation.hr_leaves.days_invalid',
+    });
+
+export const leaveRequestFormSchema = z
+    .object({
+        employee_id: z
+            .string()
+            .min(1, { message: 'validation.hr_leaves.employee_required' }),
+        leave_type_id: z
+            .string()
+            .min(1, { message: 'validation.hr_leaves.leave_type_required' }),
+        start_date: z
+            .string()
+            .min(1, { message: 'validation.hr_leaves.start_date_required' }),
+        end_date: z
+            .string()
+            .min(1, { message: 'validation.hr_leaves.end_date_required' }),
+        is_half_day: z.boolean(),
+        reason: z
+            .string()
+            .min(1, { message: 'validation.hr_leaves.reason_required' })
+            .max(2000),
+        attachment_upload_id: z.string(),
+    })
+    .refine((data) => data.end_date >= data.start_date, {
+        message: 'validation.hr_leaves.date_range_invalid',
+        path: ['end_date'],
+    });
+
+export const leaveTypeFormSchema = z.object({
+    code: z
+        .string()
+        .min(1, { message: 'validation.hr_leaves.code_required' })
+        .max(32)
+        .regex(/^[A-Z][A-Z0-9_]*$/, {
+            message: 'validation.hr_leaves.code_invalid',
+        }),
+    name: z
+        .string()
+        .min(1, { message: 'validation.hr_leaves.name_required' })
+        .max(120),
+    default_days_per_year: hrLeaveDaysField,
+    is_paid: z.boolean(),
+    requires_attachment: z.boolean(),
+    carry_over_max_days: hrLeaveDaysField,
+    is_active: z.boolean(),
+});
+
+export const employeeLeaveBalanceFormSchema = z.object({
+    employee_id: z
+        .string()
+        .min(1, { message: 'validation.hr_leaves.employee_required' }),
+    leave_type_id: z
+        .string()
+        .min(1, { message: 'validation.hr_leaves.leave_type_required' }),
+    year: z
+        .string()
+        .regex(/^\d{4}$/, { message: 'validation.hr_leaves.year_invalid' })
+        .refine((value) => Number(value) >= 2000 && Number(value) <= 2100, {
+            message: 'validation.hr_leaves.year_invalid',
+        }),
+    entitled_days: hrLeaveDaysField,
+    carried_over_days: hrLeaveDaysField,
+    used_days: hrLeaveDaysField,
+    pending_days: hrLeaveDaysField,
+});
