@@ -2,10 +2,13 @@
 
 namespace App\Actions\Approvals;
 
+use App\Contracts\EnforcesApprovalSoD;
 use App\Events\ApprovalRequestApproved;
+use App\Exceptions\ApiErrorException;
 use App\Models\ApprovalAuditLog;
 use App\Models\ApprovalRequest;
 use App\Models\ApprovalRequestStep;
+use App\Models\PettyCashTransaction;
 use Illuminate\Support\Facades\DB;
 
 class ApproveApprovalRequestAction
@@ -17,6 +20,8 @@ class ApproveApprovalRequestAction
         ?string $comments,
     ): void {
         DB::transaction(function () use ($approvalRequest, $currentStep, $userId, $comments): void {
+            $this->assertNotSelfApproval($approvalRequest, $userId);
+
             app(ResolveApprovalStepActorAction::class)
                 ->recordDecision($currentStep, $userId, 'approve', $comments);
 
@@ -63,5 +68,30 @@ class ApproveApprovalRequestAction
 
             DB::afterCommit(fn () => ApprovalRequestApproved::dispatch($approvalRequest, $userId, true));
         });
+    }
+
+    /**
+     * Defense-in-depth SoD (EnforcesApprovalSoD) di dalam transaksi DB.
+     */
+    private function assertNotSelfApproval(ApprovalRequest $approvalRequest, int $userId): void
+    {
+        $approvable = $approvalRequest->approvable;
+
+        if (! $approvable instanceof EnforcesApprovalSoD) {
+            return;
+        }
+
+        $forbidden = in_array($userId, $approvable->forbidsSelfApprovalUserIds(), true)
+            || (int) $approvalRequest->submitted_by === $userId;
+
+        if (! $forbidden) {
+            return;
+        }
+
+        $key = $approvable instanceof PettyCashTransaction
+            ? 'treasury.self_approval_forbidden'
+            : 'approval.self_approval_forbidden';
+
+        throw ApiErrorException::translated(403, $key, $key);
     }
 }

@@ -565,6 +565,32 @@ class PermissionSeeder extends Seeder
                 'child' => [],
             ],
             [
+                'name' => 'cash_flow_forecast_report',
+                'display_name' => 'Cash Flow Forecast Report',
+                'child' => [
+                    [
+                        'name' => 'cash_flow_forecast_report.create',
+                        'display_name' => 'Create Cash Flow Forecast Adjustment',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'cash_flow_forecast_report.edit',
+                        'display_name' => 'Edit Cash Flow Forecast Adjustment',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'cash_flow_forecast_report.delete',
+                        'display_name' => 'Delete Cash Flow Forecast Adjustment',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'cash_flow_forecast_report.export',
+                        'display_name' => 'Export Cash Flow Forecast',
+                        'child' => [],
+                    ],
+                ],
+            ],
+            [
                 'name' => 'comparative_report',
                 'display_name' => 'Comparative Report',
                 'child' => [],
@@ -1569,7 +1595,47 @@ class PermissionSeeder extends Seeder
                     ['name' => 'hr_attendance.export', 'display_name' => 'Export HR Attendance', 'child' => []],
                 ],
             ],
-            ['name' => 'ess', 'display_name' => 'Employee Self Service', 'child' => []],
+            [
+                'name' => 'hr_leave',
+                'display_name' => 'HR Leave',
+                'child' => [
+                    ['name' => 'hr_leave.create', 'display_name' => 'Create HR Leave', 'child' => []],
+                    ['name' => 'hr_leave.edit', 'display_name' => 'Edit HR Leave', 'child' => []],
+                    ['name' => 'hr_leave.delete', 'display_name' => 'Delete HR Leave', 'child' => []],
+                    ['name' => 'hr_leave.approve', 'display_name' => 'Approve HR Leave', 'child' => []],
+                ],
+            ],
+            [
+                'name' => 'hr_overtime',
+                'display_name' => 'HR Overtime',
+                'child' => [
+                    ['name' => 'hr_overtime.create', 'display_name' => 'Create HR Overtime', 'child' => []],
+                    ['name' => 'hr_overtime.edit', 'display_name' => 'Edit HR Overtime', 'child' => []],
+                    ['name' => 'hr_overtime.delete', 'display_name' => 'Delete HR Overtime', 'child' => []],
+                    ['name' => 'hr_overtime.approve', 'display_name' => 'Approve HR Overtime', 'child' => []],
+                ],
+            ],
+            [
+                'name' => 'hr_payroll',
+                'display_name' => 'HR Payroll',
+                'child' => [
+                    ['name' => 'hr_payroll.create', 'display_name' => 'Create HR Payroll', 'child' => []],
+                    ['name' => 'hr_payroll.edit', 'display_name' => 'Edit HR Payroll', 'child' => []],
+                    ['name' => 'hr_payroll.delete', 'display_name' => 'Delete HR Payroll', 'child' => []],
+                    ['name' => 'hr_payroll.approve', 'display_name' => 'Approve HR Payroll', 'child' => []],
+                    ['name' => 'hr_payroll.post', 'display_name' => 'Post HR Payroll', 'child' => []],
+                    ['name' => 'hr_payroll.pay', 'display_name' => 'Pay HR Payroll', 'child' => []],
+                    ['name' => 'hr_payroll.reverse', 'display_name' => 'Reverse HR Payroll', 'child' => []],
+                    ['name' => 'hr_payroll.export', 'display_name' => 'Export HR Payroll', 'child' => []],
+                    ['name' => 'hr_payroll.view_sensitive', 'display_name' => 'View Sensitive HR Payroll Data', 'child' => []],
+                    ['name' => 'hr_payroll.export_coretax', 'display_name' => 'Export HR Payroll Coretax', 'child' => []],
+                ],
+            ],
+            [
+                'name' => 'ess',
+                'display_name' => 'Employee Self Service',
+                'child' => [],
+            ],
         ];
 
         $this->createPermissions($permissions);

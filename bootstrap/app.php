@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\CheckAnyPermission;
 use App\Http\Middleware\CheckEntityStatePermission;
 use App\Http\Middleware\CheckPermission;
 use App\Http\Middleware\ContentSecurityPolicy;
@@ -48,6 +49,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'permission' => CheckPermission::class,
+            'permission-any' => CheckAnyPermission::class,
             'entity-state-permission' => CheckEntityStatePermission::class,
         ]);
     })

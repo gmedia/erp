@@ -33,6 +33,13 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `entity_state.state_not_found` | 404 | `POST /api/entity-states/{entityType}/{entityId}/transition` | Entity state not found. |
 | `entity_state.transition_forbidden` | 403 | `POST /api/entity-states/{entityType}/{entityId}/transition` | Transition not allowed for your role. |
 | `entity_state.entity_not_found` | 404 | entity state endpoints | Entity not found. |
+| `hr.overtime_rate_overlap` | 422 | `POST /api/overtime-rate-configs`, `PUT /api/overtime-rate-configs/{overtime_rate_config}` | The overtime rate tier overlaps with an existing rate for the same day type and date range. |
+| `hr.overtime_rate_not_configured` | 422 | `POST /api/overtime-requests`, `POST /api/ess/overtime-requests` | No active overtime rate is configured for this date and day type. |
+| `hr.overtime_invalid_duration` | 422 | `POST /api/overtime-requests`, `POST /api/ess/overtime-requests` | Overtime duration must be greater than 0 and at most 12 hours per day. |
+| `hr.overtime_invalid_status_transition` | 422 | `POST /api/overtime-requests/{overtime_request}/submit`, `.../approve`, `.../reject`, `.../cancel`, `PUT`/`DELETE /api/overtime-requests/{overtime_request}` | This action is not allowed for the current overtime request status. |
+| `hr.overtime_locked_by_payroll` | 422 | `PUT`/`DELETE /api/overtime-requests/{overtime_request}`, `POST .../submit`, `.../approve`, `.../reject`, `.../cancel` (termasuk ESS `cancel`) | This overtime request is locked by payroll and cannot be changed. |
+| `hr.overtime_self_approval_forbidden` | 403 | `POST /api/overtime-requests/{overtime_request}/approve`, `.../reject` | You cannot approve or reject your own overtime request. |
+| `hr.overtime_no_branch_assignment` | 422 | `POST /api/ess/overtime-requests` | Your employee record has no active branch assignment. Ask HR to set one before submitting overtime. |
 | `fx.base_currency_cannot_deactivate` | 422 | `PUT /api/currencies/{currency}` | The base currency cannot be deactivated. |
 | `fx.global_rate_forbidden` | 403 | `POST /api/exchange-rates`, `PUT/DELETE /api/exchange-rates/{exchange_rate}` (user ber-cabang) | Only users without a branch restriction can manage global exchange rates. |
 | `fx.same_currency` | 422 | `POST/PUT /api/exchange-rates` (kunci pesan validasi pada `to_currency`) | The source and target currency must be different. |
@@ -49,6 +56,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `fx.revaluation_amount_overflow` | 422 | `POST /api/fx-revaluations/preview`, `POST /api/fx-revaluations` | The unrealized exchange difference exceeds the supported amount limit. |
 | `fx.global_revaluation_forbidden` | 403 | `POST /api/fx-revaluations/preview`, `POST /api/fx-revaluations` | Only users with the view-all-branches permission can create a company-wide revaluation. |
 | `fx.allocation_currency_mismatch` | 422 | `POST/PUT` AR Receipt dan AP Payment (alokasi) | Each allocated document must use the same currency as the receipt or payment. |
+| `cash_flow_forecast.branch_id_invalid` | 422 | `GET /api/reports/cash-flow-forecast`, `POST /api/reports/cash-flow-forecast/export` | The branch must be a positive integer. |
 | `permission.denied` | 403 | rute `permission:...,true` (`CheckPermission`) dan `entity-state-permission` | You do not have permission to perform this action. |
 | `coretax_export.template_type_mismatch` | 422 | `POST /api/coretax-exports` | The export type does not match the selected template. |
 | `coretax_export.batch_not_completed` | 422 | `GET /api/coretax-exports/{coretax_export_batch}/download` | The export batch has not finished processing. |
@@ -94,6 +102,19 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `wms.reorder_product_unit_missing` | 422 | `POST /api/warehouse-reorder-points/generate-purchase-request` | One or more products have no unit of measure and cannot be purchased. |
 | `wms.warehouse_branch_missing` | 422 | `POST /api/warehouse-reorder-points`, `PUT /api/warehouse-reorder-points/{warehouseReorderPoint}`, `POST /api/product-lots` | The selected warehouse is not assigned to a branch. |
 | `wms.product_not_lot_tracked` | 422 | `POST /api/product-lots` | This product is not tracked by lot. Set its tracking mode to lot or serial first. |
+| `bpjs.rate_config_missing` | 422 | `POST /api/payroll-rules/preview-tax` | No active BPJS rate configuration for :program on :date. |
+| `bpjs.jkk_risk_group_invalid` | 422 | `POST /api/payroll-rules/preview-tax` | A valid JKK risk group (jkk_very_low to jkk_very_high) is required. |
+| `bpjs.invalid_amount` | 422 | `POST /api/payroll-rules/preview-tax` | The :field amount must be a non-negative decimal number. |
+| `pph21.ptkp_config_missing` | 422 | `POST /api/payroll-rules/preview-tax` | No active PTKP configuration for :ptkp_code on :date. |
+| `pph21.ter_bracket_missing` | 422 | `POST /api/payroll-rules/preview-tax` | No active TER bracket covers this gross income on the given date. |
+| `pph21.progressive_bracket_missing` | 422 | `POST /api/payroll-rules/preview-tax` | No active progressive (Pasal 17) brackets on the given date. |
+| `pph21.gross_up_not_converged` | 422 | `POST /api/payroll-rules/preview-tax` | Tax allowance (gross-up) did not converge within the allowed steps. |
+| `pph21.months_worked_invalid` | 422 | `POST /api/payroll-rules/preview-tax` | Months worked must be between 1 and 12. |
+| `pph21.method_invalid` | 422 | `POST /api/payroll-rules/preview-tax` | Calculation method must be gross or gross_up. |
+| `pph21.invalid_amount` | 422 | `POST /api/payroll-rules/preview-tax` | The :field amount must be a non-negative decimal number. |
+| `payroll.effective_to_before_from` | 422 | `POST/PUT /api/pph21-ter-brackets`, `/api/bpjs-rate-configs`, `/api/pph21-ptkp-configs`, `/api/pph21-progressive-brackets`, `/api/employee-salary-components` | Effective end date cannot be earlier than the effective start date. |
+| `payroll.effective_range_overlap` | 422 | `POST/PUT /api/pph21-ter-brackets`, `/api/bpjs-rate-configs`, `/api/pph21-ptkp-configs`, `/api/pph21-progressive-brackets`, `/api/employee-salary-components` | The effective date range overlaps an existing rate or configuration with the same key. |
+| `payroll.gross_range_invalid` | 422 | `POST/PUT /api/pph21-ter-brackets`, `/api/pph21-progressive-brackets` | Gross upper bound must be greater than the lower bound. |
 | `wms.lot_number_duplicate` | 422 | `POST /api/product-lots` | A lot with this number already exists for the selected product and warehouse. |
 | `wms.lot_expiry_before_manufacture` | 422 | `POST /api/product-lots`, `PUT /api/product-lots/{productLot}` | The expiry date must be on or after the manufacture date. |
 | `wms.lot_depleted_immutable` | 422 | `PUT /api/product-lots/{productLot}` | A depleted lot cannot change its status. |
@@ -119,6 +140,39 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `hr.attendance_not_clocked_in` | 422 | `POST /api/ess/attendance/clock-out` | You have not clocked in today. |
 | `hr.ess_employee_not_linked` | 422 | `GET/POST /api/ess/attendance/*` | Your user account is not linked to an active employee assignment with a branch. |
 | `hr.public_holiday_duplicate` | 422 | `POST /api/public-holidays`, `PUT /api/public-holidays/{public_holiday}` | A holiday already exists on this date for this branch scope. |
+| `hr.leave_type_in_use` | 422 | `DELETE /api/leave-types/{leave_type}` | This leave type is still used by balances or leave requests and cannot be deleted. |
+| `hr.leave_balance_duplicate` | 422 | `POST /api/employee-leave-balances`, `PUT /api/employee-leave-balances/{employee_leave_balance}` | A balance for this employee, leave type, and year already exists. |
+| `hr.leave_balance_overconsumed` | 422 | `POST /api/employee-leave-balances`, `PUT /api/employee-leave-balances/{employee_leave_balance}` | Used plus pending days cannot exceed entitled plus carried-over days. |
+| `hr.leave_balance_in_use` | 422 | `DELETE /api/employee-leave-balances/{employee_leave_balance}` | This balance still has used or pending days and cannot be deleted. |
+| `hr.leave_employee_branch_missing` | 422 | `POST /api/leave-requests`, `POST /api/ess/leave-requests` | The employee has no active branch assignment, so a leave request cannot be created. |
+| `hr.leave_half_day_single_date` | 422 | `POST /api/leave-requests`, `PUT /api/leave-requests/{leave_request}`, `POST /api/ess/leave-requests` | A half-day leave must use the same start and end date. |
+| `hr.leave_invalid_date_range` | 422 | `POST /api/leave-requests`, `PUT /api/leave-requests/{leave_request}`, `POST /api/ess/leave-requests` | The end date must be on or after the start date. |
+| `hr.leave_cross_year_not_allowed` | 422 | `POST /api/leave-requests`, `PUT /api/leave-requests/{leave_request}`, `POST /api/ess/leave-requests` | A leave request cannot span two calendar years. Split it into one request per year. |
+| `hr.leave_not_draft` | 422 | `PUT /api/leave-requests/{leave_request}`, `DELETE /api/leave-requests/{leave_request}`, `POST /api/leave-requests/{leave_request}/submit` | Only draft leave requests can be changed or deleted. |
+| `hr.leave_not_pending` | 422 | `POST /api/leave-requests/{leave_request}/approve`, `POST /api/leave-requests/{leave_request}/reject` | Only leave requests awaiting approval can be approved or rejected. |
+| `hr.leave_not_cancellable` | 422 | `POST /api/leave-requests/{leave_request}/cancel`, `POST /api/ess/leave-requests/{leave_request}/cancel` | This leave request can no longer be cancelled. |
+| `hr.leave_attachment_required` | 422 | `POST /api/leave-requests/{leave_request}/submit`, `POST /api/ess/leave-requests/{leave_request}/submit` | This leave type requires a supporting attachment. |
+| `hr.leave_date_overlap` | 422 | `POST /api/leave-requests/{leave_request}/submit`, `POST /api/ess/leave-requests/{leave_request}/submit` | The leave dates overlap with another pending or approved leave request. |
+| `hr.leave_insufficient_balance` | 422 | `POST /api/leave-requests/{leave_request}/submit`, `POST /api/ess/leave-requests/{leave_request}/submit` | The leave balance is insufficient for the requested days. |
+| `hr.leave_locked_by_payroll` | 422 | `PUT`/`DELETE /api/leave-requests/{leave_request}`, `POST /api/leave-requests/{leave_request}/{submit,approve,reject,cancel}` | This leave request is locked because it has been processed by payroll. |
+| `hr.leave_approval_flow_active` | 422 | `POST /api/leave-requests/{leave_request}/approve`, `POST /api/leave-requests/{leave_request}/reject` | This leave request is still in an approval flow. Complete the flow instead. |
+| `hr.leave_self_approval_forbidden` | 403 | `POST /api/leave-requests/{leave_request}/approve`, `POST /api/leave-requests/{leave_request}/reject` | You cannot approve or reject your own leave request. |
+| `hr.pii_reveal_forbidden` | 403 | `GET /api/employees/{employee}/hr-profile?reveal=1` | You do not have permission to view sensitive HR data. |
+| `hr.payload_invalid` | 422 | `PUT /api/employees/{employee}/hr-profile` | The HR profile payload contains an unsupported value. |
+| `treasury.not_draft` | 422 | `PUT/DELETE /api/petty-cash-transactions/{pettyCashTransaction}`, `POST .../post` | Only draft petty cash transactions can be posted. |
+| `treasury.not_posted` | 422 | `POST /api/petty-cash-transactions/{pettyCashTransaction}/cancel` | Only posted petty cash transactions can be cancelled. |
+| `treasury.self_approval_forbidden` | 403 | `POST /api/petty-cash-transactions/{pettyCashTransaction}/post` | You cannot approve or post a petty cash transaction you created yourself. |
+| `treasury.insufficient_balance` | 422 | `POST /api/petty-cash-transactions/{pettyCashTransaction}/post` | The petty cash balance is not enough for this disbursement. |
+| `treasury.exceeds_imprest_limit` | 422 | `POST /api/petty-cash-transactions/{pettyCashTransaction}/post` | This replenishment would exceed the petty cash imprest limit. |
+| `treasury.receipt_required` | 422 | `POST /api/petty-cash-transactions/{pettyCashTransaction}/post` | A receipt is required for this expense category before posting. |
+| `treasury.expense_account_missing` | 422 | `POST /api/petty-cash-transactions/{pettyCashTransaction}/post` | The expense category has no default expense account. |
+| `treasury.counterpart_account_required` | 422 | `POST /api/petty-cash-transactions/{pettyCashTransaction}/post` | A counterpart account is required for this transaction type. |
+| `treasury.cancel_negative_balance` | 422 | `POST /api/petty-cash-transactions/{pettyCashTransaction}/cancel` | Cancelling this transaction would make the petty cash balance negative. |
+| `treasury.fund_inactive` | 422 | `POST /api/petty-cash-transactions`, `POST .../post` | The petty cash fund is inactive. |
+| `treasury.fund_has_transactions` | 422 | `DELETE /api/petty-cash-funds/{pettyCashFund}` | The petty cash fund already has transactions and cannot be deleted. |
+| `treasury.imprest_below_balance` | 422 | `PUT /api/petty-cash-funds/{pettyCashFund}` | The imprest limit cannot be lower than the current petty cash balance. |
+| `treasury.counterpart_equals_fund_account` | 422 | `POST/PUT /api/petty-cash-transactions` | The counterpart account cannot be the same as the petty cash fund's GL account. |
+| `approval.self_approval_forbidden` | 403 | `POST /api/my-approvals/{approvalRequest}/approve` | You cannot approve a document you submitted or that is restricted for your account. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 
