@@ -110,7 +110,7 @@ class RecognizeDeferredSubscriptionRevenueAction
 
         $schedule->loadMissing('customerSubscription.subscriptionPlan');
         $entryDate = $this->entryDate($schedule, $asOf);
-        $fiscalYear = FiscalYear::query()->where('start_date', '<=', $entryDate)->where('end_date', '>=', $entryDate)->first();
+        $fiscalYear = FiscalYear::query()->open()->where('start_date', '<=', $entryDate)->where('end_date', '>=', $entryDate)->first();
 
         if ($fiscalYear === null) {
             throw ApiErrorException::translated(422, 'subscription_billing.fiscal_year_missing', 'subscription_billing.fiscal_year_missing', ['date' => $entryDate]);

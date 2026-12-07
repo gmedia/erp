@@ -34,7 +34,7 @@ class RunSubscriptionBillingBatchJob implements ShouldQueue
      */
     public function middleware(): array
     {
-        return [(new WithoutOverlapping('subscription-billing-batch'))->dontRelease()->expireAfter(1800)];
+        return [(new WithoutOverlapping('subscription-billing-batch:' . ($this->branchId ?? 'all')))->dontRelease()->expireAfter(1800)];
     }
 
     public function handle(RunSubscriptionBillingAction $action): void

@@ -25,13 +25,16 @@ class SyncSubscriptionBillingFromInvoiceAction
 
     public function execute(CustomerInvoice $invoice): void
     {
-        $records = SubscriptionBillingRecord::query()->where('customer_invoice_id', $invoice->id)->get();
-
-        if ($records->isEmpty()) {
+        if (! SubscriptionBillingRecord::query()->where('customer_invoice_id', $invoice->id)->exists()) {
             return;
         }
 
-        DB::transaction(function () use ($invoice, $records): void {
+        DB::transaction(function () use ($invoice): void {
+            $records = SubscriptionBillingRecord::query()
+                ->where('customer_invoice_id', $invoice->id)
+                ->lockForUpdate()
+                ->get();
+
             foreach ($records as $record) {
                 match (true) {
                     $invoice->status === 'paid' => $this->markPaid($record),
@@ -68,7 +71,7 @@ class SyncSubscriptionBillingFromInvoiceAction
 
     private function markCollectible(SubscriptionBillingRecord $record, CustomerInvoice $invoice): void
     {
-        $target = ($invoice->status === 'overdue' || $invoice->due_date->lt(today())) ? 'overdue' : 'pending';
+        $target = $this->collectibleTarget($record, $invoice);
 
         if (! in_array($record->status, ['paid', 'pending', 'overdue'], true) || $record->status === $target) {
             return;
@@ -79,6 +82,24 @@ class SyncSubscriptionBillingFromInvoiceAction
         if ($target === 'overdue') {
             $this->markSubscriptionPastDue($record->customer_subscription_id);
         }
+    }
+
+    /**
+     * Rekaman `pending` hanya menjadi `overdue` bila faktur sendiri berstatus `overdue`; transisi berbasis tanggal untuk
+     * `sent`/`partially_paid` milik `SyncOverdueSubscriptionInvoicesAction` (menghormati as-of, cabang, dan `syncOverdue`)
+     * agar catch-up menagih seluruh periode tertinggal lebih dulu. Dari `paid`/`overdue` tetap memakai tanggal jatuh tempo.
+     */
+    private function collectibleTarget(SubscriptionBillingRecord $record, CustomerInvoice $invoice): string
+    {
+        if ($invoice->status === 'overdue') {
+            return 'overdue';
+        }
+
+        if ($record->status === 'pending') {
+            return 'pending';
+        }
+
+        return $invoice->due_date->lt(today()) ? 'overdue' : 'pending';
     }
 
     private function markSubscriptionPastDue(int $subscriptionId): void

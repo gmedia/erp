@@ -37,6 +37,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -311,6 +312,96 @@ it('faktur valas ber-PPN menyimpan kurs pajak KMK dan nilai IDR terkonversi di t
         ->and((string) $invoice->tax_amount)->toBe('11.00')
         ->and((string) $invoice->base_grand_total)->toBe('1776000.00')
         ->and(SubscriptionRevenueSchedule::query()->where('subscription_billing_record_id', $record->id)->count())->toBe(3);
+});
+
+function fakturPajakSequence(array $world): void
+{
+    DocumentSequence::query()->create([
+        'company_id' => $world['company']->id, 'branch_id' => null, 'document_type' => 'faktur_pajak', 'prefix' => '010',
+        'format_pattern' => '{PREFIX}.{YYYY}.{SEQ}', 'period_key' => 'ALL', 'reset_policy' => 'never', 'padding' => 8, 'last_number' => 0, 'is_active' => true,
+    ]);
+}
+
+function usdBillingWorld(array $world): Currency
+{
+    $currency = Currency::factory()->create(['company_id' => $world['company']->id, 'code' => 'USD']);
+    ExchangeRate::factory()->create([
+        'company_id' => $world['company']->id, 'from_currency' => 'USD', 'to_currency' => 'IDR', 'rate' => '16000.000000',
+        'effective_from' => '2028-01-01', 'effective_to' => null,
+    ]);
+
+    return $currency;
+}
+
+it('paritas kurs KMK USD: TaxDocumentLine dan TaxInvoice memakai kurs pajak yang sama saat faktur_pajak aktif', function () {
+    $world = billingWorld();
+    $currency = usdBillingWorld($world);
+    ExchangeRate::factory()->taxKmk()->create([
+        'company_id' => $world['company']->id, 'from_currency' => 'USD', 'to_currency' => 'IDR', 'rate' => '15500.000000',
+        'effective_from' => '2028-01-01', 'effective_to' => null,
+    ]);
+    fakturPajakSequence($world);
+    $plan = billingPlan($world, ['currency_id' => $currency->id, 'price' => '100.00']);
+
+    $record = bill(billingSubscription($world, $plan, ['currency_id' => $currency->id, 'unit_price' => '100.00']));
+    $invoice = CustomerInvoice::query()->findOrFail($record->customer_invoice_id);
+    $line = TaxDocumentLine::query()->where('taxable_type', $invoice->getMorphClass())->where('taxable_id', $invoice->id)->firstOrFail();
+    $taxInvoice = TaxInvoice::query()->where('source_id', $invoice->id)->firstOrFail();
+
+    expect((string) $line->tax_exchange_rate)->toBe('15500.000000')
+        ->and((string) $taxInvoice->tax_exchange_rate)->toBe((string) $line->tax_exchange_rate)
+        ->and((string) $taxInvoice->dpp_idr)->toBe((string) $line->dpp_idr)
+        ->and((string) $taxInvoice->ppn_idr)->toBe((string) $line->tax_amount_idr)
+        ->and((string) $taxInvoice->dpp_idr)->toBe('1550000.00')
+        ->and((string) $taxInvoice->ppn_idr)->toBe('170500.00')
+        ->and((string) $invoice->exchange_rate)->toBe('16000.000000');
+});
+
+it('company_id langganan null: kurs KMK diturunkan dari perusahaan cabang, paritas TaxDocumentLine dan TaxInvoice terjaga', function () {
+    $world = billingWorld();
+    $currency = usdBillingWorld($world);
+    ExchangeRate::factory()->taxKmk()->create([
+        'company_id' => $world['company']->id, 'from_currency' => 'USD', 'to_currency' => 'IDR', 'rate' => '15250.000000',
+        'effective_from' => '2028-01-01', 'effective_to' => null,
+    ]);
+    fakturPajakSequence($world);
+    $plan = billingPlan($world, ['currency_id' => $currency->id, 'price' => '100.00']);
+    $subscription = billingSubscription($world, $plan, ['currency_id' => $currency->id, 'unit_price' => '100.00', 'company_id' => null]);
+
+    expect($subscription->fresh()->company_id)->toBeNull();
+
+    $record = bill($subscription);
+    $invoice = CustomerInvoice::query()->findOrFail($record->customer_invoice_id);
+    $line = TaxDocumentLine::query()->where('taxable_type', $invoice->getMorphClass())->where('taxable_id', $invoice->id)->firstOrFail();
+    $taxInvoice = TaxInvoice::query()->where('source_id', $invoice->id)->firstOrFail();
+
+    expect((string) $line->tax_exchange_rate)->toBe('15250.000000')
+        ->and((string) $taxInvoice->tax_exchange_rate)->toBe('15250.000000')
+        ->and((string) $taxInvoice->dpp_idr)->toBe((string) $line->dpp_idr)
+        ->and((string) $invoice->exchange_rate)->toBe('16000.000000');
+});
+
+it('baris KMK dengan rate 0 menolak penagihan 422 fx.rate_invalid tanpa membuat faktur', function () {
+    $world = billingWorld();
+    $currency = usdBillingWorld($world);
+    ExchangeRate::factory()->taxKmk()->create([
+        'company_id' => $world['company']->id, 'from_currency' => 'USD', 'to_currency' => 'IDR', 'rate' => '0.000000',
+        'effective_from' => '2028-01-01', 'effective_to' => null,
+    ]);
+    fakturPajakSequence($world);
+    $plan = billingPlan($world, ['currency_id' => $currency->id, 'price' => '100.00']);
+    $subscription = billingSubscription($world, $plan, ['currency_id' => $currency->id, 'unit_price' => '100.00']);
+
+    try {
+        app(GenerateSubscriptionInvoiceAction::class)->execute($subscription->fresh());
+        $this->fail('Penagihan dengan kurs KMK 0 seharusnya ditolak.');
+    } catch (ApiErrorException $exception) {
+        expect($exception->getStatusCode())->toBe(422)->and($exception->errorCode)->toBe('fx.rate_invalid');
+    }
+
+    expect(CustomerInvoice::query()->count())->toBe(0)
+        ->and(TaxInvoice::query()->count())->toBe(0)
+        ->and($subscription->fresh()->next_billing_date->toDateString())->toBe('2028-03-01');
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -589,9 +680,33 @@ it('sinkron overdue dengan branch_id hanya menandai tagihan cabang itu (tanpa ke
         ->and($theirRecord->fresh()->status)->toBe('pending')
         ->and($theirs->fresh()->status)->toBe('active');
 
-    $batch = app(RunSubscriptionBillingAction::class)->execute('2028-03-01', $otherBranch->id);
+});
 
-    expect($batch['overdue_records'])->toBe(0)->and($theirRecord->fresh()->status)->toBe('pending');
+it('batch menyalurkan branch_id ke sinkron overdue: hanya tagihan lewat jatuh tempo milik cabang yang dijalankan berubah overdue', function () {
+    $world = billingWorld();
+    $otherBranch = Branch::factory()->create(['company_id' => $world['company']->id]);
+    $plan = billingPlan($world, ['tax_group_id' => null]);
+    $mine = billingSubscription($world, $plan);
+    $theirs = billingSubscription(['branch' => $otherBranch] + $world, $plan, ['branch_id' => $otherBranch->id]);
+    $mineRecord = bill($mine);
+    $theirRecord = bill($theirs);
+
+    // Kedua cabang punya tagihan pending yang sudah lewat jatuh tempo; periode berikutnya tidak jatuh tempo pada as-of ini.
+    CustomerSubscription::query()->whereIn('id', [$mine->id, $theirs->id])->update(['next_billing_date' => '2029-01-01']);
+    $asOfAfterDue = CustomerInvoice::query()->findOrFail($mineRecord->customer_invoice_id)->due_date->copy()->addDay()->toDateString();
+
+    expect($mineRecord->fresh()->status)->toBe('pending')
+        ->and($theirRecord->fresh()->status)->toBe('pending')
+        ->and(CustomerInvoice::query()->findOrFail($theirRecord->customer_invoice_id)->due_date->toDateString())->toBeLessThan($asOfAfterDue);
+
+    $batch = app(RunSubscriptionBillingAction::class)->execute($asOfAfterDue, $world['branch']->id);
+
+    expect($batch['processed'])->toBe(0)
+        ->and($batch['overdue_records'])->toBe(1)
+        ->and($mineRecord->fresh()->status)->toBe('overdue')
+        ->and($mine->fresh()->status)->toBe('past_due')
+        ->and($theirRecord->fresh()->status)->toBe('pending')
+        ->and($theirs->fresh()->status)->toBe('active');
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -633,7 +748,51 @@ it('batch mengejar beberapa periode tertinggal dan menjalankan ulang tidak membu
         ->and($subscription->fresh()->next_billing_date->toDateString())->toBe('2028-06-01');
 });
 
-it('job antrean memakai WithoutOverlapping dan menjalankan batch', function () {
+it('catch-up menagih semua periode tertinggal (3 faktur) sebelum sinkron overdue menandai yang lewat jatuh tempo', function () {
+    Carbon::setTestNow('2028-05-20');
+
+    try {
+        $world = billingWorld();
+        $subscription = billingSubscription($world, billingPlan($world, ['tax_group_id' => null]), ['start_date' => '2028-03-01', 'next_billing_date' => '2028-03-01']);
+
+        $summary = app(RunSubscriptionBillingAction::class)->execute('2028-05-20');
+
+        $records = SubscriptionBillingRecord::query()->where('customer_subscription_id', $subscription->id)->orderBy('billing_period_start')->get();
+
+        expect($summary['created'])->toBe(3)
+            ->and($summary['failed'])->toBe(0)
+            ->and(CustomerInvoice::query()->count())->toBe(3)
+            ->and($subscription->fresh()->next_billing_date->toDateString())->toBe('2028-06-01')
+            ->and($summary['overdue_records'])->toBeGreaterThan(0)
+            ->and($records->pluck('status')->contains('overdue'))->toBeTrue()
+            ->and($subscription->fresh()->status)->toBe('past_due');
+    } finally {
+        Carbon::setTestNow();
+    }
+});
+
+it('catch-up dengan syncOverdue=false menagih semua periode, semua rekaman tetap pending dan langganan tetap active', function () {
+    Carbon::setTestNow('2028-05-20');
+
+    try {
+        $world = billingWorld();
+        $subscription = billingSubscription($world, billingPlan($world, ['tax_group_id' => null]), ['start_date' => '2028-03-01', 'next_billing_date' => '2028-03-01']);
+
+        $summary = app(RunSubscriptionBillingAction::class)->execute('2028-05-20', null, null, false);
+
+        $statuses = SubscriptionBillingRecord::query()->where('customer_subscription_id', $subscription->id)->pluck('status')->unique()->values()->all();
+
+        expect($summary['created'])->toBe(3)
+            ->and($summary['overdue_records'])->toBe(0)
+            ->and($statuses)->toBe(['pending'])
+            ->and($subscription->fresh()->status)->toBe('active')
+            ->and($subscription->fresh()->next_billing_date->toDateString())->toBe('2028-06-01');
+    } finally {
+        Carbon::setTestNow();
+    }
+});
+
+it('job antrean memakai WithoutOverlapping per cabang dan menjalankan batch', function () {
     $world = billingWorld();
     billingSubscription($world, billingPlan($world));
 
@@ -642,7 +801,9 @@ it('job antrean memakai WithoutOverlapping dan menjalankan batch', function () {
 
     expect($job)->toBeInstanceOf(ShouldQueue::class)
         ->and($middleware)->toHaveCount(1)
-        ->and($middleware[0])->toBeInstanceOf(WithoutOverlapping::class);
+        ->and($middleware[0])->toBeInstanceOf(WithoutOverlapping::class)
+        ->and($middleware[0]->key)->toBe('subscription-billing-batch:all')
+        ->and((new RunSubscriptionBillingBatchJob('2028-03-31', 7))->middleware()[0]->key)->toBe('subscription-billing-batch:7');
 
     $job->handle(app(RunSubscriptionBillingAction::class));
 

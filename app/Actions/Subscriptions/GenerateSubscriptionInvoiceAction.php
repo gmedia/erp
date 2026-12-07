@@ -14,6 +14,7 @@ use App\Models\CustomerSubscription;
 use App\Models\ExchangeRate;
 use App\Models\FiscalYear;
 use App\Models\SubscriptionBillingRecord;
+use App\Services\Currency\DocumentFxCalculator;
 use App\Services\Currency\DocumentFxSnapshotService;
 use App\Services\Sales\CustomerInvoiceNumberGenerator;
 use App\Services\Subscriptions\SubscriptionAccountResolver;
@@ -310,24 +311,28 @@ class GenerateSubscriptionInvoiceAction
             return '1.000000';
         }
 
+        // company_id nullable: jangan di-cast ke 0 agar company diturunkan dari branch_id (konsisten dengan fxSnapshot()).
+        $branchId = $subscription->branch_id !== null ? (int) $subscription->branch_id : null;
+        $companyId = $subscription->company_id !== null ? (int) $subscription->company_id : null;
+
         $kmk = app(ResolveExchangeRateAction::class)->resolveRecord(
             $currency,
             Currency::BASE_IDR,
             ExchangeRate::TYPE_TAX_KMK,
             $date,
-            (int) $subscription->branch_id,
-            (int) $subscription->company_id,
+            $branchId,
+            $companyId,
         );
 
         if ($kmk !== null) {
-            return bcadd((string) $kmk->rate, '0', 6);
+            return DocumentFxCalculator::validatedRateOrFail((string) $kmk->rate, $currency, $date);
         }
 
         return app(DocumentFxSnapshotService::class)->resolveRate(
             $currency,
             $date->toDateString(),
-            (int) $subscription->branch_id,
-            (int) $subscription->company_id,
+            $branchId,
+            $companyId,
             null,
         );
     }
