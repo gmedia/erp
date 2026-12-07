@@ -8,6 +8,11 @@ import {
     CashFlowForecastControls,
 } from '@/components/cash-flow-forecast/CashFlowForecastControls';
 import { CashFlowForecastDrilldownDrawer } from '@/components/cash-flow-forecast/CashFlowForecastDrilldownDrawer';
+import {
+    FORECAST_GRANULARITIES,
+    FORECAST_HORIZONS,
+    FORECAST_SCENARIOS,
+} from '@/components/cash-flow-forecast/cashFlowForecastOptions';
 import { CashFlowForecastSummary } from '@/components/cash-flow-forecast/CashFlowForecastSummary';
 import { PageHeader } from '@/components/common/PageHeader';
 import { TranslatedText } from '@/components/common/TranslatedText';
@@ -21,10 +26,14 @@ import {
     type CashFlowForecast,
     type CashFlowForecastFilters,
     type ForecastBucket,
+    type ForecastGranularity,
+    type ForecastHorizon,
+    type ForecastScenario,
 } from '@/types/cash-flow-forecast';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Helmet } from 'react-helmet-async';
+import { useSearchParams } from 'react-router-dom';
 
 const ENDPOINT = '/api/reports/cash-flow-forecast';
 const QUERY_KEY = 'cash-flow-forecast';
@@ -35,6 +44,38 @@ const DEFAULT_FILTERS: CashFlowForecastFilters = {
     granularity: 'weekly',
     branch: ALL_BRANCHES,
 };
+
+function pickOption<T extends string | number>(
+    raw: string | null,
+    allowed: readonly T[],
+    fallback: T,
+): T {
+    return allowed.find((option) => String(option) === raw) ?? fallback;
+}
+
+/** Tautan langsung (mis. dari Asisten AI) -> filter awal; param tidak valid jatuh ke default. */
+function filtersFromSearchParams(
+    searchParams: URLSearchParams,
+): CashFlowForecastFilters {
+    return {
+        ...DEFAULT_FILTERS,
+        scenario: pickOption<ForecastScenario>(
+            searchParams.get('scenario'),
+            FORECAST_SCENARIOS,
+            DEFAULT_FILTERS.scenario,
+        ),
+        horizon: pickOption<ForecastHorizon>(
+            searchParams.get('horizon_days'),
+            FORECAST_HORIZONS,
+            DEFAULT_FILTERS.horizon,
+        ),
+        granularity: pickOption<ForecastGranularity>(
+            searchParams.get('granularity'),
+            FORECAST_GRANULARITIES,
+            DEFAULT_FILTERS.granularity,
+        ),
+    };
+}
 
 function toParams(filters: CashFlowForecastFilters): Record<string, string> {
     return {
@@ -51,8 +92,10 @@ export default function CashFlowForecastPage() {
     const { t } = useTranslation();
     const { can } = usePermissions();
     const queryClient = useQueryClient();
-    const [filters, setFilters] =
-        useState<CashFlowForecastFilters>(DEFAULT_FILTERS);
+    const [searchParams] = useSearchParams();
+    const [filters, setFilters] = useState<CashFlowForecastFilters>(() =>
+        filtersFromSearchParams(searchParams),
+    );
     const [selected, setSelected] = useState<ForecastBucket | null>(null);
     const { exporting, exportData } = useExport({
         endpoint: `${ENDPOINT}/export`,

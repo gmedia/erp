@@ -137,14 +137,14 @@ final class CashFlowForecastTool extends AbstractAssistantTool
      *
      * @param  array<string, mixed>  $args
      *
-     * @throws ValidationException bila horizon/scenario tidak valid atau branch_id tidak positif
+     * @throws ValidationException bila horizon/scenario tidak valid atau branch_id bukan integer positif
      */
     private function validateArguments(array $args): void
     {
-        $this->assertPositiveBranchId($args);
-
+        // 'integer:strict' menolak boolean/array/string numerik (bukan dikonversi diam-diam ke 1).
         $validator = Validator::make($args, [
-            'horizon_days' => ['bail', 'sometimes', 'nullable', 'integer', Rule::in(CashFlowForecastService::HORIZONS)],
+            'branch_id' => ['bail', 'sometimes', 'nullable', 'integer:strict', 'min:1'],
+            'horizon_days' => ['bail', 'sometimes', 'nullable', 'integer:strict', Rule::in(CashFlowForecastService::HORIZONS)],
             'scenario' => ['bail', 'sometimes', 'nullable', 'string', Rule::in(CashFlowForecastService::SCENARIOS)],
         ]);
 

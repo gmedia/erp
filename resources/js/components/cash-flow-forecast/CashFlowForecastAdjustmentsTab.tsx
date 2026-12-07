@@ -16,7 +16,7 @@ import {
 } from '@/types/cash-flow-forecast';
 import { translateOr } from '@/utils/i18nFallback';
 import { type CashFlowForecastAdjustmentFormData } from '@/utils/schemas';
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { createAdjustmentColumns } from './CashFlowForecastAdjustmentColumns';
 import { CashFlowForecastAdjustmentFormDialog } from './CashFlowForecastAdjustmentFormDialog';
 import { FORECAST_SCENARIOS, forecastOptions } from './cashFlowForecastOptions';
@@ -84,15 +84,22 @@ export function CashFlowForecastAdjustmentsTab({
         onDeleteSuccess: onChanged,
     });
 
+    // Penyesuaian global (branch_id null) hanya boleh diubah pengguna lintas cabang; selain itu backend 403.
+    const canMutateRow = useCallback(
+        (item: CashFlowForecastAdjustment) =>
+            canPickGlobal || item.branch_id !== null,
+        [canPickGlobal],
+    );
+
     const columns = useMemo(
         () =>
             createAdjustmentColumns({
-                canEdit: () => canEdit,
-                canDelete: () => canDelete,
+                canEdit: (item) => canEdit && canMutateRow(item),
+                canDelete: (item) => canDelete && canMutateRow(item),
                 onEdit: crud.handleEdit,
                 onDelete: crud.handleDelete,
             }),
-        [canEdit, canDelete, crud.handleEdit, crud.handleDelete],
+        [canEdit, canDelete, canMutateRow, crud.handleEdit, crud.handleDelete],
     );
     const filterFields = useMemo(() => createFilterFields(), []);
 

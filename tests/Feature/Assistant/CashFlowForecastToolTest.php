@@ -236,6 +236,13 @@ test('cash_flow_forecast: parameter tidak valid ditolak', function (array $args)
     'argumen tak dikenal' => [['employee_id' => 1]],
     'branch_id nol' => [['branch_id' => 0]],
     'branch_id negatif' => [['branch_id' => -3]],
+    'branch_id boolean true' => [['branch_id' => true]],
+    'branch_id boolean false' => [['branch_id' => false]],
+    'branch_id array' => [['branch_id' => [1]]],
+    'horizon boolean true' => [['horizon_days' => true]],
+    'horizon array' => [['horizon_days' => [30]]],
+    'skenario boolean' => [['scenario' => true]],
+    'skenario array' => [['scenario' => ['base']]],
 ]);
 
 test('cash_flow_forecast: invoke langsung memvalidasi horizon dan skenario tanpa registry', function () {
@@ -246,6 +253,22 @@ test('cash_flow_forecast: invoke langsung memvalidasi horizon dan skenario tanpa
     expect(fn () => $tool->invoke($user, ['horizon_days' => 7]))->toThrow(ValidationException::class)
         ->and(fn () => $tool->invoke($user, ['scenario' => 'x']))->toThrow(ValidationException::class);
 });
+
+test('cash_flow_forecast: invoke langsung menolak boolean dan array (bukan dikonversi ke 1)', function (array $args) {
+    $branch = Branch::factory()->create();
+    $tool = app(CashFlowForecastTool::class);
+    $user = cfftUser(['cash_flow_forecast_report'], $branch);
+
+    expect(fn () => $tool->invoke($user, $args))->toThrow(ValidationException::class);
+})->with([
+    'branch_id true' => [['branch_id' => true]],
+    'branch_id false' => [['branch_id' => false]],
+    'branch_id array' => [['branch_id' => [1]]],
+    'horizon_days true' => [['horizon_days' => true]],
+    'horizon_days array' => [['horizon_days' => [30]]],
+    'scenario true' => [['scenario' => true]],
+    'scenario array' => [['scenario' => ['base']]],
+]);
 
 test('cash_flow_forecast: skema ketat dan metadata tool', function () {
     $tool = app(CashFlowForecastTool::class);
