@@ -200,6 +200,18 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `treasury.claim_not_posted` | 422 | `POST /api/expense-claims/{expenseClaim}/pay` | Only posted expense claims can be paid. |
 | `treasury.ess_employee_not_found` | 404 | `GET/POST /api/ess/*` | No employee profile is linked to this account. |
 | `treasury.not_found` | 404 | `POST /api/ess/cash-advances/{cashAdvance}/*`, `POST /api/ess/expense-claims/{expenseClaim}/*` | The requested document was not found. |
+| `manufacturing.bom_cycle_detected` | 422 | `POST /api/boms`, `PUT /api/boms/{bom}`, `POST /api/boms/{bom}/versions/{version}/activate`, `POST /api/boms/{bom}/versions/{version}/clone`, `GET /api/boms/{bom}/explode` | A BOM cannot contain itself directly or indirectly (circular reference). |
+| `manufacturing.bom_depth_exceeded` | 422 | `POST /api/boms`, `PUT /api/boms/{bom}`, `POST /api/boms/{bom}/versions/{version}/activate`, `POST /api/boms/{bom}/versions/{version}/clone`, `GET /api/boms/{bom}/explode` | The BOM structure is deeper than the 10 level limit. |
+| `manufacturing.bom_no_active_version` | 422 | `GET /api/boms/{bom}/explode` | This BOM has no active version to explode. |
+| `manufacturing.bom_invalid_yield` | 422 | `GET /api/boms/{bom}/explode` | The BOM version yield quantity must be greater than zero. |
+| `manufacturing.bom_product_already_has_bom` | 422 | `POST /api/boms` | This finished product already has a BOM. Add a new version instead. |
+| `manufacturing.bom_code_duplicate` | 422 | `POST /api/boms`, `PUT /api/boms/{bom}` | A BOM with this code already exists. (field `code`) |
+| `manufacturing.bom_no_draft_version` | 422 | `PUT /api/boms/{bom}` | There is no draft version to edit. Clone a version first. |
+| `manufacturing.bom_version_locked` | 422 | `PUT /api/boms/{bom}` | Only draft BOM versions can be edited. |
+| `manufacturing.bom_version_empty` | 422 | `POST /api/boms/{bom}/versions/{version}/activate` | A BOM version without components cannot be activated. |
+| `manufacturing.bom_active_locked` | 422 | `DELETE /api/boms/{bom}` | A BOM with an active version cannot be deleted. Deactivate or archive it first. |
+| `manufacturing.bom_in_use` | 422 | `DELETE /api/boms/{bom}` | This BOM is used by production orders and cannot be deleted. |
+| `manufacturing.bom_version_not_found` | 404 | `PUT /api/boms/{bom}`, `POST /api/boms/{bom}/versions/{version}/{activate,archive,clone}`, `GET /api/boms/{bom}/explode` | The BOM version was not found. |
 | `approval.self_approval_forbidden` | 403 | `POST /api/my-approvals/{approvalRequest}/approve` | You cannot approve a document you submitted or that is restricted for your account. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
