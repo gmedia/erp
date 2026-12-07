@@ -9,6 +9,7 @@ use App\Models\CashAdvance;
 use App\Models\ExpenseClaim;
 use App\Models\LeaveRequest;
 use App\Models\OvertimeRequest;
+use App\Models\PayrollRun;
 use App\Models\PettyCashTransaction;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseRequest;
@@ -29,6 +30,7 @@ class EntityApprovalHistoryController extends Controller
             'purchase_request' => PurchaseRequest::class,
             'leave_request' => LeaveRequest::class,
             'overtime_request' => OvertimeRequest::class,
+            'payroll_run' => PayrollRun::class,
             'petty_cash_transaction' => PettyCashTransaction::class,
             'cash_advance' => CashAdvance::class,
             'expense_claim' => ExpenseClaim::class,

@@ -594,7 +594,7 @@ test('kunci pengaturan GL proyek tersimpan lewat Admin Settings dan menolak akun
     getJson('/api/admin-settings')
         ->assertOk()
         ->assertJsonPath('settings.accounting.project_revenue_account_id', (string) $leaf->id)
-        ->assertJsonPath('settings.accounting.project_revenue_account_label', 'Project Services Revenue');
+        ->assertJsonPath('settings.accounting.project_revenue_account_label', 'Project & Service Revenue');
 
     foreach (['project_unbilled_revenue_account_id', 'project_revenue_account_id', 'project_direct_cost_account_id', 'project_labor_absorption_account_id'] as $key) {
         putJson('/api/admin-settings', [$key => $group->id])->assertUnprocessable()->assertJsonValidationErrors($key);

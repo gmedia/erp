@@ -203,10 +203,23 @@ type ActionCellOptions<T> = {
     onEdit?: (item: T) => void;
     onDelete?: (item: T) => void;
     extraActionItems?: React.ReactNode[];
+    getExtraActionItems?: (item: T) => React.ReactNode[];
     viewPath?: (item: T) => string;
     canEdit?: (item: T) => boolean;
     canDelete?: (item: T) => boolean;
 };
+
+/** Gabungkan item aksi statis dengan item aksi per-baris (mis. "Profil HR"). */
+function mergeExtraActionItems<T>(
+    item: T,
+    staticItems?: React.ReactNode[],
+    getItems?: (item: T) => React.ReactNode[],
+): React.ReactNode[] | undefined {
+    if (!getItems) {
+        return staticItems;
+    }
+    return [...(staticItems ?? []), ...getItems(item)];
+}
 
 function createActionsCell<T>(options: ActionCellOptions<T>) {
     const {
@@ -214,6 +227,7 @@ function createActionsCell<T>(options: ActionCellOptions<T>) {
         onEdit,
         onDelete,
         extraActionItems,
+        getExtraActionItems,
         viewPath,
         canEdit,
         canDelete,
@@ -231,7 +245,11 @@ function createActionsCell<T>(options: ActionCellOptions<T>) {
                     ? onDelete
                     : undefined
             }
-            extraItems={extraActionItems}
+            extraItems={mergeExtraActionItems(
+                row.original,
+                extraActionItems,
+                getExtraActionItems,
+            )}
             viewUrl={viewPath ? viewPath(row.original) : undefined}
         />
     );
@@ -270,6 +288,8 @@ export interface DataTableProps<T> {
     onView?: (item: T) => void;
     /** Optional extra items for the actions dropdown */
     extraActionItems?: React.ReactNode[];
+    /** Optional per-row extra items for the actions dropdown */
+    getExtraActionItems?: (item: T) => React.ReactNode[];
     /** Optional extra items for the toolbar */
     extraToolbarActions?: React.ReactNode;
     /** Optional entity name for default search placeholder */
@@ -331,6 +351,7 @@ export function DataTable<T>({
     onDelete,
     onView,
     extraActionItems,
+    getExtraActionItems,
     extraToolbarActions,
     entityName,
     searchPlaceholder,
@@ -414,7 +435,13 @@ export function DataTable<T>({
 
     // Enhance columns with a generic actions column when callbacks are provided
     const columnsWithActions = React.useMemo(() => {
-        if (!onEdit && !onDelete && !onView && !extraActionItems) {
+        if (
+            !onEdit &&
+            !onDelete &&
+            !onView &&
+            !extraActionItems &&
+            !getExtraActionItems
+        ) {
             return columns;
         }
         return columns.map((col) => {
@@ -427,6 +454,7 @@ export function DataTable<T>({
                         onEdit: onEdit ?? meta?.onEdit,
                         onDelete: onDelete ?? meta?.onDelete,
                         extraActionItems,
+                        getExtraActionItems,
                         viewPath: meta?.viewPath,
                         canEdit: meta?.canEdit,
                         canDelete: meta?.canDelete,
@@ -435,7 +463,14 @@ export function DataTable<T>({
             }
             return col;
         });
-    }, [columns, onEdit, onDelete, onView, extraActionItems]);
+    }, [
+        columns,
+        onEdit,
+        onDelete,
+        onView,
+        extraActionItems,
+        getExtraActionItems,
+    ]);
 
     const hasStickyGrandTotal = React.useMemo(() => {
         const columnKey = (column: (typeof columnsWithActions)[number]) => {
@@ -774,7 +809,11 @@ export function DataTable<T>({
                                     ? mobileOnDelete
                                     : undefined
                             }
-                            extraItems={extraActionItems}
+                            extraItems={mergeExtraActionItems(
+                                item,
+                                extraActionItems,
+                                getExtraActionItems,
+                            )}
                             viewUrl={viewPath ? viewPath(item) : undefined}
                         />
                     )}

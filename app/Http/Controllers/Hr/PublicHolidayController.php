@@ -22,10 +22,12 @@ class PublicHolidayController extends Controller
     {
         $allowedBranchId = $this->resolveBranchScope(null);
         $year = is_numeric($request->query('year')) ? (int) $request->query('year') : null;
+        $search = $request->query('search');
         $perPage = min(max((int) $request->query('per_page', 15), 1), 100);
 
         $query = PublicHoliday::query()->with('branch')
             ->when($year !== null, fn ($q) => $q->whereYear('holiday_date', $year))
+            ->when(is_string($search) && $search !== '', fn ($q) => $q->where('name', 'like', "%{$search}%"))
             ->when($allowedBranchId !== null, function ($q) use ($allowedBranchId) {
                 // Cabang sendiri + libur nasional (branch_id null) yang berlaku untuk semua cabang.
                 $q->where(fn ($inner) => $inner->whereNull('branch_id')->orWhere('branch_id', $allowedBranchId));

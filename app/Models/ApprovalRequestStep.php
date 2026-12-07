@@ -240,6 +240,22 @@ class ApprovalRequestStep extends Model
                                             ->where('user_id', $userId)));
                             });
                     });
+            })
+            // SoD #1055: PayrollRun dilarang bagi pengaju (request/run) dan karyawan yang dibayar di run tersebut
+            // (cocok dengan PayrollRun::forbidsSelfApprovalUserIds()).
+            ->whereDoesntHave('request', function (Builder $requestQuery) use ($userId): void {
+                $requestQuery->where('approvable_type', PayrollRun::class)
+                    ->where(function (Builder $sodQuery) use ($userId): void {
+                        $sodQuery->where('submitted_by', $userId)
+                            ->orWhereIn('approvable_id', PayrollRun::query()
+                                ->select('payroll_runs.id')
+                                ->where('payroll_runs.submitted_by', $userId))
+                            ->orWhereIn('approvable_id', PayrollItem::query()
+                                ->select('payroll_items.payroll_run_id')
+                                ->whereIn('payroll_items.employee_id', Employee::query()
+                                    ->select('id')
+                                    ->where('user_id', $userId)));
+                    });
             });
     }
 

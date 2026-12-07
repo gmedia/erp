@@ -1557,6 +1557,37 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'bom',
+                'display_name' => 'Bill of Materials',
+                'child' => [
+                    ['name' => 'bom.create', 'display_name' => 'Buat Bill of Materials', 'child' => []],
+                    ['name' => 'bom.edit', 'display_name' => 'Ubah Bill of Materials', 'child' => []],
+                    ['name' => 'bom.delete', 'display_name' => 'Hapus Bill of Materials', 'child' => []],
+                ],
+            ],
+            [
+                'name' => 'production_order',
+                'display_name' => 'Perintah Produksi',
+                'child' => [
+                    ['name' => 'production_order.create', 'display_name' => 'Buat Perintah Produksi', 'child' => []],
+                    ['name' => 'production_order.edit', 'display_name' => 'Ubah Perintah Produksi', 'child' => []],
+                    ['name' => 'production_order.delete', 'display_name' => 'Hapus Perintah Produksi', 'child' => []],
+                    ['name' => 'production_order.release', 'display_name' => 'Rilis Perintah Produksi', 'child' => []],
+                    ['name' => 'production_order.approve', 'display_name' => 'Setujui Perintah Produksi', 'child' => []],
+                    ['name' => 'production_order.consume', 'display_name' => 'Konsumsi Material Produksi', 'child' => []],
+                    ['name' => 'production_order.complete', 'display_name' => 'Selesaikan Perintah Produksi', 'child' => []],
+                    ['name' => 'production_order.reverse', 'display_name' => 'Balik Perintah Produksi', 'child' => []],
+                ],
+            ],
+            [
+                'name' => 'mrp_run',
+                'display_name' => 'Perencanaan Kebutuhan Material (MRP)',
+                'child' => [
+                    ['name' => 'mrp_run.create', 'display_name' => 'Buat MRP Run', 'child' => []],
+                    ['name' => 'mrp_run.generate', 'display_name' => 'Hasilkan Rekomendasi MRP', 'child' => []],
+                ],
+            ],
+            [
                 'name' => 'crm_lead',
                 'display_name' => 'CRM Lead',
                 'child' => [
@@ -1629,6 +1660,9 @@ class PermissionSeeder extends Seeder
                     ['name' => 'hr_payroll.export', 'display_name' => 'Export HR Payroll', 'child' => []],
                     ['name' => 'hr_payroll.view_sensitive', 'display_name' => 'View Sensitive HR Payroll Data', 'child' => []],
                     ['name' => 'hr_payroll.export_coretax', 'display_name' => 'Export HR Payroll Coretax', 'child' => []],
+                    ['name' => 'hr_payroll.calculate', 'display_name' => 'Calculate HR Payroll Run', 'child' => []],
+                    ['name' => 'hr_payroll.submit', 'display_name' => 'Submit HR Payroll Run', 'child' => []],
+                    ['name' => 'hr_payroll.export_bank', 'display_name' => 'Export HR Payroll Bank Transfer', 'child' => []],
                 ],
             ],
             [
@@ -1680,6 +1714,39 @@ class PermissionSeeder extends Seeder
                 'name' => 'project_profitability_report',
                 'display_name' => 'Laporan Profitabilitas Proyek',
                 'child' => [],
+            ],
+            [
+                'name' => 'company',
+                'display_name' => 'Perusahaan',
+                'child' => [
+                    ['name' => 'company.create', 'display_name' => 'Buat Perusahaan', 'child' => []],
+                    ['name' => 'company.edit', 'display_name' => 'Ubah Perusahaan', 'child' => []],
+                    ['name' => 'company.delete', 'display_name' => 'Hapus Perusahaan', 'child' => []],
+                ],
+            ],
+            [
+                'name' => 'view_all_companies',
+                'display_name' => 'Lihat Semua Perusahaan (Admin Lintas Perusahaan)',
+                'child' => [],
+            ],
+            [
+                'name' => 'intercompany_transaction',
+                'display_name' => 'Transaksi Antar Perusahaan',
+                'child' => [
+                    ['name' => 'intercompany_transaction.create', 'display_name' => 'Buat Transaksi Antar Perusahaan', 'child' => []],
+                    ['name' => 'intercompany_transaction.edit', 'display_name' => 'Ubah Transaksi Antar Perusahaan', 'child' => []],
+                    ['name' => 'intercompany_transaction.delete', 'display_name' => 'Hapus Transaksi Antar Perusahaan', 'child' => []],
+                    ['name' => 'intercompany_transaction.approve', 'display_name' => 'Setujui Transaksi Antar Perusahaan', 'child' => []],
+                    ['name' => 'intercompany_transaction.post', 'display_name' => 'Posting Transaksi Antar Perusahaan', 'child' => []],
+                    ['name' => 'intercompany_transaction.reverse', 'display_name' => 'Balik Transaksi Antar Perusahaan', 'child' => []],
+                ],
+            ],
+            [
+                'name' => 'consolidation_report',
+                'display_name' => 'Laporan Konsolidasi',
+                'child' => [
+                    ['name' => 'consolidation_report.run', 'display_name' => 'Jalankan Laporan Konsolidasi', 'child' => []],
+                ],
             ],
             [
                 'name' => 'ess',

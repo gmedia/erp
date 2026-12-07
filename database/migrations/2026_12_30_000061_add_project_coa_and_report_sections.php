@@ -10,8 +10,8 @@ use Illuminate\Support\Facades\DB;
  * Akun COA proyek (T4C-PR1, #1073), idempoten per COA version:
  *
  * - 11410 Unbilled Project Revenue (aset lancar, debit; contract asset PSAK 72) di bawah 11000.
- * - 41300 Project Services Revenue (pendapatan, kredit) di bawah 40000.
- * - 51300 Direct Project Costs (beban, debit) di bawah 50000.
+ * - 41300 Project & Service Revenue (pendapatan, kredit) di bawah 40000.
+ * - 51300 Project Direct Cost (beban, debit) di bawah 50000.
  *
  * Akun TIDAK dipasang di bawah akun leaf (41000/51000/52000). Setting `project_*` hanya diisi bila kosong,
  * dari COA 2026 Enhanced. Section laporan laba rugi digabung langsung (JSON-array merge) tanpa
@@ -57,7 +57,7 @@ return new class extends Migration
 
             $this->ensureAccount($coaVersion, '40000', [
                 'code' => '41300',
-                'name' => 'Project Services Revenue',
+                'name' => 'Project & Service Revenue',
                 'type' => 'revenue',
                 'normal_balance' => 'credit',
                 'level' => 2,
@@ -66,7 +66,7 @@ return new class extends Migration
 
             $this->ensureAccount($coaVersion, '50000', [
                 'code' => '51300',
-                'name' => 'Direct Project Costs',
+                'name' => 'Project Direct Cost',
                 'type' => 'expense',
                 'normal_balance' => 'debit',
                 'level' => 2,

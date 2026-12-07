@@ -24,6 +24,9 @@ class AttendanceRecordController extends Controller
     use EnforcesBranchRecordScope;
     use ResolvesBranchScope;
 
+    /** Relasi yang ditampilkan di tabel/detail (nama karyawan, cabang, shift). */
+    private const LIST_RELATIONS = ['employee', 'branch', 'workShift'];
+
     public function __construct(private readonly AttendanceRecordPayload $payloadBuilder) {}
 
     public function index(Request $request): JsonResponse
@@ -31,11 +34,26 @@ class AttendanceRecordController extends Controller
         $allowedBranchId = $this->resolveBranchScope($this->scalarInt($request->query('branch_id')));
         $employeeId = $this->scalarInt($request->query('employee_id'));
         $month = $this->scalarString($request->query('month'));
+        $status = $this->scalarString($request->query('status'));
+        $search = $this->scalarString($request->query('search'));
+        $startDate = $this->scalarString($request->query('start_date'));
+        $endDate = $this->scalarString($request->query('end_date'));
         $perPage = min(max((int) $this->scalarString($request->query('per_page', '15')), 1), 100);
 
-        $query = AttendanceRecord::query()->with(['employee'])
+        $query = AttendanceRecord::query()->with(self::LIST_RELATIONS)
             ->when($allowedBranchId !== null, fn ($q) => $q->where('branch_id', $allowedBranchId))
             ->when($employeeId !== null, fn ($q) => $q->where('employee_id', $employeeId))
+            ->when(
+                in_array($status, ['present', 'late', 'absent', 'leave', 'holiday', 'half_day'], true),
+                fn ($q) => $q->where('status', $status),
+            )
+            ->when($search !== null && $search !== '', function ($q) use ($search) {
+                $q->whereHas('employee', fn ($employee) => $employee
+                    ->where('name', 'like', "%{$search}%")
+                    ->orWhere('employee_id', 'like', "%{$search}%"));
+            })
+            ->when($this->isIsoDate($startDate), fn ($q) => $q->whereDate('attendance_date', '>=', $startDate))
+            ->when($this->isIsoDate($endDate), fn ($q) => $q->whereDate('attendance_date', '<=', $endDate))
             ->when($month !== null && preg_match('/^\d{4}-\d{2}$/', $month) === 1, function ($q) use ($month) {
                 [$year, $mon] = explode('-', $month);
                 $q->whereYear('attendance_date', (int) $year)->whereMonth('attendance_date', (int) $mon);
@@ -49,7 +67,7 @@ class AttendanceRecordController extends Controller
     {
         $this->ensureRecordInAllowedBranch($attendanceRecord->branch_id, $this->resolveBranchScope(null));
 
-        return (new AttendanceRecordResource($attendanceRecord->load('employee')))->response();
+        return (new AttendanceRecordResource($attendanceRecord->load(self::LIST_RELATIONS)))->response();
     }
 
     public function store(StoreAttendanceRecordRequest $request): JsonResponse
@@ -63,7 +81,7 @@ class AttendanceRecordController extends Controller
 
         return response()->json([
             'message' => __('hr.attendance_created'),
-            'data' => new AttendanceRecordResource($record->load('employee')),
+            'data' => new AttendanceRecordResource($record->load(self::LIST_RELATIONS)),
         ], 201);
     }
 
@@ -92,7 +110,7 @@ class AttendanceRecordController extends Controller
 
         return response()->json([
             'message' => __('hr.attendance_updated'),
-            'data' => new AttendanceRecordResource($attendanceRecord->refresh()->load('employee')),
+            'data' => new AttendanceRecordResource($attendanceRecord->refresh()->load(self::LIST_RELATIONS)),
         ]);
     }
 
@@ -236,5 +254,14 @@ class AttendanceRecordController extends Controller
     private function scalarString(mixed $value): ?string
     {
         return is_scalar($value) ? (string) $value : null;
+    }
+
+    /**
+     * @phpstan-assert-if-true string $value
+     */
+    private function isIsoDate(?string $value): bool
+    {
+        return $value !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) === 1
+            && Carbon::hasFormat($value, 'Y-m-d');
     }
 }
