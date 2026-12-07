@@ -423,7 +423,7 @@
 
     [data-print-area='payslip'] {
         visibility: visible !important;
-        position: absolute !important;
+        position: static !important;
         inset: 0 auto auto 0 !important;
         width: 100% !important;
         max-width: none !important;

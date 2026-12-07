@@ -1157,6 +1157,51 @@ test.describe('Penggajian (Payroll Run)', () => {
         ).toHaveCount(0);
     });
 
+    test('menu baris desktop run diposting: Tandai dibayar membuka dialog buku besar, bukan konfirmasi ya/tidak', async ({
+        page,
+    }) => {
+        await login(page);
+        const { run } = await createApprovedRun(page, 2, `Baris ${suffix()}`);
+        const posted = await sendJson(
+            page,
+            'POST',
+            `/api/payroll-runs/${run.ulid}/post`,
+            {},
+        );
+        expect(posted.status, JSON.stringify(posted.json)).toBeLessThan(300);
+
+        await openId(page, '/hr/payroll-runs');
+        await searchTable(page, run.document_number, '/api/payroll-runs');
+        await rowActions(page, run.document_number);
+        await page
+            .getByRole('menuitem', { name: 'Tandai dibayar', exact: true })
+            .click();
+
+        const payDialog = page.getByRole('dialog', {
+            name: 'Tandai penggajian ini sebagai dibayar?',
+        });
+        await expect(payDialog).toBeVisible();
+        await expect(
+            payDialog.getByText('Tanggal pembayaran', { exact: true }),
+        ).toBeVisible();
+        await expect(
+            payDialog.getByRole('combobox', {
+                name: 'Akun kas atau bank',
+                exact: true,
+            }),
+        ).toBeVisible();
+        await expect(
+            page.getByRole('alertdialog', {
+                name: 'Tandai penggajian ini sebagai dibayar?',
+            }),
+        ).toHaveCount(0);
+
+        await payDialog
+            .getByRole('button', { name: 'Batal', exact: true })
+            .click();
+        await expect(payDialog).not.toBeVisible({ timeout: 10000 });
+    });
+
     test('run disetujui: posting ke GL, tandai dibayar, lalu balik', async ({
         page,
     }) => {
