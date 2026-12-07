@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Hr;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Hr\Concerns\ResolvesListPerPage;
 use App\Http\Requests\Hr\Pph21TerBracketRequest;
 use App\Http\Resources\Hr\Pph21TerBracketResource;
 use App\Models\Pph21TerBracket;
@@ -14,6 +15,8 @@ use Illuminate\Http\Request;
  */
 class Pph21TerBracketController extends Controller
 {
+    use ResolvesListPerPage;
+
     public function index(Request $request): JsonResponse
     {
         $query = Pph21TerBracket::query()->orderBy('category')->orderByDesc('effective_from')->orderBy('gross_from');
@@ -24,7 +27,7 @@ class Pph21TerBracketController extends Controller
             $query->where('category', $category);
         }
 
-        return Pph21TerBracketResource::collection($query->paginate(100))->response();
+        return Pph21TerBracketResource::collection($query->paginate($this->listPerPage($request, 100)))->response();
     }
 
     public function store(Pph21TerBracketRequest $request): JsonResponse

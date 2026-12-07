@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Hr;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Hr\Concerns\ResolvesListPerPage;
 use App\Http\Requests\Hr\Pph21PtkpConfigRequest;
 use App\Http\Resources\Hr\Pph21PtkpConfigResource;
 use App\Models\Pph21PtkpConfig;
@@ -14,6 +15,8 @@ use Illuminate\Http\Request;
  */
 class Pph21PtkpConfigController extends Controller
 {
+    use ResolvesListPerPage;
+
     public function index(Request $request): JsonResponse
     {
         $query = Pph21PtkpConfig::query()->orderBy('ptkp_code')->orderByDesc('effective_from');
@@ -24,7 +27,7 @@ class Pph21PtkpConfigController extends Controller
             $query->where('ptkp_code', $code);
         }
 
-        return Pph21PtkpConfigResource::collection($query->paginate(100))->response();
+        return Pph21PtkpConfigResource::collection($query->paginate($this->listPerPage($request, 100)))->response();
     }
 
     public function store(Pph21PtkpConfigRequest $request): JsonResponse
