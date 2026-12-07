@@ -3206,6 +3206,8 @@
         "movement_adjustment_out": "Adjustment Out",
         "movement_production_consume": "Production Consume",
         "movement_production_output": "Production Output",
+        "movement_production_consume_reversal": "Production Consume Reversal",
+        "movement_production_output_reversal": "Production Output Reversal",
         "movement_sales": "Sales",
         "movement_sales_return": "Sales Return",
         "approval_event_submitted": "Submitted",

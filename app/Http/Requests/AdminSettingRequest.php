@@ -106,6 +106,11 @@ class AdminSettingRequest extends AuthorizedFormRequest
             'treasury_employee_advance_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
             'treasury_expense_payable_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
 
+            // Default akun GL manufaktur (T4B-PR1, #1071): akun daun aktif di COA aktif.
+            'manufacturing_wip_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
+            'manufacturing_overhead_applied_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
+            'manufacturing_variance_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
+
             // Kesehatan sistem: ambang pemeriksaan (grup system_health) dan alamat admin notifikasi.
             'system_health_disk_warning_percent' => ['nullable', 'integer', 'min:1', 'max:100'],
             'system_health_disk_failed_percent' => ['nullable', 'integer', 'min:1', 'max:100'],

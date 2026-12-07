@@ -3206,6 +3206,8 @@
         "movement_adjustment_out": "Penyesuaian Keluar",
         "movement_production_consume": "Konsumsi Produksi",
         "movement_production_output": "Hasil Produksi",
+        "movement_production_consume_reversal": "Pembalikan Konsumsi Produksi",
+        "movement_production_output_reversal": "Pembalikan Hasil Produksi",
         "movement_sales": "Penjualan",
         "movement_sales_return": "Retur Penjualan",
         "approval_event_submitted": "Diajukan",
