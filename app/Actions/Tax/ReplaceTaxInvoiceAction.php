@@ -29,7 +29,7 @@ class ReplaceTaxInvoiceAction
             $locked = TaxInvoice::query()->whereKey($original->getKey())->lockForUpdate()->firstOrFail();
 
             $this->assertOriginalReplaceable($locked);
-            $this->assertTaxDateOpen($taxDate);
+            $this->assertTaxDateOpen($taxDate, $locked->branch_id, $locked->company_id);
 
             $locked->forceFill(['status' => TaxInvoice::STATUS_REPLACED])->save();
 

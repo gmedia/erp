@@ -22,6 +22,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `account.has_journal_entries` | 422 | `DELETE /api/accounts/{account}` | Cannot delete account with journal entries. |
 | `journal_entry.posted_cannot_be_deleted` | 403 | `DELETE /api/journal-entries/{journal_entry}` | Posted journal entries cannot be deleted. |
 | `journal_entry.cross_company_branch_mismatch` | 422 | `POST /api/journal-entries`, `PUT /api/journal-entries/{journal_entry}` | A journal entry cannot mix branches from different companies; use the intercompany flow. |
+| `company.scope_forbidden` | 403 | Semua endpoint ber-scope perusahaan (header `X-Company-Id` / query `company_id`) | You do not have access to the requested company. |
 | `entity_approval_history.entity_type_not_supported` | 400 | `GET /api/entity-states/{entityType}/{entityId}/approvals` | Entity type is not supported. |
 | `user_guide.not_found` | 404 | `GET /api/user-guide/{slug}` | Guide not found. |
 | `notification.not_found` | 404 | `POST /api/notifications/{notification}/read` | Notification not found. |

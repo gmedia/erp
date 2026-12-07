@@ -79,6 +79,7 @@ class JournalEntry extends Model
      * @var list<string>
      */
     protected $fillable = [
+        'company_id',
         'fiscal_year_id',
         'entry_number',
         'entry_date',

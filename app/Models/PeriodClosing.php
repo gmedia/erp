@@ -85,6 +85,7 @@ class PeriodClosing extends Model
         'reopened_by',
         'reopened_at',
         'created_by',
+        'company_id',
     ];
 
     /**

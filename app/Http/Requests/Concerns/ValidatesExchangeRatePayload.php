@@ -2,9 +2,9 @@
 
 namespace App\Http\Requests\Concerns;
 
+use App\Domain\Company\CompanyScopeResolver;
 use App\Exceptions\ApiErrorException;
 use App\Models\Branch;
-use App\Models\Company;
 use App\Models\ExchangeRate;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -153,7 +153,7 @@ trait ValidatesExchangeRatePayload
     }
 
     /**
-     * FK-safe: cabang menurunkan perusahaannya; tanpa cabang memakai perusahaan pertama yang ada.
+     * FK-safe: cabang menurunkan perusahaannya; tanpa cabang memakai perusahaan aktif request / default.
      * Satu-satunya sumber aturan `company_id` untuk Store, Update, dan overlap check.
      */
     protected function resolveExchangeRateCompanyId(?int $branchId): ?int
@@ -162,7 +162,7 @@ trait ValidatesExchangeRatePayload
             return Branch::query()->whereKey($branchId)->value('company_id');
         }
 
-        return Company::query()->orderBy('id')->value('id');
+        return app(CompanyScopeResolver::class)->activeOrDefaultCompanyId();
     }
 
     /**
