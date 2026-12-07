@@ -102,6 +102,19 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `wms.reorder_product_unit_missing` | 422 | `POST /api/warehouse-reorder-points/generate-purchase-request` | One or more products have no unit of measure and cannot be purchased. |
 | `wms.warehouse_branch_missing` | 422 | `POST /api/warehouse-reorder-points`, `PUT /api/warehouse-reorder-points/{warehouseReorderPoint}`, `POST /api/product-lots` | The selected warehouse is not assigned to a branch. |
 | `wms.product_not_lot_tracked` | 422 | `POST /api/product-lots` | This product is not tracked by lot. Set its tracking mode to lot or serial first. |
+| `bpjs.rate_config_missing` | 422 | `POST /api/payroll-rules/preview-tax` | No active BPJS rate configuration for :program on :date. |
+| `bpjs.jkk_risk_group_invalid` | 422 | `POST /api/payroll-rules/preview-tax` | A valid JKK risk group (jkk_very_low to jkk_very_high) is required. |
+| `bpjs.invalid_amount` | 422 | `POST /api/payroll-rules/preview-tax` | The :field amount must be a non-negative decimal number. |
+| `pph21.ptkp_config_missing` | 422 | `POST /api/payroll-rules/preview-tax` | No active PTKP configuration for :ptkp_code on :date. |
+| `pph21.ter_bracket_missing` | 422 | `POST /api/payroll-rules/preview-tax` | No active TER bracket covers this gross income on the given date. |
+| `pph21.progressive_bracket_missing` | 422 | `POST /api/payroll-rules/preview-tax` | No active progressive (Pasal 17) brackets on the given date. |
+| `pph21.gross_up_not_converged` | 422 | `POST /api/payroll-rules/preview-tax` | Tax allowance (gross-up) did not converge within the allowed steps. |
+| `pph21.months_worked_invalid` | 422 | `POST /api/payroll-rules/preview-tax` | Months worked must be between 1 and 12. |
+| `pph21.method_invalid` | 422 | `POST /api/payroll-rules/preview-tax` | Calculation method must be gross or gross_up. |
+| `pph21.invalid_amount` | 422 | `POST /api/payroll-rules/preview-tax` | The :field amount must be a non-negative decimal number. |
+| `payroll.effective_to_before_from` | 422 | `POST/PUT /api/pph21-ter-brackets`, `/api/bpjs-rate-configs`, `/api/pph21-ptkp-configs`, `/api/pph21-progressive-brackets`, `/api/employee-salary-components` | Effective end date cannot be earlier than the effective start date. |
+| `payroll.effective_range_overlap` | 422 | `POST/PUT /api/pph21-ter-brackets`, `/api/bpjs-rate-configs`, `/api/pph21-ptkp-configs`, `/api/pph21-progressive-brackets`, `/api/employee-salary-components` | The effective date range overlaps an existing rate or configuration with the same key. |
+| `payroll.gross_range_invalid` | 422 | `POST/PUT /api/pph21-ter-brackets`, `/api/pph21-progressive-brackets` | Gross upper bound must be greater than the lower bound. |
 | `wms.lot_number_duplicate` | 422 | `POST /api/product-lots` | A lot with this number already exists for the selected product and warehouse. |
 | `wms.lot_expiry_before_manufacture` | 422 | `POST /api/product-lots`, `PUT /api/product-lots/{productLot}` | The expiry date must be on or after the manufacture date. |
 | `wms.lot_depleted_immutable` | 422 | `PUT /api/product-lots/{productLot}` | A depleted lot cannot change its status. |
@@ -115,6 +128,18 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `wms.landed_cost_field_immutable` | 422 | `PUT /api/landed-costs/{landedCost}` | This field cannot be changed after the landed cost is created. |
 | `wms.landed_cost_fx_idr_must_be_one` | 422 | `POST /api/landed-costs`, `PUT /api/landed-costs/{landedCost}` | The exchange rate for IDR must be exactly 1. |
 | `wms.landed_cost_fx_rate_invalid` | 422 | `POST /api/landed-costs`, `PUT /api/landed-costs/{landedCost}` | The exchange rate must be greater than zero. |
+| `hr.attendance_clock_out_before_in` | 422 | `POST /api/attendance-records`, `PUT /api/attendance-records/{attendance_record}`, `POST /api/attendance-records/bulk`, `POST /api/ess/attendance/clock-out` | Clock-out time cannot be earlier than clock-in time. |
+| `hr.attendance_locked_by_payroll` | 422 | `PUT/DELETE /api/attendance-records/{attendance_record}`, `POST /api/attendance-records/bulk` (baris terkunci), `POST /api/ess/attendance/clock-out` | This attendance record is locked by payroll and cannot be changed. |
+| `hr.attendance_already_clocked_in` | 422 | `POST /api/ess/attendance/clock-in` | You have already clocked in today. |
+| `hr.attendance_locked_by_payroll` (ESS) | 422 | `POST /api/ess/attendance/clock-in` | This attendance record is locked by payroll and cannot be changed. (Dicek sebelum mutasi.) |
+| `hr.attendance_duplicate_date` | 422 | `POST /api/attendance-records`, `PUT /api/attendance-records/{attendance_record}` | An attendance record already exists for this employee on this date. |
+| `hr.work_shift_in_use` | 422 | `DELETE /api/work-shifts/{work_shift}` | This work shift is already used by attendance records and cannot be deleted. |
+| `hr.work_shift_end_equals_start` | 422 | `POST /api/work-shifts`, `PUT /api/work-shifts/{work_shift}` | End time must differ from start time. |
+| `hr.work_shift_overnight_mismatch` | 422 | `POST /api/work-shifts`, `PUT /api/work-shifts/{work_shift}` | is_overnight does not match the start and end times. |
+| `hr.attendance_already_clocked_out` | 422 | `POST /api/ess/attendance/clock-out` | You have already clocked out today. |
+| `hr.attendance_not_clocked_in` | 422 | `POST /api/ess/attendance/clock-out` | You have not clocked in today. |
+| `hr.ess_employee_not_linked` | 422 | `GET/POST /api/ess/attendance/*` | Your user account is not linked to an active employee assignment with a branch. |
+| `hr.public_holiday_duplicate` | 422 | `POST /api/public-holidays`, `PUT /api/public-holidays/{public_holiday}` | A holiday already exists on this date for this branch scope. |
 | `hr.leave_type_in_use` | 422 | `DELETE /api/leave-types/{leave_type}` | This leave type is still used by balances or leave requests and cannot be deleted. |
 | `hr.leave_balance_duplicate` | 422 | `POST /api/employee-leave-balances`, `PUT /api/employee-leave-balances/{employee_leave_balance}` | A balance for this employee, leave type, and year already exists. |
 | `hr.leave_balance_overconsumed` | 422 | `POST /api/employee-leave-balances`, `PUT /api/employee-leave-balances/{employee_leave_balance}` | Used plus pending days cannot exceed entitled plus carried-over days. |

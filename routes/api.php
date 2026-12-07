@@ -80,6 +80,7 @@ Route::middleware('auth:sanctum')->group(function () {
     require __DIR__ . '/api/fiscal-years.php';
     require __DIR__ . '/api/fx-revaluations.php';
     require __DIR__ . '/api/goods-receipts.php';
+    require __DIR__ . '/api/hr-attendance.php';
     require __DIR__ . '/api/hr-overtime.php';
     require __DIR__ . '/api/inventory-stocktakes.php';
     require __DIR__ . '/api/journal-entries.php';
@@ -116,6 +117,7 @@ Route::middleware('auth:sanctum')->group(function () {
     require __DIR__ . '/api/uploads.php';
     require __DIR__ . '/api/user-guide.php';
     require __DIR__ . '/api/warehouse-reorder-points.php';
+    require __DIR__ . '/api/payroll-rules.php';
     require __DIR__ . '/api/supplier-categories.php';
     require __DIR__ . '/api/supplier-returns.php';
     require __DIR__ . '/api/suppliers.php';

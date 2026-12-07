@@ -84,6 +84,7 @@ import {
     UserPlus,
     UserRoundSearch,
     Users,
+    Wallet,
     Warehouse,
     Wrench,
 } from 'lucide-react';
@@ -159,6 +160,7 @@ const iconMap: Record<string, LucideIcon> = {
     UserPlus,
     Inbox,
     Activity,
+    Wallet,
     Warehouse,
     Edit3,
     History,

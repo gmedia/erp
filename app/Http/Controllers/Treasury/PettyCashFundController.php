@@ -26,10 +26,15 @@ class PettyCashFundController extends Controller
     {
         $perPage = min(max((int) $request->integer('per_page', 15), 1), 100);
         $scopedBranchId = $this->resolveBranchFromRequest($request);
+        $search = is_string($request->input('search')) ? trim((string) $request->input('search')) : '';
+        $term = '%' . addcslashes($search, '%_\\') . '%';
 
         $funds = PettyCashFund::query()
             ->with(PettyCashFund::RESOURCE_RELATIONS)
             ->when($scopedBranchId !== null, fn ($query) => $query->where('branch_id', $scopedBranchId))
+            ->when($search !== '', fn ($query) => $query->where(fn ($sub) => $sub
+                ->where('code', 'like', $term)
+                ->orWhere('name', 'like', $term)))
             ->orderBy('code')
             ->paginate($perPage);
 

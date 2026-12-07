@@ -40,6 +40,10 @@ const TaxInvoices = lazy(() => import('./pages/tax-invoices/index'));
 const WithholdingTaxSlips = lazy(
     () => import('./pages/withholding-tax-slips/index'),
 );
+const ExpenseCategories = lazy(
+    () => import('./pages/expense-categories/index'),
+);
+const PettyCash = lazy(() => import('./pages/petty-cash/index'));
 const CoretaxExports = lazy(() => import('./pages/coretax-exports/index'));
 const CashFlowForecastReport = lazy(
     () => import('./pages/reports/cash-flow-forecast/index'),
@@ -414,6 +418,22 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <WithholdingTaxSlips />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/expense-categories"
+                    element={
+                        <P>
+                            <ExpenseCategories />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/petty-cash"
+                    element={
+                        <P>
+                            <PettyCash />
                         </P>
                     }
                 />

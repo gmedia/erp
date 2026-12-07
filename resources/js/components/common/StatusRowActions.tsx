@@ -21,7 +21,7 @@ interface StatusRowActionsProps<
 > extends RowActionHandlers<T> {
     actions: StatusActionConfig<A>[];
     processing: boolean;
-    processingLabel: string;
+    processingLabel: string | ((action: A) => string);
     run: (item: T, action: A) => Promise<boolean>;
     /** Item menu tambahan (mis. tautan navigasi) di atas aksi status. */
     extraItems?: React.ReactNode[];
@@ -71,7 +71,13 @@ export function StatusRowActions<
             <StatusActionDialog
                 config={config}
                 processing={processing}
-                processingLabel={processingLabel}
+                processingLabel={
+                    pending === null
+                        ? ''
+                        : typeof processingLabel === 'string'
+                          ? processingLabel
+                          : processingLabel(pending)
+                }
                 onConfirm={() => void handleConfirm()}
                 onCancel={() => setPending(null)}
             />
