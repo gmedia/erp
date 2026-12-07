@@ -23,7 +23,12 @@ class EssAttendanceController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $employee = $this->resolveLinkedEmployee($request);
+        // Riwayat hanya butuh karyawan terhubung (bukan penempatan cabang); 404 selaras endpoint ESS lain.
+        $employee = $request->user()?->employee;
+
+        if (! $employee instanceof Employee) {
+            abort(404);
+        }
 
         $perPage = is_numeric($request->query('per_page')) ? (int) $request->query('per_page') : 15;
 

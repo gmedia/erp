@@ -81,7 +81,7 @@ export default function HrEssPage() {
                         </TabsTrigger>
                     </TabsList>
                     <TabsContent value="attendance">
-                        <EssAttendanceTab />
+                        <EssAttendanceTab hasBranch={hasBranch} />
                     </TabsContent>
                     <TabsContent value="leave">
                         <EssLeaveTab />

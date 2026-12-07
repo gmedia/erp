@@ -8,6 +8,7 @@ import {
 } from '@/components/common/filters';
 import { StatusBadgeLabel } from '@/components/common/StatusBadgeLabel';
 import { useTranslatableText } from '@/components/common/TranslatedText';
+import { resolveOpenRecord } from '@/components/hr-ess/essAttendanceClock';
 import {
     essAttendanceColumns,
     toEssAttendanceRow,
@@ -23,7 +24,7 @@ import { type EssAttendanceRecord } from '@/types/hr-ess';
 import { handleApiError } from '@/utils/errorHandling';
 import { formatDate, formatTime } from '@/utils/formatters';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { format, subMonths } from 'date-fns';
+import { format, subDays, subMonths } from 'date-fns';
 import { LogIn, LogOut } from 'lucide-react';
 import { useMemo } from 'react';
 import { toast } from 'sonner';
@@ -33,22 +34,6 @@ const ENDPOINT = '/api/ess/attendance';
 const MONTH_OPTIONS_COUNT = 6;
 
 type ClockAction = 'clock-in' | 'clock-out';
-
-/**
- * Record yang relevan untuk tombol Clock-In/Out: absensi hari ini, atau absensi
- * kemarin yang belum ditutup (shift malam lewat tengah malam).
- */
-export function resolveOpenRecord(
-    records: EssAttendanceRecord[],
-    today: string,
-): EssAttendanceRecord | null {
-    const todayRecord = records.find((row) => row.attendance_date === today);
-    if (todayRecord) {
-        return todayRecord;
-    }
-
-    return records.find((row) => row.clock_in_at && !row.clock_out_at) ?? null;
-}
 
 function useClockActions() {
     const { t } = useTranslation();
@@ -71,9 +56,11 @@ function useClockActions() {
     });
 }
 
-function ClockCard() {
+function ClockCard({ hasBranch }: Readonly<{ hasBranch: boolean }>) {
     const { t } = useTranslation();
-    const today = format(new Date(), 'yyyy-MM-dd');
+    const now = new Date();
+    const today = format(now, 'yyyy-MM-dd');
+    const yesterday = format(subDays(now, 1), 'yyyy-MM-dd');
     const clock = useClockActions();
     const { data, isLoading } = useQuery({
         queryKey: [QUERY_KEY, 'today'],
@@ -86,7 +73,7 @@ function ClockCard() {
         },
     });
 
-    const record = resolveOpenRecord(data ?? [], today);
+    const record = resolveOpenRecord(data ?? [], today, yesterday);
     const clockedIn = Boolean(record?.clock_in_at);
     const clockedOut = Boolean(record?.clock_out_at);
     let hint = t('page.hr_ess.clock_hint_idle');
@@ -138,7 +125,12 @@ function ClockCard() {
                 <div className="grid grid-cols-2 gap-2">
                     <Button
                         className="h-11"
-                        disabled={isLoading || clockedIn || clock.isPending}
+                        disabled={
+                            !hasBranch ||
+                            isLoading ||
+                            clockedIn ||
+                            clock.isPending
+                        }
                         onClick={() => clock.mutate('clock-in')}
                     >
                         <LogIn className="mr-2 size-4" aria-hidden="true" />
@@ -148,6 +140,7 @@ function ClockCard() {
                         className="h-11"
                         variant="outline"
                         disabled={
+                            !hasBranch ||
                             isLoading ||
                             !clockedIn ||
                             clockedOut ||
@@ -180,7 +173,9 @@ function monthOptions(): SelectOption[] {
 const SEARCH_LABEL = essLabel('search_attendance', 'Search status or notes...');
 
 /** Tab Absensi Saya: tombol Clock-In/Out mandiri + riwayat absensi bulanan. */
-export function EssAttendanceTab() {
+export function EssAttendanceTab({
+    hasBranch,
+}: Readonly<{ hasBranch: boolean }>) {
     const { t } = useTranslation();
     const columns = useMemo(() => essAttendanceColumns, []);
     const currentMonth = format(new Date(), 'yyyy-MM');
@@ -203,7 +198,7 @@ export function EssAttendanceTab() {
 
     return (
         <div className="grid gap-3" data-testid="ess-attendance-tab">
-            <ClockCard />
+            <ClockCard hasBranch={hasBranch} />
             <HrLeaveTabPanel<EssAttendanceRecord, EssAttendanceRow, never>
                 columns={columns}
                 mapRow={toEssAttendanceRow}

@@ -4,6 +4,7 @@ import { login } from '../helpers';
 import {
     createEssEdgeAccounts,
     createEssFixture,
+    createEssNoBranchAccount,
     ESS_PASSWORD,
     uniqueToken,
     type EssFixture,
@@ -403,6 +404,31 @@ test.describe('Portal ESS (/ess)', () => {
         await expect(
             sheet.getByRole('button', { name: 'Cetak slip gaji', exact: true }),
         ).toBeEnabled();
+    });
+
+    test('karyawan tanpa penempatan cabang: tombol absen nonaktif dan tanpa error 422', async ({
+        page,
+    }) => {
+        const email = createEssNoBranchAccount(uniqueToken());
+        const failedResponses: string[] = [];
+        page.on('response', (res) => {
+            if (res.url().includes('/api/ess/') && res.status() >= 400) {
+                failedResponses.push(`${res.status()} ${res.url()}`);
+            }
+        });
+
+        await openEss(page, email);
+        const card = page.getByTestId('ess-clock-card');
+        await expect(page.getByTestId('ess-no-placement')).toBeVisible();
+        await expect(card).toBeVisible();
+        await expect(
+            card.getByRole('button', { name: 'Absen masuk', exact: true }),
+        ).toBeDisabled();
+        await expect(
+            card.getByRole('button', { name: 'Absen pulang', exact: true }),
+        ).toBeDisabled();
+        await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+        expect(failedResponses).toEqual([]);
     });
 
     test('akun tanpa data karyawan melihat penjelasan, bukan error', async ({

@@ -101,3 +101,21 @@ export function createEssEdgeAccounts(token: string): EssAccounts {
 
     return { unlinkedEmail, noAccessEmail };
 }
+
+/** Karyawan ber-izin `ess` TANPA penempatan cabang (employment tanpa branch_id). */
+export function createEssNoBranchAccount(token: string): string {
+    const email = `ess-nobranch-${token.toLowerCase()}@perusahaan.contoh`;
+
+    const php = [
+        `$user = \\App\\Models\\User::factory()->create(['name' => 'Karyawan Tanpa Cabang ${token}', 'email' => '${email}']);`,
+        `$employee = \\App\\Models\\Employee::factory()->create(['user_id' => $user->id, 'name' => 'Karyawan Tanpa Cabang ${token}', 'email' => '${email}']);`,
+        `\\App\\Models\\Employment::factory()->create(['employee_id' => $employee->id, 'is_current' => true, 'branch_id' => null]);`,
+        `$permission = \\App\\Models\\Permission::firstOrCreate(['name' => 'ess'], ['display_name' => 'Employee Self Service']);`,
+        `$employee->permissions()->sync([$permission->id]);`,
+        `echo json_encode(['ok' => true]) . PHP_EOL;`,
+    ].join('\n');
+
+    runTinker(php);
+
+    return email;
+}

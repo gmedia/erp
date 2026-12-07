@@ -41,6 +41,7 @@ export function essAttendanceColumns(): ColumnDef<EssAttendanceRow>[] {
             accessorKey: 'attendance_date',
             label: essLabel('col_date', 'Date'),
             mobile: 'title',
+            enableSorting: false,
         }),
         createTextColumn<EssAttendanceRow>({
             accessorKey: 'clock_in_label',

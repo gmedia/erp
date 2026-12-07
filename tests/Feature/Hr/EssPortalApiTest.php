@@ -56,6 +56,17 @@ it('ESS absensi memfilter per bulan dan menyertakan meta paginasi', function () 
     getJson('/api/ess/attendance?month[]=2026-11')->assertOk()->assertJsonCount(3, 'data');
 });
 
+it('ESS riwayat absensi tetap terbaca tanpa penempatan cabang (tanpa 422)', function () {
+    $user = createTestUserWithPermissions(['ess']);
+    Sanctum::actingAs($user, ['*']);
+    AttendanceRecord::factory()->create([
+        'employee_id' => $user->employee->id,
+        'attendance_date' => '2026-11-03',
+    ]);
+
+    getJson('/api/ess/attendance')->assertOk()->assertJsonCount(1, 'data');
+});
+
 it('ESS lembur mendukung pencarian, per_page terbatas, dan meta paginasi', function () {
     $actor = essPortalActor();
 
@@ -68,6 +79,13 @@ it('ESS lembur mendukung pencarian, per_page terbatas, dan meta paginasi', funct
         'employee_id' => $actor['employee']->id,
         'branch_id' => $actor['branch']->id,
         'reason' => 'Audit gudang',
+    ]);
+
+    // Pengajuan karyawan lain dengan kata kunci yang sama tidak boleh ikut muncul.
+    OvertimeRequest::factory()->create([
+        'employee_id' => Employee::factory()->create()->id,
+        'branch_id' => $actor['branch']->id,
+        'reason' => 'Penutupan buku akhir bulan',
     ]);
 
     $all = getJson('/api/ess/overtime-requests?per_page=1')->assertOk();
