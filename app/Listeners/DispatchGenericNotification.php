@@ -12,6 +12,7 @@ use App\Models\LeaveRequest;
 use App\Models\OvertimeRequest;
 use App\Models\PayrollRun;
 use App\Models\PettyCashTransaction;
+use App\Models\ProjectTimesheet;
 use App\Models\VehicleLoan;
 use App\Notifiables\ApprovalEvent;
 use App\Services\NotificationService;
@@ -162,6 +163,14 @@ class DispatchGenericNotification
 
             if (is_string($ulid) && $ulid !== '') {
                 return "/expense-claims/{$ulid}";
+            }
+        }
+
+        if ($request->approvable_type === ProjectTimesheet::class) {
+            $ulid = ProjectTimesheet::query()->whereKey($request->approvable_id)->value('ulid');
+
+            if (is_string($ulid) && $ulid !== '') {
+                return "/projects/timesheets/{$ulid}";
             }
         }
 

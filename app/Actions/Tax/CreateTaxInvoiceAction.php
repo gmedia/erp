@@ -52,8 +52,8 @@ class CreateTaxInvoiceAction
         $defaults = $this->defaultAmounts($source, $direction, $branchId);
 
         return DB::transaction(function () use ($payload, $source, $direction, $taxDate, $currency, $taxExchangeRate, $branchId, $snapshot, $defaults): TaxInvoice {
-            $this->assertTaxDateOpen($taxDate);
-            $this->assertPeriodOpenFor($payload, $taxDate);
+            $this->assertTaxDateOpen($taxDate, $branchId);
+            $this->assertPeriodOpenFor($payload, $taxDate, $branchId);
 
             return TaxInvoice::query()->create([
                 'branch_id' => $branchId,

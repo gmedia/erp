@@ -2,6 +2,7 @@
 
 namespace Tests\Traits;
 
+use App\Models\Branch;
 use App\Models\Employee;
 use App\Models\Employment;
 use App\Models\Permission;
@@ -21,7 +22,10 @@ final class CreatesBranchScopedUser
     {
         $user = User::factory()->create();
         $employee = Employee::factory()->create(['user_id' => $user->id]);
+        // Perusahaan employment mengikuti cabangnya (data nyata); tanpa cabang, factory membuat perusahaan sendiri.
+        $companyId = $branchId !== null ? Branch::query()->whereKey($branchId)->value('company_id') : null;
         Employment::factory()->create([
+            ...($companyId !== null ? ['company_id' => $companyId] : []),
             'employee_id' => $employee->id,
             'branch_id' => $branchId,
             'department_id' => null,

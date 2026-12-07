@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Hr;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Hr\Concerns\ResolvesListPerPage;
 use App\Http\Requests\Hr\BpjsRateConfigRequest;
 use App\Http\Resources\Hr\BpjsRateConfigResource;
 use App\Models\BpjsRateConfig;
@@ -14,6 +15,8 @@ use Illuminate\Http\Request;
  */
 class BpjsRateConfigController extends Controller
 {
+    use ResolvesListPerPage;
+
     public function index(Request $request): JsonResponse
     {
         $query = BpjsRateConfig::query()->orderBy('program')->orderByDesc('effective_from');
@@ -24,7 +27,7 @@ class BpjsRateConfigController extends Controller
             $query->where('program', $program);
         }
 
-        return BpjsRateConfigResource::collection($query->paginate(100))->response();
+        return BpjsRateConfigResource::collection($query->paginate($this->listPerPage($request, 100)))->response();
     }
 
     public function store(BpjsRateConfigRequest $request): JsonResponse

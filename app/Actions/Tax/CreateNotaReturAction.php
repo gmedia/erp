@@ -36,7 +36,7 @@ class CreateNotaReturAction
             $this->assertOutputDirection($locked);
             $this->assertNotDraft($locked);
             $this->assertCreditNoteMatches($locked, $creditNote);
-            $this->assertTaxDateOpen($taxDate);
+            $this->assertTaxDateOpen($taxDate, $locked->branch_id, $locked->company_id);
             $this->assertNotaReturWithinOriginalCaps(
                 $locked,
                 (string) $payload['dpp_idr'],

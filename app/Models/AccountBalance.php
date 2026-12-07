@@ -68,6 +68,7 @@ class AccountBalance extends Model
         'closing_balance',
         'movement',
         'last_recalculated_at',
+        'company_id',
     ];
 
     /**

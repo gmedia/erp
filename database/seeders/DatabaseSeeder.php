@@ -197,6 +197,9 @@ class DatabaseSeeder extends Seeder
             PermissionSeeder::class,
             MenuSeeder::class,
             OvertimeRateConfigSeeder::class,
+            Pph21TerSeeder::class,
+            BpjsRateSeeder::class,
+            PayrollComponentSeeder::class,
             SettingSampleDataSeeder::class,
             PipelineSampleDataSeeder::class,
             CrmPipelineSeeder::class,
@@ -250,6 +253,9 @@ class DatabaseSeeder extends Seeder
         // Jurnal penutup tahunan dibuat ACTION dengan prefix CL-; setelah ditutup, nomornya
         // disamakan ke urutan JV demo agar tetap naik sesuai tanggal (#503 butir 3).
         $this->renumberDemoJournalEntries($journalIdBoundary, includeClosingEntries: true);
+
+        // Data demo penggajian setelah karyawan demo dan data referensi payroll tersedia (T3A-PR8, #1066).
+        $this->call(PayrollSampleDataSeeder::class);
 
         // Assign all permissions to sample users for easy testing. Cari karyawan lewat
         // user_id: email karyawan bisa berbeda dari email user di data demo lama (PR432).

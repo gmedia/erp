@@ -26,11 +26,13 @@ class ClosePeriodAction
                 ]);
             }
 
+            $companyId = $periodClosing->company_id !== null ? (int) $periodClosing->company_id : null;
             $month = $periodClosing->period_month ?? 12;
             $this->recalculate->execute(
                 $periodClosing->fiscal_year_id,
                 $month,
                 $periodClosing->period_year,
+                $companyId,
             );
             $entry = $periodClosing->isAnnual()
                 ? $this->createAnnualClosingEntry($periodClosing)
@@ -62,6 +64,7 @@ class ClosePeriodAction
     {
         $entry = JournalEntry::create([
             'fiscal_year_id' => $periodClosing->fiscal_year_id,
+            'company_id' => $periodClosing->company_id,
             'entry_number' => 'CL-' . $periodClosing->id . '-' . now()->format('YmdHis') . '-' . Str::random(6),
             'entry_date' => $periodClosing->fiscalYear->end_date->toDateString(),
             'reference' => 'Period Closing #' . $periodClosing->id,
@@ -78,6 +81,7 @@ class ClosePeriodAction
         $rows = DB::table('journal_entry_lines')
             ->join('journal_entries', 'journal_entry_lines.journal_entry_id', '=', 'journal_entries.id')
             ->join('accounts', 'accounts.id', '=', 'journal_entry_lines.account_id')
+            ->when($periodClosing->company_id !== null, fn ($query) => $query->where('journal_entries.company_id', $periodClosing->company_id))
             ->where('journal_entries.fiscal_year_id', $periodClosing->fiscal_year_id)
             ->where('journal_entries.status', 'posted')
             ->where('journal_entries.journal_type', '<>', 'closing')
@@ -151,6 +155,7 @@ class ClosePeriodAction
         $net = DB::table('journal_entry_lines')
             ->join('journal_entries', 'journal_entry_lines.journal_entry_id', '=', 'journal_entries.id')
             ->join('accounts', 'accounts.id', '=', 'journal_entry_lines.account_id')
+            ->when($periodClosing->company_id !== null, fn ($query) => $query->where('journal_entries.company_id', $periodClosing->company_id))
             ->where('journal_entries.fiscal_year_id', $periodClosing->fiscal_year_id)
             ->where('journal_entries.status', 'posted')
             ->where('journal_entries.journal_type', '<>', 'closing')

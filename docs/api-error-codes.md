@@ -22,6 +22,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `account.has_journal_entries` | 422 | `DELETE /api/accounts/{account}` | Cannot delete account with journal entries. |
 | `journal_entry.posted_cannot_be_deleted` | 403 | `DELETE /api/journal-entries/{journal_entry}` | Posted journal entries cannot be deleted. |
 | `journal_entry.cross_company_branch_mismatch` | 422 | `POST /api/journal-entries`, `PUT /api/journal-entries/{journal_entry}` | A journal entry cannot mix branches from different companies; use the intercompany flow. |
+| `company.scope_forbidden` | 403 | Semua endpoint ber-scope perusahaan (header `X-Company-Id` / query `company_id`) | You do not have access to the requested company. |
 | `entity_approval_history.entity_type_not_supported` | 400 | `GET /api/entity-states/{entityType}/{entityId}/approvals` | Entity type is not supported. |
 | `user_guide.not_found` | 404 | `GET /api/user-guide/{slug}` | Guide not found. |
 | `notification.not_found` | 404 | `POST /api/notifications/{notification}/read` | Notification not found. |
@@ -203,6 +204,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `treasury.not_found` | 404 | `POST /api/ess/cash-advances/{cashAdvance}/*`, `POST /api/ess/expense-claims/{expenseClaim}/*` | The requested document was not found. |
 | `projects.has_tasks` | 422 | `DELETE /api/projects/{project}` | The project already has WBS tasks and cannot be deleted. |
 | `projects.has_billed_milestones` | 422 | `DELETE /api/projects/{project}` | The project has billed milestones and cannot be deleted. |
+| `projects.has_timesheet_entries` | 422 | `DELETE /api/projects/{project}` | The project has project timesheet entries and cannot be deleted. |
 | `projects.task_cycle` | 422 | `PUT /api/projects/{project}/tasks/{task}` | A task cannot be its own parent or a descendant's child (circular WBS hierarchy). |
 | `projects.task_has_children` | 422 | `DELETE /api/projects/{project}/tasks/{task}` | The task has sub-tasks and cannot be deleted. |
 | `projects.milestone_billed` | 422 | `PUT/DELETE /api/projects/{project}/milestones/{milestone}` | A billed milestone can no longer be changed or deleted. |

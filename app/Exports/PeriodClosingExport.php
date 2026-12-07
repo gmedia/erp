@@ -12,6 +12,10 @@ class PeriodClosingExport extends BaseExport
     {
         $query = PeriodClosing::query()->with(['fiscalYear', 'closedBy', 'reopenedBy']);
 
+        if (isset($this->filters['company_id'])) {
+            $query->where('company_id', (int) $this->filters['company_id']);
+        }
+
         $this->applyConfiguredFilters(
             $query,
             $this->filters,
