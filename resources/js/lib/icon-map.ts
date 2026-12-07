@@ -67,6 +67,7 @@ import {
     QrCode,
     Receipt,
     ReceiptText,
+    Repeat,
     RotateCcw,
     Ruler,
     Scale,
@@ -193,6 +194,7 @@ const iconMap: Record<string, LucideIcon> = {
     Clock,
     Umbrella,
     SlidersHorizontal,
+    Repeat,
 };
 
 export function getIcon(name: string | null): LucideIcon | undefined {
