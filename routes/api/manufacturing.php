@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Manufacturing\BillOfMaterialController;
+use App\Http\Controllers\Manufacturing\MrpRunController;
 use App\Http\Controllers\Manufacturing\ProductionOrderController;
 use Illuminate\Support\Facades\Route;
 
@@ -50,4 +51,16 @@ Route::middleware('permission:production_order,true')->group(function () {
         ->middleware('permission:production_order.complete,true');
     Route::post('production-orders/{productionOrder}/reverse', [ProductionOrderController::class, 'reverse'])
         ->middleware('permission:production_order.reverse,true');
+});
+
+// MRP Run: kebutuhan bersih material + rekomendasi draf PR/Perintah Produksi (T4B-PR4, #1096).
+// Parameter rute memakai ULID (route key `ulid`).
+Route::middleware('permission:mrp_run,true')->group(function () {
+    Route::get('mrp-runs', [MrpRunController::class, 'index']);
+    Route::get('mrp-runs/{mrpRun}', [MrpRunController::class, 'show']);
+
+    Route::post('mrp-runs', [MrpRunController::class, 'store'])
+        ->middleware('permission:mrp_run.create,true');
+    Route::post('mrp-runs/{mrpRun}/generate', [MrpRunController::class, 'generate'])
+        ->middleware('permission:mrp_run.generate,true');
 });
