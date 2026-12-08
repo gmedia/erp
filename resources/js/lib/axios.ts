@@ -20,7 +20,7 @@ axios.interceptors.request.use((config) => {
     }
     config.headers['X-Locale'] = getStoredLocale();
     const activeCompanyId = getActiveCompanyId();
-    if (activeCompanyId) {
+    if (activeCompanyId && config.headers['X-Company-Id'] === undefined) {
         config.headers['X-Company-Id'] = activeCompanyId;
     }
     return config;

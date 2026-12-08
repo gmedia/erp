@@ -22,6 +22,7 @@ import { useTranslation } from '@/contexts/i18n-context';
 import { useCrudPage } from '@/hooks/useCrudPage';
 import { usePermissions } from '@/hooks/usePermissions';
 import AppLayout from '@/layouts/app-layout';
+import { getActiveCompanyId, setActiveCompanyId } from '@/lib/active-company';
 import { type BreadcrumbItem } from '@/types';
 import { type Company } from '@/types/company';
 import { type CompanyFormData } from '@/utils/company-schemas';
@@ -68,7 +69,26 @@ export default function CompaniesPage() {
         },
     });
 
-    const { handleFormSubmit, handleAdd, handleEdit, handleFormClose } = crud;
+    const {
+        handleFormSubmit,
+        handleAdd,
+        handleEdit,
+        handleFormClose,
+        handleDeleteConfirm,
+        itemToDelete,
+    } = crud;
+
+    // Menghapus entitas yang sedang aktif: lepaskan pilihannya lebih dulu agar permintaan berikutnya
+    // (muat ulang daftar) tidak membawa `X-Company-Id` perusahaan yang sudah tidak ada (403).
+    const onConfirmDelete = useCallback(() => {
+        if (
+            itemToDelete !== null &&
+            getActiveCompanyId() === String(itemToDelete.id)
+        ) {
+            setActiveCompanyId(null);
+        }
+        handleDeleteConfirm();
+    }, [itemToDelete, handleDeleteConfirm]);
 
     const columns = useMemo(
         () =>
@@ -203,7 +223,7 @@ export default function CompaniesPage() {
                         if (!next) crud.handleDeleteCancel();
                     }}
                     item={crud.itemToDelete}
-                    onConfirm={crud.handleDeleteConfirm}
+                    onConfirm={onConfirmDelete}
                     isLoading={crud.isDeleting}
                     getDeleteMessage={(item) =>
                         t(`${PAGE}.delete_message`, { name: item.name })

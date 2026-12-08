@@ -20,6 +20,9 @@ export function useAccessibleCompanies() {
         queryFn: async () => {
             const response = await axios.get('/api/companies', {
                 params: { per_page: 100, is_active: 1 },
+                // Daftar perusahaan yang boleh dipilih tidak bergantung pada entitas aktif; header
+                // kosong mencegah ID basi memicu 403 sehingga pilihan basi bisa dibersihkan.
+                headers: { 'X-Company-Id': '' },
             });
 
             return (response.data?.data ?? []) as Company[];
