@@ -18,12 +18,12 @@ export function collectModuleRoutes(
     const seen = new Map<string, string>();
 
     return Object.keys(modules)
-        .sort()
+        .sort((a, b) => a.localeCompare(b))
         .flatMap((file) => {
             const routes = modules[file]?.routes;
 
             if (!Array.isArray(routes)) {
-                throw new Error(
+                throw new TypeError(
                     `Route module "${file}" must export a "routes" array.`,
                 );
             }

@@ -110,7 +110,8 @@ class AppServiceProvider extends ServiceProvider
     protected function registerModularTranslationLoader(): void
     {
         $this->app->extend('translation.loader', function (Loader $loader, $app): Loader {
-            $frameworkLang = dirname((string) (new ReflectionClass(TranslationServiceProvider::class))->getFileName()) . '/lang';
+            $providerFile = (new ReflectionClass(TranslationServiceProvider::class))->getFileName();
+            $frameworkLang = dirname((string) $providerFile) . '/lang';
 
             $modular = new ModularFileLoader($app['files'], [$frameworkLang, $app['path.lang']]);
 
