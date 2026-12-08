@@ -57,6 +57,16 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `company.has_subsidiaries` | 422 | `DELETE /api/companies/{company}` | This company still has subsidiaries and cannot be deleted. |
 | `company.has_employments` | 422 | `DELETE /api/companies/{company}` | The company still has employment records and cannot be deleted. |
 | `company.logo_upload_failed` | 422 | `POST/PUT /api/companies` | Failed to store the company logo. Please upload it again. |
+| `api_key.invalid` | 401 | `/api/external/v1/*` | The API key is missing or invalid. |
+| `api_key.revoked` | 401 | `/api/external/v1/*` | This API key has been revoked. |
+| `api_key.expired` | 401 | `/api/external/v1/*` | This API key has expired. |
+| `api_key.company_inactive` | 401 | `/api/external/v1/*` | The company for this API key is not active. |
+| `api_key.ip_not_allowed` | 403 | `/api/external/v1/*` (di luar `allowed_ips` CIDR) | Requests from this IP address are not allowed for this API key. |
+| `api_key.insufficient_scope` | 403 | `/api/external/v1/*` | This API key does not have the scope required for this endpoint. |
+| `api_key.rate_limited` | 429 | `/api/external/v1/*` (limiter per-key; header `Retry-After`) | Rate limit exceeded for this API key. Retry later. |
+| `api_key.method_not_allowed` | 405 | `/api/external/v1/*` (scope `*:read` dengan method selain GET/HEAD; header `Allow`) | This API key can only be used with read-only methods (GET, HEAD). |
+| `api_key.already_revoked` | 422 | `POST /api/api-keys/{apiKey}/revoke`, `.../rotate` | This API key has already been revoked. |
+| `company.scope_forbidden` | 403 | Semua endpoint multi-perusahaan (`X-Company-Id`/`company_id` di luar cakupan user) | You do not have access to the requested company. |
 | `accounting.gl_setting_not_configured` | 422 | `ResolveControlAccountAction::resolveSettingAccount()` (posting konsolidasi/antar perusahaan) | The GL account for :setting is not configured, inactive, or not available in the applicable COA. |
 | `fx.rate_overlap` | 422 | `POST/PUT /api/exchange-rates` (kunci pesan validasi pada `effective_from`) | An exchange rate for this currency pair and rate type already covers part of this period. |
 | `fx.rate_not_found` | 422 | `GET /api/exchange-rates/resolve`; resolusi kurs internal (`ResolveExchangeRateAction`, dipakai transaksi valas) | No exchange rate for :from to :to on :date. Resolution fails closed and never falls back to an older rate. |
@@ -227,6 +237,16 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `manufacturing.production_order_pending_approval` | 422 | `POST /api/production-orders/{productionOrder}/release` | This production order is waiting for approval and cannot be released directly. |
 | `manufacturing.production_order_approval_required` | 422 | `POST /api/production-orders/{productionOrder}/release` | An approval flow is configured for production orders. Release happens through the approval. |
 | `manufacturing.production_order_not_cancellable` | 422 | `POST /api/production-orders/{productionOrder}/cancel` | Only draft or released production orders can be cancelled. |
+| `manufacturing.production_order_not_released` | 422 | `POST /api/production-orders/{productionOrder}/issue` | Only released production orders can issue materials. |
+| `manufacturing.production_order_not_in_progress` | 422 | `POST /api/production-orders/{productionOrder}/complete` | Only in-progress production orders can be completed. |
+| `manufacturing.production_order_not_reversible` | 422 | `POST /api/production-orders/{productionOrder}/reverse` | Only in-progress or completed production orders can be reversed. |
+| `manufacturing.production_order_date_before_start` | 422 | `POST /api/production-orders/{productionOrder}/{complete,reverse}` | The date must not be before the actual start or end date of the production order. |
+| `manufacturing.production_order_invalid_output` | 422 | `POST /api/production-orders/{productionOrder}/complete` | Completed quantity must be greater than zero, and scrap and overhead must not be negative. |
+| `manufacturing.production_order_no_target_warehouse` | 422 | `POST /api/production-orders/{productionOrder}/complete` | Set a target warehouse on the production order before completing it. |
+| `manufacturing.production_order_no_source_warehouse` | 422 | `POST /api/production-orders/{productionOrder}/issue` | A material line has no warehouse and the production order has no source warehouse. |
+| `manufacturing.production_order_nothing_to_consume` | 422 | `POST /api/production-orders/{productionOrder}/issue` | There is no material quantity to issue for this production order. |
+| `manufacturing.production_order_cost_overflow` | 422 | `POST /api/production-orders/{productionOrder}/{issue,complete}` | Cost value is too large to be posted for this production order. |
+| `manufacturing.production_order_warehouse_mismatch` | 422 | `POST /api/production-orders/{productionOrder}/{issue,complete}` | Warehouse must belong to the branch and company of the production order. |
 | `approval.self_approval_forbidden` | 403 | `POST /api/my-approvals/{approvalRequest}/approve` | You cannot approve a document you submitted or that is restricted for your account. |
 | `subscription.not_editable` | 422 | `PUT /api/subscriptions/{subscription}` | Only draft subscriptions can be edited. |
 | `subscription.not_deletable` | 422 | `DELETE /api/subscriptions/{subscription}` | Only draft subscriptions can be deleted. |
@@ -236,14 +256,13 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `subscription.effective_date_out_of_cycle` | 422 | `POST /api/subscriptions/{subscription}/change-plan`, `.../preview-proration` | The effective date must fall within the current billing cycle. |
 | `subscription.currency_mismatch` | 422 | `POST /api/subscriptions/{subscription}/change-plan`, `.../preview-proration` | The new plan must use the same currency as the current plan. |
 | `subscription.interval_mismatch` | 422 | `POST /api/subscriptions/{subscription}/change-plan`, `.../preview-proration` | The new plan must use the same billing interval as the current plan. |
-| `manufacturing.production_order_not_released` | 422 | `POST /api/production-orders/{productionOrder}/issue` | Only released production orders can issue materials. |
-| `manufacturing.production_order_not_in_progress` | 422 | `POST /api/production-orders/{productionOrder}/complete` | Only in-progress production orders can be completed. |
-| `manufacturing.production_order_not_reversible` | 422 | `POST /api/production-orders/{productionOrder}/reverse` | Only in-progress or completed production orders can be reversed. |
-| `manufacturing.production_order_date_before_start` | 422 | `POST /api/production-orders/{productionOrder}/{complete,reverse}` | The date must not be before the actual start or end date of the production order. |
-| `manufacturing.production_order_invalid_output` | 422 | `POST /api/production-orders/{productionOrder}/complete` | Completed quantity must be greater than zero, and scrap and overhead must not be negative. |
-| `manufacturing.production_order_no_target_warehouse` | 422 | `POST /api/production-orders/{productionOrder}/complete` | Set a target warehouse on the production order before completing it. |
-| `manufacturing.production_order_no_source_warehouse` | 422 | `POST /api/production-orders/{productionOrder}/issue` | A material line has no warehouse and the production order has no source warehouse. |
-| `manufacturing.production_order_nothing_to_consume` | 422 | `POST /api/production-orders/{productionOrder}/issue` | There is no material quantity to issue for this production order. |
+| `subscription_billing.not_billable` | 422 | `POST /api/subscription-billing-records/{billingRecord}/retry` | Only active or trial subscriptions can be billed. |
+| `subscription_billing.nothing_to_bill` | 422 | `POST /api/subscription-billing-records/{billingRecord}/retry` | This subscription has no remaining period to bill. |
+| `subscription_billing.not_retryable` | 422 | `POST /api/subscription-billing-records/{billingRecord}/retry` | This billing record cannot be retried. |
+| `subscription_billing.fiscal_year_missing` | 422 | `POST /api/subscription-billing-runs/execute`, `POST /api/subscription-billing-records/{billingRecord}/retry`, `POST /api/subscription-revenue-schedules/recognize` | No open fiscal year covers :date. |
+| `subscription_billing.tax_inclusive_unsupported` | 422 | `POST /api/subscription-billing-runs/execute`, `POST /api/subscription-billing-records/{billingRecord}/retry` | Tax-inclusive VAT rules are not supported for subscription plans. |
+| `subscription.branch_required` | 422 | `POST /api/subscription-billing-runs/execute`, `POST /api/subscription-billing-records/{billingRecord}/retry` (langganan tanpa cabang) | The branch is required. |
+| `concurrency.conflict` | 409 | `POST /api/subscription-billing-runs/execute`, `POST /api/subscription-billing-records/{billingRecord}/retry` (penagihan periode yang sama sedang diproses) | The data is being processed by another user. Reload the page and try again. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 

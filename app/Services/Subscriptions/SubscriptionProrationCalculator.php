@@ -69,6 +69,43 @@ class SubscriptionProrationCalculator
     }
 
     /**
+     * Periode penagihan di muka yang dimulai pada `periodStart`: akhir = satu interval kemudian dikurangi sehari,
+     * `next` = awal periode berikutnya (= tanggal tagih berikutnya).
+     *
+     * @return array{start: string, end: string, next: string}
+     */
+    public function billingPeriod(string $periodStart, string $billingInterval, int $intervalCount): array
+    {
+        [$unit, $perInterval] = $this->intervalUnit($billingInterval, $intervalCount);
+        $start = new DateTimeImmutable($periodStart);
+        $next = $this->shift($start, $unit, $perInterval * $intervalCount);
+
+        return [
+            'start' => $start->format('Y-m-d'),
+            'end' => $next->modify('-1 day')->format('Y-m-d'),
+            'next' => $next->format('Y-m-d'),
+        ];
+    }
+
+    /**
+     * Jumlah bulan satu siklus penagihan (0 untuk interval harian/mingguan).
+     */
+    public function monthsPerCycle(string $billingInterval, int $intervalCount): int
+    {
+        [$unit, $perInterval] = $this->intervalUnit($billingInterval, $intervalCount);
+
+        return $unit === 'month' ? $perInterval * $intervalCount : 0;
+    }
+
+    /**
+     * Porsi nominal siklus untuk `days` dari `totalDays` hari (2 desimal, half-away-from-zero).
+     */
+    public function prorate(string $amount, int $days, int $totalDays): string
+    {
+        return $this->share($amount, $days, $totalDays);
+    }
+
+    /**
      * Jumlah hari inklusif `start` .. `end` (mis. 2028-02-01 .. 2028-02-29 = 29).
      */
     public function daysInPeriod(string $start, string $end): int
@@ -187,6 +224,18 @@ class SubscriptionProrationCalculator
             'charge_amount' => '0.00',
             'net_amount' => '0.00',
         ];
+    }
+
+    /**
+     * @return array{0: string, 1: int}
+     */
+    private function intervalUnit(string $billingInterval, int $intervalCount): array
+    {
+        if (! isset(self::INTERVAL_UNITS[$billingInterval]) || $intervalCount < 1) {
+            throw new InvalidArgumentException('Interval penagihan tidak dikenal.');
+        }
+
+        return self::INTERVAL_UNITS[$billingInterval];
     }
 
     /**

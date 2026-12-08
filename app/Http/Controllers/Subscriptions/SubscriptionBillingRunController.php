@@ -1,0 +1,151 @@
+<?php
+
+namespace App\Http\Controllers\Subscriptions;
+
+use App\Actions\Subscriptions\GenerateSubscriptionInvoiceAction;
+use App\Actions\Subscriptions\RecognizeDeferredSubscriptionRevenueAction;
+use App\Actions\Subscriptions\RunSubscriptionBillingAction;
+use App\Exceptions\ApiErrorException;
+use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Subscriptions\ListSubscriptionBillingRecordsRequest;
+use App\Http\Requests\Subscriptions\ListSubscriptionRevenueSchedulesRequest;
+use App\Http\Requests\Subscriptions\SubscriptionBillingRecordActionRequest;
+use App\Http\Requests\Subscriptions\SubscriptionBillingRunRequest;
+use App\Http\Resources\Subscriptions\SubscriptionBillingRecordResource;
+use App\Http\Resources\Subscriptions\SubscriptionRevenueScheduleResource;
+use App\Jobs\Subscriptions\RunSubscriptionBillingBatchJob;
+use App\Models\CustomerSubscription;
+use App\Models\SubscriptionBillingRecord;
+use App\Models\SubscriptionRevenueSchedule;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
+use Throwable;
+
+/**
+ * Penagihan langganan berulang: daftar catatan, pratinjau/eksekusi batch, retry, jadwal & pengakuan pendapatan
+ * ditangguhkan (T4A-PR2b, #1090). URL publik memakai `ulid` (Rule 10). Semua jalur dibatasi cabang pengguna.
+ */
+class SubscriptionBillingRunController extends Controller
+{
+    use ResolvesBranchScope;
+
+    public function indexRecords(ListSubscriptionBillingRecordsRequest $request): JsonResponse
+    {
+        $validated = $request->validated();
+        $branchId = $this->resolveBranchScope(isset($validated['branch_id']) ? (int) $validated['branch_id'] : null);
+        $search = isset($validated['search']) ? trim((string) $validated['search']) : '';
+        $term = '%' . addcslashes($search, '%_\\') . '%';
+
+        $records = SubscriptionBillingRecord::query()
+            ->with(['customerSubscription:id,ulid,subscription_number,customer_id', 'customerSubscription.customer:id,name', 'customerInvoice:id,invoice_number,status,journal_entry_id'])
+            ->when($branchId !== null, fn (Builder $query) => $query->where('branch_id', $branchId))
+            ->when(! empty($validated['status']), fn (Builder $query) => $query->where('status', $validated['status']))
+            ->when(! empty($validated['customer_subscription_id']), fn (Builder $query) => $query->where('customer_subscription_id', (int) $validated['customer_subscription_id']))
+            ->when(($validated['billing_type'] ?? null) === 'prorated', fn (Builder $query) => $query->whereNotNull('prorated_amount'))
+            ->when(($validated['billing_type'] ?? null) === 'recurring', fn (Builder $query) => $query->whereNull('prorated_amount'))
+            ->when(! empty($validated['date_from']), fn (Builder $query) => $query->whereDate('billing_period_start', '>=', $validated['date_from']))
+            ->when(! empty($validated['date_to']), fn (Builder $query) => $query->whereDate('billing_period_start', '<=', $validated['date_to']))
+            ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $inner) => $inner
+                ->whereHas('customerSubscription', fn (Builder $sub) => $sub
+                    ->where('subscription_number', 'like', $term)
+                    ->orWhereHas('customer', fn (Builder $customer) => $customer->where('name', 'like', $term)))
+                ->orWhereHas('customerInvoice', fn (Builder $invoice) => $invoice->where('invoice_number', 'like', $term))))
+            ->orderByDesc('id')
+            ->paginate((int) ($validated['per_page'] ?? 15));
+
+        return SubscriptionBillingRecordResource::collection($records)->response();
+    }
+
+    public function preview(SubscriptionBillingRunRequest $request, RunSubscriptionBillingAction $action): JsonResponse
+    {
+        $validated = $request->validated();
+        $branchId = $this->resolveBranchScope(isset($validated['branch_id']) ? (int) $validated['branch_id'] : null);
+
+        return response()->json(['data' => $action->preview($this->asOf($validated), $branchId)]);
+    }
+
+    public function execute(SubscriptionBillingRunRequest $request, RunSubscriptionBillingAction $action): JsonResponse
+    {
+        $validated = $request->validated();
+        $branchId = $this->resolveBranchScope(isset($validated['branch_id']) ? (int) $validated['branch_id'] : null);
+        $asOf = $this->asOf($validated);
+
+        if ((bool) ($validated['async'] ?? false)) {
+            RunSubscriptionBillingBatchJob::dispatch($asOf, $branchId, Auth::id());
+
+            return response()->json(['data' => ['queued' => true, 'as_of_date' => $asOf]], 202);
+        }
+
+        return response()->json(['data' => ['queued' => false, ...$action->execute($asOf, $branchId, Auth::id())]]);
+    }
+
+    public function retry(
+        SubscriptionBillingRecordActionRequest $request,
+        SubscriptionBillingRecord $billingRecord,
+        GenerateSubscriptionInvoiceAction $generate,
+    ): JsonResponse {
+        $subscription = CustomerSubscription::query()->find($billingRecord->customer_subscription_id);
+
+        $retryable = $billingRecord->customer_invoice_id === null
+            && $subscription !== null
+            && in_array($subscription->status, ['active', 'trial'], true)
+            && $subscription->next_billing_date->toDateString() === $billingRecord->billing_period_start->toDateString();
+
+        if (! $retryable) {
+            throw ApiErrorException::translated(422, 'subscription_billing.not_retryable', 'subscription_billing.not_retryable');
+        }
+
+        try {
+            $outcome = $generate->execute($subscription, Auth::id());
+        } catch (Throwable $exception) {
+            $generate->recordFailure($subscription, $exception instanceof ValidationException
+                ? (string) collect($exception->errors())->flatten()->first()
+                : $exception->getMessage());
+
+            throw $exception;
+        }
+
+        $outcome->record->load(['customerSubscription.customer:id,name', 'customerInvoice:id,invoice_number,status,journal_entry_id']);
+
+        return (new SubscriptionBillingRecordResource($outcome->record))->response();
+    }
+
+    public function indexSchedules(ListSubscriptionRevenueSchedulesRequest $request): JsonResponse
+    {
+        $validated = $request->validated();
+        $branchId = $this->resolveBranchScope(isset($validated['branch_id']) ? (int) $validated['branch_id'] : null);
+
+        $schedules = SubscriptionRevenueSchedule::query()
+            ->with('customerSubscription:id,ulid,subscription_number')
+            ->when($branchId !== null, fn (Builder $query) => $query->where('branch_id', $branchId))
+            ->when(! empty($validated['status']), fn (Builder $query) => $query->where('status', $validated['status']))
+            ->when(! empty($validated['customer_subscription_id']), fn (Builder $query) => $query->where('customer_subscription_id', (int) $validated['customer_subscription_id']))
+            ->when(! empty($validated['subscription_billing_record_id']), fn (Builder $query) => $query->where('subscription_billing_record_id', (int) $validated['subscription_billing_record_id']))
+            ->when(! empty($validated['month_from']), fn (Builder $query) => $query->whereDate('recognition_month', '>=', $validated['month_from']))
+            ->when(! empty($validated['month_to']), fn (Builder $query) => $query->whereDate('recognition_month', '<=', $validated['month_to']))
+            ->orderBy('recognition_month')
+            ->orderBy('id')
+            ->paginate((int) ($validated['per_page'] ?? 15));
+
+        return SubscriptionRevenueScheduleResource::collection($schedules)->response();
+    }
+
+    public function recognize(SubscriptionBillingRunRequest $request, RecognizeDeferredSubscriptionRevenueAction $action): JsonResponse
+    {
+        $validated = $request->validated();
+        $branchId = $this->resolveBranchScope(isset($validated['branch_id']) ? (int) $validated['branch_id'] : null);
+
+        return response()->json(['data' => $action->execute($this->asOf($validated), $branchId, Auth::id())]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     */
+    private function asOf(array $validated): string
+    {
+        return (string) ($validated['as_of_date'] ?? now()->toDateString());
+    }
+}

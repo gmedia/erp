@@ -8,7 +8,9 @@ use App\Actions\Uploads\CleanupChunkedUploadsAction;
 use App\Actions\VehicleLoans\CleanupVehicleLoansAction;
 use App\Actions\VehicleLoans\NotifyOverdueVehicleLoansAction;
 use App\Console\Commands\CleanupSocialLoginTickets;
+use App\Console\Commands\PruneApiKeyUsageLogsCommand;
 use App\Console\Commands\PruneStaleDeviceTokens;
+use App\Console\Commands\RunSubscriptionBillingCommand;
 use App\Console\Commands\RunSystemHealthChecks;
 use App\Models\RecurringJournal;
 use Illuminate\Foundation\Inspiring;
@@ -56,6 +58,12 @@ Artisan::command('recurring-journals:execute', function () {
 
 Schedule::command('recurring-journals:execute')->daily();
 
+// Penagihan langganan berulang (T4A-PR2b, #1090): antrean harian, tanpa tumpang tindih.
+Schedule::command(RunSubscriptionBillingCommand::class)
+    ->dailyAt('01:30')
+    ->withoutOverlapping()
+    ->name('run-subscription-billing');
+
 Schedule::command(CleanupSocialLoginTickets::class)
     ->everyFiveMinutes()
     ->name('cleanup-social-login-tickets');
@@ -87,6 +95,10 @@ Schedule::command('audit-logs:prune')
 Schedule::command(PruneStaleDeviceTokens::class)
     ->daily()
     ->name('prune-stale-device-tokens');
+
+Schedule::command(PruneApiKeyUsageLogsCommand::class)
+    ->daily()
+    ->name('prune-api-key-usage-logs');
 
 Schedule::command('assistant:prune')
     ->daily()

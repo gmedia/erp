@@ -1685,6 +1685,51 @@ class MenuSeeder extends Seeder
                     ],
                 ],
             ],
+            [
+                'name' => 'projects',
+                'display_name' => 'Projects',
+                'permissions' => [
+                    'project',
+                ],
+                'icon' => 'FolderKanban',
+                'url' => null,
+                'child' => [
+                    [
+                        'name' => 'projects_list',
+                        'display_name' => 'Project List',
+                        'permissions' => [
+                            'project',
+                        ],
+                        'icon' => 'FolderKanban',
+                        'url' => 'projects',
+                        'child' => [],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'manufacturing',
+                'display_name' => 'Manufacturing',
+                'permissions' => [
+                    'bom',
+                ],
+                'icon' => 'Factory',
+                'url' => null,
+                'child' => [
+                    [
+                        'name' => 'manufacturing_boms',
+                        'display_name' => 'Bill of Materials',
+                        'permissions' => [
+                            'bom',
+                            'bom.create',
+                            'bom.edit',
+                            'bom.delete',
+                        ],
+                        'icon' => 'ListTree',
+                        'url' => 'manufacturing/boms',
+                        'child' => [],
+                    ],
+                ],
+            ],
         ];
 
         $this->createMenus($menus);
