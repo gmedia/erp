@@ -237,6 +237,16 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `manufacturing.production_order_pending_approval` | 422 | `POST /api/production-orders/{productionOrder}/release` | This production order is waiting for approval and cannot be released directly. |
 | `manufacturing.production_order_approval_required` | 422 | `POST /api/production-orders/{productionOrder}/release` | An approval flow is configured for production orders. Release happens through the approval. |
 | `manufacturing.production_order_not_cancellable` | 422 | `POST /api/production-orders/{productionOrder}/cancel` | Only draft or released production orders can be cancelled. |
+| `manufacturing.production_order_not_released` | 422 | `POST /api/production-orders/{productionOrder}/issue` | Only released production orders can issue materials. |
+| `manufacturing.production_order_not_in_progress` | 422 | `POST /api/production-orders/{productionOrder}/complete` | Only in-progress production orders can be completed. |
+| `manufacturing.production_order_not_reversible` | 422 | `POST /api/production-orders/{productionOrder}/reverse` | Only in-progress or completed production orders can be reversed. |
+| `manufacturing.production_order_date_before_start` | 422 | `POST /api/production-orders/{productionOrder}/{complete,reverse}` | The date must not be before the actual start or end date of the production order. |
+| `manufacturing.production_order_invalid_output` | 422 | `POST /api/production-orders/{productionOrder}/complete` | Completed quantity must be greater than zero, and scrap and overhead must not be negative. |
+| `manufacturing.production_order_no_target_warehouse` | 422 | `POST /api/production-orders/{productionOrder}/complete` | Set a target warehouse on the production order before completing it. |
+| `manufacturing.production_order_no_source_warehouse` | 422 | `POST /api/production-orders/{productionOrder}/issue` | A material line has no warehouse and the production order has no source warehouse. |
+| `manufacturing.production_order_nothing_to_consume` | 422 | `POST /api/production-orders/{productionOrder}/issue` | There is no material quantity to issue for this production order. |
+| `manufacturing.production_order_cost_overflow` | 422 | `POST /api/production-orders/{productionOrder}/{issue,complete}` | Cost value is too large to be posted for this production order. |
+| `manufacturing.production_order_warehouse_mismatch` | 422 | `POST /api/production-orders/{productionOrder}/{issue,complete}` | Warehouse must belong to the branch and company of the production order. |
 | `approval.self_approval_forbidden` | 403 | `POST /api/my-approvals/{approvalRequest}/approve` | You cannot approve a document you submitted or that is restricted for your account. |
 | `subscription.not_editable` | 422 | `PUT /api/subscriptions/{subscription}` | Only draft subscriptions can be edited. |
 | `subscription.not_deletable` | 422 | `DELETE /api/subscriptions/{subscription}` | Only draft subscriptions can be deleted. |
