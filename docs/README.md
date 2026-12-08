@@ -10,7 +10,7 @@ Index for agents and developers. Prefer these paths over inventing new status do
 | [ui-design-rules.md](./ui-design-rules.md) | Aturan UI: page shell, toolbar, tabel, warna status, form, modal |
 | [api-error-codes.md](./api-error-codes.md) | Kode error API dan format respons |
 | [module-registry.md](./module-registry.md) | E2E + Pest registry — **counts = table/YAML rows** |
-| [database/IMPLEMENTATION_STATUS.md](./database/IMPLEMENTATION_STATUS.md) | Implementation status SSOT (baseline `v1.8.0`: `113` route API, `159` menu, `74` panduan, `187` model, `241` migrasi, `67` seeder) |
+| [database/IMPLEMENTATION_STATUS.md](./database/IMPLEMENTATION_STATUS.md) | Implementation status SSOT (baseline `v1.8.0`: `113` route API, `158` menu, `74` panduan, `187` model, `241` migrasi, `67` seeder) |
 | [refactor-sonar-progress.md](./refactor-sonar-progress.md) | **FROZEN** Sonar batch A–G history |
 | [prompt-recommendations.md](./prompt-recommendations.md) | Template prompt untuk agent (create/refactor/test) |
 | `user-guide-*.md` | End-user guides served via `/api/user-guide` — indeks lengkap `74` panduan per domain di bagian [Panduan pengguna](#panduan-pengguna-user-guide-md) |
@@ -220,4 +220,4 @@ Koordinasi aktif sejak 2026-11-17 berada di **https://github.com/gmedia/erp/issu
 - `task.changelog.md` — changelog produk
 - `task.handoff-archive.md` — arsip handoff E2E
 
-Rute API tidak lagi didaftarkan satu per satu: setiap modul punya berkas sendiri di `routes/api/{module-slug}.php` (`113` berkas) yang di-include otomatis oleh `routes/api.php`.
+Rute API dipisah per modul: setiap modul punya berkas sendiri di `routes/api/{module-slug}.php` (`113` berkas) yang didaftarkan secara eksplisit lewat `require __DIR__ . '/api/{module-slug}.php';` di `routes/api.php` (bukan auto-include; berkas yang tidak di-`require` tidak akan termuat).

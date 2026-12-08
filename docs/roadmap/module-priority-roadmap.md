@@ -1,6 +1,6 @@
 # Master Roadmap Prioritas Modul ERP (Fase 1–4)
 
-> **✅ STATUS PENYELESAIAN `v1.8.0`:** Seluruh Fase 1–4 telah **selesai dan ter-merge** ke `main` — Fase 1: `16/16` PR, Fase 2: `23/23` PR, Fase 3: `19/19` PR, Fase 4: `34/34` PR (**total `92/92` PR**). Status implementasi aktual per modul: [IMPLEMENTATION_STATUS.md](../database/IMPLEMENTATION_STATUS.md) (baseline empiris `v1.8.0`: `113` berkas route API, `159` entri menu, `74` panduan pengguna, `187` model, `241` migrasi, `67` seeder).
+> **✅ STATUS PENYELESAIAN `v1.8.0`:** Seluruh Fase 1–4 telah **selesai dan ter-merge** ke `main` — Fase 1: `16/16` PR, Fase 2: `23/23` PR, Fase 3: `19/19` PR, Fase 4: `34/34` PR (**total `92/92` PR**). Status implementasi aktual per modul: [IMPLEMENTATION_STATUS.md](../database/IMPLEMENTATION_STATUS.md) (baseline empiris `v1.8.0`: `113` berkas route API, `158` entri menu, `74` panduan pengguna, `187` model, `241` migrasi, `67` seeder).
 >
 > **Catatan konteks historis:** Seluruh rujukan ke baseline `HEAD a57cc6bc` (`v1.4.0`) di bawah — termasuk bagian *Koreksi Faktual dari Audit Kode Aktual*, status stub V2, dan `document_sequences` "masih terbuka" — adalah **potret historis sebelum Fase 1–4 dikerjakan** dan dipertahankan sebagai konteks keputusan perencanaan, **bukan** kondisi repositori saat ini.
 

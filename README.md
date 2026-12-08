@@ -14,18 +14,18 @@ This Enterprise Resource Planning (ERP) system is a comprehensive business manag
 
 Seluruh roadmap Phase 1–4 telah selesai dan ter-merge (`92/92` PR atomik: Phase 1 `16/16`, Phase 2 `23/23`, Phase 3 `19/19`, Phase 4 `34/34`). Status per modul: [docs/database/IMPLEMENTATION_STATUS.md](docs/database/IMPLEMENTATION_STATUS.md); peta jalan: [docs/roadmap/module-priority-roadmap.md](docs/roadmap/module-priority-roadmap.md); indeks dokumentasi: [docs/README.md](docs/README.md).
 
-Baseline empiris `v1.8.0`: `113` berkas route API, `159` entri menu, `74` panduan pengguna, `187` model, `241` migrasi, `67` seeder.
+Baseline empiris `v1.8.0`: `113` berkas route API, `158` entri menu, `74` panduan pengguna, `187` model, `241` migrasi, `67` seeder.
 
 - [x] Master data: produk, kategori, satuan, pelanggan, pemasok, karyawan, cabang, perusahaan (multi-entitas), gudang.
 - [x] Akuntansi & keuangan: bagan akun berversi, jurnal umum/posting/berulang, tahun fiskal & penutupan periode, kliring antar cabang, rekonsiliasi bank, anggaran, utang usaha (AP), piutang usaha (AR), laporan keuangan, dasbor keuangan & umur piutang/utang.
 - [x] Pajak Indonesia & Coretax (Phase 1A): mesin pajak data-driven, Faktur Pajak, Bukti Potong PPh, ekspor Coretax.
 - [x] Order-to-Cash & penomoran dokumen (Phase 1B): penawaran, pesanan penjualan, surat jalan, faktur, retur & nota kredit, harga produk V2, `document_sequences`.
 - [x] Multi-Currency FX (Phase 2A): mata uang, kurs pajak & komersial, revaluasi kurs.
-- [x] Treasury & beban (Phase 2B): kas kecil, uang muka, klaim beban, proyeksi arus kas.
+- [x] Treasury & beban (Phase 3B): kas kecil, uang muka, klaim beban, proyeksi arus kas.
 - [x] Pembelian & persediaan: permintaan/pesanan pembelian, penerimaan & retur pemasok, mutasi/penyesuaian/transfer/opname stok.
-- [x] WMS lanjutan (Phase 2C): lot/serial, FIFO/FEFO, biaya tambahan (*landed cost*), titik pemesanan ulang, barcode.
+- [x] WMS lanjutan (Phase 2B): lot/serial, FIFO/FEFO, biaya tambahan (*landed cost*), titik pemesanan ulang, barcode.
 - [x] SDM, penggajian & ESS (Phase 3A): absensi, cuti, lembur, penggajian (PPh 21 TER, BPJS), portal karyawan.
-- [x] CRM (Phase 3B): prospek, peluang, aktivitas.
+- [x] CRM (Phase 2C): prospek, peluang, aktivitas.
 - [x] Langganan & penagihan berulang (Phase 4A).
 - [x] Manufaktur & MRP (Phase 4B): BOM berversi, perintah produksi, perencana MRP.
 - [x] Akuntansi proyek & PSA (Phase 4C): tugas, timesheet, penagihan, pengakuan pendapatan.
