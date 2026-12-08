@@ -1726,6 +1726,7 @@ class MenuSeeder extends Seeder
                 'permissions' => [
                     'bom',
                     'production_order',
+                    'mrp_run',
                 ],
                 'icon' => 'Factory',
                 'url' => null,
@@ -1758,6 +1759,18 @@ class MenuSeeder extends Seeder
                         ],
                         'icon' => 'ClipboardList',
                         'url' => 'manufacturing/production-orders',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'mrp_planner',
+                        'display_name' => 'MRP Planner',
+                        'permissions' => [
+                            'mrp_run',
+                            'mrp_run.create',
+                            'mrp_run.generate',
+                        ],
+                        'icon' => 'CalendarClock',
+                        'url' => 'manufacturing/mrp',
                         'child' => [],
                     ],
                 ],

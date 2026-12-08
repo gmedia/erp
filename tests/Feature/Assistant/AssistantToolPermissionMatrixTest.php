@@ -14,6 +14,7 @@ use App\Models\Employee;
 use App\Models\Employment;
 use App\Models\PayrollRun;
 use App\Models\Permission;
+use App\Models\ProductionOrder;
 use App\Models\PurchaseOrder;
 use App\Models\SalesOrder;
 use App\Models\Setting;
@@ -67,6 +68,7 @@ function matrixFixtures(): array
         'tax_compliance_summary' => ['perm' => 'tax_report', 'args' => ['period_year' => 2026, 'period_month' => 1]],
         'crm_pipeline_summary' => ['perm' => 'crm_opportunity', 'args' => []],
         'cash_flow_forecast' => ['perm' => 'cash_flow_forecast_report', 'args' => ['horizon_days' => 90]],
+        'manufacturing_summary' => ['perm' => 'production_order', 'args' => []],
         'payroll_summary' => ['perm' => 'hr_payroll', 'args' => ['year' => 2026, 'month' => 1]],
         'subscription_mrr_summary' => ['perm' => 'subscription', 'args' => ['as_of_date' => '2026-01-31']],
         // F2 draft (T2D-PR4, #1010): izin create sesuai menu/form, argumen minimal (semua opsional).
@@ -96,6 +98,7 @@ function matrixToolsWithScope(string $mode): array
             'purchase_order_status', 'customer_outstanding', 'supplier_outstanding',
             'sales_order_status', 'tax_compliance_summary', 'crm_pipeline_summary', 'cash_flow_forecast', 'payroll_summary',
             'subscription_mrr_summary',
+            'manufacturing_summary',
         ],
         'owner' => ['my_pending_approvals', 'my_vehicle_loans'],
         'none' => ['report_link', 'search_user_guide'],
@@ -139,6 +142,8 @@ function matrixProbe(string $tool): array
         'payroll_summary' => ['a' => '3333333.33', 'b' => '4444444.44'],
         // Agregat langganan: MRR unik per cabang (harga satuan x kuantitas, bulanan).
         'subscription_mrr_summary' => ['a' => '3333301.00', 'b' => '3333302.00'],
+        // Agregat manufaktur: biaya bahan perintah produksi berjalan unik per cabang.
+        'manufacturing_summary' => ['a' => '3333301.00', 'b' => '4444402.00'],
         default => ['a' => 'Mitra Cabang A', 'b' => 'Mitra Cabang B'],
     };
 }
@@ -262,6 +267,12 @@ function matrixTwoBranches(): array
             'quantity' => '1.00',
             'unit_price' => $label === 'A' ? '3333301.00' : '3333302.00',
             'next_billing_date' => '2026-02-01',
+        ]);
+
+        // Perintah produksi berjalan: biaya bahan unik per cabang (lihat matrixProbe manufacturing_summary).
+        ProductionOrder::factory()->inProgress()->create([
+            'branch_id' => $branch->id,
+            'material_cost' => $label === 'A' ? '3333301.00' : '4444402.00',
         ]);
 
         // Tanggal tetap sebelum as_of_date fixture agar pasti masuk perhitungan aging.
@@ -420,8 +431,8 @@ test('tool branch: view_all_branches sukses lintas cabang walau tanpa Employment
     expect(matrixOutput($name, $user))->toContain($probe['a'])->toContain($probe['b']);
 })->with(array_values(array_filter(
     matrixToolsWithScope('branch'),
-    // Agregat pajak/arus kas/payroll/langganan digabung lintas cabang (bukan penanda per cabang); diuji di test khusus tool.
-    fn (array $row): bool => ! in_array($row[0], ['tax_compliance_summary', 'cash_flow_forecast', 'payroll_summary', 'subscription_mrr_summary'], true),
+    // Agregat pajak/arus kas/payroll/langganan/manufaktur digabung lintas cabang (bukan penanda per cabang); diuji di test khusus tool.
+    fn (array $row): bool => ! in_array($row[0], ['tax_compliance_summary', 'cash_flow_forecast', 'payroll_summary', 'subscription_mrr_summary', 'manufacturing_summary'], true),
 )));
 
 // ---------------------------------------------------------------------------

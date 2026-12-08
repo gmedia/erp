@@ -1,0 +1,126 @@
+<?php
+
+use App\Models\BillOfMaterial;
+use App\Models\BomHeader;
+use App\Models\BomVersion;
+use App\Models\MrpRun;
+use App\Models\MrpRunLine;
+use App\Models\Product;
+use App\Models\ProductionOrder;
+use App\Models\ProductionOrderItem;
+use App\Models\PurchaseRequest;
+use Database\Seeders\BranchSeeder;
+use Database\Seeders\ManufacturingDemoSeeder;
+use Database\Seeders\ProductCategorySeeder;
+use Database\Seeders\UnitSeeder;
+use Database\Seeders\WarehouseSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+
+use function Pest\Laravel\seed;
+
+uses(RefreshDatabase::class)->group('manufacturing');
+
+/** Prasyarat minimal (cabang, gudang, kategori, satuan) agar seeder diuji mandiri tanpa DatabaseSeeder penuh. */
+function seedManufacturingDemo(): void
+{
+    seed(BranchSeeder::class);
+    seed(WarehouseSeeder::class);
+    seed(ProductCategorySeeder::class);
+    seed(UnitSeeder::class);
+    seed(ManufacturingDemoSeeder::class);
+}
+
+/**
+ * @return array<string, int>
+ */
+function manufacturingDemoCounts(): array
+{
+    return [
+        'products' => Product::query()->count(),
+        'bom_headers' => BomHeader::query()->count(),
+        'bom_versions' => BomVersion::query()->count(),
+        'bom_lines' => BillOfMaterial::query()->count(),
+        'orders' => ProductionOrder::query()->count(),
+        'order_items' => ProductionOrderItem::query()->count(),
+        'mrp_runs' => MrpRun::query()->count(),
+        'mrp_lines' => MrpRunLine::query()->count(),
+        'purchase_requests' => PurchaseRequest::query()->count(),
+    ];
+}
+
+test('seeder manufaktur idempoten: dijalankan dua kali tidak menggandakan data', function () {
+    seedManufacturingDemo();
+    $first = manufacturingDemoCounts();
+
+    seed(ManufacturingDemoSeeder::class);
+
+    expect($first['bom_headers'])->toBe(2)
+        ->and($first['orders'])->toBe(5)
+        ->and($first['mrp_runs'])->toBe(1)
+        ->and($first['mrp_lines'])->toBe(3)
+        ->and(manufacturingDemoCounts())->toBe($first);
+});
+
+test('seeder manufaktur memakai nomor format produksi dan mencakup setiap tahap', function () {
+    seedManufacturingDemo();
+
+    expect(BomHeader::query()->orderBy('code')->pluck('code')->all())->toBe(['BOM-2026-0001', 'BOM-2026-0002'])
+        ->and(ProductionOrder::query()->orderBy('order_number')->pluck('status', 'order_number')->all())->toBe([
+            'PRD-2026-0001' => 'completed',
+            'PRD-2026-0002' => 'in_progress',
+            'PRD-2026-0003' => 'released',
+            'PRD-2026-0004' => 'draft',
+            'PRD-2026-0005' => 'cancelled',
+        ])
+        ->and(MrpRun::query()->value('run_number'))->toBe('MRP-2026-0001')
+        ->and(MrpRun::query()->value('status'))->toBe(MrpRun::STATUS_RECOMMENDATIONS_GENERATED);
+});
+
+test('seeder manufaktur membangun BOM multi-level dengan sub-rakitan sebagai komponen', function () {
+    seedManufacturingDemo();
+
+    $chair = Product::query()->where('code', 'FG-FURN-101')->firstOrFail();
+    $frame = Product::query()->where('code', 'SA-FURN-101')->firstOrFail();
+    $chairVersion = BomVersion::query()->whereHas('header', fn ($query) => $query->where('finished_product_id', $chair->id))->firstOrFail();
+
+    expect($chairVersion->status)->toBe(BomVersion::STATUS_ACTIVE)
+        ->and($chairVersion->lines()->where('raw_material_id', $frame->id)->exists())->toBeTrue()
+        ->and(BomHeader::query()->where('finished_product_id', $frame->id)->exists())->toBeTrue();
+});
+
+test('baris MRP konsisten dengan rumus kekurangan dan draf dokumen menempel pada baris', function () {
+    seedManufacturingDemo();
+
+    $lines = MrpRunLine::query()->get();
+
+    foreach ($lines as $line) {
+        $net = bcsub(bcadd(bcadd(bcsub((string) $line->on_hand_qty, (string) $line->reserved_qty, 4), (string) $line->inbound_po_qty, 4), (string) $line->inbound_mo_qty, 4), (string) $line->min_qty, 4);
+        $expected = bccomp((string) $line->gross_demand_qty, $net, 4) > 0 ? bcsub((string) $line->gross_demand_qty, $net, 4) : '0.0000';
+
+        expect((string) $line->net_available_qty)->toBe($net)
+            ->and((string) $line->net_shortage_qty)->toBe($expected);
+    }
+
+    expect($lines->where('recommended_action', MrpRunLine::ACTION_PURCHASE_REQUEST)->whereNotNull('generated_purchase_request_id'))->toHaveCount(1)
+        ->and($lines->where('recommended_action', MrpRunLine::ACTION_PRODUCTION_ORDER)->whereNotNull('generated_production_order_id'))->toHaveCount(1)
+        ->and($lines->where('recommended_action', MrpRunLine::ACTION_NONE)->whereNull('generated_purchase_request_id'))->toHaveCount(1)
+        ->and(PurchaseRequest::query()->where('pr_number', 'PR-2026-0301')->value('status'))->toBe(PurchaseRequest::STATUS_DRAFT);
+});
+
+test('data demo manufaktur tidak memuat penanda sample, dummy, test, contoh, atau lorem', function () {
+    seedManufacturingDemo();
+
+    $texts = collect()
+        ->merge(Product::query()->whereIn('code', ['RM-WOOD-101', 'RM-WOOD-102', 'RM-HW-101', 'RM-HW-102', 'SA-FURN-101', 'FG-FURN-101'])->get(['name', 'description'])->flatMap(fn ($row) => [$row->name, $row->description]))
+        ->merge(BomHeader::query()->get(['code', 'name', 'description'])->flatMap(fn ($row) => [$row->code, $row->name, $row->description]))
+        ->merge(ProductionOrder::query()->where('order_number', 'like', 'PRD-2026-000_')->get(['order_number', 'notes'])->flatMap(fn ($row) => [$row->order_number, $row->notes]))
+        ->merge(MrpRun::query()->get(['run_number', 'notes'])->flatMap(fn ($row) => [$row->run_number, $row->notes]))
+        ->filter()
+        ->implode(' | ');
+
+    expect($texts)->not->toBeEmpty();
+
+    foreach (['sample', 'dummy', 'test', 'contoh', 'lorem'] as $marker) {
+        expect(mb_strtolower($texts))->not->toContain($marker);
+    }
+});

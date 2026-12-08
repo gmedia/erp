@@ -1,0 +1,347 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\BillOfMaterial;
+use App\Models\BomHeader;
+use App\Models\BomVersion;
+use App\Models\Branch;
+use App\Models\Company;
+use App\Models\MrpRun;
+use App\Models\MrpRunLine;
+use App\Models\Product;
+use App\Models\ProductCategory;
+use App\Models\ProductionOrder;
+use App\Models\ProductionOrderItem;
+use App\Models\PurchaseRequest;
+use App\Models\PurchaseRequestItem;
+use App\Models\Unit;
+use App\Models\Warehouse;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Carbon;
+
+/**
+ * Data demo manufaktur (T4B-PR7, #1114): BOM multi-level berversi, perintah produksi di setiap tahap,
+ * dan satu MRP Run berikut draf PR/Perintah Produksi hasilnya.
+ *
+ * Idempoten: semua baris dikunci pada kunci alami (kode BOM, nomor dokumen, produk/gudang) sehingga
+ * menjalankan ulang tidak menggandakan data. Nomor memakai format produksi `BOM-2026-0001`,
+ * `PRD-2026-0001`, `MRP-2026-0001`.
+ *
+ * Kuantitas, biaya, dan kekurangan MRP ditulis sebagai string desimal agar tidak melewati float.
+ * Seeder ini TIDAK memposting stok maupun jurnal: tahap `in_progress`/`completed` membawa biaya
+ * ringkasan saja, sedangkan alur posting nyata dijalankan lewat UI/API Perintah Produksi.
+ */
+class ManufacturingDemoSeeder extends Seeder
+{
+    /** Tahun dokumen demo; tetap agar nomor stabil lintas hari. */
+    private const YEAR = '2026';
+
+    public function run(): void
+    {
+        $branch = Branch::query()->where('name', DemoMasterData::BRANCH_HEAD_OFFICE)->first() ?? Branch::query()->orderBy('id')->first();
+
+        if ($branch === null) {
+            return;
+        }
+
+        $warehouse = Warehouse::query()->where('branch_id', $branch->id)->where('code', DemoMasterData::WAREHOUSE_PRODUCTION_CODE)->first()
+            ?? Warehouse::query()->where('branch_id', $branch->id)->orderBy('id')->first();
+
+        if ($warehouse === null) {
+            return;
+        }
+
+        $companyId = $branch->company_id ?? Company::query()->orderBy('id')->value('id');
+        $products = $this->products();
+        $versions = $this->boms($products, $companyId);
+
+        $this->orders($products, $versions, $branch, $warehouse, $companyId);
+        $this->mrp($products, $versions, $branch, $warehouse, $companyId);
+    }
+
+    /**
+     * Rangka kursi (sub-rakitan) dipakai Kursi Kerja Ergonomis, sehingga BOM-nya multi-level.
+     *
+     * @return array<string, Product>
+     */
+    private function products(): array
+    {
+        $wood = ProductCategory::query()->where('name', DemoMasterData::PRODUCT_CATEGORY_RAW_WOOD)->value('id');
+        $hardware = ProductCategory::query()->where('name', DemoMasterData::PRODUCT_CATEGORY_RAW_HARDWARE)->value('id');
+        $finished = ProductCategory::query()->where('name', DemoMasterData::PRODUCT_CATEGORY_FINISHED_FURNITURE)->value('id');
+        $piece = Unit::query()->where('symbol', 'pcs')->value('id');
+        $sheet = Unit::query()->where('name', DemoMasterData::UNIT_SHEET)->value('id') ?? $piece;
+        $box = Unit::query()->where('name', DemoMasterData::UNIT_BOX)->value('id') ?? $piece;
+
+        $definitions = [
+            'plywood' => ['RM-WOOD-101', 'Triplek Meranti 18mm', 'raw_material', $wood, $sheet, '285000.00', 'Triplek meranti untuk rangka dan dudukan'],
+            'foam' => ['RM-WOOD-102', 'Busa Dudukan Kursi Densitas 32', 'raw_material', $wood, $piece, '95000.00', 'Busa padat untuk dudukan dan sandaran'],
+            'wheel' => ['RM-HW-101', 'Roda Kursi Nilon 50mm (Set 5)', 'raw_material', $hardware, $box, '68000.00', 'Set roda nilon untuk kursi putar'],
+            'bolt' => ['RM-HW-102', 'Baut dan Mur Rangka M8 (Box isi 50)', 'raw_material', $hardware, $box, '34000.00', 'Baut galvanis untuk perakitan rangka'],
+            'frame' => ['SA-FURN-101', 'Rangka Kursi Kayu Rakitan', 'work_in_progress', $finished, $piece, '412000.00', 'Sub-rakitan rangka kursi sebelum finishing'],
+            'chair' => ['FG-FURN-101', 'Kursi Kerja Ergonomis', 'finished_good', $finished, $piece, '690000.00', 'Kursi kerja putar dengan sandaran busa'],
+        ];
+
+        $products = [];
+
+        foreach ($definitions as $key => [$code, $name, $type, $categoryId, $unitId, $cost, $description]) {
+            $products[$key] = Product::query()->updateOrCreate(['code' => $code], [
+                'name' => $name,
+                'description' => $description,
+                'type' => $type,
+                'product_category_id' => $categoryId,
+                'unit_id' => $unitId,
+                'cost' => $cost,
+                'selling_price' => $type === 'finished_good' ? '1250000.00' : '0.00',
+                'status' => 'active',
+            ]);
+        }
+
+        return $products;
+    }
+
+    /**
+     * @param  array<string, Product>  $products
+     * @return array<string, BomVersion> versi aktif per produk jadi/sub-rakitan
+     */
+    private function boms(array $products, ?int $companyId): array
+    {
+        $recipes = [
+            'frame' => [
+                'BOM-2026-0001', 'Rangka Kursi Kayu Rakitan', '15000.00',
+                [['plywood', '0.5000', '5.00'], ['bolt', '1.0000', '0.00']],
+            ],
+            'chair' => [
+                'BOM-2026-0002', 'Kursi Kerja Ergonomis', '28000.00',
+                [['frame', '1.0000', '0.00'], ['foam', '2.0000', '3.00'], ['wheel', '1.0000', '0.00']],
+            ],
+        ];
+
+        $versions = [];
+
+        foreach ($recipes as $key => [$code, $name, $overhead, $lines]) {
+            $product = $products[$key];
+            $header = BomHeader::query()->updateOrCreate(['finished_product_id' => $product->id], [
+                'company_id' => $companyId,
+                'code' => $code,
+                'name' => $name,
+                'description' => 'Resep produksi standar dengan komponen bertingkat',
+                'is_active' => true,
+            ]);
+
+            $version = BomVersion::query()->updateOrCreate(['bom_header_id' => $header->id, 'version_number' => 1], [
+                'status' => BomVersion::STATUS_ACTIVE,
+                'standard_batch_size' => '1.0000',
+                'standard_overhead_cost' => $overhead,
+                'effective_from' => Carbon::create((int) self::YEAR, 1, 1)->toDateString(),
+            ]);
+
+            foreach ($lines as $index => [$materialKey, $quantity, $waste]) {
+                $material = $products[$materialKey];
+
+                BillOfMaterial::query()->updateOrCreate([
+                    'bom_version_id' => $version->id,
+                    'finished_product_id' => $product->id,
+                    'raw_material_id' => $material->id,
+                ], [
+                    'company_id' => $companyId,
+                    'sequence' => $index + 1,
+                    'quantity' => $quantity,
+                    'waste_percentage' => $waste,
+                    'unit_id' => $material->unit_id,
+                ]);
+            }
+
+            $versions[$key] = $version;
+        }
+
+        return $versions;
+    }
+
+    /**
+     * Satu perintah produksi per tahap alur kerja. Biaya hanya ringkasan; posting stok/jurnal tidak dibuat.
+     *
+     * @param  array<string, Product>  $products
+     * @param  array<string, BomVersion>  $versions
+     */
+    private function orders(array $products, array $versions, Branch $branch, Warehouse $warehouse, ?int $companyId): void
+    {
+        $stages = [
+            ['PRD-2026-0001', 'completed', '40.00', -30, '27600000.00', '1120000.00', '-45000.00'],
+            ['PRD-2026-0002', 'in_progress', '25.00', -6, '17250000.00', '700000.00', '0.00'],
+            ['PRD-2026-0003', 'released', '30.00', 2, '0.00', '0.00', '0.00'],
+            ['PRD-2026-0004', 'draft', '15.00', 9, '0.00', '0.00', '0.00'],
+            ['PRD-2026-0005', 'cancelled', '10.00', -12, '0.00', '0.00', '0.00'],
+        ];
+
+        $chair = $products['chair'];
+        $version = $versions['chair'];
+
+        foreach ($stages as [$number, $status, $quantity, $startOffset, $material, $overhead, $variance]) {
+            $start = Carbon::now()->addDays($startOffset)->startOfDay();
+            $started = in_array($status, ['in_progress', 'completed'], true);
+
+            $order = ProductionOrder::query()->updateOrCreate(['order_number' => $number], [
+                'company_id' => $companyId,
+                'product_id' => $chair->id,
+                'branch_id' => $branch->id,
+                'bom_version_id' => $version->id,
+                'source_warehouse_id' => $warehouse->id,
+                'target_warehouse_id' => $warehouse->id,
+                'quantity' => $quantity,
+                'unit_id' => $chair->unit_id,
+                'planned_start_date' => $start->toDateString(),
+                'planned_end_date' => $start->copy()->addDays(7)->toDateString(),
+                'actual_start_date' => $started ? $start->toDateString() : null,
+                'actual_end_date' => $status === 'completed' ? $start->copy()->addDays(6)->toDateString() : null,
+                'status' => $status,
+                'quantity_completed' => $status === 'completed' ? $quantity : '0.00',
+                'quantity_scrapped' => '0.00',
+                'material_cost' => $material,
+                'overhead_cost' => $overhead,
+                'variance_cost' => $variance,
+                'total_cost' => bcadd($material, $overhead, 2),
+                'released_at' => in_array($status, ['released', 'in_progress', 'completed'], true) ? $start->copy()->subDay() : null,
+                'notes' => 'Produksi kursi kerja untuk pesanan reguler bulanan',
+            ]);
+
+            $this->orderItems($order, $version, $quantity, $started);
+        }
+    }
+
+    /**
+     * Baris bahan hasil ledakan satu tingkat dari versi BOM (BCMath), dibuat ulang tiap jalan agar idempoten.
+     */
+    private function orderItems(ProductionOrder $order, BomVersion $version, string $quantity, bool $consumed): void
+    {
+        ProductionOrderItem::query()->where('production_order_id', $order->id)->delete();
+
+        foreach ($version->lines()->get() as $line) {
+            $material = Product::query()->findOrFail($line->raw_material_id);
+            $planned = bcmul(bcmul((string) $line->quantity, $quantity, 4), bcadd('1', bcdiv((string) $line->waste_percentage, '100', 6), 6), 4);
+            $unitCost = bcadd((string) $material->cost, '0', 2);
+
+            ProductionOrderItem::query()->create([
+                'production_order_id' => $order->id,
+                'product_id' => $material->id,
+                'quantity_planned' => $planned,
+                'unit_id' => $material->unit_id,
+                'quantity_used' => $consumed ? $planned : '0.0000',
+                'unit_cost' => $unitCost,
+                'cost' => $consumed ? bcmul($planned, $unitCost, 2) : '0.00',
+                'waste_percentage' => (string) $line->waste_percentage,
+                'warehouse_id' => $order->source_warehouse_id,
+            ]);
+        }
+    }
+
+    /**
+     * MRP Run terhitung dengan satu baris tiap rekomendasi (beli, produksi, cukup) dan draf dokumen hasilnya.
+     * Kekurangan dihitung dengan rumus mesin MRP: kebutuhan kotor - (tersedia - cadangan + PO masuk + MO masuk - minimum).
+     *
+     * @param  array<string, Product>  $products
+     * @param  array<string, BomVersion>  $versions
+     */
+    private function mrp(array $products, array $versions, Branch $branch, Warehouse $warehouse, ?int $companyId): void
+    {
+        // [produk, kebutuhan kotor, tersedia, dicadangkan, PO masuk, MO masuk, minimum, aksi jika kurang]
+        $inputs = [
+            ['plywood', '120.0000', '70.0000', '10.0000', '15.0000', '0.0000', '20.0000', MrpRunLine::ACTION_PURCHASE_REQUEST],
+            ['frame', '40.0000', '12.0000', '0.0000', '0.0000', '0.0000', '0.0000', MrpRunLine::ACTION_PRODUCTION_ORDER],
+            ['wheel', '40.0000', '85.0000', '5.0000', '0.0000', '0.0000', '10.0000', MrpRunLine::ACTION_PURCHASE_REQUEST],
+        ];
+
+        $rows = [];
+
+        foreach ($inputs as [$key, $gross, $onHand, $reserved, $inboundPo, $inboundMo, $min, $action]) {
+            $net = bcsub(bcadd(bcadd(bcsub($onHand, $reserved, 4), $inboundPo, 4), $inboundMo, 4), $min, 4);
+            $shortage = bccomp($gross, $net, 4) > 0 ? bcsub($gross, $net, 4) : '0.0000';
+
+            $rows[$key] = [
+                'gross' => $gross,
+                'onHand' => $onHand,
+                'reserved' => $reserved,
+                'inboundPo' => $inboundPo,
+                'inboundMo' => $inboundMo,
+                'min' => $min,
+                'net' => $net,
+                'shortage' => $shortage,
+                'action' => bccomp($shortage, '0', 4) > 0 ? $action : MrpRunLine::ACTION_NONE,
+            ];
+        }
+
+        $request = $this->draftPurchaseRequest($products['plywood'], $branch, $rows['plywood']['shortage']);
+        $order = ProductionOrder::query()->where('order_number', 'PRD-2026-0004')->firstOrFail();
+
+        $run = MrpRun::query()->updateOrCreate(['run_number' => 'MRP-2026-0001'], [
+            'company_id' => $companyId,
+            'branch_id' => $branch->id,
+            'warehouse_id' => $warehouse->id,
+            'horizon_date' => Carbon::now()->addMonth()->toDateString(),
+            'status' => MrpRun::STATUS_RECOMMENDATIONS_GENERATED,
+            'total_items_analyzed' => count($rows),
+            'shortage_items_count' => count(array_filter($rows, fn (array $row): bool => $row['action'] !== MrpRunLine::ACTION_NONE)),
+            'generated_pr_count' => 1,
+            'generated_mo_count' => 1,
+            'notes' => 'Perencanaan kebutuhan material produksi kursi bulan depan',
+        ]);
+
+        foreach ($rows as $key => $row) {
+            MrpRunLine::query()->updateOrCreate([
+                'mrp_run_id' => $run->id,
+                'product_id' => $products[$key]->id,
+                'warehouse_id' => $warehouse->id,
+            ], [
+                'so_gross_demand_qty' => $row['gross'],
+                'mo_gross_demand_qty' => '0.0000',
+                'gross_demand_qty' => $row['gross'],
+                'on_hand_qty' => $row['onHand'],
+                'reserved_qty' => $row['reserved'],
+                'inbound_po_qty' => $row['inboundPo'],
+                'inbound_mo_qty' => $row['inboundMo'],
+                'min_qty' => $row['min'],
+                'net_available_qty' => $row['net'],
+                'net_shortage_qty' => $row['shortage'],
+                'recommended_action' => $row['action'],
+                'bom_version_id' => $row['action'] === MrpRunLine::ACTION_PRODUCTION_ORDER ? $versions[$key]->id : null,
+                'generated_purchase_request_id' => $row['action'] === MrpRunLine::ACTION_PURCHASE_REQUEST ? $request->id : null,
+                'generated_production_order_id' => $row['action'] === MrpRunLine::ACTION_PRODUCTION_ORDER ? $order->id : null,
+            ]);
+        }
+    }
+
+    /**
+     * Draf PR hasil MRP: kuantitas = kekurangan dibulatkan ke atas 2 desimal (sama dengan aksi generate).
+     */
+    private function draftPurchaseRequest(Product $product, Branch $branch, string $shortage): PurchaseRequest
+    {
+        $request = PurchaseRequest::query()->updateOrCreate(['pr_number' => 'PR-2026-0301'], [
+            'branch_id' => $branch->id,
+            'request_date' => Carbon::now()->toDateString(),
+            'priority' => 'normal',
+            'status' => PurchaseRequest::STATUS_DRAFT,
+            'notes' => 'MRP MRP-2026-0001',
+        ]);
+
+        $quantity = bcadd($shortage, '0.0099', 2);
+        $price = bcadd((string) $product->cost, '0', 2);
+        $total = bcmul($quantity, $price, 2);
+
+        PurchaseRequestItem::query()->updateOrCreate(
+            ['purchase_request_id' => $request->id, 'product_id' => $product->id],
+            [
+                'unit_id' => $product->unit_id,
+                'quantity' => $quantity,
+                'quantity_ordered' => '0.00',
+                'estimated_unit_price' => $price,
+                'estimated_total' => $total,
+                'notes' => 'Kebutuhan triplek untuk rangka kursi',
+            ],
+        );
+
+        $request->update(['estimated_amount' => $total]);
+
+        return $request;
+    }
+}

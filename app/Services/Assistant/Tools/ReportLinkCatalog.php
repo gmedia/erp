@@ -92,6 +92,21 @@ final class ReportLinkCatalog
             'route' => '/stock-monitor',
             'allowed_query_keys' => ['product_id', 'warehouse_id', 'branch_id', 'category_id', 'low_stock_threshold'],
         ],
+        'manufacturing-boms' => [
+            'permission' => 'bom',
+            'route' => '/manufacturing/boms',
+            'allowed_query_keys' => ['search'],
+        ],
+        'manufacturing-production-orders' => [
+            'permission' => 'production_order',
+            'route' => '/manufacturing/production-orders',
+            'allowed_query_keys' => ['search', 'status'],
+        ],
+        'manufacturing-mrp' => [
+            'permission' => 'mrp_run',
+            'route' => '/manufacturing/mrp',
+            'allowed_query_keys' => ['search'],
+        ],
     ];
 
     /**
