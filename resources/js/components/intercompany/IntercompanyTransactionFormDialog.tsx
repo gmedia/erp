@@ -39,7 +39,9 @@ const getDefaults = (
     source_company_id: idOf(entity?.source_company_id),
     target_company_id: idOf(entity?.target_company_id),
     transaction_type: entity?.transaction_type ?? 'sale',
-    transaction_date: toDateInputValue(entity?.transaction_date),
+    // Tanggal dokumen `YYYY-MM-DD` dipakai apa adanya (tanpa parsing UTC); tambah baru = hari ini (lokal).
+    transaction_date:
+        entity?.transaction_date?.slice(0, 10) ?? toDateInputValue(new Date()),
     currency_id: idOf(entity?.currency_id),
     amount: entity?.amount ?? '',
     source_counterpart_account_id: idOf(entity?.source_counterpart_account_id),

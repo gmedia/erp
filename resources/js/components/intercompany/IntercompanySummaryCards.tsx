@@ -20,6 +20,17 @@ export function IntercompanySummaryCards() {
     const summary = useIntercompanySummary();
     const reconciliation = useIntercompanyReconciliation({});
 
+    if (summary.isError) {
+        return (
+            <p
+                className="rounded-lg border border-border bg-card p-4 text-center text-sm text-destructive-foreground"
+                data-testid="intercompany-kpis-error"
+            >
+                {t('page.intercompany.kpi.load_error')}
+            </p>
+        );
+    }
+
     if (summary.isLoading || !summary.data) {
         return (
             <div className="grid grid-cols-2 gap-2 sm:gap-4 lg:grid-cols-4">

@@ -67,16 +67,7 @@ export function IntercompanyRulesTab() {
 
     const dialog = useFormDialogState<IntercompanyRuleItem>();
 
-    const columns = useMemo(
-        () =>
-            createIntercompanyRuleColumns({
-                canEdit,
-                canDelete: canDeleteItem,
-                onEdit: dialog.openEdit,
-                onDelete: crud.handleDelete,
-            }),
-        [canEdit, canDeleteItem, dialog.openEdit, crud.handleDelete],
-    );
+    const columns = useMemo(() => createIntercompanyRuleColumns(), []);
     const filterFields = useMemo(() => createFilterFields(), []);
 
     return (
@@ -90,6 +81,10 @@ export function IntercompanyRulesTab() {
                     'page.intercompany.rule.search_placeholder',
                 )}
                 onAdd={canCreate ? dialog.openAdd : undefined}
+                onEdit={dialog.openEdit}
+                onDelete={crud.handleDelete}
+                canEdit={() => canEdit}
+                canDelete={() => canDeleteItem}
             />
 
             <IntercompanyRuleFormDialog

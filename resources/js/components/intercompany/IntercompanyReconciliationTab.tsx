@@ -103,7 +103,16 @@ export function IntercompanyReconciliationTab() {
                 </Button>
             </div>
 
-            {query.isLoading || !query.data ? (
+            {query.isError ? (
+                <Card>
+                    <CardContent
+                        className="py-8 text-center text-sm text-destructive-foreground"
+                        data-testid="reconciliation-error"
+                    >
+                        {t('page.intercompany.reconciliation.load_error')}
+                    </CardContent>
+                </Card>
+            ) : query.isLoading || !query.data ? (
                 <Skeleton className="h-40 w-full" />
             ) : query.data.pairs.length === 0 ? (
                 <Card>

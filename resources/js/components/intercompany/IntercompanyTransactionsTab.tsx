@@ -20,12 +20,16 @@ import {
     INTERCOMPANY_TX_ENDPOINT,
     INTERCOMPANY_TX_QUERY_KEY,
     INTERCOMPANY_TYPE_OPTIONS,
+    resolveIntercompanyActions,
     type IntercompanyPermissions,
     type IntercompanyTransactionItem,
 } from './intercompany-helpers';
 import { IntercompanyReverseDialog } from './IntercompanyReverseDialog';
 import { IntercompanyStatusActionDialog } from './IntercompanyStatusActionDialog';
-import { createIntercompanyTransactionColumns } from './IntercompanyTransactionColumns';
+import {
+    createIntercompanyTransactionColumns,
+    createIntercompanyWorkflowItems,
+} from './IntercompanyTransactionColumns';
 import { IntercompanyTransactionFormDialog } from './IntercompanyTransactionFormDialog';
 import { useIntercompanyWorkflow } from './useIntercompanyWorkflow';
 
@@ -123,15 +127,16 @@ export function IntercompanyTransactionsTab() {
     const [reverseItem, setReverseItem] =
         useState<IntercompanyTransactionItem | null>(null);
 
-    const columns = useMemo(
-        () =>
-            createIntercompanyTransactionColumns({
-                ...permissions,
-                onEdit: dialog.openEdit,
-                onDelete: crud.handleDelete,
-                onAction: workflow.request,
-                onReverse: setReverseItem,
-            }),
+    const columns = useMemo(() => createIntercompanyTransactionColumns(), []);
+
+    const rowActions = useMemo(
+        () => ({
+            ...permissions,
+            onEdit: dialog.openEdit,
+            onDelete: crud.handleDelete,
+            onAction: workflow.request,
+            onReverse: setReverseItem,
+        }),
         [crud.handleDelete, dialog.openEdit, workflow.request, permissions],
     );
 
@@ -146,6 +151,17 @@ export function IntercompanyTransactionsTab() {
                 entityName={t('page.intercompany.entity_name')}
                 searchPlaceholder={t('page.intercompany.search_placeholder')}
                 onAdd={canCreate ? dialog.openAdd : undefined}
+                onEdit={dialog.openEdit}
+                onDelete={crud.handleDelete}
+                canEdit={(item) =>
+                    resolveIntercompanyActions(item, permissions).edit
+                }
+                canDelete={(item) =>
+                    resolveIntercompanyActions(item, permissions).delete
+                }
+                getExtraActionItems={(item) =>
+                    createIntercompanyWorkflowItems(item, rowActions, t)
+                }
             />
 
             <IntercompanyTransactionFormDialog

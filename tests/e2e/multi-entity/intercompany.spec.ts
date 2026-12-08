@@ -403,6 +403,9 @@ test.describe('Transaksi Antar Perusahaan', () => {
                 .getByTestId('reconciliation-pair')
                 .filter({ hasText: world.second.name });
             await expect(pair).toBeVisible();
+            // Pesan terinterpolasi `{count}`: tidak boleh tersisa placeholder mentah.
+            await expect(pair).toContainText('1 transaksi');
+            await expect(pair).not.toContainText('{count}');
             await expect(pair).toContainText('11900 vs 21900');
             await expect(pair).toContainText('41950 vs 51950');
             await expect(
@@ -604,6 +607,37 @@ test.describe('Transaksi Antar Perusahaan', () => {
                     .filter({ hasText: draft.transaction_number });
                 await expect(card).toBeVisible();
                 await expect(card).toContainText(world.second.name);
+
+                // Aksi kartu ponsel 1:1 dengan menu desktop untuk draf (Ajukan, Batalkan Transaksi, Edit, Delete).
+                await card
+                    .getByTestId('mobile-card-actions')
+                    .getByRole('button', { name: 'Aksi' })
+                    .click();
+                for (const item of [
+                    'Ajukan',
+                    'Batalkan Transaksi',
+                    'Edit',
+                    'Delete',
+                ]) {
+                    await expect(
+                        page.getByRole('menuitem', { name: item, exact: true }),
+                    ).toBeVisible();
+                }
+                await page
+                    .getByRole('menuitem', { name: 'Edit', exact: true })
+                    .click();
+                const editDialog = page.getByRole('dialog', {
+                    name: 'Ubah Transaksi Antar Perusahaan',
+                });
+                await expect(editDialog).toBeVisible();
+                await expect(
+                    editDialog.getByRole('button', {
+                        name: 'Perbarui',
+                        exact: true,
+                    }),
+                ).toBeVisible();
+                await editDialog.getByRole('button', { name: 'Batal' }).click();
+                await expect(editDialog).toBeHidden();
 
                 const overflow = await page.evaluate(
                     () =>

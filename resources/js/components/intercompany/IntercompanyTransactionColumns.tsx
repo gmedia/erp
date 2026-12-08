@@ -1,13 +1,12 @@
 'use client';
 
-import { GenericActions } from '@/components/common/ActionsDropdown';
 import { createMetaColumn } from '@/components/hr-overtime/hr-overtime-helpers';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
-import { useTranslation } from '@/contexts/i18n-context';
 import { createDateColumn, createTextColumn } from '@/utils/columns';
 import { FORMAT_LOCALE } from '@/utils/formatters';
 import { formatCurrencyByRegionalSettings } from '@/utils/number-format';
 import type { ColumnDef } from '@tanstack/react-table';
+import type * as React from 'react';
 import { Link } from 'react-router-dom';
 import {
     IntercompanyStatusBadge,
@@ -31,9 +30,7 @@ export type IntercompanyColumnActions = IntercompanyPermissions & {
     onReverse: (item: IntercompanyTransactionItem) => void;
 };
 
-export function createIntercompanyTransactionColumns(
-    actions: IntercompanyColumnActions,
-): ColumnDef<IntercompanyTransactionItem>[] {
+export function createIntercompanyTransactionColumns(): ColumnDef<IntercompanyTransactionItem>[] {
     return [
         createTextColumn<IntercompanyTransactionItem>({
             accessorKey: 'transaction_number',
@@ -126,14 +123,9 @@ export function createIntercompanyTransactionColumns(
                 <IntercompanyStatusBadge status={row.original.status} />
             ),
         }),
-        {
-            id: 'actions',
-            enableHiding: false,
-            size: 56,
-            cell: ({ row }) => (
-                <IntercompanyRowActions item={row.original} actions={actions} />
-            ),
-        },
+        // Sel aksi dibangun oleh DataTable dari `onEdit`/`onDelete`/`getExtraActionItems` agar
+        // menu desktop dan kartu ponsel (< 768px) identik.
+        { id: 'actions', enableHiding: false, size: 56 },
     ];
 }
 
@@ -169,14 +161,12 @@ function PairedJournalLinks({
     );
 }
 
-function IntercompanyRowActions({
-    item,
-    actions,
-}: Readonly<{
-    item: IntercompanyTransactionItem;
-    actions: IntercompanyColumnActions;
-}>) {
-    const { t } = useTranslation();
+/** Item menu workflow per baris (Ajukan/Setujui/Posting/Balik/Batalkan) sesuai status + izin. */
+export function createIntercompanyWorkflowItems(
+    item: IntercompanyTransactionItem,
+    actions: IntercompanyColumnActions,
+    t: (key: string) => string,
+): React.ReactNode[] {
     const allowed = resolveIntercompanyActions(item, actions);
 
     const entries: Array<{
@@ -214,7 +204,7 @@ function IntercompanyRowActions({
         },
     ];
 
-    const workflowItems = entries
+    return entries
         .filter((entry) => entry.visible)
         .map((entry) => (
             <DropdownMenuItem
@@ -229,13 +219,4 @@ function IntercompanyRowActions({
                 {t(`page.intercompany.action.${entry.key}`)}
             </DropdownMenuItem>
         ));
-
-    return (
-        <GenericActions
-            item={item}
-            onEdit={allowed.edit ? actions.onEdit : undefined}
-            onDelete={allowed.delete ? actions.onDelete : undefined}
-            extraItems={workflowItems}
-        />
-    );
 }

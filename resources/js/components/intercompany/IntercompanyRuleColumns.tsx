@@ -1,6 +1,5 @@
 'use client';
 
-import { GenericActions } from '@/components/common/ActionsDropdown';
 import { LabelText } from '@/components/common/TranslatedText';
 import { createMetaColumn } from '@/components/hr-overtime/hr-overtime-helpers';
 import { createTextColumn } from '@/utils/columns';
@@ -8,16 +7,7 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { IntercompanyActiveBadge } from './IntercompanyBadges';
 import type { IntercompanyRuleItem } from './intercompany-helpers';
 
-export type IntercompanyRuleColumnActions = {
-    canEdit: boolean;
-    canDelete: boolean;
-    onEdit: (item: IntercompanyRuleItem) => void;
-    onDelete: (item: IntercompanyRuleItem) => void;
-};
-
-export function createIntercompanyRuleColumns(
-    actions: IntercompanyRuleColumnActions,
-): ColumnDef<IntercompanyRuleItem>[] {
+export function createIntercompanyRuleColumns(): ColumnDef<IntercompanyRuleItem>[] {
     return [
         createTextColumn<IntercompanyRuleItem>({
             accessorKey: 'name',
@@ -75,17 +65,7 @@ export function createIntercompanyRuleColumns(
             label: { key: 'page.intercompany.rule.notes', fallback: 'Notes' },
             mobile: 'detail',
         }),
-        {
-            id: 'actions',
-            enableHiding: false,
-            size: 56,
-            cell: ({ row }) => (
-                <GenericActions
-                    item={row.original}
-                    onEdit={actions.canEdit ? actions.onEdit : undefined}
-                    onDelete={actions.canDelete ? actions.onDelete : undefined}
-                />
-            ),
-        },
+        // Sel aksi dibangun oleh DataTable (menu desktop = kartu ponsel).
+        { id: 'actions', enableHiding: false, size: 56 },
     ];
 }

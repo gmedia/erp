@@ -7965,6 +7965,8 @@
     "page.intercompany.reconciliation.date_from": "Dari tanggal",
     "page.intercompany.reconciliation.as_of_date": "Per tanggal",
     "page.intercompany.reconciliation.empty": "Belum ada transaksi antar perusahaan terposting pada periode ini.",
+    "page.intercompany.reconciliation.load_error": "Gagal memuat rekonsiliasi. Silakan coba lagi.",
+    "page.intercompany.kpi.load_error": "Gagal memuat ringkasan antar perusahaan. Silakan coba lagi.",
     "page.intercompany.reconciliation.transactions": "{count} transaksi",
     "page.intercompany.reconciliation.accounts": "Akun",
     "page.intercompany.reconciliation.source_balance": "Saldo sumber",

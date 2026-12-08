@@ -21,7 +21,7 @@ interface IntercompanyReverseDialogProps {
 }
 
 const getDefaults = (): IntercompanyReverseFormData => ({
-    reversal_date: toDateInputValue(new Date().toISOString().slice(0, 10)),
+    reversal_date: toDateInputValue(new Date()),
     reason: '',
 });
 

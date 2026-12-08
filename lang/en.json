@@ -7965,6 +7965,8 @@
     "page.intercompany.reconciliation.date_from": "From date",
     "page.intercompany.reconciliation.as_of_date": "As of date",
     "page.intercompany.reconciliation.empty": "No posted intercompany transactions in this period.",
+    "page.intercompany.reconciliation.load_error": "Failed to load the reconciliation. Please try again.",
+    "page.intercompany.kpi.load_error": "Failed to load the intercompany summary. Please try again.",
     "page.intercompany.reconciliation.transactions": "{count} transactions",
     "page.intercompany.reconciliation.accounts": "Accounts",
     "page.intercompany.reconciliation.source_balance": "Source balance",
