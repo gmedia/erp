@@ -4,6 +4,7 @@ use App\Models\BillOfMaterial;
 use App\Models\BomHeader;
 use App\Models\BomVersion;
 use App\Models\Branch;
+use App\Models\Company;
 use App\Models\Employment;
 use App\Models\MrpRun;
 use App\Models\MrpRunLine;
@@ -21,6 +22,7 @@ use App\Models\Warehouse;
 use App\Models\WarehouseReorderPoint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Laravel\Sanctum\Sanctum;
 
@@ -296,6 +298,8 @@ test('Perintah Produksi terbuka tidak dihitung ganda: output masuk mengurangi, k
         'quantity_completed' => '0',
         'quantity_scrapped' => '0',
         'status' => 'released',
+        'planned_start_date' => now()->toDateString(),
+        'planned_end_date' => now()->addDays(5)->toDateString(),
     ]);
     $order->items()->create(['product_id' => $raw->id, 'unit_id' => $raw->unit_id, 'quantity_planned' => '20', 'quantity_used' => '5', 'unit_cost' => 0, 'cost' => 0, 'warehouse_id' => $site['warehouse']->id]);
 
@@ -389,6 +393,226 @@ test('pengguna cabang lain mendapat 404 pada show dan generate, dan daftar hanya
     postJson('/api/mrp-runs', ['horizon_date' => now()->toDateString(), 'warehouse_id' => $otherWarehouse->id])->assertForbidden();
     postJson('/api/mrp-runs', ['horizon_date' => now()->toDateString(), 'branch_id' => $otherBranch->id])->assertForbidden();
     getJson('/api/mrp-runs')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.ulid', $run->ulid);
+});
+
+/**
+ * Dua perusahaan: pengguna A (view_all_branches, tanpa view_all_companies) dan situs perusahaan B.
+ *
+ * @return array{a: array{branch: Branch, warehouse: Warehouse}, b: array{branch: Branch, warehouse: Warehouse, company: Company}, user: User}
+ */
+function mrpTwoCompanies(array $permissions = [...MRP_PERMISSIONS, 'view_all_branches']): array
+{
+    $a = mrpSite();
+    $company = Company::factory()->create();
+    $branch = Branch::factory()->create(['company_id' => $company->id]);
+    $b = ['branch' => $branch, 'warehouse' => Warehouse::factory()->create(['branch_id' => $branch->id]), 'company' => $company];
+
+    return ['a' => $a, 'b' => $b, 'user' => mrpActor($a['branch'], $permissions)];
+}
+
+function mrpForeignRun(Branch $branch, ?Warehouse $warehouse, User $creator, bool $withBranch = true): MrpRun
+{
+    return MrpRun::query()->create([
+        'run_number' => 'MRP-' . fake()->unique()->numerify('######'),
+        'company_id' => $branch->company_id,
+        'branch_id' => $withBranch ? $branch->id : null,
+        'warehouse_id' => $warehouse?->id,
+        'horizon_date' => now()->toDateString(),
+        'created_by' => $creator->id,
+    ]);
+}
+
+describe('Isolasi perusahaan (view_all_branches tanpa view_all_companies)', function () {
+    test('index/show/generate/store perusahaan lain ditolak seragam, run tanpa cabang ikut terisolasi', function () {
+        $world = mrpTwoCompanies();
+        $own = mrpExecute($world['a']);
+        $foreign = mrpForeignRun($world['b']['branch'], $world['b']['warehouse'], $world['user']);
+        $foreignUnscoped = mrpForeignRun($world['b']['branch'], null, $world['user'], withBranch: false);
+        $ownUnscoped = mrpForeignRun($world['a']['branch'], null, $world['user'], withBranch: false);
+
+        $listed = collect(getJson('/api/mrp-runs')->assertOk()->json('data'))->pluck('ulid');
+        expect($listed)->toContain($own->ulid)->toContain($ownUnscoped->ulid)
+            ->not->toContain($foreign->ulid)->not->toContain($foreignUnscoped->ulid);
+
+        getJson('/api/mrp-runs?branch_id=' . $world['b']['branch']->id)->assertOk()->assertJsonCount(0, 'data');
+
+        foreach ([$foreign, $foreignUnscoped] as $run) {
+            getJson("/api/mrp-runs/{$run->ulid}")->assertNotFound();
+            postJson("/api/mrp-runs/{$run->ulid}/generate")->assertNotFound();
+            // Anti-oracle: payload tidak valid tetap 404, bukan 422.
+            postJson("/api/mrp-runs/{$run->ulid}/generate", ['line_ids' => [999999]])->assertNotFound();
+            postJson("/api/mrp-runs/{$run->ulid}/generate", ['line_ids' => 'x'])->assertNotFound();
+        }
+
+        getJson("/api/mrp-runs/{$ownUnscoped->ulid}")->assertOk();
+
+        $today = now()->toDateString();
+        postJson('/api/mrp-runs', ['horizon_date' => $today, 'branch_id' => $world['b']['branch']->id])->assertForbidden();
+        postJson('/api/mrp-runs', ['horizon_date' => $today, 'warehouse_id' => $world['b']['warehouse']->id])->assertForbidden();
+        postJson('/api/mrp-runs', ['horizon_date' => $today, 'branch_id' => $world['b']['branch']->id, 'warehouse_id' => $world['a']['warehouse']->id])->assertForbidden();
+        expect(MrpRun::query()->count())->toBe(4);
+    });
+
+    test('run tanpa gudang hanya menghitung gudang perusahaan aktif dan menyimpan company_id', function () {
+        $world = mrpTwoCompanies();
+        $product = Product::factory()->create(['type' => 'purchased_good']);
+        mrpSalesOrderItem($product, $world['a']['warehouse'], '7');
+        mrpSalesOrderItem($product, $world['b']['warehouse'], '900');
+
+        $id = postJson('/api/mrp-runs', ['horizon_date' => now()->addMonth()->toDateString()])->assertCreated()
+            ->assertJsonPath('data.company_id', $world['a']['branch']->company_id)->json('data.id');
+        $lines = MrpRunLine::query()->where('mrp_run_id', $id)->get();
+
+        expect($lines)->toHaveCount(1)
+            ->and($lines->first()->warehouse_id)->toBe($world['a']['warehouse']->id)
+            ->and((string) $lines->first()->net_shortage_qty)->toBe('7.0000');
+    });
+
+    test('pengguna terbatas cabang menolak gudang tanpa cabang (403) dan perusahaan B menghasilkan PR berperusahaan B', function () {
+        $site = mrpSite();
+        mrpActor($site['branch']);
+        $unassigned = Warehouse::factory()->create(['branch_id' => null]);
+
+        postJson('/api/mrp-runs', ['horizon_date' => now()->toDateString(), 'warehouse_id' => $unassigned->id])->assertForbidden();
+        expect(MrpRun::query()->count())->toBe(0);
+
+        $company = Company::factory()->create();
+        $branch = Branch::factory()->create(['company_id' => $company->id]);
+        $foreign = ['branch' => $branch, 'warehouse' => Warehouse::factory()->create(['branch_id' => $branch->id])];
+        mrpActor($branch);
+        $product = Product::factory()->create(['type' => 'purchased_good', 'cost' => '0']);
+        mrpSalesOrderItem($product, $foreign['warehouse'], '3');
+        $run = mrpExecute($foreign);
+
+        postJson("/api/mrp-runs/{$run->ulid}/generate")->assertOk();
+
+        $request = PurchaseRequest::query()->firstOrFail();
+        expect($run->refresh()->company_id)->toBe($company->id)
+            ->and($request->company_id)->toBe($company->id)
+            ->and((string) $request->items()->firstOrFail()->estimated_unit_price)->toBe('0.00');
+    });
+});
+
+describe('Isolasi BOM dan ledakan multi-level', function () {
+    test('BOM milik cabang/perusahaan lain diabaikan; BOM cabang sendiri diprioritaskan atas BOM umum', function () {
+        $world = mrpTwoCompanies();
+        $rawA = Product::factory()->create(['type' => 'raw_material']);
+        $rawB = Product::factory()->create(['type' => 'raw_material']);
+        $otherBranch = Branch::factory()->create(['company_id' => $world['a']['branch']->company_id]);
+
+        $foreignCompanyOnly = Product::factory()->create(['type' => 'finished_good']);
+        mrpBom($foreignCompanyOnly, [[$rawB, '1', '0']])->header->update(['company_id' => $world['b']['company']->id]);
+        $otherBranchOnly = Product::factory()->create(['type' => 'finished_good']);
+        mrpBom($otherBranchOnly, [[$rawB, '1', '0']])->header->update(['company_id' => $world['a']['branch']->company_id, 'branch_id' => $otherBranch->id]);
+        $generic = Product::factory()->create(['type' => 'finished_good']);
+        $genericVersion = mrpBom($generic, [[$rawA, '1', '0']]);
+        $specific = mrpBom($generic, [[$rawA, '2', '0']]);
+        $specific->header->update(['branch_id' => $world['a']['branch']->id, 'company_id' => $world['a']['branch']->company_id]);
+
+        foreach ([$foreignCompanyOnly, $otherBranchOnly, $generic] as $product) {
+            mrpSalesOrderItem($product, $world['a']['warehouse'], '10');
+        }
+
+        $run = mrpExecute($world['a']);
+
+        // Tanpa BOM yang sah -> pembelian (bukan MO yang akan gagal 422 saat generate).
+        expect(mrpRunLine($run, $foreignCompanyOnly, $world['a']['warehouse'])['recommended_action'])->toBe('purchase_request')
+            ->and(mrpRunLine($run, $otherBranchOnly, $world['a']['warehouse'])['recommended_action'])->toBe('purchase_request')
+            ->and(mrpRunLine($run, $rawB, $world['a']['warehouse']))->toBe([])
+            ->and(mrpRunLine($run, $generic, $world['a']['warehouse'])['bom_version_id'])->toBe($specific->id)
+            ->and($specific->id)->not->toBe($genericVersion->id)
+            ->and(mrpRunLine($run, $rawA, $world['a']['warehouse'])['mo_gross_demand_qty'])->toBe('20.0000');
+
+        postJson("/api/mrp-runs/{$run->ulid}/generate")->assertOk();
+        expect(ProductionOrder::query()->where('product_id', $generic->id)->value('bom_version_id'))->toBe($specific->id);
+    });
+
+    test('BOM 2 tingkat: MO induk memakai sub-assembly (bukan bahan baku daun) dan tidak ada penggandaan setelah MRP ulang', function () {
+        $site = mrpSite();
+        mrpActor($site['branch']);
+        $finished = Product::factory()->create(['type' => 'finished_good']);
+        $sub = Product::factory()->create(['type' => 'finished_good']);
+        $raw = Product::factory()->create(['type' => 'raw_material', 'cost' => '10.00']);
+        mrpBom($sub, [[$raw, '3', '0']]);
+        mrpBom($finished, [[$sub, '2', '10']]);
+        mrpSalesOrderItem($finished, $site['warehouse'], '10');
+        mrpStock($sub, $site['warehouse'], '5');
+
+        $run = mrpExecute($site);
+        postJson("/api/mrp-runs/{$run->ulid}/generate")->assertOk();
+
+        $finishedOrder = ProductionOrder::query()->where('product_id', $finished->id)->firstOrFail();
+        $subOrder = ProductionOrder::query()->where('product_id', $sub->id)->firstOrFail();
+
+        // 10 x 2 x 1.10 = 22 sub (induk); sub kurang 17 -> 51 bahan baku (hanya pada MO sub).
+        expect($finishedOrder->items->pluck('product_id')->all())->toBe([$sub->id])
+            ->and((string) $finishedOrder->items->first()->quantity_planned)->toBe('22.0000')
+            ->and($subOrder->items->pluck('product_id')->all())->toBe([$raw->id])
+            ->and((string) $subOrder->items->first()->quantity_planned)->toBe('51.0000')
+            ->and(ProductionOrder::query()->count())->toBe(2)
+            ->and((string) $finishedOrder->items->where('product_id', $raw->id)->sum('quantity_planned'))->toBe('0');
+
+        $second = mrpExecute($site);
+        $rawLine = mrpRunLine($second, $raw, $site['warehouse']);
+        $subLine = mrpRunLine($second, $sub, $site['warehouse']);
+
+        // Total bahan baku tetap 51 (bukan 66 + 51 = 117), dan sub tertutup oleh MO yang sudah ada.
+        expect($rawLine['mo_gross_demand_qty'])->toBe('51.0000')
+            ->and($subLine['mo_gross_demand_qty'])->toBe('22.0000')
+            ->and($subLine['net_shortage_qty'])->toBe('0.0000')
+            ->and(mrpRunLine($second, $finished, $site['warehouse'])['net_shortage_qty'])->toBe('0.0000')
+            ->and(DB::table('production_order_items')->where('product_id', $raw->id)->sum('quantity_planned'))->toEqual(51);
+    });
+});
+
+test('Perintah Produksi terbuka di luar horizon_date tidak dihitung sebagai pasokan maupun kebutuhan', function () {
+    $site = mrpSite();
+    mrpActor();
+    $finished = Product::factory()->create(['type' => 'finished_good']);
+    $raw = Product::factory()->create(['type' => 'raw_material']);
+    mrpBom($finished, [[$raw, '2', '0']]);
+    mrpSalesOrderItem($finished, $site['warehouse'], '10');
+    $late = now()->addYear()->toDateString();
+
+    $order = ProductionOrder::factory()->create([
+        'product_id' => $finished->id,
+        'branch_id' => $site['branch']->id,
+        'source_warehouse_id' => $site['warehouse']->id,
+        'target_warehouse_id' => $site['warehouse']->id,
+        'quantity' => '10',
+        'quantity_completed' => '0',
+        'quantity_scrapped' => '0',
+        'status' => 'released',
+        'planned_start_date' => $late,
+        'planned_end_date' => $late,
+    ]);
+    $order->items()->create(['product_id' => $raw->id, 'unit_id' => $raw->unit_id, 'quantity_planned' => '20', 'quantity_used' => '0', 'unit_cost' => 0, 'cost' => 0, 'warehouse_id' => $site['warehouse']->id]);
+
+    $run = mrpExecute($site);
+    $finishedLine = mrpRunLine($run, $finished, $site['warehouse']);
+
+    // MO tahun depan: output tidak menutup kebutuhan SO sekarang dan komponennya belum jadi kebutuhan.
+    expect($finishedLine['inbound_mo_qty'])->toBe('0.0000')
+        ->and($finishedLine['net_shortage_qty'])->toBe('10.0000')
+        ->and(mrpRunLine($run, $raw, $site['warehouse'])['mo_gross_demand_qty'])->toBe('20.0000');
+
+    $order->update(['planned_start_date' => now()->toDateString(), 'planned_end_date' => now()->addDay()->toDateString()]);
+    $again = mrpRunLine(mrpExecute($site), $finished, $site['warehouse']);
+
+    expect($again['inbound_mo_qty'])->toBe('10.0000')->and($again['net_shortage_qty'])->toBe('0.0000');
+});
+
+test('generate: line_ids berformat aneh (1e2, array bersarang) -> 422, bukan 500', function () {
+    $site = mrpSite();
+    mrpActor($site['branch']);
+    $product = Product::factory()->create(['type' => 'purchased_good']);
+    mrpSalesOrderItem($product, $site['warehouse'], '3');
+    $run = mrpExecute($site);
+
+    postJson("/api/mrp-runs/{$run->ulid}/generate", ['line_ids' => ['1e2']])->assertUnprocessable();
+    postJson("/api/mrp-runs/{$run->ulid}/generate", ['line_ids' => [[1]]])->assertUnprocessable();
+    postJson("/api/mrp-runs/{$run->ulid}/generate", ['line_ids' => [[1], [1]]])->assertUnprocessable();
+    expect(PurchaseRequest::query()->count())->toBe(0);
 });
 
 test('izin: tanpa mrp_run.create / generate ditolak 403 dan validasi menolak input aneh', function () {

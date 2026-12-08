@@ -37,11 +37,15 @@ class MrpDemandReader
     /**
      * Kebutuhan SO yang belum direservasi per (gudang, produk).
      *
-     * @param  list<int>|null  $warehouseIds  null = semua gudang
+     * @param  list<int>  $warehouseIds  cakupan gudang (kosong = tidak ada kebutuhan)
      * @return list<array{warehouse_id: int, product_id: int, quantity: string}>
      */
-    public function unreservedSalesOrderDemand(string $horizonDate, ?array $warehouseIds): array
+    public function unreservedSalesOrderDemand(string $horizonDate, array $warehouseIds): array
     {
+        if ($warehouseIds === []) {
+            return [];
+        }
+
         $items = SalesOrderItem::query()
             ->toBase()
             ->join('sales_orders', 'sales_orders.id', '=', 'sales_order_items.sales_order_id')
@@ -52,7 +56,7 @@ class MrpDemandReader
             })
             ->where('sales_order_items.item_type', SalesOrderItem::ITEM_TYPE_STOCKABLE)
             ->whereNotNull('sales_order_items.product_id')
-            ->whereRaw('COALESCE(sales_order_items.warehouse_id, sales_orders.default_warehouse_id) IS NOT NULL')
+            ->whereIn(DB::raw('COALESCE(sales_order_items.warehouse_id, sales_orders.default_warehouse_id)'), $warehouseIds)
             ->selectRaw('sales_order_items.id AS item_id, sales_order_items.product_id, sales_order_items.quantity, sales_order_items.delivered_quantity, COALESCE(sales_order_items.warehouse_id, sales_orders.default_warehouse_id) AS demand_warehouse_id')
             ->get();
 
@@ -61,10 +65,6 @@ class MrpDemandReader
 
         foreach ($items as $item) {
             $warehouseId = (int) $item->demand_warehouse_id;
-
-            if ($warehouseIds !== null && ! in_array($warehouseId, $warehouseIds, true)) {
-                continue;
-            }
 
             $remaining = bcsub((string) $item->quantity, (string) $item->delivered_quantity, self::SCALE);
             $unreserved = bcsub($remaining, $reserved[(int) $item->item_id] ?? '0', self::SCALE);
@@ -84,15 +84,25 @@ class MrpDemandReader
     /**
      * Sisa kebutuhan komponen Perintah Produksi terbuka per (gudang, produk).
      *
-     * @param  list<int>|null  $warehouseIds  null = semua gudang
+     * Perintah Produksi dengan `planned_start_date` setelah horizon belum menjadi kebutuhan (kosong = ikut).
+     *
+     * @param  list<int>  $warehouseIds  cakupan gudang (kosong = tidak ada kebutuhan)
      * @return list<array{warehouse_id: int, product_id: int, quantity: string}>
      */
-    public function openProductionComponentDemand(?array $warehouseIds): array
+    public function openProductionComponentDemand(string $horizonDate, array $warehouseIds): array
     {
+        if ($warehouseIds === []) {
+            return [];
+        }
+
         $rows = DB::table('production_order_items')
             ->join('production_orders', 'production_orders.id', '=', 'production_order_items.production_order_id')
             ->whereIn('production_orders.status', self::OPEN_PRODUCTION_STATUSES)
-            ->whereRaw('COALESCE(production_order_items.warehouse_id, production_orders.source_warehouse_id) IS NOT NULL')
+            ->where(function ($query) use ($horizonDate): void {
+                $query->whereNull('production_orders.planned_start_date')
+                    ->orWhere('production_orders.planned_start_date', '<=', $horizonDate);
+            })
+            ->whereIn(DB::raw('COALESCE(production_order_items.warehouse_id, production_orders.source_warehouse_id)'), $warehouseIds)
             ->selectRaw('COALESCE(production_order_items.warehouse_id, production_orders.source_warehouse_id) AS demand_warehouse_id, production_order_items.product_id, SUM(GREATEST(production_order_items.quantity_planned - production_order_items.quantity_used, 0)) AS remaining')
             ->groupByRaw('COALESCE(production_order_items.warehouse_id, production_orders.source_warehouse_id), production_order_items.product_id')
             ->get();
@@ -103,7 +113,7 @@ class MrpDemandReader
             $warehouseId = (int) $row->demand_warehouse_id;
             $remaining = bcadd((string) $row->remaining, '0', self::SCALE);
 
-            if (($warehouseIds !== null && ! in_array($warehouseId, $warehouseIds, true)) || bccomp($remaining, '0', self::SCALE) <= 0) {
+            if (bccomp($remaining, '0', self::SCALE) <= 0) {
                 continue;
             }
 

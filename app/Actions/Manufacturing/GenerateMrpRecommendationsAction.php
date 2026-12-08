@@ -4,11 +4,13 @@ namespace App\Actions\Manufacturing;
 
 use App\Actions\DocumentSequences\GenerateDefaultDocumentNumberAction;
 use App\Exceptions\ApiErrorException;
+use App\Models\BomVersion;
 use App\Models\MrpRun;
 use App\Models\MrpRunLine;
 use App\Models\PurchaseRequest;
 use App\Models\PurchaseRequestItem;
 use App\Models\Warehouse;
+use App\Services\Manufacturing\BomExploderService;
 use App\Support\Database\TransactionRetrier;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -19,8 +21,9 @@ use Illuminate\Support\Collection;
  * - Baris kekurangan (`net_shortage_qty > 0`) yang belum punya dokumen hasil diproses; baris yang sudah
  *   punya `generated_*_id` dilewati sehingga eksekusi ulang idempoten (tidak ada PR/MO ganda).
  * - `purchase_request` -> satu PR draf per cabang (item digabung per produk). Tidak pernah diajukan/disetujui.
- * - `production_order` -> satu Perintah Produksi draf per baris dengan versi BOM aktif (nomor `PRD`, item hasil
- *   ledakan BOM). Tidak pernah dirilis/disetujui.
+ * - `production_order` -> satu Perintah Produksi draf per baris dengan versi BOM aktif (nomor `PRD`, item = komponen
+ *   LANGSUNG satu tingkat; sub-assembly punya Perintah Produksi sendiri sehingga bahan baku daun tidak tergandakan).
+ *   Tidak pernah dirilis/disetujui.
  * - Kuantitas dokumen dibulatkan ke atas ke 2 desimal (skema kolom dokumen) agar kekurangan tertutup penuh.
  * - Seluruhnya dalam satu transaksi dengan `lockForUpdate` pada run dan barisnya.
  */
@@ -31,6 +34,7 @@ class GenerateMrpRecommendationsAction
     public function __construct(
         private readonly GenerateDefaultDocumentNumberAction $numbers,
         private readonly SaveProductionOrderAction $productionOrders,
+        private readonly BomExploderService $exploder,
     ) {}
 
     /**
@@ -112,7 +116,7 @@ class GenerateMrpRecommendationsAction
                 prefix: 'PR',
                 branchId: $branchId,
                 date: $today,
-                companyId: $run->company_id,
+                companyId: $request->company_id,
                 existingModel: PurchaseRequest::class,
                 numberColumn: 'pr_number',
             ),
@@ -133,7 +137,7 @@ class GenerateMrpRecommendationsAction
             /** @var MrpRunLine $line */
             $line = $lines->firstWhere('product_id', $productId);
             $quantity = bcadd($shortage, self::ROUND_UP_OFFSET, 2);
-            $price = bcadd((string) $line->product->cost, '0', 2);
+            $price = bcadd((string) ($line->product->cost ?? '0'), '0', 2);
             $total = bcmul($quantity, $price, 2);
 
             PurchaseRequestItem::query()->create([
@@ -160,14 +164,28 @@ class GenerateMrpRecommendationsAction
     private function generateProductionOrders(MrpRun $run, Collection $lines): int
     {
         foreach ($lines as $line) {
+            $quantity = bcadd((string) $line->net_shortage_qty, self::ROUND_UP_OFFSET, 2);
+            $version = BomVersion::query()->findOrFail($line->bom_version_id);
+
+            // Item = komponen LANGSUNG (satu tingkat). Sub-assembly punya Perintah Produksinya sendiri dari baris
+            // MRP-nya; meratakan bahan baku daun di sini akan menggandakan kebutuhan bahan baku.
+            $items = array_map(fn (array $component): array => [
+                'product_id' => $component['product_id'],
+                'unit_id' => $component['unit_id'],
+                'quantity_planned' => $component['quantity'],
+                'waste_percentage' => $component['waste_percentage'],
+                'warehouse_id' => $line->warehouse_id,
+            ], $this->exploder->directComponentsFor($version, $quantity));
+
             $order = $this->productionOrders->create([
                 'product_id' => $line->product_id,
-                'quantity' => bcadd((string) $line->net_shortage_qty, self::ROUND_UP_OFFSET, 2),
+                'quantity' => $quantity,
                 'bom_version_id' => $line->bom_version_id,
                 'source_warehouse_id' => $line->warehouse_id,
                 'target_warehouse_id' => $line->warehouse_id,
                 'planned_start_date' => Carbon::today()->toDateString(),
                 'notes' => 'MRP ' . $run->run_number,
+                'items' => $items,
             ], $this->branchIdFor($run, $line));
 
             $line->forceFill(['generated_production_order_id' => $order->id])->save();

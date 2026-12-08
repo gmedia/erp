@@ -31,8 +31,11 @@ class BomExploderService
     /** @var array<string, string> */
     private array $unitCostCache = [];
 
-    /** @var array<int, BomVersion|null> */
+    /** @var array<string, BomVersion|null> */
     private array $activeVersionCache = [];
+
+    /** @var array<int, array{finished?: int, lines?: list<BillOfMaterial>}> */
+    private array $componentLineCache = [];
 
     /** Cabang yang diizinkan; bila terisi, biaya hanya dibaca dari gudang cabang tersebut. */
     private ?int $scopedBranchId = null;
@@ -116,17 +119,94 @@ class BomExploderService
             ->first();
     }
 
-    public function activeVersionForProduct(int $productId): ?BomVersion
+    /**
+     * Versi BOM aktif sebuah produk. Tanpa `$scoped` (BOM Controller / ledakan umum) header mana pun dipakai;
+     * dengan `$scoped` hanya header milik cabang/perusahaan target (atau header umum tanpa cabang/perusahaan)
+     * yang dipertimbangkan, header khusus cabang diprioritaskan. Aturan sama dengan
+     * `SaveProductionOrderAction::resolveVersion()`.
+     */
+    public function activeVersionForProduct(int $productId, bool $scoped = false, ?int $branchId = null, ?int $companyId = null): ?BomVersion
     {
-        if (array_key_exists($productId, $this->activeVersionCache)) {
-            return $this->activeVersionCache[$productId];
+        $key = $productId . ':' . ($scoped ? ($branchId ?? '-') . ':' . ($companyId ?? '-') : '*');
+
+        if (array_key_exists($key, $this->activeVersionCache)) {
+            return $this->activeVersionCache[$key];
         }
 
-        return $this->activeVersionCache[$productId] = BomVersion::query()
-            ->where('status', BomVersion::STATUS_ACTIVE)
-            ->whereHas('header', fn ($query) => $query->where('finished_product_id', $productId)->where('is_active', true))
+        $header = BomHeader::query()
+            ->where('finished_product_id', $productId)
+            ->where('is_active', true)
+            ->whereHas('versions', fn ($query) => $query->where('status', BomVersion::STATUS_ACTIVE))
+            ->when($scoped, function ($query) use ($branchId, $companyId): void {
+                $query->where(fn ($inner) => $inner->whereNull('branch_id')->when($branchId !== null, fn ($branch) => $branch->orWhere('branch_id', $branchId)))
+                    ->where(fn ($inner) => $inner->whereNull('company_id')->when($companyId !== null, fn ($company) => $company->orWhere('company_id', $companyId)));
+            })
+            ->when($scoped, fn ($query) => $query->orderByRaw('branch_id IS NULL'))
             ->orderBy('id')
             ->first();
+
+        return $this->activeVersionCache[$key] = $header instanceof BomHeader
+            ? BomVersion::query()->where('bom_header_id', $header->id)->where('status', BomVersion::STATUS_ACTIVE)->orderBy('id')->first()
+            : null;
+    }
+
+    /**
+     * Kebutuhan komponen LANGSUNG (satu tingkat) untuk target produksi Q: `qty x (1 + waste/100) x Q / hasil`.
+     * BCMath murni, kuantitas dibulatkan 4 digit. Sub-assembly TIDAK diledakkan (tiap tingkat punya Perintah
+     * Produksinya sendiri), sehingga tidak ada penghitungan ganda bahan baku daun.
+     *
+     * @return list<array{product_id: int, unit_id: int, quantity: string, waste_percentage: string}>
+     *
+     * @throws ApiErrorException 422 untuk hasil batch tidak valid atau komponen yang merujuk produk jadinya sendiri
+     */
+    public function directComponentsFor(BomVersion $version, string $targetQuantity): array
+    {
+        $yield = $this->normalize((string) $version->standard_batch_size);
+
+        if (bccomp($yield, '0', self::WORK_SCALE) <= 0) {
+            throw ApiErrorException::translated(422, 'manufacturing.bom_invalid_yield', 'manufacturing.bom_invalid_yield');
+        }
+
+        $finishedProductId = $this->componentLineCache[$version->id]['finished'] ??= (int) BomHeader::query()->whereKey($version->bom_header_id)->value('finished_product_id');
+        $lines = $this->componentLineCache[$version->id]['lines'] ??= BillOfMaterial::query()
+            ->where('bom_version_id', $version->id)
+            ->orderBy('sequence')
+            ->orderBy('id')
+            ->get(['raw_material_id', 'unit_id', 'quantity', 'waste_percentage'])
+            ->all();
+
+        $target = $this->normalize($targetQuantity);
+        $components = [];
+
+        foreach ($lines as $line) {
+            if ((int) $line->raw_material_id === $finishedProductId) {
+                throw ApiErrorException::translated(422, 'manufacturing.bom_cycle_detected', 'manufacturing.bom_cycle_detected');
+            }
+
+            $waste = $this->normalize((string) $line->waste_percentage);
+            $factor = bcadd('1', bcdiv($waste, '100', self::WORK_SCALE), self::WORK_SCALE);
+            $perYield = bcmul($this->normalize((string) $line->quantity), $factor, self::WORK_SCALE);
+            $required = bcdiv(bcmul($perYield, $target, self::WORK_SCALE), $yield, self::WORK_SCALE);
+
+            $components[] = [
+                'product_id' => (int) $line->raw_material_id,
+                'unit_id' => $line->unit_id,
+                'quantity' => $this->roundQuantity($required),
+                'waste_percentage' => $this->roundQuantity($waste, 2),
+            ];
+        }
+
+        return $components;
+    }
+
+    /**
+     * Buang seluruh cache (biaya, versi aktif, baris komponen) agar satu perhitungan tidak membaca data basi.
+     */
+    public function resetCaches(): void
+    {
+        $this->unitCostCache = [];
+        $this->activeVersionCache = [];
+        $this->componentLineCache = [];
     }
 
     /**

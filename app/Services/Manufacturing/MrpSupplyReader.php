@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\DB;
  * - `on_hand`: `balance_after` baris stock_movements terbaru (`moved_at DESC, id DESC`).
  * - `reserved`: sisa reservasi aktif (belum kedaluwarsa).
  * - `inbound_po`: sisa PO berstatus confirmed / partially_received dengan tanggal estimasi <= horizon (atau kosong).
- * - `inbound_mo`: sisa output Perintah Produksi terbuka ke gudang target.
+ * - `inbound_mo`: sisa output Perintah Produksi terbuka ke gudang target dengan `COALESCE(planned_end_date,
+ *   planned_start_date) <= horizon` (atau keduanya kosong).
  * - `min`: `WarehouseReorderPoint.min_qty` aktif.
  */
 class MrpSupplyReader
@@ -30,16 +31,20 @@ class MrpSupplyReader
     /**
      * Titik pemesanan ulang aktif dengan `min_qty` > 0 pada gudang dalam cakupan.
      *
-     * @param  list<int>|null  $warehouseIds
+     * @param  list<int>  $warehouseIds
      * @return list<array{warehouse_id: int, product_id: int}>
      */
-    public function reorderPairs(?array $warehouseIds): array
+    public function reorderPairs(array $warehouseIds): array
     {
+        if ($warehouseIds === []) {
+            return [];
+        }
+
         return WarehouseReorderPoint::query()
             ->toBase()
             ->where('is_active', true)
             ->where('min_qty', '>', 0)
-            ->when($warehouseIds !== null, fn ($query) => $query->whereIn('warehouse_id', $warehouseIds))
+            ->whereIn('warehouse_id', $warehouseIds)
             ->get(['warehouse_id', 'product_id'])
             ->map(fn ($row): array => ['warehouse_id' => (int) $row->warehouse_id, 'product_id' => (int) $row->product_id])
             ->all();
@@ -68,7 +73,7 @@ class MrpSupplyReader
             'on_hand' => $this->onHand($productIds, $warehouseIds),
             'reserved' => $this->reserved($productIds, $warehouseIds),
             'inbound_po' => $this->inboundPurchase($productIds, $warehouseIds, $horizonDate),
-            'inbound_mo' => $this->inboundProduction($productIds, $warehouseIds),
+            'inbound_mo' => $this->inboundProduction($productIds, $warehouseIds, $horizonDate),
             'min' => $this->minimums($productIds, $warehouseIds),
         ];
 
@@ -149,10 +154,11 @@ class MrpSupplyReader
      * @param  list<int>  $warehouseIds
      * @return array<string, string>
      */
-    private function inboundProduction(array $productIds, array $warehouseIds): array
+    private function inboundProduction(array $productIds, array $warehouseIds, string $horizonDate): array
     {
         $rows = DB::table('production_orders')
             ->whereIn('status', MrpDemandReader::OPEN_PRODUCTION_STATUSES)
+            ->whereRaw('(COALESCE(planned_end_date, planned_start_date) IS NULL OR COALESCE(planned_end_date, planned_start_date) <= ?)', [$horizonDate])
             ->whereIn('product_id', $productIds)
             ->whereIn('target_warehouse_id', $warehouseIds)
             ->groupBy('target_warehouse_id', 'product_id')

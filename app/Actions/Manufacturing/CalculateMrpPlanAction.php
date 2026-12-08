@@ -3,6 +3,7 @@
 namespace App\Actions\Manufacturing;
 
 use App\Actions\DocumentSequences\GenerateDefaultDocumentNumberAction;
+use App\Exceptions\ApiErrorException;
 use App\Models\BomVersion;
 use App\Models\Branch;
 use App\Models\MrpRun;
@@ -27,7 +28,10 @@ use Illuminate\Support\Carbon;
  * Tidak ada double count: kebutuhan SO yang sudah direservasi tidak dihitung ulang (reservasi sudah
  * mengurangi `net_available`), dan ledakan BOM hanya dari KEKURANGAN BERSIH produk jadi/setengah jadi
  * (Perintah Produksi yang sudah ada tercermin di `inbound_mo` dan kebutuhan komponennya sendiri).
- * Ledakan diulang per tingkat BOM hingga stabil. Hasil disimpan tidak berubah dalam satu transaksi.
+ * Ledakan diulang per tingkat BOM hingga stabil (komponen LANGSUNG per tingkat, BCMath murni). Versi BOM
+ * dipilih per (cabang, perusahaan) gudang target, sama dengan `SaveProductionOrderAction::resolveVersion()`.
+ * Cakupan gudang selalu dibatasi ke perusahaan aktif / cabang yang diizinkan. Hasil disimpan tidak berubah
+ * dalam satu transaksi.
  */
 class CalculateMrpPlanAction
 {
@@ -39,8 +43,13 @@ class CalculateMrpPlanAction
     /** @var array<string, array{on_hand: string, reserved: string, inbound_po: string, inbound_mo: string, min: string}> */
     private array $supply = [];
 
-    /** @var array<int, BomVersion|null> */
+    /** @var array<string, BomVersion|null> */
     private array $versions = [];
+
+    /** @var array<int, array{branch_id: int|null, company_id: int|null}> */
+    private array $sites = [];
+
+    private ?int $activeCompanyId = null;
 
     public function __construct(
         private readonly MrpDemandReader $demand,
@@ -51,8 +60,9 @@ class CalculateMrpPlanAction
 
     /**
      * @param  array{horizon_date: string, branch_id?: int|null, warehouse_id?: int|null, notes?: string|null}  $data
+     * @param  list<int>|null  $allowedBranchIds  cabang yang boleh diakses di perusahaan aktif (null = tanpa perusahaan)
      */
-    public function execute(array $data, ?int $userId): MrpRun
+    public function execute(array $data, ?int $userId, ?int $companyId = null, ?array $allowedBranchIds = null): MrpRun
     {
         $horizon = (string) $data['horizon_date'];
         $warehouseId = isset($data['warehouse_id']) ? (int) $data['warehouse_id'] : null;
@@ -62,42 +72,50 @@ class CalculateMrpPlanAction
             $branchId ??= Warehouse::query()->whereKey($warehouseId)->value('branch_id');
         }
 
-        return TransactionRetrier::run(function () use ($data, $horizon, $branchId, $warehouseId, $userId): MrpRun {
+        return TransactionRetrier::run(function () use ($data, $horizon, $branchId, $warehouseId, $userId, $companyId, $allowedBranchIds): MrpRun {
             $this->supply = [];
             $this->versions = [];
+            $this->sites = [];
+            $this->activeCompanyId = $companyId;
+            $this->exploder->resetCaches();
 
-            $warehouseIds = $this->warehouseScope($warehouseId, $branchId);
+            $warehouseIds = $this->warehouseScope($warehouseId, $branchId, $allowedBranchIds);
             $gross = $this->baseDemand($horizon, $warehouseIds);
 
             foreach ($this->supplyReader->reorderPairs($warehouseIds) as $pair) {
                 $gross[MrpSupplyReader::key($pair['warehouse_id'], $pair['product_id'])] ??= $this->emptyRow($pair['warehouse_id'], $pair['product_id']);
             }
 
-            return $this->persist($this->plan($gross, $horizon), $data, $branchId, $warehouseId, $userId);
+            return $this->persist($this->plan($gross, $horizon), $data, $branchId, $warehouseId, $userId, $companyId);
         }, 'concurrency.conflict');
     }
 
     /**
-     * @return list<int>|null null = semua gudang
+     * Daftar gudang yang dihitung. TIDAK PERNAH tanpa batas: gudang eksplisit, gudang satu cabang, gudang cabang
+     * yang diizinkan di perusahaan aktif, atau (instalasi tanpa perusahaan) seluruh gudang bercabang.
+     *
+     * @param  list<int>|null  $allowedBranchIds
+     * @return list<int>
      */
-    private function warehouseScope(?int $warehouseId, ?int $branchId): ?array
+    private function warehouseScope(?int $warehouseId, ?int $branchId, ?array $allowedBranchIds): array
     {
         if ($warehouseId !== null) {
             return [$warehouseId];
         }
 
-        if ($branchId !== null) {
-            return Warehouse::query()->where('branch_id', $branchId)->pluck('id')->map(fn ($id): int => (int) $id)->all();
-        }
+        $query = Warehouse::query()
+            ->whereNotNull('branch_id')
+            ->when($branchId !== null, fn ($builder) => $builder->where('branch_id', $branchId))
+            ->when($allowedBranchIds !== null, fn ($builder) => $builder->whereIn('branch_id', $allowedBranchIds));
 
-        return null;
+        return $query->orderBy('id')->pluck('id')->map(fn ($id): int => (int) $id)->all();
     }
 
     /**
-     * @param  list<int>|null  $warehouseIds
+     * @param  list<int>  $warehouseIds
      * @return array<string, array{warehouse_id: int, product_id: int, so: string, mo: string}>
      */
-    private function baseDemand(string $horizon, ?array $warehouseIds): array
+    private function baseDemand(string $horizon, array $warehouseIds): array
     {
         $rows = [];
 
@@ -107,7 +125,7 @@ class CalculateMrpPlanAction
             $rows[$key]['so'] = bcadd($rows[$key]['so'], $entry['quantity'], self::SCALE);
         }
 
-        foreach ($this->demand->openProductionComponentDemand($warehouseIds) as $entry) {
+        foreach ($this->demand->openProductionComponentDemand($horizon, $warehouseIds) as $entry) {
             $key = MrpSupplyReader::key($entry['warehouse_id'], $entry['product_id']);
             $rows[$key] ??= $this->emptyRow($entry['warehouse_id'], $entry['product_id']);
             $rows[$key]['mo'] = bcadd($rows[$key]['mo'], $entry['quantity'], self::SCALE);
@@ -132,16 +150,24 @@ class CalculateMrpPlanAction
     {
         $derived = [];
         $evaluated = [];
+        $converged = false;
 
         for ($pass = 0; $pass < self::MAX_PASSES; $pass++) {
             $evaluated = $this->evaluate($this->merge($base, $derived), $horizon);
             $next = $this->derive($evaluated);
 
             if ($next === $derived) {
+                $converged = true;
+
                 break;
             }
 
             $derived = $next;
+        }
+
+        if (! $converged) {
+            // Ledakan tidak stabil dalam batas kedalaman BOM = siklus data lama.
+            throw ApiErrorException::translated(422, 'manufacturing.bom_cycle_detected', 'manufacturing.bom_cycle_detected');
         }
 
         usort($evaluated, fn (array $a, array $b): int => [$a['product_id'], $a['warehouse_id']] <=> [$b['product_id'], $b['warehouse_id']]);
@@ -186,7 +212,7 @@ class CalculateMrpPlanAction
 
             $shortage = bcsub($gross, $available, self::SCALE);
             $shortage = bccomp($shortage, '0', self::SCALE) > 0 ? $shortage : '0.0000';
-            $version = bccomp($shortage, '0', self::SCALE) > 0 ? $this->activeVersion($entry['product_id']) : null;
+            $version = bccomp($shortage, '0', self::SCALE) > 0 ? $this->activeVersion($entry['product_id'], $entry['warehouse_id']) : null;
 
             $rows[] = [
                 'warehouse_id' => $entry['warehouse_id'],
@@ -228,18 +254,16 @@ class CalculateMrpPlanAction
                 continue;
             }
 
-            $version = $this->activeVersion((int) $row['product_id']);
+            $version = $this->activeVersion((int) $row['product_id'], (int) $row['warehouse_id']);
 
             if ($version === null) {
                 continue;
             }
 
-            $result = $this->exploder->explode($version->header, (string) $row['net_shortage_qty'], $version);
-
-            foreach ($result['tree'] as $node) {
-                $key = MrpSupplyReader::key((int) $row['warehouse_id'], (int) $node['product_id']);
-                $derived[$key] ??= ['warehouse_id' => (int) $row['warehouse_id'], 'product_id' => (int) $node['product_id'], 'quantity' => '0.0000'];
-                $derived[$key]['quantity'] = bcadd($derived[$key]['quantity'], (string) $node['required_quantity'], self::SCALE);
+            foreach ($this->exploder->directComponentsFor($version, (string) $row['net_shortage_qty']) as $component) {
+                $key = MrpSupplyReader::key((int) $row['warehouse_id'], $component['product_id']);
+                $derived[$key] ??= ['warehouse_id' => (int) $row['warehouse_id'], 'product_id' => $component['product_id'], 'quantity' => '0.0000'];
+                $derived[$key]['quantity'] = bcadd($derived[$key]['quantity'], $component['quantity'], self::SCALE);
             }
         }
 
@@ -264,22 +288,47 @@ class CalculateMrpPlanAction
         $this->supply = [...$this->supply, ...$this->supplyReader->snapshot($missing, $horizon)];
     }
 
-    private function activeVersion(int $productId): ?BomVersion
+    private function activeVersion(int $productId, int $warehouseId): ?BomVersion
     {
-        if (! array_key_exists($productId, $this->versions)) {
-            $this->versions[$productId] = $this->exploder->activeVersionForProduct($productId)?->load('header');
+        $site = $this->site($warehouseId);
+        $key = $productId . ':' . ($site['branch_id'] ?? '-') . ':' . ($site['company_id'] ?? '-');
+
+        if (! array_key_exists($key, $this->versions)) {
+            $this->versions[$key] = $this->exploder->activeVersionForProduct($productId, true, $site['branch_id'], $site['company_id']);
         }
 
-        return $this->versions[$productId];
+        return $this->versions[$key];
+    }
+
+    /**
+     * Cabang + perusahaan gudang target (untuk memilih BOM yang sah bagi gudang itu).
+     *
+     * @return array{branch_id: int|null, company_id: int|null}
+     */
+    private function site(int $warehouseId): array
+    {
+        if (! isset($this->sites[$warehouseId])) {
+            $branchId = Warehouse::query()->whereKey($warehouseId)->value('branch_id');
+            $companyId = $branchId !== null ? Branch::query()->whereKey($branchId)->value('company_id') : null;
+            $companyId ??= $this->activeCompanyId;
+
+            $this->sites[$warehouseId] = [
+                'branch_id' => $branchId !== null ? (int) $branchId : null,
+                'company_id' => $companyId !== null ? (int) $companyId : null,
+            ];
+        }
+
+        return $this->sites[$warehouseId];
     }
 
     /**
      * @param  list<array<string, mixed>>  $rows
      * @param  array<string, mixed>  $data
      */
-    private function persist(array $rows, array $data, ?int $branchId, ?int $warehouseId, ?int $userId): MrpRun
+    private function persist(array $rows, array $data, ?int $branchId, ?int $warehouseId, ?int $userId, ?int $activeCompanyId): MrpRun
     {
-        $branch = $branchId !== null ? Branch::query()->find($branchId) : null;
+        $branchCompanyId = $branchId !== null ? Branch::query()->whereKey($branchId)->value('company_id') : null;
+        $companyId = $branchCompanyId !== null ? (int) $branchCompanyId : $activeCompanyId;
         $shortages = count(array_filter($rows, fn (array $row): bool => $row['recommended_action'] !== MrpRunLine::ACTION_NONE));
 
         $run = MrpRun::query()->create([
@@ -288,11 +337,11 @@ class CalculateMrpPlanAction
                 prefix: MrpRun::DOCUMENT_PREFIX,
                 branchId: $branchId,
                 date: Carbon::today(),
-                companyId: $branch?->company_id,
+                companyId: $companyId,
                 existingModel: MrpRun::class,
                 numberColumn: 'run_number',
             ),
-            'company_id' => $branch?->company_id,
+            'company_id' => $companyId,
             'branch_id' => $branchId,
             'warehouse_id' => $warehouseId,
             'horizon_date' => (string) $data['horizon_date'],

@@ -62,6 +62,7 @@ return new class extends Migration
             $table->timestamps();
 
             $table->index(['branch_id', 'horizon_date'], 'mrp_runs_branch_horizon_idx');
+            $table->index(['company_id', 'branch_id', 'horizon_date'], 'mrp_runs_company_branch_horizon_idx');
         });
     }
 
