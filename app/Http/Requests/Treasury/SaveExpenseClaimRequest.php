@@ -36,8 +36,9 @@ class SaveExpenseClaimRequest extends AuthorizedFormRequest
             'lines' => ['required', 'array', 'min:1', 'max:100'],
             'lines.*.expense_category_id' => ['bail', 'required', 'integer', 'exists:expense_categories,id'],
             'lines.*.department_id' => ['bail', 'nullable', 'integer', 'exists:departments,id'],
-            'lines.*.project_id' => ['bail', 'nullable', 'integer', 'exists:projects,id'],
-            'lines.*.project_task_id' => ['bail', 'nullable', 'integer', 'exists:project_tasks,id'],
+            // Eksistensi + cakupan proyek/tugas diperiksa seragam di ProjectCostTagGuard (tanpa oracle 422 berbeda).
+            'lines.*.project_id' => ['bail', 'nullable', 'integer', 'min:1'],
+            'lines.*.project_task_id' => ['bail', 'nullable', 'integer', 'min:1'],
             'lines.*.expense_date' => 'required|date_format:Y-m-d',
             'lines.*.description' => 'required|string|max:255',
             'lines.*.amount' => ['required', 'numeric', 'min:0.01', self::MONEY_REGEX, 'max:9999999999999.99'],

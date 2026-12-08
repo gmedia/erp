@@ -65,7 +65,7 @@ class CreateExpenseClaimAction
             $rawLines = array_values($validated['lines'] ?? []);
 
             // T4C-PR3a (#1105): tag proyek per baris (opsional), satu perusahaan dengan klaim.
-            ProjectCostTagGuard::assertLines($rawLines, $companyId, 'lines');
+            ProjectCostTagGuard::assertLines($rawLines, $companyId, 'lines', (int) $employment->branch_id);
             $lines = $this->buildLines($rawLines, $rate);
             $total = $this->sum($lines);
 

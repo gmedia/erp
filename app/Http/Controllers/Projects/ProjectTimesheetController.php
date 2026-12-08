@@ -98,9 +98,10 @@ class ProjectTimesheetController extends Controller
         return $this->present($this->workflow->submit($projectTimesheet, (int) $request->user()?->id));
     }
 
-    public function absorbLabor(ProjectTimesheet $projectTimesheet, PostProjectLaborAbsorptionAction $absorb): JsonResponse
+    public function absorbLabor(Request $request, ProjectTimesheet $projectTimesheet, PostProjectLaborAbsorptionAction $absorb): JsonResponse
     {
-        $this->authorizeTimesheet($projectTimesheet);
+        // Perusahaan + cabang diperiksa lebih dulu: user perusahaan lain tidak boleh memicu jurnal serapan.
+        $this->ensureBranchInCompanyScope($request, $projectTimesheet->branch_id !== null ? (int) $projectTimesheet->branch_id : null);
 
         return $this->present($absorb->execute($projectTimesheet));
     }

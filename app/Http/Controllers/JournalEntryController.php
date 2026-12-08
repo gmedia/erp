@@ -39,7 +39,8 @@ class JournalEntryController extends Controller
             isset($data['branch_id']) ? (int) $data['branch_id'] : null,
         );
 
-        $journalEntry = $action->execute($data);
+        // Tag proyek wajib satu cabang dengan operator yang dibatasi cabang (null = view_all_branches/tanpa cabang).
+        $journalEntry = $action->execute($data, projectBranchId: $this->resolveBranchScope(null));
 
         return (new JournalEntryResource($journalEntry))
             ->response()
@@ -58,7 +59,7 @@ class JournalEntryController extends Controller
         JournalEntry $journalEntry,
         UpdateJournalEntryAction $action,
     ): JsonResponse {
-        $journalEntry = $action->execute($journalEntry, $request->validated());
+        $journalEntry = $action->execute($journalEntry, $request->validated(), $this->resolveBranchScope(null));
 
         return (new JournalEntryResource($journalEntry))->response();
     }

@@ -7,6 +7,7 @@ use App\Http\Controllers\Concerns\ScopesProjectChildren;
 use App\Http\Controllers\Controller;
 use App\Models\Project;
 use App\Services\Projects\ProjectProfitabilityService;
+use App\Support\Access\BranchScopeResolver;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -22,20 +23,32 @@ class ProjectProfitabilityController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $scopedBranchId = $this->resolveBranchFromRequest($request);
+        $user = $request->user();
+        $companyId = $this->resolveActiveCompanyId($request);
+        $branchIdRaw = $request->query('branch_id');
+        $scopedBranchId = app(BranchScopeResolver::class)->resolve(
+            $user,
+            is_string($branchIdRaw) && preg_match('/\A[1-9]\d{0,17}\z/', $branchIdRaw) === 1 ? (int) $branchIdRaw : null,
+            companyId: $companyId,
+        );
         [$from, $to] = $this->dateRange($request);
         $search = is_string($request->query('search')) ? trim((string) $request->query('search')) : '';
         $term = '%' . addcslashes($search, '%_\\') . '%';
         $customerId = $request->query('customer_id');
 
+        // Setara BranchScopeResolver::applyScope(): cabang terpilih, atau seluruh cabang yang diizinkan user di perusahaan aktif.
         $projects = Project::query()
             ->with('customer')
-            ->when($scopedBranchId !== null, fn ($query) => $query->where('branch_id', $scopedBranchId))
+            ->when(
+                $scopedBranchId !== null,
+                fn ($query) => $query->where('branch_id', $scopedBranchId),
+                fn ($query) => $query->whereIn('branch_id', app(BranchScopeResolver::class)->allowedBranchIds($user, $companyId)),
+            )
             ->when($search !== '', fn ($query) => $query->where(fn ($sub) => $sub
                 ->where('project_number', 'like', $term)
                 ->orWhere('name', 'like', $term)))
             ->when(is_string($request->query('status')) && $request->query('status') !== '', fn ($query) => $query->where('status', (string) $request->query('status')))
-            ->when(is_string($customerId) && preg_match('/\A[1-9]\d*\z/', $customerId) === 1, fn ($query) => $query->where('customer_id', (int) $customerId))
+            ->when(is_string($customerId) && preg_match('/\A[1-9]\d{0,17}\z/', $customerId) === 1, fn ($query) => $query->where('customer_id', (int) $customerId))
             ->orderByDesc('id')
             ->paginate($this->perPage($request));
 
@@ -54,7 +67,8 @@ class ProjectProfitabilityController extends Controller
 
     public function show(Request $request, Project $project): JsonResponse
     {
-        $this->authorizeProject($project);
+        // Cakupan perusahaan + cabang SEBELUM validasi query (tanpa oracle lintas perusahaan).
+        $this->ensureBranchInCompanyScope($request, (int) $project->branch_id);
 
         [$from, $to] = $this->dateRange($request);
         $project->loadMissing('customer');

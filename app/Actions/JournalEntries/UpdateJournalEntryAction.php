@@ -19,7 +19,7 @@ class UpdateJournalEntryAction
         private InterBranchClearingService $clearing,
     ) {}
 
-    public function execute(JournalEntry $journalEntry, array $data): JournalEntry
+    public function execute(JournalEntry $journalEntry, array $data, ?int $projectBranchId = null): JournalEntry
     {
         if ($journalEntry->status === 'posted' || $journalEntry->status === 'void') {
             throw ValidationException::withMessages([
@@ -27,7 +27,7 @@ class UpdateJournalEntryAction
             ]);
         }
 
-        return DB::transaction(function () use ($journalEntry, $data) {
+        return DB::transaction(function () use ($journalEntry, $data, $projectBranchId) {
             $entryDate = $data['entry_date'];
             $oldDate = $journalEntry->entry_date->format('Y-m-d');
 
@@ -67,7 +67,7 @@ class UpdateJournalEntryAction
             $companyId = $this->resolveJournalCompanyId($data['lines'], $journalEntry->branch_id, $journalEntry->company_id);
 
             // T4C-PR3a (#1105): tag proyek per baris (opsional); lintas proyek/perusahaan -> 422.
-            ProjectCostTagGuard::assertLines($data['lines'], $companyId, 'lines');
+            ProjectCostTagGuard::assertLines($data['lines'], $companyId, 'lines', $projectBranchId);
 
             $journalEntry->update([
                 'entry_date' => $data['entry_date'],

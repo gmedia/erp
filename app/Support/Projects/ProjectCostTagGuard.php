@@ -12,21 +12,36 @@ use Illuminate\Validation\ValidationException;
  *
  * Aturan (fail-closed, 422):
  * - `project_task_id` terisi wajib disertai `project_id`;
- * - proyek harus ada dan satu perusahaan dengan dokumen/jurnal (perusahaan null = perusahaan default);
+ * - proyek harus ada, satu perusahaan dengan dokumen/jurnal, dan (bila `$allowedBranchId` diberikan)
+ *   satu cabang, serta belum `cancelled`/`completed` (kecuali jalur pembalikan PHP-only);
  * - tugas wajib milik proyek yang sama.
+ *
+ * Semua penolakan proyek memakai kode seragam `project_cost.project_invalid` (tanpa oracle keberadaan
+ * lintas perusahaan/cabang). Perusahaan proyek = `projects.company_id` ?? `branches.company_id`; fallback
+ * ke perusahaan default hanya bila keduanya kosong.
  *
  * Baris tanpa tag diabaikan sepenuhnya sehingga dokumen lama tetap berperilaku sama.
  */
 final class ProjectCostTagGuard
 {
+    /** @var list<string> */
+    private const CLOSED_STATUSES = ['cancelled', 'completed'];
+
     /**
      * @param  array<int|string, mixed>  $lines  baris mentah (key `project_id`/`project_task_id` opsional)
      * @param  string  $attribute  awalan atribut galat, mis. `lines` atau `items`
+     * @param  int|null  $allowedBranchId  bila terisi, proyek wajib berada di cabang ini
+     * @param  bool  $allowClosedProjects  hanya jalur pembalikan PHP-only (bukan dari payload API) yang boleh true
      *
      * @throws ValidationException
      */
-    public static function assertLines(array $lines, ?int $companyId, string $attribute): void
-    {
+    public static function assertLines(
+        array $lines,
+        ?int $companyId,
+        string $attribute,
+        ?int $allowedBranchId = null,
+        bool $allowClosedProjects = false,
+    ): void {
         $tags = [];
 
         foreach (array_values($lines) as $index => $line) {
@@ -58,8 +73,12 @@ final class ProjectCostTagGuard
         $projectIds = array_values(array_unique(array_filter(array_column($tags, 0))));
         $taskIds = array_values(array_unique(array_filter(array_column($tags, 1))));
 
-        /** @var array<int, int|null> $projectCompanies */
-        $projectCompanies = Project::query()->whereIn('id', $projectIds)->pluck('company_id', 'id')->all();
+        $projects = [];
+
+        foreach (Project::query()->select(['id', 'company_id', 'branch_id', 'status'])->with('branch:id,company_id')->whereIn('id', $projectIds)->get() as $found) {
+            $projects[(int) $found->id] = $found;
+        }
+
         /** @var array<int, int> $taskProjects */
         $taskProjects = ProjectTask::query()->whereIn('id', $taskIds)->pluck('project_id', 'id')->all();
 
@@ -71,14 +90,20 @@ final class ProjectCostTagGuard
                 self::fail("{$attribute}.{$index}.project_id", 'project_cost.project_required_for_task');
             }
 
-            if (! array_key_exists($projectId, $projectCompanies)) {
+            $project = $projects[$projectId] ?? null;
+
+            if ($project === null) {
                 self::fail("{$attribute}.{$index}.project_id", 'project_cost.project_invalid');
             }
 
-            $projectCompany = $projectCompanies[$projectId] ?? ($defaultCompanyId ??= JournalEntry::defaultCompanyId());
+            $projectCompany = $project->company_id ?? $project->branch->company_id ?? ($defaultCompanyId ??= JournalEntry::defaultCompanyId());
 
-            if ($expectedCompanyId !== null && (int) $projectCompany !== $expectedCompanyId) {
-                self::fail("{$attribute}.{$index}.project_id", 'project_cost.company_mismatch');
+            $invalid = ($expectedCompanyId !== null && (int) $projectCompany !== $expectedCompanyId)
+                || ($allowedBranchId !== null && (int) $project->branch_id !== $allowedBranchId)
+                || (! $allowClosedProjects && in_array($project->status, self::CLOSED_STATUSES, true));
+
+            if ($invalid) {
+                self::fail("{$attribute}.{$index}.project_id", 'project_cost.project_invalid');
             }
 
             if ($taskId !== null && (int) ($taskProjects[$taskId] ?? 0) !== $projectId) {

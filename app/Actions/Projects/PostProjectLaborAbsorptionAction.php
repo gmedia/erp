@@ -122,6 +122,11 @@ class PostProjectLaborAbsorptionAction
         $directCost = $this->controlAccounts->resolveSettingAccount('project_direct_cost_account_id', '51300', $coaVersionId);
         $absorption = $this->controlAccounts->resolveSettingAccount('project_labor_absorption_account_id', '52100', $coaVersionId);
 
+        // Akun direct cost wajib beban dan berbeda dari akun serapan; selain itu reklasifikasi tidak bermakna.
+        if ($directCost->type !== 'expense' || (int) $directCost->id === (int) $absorption->id) {
+            throw ApiErrorException::translated(422, 'project_labor.invalid_accounts', 'project_labor.invalid_accounts');
+        }
+
         $employeeDepartmentId = $timesheet->employee?->currentEmployment?->department_id;
         $projectDepartments = Project::query()
             ->whereIn('id', array_values(array_unique(array_column($groups, 'project_id'))))
@@ -149,7 +154,7 @@ class PostProjectLaborAbsorptionAction
             ];
 
             $creditDepartment = DepartmentPostingRule::resolve(
-                $departmentId !== null ? (int) $departmentId : null,
+                $employeeDepartmentId !== null ? (int) $employeeDepartmentId : null,
                 $absorption->type,
             );
             $creditKey = (string) ($creditDepartment ?? '');

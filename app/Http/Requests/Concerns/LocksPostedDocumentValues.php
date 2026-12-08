@@ -21,6 +21,9 @@ trait LocksPostedDocumentValues
         'withholding_tax_slip_id' => null,
     ];
 
+    /** Tag proyek (T4C-PR3a, #1105): kunci yang dihilangkan dianggap null, sehingga tag tidak bisa dihapus lewat PUT. */
+    private const PROJECT_TAG_FIELDS = ['project_id', 'project_task_id'];
+
     /** @return array<int, string> field nilai yang dibandingkan dengan data tersimpan */
     protected function lockedValueFields(): array
     {
@@ -160,6 +163,9 @@ trait LocksPostedDocumentValues
                 if (array_key_exists($key, self::WITHHOLDING_DEFAULTS)
                     && array_key_exists($key, $storedRow->getAttributes())) {
                     $row[$key] = self::WITHHOLDING_DEFAULTS[$key];
+                } elseif (in_array($key, self::PROJECT_TAG_FIELDS, true)
+                    && array_key_exists($key, $storedRow->getAttributes())) {
+                    $row[$key] = null;
                 } else {
                     continue;
                 }
@@ -181,6 +187,7 @@ trait LocksPostedDocumentValues
             'discount_percent', 'tax_percent', 'line_total', 'allocated_amount',
             'customer_invoice_id', 'supplier_bill_id', 'discount_given', 'discount_taken',
             'withholding_amount', 'withholding_tax_slip_id',
+            'project_id', 'project_task_id',
         ];
     }
 

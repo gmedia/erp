@@ -17,7 +17,14 @@ class SyncSupplierBillItemsAction
     public function execute(SupplierBill $supplierBill, array $items): void
     {
         // T4C-PR3a (#1105): tag proyek per item (opsional), satu perusahaan dengan tagihan.
-        ProjectCostTagGuard::assertLines($items, $supplierBill->company_id !== null ? (int) $supplierBill->company_id : null, 'items');
+        $supplierBill->loadMissing('branch:id,company_id');
+        $billCompanyId = $supplierBill->branch->company_id ?? $supplierBill->company_id;
+        ProjectCostTagGuard::assertLines(
+            $items,
+            $billCompanyId !== null ? (int) $billCompanyId : null,
+            'items',
+            (int) $supplierBill->branch_id,
+        );
 
         $normalized = $this->recreateItems($supplierBill->items(), $items, function (array $item): array {
             $quantity = (float) $item['quantity'];

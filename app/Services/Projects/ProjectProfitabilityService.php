@@ -120,8 +120,8 @@ class ProjectProfitabilityService
     private function journalTotals(array $projectIds, ?string $dateFrom, ?string $dateTo): array
     {
         $rows = $this->taggedLines($projectIds, $dateFrom, $dateTo)
-            ->groupBy('journal_entry_lines.project_id', 'accounts.type', DB::raw('journal_entries.source_type = ' . $this->quotedTimesheetClass()))
-            ->selectRaw('journal_entry_lines.project_id as project_id, accounts.type as account_type, (journal_entries.source_type = ' . $this->quotedTimesheetClass() . ') as is_labor, SUM(journal_entry_lines.debit) as debit_total, SUM(journal_entry_lines.credit) as credit_total')
+            ->groupBy('journal_entry_lines.project_id', 'accounts.type', 'journal_entries.source_type')
+            ->selectRaw('journal_entry_lines.project_id as project_id, accounts.type as account_type, journal_entries.source_type as source_type, SUM(journal_entry_lines.debit) as debit_total, SUM(journal_entry_lines.credit) as credit_total')
             ->get();
 
         $totals = [];
@@ -133,7 +133,7 @@ class ProjectProfitabilityService
             $credit = (string) $row->credit_total;
 
             if ($row->account_type === 'expense') {
-                $key = (int) $row->is_labor === 1 ? 'labor' : 'expense';
+                $key = $row->source_type === ProjectTimesheet::class ? 'labor' : 'expense';
                 $totals[$projectId][$key] = bcadd($totals[$projectId][$key], bcsub($debit, $credit, self::SCALE), self::SCALE);
             } elseif ($row->account_type === 'revenue') {
                 $totals[$projectId]['revenue'] = bcadd($totals[$projectId]['revenue'], bcsub($credit, $debit, self::SCALE), self::SCALE);
@@ -152,8 +152,8 @@ class ProjectProfitabilityService
     {
         $rows = $this->taggedLines([(int) $project->id], $dateFrom, $dateTo)
             ->where('accounts.type', 'expense')
-            ->groupBy('journal_entry_lines.project_task_id', DB::raw('journal_entries.source_type = ' . $this->quotedTimesheetClass()))
-            ->selectRaw('journal_entry_lines.project_task_id as task_id, (journal_entries.source_type = ' . $this->quotedTimesheetClass() . ') as is_labor, SUM(journal_entry_lines.debit) as debit_total, SUM(journal_entry_lines.credit) as credit_total')
+            ->groupBy('journal_entry_lines.project_task_id', 'journal_entries.source_type')
+            ->selectRaw('journal_entry_lines.project_task_id as task_id, journal_entries.source_type as source_type, SUM(journal_entry_lines.debit) as debit_total, SUM(journal_entry_lines.credit) as credit_total')
             ->get();
 
         $byTask = [];
@@ -161,7 +161,7 @@ class ProjectProfitabilityService
         foreach ($rows as $row) {
             $key = $row->task_id !== null ? (int) $row->task_id : 0;
             $byTask[$key] ??= ['labor' => '0.00', 'expense' => '0.00'];
-            $bucket = (int) $row->is_labor === 1 ? 'labor' : 'expense';
+            $bucket = $row->source_type === ProjectTimesheet::class ? 'labor' : 'expense';
             $byTask[$key][$bucket] = bcadd($byTask[$key][$bucket], bcsub((string) $row->debit_total, (string) $row->credit_total, self::SCALE), self::SCALE);
         }
 
@@ -182,7 +182,8 @@ class ProjectProfitabilityService
             $unallocated['expense'] = bcadd($unallocated['expense'], $bucket['expense'], self::SCALE);
         }
 
-        if (bccomp(bcadd($unallocated['labor'], $unallocated['expense'], self::SCALE), '0.00', self::SCALE) !== 0) {
+        // Bucket labor dan expense diperiksa terpisah agar nilai +/- yang saling meniadakan tidak tersembunyi.
+        if (bccomp($unallocated['labor'], '0', self::SCALE) !== 0 || bccomp($unallocated['expense'], '0', self::SCALE) !== 0) {
             $breakdown[] = $this->taskRow(null, null, null, null, '0.00', $unallocated);
         }
 
@@ -227,24 +228,29 @@ class ProjectProfitabilityService
             ->join('expense_claims', 'expense_claims.id', '=', 'expense_claim_lines.expense_claim_id')
             ->whereIn('expense_claim_lines.project_id', $projectIds)
             ->where('expense_claims.status', ExpenseClaim::STATUS_APPROVED)
+            ->whereNull('expense_claims.journal_entry_id')
             ->groupBy('expense_claim_lines.project_id')
             ->selectRaw('expense_claim_lines.project_id as project_id, SUM(expense_claim_lines.base_amount) as total')
             ->get();
 
+        foreach ($claims as $row) {
+            $projectId = (int) $row->project_id;
+            $totals[$projectId] = bcadd($totals[$projectId] ?? '0.00', (string) $row->total, self::SCALE);
+        }
+
+        // Item tagihan dikonversi ke mata uang dasar per baris (line_total * kurs dokumen) dengan BCMath.
         $bills = DB::table('supplier_bill_items')
             ->join('supplier_bills', 'supplier_bills.id', '=', 'supplier_bill_items.supplier_bill_id')
             ->whereIn('supplier_bill_items.project_id', $projectIds)
             ->whereIn('supplier_bills.status', PostSupplierBillJournalAction::POSTABLE_STATUSES)
             ->whereNull('supplier_bills.journal_entry_id')
-            ->groupBy('supplier_bill_items.project_id')
-            ->selectRaw('supplier_bill_items.project_id as project_id, SUM(supplier_bill_items.line_total) as total')
+            ->select(['supplier_bill_items.project_id', 'supplier_bill_items.line_total', 'supplier_bills.exchange_rate'])
             ->get();
 
-        foreach ([$claims, $bills] as $rows) {
-            foreach ($rows as $row) {
-                $projectId = (int) $row->project_id;
-                $totals[$projectId] = bcadd($totals[$projectId] ?? '0.00', (string) $row->total, self::SCALE);
-            }
+        foreach ($bills as $row) {
+            $projectId = (int) $row->project_id;
+            $base = bcmul((string) $row->line_total, (string) ($row->exchange_rate ?: '1'), self::SCALE);
+            $totals[$projectId] = bcadd($totals[$projectId] ?? '0.00', $base, self::SCALE);
         }
 
         return $totals;
@@ -261,7 +267,8 @@ class ProjectProfitabilityService
         $rows = DB::table('project_timesheet_entries')
             ->join('project_timesheets', 'project_timesheets.id', '=', 'project_timesheet_entries.project_timesheet_id')
             ->whereIn('project_timesheet_entries.project_id', $projectIds)
-            ->whereNotNull('project_timesheet_entries.customer_invoice_id')
+            ->join('customer_invoices', 'customer_invoices.id', '=', 'project_timesheet_entries.customer_invoice_id')
+            ->whereNotIn('customer_invoices.status', ['cancelled', 'void', 'draft'])
             ->where('project_timesheets.status', ProjectTimesheet::STATUS_APPROVED)
             ->groupBy('project_timesheet_entries.project_id')
             ->selectRaw('project_timesheet_entries.project_id as project_id, SUM(project_timesheet_entries.billable_amount) as total')
@@ -286,15 +293,14 @@ class ProjectProfitabilityService
         return DB::table('journal_entry_lines')
             ->join('journal_entries', 'journal_entries.id', '=', 'journal_entry_lines.journal_entry_id')
             ->join('accounts', 'accounts.id', '=', 'journal_entry_lines.account_id')
+            ->join('projects', 'projects.id', '=', 'journal_entry_lines.project_id')
+            ->leftJoin('branches as project_branches', 'project_branches.id', '=', 'projects.branch_id')
             ->whereIn('journal_entry_lines.project_id', $projectIds)
             ->where('journal_entries.status', 'posted')
+            // Isolasi perusahaan: jurnal harus milik perusahaan yang sama dengan proyek (projects.company_id / cabang).
+            ->whereRaw('journal_entries.company_id = COALESCE(projects.company_id, project_branches.company_id)')
             ->when($dateFrom !== null, fn (Builder $query) => $query->where('journal_entries.entry_date', '>=', $dateFrom))
             ->when($dateTo !== null, fn (Builder $query) => $query->where('journal_entries.entry_date', '<=', $dateTo));
-    }
-
-    private function quotedTimesheetClass(): string
-    {
-        return DB::connection()->getPdo()->quote(ProjectTimesheet::class);
     }
 
     /**

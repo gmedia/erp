@@ -41,11 +41,16 @@ class CreateJournalEntryAction
      * @param  bool  $allowGroupAccounts  Hanya ReverseDocumentJournalAction yang boleh mengirim true,
      *                                    agar pembalik baris asli ke akun kelompok selalu diterima (#437).
      *                                    Bukan dari $data, agar payload API tidak bisa mengaktifkannya.
+     * @param  int|null  $projectBranchId  Cakupan cabang untuk tag proyek (T4C-PR3a, #1105); null = tanpa batas cabang.
+     * @param  bool  $allowClosedProjects  Hanya jalur pembalikan PHP-only: baris bertag proyek selesai/dibatalkan
+     *                                     tetap boleh dibalik agar netting profitabilitas tetap nol.
      */
     public function execute(
         array $data,
         bool $isPeriodClosingEntry = false,
         bool $allowGroupAccounts = false,
+        ?int $projectBranchId = null,
+        bool $allowClosedProjects = false,
     ): JournalEntry {
         $status = $data['status'] ?? 'draft';
         $entryNumberPrefix = $data['entry_number_prefix'] ?? 'JV-';
@@ -68,7 +73,7 @@ class CreateJournalEntryAction
         $companyId = $this->resolveJournalCompanyId($data['lines'], $data['branch_id'] ?? null, $data['company_id'] ?? null);
 
         // T4C-PR3a (#1105): tag proyek per baris (opsional); lintas proyek/perusahaan -> 422.
-        ProjectCostTagGuard::assertLines($data['lines'], $companyId, 'lines');
+        ProjectCostTagGuard::assertLines($data['lines'], $companyId, 'lines', $projectBranchId, $allowClosedProjects);
 
         if ($validateAccounts) {
             $this->assertLinesUseActiveAccounts($data['lines'], $data['entry_date']);

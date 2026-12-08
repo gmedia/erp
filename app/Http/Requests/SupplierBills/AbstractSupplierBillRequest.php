@@ -45,8 +45,9 @@ abstract class AbstractSupplierBillRequest extends AuthorizedFormRequest
 
             ...$this->invoiceLikeItemRules(),
             'items.*.goods_receipt_item_id' => ['nullable', 'integer', 'exists:goods_receipt_items,id'],
-            'items.*.project_id' => ['bail', 'nullable', 'integer', 'exists:projects,id'],
-            'items.*.project_task_id' => ['bail', 'nullable', 'integer', 'exists:project_tasks,id'],
+            // Eksistensi + cakupan proyek/tugas diperiksa seragam di ProjectCostTagGuard (tanpa oracle 422 berbeda).
+            'items.*.project_id' => ['bail', 'nullable', 'integer', 'min:1'],
+            'items.*.project_task_id' => ['bail', 'nullable', 'integer', 'min:1'],
         ];
     }
 

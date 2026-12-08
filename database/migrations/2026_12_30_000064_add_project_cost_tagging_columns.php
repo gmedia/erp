@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Penandaan biaya proyek (T4C-PR3a, #1105): `project_id` + `project_task_id` (nullable, FK nullOnDelete)
+ * Penandaan biaya proyek (T4C-PR3a, #1105): `project_id` + `project_task_id` (nullable, FK restrictOnDelete: jejak audit GL terposting tidak boleh kehilangan atribusi)
  * pada baris klaim beban, item tagihan pemasok, dan baris jurnal; serta penanda penyerapan tenaga kerja
  * pada `project_timesheets` (anti double-posting atomik: kolom unik per jurnal).
  *
@@ -31,15 +31,15 @@ return new class extends Migration
             }
 
             Schema::table($tableName, function (Blueprint $table) use ($indexName): void {
-                $table->foreignId('project_id')->nullable()->constrained('projects')->nullOnDelete();
-                $table->foreignId('project_task_id')->nullable()->constrained('project_tasks')->nullOnDelete();
+                $table->foreignId('project_id')->nullable()->constrained('projects')->restrictOnDelete();
+                $table->foreignId('project_task_id')->nullable()->constrained('project_tasks')->restrictOnDelete();
                 $table->index(['project_id', 'project_task_id'], $indexName);
             });
         }
 
         if (! Schema::hasColumn('project_timesheets', 'labor_absorption_journal_entry_id')) {
             Schema::table('project_timesheets', function (Blueprint $table): void {
-                $table->foreignId('labor_absorption_journal_entry_id')->nullable()->constrained('journal_entries')->nullOnDelete();
+                $table->foreignId('labor_absorption_journal_entry_id')->nullable()->constrained('journal_entries', 'id', 'pt_labor_je_fk')->restrictOnDelete();
                 $table->dateTime('labor_absorbed_at')->nullable();
                 $table->unique('labor_absorption_journal_entry_id', 'project_timesheets_labor_je_unique');
             });
@@ -50,7 +50,7 @@ return new class extends Migration
     {
         if (Schema::hasColumn('project_timesheets', 'labor_absorption_journal_entry_id')) {
             Schema::table('project_timesheets', function (Blueprint $table): void {
-                $table->dropForeign(['labor_absorption_journal_entry_id']);
+                $table->dropForeign('pt_labor_je_fk');
             });
 
             Schema::table('project_timesheets', function (Blueprint $table): void {

@@ -2,7 +2,10 @@
 
 namespace App\Http\Controllers\Concerns;
 
+use App\Domain\Company\CompanyScopeResolver;
+use App\Exceptions\ApiErrorException;
 use App\Models\Project;
+use App\Support\Access\BranchScopeResolver;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -21,6 +24,33 @@ trait ScopesProjectChildren
     protected function authorizeProject(Project $project): void
     {
         $this->ensureRecordInAllowedBranch($project->branch_id, $this->resolveBranchScope(null));
+    }
+
+    /**
+     * Perusahaan aktif request (fail-closed 403 bila tidak dapat ditentukan).
+     */
+    protected function resolveActiveCompanyId(Request $request): int
+    {
+        $companyId = app(CompanyScopeResolver::class)->resolve($request, $request->user());
+
+        return $companyId ?? throw ApiErrorException::translated(403, 'company.scope_forbidden', 'company.scope_forbidden');
+    }
+
+    /**
+     * Cakupan cabang + perusahaan untuk record bercabang (profitabilitas, serapan tenaga kerja).
+     * Cabang record wajib termasuk cabang yang diizinkan user DI PERUSAHAAN AKTIF; selain itu 404
+     * (tanpa oracle keberadaan lintas perusahaan/cabang). Dipanggil SEBELUM validasi query/body.
+     */
+    protected function ensureBranchInCompanyScope(Request $request, ?int $recordBranchId): int
+    {
+        $companyId = $this->resolveActiveCompanyId($request);
+        $allowed = app(BranchScopeResolver::class)->allowedBranchIds($request->user(), $companyId);
+
+        if ($recordBranchId === null || ! in_array($recordBranchId, $allowed, true)) {
+            throw new NotFoundHttpException;
+        }
+
+        return $companyId;
     }
 
     protected function ensureChildBelongsToProject(Project $project, Model $child): void

@@ -55,7 +55,8 @@ final class TreasuryJournalReverser
             'source_type' => $sourceType,
             'source_id' => $sourceId,
             'branch_id' => $branchId,
+            'company_id' => $original->company_id,
             'lines' => $lines,
-        ], false, allowGroupAccounts: true);
+        ], false, allowGroupAccounts: true, allowClosedProjects: true);
     }
 }

@@ -184,6 +184,7 @@ trait PostsTaxDocumentLines
             'source_type' => $document::class,
             'source_id' => $document->getKey(),
             'branch_id' => $document->getAttribute('branch_id'),
+            'company_id' => $document->getAttribute('company_id'),
         ]));
 
         $document->forceFill([
