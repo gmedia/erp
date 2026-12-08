@@ -87,6 +87,21 @@ function createFilterFields(): FieldDescriptor[] {
     ];
 }
 
+/** Badge nomor draf; menjadi tautan hanya bila pengguna berizin pada modul tujuan (tanpa jalan buntu 403). */
+function DraftBadge({
+    number,
+    to,
+    variant,
+}: Readonly<{
+    number: string;
+    to: string | null;
+    variant: 'info' | 'warning';
+}>) {
+    const badge = <Badge variant={variant}>{number}</Badge>;
+
+    return to === null ? badge : <Link to={to}>{badge}</Link>;
+}
+
 /** Planner MRP: pilih/jalankan run, telusuri kebutuhan-pasokan-kekurangan, dan hasilkan draf dokumen. */
 export function MrpPlanner() {
     const { t } = useTranslation();
@@ -94,7 +109,11 @@ export function MrpPlanner() {
     const [selectedUlid, setSelectedUlid] = useState<string | null>(null);
     const [formOpen, setFormOpen] = useState(false);
     const [generateOpen, setGenerateOpen] = useState(false);
-    const [filters, setFilters] = useState<MrpLineFilters>(EMPTY_LINE_FILTERS);
+    const [filters, setFilters] = useState<MrpLineFilters>(() => ({
+        ...EMPTY_LINE_FILTERS,
+        search:
+            new URLSearchParams(globalThis.location.search).get('search') ?? '',
+    }));
     const [page, setPage] = useState(1);
     const [perPage, setPerPage] = useState<number>(DEFAULT_PAGE_SIZE);
 
@@ -262,7 +281,11 @@ export function MrpPlanner() {
             ) : null}
 
             {history.isError || detail.isError ? null : (
-                <MrpSummaryCards run={run} lines={lines} />
+                <MrpSummaryCards
+                    run={run}
+                    lines={lines}
+                    isLoading={history.isLoading || detail.isLoading}
+                />
             )}
 
             {drafts.purchaseRequests.length + drafts.productionOrders.length >
@@ -275,22 +298,32 @@ export function MrpPlanner() {
                         {t('page.mrp.drafts.title')}
                     </span>
                     {drafts.purchaseRequests.map((request) => (
-                        <Link
+                        <DraftBadge
                             key={`pr-${request.id}`}
-                            to={purchaseRequestSearchPath(request.pr_number)}
-                        >
-                            <Badge variant="info">{request.pr_number}</Badge>
-                        </Link>
+                            variant="info"
+                            number={request.pr_number}
+                            to={
+                                can('purchase_request')
+                                    ? purchaseRequestSearchPath(
+                                          request.pr_number,
+                                      )
+                                    : null
+                            }
+                        />
                     ))}
                     {drafts.productionOrders.map((order) => (
-                        <Link
+                        <DraftBadge
                             key={`mo-${order.id}`}
-                            to={productionOrderSearchPath(order.order_number)}
-                        >
-                            <Badge variant="warning">
-                                {order.order_number}
-                            </Badge>
-                        </Link>
+                            variant="warning"
+                            number={order.order_number}
+                            to={
+                                can('production_order')
+                                    ? productionOrderSearchPath(
+                                          order.order_number,
+                                      )
+                                    : null
+                            }
+                        />
                     ))}
                 </div>
             ) : null}

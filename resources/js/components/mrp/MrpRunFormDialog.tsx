@@ -51,7 +51,10 @@ function buildPayload(values: MrpRunFormData) {
 }
 
 /** Gudang dibatasi ke cabang terpilih; mengganti cabang mengosongkan gudang. */
-function ScopeFields({ canPickBranch }: Readonly<{ canPickBranch: boolean }>) {
+function ScopeFields({
+    canPickBranch,
+    canPickWarehouse,
+}: Readonly<{ canPickBranch: boolean; canPickWarehouse: boolean }>) {
     const { control, setValue } = useFormContext<MrpRunFormData>();
     const branchId = useWatch({ control, name: 'branch_id' });
 
@@ -74,24 +77,26 @@ function ScopeFields({ canPickBranch }: Readonly<{ canPickBranch: boolean }>) {
                     }
                 />
             ) : null}
-            <AsyncSelectField<{ code: string; name: string }>
-                key={`warehouse-${branchId}`}
-                name="warehouse_id"
-                url={
-                    branchId
-                        ? `/api/warehouses?branch_id=${branchId}`
-                        : '/api/warehouses'
-                }
-                labelFn={warehouseLabel}
-                label={{
-                    key: 'page.mrp.form.warehouse',
-                    fallback: 'Warehouse (optional)',
-                }}
-                placeholder={{
-                    key: 'page.mrp.form.all_warehouses',
-                    fallback: 'All warehouses',
-                }}
-            />
+            {canPickWarehouse ? (
+                <AsyncSelectField<{ code: string; name: string }>
+                    key={`warehouse-${branchId}`}
+                    name="warehouse_id"
+                    url={
+                        branchId
+                            ? `/api/warehouses?branch_id=${branchId}`
+                            : '/api/warehouses'
+                    }
+                    labelFn={warehouseLabel}
+                    label={{
+                        key: 'page.mrp.form.warehouse',
+                        fallback: 'Warehouse (optional)',
+                    }}
+                    placeholder={{
+                        key: 'page.mrp.form.all_warehouses',
+                        fallback: 'All warehouses',
+                    }}
+                />
+            ) : null}
         </>
     );
 }
@@ -166,7 +171,10 @@ function MrpRunFormInner({
                     fallback: 'Planning Horizon',
                 }}
             />
-            <ScopeFields canPickBranch={can('view_all_branches')} />
+            <ScopeFields
+                canPickBranch={can('view_all_branches') && can('branch')}
+                canPickWarehouse={can('warehouse')}
+            />
             <TextareaField
                 name="notes"
                 label={{ key: 'page.mrp.form.notes', fallback: 'Notes' }}

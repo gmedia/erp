@@ -1,6 +1,7 @@
 'use client';
 
 import { LabelText } from '@/components/common/TranslatedText';
+import { usePermissions } from '@/hooks/usePermissions';
 import type { MrpRunLineItem } from '@/types/manufacturing-mrp';
 import { createNumberColumn } from '@/utils/columns';
 import { mobileCardMeta, withMobileCardMeta } from '@/utils/mobile-card-meta';
@@ -30,7 +31,27 @@ function quantityColumn(
     });
 }
 
+/** Tautan hanya bila pengguna berizin pada modul tujuan; selain itu teks biasa (tanpa jalan buntu 403). */
+function DraftNumber({
+    number,
+    to,
+}: Readonly<{ number: string; to: string | null }>) {
+    if (to === null) {
+        return <span className="truncate">{number}</span>;
+    }
+
+    return (
+        <Link
+            className="truncate text-primary underline underline-offset-2"
+            to={to}
+        >
+            {number}
+        </Link>
+    );
+}
+
 function DraftLinks({ line }: Readonly<{ line: MrpRunLineItem }>) {
+    const { can } = usePermissions();
     const request = line.generated_purchase_request;
     const order = line.generated_production_order;
 
@@ -41,20 +62,24 @@ function DraftLinks({ line }: Readonly<{ line: MrpRunLineItem }>) {
     return (
         <div className="flex flex-col gap-0.5">
             {request ? (
-                <Link
-                    className="truncate text-primary underline underline-offset-2"
-                    to={purchaseRequestSearchPath(request.pr_number)}
-                >
-                    {request.pr_number}
-                </Link>
+                <DraftNumber
+                    number={request.pr_number}
+                    to={
+                        can('purchase_request')
+                            ? purchaseRequestSearchPath(request.pr_number)
+                            : null
+                    }
+                />
             ) : null}
             {order ? (
-                <Link
-                    className="truncate text-primary underline underline-offset-2"
-                    to={productionOrderSearchPath(order.order_number)}
-                >
-                    {order.order_number}
-                </Link>
+                <DraftNumber
+                    number={order.order_number}
+                    to={
+                        can('production_order')
+                            ? productionOrderSearchPath(order.order_number)
+                            : null
+                    }
+                />
             ) : null}
         </div>
     );

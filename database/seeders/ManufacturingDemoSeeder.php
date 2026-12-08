@@ -34,6 +34,8 @@ use Illuminate\Support\Carbon;
  */
 class ManufacturingDemoSeeder extends Seeder
 {
+    /** Kode produk demo manufaktur; dikecualikan dari seeder pembelian agar seed ulang tidak mengubah isi PO demo. */
+    public const PRODUCT_CODES = ['RM-WOOD-101', 'RM-WOOD-102', 'RM-HW-101', 'RM-HW-102', 'SA-FURN-101', 'FG-FURN-101'];
     /** Tahun dokumen demo; tetap agar nomor stabil lintas hari. */
     private const YEAR = '2026';
 
@@ -272,7 +274,7 @@ class ManufacturingDemoSeeder extends Seeder
         }
 
         $request = $this->draftPurchaseRequest($products['plywood'], $branch, $rows['plywood']['shortage']);
-        $order = ProductionOrder::query()->where('order_number', 'PRD-2026-0004')->firstOrFail();
+        $order = $this->draftProductionOrder($products['frame'], $versions['frame'], $branch, $warehouse, $companyId, $rows['frame']['shortage']);
 
         $run = MrpRun::query()->updateOrCreate(['run_number' => 'MRP-2026-0001'], [
             'company_id' => $companyId,
@@ -309,6 +311,43 @@ class ManufacturingDemoSeeder extends Seeder
                 'generated_production_order_id' => $row['action'] === MrpRunLine::ACTION_PRODUCTION_ORDER ? $order->id : null,
             ]);
         }
+    }
+
+    /**
+     * Draf Perintah Produksi hasil MRP untuk sub-rakitan: produk, versi BOM, dan kuantitas = kekurangan baris MRP.
+     */
+    private function draftProductionOrder(Product $product, BomVersion $version, Branch $branch, Warehouse $warehouse, ?int $companyId, string $shortage): ProductionOrder
+    {
+        $quantity = bcadd($shortage, '0', 2);
+        $start = Carbon::now()->addDays(5)->startOfDay();
+
+        $order = ProductionOrder::query()->updateOrCreate(['order_number' => 'PRD-2026-0006'], [
+            'company_id' => $companyId,
+            'product_id' => $product->id,
+            'branch_id' => $branch->id,
+            'bom_version_id' => $version->id,
+            'source_warehouse_id' => $warehouse->id,
+            'target_warehouse_id' => $warehouse->id,
+            'quantity' => $quantity,
+            'unit_id' => $product->unit_id,
+            'planned_start_date' => $start->toDateString(),
+            'planned_end_date' => $start->copy()->addDays(5)->toDateString(),
+            'actual_start_date' => null,
+            'actual_end_date' => null,
+            'status' => 'draft',
+            'quantity_completed' => '0.00',
+            'quantity_scrapped' => '0.00',
+            'material_cost' => '0.00',
+            'overhead_cost' => '0.00',
+            'variance_cost' => '0.00',
+            'total_cost' => '0.00',
+            'released_at' => null,
+            'notes' => 'MRP MRP-2026-0001',
+        ]);
+
+        $this->orderItems($order, $version, $quantity, false);
+
+        return $order;
     }
 
     /**

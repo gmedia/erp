@@ -8,8 +8,10 @@ use App\Models\MrpRunLine;
 use App\Models\Product;
 use App\Models\ProductionOrder;
 use App\Models\ProductionOrderItem;
+use App\Models\PurchaseOrderItem;
 use App\Models\PurchaseRequest;
 use Database\Seeders\BranchSeeder;
+use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\ManufacturingDemoSeeder;
 use Database\Seeders\ProductCategorySeeder;
 use Database\Seeders\UnitSeeder;
@@ -55,7 +57,7 @@ test('seeder manufaktur idempoten: dijalankan dua kali tidak menggandakan data',
     seed(ManufacturingDemoSeeder::class);
 
     expect($first['bom_headers'])->toBe(2)
-        ->and($first['orders'])->toBe(5)
+        ->and($first['orders'])->toBe(6)
         ->and($first['mrp_runs'])->toBe(1)
         ->and($first['mrp_lines'])->toBe(3)
         ->and(manufacturingDemoCounts())->toBe($first);
@@ -71,6 +73,7 @@ test('seeder manufaktur memakai nomor format produksi dan mencakup setiap tahap'
             'PRD-2026-0003' => 'released',
             'PRD-2026-0004' => 'draft',
             'PRD-2026-0005' => 'cancelled',
+            'PRD-2026-0006' => 'draft',
         ])
         ->and(MrpRun::query()->value('run_number'))->toBe('MRP-2026-0001')
         ->and(MrpRun::query()->value('status'))->toBe(MrpRun::STATUS_RECOMMENDATIONS_GENERATED);
@@ -105,6 +108,33 @@ test('baris MRP konsisten dengan rumus kekurangan dan draf dokumen menempel pada
         ->and($lines->where('recommended_action', MrpRunLine::ACTION_PRODUCTION_ORDER)->whereNotNull('generated_production_order_id'))->toHaveCount(1)
         ->and($lines->where('recommended_action', MrpRunLine::ACTION_NONE)->whereNull('generated_purchase_request_id'))->toHaveCount(1)
         ->and(PurchaseRequest::query()->where('pr_number', 'PR-2026-0301')->value('status'))->toBe(PurchaseRequest::STATUS_DRAFT);
+});
+
+test('baris MRP sub-rakitan menaut ke draf Perintah Produksi yang cocok produk, versi BOM, dan kuantitasnya', function () {
+    seedManufacturingDemo();
+
+    $line = MrpRunLine::query()->whereHas('product', fn ($query) => $query->where('code', 'SA-FURN-101'))->firstOrFail();
+    $order = $line->generatedProductionOrder;
+
+    expect((string) $line->net_shortage_qty)->toBe('28.0000')
+        ->and($order)->not->toBeNull()
+        ->and($order->product_id)->toBe($line->product_id)
+        ->and($order->bom_version_id)->toBe($line->bom_version_id)
+        ->and((string) $order->quantity)->toBe('28.00')
+        ->and($order->status)->toBe('draft')
+        ->and($order->notes)->toBe('MRP MRP-2026-0001');
+});
+
+test('db:seed dua kali tidak mengubah jumlah item PO-2026-000106', function () {
+    seed(DatabaseSeeder::class);
+    $items = fn (): int => PurchaseOrderItem::query()
+        ->whereHas('purchaseOrder', fn ($query) => $query->where('po_number', 'PO-2026-000106'))
+        ->count();
+    $first = $items();
+
+    seed(DatabaseSeeder::class);
+
+    expect($first)->toBeGreaterThan(0)->and($items())->toBe($first);
 });
 
 test('data demo manufaktur tidak memuat penanda sample, dummy, test, contoh, atau lorem', function () {

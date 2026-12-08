@@ -79,7 +79,7 @@ final class ManufacturingSummaryTool extends AbstractAssistantTool
     {
         $this->assertPositiveBranchId($args);
 
-        $branchId = $this->resolveStrictBranch($user, isset($args['branch_id']) ? (int) $args['branch_id'] : null);
+        $branchId = $this->resolveStrictBranch($user, filled($args['branch_id'] ?? null) ? (int) $args['branch_id'] : null);
         $companyId = $this->activeCompanyId($user);
         $branchResolver = app(BranchScopeResolver::class);
 
