@@ -63,9 +63,10 @@ abstract class AbstractApiKeyRequest extends AuthorizedFormRequest
             'scopes' => [...$partial, 'bail', 'required', 'array', 'min:1', 'max:' . count(ApiKeyScopes::ALLOWED)],
             'scopes.*' => ['bail', 'string', $this->scopeRule()],
             'allowed_fields' => ['nullable', 'bail', 'array'],
+            'allowed_fields.*' => ['nullable', 'bail', 'array'],
             'allowed_ips' => ['nullable', 'bail', 'array', 'max:' . self::MAX_IPS],
             'allowed_ips.*' => ['bail', 'string', 'max:50', $this->ipRule()],
-            'rate_limit_per_minute' => ['sometimes', 'bail', 'required', 'integer', 'min:1', 'max:' . $maxRate],
+            'rate_limit_per_minute' => ['sometimes', 'bail', 'required', $this->plainIdRule(), 'integer', 'min:1', 'max:' . $maxRate],
             'expires_at' => ['nullable', 'bail', 'string', 'date'],
         ];
     }
@@ -143,8 +144,13 @@ abstract class AbstractApiKeyRequest extends AuthorizedFormRequest
             ]);
         }
 
-        if (! is_array($fields) || $fields === []) {
+        // Fail-closed: hanya null / [] yang berarti baseline default; tipe lain (string/int/bool) ditolak.
+        if ($fields === null || $fields === []) {
             return null;
+        }
+
+        if (! is_array($fields)) {
+            return __('api_key.field_not_allowed', ['field' => '?', 'resource' => $resource]);
         }
 
         foreach ($fields as $field) {
@@ -201,7 +207,12 @@ abstract class AbstractApiKeyRequest extends AuthorizedFormRequest
     private function plainIdRule(): Closure
     {
         return function (string $attribute, mixed $value, Closure $fail): void {
-            if (is_bool($value) || (! is_int($value) && ! (is_string($value) && preg_match('/\A[1-9]\d*\z/', $value) === 1))) {
+            // Hanya integer positif murni atau string digit bulat positif: tolak bool, float,
+            // notasi ilmiah (1e2 / "1e2" / 100.0), array, nol, dan negatif.
+            $valid = (is_int($value) && $value > 0)
+                || (is_string($value) && preg_match('/\A[1-9]\d*\z/', $value) === 1);
+
+            if (! $valid) {
                 $fail(__('company.invalid_id', ['attribute' => $attribute]));
             }
         };

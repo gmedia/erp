@@ -7526,6 +7526,7 @@
     "api_key.ip_not_allowed": "Requests from this IP address are not allowed for this API key.",
     "api_key.insufficient_scope": "This API key does not have the scope required for this endpoint.",
     "api_key.rate_limited": "Rate limit exceeded for this API key. Retry later.",
+    "api_key.method_not_allowed": "This API key can only be used with read-only methods (GET, HEAD).",
     "api_key.already_revoked": "This API key has already been revoked.",
     "api_key.wildcard_scope_not_allowed": "Wildcard scopes are not allowed. List each scope explicitly.",
     "api_key.scope_not_allowed": "The scope :scope is not supported.",

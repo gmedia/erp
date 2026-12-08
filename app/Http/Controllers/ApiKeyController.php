@@ -10,6 +10,7 @@ use App\Http\Requests\ApiKeys\UpdateApiKeyRequest;
 use App\Http\Resources\ApiKeys\ApiKeyResource;
 use App\Http\Resources\ApiKeys\ApiKeyUsageLogResource;
 use App\Models\ApiKey;
+use App\Support\Access\BranchScopeResolver;
 use App\Support\ApiKeys\ApiKeyAccess;
 use App\Support\ApiKeys\FieldAllowlistFilter;
 use Illuminate\Database\Eloquent\Builder;
@@ -52,14 +53,20 @@ class ApiKeyController extends Controller
     {
         $validated = $request->validated();
         $companyId = $this->activeCompanyId($request);
-        $this->enforceBranchOnStore($validated);
+        // Fail-closed lintas perusahaan: cabang hasil resolusi wajib milik perusahaan aktif
+        // (operator ber-cakupan cabang Company A tidak boleh menyimpan (company B, cabang A1)).
+        $branchId = app(BranchScopeResolver::class)->resolve(
+            Auth::user(),
+            isset($validated['branch_id']) ? (int) $validated['branch_id'] : null,
+            companyId: $companyId,
+        );
 
         $credentials = ApiKey::generateCredentials();
 
         $apiKey = ApiKey::query()->create([
             'name' => $validated['name'],
             'company_id' => $companyId,
-            'branch_id' => $validated['branch_id'] ?? null,
+            'branch_id' => $branchId,
             'key_prefix' => $credentials['key_prefix'],
             'key_hash' => $credentials['key_hash'],
             'last4' => $credentials['last4'],

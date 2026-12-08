@@ -20,7 +20,7 @@ return new class extends Migration
                 $table->id();
                 $table->char('ulid', 26)->unique();
                 $table->foreignId('company_id')->constrained('companies')->restrictOnDelete();
-                $table->foreignId('branch_id')->nullable()->constrained('branches')->nullOnDelete();
+                $table->foreignId('branch_id')->nullable()->constrained('branches')->restrictOnDelete();
                 $table->string('name', 120);
                 $table->string('key_prefix', 32)->unique();
                 $table->char('key_hash', 64)->unique();

@@ -64,6 +64,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `api_key.ip_not_allowed` | 403 | `/api/external/v1/*` (di luar `allowed_ips` CIDR) | Requests from this IP address are not allowed for this API key. |
 | `api_key.insufficient_scope` | 403 | `/api/external/v1/*` | This API key does not have the scope required for this endpoint. |
 | `api_key.rate_limited` | 429 | `/api/external/v1/*` (limiter per-key; header `Retry-After`) | Rate limit exceeded for this API key. Retry later. |
+| `api_key.method_not_allowed` | 405 | `/api/external/v1/*` (scope `*:read` dengan method selain GET/HEAD; header `Allow`) | This API key can only be used with read-only methods (GET, HEAD). |
 | `api_key.already_revoked` | 422 | `POST /api/api-keys/{apiKey}/revoke`, `.../rotate` | This API key has already been revoked. |
 | `company.scope_forbidden` | 403 | Semua endpoint multi-perusahaan (`X-Company-Id`/`company_id` di luar cakupan user) | You do not have access to the requested company. |
 | `accounting.gl_setting_not_configured` | 422 | `ResolveControlAccountAction::resolveSettingAccount()` (posting konsolidasi/antar perusahaan) | The GL account for :setting is not configured, inactive, or not available in the applicable COA. |

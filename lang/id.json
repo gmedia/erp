@@ -7526,6 +7526,7 @@
     "api_key.ip_not_allowed": "Permintaan dari alamat IP ini tidak diizinkan untuk API key ini.",
     "api_key.insufficient_scope": "API key ini tidak memiliki scope yang dibutuhkan endpoint ini.",
     "api_key.rate_limited": "Batas laju untuk API key ini terlampaui. Coba lagi nanti.",
+    "api_key.method_not_allowed": "API key ini hanya dapat dipakai dengan method baca (GET, HEAD).",
     "api_key.already_revoked": "API key ini sudah dicabut sebelumnya.",
     "api_key.wildcard_scope_not_allowed": "Scope wildcard tidak diperbolehkan. Cantumkan setiap scope secara eksplisit.",
     "api_key.scope_not_allowed": "Scope :scope tidak didukung.",

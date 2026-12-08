@@ -208,8 +208,8 @@ class ExternalApiController extends Controller
             'code' => $product->code,
             'name' => $product->name,
             'type' => $product->type,
-            'category_name' => $product->category->name,
-            'unit_name' => $product->unit->name,
+            'category_name' => data_get($product, 'category.name'),
+            'unit_name' => data_get($product, 'unit.name'),
             'selling_price' => $product->selling_price,
             'cost' => $product->cost,
             'is_active' => $product->status === 'active',
@@ -225,14 +225,14 @@ class ExternalApiController extends Controller
         return FieldAllowlistFilter::filter($apiKey, FieldAllowlistFilter::SALES_ORDERS, [
             'ulid' => $order->ulid,
             'order_number' => $order->order_number,
-            'order_date' => $order->order_date->toDateString(),
-            'delivery_date' => $order->expected_delivery_date?->toDateString(),
+            'order_date' => $this->date($order->order_date),
+            'delivery_date' => $this->date($order->expected_delivery_date),
             'status' => $order->status,
             'currency_code' => $order->currency,
             'subtotal' => $order->subtotal,
             'tax_amount' => $order->tax_amount,
             'total_amount' => $order->grand_total,
-            'branch_name' => $order->branch->name,
+            'branch_name' => data_get($order, 'branch.name'),
             'updated_at' => $this->iso($order->updated_at),
         ]);
     }
@@ -244,8 +244,8 @@ class ExternalApiController extends Controller
     {
         return FieldAllowlistFilter::filter($apiKey, FieldAllowlistFilter::CUSTOMER_INVOICES, [
             'invoice_number' => $invoice->invoice_number,
-            'invoice_date' => $invoice->invoice_date->toDateString(),
-            'due_date' => $invoice->due_date->toDateString(),
+            'invoice_date' => $this->date($invoice->invoice_date),
+            'due_date' => $this->date($invoice->due_date),
             'status' => $invoice->status,
             'currency_code' => $invoice->currency,
             'subtotal' => $invoice->subtotal,
@@ -303,6 +303,11 @@ class ExternalApiController extends Controller
         $status = $request->query('status');
 
         return is_string($status) && $status !== '' ? $status : null;
+    }
+
+    private function date(?Carbon $value): ?string
+    {
+        return $value?->toDateString();
     }
 
     private function iso(?Carbon $value): ?string

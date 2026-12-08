@@ -1,6 +1,7 @@
 <?php
 
 use App\Console\Commands\PruneApiKeyUsageLogsCommand;
+use App\Http\Controllers\ExternalV1\ExternalApiController;
 use App\Http\Middleware\AuthenticateScopedApiKey;
 use App\Models\ApiKey;
 use App\Models\ApiKeyUsageLog;
@@ -15,13 +16,16 @@ use App\Models\StockMovement;
 use App\Models\User;
 use App\Models\Warehouse;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
+use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Laravel\Sanctum\Sanctum;
+use ReflectionMethod;
 use Spatie\Activitylog\Models\Activity;
 use Tests\Traits\CreatesBranchScopedUser;
 
@@ -260,6 +264,99 @@ describe('Admin CRUD, one-time reveal, rotate, revoke', function () {
         ])->assertCreated();
     });
 
+    it('menolak allowed_fields.<resource> non-array (string/int/bool) dengan 422 tanpa melebarkan baseline', function () {
+        apiKeyAdmin();
+
+        foreach (['code', 123, true, false, 1.5] as $invalid) {
+            postJson('/api/api-keys', [
+                'name' => 'X',
+                'scopes' => ['products:read'],
+                'allowed_fields' => ['products' => $invalid],
+            ])->assertStatus(422)->assertJsonValidationErrors(['allowed_fields.products']);
+        }
+
+        [$apiKey] = makeKey(['scopes' => ['products:read'], 'allowed_fields' => ['products' => ['code']]]);
+        putJson("/api/api-keys/{$apiKey->ulid}", ['allowed_fields' => ['products' => 'code']])->assertStatus(422);
+        putJson("/api/api-keys/{$apiKey->ulid}", ['allowed_fields' => ['products' => true]])->assertStatus(422);
+
+        expect($apiKey->refresh()->allowed_fields)->toBe(['products' => ['code']])
+            ->and(ApiKey::query()->count())->toBe(1);
+
+        // null / [] tetap berarti baseline aman (bukan pelebaran ke seluruh kolom).
+        $baseline = postJson('/api/api-keys', ['name' => 'Baseline', 'scopes' => ['products:read'], 'allowed_fields' => ['products' => []]])->assertCreated();
+        expect($baseline->json('data.allowed_fields.products'))->not->toContain('email');
+    });
+
+    it('menolak rate_limit_per_minute dan branch_id bukan integer positif murni dengan 422', function () {
+        apiKeyAdmin();
+
+        foreach ([true, false, '1e2', '100.0', 0, -1, '0', '-1', [60], 'abc'] as $invalid) {
+            postJson('/api/api-keys', ['name' => 'X', 'scopes' => ['products:read'], 'rate_limit_per_minute' => $invalid])
+                ->assertStatus(422)->assertJsonValidationErrors(['rate_limit_per_minute']);
+        }
+
+        foreach ([true, '1e2', 0, -1, '0'] as $invalid) {
+            postJson('/api/api-keys', ['name' => 'X', 'scopes' => ['products:read'], 'branch_id' => $invalid])
+                ->assertStatus(422)->assertJsonValidationErrors(['branch_id']);
+        }
+
+        // PHP meng-encode 100.0 sebagai `100`; kirim JSON mentah agar float/notasi ilmiah benar-benar sampai ke server.
+        foreach (['rate_limit_per_minute' => ['1e2', '100.0', '1.5e1'], 'branch_id' => ['1.0', '1e0']] as $field => $literals) {
+            foreach ($literals as $literal) {
+                $this->call('POST', '/api/api-keys', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'],
+                    '{"name":"X","scopes":["products:read"],"' . $field . '":' . $literal . '}')
+                    ->assertStatus(422)->assertJsonValidationErrors([$field]);
+            }
+        }
+
+        postJson('/api/api-keys', ['name' => 'Valid', 'scopes' => ['products:read'], 'rate_limit_per_minute' => 120])
+            ->assertCreated()->assertJsonPath('data.rate_limit_per_minute', 120);
+        postJson('/api/api-keys', ['name' => 'Valid2', 'scopes' => ['products:read'], 'rate_limit_per_minute' => '90'])
+            ->assertCreated()->assertJsonPath('data.rate_limit_per_minute', 90);
+
+        expect(ApiKey::query()->count())->toBe(2);
+    });
+
+    it('cabang yang masih dipakai API key tidak dapat dihapus dan branch_id tidak pernah melebar menjadi null', function () {
+        $branch = Branch::factory()->create(['company_id' => defaultCompany()->id]);
+        [$apiKey] = makeKey(['branch_id' => $branch->id]);
+
+        expect(fn () => DB::table('branches')->where('id', $branch->id)->delete())->toThrow(QueryException::class);
+
+        $apiKey->refresh();
+        expect($apiKey->branch_id)->toBe($branch->id)
+            ->and(Branch::query()->whereKey($branch->id)->exists())->toBeTrue();
+
+        // Setelah key dihapus, cabang baru boleh dihapus.
+        $apiKey->delete();
+        DB::table('branches')->where('id', $branch->id)->delete();
+        expect(Branch::query()->whereKey($branch->id)->exists())->toBeFalse();
+    });
+
+    it('menolak 403 company.scope_forbidden bila operator ber-cakupan cabang Company A membuat key di Company B', function () {
+        $companyA = defaultCompany();
+        $branchA1 = Branch::factory()->create(['company_id' => $companyA->id]);
+        $foreign = tenant();
+
+        $operator = CreatesBranchScopedUser::make($branchA1->id, API_KEY_ADMIN_PERMISSIONS, ['view_all_companies']);
+        Sanctum::actingAs($operator->refresh(), ['*']);
+
+        $headers = ['X-Company-Id' => (string) $foreign['company']->id];
+
+        postJson('/api/api-keys', ['name' => 'Lintas', 'scopes' => ['products:read']], $headers)
+            ->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+        postJson('/api/api-keys', ['name' => 'Lintas', 'scopes' => ['products:read'], 'branch_id' => $foreign['branch']->id], $headers)
+            ->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+
+        expect(ApiKey::query()->count())->toBe(0);
+
+        // Di perusahaan sendiri, key dipaksa ke cabang operator.
+        $own = postJson('/api/api-keys', ['name' => 'Sendiri', 'scopes' => ['products:read']], ['X-Company-Id' => (string) $companyA->id])
+            ->assertCreated();
+        expect($own->json('data.company_id'))->toBe($companyA->id);
+        expect(ApiKey::query()->where('ulid', $own->json('data.ulid'))->value('branch_id'))->toBe($branchA1->id);
+    });
+
     it('update mengubah nama/scope/allowed_fields tanpa mengganti kunci dan menolak data tidak valid', function () {
         apiKeyAdmin();
         [$apiKey] = makeKey(['scopes' => ['products:read'], 'allowed_fields' => []]);
@@ -378,12 +475,78 @@ describe('Autentikasi constant-time, status key, IP, throttle', function () {
         getJson('/api/external/v1/products', bearer($tampered))->assertStatus(401)->assertJsonPath('error_code', 'api_key.invalid');
     });
 
-    it('memverifikasi digest memakai hash_equals pada key_prefix', function () {
-        $source = file_get_contents(app_path('Http/Middleware/AuthenticateScopedApiKey.php'));
+    it('menolak secret berbeda dengan prefix sama tanpa membocorkan bahwa prefix valid', function () {
+        [, $plain] = makeKey();
+        $prefix = substr($plain, 0, 17);
+        $otherSecret = $prefix . '_' . str_repeat('0', 64);
 
-        expect($source)->toContain('hash_equals(')
-            ->and($source)->toContain('ApiKey::KEY_PATTERN')
-            ->and($source)->toContain("'key_prefix'");
+        expect($otherSecret)->toMatch(ApiKey::KEY_PATTERN)->not->toBe($plain);
+
+        $samePrefix = getJson('/api/external/v1/products', bearer($otherSecret))->assertStatus(401);
+        $unknownPrefix = getJson('/api/external/v1/products', bearer('erp_live_ffffffff_' . str_repeat('0', 64)))->assertStatus(401);
+        $missing = getJson('/api/external/v1/products')->assertStatus(401);
+
+        // Badan respons identik: prefix valid tidak dapat dibedakan dari prefix tidak dikenal / kunci hilang.
+        expect($samePrefix->getContent())->toBe($unknownPrefix->getContent())
+            ->and($samePrefix->getContent())->toBe($missing->getContent())
+            ->and($samePrefix->json('error_code'))->toBe('api_key.invalid');
+
+        // Penolakan 401 tidak ditulis ke usage log dan tidak memasang header X-RateLimit-*.
+        expect(ApiKeyUsageLog::query()->count())->toBe(0);
+        $samePrefix->assertHeaderMissing('X-RateLimit-Limit')->assertHeaderMissing('X-RateLimit-Remaining');
+
+        getJson('/api/external/v1/products', bearer($plain))->assertOk();
+    });
+
+    it('menjawab 401 revoked/expired/company_inactive cepat tanpa header X-RateLimit-* dan tanpa usage log', function () {
+        [, $revoked] = makeKey(['revoked_at' => now()]);
+        [, $expired] = makeKey(['expires_at' => now()->subMinute()]);
+        $inactive = tenant();
+        $inactive['company']->update(['is_active' => false]);
+        [, $inactiveKey] = makeKey(['company_id' => $inactive['company']->id]);
+
+        foreach ([$revoked, $expired, $inactiveKey] as $plain) {
+            getJson('/api/external/v1/products', bearer($plain))->assertStatus(401)
+                ->assertHeaderMissing('X-RateLimit-Limit')->assertHeaderMissing('X-RateLimit-Remaining');
+        }
+
+        expect(ApiKeyUsageLog::query()->count())->toBe(0);
+    });
+
+    it('membatasi penulisan usage log untuk penolakan IP 403 berulang', function () {
+        [$apiKey, $plain] = makeKey(['allowed_ips' => ['203.0.113.0/24']]);
+
+        for ($i = 0; $i < 12; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.9'])
+                ->getJson('/api/external/v1/products', bearer($plain))
+                ->assertForbidden()->assertJsonPath('error_code', 'api_key.ip_not_allowed');
+        }
+
+        $logged = ApiKeyUsageLog::query()->where('api_key_id', $apiKey->id)->where('status_code', 403)->count();
+        expect($logged)->toBeGreaterThan(0)->toBeLessThan(12);
+
+        // IP yang diizinkan tetap tercatat normal dan tidak ikut terbatasi.
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.7'])
+            ->getJson('/api/external/v1/products', bearer($plain))->assertOk();
+        expect(ApiKeyUsageLog::query()->where('api_key_id', $apiKey->id)->where('status_code', 200)->count())->toBe(1);
+    });
+
+    it('menolak method tulis di middleware untuk scope :read (defense-in-depth) dan mencatat durasi non-negatif', function () {
+        [$apiKey, $plain] = makeKey(['scopes' => ['products:read']]);
+        $middleware = app(AuthenticateScopedApiKey::class);
+
+        foreach (['POST', 'PUT', 'PATCH', 'DELETE'] as $method) {
+            $request = Request::create('/api/external/v1/products', $method, server: ['HTTP_AUTHORIZATION' => 'Bearer ' . $plain]);
+            $response = $middleware->handle($request, fn () => response()->json(['reached' => true]), 'products:read');
+
+            expect($response->getStatusCode())->toBe(405)
+                ->and($response->headers->get('Allow'))->toBe('GET, HEAD')
+                ->and(json_decode((string) $response->getContent(), true)['error_code'])->toBe('api_key.method_not_allowed');
+        }
+
+        $head = Request::create('/api/external/v1/products', 'HEAD', server: ['HTTP_AUTHORIZATION' => 'Bearer ' . $plain]);
+        expect($middleware->handle($head, fn () => response()->json(['reached' => true]), 'products:read')->getStatusCode())->toBe(200)
+            ->and(ApiKeyUsageLog::query()->where('api_key_id', $apiKey->id)->min('duration_ms'))->toBeGreaterThanOrEqual(0);
     });
 
     it('menolak key kedaluwarsa dan perusahaan nonaktif dengan 401, dan mengabaikan key milik user sanctum', function () {
@@ -594,19 +757,107 @@ describe('Endpoint baca eksternal v1: isolasi & non-PII', function () {
         expect($filtered)->toHaveCount(1);
     });
 
-    it('tidak membocorkan kolom PII/internal pada respons eksternal mana pun', function () {
+    it('tidak membocorkan kolom PII/internal pada respons eksternal mana pun (data nyata di setiap resource)', function () {
         $company = defaultCompany();
-        Product::factory()->create(['company_id' => $company->id]);
-        SalesOrder::factory()->create(['company_id' => $company->id, 'branch_id' => Branch::factory()->create(['company_id' => $company->id])->id]);
+        $branch = Branch::factory()->create(['company_id' => $company->id]);
+        $warehouse = Warehouse::factory()->create(['branch_id' => $branch->id, 'company_id' => $company->id]);
+        $product = Product::factory()->create(['company_id' => $company->id]);
+        SalesOrder::factory()->create(['company_id' => $company->id, 'branch_id' => $branch->id]);
+        CustomerInvoice::factory()->create(['company_id' => $company->id, 'branch_id' => $branch->id, 'invoice_number' => 'INV-PII-0001', 'status' => 'sent']);
+        StockMovement::factory()->create([
+            'product_id' => $product->id, 'warehouse_id' => $warehouse->id, 'company_id' => $company->id,
+            'balance_after' => '4.00', 'average_cost_after' => '10.00', 'moved_at' => '2026-01-01 08:00:00',
+        ]);
         [, $plain] = makeKey();
 
         foreach (['products', 'sales-orders', 'stock-on-hand', 'customer-invoices'] as $path) {
-            $body = getJson("/api/external/v1/{$path}", bearer($plain))->assertOk()->getContent();
+            $response = getJson("/api/external/v1/{$path}", bearer($plain))->assertOk();
+
+            expect($response->json('data'))->not->toBeEmpty("resource {$path} harus berisi baris nyata");
+
+            $body = $response->getContent();
 
             foreach (['npwp', 'nik', 'email', 'phone', 'salary', 'bank_account', 'customer_id', 'created_by', 'notes'] as $forbidden) {
                 expect($body)->not->toContain('"' . $forbidden . '"');
             }
         }
+    });
+
+    it('baris produk/SO/invoice tetap terbentuk (tanpa error) saat relasi atau tanggal opsional bernilai null', function () {
+        [$apiKey] = makeKey();
+        $controller = app(ExternalApiController::class);
+        $call = fn (string $method, mixed ...$args) => (new ReflectionMethod($controller, $method))->invoke($controller, $apiKey, ...$args);
+
+        $product = Product::factory()->make(['code' => 'PRD-NULL'])->setRelation('category', null)->setRelation('unit', null);
+        $row = $call('productRow', $product);
+        expect($row['category_name'])->toBeNull()->and($row['unit_name'])->toBeNull();
+
+        $order = SalesOrder::factory()->make(['order_date' => null])->setRelation('branch', null);
+        $row = $call('salesOrderRow', $order);
+        expect($row['order_date'])->toBeNull()->and($row['branch_name'])->toBeNull();
+
+        $invoice = CustomerInvoice::factory()->make(['invoice_date' => null, 'due_date' => null]);
+        $row = $call('invoiceRow', $invoice);
+        expect($row['invoice_date'])->toBeNull()->and($row['due_date'])->toBeNull();
+    });
+
+    it('menolak (401) key yang relasi perusahaannya hilang tanpa HTTP 500', function () {
+        $apiKey = ApiKey::factory()->make(['revoked_at' => null, 'expires_at' => null])->setRelation('company', null);
+        $middleware = new ReflectionMethod(AuthenticateScopedApiKey::class, 'checkUsable');
+        $response = $middleware->invoke(new AuthenticateScopedApiKey, $apiKey);
+
+        expect($response->getStatusCode())->toBe(401)
+            ->and($response->getData(true)['error_code'])->toBe('api_key.company_inactive');
+    });
+
+    it('mengabaikan upaya pelebaran cakupan lewat ?company_id, ?branch_id, dan header X-Company-Id', function () {
+        $own = defaultCompany();
+        $branchA = Branch::factory()->create(['company_id' => $own->id]);
+        $branchB = Branch::factory()->create(['company_id' => $own->id]);
+        $foreign = tenant();
+
+        $mine = SalesOrder::factory()->create(['company_id' => $own->id, 'branch_id' => $branchA->id]);
+        $sameCompanyOtherBranch = SalesOrder::factory()->create(['company_id' => $own->id, 'branch_id' => $branchB->id]);
+        $theirs = SalesOrder::factory()->create(['company_id' => $foreign['company']->id, 'branch_id' => $foreign['branch']->id]);
+        Product::factory()->create(['code' => 'PRD-OWN', 'company_id' => $own->id, 'branch_id' => $branchA->id]);
+        Product::factory()->create(['code' => 'PRD-OTHER-BRANCH', 'company_id' => $own->id, 'branch_id' => $branchB->id]);
+        Product::factory()->create(['code' => 'PRD-FOREIGN', 'company_id' => $foreign['company']->id, 'branch_id' => null]);
+
+        [, $branchKey] = makeKey(['branch_id' => $branchA->id]);
+        $foreignHeader = ['X-Company-Id' => (string) $foreign['company']->id];
+
+        $orders = fn (string $query, array $headers) => collect(
+            getJson('/api/external/v1/sales-orders' . $query, [...bearer($branchKey), ...$headers])->assertOk()->json('data'),
+        )->pluck('ulid')->all();
+
+        foreach ([
+            ['', $foreignHeader],
+            ["?company_id={$foreign['company']->id}", []],
+            ["?branch_id={$branchB->id}", []],
+            ["?company_id={$foreign['company']->id}&branch_id={$foreign['branch']->id}", $foreignHeader],
+        ] as [$query, $headers]) {
+            expect($orders($query, $headers))->toBe([$mine->ulid])
+                ->and($orders($query, $headers))->not->toContain($theirs->ulid, $sameCompanyOtherBranch->ulid);
+        }
+
+        $codes = collect(getJson("/api/external/v1/products?company_id={$foreign['company']->id}&branch_id={$branchB->id}", [...bearer($branchKey), ...$foreignHeader])
+            ->assertOk()->json('data'))->pluck('code')->all();
+        expect($codes)->toBe(['PRD-OWN']);
+
+        getJson("/api/external/v1/sales-orders/{$theirs->ulid}", [...bearer($branchKey), ...$foreignHeader])->assertNotFound();
+    });
+
+    it('menolak method tulis POST/PUT/PATCH/DELETE pada /api/external/v1/* dengan 405', function () {
+        [, $plain] = makeKey();
+        $order = SalesOrder::factory()->create(['company_id' => defaultCompany()->id, 'branch_id' => Branch::factory()->create(['company_id' => defaultCompany()->id])->id]);
+
+        foreach (['products', 'sales-orders', 'customer-invoices', 'stock-on-hand', "sales-orders/{$order->ulid}", 'products/ANY-CODE'] as $path) {
+            foreach (['post', 'put', 'patch', 'delete'] as $verb) {
+                $this->json(strtoupper($verb), "/api/external/v1/{$path}", [], bearer($plain))->assertStatus(405);
+            }
+        }
+
+        expect(SalesOrder::query()->whereKey($order->id)->exists())->toBeTrue();
     });
 });
 

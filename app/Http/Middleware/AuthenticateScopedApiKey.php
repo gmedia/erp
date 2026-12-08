@@ -34,23 +34,29 @@ class AuthenticateScopedApiKey
 
     private const DECAY_SECONDS = 60;
 
+    private const IP_DENIED_LOGS_PER_MINUTE = 5;
+
     /**
      * @param  Closure(Request): (Response)  $next
      */
     public function handle(Request $request, Closure $next, ?string $requiredScope = null): Response
     {
-        $startedAt = microtime(true);
+        $startedAt = hrtime(true);
         $apiKey = $this->resolveKey($request);
 
         if ($apiKey === null) {
             return $this->reject(401, 'api_key.invalid');
         }
 
-        $rejection = $this->checkUsable($apiKey);
+        // 401 (dicabut/kedaluwarsa/perusahaan nonaktif): kembali cepat tanpa header X-RateLimit-*.
+        $unusable = $this->checkUsable($apiKey);
 
-        if ($rejection === null) {
-            $rejection = $this->checkIp($request, $apiKey);
+        if ($unusable !== null) {
+            return $unusable;
         }
+
+        $rejection = $this->checkIp($request, $apiKey);
+        $ipRejected = $rejection !== null;
 
         $limiterKey = "api_key:{$apiKey->id}";
         $limit = max(1, (int) $apiKey->rate_limit_per_minute);
@@ -65,6 +71,12 @@ class AuthenticateScopedApiKey
             $rejection = $this->reject(403, 'api_key.insufficient_scope');
         }
 
+        // Defense-in-depth: scope `*:read` tidak pernah boleh melayani method tulis.
+        if ($rejection === null && $requiredScope !== null && str_ends_with($requiredScope, ':read')
+            && ! in_array($request->method(), ['GET', 'HEAD'], true)) {
+            $rejection = $this->reject(405, 'api_key.method_not_allowed', ['Allow' => 'GET, HEAD']);
+        }
+
         if ($rejection === null) {
             $request->attributes->set(self::ATTRIBUTE, $apiKey);
             $request->attributes->set(CompanyScopeResolver::ATTRIBUTE, (int) $apiKey->company_id);
@@ -75,11 +87,25 @@ class AuthenticateScopedApiKey
         $response->headers->set('X-RateLimit-Limit', (string) $limit);
         $response->headers->set('X-RateLimit-Remaining', (string) RateLimiter::remaining($limiterKey, $limit));
 
-        if ($rejection === null || $rejection->getStatusCode() !== 401) {
+        if (! $ipRejected || $this->mayLogIpRejection($apiKey)) {
             $this->recordUsage($request, $apiKey, $response, $startedAt, touch: $rejection === null);
         }
 
         return $response;
+    }
+
+    /**
+     * Penolakan IP tidak dihitung limiter per-key; batasi penulisan log agar penyerang dari IP
+     * terlarang tidak membanjiri `api_key_usage_logs`.
+     */
+    private function mayLogIpRejection(ApiKey $apiKey): bool
+    {
+        return RateLimiter::attempt(
+            "api_key_ip_denied_log:{$apiKey->id}",
+            self::IP_DENIED_LOGS_PER_MINUTE,
+            static fn (): bool => true,
+            self::DECAY_SECONDS,
+        );
     }
 
     private function resolveKey(Request $request): ?ApiKey
@@ -121,7 +147,8 @@ class AuthenticateScopedApiKey
             return $this->reject(401, 'api_key.expired');
         }
 
-        if (! $apiKey->company->is_active) {
+        // data_get: relasi perusahaan yang hilang diperlakukan sebagai nonaktif (fail-closed), bukan HTTP 500.
+        if (data_get($apiKey, 'company.is_active') !== true) {
             return $this->reject(401, 'api_key.company_inactive');
         }
 
@@ -159,7 +186,7 @@ class AuthenticateScopedApiKey
         return $response;
     }
 
-    private function recordUsage(Request $request, ApiKey $apiKey, Response $response, float $startedAt, bool $touch): void
+    private function recordUsage(Request $request, ApiKey $apiKey, Response $response, int $startedAt, bool $touch): void
     {
         try {
             ApiKeyUsageLog::query()->create([
@@ -170,7 +197,7 @@ class AuthenticateScopedApiKey
                 'status_code' => $response->getStatusCode(),
                 'ip_address' => $request->ip(),
                 'user_agent' => $request->userAgent() !== null ? mb_substr($request->userAgent(), 0, 255) : null,
-                'duration_ms' => (int) round((microtime(true) - $startedAt) * 1000),
+                'duration_ms' => max(0, (int) round((hrtime(true) - $startedAt) / 1_000_000)),
                 'created_at' => now(),
             ]);
 
