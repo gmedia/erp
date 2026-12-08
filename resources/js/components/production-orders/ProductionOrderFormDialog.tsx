@@ -111,14 +111,25 @@ function BomVersionPicker({
     const { t } = useTranslation();
     const { control, setValue } = useFormContext<ProductionOrderFormData>();
     const productId = useWatch({ control, name: 'product_id' });
+    const branchId = useWatch({ control, name: 'branch_id' });
     const versionId = useWatch({ control, name: 'bom_version_id' });
 
-    const { data: boms } = useQuery<ProductionOrderBomOption[]>({
-        queryKey: ['production-order-form', 'boms', productId],
+    const {
+        data: boms,
+        isError,
+        error,
+    } = useQuery<ProductionOrderBomOption[]>({
+        queryKey: ['production-order-form', 'boms', productId, branchId],
         enabled: productId !== '',
         queryFn: async () => {
+            // Header BOM non-aktif / milik cabang lain ditolak 422 saat simpan: jangan tampilkan di pemilih.
             const response = await axiosInstance.get('/api/boms', {
-                params: { finished_product_id: productId, per_page: 20 },
+                params: {
+                    finished_product_id: productId,
+                    is_active: 1,
+                    per_page: 20,
+                    ...(branchId ? { branch_id: branchId } : {}),
+                },
             });
 
             return (response.data?.data ?? []) as ProductionOrderBomOption[];
@@ -192,6 +203,18 @@ function BomVersionPicker({
                             ) : null}
                         </SelectContent>
                     </Select>
+                    {isError ? (
+                        <Alert
+                            variant="destructive"
+                            role="alert"
+                            data-testid="production-order-bom-error"
+                        >
+                            <AlertDescription>
+                                {t('page.production_orders.error.bom')}{' '}
+                                {parseApiError(error).message}
+                            </AlertDescription>
+                        </Alert>
+                    ) : null}
                     {boms !== undefined && versions.length === 0 ? (
                         <Alert>
                             <AlertDescription>
@@ -260,6 +283,7 @@ function OrderFields({
                     }}
                     onItemSelect={() =>
                         clear(
+                            'bom_version_id',
                             'source_warehouse_id',
                             'target_warehouse_id',
                             'sales_order_id',

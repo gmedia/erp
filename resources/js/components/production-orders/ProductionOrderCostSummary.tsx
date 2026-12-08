@@ -3,6 +3,7 @@
 import { LabelText } from '@/components/common/TranslatedText';
 import type { ProductionOrderItem } from '@/types/manufacturing-production-order';
 import { formatCurrencyByRegionalSettings } from '@/utils/number-format';
+import { Link } from 'react-router-dom';
 import { journalSearchPath } from './production-order-helpers';
 
 const money = (value: string) =>
@@ -56,13 +57,13 @@ function JournalLink({
             </dt>
             <dd>
                 {journal ? (
-                    <a
-                        href={journalSearchPath(journal.entry_number)}
+                    <Link
+                        to={journalSearchPath(journal.entry_number)}
                         className="text-primary underline"
                         data-testid={testId}
                     >
                         {journal.entry_number}
-                    </a>
+                    </Link>
                 ) : (
                     '-'
                 )}

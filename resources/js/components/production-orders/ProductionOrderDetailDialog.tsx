@@ -2,6 +2,7 @@
 
 import { LabelText } from '@/components/common/TranslatedText';
 import { ViewModalShell } from '@/components/common/ViewModalShell';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/contexts/i18n-context';
 import type { ProductionOrderItem } from '@/types/manufacturing-production-order';
@@ -24,7 +25,10 @@ export interface ProductionOrderWorkflowPermissions {
 }
 
 interface ProductionOrderDetailDialogProps {
+    open: boolean;
     order: ProductionOrderItem | null;
+    /** Pesan galat pemuatan detail (tanpa data basi untuk ditampilkan). */
+    error: string | null;
     permissions: ProductionOrderWorkflowPermissions;
     onClose: () => void;
     onConfirm: (
@@ -121,7 +125,10 @@ function WorkflowActions({
     onComplete,
     onReverse,
 }: Readonly<
-    Omit<ProductionOrderDetailDialogProps, 'order' | 'onClose'> & {
+    Omit<
+        ProductionOrderDetailDialogProps,
+        'order' | 'onClose' | 'open' | 'error'
+    > & {
         order: ProductionOrderItem;
     }
 >) {
@@ -192,12 +199,44 @@ function WorkflowActions({
 
 /** Detail perintah produksi: alur kerja, bahan baku, biaya & selisih, dan tautan jurnal. */
 export function ProductionOrderDetailDialog({
+    open,
     order,
+    error,
     onClose,
     ...rest
 }: Readonly<ProductionOrderDetailDialogProps>) {
-    if (!order) {
+    const { t } = useTranslation();
+
+    if (!open) {
         return null;
+    }
+
+    if (!order) {
+        return (
+            <ViewModalShell
+                open
+                onClose={onClose}
+                contentClassName="sm:max-w-3xl"
+                title={t('page.production_orders.detail.title')}
+                description={t('page.production_orders.detail.description')}
+            >
+                {error ? (
+                    <Alert
+                        variant="destructive"
+                        role="alert"
+                        data-testid="production-order-detail-error"
+                    >
+                        <AlertDescription>
+                            {t('page.production_orders.error.detail')} {error}
+                        </AlertDescription>
+                    </Alert>
+                ) : (
+                    <p className="text-sm text-muted-foreground">
+                        {t('page.production_orders.detail.loading')}
+                    </p>
+                )}
+            </ViewModalShell>
+        );
     }
 
     return (

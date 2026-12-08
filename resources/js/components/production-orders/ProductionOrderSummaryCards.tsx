@@ -1,9 +1,11 @@
 'use client';
 
 import { KpiCard } from '@/components/common/KpiCard';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { useTranslation } from '@/contexts/i18n-context';
 import axiosInstance from '@/lib/axios';
 import type { ProductionOrderSummary } from '@/types/manufacturing-production-order';
+import { parseApiError } from '@/utils/errorHandling';
 import { formatNumberByRegionalSettings } from '@/utils/number-format';
 import { useQuery } from '@tanstack/react-query';
 import { CircleCheck, Cog, FileText, Send } from 'lucide-react';
@@ -12,19 +14,10 @@ import {
     PRODUCTION_ORDER_QUERY_KEY,
 } from './production-order-helpers';
 
-const EMPTY_SUMMARY: ProductionOrderSummary = {
-    total: 0,
-    draft: 0,
-    released: 0,
-    in_progress: 0,
-    completed: 0,
-    cancelled: 0,
-};
-
 /** Ringkasan KPI perintah produksi dari `summary` respons daftar (tidak terpengaruh filter). */
 export function ProductionOrderSummaryCards() {
     const { t } = useTranslation();
-    const { data } = useQuery<ProductionOrderSummary>({
+    const { data, isError, error } = useQuery<ProductionOrderSummary>({
         queryKey: [...PRODUCTION_ORDER_QUERY_KEY, 'summary'],
         queryFn: async () => {
             const response = await axiosInstance.get(
@@ -32,44 +25,58 @@ export function ProductionOrderSummaryCards() {
                 { params: { per_page: 1 } },
             );
 
-            return (
-                (response.data?.summary as ProductionOrderSummary) ??
-                EMPTY_SUMMARY
-            );
+            return response.data?.summary as ProductionOrderSummary;
         },
     });
-    const summary = data ?? EMPTY_SUMMARY;
-    const count = (value: number) => formatNumberByRegionalSettings(value);
+    // Galat (403/500/jaringan) tampil eksplisit dengan nilai "-", bukan 0 yang menyesatkan.
+    const count = (value: number | undefined) =>
+        isError || value === undefined
+            ? '-'
+            : formatNumberByRegionalSettings(value);
 
     return (
-        <div
-            className="grid grid-cols-2 gap-3 lg:grid-cols-4"
-            data-testid="production-order-summary-cards"
-        >
-            <KpiCard
-                title={t('page.production_orders.kpi.draft')}
-                icon={FileText}
-                iconColor="text-muted-foreground"
-                formattedValue={count(summary.draft)}
-            />
-            <KpiCard
-                title={t('page.production_orders.kpi.released')}
-                icon={Send}
-                iconColor="text-info"
-                formattedValue={count(summary.released)}
-            />
-            <KpiCard
-                title={t('page.production_orders.kpi.in_progress')}
-                icon={Cog}
-                iconColor="text-warning"
-                formattedValue={count(summary.in_progress)}
-            />
-            <KpiCard
-                title={t('page.production_orders.kpi.completed')}
-                icon={CircleCheck}
-                iconColor="text-success"
-                formattedValue={count(summary.completed)}
-            />
+        <div className="space-y-2">
+            {isError ? (
+                <Alert
+                    variant="destructive"
+                    role="alert"
+                    data-testid="production-order-summary-error"
+                >
+                    <AlertDescription>
+                        {t('page.production_orders.error.summary')}{' '}
+                        {parseApiError(error).message}
+                    </AlertDescription>
+                </Alert>
+            ) : null}
+            <div
+                className="grid grid-cols-2 gap-3 lg:grid-cols-4"
+                data-testid="production-order-summary-cards"
+            >
+                <KpiCard
+                    title={t('page.production_orders.kpi.draft')}
+                    icon={FileText}
+                    iconColor="text-muted-foreground"
+                    formattedValue={count(data?.draft)}
+                />
+                <KpiCard
+                    title={t('page.production_orders.kpi.released')}
+                    icon={Send}
+                    iconColor="text-info"
+                    formattedValue={count(data?.released)}
+                />
+                <KpiCard
+                    title={t('page.production_orders.kpi.in_progress')}
+                    icon={Cog}
+                    iconColor="text-warning"
+                    formattedValue={count(data?.in_progress)}
+                />
+                <KpiCard
+                    title={t('page.production_orders.kpi.completed')}
+                    icon={CircleCheck}
+                    iconColor="text-success"
+                    formattedValue={count(data?.completed)}
+                />
+            </div>
         </div>
     );
 }

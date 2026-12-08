@@ -756,6 +756,27 @@ describe('Isolasi perusahaan (view_all_branches tanpa view_all_companies)', func
             ->and($order->refresh()->status)->toBe('released')
             ->and(StockMovement::query()->where('reference_type', ProductionOrder::class)->count())->toBe(0);
     });
+
+    test('ringkasan KPI hanya menghitung order perusahaan aktif dan POST ke cabang perusahaan lain 403', function () {
+        $world = postingWorld([...POSTING_PERMISSIONS, 'view_all_branches']);
+        $foreign = postingForeignWorld($world);
+        $material = postingMaterial();
+        postingOrder($world, [[$material, '1']], ['status' => 'draft']);
+        postingOrder($world, [[$material, '1']], ['status' => 'released']);
+        postingOrder($foreign, [[$material, '1']], ['status' => 'completed']);
+        postingOrder($foreign, [[$material, '1']], ['status' => 'draft']);
+        Sanctum::actingAs($world['user'], ['*']);
+
+        $this->getJson('/api/production-orders?per_page=1')
+            ->assertOk()
+            ->assertJsonPath('summary.total', 2)
+            ->assertJsonPath('summary.draft', 1)
+            ->assertJsonPath('summary.released', 1)
+            ->assertJsonPath('summary.completed', 0);
+
+        $this->postJson('/api/production-orders', ['branch_id' => $foreign['branch']->id])
+            ->assertForbidden();
+    });
 });
 
 describe('Penguncian periode multi-perusahaan', function () {

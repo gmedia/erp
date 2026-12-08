@@ -12,7 +12,10 @@ import {
 import { useTranslation } from '@/contexts/i18n-context';
 import { useCrudPage } from '@/hooks/useCrudPage';
 import { usePermissions } from '@/hooks/usePermissions';
+import axiosInstance from '@/lib/axios';
 import type { ProductionOrderItem } from '@/types/manufacturing-production-order';
+import { parseApiError } from '@/utils/errorHandling';
+import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import {
     createProductionOrderColumns,
@@ -28,10 +31,38 @@ import {
     PRODUCTION_ORDER_API_ENDPOINT,
     PRODUCTION_ORDER_QUERY_KEY,
     PRODUCTION_ORDER_STATUSES,
+    productionOrderPath,
 } from './production-order-helpers';
 import { useProductionOrderActions } from './useProductionOrderActions';
 
 type PostDialog = 'issue' | 'complete' | 'reverse';
+
+/** Detail order aktif: `initialData` dari baris daftar bila ada, lalu disegarkan (dan di-invalidate oleh setiap aksi). */
+function useProductionOrderDetail(
+    ulid: string | null,
+    rows: readonly ProductionOrderItem[],
+) {
+    const query = useQuery<ProductionOrderItem>({
+        queryKey: [...PRODUCTION_ORDER_QUERY_KEY, 'detail', ulid],
+        enabled: ulid !== null,
+        initialData: () => rows.find((row) => row.ulid === ulid),
+        queryFn: async () => {
+            const response = await axiosInstance.get(
+                productionOrderPath({ ulid: ulid as string }),
+            );
+
+            return response.data.data as ProductionOrderItem;
+        },
+    });
+
+    return {
+        order: ulid === null ? null : (query.data ?? null),
+        error:
+            ulid !== null && query.isError && !query.data
+                ? parseApiError(query.error).message
+                : null,
+    };
+}
 
 function createFilterFields(): FieldDescriptor[] {
     return [
@@ -120,13 +151,12 @@ export function ProductionOrdersList() {
         ulid: string;
     } | null>(null);
 
-    // Diturunkan dari data terbaru agar status/biaya di dialog tidak basi setelah aksi.
-    const findOrder = (ulid: string | null) =>
-        ulid === null
-            ? null
-            : (crud.data.find((row) => row.ulid === ulid) ?? null);
-    const detailOrder = findOrder(detailUlid);
-    const postOrder = findOrder(postDialog?.ulid ?? null);
+    // Order aktif diambil lewat query detail sendiri (diisi awal dari baris daftar) sehingga dialog tetap
+    // terbuka dan segar setelah aksi walau filter status aktif membuat barisnya hilang dari daftar.
+    const detail = useProductionOrderDetail(detailUlid, crud.data);
+    const post = useProductionOrderDetail(postDialog?.ulid ?? null, crud.data);
+    const detailOrder = detail.order;
+    const postOrder = post.order;
 
     const columns = useMemo(
         () =>
@@ -192,7 +222,9 @@ export function ProductionOrdersList() {
             />
 
             <ProductionOrderDetailDialog
+                open={detailUlid !== null}
                 order={detailOrder}
+                error={detail.error}
                 permissions={workflow}
                 onClose={() => setDetailUlid(null)}
                 onConfirm={actions.request}

@@ -45,6 +45,10 @@ function getDefaults(
 const lotLabel = (lot: ProductLotOption) =>
     `${lot.lot_number} (${trimDecimal(lot.available_quantity)})`;
 
+const isLotTracked = (order: ProductionOrderItem, lineId: number) =>
+    order.items.find((item) => item.id === lineId)?.product.tracking_mode ===
+    'lot';
+
 /** Baris bahan baku: kuantitas yang dikeluarkan dan, untuk produk ber-lot, pemilih lot WMS. */
 function IssueLines({ order }: Readonly<{ order: ProductionOrderItem }>) {
     const { t } = useTranslation();
@@ -67,8 +71,10 @@ function IssueLines({ order }: Readonly<{ order: ProductionOrderItem }>) {
                     return null;
                 }
                 const warehouseId = warehouseOfLine(order, line);
+                // Hanya lot aktif di cabang/gudang order: lot karantina/kedaluwarsa pasti ditolak backend (422).
                 const lotUrl =
-                    `/api/product-lots?product_id=${line.product_id}&available_only=1` +
+                    `/api/product-lots?product_id=${line.product_id}&available_only=1&status=active` +
+                    (order.branch_id ? `&branch_id=${order.branch_id}` : '') +
                     (warehouseId ? `&warehouse_id=${warehouseId}` : '');
 
                 return (
@@ -110,6 +116,12 @@ function IssueLines({ order }: Readonly<{ order: ProductionOrderItem }>) {
                                 placeholder={{
                                     key: 'page.production_orders.issue.select_lot',
                                     fallback: 'Automatic (FIFO / FEFO)',
+                                }}
+                                leadingOption={{
+                                    value: '',
+                                    label: t(
+                                        'page.production_orders.issue.select_lot',
+                                    ),
                                 }}
                             />
                         ) : null}
@@ -156,8 +168,14 @@ function IssueInner({
                     items: values.items.map((line) => ({
                         id: line.id,
                         quantity_used: line.quantity_used,
-                        ...(line.product_lot_id
-                            ? { product_lot_id: Number(line.product_lot_id) }
+                        // Baris ber-lot selalu mengirim kunci (null = kembali ke otomatis FIFO/FEFO);
+                        // backend memakai array_key_exists sehingga null menghapus lot yang sudah ditetapkan.
+                        ...(isLotTracked(order, line.id)
+                            ? {
+                                  product_lot_id: line.product_lot_id
+                                      ? Number(line.product_lot_id)
+                                      : null,
+                              }
                             : {}),
                     })),
                 })
