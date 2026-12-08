@@ -8,6 +8,8 @@ export type PageHeaderProps = {
     title: ReactNode;
     description?: ReactNode;
     actions?: ReactNode;
+    /** Kelas tambahan untuk wrapper `actions` (mis. `sm:shrink-0` untuk aksi tunggal). */
+    actionsClassName?: string;
     className?: string;
     meta?: ReactNode;
 };
@@ -16,6 +18,7 @@ export function PageHeader({
     title,
     description,
     actions,
+    actionsClassName,
     className,
     meta,
 }: Readonly<PageHeaderProps>) {
@@ -73,7 +76,12 @@ export function PageHeader({
                 ) : null}
             </div>
             {actions ? (
-                <div className="flex w-full min-w-0 flex-col items-stretch gap-2 sm:w-auto sm:flex-row sm:items-center sm:justify-end">
+                <div
+                    className={cn(
+                        'flex w-full min-w-0 flex-col items-stretch gap-2 sm:w-auto sm:flex-row sm:items-center sm:justify-end',
+                        actionsClassName,
+                    )}
+                >
                     {actions}
                 </div>
             ) : null}

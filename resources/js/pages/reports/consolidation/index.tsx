@@ -104,6 +104,7 @@ export default function ConsolidationReportPage() {
             <div className="flex w-full min-w-0 flex-col gap-4 p-4">
                 <PageHeader
                     className="md:gap-6"
+                    actionsClassName="sm:shrink-0"
                     title={title}
                     description={p('description')}
                     actions={
