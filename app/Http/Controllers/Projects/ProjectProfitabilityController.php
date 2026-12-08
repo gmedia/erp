@@ -68,7 +68,7 @@ class ProjectProfitabilityController extends Controller
     public function show(Request $request, Project $project): JsonResponse
     {
         // Cakupan perusahaan + cabang SEBELUM validasi query (tanpa oracle lintas perusahaan).
-        $this->ensureBranchInCompanyScope($request, $project->branch_id !== null ? (int) $project->branch_id : null);
+        $this->ensureBranchInCompanyScope($request, $project->branch_id);
 
         [$from, $to] = $this->dateRange($request);
         $project->loadMissing('customer');
