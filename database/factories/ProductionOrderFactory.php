@@ -33,7 +33,7 @@ class ProductionOrderFactory extends Factory
             : null;
 
         return [
-            'order_number' => 'MO-' . date('Y') . '-' . fake()->unique()->numberBetween(100000, 999999),
+            'order_number' => 'PRD-' . date('Y') . '-' . fake()->unique()->numberBetween(100000, 999999),
             'product_id' => Product::factory()->finishedGood(),
             'branch_id' => fake()->optional()->randomElement([1, 2, 3]),
             'quantity' => fake()->numberBetween(10, 500),

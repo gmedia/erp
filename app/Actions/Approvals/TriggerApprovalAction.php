@@ -97,6 +97,17 @@ class TriggerApprovalAction
     }
 
     /**
+     * Apakah ada alur persetujuan aktif (dengan langkah) yang berlaku untuk entitas ini.
+     * Dipakai aksi rilis langsung agar tidak melewati alur yang sudah dikonfigurasi.
+     */
+    public function hasApplicableFlow(Model $entity): bool
+    {
+        $flow = $this->resolveFlow($entity, []);
+
+        return $flow !== null && $flow->steps()->exists();
+    }
+
+    /**
      * Resolve the appropriate approval flow.
      */
     private function resolveFlow(Model $entity, array $params): ?ApprovalFlow
