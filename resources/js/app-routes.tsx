@@ -29,6 +29,7 @@ const Dashboard = lazy(() => import('./pages/dashboard'));
 // Master Data
 const Branches = lazy(() => import('./pages/branches/index'));
 const Companies = lazy(() => import('./pages/companies/index'));
+const Intercompany = lazy(() => import('./pages/intercompany/index'));
 const Departments = lazy(() => import('./pages/departments/index'));
 const Positions = lazy(() => import('./pages/positions/index'));
 const Employees = lazy(() => import('./pages/employees/index'));
@@ -869,6 +870,14 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <FxRevaluations />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/accounting/intercompany"
+                    element={
+                        <P>
+                            <Intercompany />
                         </P>
                     }
                 />
