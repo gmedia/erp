@@ -7,16 +7,16 @@ import {
 } from '@/components/api-keys/ApiKeyColumns';
 import { ApiKeyForm } from '@/components/api-keys/ApiKeyForm';
 import { ApiKeyUsageDrawer } from '@/components/api-keys/ApiKeyUsageDrawer';
-import { PageHeader } from '@/components/common/PageHeader';
 import {
     StatusActionDialog,
     type StatusActionConfig,
 } from '@/components/common/StatusActionDialog';
 import { TreasuryCrudDeleteDialog } from '@/components/treasury/TreasuryCrudDeleteDialog';
-import { AdminCrudTable } from '@/components/webhooks-api/AdminCrudTable';
-import { SecretRevealDialog } from '@/components/webhooks-api/SecretRevealDialog';
+import { AdminCrudPage } from '@/components/webhooks-api/AdminCrudPage';
+import { ResourceSecretRevealDialog } from '@/components/webhooks-api/ResourceSecretRevealDialog';
 import { useCompanyNames } from '@/components/webhooks-api/useCompanyNames';
 import {
+    createSecretFormSubmit,
     splitSecret,
     useApiAction,
     useSecretReveal,
@@ -25,11 +25,9 @@ import {
 import { useTranslation } from '@/contexts/i18n-context';
 import { useCrudPage } from '@/hooks/useCrudPage';
 import { usePermissions } from '@/hooks/usePermissions';
-import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
 import type { ApiKey, ApiKeyFormData, ApiKeyPayload } from '@/types/api-key';
 import { useMemo, useState } from 'react';
-import { Helmet } from 'react-helmet-async';
 
 const ENDPOINT = '/api/api-keys';
 const QUERY_KEY = ['api-keys'];
@@ -121,70 +119,40 @@ export default function ApiKeysPage() {
 
     return (
         <>
-            <Helmet>
-                <title>{pageTitle}</title>
-            </Helmet>
-            <AppLayout
-                breadcrumbs={[
-                    { title: t('menu.dashboard'), href: '/dashboard' },
-                    { title: t('menu.admin'), href: '#' },
-                    { title: pageTitle, href: '/admin/api-keys' },
-                ]}
-            >
-                <div className="flex w-full flex-col gap-3 overflow-x-auto p-4 max-md:gap-0.5 max-md:px-2 max-md:py-1">
-                    <PageHeader
-                        title={pageTitle}
-                        description={t('page.api_keys.description')}
-                    />
-                    <AdminCrudTable<ApiKey, ApiKeyFormData>
-                        crud={crud}
-                        columns={columns}
-                        entityName={pageTitle}
-                        searchPlaceholder={{
-                            key: 'page.api_keys.search_placeholder',
-                            fallback: 'Search API key name...',
-                        }}
-                        onAdd={
-                            can('api_key.create') ? crud.handleAdd : undefined
-                        }
-                        onEdit={crud.handleEdit}
-                        onDelete={crud.handleDelete}
-                        canEdit={() => can('api_key.edit')}
-                        canDelete={() => can('api_key.delete')}
-                        getExtraActionItems={(item) =>
-                            apiKeyExtraActions(item, extraHandlers, t)
-                        }
-                    />
-                </div>
-            </AppLayout>
+            <AdminCrudPage<ApiKey, ApiKeyFormData>
+                crud={crud}
+                columns={columns}
+                pageTitle={pageTitle}
+                description={t('page.api_keys.description')}
+                href="/admin/api-keys"
+                searchPlaceholder={{
+                    key: 'page.api_keys.search_placeholder',
+                    fallback: 'Search API key name...',
+                }}
+                permissions={{
+                    create: 'api_key.create',
+                    edit: 'api_key.edit',
+                    delete: 'api_key.delete',
+                }}
+                getExtraActionItems={(item) =>
+                    apiKeyExtraActions(item, extraHandlers, t)
+                }
+            />
 
             <ApiKeyForm
                 open={crud.isFormOpen}
                 onOpenChange={crud.handleFormClose}
                 entity={crud.selectedItem}
                 isLoading={submit.isPending}
-                onSubmit={(payload, companyId) =>
-                    submit.mutate({
-                        payload,
-                        ulid: crud.selectedItem?.ulid ?? null,
-                        companyId: companyId || undefined,
-                    })
-                }
+                onSubmit={createSecretFormSubmit(
+                    submit.mutate,
+                    crud.selectedItem?.ulid,
+                )}
             />
 
-            <SecretRevealDialog
-                secret={reveal?.secret ?? null}
-                title={t(
-                    reveal?.mode === 'rotated'
-                        ? 'page.api_keys.reveal_title_rotated'
-                        : 'page.api_keys.reveal_title_created',
-                )}
-                description={t('page.api_keys.reveal_description')}
-                warning={t('page.api_keys.reveal_warning')}
-                copyLabel={t('page.webhooks_api.copy')}
-                copiedMessage={t('page.webhooks_api.copied')}
-                copyFailedMessage={t('page.webhooks_api.copy_failed')}
-                closeLabel={t('page.webhooks_api.reveal_close')}
+            <ResourceSecretRevealDialog
+                reveal={reveal}
+                i18nPrefix="page.api_keys"
                 testIdPrefix="api-key-secret"
                 onClose={() => {
                     clear();

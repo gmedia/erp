@@ -13,7 +13,7 @@ import { Check, Copy, TriangleAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
-interface SecretRevealDialogProps {
+export interface SecretRevealDialogProps {
     /** Secret plaintext; null = dialog tertutup. Hanya hidup di state React, tidak pernah disimpan. */
     secret: string | null;
     title: string;

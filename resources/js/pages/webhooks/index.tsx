@@ -1,14 +1,14 @@
 'use client';
 
-import { PageHeader } from '@/components/common/PageHeader';
 import {
     StatusActionDialog,
     type StatusActionConfig,
 } from '@/components/common/StatusActionDialog';
 import { TreasuryCrudDeleteDialog } from '@/components/treasury/TreasuryCrudDeleteDialog';
-import { AdminCrudTable } from '@/components/webhooks-api/AdminCrudTable';
-import { SecretRevealDialog } from '@/components/webhooks-api/SecretRevealDialog';
+import { AdminCrudPage } from '@/components/webhooks-api/AdminCrudPage';
+import { ResourceSecretRevealDialog } from '@/components/webhooks-api/ResourceSecretRevealDialog';
 import {
+    createSecretFormSubmit,
     splitSecret,
     useApiAction,
     useSecretReveal,
@@ -24,7 +24,6 @@ import { WebhookForm } from '@/components/webhooks/WebhookForm';
 import { useTranslation } from '@/contexts/i18n-context';
 import { useCrudPage } from '@/hooks/useCrudPage';
 import { usePermissions } from '@/hooks/usePermissions';
-import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
 import type {
     WebhookEndpoint,
@@ -33,7 +32,6 @@ import type {
 } from '@/types/webhook';
 import { formatDateTimeByRegionalSettings } from '@/utils/date-format';
 import { useMemo, useState } from 'react';
-import { Helmet } from 'react-helmet-async';
 
 const ENDPOINT = '/api/webhooks';
 const QUERY_KEY = ['webhooks'];
@@ -149,66 +147,41 @@ export default function WebhooksPage() {
 
     return (
         <>
-            <Helmet>
-                <title>{pageTitle}</title>
-            </Helmet>
-            <AppLayout
-                breadcrumbs={[
-                    { title: t('menu.dashboard'), href: '/dashboard' },
-                    { title: t('menu.admin'), href: '#' },
-                    { title: pageTitle, href: '/admin/webhooks' },
-                ]}
-            >
-                <div className="flex w-full flex-col gap-3 overflow-x-auto p-4 max-md:gap-0.5 max-md:px-2 max-md:py-1">
-                    <PageHeader
-                        title={pageTitle}
-                        description={t('page.webhooks.description')}
-                    />
-                    <AdminCrudTable<WebhookEndpoint, WebhookFormData>
-                        crud={crud}
-                        columns={columns}
-                        entityName={pageTitle}
-                        searchPlaceholder={{
-                            key: 'page.webhooks.search_placeholder',
-                            fallback: 'Search endpoint name...',
-                        }}
-                        onAdd={
-                            can('webhook.create') ? crud.handleAdd : undefined
-                        }
-                        onEdit={crud.handleEdit}
-                        onDelete={crud.handleDelete}
-                        canEdit={() => can('webhook.edit')}
-                        canDelete={() => can('webhook.delete')}
-                        getExtraActionItems={(item) =>
-                            webhookExtraActions(item, extraHandlers, t)
-                        }
-                    />
-                </div>
-            </AppLayout>
+            <AdminCrudPage<WebhookEndpoint, WebhookFormData>
+                crud={crud}
+                columns={columns}
+                pageTitle={pageTitle}
+                description={t('page.webhooks.description')}
+                href="/admin/webhooks"
+                searchPlaceholder={{
+                    key: 'page.webhooks.search_placeholder',
+                    fallback: 'Search endpoint name...',
+                }}
+                permissions={{
+                    create: 'webhook.create',
+                    edit: 'webhook.edit',
+                    delete: 'webhook.delete',
+                }}
+                getExtraActionItems={(item) =>
+                    webhookExtraActions(item, extraHandlers, t)
+                }
+            />
 
             <WebhookForm
                 open={crud.isFormOpen}
                 onOpenChange={crud.handleFormClose}
                 entity={crud.selectedItem}
                 isLoading={submit.isPending}
-                onSubmit={(payload, companyId) =>
-                    submit.mutate({
-                        payload,
-                        ulid: crud.selectedItem?.ulid ?? null,
-                        companyId: companyId || undefined,
-                    })
-                }
+                onSubmit={createSecretFormSubmit(
+                    submit.mutate,
+                    crud.selectedItem?.ulid,
+                )}
             />
 
-            <SecretRevealDialog
-                secret={reveal?.secret ?? null}
-                title={t(
-                    reveal?.mode === 'rotated'
-                        ? 'page.webhooks.reveal_title_rotated'
-                        : 'page.webhooks.reveal_title_created',
-                )}
-                description={t('page.webhooks.reveal_description')}
-                warning={t('page.webhooks.reveal_warning')}
+            <ResourceSecretRevealDialog
+                reveal={reveal}
+                i18nPrefix="page.webhooks"
+                testIdPrefix="webhook-secret"
                 notice={
                     graceUntil
                         ? t('page.webhooks.rotation_banner', {
@@ -216,11 +189,6 @@ export default function WebhooksPage() {
                           })
                         : null
                 }
-                copyLabel={t('page.webhooks_api.copy')}
-                copiedMessage={t('page.webhooks_api.copied')}
-                copyFailedMessage={t('page.webhooks_api.copy_failed')}
-                closeLabel={t('page.webhooks_api.reveal_close')}
-                testIdPrefix="webhook-secret"
                 onClose={() => {
                     setGraceUntil(null);
                     clear();

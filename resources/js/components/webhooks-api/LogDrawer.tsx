@@ -74,6 +74,56 @@ export function LogDrawer<T extends { id: number }>({
     const rows = query.data?.data ?? [];
     const lastPage = query.data?.meta?.last_page ?? 1;
 
+    const renderBody = (): ReactNode => {
+        if (query.isLoading) {
+            return (
+                <div className="flex justify-center py-8">
+                    <Loader2 className="size-6 animate-spin text-primary" />
+                </div>
+            );
+        }
+        if (query.isError) {
+            return (
+                <div
+                    role="alert"
+                    className="space-y-3 rounded-lg border border-destructive bg-card p-6 text-center text-sm text-destructive-foreground"
+                    data-testid={`${testId}-error`}
+                >
+                    <p>{t('page.webhooks_api.load_failed')}</p>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="max-md:h-11"
+                        onClick={() => void query.refetch()}
+                    >
+                        {t('page.webhooks_api.retry')}
+                    </Button>
+                </div>
+            );
+        }
+        if (rows.length === 0) {
+            return (
+                <p
+                    className="rounded-lg border bg-card p-6 text-center text-sm text-muted-foreground"
+                    data-testid={`${testId}-empty`}
+                >
+                    {emptyLabel}
+                </p>
+            );
+        }
+
+        return rows.map((item) => (
+            <div
+                key={item.id}
+                className="min-w-0 rounded-lg border bg-card p-3 text-sm"
+                data-testid={`${testId}-item`}
+            >
+                {renderItem(item)}
+            </div>
+        ));
+    };
+
     return (
         <Sheet open={open} onOpenChange={onOpenChange}>
             <SheetContent
@@ -90,45 +140,7 @@ export function LogDrawer<T extends { id: number }>({
                     className="min-h-0 flex-1 space-y-2 overflow-y-auto px-4 pb-2"
                     aria-busy={query.isLoading}
                 >
-                    {query.isLoading ? (
-                        <div className="flex justify-center py-8">
-                            <Loader2 className="size-6 animate-spin text-primary" />
-                        </div>
-                    ) : query.isError ? (
-                        <div
-                            role="alert"
-                            className="space-y-3 rounded-lg border border-destructive bg-card p-6 text-center text-sm text-destructive-foreground"
-                            data-testid={`${testId}-error`}
-                        >
-                            <p>{t('page.webhooks_api.load_failed')}</p>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                className="max-md:h-11"
-                                onClick={() => void query.refetch()}
-                            >
-                                {t('page.webhooks_api.retry')}
-                            </Button>
-                        </div>
-                    ) : rows.length === 0 ? (
-                        <p
-                            className="rounded-lg border bg-card p-6 text-center text-sm text-muted-foreground"
-                            data-testid={`${testId}-empty`}
-                        >
-                            {emptyLabel}
-                        </p>
-                    ) : (
-                        rows.map((item) => (
-                            <div
-                                key={item.id}
-                                className="min-w-0 rounded-lg border bg-card p-3 text-sm"
-                                data-testid={`${testId}-item`}
-                            >
-                                {renderItem(item)}
-                            </div>
-                        ))
-                    )}
+                    {renderBody()}
                 </div>
                 <div className="flex items-center justify-between gap-2 border-t px-4 py-3">
                     <Button

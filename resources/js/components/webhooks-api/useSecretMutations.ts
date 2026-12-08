@@ -141,6 +141,19 @@ export function useSecretSubmit<TPayload extends object>({
     });
 }
 
+/** Handler `onSubmit` form: ulid null = create, `companyId` hanya dikirim sebagai `X-Company-Id`. */
+export function createSecretFormSubmit<TPayload extends object>(
+    mutate: (variables: SubmitVariables<TPayload>) => void,
+    ulid: string | null | undefined,
+) {
+    return (payload: TPayload, companyId?: string) =>
+        mutate({
+            payload,
+            ulid: ulid ?? null,
+            companyId: companyId || undefined,
+        });
+}
+
 interface UseApiActionOptions<TVars> {
     queryKey: string[];
     request: (vars: TVars) => Promise<unknown>;
