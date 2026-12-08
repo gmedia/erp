@@ -64,16 +64,7 @@ export function SubscriptionPlansTable() {
 
     const dialog = useFormDialogState<SubscriptionPlan>();
 
-    const columns = useMemo(
-        () =>
-            createSubscriptionPlanColumns({
-                onEdit: dialog.openEdit,
-                onDelete: crud.handleDelete,
-                canEdit,
-                canDelete: canDeleteItem,
-            }),
-        [crud.handleDelete, dialog.openEdit, canEdit, canDeleteItem],
-    );
+    const columns = useMemo(() => createSubscriptionPlanColumns(), []);
 
     const filterFields = useMemo(() => createFilterFields(), []);
 
@@ -88,6 +79,8 @@ export function SubscriptionPlansTable() {
                 )}
                 entityName={t('page.subscriptions.plan.entity_name')}
                 onAdd={canCreate ? dialog.openAdd : undefined}
+                onEdit={canEdit ? dialog.openEdit : undefined}
+                onDelete={canDeleteItem ? crud.handleDelete : undefined}
             />
 
             <SubscriptionPlanFormDialog

@@ -7,6 +7,7 @@ import { InputField } from '@/components/common/InputField';
 import SelectField from '@/components/common/SelectField';
 import { SwitchField } from '@/components/common/SwitchField';
 import { TextareaField } from '@/components/common/TextareaField';
+import { LabelText } from '@/components/common/TranslatedText';
 import { useAuth } from '@/contexts/auth-context';
 import { useEntityForm } from '@/hooks/useEntityForm';
 import { useEntityFormDialog } from '@/hooks/useEntityFormDialog';
@@ -189,7 +190,13 @@ export function SubscriptionFormDialog({
                         className="text-sm text-muted-foreground"
                         data-testid="subscription-unit-price"
                     >
-                        {formatCurrencyByRegionalSettings(entity.unit_price)}
+                        <LabelText
+                            label={{
+                                key: 'page.subscriptions.unit_price',
+                                fallback: 'Unit Price',
+                            }}
+                        />
+                        : {formatCurrencyByRegionalSettings(entity.unit_price)}
                     </p>
                 ) : null
             ) : (

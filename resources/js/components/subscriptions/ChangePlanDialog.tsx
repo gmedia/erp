@@ -11,6 +11,7 @@ import type {
     CustomerSubscription,
     SubscriptionPlanChangePreview,
 } from '@/types/subscription';
+import { toDateInputValue } from '@/utils/date-format';
 import { handleApiError } from '@/utils/errorHandling';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useState } from 'react';
@@ -31,13 +32,13 @@ interface ChangePlanDialogProps {
     onClose: () => void;
 }
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
-
 const getDefaults = (): ChangePlanFormData => ({
     subscription_plan_id: '',
     quantity: '',
-    effective_date: todayIso(),
+    effective_date: toDateInputValue(new Date()),
 });
+
+type PlanOption = { id?: number; name?: string };
 
 const toPayload = (values: ChangePlanFormData) => ({
     subscription_plan_id: Number(values.subscription_plan_id),
@@ -60,6 +61,9 @@ export function ChangePlanDialog({
     const [preview, setPreview] =
         useState<SubscriptionPlanChangePreview | null>(null);
     const [pending, setPending] = useState<ChangePlanFormData | null>(null);
+    // Label paket terpilih dipertahankan agar combobox tetap terisi setelah "Back".
+    const [selectedPlanLabel, setSelectedPlanLabel] = useState('');
+    const currentPlanId = subscription?.subscription_plan_id;
     const open = subscription !== null;
 
     const form = useEntityForm<ChangePlanFormData, CustomerSubscription>({
@@ -74,8 +78,18 @@ export function ChangePlanDialog({
             form.reset(getDefaults());
             setPreview(null);
             setPending(null);
+            setSelectedPlanLabel('');
         }
     }, [open, subscription, form]);
+
+    const excludeCurrentPlan = useCallback(
+        (item: PlanOption) => item.id !== currentPlanId,
+        [currentPlanId],
+    );
+    const rememberPlanLabel = useCallback(
+        (item: PlanOption) => setSelectedPlanLabel(item.name ?? ''),
+        [],
+    );
 
     const runPreview = async (values: ChangePlanFormData) => {
         if (!subscription) return;
@@ -134,9 +148,9 @@ export function ChangePlanDialog({
                 <AsyncSelectField
                     name="subscription_plan_id"
                     url="/api/subscription-plans?is_active=1"
-                    filterItems={(item: { id?: number }) =>
-                        item.id !== subscription?.subscription_plan_id
-                    }
+                    filterItems={excludeCurrentPlan}
+                    initialLabel={selectedPlanLabel || undefined}
+                    onItemSelect={rememberPlanLabel}
                     label={{
                         key: 'page.subscriptions.change_plan.new_plan',
                         fallback: 'New plan',

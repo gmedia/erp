@@ -207,14 +207,12 @@ export function ProrationPreviewDialog({
                                 {money(proration.net_amount)}
                             </span>
                         </Row>
-                        {proration.is_proratable ? null : (
-                            <p className="pt-2 text-xs text-muted-foreground">
-                                {t(
-                                    'page.subscriptions.proration.not_proratable',
-                                )}
-                            </p>
-                        )}
                     </dl>
+                ) : null}
+                {proration && !proration.is_proratable ? (
+                    <p className="pt-2 text-xs text-muted-foreground">
+                        {t('page.subscriptions.proration.not_proratable')}
+                    </p>
                 ) : null}
                 <DialogFooter>
                     <Button

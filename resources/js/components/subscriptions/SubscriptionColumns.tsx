@@ -1,6 +1,5 @@
 'use client';
 
-import { GenericActions } from '@/components/common/ActionsDropdown';
 import { LabelText } from '@/components/common/TranslatedText';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import type { CustomerSubscription } from '@/types/subscription';
@@ -8,6 +7,7 @@ import { createDateColumn } from '@/utils/columns';
 import { createMetaColumn } from '@/utils/meta-column';
 import { formatNumberByRegionalSettings } from '@/utils/number-format';
 import type { ColumnDef } from '@tanstack/react-table';
+import type { ReactNode } from 'react';
 import { SubscriptionStatusBadge } from './SubscriptionBadges';
 import {
     resolveSubscriptionActions,
@@ -38,9 +38,7 @@ const LIFECYCLE_ITEMS: SubscriptionLifecycleAction[] = [
     'cancel',
 ];
 
-export function createSubscriptionColumns(
-    actions: SubscriptionColumnActions,
-): ColumnDef<CustomerSubscription>[] {
+export function createSubscriptionColumns(): ColumnDef<CustomerSubscription>[] {
     return [
         createMetaColumn<CustomerSubscription>({
             id: 'subscription_number',
@@ -119,26 +117,19 @@ export function createSubscriptionColumns(
                 <SubscriptionStatusBadge status={row.original.status} />
             ),
         }),
-        {
-            id: 'actions',
-            enableHiding: false,
-            size: 56,
-            cell: ({ row }) => (
-                <SubscriptionRowActions item={row.original} actions={actions} />
-            ),
-        },
+        // Sel aksi dirender DataTable (menu desktop & kartu mobile identik).
+        { id: 'actions', enableHiding: false, size: 56 },
     ];
 }
 
-function SubscriptionRowActions({
-    item,
-    actions,
-}: Readonly<{
-    item: CustomerSubscription;
-    actions: SubscriptionColumnActions;
-}>) {
+/** Item aksi per baris (Billing, lifecycle, Change Plan) sesuai status & izin. */
+export function createSubscriptionExtraActionItems(
+    item: CustomerSubscription,
+    actions: SubscriptionColumnActions,
+): ReactNode[] {
     const allowed = resolveSubscriptionActions(item, actions);
-    const extraItems = [
+
+    return [
         <DropdownMenuItem
             key="billing"
             onSelect={() => actions.onViewBilling(item)}
@@ -179,13 +170,4 @@ function SubscriptionRowActions({
               ]
             : []),
     ];
-
-    return (
-        <GenericActions
-            item={item}
-            onEdit={allowed.edit ? actions.onEdit : undefined}
-            onDelete={allowed.delete ? actions.onDelete : undefined}
-            extraItems={extraItems}
-        />
-    );
 }

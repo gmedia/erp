@@ -198,7 +198,7 @@ export function SubscriptionPlanFormDialog({
             />
             <AsyncSelectField
                 name="revenue_account_id"
-                url="/api/accounts?type=revenue"
+                url="/api/accounts?type=revenue&has_children=0&is_active=1"
                 labelFn={(item: { code?: string; name: string }) =>
                     item.code ? `${item.code} - ${item.name}` : item.name
                 }

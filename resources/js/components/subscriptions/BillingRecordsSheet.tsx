@@ -100,7 +100,18 @@ export function BillingRecordsSheet({
                             {t('common.loading')}
                         </p>
                     ) : null}
-                    {!query.isLoading && records.length === 0 ? (
+                    {query.isError ? (
+                        <p
+                            className="text-sm text-destructive-foreground"
+                            role="alert"
+                            data-testid="billing-records-error"
+                        >
+                            {t('page.subscriptions.billing.load_failed')}
+                        </p>
+                    ) : null}
+                    {!query.isLoading &&
+                    !query.isError &&
+                    records.length === 0 ? (
                         <p className="text-sm text-muted-foreground">
                             {t('page.subscriptions.billing.empty')}
                         </p>

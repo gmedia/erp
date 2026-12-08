@@ -16,10 +16,14 @@ import { useCrudPage } from '@/hooks/useCrudPage';
 import { useFormDialogState } from '@/hooks/useEntityFormDialog';
 import { usePermissions } from '@/hooks/usePermissions';
 import type { CustomerSubscription } from '@/types/subscription';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { BillingRecordsSheet } from './BillingRecordsSheet';
 import { ChangePlanDialog } from './ChangePlanDialog';
-import { createSubscriptionColumns } from './SubscriptionColumns';
+import {
+    createSubscriptionColumns,
+    createSubscriptionExtraActionItems,
+    type SubscriptionColumnActions,
+} from './SubscriptionColumns';
 import { SubscriptionFormDialog } from './SubscriptionFormDialog';
 import { SubscriptionKpiCards } from './SubscriptionKpiCards';
 import { SubscriptionLifecycleDialog } from './SubscriptionLifecycleDialog';
@@ -27,6 +31,7 @@ import {
     SUBSCRIPTION_API,
     SUBSCRIPTION_QUERY_KEY,
     SUBSCRIPTION_STATUS_OPTIONS,
+    resolveSubscriptionActions,
     type SubscriptionPermissions,
 } from './subscription-helpers';
 import { useSubscriptionLifecycle } from './useSubscriptionLifecycle';
@@ -97,17 +102,36 @@ export function CustomerSubscriptionsList() {
     const [changePlanFor, setChangePlanFor] =
         useState<CustomerSubscription | null>(null);
 
-    const columns = useMemo(
-        () =>
-            createSubscriptionColumns({
-                ...permissions,
-                onEdit: dialog.openEdit,
-                onDelete: crud.handleDelete,
-                onViewBilling: setBillingFor,
-                onChangePlan: setChangePlanFor,
-                onLifecycle: lifecycle.request,
-            }),
+    const columns = useMemo(() => createSubscriptionColumns(), []);
+
+    const columnActions = useMemo<SubscriptionColumnActions>(
+        () => ({
+            ...permissions,
+            onEdit: dialog.openEdit,
+            onDelete: crud.handleDelete,
+            onViewBilling: setBillingFor,
+            onChangePlan: setChangePlanFor,
+            onLifecycle: lifecycle.request,
+        }),
         [permissions, dialog.openEdit, crud.handleDelete, lifecycle.request],
+    );
+
+    const getExtraActionItems = useCallback(
+        (item: CustomerSubscription) =>
+            createSubscriptionExtraActionItems(item, columnActions),
+        [columnActions],
+    );
+
+    // Edit/Delete hanya untuk draft + izin (1:1 desktop & kartu mobile).
+    const canEditRow = useCallback(
+        (item: CustomerSubscription) =>
+            resolveSubscriptionActions(item, permissions).edit,
+        [permissions],
+    );
+    const canDeleteRow = useCallback(
+        (item: CustomerSubscription) =>
+            resolveSubscriptionActions(item, permissions).delete,
+        [permissions],
     );
 
     const filterFields = useMemo(() => createFilterFields(), []);
@@ -123,6 +147,11 @@ export function CustomerSubscriptionsList() {
                 searchPlaceholder={t('page.subscriptions.search_placeholder')}
                 entityName={t('page.subscriptions.entity_name')}
                 onAdd={canCreate ? dialog.openAdd : undefined}
+                onEdit={dialog.openEdit}
+                onDelete={crud.handleDelete}
+                canEdit={canEditRow}
+                canDelete={canDeleteRow}
+                getExtraActionItems={getExtraActionItems}
             />
 
             <SubscriptionFormDialog

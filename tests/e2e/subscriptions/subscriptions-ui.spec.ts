@@ -281,6 +281,10 @@ test.describe('Paket Langganan', () => {
             name: 'Hapus paket langganan',
             exact: true,
         });
+        // Pesan terinterpolasi (bukan literal `:name` / `{name}`).
+        await expect(confirm).toContainText(`Paket ${name} akan dihapus`);
+        await expect(confirm).not.toContainText(':name');
+        await expect(confirm).not.toContainText('{name}');
         await confirm
             .getByRole('button', { name: 'Hapus', exact: true })
             .click();
@@ -430,6 +434,11 @@ test.describe('Langganan Pelanggan', () => {
             name: 'Hapus langganan',
             exact: true,
         });
+        await expect(confirm).toContainText(
+            `Langganan draf ${sub.subscription_number} akan dihapus`,
+        );
+        await expect(confirm).not.toContainText(':number');
+        await expect(confirm).not.toContainText('{number}');
         await confirm
             .getByRole('button', { name: 'Hapus', exact: true })
             .click();
@@ -538,6 +547,28 @@ test.describe('Langganan Pelanggan', () => {
         await expect(preview.getByTestId('proration-preview')).toBeVisible();
         await expect(preview.getByTestId('proration-net')).not.toBeEmpty();
 
+        // Kembali dari pratinjau: tidak boleh ada GET /api/subscription-plans/<id numerik> (404)
+        // dan combobox tetap menampilkan paket terpilih.
+        const numericPlanRequests: string[] = [];
+        page.on('request', (request) => {
+            if (/\/api\/subscription-plans\/\d+(\?|$)/.test(request.url())) {
+                numericPlanRequests.push(request.url());
+            }
+        });
+        await preview
+            .getByRole('button', { name: 'Kembali', exact: true })
+            .click();
+        await expect(form).toBeVisible();
+        await expect(
+            form.getByRole('combobox', { name: 'Paket baru', exact: true }),
+        ).toContainText(upgrade.name);
+        expect(numericPlanRequests).toEqual([]);
+        await form
+            .getByRole('button', { name: 'Pratinjau Prorata', exact: true })
+            .click();
+        await expect(preview).toBeVisible();
+        await expect(preview.getByTestId('proration-net')).not.toBeEmpty();
+
         // Sebelum konfirmasi, paket langganan belum berubah.
         expect(
             (await getSubscription(page, fx, sub.ulid)).subscription_plan_id,
@@ -597,6 +628,10 @@ test.describe('Langganan Pelanggan', () => {
         ).toBeGreaterThan(0);
         const invoiceNumber = recordRows.find((row) => row.invoice !== null)
             ?.invoice?.invoice_number;
+        expect(
+            invoiceNumber,
+            'penagihan harus menerbitkan faktur untuk catatan langganan',
+        ).toBeTruthy();
 
         await page.goto(`/subscriptions?search=${sub.subscription_number}`);
         await openRowAction(page, sub.subscription_number, 'Riwayat Penagihan');
@@ -610,15 +645,59 @@ test.describe('Langganan Pelanggan', () => {
             drawer.getByTestId('billing-record').first(),
         ).toBeVisible();
 
-        if (invoiceNumber) {
-            const link = drawer.getByRole('link', {
-                name: invoiceNumber,
-                exact: true,
-            });
-            await expect(link).toHaveAttribute(
-                'href',
-                `/customer-invoices?search=${encodeURIComponent(invoiceNumber)}`,
-            );
+        const link = drawer.getByRole('link', {
+            name: invoiceNumber as string,
+            exact: true,
+        });
+        await expect(link).toHaveAttribute(
+            'href',
+            `/customer-invoices?search=${encodeURIComponent(invoiceNumber as string)}`,
+        );
+    });
+
+    test('kartu mobile (390x844): menu aksi berisi Edit, Hapus, dan aksi siklus hidup', async ({
+        page,
+    }) => {
+        const fx = await loadFixtures(page);
+        const plan = await createPlan(page, fx);
+        const draft = await createSubscription(page, fx, plan);
+        await page.setViewportSize({ width: 390, height: 844 });
+
+        await page.goto(`/subscriptions?search=${draft.subscription_number}`);
+        const card = page
+            .getByTestId('mobile-card')
+            .filter({ hasText: draft.subscription_number })
+            .first();
+        await expect(card).toBeVisible();
+        await card.getByRole('button', { name: 'Aksi' }).click();
+        const menu = page.getByRole('menu');
+        for (const item of [
+            'Edit',
+            'Delete',
+            'Riwayat Penagihan',
+            'Aktifkan',
+            'Batalkan Langganan',
+        ]) {
+            await expect(
+                menu.getByRole('menuitem', { name: item, exact: true }),
+            ).toBeVisible();
         }
+        await page.keyboard.press('Escape');
+
+        // Paket langganan: menu aksi kartu mobile juga tidak boleh kosong.
+        await page.goto(`/subscriptions/plans?search=${plan.code}`);
+        const planCard = page
+            .getByTestId('mobile-card')
+            .filter({ hasText: plan.name })
+            .first();
+        await expect(planCard).toBeVisible();
+        await planCard.getByRole('button', { name: 'Aksi' }).click();
+        const planMenu = page.getByRole('menu');
+        await expect(
+            planMenu.getByRole('menuitem', { name: 'Edit', exact: true }),
+        ).toBeVisible();
+        await expect(
+            planMenu.getByRole('menuitem', { name: 'Delete', exact: true }),
+        ).toBeVisible();
     });
 });

@@ -39,7 +39,7 @@ async function fetchStatusCount(status: KpiStatus): Promise<number> {
 /** Kartu ringkasan jumlah langganan per status (aktif, percobaan, jeda, menunggak). */
 export function SubscriptionKpiCards() {
     const { t } = useTranslation();
-    const { data, isLoading } = useQuery({
+    const { data, isLoading, isError } = useQuery({
         queryKey: [...SUBSCRIPTION_QUERY_KEY, 'kpi'],
         queryFn: async () => {
             const counts = await Promise.all(
@@ -50,6 +50,18 @@ export function SubscriptionKpiCards() {
             ) as Record<KpiStatus, number>;
         },
     });
+
+    if (isError) {
+        return (
+            <p
+                className="text-sm text-destructive-foreground"
+                role="alert"
+                data-testid="subscription-kpis-error"
+            >
+                {t('page.subscriptions.kpi.load_failed')}
+            </p>
+        );
+    }
 
     return (
         <div

@@ -29,8 +29,15 @@ export function SubscriptionPlanPricePreview({
         null,
     );
 
+    // Kosong = pakai default backend ('1'); selain itu harus desimal positif valid.
+    const trimmedQuantity = quantity.trim();
+    const validQuantity =
+        trimmedQuantity === '' ||
+        (/^\d{1,10}(\.\d{1,2})?$/.test(trimmedQuantity) &&
+            Number(trimmedQuantity) > 0);
+
     const runPreview = async () => {
-        if (!planUlid) return;
+        if (!planUlid || !validQuantity) return;
         setLoading(true);
         try {
             const response = await axiosInstance.get<{
@@ -38,7 +45,9 @@ export function SubscriptionPlanPricePreview({
             }>(`${SUBSCRIPTION_PLAN_API}/${planUlid}/preview-price`, {
                 params: {
                     ...(customerId ? { customer_id: Number(customerId) } : {}),
-                    quantity,
+                    ...(trimmedQuantity === ''
+                        ? {}
+                        : { quantity: trimmedQuantity }),
                 },
             });
             setResult(response.data.data);
@@ -113,6 +122,7 @@ export function SubscriptionPlanPricePreview({
                             </Label>
                             <Input
                                 id="plan-preview-quantity"
+                                aria-invalid={!validQuantity}
                                 inputMode="decimal"
                                 value={quantity}
                                 onChange={(event) =>
@@ -125,7 +135,7 @@ export function SubscriptionPlanPricePreview({
                         type="button"
                         variant="outline"
                         size="sm"
-                        disabled={loading}
+                        disabled={loading || !validQuantity}
                         onClick={() => void runPreview()}
                     >
                         <LabelText

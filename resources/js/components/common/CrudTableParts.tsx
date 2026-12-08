@@ -6,6 +6,7 @@ import type { FieldDescriptor } from '@/components/common/filters';
 import type { FilterState } from '@/hooks/useCrudFilters';
 import type { CrudPageState } from '@/hooks/useCrudPage';
 import type { ColumnDef } from '@tanstack/react-table';
+import type { ReactNode } from 'react';
 
 type CrudState<T> = CrudPageState<T, unknown, FilterState>;
 
@@ -16,6 +17,12 @@ interface CrudDataTableProps<T> {
     entityName: string;
     searchPlaceholder?: string;
     onAdd?: () => void;
+    /** Aksi baris: diteruskan ke DataTable agar menu desktop & kartu mobile identik. */
+    onEdit?: (item: T) => void;
+    onDelete?: (item: T) => void;
+    canEdit?: (item: T) => boolean;
+    canDelete?: (item: T) => boolean;
+    getExtraActionItems?: (item: T) => ReactNode[];
 }
 
 /** DataTable terhubung ke `useCrudPage` untuk daftar CRUD ringan. */
@@ -26,6 +33,11 @@ export function CrudDataTable<T extends object>({
     entityName,
     searchPlaceholder,
     onAdd,
+    onEdit,
+    onDelete,
+    canEdit,
+    canDelete,
+    getExtraActionItems,
 }: Readonly<CrudDataTableProps<T>>) {
     return (
         <DataTable<T>
@@ -47,6 +59,11 @@ export function CrudDataTable<T extends object>({
             searchPlaceholder={searchPlaceholder}
             entityName={entityName}
             onAdd={onAdd}
+            onEdit={onEdit}
+            onDelete={onDelete}
+            canEdit={canEdit}
+            canDelete={canDelete}
+            getExtraActionItems={getExtraActionItems}
         />
     );
 }

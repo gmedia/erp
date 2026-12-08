@@ -1,19 +1,11 @@
 'use client';
 
-import { GenericActions } from '@/components/common/ActionsDropdown';
 import { LabelText } from '@/components/common/TranslatedText';
 import type { SubscriptionPlan } from '@/types/subscription';
 import { createMetaColumn } from '@/utils/meta-column';
 import { formatCurrencyByRegionalSettings } from '@/utils/number-format';
 import type { ColumnDef } from '@tanstack/react-table';
 import { ActiveBadge } from './SubscriptionBadges';
-
-export type SubscriptionPlanColumnActions = {
-    onEdit: (item: SubscriptionPlan) => void;
-    onDelete: (item: SubscriptionPlan) => void;
-    canEdit: boolean;
-    canDelete: boolean;
-};
 
 function intervalLabel(plan: SubscriptionPlan) {
     return (
@@ -31,9 +23,7 @@ function intervalLabel(plan: SubscriptionPlan) {
     );
 }
 
-export function createSubscriptionPlanColumns(
-    actions: SubscriptionPlanColumnActions,
-): ColumnDef<SubscriptionPlan>[] {
+export function createSubscriptionPlanColumns(): ColumnDef<SubscriptionPlan>[] {
     return [
         createMetaColumn<SubscriptionPlan>({
             id: 'name',
@@ -120,20 +110,7 @@ export function createSubscriptionPlanColumns(
             mobile: 'badge',
             cell: ({ row }) => <ActiveBadge active={row.original.is_active} />,
         }),
-        {
-            id: 'actions',
-            enableHiding: false,
-            size: 56,
-            cell: ({ row }) =>
-                actions.canEdit || actions.canDelete ? (
-                    <GenericActions
-                        item={row.original}
-                        onEdit={actions.canEdit ? actions.onEdit : undefined}
-                        onDelete={
-                            actions.canDelete ? actions.onDelete : undefined
-                        }
-                    />
-                ) : null,
-        },
+        // Sel aksi dirender DataTable (menu desktop & kartu mobile identik).
+        { id: 'actions', enableHiding: false, size: 56 },
     ];
 }
