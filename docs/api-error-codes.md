@@ -220,6 +220,13 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `manufacturing.bom_active_locked` | 422 | `DELETE /api/boms/{bom}` | A BOM with an active version cannot be deleted. Deactivate or archive it first. |
 | `manufacturing.bom_in_use` | 422 | `DELETE /api/boms/{bom}` | This BOM is used by production orders and cannot be deleted. |
 | `manufacturing.bom_version_not_found` | 404 | `PUT /api/boms/{bom}`, `POST /api/boms/{bom}/versions/{version}/{activate,archive,clone}`, `GET /api/boms/{bom}/explode` | The BOM version was not found. |
+| `manufacturing.production_order_no_bom` | 422 | `POST /api/production-orders` | No active BOM version is available for this product. Choose a BOM version or supply the material items manually. |
+| `manufacturing.production_order_no_items` | 422 | `POST /api/production-orders/{productionOrder}/submit`, `POST /api/production-orders/{productionOrder}/release` | A production order without material items cannot be submitted or released. |
+| `manufacturing.production_order_not_draft` | 422 | `PUT/DELETE /api/production-orders/{productionOrder}`, `POST /api/production-orders/{productionOrder}/{submit,release}` | Only draft production orders can be changed, submitted, or released. |
+| `manufacturing.production_order_submitted_locked` | 422 | `PUT/DELETE /api/production-orders/{productionOrder}`, `POST /api/production-orders/{productionOrder}/submit` | A submitted production order can no longer be edited or deleted. |
+| `manufacturing.production_order_pending_approval` | 422 | `POST /api/production-orders/{productionOrder}/release` | This production order is waiting for approval and cannot be released directly. |
+| `manufacturing.production_order_approval_required` | 422 | `POST /api/production-orders/{productionOrder}/release` | An approval flow is configured for production orders. Release happens through the approval. |
+| `manufacturing.production_order_not_cancellable` | 422 | `POST /api/production-orders/{productionOrder}/cancel` | Only draft or released production orders can be cancelled. |
 | `approval.self_approval_forbidden` | 403 | `POST /api/my-approvals/{approvalRequest}/approve` | You cannot approve a document you submitted or that is restricted for your account. |
 | `subscription.not_editable` | 422 | `PUT /api/subscriptions/{subscription}` | Only draft subscriptions can be edited. |
 | `subscription.not_deletable` | 422 | `DELETE /api/subscriptions/{subscription}` | Only draft subscriptions can be deleted. |
