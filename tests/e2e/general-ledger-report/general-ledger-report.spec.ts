@@ -108,34 +108,30 @@ test.describe('General Ledger Report', () => {
 
     test('paginates rows consistently with the pager', async ({ page }) => {
         await page.goto('/reports/general-ledger');
-        await expect(page.locator('table tbody tr').first()).toBeVisible({
-            timeout: 30000,
-        });
-
-        const rows = page.locator('table tbody tr');
-        const rowCount = await rows.count();
-        expect(rowCount).toBeGreaterThan(0);
-        // Default page size is 15; the API must slice rows so the pager and
-        // the table agree (previously every row rendered while the pager
-        // reported several pages).
-        expect(rowCount).toBeLessThanOrEqual(15);
-
+        // Wait for the pager info first: before data arrives the table renders
+        // a single "Loading..." placeholder row that must never be counted.
         const info = page
             .getByText(
                 /(Showing|Menampilkan)\s+\d+\s+(to|sampai)\s+\d+\s+(of|dari)\s+\d+/i,
             )
             .first();
-        await expect(info).toBeVisible();
+        await expect(info).toBeVisible({ timeout: 30000 });
         const text = (await info.textContent()) ?? '';
         const match = text.match(
             /(\d+)\s+(?:to|sampai)\s+(\d+)\s+(?:of|dari)\s+(\d+)/i,
         );
         expect(match).not.toBeNull();
         const [, from, to, total] = match as RegExpMatchArray;
-        expect(Number(to) - Number(from) + 1).toBe(rowCount);
+        const expectedCount = Number(to) - Number(from) + 1;
+        // Default page size is 15; the API must slice rows so the pager and
+        // the table agree (previously every row rendered while the pager
+        // reported several pages).
+        expect(expectedCount).toBeGreaterThan(0);
+        expect(expectedCount).toBeLessThanOrEqual(15);
         if (Number(total) > 15) {
-            expect(rowCount).toBe(15);
+            expect(expectedCount).toBe(15);
         }
+        await expect(page.locator('table tbody tr')).toHaveCount(expectedCount);
     });
 
     test('can filter by account', async ({ page }) => {
