@@ -10,6 +10,7 @@ use App\Models\CreditNote;
 use App\Models\CustomerInvoice;
 use App\Models\ExpenseClaim;
 use App\Models\GoodsReceipt;
+use App\Models\IntercompanyTransaction;
 use App\Models\LeaveRequest;
 use App\Models\OvertimeRequest;
 use App\Models\PayrollRun;
@@ -50,6 +51,7 @@ class DocumentNumberResolver
         ExpenseClaim::class => 'claim_number',
         ProductionOrder::class => 'order_number',
         ProjectTimesheet::class => 'timesheet_number',
+        IntercompanyTransaction::class => 'transaction_number',
     ];
 
     /**

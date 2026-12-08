@@ -8,6 +8,7 @@ use App\Events\ApprovalRequestRejected;
 use App\Models\ApprovalRequest;
 use App\Models\CashAdvance;
 use App\Models\ExpenseClaim;
+use App\Models\IntercompanyTransaction;
 use App\Models\LeaveRequest;
 use App\Models\OvertimeRequest;
 use App\Models\PayrollRun;
@@ -180,6 +181,14 @@ class DispatchGenericNotification
 
             if (is_string($ulid) && $ulid !== '') {
                 return "/projects/timesheets/{$ulid}";
+            }
+        }
+
+        if ($request->approvable_type === IntercompanyTransaction::class) {
+            $ulid = IntercompanyTransaction::query()->whereKey($request->approvable_id)->value('ulid');
+
+            if (is_string($ulid) && $ulid !== '') {
+                return "/accounting/intercompany/{$ulid}";
             }
         }
 

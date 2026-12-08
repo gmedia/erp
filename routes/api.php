@@ -72,6 +72,7 @@ Route::middleware('auth:sanctum')->group(function () {
     require __DIR__ . '/api/budgets.php';
     require __DIR__ . '/api/coa-versions.php';
     require __DIR__ . '/api/companies.php';
+    require __DIR__ . '/api/intercompany.php';
     require __DIR__ . '/api/customer-categories.php';
     require __DIR__ . '/api/customers.php';
     require __DIR__ . '/api/customer-invoices.php';
