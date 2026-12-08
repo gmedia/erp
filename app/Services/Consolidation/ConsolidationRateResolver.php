@@ -82,6 +82,7 @@ class ConsolidationRateResolver
 
         $historical = $this->normalize($override['historical_rate'] ?? null)
             ?? $this->normalize($company->acquisition_exchange_rate)
+            ?? $this->acquisitionDateRate($functional, $reporting->code, $company->acquisition_date, $rateCompanyId)
             ?? $this->earliestRate($functional, $reporting->code, $asOfDate, $rateCompanyId)
             ?? $closing;
 
@@ -94,23 +95,46 @@ class ConsolidationRateResolver
         ];
     }
 
+    /**
+     * Kurs PSAK 10 pada tanggal akuisisi (bila ada dan > 0); null bila tidak ada kurs yang berlaku.
+     */
+    private function acquisitionDateRate(string $from, string $to, ?Carbon $acquisitionDate, int $rateCompanyId): ?string
+    {
+        if ($acquisitionDate === null) {
+            return null;
+        }
+
+        $record = $this->resolver->resolveRecord($from, $to, ExchangeRate::TYPE_COMMERCIAL_PSAK10, $acquisitionDate, null, $rateCompanyId);
+
+        return $record === null ? null : $this->normalize((string) $record->rate);
+    }
+
     private function averageRate(string $from, string $to, FiscalYear $fiscalYear, Carbon $asOfDate, int $rateCompanyId): ?string
     {
-        $rates = $this->rateQuery($from, $to, $rateCompanyId)
+        $rows = $this->rateQuery($from, $to, $rateCompanyId)
             ->where('effective_from', '>=', $fiscalYear->start_date->toDateString())
             ->where('effective_from', '<=', $asOfDate->toDateString())
-            ->pluck('rate');
+            ->get(['effective_from', 'company_id', 'rate']);
 
-        if ($rates->count() < 2) {
+        // Satu kurs per tanggal efektif: kurs perusahaan mengalahkan kurs global (tanpa bobot ganda).
+        $perDate = [];
+        foreach ($rows as $row) {
+            $key = $row->effective_from->toDateString();
+            if (! isset($perDate[$key]) || ($row->company_id !== null && $perDate[$key]['company_id'] === null)) {
+                $perDate[$key] = ['company_id' => $row->company_id, 'rate' => (string) $row->rate];
+            }
+        }
+
+        if ($perDate === []) {
             return null;
         }
 
         $sum = '0';
-        foreach ($rates as $rate) {
-            $sum = bcadd($sum, (string) $rate, 12);
+        foreach ($perDate as $entry) {
+            $sum = bcadd($sum, $entry['rate'], 12);
         }
 
-        return bcadd(bcdiv($sum, (string) $rates->count(), 12), '0', self::SCALE);
+        return ConsolidationMath::round(bcdiv($sum, (string) count($perDate), 12), self::SCALE);
     }
 
     private function earliestRate(string $from, string $to, Carbon $asOfDate, int $rateCompanyId): ?string
@@ -118,6 +142,7 @@ class ConsolidationRateResolver
         $rate = $this->rateQuery($from, $to, $rateCompanyId)
             ->where('effective_from', '<=', $asOfDate->toDateString())
             ->reorder('effective_from')
+            ->orderByRaw('company_id IS NULL')
             ->orderBy('id')
             ->value('rate');
 
@@ -134,6 +159,7 @@ class ConsolidationRateResolver
             ->where('to_currency', strtoupper($to))
             ->where('rate_type', ExchangeRate::TYPE_COMMERCIAL_PSAK10)
             ->whereNull('branch_id')
+            ->where('rate', '>', 0)
             ->where(function ($query) use ($rateCompanyId): void {
                 $query->where('company_id', $rateCompanyId)->orWhereNull('company_id');
             })

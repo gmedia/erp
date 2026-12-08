@@ -73,7 +73,7 @@ class ConsolidationReportService
             $accounts = [];
             $totals = ['assets' => '0.00', 'liabilities' => '0.00', 'historical_equity' => '0.00', 'revenue' => '0.00', 'expenses' => '0.00'];
 
-            foreach ($this->ledger->read((int) $snapshot['company_id'], $fiscalYear->start_date, $run->as_of_date) as $row) {
+            foreach ($this->ledger->read((int) $snapshot['company_id'], $fiscalYear, $run->as_of_date) as $row) {
                 $native = $this->naturalBalance($row['type'], $row['debit'], $row['credit']);
                 $rateKey = $this->rateKeyFor($row['type']);
                 $translated = ConsolidationMath::mul($native, $rates[$rateKey]);
@@ -293,11 +293,17 @@ class ConsolidationReportService
         foreach ($pairs as [$ruleType, $sourceCode, $targetCode]) {
             $left = $running[$sourceCode]['balance'] ?? '0.00';
             $right = $running[$targetCode]['balance'] ?? '0.00';
-            $amount = ConsolidationMath::min(ConsolidationMath::abs($left), ConsolidationMath::abs($right));
+            $leftSign = bccomp($left, '0', ConsolidationMath::MONEY_SCALE);
+            $rightSign = bccomp($right, '0', ConsolidationMath::MONEY_SCALE);
 
-            if (! ConsolidationMath::isPositive($amount)) {
+            // Hanya eliminasi bila kedua sisi bukan nol dan bertanda SAMA; tanda berlawanan = tidak ada saldo timbal balik.
+            if ($leftSign === 0 || $leftSign !== $rightSign) {
                 continue;
             }
+
+            // Saldo kontra (negatif, mis. pasca reversal/credit note): balik arah Dr/Cr agar kedua sisi menjadi 0.
+            $reversed = $leftSign < 0;
+            $amount = ConsolidationMath::min(ConsolidationMath::abs($left), ConsolidationMath::abs($right));
 
             $isBalance = $ruleType === 'receivable_payable';
             $row = [
@@ -305,8 +311,8 @@ class ConsolidationReportService
                 'source_company_id' => null,
                 'target_company_id' => null,
                 // Piutang (11900) dikredit dan utang (21900) didebit; pendapatan (41950) didebit dan beban (51950) dikredit.
-                'debit_account_code' => $isBalance ? $targetCode : $sourceCode,
-                'credit_account_code' => $isBalance ? $sourceCode : $targetCode,
+                'debit_account_code' => ($isBalance xor $reversed) ? $targetCode : $sourceCode,
+                'credit_account_code' => ($isBalance xor $reversed) ? $sourceCode : $targetCode,
                 'amount' => $amount,
                 'description' => $isBalance
                     ? "Eliminate intercompany balances {$sourceCode} / {$targetCode}"
@@ -405,7 +411,19 @@ class ConsolidationReportService
             $trialBalance[] = $this->trialBalanceRow($line['code'], $line['name'], $line['type'], $line['balance']);
         }
         // Porsi NCI atas laba berjalan sudah tercakup pada akun laba rugi 100%, jadi baris TB memakai saldo awal NCI.
-        $trialBalance[] = $this->trialBalanceRow(self::NCI_CODE, $nciName, 'equity', $nciOpening);
+        // Gabungkan dengan saldo 34000 standalone (bila ada) agar tidak duplikat; lewati baris 0,00/0,00.
+        $nciKey = array_search(self::NCI_CODE, array_column($trialBalance, 'code'), true);
+        if ($nciKey !== false) {
+            $existing = $trialBalance[$nciKey];
+            $standalone = ConsolidationMath::sub($existing['credit'], $existing['debit']);
+            $trialBalance[$nciKey] = $this->trialBalanceRow(self::NCI_CODE, $existing['name'], 'equity', ConsolidationMath::add($standalone, $nciOpening));
+        } elseif (! ConsolidationMath::isZero($nciOpening)) {
+            $trialBalance[] = $this->trialBalanceRow(self::NCI_CODE, $nciName, 'equity', $nciOpening);
+        }
+        $trialBalance = array_values(array_filter(
+            $trialBalance,
+            fn (array $row): bool => ! (ConsolidationMath::isZero($row['debit']) && ConsolidationMath::isZero($row['credit'])),
+        ));
         usort($trialBalance, fn (array $left, array $right): int => strcmp($left['code'], $right['code']));
 
         $totalDebit = array_reduce($trialBalance, fn (string $carry, array $row): string => ConsolidationMath::add($carry, $row['debit']), '0.00');

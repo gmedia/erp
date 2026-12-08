@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Company\CompanyScopeResolver;
 use App\Models\Account;
 use App\Models\CoaVersion;
 use App\Models\Company;
@@ -598,5 +599,113 @@ describe('Hierarki grup', function () {
         $ids = collect(getJson("/api/consolidation-runs/{$ulid}")->json('data.rate_snapshots'))->pluck('company_id')->all();
 
         expect($ids)->toContain($world['parent']->id, $world['sub']->id)->not->toContain($equity->id);
+    });
+});
+
+describe('Carry-forward multi-tahun dan jurnal legacy', function () {
+    it('saldo neraca dengan jurnal OPENING-FY terhitung tepat 1x, bukan 2x', function () {
+        $world = cnsWorld();
+        $fy2025 = FiscalYear::factory()->create(['name' => 'FY-2025-cns', 'start_date' => '2025-01-01', 'end_date' => '2025-12-31', 'status' => 'open']);
+
+        // Tahun lalu (FY2025): kas 3 jt dari modal 3 jt; lalu dipindahkan ke FY2026 lewat jurnal saldo awal.
+        cnsPost($world['parent'], $fy2025, $world['accounts'], '2025-06-01', [['11110', '3000000.00', '0.00'], ['31000', '0.00', '3000000.00']]);
+        cnsPost($world['parent'], $world['fiscalYear'], $world['accounts'], '2026-01-01', [['11110', '3000000.00', '0.00'], ['31000', '0.00', '3000000.00']], 'posted', 'system')
+            ->update(['reference' => 'OPENING-FY-' . $world['fiscalYear']->id]);
+
+        $ulid = cnsRun($world);
+        $report = getJson("/api/consolidation-runs/{$ulid}")->assertOk()->json('data.report');
+
+        // Dasar 78.680.000 + 3.000.000 tepat sekali (bukan 84.680.000).
+        expect($report['balance_sheet']['total_assets'])->toBe('81680000.00')
+            ->and($report['income_statement']['consolidated_net_income'])->toBe('9250000.00')
+            ->and($report['balance_sheet']['balance_diff'])->toBe('0.00');
+    });
+
+    it('jurnal legacy company_id NULL ikut terhitung untuk perusahaan default', function () {
+        $world = cnsWorld();
+        expect($world['parent']->id)->toBe(app(CompanyScopeResolver::class)->defaultCompanyId());
+
+        $legacy = cnsPost($world['parent'], $world['fiscalYear'], $world['accounts'], '2026-05-01', [['11110', '1000000.00', '0.00'], ['41000', '0.00', '1000000.00']]);
+        DB::table('journal_entries')->where('id', $legacy->id)->update(['company_id' => null]);
+
+        $ulid = cnsRun($world);
+        $report = getJson("/api/consolidation-runs/{$ulid}")->assertOk()->json('data.report');
+
+        expect($report['balance_sheet']['total_assets'])->toBe('79680000.00')
+            ->and($report['income_statement']['consolidated_net_income'])->toBe('10250000.00')
+            ->and($report['balance_sheet']['balance_diff'])->toBe('0.00');
+    });
+});
+
+describe('Kurs historis dan rata-rata PSAK 10', function () {
+    it('historis memakai kurs PSAK 10 pada acquisition_date saat acquisition_exchange_rate kosong (bukan kurs terlama)', function () {
+        $world = cnsWorld();
+        $world['sub']->update(['acquisition_exchange_rate' => null, 'acquisition_date' => '2026-03-15']);
+        ExchangeRate::factory()->create(['company_id' => $world['parent']->id, 'from_currency' => 'USD', 'to_currency' => 'IDR', 'rate' => '15500.000000', 'effective_from' => '2026-03-01']);
+
+        Sanctum::actingAs(cnsUser($world['parent']));
+        $snapshots = collect(postJson('/api/consolidation-runs', cnsPayload($world))->assertCreated()->json('data.rate_snapshots'))->keyBy('company_id');
+
+        expect($snapshots[$world['sub']->id]['historical_rate'])->toBe('15500.000000');
+    });
+
+    it('rata-rata mengabaikan rate <= 0 dan mengutamakan kurs perusahaan atas global pada tanggal yang sama', function () {
+        $world = cnsWorld();
+        $parentId = $world['parent']->id;
+        $base = ['from_currency' => 'USD', 'to_currency' => 'IDR'];
+
+        // Baris global pada 1 Jan (kalah dari baris perusahaan 15.000), global murni pada 1 Apr (17.000), dan rate 0 diabaikan.
+        ExchangeRate::factory()->create([...$base, 'company_id' => null, 'rate' => '99999.000000', 'effective_from' => '2026-01-01']);
+        ExchangeRate::factory()->create([...$base, 'company_id' => null, 'rate' => '17000.000000', 'effective_from' => '2026-04-01']);
+        ExchangeRate::factory()->create([...$base, 'company_id' => $parentId, 'rate' => '0.000000', 'effective_from' => '2026-02-01']);
+
+        Sanctum::actingAs(cnsUser($world['parent']));
+        $snapshots = collect(postJson('/api/consolidation-runs', cnsPayload($world))->assertCreated()->json('data.rate_snapshots'))->keyBy('company_id');
+
+        // (15.000 + 17.000 + 16.000) / 3 = 16.000
+        expect($snapshots[$world['sub']->id]['average_rate'])->toBe('16000.000000');
+    });
+});
+
+describe('Eliminasi otomatis saldo antar perusahaan bertanda', function () {
+    it('saldo kontra negatif kedua sisi tereliminasi bersih ke 0 (tidak digandakan)', function () {
+        $world = cnsWorld();
+        $accounts = $world['accounts'];
+
+        // 11900 induk: +1,6 jt -> -1,6 jt; 21900 anak: 100 USD -> -100 USD (x16.000 = -1,6 jt).
+        cnsPost($world['parent'], $world['fiscalYear'], $accounts, '2026-06-10', [['11110', '3200000.00', '0.00'], ['11900', '0.00', '3200000.00']]);
+        cnsPost($world['sub'], $world['fiscalYear'], $accounts, '2026-06-10', [['21900', '200.00', '0.00'], ['11110', '0.00', '200.00']]);
+
+        $ulid = cnsRun($world);
+        $run = ConsolidationRun::query()->where('ulid', $ulid)->firstOrFail();
+        $balance = $run->eliminations()->where('elimination_type', 'auto_ic_balance')->firstOrFail();
+
+        expect($balance->amount)->toBe('1600000.00')
+            ->and($balance->debit_account_code)->toBe('11900')
+            ->and($balance->credit_account_code)->toBe('21900');
+
+        $report = getJson("/api/consolidation-runs/{$ulid}")->assertOk()->json('data.report');
+        expect(collect($report['balance_sheet']['assets'])->pluck('code')->all())->not->toContain('11900')
+            ->and(collect($report['balance_sheet']['liabilities'])->pluck('code')->all())->not->toContain('21900')
+            ->and($report['balance_sheet']['balance_diff'])->toBe('0.00');
+    });
+
+    it('saldo bertanda berlawanan (+ dan -) tidak dieliminasi sehingga tidak digandakan', function () {
+        $world = cnsWorld();
+
+        // 21900 anak menjadi -100 USD (-1,6 jt) sementara 11900 induk tetap +1,6 jt.
+        cnsPost($world['sub'], $world['fiscalYear'], $world['accounts'], '2026-06-10', [['21900', '200.00', '0.00'], ['11110', '0.00', '200.00']]);
+
+        $ulid = cnsRun($world);
+        $run = ConsolidationRun::query()->where('ulid', $ulid)->firstOrFail();
+
+        expect($run->eliminations()->where('elimination_type', 'auto_ic_balance')->count())->toBe(0);
+
+        $report = getJson("/api/consolidation-runs/{$ulid}")->assertOk()->json('data.report');
+        $assets = collect($report['balance_sheet']['assets'])->keyBy('code');
+        $liabilities = collect($report['balance_sheet']['liabilities'])->keyBy('code');
+
+        expect($assets['11900']['balance'])->toBe('1600000.00')
+            ->and($liabilities['21900']['balance'])->toBe('-1600000.00');
     });
 });

@@ -27,8 +27,9 @@ class ExportConsolidationAction
      */
     public function execute(ConsolidationRun $run, string $format, string $statement): array
     {
+        $run->loadMissing('reportingCurrency');
         $table = $this->tables->build($this->reports->getReport($run), $statement);
-        $filename = sprintf('consolidation_%s_%s_%s.%s', $statement, $run->run_number, Str::ulid(), $format);
+        $filename = sprintf('consolidation_%s_%s_%s.%s', $statement, Str::slug((string) $run->run_number, '-'), Str::ulid(), $format);
         $path = 'exports/' . $filename;
 
         if ($format === 'pdf') {

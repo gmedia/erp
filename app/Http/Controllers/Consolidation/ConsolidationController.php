@@ -15,10 +15,10 @@ use App\Http\Resources\Consolidation\ConsolidationRunResource;
 use App\Models\ConsolidationElimination;
 use App\Models\ConsolidationRun;
 use App\Services\Consolidation\ConsolidationReportService;
+use App\Support\Database\TransactionRetrier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Konsolidasi grup (T4D-PR5, #1098). Seluruh rute dijaga `consolidation_report` (+ `.run` untuk aksi tulis)
@@ -61,9 +61,10 @@ class ConsolidationController extends Controller
 
     public function recompute(ConsolidationRun $consolidationRun, RecomputeConsolidationAction $action): JsonResponse
     {
-        $this->ensureUnlocked($consolidationRun);
+        // Kunci baris + cek `locked` dilakukan di dalam action (transaksi yang sama) agar bebas TOCTOU.
+        $run = $action->execute($consolidationRun);
 
-        return $this->present($action->execute($consolidationRun));
+        return $this->present($run);
     }
 
     public function storeElimination(
@@ -71,19 +72,21 @@ class ConsolidationController extends Controller
         ConsolidationRun $consolidationRun,
         RecomputeConsolidationAction $recompute,
     ): JsonResponse {
-        $this->ensureUnlocked($consolidationRun);
+        $payload = $request->validated();
 
-        DB::transaction(function () use ($request, $consolidationRun, $recompute): void {
-            $consolidationRun->eliminations()->create([
-                ...$request->validated(),
+        $run = TransactionRetrier::run(function () use ($payload, $consolidationRun, $recompute): ConsolidationRun {
+            $locked = $this->lockUnlockedRun($consolidationRun);
+
+            $locked->eliminations()->create([
+                ...$payload,
                 'is_automatic' => false,
                 'created_by' => Auth::id(),
             ]);
 
-            $recompute->execute($consolidationRun);
-        });
+            return $recompute->execute($locked);
+        }, 'concurrency.conflict');
 
-        return $this->present($consolidationRun->refresh(), 201);
+        return $this->present($run, 201);
     }
 
     public function destroyElimination(
@@ -91,35 +94,46 @@ class ConsolidationController extends Controller
         ConsolidationElimination $elimination,
         RecomputeConsolidationAction $recompute,
     ): JsonResponse {
-        $this->ensureUnlocked($consolidationRun);
+        $run = TransactionRetrier::run(function () use ($consolidationRun, $elimination, $recompute): ConsolidationRun {
+            $locked = $this->lockUnlockedRun($consolidationRun);
 
-        if ((int) $elimination->consolidation_run_id !== $consolidationRun->id) {
-            abort(404);
-        }
+            // Verifikasi ulang kepemilikan baris di bawah lock (baris bisa dihapus/diganti oleh proses lain).
+            $current = ConsolidationElimination::query()
+                ->where('consolidation_run_id', $locked->id)
+                ->lockForUpdate()
+                ->find($elimination->id);
 
-        if ($elimination->is_automatic) {
-            throw ApiErrorException::translated(422, 'consolidation.elimination_not_manual', 'consolidation.elimination_not_manual');
-        }
+            if ($current === null) {
+                abort(404);
+            }
 
-        DB::transaction(function () use ($consolidationRun, $elimination, $recompute): void {
-            $elimination->delete();
-            $recompute->execute($consolidationRun);
-        });
+            if ($current->is_automatic) {
+                throw ApiErrorException::translated(422, 'consolidation.elimination_not_manual', 'consolidation.elimination_not_manual');
+            }
 
-        return $this->present($consolidationRun->refresh());
+            $current->delete();
+
+            return $recompute->execute($locked);
+        }, 'concurrency.conflict');
+
+        return $this->present($run);
     }
 
     public function lock(ConsolidationRun $consolidationRun): JsonResponse
     {
-        $this->ensureUnlocked($consolidationRun);
+        $run = TransactionRetrier::run(function () use ($consolidationRun): ConsolidationRun {
+            $locked = $this->lockUnlockedRun($consolidationRun);
 
-        $consolidationRun->update([
-            'status' => ConsolidationRun::STATUS_LOCKED,
-            'locked_by' => Auth::id(),
-            'locked_at' => now(),
-        ]);
+            $locked->update([
+                'status' => ConsolidationRun::STATUS_LOCKED,
+                'locked_by' => Auth::id(),
+                'locked_at' => now(),
+            ]);
 
-        return $this->present($consolidationRun->refresh());
+            return $locked->refresh();
+        }, 'concurrency.conflict');
+
+        return $this->present($run);
     }
 
     public function export(ExportConsolidationRequest $request, ConsolidationRun $consolidationRun, ExportConsolidationAction $action): JsonResponse
@@ -133,11 +147,18 @@ class ConsolidationController extends Controller
         ));
     }
 
-    private function ensureUnlocked(ConsolidationRun $run): void
+    /**
+     * Kunci baris run (FOR UPDATE) lalu pastikan belum `locked`. Wajib dipanggil di dalam transaksi.
+     */
+    private function lockUnlockedRun(ConsolidationRun $run): ConsolidationRun
     {
-        if ($run->isLocked()) {
+        $locked = ConsolidationRun::query()->lockForUpdate()->findOrFail($run->id);
+
+        if ($locked->isLocked()) {
             throw ApiErrorException::translated(422, 'consolidation.run_locked', 'consolidation.run_locked');
         }
+
+        return $locked;
     }
 
     private function present(ConsolidationRun $run, int $status = 200): JsonResponse

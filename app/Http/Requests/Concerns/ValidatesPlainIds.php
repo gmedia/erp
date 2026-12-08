@@ -13,7 +13,7 @@ trait ValidatesPlainIds
     private static function plainId(): Closure
     {
         return function (string $attribute, mixed $value, Closure $fail): void {
-            if (is_bool($value) || (! is_int($value) && ! (is_string($value) && preg_match('/\A[1-9]\d*\z/', $value) === 1))) {
+            if (is_bool($value) || (! (is_int($value) && $value > 0) && ! (is_string($value) && preg_match('/\A[1-9]\d{0,17}\z/', $value) === 1))) {
                 $fail(__('company.invalid_id', ['attribute' => $attribute]));
             }
         };

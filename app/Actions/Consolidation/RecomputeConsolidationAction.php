@@ -2,11 +2,12 @@
 
 namespace App\Actions\Consolidation;
 
+use App\Exceptions\ApiErrorException;
 use App\Models\ConsolidationElimination;
 use App\Models\ConsolidationRun;
 use App\Services\Consolidation\ConsolidationReportService;
+use App\Support\Database\TransactionRetrier;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Hitung ulang laporan sebuah run dari `rate_snapshots` yang SUDAH dibekukan (T4D-PR5, #1098):
@@ -19,7 +20,14 @@ class RecomputeConsolidationAction
 
     public function execute(ConsolidationRun $run): ConsolidationRun
     {
-        return DB::transaction(function () use ($run): ConsolidationRun {
+        return TransactionRetrier::run(function () use ($run): ConsolidationRun {
+            // Kunci baris run lebih dulu, lalu cek ulang status di bawah lock (anti-TOCTOU terhadap `lock`).
+            $run = ConsolidationRun::query()->lockForUpdate()->findOrFail($run->id);
+
+            if ($run->isLocked()) {
+                throw ApiErrorException::translated(422, 'consolidation.run_locked', 'consolidation.run_locked');
+            }
+
             $run->load('fiscalYear');
             $manual = $run->eliminations()->where('is_automatic', false)->orderBy('id')->get()->all();
 
@@ -40,6 +48,6 @@ class RecomputeConsolidationAction
             ]);
 
             return $run->refresh();
-        });
+        }, 'concurrency.conflict');
     }
 }

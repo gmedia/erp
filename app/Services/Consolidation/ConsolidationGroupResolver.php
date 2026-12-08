@@ -46,7 +46,7 @@ class ConsolidationGroupResolver
 
                 $entry = [
                     'company' => $child,
-                    'effective_ownership' => bcdiv(bcmul($current['effective_ownership'], (string) $child->ownership_percentage, 4), '100', 4),
+                    'effective_ownership' => ConsolidationMath::round(bcdiv(bcmul($current['effective_ownership'], (string) $child->ownership_percentage, 8), '100', 8), 4),
                     'method' => (string) $child->consolidation_method,
                 ];
                 $entries[] = $entry;
