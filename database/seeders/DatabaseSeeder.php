@@ -244,6 +244,12 @@ class DatabaseSeeder extends Seeder
             // Halaman Unduh Aplikasi pada demo (#653); dilewati saat APP_ENV=production.
             MobileAppReleaseDemoSeeder::class,
             WmsLotSerialSampleDataSeeder::class,
+            // Kurs, revaluasi FX, uang muka, klaim biaya, kas kecil, dan landed cost di semua stage (#1161).
+            ExchangeRateDemoSeeder::class,
+            FxRevaluationDemoSeeder::class,
+            CashAdvanceExpenseClaimDemoSeeder::class,
+            PettyCashTransactionDemoSeeder::class,
+            LandedCostDemoSeeder::class,
             // Proyek, WBS, timesheet, penagihan, dan pengakuan pendapatan PSAK 72 (T4C-PR6, #1120).
             ProjectDemoSeeder::class,
             // Langganan berulang: paket, siklus hidup, dan catatan penagihan (T4A-PR4, #1112).
