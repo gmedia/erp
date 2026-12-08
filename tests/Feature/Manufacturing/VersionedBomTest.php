@@ -922,3 +922,26 @@ describe('Review #1085: rentang tanggal & kode unik', function () {
         expect(fn () => $action->create($data, null))->toThrow(ValidationException::class);
     });
 });
+
+describe('ringkasan KPI daftar BOM (#1087)', function () {
+    test('index memuat summary total BOM, versi aktif/draf, dan rata-rata komponen', function () {
+        versionedBomActor();
+        $rawA = versionedBomProduct('raw_material', '100.00');
+        $rawB = versionedBomProduct('raw_material', '200.00');
+
+        versionedBomCreate(versionedBomProduct(), [
+            ['raw_material_id' => $rawA->id, 'quantity' => '1'],
+            ['raw_material_id' => $rawB->id, 'quantity' => '2'],
+        ]);
+        versionedBomCreate(versionedBomProduct(), [['raw_material_id' => $rawA->id, 'quantity' => '1']], activate: false);
+
+        $summary = getJson('/api/boms')->assertOk()->json('summary');
+
+        expect($summary)->toBe([
+            'total_boms' => 2,
+            'active_versions' => 1,
+            'draft_versions' => 1,
+            'avg_components' => '2.0',
+        ]);
+    });
+});

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\AuthenticateScopedApiKey;
 use App\Http\Middleware\CheckAnyPermission;
 use App\Http\Middleware\CheckEntityStatePermission;
 use App\Http\Middleware\CheckPermission;
@@ -50,6 +51,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->alias([
+            'api.key' => AuthenticateScopedApiKey::class,
             'permission' => CheckPermission::class,
             'permission-any' => CheckAnyPermission::class,
             'entity-state-permission' => CheckEntityStatePermission::class,

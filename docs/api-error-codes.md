@@ -57,6 +57,16 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `company.has_subsidiaries` | 422 | `DELETE /api/companies/{company}` | This company still has subsidiaries and cannot be deleted. |
 | `company.has_employments` | 422 | `DELETE /api/companies/{company}` | The company still has employment records and cannot be deleted. |
 | `company.logo_upload_failed` | 422 | `POST/PUT /api/companies` | Failed to store the company logo. Please upload it again. |
+| `api_key.invalid` | 401 | `/api/external/v1/*` | The API key is missing or invalid. |
+| `api_key.revoked` | 401 | `/api/external/v1/*` | This API key has been revoked. |
+| `api_key.expired` | 401 | `/api/external/v1/*` | This API key has expired. |
+| `api_key.company_inactive` | 401 | `/api/external/v1/*` | The company for this API key is not active. |
+| `api_key.ip_not_allowed` | 403 | `/api/external/v1/*` (di luar `allowed_ips` CIDR) | Requests from this IP address are not allowed for this API key. |
+| `api_key.insufficient_scope` | 403 | `/api/external/v1/*` | This API key does not have the scope required for this endpoint. |
+| `api_key.rate_limited` | 429 | `/api/external/v1/*` (limiter per-key; header `Retry-After`) | Rate limit exceeded for this API key. Retry later. |
+| `api_key.method_not_allowed` | 405 | `/api/external/v1/*` (scope `*:read` dengan method selain GET/HEAD; header `Allow`) | This API key can only be used with read-only methods (GET, HEAD). |
+| `api_key.already_revoked` | 422 | `POST /api/api-keys/{apiKey}/revoke`, `.../rotate` | This API key has already been revoked. |
+| `company.scope_forbidden` | 403 | Semua endpoint multi-perusahaan (`X-Company-Id`/`company_id` di luar cakupan user) | You do not have access to the requested company. |
 | `accounting.gl_setting_not_configured` | 422 | `ResolveControlAccountAction::resolveSettingAccount()` (posting konsolidasi/antar perusahaan) | The GL account for :setting is not configured, inactive, or not available in the applicable COA. |
 | `fx.rate_overlap` | 422 | `POST/PUT /api/exchange-rates` (kunci pesan validasi pada `effective_from`) | An exchange rate for this currency pair and rate type already covers part of this period. |
 | `fx.rate_not_found` | 422 | `GET /api/exchange-rates/resolve`; resolusi kurs internal (`ResolveExchangeRateAction`, dipakai transaksi valas) | No exchange rate for :from to :to on :date. Resolution fails closed and never falls back to an older rate. |
@@ -228,6 +238,13 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `manufacturing.bom_active_locked` | 422 | `DELETE /api/boms/{bom}` | A BOM with an active version cannot be deleted. Deactivate or archive it first. |
 | `manufacturing.bom_in_use` | 422 | `DELETE /api/boms/{bom}` | This BOM is used by production orders and cannot be deleted. |
 | `manufacturing.bom_version_not_found` | 404 | `PUT /api/boms/{bom}`, `POST /api/boms/{bom}/versions/{version}/{activate,archive,clone}`, `GET /api/boms/{bom}/explode` | The BOM version was not found. |
+| `manufacturing.production_order_no_bom` | 422 | `POST /api/production-orders` | No active BOM version is available for this product. Choose a BOM version or supply the material items manually. |
+| `manufacturing.production_order_no_items` | 422 | `POST /api/production-orders/{productionOrder}/submit`, `POST /api/production-orders/{productionOrder}/release` | A production order without material items cannot be submitted or released. |
+| `manufacturing.production_order_not_draft` | 422 | `PUT/DELETE /api/production-orders/{productionOrder}`, `POST /api/production-orders/{productionOrder}/{submit,release}` | Only draft production orders can be changed, submitted, or released. |
+| `manufacturing.production_order_submitted_locked` | 422 | `PUT/DELETE /api/production-orders/{productionOrder}`, `POST /api/production-orders/{productionOrder}/submit` | A submitted production order can no longer be edited or deleted. |
+| `manufacturing.production_order_pending_approval` | 422 | `POST /api/production-orders/{productionOrder}/release` | This production order is waiting for approval and cannot be released directly. |
+| `manufacturing.production_order_approval_required` | 422 | `POST /api/production-orders/{productionOrder}/release` | An approval flow is configured for production orders. Release happens through the approval. |
+| `manufacturing.production_order_not_cancellable` | 422 | `POST /api/production-orders/{productionOrder}/cancel` | Only draft or released production orders can be cancelled. |
 | `approval.self_approval_forbidden` | 403 | `POST /api/my-approvals/{approvalRequest}/approve` | You cannot approve a document you submitted or that is restricted for your account. |
 | `subscription.not_editable` | 422 | `PUT /api/subscriptions/{subscription}` | Only draft subscriptions can be edited. |
 | `subscription.not_deletable` | 422 | `DELETE /api/subscriptions/{subscription}` | Only draft subscriptions can be deleted. |

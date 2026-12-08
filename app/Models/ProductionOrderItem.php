@@ -17,12 +17,18 @@ use Illuminate\Support\Carbon;
  * @property numeric $quantity_used
  * @property numeric $unit_cost Cost per unit at time of production
  * @property numeric $cost quantity_used * unit_cost
+ * @property numeric $waste_percentage Snapshot waste BOM saat perintah dibuat
+ * @property int|null $warehouse_id
+ * @property int|null $product_lot_id
+ * @property int|null $stock_movement_id
  * @property string|null $notes
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Product $product
  * @property-read ProductionOrder $productionOrder
- * @property-read Unit $unit
+ * @property-read Unit|null $unit
+ * @property-read Warehouse|null $warehouse
+ * @property-read ProductLot|null $productLot
  *
  * @method static \Database\Factories\ProductionOrderItemFactory factory($count = null, $state = [])
  * @method static \Illuminate\Database\Eloquent\Builder<static>|ProductionOrderItem newModelQuery()
@@ -59,13 +65,18 @@ class ProductionOrderItem extends Model
         'unit_cost',
         'cost',
         'notes',
+        'waste_percentage',
+        'warehouse_id',
+        'product_lot_id',
+        'stock_movement_id',
     ];
 
     /**
      * @var array<string, string>
      */
     protected $casts = [
-        'quantity_planned' => 'decimal:2',
+        'quantity_planned' => 'decimal:4',
+        'waste_percentage' => 'decimal:2',
         'quantity_used' => 'decimal:4',
         'unit_cost' => 'decimal:2',
         'cost' => 'decimal:2',
@@ -84,5 +95,20 @@ class ProductionOrderItem extends Model
     public function unit(): BelongsTo
     {
         return $this->belongsTo(Unit::class);
+    }
+
+    public function warehouse(): BelongsTo
+    {
+        return $this->belongsTo(Warehouse::class);
+    }
+
+    public function productLot(): BelongsTo
+    {
+        return $this->belongsTo(ProductLot::class);
+    }
+
+    public function stockMovement(): BelongsTo
+    {
+        return $this->belongsTo(StockMovement::class);
     }
 }
