@@ -3,6 +3,7 @@
 namespace App\Support\Webhooks;
 
 use App\Domain\Company\CompanyScopeResolver;
+use App\Exceptions\ApiErrorException;
 use App\Models\WebhookEndpoint;
 use App\Support\Access\BranchScopeResolver;
 use Illuminate\Http\Request;
@@ -22,7 +23,12 @@ final class WebhookEndpointAccess
             return false;
         }
 
-        $branchId = app(BranchScopeResolver::class)->resolve(Auth::user(), null, companyId: $companyId);
+        try {
+            $branchId = app(BranchScopeResolver::class)->resolve(Auth::user(), null, companyId: $companyId);
+        } catch (ApiErrorException) {
+            // Tanpa cakupan cabang yang valid: perlakukan sebagai di luar cakupan (404 seragam, anti-oracle).
+            return false;
+        }
 
         return $branchId === null || (int) $endpoint->branch_id === $branchId;
     }

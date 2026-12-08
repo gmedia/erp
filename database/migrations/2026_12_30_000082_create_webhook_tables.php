@@ -43,7 +43,7 @@ return new class extends Migration
                 $table->id();
                 $table->char('ulid', 26)->unique();
                 $table->foreignId('webhook_endpoint_id')->constrained('webhook_endpoints')->cascadeOnDelete();
-                $table->foreignId('company_id')->constrained('companies')->cascadeOnDelete();
+                $table->foreignId('company_id')->constrained('companies')->restrictOnDelete();
                 $table->string('event', 80);
                 $table->string('idempotency_key', 120);
                 $table->json('payload');

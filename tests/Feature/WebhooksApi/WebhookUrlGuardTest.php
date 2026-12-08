@@ -169,9 +169,60 @@ describe('hasil DNS (A + AAAA) & DNS rebinding', function () {
             ->and($dns->calls)->toBe(3);
     });
 
-    it('menormalkan host (huruf besar, titik akhir) sebelum resolve', function () {
-        $target = whGuard()->validate('https://HOOKS.Example.COM./x');
+    it('menormalkan huruf besar pada host sebelum resolve', function () {
+        $target = whGuard()->validate('https://HOOKS.Example.COM/x');
 
         expect($target->host)->toBe('hooks.example.com');
     });
+
+    it('menolak host dengan titik penutup (FQDN absolut) agar entri CURLOPT_RESOLVE tidak bisa dilewati', function (string $url) {
+        $guard = whGuard(['rebind.example.com' => ['93.184.216.34']]);
+
+        expect(whGuardError($guard, $url))->toBe('webhook.url_invalid');
+    })->with([
+        'https://rebind.example.com./hook',
+        'https://HOOKS.Example.COM./x',
+        'https://rebind.example.com../hook',
+        'https://93.184.216.34./x',
+    ]);
+
+    it('literal IP tidak menghasilkan entri CURLOPT_RESOLVE (IPv4 maupun IPv6 publik)', function (string $host, string $ip) {
+        $target = whGuard()->validate("https://{$host}/hook");
+
+        expect($target->host)->toBe($ip)
+            ->and($target->resolvedIp)->toBe($ip)
+            ->and($target->curlResolveEntry())->toBeNull();
+    })->with([
+        'IPv6 publik' => ['[2606:2800:220:1:248:1893:25c8:1946]', '2606:2800:220:1:248:1893:25c8:1946'],
+        'IPv4 publik' => ['93.184.216.34', '93.184.216.34'],
+    ]);
+
+    it('hanya mengupas kurung bila isinya literal IPv6 valid', function (string $url) {
+        expect(whGuardError(whGuard(), $url))->toBe('webhook.url_invalid');
+    })->with([
+        'https://[hooks.example.com]/x',
+        'https://[93.184.216.34]/x',
+        'https://[]/x',
+        'https://[not-an-ip]/x',
+    ]);
+
+    it('menolak authority `@` kosong', function (string $url) {
+        expect(whGuardError(whGuard(), $url))->toBe('webhook.url_credentials_not_allowed');
+    })->with([
+        'https://@hooks.example.com/x',
+        'https://@@hooks.example.com/x',
+    ]);
+
+    it('menolak rentang IPv6/IPv4 tambahan (SIIT, NAT64 local-use, Teredo, benchmarking, ORCHID, 6to4 relay)', function (string $ip) {
+        $host = str_contains($ip, ':') ? "[{$ip}]" : $ip;
+
+        expect(whGuardError(whGuard(), "https://{$host}/x"))->toBe('webhook.url_ip_not_allowed');
+    })->with([
+        '::ffff:0:0:1', '::ffff:0:808:808',
+        '64:ff9b:1::1', '64:ff9b:1:ffff::1',
+        '2001::1', '2001:0:4136:e378:8000:63bf:3fff:fdd2',
+        '2001:2::1', '2001:2:0:ffff::1',
+        '2001:10::1', '2001:1f::1', '2001:20::1', '2001:2f::1',
+        '192.88.99.1', '192.88.99.254',
+    ]);
 });

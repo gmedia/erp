@@ -5,6 +5,7 @@ namespace App\Http\Requests\Webhooks;
 use App\Http\Requests\AuthorizedFormRequest;
 use App\Models\WebhookEndpoint;
 use App\Support\Webhooks\WebhookEndpointAccess;
+use Closure;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -18,7 +19,7 @@ class RotateWebhookSecretRequest extends AuthorizedFormRequest
     {
         $endpoint = $this->route('webhookEndpoint');
 
-        if ($endpoint instanceof WebhookEndpoint && ! WebhookEndpointAccess::inScope($this, $endpoint)) {
+        if (! $endpoint instanceof WebhookEndpoint || ! WebhookEndpointAccess::inScope($this, $endpoint)) {
             throw new NotFoundHttpException;
         }
 
@@ -26,12 +27,24 @@ class RotateWebhookSecretRequest extends AuthorizedFormRequest
     }
 
     /**
-     * @return array<string, list<string>>
+     * @return array<string, list<mixed>>
      */
     public function rules(): array
     {
         return [
-            'grace_hours' => ['nullable', 'bail', 'regex:/\A\d{1,3}\z/', 'integer', 'min:0', 'max:' . self::MAX_GRACE_HOURS],
+            'grace_hours' => [
+                'nullable',
+                'bail',
+                // Tolak float JSON (`1e2` -> 100.0) dan bool: hanya int atau string digit 1-3 karakter.
+                static function (string $attribute, mixed $value, Closure $fail): void {
+                    if (! is_int($value) && ! (is_string($value) && preg_match('/\A\d{1,3}\z/', $value) === 1)) {
+                        $fail(__('company.invalid_id', ['attribute' => $attribute]));
+                    }
+                },
+                'integer',
+                'min:0',
+                'max:' . self::MAX_GRACE_HOURS,
+            ],
         ];
     }
 }

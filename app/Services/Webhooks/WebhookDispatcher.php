@@ -36,7 +36,10 @@ class WebhookDispatcher
         $endpoints = WebhookEndpoint::query()
             ->where('company_id', $companyId)
             ->where('is_active', true)
-            ->when($branchId !== null, fn ($q) => $q->where(fn ($b) => $b->whereNull('branch_id')->orWhere('branch_id', $branchId)))
+            // Event company-wide ($branchId null) hanya ke endpoint company-wide; event cabang ke company-wide + cabang itu.
+            ->where(fn ($b) => $branchId === null
+                ? $b->whereNull('branch_id')
+                : $b->whereNull('branch_id')->orWhere('branch_id', $branchId))
             ->get();
 
         foreach ($endpoints as $endpoint) {
@@ -55,7 +58,7 @@ class WebhookDispatcher
      */
     public function queue(WebhookEndpoint $endpoint, string $event, array $data, string $idempotencyKey): WebhookDelivery
     {
-        $delivery = WebhookDelivery::query()->firstOrCreate(
+        $delivery = WebhookDelivery::query()->createOrFirst(
             ['webhook_endpoint_id' => $endpoint->id, 'idempotency_key' => substr($idempotencyKey, 0, 120)],
             [
                 'company_id' => $endpoint->company_id,

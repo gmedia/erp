@@ -1,6 +1,7 @@
 <?php
 
 use App\Jobs\DispatchWebhookDeliveryJob;
+use App\Models\Branch;
 use App\Models\Company;
 use App\Models\SalesOrder;
 use App\Models\WebhookDelivery;
@@ -143,6 +144,45 @@ describe('SSRF, DNS rebinding, pin IP & redirect', function () {
         expect($captured['curl'][CURLOPT_RESOLVE] ?? null)->toBe(['hooks.example.com:443:[2606:2800:220:1:248:1893:25c8:1946]']);
     });
 
+    it('host literal IP publik tidak memasang CURLOPT_RESOLVE tetapi tetap mengunci protokol & tanpa redirect', function (string $url) {
+        $captured = [];
+        Http::fake(function (Request $request, array $options) use (&$captured) {
+            $captured = $options;
+
+            return Http::response('', 200);
+        });
+        [$endpoint, $delivery] = whPending();
+        $endpoint->forceFill(['url' => $url])->saveQuietly();
+
+        whRun($delivery);
+
+        expect($captured['curl'] ?? [])->not->toHaveKey(CURLOPT_RESOLVE)
+            ->and($captured['curl'][CURLOPT_PROTOCOLS] ?? null)->toBe(CURLPROTO_HTTPS)
+            ->and($captured['curl'][CURLOPT_MAXREDIRS] ?? null)->toBe(0)
+            ->and($delivery->refresh()->status)->toBe('delivered');
+    })->with([
+        'https://[2606:2800:220:1:248:1893:25c8:1946]/hook',
+        'https://93.184.216.34/hook',
+    ]);
+
+    it('opsi klien: protokol dikunci ke HTTPS, maxredirs 0, connect timeout <= 5, stream tanpa dekode', function () {
+        $captured = [];
+        Http::fake(function (Request $request, array $options) use (&$captured) {
+            $captured = $options;
+
+            return Http::response('', 200);
+        });
+        [, $delivery] = whPending();
+
+        whRun($delivery);
+
+        expect($captured['curl'][CURLOPT_PROTOCOLS] ?? null)->toBe(CURLPROTO_HTTPS)
+            ->and($captured['curl'][CURLOPT_MAXREDIRS] ?? null)->toBe(0)
+            ->and($captured['connect_timeout'] ?? 99)->toBeLessThanOrEqual(5)
+            ->and($captured['stream'] ?? null)->toBeTrue()
+            ->and($captured['decode_content'] ?? null)->toBeFalse();
+    });
+
     it('DNS rebinding: URL lolos saat dibuat, saat kirim resolve ke IP internal -> tidak ada HTTP, gagal tercatat', function () {
         $dns = WebhookTestSupport::fakeDns(['hooks.example.com' => ['93.184.216.34']]);
         Http::fake();
@@ -202,6 +242,45 @@ describe('SSRF, DNS rebinding, pin IP & redirect', function () {
         expect($delivery->status)->toBe('failed')
             ->and($delivery->http_status)->toBe(302)
             ->and($delivery->error_message)->toBe('http_302');
+    });
+});
+
+describe('crypto fail-closed & body respons terbatas', function () {
+    it('signing_secret rusak (ciphertext tak terbaca) menggagalkan pengiriman tanpa HTTP dan tanpa kunci kosong', function () {
+        Http::fake();
+        Queue::fake();
+        [$endpoint, $delivery] = whPending();
+        DB::table('webhook_endpoints')->where('id', $endpoint->id)->update(['signing_secret' => 'rusak']);
+
+        whRun($delivery);
+
+        Http::assertNothingSent();
+        $delivery->refresh();
+        expect($delivery->status)->toBe('failed')
+            ->and($delivery->error_message)->toContain('webhook_signing_secret_unavailable')
+            ->and($delivery->http_status)->toBeNull();
+    });
+
+    it('signer melempar RuntimeException untuk secret aktif yang tak tersedia', function () {
+        [$endpoint] = whPending();
+        DB::table('webhook_endpoints')->where('id', $endpoint->id)->update(['signing_secret' => 'rusak']);
+
+        expect(fn () => app(WebhookSigner::class)->signatureHeader($endpoint->refresh(), 1, '{}'))
+            ->toThrow(RuntimeException::class, 'webhook_signing_secret_unavailable');
+    });
+
+    it('body respons sangat besar hanya dibaca sebatas batas dan tersimpan terpotong aman', function () {
+        $big = str_repeat('é', 3_000_000);
+        Http::fake(['*' => Http::response($big, 200)]);
+        [, $delivery] = whPending();
+
+        whRun($delivery);
+
+        $stored = $delivery->refresh()->response_body;
+        expect($delivery->status)->toBe('delivered')
+            ->and(strlen($stored))->toBeLessThanOrEqual(WebhookDelivery::RESPONSE_BODY_LIMIT)
+            ->and(mb_check_encoding($stored, 'UTF-8'))->toBeTrue()
+            ->and($stored)->toStartWith('éé');
     });
 });
 
@@ -267,7 +346,7 @@ describe('tanda tangan HMAC dual selama grace', function () {
 
 describe('retry, dead letter & circuit breaker', function () {
     it('gagal non-2xx: status failed, attempts+1, next_retry_at sesuai backoff, retry tertunda diantre', function () {
-        Http::fake(['*' => Http::response('server error', 500)]);
+        Http::fake(fn () => Http::response('server error', 500));
         Queue::fake();
         $expected = [60, 300, 900, 3600, 14400];
         [, $delivery] = whPending();
@@ -315,6 +394,49 @@ describe('retry, dead letter & circuit breaker', function () {
             ->and($delivery->error_message)->toContain('connection_error');
     });
 
+    it('stale delayed retry setelah replay() menjadi no-op (tidak ada HTTP dan state tidak berubah)', function () {
+        Http::fake(fn () => Http::response('', 500));
+        Queue::fake();
+        [$endpoint, $delivery] = whPending();
+
+        whRun($delivery);
+        $delivery->refresh();
+        $scheduledAt = $delivery->next_retry_at->getTimestamp();
+        Http::assertSentCount(1);
+
+        // Operator me-replay: baris di-reset dan dijadwalkan ulang; job tertunda lama menjadi basi.
+        $delivery->update(['status' => 'pending', 'attempts' => 0, 'next_retry_at' => null]);
+
+        $stale = new DispatchWebhookDeliveryJob($delivery->id, $scheduledAt);
+        $stale->handle(app(WebhookUrlValidator::class), app(WebhookPayloadSerializer::class), app(WebhookSigner::class));
+
+        Http::assertSentCount(1);
+        $delivery->refresh();
+        expect($delivery->status)->toBe('pending')->and($delivery->attempts)->toBe(0);
+
+        // Job tertunda yang MASIH cocok dengan jadwal tetap berjalan normal.
+        $delivery->update(['status' => 'failed', 'attempts' => 1, 'next_retry_at' => Carbon::createFromTimestamp($scheduledAt)]);
+        (new DispatchWebhookDeliveryJob($delivery->id, $scheduledAt))->handle(
+            app(WebhookUrlValidator::class),
+            app(WebhookPayloadSerializer::class),
+            app(WebhookSigner::class),
+        );
+
+        Http::assertSentCount(2);
+        expect($delivery->refresh()->attempts)->toBe(2);
+        expect($endpoint->refresh()->is_active)->toBeTrue();
+    });
+
+    it('job retry tertunda membawa expectedRetryAt yang sama dengan next_retry_at', function () {
+        Http::fake(['*' => Http::response('', 500)]);
+        Queue::fake();
+        [, $delivery] = whPending();
+
+        whRun($delivery);
+
+        Queue::assertPushed(DispatchWebhookDeliveryJob::class, fn (DispatchWebhookDeliveryJob $job) => $job->expectedRetryAt === $delivery->refresh()->next_retry_at->getTimestamp());
+    });
+
     it('replay setelah dead_letter lalu sukses mengembalikan ke delivered', function () {
         Queue::fake();
         Http::fake(['*' => Http::sequence()->push('', 500)->push('ok', 200)]);
@@ -332,7 +454,7 @@ describe('retry, dead letter & circuit breaker', function () {
     });
 
     it('circuit breaker menonaktifkan endpoint saat kegagalan beruntun mencapai 20', function () {
-        Http::fake(['*' => Http::response('', 500)]);
+        Http::fake(fn () => Http::response('', 500));
         Queue::fake();
         [$endpoint, $delivery] = whPending(['consecutive_failures' => 18]);
 
@@ -347,6 +469,23 @@ describe('retry, dead letter & circuit breaker', function () {
             ->and($endpoint->is_active)->toBeFalse()
             ->and($endpoint->disabled_at->toDateTimeString())->toBe('2026-12-07 10:00:00')
             ->and($endpoint->disabled_reason)->toBe('circuit_breaker_threshold_reached');
+    });
+
+    it('kegagalan yang memicu circuit breaker tidak menjadwalkan retry tertunda dan menjaga error asli', function () {
+        Http::fake(['*' => Http::response('boom', 500)]);
+        Queue::fake();
+        [$endpoint, $delivery] = whPending(['consecutive_failures' => 19]);
+
+        whRun($delivery);
+
+        $delivery->refresh();
+        expect($endpoint->refresh()->is_active)->toBeFalse()
+            ->and($delivery->status)->toBe('failed')
+            ->and($delivery->attempts)->toBe(1)
+            ->and($delivery->error_message)->toBe('http_500')
+            ->and($delivery->http_status)->toBe(500)
+            ->and($delivery->next_retry_at)->toBeNull();
+        Queue::assertNothingPushed();
     });
 
     it('endpoint nonaktif: pengiriman tidak dikirim & ditandai failed (dapat di-replay setelah diaktifkan)', function () {
@@ -403,6 +542,29 @@ describe('antrean, afterCommit & dispatcher', function () {
 
         Queue::assertPushed(DispatchWebhookDeliveryJob::class, 1);
         Http::assertNothingSent();
+    });
+});
+
+describe('isolasi cabang pada dispatcher', function () {
+    it('event cabang A: ke endpoint company-wide + cabang A, tidak ke cabang B; event company-wide: hanya endpoint company-wide', function () {
+        Queue::fake();
+        $company = WebhookTestSupport::defaultCompany();
+        $branchA = Branch::factory()->create(['company_id' => $company->id]);
+        $branchB = Branch::factory()->create(['company_id' => $company->id]);
+        $global = WebhookEndpoint::factory()->create(['branch_id' => null, 'events' => ['sales_order.confirmed']]);
+        $forA = WebhookEndpoint::factory()->create(['branch_id' => $branchA->id, 'events' => ['sales_order.confirmed']]);
+        $forB = WebhookEndpoint::factory()->create(['branch_id' => $branchB->id, 'events' => ['sales_order.confirmed']]);
+
+        $dispatcher = app(WebhookDispatcher::class);
+        $subject = ['order_number' => 'SO-2026-0042', 'status' => 'confirmed'];
+
+        $branchDeliveries = $dispatcher->dispatchEvent('sales_order.confirmed', $company->id, $branchA->id, $subject, 'so:42:a');
+        $companyDeliveries = $dispatcher->dispatchEvent('sales_order.confirmed', $company->id, null, $subject, 'so:42:company');
+
+        expect(collect($branchDeliveries)->pluck('webhook_endpoint_id')->sort()->values()->all())
+            ->toBe(collect([$global->id, $forA->id])->sort()->values()->all())
+            ->and(collect($companyDeliveries)->pluck('webhook_endpoint_id')->all())->toBe([$global->id])
+            ->and(WebhookDelivery::query()->where('webhook_endpoint_id', $forB->id)->count())->toBe(0);
     });
 });
 

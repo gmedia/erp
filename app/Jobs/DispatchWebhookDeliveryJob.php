@@ -35,7 +35,11 @@ class DispatchWebhookDeliveryJob implements ShouldQueue
 
     public int $tries = 1;
 
-    public function __construct(public readonly int $deliveryId)
+    /**
+     * @param  int|null  $expectedRetryAt  timestamp `next_retry_at` yang dijadwalkan job tertunda ini; bila baris
+     *                                     sudah berubah (replay/dispatch lain) job basi menjadi no-op.
+     */
+    public function __construct(public readonly int $deliveryId, public readonly ?int $expectedRetryAt = null)
     {
         $this->onQueue((string) config('webhooks.queue', 'default'));
         $this->afterCommit();
@@ -55,6 +59,12 @@ class DispatchWebhookDeliveryJob implements ShouldQueue
 
         if ($delivery === null
             || in_array($delivery->status, [WebhookDelivery::STATUS_DELIVERED, WebhookDelivery::STATUS_DEAD_LETTER], true)) {
+            return;
+        }
+
+        if ($this->expectedRetryAt !== null
+            && ($delivery->status !== WebhookDelivery::STATUS_FAILED
+                || $delivery->next_retry_at?->getTimestamp() !== $this->expectedRetryAt)) {
             return;
         }
 
@@ -102,7 +112,7 @@ class DispatchWebhookDeliveryJob implements ShouldQueue
         }
 
         $status = $response->status();
-        $responseBody = $this->truncate($response->body());
+        $responseBody = $this->readBoundedBody($response);
 
         if ($response->successful()) {
             $this->recordSuccess($delivery, $endpoint, $status, $responseBody);
@@ -118,14 +128,48 @@ class DispatchWebhookDeliveryJob implements ShouldQueue
      */
     private function send(ValidatedWebhookTarget $target, array $headers, string $body): Response
     {
+        $timeout = min(10, max(1, (int) config('webhooks.timeout_seconds', 10)));
+
+        $curlOptions = [
+            CURLOPT_PROTOCOLS => $target->scheme === 'https' ? CURLPROTO_HTTPS : CURLPROTO_HTTP,
+            CURLOPT_MAXREDIRS => 0,
+        ];
+
+        // Host literal IP tidak butuh pin DNS (dan entri RESOLVE untuk `[v6]` tidak pernah cocok).
+        $resolveEntry = $target->curlResolveEntry();
+
+        if ($resolveEntry !== null) {
+            $curlOptions[CURLOPT_RESOLVE] = [$resolveEntry];
+        }
+
         return Http::withHeaders($headers)
             ->withBody($body, 'application/json')
-            ->timeout(min(10, max(1, (int) config('webhooks.timeout_seconds', 10))))
+            ->timeout($timeout)
+            ->connectTimeout(min(5, $timeout))
             ->withOptions([
                 'allow_redirects' => false,
-                'curl' => [CURLOPT_RESOLVE => [$target->curlResolveEntry()]],
+                'stream' => true,
+                'decode_content' => false,
+                'curl' => $curlOptions,
             ])
             ->post($target->url);
+    }
+
+    /**
+     * Baca paling banyak batas tersimpan (+ margin pemotongan UTF-8) dari stream: body respons tak berbatas
+     * tidak pernah dimuat penuh ke memori.
+     */
+    private function readBoundedBody(Response $response): string
+    {
+        $stream = $response->toPsrResponse()->getBody();
+
+        try {
+            $raw = $stream->read(WebhookDelivery::RESPONSE_BODY_LIMIT + 4);
+        } finally {
+            $stream->close();
+        }
+
+        return $this->truncate($raw);
     }
 
     private function recordSuccess(WebhookDelivery $delivery, WebhookEndpoint $endpoint, int $status, string $responseBody): void
@@ -154,6 +198,7 @@ class DispatchWebhookDeliveryJob implements ShouldQueue
         /** @var list<int> $backoff */
         $backoff = array_values(config('webhooks.backoff_seconds', [60, 300, 900, 3600, 14400]));
         $delay = $backoff[min($attempts, count($backoff)) - 1] ?? 60;
+        $retryAt = now()->addSeconds($delay);
 
         $delivery->update([
             'status' => $deadLetter ? WebhookDelivery::STATUS_DEAD_LETTER : WebhookDelivery::STATUS_FAILED,
@@ -161,26 +206,35 @@ class DispatchWebhookDeliveryJob implements ShouldQueue
             'http_status' => $status,
             'response_body' => $responseBody,
             'error_message' => mb_substr($error, 0, 500),
-            'next_retry_at' => $deadLetter ? null : now()->addSeconds($delay),
+            'next_retry_at' => $deadLetter ? null : $retryAt,
         ]);
 
-        $this->tripCircuitBreaker($endpoint);
+        $tripped = $this->tripCircuitBreaker($endpoint);
+
+        if ($tripped && ! $deadLetter) {
+            // Endpoint baru dinonaktifkan: tidak ada retry tertunda; error asli (mis. http_500) tetap tercatat.
+            $delivery->update(['next_retry_at' => null]);
+
+            return;
+        }
 
         if (! $deadLetter) {
-            static::dispatch($delivery->id)->delay(now()->addSeconds($delay));
+            static::dispatch($delivery->id, $retryAt->getTimestamp())->delay($retryAt);
         }
     }
 
     /**
      * Penambahan atomik + penonaktifan bersyarat dalam satu UPDATE agar aman dari balapan antar worker.
+     *
+     * @return bool true bila endpoint baru saja dinonaktifkan oleh pemanggilan ini
      */
-    private function tripCircuitBreaker(WebhookEndpoint $endpoint): void
+    private function tripCircuitBreaker(WebhookEndpoint $endpoint): bool
     {
         $threshold = (int) config('webhooks.circuit_breaker_threshold', 20);
 
         WebhookEndpoint::query()->whereKey($endpoint->id)->increment('consecutive_failures');
 
-        WebhookEndpoint::query()
+        return WebhookEndpoint::query()
             ->whereKey($endpoint->id)
             ->where('is_active', true)
             ->where('consecutive_failures', '>=', $threshold)
@@ -188,7 +242,7 @@ class DispatchWebhookDeliveryJob implements ShouldQueue
                 'is_active' => false,
                 'disabled_at' => now(),
                 'disabled_reason' => 'circuit_breaker_threshold_reached',
-            ]);
+            ]) > 0;
     }
 
     private function truncate(string $body): string

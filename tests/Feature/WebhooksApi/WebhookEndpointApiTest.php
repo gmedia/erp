@@ -355,6 +355,38 @@ describe('izin, perusahaan & cabang', function () {
     });
 });
 
+describe('validasi ketat branch_id & grace_hours', function () {
+    it('menolak branch_id non-integer-murni (bool, nol, negatif, notasi ilmiah, float) tanpa HTTP 500', function (mixed $invalid) {
+        WebhookTestSupport::actAsAdmin();
+
+        postJson('/api/webhooks', whPayload(['branch_id' => $invalid]))->assertUnprocessable()->assertJsonValidationErrors('branch_id');
+    })->with([true, false, 0, -1, '0', '-1', '1e2', 1e2, 1.5, '1.0', [[1]], [['a' => 1]]]);
+
+    it('rotate-secret menolak grace_hours JSON float 1e2 (100.0) sebagai 422 dan tidak merotasi', function () {
+        WebhookTestSupport::actAsAdmin();
+        $endpoint = whEndpoint(['signing_secret' => 'whsec_tetap']);
+
+        $this->call('POST', "/api/webhooks/{$endpoint->ulid}/rotate-secret", [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'], '{"grace_hours":1e2}')
+            ->assertUnprocessable();
+
+        expect($endpoint->refresh()->signing_secret)->toBe('whsec_tetap')->and($endpoint->previous_secret)->toBeNull();
+    });
+
+    it('operator ber-cabang tidak dapat mengubah branch_id lewat PUT (null maupun cabang lain)', function () {
+        $companyId = WebhookTestSupport::defaultCompany()->id;
+        $branchA = Branch::factory()->create(['company_id' => $companyId]);
+        $branchB = Branch::factory()->create(['company_id' => $companyId]);
+        Sanctum::actingAs(WebhookTestSupport::operator($branchA->id), ['*']);
+        $own = whEndpoint(['branch_id' => $branchA->id]);
+
+        putJson("/api/webhooks/{$own->ulid}", ['name' => 'Ganti Nama', 'branch_id' => null])->assertOk();
+        expect($own->refresh()->branch_id)->toBe($branchA->id)->and($own->name)->toBe('Ganti Nama');
+
+        putJson("/api/webhooks/{$own->ulid}", ['branch_id' => $branchB->id])->assertOk();
+        expect($own->refresh()->branch_id)->toBe($branchA->id);
+    });
+});
+
 describe('rotasi secret & masa tenggang', function () {
     it('memindahkan secret aktif ke previous dengan grace default 24 jam dan mengembalikan secret baru sekali', function () {
         WebhookTestSupport::actAsAdmin();
@@ -387,7 +419,7 @@ describe('rotasi secret & masa tenggang', function () {
         expect($endpoint->previous_secret)->toBeNull()
             ->and($endpoint->previous_secret_expires_at)->toBeNull();
 
-        foreach (['abc', '1e2', -1, 721, [1], '1.5'] as $invalid) {
+        foreach (['abc', '1e2', -1, 721, [1], '1.5', true, false, '0x10', '1000'] as $invalid) {
             postJson("/api/webhooks/{$endpoint->ulid}/rotate-secret", ['grace_hours' => $invalid])->assertUnprocessable();
         }
     });

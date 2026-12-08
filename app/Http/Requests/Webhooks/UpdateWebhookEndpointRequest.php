@@ -16,7 +16,7 @@ class UpdateWebhookEndpointRequest extends AbstractWebhookEndpointRequest
     {
         $endpoint = $this->currentEndpoint();
 
-        if ($endpoint instanceof WebhookEndpoint && ! WebhookEndpointAccess::inScope($this, $endpoint)) {
+        if (! $endpoint instanceof WebhookEndpoint || ! WebhookEndpointAccess::inScope($this, $endpoint)) {
             throw new NotFoundHttpException;
         }
 

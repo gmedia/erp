@@ -3,6 +3,7 @@
 namespace App\Services\Webhooks;
 
 use App\Models\WebhookEndpoint;
+use RuntimeException;
 
 /**
  * Tanda tangan HMAC-SHA256 webhook (T4E-PR2, #1091).
@@ -20,10 +21,23 @@ class WebhookSigner
 
     public function signatureHeader(WebhookEndpoint $endpoint, int $timestamp, string $body): string
     {
-        $header = 't=' . $timestamp . ',v1=' . $this->sign((string) $endpoint->signing_secret, $timestamp, $body);
+        $secret = $endpoint->signing_secret;
+
+        // Fail closed: ciphertext rusak (decrypt gagal) tidak boleh menghasilkan tanda tangan berkunci "".
+        if (! is_string($secret) || $secret === '') {
+            throw new RuntimeException('webhook_signing_secret_unavailable');
+        }
+
+        $header = 't=' . $timestamp . ',v1=' . $this->sign($secret, $timestamp, $body);
 
         if ($endpoint->hasActivePreviousSecret()) {
-            $header .= ',v1=' . $this->sign((string) $endpoint->previous_secret, $timestamp, $body);
+            $previous = $endpoint->previous_secret;
+
+            if (! is_string($previous) || $previous === '') {
+                throw new RuntimeException('webhook_signing_secret_unavailable');
+            }
+
+            $header .= ',v1=' . $this->sign($previous, $timestamp, $body);
         }
 
         return $header;

@@ -29,6 +29,7 @@ class WebhookUrlValidator
         '172.16.0.0/12',    // RFC1918
         '192.0.0.0/24',     // IETF protocol assignments
         '192.0.2.0/24',     // dokumentasi TEST-NET-1
+        '192.88.99.0/24',   // 6to4 relay anycast (deprecated)
         '192.168.0.0/16',   // RFC1918
         '198.18.0.0/15',    // benchmarking
         '198.51.100.0/24',  // dokumentasi TEST-NET-2
@@ -40,7 +41,13 @@ class WebhookUrlValidator
     /** @var list<string> */
     private const DENIED_V6 = [
         '::/96',            // unspecified (::/128), loopback (::1/128), IPv4-compatible
+        '::ffff:0:0:0/96',  // SIIT IPv4-translated
+        '64:ff9b:1::/48',   // NAT64 local-use
         '100::/64',         // discard-only
+        '2001::/32',        // Teredo
+        '2001:2::/48',      // benchmarking
+        '2001:10::/28',     // ORCHID (deprecated)
+        '2001:20::/28',     // ORCHIDv2
         '2001:db8::/32',    // dokumentasi
         'fc00::/7',         // ULA
         'fe80::/10',        // link-local
@@ -73,7 +80,8 @@ class WebhookUrlValidator
             throw $this->reject('url_invalid');
         }
 
-        if (isset($parts['user']) || isset($parts['pass'])) {
+        // Authority dengan `@` (termasuk `https://@host/` yang kosong) tidak pernah diterima.
+        if (isset($parts['user']) || isset($parts['pass']) || preg_match('~\A[a-z][a-z0-9+.-]*://[^/?#]*@~i', $url) === 1) {
             throw $this->reject('url_credentials_not_allowed');
         }
 
@@ -125,10 +133,22 @@ class WebhookUrlValidator
 
     private function normalizeHost(string $rawHost): string
     {
-        $host = strtolower(rtrim(trim($rawHost, '[]'), '.'));
+        $host = strtolower(trim($rawHost));
 
-        if ($host === '') {
+        // Titik penutup (FQDN absolut) ditolak: `curlResolveEntry()` dan cURL memperlakukan `host.` berbeda.
+        if ($host === '' || str_ends_with($host, '.')) {
             throw $this->reject('url_invalid');
+        }
+
+        // Kurung hanya dikupas bila isinya benar-benar literal IPv6.
+        if (str_starts_with($host, '[') && str_ends_with($host, ']')) {
+            $inner = substr($host, 1, -1);
+
+            if (filter_var($inner, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false) {
+                throw $this->reject('url_invalid');
+            }
+
+            return $inner;
         }
 
         if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
