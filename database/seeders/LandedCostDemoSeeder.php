@@ -29,6 +29,13 @@ class LandedCostDemoSeeder extends Seeder
     private const SCALE = 2;
 
     /**
+     * Indeks penerimaan (urut terbaru) untuk tiap entri DOCUMENTS; draf (entri terakhir) = penerimaan terbaru.
+     *
+     * @var list<int>
+     */
+    private const RECEIPT_SLOTS = [1, 2, 3, 0];
+
+    /**
      * @var list<array{status: string, method: string, currency: string, days: int, notes: string, lines: list<array{0: string, 1: string, 2: string}>}>
      */
     private const DOCUMENTS = [
@@ -42,19 +49,23 @@ class LandedCostDemoSeeder extends Seeder
     {
         $this->resetDocumentCounters();
         $receipts = GoodsReceipt::query()
-            ->with(['items', 'purchaseOrder', 'warehouse'])
+            ->with(['items', 'purchaseOrder', 'warehouse.branch'])
             ->where('status', 'confirmed')
             ->where('gr_number', 'regexp', '^GR-[0-9]{6}-')
-            ->whereHas('items')
+            ->whereHas('items', fn ($query) => $query->where('quantity_accepted', '>', 0))
             ->whereDate('receipt_date', '>=', DemoCalendar::windowStart())
             ->orderByDesc('receipt_date')
             ->orderBy('id')
             ->limit(count(self::DOCUMENTS))
             ->get();
 
+        // Draf (satu-satunya dokumen actionable) menempel pada penerimaan terbaru di tahun fiskal
+        // terbuka saat ini; dokumen riwayat memakai penerimaan yang lebih lama.
         foreach (self::DOCUMENTS as $index => $definition) {
-            if (isset($receipts[$index])) {
-                $this->seedDocument($definition, $receipts[$index]);
+            $receipt = $receipts[self::RECEIPT_SLOTS[$index]] ?? null;
+
+            if ($receipt !== null) {
+                $this->seedDocument($definition, $receipt);
             }
         }
     }
@@ -74,8 +85,8 @@ class LandedCostDemoSeeder extends Seeder
         $landedCost = LandedCost::query()->updateOrCreate(
             ['landed_cost_number' => $this->nextDemoNumber('LC', $date)],
             [
-                'company_id' => $receipt->warehouse?->branch?->company_id ?? $this->demoCompanyId(),
-                'branch_id' => $receipt->warehouse?->branch_id,
+                'company_id' => $receipt->warehouse->branch->company_id ?? $this->demoCompanyId(),
+                'branch_id' => $receipt->warehouse->branch_id,
                 'goods_receipt_id' => $receipt->id,
                 'cost_date' => $date->toDateString(),
                 'allocation_method' => $definition['method'],
@@ -156,7 +167,7 @@ class LandedCostDemoSeeder extends Seeder
             $landedCost->lines()->create([
                 'cost_type' => $type,
                 'description' => $description,
-                'supplier_id' => $receipt->purchaseOrder?->supplier_id,
+                'supplier_id' => $receipt->purchaseOrder->supplier_id,
                 'credit_account_id' => $creditAccountId,
                 'amount' => $amount,
                 'base_amount' => bcmul($amount, $rate, self::SCALE),
@@ -220,6 +231,14 @@ class LandedCostDemoSeeder extends Seeder
 
         foreach ($weights as $weight) {
             $weightSum = bcadd($weightSum, $weight, self::SCALE);
+        }
+
+        if (bccomp($weightSum, '0', self::SCALE) <= 0) {
+            // Tanpa bobot positif, seluruh biaya jatuh ke baris terakhir (tidak pernah membagi dengan nol).
+            $shares = array_fill(0, count($weights), '0.00');
+            $shares[count($weights) - 1] = $total;
+
+            return $shares;
         }
 
         $shares = [];

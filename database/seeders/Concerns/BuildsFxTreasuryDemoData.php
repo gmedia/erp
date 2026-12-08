@@ -61,6 +61,18 @@ trait BuildsFxTreasuryDemoData
     }
 
     /**
+     * Pembuat dokumen demo yang bukan Admin, agar Admin dapat menyetujui/memposting tanpa
+     * terhalang pemisahan tugas (403 `*.self_approval_forbidden`).
+     */
+    protected function demoNonAdminUserId(): ?int
+    {
+        return User::query()
+            ->when($this->demoAdminUserId() !== null, fn ($query) => $query->whereKeyNot($this->demoAdminUserId()))
+            ->orderBy('id')
+            ->value('id');
+    }
+
+    /**
      * Pemberi persetujuan selalu berbeda dari pembuat dokumen (pemisahan tugas).
      */
     protected function demoApproverUserId(?int $creatorId): ?int
@@ -86,13 +98,21 @@ trait BuildsFxTreasuryDemoData
     }
 
     /**
+     * Penempatan aktif karyawan NON-Admin: akun Admin tidak boleh menjadi pemohon dokumen yang
+     * harus ia setujui (pemisahan tugas).
+     *
      * @return Collection<int, Employment>
      */
     protected function demoEmployments(int $limit): Collection
     {
+        $adminUserId = $this->demoAdminUserId();
+
         return Employment::query()
             ->with('employee:id,user_id')
             ->where('is_current', true)
+            ->whereHas('employee', fn ($query) => $query->where(
+                fn ($inner) => $inner->whereNull('user_id')->orWhere('user_id', '!=', $adminUserId ?? 0),
+            ))
             ->orderBy('employee_id')
             ->limit($limit)
             ->get();

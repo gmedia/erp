@@ -18,6 +18,11 @@ use Illuminate\Support\Carbon;
  * penutup diambil dari seri kurs komersial pada ExchangeRateDemoSeeder. Seeder hanya mencatat
  * dokumen revaluasi: tidak membuat jurnal, sehingga kolom jurnal tetap kosong dan saldo buku
  * besar demo tidak berubah. Idempoten: kunci `revaluation_number`.
+ *
+ * Draf berada di bulan berjalan (tahun fiskal terbuka) agar dapat diposting. Revaluasi `posted` dan
+ * `reversed` hasil seed bersifat riwayat tanpa jurnal, sehingga `ReverseFxRevaluationAction` menolaknya
+ * (422 `fx.revaluation_invalid_status`: reversal mensyaratkan `journal_entry_id`). Alur reversal
+ * didemonstrasikan dengan mem-posting draf ini terlebih dahulu, lalu membaliknya.
  */
 class FxRevaluationDemoSeeder extends Seeder
 {
@@ -45,7 +50,7 @@ class FxRevaluationDemoSeeder extends Seeder
         ],
         [
             'status' => FxRevaluation::STATUS_DRAFT,
-            'month' => 8,
+            'month' => 12,
             'currency' => 'EUR',
             'items' => [['ar', 2, '12300.00'], ['ap', 2, '8650.00']],
             'notes' => 'Draf revaluasi saldo EUR akhir bulan, menunggu peninjauan akuntansi',
@@ -104,7 +109,7 @@ class FxRevaluationDemoSeeder extends Seeder
         return $invoice === null ? null : [
             'id' => $invoice->id,
             'number' => (string) $invoice->invoice_number,
-            'partner' => (string) $invoice->customer?->name,
+            'partner' => (string) $invoice->customer->name,
             'branch_id' => $invoice->branch_id,
         ];
     }
@@ -120,7 +125,7 @@ class FxRevaluationDemoSeeder extends Seeder
         return $bill === null ? null : [
             'id' => $bill->id,
             'number' => (string) $bill->bill_number,
-            'partner' => (string) $bill->supplier?->name,
+            'partner' => (string) $bill->supplier->name,
             'branch_id' => $bill->branch_id,
         ];
     }

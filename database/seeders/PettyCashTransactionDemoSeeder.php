@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Employee;
 use App\Models\ExpenseCategory;
 use App\Models\PettyCashFund;
 use App\Models\PettyCashTransaction;
@@ -11,6 +12,8 @@ use Illuminate\Database\Seeder;
 /**
  * Transaksi kas kecil untuk stage draf, diposting, dan dibatalkan (#1161).
  *
+ * Draf (satu-satunya dokumen actionable) berada di bulan berjalan, dibuat oleh custodian non-Admin,
+ * dan memakai kategori tanpa kewajiban kwitansi sehingga dapat diposting Admin tanpa 403/422.
  * Memakai dana `KK-PST-01` dari PettyCashSeeder. Saldo dana dihitung ulang dari transaksi
  * berstatus diposting (pengisian awal dan penggantian menambah, pengeluaran dan pengembalian
  * mengurangi), sehingga selalu konsisten dan idempoten. Seeder hanya mencatat dokumen: tidak
@@ -34,7 +37,7 @@ class PettyCashTransactionDemoSeeder extends Seeder
         ['status' => PettyCashTransaction::STATUS_POSTED, 'type' => PettyCashTransaction::TYPE_DISBURSEMENT, 'month' => 8, 'day' => 12, 'amount' => '485000.00', 'category' => 'KEBERSIH', 'description' => 'Pembelian perlengkapan pantry dan kebersihan kantor'],
         ['status' => PettyCashTransaction::STATUS_POSTED, 'type' => PettyCashTransaction::TYPE_DISBURSEMENT, 'month' => 10, 'day' => 6, 'amount' => '735000.00', 'category' => 'ATK-KNT', 'description' => 'Pembelian kertas, tinta printer, dan alat tulis kantor'],
         ['status' => PettyCashTransaction::STATUS_CANCELLED, 'type' => PettyCashTransaction::TYPE_DISBURSEMENT, 'month' => 10, 'day' => 21, 'amount' => '350000.00', 'category' => 'PENG-KRM', 'description' => 'Biaya kurir dokumen yang dibatalkan karena pengiriman diganti ekspedisi'],
-        ['status' => PettyCashTransaction::STATUS_DRAFT, 'type' => PettyCashTransaction::TYPE_DISBURSEMENT, 'month' => 12, 'day' => 5, 'amount' => '275000.00', 'category' => 'KONSUM-RPT', 'description' => 'Konsumsi rapat mingguan tim operasional'],
+        ['status' => PettyCashTransaction::STATUS_DRAFT, 'type' => PettyCashTransaction::TYPE_DISBURSEMENT, 'month' => 12, 'day' => 5, 'amount' => '185000.00', 'category' => 'PARKIR-TOL', 'description' => 'Biaya tol dan parkir kunjungan pelanggan tim operasional'],
     ];
 
     public function run(): void
@@ -62,10 +65,11 @@ class PettyCashTransactionDemoSeeder extends Seeder
     private function seedTransaction(PettyCashFund $fund, array $definition, array $categories): void
     {
         $date = $this->demoDate($definition['month'], $definition['day']);
-        $creatorId = $this->demoAdminUserId();
         $status = $definition['status'];
         $isFunding = $definition['category'] === null;
         $wasPosted = $status !== PettyCashTransaction::STATUS_DRAFT;
+        // Draf dibuat custodian (bukan Admin) agar Admin dapat memostingnya tanpa 403 `treasury.self_approval_forbidden`.
+        $creatorId = $wasPosted ? $this->demoAdminUserId() : $this->custodianUserId($fund);
 
         $transaction = PettyCashTransaction::query()->updateOrCreate(
             ['transaction_number' => $this->nextDemoNumber('PCV', $date)],
@@ -88,6 +92,19 @@ class PettyCashTransactionDemoSeeder extends Seeder
         );
 
         $this->stampAt($transaction, $date);
+    }
+
+    private function custodianUserId(PettyCashFund $fund): ?int
+    {
+        $custodianUserId = $fund->custodian_employee_id !== null
+            ? Employee::query()->whereKey($fund->custodian_employee_id)->value('user_id')
+            : null;
+
+        if ($custodianUserId !== null && (int) $custodianUserId !== (int) $this->demoAdminUserId()) {
+            return (int) $custodianUserId;
+        }
+
+        return $this->demoNonAdminUserId();
     }
 
     private function syncFundBalance(PettyCashFund $fund): void
