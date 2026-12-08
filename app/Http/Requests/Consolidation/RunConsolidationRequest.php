@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Consolidation;
 
 use App\Http\Requests\AuthorizedFormRequest;
+use App\Http\Requests\Concerns\ValidatesPlainIds;
 use Closure;
 
 /**
@@ -12,6 +13,8 @@ use Closure;
  */
 class RunConsolidationRequest extends AuthorizedFormRequest
 {
+    use ValidatesPlainIds;
+
     private const RATE_REGEX = 'regex:/\A\d{1,12}(\.\d{1,6})?\z/';
 
     private static function positiveRate(): Closure
@@ -31,10 +34,10 @@ class RunConsolidationRequest extends AuthorizedFormRequest
         $rateRules = ['bail', 'nullable', 'string', self::RATE_REGEX, self::positiveRate()];
 
         return [
-            'parent_company_id' => ['bail', 'required', 'integer', 'exists:companies,id'],
-            'fiscal_year_id' => ['bail', 'required', 'integer', 'exists:fiscal_years,id'],
+            'parent_company_id' => ['bail', 'required', self::plainId(), 'exists:companies,id'],
+            'fiscal_year_id' => ['bail', 'required', self::plainId(), 'exists:fiscal_years,id'],
             'as_of_date' => ['bail', 'required', 'date_format:Y-m-d'],
-            'reporting_currency_id' => ['bail', 'required', 'integer', 'exists:currencies,id'],
+            'reporting_currency_id' => ['bail', 'required', self::plainId(), 'exists:currencies,id'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'rate_overrides' => ['nullable', 'array'],
             'rate_overrides.*' => ['array'],

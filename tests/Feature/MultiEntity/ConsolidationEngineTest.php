@@ -369,6 +369,16 @@ describe('Konsolidasi PSAK 10 + NCI 34000', function () {
 
         postJson('/api/consolidation-runs', cnsPayload($world, ['parent_company_id' => [1], 'fiscal_year_id' => [[1]], 'reporting_currency_id' => ['x']]))
             ->assertStatus(422);
+
+        foreach ([true, '1e0', '-1', '0', '01', 1.5] as $badId) {
+            postJson('/api/consolidation-runs', cnsPayload($world, ['parent_company_id' => $badId]))->assertStatus(422);
+            postJson('/api/consolidation-runs', cnsPayload($world, ['fiscal_year_id' => $badId]))->assertStatus(422);
+            postJson('/api/consolidation-runs', cnsPayload($world, ['reporting_currency_id' => $badId]))->assertStatus(422);
+        }
+
+        foreach (['2026-02-30', '2026-1-5', '1e3', true, ['2026-01-31']] as $badDate) {
+            postJson('/api/consolidation-runs', cnsPayload($world, ['as_of_date' => $badDate]))->assertStatus(422);
+        }
     });
 
     it('eliminasi manual (laba belum terealisasi) diterapkan, bisa dihapus, dan neraca tetap seimbang', function () {
@@ -422,6 +432,11 @@ describe('Konsolidasi PSAK 10 + NCI 34000', function () {
         postJson("/api/consolidation-runs/{$ulid}/eliminations", [...$base, 'debit_account_code' => 'TIDAK-ADA'])->assertStatus(422);
         postJson("/api/consolidation-runs/{$ulid}/eliminations", [...$base, 'debit_account_code' => ['x']])->assertStatus(422);
         postJson("/api/consolidation-runs/{$ulid}/eliminations", [...$base, 'elimination_type' => 'auto_ic_balance'])->assertStatus(422);
+
+        foreach ([true, '1e0', '-1', '0', ['1']] as $badId) {
+            postJson("/api/consolidation-runs/{$ulid}/eliminations", [...$base, 'source_company_id' => $badId])->assertStatus(422);
+            postJson("/api/consolidation-runs/{$ulid}/eliminations", [...$base, 'target_company_id' => $badId])->assertStatus(422);
+        }
     });
 
     it('run terkunci imutabel: recompute, eliminasi, dan lock ulang ditolak 422', function () {
@@ -479,6 +494,19 @@ describe('Hak akses konsolidasi', function () {
         postJson('/api/consolidation-runs', cnsPayload($world))->assertForbidden();
         postJson("/api/consolidation-runs/{$ulid}/lock")->assertForbidden();
         postJson("/api/consolidation-runs/{$ulid}/recompute")->assertForbidden();
+    });
+
+    it('izin ditegakkan sebelum validasi FormRequest: payload tidak valid tanpa izin tetap 403, bukan 422', function () {
+        $world = cnsWorld();
+        $ulid = cnsRun($world);
+
+        Sanctum::actingAs(cnsUser($world['parent'], ['consolidation_report', 'consolidation_report.run']));
+        postJson('/api/consolidation-runs', ['parent_company_id' => [1], 'as_of_date' => '1e3'])->assertForbidden();
+        postJson("/api/consolidation-runs/{$ulid}/eliminations", ['amount' => '1e5'])->assertForbidden();
+        getJson("/api/consolidation-runs/{$ulid}/export?format=exe")->assertForbidden();
+
+        Sanctum::actingAs(cnsUser($world['parent'], ['view_all_companies', 'consolidation_report']));
+        postJson("/api/consolidation-runs/{$ulid}/eliminations", ['amount' => '1e5'])->assertForbidden();
     });
 });
 

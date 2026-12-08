@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Consolidation;
 
 use App\Http\Requests\AuthorizedFormRequest;
+use App\Http\Requests\Concerns\ValidatesPlainIds;
 use App\Models\ConsolidationElimination;
 use Closure;
 use Illuminate\Validation\Rule;
@@ -13,6 +14,8 @@ use Illuminate\Validation\Rule;
  */
 class StoreConsolidationEliminationRequest extends AuthorizedFormRequest
 {
+    use ValidatesPlainIds;
+
     private const MONEY_REGEX = 'regex:/\A\d{1,13}(\.\d{1,2})?\z/';
 
     private static function positiveAmount(): Closure
@@ -34,8 +37,8 @@ class StoreConsolidationEliminationRequest extends AuthorizedFormRequest
             'debit_account_code' => ['bail', 'required', 'string', 'max:30', 'exists:accounts,code'],
             'credit_account_code' => ['bail', 'required', 'string', 'max:30', 'different:debit_account_code', 'exists:accounts,code'],
             'amount' => ['bail', 'required', self::MONEY_REGEX, self::positiveAmount()],
-            'source_company_id' => ['bail', 'nullable', 'integer', 'exists:companies,id'],
-            'target_company_id' => ['bail', 'nullable', 'integer', 'exists:companies,id'],
+            'source_company_id' => ['bail', 'nullable', self::plainId(), 'exists:companies,id'],
+            'target_company_id' => ['bail', 'nullable', self::plainId(), 'exists:companies,id'],
             'description' => ['nullable', 'string', 'max:2000'],
         ];
     }
