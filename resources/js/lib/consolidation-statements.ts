@@ -56,6 +56,11 @@ export function formatMoneyStrict(value: string | null | undefined): string {
     });
 }
 
+/** Seperti formatCents, tetapi nol tampil sebagai angka (0,00), mis. baris Total Neraca Saldo. */
+export function formatCentsStrict(value: bigint): string {
+    return formatMoneyStrict(fromCents(value));
+}
+
 export function formatMoney(value: string | null | undefined): string {
     return formatCents(toCents(value));
 }

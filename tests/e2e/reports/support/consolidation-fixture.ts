@@ -108,18 +108,27 @@ export function createConsolidationFixture(
  */
 export function destroyConsolidationFixture(token: string): void {
     const php = [
-        `$ids = \\App\\Models\\Company::whereIn('code', ['EC-P-${token}', 'EC-S-${token}'])->pluck('id')->all();`,
-        `if ($ids === []) { return; }`,
-        `\\App\\Models\\ConsolidationRun::whereIn('parent_company_id', $ids)->get()->each->delete();`,
-        `\\App\\Models\\ConsolidationElimination::whereIn('source_company_id', $ids)->orWhereIn('target_company_id', $ids)->delete();`,
-        `$journalIds = \\App\\Models\\JournalEntry::withTrashed()->whereIn('company_id', $ids)->pluck('id')->all();`,
-        `\\App\\Models\\JournalEntryLine::whereIn('journal_entry_id', $journalIds)->delete();`,
-        `\\App\\Models\\JournalEntry::withTrashed()->whereIn('id', $journalIds)->forceDelete();`,
+        `$ids = \\App\\Models\\Company::whereIn('code', ['EC-P-${token}', 'EC-S-${token}'])->pluck('id');`,
+        `if ($ids->isEmpty()) { echo "FIXTURE_CLEANED\\n"; return; }`,
+        `$runIds = \\App\\Models\\ConsolidationRun::whereIn('parent_company_id', $ids)->pluck('id');`,
+        `\\App\\Models\\ConsolidationElimination::whereIn('consolidation_run_id', $runIds)->delete();`,
+        `\\App\\Models\\ConsolidationRun::whereIn('id', $runIds)->delete();`,
+        `$jeIds = \\App\\Models\\JournalEntry::whereIn('company_id', $ids)->pluck('id');`,
+        `\\App\\Models\\JournalEntryLine::whereIn('journal_entry_id', $jeIds)->delete();`,
+        `\\App\\Models\\JournalEntry::whereIn('id', $jeIds)->delete();`,
         `\\App\\Models\\ExchangeRate::whereIn('company_id', $ids)->delete();`,
         `\\App\\Models\\DocumentSequence::whereIn('company_id', $ids)->delete();`,
         `\\App\\Models\\Company::whereIn('id', $ids)->whereNotNull('parent_company_id')->delete();`,
         `\\App\\Models\\Company::whereIn('id', $ids)->delete();`,
+        `echo "FIXTURE_CLEANED\\n";`,
     ].join('\n');
 
-    runTinker(php);
+    const output = runTinker(php);
+
+    // PsySH menelan exception dan tetap exit 0, jadi sukses harus dibuktikan lewat penanda.
+    if (!output.includes('FIXTURE_CLEANED')) {
+        throw new Error(
+            `Consolidation fixture teardown failed for ${token}. Output: ${output.slice(0, 800)}`,
+        );
+    }
 }

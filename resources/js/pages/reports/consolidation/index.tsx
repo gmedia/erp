@@ -1,31 +1,12 @@
 import { PageBanner } from '@/components/common/PageBanner';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ConsolidationEliminationDialog } from '@/components/consolidation/ConsolidationEliminationDialog';
-import { ConsolidationEquityBreakdown } from '@/components/consolidation/ConsolidationEquityBreakdown';
-import { ConsolidationRateSnapshots } from '@/components/consolidation/ConsolidationRateSnapshots';
+import { ConsolidationLockDialog } from '@/components/consolidation/ConsolidationLockDialog';
 import { ConsolidationRunDialog } from '@/components/consolidation/ConsolidationRunDialog';
-import { ConsolidationStatementTable } from '@/components/consolidation/ConsolidationStatementTable';
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-import { Badge } from '@/components/ui/badge';
+import { ConsolidationRunSelector } from '@/components/consolidation/ConsolidationRunSelector';
+import { ConsolidationRunToolbar } from '@/components/consolidation/ConsolidationRunToolbar';
+import { ConsolidationWorkspaceContent } from '@/components/consolidation/ConsolidationWorkspaceContent';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useTranslation } from '@/contexts/i18n-context';
 import {
     useConsolidationActions,
@@ -35,34 +16,11 @@ import {
 import { useExport } from '@/hooks/useExport';
 import { usePermissions } from '@/hooks/usePermissions';
 import AppLayout from '@/layouts/app-layout';
-import { statusBadgeVariant } from '@/lib/status-badge';
-import type {
-    ConsolidationRunSummary,
-    ConsolidationStatementKey,
-} from '@/types/consolidation';
-import { formatDateByRegionalSettings } from '@/utils/date-format';
-import {
-    Download,
-    FileText,
-    Layers,
-    Loader2,
-    Lock,
-    Plus,
-    RefreshCw,
-    Scale,
-} from 'lucide-react';
+import type { ConsolidationStatementKey } from '@/types/consolidation';
+import { Layers, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { useSearchParams } from 'react-router-dom';
-
-const STATEMENTS: ConsolidationStatementKey[] = [
-    'trial_balance',
-    'income_statement',
-    'balance_sheet',
-];
-
-const runLabel = (run: ConsolidationRunSummary): string =>
-    `${run.run_number} · ${run.parent_company.code} · ${run.fiscal_year.name} · ${formatDateByRegionalSettings(run.as_of_date)} · ${run.reporting_currency.code}`;
 
 export default function ConsolidationReportPage() {
     const { t } = useTranslation();
@@ -163,133 +121,33 @@ export default function ConsolidationReportPage() {
                     </div>
                 )}
 
-                {canView ? (
-                    <Card data-testid="consolidation-run-selector">
-                        <CardContent className="flex flex-col gap-3 pt-4 md:flex-row md:items-end">
-                            <div className="flex min-w-0 flex-1 flex-col gap-1">
-                                <span className="text-xs font-medium text-muted-foreground">
-                                    {p('select_run')}
-                                </span>
-                                <Select
-                                    value={activeUlid ?? ''}
-                                    onValueChange={selectRun}
-                                    disabled={runs.length === 0}
-                                >
-                                    <SelectTrigger
-                                        aria-label={p('select_run')}
-                                        className="w-full"
-                                    >
-                                        <SelectValue
-                                            placeholder={p(
-                                                'select_run_placeholder',
-                                            )}
-                                        >
-                                            {activeRun ? (
-                                                <span
-                                                    className="block min-w-0 truncate text-left"
-                                                    title={runLabel(activeRun)}
-                                                >
-                                                    {runLabel(activeRun)}
-                                                </span>
-                                            ) : null}
-                                        </SelectValue>
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {runs.map((item) => (
-                                            <SelectItem
-                                                key={item.ulid}
-                                                value={item.ulid}
-                                            >
-                                                {runLabel(item)}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            {run ? (
-                                <div className="flex flex-wrap items-center gap-2">
-                                    <Badge
-                                        variant={statusBadgeVariant(run.status)}
-                                        data-testid="consolidation-run-status"
-                                    >
-                                        {t(`status.${run.status}`)}
-                                    </Badge>
-                                    {canRun && !isLocked ? (
-                                        <>
-                                            <Button
-                                                variant="outline"
-                                                size="sm"
-                                                disabled={busy}
-                                                onClick={() =>
-                                                    setEliminationDialogOpen(
-                                                        true,
-                                                    )
-                                                }
-                                            >
-                                                <Scale className="mr-2 h-4 w-4" />
-                                                {p('manual_eliminations')}
-                                            </Button>
-                                            <Button
-                                                variant="outline"
-                                                size="sm"
-                                                disabled={busy}
-                                                onClick={() =>
-                                                    actions.recomputeRun.mutate()
-                                                }
-                                            >
-                                                <RefreshCw className="mr-2 h-4 w-4" />
-                                                {p('recompute_run')}
-                                            </Button>
-                                            <Button
-                                                variant="outline"
-                                                size="sm"
-                                                disabled={busy}
-                                                onClick={() =>
-                                                    setLockConfirmOpen(true)
-                                                }
-                                            >
-                                                <Lock className="mr-2 h-4 w-4" />
-                                                {p('lock_run')}
-                                            </Button>
-                                        </>
-                                    ) : null}
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        disabled={exporting}
-                                        onClick={() =>
-                                            exportData({
-                                                format: 'xlsx',
-                                                statement,
-                                            })
-                                        }
-                                    >
-                                        {exporting ? (
-                                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                        ) : (
-                                            <Download className="mr-2 h-4 w-4" />
-                                        )}
-                                        {p('export_excel')}
-                                    </Button>
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        disabled={exporting}
-                                        onClick={() =>
-                                            exportData({
-                                                format: 'pdf',
-                                                statement,
-                                            })
-                                        }
-                                    >
-                                        <FileText className="mr-2 h-4 w-4" />
-                                        {p('export_pdf')}
-                                    </Button>
-                                </div>
-                            ) : null}
-                        </CardContent>
-                    </Card>
-                ) : null}
+                {canView && (
+                    <ConsolidationRunSelector
+                        runs={runs}
+                        activeRun={activeRun}
+                        activeUlid={activeUlid}
+                        onSelect={selectRun}
+                    >
+                        {run && (
+                            <ConsolidationRunToolbar
+                                run={run}
+                                canManage={canRun && !isLocked}
+                                busy={busy}
+                                exporting={exporting}
+                                onManualEliminations={() =>
+                                    setEliminationDialogOpen(true)
+                                }
+                                onRecompute={() =>
+                                    actions.recomputeRun.mutate()
+                                }
+                                onLock={() => setLockConfirmOpen(true)}
+                                onExport={(format) =>
+                                    exportData({ format, statement })
+                                }
+                            />
+                        )}
+                    </ConsolidationRunSelector>
+                )}
 
                 {runsQuery.isLoading || (activeUlid && runQuery.isLoading) ? (
                     <div className="flex items-center justify-center p-8 text-muted-foreground">
@@ -317,49 +175,13 @@ export default function ConsolidationReportPage() {
                     </div>
                 ) : null}
 
-                {run ? (
-                    <>
-                        {isLocked ? (
-                            <PageBanner
-                                tone="warning"
-                                title={p('locked_notice')}
-                            />
-                        ) : null}
-
-                        <ConsolidationRateSnapshots
-                            snapshots={run.rate_snapshots}
-                        />
-
-                        <ConsolidationEquityBreakdown report={run.report} />
-
-                        <Tabs
-                            value={statement}
-                            onValueChange={(value) =>
-                                setStatement(value as ConsolidationStatementKey)
-                            }
-                        >
-                            <TabsList>
-                                {STATEMENTS.map((key) => (
-                                    <TabsTrigger key={key} value={key}>
-                                        {p(`tab_${key}`)}
-                                    </TabsTrigger>
-                                ))}
-                            </TabsList>
-                            {STATEMENTS.map((key) => (
-                                <TabsContent
-                                    key={key}
-                                    value={key}
-                                    className="min-w-0"
-                                >
-                                    <ConsolidationStatementTable
-                                        report={run.report}
-                                        statement={key}
-                                    />
-                                </TabsContent>
-                            ))}
-                        </Tabs>
-                    </>
-                ) : null}
+                {run && (
+                    <ConsolidationWorkspaceContent
+                        run={run}
+                        statement={statement}
+                        onStatementChange={setStatement}
+                    />
+                )}
             </div>
 
             {canCreateRun ? (
@@ -370,31 +192,11 @@ export default function ConsolidationReportPage() {
                     onSubmit={handleCreate}
                 />
             ) : null}
-            <AlertDialog
+            <ConsolidationLockDialog
                 open={lockConfirmOpen}
                 onOpenChange={setLockConfirmOpen}
-            >
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>
-                            {p('lock_confirm_title')}
-                        </AlertDialogTitle>
-                        <AlertDialogDescription>
-                            {p('lock_confirm_description')}
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>
-                            {t('common.cancel')}
-                        </AlertDialogCancel>
-                        <AlertDialogAction
-                            onClick={() => actions.lockRun.mutate()}
-                        >
-                            {p('lock_confirm_action')}
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+                onConfirm={() => actions.lockRun.mutate()}
+            />
             <ConsolidationEliminationDialog
                 open={eliminationDialogOpen && !isLocked}
                 onOpenChange={setEliminationDialogOpen}

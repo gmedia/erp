@@ -10,6 +10,7 @@ import { useTranslation } from '@/contexts/i18n-context';
 import {
     buildStatementMatrix,
     formatCents,
+    formatCentsStrict,
     formatMoneyStrict,
     fromCents,
     type StatementRow,
@@ -181,78 +182,89 @@ export function ConsolidationStatementTable({
                     </TableRow>
                 </TableHeader>
                 <TableBody>
-                    {matrix.rows.map((row) => (
-                        <TableRow
-                            key={row.key}
-                            className={ROW_CLASS[row.kind]}
-                            data-testid={`consolidation-row-${row.code ?? row.key}`}
-                        >
-                            <TableCell
-                                className={cn(
-                                    CODE_CLASS,
-                                    CODE_STICKY,
-                                    'font-mono text-xs text-muted-foreground',
-                                )}
+                    {matrix.rows.map((row) => {
+                        // Baris Total Neraca Saldo selalu angka (0,00), bukan tanda pisah.
+                        const formatAmount =
+                            statement === 'trial_balance' &&
+                            row.kind === 'total'
+                                ? formatCentsStrict
+                                : formatCents;
+
+                        return (
+                            <TableRow
+                                key={row.key}
+                                className={ROW_CLASS[row.kind]}
+                                data-testid={`consolidation-row-${row.code ?? row.key}`}
                             >
-                                {row.code ?? ''}
-                            </TableCell>
-                            <TableCell
-                                className={cn(
-                                    NAME_CLASS,
-                                    NAME_STICKY,
-                                    'break-words whitespace-normal',
-                                    row.emphasis &&
-                                        EMPHASIS_CLASS[row.emphasis],
-                                )}
-                                data-sticky-column="identity"
-                            >
-                                {label(row)}
-                            </TableCell>
-                            {row.kind === 'section' ? (
                                 <TableCell
-                                    colSpan={report.entities.length + 2}
-                                    className="p-0"
-                                />
-                            ) : (
-                                <>
-                                    {row.cells.map((cell, index) => (
+                                    className={cn(
+                                        CODE_CLASS,
+                                        CODE_STICKY,
+                                        'font-mono text-xs text-muted-foreground',
+                                    )}
+                                >
+                                    {row.code ?? ''}
+                                </TableCell>
+                                <TableCell
+                                    className={cn(
+                                        NAME_CLASS,
+                                        NAME_STICKY,
+                                        'break-words whitespace-normal',
+                                        row.emphasis &&
+                                            EMPHASIS_CLASS[row.emphasis],
+                                    )}
+                                    data-sticky-column="identity"
+                                >
+                                    {label(row)}
+                                </TableCell>
+                                {row.kind === 'section' ? (
+                                    <TableCell
+                                        colSpan={report.entities.length + 2}
+                                        className="p-0"
+                                    />
+                                ) : (
+                                    <>
+                                        {row.cells.map((cell, index) => (
+                                            <TableCell
+                                                key={
+                                                    report.entities[index]
+                                                        ?.company_id ?? index
+                                                }
+                                                className={cn(
+                                                    AMOUNT_CLASS,
+                                                    NUMERIC_CLASS,
+                                                )}
+                                            >
+                                                {formatAmount(cell)}
+                                            </TableCell>
+                                        ))}
                                         <TableCell
-                                            key={
-                                                report.entities[index]
-                                                    ?.company_id ?? index
-                                            }
                                             className={cn(
                                                 AMOUNT_CLASS,
                                                 NUMERIC_CLASS,
                                             )}
                                         >
-                                            {formatCents(cell)}
+                                            {formatAmount(row.elimination)}
                                         </TableCell>
-                                    ))}
-                                    <TableCell
-                                        className={cn(
-                                            AMOUNT_CLASS,
-                                            NUMERIC_CLASS,
-                                        )}
-                                    >
-                                        {formatCents(row.elimination)}
-                                    </TableCell>
-                                    <TableCell
-                                        className={cn(
-                                            AMOUNT_CLASS,
-                                            NUMERIC_CLASS,
-                                            'font-semibold',
-                                            row.emphasis &&
-                                                EMPHASIS_CLASS[row.emphasis],
-                                        )}
-                                        data-testid={`consolidation-total-${row.code ?? row.key}`}
-                                    >
-                                        {formatCents(row.total)}
-                                    </TableCell>
-                                </>
-                            )}
-                        </TableRow>
-                    ))}
+                                        <TableCell
+                                            className={cn(
+                                                AMOUNT_CLASS,
+                                                NUMERIC_CLASS,
+                                                'font-semibold',
+                                                row.emphasis &&
+                                                    EMPHASIS_CLASS[
+                                                        row.emphasis
+                                                    ],
+                                            )}
+                                            data-testid={`consolidation-total-${row.code ?? row.key}`}
+                                        >
+                                            {formatAmount(row.total)}
+                                        </TableCell>
+                                    </>
+                                )}
+                            </TableRow>
+                        );
+                    })}
                 </TableBody>
             </Table>
         </div>

@@ -134,6 +134,10 @@ test.describe('Laporan Keuangan Konsolidasi', () => {
         await expect(
             trialBalance.getByTestId('consolidation-row-total'),
         ).toBeVisible();
+        // TB seimbang: baris Total menampilkan 0,00, bukan tanda pisah.
+        await expect(
+            trialBalance.getByTestId('consolidation-total-total'),
+        ).toHaveText('0,00');
         const totals = page.getByTestId('consolidation-tb-totals');
         await expect(totals).toBeVisible();
         await expect(

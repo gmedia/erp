@@ -93,6 +93,71 @@ interface ConsolidationEliminationDialogProps {
 const accountLabel = (item: AccountOption): string =>
     `${item.code} - ${item.name}`;
 
+interface ManualEliminationListProps {
+    eliminations: ConsolidationElimination[];
+    canManage: boolean;
+    loading: boolean;
+    label: (key: string) => string;
+    onRemove: (ulid: string) => void;
+}
+
+function ManualEliminationList({
+    eliminations,
+    canManage,
+    loading,
+    label,
+    onRemove,
+}: Readonly<ManualEliminationListProps>) {
+    return (
+        <div
+            className="grid gap-2 border-t pt-3"
+            data-testid="consolidation-manual-eliminations"
+        >
+            <h3 className="text-sm font-semibold">{label('existing_title')}</h3>
+            {eliminations.length === 0 && (
+                <p className="text-sm text-muted-foreground">
+                    {label('existing_empty')}
+                </p>
+            )}
+            {eliminations.map((elimination) => (
+                <div
+                    key={elimination.ulid}
+                    className="flex items-center justify-between gap-3 rounded-lg border p-2"
+                >
+                    <div className="min-w-0 text-sm">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <Badge variant="outline">
+                                {label(`type_${elimination.elimination_type}`)}
+                            </Badge>
+                            <span className="font-mono text-xs">
+                                {elimination.debit_account_code} /{' '}
+                                {elimination.credit_account_code}
+                            </span>
+                        </div>
+                        <div className="tabular-nums">
+                            {formatMoney(elimination.amount)}
+                        </div>
+                    </div>
+                    {canManage && (
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            disabled={loading || !elimination.ulid}
+                            aria-label={label('remove')}
+                            onClick={() =>
+                                elimination.ulid && onRemove(elimination.ulid)
+                            }
+                        >
+                            <Trash2 className="h-4 w-4" />
+                        </Button>
+                    )}
+                </div>
+            ))}
+        </div>
+    );
+}
+
 export function ConsolidationEliminationDialog({
     open,
     onOpenChange,
@@ -221,58 +286,13 @@ export function ConsolidationEliminationDialog({
                     </Form>
                 ) : null}
 
-                <div
-                    className="grid gap-2 border-t pt-3"
-                    data-testid="consolidation-manual-eliminations"
-                >
-                    <h3 className="text-sm font-semibold">
-                        {p('existing_title')}
-                    </h3>
-                    {manualEliminations.length === 0 ? (
-                        <p className="text-sm text-muted-foreground">
-                            {p('existing_empty')}
-                        </p>
-                    ) : (
-                        manualEliminations.map((elimination) => (
-                            <div
-                                key={elimination.ulid}
-                                className="flex items-center justify-between gap-3 rounded-lg border p-2"
-                            >
-                                <div className="min-w-0 text-sm">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        <Badge variant="outline">
-                                            {p(
-                                                `type_${elimination.elimination_type}`,
-                                            )}
-                                        </Badge>
-                                        <span className="font-mono text-xs">
-                                            {elimination.debit_account_code} /{' '}
-                                            {elimination.credit_account_code}
-                                        </span>
-                                    </div>
-                                    <div className="tabular-nums">
-                                        {formatMoney(elimination.amount)}
-                                    </div>
-                                </div>
-                                {canManage ? (
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="icon"
-                                        disabled={loading || !elimination.ulid}
-                                        aria-label={p('remove')}
-                                        onClick={() =>
-                                            elimination.ulid &&
-                                            onRemove(elimination.ulid)
-                                        }
-                                    >
-                                        <Trash2 className="h-4 w-4" />
-                                    </Button>
-                                ) : null}
-                            </div>
-                        ))
-                    )}
-                </div>
+                <ManualEliminationList
+                    eliminations={manualEliminations}
+                    canManage={canManage}
+                    loading={loading}
+                    label={p}
+                    onRemove={onRemove}
+                />
             </DialogContent>
         </Dialog>
     );
