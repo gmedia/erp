@@ -238,6 +238,12 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `projects.task_cycle` | 422 | `PUT /api/projects/{project}/tasks/{task}` | A task cannot be its own parent or a descendant's child (circular WBS hierarchy). |
 | `projects.task_has_children` | 422 | `DELETE /api/projects/{project}/tasks/{task}` | The task has sub-tasks and cannot be deleted. |
 | `projects.milestone_billed` | 422 | `PUT/DELETE /api/projects/{project}/milestones/{milestone}` | A billed milestone can no longer be changed or deleted. |
+| `projects.nothing_to_bill` | 422 | `POST /api/projects/{project}/bill` | There are no billable items for this project. |
+| `projects.customer_required` | 422 | `POST /api/projects/{project}/bill` | The project has no customer, so it cannot be billed. |
+| `projects.not_billable` | 422 | `POST /api/projects/{project}/bill` | This project cannot be billed (cancelled or internal). |
+| `projects.fiscal_year_missing` | 422 | `POST /api/projects/{project}/bill`, `POST /api/projects/{project}/revenue-recognitions` | No open fiscal year covers the selected date. |
+| `projects.currency_not_supported` | 422 | `POST /api/projects/{project}/bill`, `POST /api/projects/{project}/revenue-recognitions` | Only projects in the base currency (IDR) can be billed or recognized. |
+| `projects.tax_group_unsupported` | 422 | `POST /api/projects/{project}/bill` | The selected tax group cannot be applied to a project invoice (withholding or inconsistent tax lines). |
 | `project_timesheet.overlaps_approved_leave` | 422 | `POST`/`PUT /api/project-timesheets` (jam dicatat pada tanggal cuti disetujui) | Hours cannot be logged on :date: the employee has approved leave on that date. |
 | `project_timesheet.not_editable` | 422 | `PUT /api/project-timesheets/{project_timesheet}` | Only draft or rejected timesheets can be changed. |
 | `project_timesheet.no_entries` | 422 | `POST /api/project-timesheets/{project_timesheet}/submit` | The timesheet has no entries to submit. |
@@ -249,6 +255,11 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `project_labor.already_absorbed` | 422 | `POST /api/project-timesheets/{projectTimesheet}/absorb-labor` | Labor cost for this timesheet has already been absorbed into project cost. |
 | `project_labor.nothing_to_absorb` | 422 | `POST /api/project-timesheets/{projectTimesheet}/absorb-labor` | This timesheet has no labor cost to absorb. |
 | `project_profitability.invalid_filter` | 422 | `GET /api/reports/project-profitability`, `GET /api/projects/{project}/profitability` | The profitability filter is invalid. |
+| `project_revenue.not_recognizable` | 422 | `POST /api/projects/{project}/revenue-recognitions` | Revenue cannot be recognized for a cancelled or internal project. |
+| `project_revenue.invalid_estimate` | 422 | `POST /api/projects/{project}/revenue-recognitions` | The estimated total cost must be greater than zero. |
+| `project_revenue.period_already_recognized` | 422 | `POST /api/projects/{project}/revenue-recognitions` | Revenue for this period (or a later one) has already been recognized. |
+| `project_revenue.nothing_to_recognize` | 422 | `POST /api/projects/{project}/revenue-recognitions` | There is no additional revenue to recognize for this period. |
+| `project_revenue.draft_invoice_pending` | 422 | `POST /api/projects/{project}/revenue-recognitions` | Revenue cannot be recognized while the project has draft invoices that are not yet posted. |
 | `manufacturing.bom_cycle_detected` | 422 | `POST /api/boms`, `PUT /api/boms/{bom}`, `POST /api/boms/{bom}/versions/{version}/activate`, `POST /api/boms/{bom}/versions/{version}/clone`, `GET /api/boms/{bom}/explode` | A BOM cannot contain itself directly or indirectly (circular reference). |
 | `manufacturing.bom_depth_exceeded` | 422 | `POST /api/boms`, `PUT /api/boms/{bom}`, `POST /api/boms/{bom}/versions/{version}/activate`, `POST /api/boms/{bom}/versions/{version}/clone`, `GET /api/boms/{bom}/explode` | The BOM structure is deeper than the 10 level limit. |
 | `manufacturing.bom_no_active_version` | 422 | `GET /api/boms/{bom}/explode` | This BOM has no active version to explode. |
