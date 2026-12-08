@@ -151,7 +151,15 @@ class PostSupplierBillJournalAction
                 $accountTypes[$accountId] ?? null,
             );
 
-            $this->addToAccountGroup($groups, $accountId, $departmentId, $this->roundLineAmount($itemBase + $itemTaxBase));
+            // T4C-PR3a (#1105): item yang ditandai proyek membawa tag ke baris beban jurnal.
+            $this->addToAccountGroup(
+                $groups,
+                $accountId,
+                $departmentId,
+                $this->roundLineAmount($itemBase + $itemTaxBase),
+                $item->project_id !== null ? (int) $item->project_id : null,
+                $item->project_id !== null && $item->project_task_id !== null ? (int) $item->project_task_id : null,
+            );
         }
 
         $lines = $this->groupedAccountLines($groups, asDebit: true, memo: $memo);

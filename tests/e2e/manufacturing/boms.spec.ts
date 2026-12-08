@@ -153,8 +153,19 @@ async function pickAsyncOption(
     search: string,
 ): Promise<void> {
     await combobox.click();
-    await page.getByPlaceholder('Search...').fill(search);
-    await page.getByRole('button', { name: new RegExp(search) }).first().click();
+    const popoverId = await combobox.getAttribute('aria-controls');
+    const popover = popoverId
+        ? page.locator(`[id="${popoverId}"]`)
+        : page
+              .locator('[data-slot="popover-content"][data-state="open"]')
+              .last();
+    await expect(popover).toBeVisible();
+    await popover.getByPlaceholder('Search...').fill(search);
+    await popover
+        .getByRole('button', { name: new RegExp(search) })
+        .first()
+        .click();
+    await expect(popover).toBeHidden();
 }
 
 async function expectNoHorizontalOverflow(page: Page): Promise<void> {

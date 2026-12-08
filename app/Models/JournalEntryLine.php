@@ -15,6 +15,8 @@ use Illuminate\Support\Carbon;
  * @property int $account_id
  * @property int|null $branch_id
  * @property int|null $department_id
+ * @property int|null $project_id
+ * @property int|null $project_task_id
  * @property numeric $debit
  * @property numeric $credit
  * @property string|null $memo
@@ -61,6 +63,8 @@ class JournalEntryLine extends Model
         'account_id',
         'branch_id',
         'department_id',
+        'project_id',
+        'project_task_id',
         'debit',
         'credit',
         'memo',
@@ -72,6 +76,8 @@ class JournalEntryLine extends Model
     protected $casts = [
         'debit' => 'decimal:2',
         'credit' => 'decimal:2',
+        'project_id' => 'integer',
+        'project_task_id' => 'integer',
     ];
 
     public function journalEntry(): BelongsTo
@@ -92,6 +98,16 @@ class JournalEntryLine extends Model
     public function department(): BelongsTo
     {
         return $this->belongsTo(Department::class);
+    }
+
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(Project::class);
+    }
+
+    public function projectTask(): BelongsTo
+    {
+        return $this->belongsTo(ProjectTask::class);
     }
 
     /**

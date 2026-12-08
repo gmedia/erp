@@ -52,7 +52,7 @@ class CancelExpenseClaimAction
             }
 
             $cancelDate = Carbon::now()->toDateString();
-            $this->assertPeriodOpen($cancelDate);
+            $this->assertPeriodOpen($cancelDate, $locked->company_id !== null ? (int) $locked->company_id : null, (int) $locked->branch_id);
 
             $reversalPosting = $this->reverser->reverse(
                 originalJournalEntryId: $locked->journal_entry_id,
@@ -118,8 +118,8 @@ class CancelExpenseClaimAction
         ]);
     }
 
-    private function assertPeriodOpen(string $entryDate): void
+    private function assertPeriodOpen(string $entryDate, ?int $companyId, int $branchId): void
     {
-        TreasuryPeriodGuard::assertOpen($this->periodGuard, $entryDate);
+        TreasuryPeriodGuard::assertOpen($this->periodGuard, $entryDate, $companyId, $branchId);
     }
 }

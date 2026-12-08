@@ -224,6 +224,9 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `projects.has_tasks` | 422 | `DELETE /api/projects/{project}` | The project already has WBS tasks and cannot be deleted. |
 | `projects.has_billed_milestones` | 422 | `DELETE /api/projects/{project}` | The project has billed milestones and cannot be deleted. |
 | `projects.has_timesheet_entries` | 422 | `DELETE /api/projects/{project}` | The project has project timesheet entries and cannot be deleted. |
+| `project_cost.project_invalid` | 422 | `POST/PUT /api/journal-entries`, `POST /api/expense-claims`, `POST /api/ess/expense-claims`, `POST/PUT /api/supplier-bills` | The selected project is not available (missing, other company/branch, cancelled, or completed). |
+| `projects.has_cost_references` | 422 | `DELETE /api/projects/{project}` | The project is referenced by journal, expense claim, supplier bill, or timesheet records and cannot be deleted. |
+| `projects.task_has_cost_references` | 422 | `DELETE /api/projects/{project}/tasks/{task}` | The task is referenced by journal, expense claim, supplier bill, or timesheet records and cannot be deleted. |
 | `projects.task_cycle` | 422 | `PUT /api/projects/{project}/tasks/{task}` | A task cannot be its own parent or a descendant's child (circular WBS hierarchy). |
 | `projects.task_has_children` | 422 | `DELETE /api/projects/{project}/tasks/{task}` | The task has sub-tasks and cannot be deleted. |
 | `projects.milestone_billed` | 422 | `PUT/DELETE /api/projects/{project}/milestones/{milestone}` | A billed milestone can no longer be changed or deleted. |
@@ -233,6 +236,11 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `project_timesheet.not_draft` | 422 | `DELETE /api/project-timesheets/{project_timesheet}` | Only draft timesheets can be deleted. |
 | `project_timesheet.not_submitted` | 422 | `POST /api/project-timesheets/{project_timesheet}/approve`, `.../reject` | Only submitted timesheets can be approved or rejected. |
 | `project_timesheet.approval_flow_active` | 422 | `POST /api/project-timesheets/{project_timesheet}/approve`, `.../reject` (alur persetujuan aktif) | An approval flow is running for this timesheet; decide it through the approval inbox. |
+| `project_labor.not_approved` | 422 | `POST /api/project-timesheets/{projectTimesheet}/absorb-labor` | Only approved timesheets can be absorbed into project cost. |
+| `project_labor.invalid_accounts` | 422 | `POST /api/project-timesheets/{projectTimesheet}/absorb-labor` | The project direct cost account must be an expense account different from the labor absorption account. |
+| `project_labor.already_absorbed` | 422 | `POST /api/project-timesheets/{projectTimesheet}/absorb-labor` | Labor cost for this timesheet has already been absorbed into project cost. |
+| `project_labor.nothing_to_absorb` | 422 | `POST /api/project-timesheets/{projectTimesheet}/absorb-labor` | This timesheet has no labor cost to absorb. |
+| `project_profitability.invalid_filter` | 422 | `GET /api/reports/project-profitability`, `GET /api/projects/{project}/profitability` | The profitability filter is invalid. |
 | `manufacturing.bom_cycle_detected` | 422 | `POST /api/boms`, `PUT /api/boms/{bom}`, `POST /api/boms/{bom}/versions/{version}/activate`, `POST /api/boms/{bom}/versions/{version}/clone`, `GET /api/boms/{bom}/explode` | A BOM cannot contain itself directly or indirectly (circular reference). |
 | `manufacturing.bom_depth_exceeded` | 422 | `POST /api/boms`, `PUT /api/boms/{bom}`, `POST /api/boms/{bom}/versions/{version}/activate`, `POST /api/boms/{bom}/versions/{version}/clone`, `GET /api/boms/{bom}/explode` | The BOM structure is deeper than the 10 level limit. |
 | `manufacturing.bom_no_active_version` | 422 | `GET /api/boms/{bom}/explode` | This BOM has no active version to explode. |
@@ -252,6 +260,16 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `manufacturing.production_order_pending_approval` | 422 | `POST /api/production-orders/{productionOrder}/release` | This production order is waiting for approval and cannot be released directly. |
 | `manufacturing.production_order_approval_required` | 422 | `POST /api/production-orders/{productionOrder}/release` | An approval flow is configured for production orders. Release happens through the approval. |
 | `manufacturing.production_order_not_cancellable` | 422 | `POST /api/production-orders/{productionOrder}/cancel` | Only draft or released production orders can be cancelled. |
+| `manufacturing.production_order_not_released` | 422 | `POST /api/production-orders/{productionOrder}/issue` | Only released production orders can issue materials. |
+| `manufacturing.production_order_not_in_progress` | 422 | `POST /api/production-orders/{productionOrder}/complete` | Only in-progress production orders can be completed. |
+| `manufacturing.production_order_not_reversible` | 422 | `POST /api/production-orders/{productionOrder}/reverse` | Only in-progress or completed production orders can be reversed. |
+| `manufacturing.production_order_date_before_start` | 422 | `POST /api/production-orders/{productionOrder}/{complete,reverse}` | The date must not be before the actual start or end date of the production order. |
+| `manufacturing.production_order_invalid_output` | 422 | `POST /api/production-orders/{productionOrder}/complete` | Completed quantity must be greater than zero, and scrap and overhead must not be negative. |
+| `manufacturing.production_order_no_target_warehouse` | 422 | `POST /api/production-orders/{productionOrder}/complete` | Set a target warehouse on the production order before completing it. |
+| `manufacturing.production_order_no_source_warehouse` | 422 | `POST /api/production-orders/{productionOrder}/issue` | A material line has no warehouse and the production order has no source warehouse. |
+| `manufacturing.production_order_nothing_to_consume` | 422 | `POST /api/production-orders/{productionOrder}/issue` | There is no material quantity to issue for this production order. |
+| `manufacturing.production_order_cost_overflow` | 422 | `POST /api/production-orders/{productionOrder}/{issue,complete}` | Cost value is too large to be posted for this production order. |
+| `manufacturing.production_order_warehouse_mismatch` | 422 | `POST /api/production-orders/{productionOrder}/{issue,complete}` | Warehouse must belong to the branch and company of the production order. |
 | `approval.self_approval_forbidden` | 403 | `POST /api/my-approvals/{approvalRequest}/approve` | You cannot approve a document you submitted or that is restricted for your account. |
 | `subscription.not_editable` | 422 | `PUT /api/subscriptions/{subscription}` | Only draft subscriptions can be edited. |
 | `subscription.not_deletable` | 422 | `DELETE /api/subscriptions/{subscription}` | Only draft subscriptions can be deleted. |
