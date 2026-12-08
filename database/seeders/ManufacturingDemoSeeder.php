@@ -36,6 +36,7 @@ class ManufacturingDemoSeeder extends Seeder
 {
     /** Kode produk demo manufaktur; dikecualikan dari seeder pembelian agar seed ulang tidak mengubah isi PO demo. */
     public const PRODUCT_CODES = ['RM-WOOD-101', 'RM-WOOD-102', 'RM-HW-101', 'RM-HW-102', 'SA-FURN-101', 'FG-FURN-101'];
+
     /** Tahun dokumen demo; tetap agar nomor stabil lintas hari. */
     private const YEAR = '2026';
 
