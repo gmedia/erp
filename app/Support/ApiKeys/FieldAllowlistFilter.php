@@ -24,6 +24,12 @@ final class FieldAllowlistFilter
 
     public const STOCK = 'stock';
 
+    public const SUBSCRIPTIONS = 'subscriptions';
+
+    public const PRODUCTION_ORDERS = 'production_orders';
+
+    public const PROJECTS = 'projects';
+
     /**
      * Field aman per resource, sesuai urutan keluaran.
      *
@@ -46,6 +52,20 @@ final class FieldAllowlistFilter
             'product_code', 'product_name', 'warehouse_code', 'warehouse_name',
             'balance_after', 'average_cost_after', 'last_movement_at',
         ],
+        // Tanpa nama/kontak pelanggan, catatan bebas, atau deskripsi: hanya kode, nominal, tanggal, status.
+        self::SUBSCRIPTIONS => [
+            'ulid', 'subscription_number', 'status', 'plan_code', 'plan_name', 'quantity', 'unit_price', 'currency_code',
+            'start_date', 'end_date', 'next_billing_date', 'auto_post_invoice', 'branch_name', 'updated_at',
+        ],
+        self::PRODUCTION_ORDERS => [
+            'ulid', 'order_number', 'status', 'product_code', 'product_name', 'unit_name', 'quantity',
+            'quantity_completed', 'quantity_scrapped', 'planned_start_date', 'planned_end_date',
+            'actual_start_date', 'actual_end_date', 'total_cost', 'branch_name', 'updated_at',
+        ],
+        self::PROJECTS => [
+            'ulid', 'project_number', 'name', 'billing_type', 'status', 'currency_code', 'contract_value',
+            'budget_amount', 'start_date', 'target_end_date', 'actual_end_date', 'branch_name', 'updated_at',
+        ],
     ];
 
     /**
@@ -58,6 +78,9 @@ final class FieldAllowlistFilter
         self::SALES_ORDERS => ['ulid'],
         self::CUSTOMER_INVOICES => ['invoice_number'],
         self::STOCK => ['product_code', 'warehouse_code'],
+        self::SUBSCRIPTIONS => ['ulid'],
+        self::PRODUCTION_ORDERS => ['ulid'],
+        self::PROJECTS => ['ulid'],
     ];
 
     /**

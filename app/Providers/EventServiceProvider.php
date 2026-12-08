@@ -19,6 +19,13 @@ use App\Listeners\MirrorPurchaseOrderApprovalStatus;
 use App\Listeners\MirrorPurchaseRequestApprovalStatus;
 use App\Listeners\MirrorVehicleLoanApprovalStatus;
 use App\Listeners\SecurityLogAuthListener;
+use App\Models\CustomerInvoice;
+use App\Models\DeliveryOrder;
+use App\Models\IntercompanyTransaction;
+use App\Models\ProductionOrder;
+use App\Models\SalesOrder;
+use App\Models\SubscriptionBillingRecord;
+use App\Observers\DomainWebhookBridgeObserver;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Auth\Listeners\SendEmailVerificationNotification;
 use Illuminate\Foundation\Support\Providers\EventServiceProvider as ServiceProvider;
@@ -79,5 +86,18 @@ class EventServiceProvider extends ServiceProvider
         ],
     ];
 
-    // Intentionally empty. Behavior is inherited from the base provider.
+    /**
+     * Jembatan event domain -> webhook (T4E-PR3, #1122). Observer hanya mengantre pengiriman (afterCommit).
+     * Milestone proyek dipicu eksplisit dari BillProjectAction (UPDATE massal tidak memicu event model).
+     *
+     * @var array<class-string, class-string|array<int, class-string>>
+     */
+    protected $observers = [
+        SalesOrder::class => DomainWebhookBridgeObserver::class,
+        DeliveryOrder::class => DomainWebhookBridgeObserver::class,
+        CustomerInvoice::class => DomainWebhookBridgeObserver::class,
+        SubscriptionBillingRecord::class => DomainWebhookBridgeObserver::class,
+        ProductionOrder::class => DomainWebhookBridgeObserver::class,
+        IntercompanyTransaction::class => DomainWebhookBridgeObserver::class,
+    ];
 }

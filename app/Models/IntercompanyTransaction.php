@@ -212,11 +212,17 @@ class IntercompanyTransaction extends Model implements EnforcesApprovalSoD
         return $this->belongsTo(Account::class, 'target_counterpart_account_id');
     }
 
+    /**
+     * @return BelongsTo<JournalEntry, $this>
+     */
     public function sourceJournalEntry(): BelongsTo
     {
         return $this->belongsTo(JournalEntry::class, 'source_journal_entry_id');
     }
 
+    /**
+     * @return BelongsTo<JournalEntry, $this>
+     */
     public function targetJournalEntry(): BelongsTo
     {
         return $this->belongsTo(JournalEntry::class, 'target_journal_entry_id');

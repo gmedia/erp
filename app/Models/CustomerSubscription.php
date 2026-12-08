@@ -114,6 +114,14 @@ class CustomerSubscription extends Model
         return $this->belongsTo(Branch::class);
     }
 
+    /**
+     * @return BelongsTo<Currency, $this>
+     */
+    public function currency(): BelongsTo
+    {
+        return $this->belongsTo(Currency::class);
+    }
+
     public function subscriptionPlan(): BelongsTo
     {
         return $this->belongsTo(SubscriptionPlan::class);
