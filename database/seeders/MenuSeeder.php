@@ -1689,6 +1689,27 @@ class MenuSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'projects',
+                'display_name' => 'Projects',
+                'permissions' => [
+                    'project',
+                ],
+                'icon' => 'FolderKanban',
+                'url' => null,
+                'child' => [
+                    [
+                        'name' => 'projects_list',
+                        'display_name' => 'Project List',
+                        'permissions' => [
+                            'project',
+                        ],
+                        'icon' => 'FolderKanban',
+                        'url' => 'projects',
+                        'child' => [],
+                    ],
+                ],
+            ],
+            [
                 'name' => 'manufacturing',
                 'display_name' => 'Manufacturing',
                 'permissions' => [
