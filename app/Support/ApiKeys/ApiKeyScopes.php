@@ -44,6 +44,9 @@ final class ApiKeyScopes
         FieldAllowlistFilter::SALES_ORDERS => self::SALES_ORDERS_READ,
         FieldAllowlistFilter::CUSTOMER_INVOICES => self::CUSTOMER_INVOICES_READ,
         FieldAllowlistFilter::STOCK => self::STOCK_READ,
+        FieldAllowlistFilter::SUBSCRIPTIONS => self::SUBSCRIPTIONS_READ,
+        FieldAllowlistFilter::PRODUCTION_ORDERS => self::MANUFACTURING_READ,
+        FieldAllowlistFilter::PROJECTS => self::PROJECTS_READ,
     ];
 
     public static function isWildcard(string $scope): bool

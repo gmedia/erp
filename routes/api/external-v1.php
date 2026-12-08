@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ExternalV1\ExternalApiController;
+use App\Http\Controllers\ExternalV1\ExternalOperationsApiController;
 use Illuminate\Support\Facades\Route;
 
 // API eksternal v1 (read-only, API key terlingkup; T4E-PR1 #1088). Dimuat di routes/api.php dengan
@@ -24,4 +25,20 @@ Route::middleware('api.key:customer_invoices:read')->group(function () {
 
 Route::middleware('api.key:stock:read')->group(function () {
     Route::get('stock-on-hand', [ExternalApiController::class, 'stockOnHand']);
+});
+
+// Langganan, perintah produksi, dan proyek (T4E-PR3 #1122): scope granular per resource, identifier publik `ulid`.
+Route::middleware('api.key:subscriptions:read')->group(function () {
+    Route::get('subscriptions', [ExternalOperationsApiController::class, 'subscriptions']);
+    Route::get('subscriptions/{ulid}', [ExternalOperationsApiController::class, 'subscription']);
+});
+
+Route::middleware('api.key:manufacturing:read')->group(function () {
+    Route::get('production-orders', [ExternalOperationsApiController::class, 'productionOrders']);
+    Route::get('production-orders/{ulid}', [ExternalOperationsApiController::class, 'productionOrder']);
+});
+
+Route::middleware('api.key:projects:read')->group(function () {
+    Route::get('projects', [ExternalOperationsApiController::class, 'projects']);
+    Route::get('projects/{ulid}', [ExternalOperationsApiController::class, 'project']);
 });

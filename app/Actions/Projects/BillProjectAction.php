@@ -21,6 +21,7 @@ use App\Models\TaxRule;
 use App\Services\Projects\ProjectContractPositionService;
 use App\Services\Sales\CustomerInvoiceNumberGenerator;
 use App\Services\Tax\TaxRuleLookupService;
+use App\Services\Webhooks\DomainEventWebhookPublisher;
 use App\Support\Database\TransactionRetrier;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Carbon;
@@ -59,6 +60,7 @@ class BillProjectAction
         private readonly SyncDocumentTaxLinesAction $syncTaxLines,
         private readonly TaxRuleLookupService $taxRules,
         private readonly ProjectContractPositionService $positions,
+        private readonly DomainEventWebhookPublisher $webhooks,
     ) {}
 
     /**
@@ -104,6 +106,7 @@ class BillProjectAction
 
             $this->reconcileTotals($invoice->refresh());
             $this->markBilled($sources, (int) $invoice->id);
+            $this->publishBilledMilestones($locked, $sources['milestones']);
 
             return $invoice->refresh()->load('items');
         }, 'concurrency.conflict');
@@ -431,6 +434,21 @@ class BillProjectAction
             'base_tax_amount' => $tax,
             'base_grand_total' => $grand,
         ])->save();
+    }
+
+    /**
+     * Event webhook `project.milestone_billed` per termin yang baru ditagih (antre afterCommit; bukan HTTP sinkron).
+     *
+     * @param  list<int>  $milestoneIds
+     */
+    private function publishBilledMilestones(Project $project, array $milestoneIds): void
+    {
+        if ($milestoneIds === []) {
+            return;
+        }
+
+        ProjectMilestone::query()->whereIn('id', $milestoneIds)->orderBy('sequence')->get()
+            ->each(fn (ProjectMilestone $milestone) => $this->webhooks->projectMilestoneBilled($project, $milestone));
     }
 
     /**
