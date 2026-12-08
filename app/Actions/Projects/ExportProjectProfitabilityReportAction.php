@@ -18,7 +18,7 @@ class ExportProjectProfitabilityReportAction
     /**
      * @param  array<int, int>  $branchIds
      */
-    public function execute(FormRequest $request, array $branchIds): JsonResponse
+    public function execute(FormRequest $request, array $branchIds, ?int $companyId = null): JsonResponse
     {
         $filters = array_filter(
             $request->validated(),
@@ -30,7 +30,7 @@ class ExportProjectProfitabilityReportAction
         $path = 'exports/' . $filename;
 
         ExportStorage::store(
-            new ProjectProfitabilityExport($filters, $branchIds),
+            new ProjectProfitabilityExport($filters, $branchIds, $companyId),
             $path,
             $isCsv ? ExcelFormat::CSV : ExcelFormat::XLSX,
         );

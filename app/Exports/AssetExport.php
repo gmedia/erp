@@ -25,6 +25,8 @@ class AssetExport extends BaseExport implements WithColumnFormatting
             'supplier',
         ]);
 
+        $this->applyCompanyFilter($query, $this->filters);
+
         $filterService = app(AssetFilterService::class);
 
         // Batas cabang (dipaksa controller) berlaku di jalur search maupun non-search.

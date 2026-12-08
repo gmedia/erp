@@ -756,20 +756,35 @@ describe('Review #1085: cakupan cabang', function () {
         ]))->assertUnprocessable()->assertJsonValidationErrors('code');
     });
 
-    test('pengguna tanpa batas cabang memindahkan BOM: company_id header dan baris ikut disinkronkan', function () {
+    test('pengguna tanpa batas cabang memindahkan BOM antar cabang satu perusahaan: company_id header dan baris tetap sinkron', function () {
+        versionedBomActor();
+        $company = Company::query()->orderByDesc('is_default')->orderBy('id')->firstOrFail();
+        $branchA = Branch::factory()->create(['company_id' => $company->id]);
+        $branchB = Branch::factory()->create(['company_id' => $company->id]);
+        $material = versionedBomProduct('raw_material');
+        $ulid = versionedBomCreate(versionedBomProduct(), [['raw_material_id' => $material->id, 'quantity' => '1']], ['branch_id' => $branchA->id], activate: false);
+
+        putJson("/api/boms/{$ulid}", ['branch_id' => $branchB->id])->assertOk()
+            ->assertJsonPath('data.company_id', $company->id);
+
+        $header = BomHeader::query()->where('ulid', $ulid)->firstOrFail();
+        expect($header->branch_id)->toBe($branchB->id)
+            ->and($header->company_id)->toBe($company->id)
+            ->and(BillOfMaterial::query()->whereIn('bom_version_id', $header->versions()->select('id'))->pluck('company_id')->unique()->all())->toBe([$company->id]);
+    });
+
+    test('memindahkan BOM ke cabang perusahaan lain ditolak 403 company.scope_forbidden tanpa mengubah data (T4D-PR3b)', function () {
         versionedBomActor();
         $branchA = Branch::factory()->create();
         $branchB = Branch::factory()->create(['company_id' => Company::factory()]);
         $material = versionedBomProduct('raw_material');
         $ulid = versionedBomCreate(versionedBomProduct(), [['raw_material_id' => $material->id, 'quantity' => '1']], ['branch_id' => $branchA->id], activate: false);
 
-        putJson("/api/boms/{$ulid}", ['branch_id' => $branchB->id])->assertOk()
-            ->assertJsonPath('data.company_id', $branchB->company_id);
+        putJson("/api/boms/{$ulid}", ['branch_id' => $branchB->id])
+            ->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
 
         $header = BomHeader::query()->where('ulid', $ulid)->firstOrFail();
-        expect($header->branch_id)->toBe($branchB->id)
-            ->and($header->company_id)->toBe($branchB->company_id)
-            ->and(BillOfMaterial::query()->whereIn('bom_version_id', $header->versions()->select('id'))->pluck('company_id')->unique()->all())->toBe([$branchB->company_id]);
+        expect($header->branch_id)->toBe($branchA->id)->and($header->company_id)->toBe($branchA->company_id);
     });
 
     test('explode: gudang lintas cabang 403 dan tanpa gudang tidak membocorkan biaya cabang lain', function () {
@@ -902,7 +917,7 @@ describe('Review #1085: rentang tanggal & kode unik', function () {
     });
 
     test('kode unik per perusahaan; tabrakan konkuren di DB menjadi 422 pada field code', function () {
-        versionedBomActor();
+        versionedBomActor(['view_all_companies']);
         $branchA = Branch::factory()->create();
         $branchB = Branch::factory()->create(['company_id' => Company::factory()]);
         $material = versionedBomProduct('raw_material');
@@ -912,7 +927,7 @@ describe('Review #1085: rentang tanggal & kode unik', function () {
         postJson('/api/boms', versionedBomPayload(versionedBomProduct(), $line, ['code' => 'BOM-DUP', 'branch_id' => $branchA->id]))
             ->assertStatus(422)->assertJsonValidationErrors('code');
         // Perusahaan berbeda boleh memakai kode yang sama (unique komposit company_id + code).
-        postJson('/api/boms', versionedBomPayload(versionedBomProduct(), $line, ['code' => 'BOM-DUP', 'branch_id' => $branchB->id]))->assertCreated();
+        postJson('/api/boms', versionedBomPayload(versionedBomProduct(), $line, ['code' => 'BOM-DUP', 'branch_id' => $branchB->id]), ['X-Company-Id' => (string) $branchB->company_id])->assertCreated();
 
         // Simulasi race: validasi lolos (cek unique dilewati) tetapi INSERT menabrak unique DB.
         $action = app(SaveBomAction::class);

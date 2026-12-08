@@ -2,6 +2,7 @@
 
 namespace App\Exports\Concerns;
 
+use App\Support\Company\CompanyQueryScope;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -60,10 +61,23 @@ trait InteractsWithExportFilters
         array $dateRangeFilters = [],
         array $allowedSortColumns = []
     ): void {
+        $this->applyCompanyFilter($query, $filters);
         $this->applySearchFilter($query, $filters, $searchColumns);
         $this->applyExactFilters($query, $filters, $exactFilters);
         $this->applyDateRangeFilters($query, $filters, $dateRangeFilters);
         $this->applySorting($query, $filters, $allowedSortColumns);
+    }
+
+    /**
+     * Batas perusahaan aktif (T4D-PR3b, #1121). Diisi server lewat `$scopeFilters`, bukan input request.
+     *
+     * @param  array<string, mixed>  $filters
+     */
+    protected function applyCompanyFilter(Builder $query, array $filters): void
+    {
+        if (isset($filters['company_id']) && $filters['company_id'] !== '') {
+            CompanyQueryScope::apply($query, (int) $filters['company_id']);
+        }
     }
 
     /**

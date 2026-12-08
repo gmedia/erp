@@ -16,12 +16,13 @@ class IndexSupplierReturnsAction
         private SupplierReturnFilterService $filterService
     ) {}
 
-    public function execute(IndexSupplierReturnRequest $request): LengthAwarePaginator
+    public function execute(IndexSupplierReturnRequest $request, ?int $companyId = null): LengthAwarePaginator
     {
         return $this->executeConfiguredMappedIndexRequest(
             $request,
             $this->filterService,
             TransactionMappedIndexConfigurations::for('supplier_returns'),
+            companyId: $companyId,
         );
     }
 }

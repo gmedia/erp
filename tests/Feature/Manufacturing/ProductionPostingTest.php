@@ -26,6 +26,7 @@ use App\Support\Accounting\BcMath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 
+use function Pest\Laravel\getJson;
 use function Pest\Laravel\postJson;
 
 uses(RefreshDatabase::class)->group('manufacturing');
@@ -755,6 +756,28 @@ describe('Isolasi perusahaan (view_all_branches tanpa view_all_companies)', func
             ->and($order->refresh()->status)->toBe('released')
             ->and(StockMovement::query()->where('reference_type', ProductionOrder::class)->count())->toBe(0);
     });
+
+    test('ringkasan KPI hanya menghitung order perusahaan aktif dan POST ke cabang perusahaan lain 403', function () {
+        $world = postingWorld([...POSTING_PERMISSIONS, 'production_order.create', 'view_all_branches']);
+        $foreign = postingForeignWorld($world);
+        $material = postingMaterial();
+        postingOrder($world, [[$material, '1']], ['status' => 'draft']);
+        postingOrder($world, [[$material, '1']], ['status' => 'released']);
+        postingOrder($foreign, [[$material, '1']], ['status' => 'completed']);
+        postingOrder($foreign, [[$material, '1']], ['status' => 'draft']);
+        Sanctum::actingAs($world['user'], ['*']);
+
+        $this->getJson('/api/production-orders?per_page=1')
+            ->assertOk()
+            ->assertJsonPath('summary.total', 2)
+            ->assertJsonPath('summary.draft', 1)
+            ->assertJsonPath('summary.released', 1)
+            ->assertJsonPath('summary.completed', 0);
+
+        $this->postJson('/api/production-orders', ['branch_id' => $foreign['branch']->id])
+            ->assertForbidden()
+            ->assertJsonPath('error_code', 'company.scope_forbidden');
+    });
 });
 
 describe('Penguncian periode multi-perusahaan', function () {
@@ -1104,5 +1127,66 @@ describe('Kepemilikan gudang dan batas nilai', function () {
 
         expect($order->refresh()->status)->toBe('in_progress')
             ->and(StockMovement::query()->where('movement_type', 'production_output')->count())->toBe(0);
+    });
+});
+
+describe('Resource UI (T4B-PR6, #1106)', function () {
+    test('detail memuat nomor jurnal WIP dan penyelesaian untuk tautan pencarian jurnal', function () {
+        $world = postingWorld([...POSTING_PERMISSIONS, 'production_order.create']);
+        $material = postingMaterial();
+        postingStock($material, $world['source'], '50', '100.00');
+        $order = postingOrder($world, [[$material, '10']]);
+
+        postJson("/api/production-orders/{$order->ulid}/issue", ['issue_date' => now()->toDateString()])->assertOk();
+        postJson("/api/production-orders/{$order->ulid}/complete", [
+            'completion_date' => now()->toDateString(),
+            'quantity_completed' => '10',
+            'overhead_cost' => '500.00',
+        ])->assertOk();
+
+        $order->refresh();
+        $wip = JournalEntry::query()->findOrFail($order->wip_journal_entry_id);
+        $completion = JournalEntry::query()->findOrFail($order->completion_journal_entry_id);
+
+        getJson("/api/production-orders/{$order->ulid}")
+            ->assertOk()
+            ->assertJsonPath('data.wip_journal.entry_number', $wip->entry_number)
+            ->assertJsonPath('data.completion_journal.entry_number', $completion->entry_number)
+            ->assertJsonPath('data.material_cost', '1000.00')
+            ->assertJsonPath('data.overhead_cost', '500.00')
+            ->assertJsonPath('data.total_cost', '1500.00')
+            ->assertJsonPath('data.product.tracking_mode', $order->product->tracking_mode)
+            ->assertJsonStructure(['data' => ['items' => [['product' => ['tracking_mode'], 'product_lot']]]]);
+    });
+
+    test('order tanpa jurnal mengembalikan wip_journal dan completion_journal null', function () {
+        $world = postingWorld();
+        $order = postingOrder($world, [[postingMaterial(), '1']]);
+
+        getJson("/api/production-orders/{$order->ulid}")
+            ->assertOk()
+            ->assertJsonPath('data.wip_journal', null)
+            ->assertJsonPath('data.completion_journal', null)
+            ->assertJsonPath('data.sales_order', null);
+    });
+
+    test('daftar memuat ringkasan KPI per status yang dibatasi cabang pengguna', function () {
+        $world = postingWorld();
+        $material = postingMaterial();
+        postingOrder($world, [[$material, '1']], ['status' => 'draft']);
+        postingOrder($world, [[$material, '1']], ['status' => 'released']);
+        postingOrder($world, [[$material, '1']], ['status' => 'released']);
+
+        $foreignBranch = Branch::factory()->create();
+        postingOrder([...$world, 'branch' => $foreignBranch], [[$material, '1']], ['status' => 'completed']);
+
+        getJson('/api/production-orders?per_page=1')
+            ->assertOk()
+            ->assertJsonPath('summary.total', 3)
+            ->assertJsonPath('summary.draft', 1)
+            ->assertJsonPath('summary.released', 2)
+            ->assertJsonPath('summary.in_progress', 0)
+            ->assertJsonPath('summary.completed', 0)
+            ->assertJsonPath('summary.cancelled', 0);
     });
 });

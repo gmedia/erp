@@ -6,6 +6,7 @@ use App\Actions\Customers\ExportCustomersAction;
 use App\Actions\Customers\IndexCustomersAction;
 use App\Domain\Customers\CustomerFilterService;
 use App\DTOs\Customers\UpdateCustomerData;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\Customers\ExportCustomerRequest;
 use App\Http\Requests\Customers\IndexCustomerRequest;
 use App\Http\Requests\Customers\StoreCustomerRequest;
@@ -22,6 +23,8 @@ use Illuminate\Http\JsonResponse;
  */
 class CustomerController extends Controller
 {
+    use ResolvesCompanyScope;
+
     /**
      * Display a listing of the customers with filtering and sorting.
      *
@@ -29,7 +32,7 @@ class CustomerController extends Controller
      */
     public function index(IndexCustomerRequest $request): JsonResponse
     {
-        $customers = (new IndexCustomersAction(app(CustomerFilterService::class)))->execute($request);
+        $customers = (new IndexCustomersAction(app(CustomerFilterService::class)))->execute($request, $this->activeCompanyId($request));
 
         return (new CustomerCollection($customers))->response();
     }
@@ -39,7 +42,10 @@ class CustomerController extends Controller
      */
     public function store(StoreCustomerRequest $request): JsonResponse
     {
-        $customer = Customer::create($request->validated());
+        $validated = $request->validated();
+        $this->stampActiveCompany($request, $validated);
+
+        $customer = Customer::create($validated);
 
         return (new CustomerResource($customer))
             ->response()
@@ -80,6 +86,6 @@ class CustomerController extends Controller
      */
     public function export(ExportCustomerRequest $request, ExportCustomersAction $action): JsonResponse
     {
-        return $action->execute($request);
+        return $action->execute($request, ['company_id' => $this->activeCompanyId($request)]);
     }
 }

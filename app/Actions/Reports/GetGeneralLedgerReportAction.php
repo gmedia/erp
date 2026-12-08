@@ -5,6 +5,7 @@ namespace App\Actions\Reports;
 use App\Models\Account;
 use App\Models\FiscalYear;
 use App\Models\JournalEntryLine;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -23,6 +24,7 @@ class GetGeneralLedgerReportAction
             ->where('account_id', $filters['account_id'])
             ->whereHas('journalEntry', function (Builder $query) use ($filters): void {
                 $query->where('status', 'posted');
+                CompanyQueryScope::apply($query, $this->companyId($filters));
 
                 if (! empty($filters['fiscal_year_id'])) {
                     $query->where('fiscal_year_id', $filters['fiscal_year_id']);
@@ -86,6 +88,7 @@ class GetGeneralLedgerReportAction
             ->whereHas('journalEntry', function (Builder $query) use ($filters, $fiscalYearId, $isPnl): void {
                 $query->where('status', 'posted')
                     ->where('entry_date', '<', $filters['start_date']);
+                CompanyQueryScope::apply($query, $this->companyId($filters));
 
                 // Neraca: semua jurnal sebelum start_date (termasuk tahun sebelumnya).
                 // Laba rugi: hanya jurnal tahun fiskal yang dipilih.
@@ -121,13 +124,24 @@ class GetGeneralLedgerReportAction
 
         $sum = JournalEntryLine::query()
             ->where('account_id', $filters['account_id'])
-            ->whereHas('journalEntry', function (Builder $query) use ($fiscalYearStart): void {
+            ->whereHas('journalEntry', function (Builder $query) use ($fiscalYearStart, $filters): void {
                 $query->where('status', 'posted')
                     ->where('entry_date', '<', $fiscalYearStart);
+                CompanyQueryScope::apply($query, $this->companyId($filters));
             })
             ->selectRaw('COALESCE(SUM(debit), 0) - COALESCE(SUM(credit), 0) as net')
             ->value('net');
 
         return (float) $sum;
+    }
+
+    /**
+     * Perusahaan aktif (T4D-PR3b, #1121) diisi server ke `$filters['company_id']`; null = tanpa batasan.
+     *
+     * @param  array<string, mixed>  $filters
+     */
+    private function companyId(array $filters): ?int
+    {
+        return isset($filters['company_id']) && $filters['company_id'] !== '' ? (int) $filters['company_id'] : null;
     }
 }

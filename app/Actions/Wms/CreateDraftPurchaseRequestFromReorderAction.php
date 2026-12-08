@@ -10,6 +10,7 @@ use App\Models\PurchaseRequest;
 use App\Models\User;
 use App\Models\WarehouseReorderPoint;
 use App\Support\Access\BranchScopeResolver;
+use App\Support\Company\CompanyQueryScope;
 use App\Support\Database\TransactionRetrier;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Carbon;
@@ -50,10 +51,11 @@ class CreateDraftPurchaseRequestFromReorderAction
         ?int $departmentId = null,
         string $priority = self::DEFAULT_PRIORITY,
         ?string $notes = null,
+        ?int $companyId = null,
     ): PurchaseRequest {
-        return TransactionRetrier::run(function () use ($user, $lines, $departmentId, $priority, $notes): PurchaseRequest {
+        return TransactionRetrier::run(function () use ($user, $lines, $departmentId, $priority, $notes, $companyId): PurchaseRequest {
             $today = Carbon::today();
-            $points = $this->lockPoints($user, $lines);
+            $points = $this->lockPoints($user, $lines, $companyId);
             $branchId = (int) $points->first()->branch_id;
 
             $this->assertAllActive($points);
@@ -108,7 +110,7 @@ class CreateDraftPurchaseRequestFromReorderAction
      *
      * @throws ModelNotFoundException
      */
-    private function lockPoints(User $user, array $lines): Collection
+    private function lockPoints(User $user, array $lines, ?int $companyId = null): Collection
     {
         $ulids = collect($lines)->pluck('reorder_point_ulid')->map(fn (string $ulid): string => strtolower($ulid))->unique()->values();
 
@@ -127,6 +129,9 @@ class CreateDraftPurchaseRequestFromReorderAction
         if ($allowedBranchId !== null) {
             $query->where('branch_id', $allowedBranchId);
         }
+
+        // Titik milik perusahaan lain tidak ditemukan -> 404 seragam (T4D-PR3b, #1121).
+        CompanyQueryScope::apply($query, $companyId);
 
         $points = $query->get();
 

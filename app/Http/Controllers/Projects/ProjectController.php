@@ -4,11 +4,13 @@ namespace App\Http\Controllers\Projects;
 
 use App\Actions\Projects\SaveProjectAction;
 use App\Exceptions\ApiErrorException;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Concerns\ScopesProjectChildren;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Projects\SaveProjectRequest;
 use App\Http\Resources\Projects\ProjectResource;
 use App\Models\Project;
+use App\Support\Company\CompanyQueryScope;
 use App\Support\Projects\ProjectCostReferences;
 use App\Support\Projects\ProjectRuleSet;
 use Illuminate\Http\JsonResponse;
@@ -20,6 +22,7 @@ use Illuminate\Support\Facades\DB;
  */
 class ProjectController extends Controller
 {
+    use ResolvesCompanyScope;
     use ScopesProjectChildren;
 
     public function index(Request $request): JsonResponse
@@ -30,6 +33,7 @@ class ProjectController extends Controller
         $customerId = $request->query('customer_id');
 
         $projects = Project::query()
+            ->tap(fn ($query) => CompanyQueryScope::apply($query, $this->activeCompanyId($request)))
             ->with(Project::RESOURCE_RELATIONS)
             ->when($scopedBranchId !== null, fn ($query) => $query->where('branch_id', $scopedBranchId))
             ->when($search !== '', fn ($query) => $query->where(fn ($sub) => $sub

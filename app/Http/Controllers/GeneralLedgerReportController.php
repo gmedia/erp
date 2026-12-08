@@ -4,14 +4,17 @@ namespace App\Http\Controllers;
 
 use App\Actions\Reports\ExportGeneralLedgerReportAction;
 use App\Actions\Reports\GetGeneralLedgerReportAction;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\Reports\GeneralLedgerReportRequest;
 use Illuminate\Http\JsonResponse;
 
 class GeneralLedgerReportController extends Controller
 {
+    use ResolvesCompanyScope;
+
     public function index(GeneralLedgerReportRequest $request, GetGeneralLedgerReportAction $action): JsonResponse
     {
-        $filters = $request->validated();
+        $filters = [...$request->validated(), 'company_id' => $this->activeCompanyId($request)];
         $rows = $action->execute($filters);
 
         $perPage = (int) ($filters['per_page'] ?? 15);
@@ -42,6 +45,6 @@ class GeneralLedgerReportController extends Controller
 
     public function export(GeneralLedgerReportRequest $request, ExportGeneralLedgerReportAction $action): JsonResponse
     {
-        return $action->execute($request->validated());
+        return $action->execute([...$request->validated(), 'company_id' => $this->activeCompanyId($request)]);
     }
 }

@@ -16,9 +16,10 @@ class IndexStockAdjustmentsAction
         private StockAdjustmentFilterService $filterService
     ) {}
 
-    public function execute(IndexStockAdjustmentRequest $request): LengthAwarePaginator
+    public function execute(IndexStockAdjustmentRequest $request, ?int $companyId = null): LengthAwarePaginator
     {
         $query = StockAdjustment::query()->with(['warehouse', 'inventoryStocktake']);
+        $this->scopeToCompany($query, $companyId);
 
         return $this->handleIndexRequest(
             $request,

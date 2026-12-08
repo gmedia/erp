@@ -31,6 +31,7 @@ interface AsyncSelectFieldProps<T extends object = Record<string, unknown>> {
     readonly filterItems?: (item: T) => boolean;
     readonly disabled?: boolean;
     readonly hint?: string;
+    readonly leadingOption?: { value: string; label: string };
 }
 
 export default function AsyncSelectField<
@@ -50,6 +51,7 @@ export default function AsyncSelectField<
     preferredMetaKey,
     filterItems,
     disabled = false,
+    leadingOption,
 }: Readonly<AsyncSelectFieldProps<T>>) {
     const translatedPlaceholder = useTranslatableText(placeholder);
     const translatedLabel = useTranslatableText(label ?? '');
@@ -85,6 +87,7 @@ export default function AsyncSelectField<
                             preferredMetaKey={preferredMetaKey}
                             filterItems={filterItems}
                             disabled={disabled}
+                            leadingOption={leadingOption}
                         />
                     </FormControl>
                     <FormMessage />

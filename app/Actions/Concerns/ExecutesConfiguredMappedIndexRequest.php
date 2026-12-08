@@ -24,12 +24,14 @@ trait ExecutesConfiguredMappedIndexRequest
      *      sort_map: array<string, string>
      *  }  $configuration
      * @param  (Closure(Builder): void)|null  $scope  batas wajib (mis. cabang) yang diterapkan sebelum filter request
+     * @param  int|null  $companyId  perusahaan aktif (T4D-PR3b, #1121); null = tanpa batasan perusahaan
      */
     protected function executeConfiguredMappedIndexRequest(
         FormRequest $request,
         object $filterService,
         array $configuration,
-        ?Closure $scope = null
+        ?Closure $scope = null,
+        ?int $companyId = null,
     ): LengthAwarePaginator {
         $modelClass = $configuration['model_class'];
         $query = $modelClass::query()->with($configuration['with']);
@@ -37,6 +39,8 @@ trait ExecutesConfiguredMappedIndexRequest
         if ($scope !== null) {
             $scope($query);
         }
+
+        $this->scopeToCompany($query, $companyId);
 
         return $this->handleMappedIndexRequest(
             $request,

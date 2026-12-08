@@ -4,6 +4,7 @@ namespace App\Actions\Projects;
 
 use App\Models\Project;
 use App\Services\Projects\ProjectProfitabilityService;
+use App\Support\Company\CompanyQueryScope;
 use Generator;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -21,9 +22,10 @@ class IndexProjectProfitabilityReportAction
     /**
      * @param  array<string, mixed>  $filters  search, status, customer_id (kunci lain diabaikan)
      * @param  array<int, int>  $branchIds
+     * @param  int|null  $companyId  perusahaan aktif (null = tanpa batas perusahaan, mis. caller lama)
      * @return Builder<Project>
      */
-    public function query(array $filters, array $branchIds): Builder
+    public function query(array $filters, array $branchIds, ?int $companyId = null): Builder
     {
         $search = is_string($filters['search'] ?? null) ? trim((string) $filters['search']) : '';
         $term = '%' . addcslashes($search, '%_\\') . '%';
@@ -31,6 +33,7 @@ class IndexProjectProfitabilityReportAction
         $customerId = $filters['customer_id'] ?? null;
 
         return Project::query()
+            ->tap(fn (Builder $query) => CompanyQueryScope::apply($query, $companyId))
             ->with('customer')
             ->whereIn('branch_id', $branchIds)
             ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $sub) => $sub
@@ -49,12 +52,12 @@ class IndexProjectProfitabilityReportAction
      * @param  array<string, mixed>  $filters
      * @return Generator<int, array<string, mixed>>
      */
-    public function allMetrics(array $filters, array $branchIds, ?string $dateFrom, ?string $dateTo): Generator
+    public function allMetrics(array $filters, array $branchIds, ?string $dateFrom, ?string $dateTo, ?int $companyId = null): Generator
     {
         $lastId = 0;
 
         do {
-            $batch = $this->query($filters, $branchIds)
+            $batch = $this->query($filters, $branchIds, $companyId)
                 ->where('projects.id', '>', $lastId)
                 ->orderBy('projects.id')
                 ->limit(self::BATCH_SIZE)
@@ -78,8 +81,8 @@ class IndexProjectProfitabilityReportAction
      * @param  array<string, mixed>  $filters
      * @return array<string, int|string|null>
      */
-    public function summarize(array $filters, array $branchIds, ?string $dateFrom, ?string $dateTo): array
+    public function summarize(array $filters, array $branchIds, ?string $dateFrom, ?string $dateTo, ?int $companyId = null): array
     {
-        return $this->service->totals($this->allMetrics($filters, $branchIds, $dateFrom, $dateTo));
+        return $this->service->totals($this->allMetrics($filters, $branchIds, $dateFrom, $dateTo, $companyId));
     }
 }

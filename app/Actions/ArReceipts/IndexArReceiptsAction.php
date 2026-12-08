@@ -16,12 +16,13 @@ class IndexArReceiptsAction
         private ArReceiptFilterService $filterService
     ) {}
 
-    public function execute(IndexArReceiptRequest $request): LengthAwarePaginator
+    public function execute(IndexArReceiptRequest $request, ?int $companyId = null): LengthAwarePaginator
     {
         return $this->executeConfiguredMappedIndexRequest(
             $request,
             $this->filterService,
             TransactionMappedIndexConfigurations::for('ar_receipts'),
+            companyId: $companyId,
         );
     }
 }

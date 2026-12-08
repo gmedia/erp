@@ -5,7 +5,6 @@ namespace App\Actions\Subscriptions;
 use App\Actions\JournalEntries\CreateJournalEntryAction;
 use App\Actions\PeriodClosings\AssertPeriodOpenForPostingAction;
 use App\Exceptions\ApiErrorException;
-use App\Models\Branch;
 use App\Models\Currency;
 use App\Models\FiscalYear;
 use App\Models\SubscriptionBillingRecord;
@@ -13,6 +12,7 @@ use App\Models\SubscriptionRevenueSchedule;
 use App\Services\Currency\DocumentFxCalculator;
 use App\Services\Subscriptions\SubscriptionAccountResolver;
 use App\Support\Accounting\DepartmentPostingRule;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -50,7 +50,7 @@ class RecognizeDeferredSubscriptionRevenueAction
             ->where('status', SubscriptionRevenueSchedule::STATUS_PENDING)
             ->whereDate('recognition_month', '<=', $asOf->toDateString())
             ->when($branchId !== null, fn (Builder $query) => $query->where('branch_id', $branchId))
-            ->when($companyId !== null, fn (Builder $query) => $query->whereIn('branch_id', Branch::query()->where('company_id', $companyId)->select('id')))
+            ->tap(fn (Builder $query) => CompanyQueryScope::apply($query, $companyId))
             ->orderBy('recognition_month')
             ->orderBy('id')
             ->pluck('id');
@@ -118,7 +118,12 @@ class RecognizeDeferredSubscriptionRevenueAction
             throw ApiErrorException::translated(422, 'subscription_billing.fiscal_year_missing', 'subscription_billing.fiscal_year_missing', ['date' => $entryDate]);
         }
 
-        $this->assertPeriodOpenForPosting->execute($fiscalYear->id, $entryDate);
+        $this->assertPeriodOpenForPosting->execute(
+            $fiscalYear->id,
+            $entryDate,
+            $schedule->company_id !== null ? (int) $schedule->company_id : null,
+            $schedule->branch_id !== null ? (int) $schedule->branch_id : null,
+        );
 
         $base = $this->baseAmount($schedule, $record);
 
@@ -147,6 +152,7 @@ class RecognizeDeferredSubscriptionRevenueAction
             'source_type' => SubscriptionRevenueSchedule::class,
             'source_id' => $schedule->id,
             'branch_id' => $schedule->branch_id,
+            'company_id' => $schedule->company_id,
             'lines' => [
                 ['account_id' => $deferred->id, 'debit' => $base, 'credit' => '0.00', 'memo' => $memo],
                 ['account_id' => $revenue->id, 'department_id' => $departmentId, 'debit' => '0.00', 'credit' => $base, 'memo' => $memo],

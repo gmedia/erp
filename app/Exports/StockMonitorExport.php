@@ -36,6 +36,15 @@ class StockMonitorExport extends AbstractActionCollectionExport implements Forma
         return $this->stockValuationRow($stock);
     }
 
+    protected function runAction(object $action, object $request): mixed
+    {
+        $companyId = isset($this->filters['company_id']) && $this->filters['company_id'] !== ''
+            ? (int) $this->filters['company_id']
+            : null;
+
+        return $action->execute($request, $companyId);
+    }
+
     /**
      * @param  array<string, mixed>  $filters
      * @return array<string, mixed>

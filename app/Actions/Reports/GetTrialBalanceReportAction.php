@@ -4,6 +4,7 @@ namespace App\Actions\Reports;
 
 use App\Actions\FiscalYears\GetPreferredFiscalYearAction;
 use App\Models\FiscalYear;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -42,7 +43,7 @@ class GetTrialBalanceReportAction
         $periodYear = $this->intOrNull($filters['period_year'] ?? null);
         [$start, $end] = $this->resolvePeriodRange($fiscalYear, $periodMonth, $periodYear);
 
-        $rows = $this->balancesByAccount($fiscalYear->id, $start, $end)
+        $rows = $this->balancesByAccount($fiscalYear->id, $start, $end, $this->companyId($filters))
             ->map(fn (object $balance): array => $this->row($balance, $periodMonth, $periodYear))
             ->values();
 
@@ -93,7 +94,7 @@ class GetTrialBalanceReportAction
     /**
      * @return Collection<int, stdClass>
      */
-    private function balancesByAccount(int $fiscalYearId, string $start, string $end): Collection
+    private function balancesByAccount(int $fiscalYearId, string $start, string $end, ?int $companyId = null): Collection
     {
         $pnlTypes = self::PNL_TYPES;
 
@@ -101,6 +102,7 @@ class GetTrialBalanceReportAction
             ->join('journal_entries as je', 'je.id', '=', 'jel.journal_entry_id')
             ->join('accounts as a', 'a.id', '=', 'jel.account_id')
             ->where('je.status', 'posted')
+            ->tap(fn ($query) => CompanyQueryScope::applyColumn($query, 'je.company_id', $companyId))
             ->where(function ($query) use ($fiscalYearId, $start, $end, $pnlTypes): void {
                 $query->where(function ($inPeriod) use ($fiscalYearId, $end): void {
                     $inPeriod->where('je.fiscal_year_id', $fiscalYearId)
@@ -139,6 +141,16 @@ class GetTrialBalanceReportAction
                 [$fiscalYearId, $start, $end],
             )
             ->get();
+    }
+
+    /**
+     * Perusahaan aktif (T4D-PR3b, #1121) diisi server ke `$filters['company_id']`; null = tanpa batasan.
+     *
+     * @param  array<string, mixed>  $filters
+     */
+    private function companyId(array $filters): ?int
+    {
+        return isset($filters['company_id']) && $filters['company_id'] !== '' ? (int) $filters['company_id'] : null;
     }
 
     private function intOrNull(mixed $value): ?int

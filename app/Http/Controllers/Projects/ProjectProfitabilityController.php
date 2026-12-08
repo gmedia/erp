@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Projects;
 use App\Actions\Projects\ExportProjectProfitabilityReportAction;
 use App\Actions\Projects\IndexProjectProfitabilityReportAction;
 use App\Exceptions\ApiErrorException;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Concerns\ScopesProjectChildren;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Projects\ProjectProfitabilityReportRequest;
@@ -21,6 +22,7 @@ use Illuminate\Http\Request;
  */
 class ProjectProfitabilityController extends Controller
 {
+    use ResolvesCompanyScope;
     use ScopesProjectChildren;
 
     public function __construct(
@@ -32,10 +34,11 @@ class ProjectProfitabilityController extends Controller
     public function index(Request $request): JsonResponse
     {
         $branchIds = $this->scopedBranchIds($request);
+        $companyId = $this->activeCompanyId($request);
         [$from, $to] = $this->dateRange($request);
         $filters = $request->query();
 
-        $projects = $this->report->query($filters, $branchIds)
+        $projects = $this->report->query($filters, $branchIds, $companyId)
             ->orderByDesc('id')
             ->paginate($this->perPage($request));
 
@@ -52,7 +55,7 @@ class ProjectProfitabilityController extends Controller
                 'to' => $projects->lastItem() ?? 0,
             ],
             // KPI atas seluruh hasil filter (bukan hanya halaman aktif), identik dengan baris ekspor.
-            'summary' => ['totals' => $this->report->summarize($filters, $branchIds, $from, $to)],
+            'summary' => ['totals' => $this->report->summarize($filters, $branchIds, $from, $to, $companyId)],
         ]);
     }
 
@@ -62,10 +65,11 @@ class ProjectProfitabilityController extends Controller
     public function export(ProjectProfitabilityReportRequest $request): JsonResponse
     {
         $branchIds = $this->scopedBranchIds($request);
+        $companyId = $this->activeCompanyId($request);
         $validated = $request->validated();
         ProjectRuleSet::assertOrdered($validated['date_from'] ?? null, $validated['date_to'] ?? null, 'date_to');
 
-        return $this->exportAction->execute($request, $branchIds);
+        return $this->exportAction->execute($request, $branchIds, $companyId);
     }
 
     public function show(Request $request, Project $project): JsonResponse
@@ -77,6 +81,11 @@ class ProjectProfitabilityController extends Controller
         $project->loadMissing('customer');
 
         return response()->json(['data' => $this->service->detail($project, $from, $to)]);
+    }
+
+    protected function hidesForeignCompanyRecords(): bool
+    {
+        return true;
     }
 
     /**

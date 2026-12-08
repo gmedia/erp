@@ -7,6 +7,7 @@ use App\Models\StockReservation;
 use App\Models\User;
 use App\Models\WarehouseReorderPoint;
 use App\Support\Access\BranchScopeResolver;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -32,7 +33,7 @@ class CheckReorderPointsAction
     /**
      * Peringatan low-stock terurut ATP terkecil lalu id titik (deterministik).
      *
-     * @param  array{branch_id?: int|null, warehouse_id?: int|null, product_id?: int|null, search?: string|null}  $filters
+     * @param  array{branch_id?: int|null, warehouse_id?: int|null, product_id?: int|null, search?: string|null, company_id?: int|null}  $filters
      * @return list<array<string, mixed>>
      */
     public function execute(User $user, array $filters = []): array
@@ -79,7 +80,7 @@ class CheckReorderPointsAction
     }
 
     /**
-     * @param  array{branch_id?: int|null, warehouse_id?: int|null, product_id?: int|null, search?: mixed}  $filters
+     * @param  array{branch_id?: int|null, warehouse_id?: int|null, product_id?: int|null, search?: mixed, company_id?: int|null}  $filters
      * @return Builder<WarehouseReorderPoint>
      */
     public function reorderPointsQuery(User $user, array $filters = []): Builder
@@ -92,6 +93,8 @@ class CheckReorderPointsAction
             ->orderBy('id');
 
         $this->applyBranchScope($query, $scopedBranchId);
+        // Perusahaan aktif (T4D-PR3b, #1121); null = tanpa batasan (caller lama identik).
+        CompanyQueryScope::apply($query, isset($filters['company_id']) ? (int) $filters['company_id'] : null);
 
         if (! empty($filters['warehouse_id'])) {
             $query->where('warehouse_id', (int) $filters['warehouse_id']);

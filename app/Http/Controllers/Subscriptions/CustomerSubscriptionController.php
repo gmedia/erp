@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Subscriptions;
 use App\Actions\Subscriptions\ChangeSubscriptionPlanAction;
 use App\Actions\Subscriptions\SaveCustomerSubscriptionAction;
 use App\Actions\Subscriptions\TransitionCustomerSubscriptionAction;
+use App\Domain\Company\CompanyScopeResolver;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Subscriptions\ChangeSubscriptionPlanRequest;
 use App\Http\Requests\Subscriptions\ListCustomerSubscriptionsRequest;
@@ -17,8 +19,10 @@ use App\Http\Requests\Subscriptions\UpdateCustomerSubscriptionRequest;
 use App\Http\Resources\Subscriptions\CustomerSubscriptionResource;
 use App\Models\CustomerSubscription;
 use App\Models\SubscriptionPlan;
+use App\Support\Company\CompanyQueryScope;
 use App\Support\Database\TransactionRetrier;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 /**
  * Langganan pelanggan: CRUD + siklus hidup (T4A-PR2a, #1079). URL publik memakai `ulid` (Rule 10).
@@ -28,6 +32,7 @@ use Illuminate\Http\JsonResponse;
 class CustomerSubscriptionController extends Controller
 {
     use EnforcesBranchRecordScope, ResolvesBranchScope;
+    use ResolvesCompanyScope;
 
     private const RELATIONS = ['customer:id,name', 'subscriptionPlan:id,ulid,code,name,billing_interval', 'branch:id,name'];
 
@@ -39,6 +44,7 @@ class CustomerSubscriptionController extends Controller
         $term = '%' . addcslashes($search, '%_\\') . '%';
 
         $subscriptions = CustomerSubscription::query()
+            ->tap(fn ($query) => CompanyQueryScope::apply($query, $this->activeCompanyId($request)))
             ->with(self::RELATIONS)
             ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
             ->when($search !== '', fn ($query) => $query->where(fn ($sub) => $sub
@@ -118,7 +124,7 @@ class CustomerSubscriptionController extends Controller
         $validated = $request->validated();
         $result = $action->execute(
             $subscription,
-            SubscriptionPlan::query()->with('product')->findOrFail((int) $validated['subscription_plan_id']),
+            $this->targetPlan($request, (int) $validated['subscription_plan_id']),
             isset($validated['quantity']) ? (string) $validated['quantity'] : null,
             (string) ($validated['effective_date'] ?? now()->toDateString()),
         );
@@ -135,12 +141,26 @@ class CustomerSubscriptionController extends Controller
 
         $preview = $action->preview(
             $subscription,
-            SubscriptionPlan::query()->with('product')->findOrFail((int) $validated['subscription_plan_id']),
+            $this->targetPlan($request, (int) $validated['subscription_plan_id']),
             isset($validated['quantity']) ? (string) $validated['quantity'] : null,
             (string) ($validated['effective_date'] ?? now()->toDateString()),
         );
 
         return response()->json(['data' => $preview]);
+    }
+
+    /**
+     * Paket tujuan wajib milik perusahaan aktif (403 `company.scope_forbidden` untuk paket perusahaan lain);
+     * paket legacy tanpa `company_id` dianggap milik perusahaan default.
+     */
+    private function targetPlan(Request $request, int $planId): SubscriptionPlan
+    {
+        $plan = SubscriptionPlan::query()->with('product')->findOrFail($planId);
+        $planCompanyId = $plan->company_id !== null ? (int) $plan->company_id : app(CompanyScopeResolver::class)->defaultCompanyId();
+
+        $this->abortUnlessCompanyInScope($request, $planCompanyId);
+
+        return $plan;
     }
 
     private function present(CustomerSubscription $subscription, int $status = 200): JsonResponse

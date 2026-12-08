@@ -2,9 +2,9 @@
 
 namespace App\Actions\Subscriptions;
 
-use App\Models\Branch;
 use App\Models\CustomerSubscription;
 use App\Models\SubscriptionBillingRecord;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -26,7 +26,7 @@ class SyncOverdueSubscriptionInvoicesAction
         $due = SubscriptionBillingRecord::query()
             ->where('status', 'pending')
             ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
-            ->when($companyId !== null, fn ($query) => $query->whereIn('branch_id', Branch::query()->where('company_id', $companyId)->select('id')))
+            ->tap(fn ($query) => CompanyQueryScope::apply($query, $companyId))
             ->whereHas('customerInvoice', fn ($query) => $query
                 ->whereIn('status', ['sent', 'partially_paid', 'overdue'])
                 ->whereDate('due_date', '<', $today))

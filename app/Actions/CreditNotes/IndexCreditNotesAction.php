@@ -16,12 +16,13 @@ class IndexCreditNotesAction
         private CreditNoteFilterService $filterService
     ) {}
 
-    public function execute(IndexCreditNoteRequest $request): LengthAwarePaginator
+    public function execute(IndexCreditNoteRequest $request, ?int $companyId = null): LengthAwarePaginator
     {
         return $this->executeConfiguredMappedIndexRequest(
             $request,
             $this->filterService,
             TransactionMappedIndexConfigurations::for('credit_notes'),
+            companyId: $companyId,
         );
     }
 }

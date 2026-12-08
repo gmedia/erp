@@ -96,10 +96,10 @@ final class ProjectProfitabilityTool extends AbstractAssistantTool
         $to = filled($args['date_to'] ?? null) ? (string) $args['date_to'] : null;
 
         $byStatus = [];
-        $metrics = (function () use (&$byStatus, $status, $branchId, $allowedBranchIds, $from, $to): iterable {
+        $metrics = (function () use (&$byStatus, $status, $branchId, $allowedBranchIds, $from, $to, $companyId): iterable {
             $filters = $status !== null ? ['status' => $status] : [];
 
-            foreach ($this->report->allMetrics($filters, $branchId !== null ? [$branchId] : $allowedBranchIds, $from, $to) as $row) {
+            foreach ($this->report->allMetrics($filters, $branchId !== null ? [$branchId] : $allowedBranchIds, $from, $to, $companyId) as $row) {
                 $key = (string) $row['status'];
                 $byStatus[$key] = ($byStatus[$key] ?? 0) + 1;
 

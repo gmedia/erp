@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\AssignsCompanyId;
 use Database\Factories\RecurringJournalFactory;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -12,6 +13,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property int|null $company_id
  * @property string $name
  * @property string|null $description
  * @property string|null $reference_template
@@ -58,6 +60,8 @@ use Illuminate\Support\Carbon;
  */
 class RecurringJournal extends Model
 {
+    use AssignsCompanyId;
+
     /** @use HasFactory<RecurringJournalFactory> */
     use HasFactory;
 

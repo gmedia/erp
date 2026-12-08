@@ -13,12 +13,14 @@ use App\Actions\Manufacturing\SubmitProductionOrderAction;
 use App\Domain\Company\CompanyScopeResolver;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Manufacturing\ProductionOrderActionRequest;
 use App\Http\Requests\Manufacturing\SaveProductionOrderRequest;
 use App\Http\Resources\Manufacturing\ProductionOrderResource;
 use App\Models\ProductionOrder;
 use App\Support\Access\BranchScopeResolver;
+use App\Support\Company\CompanyQueryScope;
 use App\Support\Database\TransactionRetrier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -35,6 +37,7 @@ class ProductionOrderController extends Controller
 {
     use EnforcesBranchRecordScope;
     use ResolvesBranchScope;
+    use ResolvesCompanyScope;
 
     public function index(Request $request): JsonResponse
     {
@@ -55,13 +58,14 @@ class ProductionOrderController extends Controller
 
         // Perusahaan aktif membatasi cabang yang terlihat (view_all_branches tidak melintasi perusahaan).
         $activeCompanyId = app(CompanyScopeResolver::class)->resolve($request);
+        $companyBranchIds = $activeCompanyId === null
+            ? null
+            : app(BranchScopeResolver::class)->allowedBranchIds(Auth::user(), $activeCompanyId);
 
         $query = ProductionOrder::query()
+            ->tap(fn ($builder) => CompanyQueryScope::apply($builder, $this->activeCompanyId($request)))
             ->with(ProductionOrder::RESOURCE_RELATIONS)
-            ->when($activeCompanyId !== null, fn ($builder) => $builder->whereIn(
-                'branch_id',
-                app(BranchScopeResolver::class)->allowedBranchIds(Auth::user(), $activeCompanyId),
-            ))
+            ->when($companyBranchIds !== null, fn ($builder) => $builder->whereIn('branch_id', $companyBranchIds))
             ->when($scopedBranchId !== null, fn ($builder) => $builder->where('branch_id', $scopedBranchId));
 
         foreach (['status', 'product_id', 'source_warehouse_id', 'target_warehouse_id', 'sales_order_id'] as $filter) {
@@ -78,7 +82,9 @@ class ProductionOrderController extends Controller
             ->orderByDesc('id')
             ->paginate($perPage);
 
-        return ProductionOrderResource::collection($orders)->response();
+        return ProductionOrderResource::collection($orders)
+            ->additional(['summary' => $this->summary($scopedBranchId, $companyBranchIds)])
+            ->response();
     }
 
     public function show(Request $request, ProductionOrder $productionOrder): JsonResponse
@@ -95,6 +101,9 @@ class ProductionOrderController extends Controller
         $this->ensureTargetBranchAllowed($requestedBranchId, $scopedBranchId);
 
         $branchId = $scopedBranchId ?? $requestedBranchId;
+
+        // Cabang target wajib milik perusahaan aktif (view_all_branches tidak melintasi perusahaan).
+        $branchId = app(BranchScopeResolver::class)->constrainToCompany($branchId, app(CompanyScopeResolver::class)->resolve($request));
 
         if ($branchId === null) {
             // Pengguna tanpa batasan cabang wajib memilih cabang: biarkan aturan `required` standar membalas 422.
@@ -182,6 +191,36 @@ class ProductionOrderController extends Controller
         $data = ProductionOrderActionRequest::reverse($request);
 
         return $this->present($action->execute($productionOrder, $data['reversal_date'], $data['reason']));
+    }
+
+    protected function hidesForeignCompanyRecords(): bool
+    {
+        return true;
+    }
+
+    /**
+     * Ringkasan KPI daftar (tidak terpengaruh filter pencarian), dibatasi cakupan cabang pengguna.
+     *
+     * @param  list<int>|null  $companyBranchIds  cabang yang diizinkan di perusahaan aktif (null = tanpa batasan perusahaan)
+     * @return array{total: int, draft: int, released: int, in_progress: int, completed: int, cancelled: int}
+     */
+    private function summary(?int $scopedBranchId, ?array $companyBranchIds): array
+    {
+        $byStatus = ProductionOrder::query()
+            ->when($companyBranchIds !== null, fn ($builder) => $builder->whereIn('branch_id', $companyBranchIds))
+            ->when($scopedBranchId !== null, fn ($builder) => $builder->where('branch_id', $scopedBranchId))
+            ->selectRaw('status, count(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        return [
+            'total' => (int) $byStatus->sum(),
+            'draft' => (int) ($byStatus[ProductionOrder::STATUS_DRAFT] ?? 0),
+            'released' => (int) ($byStatus[ProductionOrder::STATUS_RELEASED] ?? 0),
+            'in_progress' => (int) ($byStatus[ProductionOrder::STATUS_IN_PROGRESS] ?? 0),
+            'completed' => (int) ($byStatus[ProductionOrder::STATUS_COMPLETED] ?? 0),
+            'cancelled' => (int) ($byStatus[ProductionOrder::STATUS_CANCELLED] ?? 0),
+        ];
     }
 
     /**

@@ -16,12 +16,13 @@ class IndexSupplierBillsAction
         private SupplierBillFilterService $filterService
     ) {}
 
-    public function execute(IndexSupplierBillRequest $request): LengthAwarePaginator
+    public function execute(IndexSupplierBillRequest $request, ?int $companyId = null): LengthAwarePaginator
     {
         return $this->executeConfiguredMappedIndexRequest(
             $request,
             $this->filterService,
             TransactionMappedIndexConfigurations::for('supplier_bills'),
+            companyId: $companyId,
         );
     }
 }

@@ -4,14 +4,17 @@ namespace App\Http\Controllers;
 
 use App\Actions\Reports\ExportTrialBalanceReportAction;
 use App\Actions\Reports\GetTrialBalanceReportAction;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\Reports\TrialBalanceReportRequest;
 use Illuminate\Http\JsonResponse;
 
 class TrialBalanceReportController extends Controller
 {
+    use ResolvesCompanyScope;
+
     public function index(TrialBalanceReportRequest $request, GetTrialBalanceReportAction $action): JsonResponse
     {
-        $filters = $request->validated();
+        $filters = [...$request->validated(), 'company_id' => $this->activeCompanyId($request)];
         $report = $action->execute($filters);
 
         $rows = collect($report['data']);
@@ -36,6 +39,6 @@ class TrialBalanceReportController extends Controller
 
     public function export(TrialBalanceReportRequest $request, ExportTrialBalanceReportAction $action): JsonResponse
     {
-        return $action->execute($request->validated());
+        return $action->execute([...$request->validated(), 'company_id' => $this->activeCompanyId($request)]);
     }
 }

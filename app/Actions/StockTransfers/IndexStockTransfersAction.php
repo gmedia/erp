@@ -16,9 +16,10 @@ class IndexStockTransfersAction
         private StockTransferFilterService $filterService
     ) {}
 
-    public function execute(IndexStockTransferRequest $request): LengthAwarePaginator
+    public function execute(IndexStockTransferRequest $request, ?int $companyId = null): LengthAwarePaginator
     {
         $query = StockTransfer::query()->with(['fromWarehouse', 'toWarehouse']);
+        $this->scopeToCompany($query, $companyId);
 
         return $this->handleIndexRequest(
             $request,

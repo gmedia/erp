@@ -20,6 +20,7 @@ use App\Models\SubscriptionBillingRecord;
 use App\Models\SubscriptionRevenueSchedule;
 use App\Services\Subscriptions\SubscriptionMrrCalculator;
 use App\Support\Access\BranchScopeResolver;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
@@ -44,6 +45,7 @@ class SubscriptionBillingRunController extends Controller
         $term = '%' . addcslashes($search, '%_\\') . '%';
 
         $records = SubscriptionBillingRecord::query()
+            ->tap(fn (Builder $query) => CompanyQueryScope::apply($query, $this->activeCompanyId($request)))
             ->with(['customerSubscription:id,ulid,subscription_number,customer_id', 'customerSubscription.customer:id,name', 'customerInvoice:id,invoice_number,status,journal_entry_id'])
             ->tap(fn (Builder $query) => $this->scopeQuery($query, $companyId, $branchId))
             ->when(! empty($validated['status']), fn (Builder $query) => $this->applyStatusFilter($query, (string) $validated['status']))
@@ -134,6 +136,7 @@ class SubscriptionBillingRunController extends Controller
         [$companyId, $branchId] = $this->scopeOf($request, $validated);
 
         $schedules = SubscriptionRevenueSchedule::query()
+            ->tap(fn (Builder $query) => CompanyQueryScope::apply($query, $this->activeCompanyId($request)))
             ->with('customerSubscription:id,ulid,subscription_number')
             ->tap(fn (Builder $query) => $this->scopeQuery($query, $companyId, $branchId))
             ->when(! empty($validated['status']), fn (Builder $query) => $query->where('status', $validated['status']))

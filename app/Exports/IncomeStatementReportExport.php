@@ -16,6 +16,7 @@ class IncomeStatementReportExport extends AbstractFinancialReportExport
             $this->resolveBranchId(),
             $this->resolveDepartmentId(),
             withoutDepartment: $this->resolveWithoutDepartment(),
+            companyId: $this->resolveCompanyId(),
         );
 
         $rows = [];

@@ -19,9 +19,10 @@ class IndexWarehousesAction
         private WarehouseFilterService $filterService
     ) {}
 
-    public function execute(IndexWarehouseRequest $request): LengthAwarePaginator
+    public function execute(IndexWarehouseRequest $request, ?int $companyId = null): LengthAwarePaginator
     {
         $query = Warehouse::query()->with(['branch']);
+        $this->scopeToCompany($query, $companyId);
 
         return $this->handleSearchOrPrimaryIndexRequest(
             $request,

@@ -31,6 +31,7 @@ class ProjectProfitabilityExport implements FromGenerator, ShouldAutoSize, WithC
     public function __construct(
         private readonly array $filters,
         private readonly array $branchIds,
+        private readonly ?int $companyId = null,
     ) {}
 
     /**
@@ -43,6 +44,7 @@ class ProjectProfitabilityExport implements FromGenerator, ShouldAutoSize, WithC
             $this->branchIds,
             $this->dateOrNull('date_from'),
             $this->dateOrNull('date_to'),
+            $this->companyId,
         );
     }
 

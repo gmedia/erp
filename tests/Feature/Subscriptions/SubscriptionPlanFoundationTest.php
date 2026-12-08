@@ -231,7 +231,7 @@ it('mengubah race kode duplikat saat store menjadi 422 bukan 500', function () {
 
 it('mengubah race kode duplikat saat update menjadi 422 bukan 500', function () {
     subscriptionPlanActor(['subscription_plan.edit']);
-    $company = Company::factory()->create();
+    $company = Company::query()->orderByDesc('is_default')->orderBy('id')->firstOrFail();
     $plan = SubscriptionPlan::factory()->create(['code' => 'PLN-OLD', 'company_id' => $company->id]);
     $armed = true;
 

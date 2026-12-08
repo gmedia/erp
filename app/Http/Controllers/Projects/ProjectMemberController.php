@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Projects;
 
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Concerns\ScopesProjectChildren;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Projects\SaveProjectMemberRequest;
@@ -17,6 +18,7 @@ use Illuminate\Http\Request;
  */
 class ProjectMemberController extends Controller
 {
+    use ResolvesCompanyScope;
     use ScopesProjectChildren;
 
     /** @var list<string> */
@@ -77,6 +79,11 @@ class ProjectMemberController extends Controller
         $this->ensureChildBelongsToProject($project, $member);
 
         return $this->destroyModel($member);
+    }
+
+    protected function hidesForeignCompanyRecords(): bool
+    {
+        return true;
     }
 
     private function present(ProjectMember $member, int $status = 200): JsonResponse

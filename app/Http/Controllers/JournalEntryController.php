@@ -8,6 +8,7 @@ use App\Actions\JournalEntries\IndexJournalEntriesAction;
 use App\Actions\JournalEntries\UpdateJournalEntryAction;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\JournalEntries\IndexJournalEntryRequest;
 use App\Http\Requests\JournalEntries\StoreJournalEntryRequest;
 use App\Http\Requests\JournalEntries\UpdateJournalEntryRequest;
@@ -19,10 +20,11 @@ use Illuminate\Http\JsonResponse;
 class JournalEntryController extends Controller
 {
     use ResolvesBranchScope;
+    use ResolvesCompanyScope;
 
     public function index(IndexJournalEntryRequest $request, IndexJournalEntriesAction $action): JsonResponse
     {
-        $journalEntries = $action->execute($request);
+        $journalEntries = $action->execute($request, $this->activeCompanyId($request));
 
         return (new JournalEntryCollection($journalEntries))->response();
     }
@@ -39,6 +41,7 @@ class JournalEntryController extends Controller
             isset($data['branch_id']) ? (int) $data['branch_id'] : null,
         );
 
+        $data['company_id'] = $this->activeCompanyId($request);
         // Tag proyek wajib satu cabang dengan operator yang dibatasi cabang (null = view_all_branches/tanpa cabang).
         $journalEntry = $action->execute($data, projectBranchId: $this->resolveBranchScope(null));
 
@@ -82,6 +85,6 @@ class JournalEntryController extends Controller
 
     public function export(IndexJournalEntryRequest $request, ExportJournalEntriesAction $action): JsonResponse
     {
-        return $action->execute($request);
+        return $action->execute($request, ['company_id' => $this->activeCompanyId($request)]);
     }
 }

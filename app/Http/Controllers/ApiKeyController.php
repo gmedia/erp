@@ -13,6 +13,7 @@ use App\Models\ApiKey;
 use App\Support\Access\BranchScopeResolver;
 use App\Support\ApiKeys\ApiKeyAccess;
 use App\Support\ApiKeys\FieldAllowlistFilter;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -124,6 +125,18 @@ class ApiKeyController extends Controller
         $this->ensureInScope($request, $apiKey);
 
         return $this->destroyModel($apiKey);
+    }
+
+    /**
+     * Kontrak API key (#1088): key lintas perusahaan/cabang = 404 seragam (`ApiKeyAccess::inScope`) dan cabang
+     * payload asing = 422 `branch_id` (`BranchScopeResolver` + `companyId`). Controller ini mengisolasi perusahaan
+     * sendiri, jadi middleware 403 generik `ResolvesCompanyScope` sengaja tidak dipasang.
+     *
+     * @return array<int, array{middleware: Closure, options: array<string, mixed>}>
+     */
+    public function getMiddleware(): array
+    {
+        return [];
     }
 
     public function rotate(Request $request, ApiKey $apiKey): JsonResponse

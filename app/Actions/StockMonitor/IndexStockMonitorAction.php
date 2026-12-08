@@ -7,6 +7,7 @@ use App\Actions\Concerns\InteractsWithInTransitBalance;
 use App\Actions\Concerns\InteractsWithStockSnapshotQuery;
 use App\Http\Requests\StockMonitor\IndexStockMonitorRequest;
 use App\Models\StockMovement;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Support\Collection;
 
 class IndexStockMonitorAction
@@ -15,11 +16,12 @@ class IndexStockMonitorAction
     use InteractsWithInTransitBalance;
     use InteractsWithStockSnapshotQuery;
 
-    public function execute(IndexStockMonitorRequest $request): array
+    public function execute(IndexStockMonitorRequest $request, ?int $companyId = null): array
     {
         $stockValueExpr = $this->stockSnapshotValueExpression();
         $query = $this->buildStockSnapshotQuery();
 
+        CompanyQueryScope::applyColumn($query, 'stock_movements.company_id', $companyId);
         $this->applyStockSnapshotFilters($request, $query);
 
         if ($request->filled('low_stock_threshold')) {
@@ -44,7 +46,7 @@ class IndexStockMonitorAction
                 'by_warehouse' => $this->buildWarehouseSummary($summaryRows),
                 'by_category' => $this->buildCategorySummary($summaryRows),
                 'by_branch' => $this->buildBranchSummary($summaryRows),
-                'in_transit' => $this->buildInTransitSummary($request),
+                'in_transit' => $this->buildInTransitSummary($request, $companyId),
             ],
         ];
     }

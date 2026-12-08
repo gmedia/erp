@@ -7,6 +7,7 @@ use App\Actions\Manufacturing\SaveBomAction;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Manufacturing\ExplodeBomRequest;
 use App\Http\Requests\Manufacturing\SaveBomRequest;
@@ -15,6 +16,7 @@ use App\Models\BillOfMaterial;
 use App\Models\BomHeader;
 use App\Models\BomVersion;
 use App\Services\Manufacturing\BomExploderService;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -30,6 +32,7 @@ class BillOfMaterialController extends Controller
 {
     use EnforcesBranchRecordScope;
     use ResolvesBranchScope;
+    use ResolvesCompanyScope;
 
     public function index(Request $request): JsonResponse
     {
@@ -45,6 +48,7 @@ class BillOfMaterialController extends Controller
         $search = $request->input('search');
 
         $headers = BomHeader::query()
+            ->tap(fn ($query) => CompanyQueryScope::apply($query, $this->activeCompanyId($request)))
             ->with(BomHeader::RESOURCE_RELATIONS)
             ->when($scopedBranchId !== null, fn ($query) => $query->where(fn ($inner) => $inner->where('branch_id', $scopedBranchId)->orWhereNull('branch_id')))
             ->when($request->filled('finished_product_id'), fn ($query) => $query->where('finished_product_id', (int) $request->input('finished_product_id')))
@@ -57,7 +61,7 @@ class BillOfMaterialController extends Controller
             ->orderByDesc('id')
             ->paginate($perPage);
 
-        return BomResource::collection($headers)->additional(['summary' => $this->summary($scopedBranchId)])->response();
+        return BomResource::collection($headers)->additional(['summary' => $this->summary($scopedBranchId, $this->activeCompanyId($request))])->response();
     }
 
     public function show(BomHeader $bom): JsonResponse
@@ -74,7 +78,7 @@ class BillOfMaterialController extends Controller
 
         $data = SaveBomRequest::validate($request, scopedBranchId: $scopedBranchId);
 
-        return $this->present($action->create($data, $scopedBranchId), 201);
+        return $this->present($action->create($data, $scopedBranchId, $this->activeCompanyId($request)), 201);
     }
 
     public function update(Request $request, BomHeader $bom, SaveBomAction $action): JsonResponse
@@ -131,6 +135,9 @@ class BillOfMaterialController extends Controller
     {
         $this->ensureReadable($bom);
         $scopedBranchId = $this->resolveBranchScope(null);
+        $companyId = $this->activeCompanyId($request);
+        // Gudang milik perusahaan lain ditolak 403 seragam SEBELUM validasi (anti-oracle biaya lintas perusahaan).
+        $this->abortUnlessWarehouseInCompanyScope($request, $request->input('warehouse_id'));
         // Gudang lintas cabang ditolak SEBELUM validasi (anti-oracle) agar biaya cabang lain tidak bocor.
         $this->ensureWarehouseInAllowedBranch($this->intOrNull($request->input('warehouse_id')), $scopedBranchId);
         $query = ExplodeBomRequest::validate($request);
@@ -143,6 +150,7 @@ class BillOfMaterialController extends Controller
             $version,
             isset($query['warehouse_id']) ? (int) $query['warehouse_id'] : null,
             $scopedBranchId,
+            $companyId,
         );
 
         return response()->json(['data' => $result]);
@@ -153,12 +161,16 @@ class BillOfMaterialController extends Controller
      *
      * @return array{total_boms: int, active_versions: int, draft_versions: int, avg_components: string}
      */
-    private function summary(?int $scopedBranchId): array
+    private function summary(?int $scopedBranchId, int $companyId): array
     {
-        $inScope = fn ($query) => $query->when(
-            $scopedBranchId !== null,
-            fn ($inner) => $inner->where(fn ($branch) => $branch->where('branch_id', $scopedBranchId)->orWhereNull('branch_id')),
-        );
+        $inScope = function ($query) use ($scopedBranchId, $companyId) {
+            CompanyQueryScope::apply($query, $companyId);
+
+            return $query->when(
+                $scopedBranchId !== null,
+                fn ($inner) => $inner->where(fn ($branch) => $branch->where('branch_id', $scopedBranchId)->orWhereNull('branch_id')),
+            );
+        };
 
         $byStatus = BomVersion::query()
             ->whereHas('header', $inScope)

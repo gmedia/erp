@@ -73,6 +73,7 @@ class ProfitLossByDepartmentReportExport extends AbstractFinancialReportExport
         return $this->report ??= app(FinancialReportService::class)->getProfitLossByDepartment(
             $this->resolveFiscalYearId(),
             $this->resolveBranchId(),
+            $this->resolveCompanyId(),
         );
     }
 

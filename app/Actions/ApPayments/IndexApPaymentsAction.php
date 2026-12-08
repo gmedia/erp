@@ -16,12 +16,13 @@ class IndexApPaymentsAction
         private ApPaymentFilterService $filterService
     ) {}
 
-    public function execute(IndexApPaymentRequest $request): LengthAwarePaginator
+    public function execute(IndexApPaymentRequest $request, ?int $companyId = null): LengthAwarePaginator
     {
         return $this->executeConfiguredMappedIndexRequest(
             $request,
             $this->filterService,
             TransactionMappedIndexConfigurations::for('ap_payments'),
+            companyId: $companyId,
         );
     }
 }

@@ -12,14 +12,14 @@ class GetFinancialDashboardDataAction
         protected FinancialReportService $reportService,
     ) {}
 
-    public function execute(int $fiscalYearId, ?int $comparisonYearId = null, ?int $branchId = null): array
+    public function execute(int $fiscalYearId, ?int $comparisonYearId = null, ?int $branchId = null, ?int $companyId = null): array
     {
         // Segment reporting (Option 3): branch is a P&L dimension only.
         // Income statement + monthly trends are branch-scoped; balance sheet and
         // cash flow stay company-wide (cash is centrally pooled at null-branch).
-        $balanceSheet = $this->reportService->getBalanceSheet($fiscalYearId, $comparisonYearId);
-        $incomeStatement = $this->reportService->getIncomeStatement($fiscalYearId, $comparisonYearId, $branchId);
-        $cashFlow = $this->reportService->getCashFlow($fiscalYearId);
+        $balanceSheet = $this->reportService->getBalanceSheet($fiscalYearId, $comparisonYearId, companyId: $companyId);
+        $incomeStatement = $this->reportService->getIncomeStatement($fiscalYearId, $comparisonYearId, $branchId, companyId: $companyId);
+        $cashFlow = $this->reportService->getCashFlow($fiscalYearId, companyId: $companyId);
 
         // Extract KPIs from totals
         $bsTotals = $balanceSheet['totals'] ?? [];
@@ -30,7 +30,7 @@ class GetFinancialDashboardDataAction
         $cashInflow = collect($cashFlow)->sum('inflow');
         $cashOutflow = collect($cashFlow)->sum('outflow');
         $netCashFlow = $cashInflow - $cashOutflow;
-        $cashBalance = $this->reportService->getOpeningCashBalance($fiscalYearId) + $netCashFlow;
+        $cashBalance = $this->reportService->getOpeningCashBalance($fiscalYearId, companyId: $companyId) + $netCashFlow;
 
         $isBranchScoped = $branchId !== null;
         $segmentScope = $isBranchScoped ? 'branch' : 'company';
@@ -87,7 +87,7 @@ class GetFinancialDashboardDataAction
                 'scope' => 'company',
             ],
             'expense_breakdown' => $this->extractTopExpenses($incomeStatement['expenses'] ?? []),
-            'monthly_trends' => $this->reportService->getMonthlyTrends($fiscalYearId, $branchId),
+            'monthly_trends' => $this->reportService->getMonthlyTrends($fiscalYearId, $branchId, $companyId),
             'branch_scope' => [
                 'branch_id' => $branchId,
                 'segment_scope' => $segmentScope,
