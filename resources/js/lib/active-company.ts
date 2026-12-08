@@ -30,6 +30,8 @@ export function setActiveCompanyId(id: number | string | null): void {
     } catch {
         // Penyimpanan tidak tersedia (mode privat): entitas aktif tidak dipersistensi.
     } finally {
-        window.dispatchEvent(new Event(ACTIVE_COMPANY_CHANGED_EVENT));
+        if (typeof window !== 'undefined') {
+            window.dispatchEvent(new Event(ACTIVE_COMPANY_CHANGED_EVENT));
+        }
     }
 }

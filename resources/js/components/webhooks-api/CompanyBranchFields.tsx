@@ -28,24 +28,42 @@ export function CompanyBranchFields({
 }: Readonly<CompanyBranchFieldsProps>) {
     const { t } = useTranslation();
     const { can } = usePermissions();
-    const { companies } = useAccessibleCompanies();
+    const {
+        companies,
+        enabled: canListCompanies,
+        isSuccess: companiesLoaded,
+    } = useAccessibleCompanies();
     const form = useFormContext();
     const companyId = (form.watch('company_id') as string) ?? '';
 
     // Pemilih perusahaan hanya untuk admin multi-perusahaan yang membuat record baru.
     const showCompanyPicker = !isEdit && can('company') && companies.length > 1;
 
+    // Setelah login `active_company_id` kosong sampai EntitySwitcher disentuh; fallback ke
+    // perusahaan default (sama dengan EntitySwitcher) agar create default tetap terkunci.
+    const fallbackCompanyId = String(
+        (companies.find((c) => c.is_default) ?? companies[0])?.id ?? '',
+    );
+
     // Cakupan cabang selalu terkunci pada satu perusahaan: pilihan form, perusahaan record (edit),
-    // atau entitas aktif (create tanpa pilihan).
-    const effectiveCompanyId =
-        companyId ||
-        (isEdit ? String(entityCompanyId ?? '') : (getActiveCompanyId() ?? ''));
+    // entitas aktif, atau perusahaan default (create tanpa pilihan).
+    let effectiveCompanyId = companyId;
+    if (!effectiveCompanyId) {
+        effectiveCompanyId = isEdit
+            ? String(entityCompanyId ?? '')
+            : (getActiveCompanyId() ?? fallbackCompanyId);
+    }
 
     const branchBelongsToCompany = useCallback(
-        (branch: NamedOption) =>
-            !effectiveCompanyId ||
-            String(branch.company_id ?? '') === effectiveCompanyId,
-        [effectiveCompanyId],
+        (branch: NamedOption) => {
+            if (!effectiveCompanyId) {
+                // Daftar perusahaan belum selesai dimuat: jangan tampilkan cabang lintas perusahaan.
+                return !(canListCompanies && !companiesLoaded);
+            }
+
+            return String(branch.company_id ?? '') === effectiveCompanyId;
+        },
+        [effectiveCompanyId, canListCompanies, companiesLoaded],
     );
     // `X-Company-Id` eksplisit agar daftar cabang mengikuti perusahaan yang dipilih di dialog.
     const branchRequestHeaders = useMemo(
