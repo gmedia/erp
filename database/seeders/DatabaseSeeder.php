@@ -200,6 +200,9 @@ class DatabaseSeeder extends Seeder
             Pph21TerSeeder::class,
             BpjsRateSeeder::class,
             PayrollComponentSeeder::class,
+            // Master pajak (grup + aturan PPN/PPh 23) dan templat ekspor Coretax; idempoten (#1159).
+            TaxRuleSeeder::class,
+            CoretaxExportTemplateSeeder::class,
             SettingSampleDataSeeder::class,
             PipelineSampleDataSeeder::class,
             CrmPipelineSeeder::class,
@@ -247,6 +250,9 @@ class DatabaseSeeder extends Seeder
             SubscriptionDemoSeeder::class,
             // BOM multi-level, perintah produksi per tahap, dan MRP Run beserta draf dokumennya (#1114).
             ManufacturingDemoSeeder::class,
+            // Faktur Pajak, Bukti Potong PPh 23, dan batch ekspor Coretax di semua tahap; hanya membaca
+            // dokumen AR/AP yang sudah ada, tanpa jurnal atau mutasi stok (#1159).
+            TaxCoretaxDemoSeeder::class,
             // Order-to-Cash: daftar harga, penawaran, pesanan, surat jalan, retur, dan reservasi di semua tahap (#1160).
             SalesO2cDemoSeeder::class,
         ]);

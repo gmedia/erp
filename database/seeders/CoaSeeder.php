@@ -99,6 +99,10 @@ class CoaSeeder extends Seeder
 
         // Akun langganan berulang: pendapatan (41200) dan pendapatan diterima di muka (21310) (T4A-PR1, #1075).
         $this->ensureSubscriptionAccounts($coaVersion2026->id);
+
+        // Akun pajak PPN/PPh 23 untuk TaxRuleSeeder (#1159).
+        $this->ensureTaxAccounts($coaVersion2026->id);
+
         // Akun konsolidasi & antar perusahaan (T4D-PR1, #1069). Setting GL hanya diisi bila masih kosong.
         $this->ensureConsolidationAccounts($coaVersion2026->id);
 
@@ -426,6 +430,23 @@ class CoaSeeder extends Seeder
         $accounts = [
             'subscription_revenue_account_id' => ['40000', ['code' => '41200', 'name' => 'Subscription & Recurring Revenue', 'type' => 'revenue', 'normal_balance' => 'credit', 'level' => 2]],
             'subscription_deferred_revenue_account_id' => ['21000', ['code' => '21310', 'name' => 'Deferred Subscription Revenue', 'type' => 'liability', 'sub_type' => 'current_liability', 'normal_balance' => 'credit', 'level' => 3, 'is_cash_flow' => false]],
+        ];
+
+        $this->ensureAccountsWithSettings($coaVersionId, $accounts);
+    }
+
+    /**
+     * Akun pajak Track 1A (PPN keluaran/masukan dan PPh 23) yang dirujuk TaxRuleSeeder. Idempoten.
+     * Dipasang di bawah grup 11000/21000 (bukan akun leaf aktif); setting default pajak hanya
+     * diisi bila masih kosong, agar konfigurasi admin tidak tertimpa.
+     */
+    private function ensureTaxAccounts(int $coaVersionId): void
+    {
+        $accounts = [
+            'tax_ppn_output_default_account_id' => ['21000', ['code' => '21300', 'name' => 'VAT Output Payable', 'type' => 'liability', 'sub_type' => 'current_liability', 'normal_balance' => 'credit', 'level' => 3, 'is_cash_flow' => false]],
+            'tax_ppn_input_default_account_id' => ['11000', ['code' => '11400', 'name' => 'VAT Input Receivable', 'type' => 'asset', 'sub_type' => 'current_asset', 'normal_balance' => 'debit', 'level' => 3, 'is_cash_flow' => false]],
+            'tax_pph_payable_default_account_id' => ['21000', ['code' => '21400', 'name' => 'Income Tax Article 23 Payable', 'type' => 'liability', 'sub_type' => 'current_liability', 'normal_balance' => 'credit', 'level' => 3, 'is_cash_flow' => false]],
+            'tax_pph_prepaid_default_account_id' => ['11000', ['code' => '11500', 'name' => 'Prepaid Income Tax Article 23', 'type' => 'asset', 'sub_type' => 'current_asset', 'normal_balance' => 'debit', 'level' => 3, 'is_cash_flow' => false]],
         ];
 
         $this->ensureAccountsWithSettings($coaVersionId, $accounts);
