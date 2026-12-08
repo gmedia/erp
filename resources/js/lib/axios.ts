@@ -25,12 +25,24 @@ function requestPathname(config: { url?: string; baseURL?: string }): string {
             typeof window === 'undefined'
                 ? 'http://localhost'
                 : window.location.origin;
-        const base = config.baseURL ? config.baseURL : origin;
+        const base = config.baseURL
+            ? new URL(config.baseURL, origin).toString()
+            : origin;
 
         return new URL(config.url ?? '', base).pathname.replace(/\/+$/, '');
     } catch {
         return '';
     }
+}
+
+function hasHeader(headers: unknown, name: string): boolean {
+    const candidate = headers as {
+        has?: (key: string) => boolean;
+    } & Record<string, unknown>;
+
+    return typeof candidate.has === 'function'
+        ? candidate.has(name)
+        : name in candidate;
 }
 
 function shouldSkipCompanyHeader(pathname: string): boolean {
@@ -51,10 +63,14 @@ axios.interceptors.request.use((config) => {
     if (
         token &&
         activeCompanyId &&
-        !config.headers.has(COMPANY_HEADER) &&
+        !hasHeader(config.headers, COMPANY_HEADER) &&
         !shouldSkipCompanyHeader(requestPathname(config))
     ) {
-        config.headers.set(COMPANY_HEADER, activeCompanyId);
+        if (typeof config.headers.set === 'function') {
+            config.headers.set(COMPANY_HEADER, activeCompanyId);
+        } else {
+            config.headers[COMPANY_HEADER] = activeCompanyId;
+        }
     }
     return config;
 });

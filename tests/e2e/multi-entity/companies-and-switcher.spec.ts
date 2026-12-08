@@ -420,6 +420,34 @@ test.describe('Perusahaan & pemilih entitas', () => {
         );
         expect(overflow).toBeLessThanOrEqual(0);
 
+        const subsidiaryCard = cards
+            .filter({ hasText: subsidiary.code })
+            .first();
+        const detailDialog = page.getByRole('dialog', {
+            name: 'Detail Perusahaan',
+        });
+
+        // Ketuk kartu membuka dialog detail.
+        await subsidiaryCard.click();
+        await expect(detailDialog).toBeVisible();
+        await expect(detailDialog).toContainText(subsidiary.code);
+        await expect(detailDialog).toContainText(subsidiary.name);
+        await page.keyboard.press('Escape');
+        await expect(detailDialog).toHaveCount(0);
+
+        // Menu aksi kartu memuat "Lihat" yang membuka dialog detail yang sama.
+        await subsidiaryCard
+            .getByTestId('mobile-card-actions')
+            .getByRole('button')
+            .click();
+        const viewItem = page.getByRole('menuitem', { name: /^(Lihat|View)$/ });
+        await expect(viewItem).toBeVisible();
+        await viewItem.click();
+        await expect(detailDialog).toBeVisible();
+        await expect(detailDialog).toContainText(subsidiary.code);
+        await page.keyboard.press('Escape');
+        await expect(detailDialog).toHaveCount(0);
+
         expect(errors).toEqual([]);
     });
 
