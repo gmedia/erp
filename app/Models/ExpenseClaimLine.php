@@ -15,6 +15,8 @@ use Illuminate\Support\Carbon;
  * @property int $expense_claim_id
  * @property int $expense_category_id
  * @property int|null $department_id
+ * @property int|null $project_id
+ * @property int|null $project_task_id
  * @property Carbon $expense_date
  * @property string $description
  * @property string $amount
@@ -34,6 +36,8 @@ class ExpenseClaimLine extends Model
         'expense_claim_id',
         'expense_category_id',
         'department_id',
+        'project_id',
+        'project_task_id',
         'expense_date',
         'description',
         'amount',
@@ -65,10 +69,26 @@ class ExpenseClaimLine extends Model
         return $this->belongsTo(Department::class);
     }
 
+    /**
+     * @return BelongsTo<Project, $this>
+     */
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(Project::class);
+    }
+
+    /**
+     * @return BelongsTo<ProjectTask, $this>
+     */
+    public function projectTask(): BelongsTo
+    {
+        return $this->belongsTo(ProjectTask::class);
+    }
+
     protected function casts(): array
     {
         return [
-            ...$this->integerCasts(['expense_claim_id', 'expense_category_id', 'department_id']),
+            ...$this->integerCasts(['expense_claim_id', 'expense_category_id', 'department_id', 'project_id', 'project_task_id']),
             ...$this->dateCasts(['expense_date']),
             ...$this->decimalCasts(['amount', 'base_amount']),
         ];

@@ -54,7 +54,7 @@ class PostExpenseClaimAction
             }
 
             $entryDate = $locked->claim_date->toDateString();
-            $this->assertPeriodOpen($entryDate);
+            $this->assertPeriodOpen($entryDate, $locked->company_id !== null ? (int) $locked->company_id : null, (int) $locked->branch_id);
 
             $advance = $locked->cash_advance_id !== null
                 ? CashAdvance::query()->lockForUpdate()->findOrFail($locked->cash_advance_id)
@@ -94,6 +94,7 @@ class PostExpenseClaimAction
                 'source_type' => ExpenseClaim::class,
                 'source_id' => $locked->id,
                 'branch_id' => $branchId,
+                'company_id' => $locked->company_id,
                 'lines' => $lines,
             ]);
 
@@ -221,6 +222,8 @@ class PostExpenseClaimAction
                     $line->department_id !== null ? (int) $line->department_id : null,
                     $accountType,
                 ),
+                'project_id' => $line->project_id,
+                'project_task_id' => $line->project_id !== null ? $line->project_task_id : null,
                 'debit' => $this->fx->toBaseAmount((string) $line->amount, $rate),
                 'credit' => '0.00',
                 'memo' => $line->description,
@@ -294,8 +297,8 @@ class PostExpenseClaimAction
         return $lines;
     }
 
-    private function assertPeriodOpen(string $entryDate): void
+    private function assertPeriodOpen(string $entryDate, ?int $companyId, int $branchId): void
     {
-        TreasuryPeriodGuard::assertOpen($this->periodGuard, $entryDate);
+        TreasuryPeriodGuard::assertOpen($this->periodGuard, $entryDate, $companyId, $branchId);
     }
 }

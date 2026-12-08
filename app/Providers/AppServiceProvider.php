@@ -14,6 +14,8 @@ use App\Services\Push\GoogleServiceAccountTokenProvider;
 use App\Services\Push\LogPushSender;
 use App\Services\SocialAuth\Providers\GoogleProvider;
 use App\Services\SocialAuth\Providers\MicrosoftProvider;
+use App\Services\Webhooks\SystemWebhookDnsResolver;
+use App\Services\Webhooks\WebhookDnsResolver;
 use App\Support\DocumentNumberResolver;
 use App\Support\I18n\ModularFileLoader;
 use Illuminate\Auth\Notifications\ResetPassword;
@@ -43,6 +45,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(DocumentNumberResolver::class);
 
         $this->registerModularTranslationLoader();
+
+        $this->app->bind(WebhookDnsResolver::class, SystemWebhookDnsResolver::class);
 
         $this->app->singleton(LlmClient::class, function ($app): LlmClient {
             if ($app->environment('testing') || config('assistant.driver') === 'fake') {

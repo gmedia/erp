@@ -66,8 +66,10 @@ class ReverseDocumentJournalAction
                 'account_id' => $line->account_id,
                 'branch_id' => $line->branch_id,
                 'department_id' => $line->department_id,
-                'debit' => (float) $line->credit,
-                'credit' => (float) $line->debit,
+                'project_id' => $line->project_id,
+                'project_task_id' => $line->project_task_id,
+                'debit' => (string) $line->credit,
+                'credit' => (string) $line->debit,
                 'memo' => 'Pembalik: ' . ($line->memo ?? $reference),
             ])->all();
 
@@ -83,7 +85,7 @@ class ReverseDocumentJournalAction
                 'company_id' => $original->company_id,
                 'lines' => $lines,
                 // Pembalik baris asli selalu diterima walau akunnya kelompok (#437): flag PHP, bukan payload.
-            ], $isPeriodClosingEntry, allowGroupAccounts: true);
+            ], $isPeriodClosingEntry, allowGroupAccounts: true, allowClosedProjects: true);
         });
     }
 }
