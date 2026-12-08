@@ -5,6 +5,8 @@ use App\Models\Branch;
 use App\Models\FiscalYear;
 use App\Models\JournalEntry;
 use App\Models\JournalEntryLine;
+use App\Models\ProjectRevenueRecognition;
+use App\Models\ProjectTimesheet;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 
@@ -34,6 +36,9 @@ beforeEach(function () {
     $demoEntryIds = JournalEntry::query()
         ->whereIn('fiscal_year_id', FiscalYear::query()->pluck('id'))
         ->pluck('id');
+    // Lepaskan FK RESTRICT dari data proyek demo agar jurnal bisa dihapus.
+    ProjectTimesheet::query()->whereIn('labor_absorption_journal_entry_id', $demoEntryIds)->update(['labor_absorption_journal_entry_id' => null]);
+    ProjectRevenueRecognition::query()->whereIn('journal_entry_id', $demoEntryIds)->update(['journal_entry_id' => null]);
     JournalEntryLine::whereIn('journal_entry_id', $demoEntryIds)->delete();
     JournalEntry::whereIn('id', $demoEntryIds)->delete();
 });
