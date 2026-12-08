@@ -6,6 +6,7 @@ import { EssEmptyState } from '@/components/hr-ess/EssEmptyState';
 import { EssLeaveTab } from '@/components/hr-ess/EssLeaveTab';
 import { EssOvertimeTab } from '@/components/hr-ess/EssOvertimeTab';
 import { EssPayslipTab } from '@/components/hr-ess/EssPayslipTab';
+import { EssTimesheetTab } from '@/components/hr-ess/EssTimesheetTab';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -79,6 +80,9 @@ export default function HrEssPage() {
                         <TabsTrigger value="payslip">
                             {t('page.hr_ess.tab_payslip')}
                         </TabsTrigger>
+                        <TabsTrigger value="timesheets">
+                            {t('page.hr_ess.tab_timesheets')}
+                        </TabsTrigger>
                     </TabsList>
                     <TabsContent value="attendance">
                         <EssAttendanceTab hasBranch={hasBranch} />
@@ -91,6 +95,9 @@ export default function HrEssPage() {
                     </TabsContent>
                     <TabsContent value="payslip">
                         <EssPayslipTab />
+                    </TabsContent>
+                    <TabsContent value="timesheets">
+                        <EssTimesheetTab />
                     </TabsContent>
                 </Tabs>
             </>
