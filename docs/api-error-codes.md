@@ -66,6 +66,14 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `api_key.rate_limited` | 429 | `/api/external/v1/*` (limiter per-key; header `Retry-After`) | Rate limit exceeded for this API key. Retry later. |
 | `api_key.method_not_allowed` | 405 | `/api/external/v1/*` (scope `*:read` dengan method selain GET/HEAD; header `Allow`) | This API key can only be used with read-only methods (GET, HEAD). |
 | `api_key.already_revoked` | 422 | `POST /api/api-keys/{apiKey}/revoke`, `.../rotate` | This API key has already been revoked. |
+| `webhook.url_invalid` | 422 | `POST/PUT /api/webhooks` | The webhook URL is not valid. |
+| `webhook.url_scheme_not_allowed` | 422 | `POST/PUT /api/webhooks`; pengiriman | The webhook URL must use https. |
+| `webhook.url_credentials_not_allowed` | 422 | `POST/PUT /api/webhooks` | The webhook URL must not contain a username or password. |
+| `webhook.url_port_not_allowed` | 422 | `POST/PUT /api/webhooks`; pengiriman | The webhook URL port is not allowed. Only the default port of the scheme is accepted. |
+| `webhook.url_host_unresolvable` | 422 | `POST/PUT /api/webhooks`; pengiriman | The webhook URL host could not be resolved. |
+| `webhook.url_ip_not_allowed` | 422 | `POST/PUT /api/webhooks`; pengiriman (guard SSRF/DNS-rebinding) | The webhook URL resolves to a private, loopback, link-local or otherwise reserved address. |
+| `webhook.endpoint_inactive` | 422 | `POST /api/webhooks/{webhookEndpoint}/test-ping`, `.../deliveries/{delivery}/replay` | This webhook endpoint is inactive. |
+| `webhook.delivery_not_replayable` | 422 | `POST /api/webhooks/{webhookEndpoint}/deliveries/{delivery}/replay` | Only failed or dead-letter deliveries can be replayed. |
 | `company.scope_forbidden` | 403 | Semua endpoint multi-perusahaan (`X-Company-Id`/`company_id` di luar cakupan user) | You do not have access to the requested company. |
 | `accounting.gl_setting_not_configured` | 422 | `ResolveControlAccountAction::resolveSettingAccount()` (posting konsolidasi/antar perusahaan) | The GL account for :setting is not configured, inactive, or not available in the applicable COA. |
 | `fx.rate_overlap` | 422 | `POST/PUT /api/exchange-rates` (kunci pesan validasi pada `effective_from`) | An exchange rate for this currency pair and rate type already covers part of this period. |

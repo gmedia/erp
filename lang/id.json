@@ -7949,5 +7949,16 @@
     "api_key.field_not_allowed": "Field :field tidak diizinkan untuk resource :resource.",
     "api_key.invalid_ip_entry": "Nilai :value bukan alamat IP atau rentang CIDR yang valid.",
     "api_key.expires_in_past": "Tanggal kedaluwarsa harus di masa depan.",
-    "api_key.branch_not_in_company": "Cabang yang dipilih bukan milik perusahaan aktif."
+    "api_key.branch_not_in_company": "Cabang yang dipilih bukan milik perusahaan aktif.",
+    "webhook.url_invalid": "URL webhook tidak valid.",
+    "webhook.url_scheme_not_allowed": "URL webhook harus memakai https.",
+    "webhook.url_credentials_not_allowed": "URL webhook tidak boleh memuat nama pengguna atau kata sandi.",
+    "webhook.url_port_not_allowed": "Port URL webhook tidak diizinkan. Hanya port bawaan skema yang diterima.",
+    "webhook.url_host_unresolvable": "Host URL webhook tidak dapat di-resolve.",
+    "webhook.url_ip_not_allowed": "URL webhook mengarah ke alamat privat, loopback, link-local, atau alamat cadangan lainnya.",
+    "webhook.wildcard_event_not_allowed": "Event wildcard tidak diizinkan. Sebutkan setiap event secara eksplisit.",
+    "webhook.event_not_allowed": "Event :event tidak didukung.",
+    "webhook.branch_not_in_company": "Cabang yang dipilih bukan milik perusahaan aktif.",
+    "webhook.endpoint_inactive": "Endpoint webhook ini tidak aktif.",
+    "webhook.delivery_not_replayable": "Hanya pengiriman gagal atau dead-letter yang dapat dikirim ulang."
 }
