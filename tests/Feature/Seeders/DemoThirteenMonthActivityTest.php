@@ -12,12 +12,16 @@ use App\Models\SupplierBill;
 use App\Support\Demo\DemoCalendar;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\PurchasingMonthlyDemoSeeder;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
+use Tests\Concerns\RefreshDatabaseSeededOnce;
 
 use function Pest\Laravel\seed;
 
-uses(RefreshDatabase::class)->group('sample-data-seeders');
+uses(RefreshDatabaseSeededOnce::class)->group('sample-data-seeders');
+
+// Seed is shared across this file's tests; reset migration state so the next file re-migrates.
+afterAll(fn () => RefreshDatabaseState::$migrated = false);
 
 /**
  * Jumlah jurnal posted per bulan jendela demo (#571).
@@ -40,8 +44,6 @@ function postedJournalsByMonth(): array
 }
 
 it('has at least one posted journal in every month of the 13-month demo window', function () {
-    seed(DatabaseSeeder::class);
-
     $perMonth = postedJournalsByMonth();
 
     expect($perMonth)->toHaveCount(DemoCalendar::MONTHS);
@@ -52,8 +54,6 @@ it('has at least one posted journal in every month of the 13-month demo window',
 });
 
 it('has invoices, bills, receipts and payments in every month of the window', function () {
-    seed(DatabaseSeeder::class);
-
     foreach (DemoCalendar::months() as $month) {
         $start = $month->copy()->startOfMonth()->toDateString();
         $end = $month->copy()->endOfMonth()->toDateString();
@@ -70,8 +70,6 @@ it('has invoices, bills, receipts and payments in every month of the window', fu
 });
 
 it('has purchase orders and goods receipts in every month of the window', function () {
-    seed(DatabaseSeeder::class);
-
     foreach (DemoCalendar::months() as $month) {
         $start = $month->copy()->startOfMonth()->toDateString();
         $end = $month->copy()->endOfMonth()->toDateString();
@@ -84,8 +82,6 @@ it('has purchase orders and goods receipts in every month of the window', functi
 });
 
 it('posts a goods receipt journal and stock movement for every confirmed receipt in the window', function () {
-    seed(DatabaseSeeder::class);
-
     $receipts = GoodsReceipt::query()
         ->where('status', 'confirmed')
         ->where(function ($query) {
@@ -108,8 +104,6 @@ it('posts a goods receipt journal and stock movement for every confirmed receipt
 });
 
 it('never lets a monthly supplier return drive stock negative', function () {
-    seed(DatabaseSeeder::class);
-
     $negative = DB::table('stock_movements')
         ->where('balance_after', '<', 0)
         ->count();
@@ -118,8 +112,6 @@ it('never lets a monthly supplier return drive stock negative', function () {
 });
 
 it('keeps the GL accounts receivable and payable equal to their subledgers', function () {
-    seed(DatabaseSeeder::class);
-
     $arSubledger = (float) CustomerInvoice::query()
         ->whereIn('status', ['sent', 'partially_paid', 'paid', 'overdue'])
         ->sum('amount_due');
@@ -135,8 +127,6 @@ it('keeps the GL accounts receivable and payable equal to their subledgers', fun
 });
 
 it('keeps the posted ledger balanced across the whole window', function () {
-    seed(DatabaseSeeder::class);
-
     $totals = DB::table('journal_entry_lines')
         ->join('journal_entries', 'journal_entries.id', '=', 'journal_entry_lines.journal_entry_id')
         ->where('journal_entries.status', 'posted')
@@ -150,6 +140,8 @@ it('keeps the posted ledger balanced across the whole window', function () {
 });
 
 it('keeps the monthly AR and AP demo seeders idempotent', function () {
+    // Semantik asli dipertahankan: baseline = replay pertama, dibandingkan dengan replay kedua.
+    // Keduanya berjalan di dalam transaksi test (di-rollback), bukan di seed awal trait.
     seed(DatabaseSeeder::class);
 
     $tables = [
@@ -168,16 +160,12 @@ it('keeps the monthly AR and AP demo seeders idempotent', function () {
 });
 
 it('keeps every fiscal year of the demo window closed or open as it was before posting', function () {
-    seed(DatabaseSeeder::class);
-
     // FY tahun lalu harus kembali closed setelah transaksi bulanan diposting (#571).
     expect(FiscalYear::query()->where('name', '2025')->value('status'))->toBe('closed')
         ->and(FiscalYear::query()->where('name', '2026')->value('status'))->toBe('open');
 });
 
 it('archives the CoA of the closed prior year and keeps the current year CoA active', function () {
-    seed(DatabaseSeeder::class);
-
     $priorYearId = FiscalYear::query()->where('name', '2025')->value('id');
     $currentYearId = FiscalYear::query()->where('name', '2026')->value('id');
 
@@ -188,8 +176,6 @@ it('archives the CoA of the closed prior year and keeps the current year CoA act
 });
 
 it('closes the prior year once and keeps its period closings unchanged on re-seed', function () {
-    seed(DatabaseSeeder::class);
-
     $priorYearId = FiscalYear::query()->where('name', '2025')->value('id');
     $closingsBefore = DB::table('period_closings')->where('fiscal_year_id', $priorYearId)
         ->orderBy('id')->get(['id', 'status', 'closing_type', 'period_month'])->all();
