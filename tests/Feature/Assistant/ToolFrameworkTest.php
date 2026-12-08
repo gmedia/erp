@@ -392,10 +392,16 @@ describe('ReportLinkCatalog', function () {
             file_get_contents(base_path('routes/api/subscriptions.php')),
             file_get_contents(base_path('routes/api/manufacturing.php')),
             file_get_contents(base_path('routes/api/projects.php')),
+            file_get_contents(base_path('routes/api/consolidation.php')),
+            file_get_contents(base_path('routes/api/intercompany.php')),
         ]);
 
         foreach (app(ReportLinkCatalog::class)->entries() as $entry) {
             expect($sources)->toContain("permission:{$entry['permission']}");
+
+            foreach ($entry['also_requires'] ?? [] as $permission) {
+                expect($sources)->toContain("permission:{$permission}");
+            }
         }
     });
 

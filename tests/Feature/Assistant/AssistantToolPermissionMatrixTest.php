@@ -47,9 +47,10 @@ beforeEach(function () {
  * Fixture matriks untuk SETIAP tool F1. Tool baru yang belum ada di sini
  * membuat guard registrasi gagal, sehingga matriks tidak bisa terlewat.
  *
- * perm: izin yang dibutuhkan (null = auth-only). args: argumen minimal untuk invoke.
+ * perm: izin yang dibutuhkan (null = auth-only). extra: izin tambahan yang juga wajib (gerbang AND, opsional).
+ * args: argumen minimal untuk invoke.
  *
- * @return array<string, array{perm: string|null, args: array<string, mixed>}>
+ * @return array<string, array{perm: string|null, args: array<string, mixed>, extra?: list<string>}>
  */
 function matrixFixtures(): array
 {
@@ -73,6 +74,8 @@ function matrixFixtures(): array
         'payroll_summary' => ['perm' => 'hr_payroll', 'args' => ['year' => 2026, 'month' => 1]],
         'project_profitability' => ['perm' => 'project_profitability_report', 'args' => []],
         'subscription_mrr_summary' => ['perm' => 'subscription', 'args' => ['as_of_date' => '2026-01-31']],
+        // T4D-PR9 (#1116): gerbang ganda lintas perusahaan; agregat tanpa cakupan cabang.
+        'consolidation_summary' => ['perm' => 'consolidation_report', 'args' => [], 'extra' => ['view_all_companies']],
         // F2 draft (T2D-PR4, #1010): izin create sesuai menu/form, argumen minimal (semua opsional).
         'draft_vehicle_loan' => ['perm' => 'vehicle_loan.request', 'args' => []],
         'draft_purchase_request' => ['perm' => 'purchase_request.create', 'args' => []],
@@ -103,7 +106,7 @@ function matrixToolsWithScope(string $mode): array
             'manufacturing_summary',
         ],
         'owner' => ['my_pending_approvals', 'my_vehicle_loans'],
-        'none' => ['report_link', 'search_user_guide'],
+        'none' => ['report_link', 'search_user_guide', 'consolidation_summary'],
     ];
 
     return array_map(fn (string $name): array => [$name], $byScope[$mode]);
@@ -194,9 +197,9 @@ function matrixUser(array $permissions = [], ?Branch $branch = null, bool $withE
 /** Izin yang cukup untuk satu tool (kosong bila tool auth-only). */
 function matrixPermsFor(string $tool): array
 {
-    $perm = matrixFixtures()[$tool]['perm'];
+    $fixture = matrixFixtures()[$tool];
 
-    return $perm === null ? [] : [$perm];
+    return $fixture['perm'] === null ? [] : [$fixture['perm'], ...($fixture['extra'] ?? [])];
 }
 
 /**
@@ -334,7 +337,7 @@ test('registri berisi tepat tool F1 sesuai fixture matriks', function () {
     sort($registered);
     sort($expected);
 
-    expect($registered)->toBe($expected)->and($registered)->toHaveCount(23);
+    expect($registered)->toBe($expected)->and($registered)->toHaveCount(24);
 });
 
 test('setiap tool punya scopeMode valid dan izin atau auth-only', function (string $name) {
@@ -449,7 +452,10 @@ test('tool branch: view_all_branches sukses lintas cabang walau tanpa Employment
 
 test('semua tool berhasil dipanggil saat Auth::user() null (queue worker)', function () {
     $fixture = matrixTwoBranches();
-    $permissions = array_values(array_filter(array_column(matrixFixtures(), 'perm')));
+    $permissions = array_values(array_unique(array_merge(
+        array_filter(array_column(matrixFixtures(), 'perm')),
+        ...array_column(matrixFixtures(), 'extra'),
+    )));
     $user = matrixUser([...$permissions, 'view_all_branches'], $fixture['a']);
 
     Auth::logout();

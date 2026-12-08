@@ -12,7 +12,8 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/customers': 'customer',
     '/suppliers': 'supplier',
     '/branches': 'master-data',
-    '/companies': 'master-data',
+    '/companies':
+        'multi-entity-consolidation#master-perusahaan-pemilih-entitas',
     '/departments': 'master-data',
     '/positions': 'master-data',
     '/customer-categories': 'master-data',
@@ -34,8 +35,8 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/subscriptions/plans': 'subscriptions#paket-langganan',
     '/subscriptions/billing-runs':
         'subscriptions#penagihan-langganan-billing-runs',
-    // Sementara memakai panduan Jurnal Umum; T4D-PR9 memindahkannya ke panduan konsolidasi multi-entitas.
-    '/accounting/intercompany': 'journal-entries',
+    '/accounting/intercompany':
+        'multi-entity-consolidation#transaksi-antar-perusahaan-jurnal-cermin',
     '/admin-settings': 'admin-settings',
     '/system-health': 'system-health',
     '/admin/api-keys': 'webhooks-api-keys#kunci-api-terlingkup',
@@ -48,8 +49,8 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/reports/trial-balance': 'financial-reports#laporan-neraca-saldo',
     '/reports/trial-balance-detailed':
         'financial-reports#laporan-neraca-saldo-rinci',
-    // TODO(T4D-PR9 #1116): arahkan ke `multi-entity-consolidation` setelah panduannya ditambahkan.
-    '/reports/consolidation': 'financial-reports',
+    '/reports/consolidation':
+        'multi-entity-consolidation#konsolidasi-multi-entitas-psak-10',
     '/reports/general-ledger': 'financial-reports#laporan-buku-besar',
     '/reports/assets/register':
         'inventory-purchase-asset-reports#laporan-register-aset',

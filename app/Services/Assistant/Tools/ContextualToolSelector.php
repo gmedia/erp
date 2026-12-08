@@ -71,6 +71,7 @@ final class ContextualToolSelector
         'project_profitability' => ['proyek', 'project', 'projects', 'profitabilitas', 'profitability', 'margin', 'timesheet', 'wbs', 'psak'],
         'subscription_mrr_summary' => ['langganan', 'subscription', 'subscriptions', 'mrr', 'arr', 'churn', 'berlangganan', 'recurring', 'berulang', 'penagihan'],
         'manufacturing_summary' => ['produksi', 'manufaktur', 'manufacturing', 'production', 'bom', 'mrp', 'resep', 'kekurangan', 'shortage', 'material', 'bahan'],
+        'consolidation_summary' => ['konsolidasi', 'konsolidasian', 'consolidation', 'consolidated', 'intercompany', 'eliminasi', 'elimination', 'eliminations', 'nci', 'cta', 'entitas', 'entity', 'entities', 'subsidiary', 'subsidiaries', 'induk', 'grup'],
         'crm_pipeline_summary' => ['crm', 'pipeline', 'peluang', 'opportunity', 'opportunities', 'prospek', 'lead', 'leads', 'funnel', 'deal', 'deals'],
     ];
 
@@ -160,6 +161,10 @@ final class ContextualToolSelector
         // Proyek & profitabilitas (rute SPA: resources/js/app-routes.tsx)
         'projects' => ['project_profitability'],
         'project-profitability' => ['project_profitability'],
+        // Multi-entitas & konsolidasi (rute SPA: resources/js/app-routes.tsx)
+        'consolidation' => ['consolidation_summary'],
+        'intercompany' => ['consolidation_summary'],
+        'companies' => ['consolidation_summary'],
     ];
 
     /**
