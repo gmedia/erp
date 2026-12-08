@@ -261,7 +261,9 @@ export function DataTableToolbar<T>({
                   'max-md:[&_button]:h-11 max-md:[&_button]:min-w-11 max-md:[&_button]:shrink-0',
               )
             : cn(
-                  'ml-auto flex-1 flex-nowrap overflow-x-auto pb-1',
+                  // Ponsel: blok aksi selebar isinya (tidak menyusut) agar tombol terakhir tidak
+                  // terpotong; kolom pencarian mengambil sisa lebar baris.
+                  'ml-auto max-w-full flex-none flex-nowrap overflow-x-auto pb-1',
                   'sm:w-auto sm:flex-initial sm:overflow-visible sm:pb-0',
                   'max-md:[&_button]:shrink-0',
               ),

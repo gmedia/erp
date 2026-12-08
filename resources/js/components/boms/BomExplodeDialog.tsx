@@ -245,7 +245,7 @@ function ExplodeBody({
     );
 }
 
-/** Dialog ledakan BOM multi-level + roll-up biaya, dengan pemilih versi dan aksi versi. */
+/** Dialog penguraian komponen BOM multi-level + roll-up biaya, dengan pemilih versi dan aksi versi. */
 export function BomExplodeDialog({
     bom,
     actions,

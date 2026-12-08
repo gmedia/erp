@@ -307,6 +307,9 @@ const STATUS_TRANSLATION_KEYS = new Set([
     'late',
     'absent',
     'leave',
+    'half_day',
+    'on_leave',
+    'holiday',
     'calculated',
     'reversed',
 ]);

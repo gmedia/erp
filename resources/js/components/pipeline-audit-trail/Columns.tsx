@@ -1,6 +1,6 @@
 import { GenericActions } from '@/components/common/ActionsDropdown';
 import { EntityTypeLabel } from '@/components/common/EntityTypeLabel';
-import { TranslatedText } from '@/components/common/TranslatedText';
+import { LabelText, TranslatedText } from '@/components/common/TranslatedText';
 import { Badge } from '@/components/ui/badge';
 import {
     pipelineStateTranslationKey,
@@ -55,7 +55,9 @@ function PipelineStateBadge({
 }>) {
     if (!name) {
         return empty === 'Initial' ? (
-            <Badge variant="outline">Initial</Badge>
+            <Badge variant="outline">
+                <TranslatedText k="column.initial" fallback="Initial" />
+            </Badge>
         ) : (
             <>{empty}</>
         );
@@ -79,7 +81,7 @@ export const createPipelineAuditTrailColumns = ({
 }: ColumnsProps): ColumnDef<PipelineAuditTrailItem>[] => [
     {
         accessorKey: 'created_at',
-        ...createSortingHeader('Date'),
+        ...createSortingHeader({ key: 'column.date', fallback: 'Date' }),
         meta: mobileCardMeta('detail', {
             key: 'column.date',
             fallback: 'Date',
@@ -91,7 +93,11 @@ export const createPipelineAuditTrailColumns = ({
     },
     {
         accessorKey: 'pipeline_name',
-        header: 'Pipeline',
+        header: () => (
+            <LabelText
+                label={{ key: 'column.pipeline', fallback: 'Pipeline' }}
+            />
+        ),
         meta: mobileCardMeta('subtitle', {
             key: 'column.pipeline',
             fallback: 'Pipeline',
@@ -121,7 +127,11 @@ export const createPipelineAuditTrailColumns = ({
     },
     {
         accessorKey: 'entity_id',
-        header: 'Entity ID',
+        header: () => (
+            <LabelText
+                label={{ key: 'column.entity_id', fallback: 'Entity ID' }}
+            />
+        ),
         meta: mobileCardMeta('title', {
             key: 'column.entity',
             fallback: 'Entity',
@@ -135,7 +145,11 @@ export const createPipelineAuditTrailColumns = ({
     },
     {
         accessorKey: 'from_state_name',
-        header: 'From State',
+        header: () => (
+            <LabelText
+                label={{ key: 'column.from_state', fallback: 'From State' }}
+            />
+        ),
         meta: mobileCardMeta('hidden'),
         cell: ({ row }) => (
             <PipelineStateBadge
@@ -147,7 +161,11 @@ export const createPipelineAuditTrailColumns = ({
     },
     {
         accessorKey: 'to_state_name',
-        header: 'To State',
+        header: () => (
+            <LabelText
+                label={{ key: 'column.to_state', fallback: 'To State' }}
+            />
+        ),
         meta: mobileCardMeta('badge', {
             key: 'column.status',
             fallback: 'Status',
@@ -163,7 +181,11 @@ export const createPipelineAuditTrailColumns = ({
     },
     {
         accessorKey: 'transition_name',
-        header: 'Transition',
+        header: () => (
+            <LabelText
+                label={{ key: 'column.transition', fallback: 'Transition' }}
+            />
+        ),
         meta: mobileCardMeta('hidden'),
         cell: ({ row }) => {
             const name = row.getValue('transition_name') as string | null;
@@ -181,7 +203,10 @@ export const createPipelineAuditTrailColumns = ({
     },
     {
         accessorKey: 'performed_by',
-        ...createSortingHeader('Performed By'),
+        ...createSortingHeader({
+            key: 'column.performed_by',
+            fallback: 'Performed By',
+        }),
         meta: mobileCardMeta('detail', {
             key: 'column.performed_by',
             fallback: 'Performed By',
@@ -190,7 +215,9 @@ export const createPipelineAuditTrailColumns = ({
     },
     {
         accessorKey: 'comment',
-        header: 'Comment',
+        header: () => (
+            <LabelText label={{ key: 'column.comment', fallback: 'Comment' }} />
+        ),
         meta: mobileCardMeta('hidden'),
         cell: ({ row }) => {
             const comment = row.getValue('comment') as string | null;

@@ -1,4 +1,6 @@
 import { expect, type Page } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
+import { resolveArtisanRunner } from '../php-runner';
 
 /**
  * Fixture bersama E2E Langganan: token admin, produk/pelanggan/cabang dari API (tanpa nama statis),
@@ -6,6 +8,14 @@ import { expect, type Page } from '@playwright/test';
  */
 
 const TOKEN_KEY = 'api_token';
+
+/** Kode paket yang dibuat spec pada worker ini; dipakai `cleanupSubscriptionData` untuk menghapus turunannya. */
+const trackedPlanCodes = new Set<string>();
+
+/** Daftarkan kode paket yang dibuat lewat UI agar ikut dibersihkan walau test gagal di tengah jalan. */
+export function trackPlanCode(code: string): void {
+    trackedPlanCodes.add(code);
+}
 
 export interface PlanItem {
     id: number;
@@ -137,7 +147,9 @@ export async function createPlan(
         },
     });
     expect(response.status(), await response.text()).toBe(201);
-    return ((await response.json()) as { data: PlanItem }).data;
+    const plan = ((await response.json()) as { data: PlanItem }).data;
+    trackPlanCode(plan.code ?? overrides.code ?? `E2E-${suffix}`);
+    return plan;
 }
 
 export async function createSubscription(
@@ -159,4 +171,69 @@ export async function createSubscription(
     });
     expect(response.status(), await response.text()).toBe(201);
     return ((await response.json()) as { data: SubscriptionItem }).data;
+}
+
+function runTinker(php: string): string {
+    const runner = resolveArtisanRunner();
+
+    return execFileSync(
+        runner.command,
+        [...runner.baseArgs, 'tinker', `--execute=${php}`],
+        { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 },
+    );
+}
+
+/**
+ * Hapus semua data E2E turunan paket yang dilacak (`createPlan` / `trackPlanCode`): jadwal pengakuan,
+ * catatan penagihan, langganan, faktur (+ jurnal, faktur pajak, baris pajak, state pipeline, log aktivitas),
+ * lalu paketnya. Dijalankan langsung ke DB per kode paket (bukan lewat UI/API) sehingga tetap andal saat test
+ * gagal; idempoten dan hanya menyentuh kode yang dilacak worker ini. Dipanggil dari `afterEach`.
+ */
+export function cleanupSubscriptionData(): void {
+    if (trackedPlanCodes.size === 0) {
+        return;
+    }
+
+    const codes = JSON.stringify([...trackedPlanCodes]);
+    const php = [
+        `$codes = json_decode('${codes}', true);`,
+        `$planIds = \\App\\Models\\SubscriptionPlan::whereIn('code', $codes)->pluck('id');`,
+        `$subIds = \\App\\Models\\CustomerSubscription::whereIn('subscription_plan_id', $planIds)->pluck('id');`,
+        `$recordIds = \\App\\Models\\SubscriptionBillingRecord::whereIn('customer_subscription_id', $subIds)->pluck('id');`,
+        `$invoiceIds = \\App\\Models\\SubscriptionBillingRecord::whereIn('id', $recordIds)->whereNotNull('customer_invoice_id')->pluck('customer_invoice_id');`,
+        `$invoiceType = (new \\App\\Models\\CustomerInvoice())->getMorphClass();`,
+        `$schedules = \\App\\Models\\SubscriptionRevenueSchedule::whereIn('customer_subscription_id', $subIds);`,
+        `$journalIds = $schedules->pluck('journal_entry_id')`,
+        `    ->merge(\\App\\Models\\CustomerInvoice::whereIn('id', $invoiceIds)->pluck('journal_entry_id'))`,
+        `    ->merge(\\App\\Models\\JournalEntry::where('source_type', $invoiceType)->whereIn('source_id', $invoiceIds)->pluck('id'))`,
+        `    ->merge(\\App\\Models\\TaxInvoice::where('source_type', $invoiceType)->whereIn('source_id', $invoiceIds)->pluck('journal_entry_id'))`,
+        `    ->filter()->unique()->values();`,
+        `\\App\\Models\\SubscriptionRevenueSchedule::whereIn('customer_subscription_id', $subIds)->delete();`,
+        `\\App\\Models\\SubscriptionBillingRecord::whereIn('id', $recordIds)->delete();`,
+        `\\App\\Models\\CustomerSubscription::whereIn('id', $subIds)->delete();`,
+        `\\App\\Models\\TaxInvoice::where('source_type', $invoiceType)->whereIn('source_id', $invoiceIds)->update(['replaced_tax_invoice_id' => null]);`,
+        `\\App\\Models\\TaxInvoice::where('source_type', $invoiceType)->whereIn('source_id', $invoiceIds)->delete();`,
+        `\\App\\Models\\TaxDocumentLine::where('taxable_type', $invoiceType)->whereIn('taxable_id', $invoiceIds)->delete();`,
+        `\\App\\Models\\PipelineEntityState::where('entity_type', $invoiceType)->whereIn('entity_id', $invoiceIds)->delete();`,
+        `\\App\\Models\\CustomerInvoice::whereIn('id', $invoiceIds)->delete();`,
+        `\\App\\Models\\JournalEntryLine::whereIn('journal_entry_id', $journalIds)->delete();`,
+        `\\App\\Models\\JournalEntry::whereIn('id', $journalIds)->delete();`,
+        `\\Illuminate\\Support\\Facades\\DB::table('activity_log')->where(fn ($q) => $q->where('subject_type', $invoiceType)->whereIn('subject_id', $invoiceIds))`,
+        `    ->orWhere(fn ($q) => $q->where('subject_type', \\App\\Models\\CustomerSubscription::class)->whereIn('subject_id', $subIds))`,
+        `    ->orWhere(fn ($q) => $q->where('subject_type', \\App\\Models\\SubscriptionBillingRecord::class)->whereIn('subject_id', $recordIds))`,
+        `    ->orWhere(fn ($q) => $q->where('subject_type', \\App\\Models\\SubscriptionPlan::class)->whereIn('subject_id', $planIds))->delete();`,
+        `\\App\\Models\\SubscriptionPlan::whereIn('id', $planIds)->delete();`,
+        `echo "SUBSCRIPTION_E2E_CLEANED\\n";`,
+    ].join('\n');
+
+    const output = runTinker(php);
+
+    // PsySH menelan exception dan tetap exit 0, jadi sukses harus dibuktikan lewat penanda.
+    if (!output.includes('SUBSCRIPTION_E2E_CLEANED')) {
+        throw new Error(
+            `Subscription E2E cleanup failed. Output: ${output.slice(0, 800)}`,
+        );
+    }
+
+    trackedPlanCodes.clear();
 }
