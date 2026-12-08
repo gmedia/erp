@@ -439,6 +439,27 @@ describe('Konsolidasi PSAK 10 + NCI 34000', function () {
         }
     });
 
+    it('menolak 422 menghapus perusahaan yang dipakai run atau eliminasi konsolidasi (FK restrict)', function () {
+        $world = cnsWorld();
+        cnsRun($world);
+        Sanctum::actingAs(createTestUserWithPermissions(['company', 'company.delete']));
+
+        deleteJson("/api/companies/{$world['parent']->ulid}")->assertStatus(422);
+
+        $standalone = Company::factory()->create(['is_active' => true]);
+        $eliminationOnly = Company::factory()->create(['is_active' => true]);
+        $run = ConsolidationRun::query()->firstOrFail();
+        $run->eliminations()->create([
+            'elimination_type' => 'manual_other', 'debit_account_code' => '41000', 'credit_account_code' => '13000',
+            'amount' => '10.00', 'is_automatic' => false, 'source_company_id' => $eliminationOnly->id,
+        ]);
+
+        deleteJson("/api/companies/{$eliminationOnly->ulid}")
+            ->assertStatus(422)
+            ->assertJsonPath('error_code', 'company.has_consolidation');
+        deleteJson("/api/companies/{$standalone->ulid}")->assertNoContent();
+    });
+
     it('run terkunci imutabel: recompute, eliminasi, dan lock ulang ditolak 422', function () {
         $world = cnsWorld();
         $ulid = cnsRun($world);

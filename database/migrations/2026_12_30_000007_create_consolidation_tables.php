@@ -10,8 +10,8 @@ use Illuminate\Support\Facades\Schema;
  * `consolidation_runs` menyimpan satu eksekusi konsolidasi beserta snapshot kurs IMUTABEL
  * (`rate_snapshots`, PSAK 10) dan snapshot laporan (`report_snapshot_json`) agar run historis tidak
  * pernah berubah walau `exchange_rates` diubah kemudian. `consolidation_eliminations` menyimpan baris
- * eliminasi otomatis (antar perusahaan) dan manual per run. FK ke master memakai restrictOnDelete;
- * FK ke pengguna nullOnDelete; baris eliminasi ikut terhapus bersama run (cascade).
+ * eliminasi otomatis (antar perusahaan) dan manual per run. FK ke master dan perusahaan sumber/target memakai restrictOnDelete;
+ * FK audit ke pengguna nullOnDelete; baris eliminasi ikut terhapus bersama run (cascade).
  */
 return new class extends Migration
 {
@@ -52,8 +52,8 @@ return new class extends Migration
                     'manual_investment_equity',
                     'manual_other',
                 ]);
-                $table->foreignId('source_company_id')->nullable()->constrained('companies', 'id', 'cons_elim_source_company_fk')->nullOnDelete();
-                $table->foreignId('target_company_id')->nullable()->constrained('companies', 'id', 'cons_elim_target_company_fk')->nullOnDelete();
+                $table->foreignId('source_company_id')->nullable()->constrained('companies', 'id', 'cons_elim_source_company_fk')->restrictOnDelete();
+                $table->foreignId('target_company_id')->nullable()->constrained('companies', 'id', 'cons_elim_target_company_fk')->restrictOnDelete();
                 $table->string('debit_account_code', 30);
                 $table->string('credit_account_code', 30);
                 $table->decimal('amount', 15, 2);
