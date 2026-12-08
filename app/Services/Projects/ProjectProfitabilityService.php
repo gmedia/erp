@@ -32,6 +32,17 @@ class ProjectProfitabilityService
 
     private const PERCENT_SCALE = 2;
 
+    /** @var list<string> kolom metrik yang dijumlahkan lintas proyek (gross_margin dan varians diturunkan). */
+    private const TOTAL_FIELDS = [
+        'contract_value',
+        'budget_amount',
+        'actual_labor_cost',
+        'actual_expense_cost',
+        'total_actual_cost',
+        'recognized_revenue',
+        'billed_revenue',
+    ];
+
     /**
      * @param  Collection<int, Project>  $projects
      * @return array<int, array<string, mixed>> metrik per id proyek
@@ -73,6 +84,37 @@ class ProjectProfitabilityService
         $summary['tasks'] = $this->taskBreakdown($project, $dateFrom, $dateTo);
 
         return $summary;
+    }
+
+    /**
+     * Total lintas proyek (BCMath murni) dari metrik hasil summarize(): dipakai bersama oleh ringkasan laporan
+     * dan tool asisten agar angka keduanya identik. Hanya agregat; tidak ada identitas proyek/pelanggan.
+     *
+     * @param  iterable<int, array<string, mixed>>  $metrics
+     * @return array<string, int|string|null>
+     */
+    public function totals(iterable $metrics): array
+    {
+        $sums = array_fill_keys(self::TOTAL_FIELDS, '0.00');
+        $count = 0;
+
+        foreach ($metrics as $row) {
+            $count++;
+
+            foreach (self::TOTAL_FIELDS as $field) {
+                $sums[$field] = bcadd($sums[$field], (string) $row[$field], self::SCALE);
+            }
+        }
+
+        $margin = bcsub($sums['recognized_revenue'], $sums['total_actual_cost'], self::SCALE);
+
+        return [
+            'project_count' => $count,
+            ...$sums,
+            'gross_margin' => $margin,
+            'gross_margin_percent' => $this->percent($margin, $sums['recognized_revenue']),
+            'budget_variance' => bcsub($sums['budget_amount'], $sums['total_actual_cost'], self::SCALE),
+        ];
     }
 
     /**

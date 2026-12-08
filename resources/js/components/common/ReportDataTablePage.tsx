@@ -133,6 +133,13 @@ type ReportDataTablePageProps<
      * mengirim `table` secara eksplisit.
      */
     mobileLayout?: 'cards' | 'table';
+    /** Slot di atas tabel (mis. kartu KPI) yang menerima ringkasan server atas seluruh hasil filter. */
+    renderSummary?: (
+        summary: ReportSummary | undefined,
+        status: { isLoading: boolean },
+    ) => ReactNode;
+    /** Aksi tambahan toolbar (mis. ekspor CSV) yang menerima filter aktif. */
+    renderToolbarActions?: (filters: FilterState) => ReactNode;
 };
 
 export type ReportSummaryColumn = {
@@ -167,7 +174,7 @@ function formatSummaryAmount(
     return formatCurrencyByRegionalSettings(value);
 }
 
-type ReportSummary = {
+export type ReportSummary = {
     as_of_date?: string;
     totals?: Record<string, string | number>;
     [key: string]: unknown;
@@ -389,6 +396,8 @@ export function ReportDataTablePage<
     summaryColumns,
     summaryMobileOnly = false,
     mobileLayout = 'cards',
+    renderSummary,
+    renderToolbarActions,
 }: Readonly<ReportDataTablePageProps<TData, TFilters>>) {
     const { t } = useTranslation();
     const title = resolveTitle(t, titleKey, fallbackTitle);
@@ -595,6 +604,7 @@ export function ReportDataTablePage<
                             entityName={entityName}
                         />
                     )}
+                    {ready ? renderSummary?.(summary, { isLoading }) : null}
                     {ready && summary ? (
                         <ReportSummaryAsOf summary={summary} />
                     ) : null}
@@ -646,6 +656,9 @@ export function ReportDataTablePage<
                             onResetFilters={resetFilters}
                             filterFields={filterFields}
                             exportEndpoint={exportEndpoint}
+                            extraToolbarActions={renderToolbarActions?.(
+                                filters,
+                            )}
                             controlsDisabled={!ready}
                             entityName={entityName}
                             mobileLayout={mobileLayout}

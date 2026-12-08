@@ -336,6 +336,9 @@ test('cost-to-cost: kumulatif = nilai kontrak x progress, jurnal Dr 11410 / Cr 4
     $recognition = ProjectRevenueRecognition::query()->findOrFail($response->json('data.id'));
     $journal = JournalEntry::query()->with('lines')->findOrFail($recognition->journal_entry_id);
 
+    // Respons POST memuat nomor jurnal (bukan null) agar UI menampilkan tautan jurnal langsung.
+    expect($response->json('data.journal_entry.entry_number'))->toBe($journal->entry_number);
+
     expect($recognition->status)->toBe('posted')
         ->and((string) $recognition->completion_percentage)->toBe('31.2500')
         ->and((string) $recognition->actual_cost_to_date)->toBe('25000000.00')
