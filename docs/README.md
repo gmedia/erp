@@ -10,30 +10,140 @@ Index for agents and developers. Prefer these paths over inventing new status do
 | [ui-design-rules.md](./ui-design-rules.md) | Aturan UI: page shell, toolbar, tabel, warna status, form, modal |
 | [api-error-codes.md](./api-error-codes.md) | Kode error API dan format respons |
 | [module-registry.md](./module-registry.md) | E2E + Pest registry — **counts = table/YAML rows** |
-| [database/IMPLEMENTATION_STATUS.md](./database/IMPLEMENTATION_STATUS.md) | Implementation status SSOT |
+| [database/IMPLEMENTATION_STATUS.md](./database/IMPLEMENTATION_STATUS.md) | Implementation status SSOT (baseline `v1.8.0`: `113` route API, `159` menu, `74` panduan, `187` model, `241` migrasi, `67` seeder) |
 | [refactor-sonar-progress.md](./refactor-sonar-progress.md) | **FROZEN** Sonar batch A–G history |
 | [prompt-recommendations.md](./prompt-recommendations.md) | Template prompt untuk agent (create/refactor/test) |
-| `user-guide-*.md` | End-user guides served via `/api/user-guide` |
-| [user-guide-mobile-install.md](./user-guide-mobile-install.md) | Pasang & perbarui APK Android |
-| [user-guide-mobile-app.md](./user-guide-mobile-app.md) | Rilis APK, unduh, verifikasi SHA-256, versi minimum |
-| [user-guide-users.md](./user-guide-users.md) | Akun pengguna yang terhubung dengan karyawan |
-| [user-guide-permissions.md](./user-guide-permissions.md) | Izin akses per karyawan |
-| [user-guide-admin-settings.md](./user-guide-admin-settings.md) | Perusahaan, regional, SMTP, autentikasi, akuntansi |
-| [user-guide-approvals.md](./user-guide-approvals.md) | Alur, delegasi, pemantauan, dan jejak audit persetujuan |
-| [user-guide-pipeline-dashboard.md](./user-guide-pipeline-dashboard.md) | Dasbor sebaran status dan entitas stale |
-| [user-guide-pipeline-audit-trail.md](./user-guide-pipeline-audit-trail.md) | Riwayat perpindahan status pipeline |
+| `user-guide-*.md` | End-user guides served via `/api/user-guide` — indeks lengkap `74` panduan per domain di bagian [Panduan pengguna](#panduan-pengguna-user-guide-md) |
 
 ## Roadmap & Analisis Kompetitif
 
 | Dokumen | Peran |
 |---------|-------|
-| [database/IMPLEMENTATION_STATUS.md](./database/IMPLEMENTATION_STATUS.md) | Sumber kebenaran status implementasi aktual repositori (`v1.4.0`, baseline audit & stub V2) |
+| [database/IMPLEMENTATION_STATUS.md](./database/IMPLEMENTATION_STATUS.md) | Sumber kebenaran status implementasi aktual repositori (`v1.8.0`, Phase 1–4 selesai `92/92` PR: baseline empiris & status seluruh modul) |
 | [roadmap/erp-competitive-analysis.md](./roadmap/erp-competitive-analysis.md) | Analisis kompetitif 11 domain terhadap 5 ERP pembanding serta kesiapan regulasi Indonesia |
-| [roadmap/module-priority-roadmap.md](./roadmap/module-priority-roadmap.md) | Peta jalan kanonis Fase 1–4, matriks skor prioritas berbobot, graf DAG, kontrak `company_id`, & Non-Goals |
+| [roadmap/module-priority-roadmap.md](./roadmap/module-priority-roadmap.md) | Peta jalan kanonis Fase 1–4 (**selesai `92/92` PR pada `v1.8.0`**), matriks skor prioritas berbobot, graf DAG, kontrak `company_id`, & Non-Goals |
 | [roadmap/platform-differentiation-strategy.md](./roadmap/platform-differentiation-strategy.md) | Strategi diferensiasi on-premise Fase 2–4: Asisten AI (optimasi token/SSE/F2), Mobile Barcode/Offline, & Hub Fase 4 |
 | [roadmap/phase-1a-tax-coretax-blueprint.md](./roadmap/phase-1a-tax-coretax-blueprint.md) | Cetak biru teknis Track 1A: Tax Engine data-driven, dual-mode jurnal `v1.4.0`, Faktur Pajak/Bupot, & ekspor Coretax DJP (`T1A-PR1`–`T1A-PR8`) |
 | [roadmap/phase-1b-o2c-pricing-blueprint.md](./roadmap/phase-1b-o2c-pricing-blueprint.md) | Cetak biru teknis Track 1B: `document_sequences`, `ProductPrice` V2, & Order-to-Cash barang/jasa (`T1B-PR1`–`T1B-PR8`) |
 | [roadmap/phase-1-rollout-and-operations.md](./roadmap/phase-1-rollout-and-operations.md) | Panduan operasional on-premise: Setup klien (`U4`), IT Ops & Octane (`U5`), Audit/Sign-off Pajak (`U6`), & tata kelola UU PDP/UU KUP |
+
+## Panduan pengguna (`user-guide-*.md`)
+
+Seluruh `74` panduan disajikan lewat `/api/user-guide` (halaman Panduan Pengguna) dan dikelompokkan menurut domain berikut.
+
+### Umum, Dasbor & Master Data
+
+| Panduan | Topik |
+|---------|-------|
+| [user-guide-dashboard.md](./user-guide-dashboard.md) | Dasbor |
+| [user-guide-master-data.md](./user-guide-master-data.md) | Master Data Sederhana |
+| [user-guide-units.md](./user-guide-units.md) | Satuan |
+| [user-guide-product-categories.md](./user-guide-product-categories.md) | Kategori Produk |
+| [user-guide-products.md](./user-guide-products.md) | Produk |
+| [user-guide-customer.md](./user-guide-customer.md) | Pelanggan |
+| [user-guide-supplier.md](./user-guide-supplier.md) | Pemasok |
+| [user-guide-employee.md](./user-guide-employee.md) | Karyawan |
+| [user-guide-warehouses.md](./user-guide-warehouses.md) | Gudang |
+
+### Administrasi, Keamanan & Platform
+
+| Panduan | Topik |
+|---------|-------|
+| [user-guide-admin-settings.md](./user-guide-admin-settings.md) | Pengaturan Admin |
+| [user-guide-users.md](./user-guide-users.md) | Pengguna |
+| [user-guide-permissions.md](./user-guide-permissions.md) | Izin Akses |
+| [user-guide-audit-logs.md](./user-guide-audit-logs.md) | Audit Log |
+| [user-guide-security-logs.md](./user-guide-security-logs.md) | Log Keamanan |
+| [user-guide-system-health.md](./user-guide-system-health.md) | Kesehatan Sistem |
+| [user-guide-backup.md](./user-guide-backup.md) | Pencadangan & Pemulihan |
+| [user-guide-ai-assistant.md](./user-guide-ai-assistant.md) | Asisten AI |
+| [user-guide-mobile-install.md](./user-guide-mobile-install.md) | Pasang Aplikasi Android |
+| [user-guide-mobile-app.md](./user-guide-mobile-app.md) | Rilis & Unduh Aplikasi Mobile |
+| [user-guide-webhooks-api-keys.md](./user-guide-webhooks-api-keys.md) | Kunci API Terlingkup & Webhook |
+
+### Persetujuan & Pipeline
+
+| Panduan | Topik |
+|---------|-------|
+| [user-guide-approvals.md](./user-guide-approvals.md) | Alur Persetujuan |
+| [user-guide-my-approvals.md](./user-guide-my-approvals.md) | Persetujuan Saya |
+| [user-guide-pipeline.md](./user-guide-pipeline.md) | Pipeline |
+| [user-guide-pipeline-dashboard.md](./user-guide-pipeline-dashboard.md) | Dasbor Pipeline |
+| [user-guide-pipeline-audit-trail.md](./user-guide-pipeline-audit-trail.md) | Jejak Audit Pipeline |
+
+### Akuntansi, Keuangan & Pajak
+
+| Panduan | Topik |
+|---------|-------|
+| [user-guide-fiscal-years.md](./user-guide-fiscal-years.md) | Tahun Fiskal |
+| [user-guide-coa-versions.md](./user-guide-coa-versions.md) | Versi Bagan Akun |
+| [user-guide-accounts.md](./user-guide-accounts.md) | Bagan Akun |
+| [user-guide-account-mappings.md](./user-guide-account-mappings.md) | Pemetaan Akun |
+| [user-guide-journal-entries.md](./user-guide-journal-entries.md) | Jurnal Umum |
+| [user-guide-posting-journals.md](./user-guide-posting-journals.md) | Jurnal Posting |
+| [user-guide-recurring-journals.md](./user-guide-recurring-journals.md) | Jurnal Berulang |
+| [user-guide-period-closings.md](./user-guide-period-closings.md) | Penutupan Periode |
+| [user-guide-inter-branch-clearing.md](./user-guide-inter-branch-clearing.md) | Kliring Antar Cabang |
+| [user-guide-bank-reconciliations.md](./user-guide-bank-reconciliations.md) | Rekonsiliasi Bank |
+| [user-guide-budgets.md](./user-guide-budgets.md) | Anggaran |
+| [user-guide-report-configurations.md](./user-guide-report-configurations.md) | Konfigurasi Laporan |
+| [user-guide-financial-reports.md](./user-guide-financial-reports.md) | Laporan Keuangan |
+| [user-guide-financial-dashboard.md](./user-guide-financial-dashboard.md) | Dasbor Keuangan |
+| [user-guide-accounts-payable.md](./user-guide-accounts-payable.md) | Utang Usaha |
+| [user-guide-accounts-receivable.md](./user-guide-accounts-receivable.md) | Piutang Usaha |
+| [user-guide-ap-ar-reports.md](./user-guide-ap-ar-reports.md) | Laporan Utang & Piutang |
+| [user-guide-aging-dashboard.md](./user-guide-aging-dashboard.md) | Dasbor Umur Piutang & Utang |
+| [user-guide-multi-currency.md](./user-guide-multi-currency.md) | Multi-Mata Uang & Kurs |
+| [user-guide-tax-coretax.md](./user-guide-tax-coretax.md) | Pajak & Coretax |
+| [user-guide-treasury-expense.md](./user-guide-treasury-expense.md) | Treasuri & Beban (Kas Kecil, Uang Muka, Klaim, Proyeksi Arus Kas) |
+| [user-guide-multi-entity-consolidation.md](./user-guide-multi-entity-consolidation.md) | Multi-Entitas, Transaksi Antar Perusahaan & Konsolidasi |
+
+### Penjualan & CRM
+
+| Panduan | Topik |
+|---------|-------|
+| [user-guide-sales-o2c.md](./user-guide-sales-o2c.md) | Order-to-Cash (O2C) Penjualan |
+| [user-guide-crm.md](./user-guide-crm.md) | CRM (Prospek & Peluang) |
+| [user-guide-subscriptions.md](./user-guide-subscriptions.md) | Langganan Berulang (Paket, Langganan Pelanggan, Penagihan Berkala & Analitik MRR) |
+
+### Pembelian, Persediaan & Manufaktur
+
+| Panduan | Topik |
+|---------|-------|
+| [user-guide-purchase-requests.md](./user-guide-purchase-requests.md) | Permintaan Pembelian |
+| [user-guide-purchase-orders.md](./user-guide-purchase-orders.md) | Pesanan Pembelian |
+| [user-guide-goods-receipts.md](./user-guide-goods-receipts.md) | Penerimaan Barang |
+| [user-guide-supplier-returns.md](./user-guide-supplier-returns.md) | Retur Pemasok |
+| [user-guide-stock-monitor.md](./user-guide-stock-monitor.md) | Pemantauan Stok |
+| [user-guide-stock-movements.md](./user-guide-stock-movements.md) | Mutasi Stok |
+| [user-guide-stock-adjustments.md](./user-guide-stock-adjustments.md) | Penyesuaian Stok |
+| [user-guide-stock-transfers.md](./user-guide-stock-transfers.md) | Transfer Stok |
+| [user-guide-inventory-stocktakes.md](./user-guide-inventory-stocktakes.md) | Stock Opname Persediaan |
+| [user-guide-wms-advanced.md](./user-guide-wms-advanced.md) | WMS Lanjutan (Lot, Titik Pemesanan Ulang, Biaya Tambahan) |
+| [user-guide-inventory-purchase-asset-reports.md](./user-guide-inventory-purchase-asset-reports.md) | Laporan Persediaan, Pembelian & Aset |
+| [user-guide-manufacturing-mrp.md](./user-guide-manufacturing-mrp.md) | Manufaktur, Perintah Produksi, dan Perencana MRP |
+
+### Aset & Kendaraan
+
+| Panduan | Topik |
+|---------|-------|
+| [user-guide-assets.md](./user-guide-assets.md) | Aset |
+| [user-guide-asset-categories.md](./user-guide-asset-categories.md) | Kategori Aset |
+| [user-guide-asset-models.md](./user-guide-asset-models.md) | Model Aset |
+| [user-guide-asset-locations.md](./user-guide-asset-locations.md) | Lokasi Aset |
+| [user-guide-asset-movements.md](./user-guide-asset-movements.md) | Mutasi Aset |
+| [user-guide-asset-maintenances.md](./user-guide-asset-maintenances.md) | Pemeliharaan Aset |
+| [user-guide-asset-stocktakes.md](./user-guide-asset-stocktakes.md) | Stock Opname Aset |
+| [user-guide-asset-dashboard.md](./user-guide-asset-dashboard.md) | Dasbor Aset |
+| [user-guide-depreciation-run.md](./user-guide-depreciation-run.md) | Penyusutan Aset |
+| [user-guide-vehicle-loans.md](./user-guide-vehicle-loans.md) | Peminjaman Kendaraan |
+
+### SDM & Proyek
+
+| Panduan | Topik |
+|---------|-------|
+| [user-guide-hrm-payroll.md](./user-guide-hrm-payroll.md) | SDM & Penggajian (HRM & Payroll) dan Portal Karyawan (ESS) |
+| [user-guide-projects-psa.md](./user-guide-projects-psa.md) | Proyek & PSA (Timesheet, Penagihan, dan Pengakuan Pendapatan) |
 
 ## Deployment
 
@@ -41,11 +151,18 @@ Index for agents and developers. Prefer these paths over inventing new status do
 |-----|------|
 | [deployment.md](./deployment.md) | Stack produksi Docker Swarm: app/queue/scheduler, upgrade, verifikasi |
 
+## CI
+
+| Doc | Role |
+|-----|------|
+| [ci/affected-tests-evaluation.md](./ci/affected-tests-evaluation.md) | Evaluasi seleksi tes terdampak |
+| [ci/tiered-gates.md](./ci/tiered-gates.md) | Gerbang CI bertingkat |
+
 ## Mobile
 
 | Doc | Role |
 |-----|------|
-| [mobile-multi-company-build.md](./mobile-multi-company-build.md) | Build per perusahaan & distribusi APK privat |
+| [mobile-multi-company-build.md](./mobile-multi-company-build.md) | Build per perusahaan, distribusi APK privat, & pembuatan APK Android |
 | [mobile-e2e.md](./mobile-e2e.md) | Prasyarat & langkah E2E Android emulator (Capacitor) |
 | [capacitor-mobile-implementation-plan.md](./capacitor-mobile-implementation-plan.md) | Rencana implementasi Capacitor |
 
@@ -97,8 +214,10 @@ Index for agents and developers. Prefer these paths over inventing new status do
 
 ## Handoff (repo root) — deprecated
 
-Active coordination since 2026-11-17 lives in **https://github.com/gmedia/erp/issues** (`status:*` labels, `<!-- claim -->` / `<!-- checkpoint -->` comments). The files below are historical archives only.
+Koordinasi aktif sejak 2026-11-17 berada di **https://github.com/gmedia/erp/issues** (label `status:*`, komentar `<!-- claim -->` / `<!-- checkpoint -->`). Berkas handoff berbasis berkas di root repositori **sudah deprecated** dan hanya arsip historis (jangan dijadikan acuan status aktif):
 
-- `task.md` — deprecated session handoff
-- `task.changelog.md` — product changelog
-- `task.handoff-archive.md` — archived E2E handoffs
+- `task.md` — handoff sesi lama (deprecated)
+- `task.changelog.md` — changelog produk
+- `task.handoff-archive.md` — arsip handoff E2E
+
+Rute API tidak lagi didaftarkan satu per satu: setiap modul punya berkas sendiri di `routes/api/{module-slug}.php` (`113` berkas) yang di-include otomatis oleh `routes/api.php`.

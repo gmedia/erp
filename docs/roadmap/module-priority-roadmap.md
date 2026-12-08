@@ -1,8 +1,12 @@
 # Master Roadmap Prioritas Modul ERP (Fase 1–4)
 
+> **✅ STATUS PENYELESAIAN `v1.8.0`:** Seluruh Fase 1–4 telah **selesai dan ter-merge** ke `main` — Fase 1: `16/16` PR, Fase 2: `23/23` PR, Fase 3: `19/19` PR, Fase 4: `34/34` PR (**total `92/92` PR**). Status implementasi aktual per modul: [IMPLEMENTATION_STATUS.md](../database/IMPLEMENTATION_STATUS.md) (baseline empiris `v1.8.0`: `113` berkas route API, `159` entri menu, `74` panduan pengguna, `187` model, `241` migrasi, `67` seeder).
+>
+> **Catatan konteks historis:** Seluruh rujukan ke baseline `HEAD a57cc6bc` (`v1.4.0`) di bawah — termasuk bagian *Koreksi Faktual dari Audit Kode Aktual*, status stub V2, dan `document_sequences` "masih terbuka" — adalah **potret historis sebelum Fase 1–4 dikerjakan** dan dipertahankan sebagai konteks keputusan perencanaan, **bukan** kondisi repositori saat ini.
+
 > **Status:** Kanonis — Pemilik Tunggal Peta Jalan Produk (`Canonical Roadmap Owner`)  
 > **Menggantikan:** Bagian historis `## Roadmap Implementasi` (`### Fase 1`–`### Fase 4`) pada [IMPLEMENTATION_STATUS.md](../database/IMPLEMENTATION_STATUS.md)  
-> **Baseline Audit Kode:** `HEAD a57cc6bcab45367d9e1e8b89d2a34a784d007630` (`v1.4.0`, `74` berkas route API, `107` entri menu, `62` panduan pengguna, `109` model, `157` migrasi)  
+> **Baseline Audit Kode (historis, pra-Fase 1):** `HEAD a57cc6bcab45367d9e1e8b89d2a34a784d007630` (`v1.4.0`, `74` berkas route API, `107` entri menu, `62` panduan pengguna, `109` model, `157` migrasi)  
 > **Dokumen Terkait:** [erp-competitive-analysis.md](./erp-competitive-analysis.md) | [phase-1a-tax-coretax-blueprint.md](./phase-1a-tax-coretax-blueprint.md) | [phase-1b-o2c-pricing-blueprint.md](./phase-1b-o2c-pricing-blueprint.md) | [platform-differentiation-strategy.md](./platform-differentiation-strategy.md) | [phase-1-rollout-and-operations.md](./phase-1-rollout-and-operations.md)
 
 ---
@@ -20,7 +24,7 @@ Dokumen ini merupakan satu-satunya acuan kanonis (*single source of truth*) untu
 | **Arsitektur Entitas** | **1 Perusahaan Multi-Cabang (`1999-IBC`) s.d. Fase 2 → Multi-Entity Consolidation di Fase 4** | Memanfaatkan mekanisme kliring antar-cabang [user-guide-inter-branch-clearing.md](../user-guide-inter-branch-clearing.md) untuk operasi multi-cabang hingga Fase 2, lalu mengaktifkan konsolidasi multi-perusahaan di Fase 4 tanpa migrasi destruktif. |
 | **Netralitas Produk** | **Zero Brand Hardcoding** | Nama perusahaan, logo, konfigurasi fiskal, dan tarif pajak disimpan di `Setting::get(...)`, tabel konfigurasi data-driven, atau `.env` — bukan konstanta kode. |
 
-### 1.2 Koreksi Faktual dari Audit Kode Aktual (`HEAD a57cc6bc`)
+### 1.2 Koreksi Faktual dari Audit Kode Aktual (`HEAD a57cc6bc`) — *historis, pra-Fase 1*
 
 Sebelum menyusun prioritas Fase 1–4, hasil audit empiris terhadap repositori pada `HEAD a57cc6bc` mengoreksi beberapa asumsi dokumen desain lama (seperti [00_products_design.md](../database/00_products_design.md)) agar tidak terjadi salah urutan maupun duplikasi skema:
 
@@ -227,7 +231,7 @@ Setiap baris pada tabel berikut menggunakan nama modul persis sama untuk validas
 
 ## 5. Kontrak Evolusi Skema `branch_id` / `company_id` & Disposisi Stub `Company`
 
-### 5.1 Fakta Aktual `App\Models\Company` pada `HEAD a57cc6bc`
+### 5.1 Fakta Aktual `App\Models\Company` pada `HEAD a57cc6bc` — *historis, pra-Fase 1*
 
 Audit empiris kode menunjukkan kondisi aktual model `Company` (`app/Models/Company.php`, migrasi `database/migrations/2026_07_10_000000_create_companies_table.php`):
 - Kolom tabel `companies` hanya terdiri dari: `id`, `name`, `created_at`, `updated_at`.
