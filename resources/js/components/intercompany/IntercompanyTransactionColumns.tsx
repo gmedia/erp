@@ -2,6 +2,7 @@
 
 import { createMetaColumn } from '@/components/hr-overtime/hr-overtime-helpers';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { usePermissions } from '@/hooks/usePermissions';
 import { createDateColumn, createTextColumn } from '@/utils/columns';
 import { FORMAT_LOCALE } from '@/utils/formatters';
 import { formatCurrencyByRegionalSettings } from '@/utils/number-format';
@@ -133,6 +134,8 @@ export function createIntercompanyTransactionColumns(): ColumnDef<IntercompanyTr
 function PairedJournalLinks({
     item,
 }: Readonly<{ item: IntercompanyTransactionItem }>) {
+    const { can } = usePermissions();
+    const canOpenJournal = can('journal_entry');
     const journals = [item.source_journal_entry, item.target_journal_entry];
 
     if (journals.every((journal) => journal === null)) {
@@ -142,7 +145,11 @@ function PairedJournalLinks({
     return (
         <span className="flex flex-col gap-0.5">
             {journals.map((journal, index) =>
-                journal ? (
+                journal && !canOpenJournal ? (
+                    <span key={journal.entry_number}>
+                        {journal.entry_number}
+                    </span>
+                ) : journal ? (
                     <Link
                         key={journal.entry_number}
                         to={journalSearchUrl(journal.entry_number)}

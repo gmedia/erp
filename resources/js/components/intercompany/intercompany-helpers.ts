@@ -136,6 +136,11 @@ export interface IntercompanyPermissions {
     canApprove: boolean;
     canPost: boolean;
     canReverse: boolean;
+    /**
+     * Form transaksi memuat dropdown perusahaan (`company`), mata uang (`currency`), dan akun (`account`); tanpa
+     * keduanya tombol Tambah/Ubah disembunyikan agar tidak memicu 403.
+     */
+    canLookup: boolean;
 }
 
 /** Aksi tersedia = status dokumen mengizinkan DAN pemakai punya izin (server tetap memvalidasi). */
@@ -150,7 +155,7 @@ export function resolveIntercompanyActions(
         item.status === 'approved';
 
     return {
-        edit: permissions.canEdit && isDraft,
+        edit: permissions.canEdit && permissions.canLookup && isDraft,
         delete: permissions.canDelete && isDraft,
         submit: permissions.canCreate && isDraft,
         approve: permissions.canApprove && item.status === 'pending_approval',

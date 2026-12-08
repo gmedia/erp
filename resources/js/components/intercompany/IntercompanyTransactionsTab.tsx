@@ -33,7 +33,36 @@ import {
 import { IntercompanyTransactionFormDialog } from './IntercompanyTransactionFormDialog';
 import { useIntercompanyWorkflow } from './useIntercompanyWorkflow';
 
-function createFilterFields(): FieldDescriptor[] {
+function createFilterFields(canListCompanies: boolean): FieldDescriptor[] {
+    const companyFilters = canListCompanies
+        ? [
+              createAsyncSelectFilterField(
+                  'source_company_id',
+                  {
+                      key: 'page.intercompany.form.source_company',
+                      fallback: 'Source company',
+                  },
+                  '/api/companies',
+                  {
+                      key: 'page.intercompany.all_companies',
+                      fallback: 'All companies',
+                  },
+              ),
+              createAsyncSelectFilterField(
+                  'target_company_id',
+                  {
+                      key: 'page.intercompany.form.target_company',
+                      fallback: 'Target company',
+                  },
+                  '/api/companies',
+                  {
+                      key: 'page.intercompany.all_companies',
+                      fallback: 'All companies',
+                  },
+              ),
+          ]
+        : [];
+
     return [
         createTextFilterField(
             'search',
@@ -58,36 +87,16 @@ function createFilterFields(): FieldDescriptor[] {
             [...INTERCOMPANY_TYPE_OPTIONS],
             { key: 'page.intercompany.all_types', fallback: 'All types' },
         ),
-        createAsyncSelectFilterField(
-            'source_company_id',
-            {
-                key: 'page.intercompany.form.source_company',
-                fallback: 'Source company',
-            },
-            '/api/companies',
-            {
-                key: 'page.intercompany.all_companies',
-                fallback: 'All companies',
-            },
-        ),
-        createAsyncSelectFilterField(
-            'target_company_id',
-            {
-                key: 'page.intercompany.form.target_company',
-                fallback: 'Target company',
-            },
-            '/api/companies',
-            {
-                key: 'page.intercompany.all_companies',
-                fallback: 'All companies',
-            },
-        ),
+        ...companyFilters,
     ];
 }
 
 export function IntercompanyTransactionsTab() {
     const { t } = useTranslation();
     const { can } = usePermissions();
+    const canListCompanies = can('company');
+    // Form memuat dropdown perusahaan, mata uang, dan akun; tanpa izin modul tersebut tombol Tambah/Ubah disembunyikan.
+    const canLookup = canListCompanies && can('currency') && can('account');
     const canCreate = can('intercompany_transaction.create');
     const canEdit = can('intercompany_transaction.edit');
     const canDeleteItem = can('intercompany_transaction.delete');
@@ -102,8 +111,17 @@ export function IntercompanyTransactionsTab() {
             canApprove,
             canPost,
             canReverse,
+            canLookup,
         }),
-        [canCreate, canEdit, canDeleteItem, canApprove, canPost, canReverse],
+        [
+            canCreate,
+            canEdit,
+            canDeleteItem,
+            canApprove,
+            canPost,
+            canReverse,
+            canLookup,
+        ],
     );
 
     const crud = useCrudPage<IntercompanyTransactionItem, unknown>({
@@ -140,7 +158,10 @@ export function IntercompanyTransactionsTab() {
         [crud.handleDelete, dialog.openEdit, workflow.request, permissions],
     );
 
-    const filterFields = useMemo(() => createFilterFields(), []);
+    const filterFields = useMemo(
+        () => createFilterFields(canListCompanies),
+        [canListCompanies],
+    );
 
     return (
         <>
@@ -150,7 +171,7 @@ export function IntercompanyTransactionsTab() {
                 filterFields={filterFields}
                 entityName={t('page.intercompany.entity_name')}
                 searchPlaceholder={t('page.intercompany.search_placeholder')}
-                onAdd={canCreate ? dialog.openAdd : undefined}
+                onAdd={canCreate && canLookup ? dialog.openAdd : undefined}
                 onEdit={dialog.openEdit}
                 onDelete={crud.handleDelete}
                 canEdit={(item) =>

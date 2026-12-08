@@ -51,9 +51,12 @@ function createFilterFields(): FieldDescriptor[] {
 export function IntercompanyRulesTab() {
     const { t } = useTranslation();
     const { can } = usePermissions();
-    const canCreate = can('intercompany_transaction.create');
-    const canEdit = can('intercompany_transaction.edit');
-    const canDeleteItem = can('intercompany_transaction.delete');
+    // Aturan eliminasi bersifat global: backend menolak tulis tanpa `view_all_companies` (403).
+    const canWriteGlobal = can('view_all_companies');
+    const canCreate = canWriteGlobal && can('intercompany_transaction.create');
+    const canEdit = canWriteGlobal && can('intercompany_transaction.edit');
+    const canDeleteItem =
+        canWriteGlobal && can('intercompany_transaction.delete');
 
     const crud = useCrudPage<IntercompanyRuleItem, unknown>({
         entityName: 'Intercompany Elimination Rule',
