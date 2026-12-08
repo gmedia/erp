@@ -15,6 +15,7 @@ use App\Models\Employment;
 use App\Models\PayrollRun;
 use App\Models\Permission;
 use App\Models\ProductionOrder;
+use App\Models\Project;
 use App\Models\PurchaseOrder;
 use App\Models\SalesOrder;
 use App\Models\Setting;
@@ -70,6 +71,7 @@ function matrixFixtures(): array
         'cash_flow_forecast' => ['perm' => 'cash_flow_forecast_report', 'args' => ['horizon_days' => 90]],
         'manufacturing_summary' => ['perm' => 'production_order', 'args' => []],
         'payroll_summary' => ['perm' => 'hr_payroll', 'args' => ['year' => 2026, 'month' => 1]],
+        'project_profitability' => ['perm' => 'project_profitability_report', 'args' => []],
         'subscription_mrr_summary' => ['perm' => 'subscription', 'args' => ['as_of_date' => '2026-01-31']],
         // F2 draft (T2D-PR4, #1010): izin create sesuai menu/form, argumen minimal (semua opsional).
         'draft_vehicle_loan' => ['perm' => 'vehicle_loan.request', 'args' => []],
@@ -96,7 +98,7 @@ function matrixToolsWithScope(string $mode): array
         'branch' => [
             'stock_on_hand', 'ar_aging_summary', 'ap_aging_summary', 'asset_lookup',
             'purchase_order_status', 'customer_outstanding', 'supplier_outstanding',
-            'sales_order_status', 'tax_compliance_summary', 'crm_pipeline_summary', 'cash_flow_forecast', 'payroll_summary',
+            'sales_order_status', 'tax_compliance_summary', 'crm_pipeline_summary', 'cash_flow_forecast', 'payroll_summary', 'project_profitability',
             'subscription_mrr_summary',
             'manufacturing_summary',
         ],
@@ -140,6 +142,8 @@ function matrixProbe(string $tool): array
         'cash_flow_forecast' => ['a' => '7777701.00', 'b' => '7777702.00'],
         // Agregat payroll tanpa identitas: penanda berupa total bruto unik per cabang.
         'payroll_summary' => ['a' => '3333333.33', 'b' => '4444444.44'],
+        // Agregat proyek tanpa identitas: penanda berupa total nilai kontrak unik per cabang.
+        'project_profitability' => ['a' => '111111111.00', 'b' => '222222222.00'],
         // Agregat langganan: MRR unik per cabang (harga satuan x kuantitas, bulanan).
         'subscription_mrr_summary' => ['a' => '3333301.00', 'b' => '3333302.00'],
         // Agregat manufaktur: biaya bahan perintah produksi berjalan unik per cabang.
@@ -168,7 +172,6 @@ function matrixUser(array $permissions = [], ?Branch $branch = null, bool $withE
             'employee_id' => $employee->id,
             'company_id' => $branch->company_id,
             'branch_id' => $branch->id,
-            'company_id' => $branch->company_id,
             'is_current' => true,
             'employment_status' => 'active',
         ]);
@@ -239,6 +242,10 @@ function matrixTwoBranches(): array
             'period_year' => 2026,
             'period_month' => 1,
             'total_gross' => $label === 'A' ? '3333333.33' : '4444444.44',
+        ]);
+        Project::factory()->create([
+            'branch_id' => $branch->id,
+            'contract_value' => $label === 'A' ? '111111111.00' : '222222222.00',
         ]);
         CrmOpportunity::factory()->create([
             'branch_id' => $branch->id,
@@ -327,7 +334,7 @@ test('registri berisi tepat tool F1 sesuai fixture matriks', function () {
     sort($registered);
     sort($expected);
 
-    expect($registered)->toBe($expected)->and($registered)->toHaveCount(22);
+    expect($registered)->toBe($expected)->and($registered)->toHaveCount(23);
 });
 
 test('setiap tool punya scopeMode valid dan izin atau auth-only', function (string $name) {
@@ -432,8 +439,8 @@ test('tool branch: view_all_branches sukses lintas cabang walau tanpa Employment
     expect(matrixOutput($name, $user))->toContain($probe['a'])->toContain($probe['b']);
 })->with(array_values(array_filter(
     matrixToolsWithScope('branch'),
-    // Agregat pajak/arus kas/payroll/langganan/manufaktur digabung lintas cabang (bukan penanda per cabang); diuji di test khusus tool.
-    fn (array $row): bool => ! in_array($row[0], ['tax_compliance_summary', 'cash_flow_forecast', 'payroll_summary', 'subscription_mrr_summary', 'manufacturing_summary'], true),
+    // Agregat pajak/arus kas/payroll/proyek/langganan/manufaktur digabung lintas cabang (bukan penanda per cabang); diuji di test khusus tool.
+    fn (array $row): bool => ! in_array($row[0], ['tax_compliance_summary', 'cash_flow_forecast', 'payroll_summary', 'project_profitability', 'subscription_mrr_summary', 'manufacturing_summary'], true),
 )));
 
 // ---------------------------------------------------------------------------

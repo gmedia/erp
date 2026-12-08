@@ -74,12 +74,16 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/manufacturing/boms': 'manufacturing-mrp#bill-of-materials-bom-bertingkat',
     '/manufacturing/production-orders': 'manufacturing-mrp#perintah-produksi',
     '/manufacturing/mrp': 'manufacturing-mrp#perencana-mrp',
+    '/reports/project-profitability':
+        'projects-psa#laporan-profitabilitas-proyek',
+    '/projects/timesheets': 'projects-psa#timesheet',
 };
 
 const PREFIX_HELP_SLUGS: Array<[string, string]> = [
     ['/vehicle-loans', 'vehicle-loans'],
     ['/cash-advances', 'treasury-expense#uang-muka-karyawan-klaim-beban'],
     ['/expense-claims', 'treasury-expense#uang-muka-karyawan-klaim-beban'],
+    ['/projects', 'projects-psa#proyek-wbs'],
     ['/reports', 'financial-reports'],
 ];
 

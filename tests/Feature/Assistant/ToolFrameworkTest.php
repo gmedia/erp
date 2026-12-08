@@ -391,6 +391,7 @@ describe('ReportLinkCatalog', function () {
             file_get_contents(base_path('routes/api/cash-flow-forecast.php')),
             file_get_contents(base_path('routes/api/subscriptions.php')),
             file_get_contents(base_path('routes/api/manufacturing.php')),
+            file_get_contents(base_path('routes/api/projects.php')),
         ]);
 
         foreach (app(ReportLinkCatalog::class)->entries() as $entry) {

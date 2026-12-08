@@ -1,10 +1,14 @@
 import axios from '@/lib/axios';
 import { useQuery } from '@tanstack/react-query';
 import type {
+    BillableItems,
+    ContractPosition,
     ProjectItem,
     ProjectMemberItem,
     ProjectMilestoneItem,
     ProjectTaskItem,
+    RevenueRecognitionItem,
+    TaxGroupOption,
 } from './project-types';
 
 export const PROJECTS_ENDPOINT = '/api/projects';
@@ -142,5 +146,56 @@ export function useProjectSummary(ulid: string) {
                 milestones,
             };
         },
+    });
+}
+
+export function useBillableItems(ulid: string, enabled: boolean) {
+    return useQuery<BillableItems>({
+        queryKey: [...PROJECTS_QUERY_KEY, ulid, 'billable-items'],
+        enabled,
+        // Daftar layak tagih berubah setelah tiap faktur; selalu ambil ulang saat wizard dibuka.
+        staleTime: 0,
+        queryFn: async () => {
+            const response = await axios.get<{ data: BillableItems }>(
+                `${PROJECTS_ENDPOINT}/${ulid}/billable-items`,
+            );
+
+            return response.data.data;
+        },
+    });
+}
+
+export function useContractPosition(ulid: string, enabled: boolean) {
+    return useQuery<ContractPosition>({
+        queryKey: [...PROJECTS_QUERY_KEY, ulid, 'contract-position'],
+        enabled,
+        staleTime: 0,
+        queryFn: async () => {
+            const response = await axios.get<{ data: ContractPosition }>(
+                `${PROJECTS_ENDPOINT}/${ulid}/contract-position`,
+            );
+
+            return response.data.data;
+        },
+    });
+}
+
+export function useRevenueRecognitions(ulid: string, enabled: boolean) {
+    return useQuery<RevenueRecognitionItem[]>({
+        queryKey: [...PROJECTS_QUERY_KEY, ulid, 'revenue-recognitions'],
+        enabled,
+        staleTime: 0,
+        queryFn: () =>
+            fetchAllPages<RevenueRecognitionItem>(
+                `${PROJECTS_ENDPOINT}/${ulid}/revenue-recognitions`,
+            ),
+    });
+}
+
+export function useTaxGroups(enabled: boolean) {
+    return useQuery<TaxGroupOption[]>({
+        queryKey: ['tax-groups', 'options'],
+        enabled,
+        queryFn: () => fetchAllPages<TaxGroupOption>('/api/tax-groups'),
     });
 }

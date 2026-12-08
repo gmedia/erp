@@ -17,6 +17,7 @@ use App\Services\Assistant\Tools\ManufacturingSummaryTool;
 use App\Services\Assistant\Tools\MyPendingApprovalsTool;
 use App\Services\Assistant\Tools\MyVehicleLoansTool;
 use App\Services\Assistant\Tools\PayrollSummaryTool;
+use App\Services\Assistant\Tools\ProjectProfitabilityTool;
 use App\Services\Assistant\Tools\PurchaseOrderStatusTool;
 use App\Services\Assistant\Tools\ReportLinkTool;
 use App\Services\Assistant\Tools\SalesOrderStatusTool;
@@ -53,6 +54,7 @@ class AssistantServiceProvider extends ServiceProvider
         CrmPipelineSummaryTool::class,
         CashFlowForecastTool::class,
         PayrollSummaryTool::class,
+        ProjectProfitabilityTool::class,
         SubscriptionMrrSummaryTool::class,
         ManufacturingSummaryTool::class,
     ];

@@ -187,3 +187,81 @@ export function collectDescendantIds(
 
     return collected;
 }
+
+/** Baris timesheet yang layak ditagih (mode time_and_material). */
+export interface BillableEntry {
+    id: number;
+    work_date: string;
+    timesheet_number: string | null;
+    employee_name: string | null;
+    task_name: string | null;
+    hours: string;
+    hourly_bill_rate: string;
+    billable_amount: string;
+}
+
+/** Milestone `achieved` yang belum ditagih (mode milestone). */
+export interface BillableMilestone {
+    id: number;
+    sequence: number;
+    name: string;
+    due_date: string | null;
+    amount: string;
+}
+
+export interface BillableItems {
+    mode: 'time_and_material' | 'milestone';
+    billable: boolean;
+    entries: BillableEntry[];
+    milestones: BillableMilestone[];
+}
+
+export interface BilledInvoice {
+    id: number;
+    invoice_number: string;
+    invoice_date: string;
+    due_date: string;
+    status: string;
+    subtotal: string;
+    tax_amount: string;
+    grand_total: string;
+}
+
+export interface ContractPosition {
+    contract_value: string;
+    cumulative_billed: string;
+    cumulative_recognized_revenue: string;
+    unbilled_revenue: string;
+    deferred_revenue: string;
+}
+
+export interface RevenueRecognitionItem {
+    id: number;
+    ulid: string;
+    period_year: number;
+    period_month: number;
+    recognition_date: string;
+    estimated_total_cost: string;
+    actual_cost_to_date: string;
+    completion_percentage: string;
+    cumulative_recognized_revenue: string;
+    period_recognized_revenue: string;
+    unbilled_revenue_delta: string;
+    deferred_revenue_delta: string;
+    status: string;
+    notes: string | null;
+    journal_entry: { id: number; entry_number: string } | null;
+}
+
+export interface TaxGroupOption {
+    id: number;
+    code: string;
+    name: string;
+}
+
+/** Izin aksi keuangan proyek pada halaman detail. */
+export interface ProjectFinancePermissions {
+    canBill: boolean;
+    canRecognize: boolean;
+    canViewProfitability: boolean;
+}
