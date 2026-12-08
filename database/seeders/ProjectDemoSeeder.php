@@ -37,7 +37,7 @@ use Illuminate\Validation\ValidationException;
 class ProjectDemoSeeder extends Seeder
 {
     /** Awalan referensi jurnal beban langsung demo; dipakai untuk mendeteksi jurnal yang sudah dibuat. */
-    private const DIRECT_COST_REFERENCE = 'BL-PRJ';
+    public const DIRECT_COST_REFERENCE = 'BL-PRJ';
 
     /** @var list<array<string, mixed>> */
     private const PROJECTS = [

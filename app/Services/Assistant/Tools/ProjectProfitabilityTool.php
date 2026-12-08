@@ -92,8 +92,8 @@ final class ProjectProfitabilityTool extends AbstractAssistantTool
         );
         $allowedBranchIds = $companyId !== null ? app(BranchScopeResolver::class)->allowedBranchIds($user, $companyId) : [];
         $status = isset($args['status']) ? (string) $args['status'] : null;
-        $from = isset($args['date_from']) ? (string) $args['date_from'] : null;
-        $to = isset($args['date_to']) ? (string) $args['date_to'] : null;
+        $from = filled($args['date_from'] ?? null) ? (string) $args['date_from'] : null;
+        $to = filled($args['date_to'] ?? null) ? (string) $args['date_to'] : null;
 
         $byStatus = [];
         $metrics = (function () use (&$byStatus, $status, $branchId, $allowedBranchIds, $from, $to): iterable {
@@ -156,6 +156,10 @@ final class ProjectProfitabilityTool extends AbstractAssistantTool
             throw new ValidationException($validator);
         }
 
-        ProjectRuleSet::assertOrdered($args['date_from'] ?? null, $args['date_to'] ?? null, 'date_to');
+        ProjectRuleSet::assertOrdered(
+            filled($args['date_from'] ?? null) ? (string) $args['date_from'] : null,
+            filled($args['date_to'] ?? null) ? (string) $args['date_to'] : null,
+            'date_to',
+        );
     }
 }

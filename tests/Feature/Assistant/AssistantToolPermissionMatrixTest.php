@@ -167,7 +167,6 @@ function matrixUser(array $permissions = [], ?Branch $branch = null, bool $withE
             'employee_id' => $employee->id,
             'company_id' => $branch->company_id,
             'branch_id' => $branch->id,
-            'company_id' => $branch->company_id,
             'is_current' => true,
             'employment_status' => 'active',
         ]);
