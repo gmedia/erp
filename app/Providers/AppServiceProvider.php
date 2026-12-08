@@ -18,6 +18,7 @@ use App\Support\DocumentNumberResolver;
 use App\Support\I18n\ModularFileLoader;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Translation\Loader;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
@@ -104,10 +105,22 @@ class AppServiceProvider extends ServiceProvider
      */
     protected function registerModularTranslationLoader(): void
     {
-        $this->app->extend('translation.loader', function (FileLoader $loader, $app): FileLoader {
+        $this->app->extend('translation.loader', function (Loader $loader, $app): Loader {
             $frameworkLang = dirname((string) (new ReflectionClass(TranslationServiceProvider::class))->getFileName()) . '/lang';
 
-            return new ModularFileLoader($app['files'], [$frameworkLang, $app['path.lang']]);
+            $modular = new ModularFileLoader($app['files'], [$frameworkLang, $app['path.lang']]);
+
+            if ($loader instanceof FileLoader) {
+                foreach ($loader->jsonPaths() as $jsonPath) {
+                    $modular->addJsonPath($jsonPath);
+                }
+
+                foreach ($loader->namespaces() as $namespace => $hint) {
+                    $modular->addNamespace($namespace, $hint);
+                }
+            }
+
+            return $modular;
         });
     }
 

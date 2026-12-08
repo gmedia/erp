@@ -48,8 +48,14 @@ function deepMerge(target, source) {
 function loadJson(locale) {
     const moduleDir = resolve(root, 'lang', locale);
     const moduleFiles = existsSync(moduleDir)
-        ? readdirSync(moduleDir)
-              .filter((file) => file.endsWith('.json'))
+        ? readdirSync(moduleDir, { withFileTypes: true })
+              .filter(
+                  (entry) =>
+                      entry.isFile() &&
+                      !entry.name.startsWith('.') &&
+                      entry.name.endsWith('.json'),
+              )
+              .map((entry) => entry.name)
               .sort()
         : [];
 
@@ -92,7 +98,7 @@ if (violations.length > 0) {
     console.error(`Found ${violations.length} missing flat backend translation key(s):\n`);
     console.error(violations.map((v) => `  ${v}`).join('\n'));
     console.error(
-        '\nTambahkan kunci datar (mis. "supplier_return.items_locked") di lang/en.json DAN lang/id.json.',
+        '\nTambahkan kunci datar (mis. "supplier_return.items_locked") di lang/en.json atau lang/en/*.json DAN lang/id.json atau lang/id/*.json.',
     );
     process.exit(1);
 }

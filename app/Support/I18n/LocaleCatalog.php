@@ -21,10 +21,46 @@ final class LocaleCatalog
         $catalog = [];
 
         foreach (self::files($locale, $basePath) as $file) {
-            $catalog = array_replace_recursive($catalog, self::decode($file));
+            $catalog = self::mergeStrict($catalog, self::decode($file), $file);
         }
 
         return $catalog;
+    }
+
+    /**
+     * Deep-merge `$incoming` into `$base`. Shared associative containers
+     * (`menu`, `validation`, ...) merge recursively; a duplicate leaf key or a
+     * scalar <-> array type clash throws instead of silently overriding.
+     *
+     * @param  array<string|int, mixed>  $base
+     * @param  array<string|int, mixed>  $incoming
+     * @return array<string|int, mixed>
+     */
+    public static function mergeStrict(array $base, array $incoming, string $source, string $path = ''): array
+    {
+        foreach ($incoming as $key => $value) {
+            $keyPath = $path === '' ? (string) $key : "{$path}.{$key}";
+
+            if (! array_key_exists($key, $base)) {
+                $base[$key] = $value;
+
+                continue;
+            }
+
+            $existing = $base[$key];
+
+            if (is_array($existing) && is_array($value)) {
+                $base[$key] = self::mergeStrict($existing, $value, $source, $keyPath);
+
+                continue;
+            }
+
+            $kind = is_array($existing) || is_array($value) ? 'type collision (scalar vs array)' : 'duplicate leaf key';
+
+            throw new RuntimeException("Translation key [{$keyPath}] has a {$kind} in [{$source}].");
+        }
+
+        return $base;
     }
 
     /**
@@ -34,6 +70,10 @@ final class LocaleCatalog
      */
     public static function files(string $locale, ?string $basePath = null): array
     {
+        if (! self::isValidLocale($locale)) {
+            return [];
+        }
+
         $base = rtrim($basePath ?? lang_path(), '/\\');
         $files = [];
 
@@ -51,9 +91,13 @@ final class LocaleCatalog
      */
     public static function moduleFiles(string $locale, ?string $basePath = null): array
     {
+        if (! self::isValidLocale($locale)) {
+            return [];
+        }
+
         $base = rtrim($basePath ?? lang_path(), '/\\');
-        $modules = glob("{$base}/{$locale}/*.json") ?: [];
-        sort($modules);
+        $modules = array_values(array_filter(glob("{$base}/{$locale}/*.json") ?: [], 'is_file'));
+        sort($modules, SORT_STRING);
 
         return $modules;
     }
@@ -66,6 +110,11 @@ final class LocaleCatalog
         return self::decode($file);
     }
 
+    private static function isValidLocale(string $locale): bool
+    {
+        return preg_match('/^[a-zA-Z0-9_-]+$/', $locale) === 1;
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -75,6 +124,10 @@ final class LocaleCatalog
 
         if (! is_array($decoded) || json_last_error() !== JSON_ERROR_NONE) {
             throw new RuntimeException("Translation file [{$file}] contains an invalid JSON structure.");
+        }
+
+        if ($decoded !== [] && array_is_list($decoded)) {
+            throw new RuntimeException("Translation file [{$file}] must contain a JSON object, not a list.");
         }
 
         return $decoded;

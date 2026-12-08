@@ -1802,7 +1802,9 @@ class PermissionSeeder extends Seeder
         ];
 
         // Drop-in permissions: database/seeders/permissions/*.php (same structure as above).
-        $this->createPermissions([...$permissions, ...$this->modularDefinitions($this->modularPermissionsPath())]);
+        $permissions = [...$permissions, ...$this->modularDefinitions($this->modularPermissionsPath())];
+        $this->assertUniqueNames($permissions, 'permission');
+        $this->createPermissions($permissions);
     }
 
     protected function modularPermissionsPath(): string

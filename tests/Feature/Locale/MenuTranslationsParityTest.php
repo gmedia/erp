@@ -11,7 +11,7 @@ uses()->group('locale');
 function seededMenuDisplayNames(): array
 {
     $sources = [base_path('database/seeders/MenuSeeder.php')];
-    $moduleFiles = glob(base_path('database/seeders/menus/*.php')) ?: [];
+    $moduleFiles = array_values(array_filter(glob(base_path('database/seeders/menus/*.php')) ?: [], 'is_file'));
     sort($moduleFiles);
     $source = collect([...$sources, ...$moduleFiles])->map(fn (string $file) => File::get($file))->implode("\n");
 

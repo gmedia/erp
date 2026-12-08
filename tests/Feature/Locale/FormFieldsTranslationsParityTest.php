@@ -1,7 +1,6 @@
 <?php
 
 use App\Support\I18n\LocaleCatalog;
-use Illuminate\Support\Facades\File;
 
 uses()->group('locale');
 
@@ -348,7 +347,7 @@ test('fiscal year, coa version, account mapping, account and journal entry forms
 });
 
 test('item dialog shell labels keep the english text', function () {
-    $decoded = json_decode(File::get(lang_path('en.json')), true, 512, JSON_THROW_ON_ERROR);
+    $decoded = LocaleCatalog::load('en');
 
     expect($decoded['item_dialog'])->toBe([
         'add' => 'Add',

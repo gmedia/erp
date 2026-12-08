@@ -15,5 +15,5 @@ export interface ModuleRouteDefinition {
 }
 
 export interface RouteModule {
-    routes?: ModuleRouteDefinition[];
+    routes: ModuleRouteDefinition[];
 }

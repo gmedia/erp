@@ -8,8 +8,14 @@ const menusDir = resolve(root, 'database/seeders/menus');
 const menuSources = [
     resolve(root, 'database/seeders/MenuSeeder.php'),
     ...(existsSync(menusDir)
-        ? readdirSync(menusDir)
-              .filter((file) => file.endsWith('.php'))
+        ? readdirSync(menusDir, { withFileTypes: true })
+              .filter(
+                  (entry) =>
+                      entry.isFile() &&
+                      !entry.name.startsWith('.') &&
+                      entry.name.endsWith('.php'),
+              )
+              .map((entry) => entry.name)
               .sort()
               .map((file) => resolve(menusDir, file))
         : []),

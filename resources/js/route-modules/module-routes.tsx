@@ -10,9 +10,46 @@ const routeModules = import.meta.glob<RouteModule>('./modules/*.tsx', {
  * Routes contributed by `./modules/*.tsx`, ordered by file path so the result
  * is deterministic. Empty while no module file exists.
  */
-export const moduleRoutes: ModuleRouteDefinition[] = Object.keys(routeModules)
-    .sort()
-    .flatMap((file) => routeModules[file]?.routes ?? []);
+const RESERVED_PATHS = new Set(['/', '*']);
+
+export function collectModuleRoutes(
+    modules: Record<string, RouteModule>,
+): ModuleRouteDefinition[] {
+    const seen = new Map<string, string>();
+
+    return Object.keys(modules)
+        .sort()
+        .flatMap((file) => {
+            const routes = modules[file]?.routes;
+
+            if (!Array.isArray(routes)) {
+                throw new Error(
+                    `Route module "${file}" must export a "routes" array.`,
+                );
+            }
+
+            for (const { path } of routes) {
+                if (RESERVED_PATHS.has(path)) {
+                    throw new Error(
+                        `Route module "${file}" uses reserved path "${path}".`,
+                    );
+                }
+
+                const owner = seen.get(path);
+                if (owner !== undefined) {
+                    throw new Error(
+                        `Route path "${path}" is declared by both "${owner}" and "${file}".`,
+                    );
+                }
+                seen.set(path, file);
+            }
+
+            return routes;
+        });
+}
+
+export const moduleRoutes: ModuleRouteDefinition[] =
+    collectModuleRoutes(routeModules);
 
 /** Route elements to render inside `<Routes>`, next to the static routes. */
 export function renderModuleRoutes() {

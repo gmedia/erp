@@ -1736,7 +1736,9 @@ class MenuSeeder extends Seeder
         ];
 
         // Drop-in menus: database/seeders/menus/*.php (same structure as above).
-        $this->createMenus([...$menus, ...$this->modularDefinitions($this->modularMenusPath())]);
+        $menus = [...$menus, ...$this->modularDefinitions($this->modularMenusPath())];
+        $this->assertUniqueNames($menus, 'menu');
+        $this->createMenus($menus);
     }
 
     protected function modularMenusPath(): string
