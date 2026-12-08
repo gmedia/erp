@@ -4,6 +4,8 @@ use App\Models\Account;
 use App\Models\FiscalYear;
 use App\Models\JournalEntry;
 use App\Models\JournalEntryLine;
+use App\Models\ProjectRevenueRecognition;
+use App\Models\ProjectTimesheet;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 
@@ -35,6 +37,9 @@ beforeEach(function () {
 
     // Kosongkan jurnal demo agar angka kartu ringkasan hanya berasal dari test ini.
     $demoEntryIds = JournalEntry::query()->pluck('id');
+    // Lepaskan FK RESTRICT dari data proyek demo agar jurnal bisa dihapus.
+    ProjectTimesheet::query()->whereIn('labor_absorption_journal_entry_id', $demoEntryIds)->update(['labor_absorption_journal_entry_id' => null]);
+    ProjectRevenueRecognition::query()->whereIn('journal_entry_id', $demoEntryIds)->update(['journal_entry_id' => null]);
     JournalEntryLine::whereIn('journal_entry_id', $demoEntryIds)->delete();
     JournalEntry::query()->delete();
 });

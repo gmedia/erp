@@ -339,6 +339,9 @@ jobs:
       contents: read
       packages: read
       pull-requests: read
+    env:
+      # Issue #1141: MariaDB data dir on tmpfs (CI-only overlay; prod compose untouched).
+      COMPOSE_FILE: docker-compose.yml:docker/ci/compose.tmpfs.yml
     outputs:
       pest_mode: ${{ steps.mode.outputs.pest_mode }}
 
@@ -357,6 +360,11 @@ jobs:
           php-version: 8.4
           tools: composer:v2
           coverage: none
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '20'
 
       - name: Prepare environment
         run: |
@@ -397,8 +405,9 @@ jobs:
           key: ${{ runner.os }}-npm-${{ hashFiles('**/package-lock.json') }}
           restore-keys: ${{ runner.os }}-npm-
 
+      # node_modules is bind-mounted into Sail, so one runner install serves both sides.
       - name: Install Node dependencies
-        run: ./vendor/bin/sail npm ci
+        run: npm ci --prefer-offline --no-audit --fund=false
 
       - name: Configure MinIO bucket
         run: |
@@ -413,7 +422,7 @@ jobs:
         run: ./vendor/bin/sail artisan config:clear
 
       - name: Build assets
-        run: ./vendor/bin/sail npm run build
+        run: npm run build
 
       - name: Skip tests (no affected Pest groups)
         if: ${{ needs.changes.outputs.pest_mode == 'none' }}
@@ -694,6 +703,8 @@ jobs:
     env:
       PLAYWRIGHT_USE_SAIL: '1'
       PLAYWRIGHT_BASE_URL: http://localhost:82
+      # Issue #1141: MariaDB data dir on tmpfs (CI-only overlay; prod compose untouched).
+      COMPOSE_FILE: docker-compose.yml:docker/ci/compose.tmpfs.yml
 
     steps:
       - name: Checkout source branch
@@ -880,6 +891,8 @@ jobs:
     env:
       PLAYWRIGHT_USE_SAIL: '1'
       PLAYWRIGHT_BASE_URL: http://localhost:82
+      # Issue #1141: MariaDB data dir on tmpfs (CI-only overlay; prod compose untouched).
+      COMPOSE_FILE: docker-compose.yml:docker/ci/compose.tmpfs.yml
 
     steps:
       - name: Checkout source branch

@@ -126,7 +126,7 @@ class RecognizeProjectRevenueAction
                 'status' => ProjectRevenueRecognition::STATUS_POSTED,
             ])->save();
 
-            return $recognition->refresh()->load('project');
+            return $recognition->refresh()->load(['project', 'journalEntry:id,entry_number']);
         }, 'concurrency.conflict');
     }
 

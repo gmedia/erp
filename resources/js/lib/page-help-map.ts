@@ -71,12 +71,16 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/reports/ar-outstanding': 'ap-ar-reports#laporan-piutang-belum-lunas',
     '/reports/customer-statement': 'ap-ar-reports#laporan-mutasi-pelanggan',
     '/reports/budget-variance': 'budgets',
+    '/reports/project-profitability':
+        'projects-psa#laporan-profitabilitas-proyek',
+    '/projects/timesheets': 'projects-psa#timesheet',
 };
 
 const PREFIX_HELP_SLUGS: Array<[string, string]> = [
     ['/vehicle-loans', 'vehicle-loans'],
     ['/cash-advances', 'treasury-expense#uang-muka-karyawan-klaim-beban'],
     ['/expense-claims', 'treasury-expense#uang-muka-karyawan-klaim-beban'],
+    ['/projects', 'projects-psa#proyek-wbs'],
     ['/reports', 'financial-reports'],
 ];
 
