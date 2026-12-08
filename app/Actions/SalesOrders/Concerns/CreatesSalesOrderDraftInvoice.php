@@ -2,15 +2,12 @@
 
 namespace App\Actions\SalesOrders\Concerns;
 
-use App\Actions\DocumentSequences\EnsureDefaultDocumentSequenceAction;
-use App\Actions\DocumentSequences\GenerateDocumentNumberAction;
-use App\Actions\DocumentSequences\SyncYearlyDocumentCounterAction;
 use App\Actions\PeriodClosings\AssertPeriodOpenForPostingAction;
 use App\Models\CustomerInvoice;
-use App\Models\DocumentSequence;
 use App\Models\FiscalYear;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
+use App\Services\Sales\CustomerInvoiceNumberGenerator;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 
@@ -19,20 +16,11 @@ use Illuminate\Validation\ValidationException;
  *
  * - Tahun fiskal HARUS berstatus `open` dan memuat tanggal faktur (422 bila tidak).
  * - Periode yang sudah ditutup (PeriodClosing) menolak penagihan (422 via AssertPeriodOpenForPostingAction).
- * - Nomor `INV-YYYY-NNNNNN` diambil atomik dari document_sequences (`customer_invoice`). Saat definisi
- *   baru dibuat, `last_number` dimulai dari angka maksimum INV-YYYY-* yang sudah ada agar tidak tabrakan.
+ * - Nomor `INV-YYYY-NNNNNN` lewat `CustomerInvoiceNumberGenerator` (document_sequences `customer_invoice`).
  * - Jatuh tempo dari `payment_terms_days` pelanggan (default 30 bila kosong).
  */
 trait CreatesSalesOrderDraftInvoice
 {
-    private const INVOICE_DOCUMENT_TYPE = 'customer_invoice';
-
-    private const INVOICE_PREFIX = 'INV';
-
-    private const INVOICE_FORMAT_PATTERN = '{PREFIX}-{YYYY}-{SEQ}';
-
-    private const INVOICE_PADDING = 6;
-
     private const DEFAULT_PAYMENT_TERMS_DAYS = 30;
 
     private const QUANTITY_SCALE = 2;
@@ -89,28 +77,7 @@ trait CreatesSalesOrderDraftInvoice
      */
     protected function nextSalesOrderInvoiceNumber(SalesOrder $order, Carbon $invoiceDate): string
     {
-        $companyId = (int) ($order->company_id ?? DocumentSequence::DEFAULT_COMPANY_ID);
-
-        // Definisi default dibuat tanpa startingNumber: sinkron di bawah yang menaikkan counter
-        // ke nomor tertinggi yang sudah ada. Dengan begitu customer_invoices hanya dipindai sekali.
-        $resolvedCompanyId = app(EnsureDefaultDocumentSequenceAction::class)->execute(
-            documentType: self::INVOICE_DOCUMENT_TYPE,
-            companyId: $companyId,
-            prefix: self::INVOICE_PREFIX,
-            formatPattern: self::INVOICE_FORMAT_PATTERN,
-            padding: self::INVOICE_PADDING,
-            resetPolicy: 'yearly',
-            branchId: null,
-        );
-
-        $this->syncYearlyInvoiceCounter($resolvedCompanyId, $invoiceDate);
-
-        return app(GenerateDocumentNumberAction::class)->execute(
-            documentType: self::INVOICE_DOCUMENT_TYPE,
-            branchId: null,
-            date: $invoiceDate,
-            companyId: $resolvedCompanyId,
-        );
+        return app(CustomerInvoiceNumberGenerator::class)->next($order->company_id, $invoiceDate);
     }
 
     /**
@@ -178,19 +145,5 @@ trait CreatesSalesOrderDraftInvoice
         }
 
         return (int) $item->account_id;
-    }
-
-    private function syncYearlyInvoiceCounter(?int $companyId, Carbon $invoiceDate): void
-    {
-        app(SyncYearlyDocumentCounterAction::class)->execute(
-            companyId: $companyId,
-            documentType: self::INVOICE_DOCUMENT_TYPE,
-            prefix: self::INVOICE_PREFIX,
-            formatPattern: self::INVOICE_FORMAT_PATTERN,
-            padding: self::INVOICE_PADDING,
-            date: $invoiceDate,
-            modelClass: CustomerInvoice::class,
-            numberColumn: 'invoice_number',
-        );
     }
 }

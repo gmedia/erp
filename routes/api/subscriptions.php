@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Subscriptions\CustomerSubscriptionController;
+use App\Http\Controllers\Subscriptions\SubscriptionBillingRunController;
 use App\Http\Controllers\Subscriptions\SubscriptionPlanController;
 use Illuminate\Support\Facades\Route;
 
@@ -37,5 +38,19 @@ Route::middleware('permission:subscription,true')->group(function () {
         Route::post('subscriptions/{subscription}/change-plan', [CustomerSubscriptionController::class, 'changePlan']);
         Route::post('subscriptions/{subscription}/cancel', [CustomerSubscriptionController::class, 'cancel']);
         Route::post('subscriptions/{subscription}/preview-proration', [CustomerSubscriptionController::class, 'previewProration']);
+    });
+});
+
+// Penagihan langganan (T4A-PR2b, #1090): daftar, pratinjau/eksekusi batch, retry, jadwal & pengakuan pendapatan
+// ditangguhkan. Baca memakai izin `subscription`; semua aksi tulis memakai `subscription.run_billing`.
+Route::middleware('permission:subscription,true')->group(function () {
+    Route::get('subscription-billing-records', [SubscriptionBillingRunController::class, 'indexRecords']);
+    Route::get('subscription-revenue-schedules', [SubscriptionBillingRunController::class, 'indexSchedules']);
+
+    Route::middleware('permission:subscription.run_billing,true')->group(function () {
+        Route::post('subscription-billing-runs/preview', [SubscriptionBillingRunController::class, 'preview']);
+        Route::post('subscription-billing-runs/execute', [SubscriptionBillingRunController::class, 'execute']);
+        Route::post('subscription-billing-records/{billingRecord}/retry', [SubscriptionBillingRunController::class, 'retry']);
+        Route::post('subscription-revenue-schedules/recognize', [SubscriptionBillingRunController::class, 'recognize']);
     });
 });
