@@ -803,8 +803,9 @@ it('job antrean memakai WithoutOverlapping per cabang dan menjalankan batch', fu
     expect($job)->toBeInstanceOf(ShouldQueue::class)
         ->and($middleware)->toHaveCount(1)
         ->and($middleware[0])->toBeInstanceOf(WithoutOverlapping::class)
-        ->and($middleware[0]->key)->toBe('subscription-billing-batch:all')
-        ->and((new RunSubscriptionBillingBatchJob('2028-03-31', 7))->middleware()[0]->key)->toBe('subscription-billing-batch:7');
+        ->and($middleware[0]->key)->toBe('subscription-billing-batch:all:all')
+        ->and((new RunSubscriptionBillingBatchJob('2028-03-31', 7))->middleware()[0]->key)->toBe('subscription-billing-batch:all:7')
+        ->and((new RunSubscriptionBillingBatchJob('2028-03-31', 7, null, 3))->middleware()[0]->key)->toBe('subscription-billing-batch:3:7');
 
     $job->handle(app(RunSubscriptionBillingAction::class));
 
@@ -847,7 +848,7 @@ it('API daftar catatan penagihan menyaring status, tipe, langganan, tanggal, dan
     $two = billingSubscription($world, $plan, ['end_date' => '2028-03-10']);
     $recordOne = bill($one);
     $recordTwo = bill($two);
-    billingActor(['subscription']);
+    billingActor(['subscription'], $world['branch']);
 
     getJson('/api/subscription-billing-records')->assertOk()->assertJsonCount(2, 'data');
     getJson('/api/subscription-billing-records?billing_type=prorated')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.ulid', $recordTwo->ulid);
@@ -863,7 +864,7 @@ it('API daftar catatan penagihan menyaring status, tipe, langganan, tanggal, dan
 it('API pratinjau tidak menulis apa pun dan eksekusi menerbitkan faktur (sync) atau mengantre (async)', function () {
     $world = billingWorld();
     billingSubscription($world, billingPlan($world));
-    billingActor();
+    billingActor(['subscription', 'subscription.run_billing'], $world['branch']);
 
     postJson('/api/subscription-billing-runs/preview', ['as_of_date' => '2028-03-31'])->assertOk()
         ->assertJsonPath('data.count', 1)
@@ -891,7 +892,7 @@ it('API retry mencoba ulang catatan gagal lewat ULID dan menolak yang tidak dapa
     $subscription = billingSubscription($world, billingPlan($world, ['tax_group_id' => null]), ['start_date' => '2030-01-01', 'next_billing_date' => '2030-01-01']);
     $fiscal = $world['fiscal_year'];
     $fiscal->update(['status' => 'closed']);
-    billingActor();
+    billingActor(['subscription', 'subscription.run_billing'], $world['branch']);
 
     $summary = app(RunSubscriptionBillingAction::class)->execute('2030-01-31');
     $failed = SubscriptionBillingRecord::query()->whereNull('customer_invoice_id')->firstOrFail();
@@ -915,7 +916,7 @@ it('API jadwal pendapatan dan pengakuan 21310 -> 41200 sampai as_of_date', funct
     $world = billingWorld();
     $plan = billingPlan($world, ['billing_interval' => 'quarterly', 'tax_group_id' => null]);
     bill(billingSubscription($world, $plan, ['recognize_deferred_revenue' => true]));
-    billingActor();
+    billingActor(['subscription', 'subscription.run_billing'], $world['branch']);
 
     getJson('/api/subscription-revenue-schedules')->assertOk()->assertJsonCount(3, 'data');
     getJson('/api/subscription-revenue-schedules?status=pending&month_to=2028-03-31')->assertOk()->assertJsonCount(1, 'data');

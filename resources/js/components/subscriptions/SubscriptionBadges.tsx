@@ -15,6 +15,7 @@ const SUBSCRIPTION_STATUS_VARIANT: Record<string, BadgeVariant> = {
 
 const BILLING_RECORD_STATUS_VARIANT: Record<string, BadgeVariant> = {
     pending: 'warning',
+    failed: 'destructive-soft',
     paid: 'success',
     overdue: 'destructive-soft',
     cancelled: 'neutral',

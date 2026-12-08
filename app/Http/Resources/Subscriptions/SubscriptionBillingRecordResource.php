@@ -3,6 +3,7 @@
 namespace App\Http\Resources\Subscriptions;
 
 use App\Models\SubscriptionBillingRecord;
+use App\Services\Subscriptions\SubscriptionMrrCalculator;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -41,6 +42,7 @@ class SubscriptionBillingRecordResource extends JsonResource
             'total' => $record->total,
             'prorated_amount' => $record->prorated_amount,
             'status' => $record->status,
+            'is_failed' => SubscriptionMrrCalculator::isFailed($record),
             'error_message' => $record->error_message,
             'billed_at' => $record->billed_at?->toIso8601String(),
             'paid_at' => $record->paid_at?->toIso8601String(),

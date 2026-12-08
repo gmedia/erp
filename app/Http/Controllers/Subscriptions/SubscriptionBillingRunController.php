@@ -6,7 +6,6 @@ use App\Actions\Subscriptions\GenerateSubscriptionInvoiceAction;
 use App\Actions\Subscriptions\RecognizeDeferredSubscriptionRevenueAction;
 use App\Actions\Subscriptions\RunSubscriptionBillingAction;
 use App\Exceptions\ApiErrorException;
-use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Subscriptions\ListSubscriptionBillingRecordsRequest;
@@ -19,9 +18,13 @@ use App\Jobs\Subscriptions\RunSubscriptionBillingBatchJob;
 use App\Models\CustomerSubscription;
 use App\Models\SubscriptionBillingRecord;
 use App\Models\SubscriptionRevenueSchedule;
+use App\Services\Subscriptions\SubscriptionMrrCalculator;
+use App\Support\Access\BranchScopeResolver;
 use App\Support\Company\CompanyQueryScope;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -32,21 +35,20 @@ use Throwable;
  */
 class SubscriptionBillingRunController extends Controller
 {
-    use ResolvesBranchScope;
     use ResolvesCompanyScope;
 
     public function indexRecords(ListSubscriptionBillingRecordsRequest $request): JsonResponse
     {
         $validated = $request->validated();
-        $branchId = $this->resolveBranchScope(isset($validated['branch_id']) ? (int) $validated['branch_id'] : null);
+        [$companyId, $branchId] = $this->scopeOf($request, $validated);
         $search = isset($validated['search']) ? trim((string) $validated['search']) : '';
         $term = '%' . addcslashes($search, '%_\\') . '%';
 
         $records = SubscriptionBillingRecord::query()
             ->tap(fn (Builder $query) => CompanyQueryScope::apply($query, $this->activeCompanyId($request)))
             ->with(['customerSubscription:id,ulid,subscription_number,customer_id', 'customerSubscription.customer:id,name', 'customerInvoice:id,invoice_number,status,journal_entry_id'])
-            ->when($branchId !== null, fn (Builder $query) => $query->where('branch_id', $branchId))
-            ->when(! empty($validated['status']), fn (Builder $query) => $query->where('status', $validated['status']))
+            ->tap(fn (Builder $query) => $this->scopeQuery($query, $companyId, $branchId))
+            ->when(! empty($validated['status']), fn (Builder $query) => $this->applyStatusFilter($query, (string) $validated['status']))
             ->when(! empty($validated['customer_subscription_id']), fn (Builder $query) => $query->where('customer_subscription_id', (int) $validated['customer_subscription_id']))
             ->when(($validated['billing_type'] ?? null) === 'prorated', fn (Builder $query) => $query->whereNotNull('prorated_amount'))
             ->when(($validated['billing_type'] ?? null) === 'recurring', fn (Builder $query) => $query->whereNull('prorated_amount'))
@@ -63,27 +65,38 @@ class SubscriptionBillingRunController extends Controller
         return SubscriptionBillingRecordResource::collection($records)->response();
     }
 
+    /**
+     * Ringkasan analitik: MRR/ARR per mata uang, jumlah per status, churn, dan tagihan bermasalah (BCMath murni).
+     */
+    public function summary(SubscriptionBillingRunRequest $request, SubscriptionMrrCalculator $calculator): JsonResponse
+    {
+        $validated = $request->validated();
+        [$companyId, $branchId] = $this->scopeOf($request, $validated);
+
+        return response()->json(['data' => $calculator->summarize($this->asOf($validated), $branchId, $companyId)]);
+    }
+
     public function preview(SubscriptionBillingRunRequest $request, RunSubscriptionBillingAction $action): JsonResponse
     {
         $validated = $request->validated();
-        $branchId = $this->resolveBranchScope(isset($validated['branch_id']) ? (int) $validated['branch_id'] : null);
+        [$companyId, $branchId] = $this->scopeOf($request, $validated);
 
-        return response()->json(['data' => $action->preview($this->asOf($validated), $branchId, $this->activeCompanyId($request))]);
+        return response()->json(['data' => $action->preview($this->asOf($validated), $branchId, $companyId)]);
     }
 
     public function execute(SubscriptionBillingRunRequest $request, RunSubscriptionBillingAction $action): JsonResponse
     {
         $validated = $request->validated();
-        $branchId = $this->resolveBranchScope(isset($validated['branch_id']) ? (int) $validated['branch_id'] : null);
+        [$companyId, $branchId] = $this->scopeOf($request, $validated);
         $asOf = $this->asOf($validated);
 
         if ((bool) ($validated['async'] ?? false)) {
-            RunSubscriptionBillingBatchJob::dispatch($asOf, $branchId, Auth::id(), $this->activeCompanyId($request));
+            RunSubscriptionBillingBatchJob::dispatch($asOf, $branchId, Auth::id(), $companyId);
 
             return response()->json(['data' => ['queued' => true, 'as_of_date' => $asOf]], 202);
         }
 
-        return response()->json(['data' => ['queued' => false, ...$action->execute($asOf, $branchId, Auth::id(), companyId: $this->activeCompanyId($request))]]);
+        return response()->json(['data' => ['queued' => false, ...$action->execute($asOf, $branchId, Auth::id(), companyId: $companyId)]]);
     }
 
     public function retry(
@@ -120,12 +133,12 @@ class SubscriptionBillingRunController extends Controller
     public function indexSchedules(ListSubscriptionRevenueSchedulesRequest $request): JsonResponse
     {
         $validated = $request->validated();
-        $branchId = $this->resolveBranchScope(isset($validated['branch_id']) ? (int) $validated['branch_id'] : null);
+        [$companyId, $branchId] = $this->scopeOf($request, $validated);
 
         $schedules = SubscriptionRevenueSchedule::query()
             ->tap(fn (Builder $query) => CompanyQueryScope::apply($query, $this->activeCompanyId($request)))
             ->with('customerSubscription:id,ulid,subscription_number')
-            ->when($branchId !== null, fn (Builder $query) => $query->where('branch_id', $branchId))
+            ->tap(fn (Builder $query) => $this->scopeQuery($query, $companyId, $branchId))
             ->when(! empty($validated['status']), fn (Builder $query) => $query->where('status', $validated['status']))
             ->when(! empty($validated['customer_subscription_id']), fn (Builder $query) => $query->where('customer_subscription_id', (int) $validated['customer_subscription_id']))
             ->when(! empty($validated['subscription_billing_record_id']), fn (Builder $query) => $query->where('subscription_billing_record_id', (int) $validated['subscription_billing_record_id']))
@@ -141,9 +154,59 @@ class SubscriptionBillingRunController extends Controller
     public function recognize(SubscriptionBillingRunRequest $request, RecognizeDeferredSubscriptionRevenueAction $action): JsonResponse
     {
         $validated = $request->validated();
-        $branchId = $this->resolveBranchScope(isset($validated['branch_id']) ? (int) $validated['branch_id'] : null);
+        [$companyId, $branchId] = $this->scopeOf($request, $validated);
 
-        return response()->json(['data' => $action->execute($this->asOf($validated), $branchId, Auth::id(), $this->activeCompanyId($request))]);
+        return response()->json(['data' => $action->execute($this->asOf($validated), $branchId, Auth::id(), $companyId)]);
+    }
+
+    /**
+     * Perusahaan aktif + cabang hasil resolusi (cabang wajib milik perusahaan itu, 403 bila tidak).
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array{0: int, 1: int|null}
+     */
+    private function scopeOf(Request $request, array $validated): array
+    {
+        $companyId = $this->activeCompanyId($request);
+        $branchId = app(BranchScopeResolver::class)->resolve(
+            Auth::user(),
+            isset($validated['branch_id']) ? (int) $validated['branch_id'] : null,
+            companyId: $companyId,
+        );
+
+        return [$companyId, $branchId];
+    }
+
+    /**
+     * Cabang terpilih, atau seluruh cabang yang diizinkan user di perusahaan aktif (tanpa kebocoran lintas perusahaan).
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     */
+    private function scopeQuery(Builder $query, int $companyId, ?int $branchId): void
+    {
+        $branchIds = $branchId !== null
+            ? [$branchId]
+            : app(BranchScopeResolver::class)->allowedBranchIds(Auth::user(), $companyId);
+
+        $query->whereIn('branch_id', $branchIds);
+    }
+
+    /**
+     * `failed` turunan dari `pending` tanpa faktur + pesan galat; `pending` murni mengecualikan yang gagal.
+     *
+     * @param  Builder<SubscriptionBillingRecord>  $query
+     * @return Builder<SubscriptionBillingRecord>
+     */
+    private function applyStatusFilter(Builder $query, string $status): Builder
+    {
+        return match ($status) {
+            'failed' => $query->where('status', 'pending')->whereNull('customer_invoice_id')->whereNotNull('error_message'),
+            'pending' => $query->where('status', 'pending')->where(fn (Builder $inner) => $inner
+                ->whereNotNull('customer_invoice_id')->orWhereNull('error_message')),
+            default => $query->where('status', $status),
+        };
     }
 
     /**

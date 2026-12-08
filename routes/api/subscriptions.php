@@ -45,6 +45,7 @@ Route::middleware('permission:subscription,true')->group(function () {
 // ditangguhkan. Baca memakai izin `subscription`; semua aksi tulis memakai `subscription.run_billing`.
 Route::middleware('permission:subscription,true')->group(function () {
     Route::get('subscription-billing-records', [SubscriptionBillingRunController::class, 'indexRecords']);
+    Route::get('subscription-billing-runs/summary', [SubscriptionBillingRunController::class, 'summary']);
     Route::get('subscription-revenue-schedules', [SubscriptionBillingRunController::class, 'indexSchedules']);
 
     Route::middleware('permission:subscription.run_billing,true')->group(function () {

@@ -17,6 +17,7 @@ use App\Services\Webhooks\WebhookDispatcher;
 use App\Support\Access\BranchScopeResolver;
 use App\Support\Webhooks\WebhookEndpointAccess;
 use App\Support\Webhooks\WebhookEvents;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -121,6 +122,18 @@ class WebhookEndpointController extends Controller
         $this->ensureInScope($request, $webhookEndpoint);
 
         return $this->destroyModel($webhookEndpoint);
+    }
+
+    /**
+     * Kontrak webhook (#1091): endpoint lintas perusahaan/cabang = 404 seragam (`WebhookEndpointAccess::inScope`)
+     * dan cabang payload asing = 422 `branch_id` (`BranchScopeResolver` + `companyId`). Controller ini mengisolasi
+     * perusahaan sendiri, jadi middleware 403 generik `ResolvesCompanyScope` sengaja tidak dipasang.
+     *
+     * @return array<int, array{middleware: Closure, options: array<string, mixed>}>
+     */
+    public function getMiddleware(): array
+    {
+        return [];
     }
 
     public function rotateSecret(RotateWebhookSecretRequest $request, WebhookEndpoint $webhookEndpoint): JsonResponse

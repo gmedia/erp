@@ -29,6 +29,10 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/approval-audit-trail': 'approvals',
     '/mobile-app-releases': 'mobile-app',
     '/mobile-app': 'mobile-app',
+    '/subscriptions': 'subscriptions#langganan-pelanggan',
+    '/subscriptions/plans': 'subscriptions#paket-langganan',
+    '/subscriptions/billing-runs':
+        'subscriptions#penagihan-langganan-billing-runs',
     '/admin-settings': 'admin-settings',
     '/system-health': 'system-health',
     '/reports/balance-sheet': 'financial-reports#laporan-neraca',

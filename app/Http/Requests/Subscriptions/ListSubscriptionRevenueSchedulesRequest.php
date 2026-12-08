@@ -22,8 +22,8 @@ class ListSubscriptionRevenueSchedulesRequest extends AuthorizedFormRequest
             'customer_subscription_id' => ['bail', 'nullable', 'integer', 'min:1'],
             'subscription_billing_record_id' => ['bail', 'nullable', 'integer', 'min:1'],
             'branch_id' => ['bail', 'nullable', 'integer', 'min:1'],
-            'month_from' => ['bail', 'nullable', 'date_format:Y-m-d'],
-            'month_to' => ['bail', 'nullable', 'date_format:Y-m-d', 'after_or_equal:month_from'],
+            'month_from' => ['bail', 'nullable', 'string', 'date_format:Y-m-d'],
+            'month_to' => ['bail', 'nullable', 'string', 'date_format:Y-m-d', 'after_or_equal:month_from'],
             'per_page' => ['bail', 'nullable', 'integer', 'min:1', 'max:100'],
             'page' => ['bail', 'nullable', 'integer', 'min:1'],
         ];

@@ -31,11 +31,17 @@ class EssProjectTimesheetController extends Controller
     {
         $employee = $this->currentEmployee($request);
         $status = $request->query('status');
+        $filters = $request->validate(['search' => ['bail', 'nullable', 'string', 'max:100']]);
+        $search = trim((string) ($filters['search'] ?? ''));
+        $term = '%' . addcslashes($search, '%_\\') . '%';
 
         $sheets = ProjectTimesheet::query()
             ->with(ProjectTimesheet::RESOURCE_RELATIONS)
             ->where('employee_id', $employee->id)
             ->when(is_string($status) && $status !== '', fn ($query) => $query->where('status', $status))
+            ->when($search !== '', fn ($query) => $query->where(fn ($sub) => $sub
+                ->where('timesheet_number', 'like', $term)
+                ->orWhere('notes', 'like', $term)))
             ->orderByDesc('week_start_date')
             ->orderByDesc('id')
             ->paginate($this->perPage($request));

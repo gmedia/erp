@@ -1,10 +1,13 @@
 <?php
 
+use App\Http\Controllers\Projects\EssProjectLookupController;
 use App\Http\Controllers\Projects\EssProjectTimesheetController;
+use App\Http\Controllers\Projects\ProjectBillingController;
 use App\Http\Controllers\Projects\ProjectController;
 use App\Http\Controllers\Projects\ProjectMemberController;
 use App\Http\Controllers\Projects\ProjectMilestoneController;
 use App\Http\Controllers\Projects\ProjectProfitabilityController;
+use App\Http\Controllers\Projects\ProjectRevenueRecognitionController;
 use App\Http\Controllers\Projects\ProjectTaskController;
 use App\Http\Controllers\Projects\ProjectTimesheetController;
 use Illuminate\Support\Facades\Route;
@@ -19,6 +22,17 @@ Route::middleware('permission:project,true')->group(function () {
     Route::get('projects/{project}/members/{member}', [ProjectMemberController::class, 'show']);
     Route::get('projects/{project}/milestones', [ProjectMilestoneController::class, 'index']);
     Route::get('projects/{project}/milestones/{milestone}', [ProjectMilestoneController::class, 'show']);
+    // Posisi kontrak PSAK 72 (T4C-PR3b, #1113): penagihan vs pengakuan kumulatif, saldo 11410/21310.
+    Route::get('projects/{project}/contract-position', [ProjectBillingController::class, 'position']);
+    Route::get('projects/{project}/revenue-recognitions', [ProjectRevenueRecognitionController::class, 'index']);
+    Route::get('projects/{project}/revenue-recognitions/{recognition}', [ProjectRevenueRecognitionController::class, 'show']);
+
+    // Penagihan T&M / milestone -> CustomerInvoice draft (T4C-PR3b, #1113).
+    Route::post('projects/{project}/bill', [ProjectBillingController::class, 'bill'])
+        ->middleware('permission:project.bill,true');
+    // Pengakuan pendapatan PSAK 72 cost-to-cost (T4C-PR3b, #1113).
+    Route::post('projects/{project}/revenue-recognitions', [ProjectRevenueRecognitionController::class, 'store'])
+        ->middleware('permission:project.recognize_revenue,true');
 
     Route::middleware('permission:project.create,true')->group(function () {
         Route::post('projects', [ProjectController::class, 'store']);
@@ -45,6 +59,8 @@ Route::middleware('permission:project,true')->group(function () {
 // Timesheet proyek mingguan (T4C-PR2, #1083). Parameter timesheet memakai ULID.
 // Self-service (ESS) didaftarkan lebih dulu: hanya timesheet milik karyawan yang login; lintas kepemilikan -> 404.
 Route::middleware('permission:ess,true')->prefix('ess')->group(function () {
+    Route::get('projects', [EssProjectLookupController::class, 'projects']);
+    Route::get('projects/{project}/tasks', [EssProjectLookupController::class, 'tasks']);
     Route::get('timesheets', [EssProjectTimesheetController::class, 'index']);
     Route::post('timesheets', [EssProjectTimesheetController::class, 'store']);
     Route::get('timesheets/{projectTimesheet}', [EssProjectTimesheetController::class, 'show']);

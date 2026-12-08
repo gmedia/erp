@@ -1690,6 +1690,7 @@ class MenuSeeder extends Seeder
                 'display_name' => 'Projects',
                 'permissions' => [
                     'project',
+                    'project_timesheet',
                 ],
                 'icon' => 'FolderKanban',
                 'url' => null,
@@ -1702,6 +1703,16 @@ class MenuSeeder extends Seeder
                         ],
                         'icon' => 'FolderKanban',
                         'url' => 'projects',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'project_timesheets',
+                        'display_name' => 'Project Timesheets',
+                        'permissions' => [
+                            'project_timesheet',
+                        ],
+                        'icon' => 'CalendarClock',
+                        'url' => 'projects/timesheets',
                         'child' => [],
                     ],
                 ],
@@ -1766,6 +1777,17 @@ class MenuSeeder extends Seeder
                         ],
                         'icon' => 'Repeat',
                         'url' => 'subscriptions',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'subscription_billing_runs',
+                        'display_name' => 'Subscription Billing Runs',
+                        'permissions' => [
+                            'subscription',
+                            'subscription.run_billing',
+                        ],
+                        'icon' => 'ChartLine',
+                        'url' => 'subscriptions/billing-runs',
                         'child' => [],
                     ],
                 ],

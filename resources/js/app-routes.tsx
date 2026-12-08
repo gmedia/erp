@@ -129,6 +129,7 @@ const HrOvertime = lazy(() => import('./pages/hr-overtime/index'));
 const Projects = lazy(() => import('./pages/projects/index'));
 const ProjectDetail = lazy(() => import('./pages/projects/detail'));
 const ManufacturingBoms = lazy(() => import('./pages/boms/index'));
+const ProjectTimesheets = lazy(() => import('./pages/projects/timesheets'));
 const HrPayrollRuns = lazy(() => import('./pages/hr/payroll-runs/index'));
 const HrPayrollSettings = lazy(
     () => import('./pages/hr/payroll-settings/index'),
@@ -136,6 +137,9 @@ const HrPayrollSettings = lazy(
 const CustomerSubscriptions = lazy(() => import('./pages/subscriptions/index'));
 const SubscriptionPlans = lazy(
     () => import('./pages/subscriptions/plans/index'),
+);
+const SubscriptionBillingRuns = lazy(
+    () => import('./pages/subscriptions/billing-runs/index'),
 );
 
 // AR Module (Accounts Receivable)
@@ -885,6 +889,14 @@ export default function AppRoutes() {
                     }
                 />
                 <Route
+                    path="/projects/timesheets"
+                    element={
+                        <P>
+                            <ProjectTimesheets />
+                        </P>
+                    }
+                />
+                <Route
                     path="/projects/:ulid"
                     element={
                         <P>
@@ -913,6 +925,14 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <SubscriptionPlans />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/subscriptions/billing-runs"
+                    element={
+                        <P>
+                            <SubscriptionBillingRuns />
                         </P>
                     }
                 />

@@ -9,6 +9,7 @@ use App\Models\CashFlowForecastAdjustment;
 use App\Models\CrmOpportunity;
 use App\Models\Customer;
 use App\Models\CustomerInvoice;
+use App\Models\CustomerSubscription;
 use App\Models\Employee;
 use App\Models\Employment;
 use App\Models\PayrollRun;
@@ -17,6 +18,7 @@ use App\Models\PurchaseOrder;
 use App\Models\SalesOrder;
 use App\Models\Setting;
 use App\Models\StockMovement;
+use App\Models\SubscriptionPlan;
 use App\Models\Supplier;
 use App\Models\SupplierBill;
 use App\Models\TaxInvoice;
@@ -66,6 +68,7 @@ function matrixFixtures(): array
         'crm_pipeline_summary' => ['perm' => 'crm_opportunity', 'args' => []],
         'cash_flow_forecast' => ['perm' => 'cash_flow_forecast_report', 'args' => ['horizon_days' => 90]],
         'payroll_summary' => ['perm' => 'hr_payroll', 'args' => ['year' => 2026, 'month' => 1]],
+        'subscription_mrr_summary' => ['perm' => 'subscription', 'args' => ['as_of_date' => '2026-01-31']],
         // F2 draft (T2D-PR4, #1010): izin create sesuai menu/form, argumen minimal (semua opsional).
         'draft_vehicle_loan' => ['perm' => 'vehicle_loan.request', 'args' => []],
         'draft_purchase_request' => ['perm' => 'purchase_request.create', 'args' => []],
@@ -92,6 +95,7 @@ function matrixToolsWithScope(string $mode): array
             'stock_on_hand', 'ar_aging_summary', 'ap_aging_summary', 'asset_lookup',
             'purchase_order_status', 'customer_outstanding', 'supplier_outstanding',
             'sales_order_status', 'tax_compliance_summary', 'crm_pipeline_summary', 'cash_flow_forecast', 'payroll_summary',
+            'subscription_mrr_summary',
         ],
         'owner' => ['my_pending_approvals', 'my_vehicle_loans'],
         'none' => ['report_link', 'search_user_guide'],
@@ -133,6 +137,8 @@ function matrixProbe(string $tool): array
         'cash_flow_forecast' => ['a' => '7777701.00', 'b' => '7777702.00'],
         // Agregat payroll tanpa identitas: penanda berupa total bruto unik per cabang.
         'payroll_summary' => ['a' => '3333333.33', 'b' => '4444444.44'],
+        // Agregat langganan: MRR unik per cabang (harga satuan x kuantitas, bulanan).
+        'subscription_mrr_summary' => ['a' => '3333301.00', 'b' => '3333302.00'],
         default => ['a' => 'Mitra Cabang A', 'b' => 'Mitra Cabang B'],
     };
 }
@@ -155,6 +161,7 @@ function matrixUser(array $permissions = [], ?Branch $branch = null, bool $withE
     if ($branch !== null) {
         Employment::factory()->create([
             'employee_id' => $employee->id,
+            'company_id' => $branch->company_id,
             'branch_id' => $branch->id,
             'is_current' => true,
             'employment_status' => 'active',
@@ -246,6 +253,17 @@ function matrixTwoBranches(): array
             'is_active' => true,
         ]);
 
+        // Langganan aktif: MRR unik per cabang (lihat matrixProbe).
+        CustomerSubscription::factory()->create([
+            'branch_id' => $branch->id,
+            'customer_id' => Customer::factory()->create(['name' => $partner])->id,
+            'subscription_plan_id' => SubscriptionPlan::factory()->create(['billing_interval' => 'monthly', 'billing_interval_count' => 1])->id,
+            'status' => 'active',
+            'quantity' => '1.00',
+            'unit_price' => $label === 'A' ? '3333301.00' : '3333302.00',
+            'next_billing_date' => '2026-02-01',
+        ]);
+
         // Tanggal tetap sebelum as_of_date fixture agar pasti masuk perhitungan aging.
         CustomerInvoice::factory()->create([
             'branch_id' => $branch->id,
@@ -297,7 +315,7 @@ test('registri berisi tepat tool F1 sesuai fixture matriks', function () {
     sort($registered);
     sort($expected);
 
-    expect($registered)->toBe($expected)->and($registered)->toHaveCount(20);
+    expect($registered)->toBe($expected)->and($registered)->toHaveCount(21);
 });
 
 test('setiap tool punya scopeMode valid dan izin atau auth-only', function (string $name) {
@@ -402,8 +420,8 @@ test('tool branch: view_all_branches sukses lintas cabang walau tanpa Employment
     expect(matrixOutput($name, $user))->toContain($probe['a'])->toContain($probe['b']);
 })->with(array_values(array_filter(
     matrixToolsWithScope('branch'),
-    // Agregat pajak/arus kas/payroll digabung lintas cabang (bukan penanda per cabang); diuji di test khusus tool.
-    fn (array $row): bool => ! in_array($row[0], ['tax_compliance_summary', 'cash_flow_forecast', 'payroll_summary'], true),
+    // Agregat pajak/arus kas/payroll/langganan digabung lintas cabang (bukan penanda per cabang); diuji di test khusus tool.
+    fn (array $row): bool => ! in_array($row[0], ['tax_compliance_summary', 'cash_flow_forecast', 'payroll_summary', 'subscription_mrr_summary'], true),
 )));
 
 // ---------------------------------------------------------------------------

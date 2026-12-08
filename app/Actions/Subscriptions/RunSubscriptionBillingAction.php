@@ -2,6 +2,7 @@
 
 namespace App\Actions\Subscriptions;
 
+use App\Models\Branch;
 use App\Models\CustomerSubscription;
 use App\Services\Subscriptions\SubscriptionBillingCalculator;
 use App\Support\Company\CompanyQueryScope;
@@ -38,6 +39,7 @@ class RunSubscriptionBillingAction
             ->whereDate('next_billing_date', '<=', $asOfDate)
             ->where(fn (Builder $query) => $query->whereNull('end_date')->orWhereColumn('end_date', '>=', 'next_billing_date'))
             ->when($branchId !== null, fn (Builder $query) => $query->where('branch_id', $branchId))
+            ->when($companyId !== null, fn (Builder $query) => $query->whereIn('branch_id', Branch::query()->where('company_id', $companyId)->select('id')))
             ->orderBy('next_billing_date')
             ->orderBy('id');
     }
