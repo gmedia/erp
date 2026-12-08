@@ -22,7 +22,7 @@ final class WebhookEndpointAccess
             return false;
         }
 
-        $branchId = app(BranchScopeResolver::class)->resolve(Auth::user(), null);
+        $branchId = app(BranchScopeResolver::class)->resolve(Auth::user(), null, companyId: $companyId);
 
         return $branchId === null || (int) $endpoint->branch_id === $branchId;
     }

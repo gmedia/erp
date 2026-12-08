@@ -14,6 +14,7 @@ use App\Jobs\DispatchWebhookDeliveryJob;
 use App\Models\WebhookDelivery;
 use App\Models\WebhookEndpoint;
 use App\Services\Webhooks\WebhookDispatcher;
+use App\Support\Access\BranchScopeResolver;
 use App\Support\Webhooks\WebhookEndpointAccess;
 use App\Support\Webhooks\WebhookEvents;
 use Illuminate\Database\Eloquent\Builder;
@@ -56,14 +57,19 @@ class WebhookEndpointController extends Controller
     {
         $validated = $request->validated();
         $companyId = $this->activeCompanyId($request);
-        $this->enforceBranchOnStore($validated);
+        // Fail-closed lintas perusahaan: cabang hasil resolusi wajib milik perusahaan aktif.
+        $branchId = app(BranchScopeResolver::class)->resolve(
+            Auth::user(),
+            isset($validated['branch_id']) ? (int) $validated['branch_id'] : null,
+            companyId: $companyId,
+        );
 
         $secret = WebhookEndpoint::generateSecret();
 
         $endpoint = WebhookEndpoint::query()->create([
             'name' => $validated['name'],
             'company_id' => $companyId,
-            'branch_id' => $validated['branch_id'] ?? null,
+            'branch_id' => $branchId,
             'url' => $validated['url'],
             'events' => array_values(array_unique($validated['events'])),
             'signing_secret' => $secret,
@@ -230,8 +236,9 @@ class WebhookEndpointController extends Controller
      */
     private function scopedQuery(Request $request): Builder
     {
-        $query = WebhookEndpoint::query()->where('company_id', $this->activeCompanyId($request));
-        $branchId = $this->resolveBranchScope(null);
+        $companyId = $this->activeCompanyId($request);
+        $query = WebhookEndpoint::query()->where('company_id', $companyId);
+        $branchId = app(BranchScopeResolver::class)->resolve(Auth::user(), null, companyId: $companyId);
 
         return $branchId === null ? $query : $query->where('branch_id', $branchId);
     }

@@ -34,7 +34,7 @@ abstract class AbstractWebhookEndpointRequest extends AuthorizedFormRequest
             'url' => [...$partial, 'bail', 'required', 'string', 'max:' . WebhookUrlValidator::MAX_URL_LENGTH],
             'events' => [...$partial, 'bail', 'required', 'array', 'min:1', 'max:' . count(WebhookEvents::ALLOWED)],
             'events.*' => ['bail', 'string', 'distinct', $this->eventRule()],
-            'branch_id' => ['nullable', 'bail', 'regex:/\A[1-9]\d*\z/', 'exists:branches,id'],
+            'branch_id' => ['nullable', 'bail', $this->plainIdRule(), 'integer', 'exists:branches,id'],
             'is_active' => ['sometimes', 'bail', 'boolean'],
         ];
     }
@@ -81,6 +81,20 @@ abstract class AbstractWebhookEndpointRequest extends AuthorizedFormRequest
         if (! $belongs) {
             $validator->errors()->add('branch_id', __('webhook.branch_not_in_company'));
         }
+    }
+
+    private function plainIdRule(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            // Hanya integer positif murni atau string digit bulat positif: tolak bool, float,
+            // notasi ilmiah (1e2 / "1e2" / 100.0), array, nol, dan negatif.
+            $valid = (is_int($value) && $value > 0)
+                || (is_string($value) && preg_match('/\A[1-9]\d*\z/', $value) === 1);
+
+            if (! $valid) {
+                $fail(__('company.invalid_id', ['attribute' => $attribute]));
+            }
+        };
     }
 
     private function eventRule(): Closure
