@@ -5,6 +5,7 @@ namespace App\Actions\Subscriptions;
 use App\Models\Branch;
 use App\Models\CustomerSubscription;
 use App\Services\Subscriptions\SubscriptionBillingCalculator;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
@@ -33,6 +34,7 @@ class RunSubscriptionBillingAction
     public function dueQuery(string $asOfDate, ?int $branchId = null, ?int $companyId = null): Builder
     {
         return CustomerSubscription::query()
+            ->tap(fn (Builder $query) => CompanyQueryScope::apply($query, $companyId))
             ->whereIn('status', ['active', 'trial'])
             ->whereDate('next_billing_date', '<=', $asOfDate)
             ->where(fn (Builder $query) => $query->whereNull('end_date')->orWhereColumn('end_date', '>=', 'next_billing_date'))

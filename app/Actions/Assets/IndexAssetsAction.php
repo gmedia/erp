@@ -45,8 +45,10 @@ class IndexAssetsAction
         IndexAssetRequest $request,
         bool $enforceBranch = false,
         ?int $forcedBranchId = null,
+        ?int $companyId = null,
     ): array {
         $query = Asset::query();
+        $this->scopeToCompany($query, $companyId);
 
         if ($request->filled('search')) {
             $this->filterService->applySearch(
@@ -72,6 +74,7 @@ class IndexAssetsAction
         IndexAssetRequest $request,
         bool $enforceBranch = false,
         ?int $forcedBranchId = null,
+        ?int $companyId = null,
     ): LengthAwarePaginator {
         $query = Asset::query()->with([
             'category',
@@ -82,6 +85,8 @@ class IndexAssetsAction
             'employee',
             'supplier',
         ]);
+
+        $this->scopeToCompany($query, $companyId);
 
         // Cabang paksa diterapkan di luar jalur search maupun filter request.
         if ($enforceBranch && $forcedBranchId !== null) {

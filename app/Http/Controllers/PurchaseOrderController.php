@@ -10,6 +10,7 @@ use App\DTOs\PurchaseOrders\UpdatePurchaseOrderData;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\LoadsResourceRelations;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Concerns\StoresItemsInTransaction;
 use App\Http\Requests\PurchaseOrders\ExportPurchaseOrderRequest;
 use App\Http\Requests\PurchaseOrders\IndexPurchaseOrderRequest;
@@ -27,11 +28,12 @@ class PurchaseOrderController extends Controller
     use EnforcesBranchRecordScope;
     use LoadsResourceRelations;
     use ResolvesBranchScope;
+    use ResolvesCompanyScope;
     use StoresItemsInTransaction;
 
     public function index(IndexPurchaseOrderRequest $request, IndexPurchaseOrdersAction $action): JsonResponse
     {
-        $purchaseOrders = $action->execute($request, $this->resolveBranchFromRequest($request));
+        $purchaseOrders = $action->execute($request, $this->resolveBranchFromRequest($request), $this->activeCompanyId($request));
 
         return (new PurchaseOrderCollection($purchaseOrders))->response();
     }
@@ -39,6 +41,7 @@ class PurchaseOrderController extends Controller
     public function store(StorePurchaseOrderRequest $request, SyncPurchaseOrderItemsAction $syncItems): JsonResponse
     {
         $validated = $request->validated();
+        $this->stampActiveCompany($request, $validated);
         $this->ensureWarehouseInAllowedBranch($validated['warehouse_id'] ?? null, $this->resolveBranchScope(null));
 
         $items = $validated['items'];
@@ -125,7 +128,7 @@ class PurchaseOrderController extends Controller
 
     public function export(ExportPurchaseOrderRequest $request, ExportPurchaseOrdersAction $action): JsonResponse
     {
-        return $action->executeForBranch($request, $this->resolveBranchFromRequest($request));
+        return $action->executeForBranch($request, $this->resolveBranchFromRequest($request), ['company_id' => $this->activeCompanyId($request)]);
     }
 
     protected function resourceRelations(): array

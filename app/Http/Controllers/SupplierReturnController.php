@@ -10,6 +10,7 @@ use App\Actions\SupplierReturns\IndexSupplierReturnsAction;
 use App\Actions\SupplierReturns\PostSupplierReturnMovementsAction;
 use App\Actions\SupplierReturns\SyncSupplierReturnItemsAction;
 use App\DTOs\SupplierReturns\UpdateSupplierReturnData;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Concerns\StoresItemsInTransaction;
 use App\Http\Requests\SupplierReturns\ExportSupplierReturnRequest;
 use App\Http\Requests\SupplierReturns\IndexSupplierReturnRequest;
@@ -26,6 +27,7 @@ use Illuminate\Validation\ValidationException;
 
 class SupplierReturnController extends Controller
 {
+    use ResolvesCompanyScope;
     use StoresItemsInTransaction;
 
     private const ALLOWED_TRANSITIONS = [
@@ -36,7 +38,7 @@ class SupplierReturnController extends Controller
 
     public function index(IndexSupplierReturnRequest $request, IndexSupplierReturnsAction $action): JsonResponse
     {
-        $supplierReturns = $action->execute($request);
+        $supplierReturns = $action->execute($request, $this->activeCompanyId($request));
 
         return (new SupplierReturnCollection($supplierReturns))->response();
     }
@@ -50,6 +52,7 @@ class SupplierReturnController extends Controller
         EnsureGoodsReceiptItemNotOverReturnedAction $overReturn,
     ): JsonResponse {
         $validated = $request->validated();
+        $this->stampActiveCompany($request, $validated);
         $items = $validated['items'];
         unset($validated['items']);
 
@@ -260,7 +263,7 @@ class SupplierReturnController extends Controller
 
     public function export(ExportSupplierReturnRequest $request, ExportSupplierReturnsAction $action): JsonResponse
     {
-        return $action->execute($request);
+        return $action->execute($request, ['company_id' => $this->activeCompanyId($request)]);
     }
 
     /**

@@ -78,7 +78,6 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `webhook.url_ip_not_allowed` | 422 | `POST/PUT /api/webhooks`; pengiriman (guard SSRF/DNS-rebinding) | The webhook URL resolves to a private, loopback, link-local or otherwise reserved address. |
 | `webhook.endpoint_inactive` | 422 | `POST /api/webhooks/{webhookEndpoint}/test-ping`, `.../deliveries/{delivery}/replay` | This webhook endpoint is inactive. |
 | `webhook.delivery_not_replayable` | 422 | `POST /api/webhooks/{webhookEndpoint}/deliveries/{delivery}/replay` | Only failed or dead-letter deliveries can be replayed. |
-| `company.scope_forbidden` | 403 | Semua endpoint multi-perusahaan (`X-Company-Id`/`company_id` di luar cakupan user) | You do not have access to the requested company. |
 | `accounting.gl_setting_not_configured` | 422 | `ResolveControlAccountAction::resolveSettingAccount()` (posting konsolidasi/antar perusahaan) | The GL account for :setting is not configured, inactive, or not available in the applicable COA. |
 | `fx.rate_overlap` | 422 | `POST/PUT /api/exchange-rates` (kunci pesan validasi pada `effective_from`) | An exchange rate for this currency pair and rate type already covers part of this period. |
 | `fx.rate_not_found` | 422 | `GET /api/exchange-rates/resolve`; resolusi kurs internal (`ResolveExchangeRateAction`, dipakai transaksi valas) | No exchange rate for :from to :to on :date. Resolution fails closed and never falls back to an older rate. |

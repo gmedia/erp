@@ -9,6 +9,7 @@ use App\Models\BomVersion;
 use App\Models\Product;
 use App\Models\StockMovement;
 use App\Models\Warehouse;
+use App\Support\Company\CompanyQueryScope;
 
 /**
  * Ledakan BOM multi-level dengan penyesuaian waste dan biaya material (T4B-PR2, #1080).
@@ -40,6 +41,9 @@ class BomExploderService
     /** Cabang yang diizinkan; bila terisi, biaya hanya dibaca dari gudang cabang tersebut. */
     private ?int $scopedBranchId = null;
 
+    /** Perusahaan aktif; bila terisi, BOM aktif komponen & biaya stok hanya dibaca dari perusahaan tersebut. */
+    private ?int $companyId = null;
+
     /**
      * @return array{
      *     bom: array<string, mixed>,
@@ -53,11 +57,12 @@ class BomExploderService
      *
      * @throws ApiErrorException 422 untuk versi/siklus/kedalaman tidak valid
      */
-    public function explode(BomHeader $header, string $quantity, ?BomVersion $version = null, ?int $warehouseId = null, ?int $scopedBranchId = null): array
+    public function explode(BomHeader $header, string $quantity, ?BomVersion $version = null, ?int $warehouseId = null, ?int $scopedBranchId = null, ?int $companyId = null): array
     {
         $this->unitCostCache = [];
         $this->activeVersionCache = [];
         $this->scopedBranchId = $scopedBranchId;
+        $this->companyId = $companyId;
         $version ??= $this->activeVersionOf($header);
 
         if ($version === null || $version->bom_header_id !== $header->id) {
@@ -123,11 +128,12 @@ class BomExploderService
      * Versi BOM aktif sebuah produk. Tanpa `$scoped` (BOM Controller / ledakan umum) header mana pun dipakai;
      * dengan `$scoped` hanya header milik cabang/perusahaan target (atau header umum tanpa cabang/perusahaan)
      * yang dipertimbangkan, header khusus cabang diprioritaskan. Aturan sama dengan
-     * `SaveProductionOrderAction::resolveVersion()`.
+     * `SaveProductionOrderAction::resolveVersion()`. Tanpa `$scoped` tetapi dengan perusahaan aktif pada
+     * `explode()`, header dibatasi ke perusahaan tersebut (`CompanyQueryScope`, T4D-PR3b #1121).
      */
     public function activeVersionForProduct(int $productId, bool $scoped = false, ?int $branchId = null, ?int $companyId = null): ?BomVersion
     {
-        $key = $productId . ':' . ($scoped ? ($branchId ?? '-') . ':' . ($companyId ?? '-') : '*');
+        $key = $productId . ':' . ($scoped ? ($branchId ?? '-') . ':' . ($companyId ?? '-') : '*:' . ($this->companyId ?? '-'));
 
         if (array_key_exists($key, $this->activeVersionCache)) {
             return $this->activeVersionCache[$key];
@@ -141,6 +147,7 @@ class BomExploderService
                 $query->where(fn ($inner) => $inner->whereNull('branch_id')->when($branchId !== null, fn ($branch) => $branch->orWhere('branch_id', $branchId)))
                     ->where(fn ($inner) => $inner->whereNull('company_id')->when($companyId !== null, fn ($company) => $company->orWhere('company_id', $companyId)));
             })
+            ->when(! $scoped, fn ($query) => CompanyQueryScope::apply($query, $this->companyId))
             ->when($scoped, fn ($query) => $query->orderByRaw('branch_id IS NULL'))
             ->orderBy('id')
             ->first();
@@ -318,6 +325,7 @@ class BomExploderService
     private function latestAverageCost(int $productId, ?int $warehouseId): ?string
     {
         $value = StockMovement::query()
+            ->tap(fn ($query) => CompanyQueryScope::apply($query, $this->companyId))
             ->where('product_id', $productId)
             ->whereNotNull('average_cost_after')
             ->when($warehouseId !== null, fn ($query) => $query->where('warehouse_id', $warehouseId))

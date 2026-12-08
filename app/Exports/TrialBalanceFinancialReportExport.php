@@ -27,7 +27,11 @@ class TrialBalanceFinancialReportExport implements FromCollection, ShouldAutoSiz
             ? (int) $this->filters['branch_id']
             : null;
 
-        $rows = app(FinancialReportService::class)->getTrialBalance((int) $this->filters['fiscal_year_id'], $branchId);
+        $companyId = isset($this->filters['company_id']) && $this->filters['company_id'] !== ''
+            ? (int) $this->filters['company_id']
+            : null;
+
+        $rows = app(FinancialReportService::class)->getTrialBalance((int) $this->filters['fiscal_year_id'], $branchId, $companyId);
 
         return collect($rows)->map(fn (array $row): array => [
             $row['code'],

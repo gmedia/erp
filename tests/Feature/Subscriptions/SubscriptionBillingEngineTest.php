@@ -61,7 +61,8 @@ afterAll(fn () => RefreshDatabaseState::$migrated = false);
  */
 function billingWorld(string $year = '2028'): array
 {
-    $company = Company::factory()->create();
+    // Perusahaan default: pengguna tanpa employment ber-resolusi ke sini (T4D-PR3b, #1121).
+    $company = Company::query()->orderByDesc('is_default')->orderBy('id')->firstOrFail();
     $branch = Branch::factory()->create(['company_id' => $company->id]);
     $fiscalYear = FiscalYear::factory()->create(['name' => $year, 'start_date' => "{$year}-01-01", 'end_date' => "{$year}-12-31", 'status' => 'open']);
     $coa = CoaVersion::factory()->create(['fiscal_year_id' => $fiscalYear->id, 'status' => 'active']);

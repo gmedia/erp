@@ -28,7 +28,7 @@ abstract class AbstractActionCollectionExport implements FromCollection, ShouldA
         $request = new $requestClass;
         $request->merge($this->filters);
 
-        return $this->transformActionResult($action->execute($request));
+        return $this->transformActionResult($this->runAction($action, $request));
     }
 
     public function styles(Worksheet $sheet): array
@@ -45,6 +45,14 @@ abstract class AbstractActionCollectionExport implements FromCollection, ShouldA
     protected function prepareFilters(array $filters): array
     {
         return $filters;
+    }
+
+    /**
+     * Memanggil Action. Export yang dibatasi perusahaan aktif (T4D-PR3b, #1121) menimpa metode ini.
+     */
+    protected function runAction(object $action, object $request): mixed
+    {
+        return $action->execute($request);
     }
 
     protected function transformActionResult(mixed $result): Collection

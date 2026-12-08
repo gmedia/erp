@@ -5,6 +5,7 @@ namespace App\Actions\JournalEntries;
 use App\Actions\Concerns\AssertsJournalLineAccounts;
 use App\Actions\PeriodClosings\AssertPeriodOpenForPostingAction;
 use App\Models\JournalEntry;
+use App\Support\Company\CompanyQueryScope;
 use Exception;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -17,17 +18,19 @@ class PostJournalAction
      * @param  array<int>  $ids
      * @return array{success: int, failures: array<int, string>}
      */
-    public function execute(array $ids): array
+    public function execute(array $ids, ?int $companyId = null): array
     {
         $results = [
             'success' => 0,
             'failures' => [],
         ];
 
-        $entries = JournalEntry::whereIn('id', $ids)
+        $query = JournalEntry::whereIn('id', $ids)
             ->where('status', 'draft')
-            ->with('lines')
-            ->get();
+            ->with('lines');
+        // T4D-PR3b (#1121): jurnal perusahaan lain diperlakukan seperti id tidak ditemukan (anti-oracle).
+        CompanyQueryScope::apply($query, $companyId);
+        $entries = $query->get();
 
         foreach ($entries as $entry) {
             try {

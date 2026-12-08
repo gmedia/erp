@@ -9,6 +9,7 @@ use App\Models\CoaVersion;
 use App\Models\FiscalYear;
 use App\Models\JournalEntryLine;
 use App\Models\Setting;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
@@ -21,7 +22,7 @@ class FinancialReportService
     /**
      * Get Trial Balance Report
      */
-    public function getTrialBalance(int $fiscalYearId, ?int $branchId = null): array
+    public function getTrialBalance(int $fiscalYearId, ?int $branchId = null, ?int $companyId = null): array
     {
         $coaVersion = $this->resolveRequiredCoaVersion($fiscalYearId);
 
@@ -29,7 +30,7 @@ class FinancialReportService
             return [];
         }
 
-        $accounts = $this->accountsWithPostedSums($coaVersion->id, $fiscalYearId, $branchId)
+        $accounts = $this->accountsWithPostedSums($coaVersion->id, $fiscalYearId, $branchId, companyId: $companyId)
             ->orderBy('code')
             ->get();
 
@@ -52,9 +53,9 @@ class FinancialReportService
      *
      * @return array{total_debit: float, total_credit: float}
      */
-    public function getTrialBalanceTotals(int $fiscalYearId, ?int $branchId = null): array
+    public function getTrialBalanceTotals(int $fiscalYearId, ?int $branchId = null, ?int $companyId = null): array
     {
-        return $this->sumTrialBalanceTotals($this->getTrialBalance($fiscalYearId, $branchId));
+        return $this->sumTrialBalanceTotals($this->getTrialBalance($fiscalYearId, $branchId, $companyId));
     }
 
     /**
@@ -72,7 +73,7 @@ class FinancialReportService
         ];
     }
 
-    public function getCashFlow(int $fiscalYearId, ?int $branchId = null): array
+    public function getCashFlow(int $fiscalYearId, ?int $branchId = null, ?int $companyId = null): array
     {
         $coaVersion = $this->resolveRequiredCoaVersion($fiscalYearId);
 
@@ -80,7 +81,7 @@ class FinancialReportService
             return [];
         }
 
-        $accounts = $this->accountsWithPostedSums($coaVersion->id, $fiscalYearId, $branchId, null, false, true)
+        $accounts = $this->accountsWithPostedSums($coaVersion->id, $fiscalYearId, $branchId, null, false, true, $companyId)
             ->where('is_cash_flow', true)
             ->orderBy('code')
             ->get();
@@ -104,19 +105,19 @@ class FinancialReportService
      * @return array{cash_inflow: float, cash_outflow: float, net_change: float,
      *     operating_cash_flow: float, investing_cash_flow: float, financing_cash_flow: float}
      */
-    public function getCashFlowTotals(int $fiscalYearId, ?int $branchId = null, ?array $rows = null): array
+    public function getCashFlowTotals(int $fiscalYearId, ?int $branchId = null, ?array $rows = null, ?int $companyId = null): array
     {
-        $rows ??= $this->getCashFlow($fiscalYearId, $branchId);
+        $rows ??= $this->getCashFlow($fiscalYearId, $branchId, $companyId);
 
         $inflow = array_sum(array_column($rows, 'inflow'));
         $outflow = array_sum(array_column($rows, 'outflow'));
-        $activities = $this->getCashFlowActivityTotals($fiscalYearId, $branchId);
+        $activities = $this->getCashFlowActivityTotals($fiscalYearId, $branchId, $companyId);
 
         return [
             'cash_inflow' => round($inflow, 2),
             'cash_outflow' => round($outflow, 2),
             // Independen dari klasifikasi: perubahan kas langsung dari baris akun kas.
-            'net_change' => $this->getCashNetChange($fiscalYearId, $branchId),
+            'net_change' => $this->getCashNetChange($fiscalYearId, $branchId, $companyId),
             'operating_cash_flow' => $activities['operating'],
             'investing_cash_flow' => $activities['investing'],
             'financing_cash_flow' => $activities['financing'],
@@ -127,7 +128,7 @@ class FinancialReportService
      * Perubahan kas periode: jumlah (debit - kredit) seluruh baris akun kas pada
      * jurnal posted tahun fiskal. Himpunan jurnal sama dengan klasifikasi aktivitas.
      */
-    public function getCashNetChange(int $fiscalYearId, ?int $branchId = null): float
+    public function getCashNetChange(int $fiscalYearId, ?int $branchId = null, ?int $companyId = null): float
     {
         $balance = JournalEntryLine::query()
             ->toBase()
@@ -137,6 +138,7 @@ class FinancialReportService
             ->where('journal_entries.status', 'posted')
             ->where('line_accounts.is_cash_flow', true)
             ->when($branchId !== null, fn ($q) => $q->where('journal_entry_lines.branch_id', $branchId))
+            ->tap(fn ($q) => CompanyQueryScope::applyColumn($q, 'journal_entries.company_id', $companyId))
             ->tap(fn ($query) => $this->excludeOpeningBalanceEntries($query))
             ->selectRaw('COALESCE(SUM(journal_entry_lines.debit - journal_entry_lines.credit), 0) as balance')
             ->value('balance');
@@ -148,7 +150,7 @@ class FinancialReportService
      * Saldo kas awal periode: jumlah mutasi kas posted sebelum tanggal mulai
      * tahun fiskal. Tanpa kolom saldo awal baru, sehingga tidak perlu migrasi.
      */
-    public function getOpeningCashBalance(int $fiscalYearId, ?int $branchId = null): float
+    public function getOpeningCashBalance(int $fiscalYearId, ?int $branchId = null, ?int $companyId = null): float
     {
         $fiscalYear = FiscalYear::findOrFail($fiscalYearId);
 
@@ -162,6 +164,7 @@ class FinancialReportService
             ->where('journal_entries.entry_date', '<', $fiscalYear->start_date->toDateString())
             ->where('line_accounts.is_cash_flow', true)
             ->when($branchId !== null, fn ($q) => $q->where('journal_entry_lines.branch_id', $branchId))
+            ->tap(fn ($q) => CompanyQueryScope::applyColumn($q, 'journal_entries.company_id', $companyId))
             ->selectRaw('COALESCE(SUM(journal_entry_lines.debit - journal_entry_lines.credit), 0) as balance')
             ->value('balance');
 
@@ -184,7 +187,7 @@ class FinancialReportService
      *
      * @return array{operating: float, investing: float, financing: float}
      */
-    public function getCashFlowActivityTotals(int $fiscalYearId, ?int $branchId = null): array
+    public function getCashFlowActivityTotals(int $fiscalYearId, ?int $branchId = null, ?int $companyId = null): array
     {
         $totals = ['operating' => 0.0, 'investing' => 0.0, 'financing' => 0.0];
         $disposalAccountIds = $this->assetDisposalAccountIds();
@@ -200,6 +203,7 @@ class FinancialReportService
             ->where('journal_entries.fiscal_year_id', $fiscalYearId)
             ->where('journal_entries.status', 'posted')
             ->when($branchId !== null, fn ($q) => $q->where('journal_entry_lines.branch_id', $branchId))
+            ->tap(fn ($q) => CompanyQueryScope::applyColumn($q, 'journal_entries.company_id', $companyId))
             ->tap(fn ($query) => $this->excludeOpeningBalanceEntries($query))
             ->get([
                 'journal_entry_lines.journal_entry_id',
@@ -244,7 +248,7 @@ class FinancialReportService
      *
      * @return array<int, array{month: int, label: string, revenue: float, expenses: float, net_income: float}>
      */
-    public function getMonthlyTrends(int $fiscalYearId, ?int $branchId = null): array
+    public function getMonthlyTrends(int $fiscalYearId, ?int $branchId = null, ?int $companyId = null): array
     {
         $fiscalYear = FiscalYear::findOrFail($fiscalYearId);
         $coaVersion = $this->resolveCoaVersionForFiscalYear($fiscalYear);
@@ -263,6 +267,7 @@ class FinancialReportService
             ->where('accounts.coa_version_id', $coaVersion->id)
             ->whereIn('accounts.type', ['revenue', 'expense'])
             ->when($branchId !== null, fn ($query) => $query->where('journal_entry_lines.branch_id', $branchId))
+            ->tap(fn ($query) => CompanyQueryScope::applyColumn($query, 'journal_entries.company_id', $companyId))
             ->select([
                 'journal_entries.entry_date as entry_date',
                 'accounts.type as account_type',
@@ -313,6 +318,7 @@ class FinancialReportService
         int $fiscalYearId,
         ?int $comparisonFiscalYearId = null,
         ?int $branchId = null,
+        ?int $companyId = null,
     ): array {
         $coaVersion = $this->resolveRequiredCoaVersion($fiscalYearId);
 
@@ -328,7 +334,7 @@ class FinancialReportService
         // Design doc says: "Sistem akan mencoba mencocokkan akun berdasarkan kolom code."
 
         /** @var Collection<int, Account> $allAccounts */
-        $allAccounts = $this->accountsWithPostedSums($coaVersion->id, $fiscalYearId, $branchId)
+        $allAccounts = $this->accountsWithPostedSums($coaVersion->id, $fiscalYearId, $branchId, companyId: $companyId)
             ->orderBy('code')
             ->get();
 
@@ -344,7 +350,7 @@ class FinancialReportService
         [
             'comparisonBalanceByCurrentAccountId' => $comparisonBalanceByCurrentAccountId,
             'comparisonNetIncome' => $comparisonNetIncome,
-        ] = $this->prepareComparisonContext($accounts, $comparisonFiscalYearId, $branchId);
+        ] = $this->prepareComparisonContext($accounts, $comparisonFiscalYearId, $branchId, [], $companyId);
 
         $clearingReclass = $this->extractClearingReclassification(
             $accounts,
@@ -395,6 +401,7 @@ class FinancialReportService
         ?int $branchId = null,
         ?int $departmentId = null,
         bool $withoutDepartment = false,
+        ?int $companyId = null,
     ): array {
         $coaVersion = $this->resolveRequiredCoaVersion($fiscalYearId);
 
@@ -411,13 +418,15 @@ class FinancialReportService
             $branchId,
             $departmentId,
             $withoutDepartment,
+            false,
+            $companyId,
         )
             ->whereIn('type', ['revenue', 'expense'])
             ->orderBy('code')
             ->get();
 
         ['comparisonBalanceByCurrentAccountId' => $comparisonBalanceByCurrentAccountId]
-            = $this->prepareComparisonContext($accounts, $comparisonFiscalYearId, $branchId, $departmentFilter);
+            = $this->prepareComparisonContext($accounts, $comparisonFiscalYearId, $branchId, $departmentFilter, $companyId);
 
         ['buckets' => $buckets, 'totals' => $totals] = $this->collectAccountBuckets(
             $accounts,
@@ -456,7 +465,7 @@ class FinancialReportService
      *     totals: array<string, array{by_department: array<string, float>, total: float}>,
      * }
      */
-    public function getProfitLossByDepartment(int $fiscalYearId, ?int $branchId = null): array
+    public function getProfitLossByDepartment(int $fiscalYearId, ?int $branchId = null, ?int $companyId = null): array
     {
         $coaVersion = $this->resolveRequiredCoaVersion($fiscalYearId);
 
@@ -471,9 +480,9 @@ class FinancialReportService
             ->orderBy('accounts.code')
             ->get();
 
-        $netsByAccountAndDepartment = $this->netsByAccountAndDepartment($coaVersion->id, $fiscalYearId, $branchId);
+        $netsByAccountAndDepartment = $this->netsByAccountAndDepartment($coaVersion->id, $fiscalYearId, $branchId, $companyId);
 
-        $departmentRows = $this->departmentsWithMovement($coaVersion->id, $fiscalYearId, $branchId);
+        $departmentRows = $this->departmentsWithMovement($coaVersion->id, $fiscalYearId, $branchId, $companyId);
 
         $departments = $departmentRows->map(fn (stdClass $row): array => [
             'key' => (string) $row->department_key,
@@ -548,6 +557,7 @@ class FinancialReportService
         int $fiscalYearId,
         ?int $comparisonFiscalYearId = null,
         ?int $branchId = null,
+        ?int $companyId = null,
     ): array {
         $coaVersion = $this->resolveRequiredCoaVersion($fiscalYearId);
 
@@ -563,12 +573,12 @@ class FinancialReportService
         }
 
         /** @var Collection<int, Account> $accounts */
-        $accounts = $this->accountsWithPostedSums($coaVersion->id, $fiscalYearId, $branchId)
+        $accounts = $this->accountsWithPostedSums($coaVersion->id, $fiscalYearId, $branchId, companyId: $companyId)
             ->orderBy('code')
             ->get();
 
         ['comparisonBalanceByCurrentAccountId' => $comparisonBalanceByCurrentAccountId]
-            = $this->prepareComparisonContext($accounts, $comparisonFiscalYearId, $branchId);
+            = $this->prepareComparisonContext($accounts, $comparisonFiscalYearId, $branchId, [], $companyId);
 
         ['buckets' => $buckets, 'totals' => $totals] = $this->collectAccountBuckets(
             $accounts,
@@ -646,9 +656,9 @@ class FinancialReportService
      *
      * @return array<int, array<string, array{debit: float, credit: float}>>
      */
-    private function netsByAccountAndDepartment(int $coaVersionId, int $fiscalYearId, ?int $branchId): array
+    private function netsByAccountAndDepartment(int $coaVersionId, int $fiscalYearId, ?int $branchId, ?int $companyId = null): array
     {
-        $rows = $this->profitLossLineQuery($coaVersionId, $fiscalYearId, $branchId)
+        $rows = $this->profitLossLineQuery($coaVersionId, $fiscalYearId, $branchId, $companyId)
             ->groupBy('journal_entry_lines.account_id', 'journal_entry_lines.department_id')
             ->select('journal_entry_lines.account_id', 'journal_entry_lines.department_id')
             ->selectRaw('SUM(journal_entry_lines.debit) as debit_sum')
@@ -674,9 +684,9 @@ class FinancialReportService
      *
      * @return Collection<int, stdClass>
      */
-    private function departmentsWithMovement(int $coaVersionId, int $fiscalYearId, ?int $branchId): Collection
+    private function departmentsWithMovement(int $coaVersionId, int $fiscalYearId, ?int $branchId, ?int $companyId = null): Collection
     {
-        $rows = $this->profitLossLineQuery($coaVersionId, $fiscalYearId, $branchId)
+        $rows = $this->profitLossLineQuery($coaVersionId, $fiscalYearId, $branchId, $companyId)
             ->leftJoin('departments', 'departments.id', '=', 'journal_entry_lines.department_id')
             ->groupBy('journal_entry_lines.department_id', 'departments.name')
             ->select('journal_entry_lines.department_id', 'departments.name as department_name')
@@ -700,7 +710,7 @@ class FinancialReportService
      * Basis baris jurnal Laba Rugi: posted, tahun fiskal, cabang opsional, akun pendapatan/beban
      * dari versi CoA tahun tersebut.
      */
-    private function profitLossLineQuery(int $coaVersionId, int $fiscalYearId, ?int $branchId): QueryBuilder
+    private function profitLossLineQuery(int $coaVersionId, int $fiscalYearId, ?int $branchId, ?int $companyId = null): QueryBuilder
     {
         return DB::table('journal_entry_lines')
             ->join('journal_entries', 'journal_entries.id', '=', 'journal_entry_lines.journal_entry_id')
@@ -709,7 +719,8 @@ class FinancialReportService
             ->where('journal_entries.status', 'posted')
             ->where('accounts.coa_version_id', $coaVersionId)
             ->whereIn('accounts.type', ['revenue', 'expense'])
-            ->when($branchId !== null, fn ($q) => $q->where('journal_entry_lines.branch_id', $branchId));
+            ->when($branchId !== null, fn ($q) => $q->where('journal_entry_lines.branch_id', $branchId))
+            ->tap(fn ($q) => CompanyQueryScope::applyColumn($q, 'journal_entries.company_id', $companyId));
     }
 
     private function emptyIncomeStatementReport(): array
@@ -800,6 +811,7 @@ class FinancialReportService
         ?int $comparisonFiscalYearId,
         ?int $branchId = null,
         array $departmentFilter = [],
+        ?int $companyId = null,
     ): array {
         $comparisonCoaVersion = $this->resolveComparisonCoaVersion($comparisonFiscalYearId);
 
@@ -820,6 +832,8 @@ class FinancialReportService
             $branchId,
             $departmentFilter['departmentId'] ?? null,
             $departmentFilter['withoutDepartment'] ?? false,
+            false,
+            $companyId,
         )->get();
 
         return [
@@ -1262,6 +1276,7 @@ class FinancialReportService
         ?int $departmentId = null,
         bool $withoutDepartment = false,
         bool $excludeOpeningEntries = false,
+        ?int $companyId = null,
     ): Builder {
         // Alias columns to posted_*_sum (NOT total_debit/total_credit): the Account
         // model defines getTotalDebitAttribute/getTotalCreditAttribute accessors that
@@ -1271,6 +1286,7 @@ class FinancialReportService
             ->where('journal_entries.fiscal_year_id', $fiscalYearId)
             ->where('journal_entries.status', 'posted')
             ->when($branchId !== null, fn ($q) => $q->where('journal_entry_lines.branch_id', $branchId))
+            ->tap(fn ($q) => CompanyQueryScope::applyColumn($q, 'journal_entries.company_id', $companyId))
             ->when($departmentId !== null, fn ($q) => $q->where('journal_entry_lines.department_id', $departmentId))
             ->when($withoutDepartment, fn ($q) => $q->whereNull('journal_entry_lines.department_id'))
             ->when($excludeOpeningEntries, fn ($q) => $this->excludeOpeningBalanceEntries($q))

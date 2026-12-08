@@ -12,6 +12,7 @@ use App\Http\Controllers\Concerns\CancelsPostedDocuments;
 use App\Http\Controllers\Concerns\DeletesOnlyDraftDocuments;
 use App\Http\Controllers\Concerns\LoadsResourceRelations;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Concerns\StoresItemsInTransaction;
 use App\Http\Requests\ApPayments\ExportApPaymentRequest;
 use App\Http\Requests\ApPayments\IndexApPaymentRequest;
@@ -31,13 +32,14 @@ class ApPaymentController extends Controller
     use DeletesOnlyDraftDocuments;
     use LoadsResourceRelations;
     use ResolvesBranchScope;
+    use ResolvesCompanyScope;
     use StoresItemsInTransaction;
 
     public function index(IndexApPaymentRequest $request, IndexApPaymentsAction $action): JsonResponse
     {
         $this->applyBranchScopeToQuery($request);
 
-        $apPayments = $action->execute($request);
+        $apPayments = $action->execute($request, $this->activeCompanyId($request));
 
         return (new ApPaymentCollection($apPayments))->response();
     }
@@ -48,6 +50,7 @@ class ApPaymentController extends Controller
         PostApPaymentJournalAction $postJournal
     ): JsonResponse {
         $validated = $request->validated();
+        $this->stampActiveCompany($request, $validated);
         $allocations = $validated['allocations'];
         unset($validated['allocations']);
 
@@ -210,7 +213,7 @@ class ApPaymentController extends Controller
 
     public function export(ExportApPaymentRequest $request, ExportApPaymentsAction $action): JsonResponse
     {
-        return $action->execute($request);
+        return $action->execute($request, ['company_id' => $this->activeCompanyId($request)]);
     }
 
     protected function resourceRelations(): array

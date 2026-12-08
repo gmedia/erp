@@ -25,7 +25,7 @@ class ProductionOrderBomSnapshot
     {
         $version->loadMissing('header');
 
-        $result = $this->exploder->explode($version->header, $quantity, $version, $warehouseId, $scopedBranchId);
+        $result = $this->exploder->explode($version->header, $quantity, $version, $warehouseId, $scopedBranchId, $version->header->company_id !== null ? (int) $version->header->company_id : null);
         $wasteByProduct = $this->wasteByProduct($result['tree']);
 
         $items = [];

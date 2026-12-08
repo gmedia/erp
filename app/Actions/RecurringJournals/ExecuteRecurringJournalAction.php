@@ -51,6 +51,7 @@ class ExecuteRecurringJournalAction
                 'description' => $description,
                 'status' => $recurringJournal->auto_post ? 'posted' : 'draft',
                 'journal_type' => 'recurring',
+                'company_id' => $recurringJournal->company_id,
                 'source_type' => RecurringJournal::class,
                 'source_id' => $recurringJournal->id,
                 'lines' => $recurringJournal->lines->map(fn ($line): array => [

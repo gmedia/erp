@@ -12,6 +12,7 @@ use App\Actions\Reports\ExportProfitLossByDepartmentReportAction;
 use App\Actions\Reports\ExportTrialBalanceFinancialReportAction;
 use App\Actions\Reports\GetProfitLossByDepartmentAction;
 use App\Http\Controllers\Concerns\InteractsWithFinancialReportRequest;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\Reports\BalanceSheetReportRequest;
 use App\Http\Requests\Reports\CashFlowReportRequest;
 use App\Http\Requests\Reports\ComparativeReportRequest;
@@ -26,6 +27,7 @@ use Illuminate\Http\Request;
 class ReportController extends Controller
 {
     use InteractsWithFinancialReportRequest;
+    use ResolvesCompanyScope;
 
     public function __construct(
         protected FinancialReportService $reportService,
@@ -47,7 +49,7 @@ class ReportController extends Controller
         $config = $this->configurationResolver->execute(ReportConfiguration::TYPE_TRIAL_BALANCE);
         if ($selectedYearId) {
             $branchId = $this->resolveBranchId($request);
-            $report = $this->reportService->getTrialBalance($selectedYearId, $branchId);
+            $report = $this->reportService->getTrialBalance($selectedYearId, $branchId, $this->activeCompanyId($request));
             if ($config) {
                 $totals = $this->reportService->sumTrialBalanceTotals($report);
                 // Section tanpa filter akun membaca total berdasarkan kode section
@@ -86,6 +88,7 @@ class ReportController extends Controller
                 $selectedYearId,
                 $comparisonYearId,
                 $branchId,
+                $this->activeCompanyId($request),
             );
             if ($config) {
                 $computedSections = $this->evaluateSections->execute($config['sections'], $report['totals'] ?? []);
@@ -124,6 +127,7 @@ class ReportController extends Controller
                 $branchId,
                 $this->resolveDepartmentId($request),
                 withoutDepartment: $this->resolveWithoutDepartment($request),
+                companyId: $this->activeCompanyId($request),
             );
             if ($config) {
                 $computedSections = $this->evaluateSections->execute($config['sections'], $report['totals'] ?? []);
@@ -152,7 +156,7 @@ class ReportController extends Controller
         if ($selectedYearId) {
             $reportRequest = ProfitLossByDepartmentReportRequest::createFrom($request);
             $reportRequest->merge(['fiscal_year_id' => $selectedYearId]);
-            $report = $action->execute($reportRequest);
+            $report = $action->execute($reportRequest, $this->activeCompanyId($request));
         }
 
         return response()->json([
@@ -166,7 +170,7 @@ class ReportController extends Controller
         ProfitLossByDepartmentReportRequest $request,
         ExportProfitLossByDepartmentReportAction $action,
     ): JsonResponse {
-        return $action->execute($request->validated());
+        return $action->execute([...$request->validated(), 'company_id' => $this->activeCompanyId($request)]);
     }
 
     public function cashFlow(Request $request): JsonResponse
@@ -185,11 +189,12 @@ class ReportController extends Controller
         $config = $this->configurationResolver->execute(ReportConfiguration::TYPE_CASH_FLOW);
         if ($selectedYearId) {
             $branchId = $this->resolveBranchId($request);
-            $report = $this->reportService->getCashFlow($selectedYearId, $branchId);
-            $openingCash = $this->reportService->getOpeningCashBalance($selectedYearId, $branchId);
+            $companyId = $this->activeCompanyId($request);
+            $report = $this->reportService->getCashFlow($selectedYearId, $branchId, $companyId);
+            $openingCash = $this->reportService->getOpeningCashBalance($selectedYearId, $branchId, $companyId);
             // Reuse the rows already fetched above instead of re-running the
             // cash-flow account query inside getCashFlowTotals().
-            $totals = $this->reportService->getCashFlowTotals($selectedYearId, $branchId, $report);
+            $totals = $this->reportService->getCashFlowTotals($selectedYearId, $branchId, $report, $companyId);
             $netChange = $totals['net_change'];
             $activities = [
                 'operating' => $totals['operating_cash_flow'],
@@ -233,6 +238,7 @@ class ReportController extends Controller
                 $selectedYearId,
                 $comparisonYearId,
                 $branchId,
+                $this->activeCompanyId($request),
             );
         }
 
@@ -248,32 +254,32 @@ class ReportController extends Controller
         TrialBalanceFinancialReportRequest $request,
         ExportTrialBalanceFinancialReportAction $action,
     ): JsonResponse {
-        return $action->execute($request->validated());
+        return $action->execute([...$request->validated(), 'company_id' => $this->activeCompanyId($request)]);
     }
 
     public function exportBalanceSheet(
         BalanceSheetReportRequest $request,
         ExportBalanceSheetReportAction $action,
     ): JsonResponse {
-        return $action->execute($request->validated());
+        return $action->execute([...$request->validated(), 'company_id' => $this->activeCompanyId($request)]);
     }
 
     public function exportIncomeStatement(
         IncomeStatementReportRequest $request,
         ExportIncomeStatementReportAction $action,
     ): JsonResponse {
-        return $action->execute($request->validated());
+        return $action->execute([...$request->validated(), 'company_id' => $this->activeCompanyId($request)]);
     }
 
     public function exportCashFlow(CashFlowReportRequest $request, ExportCashFlowReportAction $action): JsonResponse
     {
-        return $action->execute($request->validated());
+        return $action->execute([...$request->validated(), 'company_id' => $this->activeCompanyId($request)]);
     }
 
     public function exportComparative(
         ComparativeReportRequest $request,
         ExportComparativeReportAction $action,
     ): JsonResponse {
-        return $action->execute($request->validated());
+        return $action->execute([...$request->validated(), 'company_id' => $this->activeCompanyId($request)]);
     }
 }

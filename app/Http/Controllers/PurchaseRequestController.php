@@ -6,6 +6,7 @@ use App\Actions\PurchaseRequests\ExportPurchaseRequestsAction;
 use App\Actions\PurchaseRequests\IndexPurchaseRequestsAction;
 use App\Actions\PurchaseRequests\SyncPurchaseRequestItemsAction;
 use App\DTOs\PurchaseRequests\UpdatePurchaseRequestData;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Concerns\StoresItemsInTransaction;
 use App\Http\Requests\PurchaseRequests\ExportPurchaseRequestRequest;
 use App\Http\Requests\PurchaseRequests\IndexPurchaseRequestRequest;
@@ -19,11 +20,12 @@ use Illuminate\Support\Facades\Auth;
 
 class PurchaseRequestController extends Controller
 {
+    use ResolvesCompanyScope;
     use StoresItemsInTransaction;
 
     public function index(IndexPurchaseRequestRequest $request, IndexPurchaseRequestsAction $action): JsonResponse
     {
-        $purchaseRequests = $action->execute($request);
+        $purchaseRequests = $action->execute($request, $this->activeCompanyId($request));
 
         return (new PurchaseRequestCollection($purchaseRequests))->response();
     }
@@ -31,6 +33,7 @@ class PurchaseRequestController extends Controller
     public function store(StorePurchaseRequestRequest $request, SyncPurchaseRequestItemsAction $syncItems): JsonResponse
     {
         $validated = $request->validated();
+        $this->stampActiveCompany($request, $validated);
         $items = $validated['items'];
         unset($validated['items']);
 
@@ -122,6 +125,6 @@ class PurchaseRequestController extends Controller
 
     public function export(ExportPurchaseRequestRequest $request, ExportPurchaseRequestsAction $action): JsonResponse
     {
-        return $action->execute($request);
+        return $action->execute($request, ['company_id' => $this->activeCompanyId($request)]);
     }
 }

@@ -19,9 +19,10 @@ class IndexSuppliersAction
     /**
      * Execute the action to retrieve paginated suppliers with filters.
      */
-    public function execute(IndexSupplierRequest $request): LengthAwarePaginator
+    public function execute(IndexSupplierRequest $request, ?int $companyId = null): LengthAwarePaginator
     {
         $query = Supplier::query()->with(['branch', 'category']);
+        $this->scopeToCompany($query, $companyId);
 
         return $this->handleIndexRequest(
             $request,

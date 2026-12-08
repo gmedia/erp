@@ -23,6 +23,17 @@ trait ScopesProjectChildren
 
     protected function authorizeProject(Project $project): void
     {
+        // Perusahaan proyek wajib perusahaan aktif request; selain itu 404 (anti-oracle lintas perusahaan).
+        // Proyek legacy tanpa company_id dianggap milik perusahaan default.
+        $resolver = app(CompanyScopeResolver::class);
+        $request = request();
+        $activeCompanyId = $this->resolveActiveCompanyId($request);
+        $projectCompanyId = $project->company_id !== null ? (int) $project->company_id : $resolver->defaultCompanyId();
+
+        if ($projectCompanyId !== null && $projectCompanyId !== $activeCompanyId) {
+            throw new NotFoundHttpException;
+        }
+
         $this->ensureRecordInAllowedBranch($project->branch_id, $this->resolveBranchScope(null));
     }
 

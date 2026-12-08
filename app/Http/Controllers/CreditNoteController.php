@@ -11,6 +11,7 @@ use App\DTOs\CreditNotes\UpdateCreditNoteData;
 use App\Http\Controllers\Concerns\CancelsPostedDocuments;
 use App\Http\Controllers\Concerns\DeletesOnlyDraftDocuments;
 use App\Http\Controllers\Concerns\LoadsResourceRelations;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Concerns\StoresItemsInTransaction;
 use App\Http\Requests\CreditNotes\ExportCreditNoteRequest;
 use App\Http\Requests\CreditNotes\IndexCreditNoteRequest;
@@ -31,11 +32,12 @@ class CreditNoteController extends Controller
     use CancelsPostedDocuments;
     use DeletesOnlyDraftDocuments;
     use LoadsResourceRelations;
+    use ResolvesCompanyScope;
     use StoresItemsInTransaction;
 
     public function index(IndexCreditNoteRequest $request, IndexCreditNotesAction $action): JsonResponse
     {
-        $creditNotes = $action->execute($request);
+        $creditNotes = $action->execute($request, $this->activeCompanyId($request));
 
         return (new CreditNoteCollection($creditNotes))->response();
     }
@@ -46,6 +48,7 @@ class CreditNoteController extends Controller
         ApplyCreditNoteAction $applyAction
     ): JsonResponse {
         $validated = $request->validated();
+        $this->stampActiveCompany($request, $validated);
         $items = $validated['items'];
         unset($validated['items']);
 
@@ -207,7 +210,7 @@ class CreditNoteController extends Controller
 
     public function export(ExportCreditNoteRequest $request, ExportCreditNotesAction $action): JsonResponse
     {
-        return $action->execute($request);
+        return $action->execute($request, ['company_id' => $this->activeCompanyId($request)]);
     }
 
     protected function resourceRelations(): array

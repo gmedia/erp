@@ -16,9 +16,10 @@ class IndexRecurringJournalsAction
         private RecurringJournalFilterService $filterService,
     ) {}
 
-    public function execute(IndexRecurringJournalRequest $request): LengthAwarePaginator
+    public function execute(IndexRecurringJournalRequest $request, ?int $companyId = null): LengthAwarePaginator
     {
         $query = RecurringJournal::query()->with(['fiscalYear', 'creator', 'lines.account']);
+        $this->scopeToCompany($query, $companyId);
 
         return $this->handleIndexRequest(
             $request,

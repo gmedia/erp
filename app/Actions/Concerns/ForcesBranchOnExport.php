@@ -14,9 +14,12 @@ use Illuminate\Http\JsonResponse;
  */
 trait ForcesBranchOnExport
 {
-    public function executeForBranch(FormRequest $request, ?int $forcedBranchId): JsonResponse
+    /**
+     * @param  array<string, mixed>  $scopeFilters  Filter dari server (mis. company_id aktif); menimpa input request.
+     */
+    public function executeForBranch(FormRequest $request, ?int $forcedBranchId, array $scopeFilters = []): JsonResponse
     {
-        $filters = $this->buildFilters($request->validated());
+        $filters = [...$this->buildFilters($request->validated()), ...$scopeFilters];
 
         if ($forcedBranchId !== null) {
             $filters['branch_id'] = $forcedBranchId;

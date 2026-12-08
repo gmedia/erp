@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\JournalEntries\IndexJournalEntriesAction;
 use App\Actions\JournalEntries\PostJournalAction;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\JournalEntries\IndexJournalEntryRequest;
 use App\Http\Requests\JournalEntries\PostJournalRequest;
 use App\Http\Resources\JournalEntries\JournalEntryCollection;
@@ -11,6 +12,8 @@ use Illuminate\Http\JsonResponse;
 
 class PostingJournalController extends Controller
 {
+    use ResolvesCompanyScope;
+
     public function index(IndexJournalEntryRequest $request, IndexJournalEntriesAction $action): JsonResponse
     {
         // Force draft status and balanced condition if possible,
@@ -21,14 +24,14 @@ class PostingJournalController extends Controller
         $request->query->set('status', 'draft');
         $request->offsetSet('status', 'draft');
 
-        $journalEntries = $action->execute($request);
+        $journalEntries = $action->execute($request, $this->activeCompanyId($request));
 
         return (new JournalEntryCollection($journalEntries))->response();
     }
 
     public function post(PostJournalRequest $request, PostJournalAction $action): JsonResponse
     {
-        $results = $action->execute($request->validated('ids'));
+        $results = $action->execute($request->validated('ids'), $this->activeCompanyId($request));
 
         return response()->json([
             'message' => __('posting_journal_api.posted', ['count' => $results['success']]),

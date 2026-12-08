@@ -6,6 +6,7 @@ use App\Imports\Concerns\InteractsWithImportRows;
 use App\Models\Branch;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\SkipsEmptyRows;
 use Maatwebsite\Excel\Concerns\ToCollection;
@@ -22,12 +23,12 @@ class SupplierImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
     protected $categories;
     protected $branches;
 
-    public function __construct()
+    public function __construct(private readonly ?int $companyId = null)
     {
         ['categories' => $this->categories,
             'branches' => $this->branches] = $this->preloadLookupMaps([
                 'categories' => ['model' => SupplierCategory::class],
-                'branches' => ['model' => Branch::class],
+                'branches' => ['model' => Branch::class, 'scope' => fn ($query) => CompanyQueryScope::apply($query, $this->companyId)],
             ]);
     }
 
@@ -60,9 +61,25 @@ class SupplierImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
                 ],
             ],
             function (array $rowData, array $resolvedLookups): void {
+                $match = $this->matchAttributes($rowData);
+
+                if (isset($match['email'])) {
+                    // Kunci unik `email` global: pemasok milik perusahaan lain tidak pernah ditimpa.
+                    $this->assertExistingInCompany(
+                        Supplier::query()->where($match)->first(['id', 'company_id']),
+                        $this->companyId,
+                        'email',
+                        (string) $match['email'],
+                    );
+                } elseif ($this->companyId !== null) {
+                    // Nama tidak unik global: pencocokan hanya di dalam perusahaan aktif.
+                    $match['company_id'] = $this->companyId;
+                }
+
                 Supplier::updateOrCreate(
-                    $this->matchAttributes($rowData),
+                    $match,
                     [
+                        ...($this->companyId !== null ? ['company_id' => $this->companyId] : []),
                         'name' => $rowData['name'],
                         'email' => $rowData['email'] ?? null,
                         'phone' => $rowData['phone'] ?? null,

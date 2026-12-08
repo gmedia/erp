@@ -8,9 +8,12 @@ use Illuminate\Http\JsonResponse;
 
 abstract class ConfiguredTimestampExportAction
 {
-    public function execute(FormRequest $request): JsonResponse
+    /**
+     * @param  array<string, mixed>  $scopeFilters  Filter dari server (mis. company_id aktif); menimpa input request.
+     */
+    public function execute(FormRequest $request, array $scopeFilters = []): JsonResponse
     {
-        $filters = $this->buildFilters($request->validated());
+        $filters = [...$this->buildFilters($request->validated()), ...$scopeFilters];
         $filename = $this->filenamePrefix() . '_export_' . now()->format('Y-m-d_H-i-s') . '.xlsx';
         $filePath = 'exports/' . $filename;
 

@@ -16,12 +16,13 @@ class IndexPurchaseRequestsAction
         private PurchaseRequestFilterService $filterService
     ) {}
 
-    public function execute(IndexPurchaseRequestRequest $request): LengthAwarePaginator
+    public function execute(IndexPurchaseRequestRequest $request, ?int $companyId = null): LengthAwarePaginator
     {
         return $this->executeConfiguredMappedIndexRequest(
             $request,
             $this->filterService,
             TransactionMappedIndexConfigurations::for('purchase_requests'),
+            companyId: $companyId,
         );
     }
 }

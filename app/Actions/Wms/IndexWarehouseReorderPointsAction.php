@@ -5,6 +5,7 @@ namespace App\Actions\Wms;
 use App\Models\User;
 use App\Models\WarehouseReorderPoint;
 use App\Support\Access\BranchScopeResolver;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -38,13 +39,15 @@ class IndexWarehouseReorderPointsAction
     /**
      * @return LengthAwarePaginator<int, WarehouseReorderPoint>
      */
-    public function execute(Request $request, User $user): LengthAwarePaginator
+    public function execute(Request $request, User $user, ?int $companyId = null): LengthAwarePaginator
     {
         $requestedBranchId = $request->filled('branch_id') ? $request->integer('branch_id') : null;
         $scopedBranchId = $this->branchScope->resolve($user, $requestedBranchId);
 
         $query = WarehouseReorderPoint::query()
             ->with(['branch', 'warehouse', 'product', 'preferredSupplier']);
+
+        CompanyQueryScope::apply($query, $companyId);
 
         if ($scopedBranchId !== null) {
             $query->where('warehouse_reorder_points.branch_id', $scopedBranchId);

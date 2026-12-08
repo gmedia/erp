@@ -27,7 +27,11 @@ class CashFlowReportExport implements FromCollection, ShouldAutoSize, WithColumn
             ? (int) $this->filters['branch_id']
             : null;
 
-        $rows = app(FinancialReportService::class)->getCashFlow((int) $this->filters['fiscal_year_id'], $branchId);
+        $companyId = isset($this->filters['company_id']) && $this->filters['company_id'] !== ''
+            ? (int) $this->filters['company_id']
+            : null;
+
+        $rows = app(FinancialReportService::class)->getCashFlow((int) $this->filters['fiscal_year_id'], $branchId, $companyId);
 
         $accountRows = collect($rows)->map(fn (array $row): array => [
             $row['code'],
@@ -55,10 +59,13 @@ class CashFlowReportExport implements FromCollection, ShouldAutoSize, WithColumn
             ? (int) $this->filters['branch_id']
             : null;
         $fiscalYearId = (int) $this->filters['fiscal_year_id'];
+        $companyId = isset($this->filters['company_id']) && $this->filters['company_id'] !== ''
+            ? (int) $this->filters['company_id']
+            : null;
 
         $service = app(FinancialReportService::class);
-        $opening = $service->getOpeningCashBalance($fiscalYearId, $branchId);
-        $totals = $service->getCashFlowTotals($fiscalYearId, $branchId);
+        $opening = $service->getOpeningCashBalance($fiscalYearId, $branchId, $companyId);
+        $totals = $service->getCashFlowTotals($fiscalYearId, $branchId, null, $companyId);
 
         return [
             ['Operating activities', '', '', '', '', '', '', $this->numericValue($totals['operating_cash_flow'])],

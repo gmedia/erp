@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\RecurringJournals\ExecuteRecurringJournalAction;
 use App\Actions\RecurringJournals\ExportRecurringJournalsAction;
 use App\Actions\RecurringJournals\IndexRecurringJournalsAction;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Concerns\StoresItemsInTransaction;
 use App\Http\Requests\RecurringJournals\ExportRecurringJournalRequest;
 use App\Http\Requests\RecurringJournals\IndexRecurringJournalRequest;
@@ -18,11 +19,12 @@ use Illuminate\Http\JsonResponse;
 
 class RecurringJournalController extends Controller
 {
+    use ResolvesCompanyScope;
     use StoresItemsInTransaction;
 
     public function index(IndexRecurringJournalRequest $request, IndexRecurringJournalsAction $action): JsonResponse
     {
-        return (new RecurringJournalCollection($action->execute($request)))->response();
+        return (new RecurringJournalCollection($action->execute($request, $this->activeCompanyId($request))))->response();
     }
 
     public function store(StoreRecurringJournalRequest $request): JsonResponse
@@ -30,6 +32,7 @@ class RecurringJournalController extends Controller
         $data = $this->normalizeTemplateFields($request->validated());
         $lines = $data['lines'];
         unset($data['lines']);
+        $data['company_id'] = $this->activeCompanyId($request);
         $data['created_by'] = auth()->id();
         $data['total_amount'] = collect($lines)->sum(fn (array $line): float => (float) $line['debit']);
 
@@ -83,7 +86,7 @@ class RecurringJournalController extends Controller
 
     public function export(ExportRecurringJournalRequest $request, ExportRecurringJournalsAction $action): JsonResponse
     {
-        return $action->execute($request);
+        return $action->execute($request, ['company_id' => $this->activeCompanyId($request)]);
     }
 
     public function execute(RecurringJournal $recurringJournal, ExecuteRecurringJournalAction $action): JsonResponse

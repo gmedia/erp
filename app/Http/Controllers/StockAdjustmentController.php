@@ -12,6 +12,7 @@ use App\DTOs\StockAdjustments\UpdateStockAdjustmentData;
 use App\Http\Controllers\Concerns\CancelsPostedDocuments;
 use App\Http\Controllers\Concerns\DeletesOnlyDraftDocuments;
 use App\Http\Controllers\Concerns\LoadsResourceRelations;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Concerns\StoresItemsInTransaction;
 use App\Http\Requests\StockAdjustments\ExportStockAdjustmentRequest;
 use App\Http\Requests\StockAdjustments\IndexStockAdjustmentRequest;
@@ -31,11 +32,12 @@ class StockAdjustmentController extends Controller
     use CancelsPostedDocuments;
     use DeletesOnlyDraftDocuments;
     use LoadsResourceRelations;
+    use ResolvesCompanyScope;
     use StoresItemsInTransaction;
 
     public function index(IndexStockAdjustmentRequest $request, IndexStockAdjustmentsAction $action): JsonResponse
     {
-        $adjustments = $action->execute($request);
+        $adjustments = $action->execute($request, $this->activeCompanyId($request));
 
         return (new StockAdjustmentCollection($adjustments))->response();
     }
@@ -48,6 +50,7 @@ class StockAdjustmentController extends Controller
         StockPostingService $stockPosting,
     ): JsonResponse {
         $data = $request->validated();
+        $this->stampActiveCompany($request, $data);
         $items = $data['items'];
         unset($data['items']);
 
@@ -198,7 +201,7 @@ class StockAdjustmentController extends Controller
 
     public function export(ExportStockAdjustmentRequest $request, ExportStockAdjustmentsAction $action): JsonResponse
     {
-        return $action->execute($request);
+        return $action->execute($request, ['company_id' => $this->activeCompanyId($request)]);
     }
 
     protected function resourceRelations(): array

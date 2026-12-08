@@ -11,9 +11,9 @@ class ImportSuppliersAction
     /**
      * Execute the import process.
      */
-    public function execute(UploadedFile $file): array
+    public function execute(UploadedFile $file, ?int $companyId = null): array
     {
-        $importer = new SupplierImport;
+        $importer = new SupplierImport($companyId);
 
         // Import the file using the importer class
         Excel::import($importer, $file);

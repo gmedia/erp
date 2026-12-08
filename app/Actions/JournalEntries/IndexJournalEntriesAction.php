@@ -16,12 +16,13 @@ class IndexJournalEntriesAction
         private JournalEntryFilterService $filterService
     ) {}
 
-    public function execute(IndexJournalEntryRequest $request): LengthAwarePaginator
+    public function execute(IndexJournalEntryRequest $request, ?int $companyId = null): LengthAwarePaginator
     {
         $query = JournalEntry::query()
             ->with(['lines.account', 'fiscalYear', 'createdBy', 'postedBy'])
             ->withSum('lines as total_debit', 'debit')
             ->withSum('lines as total_credit', 'credit');
+        $this->scopeToCompany($query, $companyId);
 
         return $this->handleIndexRequest(
             $request,
