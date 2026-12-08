@@ -14,6 +14,7 @@ use App\Models\LeaveRequest;
 use App\Models\OvertimeRequest;
 use App\Models\PayrollRun;
 use App\Models\PettyCashTransaction;
+use App\Models\ProductionOrder;
 use App\Models\ProjectTimesheet;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseRequest;
@@ -47,6 +48,7 @@ class DocumentNumberResolver
         PayrollRun::class => 'document_number',
         CashAdvance::class => 'advance_number',
         ExpenseClaim::class => 'claim_number',
+        ProductionOrder::class => 'order_number',
         ProjectTimesheet::class => 'timesheet_number',
     ];
 

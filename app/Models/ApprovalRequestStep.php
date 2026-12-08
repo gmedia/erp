@@ -257,6 +257,18 @@ class ApprovalRequestStep extends Model
                                     ->where('user_id', $userId)));
                     });
             })
+            // SoD #1084: ProductionOrder dilarang bagi pengaju (request/order) dan pembuat order
+            // (cocok dengan ProductionOrder::forbidsSelfApprovalUserIds()).
+            ->whereDoesntHave('request', function (Builder $requestQuery) use ($userId): void {
+                $requestQuery->where('approvable_type', ProductionOrder::class)
+                    ->where(function (Builder $sodQuery) use ($userId): void {
+                        $sodQuery->where('submitted_by', $userId)
+                            ->orWhereIn('approvable_id', ProductionOrder::query()
+                                ->select('production_orders.id')
+                                ->where('production_orders.submitted_by', $userId)
+                                ->orWhere('production_orders.created_by', $userId));
+                    });
+            })
             // SoD #1083: timesheet proyek dilarang bagi pengaju dan karyawan pemilik timesheet.
             ->whereDoesntHave('request', function (Builder $requestQuery) use ($userId): void {
                 $requestQuery->where('approvable_type', ProjectTimesheet::class)
