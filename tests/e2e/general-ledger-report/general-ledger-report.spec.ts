@@ -110,9 +110,11 @@ test.describe('General Ledger Report', () => {
         await page.goto('/reports/general-ledger');
         // Wait for the pager info first: before data arrives the table renders
         // a single "Loading..." placeholder row that must never be counted.
+        // `[1-9]\d*` (not `\d+`) prevents matching the initial mount text
+        // "Showing 0 to 0 of 0" (0 - 0 + 1 = 1) before the API returns data.
         const info = page
             .getByText(
-                /(Showing|Menampilkan)\s+\d+\s+(to|sampai)\s+\d+\s+(of|dari)\s+\d+/i,
+                /(Showing|Menampilkan)\s+[1-9]\d*\s+(to|sampai)\s+[1-9]\d*\s+(of|dari)\s+[1-9]\d*/i,
             )
             .first();
         await expect(info).toBeVisible({ timeout: 30000 });
@@ -131,7 +133,10 @@ test.describe('General Ledger Report', () => {
         if (Number(total) > 15) {
             expect(expectedCount).toBe(15);
         }
-        await expect(page.locator('table tbody tr')).toHaveCount(expectedCount);
+        await expect(page.locator('table tbody tr')).toHaveCount(
+            expectedCount,
+            { timeout: 10000 },
+        );
     });
 
     test('can filter by account', async ({ page }) => {
