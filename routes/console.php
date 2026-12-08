@@ -8,6 +8,7 @@ use App\Actions\Uploads\CleanupChunkedUploadsAction;
 use App\Actions\VehicleLoans\CleanupVehicleLoansAction;
 use App\Actions\VehicleLoans\NotifyOverdueVehicleLoansAction;
 use App\Console\Commands\CleanupSocialLoginTickets;
+use App\Console\Commands\PruneApiKeyUsageLogsCommand;
 use App\Console\Commands\PruneStaleDeviceTokens;
 use App\Console\Commands\RunSystemHealthChecks;
 use App\Models\RecurringJournal;
@@ -87,6 +88,10 @@ Schedule::command('audit-logs:prune')
 Schedule::command(PruneStaleDeviceTokens::class)
     ->daily()
     ->name('prune-stale-device-tokens');
+
+Schedule::command(PruneApiKeyUsageLogsCommand::class)
+    ->daily()
+    ->name('prune-api-key-usage-logs');
 
 Schedule::command('assistant:prune')
     ->daily()
