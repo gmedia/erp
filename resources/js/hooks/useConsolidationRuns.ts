@@ -76,9 +76,10 @@ function refreshRun(
     void queryClient.invalidateQueries({ queryKey: RUNS_KEY });
 }
 
-export function useConsolidationRuns() {
+export function useConsolidationRuns(enabled = true) {
     return useQuery<ConsolidationRunSummary[]>({
         queryKey: RUNS_KEY,
+        enabled,
         queryFn: async () => {
             const response = await axios.get('/api/consolidation-runs', {
                 params: { per_page: 15 },
@@ -89,10 +90,10 @@ export function useConsolidationRuns() {
     });
 }
 
-export function useConsolidationRun(ulid: string | null) {
+export function useConsolidationRun(ulid: string | null, enabled = true) {
     return useQuery<ConsolidationRunDetail>({
         queryKey: runKey(ulid),
-        enabled: ulid !== null,
+        enabled: enabled && ulid !== null,
         queryFn: async () => {
             const response = await axios.get(`/api/consolidation-runs/${ulid}`);
 

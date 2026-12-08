@@ -2235,6 +2235,8 @@
             "export_excel": "Ekspor Excel",
             "export_pdf": "Ekspor PDF",
             "load_error": "Gagal memuat data konsolidasi.",
+            "forbidden_title": "Akses dibatasi",
+            "forbidden_description": "Laporan konsolidasi hanya tersedia bagi pengguna dengan akses semua perusahaan dan izin laporan konsolidasi.",
             "empty_title": "Belum ada run konsolidasi",
             "empty_description": "Buat run konsolidasi untuk menjabarkan buku besar entitas anak ke mata uang pelaporan.",
             "locked_notice": "Run ini terkunci. Eliminasi tidak dapat diubah lagi.",

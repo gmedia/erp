@@ -2235,6 +2235,8 @@
             "export_excel": "Export Excel",
             "export_pdf": "Export PDF",
             "load_error": "Failed to load the consolidation data.",
+            "forbidden_title": "Access restricted",
+            "forbidden_description": "Consolidated statements are only available to users with access to all companies and the consolidation report permission.",
             "empty_title": "No consolidation runs yet",
             "empty_description": "Create a consolidation run to translate subsidiary ledgers into the reporting currency.",
             "locked_notice": "This run is locked. Eliminations can no longer be changed.",

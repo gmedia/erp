@@ -64,13 +64,16 @@ export default function ConsolidationReportPage() {
     const [eliminationDialogOpen, setEliminationDialogOpen] = useState(false);
 
     const p = (key: string) => t(`page.consolidation_reports.${key}`);
-    const canRun = can('consolidation_report.run');
+    // Backend: seluruh rute butuh `view_all_companies` + `consolidation_report`; aksi tulis butuh
+    // `consolidation_report.run`. Tanpa izin, tidak ada query yang dijalankan (tanpa 403 / toast).
+    const canView = can('view_all_companies') && can('consolidation_report');
+    const canRun = canView && can('consolidation_report.run');
 
-    const runsQuery = useConsolidationRuns();
+    const runsQuery = useConsolidationRuns(canView);
     const runs = runsQuery.data ?? [];
     const activeUlid = selectedUlid ?? runs[0]?.ulid ?? null;
     const activeRun = runs.find((item) => item.ulid === activeUlid);
-    const runQuery = useConsolidationRun(activeUlid);
+    const runQuery = useConsolidationRun(activeUlid, canView);
     const run = runQuery.data;
     const actions = useConsolidationActions(activeUlid);
 
@@ -132,115 +135,133 @@ export default function ConsolidationReportPage() {
                     }
                 />
 
-                <Card data-testid="consolidation-run-selector">
-                    <CardContent className="flex flex-col gap-3 pt-4 md:flex-row md:items-end">
-                        <div className="flex min-w-0 flex-1 flex-col gap-1">
-                            <span className="text-xs font-medium text-muted-foreground">
-                                {p('select_run')}
-                            </span>
-                            <Select
-                                value={activeUlid ?? ''}
-                                onValueChange={selectRun}
-                                disabled={runs.length === 0}
-                            >
-                                <SelectTrigger
-                                    aria-label={p('select_run')}
-                                    className="w-full"
+                {canView ? null : (
+                    <div data-testid="consolidation-forbidden">
+                        <PageBanner
+                            tone="destructive"
+                            title={p('forbidden_title')}
+                        >
+                            {p('forbidden_description')}
+                        </PageBanner>
+                    </div>
+                )}
+
+                {canView ? (
+                    <Card data-testid="consolidation-run-selector">
+                        <CardContent className="flex flex-col gap-3 pt-4 md:flex-row md:items-end">
+                            <div className="flex min-w-0 flex-1 flex-col gap-1">
+                                <span className="text-xs font-medium text-muted-foreground">
+                                    {p('select_run')}
+                                </span>
+                                <Select
+                                    value={activeUlid ?? ''}
+                                    onValueChange={selectRun}
+                                    disabled={runs.length === 0}
                                 >
-                                    <SelectValue
-                                        placeholder={p(
-                                            'select_run_placeholder',
-                                        )}
+                                    <SelectTrigger
+                                        aria-label={p('select_run')}
+                                        className="w-full"
                                     >
-                                        {activeRun ? (
-                                            <span
-                                                className="block min-w-0 truncate text-left"
-                                                title={runLabel(activeRun)}
+                                        <SelectValue
+                                            placeholder={p(
+                                                'select_run_placeholder',
+                                            )}
+                                        >
+                                            {activeRun ? (
+                                                <span
+                                                    className="block min-w-0 truncate text-left"
+                                                    title={runLabel(activeRun)}
+                                                >
+                                                    {runLabel(activeRun)}
+                                                </span>
+                                            ) : null}
+                                        </SelectValue>
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {runs.map((item) => (
+                                            <SelectItem
+                                                key={item.ulid}
+                                                value={item.ulid}
                                             >
-                                                {runLabel(activeRun)}
-                                            </span>
-                                        ) : null}
-                                    </SelectValue>
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {runs.map((item) => (
-                                        <SelectItem
-                                            key={item.ulid}
-                                            value={item.ulid}
-                                        >
-                                            {runLabel(item)}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        {run ? (
-                            <div className="flex flex-wrap items-center gap-2">
-                                <Badge
-                                    variant={statusBadgeVariant(run.status)}
-                                    data-testid="consolidation-run-status"
-                                >
-                                    {t(`status.${run.status}`)}
-                                </Badge>
-                                {canRun && !isLocked ? (
-                                    <>
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            disabled={busy}
-                                            onClick={() =>
-                                                setEliminationDialogOpen(true)
-                                            }
-                                        >
-                                            <Scale className="mr-2 h-4 w-4" />
-                                            {p('manual_eliminations')}
-                                        </Button>
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            disabled={busy}
-                                            onClick={() =>
-                                                actions.lockRun.mutate()
-                                            }
-                                        >
-                                            <Lock className="mr-2 h-4 w-4" />
-                                            {p('lock_run')}
-                                        </Button>
-                                    </>
-                                ) : null}
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    disabled={exporting}
-                                    onClick={() =>
-                                        exportData({
-                                            format: 'xlsx',
-                                            statement,
-                                        })
-                                    }
-                                >
-                                    {exporting ? (
-                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                    ) : (
-                                        <Download className="mr-2 h-4 w-4" />
-                                    )}
-                                    {p('export_excel')}
-                                </Button>
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    disabled={exporting}
-                                    onClick={() =>
-                                        exportData({ format: 'pdf', statement })
-                                    }
-                                >
-                                    <FileText className="mr-2 h-4 w-4" />
-                                    {p('export_pdf')}
-                                </Button>
+                                                {runLabel(item)}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
                             </div>
-                        ) : null}
-                    </CardContent>
-                </Card>
+                            {run ? (
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <Badge
+                                        variant={statusBadgeVariant(run.status)}
+                                        data-testid="consolidation-run-status"
+                                    >
+                                        {t(`status.${run.status}`)}
+                                    </Badge>
+                                    {canRun && !isLocked ? (
+                                        <>
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                disabled={busy}
+                                                onClick={() =>
+                                                    setEliminationDialogOpen(
+                                                        true,
+                                                    )
+                                                }
+                                            >
+                                                <Scale className="mr-2 h-4 w-4" />
+                                                {p('manual_eliminations')}
+                                            </Button>
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                disabled={busy}
+                                                onClick={() =>
+                                                    actions.lockRun.mutate()
+                                                }
+                                            >
+                                                <Lock className="mr-2 h-4 w-4" />
+                                                {p('lock_run')}
+                                            </Button>
+                                        </>
+                                    ) : null}
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        disabled={exporting}
+                                        onClick={() =>
+                                            exportData({
+                                                format: 'xlsx',
+                                                statement,
+                                            })
+                                        }
+                                    >
+                                        {exporting ? (
+                                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                        ) : (
+                                            <Download className="mr-2 h-4 w-4" />
+                                        )}
+                                        {p('export_excel')}
+                                    </Button>
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        disabled={exporting}
+                                        onClick={() =>
+                                            exportData({
+                                                format: 'pdf',
+                                                statement,
+                                            })
+                                        }
+                                    >
+                                        <FileText className="mr-2 h-4 w-4" />
+                                        {p('export_pdf')}
+                                    </Button>
+                                </div>
+                            ) : null}
+                        </CardContent>
+                    </Card>
+                ) : null}
 
                 {runsQuery.isLoading || (activeUlid && runQuery.isLoading) ? (
                     <div className="flex items-center justify-center p-8 text-muted-foreground">
@@ -248,11 +269,14 @@ export default function ConsolidationReportPage() {
                     </div>
                 ) : null}
 
-                {runsQuery.isError || runQuery.isError ? (
+                {canView && (runsQuery.isError || runQuery.isError) ? (
                     <PageBanner tone="destructive" title={p('load_error')} />
                 ) : null}
 
-                {!runsQuery.isLoading && runs.length === 0 ? (
+                {canView &&
+                !runsQuery.isLoading &&
+                !runsQuery.isError &&
+                runs.length === 0 ? (
                     <div data-testid="consolidation-empty">
                         <PageBanner
                             tone="info"
