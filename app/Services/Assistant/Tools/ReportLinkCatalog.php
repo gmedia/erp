@@ -42,6 +42,16 @@ final class ReportLinkCatalog
             'route' => '/reports/cash-flow-forecast',
             'allowed_query_keys' => ['scenario', 'horizon_days', 'granularity'],
         ],
+        'subscription-billing-runs' => [
+            'permission' => 'subscription',
+            'route' => '/subscriptions/billing-runs',
+            'allowed_query_keys' => ['branch_id', 'status'],
+        ],
+        'subscriptions' => [
+            'permission' => 'subscription',
+            'route' => '/subscriptions',
+            'allowed_query_keys' => ['branch_id', 'status'],
+        ],
         'general-ledger' => [
             'permission' => 'general_ledger_report',
             'route' => '/reports/general-ledger',

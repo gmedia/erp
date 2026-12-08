@@ -243,6 +243,8 @@ class DatabaseSeeder extends Seeder
             WmsLotSerialSampleDataSeeder::class,
             // Proyek, WBS, timesheet, penagihan, dan pengakuan pendapatan PSAK 72 (T4C-PR6, #1120).
             ProjectDemoSeeder::class,
+            // Langganan berulang: paket, siklus hidup, dan catatan penagihan (T4A-PR4, #1112).
+            SubscriptionDemoSeeder::class,
         ]);
 
         $this->spreadIdenticalAuditTimestamps();

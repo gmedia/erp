@@ -12,10 +12,10 @@ use App\Models\SecurityLog;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\SocialAuth\SocialLoginPolicy;
+use App\Support\I18n\LocaleCatalog;
 use App\Theme\ThemePresets;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Storage;
@@ -313,11 +313,11 @@ class AuthController extends Controller
     private function loadTranslations(): array
     {
         $locale = app()->getLocale();
-        $path = lang_path("{$locale}.json");
-        if (! File::exists($path)) {
-            $path = lang_path('en.json');
+
+        if (LocaleCatalog::files($locale) === []) {
+            $locale = 'en';
         }
 
-        return File::exists($path) ? (json_decode(File::get($path), true) ?? []) : [];
+        return LocaleCatalog::load($locale);
     }
 }

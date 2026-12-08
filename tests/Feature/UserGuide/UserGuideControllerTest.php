@@ -155,3 +155,21 @@ test('summary returns a different overview for AP and AR report sections', funct
         ->and($ar->json('data.summary'))->toContain('pelanggan')
         ->and($ap->json('data.summary'))->not->toBe($ar->json('data.summary'));
 });
+
+test('page-help anchors panduan subscriptions menemukan section (bukan fallback)', function () {
+    $guide = getJson('/api/user-guide/subscriptions/summary')->assertOk()->json('data.summary');
+    $map = (string) file_get_contents(base_path('resources/js/lib/page-help-map.ts'));
+    $summaries = [];
+
+    foreach (['langganan-pelanggan', 'paket-langganan', 'penagihan-langganan-billing-runs'] as $section) {
+        // Anchor di peta bantuan halaman wajib tanpa prefiks angka (sesuai headingSlug()).
+        expect($map)->toContain("subscriptions#{$section}'");
+
+        $payload = getJson("/api/user-guide/subscriptions/summary?section={$section}")->assertOk()->json('data');
+        $summaries[] = $payload['summary'];
+
+        expect($payload['summary'])->not->toBe($guide);
+    }
+
+    expect(array_unique($summaries))->toHaveCount(3);
+});

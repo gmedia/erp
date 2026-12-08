@@ -5,6 +5,7 @@ namespace App\Actions\Subscriptions;
 use App\Actions\JournalEntries\CreateJournalEntryAction;
 use App\Actions\PeriodClosings\AssertPeriodOpenForPostingAction;
 use App\Exceptions\ApiErrorException;
+use App\Models\Branch;
 use App\Models\Currency;
 use App\Models\FiscalYear;
 use App\Models\SubscriptionBillingRecord;
@@ -41,7 +42,7 @@ class RecognizeDeferredSubscriptionRevenueAction
     /**
      * @return array{as_of_date: string, recognized: int, skipped: int, failed: list<array{schedule_id: int, ulid: string, message: string}>, total_amount: string}
      */
-    public function execute(string $asOfDate, ?int $branchId = null, ?int $userId = null): array
+    public function execute(string $asOfDate, ?int $branchId = null, ?int $userId = null, ?int $companyId = null): array
     {
         $asOf = Carbon::parse($asOfDate)->startOfDay();
 
@@ -49,6 +50,7 @@ class RecognizeDeferredSubscriptionRevenueAction
             ->where('status', SubscriptionRevenueSchedule::STATUS_PENDING)
             ->whereDate('recognition_month', '<=', $asOf->toDateString())
             ->when($branchId !== null, fn (Builder $query) => $query->where('branch_id', $branchId))
+            ->when($companyId !== null, fn (Builder $query) => $query->whereIn('branch_id', Branch::query()->where('company_id', $companyId)->select('id')))
             ->orderBy('recognition_month')
             ->orderBy('id')
             ->pluck('id');

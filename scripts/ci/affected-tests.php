@@ -67,10 +67,11 @@ const FULL_E2E = [
     '#^playwright\.config\.ts$#',
     '#^resources/js/(components/(common|ui)|lib|hooks|utils|layouts|contexts|types)/#',
     '#^resources/js/(app-routes|app|main)\.tsx$#',
+    '#^resources/js/route-modules/#',
 ];
 
 // Translation changes affect every E2E locale and the Pest locale parity suite.
-const LANG_PATTERN = '#^lang/[^/]+\.json$#';
+const LANG_PATTERN = '#^lang/(?:[^/]+/)?[^/]+\.json$#';
 
 const MODULE_PATTERNS = [
     '#^app/Actions/([A-Za-z0-9]+)/#',
@@ -385,6 +386,8 @@ function runSelfTest(string $root): int
         ['resources/js/utils/columns.tsx', ['full_pest' => false, 'full_e2e' => true]],
         ['resources/js/utils/mobile-card-meta.tsx', ['full_pest' => false, 'full_e2e' => true]],
         ['lang/id.json', ['full_pest' => false, 'full_e2e' => true, 'pest_has' => 'locale']],
+        ['lang/id/billing.json', ['full_pest' => false, 'full_e2e' => true, 'pest_has' => 'locale']],
+        ['resources/js/route-modules/modules/billing.tsx', ['full_pest' => false, 'full_e2e' => true]],
         ['tests/e2e/misc/i18n-shell-id.spec.ts', ['full_pest' => false, 'full_e2e' => false, 'e2e_has' => 'misc']],
         ['resources/js/pages/dashboards/index.tsx', ['pest_has' => 'dashboard', 'e2e_has' => 'dashboards']],
         ['tests/e2e/social-login/x.spec.ts', ['full_e2e' => false]],

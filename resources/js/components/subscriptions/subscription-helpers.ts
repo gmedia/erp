@@ -1,6 +1,7 @@
 import type { SelectOption } from '@/components/common/filters';
 import {
     SUBSCRIPTION_BILLING_INTERVALS,
+    SUBSCRIPTION_BILLING_RECORD_STATUSES,
     SUBSCRIPTION_STATUSES,
     type CustomerSubscription,
 } from '@/types/subscription';
@@ -12,6 +13,12 @@ export const SUBSCRIPTION_QUERY_NAME = 'subscriptions';
 export const SUBSCRIPTION_QUERY_KEY = [SUBSCRIPTION_QUERY_NAME];
 export const SUBSCRIPTION_BILLING_RECORD_API =
     '/api/subscription-billing-records';
+export const SUBSCRIPTION_BILLING_RUN_API = '/api/subscription-billing-runs';
+export const SUBSCRIPTION_BILLING_RECORD_QUERY_NAME =
+    'subscription-billing-records';
+export const SUBSCRIPTION_BILLING_RUN_SUMMARY_KEY = [
+    'subscription-billing-run-summary',
+];
 
 export const BILLING_INTERVAL_OPTIONS: SelectOption[] =
     SUBSCRIPTION_BILLING_INTERVALS.map((value) => ({
@@ -26,6 +33,15 @@ export const SUBSCRIPTION_STATUS_OPTIONS: SelectOption[] =
     SUBSCRIPTION_STATUSES.map((value) => ({
         value,
         label: { key: `page.subscriptions.status.${value}`, fallback: value },
+    }));
+
+export const BILLING_RECORD_STATUS_OPTIONS: SelectOption[] =
+    SUBSCRIPTION_BILLING_RECORD_STATUSES.map((value) => ({
+        value,
+        label: {
+            key: `page.subscriptions.billing.status.${value}`,
+            fallback: value,
+        },
     }));
 
 /** Izin `subscription.*` pemakai yang membatasi aksi mutasi di UI. */

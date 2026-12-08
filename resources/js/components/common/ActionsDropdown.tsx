@@ -34,6 +34,12 @@ export function GenericActions<T>({
         key: 'common.actions',
         fallback: 'Actions',
     });
+    const hasExtraItems = React.Children.toArray(extraItems).length > 0;
+
+    // Tanpa satu pun aksi: jangan render tombol "..." kosong (desktop maupun kartu mobile).
+    if (!hasExtraItems && !viewUrl && !onView && !onEdit && !onDelete) {
+        return null;
+    }
 
     return (
         <DropdownMenu>
