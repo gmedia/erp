@@ -227,7 +227,7 @@ function pageHelpMapEntries(): array
     preg_match('/const PREFIX_HELP_SLUGS[^=]*=\s*\[(.*?)\n\];/s', $source, $prefixBlock);
 
     preg_match_all("/'(\/[^']*)':\s*'([^']+)'/s", $exactBlock[1] ?? '', $exact, PREG_SET_ORDER);
-    preg_match_all("/\['(\/[^']*)',\s*'([^']+)'\]/s", $prefixBlock[1] ?? '', $prefix, PREG_SET_ORDER);
+    preg_match_all("/\[\s*'(\/[^']*)',\s*'([^']+)'\s*,?\s*\]/s", $prefixBlock[1] ?? '', $prefix, PREG_SET_ORDER);
 
     return [
         'exact' => array_column($exact, 2, 1),
@@ -269,22 +269,44 @@ test('every ROUTE_HELP_SLUGS and PREFIX_HELP_SLUGS entry points to an existing g
 
     $problems = [];
 
-    foreach ([...$entries['exact'], ...$entries['prefix']] as $route => $target) {
-        [$slug, $section] = array_pad(explode('#', $target, 2), 2, null);
-        $slugs = userGuideSectionSlugs($slug);
+    foreach (['exact' => $entries['exact'], 'prefix' => $entries['prefix']] as $kind => $group) {
+        foreach ($group as $route => $target) {
+            [$slug, $section] = array_pad(explode('#', $target, 2), 2, null);
+            $slugs = userGuideSectionSlugs($slug);
 
-        if ($slugs === null) {
-            $problems[] = "{$route} -> {$target}: berkas docs/user-guide-{$slug}.md tidak ada";
+            if ($slugs === null) {
+                $problems[] = "[{$kind}] {$route} -> {$target}: berkas docs/user-guide-{$slug}.md tidak ada";
 
-            continue;
-        }
+                continue;
+            }
 
-        if ($section !== null && ! in_array($section, $slugs, true)) {
-            $problems[] = "{$route} -> {$target}: anchor tidak cocok dengan heading level-2";
+            if ($section !== null && ! in_array($section, $slugs, true)) {
+                $problems[] = "[{$kind}] {$route} -> {$target}: anchor tidak cocok dengan heading level-2";
+            }
         }
     }
 
     expect($problems)->toBe([]);
+});
+
+test('every ROUTE_HELP_SLUGS key is a real route in app-routes.tsx', function () {
+    $entries = pageHelpMapEntries();
+    $routes = (string) file_get_contents(resource_path('js/app-routes.tsx'));
+
+    preg_match_all('/path=["\']([^"\']+)["\']/', $routes, $matches);
+    $registered = array_flip($matches[1]);
+
+    expect($registered)->not->toBeEmpty();
+
+    $missing = [];
+
+    foreach (array_keys($entries['exact']) as $route) {
+        if (! isset($registered[$route])) {
+            $missing[] = $route;
+        }
+    }
+
+    expect($missing)->toBe([]);
 });
 
 test('every MenuSeeder leaf url resolves through page-help-map to an existing user guide', function () {
@@ -377,17 +399,32 @@ test('all relative markdown links between user guides resolve to existing files 
     foreach (glob(base_path('docs/user-guide-*.md')) ?: [] as $file) {
         $content = (string) file_get_contents($file);
 
-        preg_match_all('/\]\((user-guide-[a-z0-9-]+\.md)(?:#([^)]*))?\)/', $content, $links, PREG_SET_ORDER);
+        preg_match_all('/\]\(([^)\s#]+\.md)(?:#([^)]*))?\)/', $content, $links, PREG_SET_ORDER);
 
         foreach ($links as $link) {
-            $slug = substr($link[1], strlen('user-guide-'), -3);
-            $slugs = userGuideSectionSlugs($slug);
-            $label = basename($file) . ' -> ' . $link[0];
+            $target = $link[1];
 
-            if ($slugs === null) {
+            if (preg_match('#^(?:[a-z][a-z0-9+.-]*:|//)#i', $target) === 1) {
+                continue;
+            }
+
+            $label = basename($file) . ' -> ' . $link[0];
+            $resolved = realpath(dirname($file) . '/' . $target);
+
+            if ($resolved === false || ! is_file($resolved)) {
                 $broken[] = $label;
-            } elseif (($link[2] ?? '') !== '' && ! in_array($link[2], $slugs, true)) {
-                $broken[] = $label . ' (anchor)';
+
+                continue;
+            }
+
+            $anchor = $link[2] ?? '';
+
+            if ($anchor !== '' && preg_match('/^user-guide-([a-z0-9-]+)\.md$/', basename($resolved), $guide) === 1) {
+                $slugs = userGuideSectionSlugs($guide[1]);
+
+                if ($slugs === null || ! in_array($anchor, $slugs, true)) {
+                    $broken[] = $label . ' (anchor)';
+                }
             }
         }
     }

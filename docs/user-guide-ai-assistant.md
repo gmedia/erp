@@ -39,7 +39,7 @@ Asisten memiliki **24 alat (tool)**: 20 alat baca data dan 4 alat pembuat draf (
 | Stok di tangan | `stock_on_hand` | `stock_monitor` | "Berapa stok produk ini di cabang saya?" |
 | Ringkasan umur piutang | `ar_aging_summary` | `aging_dashboard` | "Berapa total piutang yang sudah lewat jatuh tempo?" |
 | Ringkasan umur utang | `ap_aging_summary` | `aging_dashboard` | "Berapa total utang yang sudah lewat jatuh tempo?" |
-| Pencarian aset | `asset_lookup` | `asset` | "Di mana lokasi aset dengan kode ini?" |
+| Pencarian aset | `asset_lookup` | `asset` | "Di cabang mana dan apa status aset dengan kode ini?" |
 | Status pesanan pembelian | `purchase_order_status` | `purchase_order` | "Bagaimana status PO nomor ini?" |
 | Saldo piutang pelanggan | `customer_outstanding` | `ar_outstanding_report` | "Berapa sisa tagihan pelanggan ini?" |
 | Saldo utang pemasok | `supplier_outstanding` | `ap_outstanding_report` | "Berapa utang ke pemasok ini?" |
@@ -48,7 +48,7 @@ Asisten memiliki **24 alat (tool)**: 20 alat baca data dan 4 alat pembuat draf (
 | Ringkasan pipeline CRM | `crm_pipeline_summary` | `crm_opportunity` | "Berapa nilai peluang penjualan per tahap?" |
 | Proyeksi arus kas | `cash_flow_forecast` | `cash_flow_forecast_report` | "Bagaimana proyeksi arus kas 90 hari ke depan?" |
 | Ringkasan penggajian | `payroll_summary` | `hr_payroll` | "Berapa total gaji bersih payroll run bulan ini?" |
-| Profitabilitas proyek | `project_profitability` | `project_profitability_report` | "Proyek mana yang paling menguntungkan?" |
+| Profitabilitas proyek | `project_profitability` | `project_profitability_report` | "Bagaimana ringkasan profitabilitas proyek aktif?" |
 | Ringkasan langganan (MRR/ARR) | `subscription_mrr_summary` | `subscription` | "Berapa MRR langganan saat ini?" |
 | Ringkasan manufaktur dan MRP | `manufacturing_summary` | Salah satu dari `bom`, `production_order`, `mrp_run` | "Berapa perintah produksi yang sedang berjalan?" |
 | Ringkasan konsolidasi grup | `consolidation_summary` | `view_all_companies` dan `consolidation_report` | "Bagaimana ringkasan konsolidasi grup?" |

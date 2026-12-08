@@ -49,8 +49,12 @@ menyetujuinya. Berikan `hr_payroll.submit` dan persetujuan kepada peran yang ber
 
 | Menu | URL | Keterangan |
 |---|---|---|
+| Attendance | `/hr/attendance` | Absensi, jadwal shift, dan hari libur (grup **HR & Payroll**) |
 | Leave Management | `/hr/leaves` | Pengajuan, saldo, dan jenis cuti (grup **HR & Payroll**) |
+| Overtime | `/hr/overtime` | Pengajuan dan persetujuan lembur (grup **HR & Payroll**) |
 | Employee Self-Service | `/ess` | Portal karyawan: absensi, cuti, lembur, slip gaji (grup **HR & Payroll**) |
+| Payroll Runs | `/hr/payroll-runs` | Proses, persetujuan, posting, dan pembayaran penggajian (grup **HR & Payroll**) |
+| Payroll Settings | `/hr/payroll-settings` | Komponen gaji, tarif lembur, dan pengaturan penggajian (grup **HR & Payroll**) |
 | Employee | `/employees` | Data karyawan; profil HR dibuka dari data karyawan |
 
 ## 1. Profil HR Karyawan & Kepatuhan UU PDP
