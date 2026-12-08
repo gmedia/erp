@@ -1,13 +1,16 @@
 'use client';
 
+import { usePermissions } from '@/hooks/usePermissions';
 import axios from '@/lib/axios';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
 /** Peta id perusahaan -> nama untuk kolom cakupan; kosong bila pengguna tidak berizin `company`. */
 export function useCompanyNames(): Record<number, string> {
+    const { can } = usePermissions();
     const query = useQuery({
         queryKey: ['companies', 'name-lookup'],
+        enabled: can('company'),
         staleTime: 60_000,
         retry: false,
         queryFn: async () => {

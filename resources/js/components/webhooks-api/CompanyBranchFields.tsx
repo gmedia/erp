@@ -2,6 +2,7 @@
 
 import AsyncSelectField from '@/components/common/AsyncSelectField';
 import { useTranslation } from '@/contexts/i18n-context';
+import { usePermissions } from '@/hooks/usePermissions';
 import { useCallback } from 'react';
 import { useFormContext } from 'react-hook-form';
 
@@ -21,6 +22,7 @@ export function CompanyBranchFields({
     i18nPrefix,
 }: Readonly<CompanyBranchFieldsProps>) {
     const { t } = useTranslation();
+    const { can } = usePermissions();
     const form = useFormContext();
     const companyId = form.watch('company_id') as string;
 
@@ -32,7 +34,7 @@ export function CompanyBranchFields({
 
     return (
         <>
-            {!isEdit && (
+            {!isEdit && can('company') && (
                 <AsyncSelectField<NamedOption>
                     name="company_id"
                     label={t(`form_fields.${i18nPrefix}.company`)}
@@ -46,15 +48,19 @@ export function CompanyBranchFields({
                     }
                 />
             )}
-            <AsyncSelectField<NamedOption>
-                name="branch_id"
-                label={t(`form_fields.${i18nPrefix}.branch`)}
-                url="/api/branches"
-                placeholder={t(`form_fields.${i18nPrefix}.branch_placeholder`)}
-                labelFn={(item) => String(item.name ?? item.id)}
-                filterItems={branchBelongsToCompany}
-                initialLabel={branchName ?? undefined}
-            />
+            {can('branch') && (
+                <AsyncSelectField<NamedOption>
+                    name="branch_id"
+                    label={t(`form_fields.${i18nPrefix}.branch`)}
+                    url="/api/branches"
+                    placeholder={t(
+                        `form_fields.${i18nPrefix}.branch_placeholder`,
+                    )}
+                    labelFn={(item) => String(item.name ?? item.id)}
+                    filterItems={branchBelongsToCompany}
+                    initialLabel={branchName ?? undefined}
+                />
+            )}
         </>
     );
 }
