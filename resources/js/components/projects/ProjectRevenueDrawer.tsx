@@ -23,6 +23,7 @@ import {
 import { useTranslation } from '@/contexts/i18n-context';
 import axios from '@/lib/axios';
 import { formatDate } from '@/lib/utils';
+import { toDateInputValue } from '@/utils/date-format';
 import { formatNumberByRegionalSettings } from '@/utils/number-format';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -37,7 +38,7 @@ import {
 import { extractApiErrorMessage } from './project-mutations';
 import type { ProjectItem, RevenueRecognitionItem } from './project-types';
 
-const TODAY = () => new Date().toISOString().slice(0, 10);
+const TODAY = () => toDateInputValue(new Date());
 const DECIMAL = /^\d{1,16}(\.\d{1,2})?$/;
 
 function percent(value: string): string {
@@ -174,6 +175,18 @@ export function ProjectRevenueDrawer({
                             title={t('page.projects.recognition.error_title')}
                         >
                             {error}
+                        </PageBanner>
+                    ) : null}
+                    {history.isError || position.isError ? (
+                        <PageBanner
+                            tone="destructive"
+                            title={t(
+                                'page.projects.recognition.load_error_title',
+                            )}
+                        >
+                            <span data-testid="recognition-load-error">
+                                {t('page.projects.recognition.load_error')}
+                            </span>
                         </PageBanner>
                     ) : null}
 
@@ -382,7 +395,7 @@ export function ProjectRevenueDrawer({
                         <h3 className="text-sm font-semibold">
                             {t('page.projects.recognition.history')}
                         </h3>
-                        {rows.length === 0 ? (
+                        {history.isError ? null : rows.length === 0 ? (
                             <p className="py-4 text-center text-sm text-muted-foreground">
                                 {t('page.projects.recognition.history_empty')}
                             </p>

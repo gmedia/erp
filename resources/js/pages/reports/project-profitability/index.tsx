@@ -45,8 +45,9 @@ export default function ProjectProfitabilityReport() {
                 customer: false,
                 budget_utilization_percent: false,
             }}
-            renderSummary={(summary) => (
+            renderSummary={(summary, { isLoading }) => (
                 <ProfitabilityKpis
+                    isLoading={isLoading}
                     totals={
                         summary?.totals as
                             | ProjectProfitabilityTotals

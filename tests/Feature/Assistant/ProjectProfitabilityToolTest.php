@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\JournalEntries\CreateJournalEntryAction;
+use App\Domain\Company\CompanyScopeResolver;
 use App\Exceptions\ApiErrorException;
 use App\Models\Account;
 use App\Models\Branch;
@@ -198,6 +199,27 @@ test('isolasi perusahaan: user view_all_branches tidak melihat proyek perusahaan
 
     expect(projectToolData($user)['totals']['contract_value'])->toBe('1000000.00')
         ->and(fn () => projectToolData($user, ['branch_id' => $foreign->id]))->toThrow(ApiErrorException::class);
+});
+
+test('perusahaan aktif request membatasi agregat: view_all_companies hanya melihat perusahaan aktif, tanpa izin itu fail-closed', function (): void {
+    $own = Branch::factory()->create();
+    $foreign = Branch::factory()->create(['company_id' => Company::factory()->create()->id]);
+    Project::factory()->create(['branch_id' => $own->id, 'company_id' => $own->company_id, 'contract_value' => '1000000.00']);
+    Project::factory()->create(['branch_id' => $foreign->id, 'company_id' => $foreign->company_id, 'contract_value' => '9000000.00']);
+
+    $superUser = projectToolUser(['project_profitability_report', 'view_all_branches', 'view_all_companies'], $own);
+    $plainUser = projectToolUser(['project_profitability_report', 'view_all_branches'], $own);
+
+    request()->attributes->set(CompanyScopeResolver::ATTRIBUTE, (int) $foreign->company_id);
+
+    try {
+        expect(projectToolData($superUser)['totals']['contract_value'])->toBe('9000000.00')
+            ->and(projectToolData($plainUser)['totals']['project_count'])->toBe(0);
+    } finally {
+        request()->attributes->remove(CompanyScopeResolver::ATTRIBUTE);
+    }
+
+    expect(projectToolData($superUser)['totals']['contract_value'])->toBe('1000000.00');
 });
 
 test('RBAC: tanpa izin project_profitability_report atau tanpa employee ditolak, izin project saja tidak cukup', function (): void {

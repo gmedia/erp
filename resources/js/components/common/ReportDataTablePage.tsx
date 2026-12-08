@@ -134,7 +134,10 @@ type ReportDataTablePageProps<
      */
     mobileLayout?: 'cards' | 'table';
     /** Slot di atas tabel (mis. kartu KPI) yang menerima ringkasan server atas seluruh hasil filter. */
-    renderSummary?: (summary: ReportSummary | undefined) => ReactNode;
+    renderSummary?: (
+        summary: ReportSummary | undefined,
+        status: { isLoading: boolean },
+    ) => ReactNode;
     /** Aksi tambahan toolbar (mis. ekspor CSV) yang menerima filter aktif. */
     renderToolbarActions?: (filters: FilterState) => ReactNode;
 };
@@ -601,7 +604,7 @@ export function ReportDataTablePage<
                             entityName={entityName}
                         />
                     )}
-                    {ready ? renderSummary?.(summary) : null}
+                    {ready ? renderSummary?.(summary, { isLoading }) : null}
                     {ready && summary ? (
                         <ReportSummaryAsOf summary={summary} />
                     ) : null}

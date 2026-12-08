@@ -136,6 +136,41 @@ test.describe('Penagihan Proyek', () => {
             dialog.getByTestId('billing-wizard-invoice-link'),
         ).toHaveAttribute('href', /^\/customer-invoices\?search=INV-/);
     });
+
+    test('ponsel 390px: wizard muat di layar tanpa scroll horizontal dan tombol buat faktur terjangkau', async ({
+        page,
+    }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        const fixture = createBillingFixture(uniqueBillingToken(), 'milestone');
+        await loginAs(page, fixture);
+        await openProject(page, fixture);
+
+        await page.getByTestId('open-billing-wizard').click();
+        const dialog = page.getByRole('dialog', { name: 'Tagih Proyek' });
+        await expect(dialog).toBeVisible();
+        await expect(
+            dialog.getByRole('checkbox', {
+                name: `Termin Awal ${fixture.token}`,
+            }),
+        ).toBeChecked();
+
+        const box = await dialog.boundingBox();
+        expect(box, 'dialog harus terukur').not.toBeNull();
+        expect(box!.x).toBeGreaterThanOrEqual(0);
+        expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+
+        const submit = dialog.getByTestId('billing-wizard-submit');
+        await submit.scrollIntoViewIfNeeded();
+        await expect(submit).toBeInViewport();
+        await expect(submit).toBeEnabled();
+
+        const overflow = await page.evaluate(
+            () =>
+                document.documentElement.scrollWidth -
+                document.documentElement.clientWidth,
+        );
+        expect(overflow).toBeLessThanOrEqual(0);
+    });
 });
 
 test.describe('Pengakuan Pendapatan PSAK 72', () => {

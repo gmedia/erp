@@ -25,6 +25,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useTranslation } from '@/contexts/i18n-context';
 import axios from '@/lib/axios';
 import { formatDate } from '@/lib/utils';
+import { toDateInputValue } from '@/utils/date-format';
 import { formatNumberByRegionalSettings } from '@/utils/number-format';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
@@ -40,7 +41,7 @@ import { extractApiErrorMessage } from './project-mutations';
 import type { BilledInvoice } from './project-types';
 
 const NO_TAX_GROUP = 'auto';
-const TODAY = () => new Date().toISOString().slice(0, 10);
+const TODAY = () => toDateInputValue(new Date());
 
 /** Jumlah BCMath-aman untuk tampilan: dijumlah sebagai sen (bilangan bulat) lalu dibentuk ulang. */
 function sumAmounts(values: string[]): string {
@@ -216,6 +217,20 @@ export function ProjectBillingWizard({
                                     {error}
                                 </PageBanner>
                             ) : null}
+                            {items.isError || taxGroups.isError ? (
+                                <PageBanner
+                                    tone="destructive"
+                                    title={t(
+                                        'page.projects.billing_wizard.load_error_title',
+                                    )}
+                                >
+                                    <span data-testid="billing-wizard-load-error">
+                                        {t(
+                                            'page.projects.billing_wizard.load_error',
+                                        )}
+                                    </span>
+                                </PageBanner>
+                            ) : null}
                             <div className="flex items-center gap-2 text-sm">
                                 <span className="text-muted-foreground">
                                     {t('page.projects.billing_wizard.mode')}
@@ -247,7 +262,9 @@ export function ProjectBillingWizard({
                                 className="space-y-2"
                                 data-testid="billing-wizard-items"
                             >
-                                {rows.length === 0 && !items.isLoading ? (
+                                {rows.length === 0 &&
+                                !items.isLoading &&
+                                !items.isError ? (
                                     <p className="py-6 text-center text-sm text-muted-foreground">
                                         {t(
                                             isTimeAndMaterial

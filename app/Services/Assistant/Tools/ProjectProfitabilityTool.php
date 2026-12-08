@@ -77,8 +77,9 @@ final class ProjectProfitabilityTool extends AbstractAssistantTool
     {
         $this->validateArguments($args);
 
-        // Fail-closed lintas perusahaan: hanya cabang di perusahaan user (atau default) yang pernah dihitung.
-        $companyId = app(CompanyScopeResolver::class)->userCompanyId($user) ?? app(CompanyScopeResolver::class)->defaultCompanyId();
+        // Fail-closed lintas perusahaan: hanya cabang di perusahaan aktif request (X-Company-Id, sudah divalidasi
+        // middleware), lalu perusahaan user, lalu default. allowedBranchIds() tetap menolak perusahaan di luar akses user.
+        $companyId = $this->activeCompanyId($user);
         $branchId = app(BranchScopeResolver::class)->resolve(
             $user,
             isset($args['branch_id']) ? (int) $args['branch_id'] : null,
@@ -121,6 +122,14 @@ final class ProjectProfitabilityTool extends AbstractAssistantTool
             rowCount: count($byStatus),
             redactedArguments: ToolInvocationResult::redactArgumentsForLog($args),
         );
+    }
+
+    private function activeCompanyId(User $user): ?int
+    {
+        $resolver = app(CompanyScopeResolver::class);
+        $active = app()->bound('request') ? app('request')->attributes->get(CompanyScopeResolver::ATTRIBUTE) : null;
+
+        return is_int($active) ? $active : ($resolver->userCompanyId($user) ?? $resolver->defaultCompanyId());
     }
 
     /**

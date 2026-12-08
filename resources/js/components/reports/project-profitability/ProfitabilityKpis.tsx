@@ -1,6 +1,7 @@
 'use client';
 
 import { KpiCard } from '@/components/common/KpiCard';
+import { PageBanner } from '@/components/common/PageBanner';
 import { formatProjectAmount } from '@/components/projects/ProjectMoney';
 import { useTranslation } from '@/contexts/i18n-context';
 import {
@@ -22,11 +23,26 @@ function isLoss(value: string): boolean {
 /** KPI ringkasan atas seluruh hasil filter; 2 kolom di ponsel, 3 di desktop. */
 export function ProfitabilityKpis({
     totals,
-}: Readonly<{ totals: ProjectProfitabilityTotals | undefined }>) {
+    isLoading = false,
+}: Readonly<{
+    totals: ProjectProfitabilityTotals | undefined;
+    isLoading?: boolean;
+}>) {
     const { t } = useTranslation();
 
     if (!totals) {
-        return null;
+        // Ringkasan selalu dikirim server (nol bila tidak ada baris), jadi tanpa data setelah selesai
+        // memuat berarti permintaan gagal: tampilkan error eksplisit, bukan KPI yang hilang diam-diam.
+        return isLoading ? null : (
+            <PageBanner
+                tone="destructive"
+                title={t('page.project_profitability.load_error_title')}
+            >
+                <span data-testid="profitability-kpi-error">
+                    {t('page.project_profitability.load_error')}
+                </span>
+            </PageBanner>
+        );
     }
 
     const items = [

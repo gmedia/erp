@@ -117,6 +117,16 @@ export default function ProjectDetailPage() {
     } else if (item) {
         body = (
             <>
+                {tasks.isError || summary.isError ? (
+                    <PageBanner
+                        tone="destructive"
+                        title={t('page.projects.detail.load_error_title')}
+                    >
+                        <span data-testid="project-detail-load-error">
+                            {t('page.projects.detail.load_error')}
+                        </span>
+                    </PageBanner>
+                ) : null}
                 <KpiGrid
                     items={[
                         {
