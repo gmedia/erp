@@ -3091,6 +3091,7 @@
             "kpi_active": "Active Companies",
             "kpi_full": "Full Consolidation",
             "kpi_groups": "Group / Parent Entities",
+            "kpi_load_failed": "Failed to load the company summary. Please try again.",
             "col_code": "Code",
             "col_name": "Name",
             "col_parent": "Parent Company",

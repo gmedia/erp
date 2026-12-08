@@ -11,7 +11,7 @@ import { COMPANIES_API, COMPANY_SUMMARY_QUERY_KEY } from './company-helpers';
 /** Jumlah entitas grup kecil: satu fetch (maks. 100) cukup untuk ringkasan KPI. */
 export function CompanySummaryCards() {
     const { t } = useTranslation();
-    const { data = [] } = useQuery<Company[]>({
+    const { data = [], isError } = useQuery<Company[]>({
         queryKey: COMPANY_SUMMARY_QUERY_KEY,
         queryFn: async () => {
             const response = await axios.get(COMPANIES_API, {
@@ -29,6 +29,18 @@ export function CompanySummaryCards() {
     const groups = data.filter(
         (item) => (item.subsidiaries_count ?? 0) > 0,
     ).length;
+
+    if (isError) {
+        return (
+            <p
+                className="text-sm text-destructive-foreground"
+                role="alert"
+                data-testid="company-summary-error"
+            >
+                {t('page.companies.kpi_load_failed')}
+            </p>
+        );
+    }
 
     return (
         <div

@@ -3091,6 +3091,7 @@
             "kpi_active": "Perusahaan Aktif",
             "kpi_full": "Konsolidasi Penuh",
             "kpi_groups": "Entitas Grup / Induk",
+            "kpi_load_failed": "Gagal memuat ringkasan perusahaan. Silakan coba lagi.",
             "col_code": "Kode",
             "col_name": "Nama",
             "col_parent": "Perusahaan Induk",
