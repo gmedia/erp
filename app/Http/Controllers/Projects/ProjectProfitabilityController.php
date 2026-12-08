@@ -68,6 +68,17 @@ class ProjectProfitabilityController extends Controller
         return $this->exportAction->execute($request, $branchIds);
     }
 
+    public function show(Request $request, Project $project): JsonResponse
+    {
+        // Cakupan perusahaan + cabang SEBELUM validasi query (tanpa oracle lintas perusahaan).
+        $this->ensureBranchInCompanyScope($request, $project->branch_id);
+
+        [$from, $to] = $this->dateRange($request);
+        $project->loadMissing('customer');
+
+        return response()->json(['data' => $this->service->detail($project, $from, $to)]);
+    }
+
     /**
      * Cabang yang boleh dilihat: cabang terpilih, atau seluruh cabang yang diizinkan user di perusahaan aktif
      * (setara BranchScopeResolver::applyScope()).
@@ -87,17 +98,6 @@ class ProjectProfitabilityController extends Controller
         );
 
         return $scopedBranchId !== null ? [$scopedBranchId] : $resolver->allowedBranchIds($user, $companyId);
-    }
-
-    public function show(Request $request, Project $project): JsonResponse
-    {
-        // Cakupan perusahaan + cabang SEBELUM validasi query (tanpa oracle lintas perusahaan).
-        $this->ensureBranchInCompanyScope($request, $project->branch_id);
-
-        [$from, $to] = $this->dateRange($request);
-        $project->loadMissing('customer');
-
-        return response()->json(['data' => $this->service->detail($project, $from, $to)]);
     }
 
     /**

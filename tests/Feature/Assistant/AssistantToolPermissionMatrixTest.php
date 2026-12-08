@@ -160,6 +160,7 @@ function matrixUser(array $permissions = [], ?Branch $branch = null, bool $withE
         Employment::factory()->create([
             'employee_id' => $employee->id,
             'branch_id' => $branch->id,
+            'company_id' => $branch->company_id,
             'is_current' => true,
             'employment_status' => 'active',
         ]);

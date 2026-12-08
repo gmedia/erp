@@ -2,10 +2,12 @@
 
 namespace App\Services\Assistant\Tools;
 
+use App\Domain\Company\CompanyScopeResolver;
 use App\Models\Project;
 use App\Models\User;
 use App\Services\Assistant\Tools\Concerns\ResolvesAssistantBranchScope;
 use App\Services\Projects\ProjectProfitabilityService;
+use App\Support\Access\BranchScopeResolver;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -75,13 +77,21 @@ final class ProjectProfitabilityTool extends AbstractAssistantTool
     {
         $this->validateArguments($args);
 
-        $branchId = $this->resolveStrictBranch($user, isset($args['branch_id']) ? (int) $args['branch_id'] : null);
+        // Fail-closed lintas perusahaan: hanya cabang di perusahaan user (atau default) yang pernah dihitung.
+        $companyId = app(CompanyScopeResolver::class)->userCompanyId($user) ?? app(CompanyScopeResolver::class)->defaultCompanyId();
+        $branchId = app(BranchScopeResolver::class)->resolve(
+            $user,
+            isset($args['branch_id']) ? (int) $args['branch_id'] : null,
+            strict: true,
+            companyId: $companyId,
+        );
+        $allowedBranchIds = $companyId !== null ? app(BranchScopeResolver::class)->allowedBranchIds($user, $companyId) : [];
         $status = isset($args['status']) ? (string) $args['status'] : null;
         $from = isset($args['date_from']) ? (string) $args['date_from'] : null;
         $to = isset($args['date_to']) ? (string) $args['date_to'] : null;
 
         $projects = Project::query()
-            ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
+            ->whereIn('branch_id', $branchId !== null ? [$branchId] : $allowedBranchIds)
             ->when($status !== null, fn ($query) => $query->where('status', $status))
             ->orderBy('id')
             ->get();

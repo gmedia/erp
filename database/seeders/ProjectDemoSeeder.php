@@ -188,6 +188,22 @@ class ProjectDemoSeeder extends Seeder
         $this->absorbApprovedLabor();
         $this->seedDirectCosts($projects);
         $this->seedRecognitions($projects, (int) $userId);
+        $this->closeCompletedProjects($projects);
+    }
+
+    /**
+     * Proyek selesai dibuat aktif dulu: jurnal bertag proyek tertutup ditolak (T4C-PR3a), sehingga status
+     * `completed` baru dipasang setelah biaya, serapan, dan pengakuan pendapatan tercatat.
+     *
+     * @param  array<string, Project>  $projects
+     */
+    private function closeCompletedProjects(array $projects): void
+    {
+        foreach (self::PROJECTS as $row) {
+            if ($row['status'] === 'completed') {
+                $projects[$row['number']]->forceFill(['status' => 'completed'])->save();
+            }
+        }
     }
 
     /**
@@ -206,7 +222,8 @@ class ProjectDemoSeeder extends Seeder
                 'project_manager_id' => $manager->id,
                 'name' => $row['name'],
                 'billing_type' => $row['billing_type'],
-                'status' => $row['status'],
+                // `completed` dipasang di akhir run() (lihat closeCompletedProjects) agar jurnal bertag proyek lolos guard.
+                'status' => $row['status'] === 'completed' ? 'active' : $row['status'],
                 'contract_value' => $row['contract_value'],
                 'budget_amount' => $row['budget_amount'],
                 'start_date' => $row['start'],

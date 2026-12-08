@@ -5,6 +5,7 @@ use App\Exceptions\ApiErrorException;
 use App\Models\Account;
 use App\Models\Branch;
 use App\Models\CoaVersion;
+use App\Models\Company;
 use App\Models\Customer;
 use App\Models\Employee;
 use App\Models\Employment;
@@ -41,6 +42,7 @@ function projectToolUser(array $permissions, ?Branch $branch = null): User
         Employment::factory()->create([
             'employee_id' => $employee->id,
             'branch_id' => $branch->id,
+            'company_id' => $branch->company_id,
             'is_current' => true,
             'employment_status' => 'active',
         ]);
@@ -104,11 +106,13 @@ beforeEach(function (): void {
 test('agregat BCMath exact: total kontrak, anggaran, biaya, pendapatan, margin, dan jumlah per status', function (): void {
     $branch = Branch::factory()->create();
     $active = Project::factory()->create(['branch_id' => $branch->id, 'status' => 'active', 'contract_value' => '20000000.10', 'budget_amount' => '10000000.05']);
-    $done = Project::factory()->create(['branch_id' => $branch->id, 'status' => 'completed', 'contract_value' => '5000000.20', 'budget_amount' => '3000000.10']);
+    $done = Project::factory()->create(['branch_id' => $branch->id, 'status' => 'active', 'contract_value' => '5000000.20', 'budget_amount' => '3000000.10']);
     Project::factory()->create(['branch_id' => $branch->id, 'status' => 'active', 'contract_value' => '1000000.00', 'budget_amount' => '500000.00']);
 
     projectToolJournal($active, '52000', '11110', '1000000.10', false);
     projectToolJournal($done, '52000', '11110', '2000000.20', false);
+    // Proyek ditutup setelah biaya tercatat (jurnal bertag ke proyek tertutup ditolak guard PR3a).
+    $done->update(['status' => 'completed']);
     projectToolJournal($active, '41300', '11110', '4000000.40', true);
 
     $data = projectToolData(projectToolUser(['project_profitability_report'], $branch));
@@ -182,6 +186,18 @@ test('isolasi cabang ketat: data cabang lain tidak muncul dan branch_id lintas c
     $all = projectToolUser(['project_profitability_report', 'view_all_branches']);
     expect(projectToolData($all)['totals']['contract_value'])->toBe('7777777.77')
         ->and(projectToolData($all, ['branch_id' => $b->id])['totals']['contract_value'])->toBe('4444444.44');
+});
+
+test('isolasi perusahaan: user view_all_branches tidak melihat proyek perusahaan lain dan branch_id lintas perusahaan ditolak 403', function (): void {
+    $own = Branch::factory()->create();
+    $foreign = Branch::factory()->create(['company_id' => Company::factory()->create()->id]);
+    Project::factory()->create(['branch_id' => $own->id, 'company_id' => $own->company_id, 'contract_value' => '1000000.00']);
+    Project::factory()->create(['branch_id' => $foreign->id, 'company_id' => $foreign->company_id, 'contract_value' => '9000000.00']);
+
+    $user = projectToolUser(['project_profitability_report', 'view_all_branches'], $own);
+
+    expect(projectToolData($user)['totals']['contract_value'])->toBe('1000000.00')
+        ->and(fn () => projectToolData($user, ['branch_id' => $foreign->id]))->toThrow(ApiErrorException::class);
 });
 
 test('RBAC: tanpa izin project_profitability_report atau tanpa employee ditolak, izin project saja tidak cukup', function (): void {
