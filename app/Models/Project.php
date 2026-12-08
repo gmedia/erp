@@ -80,6 +80,9 @@ class Project extends Model
         'updated_by',
     ];
 
+    /**
+     * @return BelongsTo<Branch, $this>
+     */
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class);
@@ -115,6 +118,9 @@ class Project extends Model
         return $companyId !== null ? (int) $companyId : null;
     }
 
+    /**
+     * @return BelongsTo<Currency, $this>
+     */
     public function currency(): BelongsTo
     {
         return $this->belongsTo(Currency::class);

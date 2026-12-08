@@ -34,16 +34,16 @@ class WebhookPayloadSerializer
             'invoice_number', 'status', 'invoice_date', 'due_date', 'currency', 'grand_total', 'amount_received', 'amount_due', 'customer_id', 'branch_id',
         ],
         WebhookEvents::SUBSCRIPTION_INVOICED => [
-            'customer_subscription_id', 'billing_period_start', 'billing_period_end', 'amount', 'tax_amount', 'total', 'status',
+            'ulid', 'customer_subscription_id', 'customer_invoice_id', 'billing_period_start', 'billing_period_end', 'amount', 'tax_amount', 'total', 'status',
         ],
         WebhookEvents::PRODUCTION_ORDER_COMPLETED => [
-            'order_number', 'status', 'product_id', 'quantity', 'actual_end_date', 'branch_id',
+            'ulid', 'order_number', 'status', 'product_id', 'quantity', 'quantity_completed', 'actual_end_date', 'branch_id',
         ],
         WebhookEvents::PROJECT_MILESTONE_BILLED => [
-            'ulid', 'sales_order_id', 'sequence', 'amount', 'status', 'customer_invoice_id', 'branch_id',
+            'ulid', 'project_ulid', 'project_number', 'sales_order_id', 'sequence', 'amount', 'status', 'customer_invoice_id', 'branch_id',
         ],
         WebhookEvents::INTERCOMPANY_POSTED => [
-            'entry_number', 'entry_date', 'status', 'journal_type', 'branch_id',
+            'entry_number', 'entry_date', 'status', 'journal_type', 'branch_id', 'transaction_number', 'transaction_type', 'amount',
         ],
         WebhookEvents::WEBHOOK_PING => ['message'],
     ];
