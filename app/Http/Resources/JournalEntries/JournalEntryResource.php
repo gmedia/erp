@@ -36,6 +36,8 @@ class JournalEntryResource extends JsonResource
                 'account_code' => $line->account?->code,
                 'department_id' => $line->department_id,
                 'department_name' => $line->department?->name,
+                'project_id' => $line->project_id,
+                'project_task_id' => $line->project_task_id,
                 'debit' => (float) $line->debit,
                 'credit' => (float) $line->credit,
                 'memo' => $line->memo,

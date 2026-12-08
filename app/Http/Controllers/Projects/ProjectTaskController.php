@@ -9,6 +9,7 @@ use App\Http\Requests\Projects\SaveProjectTaskRequest;
 use App\Http\Resources\Projects\ProjectTaskResource;
 use App\Models\Project;
 use App\Models\ProjectTask;
+use App\Support\Projects\ProjectCostReferences;
 use App\Support\Projects\ProjectRuleSet;
 use App\Support\Projects\ProjectTaskHierarchy;
 use Illuminate\Http\JsonResponse;
@@ -102,6 +103,10 @@ class ProjectTaskController extends Controller
             // Cek ulang di dalam lock: sub-tugas baru tidak boleh memicu 500 restrictOnDelete().
             if ($current->children()->exists()) {
                 throw ApiErrorException::translated(422, 'projects.task_has_children', 'projects.task_has_children');
+            }
+
+            if (ProjectCostReferences::existsForTask((int) $current->id)) {
+                throw ApiErrorException::translated(422, 'projects.task_has_cost_references', 'projects.task_has_cost_references');
             }
 
             return $this->destroyModel($current);

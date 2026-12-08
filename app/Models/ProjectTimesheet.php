@@ -28,6 +28,8 @@ use Illuminate\Support\Carbon;
  * @property string $total_billable_hours
  * @property string $total_cost_amount
  * @property string $total_billable_amount
+ * @property int|null $labor_absorption_journal_entry_id
+ * @property Carbon|null $labor_absorbed_at
  * @property string|null $notes
  * @property int|null $submitted_by
  * @property Carbon|null $submitted_at
@@ -83,6 +85,8 @@ class ProjectTimesheet extends Model implements EnforcesApprovalSoD
         'rejected_at',
         'rejection_reason',
         'created_by',
+        'labor_absorption_journal_entry_id',
+        'labor_absorbed_at',
     ];
 
     /**
@@ -99,6 +103,14 @@ class ProjectTimesheet extends Model implements EnforcesApprovalSoD
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class);
+    }
+
+    /**
+     * @return BelongsTo<JournalEntry, $this>
+     */
+    public function laborAbsorptionJournalEntry(): BelongsTo
+    {
+        return $this->belongsTo(JournalEntry::class, 'labor_absorption_journal_entry_id');
     }
 
     /**
@@ -142,9 +154,9 @@ class ProjectTimesheet extends Model implements EnforcesApprovalSoD
     protected function casts(): array
     {
         return [
-            ...$this->integerCasts(['company_id', 'branch_id', 'employee_id', 'submitted_by', 'approved_by', 'rejected_by', 'created_by']),
+            ...$this->integerCasts(['company_id', 'branch_id', 'employee_id', 'submitted_by', 'approved_by', 'rejected_by', 'created_by', 'labor_absorption_journal_entry_id']),
             ...$this->dateCasts(['week_start_date', 'week_end_date']),
-            ...$this->datetimeCasts(['submitted_at', 'approved_at', 'rejected_at']),
+            ...$this->datetimeCasts(['submitted_at', 'approved_at', 'rejected_at', 'labor_absorbed_at']),
             ...$this->decimalCasts(['total_hours', 'total_billable_hours', 'total_cost_amount', 'total_billable_amount']),
         ];
     }

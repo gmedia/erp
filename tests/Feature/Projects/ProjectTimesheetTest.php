@@ -727,6 +727,10 @@ test('ESS lookup: user dengan izin ess saja (tanpa project) memuat proyek dan tu
 
     getJson('/api/ess/projects?search=' . urlencode('Gudang'))->assertOk()->assertJsonCount(1, 'data');
     getJson('/api/ess/projects?search=' . urlencode('tidak-ada'))->assertOk()->assertJsonCount(0, 'data');
+    getJson('/api/ess/projects?search=' . urlencode('%'))->assertOk()->assertJsonCount(0, 'data');
+    getJson('/api/ess/projects?search=' . str_repeat('a', 101))->assertUnprocessable()->assertJsonValidationErrors('search');
+    getJson('/api/ess/projects?search[]=x')->assertUnprocessable()->assertJsonValidationErrors('search');
+    getJson('/api/ess/timesheets?search[]=x')->assertUnprocessable()->assertJsonValidationErrors('search');
 
     $tasks = getJson("/api/ess/projects/{$joined->ulid}/tasks")->assertOk()->assertJsonPath('meta.total', 1);
     expect($tasks->json('data.0.id'))->toBe($task->id)
@@ -762,14 +766,15 @@ test('ESS lookup: proyek bukan anggota, anggota nonaktif, lintas cabang, atau li
     }
 });
 
-test('ESS lookup: user tanpa izin ess ditolak 403 dan user ess tanpa karyawan/penempatan 404/422 tanpa bocoran', function () {
+test('ESS lookup: user tanpa izin ess ditolak 403 dan user ess tanpa karyawan/penempatan 404 seragam tanpa bocoran', function () {
     Sanctum::actingAs(tsUser($this->branch, ['project']), ['*']);
     getJson('/api/ess/projects')->assertForbidden();
     getJson("/api/ess/projects/{$this->project->ulid}/tasks")->assertForbidden();
 
     $loner = createTestUserWithPermissions(['ess']);
     Sanctum::actingAs($loner, ['*']);
-    expect(getJson('/api/ess/projects')->status())->toBeIn([404, 422]);
+    getJson('/api/ess/projects')->assertNotFound();
+    getJson("/api/ess/projects/{$this->project->ulid}/tasks")->assertNotFound();
 });
 
 // --- Skema -----------------------------------------------------------------

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Projects;
 use App\Http\Controllers\Concerns\ScopesProjectChildren;
 use App\Http\Controllers\Controller;
 use App\Models\Employee;
+use App\Models\Employment;
 use App\Models\Project;
 use App\Models\ProjectMember;
 use App\Support\Treasury\EmployeeBranchScope;
@@ -25,7 +26,8 @@ class EssProjectLookupController extends Controller
 
     public function projects(Request $request): JsonResponse
     {
-        $search = is_string($request->input('search')) ? trim((string) $request->input('search')) : '';
+        $filters = $request->validate(['search' => ['bail', 'nullable', 'string', 'max:100']]);
+        $search = trim((string) ($filters['search'] ?? ''));
         $term = '%' . addcslashes($search, '%_\\') . '%';
 
         $projects = $this->visibleProjects($request)
@@ -79,14 +81,26 @@ class EssProjectLookupController extends Controller
             abort(404);
         }
 
-        $employment = EmployeeBranchScope::currentEmploymentOrFail((int) $employee->id);
+        $employment = Employment::query()
+            ->where('employee_id', $employee->id)
+            ->where('is_current', true)
+            ->first();
+
+        if ($employment === null || $employment->branch_id === null) {
+            abort(404);
+        }
+
         $companyId = EmployeeBranchScope::companyIdOf($employment);
 
         return Project::query()
             ->where('branch_id', (int) $employment->branch_id)
-            ->when($companyId !== null, fn (Builder $query) => $query->where(fn (Builder $sub) => $sub
-                ->whereNull('company_id')
-                ->orWhere('company_id', $companyId)))
+            ->when(
+                $companyId !== null,
+                fn (Builder $query) => $query->where(fn (Builder $sub) => $sub
+                    ->whereNull('company_id')
+                    ->orWhere('company_id', $companyId)),
+                fn (Builder $query) => $query->whereNull('company_id'),
+            )
             ->whereIn('id', ProjectMember::query()
                 ->select('project_id')
                 ->where('employee_id', $employee->id)

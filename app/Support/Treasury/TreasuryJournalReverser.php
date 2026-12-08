@@ -38,6 +38,8 @@ final class TreasuryJournalReverser
             'account_id' => $line->account_id,
             'branch_id' => $line->branch_id,
             'department_id' => $line->department_id,
+            'project_id' => $line->project_id,
+            'project_task_id' => $line->project_task_id,
             'debit' => (string) $line->credit,
             'credit' => (string) $line->debit,
             'memo' => 'Pembalik: ' . ($line->memo ?? $reference),
@@ -53,7 +55,8 @@ final class TreasuryJournalReverser
             'source_type' => $sourceType,
             'source_id' => $sourceId,
             'branch_id' => $branchId,
+            'company_id' => $original->company_id,
             'lines' => $lines,
-        ], false, allowGroupAccounts: true);
+        ], false, allowGroupAccounts: true, allowClosedProjects: true);
     }
 }

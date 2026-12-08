@@ -31,7 +31,7 @@ class EssProjectTimesheetController extends Controller
     {
         $employee = $this->currentEmployee($request);
         $status = $request->query('status');
-        $filters = $request->validate(['search' => ['nullable', 'string', 'max:100']]);
+        $filters = $request->validate(['search' => ['bail', 'nullable', 'string', 'max:100']]);
         $search = trim((string) ($filters['search'] ?? ''));
         $term = '%' . addcslashes($search, '%_\\') . '%';
 

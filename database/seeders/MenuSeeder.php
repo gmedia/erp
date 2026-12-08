@@ -1741,6 +1741,46 @@ class MenuSeeder extends Seeder
                     ],
                 ],
             ],
+            [
+                'name' => 'subscriptions',
+                'display_name' => 'Subscriptions',
+                'permissions' => [
+                    'subscription',
+                    'subscription_plan',
+                ],
+                'icon' => 'Repeat',
+                'url' => null,
+                'child' => [
+                    [
+                        'name' => 'subscription_plans',
+                        'display_name' => 'Subscription Plans',
+                        'permissions' => [
+                            'subscription_plan',
+                            'subscription_plan.create',
+                            'subscription_plan.edit',
+                            'subscription_plan.delete',
+                        ],
+                        'icon' => 'Layers',
+                        'url' => 'subscriptions/plans',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'customer_subscriptions',
+                        'display_name' => 'Customer Subscriptions',
+                        'permissions' => [
+                            'subscription',
+                            'subscription.create',
+                            'subscription.edit',
+                            'subscription.delete',
+                            'subscription.manage_lifecycle',
+                            'subscription.run_billing',
+                        ],
+                        'icon' => 'Repeat',
+                        'url' => 'subscriptions',
+                        'child' => [],
+                    ],
+                ],
+            ],
         ];
 
         $this->createMenus($menus);

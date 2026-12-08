@@ -21,6 +21,8 @@ use Illuminate\Support\Carbon;
  * @property numeric $tax_percent
  * @property numeric $line_total
  * @property int|null $goods_receipt_item_id
+ * @property int|null $project_id
+ * @property int|null $project_task_id
  * @property string|null $notes
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -71,6 +73,8 @@ class SupplierBillItem extends Model
         'tax_percent',
         'line_total',
         'goods_receipt_item_id',
+        'project_id',
+        'project_task_id',
         'notes',
     ];
 
@@ -94,9 +98,20 @@ class SupplierBillItem extends Model
         return $this->belongsTo(GoodsReceiptItem::class);
     }
 
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(Project::class);
+    }
+
+    public function projectTask(): BelongsTo
+    {
+        return $this->belongsTo(ProjectTask::class);
+    }
+
     protected function casts(): array
     {
         return [
+            ...$this->integerCasts(['project_id', 'project_task_id']),
             ...$this->decimalCasts([
                 'quantity',
                 'unit_price',

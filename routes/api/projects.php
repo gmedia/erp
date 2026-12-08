@@ -5,6 +5,7 @@ use App\Http\Controllers\Projects\EssProjectTimesheetController;
 use App\Http\Controllers\Projects\ProjectController;
 use App\Http\Controllers\Projects\ProjectMemberController;
 use App\Http\Controllers\Projects\ProjectMilestoneController;
+use App\Http\Controllers\Projects\ProjectProfitabilityController;
 use App\Http\Controllers\Projects\ProjectTaskController;
 use App\Http\Controllers\Projects\ProjectTimesheetController;
 use Illuminate\Support\Facades\Route;
@@ -68,9 +69,18 @@ Route::middleware('permission:project_timesheet,true')->group(function () {
         ->middleware('permission:project_timesheet.edit,true');
     Route::delete('project-timesheets/{projectTimesheet}', [ProjectTimesheetController::class, 'destroy'])
         ->middleware('permission:project_timesheet.delete,true');
+    // Serapan biaya tenaga kerja ke biaya langsung proyek (T4C-PR3a, #1105): reklasifikasi 52100 -> 51300.
+    Route::post('project-timesheets/{projectTimesheet}/absorb-labor', [ProjectTimesheetController::class, 'absorbLabor'])
+        ->middleware('permission:project_timesheet.edit,true');
 
     Route::middleware('permission:project_timesheet.approve,true')->group(function () {
         Route::post('project-timesheets/{projectTimesheet}/approve', [ProjectTimesheetController::class, 'approve']);
         Route::post('project-timesheets/{projectTimesheet}/reject', [ProjectTimesheetController::class, 'reject']);
     });
 });
+
+// Laporan profitabilitas proyek (T4C-PR3a, #1105). Izin leaf `project_profitability_report`.
+Route::get('reports/project-profitability', [ProjectProfitabilityController::class, 'index'])
+    ->middleware('permission:project_profitability_report,true');
+Route::get('projects/{project}/profitability', [ProjectProfitabilityController::class, 'show'])
+    ->middleware('permission:project_profitability_report,true');
