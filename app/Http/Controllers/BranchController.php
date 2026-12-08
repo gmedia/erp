@@ -12,6 +12,7 @@ use App\Http\Requests\Branches\UpdateBranchRequest;
 use App\Http\Resources\Branches\BranchCollection;
 use App\Http\Resources\Branches\BranchResource;
 use App\Models\Branch;
+use App\Models\Company;
 use Illuminate\Http\JsonResponse;
 
 /**
@@ -38,10 +39,11 @@ class BranchController extends Controller
      */
     public function store(StoreBranchRequest $request): JsonResponse
     {
-        // Cabang baru mengikuti perusahaan aktif request; bila tidak ada, hook AssignsCompanyId memakai default.
+        // Cabang baru mengikuti perusahaan aktif request; bila tidak ada, pakai perusahaan default.
         $branch = Branch::create([
             ...$request->validated(),
-            'company_id' => app(CompanyScopeResolver::class)->resolve($request),
+            'company_id' => app(CompanyScopeResolver::class)->resolve($request)
+                ?? Company::query()->orderByDesc('is_default')->orderBy('id')->value('id'),
         ]);
 
         return (new BranchResource($branch))

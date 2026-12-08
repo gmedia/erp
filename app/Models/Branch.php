@@ -2,11 +2,11 @@
 
 namespace App\Models;
 
-use App\Models\Concerns\AssignsCompanyId;
 use Database\Factories\BranchFactory;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
@@ -39,7 +39,7 @@ use Illuminate\Support\Carbon;
 class Branch extends Model
 {
     /** @use HasFactory<BranchFactory> */
-    use AssignsCompanyId, HasFactory;
+    use HasFactory;
 
     /**
      * The attributes that are mass assignable.
@@ -62,6 +62,11 @@ class Branch extends Model
     protected $casts = [
         'is_pkp' => 'boolean',
     ];
+
+    public function company(): BelongsTo
+    {
+        return $this->belongsTo(Company::class);
+    }
 
     public function employments(): HasMany
     {
