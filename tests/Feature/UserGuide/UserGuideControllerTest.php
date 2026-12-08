@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\UserGuideController;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
@@ -172,4 +173,43 @@ test('page-help anchors panduan subscriptions menemukan section (bukan fallback)
     }
 
     expect(array_unique($summaries))->toHaveCount(3);
+});
+
+test('page-help-map anchors have no numeric prefix and match a level-2 headingSlug of the guide', function () {
+    $source = (string) file_get_contents(resource_path('js/lib/page-help-map.ts'));
+    preg_match_all("/'(?<slug>[a-z0-9-]+)#(?<section>[^']+)'/", $source, $matches, PREG_SET_ORDER);
+
+    expect($matches)->not->toBeEmpty();
+
+    $controller = new ReflectionMethod(UserGuideController::class, 'headingSlug');
+    $instance = app(UserGuideController::class);
+    $mismatches = [];
+
+    foreach ($matches as $match) {
+        $path = base_path("docs/user-guide-{$match['slug']}.md");
+        $slugs = [];
+
+        if (is_file($path)) {
+            foreach (preg_split('/\R/', (string) file_get_contents($path)) ?: [] as $line) {
+                if (preg_match('/^##\s+(.+?)\s*$/', $line, $heading) === 1) {
+                    $slugs[] = $controller->invoke($instance, $heading[1]);
+                }
+            }
+        }
+
+        if (preg_match('/^\d/', $match['section']) === 1 || ! in_array($match['section'], $slugs, true)) {
+            $mismatches[] = "{$match['slug']}#{$match['section']}";
+        }
+    }
+
+    expect($mismatches)->toBe([]);
+});
+
+test('manufacturing-mrp summary resolves the page-help sections of BOM, production orders and MRP', function () {
+    foreach (['bill-of-materials-bom-bertingkat', 'perintah-produksi', 'perencana-mrp'] as $section) {
+        $response = getJson("/api/user-guide/manufacturing-mrp/summary?section={$section}")->assertOk();
+
+        expect($response->json('data.section'))->toBe($section)
+            ->and($response->json('data.steps'))->not->toBeEmpty();
+    }
 });

@@ -136,6 +136,7 @@ const ManufacturingProductionOrders = lazy(
     () => import('./pages/production-orders/index'),
 );
 const ProjectTimesheets = lazy(() => import('./pages/projects/timesheets'));
+const ManufacturingMrp = lazy(() => import('./pages/mrp/index'));
 const HrPayrollRuns = lazy(() => import('./pages/hr/payroll-runs/index'));
 const HrPayrollSettings = lazy(
     () => import('./pages/hr/payroll-settings/index'),
@@ -966,6 +967,14 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <SubscriptionBillingRuns />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/manufacturing/mrp"
+                    element={
+                        <P>
+                            <ManufacturingMrp />
                         </P>
                     }
                 />

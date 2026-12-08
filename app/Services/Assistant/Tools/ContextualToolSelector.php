@@ -70,6 +70,7 @@ final class ContextualToolSelector
         'payroll_summary' => ['payroll', 'penggajian', 'gaji', 'salary', 'salaries', 'slip', 'thr', 'bpjs', 'pph21', 'lembur'],
         'project_profitability' => ['proyek', 'project', 'projects', 'profitabilitas', 'profitability', 'margin', 'timesheet', 'wbs', 'psak'],
         'subscription_mrr_summary' => ['langganan', 'subscription', 'subscriptions', 'mrr', 'arr', 'churn', 'berlangganan', 'recurring', 'berulang', 'penagihan'],
+        'manufacturing_summary' => ['produksi', 'manufaktur', 'manufacturing', 'production', 'bom', 'mrp', 'resep', 'kekurangan', 'shortage', 'material', 'bahan'],
         'crm_pipeline_summary' => ['crm', 'pipeline', 'peluang', 'opportunity', 'opportunities', 'prospek', 'lead', 'leads', 'funnel', 'deal', 'deals'],
     ];
 
@@ -151,6 +152,11 @@ final class ContextualToolSelector
         'cash-flow-forecast' => ['cash_flow_forecast'],
         // Payroll (rute SPA /payroll-runs didaftarkan bersama UI payroll)
         'payroll-runs' => ['payroll_summary'],
+        // Manufaktur (rute SPA: resources/js/app-routes.tsx)
+        'manufacturing' => ['manufacturing_summary'],
+        'boms' => ['manufacturing_summary'],
+        'production-orders' => ['manufacturing_summary'],
+        'mrp' => ['manufacturing_summary'],
         // Proyek & profitabilitas (rute SPA: resources/js/app-routes.tsx)
         'projects' => ['project_profitability'],
         'project-profitability' => ['project_profitability'],
