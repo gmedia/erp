@@ -215,9 +215,17 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `projects.has_tasks` | 422 | `DELETE /api/projects/{project}` | The project already has WBS tasks and cannot be deleted. |
 | `projects.has_billed_milestones` | 422 | `DELETE /api/projects/{project}` | The project has billed milestones and cannot be deleted. |
 | `projects.has_timesheet_entries` | 422 | `DELETE /api/projects/{project}` | The project has project timesheet entries and cannot be deleted. |
+| `project_cost.project_invalid` | 422 | `POST/PUT /api/journal-entries`, `POST /api/expense-claims`, `POST /api/ess/expense-claims`, `POST/PUT /api/supplier-bills` | The selected project is not available (missing, other company/branch, cancelled, or completed). |
+| `projects.has_cost_references` | 422 | `DELETE /api/projects/{project}` | The project is referenced by journal, expense claim, supplier bill, or timesheet records and cannot be deleted. |
+| `projects.task_has_cost_references` | 422 | `DELETE /api/projects/{project}/tasks/{task}` | The task is referenced by journal, expense claim, supplier bill, or timesheet records and cannot be deleted. |
 | `projects.task_cycle` | 422 | `PUT /api/projects/{project}/tasks/{task}` | A task cannot be its own parent or a descendant's child (circular WBS hierarchy). |
 | `projects.task_has_children` | 422 | `DELETE /api/projects/{project}/tasks/{task}` | The task has sub-tasks and cannot be deleted. |
 | `projects.milestone_billed` | 422 | `PUT/DELETE /api/projects/{project}/milestones/{milestone}` | A billed milestone can no longer be changed or deleted. |
+| `project_labor.not_approved` | 422 | `POST /api/project-timesheets/{projectTimesheet}/absorb-labor` | Only approved timesheets can be absorbed into project cost. |
+| `project_labor.invalid_accounts` | 422 | `POST /api/project-timesheets/{projectTimesheet}/absorb-labor` | The project direct cost account must be an expense account different from the labor absorption account. |
+| `project_labor.already_absorbed` | 422 | `POST /api/project-timesheets/{projectTimesheet}/absorb-labor` | Labor cost for this timesheet has already been absorbed into project cost. |
+| `project_labor.nothing_to_absorb` | 422 | `POST /api/project-timesheets/{projectTimesheet}/absorb-labor` | This timesheet has no labor cost to absorb. |
+| `project_profitability.invalid_filter` | 422 | `GET /api/reports/project-profitability`, `GET /api/projects/{project}/profitability` | The profitability filter is invalid. |
 | `manufacturing.bom_cycle_detected` | 422 | `POST /api/boms`, `PUT /api/boms/{bom}`, `POST /api/boms/{bom}/versions/{version}/activate`, `POST /api/boms/{bom}/versions/{version}/clone`, `GET /api/boms/{bom}/explode` | A BOM cannot contain itself directly or indirectly (circular reference). |
 | `manufacturing.bom_depth_exceeded` | 422 | `POST /api/boms`, `PUT /api/boms/{bom}`, `POST /api/boms/{bom}/versions/{version}/activate`, `POST /api/boms/{bom}/versions/{version}/clone`, `GET /api/boms/{bom}/explode` | The BOM structure is deeper than the 10 level limit. |
 | `manufacturing.bom_no_active_version` | 422 | `GET /api/boms/{bom}/explode` | This BOM has no active version to explode. |

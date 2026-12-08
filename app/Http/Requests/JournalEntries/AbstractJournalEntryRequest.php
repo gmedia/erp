@@ -7,6 +7,27 @@ use App\Support\Accounting\DepartmentPostingRule;
 
 abstract class AbstractJournalEntryRequest extends AuthorizedFormRequest
 {
+    /**
+     * Nilai skalar numerik (bukan bool/array) sebagai string desimal untuk BCMath; null bila tidak aman.
+     * Notasi ilmiah diubah ke desimal biasa agar bcadd tidak melempar ValueError.
+     */
+    private static function decimalString(mixed $value): ?string
+    {
+        if (! is_scalar($value) || is_bool($value) || ! is_numeric($value)) {
+            return null;
+        }
+
+        $string = is_string($value) ? trim($value) : (string) $value;
+
+        if (preg_match('/\A\d{1,15}(\.\d{1,6})?\z/', $string) === 1) {
+            return $string;
+        }
+
+        $float = (float) $string;
+
+        return $float >= 0 && $float < 1.0E+15 ? number_format($float, 6, '.', '') : null;
+    }
+
     public function rules(): array
     {
         return [
@@ -15,11 +36,14 @@ abstract class AbstractJournalEntryRequest extends AuthorizedFormRequest
             'description' => ['required', 'string', 'max:255'],
             'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
             'lines' => ['required', 'array', 'min:2'],
-            'lines.*.account_id' => ['required', 'exists:accounts,id'],
+            'lines.*.account_id' => ['bail', 'required', 'integer', 'exists:accounts,id'],
             'lines.*.branch_id' => ['nullable', 'integer', 'exists:branches,id'],
             'lines.*.department_id' => ['nullable', 'integer', 'exists:departments,id'],
-            'lines.*.debit' => ['required', 'numeric', 'min:0'],
-            'lines.*.credit' => ['required', 'numeric', 'min:0'],
+            // Eksistensi + cakupan proyek/tugas diperiksa seragam di ProjectCostTagGuard (tanpa oracle 422 berbeda).
+            'lines.*.project_id' => ['bail', 'nullable', 'integer', 'min:1'],
+            'lines.*.project_task_id' => ['bail', 'nullable', 'integer', 'min:1'],
+            'lines.*.debit' => ['required', 'numeric', 'min:0', 'max:9999999999999.99'],
+            'lines.*.credit' => ['required', 'numeric', 'min:0', 'max:9999999999999.99'],
             'lines.*.memo' => ['nullable', 'string', 'max:255'],
         ];
     }
@@ -27,29 +51,51 @@ abstract class AbstractJournalEntryRequest extends AuthorizedFormRequest
     public function withValidator($validator): void
     {
         $validator->after(function ($validator) {
-            $lines = $this->input('lines', []);
-
-            foreach ($lines as $line) {
-                $debit = (float) ($line['debit'] ?? 0);
-                $credit = (float) ($line['credit'] ?? 0);
-
-                if ($debit > 0 && $credit > 0) {
-                    $validator->errors()->add('lines', __('journal_entry.line_one_side_only'));
-
-                    break;
-                }
-
-                if ($debit <= 0 && $credit <= 0) {
-                    $validator->errors()->add('lines', __('journal_entry.line_amount_required'));
-
-                    break;
-                }
+            // Input cacat (tipe salah, array bersarang) sudah dilaporkan aturan dasar; jangan lanjut agar tak HTTP 500.
+            if ($validator->errors()->isNotEmpty()) {
+                return;
             }
 
-            $totalDebit = collect($lines)->sum('debit');
-            $totalCredit = collect($lines)->sum('credit');
+            $lines = $this->input('lines', []);
 
-            if (bccomp((string) $totalDebit, (string) $totalCredit, 2) !== 0) {
+            if (! is_array($lines)) {
+                return;
+            }
+
+            $totalDebit = '0';
+            $totalCredit = '0';
+
+            foreach ($lines as $line) {
+                if (! is_array($line)) {
+                    return;
+                }
+
+                $debit = self::decimalString($line['debit'] ?? 0);
+                $credit = self::decimalString($line['credit'] ?? 0);
+
+                if ($debit === null || $credit === null) {
+                    $validator->errors()->add('lines', __('journal_entry.line_amount_required'));
+
+                    return;
+                }
+
+                if (bccomp($debit, '0', 6) > 0 && bccomp($credit, '0', 6) > 0) {
+                    $validator->errors()->add('lines', __('journal_entry.line_one_side_only'));
+
+                    return;
+                }
+
+                if (bccomp($debit, '0', 6) <= 0 && bccomp($credit, '0', 6) <= 0) {
+                    $validator->errors()->add('lines', __('journal_entry.line_amount_required'));
+
+                    return;
+                }
+
+                $totalDebit = bcadd($totalDebit, $debit, 6);
+                $totalCredit = bcadd($totalCredit, $credit, 6);
+            }
+
+            if (bccomp($totalDebit, $totalCredit, 2) !== 0) {
                 $validator->errors()->add('lines', __('journal_entry.lines_not_balanced'));
             }
 

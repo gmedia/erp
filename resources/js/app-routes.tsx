@@ -136,6 +136,10 @@ const HrPayrollRuns = lazy(() => import('./pages/hr/payroll-runs/index'));
 const HrPayrollSettings = lazy(
     () => import('./pages/hr/payroll-settings/index'),
 );
+const CustomerSubscriptions = lazy(() => import('./pages/subscriptions/index'));
+const SubscriptionPlans = lazy(
+    () => import('./pages/subscriptions/plans/index'),
+);
 
 // AR Module (Accounts Receivable)
 const CustomerInvoices = lazy(() => import('./pages/customer-invoices/index'));
@@ -904,6 +908,22 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <ManufacturingProductionOrders />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/subscriptions"
+                    element={
+                        <P>
+                            <CustomerSubscriptions />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/subscriptions/plans"
+                    element={
+                        <P>
+                            <SubscriptionPlans />
                         </P>
                     }
                 />

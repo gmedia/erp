@@ -7,6 +7,7 @@ use App\Actions\PeriodClosings\AssertPeriodOpenForPostingAction;
 use App\Models\FiscalYear;
 use App\Models\JournalEntry;
 use App\Services\InterBranchClearingService;
+use App\Support\Projects\ProjectCostTagGuard;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -18,7 +19,7 @@ class UpdateJournalEntryAction
         private InterBranchClearingService $clearing,
     ) {}
 
-    public function execute(JournalEntry $journalEntry, array $data): JournalEntry
+    public function execute(JournalEntry $journalEntry, array $data, ?int $projectBranchId = null): JournalEntry
     {
         if ($journalEntry->status === 'posted' || $journalEntry->status === 'void') {
             throw ValidationException::withMessages([
@@ -26,7 +27,7 @@ class UpdateJournalEntryAction
             ]);
         }
 
-        return DB::transaction(function () use ($journalEntry, $data) {
+        return DB::transaction(function () use ($journalEntry, $data, $projectBranchId) {
             $entryDate = $data['entry_date'];
             $oldDate = $journalEntry->entry_date->format('Y-m-d');
 
@@ -65,6 +66,9 @@ class UpdateJournalEntryAction
             // Setelah guard periode: validasi periode tetap lebih dulu; lintas perusahaan gagal fail-closed.
             $companyId = $this->resolveJournalCompanyId($data['lines'], $journalEntry->branch_id, $journalEntry->company_id);
 
+            // T4C-PR3a (#1105): tag proyek per baris (opsional); lintas proyek/perusahaan -> 422.
+            ProjectCostTagGuard::assertLines($data['lines'], $companyId, 'lines', $projectBranchId);
+
             $journalEntry->update([
                 'entry_date' => $data['entry_date'],
                 'reference' => $data['reference'] ?? null,
@@ -80,6 +84,8 @@ class UpdateJournalEntryAction
                     'account_id' => $line['account_id'],
                     'branch_id' => $line['branch_id'] ?? $headerBranchId,
                     'department_id' => $line['department_id'] ?? null,
+                    'project_id' => $line['project_id'] ?? null,
+                    'project_task_id' => $line['project_task_id'] ?? null,
                     'debit' => $line['debit'],
                     'credit' => $line['credit'],
                     'memo' => $line['memo'] ?? null,
@@ -96,6 +102,8 @@ class UpdateJournalEntryAction
                     'account_id' => $lineData['account_id'],
                     'branch_id' => $lineData['branch_id'] ?? null,
                     'department_id' => $lineData['department_id'] ?? null,
+                    'project_id' => $lineData['project_id'] ?? null,
+                    'project_task_id' => $lineData['project_task_id'] ?? null,
                     'debit' => $lineData['debit'],
                     'credit' => $lineData['credit'],
                     'memo' => $lineData['memo'] ?? null,
