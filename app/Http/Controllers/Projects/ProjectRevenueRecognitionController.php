@@ -27,6 +27,7 @@ class ProjectRevenueRecognitionController extends Controller
         $this->ensureBranchInCompanyScope($request, $project->branch_id);
 
         $recognitions = ProjectRevenueRecognition::query()
+            ->with('journalEntry:id,entry_number')
             ->where('project_id', $project->id)
             ->orderByDesc('period_year')
             ->orderByDesc('period_month')

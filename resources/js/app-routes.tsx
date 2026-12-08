@@ -225,6 +225,9 @@ const ReportBookValueDepreciation = lazy(
 const ReportMaintenanceCost = lazy(
     () => import('./pages/reports/maintenance-cost/index'),
 );
+const ReportProjectProfitability = lazy(
+    () => import('./pages/reports/project-profitability/index'),
+);
 const ReportPurchaseHistory = lazy(
     () => import('./pages/reports/purchase-history/index'),
 );
@@ -1362,6 +1365,14 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <ReportMaintenanceCost />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/reports/project-profitability"
+                    element={
+                        <P>
+                            <ReportProjectProfitability />
                         </P>
                     }
                 />

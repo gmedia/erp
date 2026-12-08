@@ -27,6 +27,9 @@ Route::middleware('permission:project,true')->group(function () {
     Route::get('projects/{project}/revenue-recognitions', [ProjectRevenueRecognitionController::class, 'index']);
     Route::get('projects/{project}/revenue-recognitions/{recognition}', [ProjectRevenueRecognitionController::class, 'show']);
 
+    // Item layak tagih untuk wizard penagihan (T4C-PR6, #1120); izin sama dengan aksi tagih.
+    Route::get('projects/{project}/billable-items', [ProjectBillingController::class, 'billableItems'])
+        ->middleware('permission:project.bill,true');
     // Penagihan T&M / milestone -> CustomerInvoice draft (T4C-PR3b, #1113).
     Route::post('projects/{project}/bill', [ProjectBillingController::class, 'bill'])
         ->middleware('permission:project.bill,true');
@@ -94,6 +97,8 @@ Route::middleware('permission:project_timesheet,true')->group(function () {
 
 // Laporan profitabilitas proyek (T4C-PR3a, #1105). Izin leaf `project_profitability_report`.
 Route::get('reports/project-profitability', [ProjectProfitabilityController::class, 'index'])
+    ->middleware('permission:project_profitability_report,true');
+Route::post('reports/project-profitability/export', [ProjectProfitabilityController::class, 'export'])
     ->middleware('permission:project_profitability_report,true');
 Route::get('projects/{project}/profitability', [ProjectProfitabilityController::class, 'show'])
     ->middleware('permission:project_profitability_report,true');

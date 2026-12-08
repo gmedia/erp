@@ -937,6 +937,7 @@ class MenuSeeder extends Seeder
                     'stock_movement_report',
                     'inventory_stocktake_variance_report',
                     'stock_adjustment_report',
+                    'project_profitability_report',
                     'asset',
                 ],
                 'icon' => 'PieChart',
@@ -970,6 +971,16 @@ class MenuSeeder extends Seeder
                         ],
                         'icon' => 'Wrench',
                         'url' => 'reports/maintenance-cost',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'project_profitability',
+                        'display_name' => 'Project Profitability',
+                        'permissions' => [
+                            'project_profitability_report',
+                        ],
+                        'icon' => 'TrendingUp',
+                        'url' => 'reports/project-profitability',
                         'child' => [],
                     ],
                     [

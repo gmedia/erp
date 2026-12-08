@@ -2,12 +2,16 @@
 
 namespace App\Http\Controllers\Projects;
 
+use App\Actions\Projects\ExportProjectProfitabilityReportAction;
+use App\Actions\Projects\IndexProjectProfitabilityReportAction;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ScopesProjectChildren;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Projects\ProjectProfitabilityReportRequest;
 use App\Models\Project;
 use App\Services\Projects\ProjectProfitabilityService;
 use App\Support\Access\BranchScopeResolver;
+use App\Support\Projects\ProjectRuleSet;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -19,36 +23,19 @@ class ProjectProfitabilityController extends Controller
 {
     use ScopesProjectChildren;
 
-    public function __construct(private readonly ProjectProfitabilityService $service) {}
+    public function __construct(
+        private readonly ProjectProfitabilityService $service,
+        private readonly IndexProjectProfitabilityReportAction $report,
+        private readonly ExportProjectProfitabilityReportAction $exportAction,
+    ) {}
 
     public function index(Request $request): JsonResponse
     {
-        $user = $request->user();
-        $companyId = $this->resolveActiveCompanyId($request);
-        $branchIdRaw = $request->query('branch_id');
-        $scopedBranchId = app(BranchScopeResolver::class)->resolve(
-            $user,
-            is_string($branchIdRaw) && preg_match('/\A[1-9]\d{0,17}\z/', $branchIdRaw) === 1 ? (int) $branchIdRaw : null,
-            companyId: $companyId,
-        );
+        $branchIds = $this->scopedBranchIds($request);
         [$from, $to] = $this->dateRange($request);
-        $search = is_string($request->query('search')) ? trim((string) $request->query('search')) : '';
-        $term = '%' . addcslashes($search, '%_\\') . '%';
-        $customerId = $request->query('customer_id');
+        $filters = $request->query();
 
-        // Setara BranchScopeResolver::applyScope(): cabang terpilih, atau seluruh cabang yang diizinkan user di perusahaan aktif.
-        $projects = Project::query()
-            ->with('customer')
-            ->when(
-                $scopedBranchId !== null,
-                fn ($query) => $query->where('branch_id', $scopedBranchId),
-                fn ($query) => $query->whereIn('branch_id', app(BranchScopeResolver::class)->allowedBranchIds($user, $companyId)),
-            )
-            ->when($search !== '', fn ($query) => $query->where(fn ($sub) => $sub
-                ->where('project_number', 'like', $term)
-                ->orWhere('name', 'like', $term)))
-            ->when(is_string($request->query('status')) && $request->query('status') !== '', fn ($query) => $query->where('status', (string) $request->query('status')))
-            ->when(is_string($customerId) && preg_match('/\A[1-9]\d{0,17}\z/', $customerId) === 1, fn ($query) => $query->where('customer_id', (int) $customerId))
+        $projects = $this->report->query($filters, $branchIds)
             ->orderByDesc('id')
             ->paginate($this->perPage($request));
 
@@ -61,8 +48,45 @@ class ProjectProfitabilityController extends Controller
                 'last_page' => $projects->lastPage(),
                 'per_page' => $projects->perPage(),
                 'total' => $projects->total(),
+                'from' => $projects->firstItem() ?? 0,
+                'to' => $projects->lastItem() ?? 0,
             ],
+            // KPI atas seluruh hasil filter (bukan hanya halaman aktif), identik dengan baris ekspor.
+            'summary' => ['totals' => $this->report->summarize($filters, $branchIds, $from, $to)],
         ]);
+    }
+
+    /**
+     * Ekspor Excel/CSV: filter dan angka identik dengan daftar. `date_*` divalidasi FormRequest.
+     */
+    public function export(ProjectProfitabilityReportRequest $request): JsonResponse
+    {
+        $branchIds = $this->scopedBranchIds($request);
+        $validated = $request->validated();
+        ProjectRuleSet::assertOrdered($validated['date_from'] ?? null, $validated['date_to'] ?? null, 'date_to');
+
+        return $this->exportAction->execute($request, $branchIds);
+    }
+
+    /**
+     * Cabang yang boleh dilihat: cabang terpilih, atau seluruh cabang yang diizinkan user di perusahaan aktif
+     * (setara BranchScopeResolver::applyScope()).
+     *
+     * @return array<int, int>
+     */
+    private function scopedBranchIds(Request $request): array
+    {
+        $user = $request->user();
+        $companyId = $this->resolveActiveCompanyId($request);
+        $resolver = app(BranchScopeResolver::class);
+        $branchIdRaw = $request->query('branch_id');
+        $scopedBranchId = $resolver->resolve(
+            $user,
+            is_string($branchIdRaw) && preg_match('/\A[1-9]\d{0,17}\z/', $branchIdRaw) === 1 ? (int) $branchIdRaw : null,
+            companyId: $companyId,
+        );
+
+        return $scopedBranchId !== null ? [$scopedBranchId] : $resolver->allowedBranchIds($user, $companyId);
     }
 
     public function show(Request $request, Project $project): JsonResponse

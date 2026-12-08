@@ -42,6 +42,9 @@ class ProjectRevenueRecognitionResource extends JsonResource
             'unbilled_revenue_delta' => $recognition->unbilled_revenue_delta,
             'deferred_revenue_delta' => $recognition->deferred_revenue_delta,
             'journal_entry_id' => $recognition->journal_entry_id,
+            'journal_entry' => $recognition->relationLoaded('journalEntry') && $recognition->journalEntry !== null
+                ? ['id' => $recognition->journalEntry->id, 'entry_number' => $recognition->journalEntry->entry_number]
+                : null,
             'status' => $recognition->status,
             'notes' => $recognition->notes,
             'created_at' => $recognition->created_at?->toIso8601String(),

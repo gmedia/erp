@@ -241,6 +241,8 @@ class DatabaseSeeder extends Seeder
             // Halaman Unduh Aplikasi pada demo (#653); dilewati saat APP_ENV=production.
             MobileAppReleaseDemoSeeder::class,
             WmsLotSerialSampleDataSeeder::class,
+            // Proyek, WBS, timesheet, penagihan, dan pengakuan pendapatan PSAK 72 (T4C-PR6, #1120).
+            ProjectDemoSeeder::class,
         ]);
 
         $this->spreadIdenticalAuditTimestamps();
