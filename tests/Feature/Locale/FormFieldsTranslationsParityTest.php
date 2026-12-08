@@ -1,6 +1,6 @@
 <?php
 
-use Illuminate\Support\Facades\File;
+use App\Support\I18n\LocaleCatalog;
 
 uses()->group('locale');
 
@@ -9,7 +9,7 @@ uses()->group('locale');
  */
 function localeFormFieldTranslations(string $file): array
 {
-    $decoded = json_decode(File::get(lang_path($file)), true, 512, JSON_THROW_ON_ERROR);
+    $decoded = LocaleCatalog::load(basename($file, '.json'));
 
     return $decoded['form_fields'] ?? [];
 }
@@ -33,7 +33,7 @@ function sortedKeys(array $values): array
  */
 function localeValidationTranslations(string $file): array
 {
-    $decoded = json_decode(File::get(lang_path($file)), true, 512, JSON_THROW_ON_ERROR);
+    $decoded = LocaleCatalog::load(basename($file, '.json'));
 
     return $decoded['validation'] ?? [];
 }
@@ -347,7 +347,7 @@ test('fiscal year, coa version, account mapping, account and journal entry forms
 });
 
 test('item dialog shell labels keep the english text', function () {
-    $decoded = json_decode(File::get(lang_path('en.json')), true, 512, JSON_THROW_ON_ERROR);
+    $decoded = LocaleCatalog::load('en');
 
     expect($decoded['item_dialog'])->toBe([
         'add' => 'Add',

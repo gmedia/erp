@@ -1,13 +1,28 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const menuSeeder = readFileSync(
+const menusDir = resolve(root, 'database/seeders/menus');
+const menuSources = [
     resolve(root, 'database/seeders/MenuSeeder.php'),
-    'utf8',
-);
+    ...(existsSync(menusDir)
+        ? readdirSync(menusDir, { withFileTypes: true })
+              .filter(
+                  (entry) =>
+                      entry.isFile() &&
+                      !entry.name.startsWith('.') &&
+                      entry.name.endsWith('.php'),
+              )
+              .map((entry) => entry.name)
+              .sort()
+              .map((file) => resolve(menusDir, file))
+        : []),
+];
+const menuSeeder = menuSources
+    .map((file) => readFileSync(file, 'utf8'))
+    .join('\n');
 const iconMapSource = readFileSync(
     resolve(root, 'resources/js/lib/icon-map.ts'),
     'utf8',
@@ -22,7 +37,7 @@ const menuIcons = [
 ].sort();
 
 if (menuIcons.length === 0) {
-    console.error('No menu icons found in database/seeders/MenuSeeder.php.');
+    console.error('No menu icons found in database/seeders/MenuSeeder.php or database/seeders/menus/*.php.');
     process.exit(1);
 }
 

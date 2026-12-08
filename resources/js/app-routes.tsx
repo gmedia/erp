@@ -3,6 +3,7 @@ import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import GuestRoute from './components/guest-route';
 import ProtectedRoute from './components/protected-route';
+import { renderModuleRoutes } from './route-modules/module-routes';
 
 // Loading fallback for lazy-loaded pages
 const PageLoader = () => (
@@ -1551,6 +1552,9 @@ export default function AppRoutes() {
                         </P>
                     }
                 />
+
+                {/* Drop-in routes from resources/js/route-modules/modules/*.tsx */}
+                {renderModuleRoutes()}
 
                 {/* Root & fallback */}
                 <Route

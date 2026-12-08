@@ -4,10 +4,13 @@ namespace Database\Seeders;
 
 use App\Models\Menu;
 use App\Models\Permission;
+use Database\Seeders\Concerns\LoadsModularDefinitions;
 use Illuminate\Database\Seeder;
 
 class MenuSeeder extends Seeder
 {
+    use LoadsModularDefinitions;
+
     public function run(): void
     {
         $menus = [
@@ -1794,7 +1797,15 @@ class MenuSeeder extends Seeder
             ],
         ];
 
+        // Drop-in menus: database/seeders/menus/*.php (same structure as above).
+        $menus = [...$menus, ...$this->modularDefinitions($this->modularMenusPath())];
+        $this->assertUniqueNames($menus, 'menu');
         $this->createMenus($menus);
+    }
+
+    protected function modularMenusPath(): string
+    {
+        return __DIR__ . '/menus';
     }
 
     private function createMenus(array $items, ?Menu $parent = null)

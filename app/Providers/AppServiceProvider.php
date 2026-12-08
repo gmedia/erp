@@ -17,14 +17,19 @@ use App\Services\SocialAuth\Providers\MicrosoftProvider;
 use App\Services\Webhooks\SystemWebhookDnsResolver;
 use App\Services\Webhooks\WebhookDnsResolver;
 use App\Support\DocumentNumberResolver;
+use App\Support\I18n\ModularFileLoader;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Translation\Loader;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Translation\FileLoader;
+use Illuminate\Translation\TranslationServiceProvider;
 use Laravel\Socialite\Facades\Socialite;
+use ReflectionClass;
 use SocialiteProviders\Manager\Config;
 use Throwable;
 
@@ -38,6 +43,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(FcmAccessTokenProvider::class, GoogleServiceAccountTokenProvider::class);
 
         $this->app->scoped(DocumentNumberResolver::class);
+
+        $this->registerModularTranslationLoader();
 
         $this->app->bind(WebhookDnsResolver::class, SystemWebhookDnsResolver::class);
 
@@ -93,6 +100,33 @@ class AppServiceProvider extends ServiceProvider
         $this->bootMailSettings();
         $this->enforceProductionDebugMode();
         $this->bootPasswordResetUrl();
+    }
+
+    /**
+     * Additive: also reads `lang/{locale}/*.json` module files. The root
+     * `lang/{locale}.json` keeps working exactly as before. Extending (not
+     * rebinding) survives the framework's deferred TranslationServiceProvider.
+     */
+    protected function registerModularTranslationLoader(): void
+    {
+        $this->app->extend('translation.loader', function (Loader $loader, $app): Loader {
+            $providerFile = (new ReflectionClass(TranslationServiceProvider::class))->getFileName();
+            $frameworkLang = dirname((string) $providerFile) . '/lang';
+
+            $modular = new ModularFileLoader($app['files'], [$frameworkLang, $app['path.lang']]);
+
+            if ($loader instanceof FileLoader) {
+                foreach ($loader->jsonPaths() as $jsonPath) {
+                    $modular->addJsonPath($jsonPath);
+                }
+
+                foreach ($loader->namespaces() as $namespace => $hint) {
+                    $modular->addNamespace($namespace, $hint);
+                }
+            }
+
+            return $modular;
+        });
     }
 
     /**

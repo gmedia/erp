@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -27,8 +27,42 @@ function walk(dir) {
     });
 }
 
+function readJson(path) {
+    return JSON.parse(readFileSync(path, 'utf8'));
+}
+
+function isPlainObject(value) {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+// Sama dengan array_replace_recursive: objek digabung, nilai lain ditimpa.
+function deepMerge(target, source) {
+    for (const [key, value] of Object.entries(source)) {
+        target[key] =
+            isPlainObject(value) && isPlainObject(target[key]) ? deepMerge(target[key], value) : value;
+    }
+    return target;
+}
+
+// lang/{locale}.json lalu setiap lang/{locale}/*.json (alfabetis), seperti LocaleCatalog.
 function loadJson(locale) {
-    return JSON.parse(readFileSync(resolve(root, 'lang', `${locale}.json`), 'utf8'));
+    const moduleDir = resolve(root, 'lang', locale);
+    const moduleFiles = existsSync(moduleDir)
+        ? readdirSync(moduleDir, { withFileTypes: true })
+              .filter(
+                  (entry) =>
+                      entry.isFile() &&
+                      !entry.name.startsWith('.') &&
+                      entry.name.endsWith('.json'),
+              )
+              .map((entry) => entry.name)
+              .sort()
+        : [];
+
+    return moduleFiles.reduce(
+        (catalog, file) => deepMerge(catalog, readJson(join(moduleDir, file))),
+        readJson(resolve(root, 'lang', `${locale}.json`)),
+    );
 }
 
 const translations = Object.fromEntries(locales.map((locale) => [locale, loadJson(locale)]));
@@ -64,7 +98,7 @@ if (violations.length > 0) {
     console.error(`Found ${violations.length} missing flat backend translation key(s):\n`);
     console.error(violations.map((v) => `  ${v}`).join('\n'));
     console.error(
-        '\nTambahkan kunci datar (mis. "supplier_return.items_locked") di lang/en.json DAN lang/id.json.',
+        '\nTambahkan kunci datar (mis. "supplier_return.items_locked") di lang/en.json atau lang/en/*.json DAN lang/id.json atau lang/id/*.json.',
     );
     process.exit(1);
 }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\I18n\LocaleCatalog;
 use Illuminate\Support\Facades\File;
 
 uses()->group('locale');
@@ -9,7 +10,7 @@ uses()->group('locale');
  */
 function localeApiErrorTranslations(string $file): array
 {
-    $decoded = json_decode(File::get(lang_path($file)), true, 512, JSON_THROW_ON_ERROR);
+    $decoded = LocaleCatalog::load(basename($file, '.json'));
 
     return $decoded['api_error'] ?? [];
 }
