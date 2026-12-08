@@ -1089,7 +1089,7 @@ describe('Permission API Access', function () {
    # WAJIB baca file referensi sebelum coding
     baca app/Http/Controllers/UserController.php (baris 1–220)
     baca app/Http/Controllers/PermissionController.php (baris 1–220)
-    baca tests/Feature/UserControllerTest.php (baris 1–260)
+    baca tests/Feature/Users/UserControllerTest.php (baris 1–260)
    ```
 
 ### Phase 2: Backend Implementation
@@ -1125,7 +1125,7 @@ describe('Permission API Access', function () {
    ```bash
    routes/api/{feature}.php
    ```
-   - API-only routes (frontend via app-routes.tsx)
+   - API-only routes (frontend via app-routes.tsx); daftarkan dengan satu `require __DIR__ . '/api/{feature}.php';` di grup `auth:sanctum` pada `routes/api.php` (loader, bukan tempat route modul)
 
 5. **Resource** (if needed)
    ```bash
@@ -1263,7 +1263,7 @@ Gunakan `./vendor/bin/sail artisan route:list --path=api/{slug}` untuk verify ro
 - [ ] Frontend route registered
 - [ ] API routes registered dengan nested pattern
 - [ ] Permission middleware configured
-- [ ] Routes verified dengan `list-routes`
+- [ ] Routes verified dengan `./vendor/bin/sail artisan route:list --path=api/{slug}`
 
 ---
 
@@ -1382,6 +1382,6 @@ npx shadcn@latest add {name}   # hanya jika komponen belum ada
 **Always read before implementation:**
 - `app/Http/Controllers/UserController.php`
 - `app/Http/Controllers/PermissionController.php`
-- `tests/Feature/UserControllerTest.php`
+- `tests/Feature/Users/UserControllerTest.php`
 - `resources/js/pages/users/index.tsx`
 - `resources/js/pages/permissions/index.tsx`
