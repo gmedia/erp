@@ -112,7 +112,7 @@ function zeroReworkFindNullOnDeleteViolations(string $source): array
         $statement = implode("\n", array_slice($lines, $start, $index - $start + 1));
         $leadingComment = $start > 0 ? $lines[$start - 1] : '';
 
-        $allowPattern = '/@allow-null-on-delete:\s*\S/';
+        $allowPattern = '/@allow-null-on-delete:\h*\S/';
         if (preg_match($allowPattern, $statement) === 1 || preg_match($allowPattern, $leadingComment) === 1) {
             continue;
         }
