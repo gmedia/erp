@@ -3656,6 +3656,8 @@
             "copy": "Salin",
             "copied": "Tersalin ke papan klip.",
             "copy_failed": "Gagal menyalin. Pilih teksnya lalu salin secara manual.",
+            "load_failed": "Gagal memuat data. Silakan coba lagi.",
+            "retry": "Coba lagi",
             "reveal_close": "Sudah saya simpan, tutup",
             "status_active": "Aktif",
             "status_revoked": "Dicabut",

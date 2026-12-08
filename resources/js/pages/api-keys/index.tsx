@@ -1,6 +1,10 @@
 'use client';
 
-import { apiKeyColumns } from '@/components/api-keys/ApiKeyColumns';
+import {
+    apiKeyColumns,
+    apiKeyExtraActions,
+    type ApiKeyExtraActionHandlers,
+} from '@/components/api-keys/ApiKeyColumns';
 import { ApiKeyForm } from '@/components/api-keys/ApiKeyForm';
 import { ApiKeyUsageDrawer } from '@/components/api-keys/ApiKeyUsageDrawer';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -80,20 +84,19 @@ export default function ApiKeysPage() {
     });
 
     const columns = useMemo(
-        () =>
-            apiKeyColumns({
-                canEdit: can('api_key.edit'),
-                canRotate: can('api_key.rotate'),
-                canRevoke: can('api_key.revoke'),
-                canDelete: can('api_key.delete'),
-                onEdit: crud.handleEdit,
-                onDelete: crud.handleDelete,
-                onRotate: (item) => setPending({ action: 'rotate', item }),
-                onRevoke: (item) => setPending({ action: 'revoke', item }),
-                onUsage: setUsageKey,
-                companyNames,
-            }),
-        [can, crud.handleEdit, crud.handleDelete, companyNames],
+        () => apiKeyColumns({ companyNames }),
+        [companyNames],
+    );
+
+    const extraHandlers = useMemo<ApiKeyExtraActionHandlers>(
+        () => ({
+            canRotate: can('api_key.rotate'),
+            canRevoke: can('api_key.revoke'),
+            onRotate: (item) => setPending({ action: 'rotate', item }),
+            onRevoke: (item) => setPending({ action: 'revoke', item }),
+            onUsage: setUsageKey,
+        }),
+        [can],
     );
 
     const dialogConfig: StatusActionConfig<KeyAction> | undefined = pending
@@ -135,6 +138,13 @@ export default function ApiKeysPage() {
                         }}
                         onAdd={
                             can('api_key.create') ? crud.handleAdd : undefined
+                        }
+                        onEdit={crud.handleEdit}
+                        onDelete={crud.handleDelete}
+                        canEdit={() => can('api_key.edit')}
+                        canDelete={() => can('api_key.delete')}
+                        getExtraActionItems={(item) =>
+                            apiKeyExtraActions(item, extraHandlers, t)
                         }
                     />
                 </div>

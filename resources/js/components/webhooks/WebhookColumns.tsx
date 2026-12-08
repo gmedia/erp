@@ -1,6 +1,5 @@
 'use client';
 
-import { GenericActions } from '@/components/common/ActionsDropdown';
 import { LabelText } from '@/components/common/TranslatedText';
 import { Badge } from '@/components/ui/badge';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
@@ -8,24 +7,19 @@ import { BadgeList } from '@/components/webhooks-api/BadgeList';
 import { WebhookApiStatusBadge } from '@/components/webhooks-api/WebhookApiStatusBadge';
 import { useTranslation } from '@/contexts/i18n-context';
 import type { WebhookEndpoint } from '@/types/webhook';
-import { createTextColumn } from '@/utils/columns';
+import { createActionsColumn, createTextColumn } from '@/utils/columns';
 import { formatDateTimeByRegionalSettings } from '@/utils/date-format';
-import {
-    createCustomActionsColumn,
-    mobileCardMeta,
-} from '@/utils/mobile-card-meta';
+import { mobileCardMeta } from '@/utils/mobile-card-meta';
 import type { ColumnDef } from '@tanstack/react-table';
+import type { ReactNode } from 'react';
 
-export interface WebhookColumnActions {
+export interface WebhookExtraActionHandlers {
     canEdit: boolean;
     canRotate: boolean;
     canTest: boolean;
-    canDelete: boolean;
-    onEdit: (item: WebhookEndpoint) => void;
     onRotate: (item: WebhookEndpoint) => void;
     onTest: (item: WebhookEndpoint) => void;
     onReenable: (item: WebhookEndpoint) => void;
-    onDelete: (item: WebhookEndpoint) => void;
     onDeliveries: (item: WebhookEndpoint) => void;
 }
 
@@ -63,65 +57,57 @@ function WebhookRotationCell({ item }: Readonly<{ item: WebhookEndpoint }>) {
     );
 }
 
-function WebhookRowActions({
-    item,
-    actions,
-}: Readonly<{ item: WebhookEndpoint; actions: WebhookColumnActions }>) {
-    const { t } = useTranslation();
+/** Aksi tambahan baris (tanpa edit/hapus): dipakai desktop dan kartu mobile. */
+export function webhookExtraActions(
+    item: WebhookEndpoint,
+    actions: WebhookExtraActionHandlers,
+    t: (key: string) => string,
+): ReactNode[] {
     const tripped = endpointStatus(item) === 'tripped';
 
-    return (
-        <GenericActions
-            item={item}
-            onEdit={actions.canEdit ? actions.onEdit : undefined}
-            onDelete={actions.canDelete ? actions.onDelete : undefined}
-            extraItems={[
-                <DropdownMenuItem
-                    key="deliveries"
-                    onSelect={() => actions.onDeliveries(item)}
-                >
-                    {t('page.webhooks.deliveries')}
-                </DropdownMenuItem>,
-                ...(actions.canRotate
-                    ? [
-                          <DropdownMenuItem
-                              key="rotate"
-                              onSelect={() => actions.onRotate(item)}
-                          >
-                              {t('page.webhooks.rotate_secret')}
-                          </DropdownMenuItem>,
-                      ]
-                    : []),
-                ...(actions.canTest && item.is_active
-                    ? [
-                          <DropdownMenuItem
-                              key="test"
-                              onSelect={() => actions.onTest(item)}
-                          >
-                              {t('page.webhooks.test_ping')}
-                          </DropdownMenuItem>,
-                      ]
-                    : []),
-                ...(actions.canEdit && !item.is_active
-                    ? [
-                          <DropdownMenuItem
-                              key="reenable"
-                              onSelect={() => actions.onReenable(item)}
-                          >
-                              {tripped
-                                  ? t('page.webhooks.reenable_tripped')
-                                  : t('page.webhooks.reenable')}
-                          </DropdownMenuItem>,
-                      ]
-                    : []),
-            ]}
-        />
-    );
+    return [
+        <DropdownMenuItem
+            key="deliveries"
+            onSelect={() => actions.onDeliveries(item)}
+        >
+            {t('page.webhooks.deliveries')}
+        </DropdownMenuItem>,
+        ...(actions.canRotate
+            ? [
+                  <DropdownMenuItem
+                      key="rotate"
+                      onSelect={() => actions.onRotate(item)}
+                  >
+                      {t('page.webhooks.rotate_secret')}
+                  </DropdownMenuItem>,
+              ]
+            : []),
+        ...(actions.canTest && item.is_active
+            ? [
+                  <DropdownMenuItem
+                      key="test"
+                      onSelect={() => actions.onTest(item)}
+                  >
+                      {t('page.webhooks.test_ping')}
+                  </DropdownMenuItem>,
+              ]
+            : []),
+        ...(actions.canEdit && !item.is_active
+            ? [
+                  <DropdownMenuItem
+                      key="reenable"
+                      onSelect={() => actions.onReenable(item)}
+                  >
+                      {tripped
+                          ? t('page.webhooks.reenable_tripped')
+                          : t('page.webhooks.reenable')}
+                  </DropdownMenuItem>,
+              ]
+            : []),
+    ];
 }
 
-export function webhookColumns(
-    actions: WebhookColumnActions,
-): ColumnDef<WebhookEndpoint>[] {
+export function webhookColumns(): ColumnDef<WebhookEndpoint>[] {
     return [
         createTextColumn<WebhookEndpoint>({
             accessorKey: 'name',
@@ -207,8 +193,6 @@ export function webhookColumns(
                 <WebhookApiStatusBadge status={endpointStatus(row.original)} />
             ),
         },
-        createCustomActionsColumn<WebhookEndpoint>((item) => (
-            <WebhookRowActions item={item} actions={actions} />
-        )),
+        createActionsColumn<WebhookEndpoint>(),
     ];
 }

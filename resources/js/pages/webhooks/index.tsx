@@ -13,7 +13,11 @@ import {
     useSecretReveal,
     useSecretSubmit,
 } from '@/components/webhooks-api/useSecretMutations';
-import { webhookColumns } from '@/components/webhooks/WebhookColumns';
+import {
+    webhookColumns,
+    webhookExtraActions,
+    type WebhookExtraActionHandlers,
+} from '@/components/webhooks/WebhookColumns';
 import { WebhookDeliveriesDrawer } from '@/components/webhooks/WebhookDeliveriesDrawer';
 import { WebhookForm } from '@/components/webhooks/WebhookForm';
 import { useTranslation } from '@/contexts/i18n-context';
@@ -113,21 +117,19 @@ export default function WebhooksPage() {
         },
     });
 
-    const columns = useMemo(
-        () =>
-            webhookColumns({
-                canEdit: can('webhook.edit'),
-                canRotate: can('webhook.rotate'),
-                canTest: can('webhook.test'),
-                canDelete: can('webhook.delete'),
-                onEdit: crud.handleEdit,
-                onDelete: crud.handleDelete,
-                onRotate: (item) => setPending({ action: 'rotate', item }),
-                onTest: (item) => setPending({ action: 'test', item }),
-                onReenable: (item) => setPending({ action: 'reenable', item }),
-                onDeliveries: setDeliveriesFor,
-            }),
-        [can, crud.handleEdit, crud.handleDelete],
+    const columns = useMemo(() => webhookColumns(), []);
+
+    const extraHandlers = useMemo<WebhookExtraActionHandlers>(
+        () => ({
+            canEdit: can('webhook.edit'),
+            canRotate: can('webhook.rotate'),
+            canTest: can('webhook.test'),
+            onRotate: (item) => setPending({ action: 'rotate', item }),
+            onTest: (item) => setPending({ action: 'test', item }),
+            onReenable: (item) => setPending({ action: 'reenable', item }),
+            onDeliveries: setDeliveriesFor,
+        }),
+        [can],
     );
 
     const dialogConfig: StatusActionConfig<EndpointAction> | undefined = pending
@@ -169,6 +171,13 @@ export default function WebhooksPage() {
                         }}
                         onAdd={
                             can('webhook.create') ? crud.handleAdd : undefined
+                        }
+                        onEdit={crud.handleEdit}
+                        onDelete={crud.handleDelete}
+                        canEdit={() => can('webhook.edit')}
+                        canDelete={() => can('webhook.delete')}
+                        getExtraActionItems={(item) =>
+                            webhookExtraActions(item, extraHandlers, t)
                         }
                     />
                 </div>

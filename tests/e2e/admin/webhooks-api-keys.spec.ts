@@ -291,6 +291,42 @@ test.describe('Kunci API', () => {
         await expect(item).toContainText('/api/external/v1/products');
         await expect(item).toContainText('200');
     });
+
+    test('menghapus kunci lewat dialog dengan pesan bernama kunci dan URL ULID', async ({
+        page,
+    }) => {
+        await login(page);
+        const name = `Hapus ${suffix()}`;
+        const { key } = await seedApiKey(page, name);
+
+        await openId(page, '/admin/api-keys');
+        const row = await searchTable(page, name, '/api/api-keys');
+        await openRowMenu(page, row, 'Delete');
+
+        const confirm = page.getByRole('alertdialog', {
+            name: 'Apakah Anda yakin?',
+        });
+        await expect(confirm).toBeVisible();
+        await expect(confirm).toContainText(
+            `Kunci API ${name} akan dihapus permanen`,
+        );
+        await expect(confirm).not.toContainText('{name}');
+
+        const deleted = page.waitForResponse(
+            (r) =>
+                r.url().endsWith(`/api/api-keys/${key.ulid}`) &&
+                r.request().method() === 'DELETE',
+        );
+        await confirm
+            .getByRole('button', { name: 'Hapus', exact: true })
+            .click();
+        await expectResponseOk(await deleted);
+
+        await expect(confirm).not.toBeVisible();
+        await expect(page.locator('tbody tr', { hasText: name })).toHaveCount(
+            0,
+        );
+    });
 });
 
 test.describe('Webhook', () => {
@@ -467,5 +503,73 @@ test.describe('Webhook', () => {
             .first();
         await expect(card).toBeVisible();
         await expect(card).toContainText('sales_order.confirmed');
+    });
+
+    test('menghapus endpoint lewat dialog dengan pesan bernama endpoint dan URL ULID', async ({
+        page,
+    }) => {
+        await login(page);
+        const name = `Hapus ${suffix()}`;
+        const endpoint = await seedWebhook(page, name);
+
+        await openId(page, '/admin/webhooks');
+        const row = await searchTable(page, name, '/api/webhooks');
+        await openRowMenu(page, row, 'Delete');
+
+        const confirm = page.getByRole('alertdialog', {
+            name: 'Apakah Anda yakin?',
+        });
+        await expect(confirm).toBeVisible();
+        await expect(confirm).toContainText(
+            `Endpoint webhook ${name} beserta riwayat pengirimannya akan dihapus permanen`,
+        );
+        await expect(confirm).not.toContainText('{name}');
+
+        const deleted = page.waitForResponse(
+            (r) =>
+                r.url().endsWith(`/api/webhooks/${endpoint.ulid}`) &&
+                r.request().method() === 'DELETE',
+        );
+        await confirm
+            .getByRole('button', { name: 'Hapus', exact: true })
+            .click();
+        await expectResponseOk(await deleted);
+
+        await expect(confirm).not.toBeVisible();
+        await expect(page.locator('tbody tr', { hasText: name })).toHaveCount(
+            0,
+        );
+    });
+
+    test('menu aksi kartu ponsel sama dengan desktop dan tidak kosong', async ({
+        page,
+    }) => {
+        await login(page);
+        const name = `Menu ${suffix()}`;
+        await seedWebhook(page, name);
+        await page.setViewportSize({ width: 390, height: 844 });
+
+        await openId(page, '/admin/webhooks');
+        const card = page
+            .getByTestId('mobile-card')
+            .filter({ hasText: name })
+            .first();
+        await expect(card).toBeVisible();
+
+        await card
+            .getByTestId('mobile-card-actions')
+            .getByRole('button')
+            .click();
+        for (const item of [
+            'Edit',
+            'Delete',
+            'Log pengiriman',
+            'Rotasi secret',
+            'Kirim ping uji',
+        ]) {
+            await expect(
+                page.getByRole('menuitem', { name: item, exact: true }),
+            ).toBeVisible();
+        }
     });
 });

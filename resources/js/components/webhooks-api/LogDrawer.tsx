@@ -94,6 +94,23 @@ export function LogDrawer<T extends { id: number }>({
                         <div className="flex justify-center py-8">
                             <Loader2 className="size-6 animate-spin text-primary" />
                         </div>
+                    ) : query.isError ? (
+                        <div
+                            role="alert"
+                            className="space-y-3 rounded-lg border border-destructive bg-card p-6 text-center text-sm text-destructive-foreground"
+                            data-testid={`${testId}-error`}
+                        >
+                            <p>{t('page.webhooks_api.load_failed')}</p>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="max-md:h-11"
+                                onClick={() => void query.refetch()}
+                            >
+                                {t('page.webhooks_api.retry')}
+                            </Button>
+                        </div>
                     ) : rows.length === 0 ? (
                         <p
                             className="rounded-lg border bg-card p-6 text-center text-sm text-muted-foreground"

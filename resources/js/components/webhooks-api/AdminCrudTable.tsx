@@ -6,6 +6,7 @@ import type { TranslatableLabel } from '@/components/common/TranslatedText';
 import type { FilterState } from '@/hooks/useCrudFilters';
 import type { CrudPageState } from '@/hooks/useCrudPage';
 import type { ColumnDef } from '@tanstack/react-table';
+import type { ReactNode } from 'react';
 
 interface AdminCrudTableProps<T extends object, F = unknown> {
     crud: CrudPageState<T, F, FilterState>;
@@ -13,15 +14,28 @@ interface AdminCrudTableProps<T extends object, F = unknown> {
     entityName: string;
     searchPlaceholder: TranslatableLabel;
     onAdd?: () => void;
+    onEdit?: (item: T) => void;
+    onDelete?: (item: T) => void;
+    canEdit?: (item: T) => boolean;
+    canDelete?: (item: T) => boolean;
+    getExtraActionItems?: (item: T) => ReactNode[];
 }
 
-/** DataTable admin (per_page 15 dari `useCrudPage`) tanpa ekspor; aksi baris lewat kolom kustom. */
+/**
+ * DataTable admin (per_page 15 dari `useCrudPage`) tanpa ekspor. Aksi baris
+ * diteruskan ke DataTable agar menu `...` desktop dan kartu mobile identik.
+ */
 export function AdminCrudTable<T extends object, F = unknown>({
     crud,
     columns,
     entityName,
     searchPlaceholder,
     onAdd,
+    onEdit,
+    onDelete,
+    canEdit,
+    canDelete,
+    getExtraActionItems,
 }: Readonly<AdminCrudTableProps<T, F>>) {
     return (
         <DataTable<T>
@@ -42,6 +56,11 @@ export function AdminCrudTable<T extends object, F = unknown>({
             exportEndpoint=""
             entityName={entityName}
             onAdd={onAdd}
+            onEdit={onEdit}
+            onDelete={onDelete}
+            canEdit={canEdit}
+            canDelete={canDelete}
+            getExtraActionItems={getExtraActionItems}
         />
     );
 }

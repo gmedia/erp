@@ -3656,6 +3656,8 @@
             "copy": "Copy",
             "copied": "Copied to clipboard.",
             "copy_failed": "Failed to copy. Select the text and copy it manually.",
+            "load_failed": "Failed to load data. Please try again.",
+            "retry": "Retry",
             "reveal_close": "I have saved it, close",
             "status_active": "Active",
             "status_revoked": "Revoked",
