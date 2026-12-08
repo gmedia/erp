@@ -1,10 +1,4 @@
-import {
-    LabelText,
-    type TranslatableLabel,
-} from '@/components/common/TranslatedText';
-import type { MobileColumnRole } from '@/types/table';
-import type { CellContext, ColumnDef } from '@tanstack/react-table';
-import { createElement, type ReactNode } from 'react';
+export { createMetaColumn, type MetaColumnOptions } from '@/utils/meta-column';
 
 export const OVERTIME_STATUSES = [
     'draft',
@@ -134,36 +128,4 @@ export function resolveOvertimeActions(
         reject: permissions.canApprove && canRejectOvertime(item),
         cancel: permissions.canEdit && canCancelOvertime(item),
     };
-}
-
-export interface MetaColumnOptions<T> {
-    id: string;
-    /** Kunci properti atau fungsi akses nilai kolom. */
-    accessor: (keyof T & string) | ((row: T) => unknown);
-    label: TranslatableLabel;
-    mobile: MobileColumnRole;
-    cell: (context: CellContext<T, unknown>) => ReactNode;
-}
-
-/**
- * Kolom tabel dengan header berlabel + meta kartu ponsel (label header = label kartu).
- * Menggantikan blok kolom 18 baris yang berulang di kolom pengajuan dan tarif lembur.
- */
-export function createMetaColumn<T>({
-    id,
-    accessor,
-    label,
-    mobile,
-    cell,
-}: MetaColumnOptions<T>): ColumnDef<T> {
-    const base = {
-        id,
-        header: () => createElement(LabelText, { label }),
-        meta: { headerLabel: label, mobileLabel: label, mobile },
-        cell,
-    };
-
-    return typeof accessor === 'function'
-        ? { ...base, accessorFn: accessor }
-        : { ...base, accessorKey: accessor };
 }
