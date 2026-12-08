@@ -1,0 +1,642 @@
+import { expect, type Locator, type Page, test } from '@playwright/test';
+import { DEFAULT_E2E_PASSWORD, E2E_DELEGATE_EMAIL } from '../helpers';
+
+/**
+ * E2E Production Orders — eksekusi & selisih biaya UI (T4B-PR6, #1106).
+ *
+ * Setiap test MANDIRI: produk, BOM, gudang, dan stok dibuat lewat API dengan kode unik per test,
+ * cabang diambil dari gudang yang dibuat (tanpa hardcode nama cabang). URL API memakai `ulid`
+ * (Rule 10); dialog Playwright di-scope dengan `getByRole('dialog', { name })`. Rilis memakai
+ * pengguna kedua karena pembuat/pengaju tidak boleh merilis ordernya sendiri (SoD).
+ */
+
+const TOKEN_KEY = 'api_token';
+const ROUTE = '/manufacturing/production-orders';
+
+let sequence = 0;
+
+function uniqueSuffix(): string {
+    sequence += 1;
+    return `${Date.now().toString(36).toUpperCase()}${sequence}`;
+}
+
+function bearer(token: string) {
+    return { Accept: 'application/json', Authorization: `Bearer ${token}` };
+}
+
+async function adminToken(page: Page): Promise<string> {
+    await page.goto(ROUTE);
+    const token = await page.evaluate(
+        (key) => localStorage.getItem(key),
+        TOKEN_KEY,
+    );
+    expect(token, 'api_token admin harus ada di localStorage').toBeTruthy();
+    return token as string;
+}
+
+async function secondUserToken(page: Page): Promise<string> {
+    const response = await page.context().request.post('/api/login', {
+        headers: { Accept: 'application/json' },
+        data: { email: E2E_DELEGATE_EMAIL, password: DEFAULT_E2E_PASSWORD },
+    });
+    expect(response.ok(), await response.text()).toBeTruthy();
+    return ((await response.json()) as { token: string }).token;
+}
+
+interface Ref {
+    id: number;
+}
+
+interface ProductRef extends Ref {
+    code: string;
+    name: string;
+}
+
+interface WarehouseRef extends Ref {
+    code: string;
+    name: string;
+    branch_id: number;
+}
+
+interface OrderRef {
+    ulid: string;
+    order_number: string;
+    status: string;
+    material_cost: string;
+    overhead_cost: string;
+    total_cost: string;
+    wip_journal: { entry_number: string } | null;
+    completion_journal: { entry_number: string } | null;
+    items: { id: number; quantity_used: string }[];
+}
+
+async function firstId(
+    page: Page,
+    token: string,
+    path: string,
+): Promise<number> {
+    const response = await page.request.get(`${path}?per_page=1`, {
+        headers: bearer(token),
+    });
+    expect(response.ok(), await response.text()).toBeTruthy();
+    const json = (await response.json()) as { data: Ref[] };
+    expect(json.data.length, `${path} harus punya data seed`).toBeGreaterThan(
+        0,
+    );
+    return json.data[0].id;
+}
+
+async function createProduct(
+    page: Page,
+    token: string,
+    type: 'finished_good' | 'raw_material',
+    label: string,
+    cost: string,
+): Promise<ProductRef> {
+    const suffix = uniqueSuffix();
+    const response = await page.request.post('/api/products', {
+        headers: bearer(token),
+        data: {
+            code: `E2E-PO-${suffix}`,
+            name: `${label} ${suffix}`,
+            type,
+            product_category_id: await firstId(
+                page,
+                token,
+                '/api/product-categories',
+            ),
+            unit_id: await firstId(page, token, '/api/units'),
+            cost,
+            selling_price: '0',
+            billing_model: 'one_time',
+            status: 'active',
+        },
+    });
+    expect(response.status(), await response.text()).toBe(201);
+    return ((await response.json()) as { data: ProductRef }).data;
+}
+
+async function createWarehouse(
+    page: Page,
+    token: string,
+    label: string,
+): Promise<WarehouseRef> {
+    const suffix = uniqueSuffix();
+    const response = await page.request.post('/api/warehouses', {
+        headers: bearer(token),
+        data: {
+            branch_id: await firstId(page, token, '/api/branches'),
+            code: `WH-${suffix}`,
+            name: `${label} ${suffix}`,
+        },
+    });
+    expect(response.status(), await response.text()).toBe(201);
+    return ((await response.json()) as { data: WarehouseRef }).data;
+}
+
+/** Saldo awal stok lewat penyesuaian stok yang langsung disetujui. */
+async function seedStock(
+    page: Page,
+    token: string,
+    warehouse: WarehouseRef,
+    product: ProductRef,
+    quantity: string,
+    unitCost: string,
+): Promise<void> {
+    const response = await page.request.post('/api/stock-adjustments', {
+        headers: bearer(token),
+        data: {
+            warehouse_id: warehouse.id,
+            adjustment_date: new Date().toISOString().slice(0, 10),
+            adjustment_type: 'initial_stock',
+            status: 'approved',
+            items: [
+                {
+                    product_id: product.id,
+                    unit_id: await firstId(page, token, '/api/units'),
+                    quantity_adjusted: quantity,
+                    unit_cost: unitCost,
+                },
+            ],
+        },
+    });
+    expect(response.status(), await response.text()).toBe(201);
+}
+
+interface World {
+    token: string;
+    finished: ProductRef;
+    material: ProductRef;
+    source: WarehouseRef;
+    target: WarehouseRef;
+    bomCode: string;
+}
+
+/** BOM aktif (1 produk jadi = 2 bahan baku, overhead standar 0) plus stok bahan di gudang sumber. */
+async function createWorld(page: Page): Promise<World> {
+    const token = await adminToken(page);
+    const finished = await createProduct(
+        page,
+        token,
+        'finished_good',
+        'Kursi Kantor',
+        '0',
+    );
+    const material = await createProduct(
+        page,
+        token,
+        'raw_material',
+        'Rangka Besi',
+        '100',
+    );
+    const source = await createWarehouse(page, token, 'Gudang Bahan');
+    const target = await createWarehouse(page, token, 'Gudang Jadi');
+    await seedStock(page, token, source, material, '100', '100');
+
+    const created = await page.request.post('/api/boms', {
+        headers: bearer(token),
+        data: {
+            finished_product_id: finished.id,
+            code: `BOM-${finished.code}`,
+            name: `Resep ${finished.name}`,
+            standard_batch_size: '1',
+            standard_overhead_cost: '0',
+            branch_id: source.branch_id,
+            lines: [
+                {
+                    raw_material_id: material.id,
+                    quantity: '2',
+                    waste_percentage: '0',
+                },
+            ],
+        },
+    });
+    expect(created.status(), await created.text()).toBe(201);
+    const bom = (
+        (await created.json()) as {
+            data: { ulid: string; code: string; versions: { ulid: string }[] };
+        }
+    ).data;
+    const activated = await page.request.post(
+        `/api/boms/${bom.ulid}/versions/${bom.versions[0].ulid}/activate`,
+        { headers: bearer(token) },
+    );
+    expect(activated.ok(), await activated.text()).toBeTruthy();
+
+    return { token, finished, material, source, target, bomCode: bom.code };
+}
+
+async function createOrderViaApi(
+    page: Page,
+    world: World,
+    quantity = '5',
+): Promise<OrderRef> {
+    const response = await page.request.post('/api/production-orders', {
+        headers: bearer(world.token),
+        data: {
+            product_id: world.finished.id,
+            branch_id: world.source.branch_id,
+            quantity,
+            source_warehouse_id: world.source.id,
+            target_warehouse_id: world.target.id,
+            planned_start_date: new Date().toISOString().slice(0, 10),
+        },
+    });
+    expect(response.status(), await response.text()).toBe(201);
+    return ((await response.json()) as { data: OrderRef }).data;
+}
+
+/** Ajukan oleh pembuat, lalu rilis oleh pengguna kedua (SoD). */
+async function releaseViaApi(
+    page: Page,
+    world: World,
+    order: OrderRef,
+): Promise<void> {
+    const submitted = await page.request.post(
+        `/api/production-orders/${order.ulid}/submit`,
+        {
+            headers: bearer(world.token),
+        },
+    );
+    expect(submitted.ok(), await submitted.text()).toBeTruthy();
+    const released = await page.request.post(
+        `/api/production-orders/${order.ulid}/release`,
+        {
+            headers: bearer(await secondUserToken(page)),
+        },
+    );
+    expect(released.ok(), await released.text()).toBeTruthy();
+}
+
+async function fetchOrder(
+    page: Page,
+    token: string,
+    ulid: string,
+): Promise<OrderRef> {
+    const response = await page.request.get(`/api/production-orders/${ulid}`, {
+        headers: bearer(token),
+    });
+    expect(response.ok(), await response.text()).toBeTruthy();
+    return ((await response.json()) as { data: OrderRef }).data;
+}
+
+async function searchOrder(page: Page, orderNumber: string): Promise<void> {
+    await page.goto(ROUTE);
+    const search = page.getByPlaceholder('Cari nomor order atau produk...');
+    await expect(search).toBeVisible();
+    await search.fill(orderNumber);
+    await search.press('Enter');
+}
+
+async function openDetail(page: Page, orderNumber: string): Promise<Locator> {
+    await searchOrder(page, orderNumber);
+    const row = page.getByRole('row').filter({ hasText: orderNumber });
+    await expect(row).toBeVisible();
+    await row.getByRole('button', { name: 'Aksi' }).click();
+    await page.getByRole('menuitem', { name: 'View' }).click();
+    const dialog = page.getByRole('dialog', { name: new RegExp(orderNumber) });
+    await expect(dialog).toBeVisible();
+    return dialog;
+}
+
+async function pickAsyncOption(
+    page: Page,
+    combobox: Locator,
+    search: string,
+): Promise<void> {
+    await combobox.click();
+    await page.getByPlaceholder('Search...').fill(search);
+    await page
+        .getByRole('button', { name: new RegExp(search) })
+        .first()
+        .click();
+    // Popover lama harus tertutup sebelum pemilih berikutnya dibuka (hindari dua kolom `Search...`).
+    await expect(page.getByPlaceholder('Search...')).toHaveCount(0);
+}
+
+async function confirmAlert(
+    page: Page,
+    name: RegExp,
+    confirmLabel: string,
+): Promise<void> {
+    const alert = page.getByRole('alertdialog', { name });
+    await expect(alert).toBeVisible();
+    await alert
+        .getByRole('button', { name: confirmLabel, exact: true })
+        .click();
+}
+
+test.describe('Manufacturing — Perintah Produksi', () => {
+    test.beforeEach(async ({ page }) => {
+        await page.addInitScript(() =>
+            localStorage.setItem('app_locale', 'id'),
+        );
+    });
+
+    test('membuat perintah produksi dari BOM aktif memuat komponen otomatis', async ({
+        page,
+    }) => {
+        const world = await createWorld(page);
+
+        await page.goto(ROUTE);
+        await page.getByTestId('add-button').click();
+
+        const dialog = page.getByRole('dialog', {
+            name: 'Buat Perintah Produksi',
+        });
+        await expect(dialog).toBeVisible();
+
+        // Pengguna lintas cabang wajib memilih cabang; nama cabang diambil dari API (bukan hardcode).
+        const branch = await page.request.get(
+            `/api/branches/${world.source.branch_id}`,
+            {
+                headers: bearer(world.token),
+            },
+        );
+        const branchName = ((await branch.json()) as { data: { name: string } })
+            .data.name;
+        await pickAsyncOption(
+            page,
+            dialog.getByRole('combobox', { name: 'Cabang' }),
+            branchName,
+        );
+        await pickAsyncOption(
+            page,
+            dialog.getByRole('combobox', { name: 'Produk Jadi' }),
+            world.finished.code,
+        );
+        // Versi BOM aktif dimuat otomatis lengkap dengan pratinjau komponen.
+        const preview = dialog.getByTestId('production-order-bom-preview');
+        await dialog.getByRole('combobox', { name: 'Versi BOM' }).click();
+        await page
+            .getByRole('option', { name: new RegExp(world.bomCode) })
+            .click();
+        await expect(preview).toContainText(world.material.code);
+
+        await pickAsyncOption(
+            page,
+            dialog.getByRole('combobox', { name: 'Gudang Sumber' }),
+            world.source.code,
+        );
+        await pickAsyncOption(
+            page,
+            dialog.getByRole('combobox', { name: 'Gudang Tujuan' }),
+            world.target.code,
+        );
+        await dialog.getByLabel('Kuantitas').fill('5');
+
+        const saved = page.waitForResponse(
+            (response) =>
+                response.request().method() === 'POST' &&
+                new URL(response.url()).pathname === '/api/production-orders',
+        );
+        await dialog.getByRole('button', { name: 'Buat', exact: true }).click();
+        const response = await saved;
+        expect(response.status(), await response.text()).toBe(201);
+        await expect(dialog).toBeHidden();
+
+        const created = ((await response.json()) as { data: OrderRef }).data;
+        const detail = await fetchOrder(page, world.token, created.ulid);
+        expect(detail.status).toBe('draft');
+        // 5 unit x 2 bahan per unit = 10 dari ledakan BOM.
+        expect(detail.items).toHaveLength(1);
+        await searchOrder(page, detail.order_number);
+        await expect(
+            page.getByRole('row').filter({ hasText: detail.order_number }),
+        ).toBeVisible();
+    });
+
+    test('alur penuh: ajukan, rilis, keluarkan bahan, catat hasil, tautan jurnal, dan balik', async ({
+        page,
+    }) => {
+        const world = await createWorld(page);
+        const order = await createOrderViaApi(page, world);
+
+        // Ajukan lewat UI oleh pembuat.
+        let detail = await openDetail(page, order.order_number);
+        await detail
+            .getByRole('button', { name: 'Ajukan', exact: true })
+            .click();
+        await confirmAlert(page, /Ajukan/, 'Ajukan');
+        await expect(page.getByRole('alertdialog')).toBeHidden();
+
+        // Rilis oleh pengguna kedua (SoD melarang pembuat/pengaju merilis).
+        const released = await page.request.post(
+            `/api/production-orders/${order.ulid}/release`,
+            {
+                headers: bearer(await secondUserToken(page)),
+            },
+        );
+        expect(released.ok(), await released.text()).toBeTruthy();
+
+        // Keluarkan bahan baku.
+        detail = await openDetail(page, order.order_number);
+        await expect(detail.getByText('Dirilis').first()).toBeVisible();
+        await detail
+            .getByRole('button', { name: 'Keluarkan Bahan', exact: true })
+            .click();
+        const issue = page.getByRole('dialog', {
+            name: 'Keluarkan Bahan Baku',
+        });
+        await expect(issue).toBeVisible();
+        await expect(
+            issue.getByTestId('production-order-issue-row'),
+        ).toHaveCount(1);
+        const issued = page.waitForResponse(
+            (response) =>
+                response.request().method() === 'POST' &&
+                new URL(response.url()).pathname ===
+                    `/api/production-orders/${order.ulid}/issue`,
+        );
+        await issue
+            .getByRole('button', { name: 'Keluarkan Bahan', exact: true })
+            .click();
+        expect((await issued).status()).toBe(200);
+        await expect(issue).toBeHidden();
+
+        let current = await fetchOrder(page, world.token, order.ulid);
+        expect(current.status).toBe('in_progress');
+        // 5 x 2 bahan @ 100 = 1000 material.
+        expect(Number(current.material_cost)).toBe(1000);
+        expect(current.wip_journal?.entry_number).toBeTruthy();
+
+        // Catat hasil dengan overhead aktual 500.
+        detail = await openDetail(page, order.order_number);
+        await detail
+            .getByRole('button', { name: 'Catat Hasil', exact: true })
+            .click();
+        const complete = page.getByRole('dialog', {
+            name: 'Catat Hasil & Scrap',
+        });
+        await expect(complete).toBeVisible();
+        await complete.getByLabel('Kuantitas Selesai').fill('5');
+        await complete.getByLabel('Kuantitas Scrap').fill('1');
+        await complete.getByLabel('Overhead Aktual').fill('500');
+        const completed = page.waitForResponse(
+            (response) =>
+                response.request().method() === 'POST' &&
+                new URL(response.url()).pathname ===
+                    `/api/production-orders/${order.ulid}/complete`,
+        );
+        await complete
+            .getByRole('button', { name: 'Catat Hasil', exact: true })
+            .click();
+        expect((await completed).status()).toBe(200);
+        await expect(complete).toBeHidden();
+
+        current = await fetchOrder(page, world.token, order.ulid);
+        expect(current.status).toBe('completed');
+        expect(Number(current.total_cost)).toBe(1500);
+        expect(current.completion_journal?.entry_number).toBeTruthy();
+
+        // Rincian biaya dan tautan jurnal memakai nomor jurnal, bukan id/ulid.
+        detail = await openDetail(page, order.order_number);
+        const cost = detail.getByTestId('production-order-cost-summary');
+        await expect(cost.getByTestId('cost-material')).toContainText('1.000');
+        await expect(cost.getByTestId('cost-overhead')).toContainText('500');
+        await expect(cost.getByTestId('cost-total')).toContainText('1.500');
+
+        const wipNumber = current.wip_journal?.entry_number as string;
+        const completionNumber = current.completion_journal
+            ?.entry_number as string;
+        await expect(cost.getByTestId('wip-journal-link')).toHaveAttribute(
+            'href',
+            `/journal-entries?search=${encodeURIComponent(wipNumber)}`,
+        );
+        await expect(
+            cost.getByTestId('completion-journal-link'),
+        ).toHaveAttribute(
+            'href',
+            `/journal-entries?search=${encodeURIComponent(completionNumber)}`,
+        );
+        await cost.getByTestId('completion-journal-link').click();
+        await expect(page).toHaveURL(/\/journal-entries\?search=/);
+
+        // Balik produksi dengan alasan.
+        detail = await openDetail(page, order.order_number);
+        await detail
+            .getByRole('button', { name: 'Balik', exact: true })
+            .click();
+        const reverse = page.getByRole('dialog', { name: 'Balik Produksi' });
+        await expect(reverse).toBeVisible();
+        await reverse.getByLabel('Alasan').fill('Salah input hasil produksi');
+        const reversed = page.waitForResponse(
+            (response) =>
+                response.request().method() === 'POST' &&
+                new URL(response.url()).pathname ===
+                    `/api/production-orders/${order.ulid}/reverse`,
+        );
+        await reverse
+            .getByRole('button', { name: 'Balik', exact: true })
+            .click();
+        expect((await reversed).status()).toBe(200);
+        await expect(reverse).toBeHidden();
+
+        current = await fetchOrder(page, world.token, order.ulid);
+        expect(current.status).toBe('cancelled');
+    });
+
+    test('alasan pembalikan wajib diisi dan tidak mengirim permintaan saat kosong', async ({
+        page,
+    }) => {
+        const world = await createWorld(page);
+        const order = await createOrderViaApi(page, world);
+        await releaseViaApi(page, world, order);
+        const issued = await page.request.post(
+            `/api/production-orders/${order.ulid}/issue`,
+            {
+                headers: bearer(world.token),
+                data: { issue_date: new Date().toISOString().slice(0, 10) },
+            },
+        );
+        expect(issued.ok(), await issued.text()).toBeTruthy();
+
+        const detail = await openDetail(page, order.order_number);
+        await detail
+            .getByRole('button', { name: 'Balik', exact: true })
+            .click();
+        const reverse = page.getByRole('dialog', { name: 'Balik Produksi' });
+        await expect(reverse).toBeVisible();
+
+        let posted = false;
+        page.on('request', (request) => {
+            if (
+                request.method() === 'POST' &&
+                request.url().includes('/reverse')
+            )
+                posted = true;
+        });
+        await reverse
+            .getByRole('button', { name: 'Balik', exact: true })
+            .click();
+        await expect(reverse.getByText('Alasan wajib diisi.')).toBeVisible();
+        expect(posted).toBe(false);
+        expect((await fetchOrder(page, world.token, order.ulid)).status).toBe(
+            'in_progress',
+        );
+    });
+
+    test('order draft dapat diubah lewat dialog Ubah dengan tombol eksplisit', async ({
+        page,
+    }) => {
+        const world = await createWorld(page);
+        const order = await createOrderViaApi(page, world, '3');
+
+        await searchOrder(page, order.order_number);
+        const row = page
+            .getByRole('row')
+            .filter({ hasText: order.order_number });
+        await expect(row).toBeVisible();
+        await row.getByRole('button', { name: 'Aksi' }).click();
+        await page.getByRole('menuitem', { name: 'Edit' }).click();
+
+        const dialog = page.getByRole('dialog', {
+            name: 'Ubah Perintah Produksi',
+        });
+        await expect(dialog).toBeVisible();
+        await dialog.getByLabel('Kuantitas').fill('8');
+        const saved = page.waitForResponse(
+            (response) =>
+                response.request().method() === 'PUT' &&
+                new URL(response.url()).pathname ===
+                    `/api/production-orders/${order.ulid}`,
+        );
+        await dialog
+            .getByRole('button', { name: 'Perbarui', exact: true })
+            .click();
+        expect((await saved).status()).toBe(200);
+        await expect(dialog).toBeHidden();
+    });
+
+    test('daftar memakai 15 baris per halaman dan tidak geser horizontal di ponsel', async ({
+        page,
+    }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        const token = await adminToken(page);
+        const response = await page.request.get(
+            '/api/production-orders?per_page=15',
+            {
+                headers: bearer(token),
+            },
+        );
+        expect(response.ok()).toBeTruthy();
+        expect(
+            ((await response.json()) as { meta: { per_page: number } }).meta
+                .per_page,
+        ).toBe(15);
+
+        await page.goto(ROUTE);
+        await expect(
+            page.getByTestId('production-order-summary-cards'),
+        ).toBeVisible();
+        const overflow = await page.evaluate(
+            () =>
+                document.documentElement.scrollWidth -
+                document.documentElement.clientWidth,
+        );
+        expect(
+            overflow,
+            'halaman tidak boleh geser horizontal',
+        ).toBeLessThanOrEqual(0);
+    });
+});

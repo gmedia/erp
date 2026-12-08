@@ -78,7 +78,9 @@ class ProductionOrderController extends Controller
             ->orderByDesc('id')
             ->paginate($perPage);
 
-        return ProductionOrderResource::collection($orders)->response();
+        return ProductionOrderResource::collection($orders)
+            ->additional(['summary' => $this->summary($scopedBranchId, $activeCompanyId)])
+            ->response();
     }
 
     public function show(Request $request, ProductionOrder $productionOrder): JsonResponse
@@ -182,6 +184,33 @@ class ProductionOrderController extends Controller
         $data = ProductionOrderActionRequest::reverse($request);
 
         return $this->present($action->execute($productionOrder, $data['reversal_date'], $data['reason']));
+    }
+
+    /**
+     * Ringkasan KPI daftar (tidak terpengaruh filter pencarian), dibatasi cakupan cabang pengguna.
+     *
+     * @return array{total: int, draft: int, released: int, in_progress: int, completed: int, cancelled: int}
+     */
+    private function summary(?int $scopedBranchId, ?int $activeCompanyId): array
+    {
+        $byStatus = ProductionOrder::query()
+            ->when($activeCompanyId !== null, fn ($builder) => $builder->whereIn(
+                'branch_id',
+                app(BranchScopeResolver::class)->allowedBranchIds(Auth::user(), $activeCompanyId),
+            ))
+            ->when($scopedBranchId !== null, fn ($builder) => $builder->where('branch_id', $scopedBranchId))
+            ->selectRaw('status, count(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        return [
+            'total' => (int) $byStatus->sum(),
+            'draft' => (int) ($byStatus[ProductionOrder::STATUS_DRAFT] ?? 0),
+            'released' => (int) ($byStatus[ProductionOrder::STATUS_RELEASED] ?? 0),
+            'in_progress' => (int) ($byStatus[ProductionOrder::STATUS_IN_PROGRESS] ?? 0),
+            'completed' => (int) ($byStatus[ProductionOrder::STATUS_COMPLETED] ?? 0),
+            'cancelled' => (int) ($byStatus[ProductionOrder::STATUS_CANCELLED] ?? 0),
+        ];
     }
 
     /**

@@ -64,6 +64,8 @@ use Illuminate\Support\Carbon;
  * @property-read BomVersion|null $bomVersion
  * @property-read Warehouse|null $sourceWarehouse
  * @property-read Warehouse|null $targetWarehouse
+ * @property-read JournalEntry|null $wipJournalEntry
+ * @property-read JournalEntry|null $completionJournalEntry
  *
  * @method static \Illuminate\Database\Eloquent\Builder<static>|ProductionOrder completed()
  * @method static \Illuminate\Database\Eloquent\Builder<static>|ProductionOrder draft()
@@ -112,7 +114,7 @@ class ProductionOrder extends Model implements EnforcesApprovalSoD
 
     /** Relasi yang selalu dimuat untuk respons API. */
     public const RESOURCE_RELATIONS = [
-        'product:id,code,name',
+        'product:id,code,name,tracking_mode',
         'unit:id,name,symbol',
         'branch:id,name',
         'sourceWarehouse:id,code,name,branch_id',
@@ -120,7 +122,10 @@ class ProductionOrder extends Model implements EnforcesApprovalSoD
         'bomVersion:id,ulid,bom_header_id,version_number,status,standard_batch_size,standard_overhead_cost',
         'bomVersion.header:id,ulid,code,name',
         'creator:id,name',
-        'items.product:id,code,name',
+        'salesOrder:id,order_number',
+        'wipJournalEntry:id,entry_number',
+        'completionJournalEntry:id,entry_number',
+        'items.product:id,code,name,tracking_mode',
         'items.unit:id,name,symbol',
         'items.warehouse:id,code,name',
         'items.productLot:id,ulid,lot_number,product_id',
@@ -237,6 +242,16 @@ class ProductionOrder extends Model implements EnforcesApprovalSoD
     public function items(): HasMany
     {
         return $this->hasMany(ProductionOrderItem::class);
+    }
+
+    public function wipJournalEntry(): BelongsTo
+    {
+        return $this->belongsTo(JournalEntry::class, 'wip_journal_entry_id');
+    }
+
+    public function completionJournalEntry(): BelongsTo
+    {
+        return $this->belongsTo(JournalEntry::class, 'completion_journal_entry_id');
     }
 
     /**
