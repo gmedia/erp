@@ -56,6 +56,8 @@ class SupplierBillResource extends JsonResource
                     'tax_percent' => (string) $item->tax_percent,
                     'line_total' => (string) $item->line_total,
                     'goods_receipt_item_id' => $item->goods_receipt_item_id,
+                    'project_id' => $item->project_id,
+                    'project_task_id' => $item->project_task_id,
                     'notes' => $item->notes,
                 ])
                 ->values()

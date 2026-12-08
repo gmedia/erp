@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Projects\SaveProjectRequest;
 use App\Http\Resources\Projects\ProjectResource;
 use App\Models\Project;
+use App\Support\Projects\ProjectCostReferences;
 use App\Support\Projects\ProjectRuleSet;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -91,6 +92,11 @@ class ProjectController extends Controller
 
             if ($locked->timesheetEntries()->exists()) {
                 throw ApiErrorException::translated(422, 'projects.has_timesheet_entries', 'projects.has_timesheet_entries');
+            }
+
+            // Jejak audit GL: baris jurnal/klaim/tagihan yang menautkan proyek ini menolak hapus (FK restrictOnDelete).
+            if (ProjectCostReferences::existsForProject((int) $locked->id)) {
+                throw ApiErrorException::translated(422, 'projects.has_cost_references', 'projects.has_cost_references');
             }
 
             return $this->destroyModel($locked);

@@ -9,6 +9,7 @@ use App\Models\FiscalYear;
 use App\Models\JournalEntry;
 use App\Services\InterBranchClearingService;
 use App\Support\Database\TransactionRetrier;
+use App\Support\Projects\ProjectCostTagGuard;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 
@@ -40,11 +41,16 @@ class CreateJournalEntryAction
      * @param  bool  $allowGroupAccounts  Hanya ReverseDocumentJournalAction yang boleh mengirim true,
      *                                    agar pembalik baris asli ke akun kelompok selalu diterima (#437).
      *                                    Bukan dari $data, agar payload API tidak bisa mengaktifkannya.
+     * @param  int|null  $projectBranchId  Cakupan cabang untuk tag proyek (T4C-PR3a, #1105); null = tanpa batas cabang.
+     * @param  bool  $allowClosedProjects  Hanya jalur pembalikan PHP-only: baris bertag proyek selesai/dibatalkan
+     *                                     tetap boleh dibalik agar netting profitabilitas tetap nol.
      */
     public function execute(
         array $data,
         bool $isPeriodClosingEntry = false,
         bool $allowGroupAccounts = false,
+        ?int $projectBranchId = null,
+        bool $allowClosedProjects = false,
     ): JournalEntry {
         $status = $data['status'] ?? 'draft';
         $entryNumberPrefix = $data['entry_number_prefix'] ?? 'JV-';
@@ -65,6 +71,9 @@ class CreateJournalEntryAction
         }
 
         $companyId = $this->resolveJournalCompanyId($data['lines'], $data['branch_id'] ?? null, $data['company_id'] ?? null);
+
+        // T4C-PR3a (#1105): tag proyek per baris (opsional); lintas proyek/perusahaan -> 422.
+        ProjectCostTagGuard::assertLines($data['lines'], $companyId, 'lines', $projectBranchId, $allowClosedProjects);
 
         if ($validateAccounts) {
             $this->assertLinesUseActiveAccounts($data['lines'], $data['entry_date']);
@@ -160,6 +169,8 @@ class CreateJournalEntryAction
                     'account_id' => $line['account_id'],
                     'branch_id' => $line['branch_id'] ?? $headerBranchId,
                     'department_id' => $line['department_id'] ?? null,
+                    'project_id' => $line['project_id'] ?? null,
+                    'project_task_id' => $line['project_task_id'] ?? null,
                     'debit' => $line['debit'],
                     'credit' => $line['credit'],
                     'memo' => $line['memo'] ?? null,
@@ -176,6 +187,8 @@ class CreateJournalEntryAction
                     'account_id' => $lineData['account_id'],
                     'branch_id' => $lineData['branch_id'] ?? null,
                     'department_id' => $lineData['department_id'] ?? null,
+                    'project_id' => $lineData['project_id'] ?? null,
+                    'project_task_id' => $lineData['project_task_id'] ?? null,
                     'debit' => $lineData['debit'],
                     'credit' => $lineData['credit'],
                     'memo' => $lineData['memo'] ?? null,

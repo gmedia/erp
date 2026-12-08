@@ -6,6 +6,7 @@ use App\Actions\Concerns\CalculatesTransactionLineTotals;
 use App\Actions\Concerns\RecreatesItems;
 use App\Actions\Concerns\SnapshotsDocumentFx;
 use App\Models\SupplierBill;
+use App\Support\Projects\ProjectCostTagGuard;
 
 class SyncSupplierBillItemsAction
 {
@@ -15,6 +16,16 @@ class SyncSupplierBillItemsAction
 
     public function execute(SupplierBill $supplierBill, array $items): void
     {
+        // T4C-PR3a (#1105): tag proyek per item (opsional), satu perusahaan dengan tagihan.
+        $supplierBill->loadMissing('branch:id,company_id');
+        $billCompanyId = $supplierBill->branch->company_id ?? $supplierBill->company_id;
+        ProjectCostTagGuard::assertLines(
+            $items,
+            $billCompanyId !== null ? (int) $billCompanyId : null,
+            'items',
+            (int) $supplierBill->branch_id,
+        );
+
         $normalized = $this->recreateItems($supplierBill->items(), $items, function (array $item): array {
             $quantity = (float) $item['quantity'];
             $unitPrice = (float) $item['unit_price'];
@@ -31,6 +42,8 @@ class SyncSupplierBillItemsAction
                 'tax_percent' => $taxPercent,
                 'line_total' => $this->calculateLineTotal($quantity, $unitPrice, $discountPercent, $taxPercent),
                 'goods_receipt_item_id' => $item['goods_receipt_item_id'] ?? null,
+                'project_id' => $item['project_id'] ?? null,
+                'project_task_id' => ($item['project_id'] ?? null) !== null ? ($item['project_task_id'] ?? null) : null,
                 'notes' => $item['notes'] ?? null,
             ];
         });
