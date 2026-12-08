@@ -7,6 +7,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 import {
     timesheetEndpoint,
+    timesheetProjectsEndpoint,
     timesheetQueryKey,
     type TimesheetItem,
     type TimesheetScope,
@@ -148,13 +149,16 @@ export function useTimesheetWorkflow(scope: TimesheetScope) {
 }
 
 /** Tugas WBS satu proyek (opsional pada baris timesheet); kosong bila proyek belum dipilih. */
-export function useProjectTaskOptions(projectUlid: string) {
+export function useProjectTaskOptions(
+    projectUlid: string,
+    scope: TimesheetScope,
+) {
     return useQuery<ProjectTaskItem[]>({
-        queryKey: ['project-timesheet-tasks', projectUlid],
+        queryKey: ['project-timesheet-tasks', scope, projectUlid],
         enabled: projectUlid !== '',
         queryFn: () =>
             fetchAllPages<ProjectTaskItem>(
-                `/api/projects/${projectUlid}/tasks`,
+                `${timesheetProjectsEndpoint(scope)}/${projectUlid}/tasks`,
             ),
     });
 }

@@ -1,27 +1,21 @@
 'use client';
 
-import { GenericActions } from '@/components/common/ActionsDropdown';
 import { createMetaColumn } from '@/components/hr-overtime/hr-overtime-helpers';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { useTranslation } from '@/contexts/i18n-context';
 import { createDateColumn, createTextColumn } from '@/utils/columns';
 import { formatNumberByRegionalSettings } from '@/utils/number-format';
 import type { ColumnDef } from '@tanstack/react-table';
+import type { ReactNode } from 'react';
 import { TimesheetStatusBadge } from './TimesheetBadges';
-import {
-    resolveTimesheetActions,
-    type TimesheetPermissions,
-    type TimesheetViewer,
-} from './timesheet-actions';
+import type { AllowedTimesheetActions } from './timesheet-actions';
 import type { TimesheetItem, TimesheetScope } from './timesheet-types';
 
-export interface TimesheetColumnActions {
+export interface TimesheetColumnOptions {
     scope: TimesheetScope;
-    permissions: TimesheetPermissions;
-    viewer: TimesheetViewer;
-    onView: (item: TimesheetItem) => void;
-    onEdit: (item: TimesheetItem) => void;
-    onDelete: (item: TimesheetItem) => void;
+}
+
+export interface TimesheetWorkflowHandlers {
     onSubmit: (item: TimesheetItem) => void;
     onApprove: (item: TimesheetItem) => void;
     onReject: (item: TimesheetItem) => void;
@@ -37,22 +31,18 @@ function Hours({ value }: Readonly<{ value: string }>) {
     );
 }
 
-function TimesheetRowActions({
-    item,
-    actions,
-}: Readonly<{ item: TimesheetItem; actions: TimesheetColumnActions }>) {
-    const { t } = useTranslation();
-    const allowed = resolveTimesheetActions(
-        item,
-        actions.permissions,
-        actions.viewer,
-    );
-
-    const workflowItems = [
+/** Item menu workflow (Submit/Approve/Reject) untuk menu aksi tabel desktop dan kartu mobile. */
+export function createTimesheetWorkflowItems(
+    item: TimesheetItem,
+    allowed: AllowedTimesheetActions,
+    handlers: TimesheetWorkflowHandlers,
+    t: (key: string) => string,
+): ReactNode[] {
+    return [
         allowed.submit ? (
             <DropdownMenuItem
                 key="submit"
-                onSelect={() => actions.onSubmit(item)}
+                onSelect={() => handlers.onSubmit(item)}
             >
                 {t('page.project_timesheets.action.submit')}
             </DropdownMenuItem>
@@ -60,7 +50,7 @@ function TimesheetRowActions({
         allowed.approve ? (
             <DropdownMenuItem
                 key="approve"
-                onSelect={() => actions.onApprove(item)}
+                onSelect={() => handlers.onApprove(item)}
             >
                 {t('page.project_timesheets.action.approve')}
             </DropdownMenuItem>
@@ -69,28 +59,18 @@ function TimesheetRowActions({
             <DropdownMenuItem
                 key="reject"
                 className="text-destructive-foreground focus:text-destructive-foreground"
-                onSelect={() => actions.onReject(item)}
+                onSelect={() => handlers.onReject(item)}
             >
                 {t('page.project_timesheets.action.reject')}
             </DropdownMenuItem>
         ) : null,
     ].filter((node) => node !== null);
-
-    return (
-        <GenericActions
-            item={item}
-            onView={actions.onView}
-            onEdit={allowed.edit ? actions.onEdit : undefined}
-            onDelete={allowed.delete ? actions.onDelete : undefined}
-            extraItems={workflowItems}
-        />
-    );
 }
 
 export function createTimesheetColumns(
-    actions: TimesheetColumnActions,
+    options: TimesheetColumnOptions,
 ): ColumnDef<TimesheetItem>[] {
-    const isAdmin = actions.scope === 'admin';
+    const isAdmin = options.scope === 'admin';
 
     return [
         createTextColumn<TimesheetItem>({
@@ -132,7 +112,7 @@ export function createTimesheetColumns(
                 key: 'page.project_timesheets.column.week',
                 fallback: 'Week',
             },
-            mobile: 'subtitle',
+            mobile: isAdmin ? 'detail' : 'subtitle',
         }),
         createMetaColumn<TimesheetItem>({
             id: 'total_hours',
@@ -182,9 +162,6 @@ export function createTimesheetColumns(
             id: 'actions',
             enableHiding: false,
             size: 56,
-            cell: ({ row }) => (
-                <TimesheetRowActions item={row.original} actions={actions} />
-            ),
         },
     ];
 }

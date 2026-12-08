@@ -5,6 +5,7 @@ import { FxPageShell } from '@/components/fx/FxPageShell';
 import { TimesheetKpiRow } from '@/components/project-timesheets/TimesheetKpiRow';
 import { TimesheetsPanel } from '@/components/project-timesheets/TimesheetsPanel';
 import { useTimesheetKpis } from '@/components/project-timesheets/timesheet-api';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import type { BreadcrumbItem } from '@/types';
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -41,16 +42,29 @@ export default function ProjectTimesheetsPage() {
                 />
             }
         >
-            <TimesheetKpiRow
-                kpis={
-                    kpis.data ?? {
-                        totalHours: 0,
-                        billableHours: 0,
-                        awaitingApproval: 0,
-                        approved: 0,
+            {kpis.isError ? (
+                <Alert variant="destructive" data-testid="timesheet-kpi-error">
+                    <AlertDescription>
+                        <LabelText
+                            label={{
+                                key: 'page.project_timesheets.kpi.load_failed',
+                                fallback: 'Failed to load timesheet summary.',
+                            }}
+                        />
+                    </AlertDescription>
+                </Alert>
+            ) : (
+                <TimesheetKpiRow
+                    kpis={
+                        kpis.data ?? {
+                            totalHours: 0,
+                            billableHours: 0,
+                            awaitingApproval: 0,
+                            approved: 0,
+                        }
                     }
-                }
-            />
+                />
+            )}
             <TimesheetsPanel scope="admin" />
         </FxPageShell>
     );

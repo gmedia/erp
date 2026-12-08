@@ -23,7 +23,12 @@ import { useTranslation } from '@/contexts/i18n-context';
 import { cn } from '@/lib/utils';
 import { formatNumberByRegionalSettings } from '@/utils/number-format';
 import { Plus, Trash2 } from 'lucide-react';
-import { useFieldArray, useWatch, type UseFormReturn } from 'react-hook-form';
+import {
+    useFieldArray,
+    useFormState,
+    useWatch,
+    type UseFormReturn,
+} from 'react-hook-form';
 import { useProjectTaskOptions, useWeekAttendanceHours } from './timesheet-api';
 import {
     dailyTotals,
@@ -31,7 +36,10 @@ import {
     NO_TASK,
     type TimesheetFormData,
 } from './timesheet-schemas';
-import { type TimesheetScope } from './timesheet-types';
+import {
+    timesheetProjectsEndpoint,
+    type TimesheetScope,
+} from './timesheet-types';
 import { shortDate, weekDates } from './timesheet-week';
 
 const DAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
@@ -46,9 +54,20 @@ function TaskSelect({
     form,
     index,
     projectUlid,
-}: Readonly<{ form: Form; index: number; projectUlid: string }>) {
+    scope,
+}: Readonly<{
+    form: Form;
+    index: number;
+    projectUlid: string;
+    scope: TimesheetScope;
+}>) {
     const { t } = useTranslation();
-    const tasks = useProjectTaskOptions(projectUlid);
+    const tasks = useProjectTaskOptions(projectUlid, scope);
+    const taskLabel =
+        useWatch({
+            control: form.control,
+            name: `rows.${index}.task_label`,
+        }) ?? '';
 
     return (
         <FormField
@@ -86,6 +105,13 @@ function TaskSelect({
                             <SelectItem value={NO_TASK}>
                                 {t('page.project_timesheets.grid.no_task')}
                             </SelectItem>
+                            {tasks.data === undefined &&
+                            field.value !== NO_TASK &&
+                            taskLabel !== '' ? (
+                                <SelectItem value={field.value}>
+                                    {taskLabel}
+                                </SelectItem>
+                            ) : null}
                             {(tasks.data ?? []).map((task) => (
                                 <SelectItem
                                     key={task.id}
@@ -105,12 +131,14 @@ function TaskSelect({
 function GridRow({
     form,
     index,
+    scope,
     canRemove,
     dates,
     onRemove,
 }: Readonly<{
     form: Form;
     index: number;
+    scope: TimesheetScope;
     canRemove: boolean;
     dates: string[];
     onRemove: () => void;
@@ -121,6 +149,14 @@ function GridRow({
             control: form.control,
             name: `rows.${index}.project_ulid`,
         }) ?? '';
+    const { errors } = useFormState({
+        control: form.control,
+        name: `rows.${index}.hours`,
+    });
+    const hoursErrors = errors.rows?.[index]?.hours;
+    const hoursError = Array.isArray(hoursErrors)
+        ? hoursErrors.find((cell) => cell?.message)
+        : undefined;
     const projectLabel =
         useWatch({
             control: form.control,
@@ -150,7 +186,7 @@ function GridRow({
                                 }>
                                     value={field.value || undefined}
                                     onValueChange={field.onChange}
-                                    url="/api/projects"
+                                    url={timesheetProjectsEndpoint(scope)}
                                     label={t(
                                         'page.project_timesheets.grid.project',
                                     )}
@@ -190,6 +226,7 @@ function GridRow({
                     form={form}
                     index={index}
                     projectUlid={projectUlid}
+                    scope={scope}
                 />
             </div>
 
@@ -229,6 +266,15 @@ function GridRow({
                     />
                 ))}
             </div>
+            {hoursError?.message ? (
+                <p
+                    className="text-sm text-destructive"
+                    role="alert"
+                    data-testid="timesheet-grid-hours-error"
+                >
+                    {t(hoursError.message)}
+                </p>
+            ) : null}
 
             <div className="grid items-end gap-3 sm:grid-cols-[1fr_auto_auto]">
                 <FormField
@@ -391,6 +437,7 @@ export function TimesheetGridEditor({
                     key={field.id}
                     form={form}
                     index={index}
+                    scope={scope}
                     dates={dates}
                     canRemove={fields.length > 1}
                     onRemove={() => remove(index)}

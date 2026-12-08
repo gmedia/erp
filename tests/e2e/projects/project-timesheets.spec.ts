@@ -281,10 +281,17 @@ test.describe('Timesheet Proyek', () => {
             requireDashboard: false,
         });
         await page.goto(ROUTE);
+        // Approver tanpa izin create/edit/delete: tombol Tambah tersembunyi.
+        await expect(page.getByTestId('add-button')).toHaveCount(0);
         const row = await searchRow(page, fixture.employeeName);
         await expect(row).toContainText('Diajukan');
 
         await openRowMenu(row);
+        for (const hidden of ['Edit', 'Delete', 'Ajukan']) {
+            await expect(
+                page.getByRole('menuitem', { name: hidden, exact: true }),
+            ).toHaveCount(0);
+        }
         await page.getByRole('menuitem', { name: 'Setujui' }).click();
         const confirm = page.getByRole('alertdialog', {
             name: 'Setujui timesheet?',
@@ -421,6 +428,148 @@ test.describe('Timesheet Proyek', () => {
         await expect(
             page.getByRole('menuitem', { name: 'Setujui' }),
         ).toHaveCount(0);
+    });
+
+    test('ESS murni (hanya izin ess): memilih proyek/tugas lewat endpoint ESS, pencarian menyaring, dan jam tidak valid menampilkan pesan', async ({
+        page,
+        request,
+    }) => {
+        const fixture = createTimesheetFixture(uniqueToken());
+        await createTimesheetViaApi(request, fixture, TIMESHEET_WEEK_START);
+
+        await login(page, fixture.employeeEmail, TIMESHEET_PASSWORD, {
+            requireDashboard: false,
+        });
+        const forbidden: string[] = [];
+        page.on('response', (r) => {
+            if (r.status() === 403) forbidden.push(r.url());
+        });
+
+        await page.goto('/ess');
+        await page
+            .getByRole('tab', { name: 'Timesheet Saya', exact: true })
+            .click();
+        await expect(page.getByTestId('ess-timesheets-tab')).toBeVisible();
+
+        // Pencarian ESS benar-benar menyaring (backend mendukung `search`).
+        const search = page.getByPlaceholder(/^Cari/).first();
+        const filtered = page.waitForResponse(
+            (r) =>
+                r.url().includes('/api/ess/timesheets') &&
+                r.url().includes('search=tidak-ada-yang-cocok'),
+        );
+        await search.fill('tidak-ada-yang-cocok');
+        await search.press('Enter');
+        await filtered;
+        await expect(
+            page.getByRole('row').filter({ hasText: 'Draf' }),
+        ).toHaveCount(0);
+        await search.fill('');
+        await search.press('Enter');
+
+        await page.getByTestId('add-button').click();
+        const dialog = page.getByRole('dialog', { name: 'Tambah Timesheet' });
+        await typeWeek(dialog, '10/03/2031');
+        await pickAsync(page, dialog, 'Proyek', fixture.projectName);
+        await dialog.getByRole('combobox', { name: 'Tugas WBS' }).click();
+        await expect(
+            page.getByRole('option', { name: fixture.taskLabel }),
+        ).toBeVisible();
+        await page.getByRole('option', { name: fixture.taskLabel }).click();
+
+        // Jam tidak valid: pesan terlihat di bawah grid jam.
+        await dialog.getByRole('textbox', { name: 'Jam Sen 10/03' }).fill('25');
+        await dialog.getByRole('button', { name: 'Buat Timesheet' }).click();
+        await expect(
+            dialog.getByTestId('timesheet-grid-hours-error'),
+        ).toBeVisible();
+
+        expect(forbidden, 'tidak ada 403 untuk user ESS murni').toEqual([]);
+    });
+});
+
+test.describe('Timesheet Proyek di ponsel (390x844)', () => {
+    test.use({ viewport: { width: 390, height: 844 } });
+
+    test.beforeEach(async ({ page }) => {
+        await useIndonesian(page);
+    });
+
+    test('kartu ESS: menu aksi memuat View/Edit/Ajukan/Delete dan ketuk kartu membuka detail', async ({
+        page,
+        request,
+    }) => {
+        const fixture = createTimesheetFixture(uniqueToken());
+        await createTimesheetViaApi(request, fixture, TIMESHEET_WEEK_START);
+
+        await login(page, fixture.employeeEmail, TIMESHEET_PASSWORD, {
+            requireDashboard: false,
+        });
+        await page.goto('/ess');
+        await page
+            .getByRole('tab', { name: 'Timesheet Saya', exact: true })
+            .click();
+        const card = page.getByTestId('mobile-card').first();
+        await expect(card).toBeVisible();
+        await expect(card).toContainText('Draf');
+
+        await card.getByRole('button', { name: 'Aksi' }).click();
+        for (const name of ['View', 'Edit', 'Ajukan', 'Delete']) {
+            await expect(
+                page.getByRole('menuitem', { name, exact: true }),
+            ).toBeVisible();
+        }
+        await expect(
+            page.getByRole('menuitem', { name: 'Setujui' }),
+        ).toHaveCount(0);
+        await page.keyboard.press('Escape');
+
+        await card.getByTestId('mobile-card-title').click();
+        const detail = page.getByRole('dialog', { name: 'Detail Timesheet' });
+        await expect(detail).toBeVisible();
+        await expect(detail.getByTestId('timesheet-detail')).toBeVisible();
+        await expectNoHorizontalOverflow(page);
+    });
+
+    test('kartu approver: menu aksi memuat View/Setujui/Tolak tanpa Edit/Delete/Ajukan', async ({
+        page,
+        request,
+    }) => {
+        const fixture = createTimesheetFixture(uniqueToken());
+        await createTimesheetViaApi(request, fixture, TIMESHEET_WEEK_START, {
+            submit: true,
+        });
+
+        await login(page, fixture.approverEmail, TIMESHEET_PASSWORD, {
+            requireDashboard: false,
+        });
+        await page.goto(ROUTE);
+        const search = page.getByPlaceholder(/^Cari/).first();
+        await search.fill(fixture.employeeName);
+        await search.press('Enter');
+        const card = page
+            .getByTestId('mobile-card')
+            .filter({ hasText: fixture.employeeName })
+            .first();
+        await expect(card).toBeVisible();
+
+        await card.getByRole('button', { name: 'Aksi' }).click();
+        for (const name of ['View', 'Setujui', 'Tolak']) {
+            await expect(
+                page.getByRole('menuitem', { name, exact: true }),
+            ).toBeVisible();
+        }
+        for (const name of ['Edit', 'Delete', 'Ajukan']) {
+            await expect(
+                page.getByRole('menuitem', { name, exact: true }),
+            ).toHaveCount(0);
+        }
+        await page.keyboard.press('Escape');
+
+        await card.getByTestId('mobile-card-title').click();
+        await expect(
+            page.getByRole('dialog', { name: 'Detail Timesheet' }),
+        ).toBeVisible();
     });
 });
 

@@ -13,6 +13,7 @@ use App\Models\ApprovalRequest;
 use App\Models\ApprovalRequestStep;
 use App\Models\AttendanceRecord;
 use App\Models\Branch;
+use App\Models\Company;
 use App\Models\Employee;
 use App\Models\Employment;
 use App\Models\LeaveRequest;
@@ -684,6 +685,91 @@ test('ESS: user tanpa izin ess atau tanpa karyawan terhubung ditolak 403', funct
 
     Sanctum::actingAs(tsUser($this->branch, []), ['*']);
     getJson('/api/ess/timesheets')->assertForbidden();
+});
+
+test('ESS: pencarian ?search= menyaring daftar timesheet milik sendiri berdasarkan nomor atau catatan', function () {
+    $user = tsUser($this->branch, ['ess']);
+    Sanctum::actingAs($user, ['*']);
+
+    $alpha = tsSheet($this->branch, $user->employee, ['notes' => 'Sprint gudang alfa']);
+    $beta = tsSheet($this->branch, $user->employee, ['week_start_date' => '2026-03-09', 'week_end_date' => '2026-03-15', 'notes' => 'Sprint penjualan beta']);
+    $foreign = tsSheet($this->branch, tsEmployee($this->branch), ['notes' => 'Sprint gudang milik orang lain']);
+
+    getJson('/api/ess/timesheets')->assertOk()->assertJsonCount(2, 'data');
+
+    $byNote = getJson('/api/ess/timesheets?search=' . urlencode('gudang'))->assertOk()->assertJsonCount(1, 'data');
+    expect($byNote->json('data.0.ulid'))->toBe($alpha->ulid);
+
+    $byNumber = getJson('/api/ess/timesheets?search=' . urlencode($beta->timesheet_number))->assertOk()->assertJsonCount(1, 'data');
+    expect($byNumber->json('data.0.ulid'))->toBe($beta->ulid);
+
+    // Milik karyawan lain tidak pernah muncul, dan karakter wildcard diperlakukan literal.
+    getJson('/api/ess/timesheets?search=' . urlencode($foreign->timesheet_number))->assertOk()->assertJsonCount(0, 'data');
+    getJson('/api/ess/timesheets?search=' . urlencode('%'))->assertOk()->assertJsonCount(0, 'data');
+    getJson('/api/ess/timesheets?search=' . str_repeat('a', 101))->assertUnprocessable()->assertJsonValidationErrors('search');
+});
+
+test('ESS lookup: user dengan izin ess saja (tanpa project) memuat proyek dan tugas yang ia ikuti', function () {
+    $user = tsUser($this->branch, ['ess']);
+    Sanctum::actingAs($user, ['*']);
+    $joined = Project::factory()->create(['branch_id' => $this->branch->id, 'name' => 'Proyek Gudang Terpadu']);
+    ProjectMember::factory()->create(['project_id' => $joined->id, 'employee_id' => $user->employee->id, 'is_active' => true]);
+    $task = ProjectTask::factory()->create(['project_id' => $joined->id]);
+
+    // Pastikan jalur admin memang tertutup untuk user ini.
+    getJson('/api/projects')->assertForbidden();
+    getJson("/api/projects/{$joined->ulid}/tasks")->assertForbidden();
+
+    $projects = getJson('/api/ess/projects')->assertOk()->assertJsonPath('meta.total', 1);
+    expect($projects->json('data.0.ulid'))->toBe($joined->ulid)
+        ->and($projects->json('data.0.id'))->toBe($joined->id)
+        ->and($projects->json('data.0'))->not->toHaveKeys(['contract_value', 'budget_amount']);
+
+    getJson('/api/ess/projects?search=' . urlencode('Gudang'))->assertOk()->assertJsonCount(1, 'data');
+    getJson('/api/ess/projects?search=' . urlencode('tidak-ada'))->assertOk()->assertJsonCount(0, 'data');
+
+    $tasks = getJson("/api/ess/projects/{$joined->ulid}/tasks")->assertOk()->assertJsonPath('meta.total', 1);
+    expect($tasks->json('data.0.id'))->toBe($task->id)
+        ->and($tasks->json('data.0.code'))->toBe($task->code);
+});
+
+test('ESS lookup: proyek bukan anggota, anggota nonaktif, lintas cabang, atau lintas perusahaan tidak terlihat (fail-closed)', function () {
+    $user = tsUser($this->branch, ['ess']);
+    Sanctum::actingAs($user, ['*']);
+    $employeeId = $user->employee->id;
+
+    $notMember = Project::factory()->create(['branch_id' => $this->branch->id]);
+
+    $inactive = Project::factory()->create(['branch_id' => $this->branch->id]);
+    ProjectMember::factory()->create(['project_id' => $inactive->id, 'employee_id' => $employeeId, 'is_active' => false]);
+
+    $otherBranch = Branch::factory()->create(['company_id' => $this->branch->company_id]);
+    $crossBranch = Project::factory()->create(['branch_id' => $otherBranch->id]);
+    ProjectMember::factory()->create(['project_id' => $crossBranch->id, 'employee_id' => $employeeId, 'is_active' => true]);
+
+    $foreignCompany = Company::factory()->create();
+    $foreignBranch = Branch::factory()->create(['company_id' => $foreignCompany->id]);
+    $crossCompany = Project::factory()->create(['branch_id' => $this->branch->id, 'company_id' => $foreignCompany->id]);
+    ProjectMember::factory()->create(['project_id' => $crossCompany->id, 'employee_id' => $employeeId, 'is_active' => true]);
+    $foreignProject = Project::factory()->create(['branch_id' => $foreignBranch->id]);
+    ProjectMember::factory()->create(['project_id' => $foreignProject->id, 'employee_id' => $employeeId, 'is_active' => true]);
+
+    getJson('/api/ess/projects')->assertOk()->assertJsonCount(0, 'data')->assertJsonPath('meta.total', 0);
+
+    foreach ([$notMember, $inactive, $crossBranch, $crossCompany, $foreignProject] as $hidden) {
+        ProjectTask::factory()->create(['project_id' => $hidden->id]);
+        getJson("/api/ess/projects/{$hidden->ulid}/tasks")->assertNotFound();
+    }
+});
+
+test('ESS lookup: user tanpa izin ess ditolak 403 dan user ess tanpa karyawan/penempatan 404/422 tanpa bocoran', function () {
+    Sanctum::actingAs(tsUser($this->branch, ['project']), ['*']);
+    getJson('/api/ess/projects')->assertForbidden();
+    getJson("/api/ess/projects/{$this->project->ulid}/tasks")->assertForbidden();
+
+    $loner = createTestUserWithPermissions(['ess']);
+    Sanctum::actingAs($loner, ['*']);
+    expect(getJson('/api/ess/projects')->status())->toBeIn([404, 422]);
 });
 
 // --- Skema -----------------------------------------------------------------

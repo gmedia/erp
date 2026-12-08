@@ -18,7 +18,7 @@ import { useAuth } from '@/contexts/auth-context';
 import { useTranslation } from '@/contexts/i18n-context';
 import { useCrudPage } from '@/hooks/useCrudPage';
 import { usePermissions } from '@/hooks/usePermissions';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
     resolveTimesheetActions,
     type TimesheetPermissions,
@@ -31,7 +31,10 @@ import {
     type TimesheetItem,
     type TimesheetScope,
 } from './timesheet-types';
-import { createTimesheetColumns } from './TimesheetColumns';
+import {
+    createTimesheetColumns,
+    createTimesheetWorkflowItems,
+} from './TimesheetColumns';
 import { TimesheetDetailDialog } from './TimesheetDetailDialog';
 import { TimesheetFormDialog } from './TimesheetFormDialog';
 import { TimesheetRejectDialog } from './TimesheetRejectDialog';
@@ -149,20 +152,36 @@ export function TimesheetsPanel({
         [crud.data, detailUlid],
     );
 
-    const columns = useMemo(
-        () =>
-            createTimesheetColumns({
-                scope,
-                permissions,
-                viewer,
-                onView: (item) => setDetailUlid(item.ulid),
-                onEdit: crud.handleEdit,
-                onDelete: crud.handleDelete,
-                onSubmit: (item) => setConfirm({ action: 'submit', item }),
-                onApprove: (item) => setConfirm({ action: 'approve', item }),
-                onReject: setRejectItem,
-            }),
-        [scope, permissions, viewer, crud.handleEdit, crud.handleDelete],
+    const columns = useMemo(() => createTimesheetColumns({ scope }), [scope]);
+    const handleView = useCallback(
+        (item: TimesheetItem) => setDetailUlid(item.ulid),
+        [],
+    );
+    const canEditRow = useCallback(
+        (item: TimesheetItem) =>
+            resolveTimesheetActions(item, permissions, viewer).edit,
+        [permissions, viewer],
+    );
+    const canDeleteRow = useCallback(
+        (item: TimesheetItem) =>
+            resolveTimesheetActions(item, permissions, viewer).delete,
+        [permissions, viewer],
+    );
+    const getExtraActionItems = useCallback(
+        (item: TimesheetItem) =>
+            createTimesheetWorkflowItems(
+                item,
+                resolveTimesheetActions(item, permissions, viewer),
+                {
+                    onSubmit: (row) =>
+                        setConfirm({ action: 'submit', item: row }),
+                    onApprove: (row) =>
+                        setConfirm({ action: 'approve', item: row }),
+                    onReject: setRejectItem,
+                },
+                t,
+            ),
+        [permissions, viewer, t],
     );
     const filterFields = useMemo(() => createFilterFields(scope), [scope]);
 
@@ -220,6 +239,12 @@ export function TimesheetsPanel({
                         : 'page.project_timesheets.ess_search_placeholder',
                 )}
                 onAdd={permissions.canCreate ? crud.handleAdd : undefined}
+                onView={handleView}
+                onEdit={crud.handleEdit}
+                onDelete={crud.handleDelete}
+                canEdit={canEditRow}
+                canDelete={canDeleteRow}
+                getExtraActionItems={getExtraActionItems}
             />
 
             <TimesheetFormDialog

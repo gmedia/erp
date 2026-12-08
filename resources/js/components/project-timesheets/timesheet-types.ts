@@ -25,6 +25,11 @@ export function timesheetEndpoint(scope: TimesheetScope): string {
     return scope === 'admin' ? TIMESHEETS_ENDPOINT : ESS_TIMESHEETS_ENDPOINT;
 }
 
+/** Lookup proyek untuk grid timesheet; ESS memakai endpoint khusus (tanpa izin `project`). */
+export function timesheetProjectsEndpoint(scope: TimesheetScope): string {
+    return scope === 'admin' ? '/api/projects' : '/api/ess/projects';
+}
+
 export function timesheetQueryKey(scope: TimesheetScope): string[] {
     return scope === 'admin' ? TIMESHEETS_QUERY_KEY : ESS_TIMESHEETS_QUERY_KEY;
 }

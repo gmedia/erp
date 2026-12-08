@@ -56,7 +56,7 @@ export function createTimesheetFixture(token: string): TimesheetFixture {
         `    $employee->permissions()->sync($ids);`,
         `    return $employee;`,
         `};`,
-        `$employee = $make('${employeeName}', '${employeeEmail}', ['ess', 'project']);`,
+        `$employee = $make('${employeeName}', '${employeeEmail}', ['ess']);`,
         `$approver = $make('Approver Timesheet ${token}', '${approverEmail}', ['project_timesheet', 'project_timesheet.approve']);`,
         `$project = \\App\\Models\\Project::factory()->create(['branch_id' => $branch->id, 'name' => '${projectName}', 'status' => 'active']);`,
         `$task = \\App\\Models\\ProjectTask::factory()->create(['project_id' => $project->id, 'code' => '1.1', 'name' => 'Analisis ${token}']);`,

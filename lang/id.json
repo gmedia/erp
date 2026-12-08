@@ -7489,6 +7489,7 @@
     "page.project_timesheets.kpi.billable_hours": "Jam Tertagih",
     "page.project_timesheets.kpi.awaiting_approval": "Menunggu Persetujuan",
     "page.project_timesheets.kpi.approved": "Disetujui",
+    "page.project_timesheets.kpi.load_failed": "Gagal memuat ringkasan timesheet.",
     "page.project_timesheets.add_title": "Tambah Timesheet",
     "page.project_timesheets.edit_title": "Ubah Timesheet",
     "page.project_timesheets.create": "Buat Timesheet",

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Projects\EssProjectLookupController;
 use App\Http\Controllers\Projects\EssProjectTimesheetController;
 use App\Http\Controllers\Projects\ProjectController;
 use App\Http\Controllers\Projects\ProjectMemberController;
@@ -44,6 +45,8 @@ Route::middleware('permission:project,true')->group(function () {
 // Timesheet proyek mingguan (T4C-PR2, #1083). Parameter timesheet memakai ULID.
 // Self-service (ESS) didaftarkan lebih dulu: hanya timesheet milik karyawan yang login; lintas kepemilikan -> 404.
 Route::middleware('permission:ess,true')->prefix('ess')->group(function () {
+    Route::get('projects', [EssProjectLookupController::class, 'projects']);
+    Route::get('projects/{project}/tasks', [EssProjectLookupController::class, 'tasks']);
     Route::get('timesheets', [EssProjectTimesheetController::class, 'index']);
     Route::post('timesheets', [EssProjectTimesheetController::class, 'store']);
     Route::get('timesheets/{projectTimesheet}', [EssProjectTimesheetController::class, 'show']);
