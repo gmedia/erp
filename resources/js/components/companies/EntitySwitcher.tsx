@@ -10,7 +10,11 @@ import {
 } from '@/components/ui/select';
 import { useTranslation } from '@/contexts/i18n-context';
 import { useAccessibleCompanies } from '@/hooks/useAccessibleCompanies';
-import { getActiveCompanyId, setActiveCompanyId } from '@/lib/active-company';
+import {
+    ACTIVE_COMPANY_CHANGED_EVENT,
+    getActiveCompanyId,
+    setActiveCompanyId,
+} from '@/lib/active-company';
 import { useQueryClient } from '@tanstack/react-query';
 import { Building2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -30,6 +34,15 @@ export function EntitySwitcher() {
     );
 
     const multi = companies.length > 1;
+
+    // Entitas aktif bisa berganti dari luar (mis. create record untuk perusahaan lain).
+    useEffect(() => {
+        const sync = () => setActiveId(getActiveCompanyId());
+        window.addEventListener(ACTIVE_COMPANY_CHANGED_EVENT, sync);
+
+        return () =>
+            window.removeEventListener(ACTIVE_COMPANY_CHANGED_EVENT, sync);
+    }, []);
 
     // Pilihan tersimpan yang sudah tidak valid (perusahaan dihapus/nonaktif, atau tinggal satu) dibuang
     // agar header `X-Company-Id` tidak membawa ID basi.

@@ -126,6 +126,8 @@ const PostingJournals = lazy(() => import('./pages/posting-journals/index'));
 const ReportConfigurations = lazy(
     () => import('./pages/report-configurations/index'),
 );
+const ApiKeys = lazy(() => import('./pages/api-keys/index'));
+const Webhooks = lazy(() => import('./pages/webhooks/index'));
 const ExchangeRates = lazy(() => import('./pages/exchange-rates/index'));
 const FxRevaluations = lazy(() => import('./pages/fx-revaluations/index'));
 const HrOvertime = lazy(() => import('./pages/hr-overtime/index'));
@@ -1320,6 +1322,22 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <AdminSettings />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/admin/api-keys"
+                    element={
+                        <P>
+                            <ApiKeys />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/admin/webhooks"
+                    element={
+                        <P>
+                            <Webhooks />
                         </P>
                     }
                 />
