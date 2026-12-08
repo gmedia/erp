@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\Branch;
 use App\Models\Company;
 use App\Models\Employment;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -26,7 +27,9 @@ class EmploymentFactory extends Factory
         return [
             // Selaras BranchFactory: berbagi perusahaan default agar skenario single-company tidak lintas
             // perusahaan (T4D-PR3b). Tes lintas perusahaan memberi `company_id` eksplisit.
-            'company_id' => fn (): int => Company::query()->orderByDesc('is_default')->orderBy('id')->value('id')
+            // Bila `branch_id` diberikan, perusahaan mengikuti cabang tersebut lebih dulu.
+            'company_id' => fn (array $attributes): int => (isset($attributes['branch_id']) ? Branch::query()->whereKey($attributes['branch_id'])->value('company_id') : null)
+                ?? Company::query()->orderByDesc('is_default')->orderBy('id')->value('id')
                 ?? Company::factory()->create()->id,
             'branch_id' => null,
             'salary' => $this->faker->randomFloat(2, 3000, 15000),

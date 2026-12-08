@@ -118,7 +118,12 @@ class RecognizeDeferredSubscriptionRevenueAction
             throw ApiErrorException::translated(422, 'subscription_billing.fiscal_year_missing', 'subscription_billing.fiscal_year_missing', ['date' => $entryDate]);
         }
 
-        $this->assertPeriodOpenForPosting->execute($fiscalYear->id, $entryDate);
+        $this->assertPeriodOpenForPosting->execute(
+            $fiscalYear->id,
+            $entryDate,
+            $schedule->company_id !== null ? (int) $schedule->company_id : null,
+            $schedule->branch_id !== null ? (int) $schedule->branch_id : null,
+        );
 
         $base = $this->baseAmount($schedule, $record);
 
@@ -147,6 +152,7 @@ class RecognizeDeferredSubscriptionRevenueAction
             'source_type' => SubscriptionRevenueSchedule::class,
             'source_id' => $schedule->id,
             'branch_id' => $schedule->branch_id,
+            'company_id' => $schedule->company_id,
             'lines' => [
                 ['account_id' => $deferred->id, 'debit' => $base, 'credit' => '0.00', 'memo' => $memo],
                 ['account_id' => $revenue->id, 'department_id' => $departmentId, 'debit' => '0.00', 'credit' => $base, 'memo' => $memo],

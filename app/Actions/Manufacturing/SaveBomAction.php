@@ -128,7 +128,11 @@ class SaveBomAction
 
             // Cabang berpindah (hanya pengguna tanpa batasan cabang): perusahaan header + baris ikut disinkronkan.
             if (array_key_exists('branch_id', $data) && $locked->isDirty('branch_id')) {
-                $locked->company_id = BomHeader::resolveCompanyId($locked->branch_id);
+                // Mengosongkan cabang (BOM bersama) mempertahankan perusahaan record; hanya cabang baru yang memindahkan.
+                if ($locked->branch_id !== null) {
+                    $locked->company_id = BomHeader::resolveCompanyId((int) $locked->branch_id);
+                }
+
                 BillOfMaterial::query()
                     ->whereIn('bom_version_id', BomVersion::query()->where('bom_header_id', $locked->id)->select('id'))
                     ->update(['company_id' => $locked->company_id]);

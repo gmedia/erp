@@ -8,8 +8,13 @@ use App\Services\FinancialReportDepartmentFilter;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 
+/**
+ * Mensyaratkan controller pemakai juga memakai {@see ResolvesCompanyScope}.
+ */
 trait InteractsWithFinancialReportRequest
 {
+    abstract protected function activeCompanyId(Request $request): int;
+
     /**
      * @return array{fiscalYears: Collection<int, FiscalYear>, selectedYearId: ?int, comparisonYearId: ?int}
      */
@@ -18,6 +23,10 @@ trait InteractsWithFinancialReportRequest
         bool $withComparison = false,
         bool $usePreviousComparisonDefault = false,
     ): array {
+        // Perusahaan aktif divalidasi lebih dulu: `?company_id=<asing>` tetap 403 walau belum ada tahun fiskal
+        // (anti-oracle). Memakai ResolvesCompanyScope::activeCompanyId() milik controller pemakai.
+        $this->activeCompanyId($request);
+
         /** @var Collection<int, FiscalYear> $fiscalYears */
         $fiscalYears = FiscalYear::orderBy('start_date', 'desc')->get();
         $defaultFiscalYear = app(GetPreferredFiscalYearAction::class)->execute($fiscalYears);

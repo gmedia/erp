@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Projects;
 
 use App\Exceptions\ApiErrorException;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Concerns\ScopesProjectChildren;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Projects\SaveProjectMilestoneRequest;
@@ -19,6 +20,7 @@ use Illuminate\Support\Facades\DB;
  */
 class ProjectMilestoneController extends Controller
 {
+    use ResolvesCompanyScope;
     use ScopesProjectChildren;
 
     /** @var list<string> */
@@ -91,6 +93,11 @@ class ProjectMilestoneController extends Controller
 
             return $this->destroyModel($current);
         });
+    }
+
+    protected function hidesForeignCompanyRecords(): bool
+    {
+        return true;
     }
 
     private function lockProject(Project $project): Project

@@ -9,6 +9,7 @@ use App\Models\BomVersion;
 use App\Models\Product;
 use App\Models\StockMovement;
 use App\Models\Warehouse;
+use App\Support\Company\CompanyQueryScope;
 
 /**
  * Ledakan BOM multi-level dengan penyesuaian waste dan biaya material (T4B-PR2, #1080).
@@ -37,6 +38,9 @@ class BomExploderService
     /** Cabang yang diizinkan; bila terisi, biaya hanya dibaca dari gudang cabang tersebut. */
     private ?int $scopedBranchId = null;
 
+    /** Perusahaan aktif; bila terisi, BOM aktif komponen & biaya stok hanya dibaca dari perusahaan tersebut. */
+    private ?int $companyId = null;
+
     /**
      * @return array{
      *     bom: array<string, mixed>,
@@ -50,11 +54,12 @@ class BomExploderService
      *
      * @throws ApiErrorException 422 untuk versi/siklus/kedalaman tidak valid
      */
-    public function explode(BomHeader $header, string $quantity, ?BomVersion $version = null, ?int $warehouseId = null, ?int $scopedBranchId = null): array
+    public function explode(BomHeader $header, string $quantity, ?BomVersion $version = null, ?int $warehouseId = null, ?int $scopedBranchId = null, ?int $companyId = null): array
     {
         $this->unitCostCache = [];
         $this->activeVersionCache = [];
         $this->scopedBranchId = $scopedBranchId;
+        $this->companyId = $companyId;
         $version ??= $this->activeVersionOf($header);
 
         if ($version === null || $version->bom_header_id !== $header->id) {
@@ -213,7 +218,10 @@ class BomExploderService
 
         return $this->activeVersionCache[$productId] = BomVersion::query()
             ->where('status', BomVersion::STATUS_ACTIVE)
-            ->whereHas('header', fn ($query) => $query->where('finished_product_id', $productId)->where('is_active', true))
+            ->whereHas('header', function ($query) use ($productId): void {
+                $query->where('finished_product_id', $productId)->where('is_active', true);
+                CompanyQueryScope::apply($query, $this->companyId);
+            })
             ->orderBy('id')
             ->first();
     }
@@ -238,6 +246,7 @@ class BomExploderService
     private function latestAverageCost(int $productId, ?int $warehouseId): ?string
     {
         $value = StockMovement::query()
+            ->tap(fn ($query) => CompanyQueryScope::apply($query, $this->companyId))
             ->where('product_id', $productId)
             ->whereNotNull('average_cost_after')
             ->when($warehouseId !== null, fn ($query) => $query->where('warehouse_id', $warehouseId))

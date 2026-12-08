@@ -89,9 +89,10 @@ class SupplierController extends Controller
      */
     public function import(ImportSupplierRequest $request, ConsumeImportSpreadsheetAction $consume): JsonResponse
     {
+        $companyId = $this->activeCompanyId($request);
         $summary = $consume->executeFromRequest(
             $request,
-            fn (UploadedFile $file): array => (new ImportSuppliersAction)->execute($file),
+            fn (UploadedFile $file): array => (new ImportSuppliersAction)->execute($file, $companyId),
         );
 
         return response()->json($summary);

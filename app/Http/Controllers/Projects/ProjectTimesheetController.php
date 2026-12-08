@@ -5,17 +5,20 @@ namespace App\Http\Controllers\Projects;
 use App\Actions\Projects\PostProjectLaborAbsorptionAction;
 use App\Actions\Projects\ProjectTimesheetWorkflowAction;
 use App\Actions\Projects\SaveProjectTimesheetAction;
+use App\Domain\Company\CompanyScopeResolver;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Concerns\ScopesProjectChildren;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Projects\SaveProjectTimesheetRequest;
 use App\Http\Resources\Projects\ProjectTimesheetResource;
 use App\Models\Employee;
+use App\Models\Employment;
 use App\Models\ProjectTimesheet;
 use App\Support\Company\CompanyQueryScope;
 use App\Support\Treasury\EmployeeBranchScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Timesheet proyek untuk admin/manajer (T4C-PR2, #1083). Branch-scoped: di luar cabang user -> 404
@@ -70,6 +73,8 @@ class ProjectTimesheetController extends Controller
             fn (?int $recordBranchId, ?int $allowedBranchId) => $this->ensureRecordInAllowedBranch($recordBranchId, $allowedBranchId),
             fn (): ?int => $this->resolveBranchScope(null),
         );
+
+        $this->ensureEmployeeInActiveCompany($request, $request->input('employee_id'));
 
         $validated = $request->validate(SaveProjectTimesheetRequest::rulesFor(isCreate: true));
         $employee = Employee::query()->findOrFail((int) $validated['employee_id']);
@@ -129,6 +134,33 @@ class ProjectTimesheetController extends Controller
     protected function hidesForeignCompanyRecords(): bool
     {
         return true;
+    }
+
+    /**
+     * Karyawan target wajib berpenempatan (is_current) di perusahaan aktif; selain itu 404 seragam
+     * (anti-oracle lintas perusahaan, dicek SEBELUM validasi). Tanpa penempatan aktif: biarkan action menolak 422.
+     */
+    private function ensureEmployeeInActiveCompany(Request $request, mixed $employeeId): void
+    {
+        if (! is_scalar($employeeId) || is_bool($employeeId) || ! is_numeric($employeeId)) {
+            return;
+        }
+
+        $employment = Employment::query()
+            ->with('branch:id,company_id')
+            ->where('employee_id', (int) $employeeId)
+            ->where('is_current', true)
+            ->first();
+
+        if ($employment === null) {
+            return;
+        }
+
+        $employmentCompanyId = EmployeeBranchScope::companyIdOf($employment) ?? app(CompanyScopeResolver::class)->defaultCompanyId();
+
+        if ($employmentCompanyId !== $this->activeCompanyId($request)) {
+            throw new NotFoundHttpException;
+        }
     }
 
     private function authorizeTimesheet(ProjectTimesheet $timesheet): void

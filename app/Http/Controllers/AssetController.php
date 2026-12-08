@@ -164,9 +164,10 @@ class AssetController extends Controller
         ImportAssetsAction $action,
         ConsumeImportSpreadsheetAction $consume,
     ): JsonResponse {
+        $companyId = $this->activeCompanyId($request);
         $summary = $consume->executeFromRequest(
             $request,
-            fn (UploadedFile $file): array => $action->execute($file),
+            fn (UploadedFile $file): array => $action->execute($file, $companyId),
         );
 
         return response()->json($summary);

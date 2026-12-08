@@ -68,7 +68,7 @@ class BomHeader extends Model
             return (int) $fromBranch;
         }
 
-        $default = Company::query()->orderBy('id')->value('id');
+        $default = Company::query()->orderByDesc('is_default')->orderBy('id')->value('id');
 
         return $default !== null ? (int) $default : null;
     }

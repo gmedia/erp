@@ -12,6 +12,8 @@ use App\Models\Branch;
 use App\Models\Department;
 use App\Models\Employee;
 use App\Models\Supplier;
+use App\Support\Company\CompanyQueryScope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\SkipsEmptyRows;
 use Maatwebsite\Excel\Concerns\ToCollection;
@@ -34,7 +36,7 @@ class AssetImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
     protected $employees;
     protected $suppliers;
 
-    public function __construct()
+    public function __construct(private readonly ?int $companyId = null)
     {
         ['categories' => $this->categories,
             'models' => $this->models,
@@ -45,11 +47,11 @@ class AssetImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
             'suppliers' => $this->suppliers] = $this->preloadLookupMaps([
                 'categories' => ['model' => AssetCategory::class],
                 'models' => ['model' => AssetModel::class, 'key' => 'model_name'],
-                'branches' => ['model' => Branch::class],
+                'branches' => ['model' => Branch::class, 'scope' => fn ($query) => CompanyQueryScope::apply($query, $this->companyId)],
                 'locations' => ['model' => AssetLocation::class],
                 'departments' => ['model' => Department::class],
-                'employees' => ['model' => Employee::class],
-                'suppliers' => ['model' => Supplier::class],
+                'employees' => ['model' => Employee::class, 'scope' => fn ($query) => $this->scopeEmployees($query)],
+                'suppliers' => ['model' => Supplier::class, 'scope' => fn ($query) => CompanyQueryScope::apply($query, $this->companyId)],
             ]);
     }
 
@@ -87,9 +89,18 @@ class AssetImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
                 $this->lookupConfig($this->suppliers, 'supplier', 'Supplier', 'supplier_id'),
             ],
             function (array $rowData, array $resolvedLookups): void {
+                // Kunci unik `asset_code` global: aset milik perusahaan lain tidak pernah ditimpa.
+                $this->assertExistingInCompany(
+                    Asset::query()->where('asset_code', $rowData['asset_code'])->first(['id', 'company_id']),
+                    $this->companyId,
+                    'asset_code',
+                    (string) $rowData['asset_code'],
+                );
+
                 Asset::updateOrCreate(
                     ['asset_code' => $rowData['asset_code']],
                     [
+                        ...($this->companyId !== null ? ['company_id' => $this->companyId] : []),
                         'name' => $rowData['name'],
                         'asset_category_id' => $resolvedLookups['category_id'],
                         'asset_model_id' => $resolvedLookups['model_id'],
@@ -116,6 +127,24 @@ class AssetImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
             true,
             fn (array $rowData): array => ['asset_code', $rowData['asset_code']]
         );
+    }
+
+    /**
+     * Karyawan tidak punya `company_id`; perusahaannya mengikuti penempatan (employments). Karyawan yang berpenempatan
+     * hanya di perusahaan lain tidak dapat dirujuk.
+     *
+     * @param  Builder<Employee>  $query
+     */
+    private function scopeEmployees($query): void
+    {
+        if ($this->companyId === null) {
+            return;
+        }
+
+        // Karyawan belum berpenempatan (belum terikat perusahaan mana pun) tetap dapat dirujuk.
+        $query->where(fn ($inner) => $inner
+            ->whereHas('employments', fn ($employment) => $employment->where('company_id', $this->companyId))
+            ->orDoesntHave('employments'));
     }
 
     /**

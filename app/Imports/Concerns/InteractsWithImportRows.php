@@ -2,9 +2,12 @@
 
 namespace App\Imports\Concerns;
 
+use App\Domain\Company\CompanyScopeResolver;
 use Illuminate\Contracts\Validation\Validator as ValidatorContract;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Validator;
+use RuntimeException;
 use Throwable;
 
 trait InteractsWithImportRows
@@ -13,7 +16,9 @@ trait InteractsWithImportRows
     protected array $claimedImportKeys = [];
 
     /**
-     * @param  array<string, array{model: class-string, key?: string}>  $configs
+     * `scope` (opsional) membatasi lookup, mis. ke perusahaan aktif agar baris impor tidak bisa merujuk data perusahaan lain.
+     *
+     * @param  array<string, array{model: class-string<Model>, key?: string, scope?: callable}>  $configs
      * @return array<string, Collection>
      */
     protected function preloadLookupMaps(array $configs): array
@@ -21,7 +26,13 @@ trait InteractsWithImportRows
         $lookups = [];
 
         foreach ($configs as $property => $config) {
-            $lookups[$property] = $config['model']::pluck('id', $config['key'] ?? 'name');
+            $query = $config['model']::query();
+
+            if (isset($config['scope'])) {
+                $config['scope']($query);
+            }
+
+            $lookups[$property] = $query->pluck('id', $config['key'] ?? 'name');
         }
 
         return $lookups;
@@ -64,6 +75,26 @@ trait InteractsWithImportRows
         }
 
         return $resolvedValues;
+    }
+
+    /**
+     * Tolak menimpa record milik perusahaan lain yang bentrok pada kunci unik global (mis. `asset_code`, `email`).
+     * Record tanpa `company_id` (legacy) dianggap milik perusahaan default. `$companyId` null = tanpa batasan.
+     */
+    protected function assertExistingInCompany(?Model $existing, ?int $companyId, string $label, string $value): void
+    {
+        if ($companyId === null || $existing === null) {
+            return;
+        }
+
+        $existingCompanyId = $existing->getAttribute('company_id');
+        $existingCompanyId = $existingCompanyId !== null
+            ? (int) $existingCompanyId
+            : app(CompanyScopeResolver::class)->defaultCompanyId();
+
+        if ($existingCompanyId !== $companyId) {
+            throw new RuntimeException($label . " '" . $value . "' is already in use.");
+        }
     }
 
     /**

@@ -188,6 +188,11 @@ class ProductionOrderController extends Controller
         return $this->present($action->execute($productionOrder, $data['reversal_date'], $data['reason']));
     }
 
+    protected function hidesForeignCompanyRecords(): bool
+    {
+        return true;
+    }
+
     /**
      * Perusahaan aktif + cabang yang diizinkan. Setiap ketidakcocokan menjadi 404 seragam (anti-oracle) dan
      * diperiksa SEBELUM validasi aksi, sehingga order perusahaan lain tidak terbaca lewat galat 422.

@@ -39,7 +39,7 @@ trait ResolvesCompanyScope
                     if ($parameter instanceof Model && array_key_exists('company_id', $parameter->getAttributes())) {
                         $companyId = $parameter->getAttribute('company_id');
                         // Baris legacy tanpa company_id = perusahaan default (selaras filter daftar & backfill).
-                        $recordCompanyId = $companyId !== null ? (int) $companyId : app(CompanyScopeResolver::class)->defaultCompanyId();
+                        $recordCompanyId = $companyId !== null ? (int) $companyId : $this->companyScopeResolver()->defaultCompanyId();
 
                         if ($this->hidesForeignCompanyRecords() && $recordCompanyId !== null && $recordCompanyId !== $this->activeCompanyId($request)) {
                             throw new NotFoundHttpException;
@@ -100,6 +100,16 @@ trait ResolvesCompanyScope
     }
 
     /**
+     * Tolak 403 bila gudang query/payload milik perusahaan lain (dipakai endpoint baca yang menerima `warehouse_id`).
+     */
+    protected function abortUnlessWarehouseInCompanyScope(Request $request, mixed $warehouseId): void
+    {
+        if (! empty($warehouseId) && is_numeric($warehouseId)) {
+            $this->abortUnlessCompanyInScope($request, $this->warehouseCompanyId((int) $warehouseId));
+        }
+    }
+
+    /**
      * Cabang/gudang pada payload tulis yang milik perusahaan lain ditolak 403 `company.scope_forbidden`
      * (fail-closed). Cabang/gudang tanpa `company_id` (data legacy) dianggap milik perusahaan aktif.
      * Dipanggil middleware controller untuk semua request non-baca sebelum validasi.
@@ -121,11 +131,21 @@ trait ResolvesCompanyScope
         }
     }
 
+    /**
+     * null = baris tidak ada (validasi `exists` yang menolak); baris ada tanpa `company_id` (legacy)
+     * = perusahaan default, konsisten dengan CompanyQueryScope.
+     */
     private function branchCompanyId(int $branchId): ?int
     {
-        $companyId = Branch::query()->whereKey($branchId)->value('company_id');
+        $branch = Branch::query()->whereKey($branchId)->first(['id', 'company_id']);
 
-        return $companyId !== null ? (int) $companyId : null;
+        if ($branch === null) {
+            return null;
+        }
+
+        return $branch->company_id !== null
+            ? (int) $branch->company_id
+            : $this->companyScopeResolver()->defaultCompanyId();
     }
 
     private function warehouseCompanyId(int $warehouseId): ?int
@@ -136,8 +156,17 @@ trait ResolvesCompanyScope
             return null;
         }
 
-        $companyId = $warehouse->company_id ?? ($warehouse->branch_id !== null ? $this->branchCompanyId((int) $warehouse->branch_id) : null);
+        if ($warehouse->company_id !== null) {
+            return (int) $warehouse->company_id;
+        }
 
-        return $companyId !== null ? (int) $companyId : null;
+        return $warehouse->branch_id !== null
+            ? $this->branchCompanyId((int) $warehouse->branch_id)
+            : $this->companyScopeResolver()->defaultCompanyId();
+    }
+
+    private function companyScopeResolver(): CompanyScopeResolver
+    {
+        return app(CompanyScopeResolver::class);
     }
 }
