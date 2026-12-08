@@ -4,12 +4,14 @@ import { PageBanner } from '@/components/common/PageBanner';
 import { LabelText } from '@/components/common/TranslatedText';
 import { FxPageShell } from '@/components/fx/FxPageShell';
 import { ProjectStatusBadge } from '@/components/projects/ProjectBadges';
+import { ProjectBillingWizard } from '@/components/projects/ProjectBillingWizard';
 import { ProjectFormDialog } from '@/components/projects/ProjectFormDialog';
 import { KpiGrid } from '@/components/projects/ProjectKpiRow';
 import { ProjectMembersTab } from '@/components/projects/ProjectMembersTab';
 import { ProjectMilestonesTab } from '@/components/projects/ProjectMilestonesTab';
 import { formatProjectAmount } from '@/components/projects/ProjectMoney';
 import { ProjectOverviewTab } from '@/components/projects/ProjectOverviewTab';
+import { ProjectRevenueDrawer } from '@/components/projects/ProjectRevenueDrawer';
 import { ProjectTasksTab } from '@/components/projects/ProjectTasksTab';
 import {
     PROJECTS_ENDPOINT,
@@ -31,9 +33,12 @@ import { formatNumberByRegionalSettings } from '@/utils/number-format';
 import { useQueryClient } from '@tanstack/react-query';
 import {
     ArrowLeft,
+    ChartNoAxesCombined,
     Flag,
     ListChecks,
     Pencil,
+    ReceiptText,
+    TrendingUp,
     Users,
     Wallet,
 } from 'lucide-react';
@@ -52,11 +57,17 @@ export default function ProjectDetailPage() {
         canDelete: can('project.delete'),
     };
 
+    const canBill = can('project.bill');
+    const canRecognize = can('project.recognize_revenue');
+    const canViewProfitability = can('project_profitability_report');
+
     const project = useProject(ulid);
     const tasks = useProjectTasks(ulid);
     const summary = useProjectSummary(ulid);
     const [editOpen, setEditOpen] = useState(false);
     const [saving, setSaving] = useState(false);
+    const [billingOpen, setBillingOpen] = useState(false);
+    const [recognitionOpen, setRecognitionOpen] = useState(false);
 
     const item = project.data;
     const breadcrumbs: BreadcrumbItem[] = [
@@ -106,6 +117,16 @@ export default function ProjectDetailPage() {
     } else if (item) {
         body = (
             <>
+                {tasks.isError || summary.isError ? (
+                    <PageBanner
+                        tone="destructive"
+                        title={t('page.projects.detail.load_error_title')}
+                    >
+                        <span data-testid="project-detail-load-error">
+                            {t('page.projects.detail.load_error')}
+                        </span>
+                    </PageBanner>
+                ) : null}
                 <KpiGrid
                     items={[
                         {
@@ -184,6 +205,22 @@ export default function ProjectDetailPage() {
                         />
                     </TabsContent>
                 </Tabs>
+                {canBill ? (
+                    <ProjectBillingWizard
+                        projectUlid={ulid}
+                        currency={item.currency?.code}
+                        open={billingOpen}
+                        onOpenChange={setBillingOpen}
+                    />
+                ) : null}
+                {canBill || canRecognize ? (
+                    <ProjectRevenueDrawer
+                        project={item}
+                        canRecognize={canRecognize}
+                        open={recognitionOpen}
+                        onOpenChange={setRecognitionOpen}
+                    />
+                ) : null}
                 <ProjectFormDialog
                     open={editOpen}
                     onOpenChange={setEditOpen}
@@ -225,6 +262,45 @@ export default function ProjectDetailPage() {
                             {t('page.projects.detail.back')}
                         </Link>
                     </Button>
+                    {item && canViewProfitability ? (
+                        <Button variant="outline" size="sm" asChild>
+                            <Link
+                                to={`/reports/project-profitability?search=${encodeURIComponent(item.project_number)}`}
+                                data-testid="project-profitability-shortcut"
+                            >
+                                <ChartNoAxesCombined
+                                    className="size-4"
+                                    aria-hidden="true"
+                                />
+                                {t('page.projects.detail.profitability')}
+                            </Link>
+                        </Button>
+                    ) : null}
+                    {item && (canBill || canRecognize) ? (
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setRecognitionOpen(true)}
+                            data-testid="open-recognition-drawer"
+                        >
+                            <TrendingUp className="size-4" aria-hidden="true" />
+                            {t('page.projects.detail.recognition')}
+                        </Button>
+                    ) : null}
+                    {item && canBill ? (
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setBillingOpen(true)}
+                            data-testid="open-billing-wizard"
+                        >
+                            <ReceiptText
+                                className="size-4"
+                                aria-hidden="true"
+                            />
+                            {t('page.projects.detail.bill')}
+                        </Button>
+                    ) : null}
                     {item && permissions.canEdit ? (
                         <Button size="sm" onClick={() => setEditOpen(true)}>
                             <Pencil className="size-4" aria-hidden="true" />

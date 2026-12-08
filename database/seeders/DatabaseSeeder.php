@@ -241,6 +241,8 @@ class DatabaseSeeder extends Seeder
             // Halaman Unduh Aplikasi pada demo (#653); dilewati saat APP_ENV=production.
             MobileAppReleaseDemoSeeder::class,
             WmsLotSerialSampleDataSeeder::class,
+            // Proyek, WBS, timesheet, penagihan, dan pengakuan pendapatan PSAK 72 (T4C-PR6, #1120).
+            ProjectDemoSeeder::class,
             // Langganan berulang: paket, siklus hidup, dan catatan penagihan (T4A-PR4, #1112).
             SubscriptionDemoSeeder::class,
         ]);
@@ -294,7 +296,7 @@ class DatabaseSeeder extends Seeder
     {
         // Jurnal demo juga punya created_by (admin) dan journal_type general untuk
         // depresiasi. Kunci renumber hanya untuk jurnal yang benar-benar dibuat
-        // pengguna: selain tipe sistem/penutup dan selain jurnal DEPR- (#503).
+        // pengguna: selain tipe sistem/penutup dan selain jurnal demo DEPR- dan beban langsung proyek BL-PRJ- (#503, #1120).
         $hasUserJournal = DB::table('journal_entries')
             ->where('id', '<=', $journalIdBoundary)
             ->where('entry_number', 'like', 'JV-%')
@@ -302,7 +304,9 @@ class DatabaseSeeder extends Seeder
             ->whereNotIn('journal_type', ['system', 'closing', 'st_dispatch', 'st_receive', 'st_shortage'])
             ->where(fn ($query) => $query
                 ->whereNull('reference')
-                ->orWhere('reference', 'not like', 'DEPR-%'))
+                ->orWhere(fn ($reference) => $reference
+                    ->where('reference', 'not like', 'DEPR-%')
+                    ->where('reference', 'not like', ProjectDemoSeeder::DIRECT_COST_REFERENCE . '-%')))
             ->exists();
 
         if ($hasUserJournal) {

@@ -27,6 +27,7 @@ class ProjectRevenueRecognitionController extends Controller
         $this->ensureBranchInCompanyScope($request, $project->branch_id);
 
         $recognitions = ProjectRevenueRecognition::query()
+            ->with('journalEntry:id,entry_number')
             ->where('project_id', $project->id)
             ->orderByDesc('period_year')
             ->orderByDesc('period_month')
@@ -40,7 +41,7 @@ class ProjectRevenueRecognitionController extends Controller
         $this->ensureBranchInCompanyScope($request, $project->branch_id);
         $this->ensureChildBelongsToProject($project, $recognition);
 
-        return (new ProjectRevenueRecognitionResource($recognition->load('project')))->response();
+        return (new ProjectRevenueRecognitionResource($recognition->load(['project', 'journalEntry:id,entry_number'])))->response();
     }
 
     public function store(Request $request, Project $project): JsonResponse

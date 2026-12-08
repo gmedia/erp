@@ -1,0 +1,14 @@
+# CI-only overlay (issue #1141): MariaDB data dir on tmpfs + relaxed durability.
+# Loaded via COMPOSE_FILE=docker-compose.yml:docker/ci/compose.tmpfs.yml in
+# .github/workflows/tests.yml. Never use it for local dev or production.
+services:
+    mariadb:
+        volumes: !override
+            - './docker/mariadb/create-testing-database.sh:/docker-entrypoint-initdb.d/10-create-testing-database.sh'
+        tmpfs:
+            - '/var/lib/mysql:rw,size=1536m'
+        command:
+            - '--innodb-doublewrite=0'
+            - '--innodb-flush-log-at-trx-commit=0'
+            - '--sync-binlog=0'
+            - '--innodb-buffer-pool-size=384M'

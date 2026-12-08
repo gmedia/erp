@@ -87,6 +87,21 @@ final class ReportLinkCatalog
             'route' => '/reports/inventory-valuation',
             'allowed_query_keys' => ['product_id', 'warehouse_id', 'branch_id', 'category_id'],
         ],
+        'project-profitability' => [
+            'permission' => 'project_profitability_report',
+            'route' => '/reports/project-profitability',
+            'allowed_query_keys' => ['branch_id', 'customer_id', 'status', 'date_from', 'date_to'],
+        ],
+        'projects' => [
+            'permission' => 'project',
+            'route' => '/projects',
+            'allowed_query_keys' => ['search'],
+        ],
+        'project-timesheets' => [
+            'permission' => 'project_timesheet',
+            'route' => '/projects/timesheets',
+            'allowed_query_keys' => ['search'],
+        ],
         'stock-monitor' => [
             'permission' => 'stock_monitor',
             'route' => '/stock-monitor',
