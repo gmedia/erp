@@ -21,11 +21,7 @@ export function renderModuleRoutes() {
             key={path}
             path={path}
             element={
-                guarded ? (
-                    <ProtectedRoute>{element}</ProtectedRoute>
-                ) : (
-                    element
-                )
+                guarded ? <ProtectedRoute>{element}</ProtectedRoute> : element
             }
         />
     ));
