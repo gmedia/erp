@@ -197,7 +197,8 @@ class SalesO2cDemoSeeder extends Seeder
         $this->mainWarehouseId = Warehouse::query()->where('code', DemoMasterData::WAREHOUSE_MAIN_CODE)->value('id');
         $this->returnWarehouseId = Warehouse::query()->where('code', DemoMasterData::WAREHOUSE_RETURN_CODE)->value('id');
         $this->branchCompanies = Branch::query()->pluck('company_id', 'id')->all();
-        $this->companyId = $this->branchCompanies === [] ? null : (int) reset($this->branchCompanies);
+        $firstCompany = reset($this->branchCompanies);
+        $this->companyId = is_numeric($firstCompany) ? (int) $firstCompany : null;
         $this->revenueAccountId = Account::query()
             ->where('coa_version_id', DemoCalendar::currentCoaVersionId())
             ->where('code', '41000')
@@ -209,6 +210,7 @@ class SalesO2cDemoSeeder extends Seeder
         return $this->adminId !== null
             && $this->mainWarehouseId !== null
             && $this->returnWarehouseId !== null
+            && $this->revenueAccountId !== null
             && $this->customers !== []
             && count($this->products) === count($codes)
             && DemoCalendar::currentFiscalYear() !== null;
@@ -298,9 +300,10 @@ class SalesO2cDemoSeeder extends Seeder
 
     private function roundedPrice(string $base, string $factor): string
     {
-        $price = (float) bcmul($base, $factor, 4);
+        $scaled = bcmul($base, $factor, 4);
+        $steps = bcdiv(bcadd($scaled, '250.0000', 4), '500', 0);
 
-        return number_format(round($price / 500) * 500, 2, '.', '');
+        return bcmul($steps, '500', 2);
     }
 
     private function loadPriceMap(): void
@@ -371,13 +374,13 @@ class SalesO2cDemoSeeder extends Seeder
                 'product_id' => $product->id,
                 'item_type' => $isService ? SalesOrderItem::ITEM_TYPE_SERVICE : SalesOrderItem::ITEM_TYPE_STOCKABLE,
                 'unit_id' => $product->unit_id,
-                'account_id' => $isService ? $this->revenueAccountId : null,
+                'account_id' => $this->revenueAccountId,
                 'description' => $product->name,
                 'quantity' => $quantity,
                 'unit_price' => $price,
                 'price_source' => $source,
                 'discount_percent' => $discountPercent,
-                'tax_percent' => number_format((float) self::PPN_PERCENT, 4, '.', ''),
+                'tax_percent' => bcadd(self::PPN_PERCENT, '0', 4),
                 'is_tax_inclusive' => false,
                 'tax_amount' => $tax,
                 'line_total' => bcadd($base, $tax, 2),
@@ -663,7 +666,7 @@ class SalesO2cDemoSeeder extends Seeder
                     ->whereHas('deliveryOrder', fn ($query) => $query->whereIn('status', $shippedStatuses))
                     ->sum('quantity_delivered');
 
-                $item->forceFill(['delivered_quantity' => number_format((float) $delivered, 2, '.', '')])->save();
+                $item->forceFill(['delivered_quantity' => bcadd((string) $delivered, '0', 2)])->save();
             }
         }
     }
@@ -781,7 +784,7 @@ class SalesO2cDemoSeeder extends Seeder
                     ->whereHas('salesReturn', fn ($query) => $query->where('status', SalesReturn::STATUS_CONFIRMED))
                     ->sum('quantity');
 
-                $item->forceFill(['returned_quantity' => number_format((float) $returned, 2, '.', '')])->save();
+                $item->forceFill(['returned_quantity' => bcadd((string) $returned, '0', 2)])->save();
             }
         }
     }

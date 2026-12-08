@@ -1,15 +1,18 @@
 <?php
 
+use App\Models\Company;
 use App\Models\DeliveryOrder;
 use App\Models\ProductPrice;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderBillingMilestone;
+use App\Models\SalesOrderItem;
 use App\Models\SalesQuotation;
 use App\Models\SalesReturn;
 use App\Models\StockReservation;
 use Database\Seeders\SalesO2cDemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\Concerns\RefreshDatabaseSeededOnce;
 
 uses(RefreshDatabaseSeededOnce::class)->group('sales-o2c-demo-seeder');
@@ -22,12 +25,24 @@ function sortedStatuses(string $modelClass): array
     return $modelClass::query()->distinct()->orderBy('status')->pluck('status')->all();
 }
 
+/** Penjumlahan desimal murni BCMath (tanpa float). */
+function sumDecimal(iterable $values): string
+{
+    $total = '0.00';
+
+    foreach ($values as $value) {
+        $total = bcadd($total, (string) $value, 2);
+    }
+
+    return $total;
+}
+
 /** @return array<string, int> */
 function o2cRowCounts(): array
 {
     $counts = [];
 
-    foreach (['product_prices', 'sales_quotations', 'sales_quotation_items', 'sales_orders', 'sales_order_items', 'sales_order_billing_milestones', 'delivery_orders', 'delivery_order_items', 'sales_returns', 'sales_return_items', 'stock_reservations'] as $table) {
+    foreach (['product_prices', 'sales_quotations', 'sales_quotation_items', 'sales_orders', 'sales_order_items', 'sales_order_billing_milestones', 'delivery_orders', 'delivery_order_items', 'sales_returns', 'sales_return_items', 'stock_reservations', 'customer_invoices', 'document_sequences'] as $table) {
         $counts[$table] = DB::table($table)->count();
     }
 
@@ -53,19 +68,35 @@ it('mengisi daftar harga aktif per kategori pelanggan dan riwayat yang sudah ber
 
 it('menjaga total dokumen konsisten dengan baris dan milestone', function () {
     foreach (SalesOrder::query()->with('items')->get() as $order) {
-        expect(round((float) $order->items->sum('line_total'), 2))->toBe(round((float) $order->grand_total, 2), $order->order_number);
+        expect(sumDecimal($order->items->pluck('line_total')))->toBe(bcadd((string) $order->grand_total, '0', 2), $order->order_number);
     }
 
     foreach (SalesQuotation::query()->with('items')->get() as $quotation) {
-        expect(round((float) $quotation->items->sum('line_total'), 2))->toBe(round((float) $quotation->grand_total, 2), $quotation->quotation_number);
+        expect(sumDecimal($quotation->items->pluck('line_total')))->toBe(bcadd((string) $quotation->grand_total, '0', 2), $quotation->quotation_number);
     }
 
     foreach (SalesOrder::query()->where('billing_mode', 'milestone')->with('billingMilestones')->get() as $order) {
-        expect(round((float) $order->billingMilestones->sum('amount'), 2))->toBe(round((float) $order->grand_total, 2), $order->order_number);
+        expect(sumDecimal($order->billingMilestones->pluck('amount')))->toBe(bcadd((string) $order->grand_total, '0', 2), $order->order_number);
     }
 
     $reservations = StockReservation::query()->get();
     expect($reservations->every(fn ($row) => bccomp((string) $row->fulfilled_qty, (string) $row->reserved_qty, 2) <= 0))->toBeTrue();
+});
+
+it('memakai satu perusahaan dan akun pendapatan pada seluruh baris pesanan', function () {
+    expect(Company::query()->count())->toBe(1)
+        ->and(SalesOrderItem::query()->count())->toBeGreaterThan(0)
+        ->and(SalesOrderItem::query()->whereNull('account_id')->count())->toBe(0);
+});
+
+it('mengisi ulid publik yang valid pada seluruh model O2C', function () {
+    foreach ([SalesQuotation::class, SalesOrder::class, SalesOrderBillingMilestone::class, DeliveryOrder::class, SalesReturn::class, StockReservation::class] as $modelClass) {
+        expect($modelClass::query()->count())->toBeGreaterThan(0);
+
+        foreach ($modelClass::query()->pluck('ulid') as $ulid) {
+            expect($ulid)->toBeString()->toHaveLength(26)->and(Str::isUlid($ulid))->toBeTrue();
+        }
+    }
 });
 
 it('tidak menambah pergerakan stok maupun jurnal', function () {
