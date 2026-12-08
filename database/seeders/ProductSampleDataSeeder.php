@@ -204,9 +204,19 @@ class ProductSampleDataSeeder extends Seeder
 
         $branchId = Branch::query()->value('id') ?? Branch::create(['name' => DemoMasterData::BRANCH_HEAD_OFFICE])->id;
 
+        // Format nomor lama `MO-` diganti `PRD-` (T4B-PR3a): ubah in-place agar ULID dan item tetap menempel.
+        ProductionOrder::query()
+            ->where('order_number', 'MO-2026-000001')
+            ->when(
+                ! ProductionOrder::query()->where('order_number', 'PRD-2026-000001')->exists(),
+                fn ($query) => $query->update(['order_number' => 'PRD-2026-000001']),
+            );
+        ProductionOrder::query()->where('order_number', 'MO-2026-000001')->delete();
+
         $productionOrder = ProductionOrder::updateOrCreate(
-            ['order_number' => 'MO-2026-000001'],
+            ['order_number' => 'PRD-2026-000001'],
             [
+                'company_id' => Branch::query()->whereKey($branchId)->value('company_id'),
                 'product_id' => $officeDesk->id,
                 'branch_id' => $branchId,
                 'quantity' => 10,
@@ -253,6 +263,41 @@ class ProductSampleDataSeeder extends Seeder
             'unit_cost' => 25000,
             'cost' => 500000,
         ]);
+
+        // Tahap lain alur perintah produksi: draft, dirilis, dan dibatalkan (konsumsi/output ada di PR berikutnya).
+        $stages = [
+            'PRD-2026-000002' => ['status' => 'draft', 'quantity' => 5, 'start' => 3],
+            'PRD-2026-000003' => ['status' => 'released', 'quantity' => 8, 'start' => 1],
+            'PRD-2026-000004' => ['status' => 'cancelled', 'quantity' => 4, 'start' => 10],
+        ];
+
+        foreach ($stages as $number => $stage) {
+            $order = ProductionOrder::updateOrCreate(
+                ['order_number' => $number],
+                [
+                    'company_id' => Branch::query()->whereKey($branchId)->value('company_id'),
+                    'product_id' => $officeDesk->id,
+                    'branch_id' => $branchId,
+                    'quantity' => $stage['quantity'],
+                    'unit_id' => $pieceUnit->id,
+                    'planned_start_date' => now()->addDays($stage['start'])->toDateString(),
+                    'planned_end_date' => now()->addDays($stage['start'] + 5)->toDateString(),
+                    'status' => $stage['status'],
+                    'total_cost' => 0,
+                    'released_at' => $stage['status'] === 'released' ? now() : null,
+                ]);
+
+            ProductionOrderItem::query()->where('production_order_id', $order->id)->delete();
+            ProductionOrderItem::create([
+                'production_order_id' => $order->id,
+                'product_id' => $woodPanel->id,
+                'quantity_planned' => $stage['quantity'] * 2,
+                'unit_id' => $sheetUnit->id,
+                'quantity_used' => 0,
+                'unit_cost' => 0,
+                'cost' => 0,
+            ]);
+        }
 
         // Kode placeholder SaaS-CLOUD-001 diganti (W7-17). Baris lama di-rename
         // in-place agar langganan & plan yang menempel tetap terhubung.

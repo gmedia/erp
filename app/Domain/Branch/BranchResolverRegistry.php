@@ -17,6 +17,7 @@ use App\Models\OvertimeRequest;
 use App\Models\PayrollRun;
 use App\Models\PeriodClosing;
 use App\Models\PettyCashTransaction;
+use App\Models\ProductionOrder;
 use App\Models\ProjectTimesheet;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseRequest;
@@ -48,6 +49,7 @@ class BranchResolverRegistry
         VehicleLoan::class => BranchResolutionStrategy::Direct,
         OvertimeRequest::class => BranchResolutionStrategy::Direct,
         PayrollRun::class => BranchResolutionStrategy::Direct,
+        ProductionOrder::class => BranchResolutionStrategy::Direct,
         PettyCashTransaction::class => BranchResolutionStrategy::Direct,
         CashAdvance::class => BranchResolutionStrategy::Direct,
         ExpenseClaim::class => BranchResolutionStrategy::Direct,

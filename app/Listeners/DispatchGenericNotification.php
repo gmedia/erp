@@ -12,6 +12,7 @@ use App\Models\LeaveRequest;
 use App\Models\OvertimeRequest;
 use App\Models\PayrollRun;
 use App\Models\PettyCashTransaction;
+use App\Models\ProductionOrder;
 use App\Models\ProjectTimesheet;
 use App\Models\VehicleLoan;
 use App\Notifiables\ApprovalEvent;
@@ -163,6 +164,14 @@ class DispatchGenericNotification
 
             if (is_string($ulid) && $ulid !== '') {
                 return "/expense-claims/{$ulid}";
+            }
+        }
+
+        if ($request->approvable_type === ProductionOrder::class) {
+            $ulid = ProductionOrder::query()->whereKey($request->approvable_id)->value('ulid');
+
+            if (is_string($ulid) && $ulid !== '') {
+                return "/manufacturing/production-orders/{$ulid}";
             }
         }
 
