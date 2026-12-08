@@ -271,6 +271,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `subscription_billing.tax_inclusive_unsupported` | 422 | `POST /api/subscription-billing-runs/execute`, `POST /api/subscription-billing-records/{billingRecord}/retry` | Tax-inclusive VAT rules are not supported for subscription plans. |
 | `subscription.branch_required` | 422 | `POST /api/subscription-billing-runs/execute`, `POST /api/subscription-billing-records/{billingRecord}/retry` (langganan tanpa cabang) | The branch is required. |
 | `concurrency.conflict` | 409 | `POST /api/subscription-billing-runs/execute`, `POST /api/subscription-billing-records/{billingRecord}/retry` (penagihan periode yang sama sedang diproses) | The data is being processed by another user. Reload the page and try again. |
+| `project_profitability.invalid_filter` | 422 | `GET /api/reports/project-profitability`, `GET /api/projects/{project}/profitability` | The profitability filter is invalid. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 

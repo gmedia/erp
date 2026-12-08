@@ -24,7 +24,10 @@ class EmploymentFactory extends Factory
     public function definition(): array
     {
         return [
-            'company_id' => fn () => Company::factory()->create()->id,
+            // Selaras BranchFactory: berbagi perusahaan default agar skenario single-company tidak lintas
+            // perusahaan (T4D-PR3b). Tes lintas perusahaan memberi `company_id` eksplisit.
+            'company_id' => fn (): int => Company::query()->orderByDesc('is_default')->orderBy('id')->value('id')
+                ?? Company::factory()->create()->id,
             'branch_id' => null,
             'salary' => $this->faker->randomFloat(2, 3000, 15000),
             'hire_date' => $this->faker->date(),

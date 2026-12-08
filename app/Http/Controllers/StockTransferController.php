@@ -8,6 +8,7 @@ use App\Actions\StockTransfers\IndexStockTransfersAction;
 use App\Actions\StockTransfers\SyncStockTransferItemsAction;
 use App\DTOs\StockTransfers\UpdateStockTransferData;
 use App\Http\Controllers\Concerns\DeletesOnlyDraftDocuments;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Concerns\StoresItemsInTransaction;
 use App\Http\Requests\StockTransfers\ExportStockTransferRequest;
 use App\Http\Requests\StockTransfers\IndexStockTransferRequest;
@@ -26,6 +27,7 @@ use Illuminate\Validation\ValidationException;
 class StockTransferController extends Controller
 {
     use DeletesOnlyDraftDocuments;
+    use ResolvesCompanyScope;
     use StoresItemsInTransaction;
 
     /**
@@ -44,7 +46,7 @@ class StockTransferController extends Controller
 
     public function index(IndexStockTransferRequest $request, IndexStockTransfersAction $action): JsonResponse
     {
-        $transfers = $action->execute($request);
+        $transfers = $action->execute($request, $this->activeCompanyId($request));
 
         return (new StockTransferCollection($transfers))->response();
     }
@@ -52,6 +54,7 @@ class StockTransferController extends Controller
     public function store(StoreStockTransferRequest $request, SyncStockTransferItemsAction $syncItems): JsonResponse
     {
         $data = $request->validated();
+        $this->stampActiveCompany($request, $data);
         $items = $data['items'];
         unset($data['items']);
 
@@ -230,7 +233,7 @@ class StockTransferController extends Controller
 
     public function export(ExportStockTransferRequest $request, ExportStockTransfersAction $action): JsonResponse
     {
-        return $action->execute($request);
+        return $action->execute($request, ['company_id' => $this->activeCompanyId($request)]);
     }
 
     /**

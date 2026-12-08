@@ -13,12 +13,14 @@ use App\Actions\Manufacturing\SubmitProductionOrderAction;
 use App\Domain\Company\CompanyScopeResolver;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Manufacturing\ProductionOrderActionRequest;
 use App\Http\Requests\Manufacturing\SaveProductionOrderRequest;
 use App\Http\Resources\Manufacturing\ProductionOrderResource;
 use App\Models\ProductionOrder;
 use App\Support\Access\BranchScopeResolver;
+use App\Support\Company\CompanyQueryScope;
 use App\Support\Database\TransactionRetrier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -35,6 +37,7 @@ class ProductionOrderController extends Controller
 {
     use EnforcesBranchRecordScope;
     use ResolvesBranchScope;
+    use ResolvesCompanyScope;
 
     public function index(Request $request): JsonResponse
     {
@@ -57,6 +60,7 @@ class ProductionOrderController extends Controller
         $activeCompanyId = app(CompanyScopeResolver::class)->resolve($request);
 
         $query = ProductionOrder::query()
+            ->tap(fn ($builder) => CompanyQueryScope::apply($builder, $this->activeCompanyId($request)))
             ->with(ProductionOrder::RESOURCE_RELATIONS)
             ->when($activeCompanyId !== null, fn ($builder) => $builder->whereIn(
                 'branch_id',

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\Products\ExportProductsAction;
 use App\Actions\Products\IndexProductsAction;
 use App\Domain\Products\ProductFilterService;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\Products\ExportProductRequest;
 use App\Http\Requests\Products\IndexProductRequest;
 use App\Http\Requests\Products\StoreProductRequest;
@@ -19,12 +20,14 @@ use Illuminate\Http\JsonResponse;
  */
 class ProductController extends Controller
 {
+    use ResolvesCompanyScope;
+
     /**
      * Display a listing of the products with filtering and sorting.
      */
     public function index(IndexProductRequest $request): JsonResponse
     {
-        $products = (new IndexProductsAction(app(ProductFilterService::class)))->execute($request);
+        $products = (new IndexProductsAction(app(ProductFilterService::class)))->execute($request, $this->activeCompanyId($request));
 
         return (new ProductCollection($products))->response();
     }
@@ -34,7 +37,10 @@ class ProductController extends Controller
      */
     public function store(StoreProductRequest $request): JsonResponse
     {
-        $product = Product::create($request->validated());
+        $validated = $request->validated();
+        $this->stampActiveCompany($request, $validated);
+
+        $product = Product::create($validated);
 
         return (new ProductResource($product))
             ->response()
@@ -74,6 +80,6 @@ class ProductController extends Controller
      */
     public function export(ExportProductRequest $request): JsonResponse
     {
-        return (new ExportProductsAction)->execute($request);
+        return (new ExportProductsAction)->execute($request, ['company_id' => $this->activeCompanyId($request)]);
     }
 }

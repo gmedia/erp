@@ -10,9 +10,12 @@ use Maatwebsite\Excel\Excel as ExcelFormat;
 
 abstract class ConfiguredWriterExportAction
 {
-    public function execute(FormRequest $request): JsonResponse
+    /**
+     * @param  array<string, mixed>  $scopeFilters  Filter dari server (mis. company_id aktif); menimpa input request.
+     */
+    public function execute(FormRequest $request, array $scopeFilters = []): JsonResponse
     {
-        $filters = $this->buildFilters($request->validated());
+        $filters = [...$this->buildFilters($request->validated()), ...$scopeFilters];
         [$extension, $writerType] = $this->resolveExportFormat($request);
         $filename = $this->buildFilename($extension);
         $filePath = 'exports/' . $filename;

@@ -7,6 +7,7 @@ use App\Actions\Subscriptions\RecognizeDeferredSubscriptionRevenueAction;
 use App\Actions\Subscriptions\RunSubscriptionBillingAction;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Subscriptions\ListSubscriptionBillingRecordsRequest;
 use App\Http\Requests\Subscriptions\ListSubscriptionRevenueSchedulesRequest;
@@ -18,6 +19,7 @@ use App\Jobs\Subscriptions\RunSubscriptionBillingBatchJob;
 use App\Models\CustomerSubscription;
 use App\Models\SubscriptionBillingRecord;
 use App\Models\SubscriptionRevenueSchedule;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
@@ -31,6 +33,7 @@ use Throwable;
 class SubscriptionBillingRunController extends Controller
 {
     use ResolvesBranchScope;
+    use ResolvesCompanyScope;
 
     public function indexRecords(ListSubscriptionBillingRecordsRequest $request): JsonResponse
     {
@@ -40,6 +43,7 @@ class SubscriptionBillingRunController extends Controller
         $term = '%' . addcslashes($search, '%_\\') . '%';
 
         $records = SubscriptionBillingRecord::query()
+            ->tap(fn (Builder $query) => CompanyQueryScope::apply($query, $this->activeCompanyId($request)))
             ->with(['customerSubscription:id,ulid,subscription_number,customer_id', 'customerSubscription.customer:id,name', 'customerInvoice:id,invoice_number,status,journal_entry_id'])
             ->when($branchId !== null, fn (Builder $query) => $query->where('branch_id', $branchId))
             ->when(! empty($validated['status']), fn (Builder $query) => $query->where('status', $validated['status']))
@@ -64,7 +68,7 @@ class SubscriptionBillingRunController extends Controller
         $validated = $request->validated();
         $branchId = $this->resolveBranchScope(isset($validated['branch_id']) ? (int) $validated['branch_id'] : null);
 
-        return response()->json(['data' => $action->preview($this->asOf($validated), $branchId)]);
+        return response()->json(['data' => $action->preview($this->asOf($validated), $branchId, $this->activeCompanyId($request))]);
     }
 
     public function execute(SubscriptionBillingRunRequest $request, RunSubscriptionBillingAction $action): JsonResponse
@@ -74,12 +78,12 @@ class SubscriptionBillingRunController extends Controller
         $asOf = $this->asOf($validated);
 
         if ((bool) ($validated['async'] ?? false)) {
-            RunSubscriptionBillingBatchJob::dispatch($asOf, $branchId, Auth::id());
+            RunSubscriptionBillingBatchJob::dispatch($asOf, $branchId, Auth::id(), $this->activeCompanyId($request));
 
             return response()->json(['data' => ['queued' => true, 'as_of_date' => $asOf]], 202);
         }
 
-        return response()->json(['data' => ['queued' => false, ...$action->execute($asOf, $branchId, Auth::id())]]);
+        return response()->json(['data' => ['queued' => false, ...$action->execute($asOf, $branchId, Auth::id(), companyId: $this->activeCompanyId($request))]]);
     }
 
     public function retry(
@@ -119,6 +123,7 @@ class SubscriptionBillingRunController extends Controller
         $branchId = $this->resolveBranchScope(isset($validated['branch_id']) ? (int) $validated['branch_id'] : null);
 
         $schedules = SubscriptionRevenueSchedule::query()
+            ->tap(fn (Builder $query) => CompanyQueryScope::apply($query, $this->activeCompanyId($request)))
             ->with('customerSubscription:id,ulid,subscription_number')
             ->when($branchId !== null, fn (Builder $query) => $query->where('branch_id', $branchId))
             ->when(! empty($validated['status']), fn (Builder $query) => $query->where('status', $validated['status']))
@@ -138,7 +143,7 @@ class SubscriptionBillingRunController extends Controller
         $validated = $request->validated();
         $branchId = $this->resolveBranchScope(isset($validated['branch_id']) ? (int) $validated['branch_id'] : null);
 
-        return response()->json(['data' => $action->execute($this->asOf($validated), $branchId, Auth::id())]);
+        return response()->json(['data' => $action->execute($this->asOf($validated), $branchId, Auth::id(), $this->activeCompanyId($request))]);
     }
 
     /**

@@ -7,6 +7,7 @@ use App\Actions\Suppliers\ImportSuppliersAction;
 use App\Actions\Suppliers\IndexSuppliersAction;
 use App\Actions\Uploads\ConsumeImportSpreadsheetAction;
 use App\Domain\Suppliers\SupplierFilterService;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\Suppliers\ExportSupplierRequest;
 use App\Http\Requests\Suppliers\ImportSupplierRequest;
 use App\Http\Requests\Suppliers\IndexSupplierRequest;
@@ -20,12 +21,14 @@ use Illuminate\Http\UploadedFile;
 
 class SupplierController extends Controller
 {
+    use ResolvesCompanyScope;
+
     /**
      * Display a listing of the resource.
      */
     public function index(IndexSupplierRequest $request): JsonResponse
     {
-        $suppliers = (new IndexSuppliersAction(app(SupplierFilterService::class)))->execute($request);
+        $suppliers = (new IndexSuppliersAction(app(SupplierFilterService::class)))->execute($request, $this->activeCompanyId($request));
 
         return (new SupplierCollection($suppliers))->response();
     }
@@ -35,7 +38,10 @@ class SupplierController extends Controller
      */
     public function store(StoreSupplierRequest $request): JsonResponse
     {
-        $supplier = Supplier::create($request->validated());
+        $validated = $request->validated();
+        $this->stampActiveCompany($request, $validated);
+
+        $supplier = Supplier::create($validated);
 
         return (new SupplierResource($supplier))
             ->response()
@@ -75,7 +81,7 @@ class SupplierController extends Controller
      */
     public function export(ExportSupplierRequest $request, ExportSuppliersAction $action): JsonResponse
     {
-        return $action->execute($request);
+        return $action->execute($request, ['company_id' => $this->activeCompanyId($request)]);
     }
 
     /**

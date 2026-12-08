@@ -5,12 +5,14 @@ namespace App\Http\Controllers\Projects;
 use App\Actions\Projects\PostProjectLaborAbsorptionAction;
 use App\Actions\Projects\ProjectTimesheetWorkflowAction;
 use App\Actions\Projects\SaveProjectTimesheetAction;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Concerns\ScopesProjectChildren;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Projects\SaveProjectTimesheetRequest;
 use App\Http\Resources\Projects\ProjectTimesheetResource;
 use App\Models\Employee;
 use App\Models\ProjectTimesheet;
+use App\Support\Company\CompanyQueryScope;
 use App\Support\Treasury\EmployeeBranchScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,6 +23,7 @@ use Illuminate\Http\Request;
  */
 class ProjectTimesheetController extends Controller
 {
+    use ResolvesCompanyScope;
     use ScopesProjectChildren;
 
     public function __construct(
@@ -35,6 +38,7 @@ class ProjectTimesheetController extends Controller
         $term = '%' . addcslashes($search, '%_\\') . '%';
 
         $sheets = ProjectTimesheet::query()
+            ->tap(fn ($query) => CompanyQueryScope::apply($query, $this->activeCompanyId($request)))
             ->with(ProjectTimesheet::RESOURCE_RELATIONS)
             ->when($scopedBranchId !== null, fn ($query) => $query->where('branch_id', $scopedBranchId))
             ->when($search !== '', fn ($query) => $query->where(fn ($sub) => $sub

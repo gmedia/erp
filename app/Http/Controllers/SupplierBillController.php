@@ -11,6 +11,7 @@ use App\DTOs\SupplierBills\UpdateSupplierBillData;
 use App\Http\Controllers\Concerns\CancelsPostedDocuments;
 use App\Http\Controllers\Concerns\DeletesOnlyDraftDocuments;
 use App\Http\Controllers\Concerns\LoadsResourceRelations;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Concerns\StoresItemsInTransaction;
 use App\Http\Requests\SupplierBills\ExportSupplierBillRequest;
 use App\Http\Requests\SupplierBills\IndexSupplierBillRequest;
@@ -28,11 +29,12 @@ class SupplierBillController extends Controller
     use CancelsPostedDocuments;
     use DeletesOnlyDraftDocuments;
     use LoadsResourceRelations;
+    use ResolvesCompanyScope;
     use StoresItemsInTransaction;
 
     public function index(IndexSupplierBillRequest $request, IndexSupplierBillsAction $action): JsonResponse
     {
-        $supplierBills = $action->execute($request);
+        $supplierBills = $action->execute($request, $this->activeCompanyId($request));
 
         return (new SupplierBillCollection($supplierBills))->response();
     }
@@ -43,6 +45,7 @@ class SupplierBillController extends Controller
         PostSupplierBillJournalAction $postJournal
     ): JsonResponse {
         $validated = $request->validated();
+        $this->stampActiveCompany($request, $validated);
         $items = $validated['items'];
         unset($validated['items']);
 
@@ -166,7 +169,7 @@ class SupplierBillController extends Controller
 
     public function export(ExportSupplierBillRequest $request, ExportSupplierBillsAction $action): JsonResponse
     {
-        return $action->execute($request);
+        return $action->execute($request, ['company_id' => $this->activeCompanyId($request)]);
     }
 
     protected function resourceRelations(): array

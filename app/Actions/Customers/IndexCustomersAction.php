@@ -19,9 +19,10 @@ class IndexCustomersAction
     /**
      * Execute the action to retrieve paginated customers with filters.
      */
-    public function execute(IndexCustomerRequest $request): LengthAwarePaginator
+    public function execute(IndexCustomerRequest $request, ?int $companyId = null): LengthAwarePaginator
     {
         $query = Customer::query()->with(['branch', 'category']);
+        $this->scopeToCompany($query, $companyId);
 
         return $this->handleIndexRequest(
             $request,

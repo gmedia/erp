@@ -27,6 +27,7 @@ class RunSubscriptionBillingBatchJob implements ShouldQueue
         public readonly string $asOfDate,
         public readonly ?int $branchId = null,
         public readonly ?int $userId = null,
+        public readonly ?int $companyId = null,
     ) {}
 
     /**
@@ -34,11 +35,11 @@ class RunSubscriptionBillingBatchJob implements ShouldQueue
      */
     public function middleware(): array
     {
-        return [(new WithoutOverlapping('subscription-billing-batch:' . ($this->branchId ?? 'all')))->dontRelease()->expireAfter(1800)];
+        return [(new WithoutOverlapping('subscription-billing-batch:' . ($this->branchId ?? 'all') . ($this->companyId !== null ? ':company-' . $this->companyId : '')))->dontRelease()->expireAfter(1800)];
     }
 
     public function handle(RunSubscriptionBillingAction $action): void
     {
-        $action->execute($this->asOfDate, $this->branchId, $this->userId);
+        $action->execute($this->asOfDate, $this->branchId, $this->userId, companyId: $this->companyId);
     }
 }

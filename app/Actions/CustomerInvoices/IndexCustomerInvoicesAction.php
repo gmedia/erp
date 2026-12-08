@@ -16,12 +16,13 @@ class IndexCustomerInvoicesAction
         private CustomerInvoiceFilterService $filterService
     ) {}
 
-    public function execute(IndexCustomerInvoiceRequest $request): LengthAwarePaginator
+    public function execute(IndexCustomerInvoiceRequest $request, ?int $companyId = null): LengthAwarePaginator
     {
         return $this->executeConfiguredMappedIndexRequest(
             $request,
             $this->filterService,
             TransactionMappedIndexConfigurations::for('customer_invoices'),
+            companyId: $companyId,
         );
     }
 }

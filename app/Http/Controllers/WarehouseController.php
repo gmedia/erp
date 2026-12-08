@@ -6,6 +6,7 @@ use App\Actions\Warehouses\ExportWarehousesAction;
 use App\Actions\Warehouses\IndexWarehousesAction;
 use App\Domain\Warehouses\WarehouseFilterService;
 use App\Http\Controllers\Concerns\LoadsResourceRelations;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\Warehouses\ExportWarehouseRequest;
 use App\Http\Requests\Warehouses\IndexWarehouseRequest;
 use App\Http\Requests\Warehouses\StoreWarehouseRequest;
@@ -23,6 +24,7 @@ use Illuminate\Http\JsonResponse;
 class WarehouseController extends Controller
 {
     use LoadsResourceRelations;
+    use ResolvesCompanyScope;
 
     /**
      * Display a listing of the warehouses.
@@ -31,7 +33,7 @@ class WarehouseController extends Controller
      */
     public function index(IndexWarehouseRequest $request): JsonResponse
     {
-        $warehouses = (new IndexWarehousesAction(app(WarehouseFilterService::class)))->execute($request);
+        $warehouses = (new IndexWarehousesAction(app(WarehouseFilterService::class)))->execute($request, $this->activeCompanyId($request));
 
         return (new WarehouseCollection($warehouses))->response();
     }
@@ -41,7 +43,10 @@ class WarehouseController extends Controller
      */
     public function store(StoreWarehouseRequest $request): JsonResponse
     {
-        $warehouse = Warehouse::create($request->validated());
+        $validated = $request->validated();
+        $this->stampActiveCompany($request, $validated);
+
+        $warehouse = Warehouse::create($validated);
 
         return (new WarehouseResource($this->loadResourceRelations($warehouse)))
             ->response()
@@ -79,7 +84,7 @@ class WarehouseController extends Controller
      */
     public function export(ExportWarehouseRequest $request, ExportWarehousesAction $action): JsonResponse
     {
-        return $action->execute($request);
+        return $action->execute($request, ['company_id' => $this->activeCompanyId($request)]);
     }
 
     protected function resourceRelations(): array

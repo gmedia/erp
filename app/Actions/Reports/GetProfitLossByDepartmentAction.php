@@ -16,11 +16,12 @@ class GetProfitLossByDepartmentAction
      * Tidak ada filter departemen maupun perbandingan: pivot selalu menampilkan semua
      * departemen yang punya mutasi, ditambah kolom tanpa departemen dan total.
      */
-    public function execute(ProfitLossByDepartmentReportRequest $request): array
+    public function execute(ProfitLossByDepartmentReportRequest $request, ?int $companyId = null): array
     {
         return $this->reportService->getProfitLossByDepartment(
             (int) $request->integer('fiscal_year_id'),
             $request->filled('branch_id') ? (int) $request->input('branch_id') : null,
+            $companyId,
         );
     }
 }

@@ -9,6 +9,7 @@ use App\Actions\Uploads\ConsumeImportSpreadsheetAction;
 use App\DTOs\Assets\UpdateAssetData;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\Assets\ExportAssetRequest;
 use App\Http\Requests\Assets\ImportAssetRequest;
 use App\Http\Requests\Assets\IndexAssetRequest;
@@ -25,10 +26,11 @@ class AssetController extends Controller
 {
     use EnforcesBranchRecordScope;
     use ResolvesBranchScope;
+    use ResolvesCompanyScope;
 
     public function index(IndexAssetRequest $request, IndexAssetsAction $action): AssetCollection
     {
-        $assets = $action->execute($request, true, $this->resolveBranchFromRequest($request));
+        $assets = $action->execute($request, true, $this->resolveBranchFromRequest($request), $this->activeCompanyId($request));
 
         return new AssetCollection($assets);
     }
@@ -37,6 +39,7 @@ class AssetController extends Controller
     {
         $validated = $request->validated();
         $this->ensureTargetBranchAllowed($validated['branch_id'] ?? null, $this->resolveBranchScope(null));
+        $this->stampActiveCompany($request, $validated);
 
         $asset = Asset::create($validated);
 
@@ -153,7 +156,7 @@ class AssetController extends Controller
 
     public function export(ExportAssetRequest $request, ExportAssetsAction $action): JsonResponse
     {
-        return $action->executeForBranch($request, $this->resolveBranchFromRequest($request));
+        return $action->executeForBranch($request, $this->resolveBranchFromRequest($request), ['company_id' => $this->activeCompanyId($request)]);
     }
 
     public function import(

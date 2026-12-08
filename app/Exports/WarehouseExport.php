@@ -20,6 +20,7 @@ class WarehouseExport extends BaseExport
     {
         $query = Warehouse::query()->with(['branch']);
 
+        $this->applyCompanyFilter($query, $this->filters);
         $this->applySearchFilter($query, $this->filters, ['code', 'name']);
         $this->applyExactFilters($query, $this->filters, ['branch_id' => 'branch_id']);
 

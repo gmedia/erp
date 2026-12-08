@@ -114,6 +114,16 @@ abstract class AbstractFinancialReportExport implements FromCollection, ShouldAu
         return (int) $this->filters['fiscal_year_id'];
     }
 
+    /**
+     * Perusahaan aktif (T4D-PR3b, #1121), diisi server ke filter; null = tanpa batasan perusahaan.
+     */
+    protected function resolveCompanyId(): ?int
+    {
+        $companyId = $this->filters['company_id'] ?? null;
+
+        return $companyId === null || $companyId === '' ? null : (int) $companyId;
+    }
+
     protected function resolveBranchId(): ?int
     {
         $branchId = $this->filters['branch_id'] ?? null;

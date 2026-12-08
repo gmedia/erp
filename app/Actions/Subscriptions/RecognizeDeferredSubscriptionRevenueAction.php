@@ -12,6 +12,7 @@ use App\Models\SubscriptionRevenueSchedule;
 use App\Services\Currency\DocumentFxCalculator;
 use App\Services\Subscriptions\SubscriptionAccountResolver;
 use App\Support\Accounting\DepartmentPostingRule;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -41,7 +42,7 @@ class RecognizeDeferredSubscriptionRevenueAction
     /**
      * @return array{as_of_date: string, recognized: int, skipped: int, failed: list<array{schedule_id: int, ulid: string, message: string}>, total_amount: string}
      */
-    public function execute(string $asOfDate, ?int $branchId = null, ?int $userId = null): array
+    public function execute(string $asOfDate, ?int $branchId = null, ?int $userId = null, ?int $companyId = null): array
     {
         $asOf = Carbon::parse($asOfDate)->startOfDay();
 
@@ -49,6 +50,7 @@ class RecognizeDeferredSubscriptionRevenueAction
             ->where('status', SubscriptionRevenueSchedule::STATUS_PENDING)
             ->whereDate('recognition_month', '<=', $asOf->toDateString())
             ->when($branchId !== null, fn (Builder $query) => $query->where('branch_id', $branchId))
+            ->tap(fn (Builder $query) => CompanyQueryScope::apply($query, $companyId))
             ->orderBy('recognition_month')
             ->orderBy('id')
             ->pluck('id');

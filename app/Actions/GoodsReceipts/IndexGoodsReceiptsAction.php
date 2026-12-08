@@ -16,12 +16,13 @@ class IndexGoodsReceiptsAction
         private GoodsReceiptFilterService $filterService
     ) {}
 
-    public function execute(IndexGoodsReceiptRequest $request): LengthAwarePaginator
+    public function execute(IndexGoodsReceiptRequest $request, ?int $companyId = null): LengthAwarePaginator
     {
         return $this->executeConfiguredMappedIndexRequest(
             $request,
             $this->filterService,
             TransactionMappedIndexConfigurations::for('goods_receipts'),
+            companyId: $companyId,
         );
     }
 }

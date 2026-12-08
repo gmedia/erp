@@ -33,7 +33,7 @@ class WarehouseReorderPointController extends Controller
 
     public function index(Request $request, IndexWarehouseReorderPointsAction $action): JsonResponse
     {
-        $points = $action->execute($request, Auth::user());
+        $points = $action->execute($request, Auth::user(), $this->activeCompanyId($request));
 
         return WarehouseReorderPointResource::collection($points)->response();
     }
@@ -97,6 +97,7 @@ class WarehouseReorderPointController extends Controller
             'warehouse_id' => $request->filled('warehouse_id') ? $request->integer('warehouse_id') : null,
             'product_id' => $request->filled('product_id') ? $request->integer('product_id') : null,
             'search' => is_string($request->input('search')) ? $request->input('search') : '',
+            'company_id' => $this->activeCompanyId($request),
         ]);
 
         return LowStockAlertResource::collection($alerts)->response();
@@ -114,6 +115,7 @@ class WarehouseReorderPointController extends Controller
             departmentId: isset($validated['department_id']) ? (int) $validated['department_id'] : null,
             priority: $validated['priority'] ?? 'normal',
             notes: $validated['notes'] ?? null,
+            companyId: $this->activeCompanyId($request),
         );
 
         return (new PurchaseRequestResource($purchaseRequest))->response()->setStatusCode(201);

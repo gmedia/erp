@@ -8,6 +8,7 @@ use App\Actions\Subscriptions\TransitionCustomerSubscriptionAction;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Subscriptions\ChangeSubscriptionPlanRequest;
 use App\Http\Requests\Subscriptions\ListCustomerSubscriptionsRequest;
@@ -17,6 +18,7 @@ use App\Http\Requests\Subscriptions\UpdateCustomerSubscriptionRequest;
 use App\Http\Resources\Subscriptions\CustomerSubscriptionResource;
 use App\Models\CustomerSubscription;
 use App\Models\SubscriptionPlan;
+use App\Support\Company\CompanyQueryScope;
 use App\Support\Database\TransactionRetrier;
 use Illuminate\Http\JsonResponse;
 
@@ -28,6 +30,7 @@ use Illuminate\Http\JsonResponse;
 class CustomerSubscriptionController extends Controller
 {
     use EnforcesBranchRecordScope, ResolvesBranchScope;
+    use ResolvesCompanyScope;
 
     private const RELATIONS = ['customer:id,name', 'subscriptionPlan:id,ulid,code,name,billing_interval', 'branch:id,name'];
 
@@ -39,6 +42,7 @@ class CustomerSubscriptionController extends Controller
         $term = '%' . addcslashes($search, '%_\\') . '%';
 
         $subscriptions = CustomerSubscription::query()
+            ->tap(fn ($query) => CompanyQueryScope::apply($query, $this->activeCompanyId($request)))
             ->with(self::RELATIONS)
             ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
             ->when($search !== '', fn ($query) => $query->where(fn ($sub) => $sub

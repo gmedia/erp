@@ -17,13 +17,14 @@ class IndexStockMovementsAction
         private StockMovementFilterService $filterService
     ) {}
 
-    public function execute(IndexStockMovementRequest $request): LengthAwarePaginator|Collection
+    public function execute(IndexStockMovementRequest $request, ?int $companyId = null): LengthAwarePaginator|Collection
     {
         $query = StockMovement::query()->with([
             'product',
             'warehouse.branch',
             'createdBy',
         ]);
+        $this->scopeToCompany($query, $companyId);
 
         return $this->handleIndexRequestWithOptionalExport(
             $request,

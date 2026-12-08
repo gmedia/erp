@@ -4,13 +4,14 @@ namespace App\Http\Controllers\Subscriptions;
 
 use App\Actions\Subscriptions\PreviewSubscriptionPlanPriceAction;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Subscriptions\ListSubscriptionPlansRequest;
 use App\Http\Requests\Subscriptions\PreviewSubscriptionPlanPriceRequest;
 use App\Http\Requests\Subscriptions\SaveSubscriptionPlanRequest;
 use App\Http\Resources\Subscriptions\SubscriptionPlanResource;
-use App\Models\Company;
 use App\Models\SubscriptionPlan;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -23,16 +24,19 @@ use Illuminate\Validation\ValidationException;
 class SubscriptionPlanController extends Controller
 {
     use ResolvesBranchScope;
+    use ResolvesCompanyScope;
 
     private const RELATIONS = ['product:id,name', 'currency:id,code', 'taxGroup:id,code,name', 'revenueAccount:id,code,name'];
 
     public function index(ListSubscriptionPlansRequest $request): JsonResponse
     {
         $validated = $request->validated();
+        $companyId = $this->activeCompanyId($request);
         $search = isset($validated['search']) ? trim((string) $validated['search']) : '';
         $term = '%' . addcslashes($search, '%_\\') . '%';
 
         $plans = SubscriptionPlan::query()
+            ->tap(fn ($query) => CompanyQueryScope::apply($query, $companyId))
             ->with(self::RELATIONS)
             ->withCount('customerSubscriptions')
             ->when($search !== '', fn ($query) => $query->where(fn ($sub) => $sub
@@ -57,7 +61,7 @@ class SubscriptionPlanController extends Controller
     public function store(SaveSubscriptionPlanRequest $request): JsonResponse
     {
         $validated = $request->validated();
-        $validated['company_id'] = Company::query()->orderBy('id')->value('id');
+        $this->stampActiveCompany($request, $validated);
 
         try {
             $plan = SubscriptionPlan::query()->create($validated);

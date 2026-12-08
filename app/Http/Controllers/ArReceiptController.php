@@ -12,6 +12,7 @@ use App\Http\Controllers\Concerns\CancelsPostedDocuments;
 use App\Http\Controllers\Concerns\DeletesOnlyDraftDocuments;
 use App\Http\Controllers\Concerns\LoadsResourceRelations;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Concerns\StoresItemsInTransaction;
 use App\Http\Requests\ArReceipts\ExportArReceiptRequest;
 use App\Http\Requests\ArReceipts\IndexArReceiptRequest;
@@ -32,13 +33,14 @@ class ArReceiptController extends Controller
     use DeletesOnlyDraftDocuments;
     use LoadsResourceRelations;
     use ResolvesBranchScope;
+    use ResolvesCompanyScope;
     use StoresItemsInTransaction;
 
     public function index(IndexArReceiptRequest $request, IndexArReceiptsAction $action): JsonResponse
     {
         $this->applyBranchScopeToQuery($request);
 
-        $arReceipts = $action->execute($request);
+        $arReceipts = $action->execute($request, $this->activeCompanyId($request));
 
         return (new ArReceiptCollection($arReceipts))->response();
     }
@@ -49,6 +51,7 @@ class ArReceiptController extends Controller
         PostArReceiptJournalAction $postJournal
     ): JsonResponse {
         $validated = $request->validated();
+        $this->stampActiveCompany($request, $validated);
         $allocations = $validated['allocations'];
         unset($validated['allocations']);
 
@@ -226,7 +229,7 @@ class ArReceiptController extends Controller
 
     public function export(ExportArReceiptRequest $request, ExportArReceiptsAction $action): JsonResponse
     {
-        return $action->execute($request);
+        return $action->execute($request, ['company_id' => $this->activeCompanyId($request)]);
     }
 
     protected function resourceRelations(): array

@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 trait InteractsWithIndexRequest
 {
     use InteractsWithExportableQuery;
+    use ScopesQueryToCompany;
 
     /**
      * @return array{perPage: int, page: int}

@@ -7,6 +7,7 @@ use App\Actions\Manufacturing\SaveBomAction;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Manufacturing\ExplodeBomRequest;
 use App\Http\Requests\Manufacturing\SaveBomRequest;
@@ -15,6 +16,7 @@ use App\Models\BillOfMaterial;
 use App\Models\BomHeader;
 use App\Models\BomVersion;
 use App\Services\Manufacturing\BomExploderService;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -30,6 +32,7 @@ class BillOfMaterialController extends Controller
 {
     use EnforcesBranchRecordScope;
     use ResolvesBranchScope;
+    use ResolvesCompanyScope;
 
     public function index(Request $request): JsonResponse
     {
@@ -45,6 +48,7 @@ class BillOfMaterialController extends Controller
         $search = $request->input('search');
 
         $headers = BomHeader::query()
+            ->tap(fn ($query) => CompanyQueryScope::apply($query, $this->activeCompanyId($request)))
             ->with(BomHeader::RESOURCE_RELATIONS)
             ->when($scopedBranchId !== null, fn ($query) => $query->where(fn ($inner) => $inner->where('branch_id', $scopedBranchId)->orWhereNull('branch_id')))
             ->when($request->filled('finished_product_id'), fn ($query) => $query->where('finished_product_id', (int) $request->input('finished_product_id')))
@@ -74,7 +78,7 @@ class BillOfMaterialController extends Controller
 
         $data = SaveBomRequest::validate($request, scopedBranchId: $scopedBranchId);
 
-        return $this->present($action->create($data, $scopedBranchId), 201);
+        return $this->present($action->create($data, $scopedBranchId, $this->activeCompanyId($request)), 201);
     }
 
     public function update(Request $request, BomHeader $bom, SaveBomAction $action): JsonResponse

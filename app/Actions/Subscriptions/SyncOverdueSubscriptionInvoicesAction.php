@@ -4,6 +4,7 @@ namespace App\Actions\Subscriptions;
 
 use App\Models\CustomerSubscription;
 use App\Models\SubscriptionBillingRecord;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -16,7 +17,7 @@ class SyncOverdueSubscriptionInvoicesAction
     /**
      * @return array{records: int, subscriptions: int}
      */
-    public function execute(?string $asOfDate = null, ?int $branchId = null): array
+    public function execute(?string $asOfDate = null, ?int $branchId = null, ?int $companyId = null): array
     {
         $today = Carbon::parse($asOfDate ?? now()->toDateString())->toDateString();
         $records = 0;
@@ -25,6 +26,7 @@ class SyncOverdueSubscriptionInvoicesAction
         $due = SubscriptionBillingRecord::query()
             ->where('status', 'pending')
             ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
+            ->tap(fn ($query) => CompanyQueryScope::apply($query, $companyId))
             ->whereHas('customerInvoice', fn ($query) => $query
                 ->whereIn('status', ['sent', 'partially_paid', 'overdue'])
                 ->whereDate('due_date', '<', $today))

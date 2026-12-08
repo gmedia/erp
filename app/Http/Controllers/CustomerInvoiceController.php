@@ -11,6 +11,7 @@ use App\DTOs\CustomerInvoices\UpdateCustomerInvoiceData;
 use App\Http\Controllers\Concerns\CancelsPostedDocuments;
 use App\Http\Controllers\Concerns\DeletesOnlyDraftDocuments;
 use App\Http\Controllers\Concerns\LoadsResourceRelations;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Concerns\StoresItemsInTransaction;
 use App\Http\Requests\CustomerInvoices\ExportCustomerInvoiceRequest;
 use App\Http\Requests\CustomerInvoices\IndexCustomerInvoiceRequest;
@@ -28,11 +29,12 @@ class CustomerInvoiceController extends Controller
     use CancelsPostedDocuments;
     use DeletesOnlyDraftDocuments;
     use LoadsResourceRelations;
+    use ResolvesCompanyScope;
     use StoresItemsInTransaction;
 
     public function index(IndexCustomerInvoiceRequest $request, IndexCustomerInvoicesAction $action): JsonResponse
     {
-        $customerInvoices = $action->execute($request);
+        $customerInvoices = $action->execute($request, $this->activeCompanyId($request));
 
         return (new CustomerInvoiceCollection($customerInvoices))->response();
     }
@@ -43,6 +45,7 @@ class CustomerInvoiceController extends Controller
         PostCustomerInvoiceJournalAction $postJournal
     ): JsonResponse {
         $validated = $request->validated();
+        $this->stampActiveCompany($request, $validated);
         $items = $validated['items'];
         unset($validated['items']);
 
@@ -175,7 +178,7 @@ class CustomerInvoiceController extends Controller
 
     public function export(ExportCustomerInvoiceRequest $request, ExportCustomerInvoicesAction $action): JsonResponse
     {
-        return $action->execute($request);
+        return $action->execute($request, ['company_id' => $this->activeCompanyId($request)]);
     }
 
     protected function resourceRelations(): array

@@ -31,10 +31,10 @@ class SaveBomAction
     /**
      * @param  array<string, mixed>  $data  hasil {@see SaveBomRequest::validate}
      */
-    public function create(array $data, ?int $scopedBranchId): BomHeader
+    public function create(array $data, ?int $scopedBranchId, ?int $companyId = null): BomHeader
     {
         try {
-            return $this->createInTransaction($data, $scopedBranchId);
+            return $this->createInTransaction($data, $scopedBranchId, $companyId);
         } catch (UniqueConstraintViolationException) {
             throw $this->duplicateCode();
         }
@@ -55,9 +55,9 @@ class SaveBomAction
     /**
      * @param  array<string, mixed>  $data
      */
-    private function createInTransaction(array $data, ?int $scopedBranchId): BomHeader
+    private function createInTransaction(array $data, ?int $scopedBranchId, ?int $companyId = null): BomHeader
     {
-        return DB::transaction(function () use ($data, $scopedBranchId): BomHeader {
+        return DB::transaction(function () use ($data, $scopedBranchId, $companyId): BomHeader {
             $productId = (int) $data['finished_product_id'];
 
             // Kunci baris produk: dua POST bersamaan untuk produk yang sama tidak boleh membuat dua header.
@@ -74,7 +74,8 @@ class SaveBomAction
             $userId = auth()->id();
 
             $header = BomHeader::query()->create([
-                'company_id' => BomHeader::resolveCompanyId($branchId),
+                // T4D-PR3b (#1121): BOM tanpa cabang (bersama) mengikuti perusahaan aktif request.
+                'company_id' => $branchId === null ? ($companyId ?? BomHeader::resolveCompanyId(null)) : BomHeader::resolveCompanyId($branchId),
                 'branch_id' => $branchId,
                 'finished_product_id' => $productId,
                 'code' => $data['code'],

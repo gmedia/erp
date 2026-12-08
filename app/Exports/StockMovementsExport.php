@@ -56,6 +56,15 @@ class StockMovementsExport extends AbstractActionCollectionExport implements For
         ];
     }
 
+    protected function runAction(object $action, object $request): mixed
+    {
+        $companyId = isset($this->filters['company_id']) && $this->filters['company_id'] !== ''
+            ? (int) $this->filters['company_id']
+            : null;
+
+        return $action->execute($request, $companyId);
+    }
+
     protected function numericColumnHeadings(): array
     {
         return ['Qty In', 'Qty Out', 'Balance After'];

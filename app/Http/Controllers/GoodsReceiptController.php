@@ -16,6 +16,7 @@ use App\DTOs\GoodsReceipts\UpdateGoodsReceiptData;
 use App\Http\Controllers\Concerns\CancelsPostedDocuments;
 use App\Http\Controllers\Concerns\DeletesOnlyDraftDocuments;
 use App\Http\Controllers\Concerns\LoadsResourceRelations;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Concerns\StoresItemsInTransaction;
 use App\Http\Requests\GoodsReceipts\ExportGoodsReceiptRequest;
 use App\Http\Requests\GoodsReceipts\IndexGoodsReceiptRequest;
@@ -40,11 +41,12 @@ class GoodsReceiptController extends Controller
     use CancelsPostedDocuments;
     use DeletesOnlyDraftDocuments;
     use LoadsResourceRelations;
+    use ResolvesCompanyScope;
     use StoresItemsInTransaction;
 
     public function index(IndexGoodsReceiptRequest $request, IndexGoodsReceiptsAction $action): JsonResponse
     {
-        $goodsReceipts = $action->execute($request);
+        $goodsReceipts = $action->execute($request, $this->activeCompanyId($request));
 
         return (new GoodsReceiptCollection($goodsReceipts))->response();
     }
@@ -58,6 +60,7 @@ class GoodsReceiptController extends Controller
         EnsurePurchaseOrderLineNotOverReceivedAction $guardPurchaseOrderLines,
     ): JsonResponse {
         $validated = $request->validated();
+        $this->stampActiveCompany($request, $validated);
         $items = $validated['items'];
         unset($validated['items']);
 
@@ -276,7 +279,7 @@ class GoodsReceiptController extends Controller
 
     public function export(ExportGoodsReceiptRequest $request, ExportGoodsReceiptsAction $action): JsonResponse
     {
-        return $action->execute($request);
+        return $action->execute($request, ['company_id' => $this->activeCompanyId($request)]);
     }
 
     protected function resourceRelations(): array

@@ -14,6 +14,7 @@ class ComparativeReportExport extends AbstractFinancialReportExport
             $this->resolveFiscalYearId(),
             $this->resolveComparisonYearId(),
             $this->resolveBranchId(),
+            $this->resolveCompanyId(),
         );
 
         $rows = [];

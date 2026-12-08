@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Projects;
 
 use App\Exceptions\ApiErrorException;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Concerns\ScopesProjectChildren;
 use App\Http\Controllers\Controller;
 use App\Models\Project;
 use App\Services\Projects\ProjectProfitabilityService;
 use App\Support\Access\BranchScopeResolver;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -17,6 +19,7 @@ use Illuminate\Http\Request;
  */
 class ProjectProfitabilityController extends Controller
 {
+    use ResolvesCompanyScope;
     use ScopesProjectChildren;
 
     public function __construct(private readonly ProjectProfitabilityService $service) {}
@@ -38,6 +41,7 @@ class ProjectProfitabilityController extends Controller
 
         // Setara BranchScopeResolver::applyScope(): cabang terpilih, atau seluruh cabang yang diizinkan user di perusahaan aktif.
         $projects = Project::query()
+            ->tap(fn ($query) => CompanyQueryScope::apply($query, $this->activeCompanyId($request)))
             ->with('customer')
             ->when(
                 $scopedBranchId !== null,

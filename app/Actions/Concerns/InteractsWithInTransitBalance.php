@@ -3,6 +3,7 @@
 namespace App\Actions\Concerns;
 
 use App\Models\StockTransferItem;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 
@@ -15,9 +16,9 @@ trait InteractsWithInTransitBalance
     /**
      * @return array{total_items: int, total_quantity: string, total_value: string, rows: array<int, array<string, string|int>>}
      */
-    protected function buildInTransitSummary(Request $request): array
+    protected function buildInTransitSummary(Request $request, ?int $companyId = null): array
     {
-        $rows = $this->inTransitItemsQuery($request)
+        $rows = $this->inTransitItemsQuery($request, $companyId)
             ->orderBy('stock_transfers.transfer_date')
             ->orderBy('stock_transfers.id')
             ->get()
@@ -53,7 +54,7 @@ trait InteractsWithInTransitBalance
     /**
      * @return Builder<StockTransferItem>
      */
-    private function inTransitItemsQuery(Request $request): Builder
+    private function inTransitItemsQuery(Request $request, ?int $companyId = null): Builder
     {
         $query = StockTransferItem::query()
             ->join('stock_transfers', 'stock_transfer_items.stock_transfer_id', '=', 'stock_transfers.id')
@@ -70,6 +71,8 @@ trait InteractsWithInTransitBalance
                 'from_wh.name as from_warehouse_name',
                 'to_wh.name as to_warehouse_name',
             ]);
+
+        CompanyQueryScope::applyColumn($query, 'stock_transfers.company_id', $companyId);
 
         if ($request->filled('warehouse_id')) {
             $query->where('stock_transfers.from_warehouse_id', $request->integer('warehouse_id'));

@@ -1627,6 +1627,7 @@ class StockPostingService
         app(AssertPeriodOpenForPostingAction::class)->execute(
             (int) $deliveryOrder->fiscal_year_id,
             $date->toDateString(),
+            $deliveryOrder->company_id !== null ? (int) $deliveryOrder->company_id : null,
         );
     }
 
