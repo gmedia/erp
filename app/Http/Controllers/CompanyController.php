@@ -9,6 +9,8 @@ use App\Http\Requests\Companies\StoreCompanyRequest;
 use App\Http\Requests\Companies\UpdateCompanyRequest;
 use App\Http\Resources\Companies\CompanyResource;
 use App\Models\Company;
+use App\Models\ConsolidationElimination;
+use App\Models\ConsolidationRun;
 use App\Models\IntercompanyTransaction;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -179,6 +181,16 @@ class CompanyController extends Controller
         // FK employments.company_id bersifat CASCADE: tanpa guard ini data kepegawaian ikut terhapus diam-diam.
         if ($company->employments()->exists()) {
             throw ApiErrorException::translated(422, 'company.has_employments', 'company.cannot_delete_has_employments');
+        }
+
+        // FK consolidation_runs/eliminations bersifat RESTRICT: tolak dengan 422 in-use, bukan 500.
+        $usedInConsolidation = ConsolidationRun::query()->where('parent_company_id', $company->id)->exists()
+            || ConsolidationElimination::query()
+                ->where(fn (Builder $query) => $query->where('source_company_id', $company->id)->orWhere('target_company_id', $company->id))
+                ->exists();
+
+        if ($usedInConsolidation) {
+            throw ApiErrorException::translated(422, 'company.has_consolidation', 'company.cannot_delete_has_consolidation');
         }
     }
 

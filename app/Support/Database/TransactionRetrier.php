@@ -4,6 +4,7 @@ namespace App\Support\Database;
 
 use Closure;
 use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Throwable;
@@ -33,6 +34,7 @@ class TransactionRetrier
      * @return TReturn
      *
      * @throws ConflictHttpException Bila galat konkurensi tetap terjadi setelah percobaan habis.
+     * @throws UniqueConstraintViolationException Duplicate key non-nomor-dokumen diteruskan apa adanya ke pemanggil.
      */
     public static function run(Closure $callback, ?string $conflictMessageKey = null): mixed
     {
