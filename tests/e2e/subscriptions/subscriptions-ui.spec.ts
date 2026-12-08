@@ -1,4 +1,14 @@
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import {
+    bearer,
+    createPlan,
+    createSubscription,
+    loadFixtures,
+    uniqueSuffix,
+    type Fixtures,
+    type PlanItem,
+    type SubscriptionItem,
+} from './subscription-fixtures';
 
 /**
  * E2E Subscription Plans & Customer Subscriptions UI (T4A-PR3, #1104).
@@ -8,148 +18,6 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
  * (Rule 10). Dialog di-scope dengan `{ name, exact }`; nama cabang/produk/pelanggan
  * dibaca dari API, tidak ditulis statis.
  */
-
-const TOKEN_KEY = 'api_token';
-
-interface PlanItem {
-    id: number;
-    ulid: string;
-    code: string | null;
-    name: string;
-}
-
-interface SubscriptionItem {
-    id: number;
-    ulid: string;
-    subscription_number: string;
-    status: string;
-    subscription_plan_id: number;
-    unit_price: string | null;
-    plan: { id: number; name: string } | null;
-}
-
-interface Fixtures {
-    token: string;
-    productId: number;
-    productName: string;
-    customerId: number;
-    customerName: string;
-    branchId: number;
-    branchName: string;
-}
-
-function bearer(token: string) {
-    return { Accept: 'application/json', Authorization: `Bearer ${token}` };
-}
-
-function uniqueSuffix(): string {
-    return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`.toUpperCase();
-}
-
-async function adminToken(page: Page): Promise<string> {
-    await page.goto('/subscriptions');
-    const token = await page.evaluate(
-        (key) => localStorage.getItem(key),
-        TOKEN_KEY,
-    );
-    expect(token, 'api_token admin harus ada di localStorage').toBeTruthy();
-    return token as string;
-}
-
-async function loadFixtures(page: Page): Promise<Fixtures> {
-    const token = await adminToken(page);
-    const headers = bearer(token);
-
-    const products = await page.request.get('/api/products?per_page=1', {
-        headers,
-    });
-    expect(products.ok()).toBeTruthy();
-    const product = (
-        (await products.json()) as { data: { id: number; name: string }[] }
-    ).data[0];
-    expect(product, 'produk seed harus ada').toBeTruthy();
-
-    // Resource pelanggan tidak mengekspos cabang: telusuri cabang, pakai filter `branch_id` backend.
-    const branches = await page.request.get('/api/branches?per_page=100', {
-        headers,
-    });
-    expect(branches.ok()).toBeTruthy();
-    const branchRows = (
-        (await branches.json()) as { data: { id: number; name: string }[] }
-    ).data;
-
-    let branch: { id: number; name: string } | undefined;
-    let customer: { id: number; name: string } | undefined;
-    for (const candidate of branchRows) {
-        const response = await page.request.get(
-            `/api/customers?per_page=1&branch_id=${candidate.id}`,
-            { headers },
-        );
-        expect(response.ok()).toBeTruthy();
-        const found = (
-            (await response.json()) as { data: { id: number; name: string }[] }
-        ).data[0];
-        if (found) {
-            branch = candidate;
-            customer = found;
-            break;
-        }
-    }
-    expect(customer, 'pelanggan ber-cabang harus ada').toBeTruthy();
-
-    return {
-        token,
-        productId: product.id,
-        productName: product.name,
-        customerId: customer!.id,
-        customerName: customer!.name,
-        branchId: branch!.id,
-        branchName: branch!.name,
-    };
-}
-
-async function createPlan(
-    page: Page,
-    fx: Fixtures,
-    overrides: Partial<{ name: string; price: string; code: string }> = {},
-): Promise<PlanItem> {
-    const suffix = uniqueSuffix();
-    const response = await page.request.post('/api/subscription-plans', {
-        headers: bearer(fx.token),
-        data: {
-            product_id: fx.productId,
-            name: overrides.name ?? `Paket E2E ${suffix}`,
-            code: overrides.code ?? `E2E-${suffix}`,
-            billing_interval: 'monthly',
-            price: overrides.price ?? '100000.00',
-            trial_days: 0,
-            is_proratable: true,
-            is_active: true,
-        },
-    });
-    expect(response.status(), await response.text()).toBe(201);
-    return ((await response.json()) as { data: PlanItem }).data;
-}
-
-async function createSubscription(
-    page: Page,
-    fx: Fixtures,
-    plan: PlanItem,
-): Promise<SubscriptionItem> {
-    const response = await page.request.post('/api/subscriptions', {
-        headers: bearer(fx.token),
-        data: {
-            branch_id: fx.branchId,
-            customer_id: fx.customerId,
-            subscription_plan_id: plan.id,
-            quantity: '1',
-            start_date: new Date().toISOString().slice(0, 10),
-            status: 'draft',
-        },
-    });
-    expect(response.status(), await response.text()).toBe(201);
-    return ((await response.json()) as { data: SubscriptionItem }).data;
-}
 
 async function getSubscription(
     page: Page,

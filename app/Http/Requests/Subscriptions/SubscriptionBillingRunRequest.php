@@ -17,7 +17,7 @@ class SubscriptionBillingRunRequest extends AuthorizedFormRequest
     public function rules(): array
     {
         return [
-            'as_of_date' => ['bail', 'nullable', 'date_format:Y-m-d'],
+            'as_of_date' => ['bail', 'nullable', 'string', 'date_format:Y-m-d'],
             'branch_id' => ['bail', 'nullable', 'integer', 'min:1'],
             'async' => ['bail', 'nullable', 'boolean'],
         ];

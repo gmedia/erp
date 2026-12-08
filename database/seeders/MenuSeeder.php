@@ -1779,6 +1779,17 @@ class MenuSeeder extends Seeder
                         'url' => 'subscriptions',
                         'child' => [],
                     ],
+                    [
+                        'name' => 'subscription_billing_runs',
+                        'display_name' => 'Subscription Billing Runs',
+                        'permissions' => [
+                            'subscription',
+                            'subscription.run_billing',
+                        ],
+                        'icon' => 'ChartLine',
+                        'url' => 'subscriptions/billing-runs',
+                        'child' => [],
+                    ],
                 ],
             ],
         ];
