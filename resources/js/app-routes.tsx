@@ -29,6 +29,7 @@ const Dashboard = lazy(() => import('./pages/dashboard'));
 // Master Data
 const Branches = lazy(() => import('./pages/branches/index'));
 const Companies = lazy(() => import('./pages/companies/index'));
+const Intercompany = lazy(() => import('./pages/intercompany/index'));
 const Departments = lazy(() => import('./pages/departments/index'));
 const Positions = lazy(() => import('./pages/positions/index'));
 const Employees = lazy(() => import('./pages/employees/index'));
@@ -137,6 +138,7 @@ const ManufacturingProductionOrders = lazy(
     () => import('./pages/production-orders/index'),
 );
 const ProjectTimesheets = lazy(() => import('./pages/projects/timesheets'));
+const ManufacturingMrp = lazy(() => import('./pages/mrp/index'));
 const HrPayrollRuns = lazy(() => import('./pages/hr/payroll-runs/index'));
 const HrPayrollSettings = lazy(
     () => import('./pages/hr/payroll-settings/index'),
@@ -875,6 +877,14 @@ export default function AppRoutes() {
                     }
                 />
                 <Route
+                    path="/accounting/intercompany"
+                    element={
+                        <P>
+                            <Intercompany />
+                        </P>
+                    }
+                />
+                <Route
                     path="/hr/overtime"
                     element={
                         <P>
@@ -959,6 +969,14 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <SubscriptionBillingRuns />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/manufacturing/mrp"
+                    element={
+                        <P>
+                            <ManufacturingMrp />
                         </P>
                     }
                 />

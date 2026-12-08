@@ -13,6 +13,7 @@ use App\Services\Assistant\Tools\DraftPurchaseRequestTool;
 use App\Services\Assistant\Tools\DraftSalesOrderTool;
 use App\Services\Assistant\Tools\DraftSalesQuotationTool;
 use App\Services\Assistant\Tools\DraftVehicleLoanTool;
+use App\Services\Assistant\Tools\ManufacturingSummaryTool;
 use App\Services\Assistant\Tools\MyPendingApprovalsTool;
 use App\Services\Assistant\Tools\MyVehicleLoansTool;
 use App\Services\Assistant\Tools\PayrollSummaryTool;
@@ -55,6 +56,7 @@ class AssistantServiceProvider extends ServiceProvider
         PayrollSummaryTool::class,
         ProjectProfitabilityTool::class,
         SubscriptionMrrSummaryTool::class,
+        ManufacturingSummaryTool::class,
     ];
 
     /**

@@ -245,6 +245,8 @@ class DatabaseSeeder extends Seeder
             ProjectDemoSeeder::class,
             // Langganan berulang: paket, siklus hidup, dan catatan penagihan (T4A-PR4, #1112).
             SubscriptionDemoSeeder::class,
+            // BOM multi-level, perintah produksi per tahap, dan MRP Run beserta draf dokumennya (#1114).
+            ManufacturingDemoSeeder::class,
         ]);
 
         $this->spreadIdenticalAuditTimestamps();

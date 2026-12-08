@@ -34,6 +34,8 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/subscriptions/plans': 'subscriptions#paket-langganan',
     '/subscriptions/billing-runs':
         'subscriptions#penagihan-langganan-billing-runs',
+    // Sementara memakai panduan Jurnal Umum; T4D-PR9 memindahkannya ke panduan konsolidasi multi-entitas.
+    '/accounting/intercompany': 'journal-entries',
     '/admin-settings': 'admin-settings',
     '/system-health': 'system-health',
     '/admin/api-keys': 'webhooks-api-keys#kunci-api-terlingkup',
@@ -74,6 +76,9 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/reports/ar-outstanding': 'ap-ar-reports#laporan-piutang-belum-lunas',
     '/reports/customer-statement': 'ap-ar-reports#laporan-mutasi-pelanggan',
     '/reports/budget-variance': 'budgets',
+    '/manufacturing/boms': 'manufacturing-mrp#bill-of-materials-bom-bertingkat',
+    '/manufacturing/production-orders': 'manufacturing-mrp#perintah-produksi',
+    '/manufacturing/mrp': 'manufacturing-mrp#perencana-mrp',
     '/reports/project-profitability':
         'projects-psa#laporan-profitabilitas-proyek',
     '/projects/timesheets': 'projects-psa#timesheet',

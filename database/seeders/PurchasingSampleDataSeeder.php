@@ -130,7 +130,13 @@ class PurchasingSampleDataSeeder extends Seeder
 
         // Barang fisik saja: produk jasa (type=service) tidak menghasilkan penerimaan/stok.
         // Semua barang fisik agar setiap pemasok punya produk dari kategorinya (#459 butir 8).
-        $products = Product::query()->where('type', '!=', 'service')->where('tracking_mode', Product::TRACKING_NONE)->orderBy('id')->get();
+        // Produk demo manufaktur dikecualikan agar db:seed berulang tidak menggeser modulo daftar produk (idempoten).
+        $products = Product::query()
+            ->where('type', '!=', 'service')
+            ->where('tracking_mode', Product::TRACKING_NONE)
+            ->whereNotIn('code', ManufacturingDemoSeeder::PRODUCT_CODES)
+            ->orderBy('id')
+            ->get();
         if ($products->isEmpty()) {
             return;
         }
