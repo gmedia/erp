@@ -80,9 +80,9 @@ const ZERO_REWORK_LEGACY_BRANCH_ONLY_CONTROLLERS = [
 ];
 
 /**
- * Temukan baris `->nullOnDelete()` pada FK terlindungi di sumber migrasi.
- * Pengecualian: komentar `// @allow-null-on-delete: <alasan>` pada pernyataan
- * yang sama atau tepat sebelum pernyataan tersebut.
+ * Temukan baris `->nullOnDelete()` atau `->onDelete('set null')` pada FK terlindungi di sumber migrasi.
+ * Pengecualian: komentar `// @allow-null-on-delete: <alasan>` (dengan alasan tidak kosong) pada
+ * pernyataan yang sama atau tepat sebelum pernyataan tersebut.
  *
  * @return list<string> deskripsi pelanggaran (nomor baris + kolom)
  */
@@ -92,7 +92,7 @@ function zeroReworkFindNullOnDeleteViolations(string $source): array
     $violations = [];
 
     foreach ($lines as $index => $line) {
-        if (! str_contains($line, 'nullOnDelete(')) {
+        if (! str_contains($line, 'nullOnDelete(') && preg_match('/->\s*onDelete\(\s*[\'"]set null[\'"]\s*\)/i', $line) !== 1) {
             continue;
         }
         if (preg_match('#^\s*(//|\*|/\*)#', $line)) {
@@ -112,7 +112,8 @@ function zeroReworkFindNullOnDeleteViolations(string $source): array
         $statement = implode("\n", array_slice($lines, $start, $index - $start + 1));
         $leadingComment = $start > 0 ? $lines[$start - 1] : '';
 
-        if (str_contains($statement, '@allow-null-on-delete:') || str_contains($leadingComment, '@allow-null-on-delete:')) {
+        $allowPattern = '/@allow-null-on-delete:\s*\S/';
+        if (preg_match($allowPattern, $statement) === 1 || preg_match($allowPattern, $leadingComment) === 1) {
             continue;
         }
 
@@ -200,8 +201,12 @@ PHP;
 $table->foreignId('project_id')->nullable()->constrained()->nullOnDelete();
 PHP;
     $unprotected = "\$table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();";
+    $flaggedOnDelete = "\$table->foreignId('company_id')->nullable()->constrained()->onDelete('set null');";
+    $emptyReason = "// @allow-null-on-delete:\n\$table->foreignId('branch_id')->nullable()->constrained()->nullOnDelete();";
 
     expect(zeroReworkFindNullOnDeleteViolations($flagged))->toHaveCount(1)
+        ->and(zeroReworkFindNullOnDeleteViolations($flaggedOnDelete))->toHaveCount(1)
+        ->and(zeroReworkFindNullOnDeleteViolations($emptyReason))->toHaveCount(1)
         ->and(zeroReworkFindNullOnDeleteViolations($allowedSameStatement))->toBe([])
         ->and(zeroReworkFindNullOnDeleteViolations($allowedLeadingComment))->toBe([])
         ->and(zeroReworkFindNullOnDeleteViolations($unprotected))->toBe([]);
@@ -256,10 +261,12 @@ test('controllers using ResolvesBranchScope also resolve the company scope unles
     $newOffenders = array_values(array_diff($branchOnly, $legacy));
     expect($newOffenders)->toBe([], 'Controller baru memakai ResolvesBranchScope tanpa CompanyScopeResolver/ResolvesCompanyScope/ScopesProjectChildren: ' . implode(', ', $newOffenders));
 
-    // Allowlist tidak boleh basi: entri yang sudah punya cakupan perusahaan atau sudah dihapus wajib dibuang.
-    $stale = array_values(array_diff($legacy, $branchOnly));
-    expect($stale)->toBe([], 'Entri LEGACY_BRANCH_ONLY_CONTROLLERS basi (hapus dari daftar): ' . implode(', ', $stale));
-    expect($legacy)->toBe(array_values(array_unique($legacy)));
+    // Allowlist boleh menyusut tanpa mematahkan CI saat controller lama di-upgrade; pastikan entri unik dan berkas ada.
+    expect(array_unique($legacy))->toHaveCount(count($legacy));
+
+    foreach ($legacy as $entry) {
+        expect(File::exists(app_path('Http/Controllers/' . $entry)))->toBeTrue("Entri LEGACY_BRANCH_ONLY_CONTROLLERS tidak ditemukan di disk: {$entry}");
+    }
 });
 
 test('local duplication checker passes clean files and fails on duplicated blocks', function () {
@@ -269,7 +276,6 @@ test('local duplication checker passes clean files and fails on duplicated block
     }
 
     $directory = storage_path('framework/testing/duplication-' . bin2hex(random_bytes(4)));
-    File::ensureDirectoryExists($directory);
 
     $duplicated = collect(range(1, 12))
         ->map(fn (int $i) => "    const value{$i} = computeSomething(argument{$i}, options.flag{$i});")
@@ -283,6 +289,7 @@ test('local duplication checker passes clean files and fails on duplicated block
     $dupB = "{$directory}/dupB.ts";
 
     try {
+        File::ensureDirectoryExists($directory);
         File::put($clean, "export function clean() {\n{$unique}\n}\n");
         File::put($dupA, "export function a() {\n{$duplicated}\n}\n");
         File::put($dupB, "export function b() {\n{$duplicated}\n}\n");

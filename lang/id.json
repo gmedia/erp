@@ -6,6 +6,7 @@
     "validation.reorder_point.lead_time_invalid": "Lead time harus bilangan bulat 0 sampai 365 hari.",
     "validation.reorder_point.max_lt_min": "Max qty harus lebih besar atau sama dengan min qty.",
     "product_price.effective_range_invalid": "Tanggal berakhir berlaku harus sama dengan atau setelah tanggal mulai berlaku.",
+    "You do not have permission to perform this action.": "Anda tidak memiliki izin untuk melakukan tindakan ini.",
     "common": {
         "save": "Simpan",
         "processing": "Memperbarui...",
@@ -7645,6 +7646,5 @@
     "api_key.field_not_allowed": "Field :field tidak diizinkan untuk resource :resource.",
     "api_key.invalid_ip_entry": "Nilai :value bukan alamat IP atau rentang CIDR yang valid.",
     "api_key.expires_in_past": "Tanggal kedaluwarsa harus di masa depan.",
-    "api_key.branch_not_in_company": "Cabang yang dipilih bukan milik perusahaan aktif.",
-    "You do not have permission to perform this action.": "Anda tidak memiliki izin untuk melakukan tindakan ini."
+    "api_key.branch_not_in_company": "Cabang yang dipilih bukan milik perusahaan aktif."
 }

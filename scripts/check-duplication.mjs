@@ -46,12 +46,13 @@ const excludePatterns = [
 
 function parseArgs(argv) {
     const options = { base: null, max: DEFAULT_MAX_PERCENT, files: null };
+    let rawMax = null;
     for (let i = 0; i < argv.length; i += 1) {
         const arg = argv[i];
         if (arg === '--base') {
             options.base = argv[(i += 1)];
         } else if (arg === '--max') {
-            options.max = Number(argv[(i += 1)]);
+            rawMax = argv[(i += 1)];
         } else if (arg === '--files') {
             options.files = [];
             while (i + 1 < argv.length && !argv[i + 1].startsWith('--')) {
@@ -67,9 +68,17 @@ function parseArgs(argv) {
         console.error('Nilai --base tidak boleh kosong.');
         process.exit(2);
     }
-    if (!Number.isFinite(options.max) || options.max < 0) {
-        console.error('Nilai --max harus berupa angka >= 0.');
-        process.exit(2);
+    if (rawMax !== null) {
+        if (rawMax === undefined || rawMax.trim() === '') {
+            console.error('Nilai --max tidak boleh kosong.');
+            process.exit(2);
+        }
+        const parsed = Number(rawMax);
+        if (!Number.isFinite(parsed) || parsed < 0) {
+            console.error('Nilai --max harus berupa angka >= 0.');
+            process.exit(2);
+        }
+        options.max = parsed;
     }
     return options;
 }
@@ -110,7 +119,18 @@ function lines(output) {
 }
 
 function changedFilesFromGit(base) {
-    const committed = lines(git(['diff', '--name-only', '--diff-filter=ACMR', `${base}...HEAD`]));
+    let diffOutput;
+    try {
+        diffOutput = git(['diff', '--name-only', '--diff-filter=ACMR', `${base}...HEAD`]);
+    } catch {
+        try {
+            diffOutput = git(['diff', '--name-only', '--diff-filter=ACMR', `${base}..HEAD`]);
+        } catch {
+            console.error(`Gagal menjalankan git diff terhadap base '${base}'. Pastikan riwayat git cukup atau gunakan --files.`);
+            process.exit(2);
+        }
+    }
+    const committed = lines(diffOutput);
     const working = lines(git(['diff', '--name-only', '--diff-filter=ACMR', 'HEAD']));
     const untracked = lines(git(['ls-files', '--others', '--exclude-standard']));
     return [...new Set([...committed, ...working, ...untracked])];
@@ -314,8 +334,7 @@ const options = parseArgs(process.argv.slice(2));
 
 let changedRel;
 if (options.files) {
-    changedRel = options.files
-        .map(toRepoPath)
+    changedRel = [...new Set(options.files.map(toRepoPath))]
         .filter((rel) => existsSync(join(root, rel)));
     // --files dipakai apa adanya (tanpa filter direktori) agar bisa diuji mandiri
     // dengan berkas sementara; hanya ekstensi kode yang relevan.
