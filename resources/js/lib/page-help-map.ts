@@ -34,6 +34,8 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/subscriptions/plans': 'subscriptions#paket-langganan',
     '/subscriptions/billing-runs':
         'subscriptions#penagihan-langganan-billing-runs',
+    // Sementara memakai panduan Jurnal Umum; T4D-PR9 memindahkannya ke panduan konsolidasi multi-entitas.
+    '/accounting/intercompany': 'journal-entries',
     '/admin-settings': 'admin-settings',
     '/system-health': 'system-health',
     '/reports/balance-sheet': 'financial-reports#laporan-neraca',

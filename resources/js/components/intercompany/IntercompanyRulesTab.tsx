@@ -1,17 +1,17 @@
 'use client';
 
 import {
+    CrudDataTable,
+    CrudDeleteDialog,
+} from '@/components/common/CrudTableParts';
+import {
     createSelectFilterField,
     createTextFilterField,
     type FieldDescriptor,
 } from '@/components/common/filters';
-import {
-    OvertimeDataTable,
-    OvertimeDeleteDialog,
-} from '@/components/hr-overtime/OvertimeCrudParts';
-import { useFormDialogState } from '@/components/hr-overtime/useOvertimeFormDialog';
 import { useTranslation } from '@/contexts/i18n-context';
 import { useCrudPage } from '@/hooks/useCrudPage';
+import { useFormDialogState } from '@/hooks/useEntityFormDialog';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useMemo } from 'react';
 import {
@@ -75,7 +75,7 @@ export function IntercompanyRulesTab() {
 
     return (
         <>
-            <OvertimeDataTable<IntercompanyRuleItem>
+            <CrudDataTable<IntercompanyRuleItem>
                 crud={crud}
                 columns={columns}
                 filterFields={filterFields}
@@ -96,7 +96,7 @@ export function IntercompanyRulesTab() {
                 entity={dialog.entity}
             />
 
-            <OvertimeDeleteDialog
+            <CrudDeleteDialog
                 crud={crud}
                 canDelete={canDeleteItem}
                 title={t('page.intercompany.rule.delete_title')}

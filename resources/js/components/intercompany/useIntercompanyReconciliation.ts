@@ -13,9 +13,13 @@ export interface ReconciliationParams {
 }
 
 /** Rekonsiliasi per pasangan entitas; `as_of_date` kosong = hari ini (ditentukan server). */
-export function useIntercompanyReconciliation(params: ReconciliationParams) {
+export function useIntercompanyReconciliation(
+    params: ReconciliationParams,
+    options: { enabled?: boolean } = {},
+) {
     return useQuery<ReconciliationResult>({
         queryKey: ['intercompany-reconciliation', params],
+        enabled: options.enabled ?? true,
         queryFn: async () => {
             const response = await axiosInstance.get<{
                 data: ReconciliationResult;

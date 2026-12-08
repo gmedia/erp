@@ -14,6 +14,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { useTranslation } from '@/contexts/i18n-context';
+import { toDateInputValue } from '@/utils/date-format';
 import { FORMAT_LOCALE } from '@/utils/formatters';
 import { formatNumberByRegionalSettings } from '@/utils/number-format';
 import { useState } from 'react';
@@ -68,10 +69,17 @@ export function IntercompanyReconciliationTab() {
     const { t } = useTranslation();
     const [asOf, setAsOf] = useState('');
     const [from, setFrom] = useState('');
-    const query = useIntercompanyReconciliation({
-        as_of_date: asOf || undefined,
-        date_from: from || undefined,
-    });
+    // Server menolak `date_from` > `as_of_date` (atau > hari ini bila `as_of_date` kosong) dengan 422;
+    // jangan kirim request yang pasti gagal.
+    const rangeInvalid =
+        from !== '' && from > (asOf || toDateInputValue(new Date()));
+    const query = useIntercompanyReconciliation(
+        {
+            as_of_date: asOf || undefined,
+            date_from: from || undefined,
+        },
+        { enabled: !rangeInvalid },
+    );
 
     return (
         <div className="flex flex-col gap-3" data-testid="reconciliation-tab">
@@ -103,9 +111,22 @@ export function IntercompanyReconciliationTab() {
                 </Button>
             </div>
 
-            {query.isError ? (
+            {rangeInvalid ? (
                 <Card>
                     <CardContent
+                        role="alert"
+                        className="py-8 text-center text-sm text-destructive-foreground"
+                        data-testid="reconciliation-range-error"
+                    >
+                        {t(
+                            'page.intercompany.reconciliation.date_range_invalid',
+                        )}
+                    </CardContent>
+                </Card>
+            ) : query.isError ? (
+                <Card>
+                    <CardContent
+                        role="alert"
                         className="py-8 text-center text-sm text-destructive-foreground"
                         data-testid="reconciliation-error"
                     >

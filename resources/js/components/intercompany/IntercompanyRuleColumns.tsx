@@ -1,8 +1,8 @@
 'use client';
 
 import { LabelText } from '@/components/common/TranslatedText';
-import { createMetaColumn } from '@/components/hr-overtime/hr-overtime-helpers';
 import { createTextColumn } from '@/utils/columns';
+import { createMetaColumn } from '@/utils/meta-column';
 import type { ColumnDef } from '@tanstack/react-table';
 import { IntercompanyActiveBadge } from './IntercompanyBadges';
 import type { IntercompanyRuleItem } from './intercompany-helpers';

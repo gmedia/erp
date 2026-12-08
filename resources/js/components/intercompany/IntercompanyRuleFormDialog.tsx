@@ -5,8 +5,8 @@ import { InputField } from '@/components/common/InputField';
 import SelectField from '@/components/common/SelectField';
 import { SwitchField } from '@/components/common/SwitchField';
 import { TextareaField } from '@/components/common/TextareaField';
-import { useOvertimeFormDialog } from '@/components/hr-overtime/useOvertimeFormDialog';
 import { useEntityForm } from '@/hooks/useEntityForm';
+import { useEntityFormDialog } from '@/hooks/useEntityFormDialog';
 import axiosInstance from '@/lib/axios';
 import {
     INTERCOMPANY_RULE_ENDPOINT,
@@ -47,7 +47,7 @@ export function IntercompanyRuleFormDialog({
         entity,
     });
 
-    const { isEdit, save, shellProps } = useOvertimeFormDialog({
+    const { isEdit, save, shellProps } = useEntityFormDialog({
         open,
         onOpenChange,
         entity,

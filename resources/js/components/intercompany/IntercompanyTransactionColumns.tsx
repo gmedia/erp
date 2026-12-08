@@ -1,10 +1,11 @@
 'use client';
 
-import { createMetaColumn } from '@/components/hr-overtime/hr-overtime-helpers';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { useTranslation } from '@/contexts/i18n-context';
 import { usePermissions } from '@/hooks/usePermissions';
 import { createDateColumn, createTextColumn } from '@/utils/columns';
 import { FORMAT_LOCALE } from '@/utils/formatters';
+import { createMetaColumn } from '@/utils/meta-column';
 import { formatCurrencyByRegionalSettings } from '@/utils/number-format';
 import type { ColumnDef } from '@tanstack/react-table';
 import type * as React from 'react';
@@ -104,7 +105,14 @@ export function createIntercompanyTransactionColumns(): ColumnDef<IntercompanyTr
         createMetaColumn<IntercompanyTransactionItem>({
             id: 'journals',
             accessor: (row) =>
-                `${row.source_journal_entry?.entry_number ?? ''} ${row.target_journal_entry?.entry_number ?? ''}`,
+                [
+                    row.source_journal_entry,
+                    row.target_journal_entry,
+                    row.source_reversal_journal_entry,
+                    row.target_reversal_journal_entry,
+                ]
+                    .map((journal) => journal?.entry_number ?? '')
+                    .join(' '),
             label: {
                 key: 'page.intercompany.column.journals',
                 fallback: 'Paired Journals',
@@ -130,38 +138,83 @@ export function createIntercompanyTransactionColumns(): ColumnDef<IntercompanyTr
     ];
 }
 
-/** Tautan ke kedua jurnal cermin: `/journal-entries?search=<nomor jurnal>` (Rule 10). */
+/** Satu nomor jurnal: tautan `<Link>` bila punya izin jurnal, `<span>` polos bila tidak. */
+function JournalNumber({
+    entryNumber,
+    canOpen,
+    testId,
+}: Readonly<{ entryNumber: string; canOpen: boolean; testId: string }>) {
+    if (!canOpen) {
+        return <span data-testid={testId}>{entryNumber}</span>;
+    }
+
+    return (
+        <Link
+            to={journalSearchUrl(entryNumber)}
+            className="text-primary underline"
+            data-testid={testId}
+        >
+            {entryNumber}
+        </Link>
+    );
+}
+
+/**
+ * Tautan ke jurnal cermin (sumber/target) dan, pada transaksi `reversed`, jurnal pembaliknya:
+ * `/journal-entries?search=<nomor jurnal>` (Rule 10).
+ */
 function PairedJournalLinks({
     item,
 }: Readonly<{ item: IntercompanyTransactionItem }>) {
     const { can } = usePermissions();
+    const { t } = useTranslation();
     const canOpenJournal = can('journal_entry');
-    const journals = [item.source_journal_entry, item.target_journal_entry];
+    const journals = [
+        { journal: item.source_journal_entry, testId: 'source-journal-link' },
+        { journal: item.target_journal_entry, testId: 'target-journal-link' },
+    ];
+    const reversals = [
+        {
+            journal: item.source_reversal_journal_entry,
+            testId: 'source-reversal-journal-link',
+            label: t('page.intercompany.journal.source_reversal'),
+        },
+        {
+            journal: item.target_reversal_journal_entry,
+            testId: 'target-reversal-journal-link',
+            label: t('page.intercompany.journal.target_reversal'),
+        },
+    ];
 
-    if (journals.every((journal) => journal === null)) {
+    if (
+        journals.every(({ journal }) => !journal) &&
+        reversals.every(({ journal }) => !journal)
+    ) {
         return <span className="text-muted-foreground">-</span>;
     }
 
     return (
         <span className="flex flex-col gap-0.5">
-            {journals.map((journal, index) =>
-                journal && !canOpenJournal ? (
-                    <span key={journal.entry_number}>
-                        {journal.entry_number}
+            {journals.map(({ journal, testId }) =>
+                journal ? (
+                    <JournalNumber
+                        key={testId}
+                        entryNumber={journal.entry_number}
+                        canOpen={canOpenJournal}
+                        testId={`intercompany-${testId}`}
+                    />
+                ) : null,
+            )}
+            {reversals.map(({ journal, testId, label }) =>
+                journal ? (
+                    <span key={testId} className="flex flex-wrap gap-1">
+                        <span className="text-muted-foreground">{label}</span>
+                        <JournalNumber
+                            entryNumber={journal.entry_number}
+                            canOpen={canOpenJournal}
+                            testId={`intercompany-${testId}`}
+                        />
                     </span>
-                ) : journal ? (
-                    <Link
-                        key={journal.entry_number}
-                        to={journalSearchUrl(journal.entry_number)}
-                        className="text-primary underline"
-                        data-testid={
-                            index === 0
-                                ? 'intercompany-source-journal-link'
-                                : 'intercompany-target-journal-link'
-                        }
-                    >
-                        {journal.entry_number}
-                    </Link>
                 ) : null,
             )}
         </span>

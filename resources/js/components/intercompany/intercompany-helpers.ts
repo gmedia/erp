@@ -77,6 +77,8 @@ export interface IntercompanyTransactionItem {
     reference: string | null;
     source_journal_entry: JournalRef | null;
     target_journal_entry: JournalRef | null;
+    source_reversal_journal_entry?: JournalRef | null;
+    target_reversal_journal_entry?: JournalRef | null;
     reversal_reason: string | null;
 }
 

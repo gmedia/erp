@@ -6,8 +6,8 @@ import EntityForm from '@/components/common/EntityForm';
 import { InputField } from '@/components/common/InputField';
 import SelectField from '@/components/common/SelectField';
 import { TextareaField } from '@/components/common/TextareaField';
-import { useOvertimeFormDialog } from '@/components/hr-overtime/useOvertimeFormDialog';
 import { useEntityForm } from '@/hooks/useEntityForm';
+import { useEntityFormDialog } from '@/hooks/useEntityFormDialog';
 import axiosInstance from '@/lib/axios';
 import { toDateInputValue } from '@/utils/date-format';
 import { useWatch } from 'react-hook-form';
@@ -73,7 +73,7 @@ export function IntercompanyTransactionFormDialog({
         entity,
     });
 
-    const { isEdit, save, shellProps } = useOvertimeFormDialog({
+    const { isEdit, save, shellProps } = useEntityFormDialog({
         open,
         onOpenChange,
         entity,
@@ -121,7 +121,7 @@ export function IntercompanyTransactionFormDialog({
             <div className="grid gap-4 sm:grid-cols-2">
                 <AsyncSelectField
                     name="source_company_id"
-                    url="/api/companies"
+                    url="/api/companies?is_active=1"
                     initialLabel={entity?.source_company.name}
                     label={{
                         key: 'page.intercompany.form.source_company',
@@ -130,7 +130,7 @@ export function IntercompanyTransactionFormDialog({
                 />
                 <AsyncSelectField
                     name="target_company_id"
-                    url="/api/companies"
+                    url="/api/companies?is_active=1"
                     initialLabel={entity?.target_company.name}
                     label={{
                         key: 'page.intercompany.form.target_company',
@@ -158,7 +158,7 @@ export function IntercompanyTransactionFormDialog({
             <div className="grid gap-4 sm:grid-cols-2">
                 <AsyncSelectField
                     name="currency_id"
-                    url="/api/currencies"
+                    url="/api/currencies?is_active=1"
                     labelFn={labelOfCurrency}
                     initialLabel={
                         entity ? labelOfCurrency(entity.currency) : undefined
@@ -181,7 +181,7 @@ export function IntercompanyTransactionFormDialog({
                 <div className="grid gap-4 sm:grid-cols-2">
                     <AsyncSelectField
                         name="source_counterpart_account_id"
-                        url="/api/accounts"
+                        url="/api/accounts?is_active=1&has_children=0"
                         labelFn={labelOfAccount}
                         initialLabel={
                             entity?.source_counterpart_account
@@ -197,7 +197,7 @@ export function IntercompanyTransactionFormDialog({
                     />
                     <AsyncSelectField
                         name="target_counterpart_account_id"
-                        url="/api/accounts"
+                        url="/api/accounts?is_active=1&has_children=0"
                         labelFn={labelOfAccount}
                         initialLabel={
                             entity?.target_counterpart_account

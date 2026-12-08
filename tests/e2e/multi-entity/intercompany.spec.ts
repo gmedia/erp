@@ -378,6 +378,10 @@ test.describe('Transaksi Antar Perusahaan', () => {
             );
             await expect(sourceLink).toBeVisible();
             await expect(targetLink).toBeVisible();
+            // Belum dibalik: tidak ada jurnal pembalik.
+            await expect(
+                row.getByTestId('intercompany-source-reversal-journal-link'),
+            ).toHaveCount(0);
             const sourceNumber = (await sourceLink.innerText()).trim();
             const targetNumber = (await targetLink.innerText()).trim();
             expect(sourceNumber).not.toBe(targetNumber);
@@ -469,6 +473,32 @@ test.describe('Transaksi Antar Perusahaan', () => {
             });
             await expect(dialog).toBeHidden();
             await expect(row).toContainText('Dibalik');
+
+            // Jurnal pembalik (sumber + target) tampil sebagai tautan pencarian jurnal.
+            const sourceReversal = row.getByTestId(
+                'intercompany-source-reversal-journal-link',
+            );
+            const targetReversal = row.getByTestId(
+                'intercompany-target-reversal-journal-link',
+            );
+            await expect(sourceReversal).toBeVisible();
+            await expect(targetReversal).toBeVisible();
+            const sourceReversalNumber = (
+                await sourceReversal.innerText()
+            ).trim();
+            const targetReversalNumber = (
+                await targetReversal.innerText()
+            ).trim();
+            expect(sourceReversalNumber).not.toBe('');
+            expect(sourceReversalNumber).not.toBe(targetReversalNumber);
+            await expect(sourceReversal).toHaveAttribute(
+                'href',
+                `/journal-entries?search=${encodeURIComponent(sourceReversalNumber)}`,
+            );
+            await expect(targetReversal).toHaveAttribute(
+                'href',
+                `/journal-entries?search=${encodeURIComponent(targetReversalNumber)}`,
+            );
         } finally {
             await cleanupWorld(page, world);
         }
@@ -477,67 +507,92 @@ test.describe('Transaksi Antar Perusahaan', () => {
     test('aturan eliminasi: tambah, ubah, dan hapus', async ({ page }) => {
         const suffix = Math.floor(10000 + Math.random() * 89999);
         const name = `Eliminasi E2E ${uniqueSuffix()}`;
-        await adminToken(page);
-        await openPage(page);
-        await page.getByRole('tab', { name: 'Aturan Eliminasi' }).click();
+        const token = await adminToken(page);
+        try {
+            await openPage(page);
+            await page.getByRole('tab', { name: 'Aturan Eliminasi' }).click();
 
-        await page.getByTestId('add-button').click();
-        const dialog = page.getByRole('dialog', {
-            name: 'Aturan Eliminasi Baru',
-        });
-        await expect(dialog).toBeVisible();
-        await dialog.getByLabel('Nama', { exact: true }).fill(name);
-        await dialog
-            .getByLabel('Akun sumber', { exact: true })
-            .fill(`1${suffix}`);
-        await dialog
-            .getByLabel('Akun target', { exact: true })
-            .fill(`2${suffix}`);
-        await dialog
-            .getByLabel('Catatan', { exact: true })
-            .fill('Dibuat oleh E2E');
-        await dialog
-            .getByRole('button', { name: 'Tambah', exact: true })
-            .click();
-        await expect(dialog).toBeHidden();
+            await page.getByTestId('add-button').click();
+            const dialog = page.getByRole('dialog', {
+                name: 'Aturan Eliminasi Baru',
+            });
+            await expect(dialog).toBeVisible();
+            await dialog.getByLabel('Nama', { exact: true }).fill(name);
+            await dialog
+                .getByLabel('Akun sumber', { exact: true })
+                .fill(`1${suffix}`);
+            await dialog
+                .getByLabel('Akun target', { exact: true })
+                .fill(`2${suffix}`);
+            await dialog
+                .getByLabel('Catatan', { exact: true })
+                .fill('Dibuat oleh E2E');
+            await dialog
+                .getByRole('button', { name: 'Tambah', exact: true })
+                .click();
+            await expect(dialog).toBeHidden();
 
-        await page
-            .getByPlaceholder('Cari nama aturan atau kode akun...')
-            .first()
-            .fill(name);
-        const row = page.getByRole('row').filter({ hasText: name });
-        await expect(row).toBeVisible();
-        await expect(row).toContainText(`1${suffix}`);
-        await expect(row).toContainText('Aktif');
+            await page
+                .getByPlaceholder('Cari nama aturan atau kode akun...')
+                .first()
+                .fill(name);
+            const row = page.getByRole('row').filter({ hasText: name });
+            await expect(row).toBeVisible();
+            await expect(row).toContainText(`1${suffix}`);
+            await expect(row).toContainText('Aktif');
 
-        await row.getByRole('button', { name: 'Aksi' }).click();
-        await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
-        const edit = page.getByRole('dialog', {
-            name: 'Ubah Aturan Eliminasi',
-        });
-        await expect(edit.getByLabel('Nama', { exact: true })).toHaveValue(
-            name,
-        );
-        await edit
-            .getByLabel('Catatan', { exact: true })
-            .fill('Diperbarui oleh E2E');
-        await edit
-            .getByRole('button', { name: 'Perbarui', exact: true })
-            .click();
-        await expect(edit).toBeHidden();
-        await expect(row).toContainText('Diperbarui oleh E2E');
+            await row.getByRole('button', { name: 'Aksi' }).click();
+            await page
+                .getByRole('menuitem', { name: 'Edit', exact: true })
+                .click();
+            const edit = page.getByRole('dialog', {
+                name: 'Ubah Aturan Eliminasi',
+            });
+            await expect(edit.getByLabel('Nama', { exact: true })).toHaveValue(
+                name,
+            );
+            await edit
+                .getByLabel('Catatan', { exact: true })
+                .fill('Diperbarui oleh E2E');
+            await edit
+                .getByRole('button', { name: 'Perbarui', exact: true })
+                .click();
+            await expect(edit).toBeHidden();
+            await expect(row).toContainText('Diperbarui oleh E2E');
 
-        await row.getByRole('button', { name: 'Aksi' }).click();
-        await page
-            .getByRole('menuitem', { name: 'Delete', exact: true })
-            .click();
-        const confirm = page.getByRole('alertdialog');
-        await confirm
-            .getByRole('button', { name: 'Hapus', exact: true })
-            .click();
-        await expect(
-            page.getByRole('row').filter({ hasText: name }),
-        ).toHaveCount(0);
+            await row.getByRole('button', { name: 'Aksi' }).click();
+            await page
+                .getByRole('menuitem', { name: 'Delete', exact: true })
+                .click();
+            const confirm = page.getByRole('alertdialog', {
+                name: 'Hapus aturan eliminasi',
+            });
+            await confirm
+                .getByRole('button', { name: 'Hapus', exact: true })
+                .click();
+            await expect(
+                page.getByRole('row').filter({ hasText: name }),
+            ).toHaveCount(0);
+        } finally {
+            // Bersihkan aturan yang mungkin tertinggal bila test gagal sebelum langkah hapus.
+            const leftovers = await page.request.get(
+                `/api/intercompany-elimination-rules?search=${encodeURIComponent(name)}&per_page=50`,
+                { headers: bearer(token) },
+            );
+            if (leftovers.ok()) {
+                const rows = (
+                    (await leftovers.json()) as {
+                        data: Array<{ ulid: string; name: string }>;
+                    }
+                ).data;
+                for (const rule of rows.filter((r) => r.name === name)) {
+                    await page.request.delete(
+                        `/api/intercompany-elimination-rules/${rule.ulid}`,
+                        { headers: bearer(token) },
+                    );
+                }
+            }
+        }
     });
 
     test('paritas bahasa Indonesia: judul, KPI, dan tab tanpa teks Inggris', async ({
