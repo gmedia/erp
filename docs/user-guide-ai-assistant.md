@@ -24,21 +24,43 @@ memerlukan data yang tidak boleh Anda lihat, asisten menolak menjawab dengan dat
 
 ## Jenis Pertanyaan yang Dapat Dijawab
 
-Asisten memiliki beberapa alat (tool) baca data. Beberapa contoh:
+Asisten memiliki **24 alat (tool)**: 20 alat baca data dan 4 alat pembuat draf (lihat bagian
+**Draf Dokumen**). Setiap alat hanya aktif bila Anda memegang izin yang disebut pada kolom
+**Izin yang dibutuhkan**; data juga dibatasi sesuai cabang dan perusahaan aktif Anda.
 
-| Alat | Contoh pertanyaan |
-|---|---|
-| Ringkasan piutang dan utang (aging) | "Berapa total piutang yang sudah lewat jatuh tempo?" |
-| Saldo piutang pelanggan | "Berapa sisa tagihan pelanggan ini?" |
-| Saldo utang pemasok | "Berapa utang ke pemasok ini?" |
-| Status pesanan pembelian | "Bagaimana status PO nomor ini?" |
-| Stok di tangan | "Berapa stok produk ini di cabang saya?" |
-| Pencarian aset | "Di mana lokasi aset dengan kode ini?" |
-| Persetujuan saya | "Apa saja persetujuan yang menunggu saya?" |
-| Permohonan kendaraan saya | "Bagaimana status permohonan kendaraan saya?" |
-| Ringkasan konsolidasi grup (butuh izin `view_all_companies` dan `consolidation_report`) | "Bagaimana ringkasan konsolidasi grup?" |
-| Tautan laporan | "Di mana laporan stok bulanan?" |
-| Pencarian panduan | "Bagaimana cara membuat pesanan pembelian?" |
+### Alat baca data
+
+| Alat | Nama teknis | Izin yang dibutuhkan | Contoh pertanyaan |
+|---|---|---|---|
+| Tautan laporan | `report_link` | Salah satu izin laporan yang tersedia di katalog laporan | "Di mana laporan stok bulanan?" |
+| Pencarian panduan | `search_user_guide` | Tanpa izin khusus | "Bagaimana cara membuat pesanan pembelian?" |
+| Persetujuan saya | `my_pending_approvals` | Tanpa izin khusus (hanya milik Anda) | "Apa saja persetujuan yang menunggu saya?" |
+| Permohonan kendaraan saya | `my_vehicle_loans` | `vehicle_loan` | "Bagaimana status permohonan kendaraan saya?" |
+| Stok di tangan | `stock_on_hand` | `stock_monitor` | "Berapa stok produk ini di cabang saya?" |
+| Ringkasan umur piutang | `ar_aging_summary` | `aging_dashboard` | "Berapa total piutang yang sudah lewat jatuh tempo?" |
+| Ringkasan umur utang | `ap_aging_summary` | `aging_dashboard` | "Berapa total utang yang sudah lewat jatuh tempo?" |
+| Pencarian aset | `asset_lookup` | `asset` | "Di mana lokasi aset dengan kode ini?" |
+| Status pesanan pembelian | `purchase_order_status` | `purchase_order` | "Bagaimana status PO nomor ini?" |
+| Saldo piutang pelanggan | `customer_outstanding` | `ar_outstanding_report` | "Berapa sisa tagihan pelanggan ini?" |
+| Saldo utang pemasok | `supplier_outstanding` | `ap_outstanding_report` | "Berapa utang ke pemasok ini?" |
+| Status pesanan penjualan | `sales_order_status` | `sales_order` | "Bagaimana status pesanan penjualan nomor ini?" |
+| Ringkasan kepatuhan pajak | `tax_compliance_summary` | `tax_report` | "Berapa total DPP dan PPN faktur pajak masa pajak ini?" |
+| Ringkasan pipeline CRM | `crm_pipeline_summary` | `crm_opportunity` | "Berapa nilai peluang penjualan per tahap?" |
+| Proyeksi arus kas | `cash_flow_forecast` | `cash_flow_forecast_report` | "Bagaimana proyeksi arus kas 90 hari ke depan?" |
+| Ringkasan penggajian | `payroll_summary` | `hr_payroll` | "Berapa total gaji bersih payroll run bulan ini?" |
+| Profitabilitas proyek | `project_profitability` | `project_profitability_report` | "Proyek mana yang paling menguntungkan?" |
+| Ringkasan langganan (MRR/ARR) | `subscription_mrr_summary` | `subscription` | "Berapa MRR langganan saat ini?" |
+| Ringkasan manufaktur dan MRP | `manufacturing_summary` | Salah satu dari `bom`, `production_order`, `mrp_run` | "Berapa perintah produksi yang sedang berjalan?" |
+| Ringkasan konsolidasi grup | `consolidation_summary` | `view_all_companies` dan `consolidation_report` | "Bagaimana ringkasan konsolidasi grup?" |
+
+### Alat pembuat draf
+
+| Alat | Nama teknis | Izin yang dibutuhkan | Contoh permintaan |
+|---|---|---|---|
+| Draf permohonan kendaraan dinas | `draft_vehicle_loan` | `vehicle_loan.request` | "Buatkan draf permohonan kendaraan untuk besok." |
+| Draf permintaan pembelian | `draft_purchase_request` | `purchase_request.create` | "Buatkan draf permintaan pembelian untuk produk ini." |
+| Draf penawaran penjualan | `draft_sales_quotation` | `sales_quotation.create` | "Buatkan draf penawaran penjualan untuk pelanggan ini." |
+| Draf pesanan penjualan | `draft_sales_order` | `sales_order.create` | "Buatkan draf pesanan penjualan untuk pelanggan ini." |
 
 Jika jawaban memerlukan data yang tidak tersedia, asisten akan mengatakannya dan tidak
 menebak angka.

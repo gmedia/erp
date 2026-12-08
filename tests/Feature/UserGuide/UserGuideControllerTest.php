@@ -213,3 +213,184 @@ test('manufacturing-mrp summary resolves the page-help sections of BOM, producti
             ->and($response->json('data.steps'))->not->toBeEmpty();
     }
 });
+
+/**
+ * Ambil entri peta bantuan halaman dari page-help-map.ts.
+ *
+ * @return array{exact: array<string, string>, prefix: array<string, string>}
+ */
+function pageHelpMapEntries(): array
+{
+    $source = (string) file_get_contents(resource_path('js/lib/page-help-map.ts'));
+
+    preg_match('/const ROUTE_HELP_SLUGS[^{]*\{(.*?)\n\};/s', $source, $exactBlock);
+    preg_match('/const PREFIX_HELP_SLUGS[^=]*=\s*\[(.*?)\n\];/s', $source, $prefixBlock);
+
+    preg_match_all("/'(\/[^']*)':\s*'([^']+)'/s", $exactBlock[1] ?? '', $exact, PREG_SET_ORDER);
+    preg_match_all("/\['(\/[^']*)',\s*'([^']+)'\]/s", $prefixBlock[1] ?? '', $prefix, PREG_SET_ORDER);
+
+    return [
+        'exact' => array_column($exact, 2, 1),
+        'prefix' => array_column($prefix, 2, 1),
+    ];
+}
+
+/**
+ * Daftar slug heading level-2 sebuah panduan, atau null bila berkas tidak ada.
+ *
+ * @return list<string>|null
+ */
+function userGuideSectionSlugs(string $slug): ?array
+{
+    $path = base_path("docs/user-guide-{$slug}.md");
+
+    if (! is_file($path)) {
+        return null;
+    }
+
+    $method = new ReflectionMethod(UserGuideController::class, 'headingSlug');
+    $controller = app(UserGuideController::class);
+    $slugs = [];
+
+    foreach (preg_split('/\R/', (string) file_get_contents($path)) ?: [] as $line) {
+        if (preg_match('/^##\s+(.+?)\s*$/', $line, $heading) === 1) {
+            $slugs[] = $method->invoke($controller, $heading[1]);
+        }
+    }
+
+    return $slugs;
+}
+
+test('every ROUTE_HELP_SLUGS and PREFIX_HELP_SLUGS entry points to an existing guide and valid anchor', function () {
+    $entries = pageHelpMapEntries();
+
+    expect($entries['exact'])->not->toBeEmpty()
+        ->and($entries['prefix'])->not->toBeEmpty();
+
+    $problems = [];
+
+    foreach ([...$entries['exact'], ...$entries['prefix']] as $route => $target) {
+        [$slug, $section] = array_pad(explode('#', $target, 2), 2, null);
+        $slugs = userGuideSectionSlugs($slug);
+
+        if ($slugs === null) {
+            $problems[] = "{$route} -> {$target}: berkas docs/user-guide-{$slug}.md tidak ada";
+
+            continue;
+        }
+
+        if ($section !== null && ! in_array($section, $slugs, true)) {
+            $problems[] = "{$route} -> {$target}: anchor tidak cocok dengan heading level-2";
+        }
+    }
+
+    expect($problems)->toBe([]);
+});
+
+test('every MenuSeeder leaf url resolves through page-help-map to an existing user guide', function () {
+    $entries = pageHelpMapEntries();
+    $seeder = (string) file_get_contents(database_path('seeders/MenuSeeder.php'));
+
+    preg_match_all("/'url'\s*=>\s*'([^']+)'/", $seeder, $matches);
+    $urls = array_values(array_unique($matches[1]));
+
+    expect($urls)->not->toBeEmpty();
+
+    $excluded = ['settings', 'user-guide'];
+    $problems = [];
+
+    foreach ($urls as $url) {
+        $path = '/' . trim($url, '/');
+        $target = $entries['exact'][$path] ?? null;
+
+        if ($target === null) {
+            foreach ($entries['prefix'] as $prefix => $prefixTarget) {
+                if ($path === $prefix || str_starts_with($path, "{$prefix}/")) {
+                    $target = $prefixTarget;
+                    break;
+                }
+            }
+        }
+
+        if ($target === null) {
+            $first = explode('/', trim($path, '/'))[0];
+            $target = in_array($first, $excluded, true) ? null : $first;
+        }
+
+        if ($target === null) {
+            continue;
+        }
+
+        $slug = explode('#', $target, 2)[0];
+
+        if (userGuideSectionSlugs($slug) === null) {
+            $problems[] = "{$path} -> {$target}: berkas docs/user-guide-{$slug}.md tidak ada";
+        }
+    }
+
+    expect($problems)->toBe([]);
+});
+
+test('previously unmapped SPA routes are explicitly mapped in page-help-map', function () {
+    $exact = pageHelpMapEntries()['exact'];
+
+    $expected = [
+        '/assistant' => 'ai-assistant',
+        '/coretax-exports' => 'tax-coretax',
+        '/tax-invoices' => 'tax-coretax',
+        '/tax-rules' => 'tax-coretax',
+        '/withholding-tax-slips' => 'tax-coretax',
+        '/reports/tax-reconciliation' => 'tax-coretax',
+        '/sales-orders' => 'sales-o2c',
+        '/sales-quotations' => 'sales-o2c',
+        '/sales-returns' => 'sales-o2c',
+        '/delivery-orders' => 'sales-o2c',
+        '/product-prices' => 'sales-o2c',
+        '/crm-leads' => 'crm',
+        '/crm-opportunities' => 'crm',
+        '/hr/attendance' => 'hrm-payroll',
+        '/hr/leaves' => 'hrm-payroll',
+        '/hr/overtime' => 'hrm-payroll',
+        '/hr/payroll-runs' => 'hrm-payroll',
+        '/hr/payroll-settings' => 'hrm-payroll',
+        '/exchange-rates' => 'multi-currency',
+        '/fx-revaluations' => 'multi-currency',
+        '/expense-categories' => 'treasury-expense',
+        '/petty-cash' => 'treasury-expense',
+        '/landed-costs' => 'wms-advanced',
+        '/product-lots' => 'wms-advanced',
+        '/product-serials' => 'wms-advanced',
+        '/reorder-points' => 'wms-advanced',
+        '/document-sequences' => 'sales-o2c',
+        '/reports/profit-loss-by-department' => 'financial-reports',
+    ];
+
+    foreach ($expected as $route => $slug) {
+        expect($exact)->toHaveKey($route);
+        expect(explode('#', $exact[$route], 2)[0])->toBe($slug);
+    }
+});
+
+test('all relative markdown links between user guides resolve to existing files and anchors', function () {
+    $broken = [];
+
+    foreach (glob(base_path('docs/user-guide-*.md')) ?: [] as $file) {
+        $content = (string) file_get_contents($file);
+
+        preg_match_all('/\]\((user-guide-[a-z0-9-]+\.md)(?:#([^)]*))?\)/', $content, $links, PREG_SET_ORDER);
+
+        foreach ($links as $link) {
+            $slug = substr($link[1], strlen('user-guide-'), -3);
+            $slugs = userGuideSectionSlugs($slug);
+            $label = basename($file) . ' -> ' . $link[0];
+
+            if ($slugs === null) {
+                $broken[] = $label;
+            } elseif (($link[2] ?? '') !== '' && ! in_array($link[2], $slugs, true)) {
+                $broken[] = $label . ' (anchor)';
+            }
+        }
+    }
+
+    expect($broken)->toBe([]);
+});
