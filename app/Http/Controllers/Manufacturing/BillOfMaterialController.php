@@ -11,6 +11,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Manufacturing\ExplodeBomRequest;
 use App\Http\Requests\Manufacturing\SaveBomRequest;
 use App\Http\Resources\Manufacturing\BomResource;
+use App\Models\BillOfMaterial;
 use App\Models\BomHeader;
 use App\Models\BomVersion;
 use App\Services\Manufacturing\BomExploderService;
@@ -56,7 +57,7 @@ class BillOfMaterialController extends Controller
             ->orderByDesc('id')
             ->paginate($perPage);
 
-        return BomResource::collection($headers)->response();
+        return BomResource::collection($headers)->additional(['summary' => $this->summary($scopedBranchId)])->response();
     }
 
     public function show(BomHeader $bom): JsonResponse
@@ -145,6 +146,37 @@ class BillOfMaterialController extends Controller
         );
 
         return response()->json(['data' => $result]);
+    }
+
+    /**
+     * Ringkasan KPI daftar BOM (tidak terpengaruh filter pencarian), dibatasi cakupan cabang pengguna.
+     *
+     * @return array{total_boms: int, active_versions: int, draft_versions: int, avg_components: string}
+     */
+    private function summary(?int $scopedBranchId): array
+    {
+        $inScope = fn ($query) => $query->when(
+            $scopedBranchId !== null,
+            fn ($inner) => $inner->where(fn ($branch) => $branch->where('branch_id', $scopedBranchId)->orWhereNull('branch_id')),
+        );
+
+        $byStatus = BomVersion::query()
+            ->whereHas('header', $inScope)
+            ->selectRaw('status, count(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        $active = (int) ($byStatus[BomVersion::STATUS_ACTIVE] ?? 0);
+        $componentLines = BillOfMaterial::query()
+            ->whereIn('bom_version_id', BomVersion::query()->whereHas('header', $inScope)->where('status', BomVersion::STATUS_ACTIVE)->select('id'))
+            ->count();
+
+        return [
+            'total_boms' => $inScope(BomHeader::query())->count(),
+            'active_versions' => $active,
+            'draft_versions' => (int) ($byStatus[BomVersion::STATUS_DRAFT] ?? 0),
+            'avg_components' => $active > 0 ? bcdiv((string) $componentLines, (string) $active, 1) : '0.0',
+        ];
     }
 
     private function ensureReadable(BomHeader $bom): void

@@ -126,6 +126,7 @@ const ReportConfigurations = lazy(
 const ExchangeRates = lazy(() => import('./pages/exchange-rates/index'));
 const FxRevaluations = lazy(() => import('./pages/fx-revaluations/index'));
 const HrOvertime = lazy(() => import('./pages/hr-overtime/index'));
+const ManufacturingBoms = lazy(() => import('./pages/boms/index'));
 const HrPayrollRuns = lazy(() => import('./pages/hr/payroll-runs/index'));
 const HrPayrollSettings = lazy(
     () => import('./pages/hr/payroll-settings/index'),
@@ -866,6 +867,14 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <HrPayrollSettings />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/manufacturing/boms"
+                    element={
+                        <P>
+                            <ManufacturingBoms />
                         </P>
                     }
                 />
