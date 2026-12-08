@@ -49,6 +49,8 @@ class StockAdjustmentMonthlyDemoSeeder extends Seeder
         $products = Product::query()
             ->where('type', '!=', 'service')
             ->where('tracking_mode', Product::TRACKING_NONE)
+            // Produk demo manufaktur dikecualikan agar db:seed berulang tidak menggeser daftar produk (idempoten).
+            ->whereNotIn('code', ManufacturingDemoSeeder::PRODUCT_CODES)
             ->orderBy('id')
             ->get();
 
