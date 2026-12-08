@@ -341,7 +341,8 @@ describe('Phase 4A/4B/4C: Subscriptions, Manufacturing, Projects terisolasi per 
         $ids = ccsIds('/api/projects?per_page=100');
         expect($ids)->toContain($projectA->id)->not->toContain($projectB->id);
         getJson("/api/projects/{$projectB->id}")->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
-        getJson("/api/projects/{$projectB->id}/profitability")->assertForbidden();
+        // Kontrak #1105: profitabilitas proyek perusahaan lain = 404 (tanpa oracle keberadaan), bukan 403.
+        getJson("/api/projects/{$projectB->ulid}/profitability")->assertNotFound();
 
         $profitIds = collect(getJson('/api/reports/project-profitability')->assertOk()->json('data'))->pluck('id')->all();
         expect($profitIds)->not->toContain($projectB->id);

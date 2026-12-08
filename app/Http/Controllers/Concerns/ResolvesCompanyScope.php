@@ -10,6 +10,7 @@ use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Helper controller untuk perusahaan aktif (T4D-PR3a, #1082). Nilai berasal dari middleware
@@ -38,10 +39,13 @@ trait ResolvesCompanyScope
                     if ($parameter instanceof Model && array_key_exists('company_id', $parameter->getAttributes())) {
                         $companyId = $parameter->getAttribute('company_id');
                         // Baris legacy tanpa company_id = perusahaan default (selaras filter daftar & backfill).
-                        $this->abortUnlessCompanyInScope(
-                            $request,
-                            $companyId !== null ? (int) $companyId : app(CompanyScopeResolver::class)->defaultCompanyId(),
-                        );
+                        $recordCompanyId = $companyId !== null ? (int) $companyId : app(CompanyScopeResolver::class)->defaultCompanyId();
+
+                        if ($this->hidesForeignCompanyRecords() && $recordCompanyId !== null && $recordCompanyId !== $this->activeCompanyId($request)) {
+                            throw new NotFoundHttpException;
+                        }
+
+                        $this->abortUnlessCompanyInScope($request, $recordCompanyId);
                     }
                 }
 
@@ -49,6 +53,15 @@ trait ResolvesCompanyScope
             },
             'options' => [],
         ]];
+    }
+
+    /**
+     * Controller yang kontraknya menyembunyikan keberadaan record perusahaan lain (404, bukan 403)
+     * meng-override ini menjadi true (mis. profitabilitas & serapan tenaga kerja proyek, #1105).
+     */
+    protected function hidesForeignCompanyRecords(): bool
+    {
+        return false;
     }
 
     protected function activeCompanyId(Request $request): int

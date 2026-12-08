@@ -25,6 +25,12 @@ class CompanyScopeResolver
     public const HEADER = 'X-Company-Id';
 
     /**
+     * Cache perusahaan default per request HTTP (bukan per proses): dibuang bersama request sehingga
+     * aman untuk Octane dan tidak basi di worker antrean (yang tidak pernah men-resolve konteks HTTP).
+     */
+    public const DEFAULT_ATTRIBUTE = 'default_company_id';
+
+    /**
      * @return int|null null hanya bila tabel `companies` kosong dan tidak ada perusahaan yang diminta
      *
      * @throws ApiErrorException 403 bila perusahaan diminta di luar cakupan user
@@ -61,9 +67,24 @@ class CompanyScopeResolver
      */
     public function defaultCompanyId(): ?int
     {
-        $id = Company::query()->orderByDesc('is_default')->orderBy('id')->value('id');
+        $request = app()->bound('request') ? app('request') : null;
+        // Hanya request HTTP yang sudah di-resolve konteks perusahaannya yang boleh memakai cache.
+        $cacheable = $request !== null && $request->attributes->has(self::ATTRIBUTE);
 
-        return $id !== null ? (int) $id : null;
+        if ($cacheable && $request->attributes->has(self::DEFAULT_ATTRIBUTE)) {
+            $cached = $request->attributes->get(self::DEFAULT_ATTRIBUTE);
+
+            return is_int($cached) ? $cached : null;
+        }
+
+        $id = Company::query()->orderByDesc('is_default')->orderBy('id')->value('id');
+        $id = $id !== null ? (int) $id : null;
+
+        if ($cacheable) {
+            $request->attributes->set(self::DEFAULT_ATTRIBUTE, $id);
+        }
+
+        return $id;
     }
 
     /**
@@ -89,7 +110,7 @@ class CompanyScopeResolver
         }
 
         $user ??= $request->user('sanctum');
-        $own = $this->resolveOwnCompanyId($user);
+        $own = $this->resolveOwnCompanyId($user, $request);
 
         if ($requested === null) {
             return $own;
@@ -106,7 +127,7 @@ class CompanyScopeResolver
         throw $this->forbidden();
     }
 
-    private function resolveOwnCompanyId(?User $user): ?int
+    private function resolveOwnCompanyId(?User $user, Request $request): ?int
     {
         if ($user === null) {
             return $this->defaultCompanyId();
@@ -140,7 +161,7 @@ class CompanyScopeResolver
             }
         }
 
-        /** @var object{company_id: int|string|null}|null $row */
+        /** @var object{company_id: int|string|null, default_company_id: int|string|null}|null $row */
         $row = DB::selectOne(
             'SELECT COALESCE(
                 (SELECT COALESCE(e.company_id, b.company_id)
@@ -150,10 +171,16 @@ class CompanyScopeResolver
                   ORDER BY e.id ASC
                   LIMIT 1),
                 (SELECT id FROM companies ORDER BY is_default DESC, id ASC LIMIT 1)
-            ) AS company_id',
+            ) AS company_id,
+            (SELECT id FROM companies ORDER BY is_default DESC, id ASC LIMIT 1) AS default_company_id',
             [$employee->id],
         );
         $id = $row !== null ? $row->company_id : null;
+
+        // Perusahaan default ikut terbaca di query yang sama: filter legacy (company_id NULL) tidak
+        // perlu query `companies` tambahan (anggaran query laporan neraca).
+        $defaultId = $row !== null ? $row->default_company_id : null;
+        $request->attributes->set(self::DEFAULT_ATTRIBUTE, $defaultId !== null ? (int) $defaultId : null);
 
         return $id !== null ? (int) $id : null;
     }

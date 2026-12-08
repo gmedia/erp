@@ -80,6 +80,11 @@ class ProjectProfitabilityController extends Controller
         return response()->json(['data' => $this->service->detail($project, $from, $to)]);
     }
 
+    protected function hidesForeignCompanyRecords(): bool
+    {
+        return true;
+    }
+
     /**
      * @return array{0: string|null, 1: string|null}
      */

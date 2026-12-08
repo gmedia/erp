@@ -126,6 +126,11 @@ class ProjectTimesheetController extends Controller
         return $this->present($this->workflow->reject($projectTimesheet, (int) $request->user()?->id, (string) $validated['reason']));
     }
 
+    protected function hidesForeignCompanyRecords(): bool
+    {
+        return true;
+    }
+
     private function authorizeTimesheet(ProjectTimesheet $timesheet): void
     {
         $this->ensureRecordInAllowedBranch($timesheet->branch_id, $this->resolveBranchScope(null));
