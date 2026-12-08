@@ -1,16 +1,22 @@
 <?php
 
+use App\Actions\Tax\TransitionTaxInvoiceAction;
+use App\Actions\Tax\WithholdingTaxSlipAction;
+use App\Models\Company;
 use App\Models\CoretaxExportBatch;
+use App\Models\CoretaxExportTemplate;
 use App\Models\TaxGroup;
 use App\Models\TaxInvoice;
 use App\Models\TaxRule;
 use App\Models\WithholdingTaxSlip;
+use Database\Seeders\CoaSeeder;
 use Database\Seeders\CoretaxExportTemplateSeeder;
 use Database\Seeders\TaxCoretaxDemoSeeder;
 use Database\Seeders\TaxRuleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Tests\Concerns\RefreshDatabaseSeededOnce;
 
 uses(RefreshDatabaseSeededOnce::class)->group('tax-coretax-demo');
@@ -70,13 +76,13 @@ it('menjaga angka pajak konsisten dengan dokumen sumber dan berkas batch selesai
     foreach (TaxInvoice::query()->with('source')->get() as $invoice) {
         $source = $invoice->source;
 
-        expect($invoice->ppn_idr)->toBe(number_format((float) $source->tax_amount, 2, '.', ''))
+        expect(bccomp((string) $invoice->ppn_idr, (string) $source->tax_amount, 2))->toBe(0)
             ->and($invoice->counterparty_npwp_16)->toMatch('/^\d{16}$/')
             ->and($invoice->tax_invoice_number)->toMatch('/^01[01]\.\d{3}-\d{2}\.\d{8}$/');
     }
 
     foreach (WithholdingTaxSlip::query()->with('taxRule')->get() as $slip) {
-        expect($slip->rate_percent_snapshot)->toBe(number_format((float) $slip->taxRule->rate_percent, 4, '.', ''))
+        expect(bccomp((string) $slip->rate_percent_snapshot, (string) $slip->taxRule->rate_percent, 4))->toBe(0)
             ->and(bccomp((string) $slip->withholding_amount_idr, '0', 2))->toBe(1);
     }
 
@@ -95,6 +101,7 @@ it('idempoten: menjalankan TaxRuleSeeder dan TaxCoretaxDemoSeeder dua kali tidak
     $before = taxDemoRowCounts();
 
     foreach ([1, 2] as $run) {
+        $this->seed(CoaSeeder::class);
         $this->seed(TaxRuleSeeder::class);
         $this->seed(CoretaxExportTemplateSeeder::class);
         $this->seed(TaxCoretaxDemoSeeder::class);
@@ -104,6 +111,42 @@ it('idempoten: menjalankan TaxRuleSeeder dan TaxCoretaxDemoSeeder dua kali tidak
         ->and($before['tax_invoices'])->toBe(9)
         ->and($before['withholding_tax_slips'])->toBe(5)
         ->and($before['coretax_export_batches'])->toBe(6);
+});
+
+it('hanya memakai satu perusahaan dan memberi ULID 26 karakter pada seluruh model pajak yang di-seed', function () {
+    expect(Company::query()->count())->toBe(1);
+
+    foreach ([TaxGroup::class, TaxRule::class, TaxInvoice::class, WithholdingTaxSlip::class, CoretaxExportBatch::class, CoretaxExportTemplate::class] as $model) {
+        $ulids = $model::query()->pluck('ulid');
+
+        expect($ulids)->not->toBeEmpty();
+
+        foreach ($ulids as $ulid) {
+            expect(strlen((string) $ulid))->toBe(26)
+                ->and(Str::isUlid((string) $ulid))->toBeTrue();
+        }
+    }
+});
+
+it('menautkan penerimaan AR pada bukti potong berstatus allocated', function () {
+    $slip = WithholdingTaxSlip::query()->where('status', WithholdingTaxSlip::STATUS_ALLOCATED)->firstOrFail();
+
+    expect($slip->ar_receipt_id)->not->toBeNull();
+});
+
+it('menjalankan aksi nyata pada data demo tanpa 422 (tahun fiskal terbuka)', function () {
+    $transition = app(TransitionTaxInvoiceAction::class);
+    $slips = app(WithholdingTaxSlipAction::class);
+
+    $draftInvoice = TaxInvoice::query()->where('status', TaxInvoice::STATUS_DRAFT)->orderBy('id')->firstOrFail();
+    $replacement = TaxInvoice::query()->where('replacement_sequence', 1)->where('status', TaxInvoice::STATUS_READY_TO_EXPORT)->firstOrFail();
+    $draftSlip = WithholdingTaxSlip::query()->where('status', WithholdingTaxSlip::STATUS_DRAFT)->firstOrFail();
+    $issuedSlip = WithholdingTaxSlip::query()->where('status', WithholdingTaxSlip::STATUS_ISSUED)->firstOrFail();
+
+    expect($transition->markReady($draftInvoice)->status)->toBe(TaxInvoice::STATUS_READY_TO_EXPORT)
+        ->and($transition->cancel($replacement)->status)->toBe(TaxInvoice::STATUS_CANCELLED)
+        ->and($slips->issue($draftSlip)->status)->toBe(WithholdingTaxSlip::STATUS_ISSUED)
+        ->and($slips->void($issuedSlip)->status)->toBe(WithholdingTaxSlip::STATUS_VOID);
 });
 
 it('tidak menyentuh jurnal, stok, dan dokumen AR/AP demo', function () {

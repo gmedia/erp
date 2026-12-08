@@ -13,6 +13,7 @@ use App\Models\TaxRule;
 use App\Models\User;
 use App\Models\WithholdingTaxSlip;
 use App\Services\Tax\CoretaxXmlExporter;
+use App\Support\Demo\DemoCalendar;
 use App\Support\ExportStorage;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Seeder;
@@ -186,20 +187,25 @@ class TaxCoretaxDemoSeeder extends Seeder
     }
 
     /**
-     * Dokumen sumber: dokumen berpajak paling awal (urut id) agar pilihan stabil antar seed.
+     * Dokumen sumber: dokumen berpajak pada tahun fiskal terbuka berjalan didahulukan, lalu urut id
+     * agar pilihan stabil antar seed. Tahun fiskal lampau ditutup DemoPeriodClosingSeeder sehingga
+     * aksi (batalkan/terbitkan/void) pada dokumen di dalamnya akan ditolak 422.
      *
      * @param  class-string<CustomerInvoice|SupplierBill>  $sourceClass
-     * @return Collection<int, CustomerInvoice|SupplierBill>
+     * @return Collection<int, covariant CustomerInvoice|SupplierBill>
      */
     private function eligibleSources(string $sourceClass, int $branchId, int $limit): Collection
     {
         $isInvoice = $sourceClass === CustomerInvoice::class;
+        $dateColumn = $isInvoice ? 'invoice_date' : 'bill_date';
+        $openFrom = DemoCalendar::currentFiscalYear()?->start_date->toDateString();
 
         return $sourceClass::query()
             ->with($isInvoice ? 'customer' : 'supplier')
             ->where('branch_id', $branchId)
             ->where('tax_amount', '>', 0)
             ->whereIn('status', $isInvoice ? self::INVOICE_STATUSES : self::BILL_STATUSES)
+            ->when($openFrom !== null, fn ($query) => $query->orderByRaw("CASE WHEN {$dateColumn} >= ? THEN 0 ELSE 1 END", [$openFrom]))
             ->orderBy('id')
             ->limit($limit)
             ->get();
@@ -417,6 +423,10 @@ class TaxCoretaxDemoSeeder extends Seeder
      */
     private function completeBatch(CoretaxExportBatch $batch, CoretaxExportTemplate $template, TaxInvoice|WithholdingTaxSlip $anchor, Branch $branch): void
     {
+        if ($anchor instanceof WithholdingTaxSlip) {
+            $anchor->loadMissing('taxRule');
+        }
+
         $content = app(CoretaxXmlExporter::class)->render($template, [$anchor], [
             'schema_version' => $template->schema_version,
             'tax_period_month' => $batch->tax_period_month,
