@@ -116,6 +116,19 @@ class BomExploderService
             ->first();
     }
 
+    public function activeVersionForProduct(int $productId): ?BomVersion
+    {
+        if (array_key_exists($productId, $this->activeVersionCache)) {
+            return $this->activeVersionCache[$productId];
+        }
+
+        return $this->activeVersionCache[$productId] = BomVersion::query()
+            ->where('status', BomVersion::STATUS_ACTIVE)
+            ->whereHas('header', fn ($query) => $query->where('finished_product_id', $productId)->where('is_active', true))
+            ->orderBy('id')
+            ->first();
+    }
+
     /**
      * @param  array<int, true>  $path  produk yang sedang diledakkan (deteksi siklus data lama)
      * @param  array<int, array<string, mixed>>  $aggregate
@@ -203,19 +216,6 @@ class BomExploderService
         }
 
         return $nodes;
-    }
-
-    private function activeVersionForProduct(int $productId): ?BomVersion
-    {
-        if (array_key_exists($productId, $this->activeVersionCache)) {
-            return $this->activeVersionCache[$productId];
-        }
-
-        return $this->activeVersionCache[$productId] = BomVersion::query()
-            ->where('status', BomVersion::STATUS_ACTIVE)
-            ->whereHas('header', fn ($query) => $query->where('finished_product_id', $productId)->where('is_active', true))
-            ->orderBy('id')
-            ->first();
     }
 
     private function unitCost(Product $product, ?int $warehouseId): string
