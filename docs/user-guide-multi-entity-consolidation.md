@@ -18,10 +18,6 @@ Panduan ini memakai contoh netral (perusahaan induk **PT Nusantara Distribusi Se
 > tersembunyi otomatis dan seluruh layar bekerja seperti biasa. Fitur grup baru terasa setelah Anda
 > menambahkan perusahaan kedua.
 
-> **Status ketersediaan layar.** Laporan Keuangan Konsolidasi dan layar Antar Perusahaan sudah tersedia.
-> Layar Master Perusahaan (`/companies`) dan Pemilih Entitas mengikuti rilis tersendiri; aturan bisnis,
-> izin, dan API-nya sudah ditetapkan dan dijelaskan di sini agar prosedur dapat disiapkan lebih awal.
-
 ## Akses & Izin
 
 | Permission | Kegunaan |
@@ -54,7 +50,7 @@ Aturan penting:
 | Antar Perusahaan | `/accounting/intercompany` | Transaksi antar perusahaan dan aturan eliminasi |
 | Laporan Keuangan Konsolidasi | `/reports/consolidation` | Run konsolidasi, neraca saldo, laba rugi, dan neraca grup |
 
-## 1. Master Perusahaan & Pemilih Entitas
+## Master Perusahaan & Pemilih Entitas
 
 Setiap perusahaan adalah satu badan hukum dengan pembukuan sendiri (jurnal, periode, dan saldo).
 
@@ -83,7 +79,7 @@ Bila terdapat dua perusahaan atau lebih, pemilih entitas muncul di bilah atas. P
 sendiri. Pilihan dikirim sebagai kepala permintaan `X-Company-Id`, sehingga seluruh data pada layar
 mengikuti perusahaan yang dipilih. Dengan satu perusahaan, pemilih tidak ditampilkan.
 
-## 2. Transaksi Antar Perusahaan & Jurnal Cermin
+## Transaksi Antar Perusahaan & Jurnal Cermin
 
 Gunakan menu **Antar Perusahaan** untuk transaksi antara dua perusahaan dalam grup, misalnya penjualan
 barang dari induk ke anak atau penagihan ulang biaya. Transaksi antar **cabang dalam satu perusahaan**
@@ -134,7 +130,7 @@ bawaan dipakai meskipun belum Anda buat: `11900` dengan `21900`, dan `41950` den
 aturan lain bila grup Anda memakai akun antar perusahaan tambahan. Satu kombinasi akun sumber, akun
 target, dan jenis aturan hanya boleh ada satu.
 
-## 3. Konsolidasi Multi-Entitas (PSAK 10)
+## Konsolidasi Multi-Entitas (PSAK 10)
 
 Buka **Laporan Keuangan Konsolidasi**, lalu pilih **Konsolidasi Baru**.
 
@@ -189,12 +185,19 @@ berikut harus seimbang tepat `0,00`:
 
 Banner **Seimbang** muncul bila selisih nol. Laba bersih ditampilkan terpisah untuk **pemilik induk** dan **NCI**.
 
+### Hitung ulang
+
+Tombol **Hitung Ulang** pada toolbar menghitung ulang saldo run dari jurnal terposting terbaru,
+sementara `rate_snapshots` (kurs yang sudah dibekukan saat run dibuat) dipertahankan sehingga
+hasilnya tidak terpengaruh perubahan kurs setelahnya. Tombol hanya tampil bagi pengguna dengan izin
+`consolidation_report.run` dan hanya berlaku untuk run yang belum dikunci.
+
 ### Mengunci dan mengekspor
 
 **Kunci Run** membuat run dan eliminasinya tidak dapat diubah lagi; tombol hanya tampil bagi pengguna
 dengan izin `consolidation_report.run`. **Ekspor Excel** dan **Ekspor PDF** mengunduh laporan run yang sedang dibuka.
 
-## 4. Data Demo Multi-Entitas (Opt-In)
+## Data Demo Multi-Entitas (Opt-In)
 
 Untuk mencoba alur grup, tersedia seeder demo **opsional**. Seeder ini **tidak** dijalankan oleh
 `db:seed` biasa, sehingga instalasi bawaan tetap satu perusahaan.
@@ -226,7 +229,7 @@ kepada pengguna yang akan mencoba. Setelah seeder dijalankan, Pemilih Entitas mu
 
 > Jangan menjalankan seeder demo pada database produksi.
 
-## 5. Bertanya kepada Asisten AI
+## Bertanya kepada Asisten AI
 
 Asisten AI dapat meringkas konsolidasi grup, misalnya: *"Bagaimana ringkasan konsolidasi grup?"* atau
 *"Berapa NCI dan total eliminasi pada run terakhir?"*

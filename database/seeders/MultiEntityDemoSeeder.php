@@ -209,6 +209,22 @@ class MultiEntityDemoSeeder extends Seeder
     }
 
     /**
+     * @param  list<array{0: string, 1: string, 2: string}>  $lines  [kode akun, 'D'|'C', nominal]
+     * @param  array<string, Account>  $accounts
+     * @return list<array<string, mixed>>
+     */
+    private function mapJournalLines(array $lines, array $accounts, int $branchId, string $memo): array
+    {
+        return array_map(fn (array $line): array => [
+            'account_id' => $accounts[$line[0]]->id,
+            'branch_id' => $branchId,
+            'debit' => $line[1] === 'D' ? $line[2] : '0.00',
+            'credit' => $line[1] === 'C' ? $line[2] : '0.00',
+            'memo' => $memo,
+        ], $lines);
+    }
+
+    /**
      * Kurs komersial PSAK 10 global (company_id null) agar terbaca oleh seluruh entitas.
      */
     private function seedExchangeRates(): void
@@ -283,13 +299,7 @@ class MultiEntityDemoSeeder extends Seeder
                     'journal_type' => 'general',
                     'branch_id' => $branch->id,
                     'company_id' => $company->id,
-                    'lines' => array_map(fn (array $line): array => [
-                        'account_id' => $accounts[$line[0]]->id,
-                        'branch_id' => $branch->id,
-                        'debit' => $line[1] === 'D' ? $line[2] : '0.00',
-                        'credit' => $line[1] === 'C' ? $line[2] : '0.00',
-                        'memo' => $description,
-                    ], $lines),
+                    'lines' => $this->mapJournalLines($lines, $accounts, $branch->id, $description),
                 ]);
             }
         }

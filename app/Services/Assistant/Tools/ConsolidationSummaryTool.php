@@ -8,6 +8,7 @@ use App\Models\ConsolidationElimination;
 use App\Models\ConsolidationRun;
 use App\Models\User;
 use App\Services\Consolidation\ConsolidationMath;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
@@ -20,7 +21,7 @@ use Illuminate\Validation\ValidationException;
  * dari `summary_json` run yang SUDAH dibekukan, diformat dengan BCMath (tanpa cast float).
  *
  * TIDAK pernah memproyeksikan data pribadi (karyawan, email, telepon, NPWP, nama individu): UU PDP.
- * Hanya kode dan nama badan usaha yang muncul.
+ * Hanya kode badan usaha yang muncul (tanpa nama).
  *
  * Gerbang ganda: pengguna WAJIB memiliki `view_all_companies` DAN `consolidation_report`, sama seperti
  * rute `routes/api/consolidation.php`. Salah satu saja tidak cukup. {@see self::permissionsAny()} hanya
@@ -127,9 +128,8 @@ final class ConsolidationSummaryTool extends AbstractAssistantTool
             ->limit($limit)
             ->get();
 
-        $asOfDate = isset($args['as_of_date']) && is_string($args['as_of_date'])
-            ? $args['as_of_date']
-            : ($runs->first()?->as_of_date?->toDateString() ?? now()->toDateString());
+        $presentedRuns = $this->presentRuns($runs);
+        $asOfDate = $this->resolveAsOfDate($args, $runs->first());
 
         $reconciliation = $this->reconciliation->execute($asOfDate, null, null);
         $pairs = $reconciliation['pairs'];
@@ -140,8 +140,8 @@ final class ConsolidationSummaryTool extends AbstractAssistantTool
                 'active_count' => Company::query()->where('is_active', true)->count(),
                 'total_count' => Company::query()->count(),
             ],
-            'consolidation_runs' => $runs->map(fn (ConsolidationRun $run): array => $this->presentRun($run))->values()->all(),
-            'latest_run' => $runs->isEmpty() ? null : $this->presentRun($runs->first()),
+            'consolidation_runs' => $presentedRuns,
+            'latest_run' => $presentedRuns[0] ?? null,
             'intercompany_reconciliation' => [
                 'as_of_date' => $asOfDate,
                 'pair_count' => count($pairs),
@@ -159,9 +159,52 @@ final class ConsolidationSummaryTool extends AbstractAssistantTool
     }
 
     /**
+     * Tanggal batas rekonsiliasi: nilai valid (di-trim) bila ada; kosong/spasi/null jatuh ke tanggal run terbaru atau hari ini.
+     *
+     * @param  array<string, mixed>  $args
+     */
+    private function resolveAsOfDate(array $args, ?ConsolidationRun $latestRun): string
+    {
+        if (isset($args['as_of_date']) && is_string($args['as_of_date']) && trim($args['as_of_date']) !== '') {
+            return trim($args['as_of_date']);
+        }
+
+        return $latestRun?->as_of_date?->toDateString() ?? now()->toDateString();
+    }
+
+    /**
+     * @param  Collection<int, ConsolidationRun>  $runs
+     * @return list<array<string, mixed>>
+     */
+    private function presentRuns(Collection $runs): array
+    {
+        if ($runs->isEmpty()) {
+            return [];
+        }
+
+        // Satu query agregat untuk seluruh run (hindari N+1).
+        $counts = [];
+        $rows = ConsolidationElimination::query()
+            ->whereIn('consolidation_run_id', $runs->pluck('id')->all())
+            ->selectRaw('consolidation_run_id, is_automatic, COUNT(*) as elimination_count')
+            ->groupBy('consolidation_run_id', 'is_automatic')
+            ->get();
+
+        foreach ($rows as $row) {
+            $counts[(int) $row->consolidation_run_id][(int) $row->is_automatic] = (int) $row->getAttribute('elimination_count');
+        }
+
+        return $runs
+            ->map(fn (ConsolidationRun $run): array => $this->presentRun($run, $counts[$run->id] ?? []))
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @param  array<int, int>  $eliminations  jumlah eliminasi per flag is_automatic (1 = otomatis, 0 = manual)
      * @return array<string, mixed>
      */
-    private function presentRun(ConsolidationRun $run): array
+    private function presentRun(ConsolidationRun $run, array $eliminations): array
     {
         $summary = is_array($run->summary_json) ? $run->summary_json : [];
         $totals = [];
@@ -169,12 +212,6 @@ final class ConsolidationSummaryTool extends AbstractAssistantTool
         foreach (self::SUMMARY_KEYS as $key) {
             $totals[$key] = $this->money($summary[$key] ?? null);
         }
-
-        $eliminations = ConsolidationElimination::query()
-            ->where('consolidation_run_id', $run->id)
-            ->selectRaw('is_automatic, COUNT(*) as elimination_count')
-            ->groupBy('is_automatic')
-            ->pluck('elimination_count', 'is_automatic');
 
         return [
             'run_number' => (string) $run->run_number,
@@ -241,6 +278,10 @@ final class ConsolidationSummaryTool extends AbstractAssistantTool
      */
     private function assertAsOfDate(array $args): void
     {
+        if (isset($args['as_of_date']) && is_string($args['as_of_date'])) {
+            $args['as_of_date'] = trim($args['as_of_date']);
+        }
+
         $validator = Validator::make($args, [
             'as_of_date' => ['sometimes', 'nullable', 'string', 'date_format:Y-m-d'],
         ]);

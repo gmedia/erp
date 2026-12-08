@@ -252,6 +252,22 @@ test('argumen tak dikenal atau tidak valid ditolak', function (array $args) {
     'as_of_date bukan tanggal' => [['as_of_date' => '30/06/2026']],
 ])->throws(ValidationException::class);
 
+test('as_of_date kosong, spasi, atau null jatuh ke tanggal bersih tanpa error SQL', function (mixed $value) {
+    $data = cstRegistry()->invoke('consolidation_summary', cstBothPermissions(), ['as_of_date' => $value])->data;
+
+    expect($data['intercompany_reconciliation']['as_of_date'])->toBe(now()->toDateString());
+})->with([
+    'string kosong' => [''],
+    'hanya spasi' => ['   '],
+    'null' => [null],
+]);
+
+test('as_of_date valid dengan spasi di tepi di-trim', function () {
+    $data = cstRegistry()->invoke('consolidation_summary', cstBothPermissions(), ['as_of_date' => ' 2026-06-30 '])->data;
+
+    expect($data['intercompany_reconciliation']['as_of_date'])->toBe('2026-06-30');
+});
+
 test('skema ketat, scopeMode none, dan kedua izin terdaftar sebagai metadata', function () {
     $tool = app(ConsolidationSummaryTool::class);
     $schema = $tool->inputSchema();
