@@ -103,12 +103,15 @@ export default function ConsolidationReportPage() {
             </Helmet>
             <div className="flex w-full min-w-0 flex-col gap-4 p-4">
                 <PageHeader
+                    className="md:gap-6"
+                    actionsClassName="sm:shrink-0"
                     title={title}
                     description={p('description')}
                     actions={
                         canCreateRun && (
                             <Button
                                 size="sm"
+                                className="shrink-0 whitespace-nowrap"
                                 onClick={() => setRunDialogOpen(true)}
                             >
                                 <Plus className="mr-2 h-4 w-4" />

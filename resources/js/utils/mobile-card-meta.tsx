@@ -233,6 +233,9 @@ export function createDocumentColumns<T>(
                 accessorKey: 'currency' as keyof T,
                 label: { key: 'column.currency', fallback: 'Currency' },
                 mobile: 'hidden',
+                // Isi kolom hanya kode 3 huruf; tombol sortir melebarkan header ~100px dan
+                // mendorong kolom total sticky menimpa header Status pada 1440px.
+                enableSorting: false,
             }),
         );
     }

@@ -41,11 +41,13 @@ const STICKY_EDGE_SHADOW =
     'before:pointer-events-none before:absolute before:inset-y-0 before:-left-6 before:w-6 before:bg-linear-to-r before:from-transparent before:to-background';
 // Sel body aksi wajib berlatar solid: `bg-inherit` mewarisi transparan dari
 // <tr>, sehingga teks kolom lain tembus saat tabel di-scroll horizontal.
+// `min-w-14` = offset `right-14` kolom total sticky: tanpa lebar minimum ini kolom aksi
+// bisa lebih sempit dari offset dan kolom total menimpa header kolom sebelumnya.
 const STICKY_ACTIONS_CELL = [
-    'sticky right-0 z-20 bg-background',
+    'sticky right-0 z-20 min-w-14 bg-background',
     'group-hover:bg-muted group-data-[state=selected]:bg-muted',
 ].join(' ');
-const STICKY_ACTIONS_HEAD = `sticky right-0 z-30 bg-background`;
+const STICKY_ACTIONS_HEAD = `sticky right-0 z-30 min-w-14 bg-background`;
 const STICKY_GRAND_TOTAL_CELL = `lg:sticky lg:right-14 lg:z-10 min-w-28 bg-background whitespace-nowrap ${STICKY_EDGE_SHADOW}`;
 const STICKY_GRAND_TOTAL_HEAD = `lg:sticky lg:right-14 lg:z-20 min-w-28 bg-background whitespace-nowrap ${STICKY_EDGE_SHADOW}`;
 // Butir 4: kolom identitas (kolom data pertama setelah checkbox) menempel di

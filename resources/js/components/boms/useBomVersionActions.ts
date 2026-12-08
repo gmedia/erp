@@ -23,7 +23,7 @@ interface BomVersionTarget {
 
 /**
  * Aksi versi BOM (klon langsung; aktifkan/arsipkan lewat konfirmasi). Satu instance per halaman
- * dibagi ke menu baris dan dialog ledakan agar konfirmasi tidak diduplikasi.
+ * dibagi ke menu baris dan dialog penguraian komponen agar konfirmasi tidak diduplikasi.
  */
 export function useBomVersionActions() {
     const { t } = useTranslation();
