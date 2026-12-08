@@ -298,7 +298,7 @@ it('idempoten pada db:seed penuh dua kali', function () {
 });
 
 it('tidak memuat kata terlarang aturan 6 atau aturan 0 pada teks yang terlihat pengguna', function () {
-    $forbidden = ['sample', 'dummy', 'test', 'contoh', 'lorem', 'gmedia'];
+    $forbidden = ['sample', 'dummy', 'test', 'contoh', 'sampel', 'lorem', 'gmedia'];
 
     foreach (FX_TREASURY_VISIBLE_COLUMNS as $table => $columns) {
         foreach ($columns as $column) {

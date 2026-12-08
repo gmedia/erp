@@ -34,7 +34,7 @@ class PettyCashTransactionDemoSeeder extends Seeder
      */
     private const TRANSACTIONS = [
         ['status' => PettyCashTransaction::STATUS_POSTED, 'type' => PettyCashTransaction::TYPE_OPENING, 'month' => 7, 'day' => 1, 'amount' => '4000000.00', 'category' => null, 'description' => 'Pengisian awal dana kas kecil kantor pusat'],
-        ['status' => PettyCashTransaction::STATUS_POSTED, 'type' => PettyCashTransaction::TYPE_DISBURSEMENT, 'month' => 8, 'day' => 12, 'amount' => '485000.00', 'category' => 'KEBERSIH', 'description' => 'Pembelian perlengkapan pantry dan kebersihan kantor'],
+        ['status' => PettyCashTransaction::STATUS_POSTED, 'type' => PettyCashTransaction::TYPE_DISBURSEMENT, 'month' => 8, 'day' => 12, 'amount' => '285000.00', 'category' => 'KEBERSIH', 'description' => 'Pembelian perlengkapan pantry dan kebersihan kantor'],
         ['status' => PettyCashTransaction::STATUS_POSTED, 'type' => PettyCashTransaction::TYPE_DISBURSEMENT, 'month' => 10, 'day' => 6, 'amount' => '735000.00', 'category' => 'ATK-KNT', 'description' => 'Pembelian kertas, tinta printer, dan alat tulis kantor'],
         ['status' => PettyCashTransaction::STATUS_CANCELLED, 'type' => PettyCashTransaction::TYPE_DISBURSEMENT, 'month' => 10, 'day' => 21, 'amount' => '350000.00', 'category' => 'PENG-KRM', 'description' => 'Biaya kurir dokumen yang dibatalkan karena pengiriman diganti ekspedisi'],
         ['status' => PettyCashTransaction::STATUS_DRAFT, 'type' => PettyCashTransaction::TYPE_DISBURSEMENT, 'month' => 12, 'day' => 5, 'amount' => '185000.00', 'category' => 'PARKIR-TOL', 'description' => 'Biaya tol dan parkir kunjungan pelanggan tim operasional'],

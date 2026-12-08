@@ -166,9 +166,10 @@ class FxRevaluationDemoSeeder extends Seeder
      */
     private function seedRevaluation(array $definition, array $lines, ?int $companyId, ?int $userId): void
     {
-        $date = $this->demoDate($definition['month'], 31);
-        [$gain, $loss] = $this->totals($lines);
         $status = $definition['status'];
+        // Draf pakai tanggal 30 agar pembalikan otomatis (+1 hari) tetap jatuh di tahun fiskal yang sama.
+        $date = $this->demoDate($definition['month'], $status === FxRevaluation::STATUS_DRAFT ? 30 : 31);
+        [$gain, $loss] = $this->totals($lines);
 
         $revaluation = FxRevaluation::query()->updateOrCreate(
             ['revaluation_number' => $this->nextDemoNumber('FXR', $date)],
