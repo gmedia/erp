@@ -2185,6 +2185,8 @@
         "received": "Received",
         "partially_received": "Partially Received",
         "fully_received": "Fully Received",
+        "partially_delivered": "Partially Delivered",
+        "partially_billed": "Partially Billed",
         "in_transit": "In Transit",
         "in_progress": "In Progress",
         "posted": "Posted",

@@ -70,6 +70,8 @@ export function statusBadgeVariant(
         case 'reopened':
         case 'outstanding':
         case 'partially_ordered':
+        case 'partially_delivered':
+        case 'partially_billed':
         case 'partially_paid':
         case 'partially_processed':
         case 'late':
@@ -264,6 +266,8 @@ const STATUS_TRANSLATION_KEYS = new Set([
     'void',
     'voided',
     'partially_ordered',
+    'partially_delivered',
+    'partially_billed',
     'fully_ordered',
     'partially_paid',
     'paid',

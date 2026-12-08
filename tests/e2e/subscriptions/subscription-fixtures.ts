@@ -252,6 +252,16 @@ export function cleanupSubscriptionData(): void {
         `    ->orWhere(fn ($q) => $q->where('subject_type', \\App\\Models\\SubscriptionBillingRecord::class)->whereIn('subject_id', $recordIds))`,
         `    ->orWhere(fn ($q) => $q->where('subject_type', \\App\\Models\\SubscriptionPlan::class)->whereIn('subject_id', $planIds))->delete();`,
         `\\App\\Models\\SubscriptionPlan::whereIn('id', $planIds)->delete();`,
+        // Produk per-test (`E2E-SUB-*`) dibuat `loadFixtures`; hapus yang sudah tak dipakai paket mana pun, abaikan bila masih terpakai.
+        `\\App\\Models\\Product::where('code', 'like', 'E2E-SUB-%')->get()->each(function ($product) {`,
+        `    try {`,
+        `        if (! \\App\\Models\\SubscriptionPlan::where('product_id', $product->id)->exists()) {`,
+        `            $product->delete();`,
+        `        }`,
+        `    } catch (\\Throwable $e) {`,
+        `        // Produk masih direferensikan data lain: biarkan.`,
+        `    }`,
+        `});`,
         `echo "SUBSCRIPTION_E2E_CLEANED\\n";`,
     ].join('\n');
 
