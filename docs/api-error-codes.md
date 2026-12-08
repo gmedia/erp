@@ -31,6 +31,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `vehicle_loan.not_cancellable` | 422 | `DELETE /api/vehicle-loans/{vehicle_loan}` | Only draft or rejected vehicle loans can be cancelled. |
 | `vehicle_loan.approval_request_not_found` | 404 | `POST /api/vehicle-loans/{vehicle_loan}/review-assignment` | Approval request not found. |
 | `vehicle_loan.only_requester_can_perform_action` | 403 | aksi pemohon pada loan/pickup (`VehicleLoanController`) | Only the requester can perform this action. |
+| `vehicle_loan.access_denied` | 403 | `/api/vehicle-loans/{vehicle_loan}` (pemohon/cabang di luar cakupan) | You do not have access to this vehicle loan. |
 | `entity_state.no_active_pipeline` | 404 | `GET /api/entity-states/{entityType}/{entityId}` | No active pipeline for this entity. |
 | `entity_state.state_not_found` | 404 | `POST /api/entity-states/{entityType}/{entityId}/transition` | Entity state not found. |
 | `entity_state.transition_forbidden` | 403 | `POST /api/entity-states/{entityType}/{entityId}/transition` | Transition not allowed for your role. |
@@ -41,6 +42,9 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `hr.payroll_run_no_approval_flow` | 422 | `POST /api/payroll-runs/{payroll_run}/submit` | No active approval flow is configured for payroll runs. |
 | `hr.payroll_run_not_payable` | 422 | `GET /api/payroll-runs/{payroll_run}/bank-transfer-csv` | Only approved, posted, or paid payroll runs can be exported. |
 | `hr.payroll_gl_account_not_configured` | 422 | `POST /api/payroll-runs/{payroll_run}/post`, `.../pay` | Payroll GL account setting :setting is not configured, inactive, or has no match in the active chart of accounts. |
+| `hr.payroll_no_payable_amount` | 422 | `POST /api/payroll-runs/{payroll_run}/pay` | This payroll run has no positive net pay to disburse. |
+| `hr.payroll_bank_account_invalid` | 422 | `POST /api/payroll-runs/{payroll_run}/pay` | The selected bank account must be an active, postable cash or bank account. |
+| `hr.payroll_reversal_date_before_original` | 422 | `POST /api/payroll-runs/{payroll_run}/reverse` | The reversal date cannot be earlier than the date of the original journal entry. |
 | `hr.overtime_rate_overlap` | 422 | `POST /api/overtime-rate-configs`, `PUT /api/overtime-rate-configs/{overtime_rate_config}` | The overtime rate tier overlaps with an existing rate for the same day type and date range. |
 | `hr.overtime_rate_not_configured` | 422 | `POST /api/overtime-requests`, `POST /api/ess/overtime-requests` | No active overtime rate is configured for this date and day type. |
 | `hr.overtime_invalid_duration` | 422 | `POST /api/overtime-requests`, `POST /api/ess/overtime-requests` | Overtime duration must be greater than 0 and at most 12 hours per day. |
@@ -90,6 +94,9 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `fx.allocation_currency_mismatch` | 422 | `POST/PUT` AR Receipt dan AP Payment (alokasi) | Each allocated document must use the same currency as the receipt or payment. |
 | `cash_flow_forecast.branch_id_invalid` | 422 | `GET /api/reports/cash-flow-forecast`, `POST /api/reports/cash-flow-forecast/export` | The branch must be a positive integer. |
 | `permission.denied` | 403 | rute `permission:...,true` (`CheckPermission`) dan `entity-state-permission` | You do not have permission to perform this action. |
+| `assistant.no_employee` | 403 | `POST /api/assistant/*` (asisten AI, user tanpa data karyawan) | User has no associated employee record. |
+| `assistant.no_active_employment` | 403 | `POST /api/assistant/*` (asisten AI, user tanpa penempatan aktif) | User has no active employment. |
+| `assistant.branch_forbidden` | 403 | `POST /api/assistant/*` (asisten AI, cabang di luar cakupan akses) | You do not have access to the requested branch. |
 | `coretax_export.template_type_mismatch` | 422 | `POST /api/coretax-exports` | The export type does not match the selected template. |
 | `coretax_export.batch_not_completed` | 422 | `GET /api/coretax-exports/{coretax_export_batch}/download` | The export batch has not finished processing. |
 | `coretax_export.file_missing` | 422 | `GET /api/coretax-exports/{coretax_export_batch}/download` | The export file was not found in storage. |
@@ -105,6 +112,8 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `sales_return.not_cancellable` | 422 | `POST /api/sales-returns/{sales_return}/cancel` | Only draft or confirmed sales returns can be cancelled. |
 | `sales_return.credit_note_applied` | 422 | `POST /api/sales-returns/{sales_return}/cancel` | The credit note has already been applied and the sales return cannot be cancelled. |
 | `sales_return.tax_invoice_locked` | 422 | `POST /api/sales-returns/{sales_return}/cancel` | The related tax invoice has been exported or reported and the sales return cannot be cancelled. |
+| `sales_return.item_not_in_delivery_order` | 422 | `POST /api/sales-returns/{sales_return}/confirm` | The returned item does not belong to this delivery order. |
+| `sales_return.cancel_forbidden` | 403 | `POST /api/sales-returns/{sales_return}/cancel` | You do not have permission to cancel a sales return with this status. |
 | `wms.lot_allocation_required` | 422 | posting GR/DO/retur/transfer/adjustment untuk produk `tracking_mode` lot atau serial (`StockPostingService`) | Lot or serial allocation is required for this tracked product. |
 | `wms.lot_insufficient` | 422 | posting pengeluaran/pembalik untuk produk lot (`StockPostingService`) | Insufficient lot quantity available for this movement. |
 | `wms.lot_expired` | 422 | posting pengeluaran lot kedaluwarsa tanpa `overrideExpired` (`StockPostingService`) | The selected lot has expired. |
@@ -229,6 +238,12 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `projects.task_cycle` | 422 | `PUT /api/projects/{project}/tasks/{task}` | A task cannot be its own parent or a descendant's child (circular WBS hierarchy). |
 | `projects.task_has_children` | 422 | `DELETE /api/projects/{project}/tasks/{task}` | The task has sub-tasks and cannot be deleted. |
 | `projects.milestone_billed` | 422 | `PUT/DELETE /api/projects/{project}/milestones/{milestone}` | A billed milestone can no longer be changed or deleted. |
+| `project_timesheet.overlaps_approved_leave` | 422 | `POST`/`PUT /api/project-timesheets` (jam dicatat pada tanggal cuti disetujui) | Hours cannot be logged on :date: the employee has approved leave on that date. |
+| `project_timesheet.not_editable` | 422 | `PUT /api/project-timesheets/{project_timesheet}` | Only draft or rejected timesheets can be changed. |
+| `project_timesheet.no_entries` | 422 | `POST /api/project-timesheets/{project_timesheet}/submit` | The timesheet has no entries to submit. |
+| `project_timesheet.not_draft` | 422 | `DELETE /api/project-timesheets/{project_timesheet}` | Only draft timesheets can be deleted. |
+| `project_timesheet.not_submitted` | 422 | `POST /api/project-timesheets/{project_timesheet}/approve`, `.../reject` | Only submitted timesheets can be approved or rejected. |
+| `project_timesheet.approval_flow_active` | 422 | `POST /api/project-timesheets/{project_timesheet}/approve`, `.../reject` (alur persetujuan aktif) | An approval flow is running for this timesheet; decide it through the approval inbox. |
 | `project_labor.not_approved` | 422 | `POST /api/project-timesheets/{projectTimesheet}/absorb-labor` | Only approved timesheets can be absorbed into project cost. |
 | `project_labor.invalid_accounts` | 422 | `POST /api/project-timesheets/{projectTimesheet}/absorb-labor` | The project direct cost account must be an expense account different from the labor absorption account. |
 | `project_labor.already_absorbed` | 422 | `POST /api/project-timesheets/{projectTimesheet}/absorb-labor` | Labor cost for this timesheet has already been absorbed into project cost. |
@@ -286,4 +301,4 @@ Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pes
 
 1. Pakai `ApiErrorException::translated($status, '<modul>.<alasan>', '<modul>_api.<key>')`.
 2. Tambah baris ke tabel di atas.
-3. Test `tests/Feature/Locale/ApiErrorCodesDocsTest.php` memastikan setiap kode di tabel muncul di kode sumber.
+3. Test `tests/Feature/Architecture/ZeroReworkGuardsTest.php` memastikan setiap kode literal di `app/` terdaftar di tabel ini dan terjemahannya ada di `lang/en.json` + `lang/id.json`.

@@ -6,6 +6,7 @@
     "validation.reorder_point.lead_time_invalid": "Lead time must be a whole number from 0 to 365 days.",
     "validation.reorder_point.max_lt_min": "Max quantity must be greater than or equal to min quantity.",
     "product_price.effective_range_invalid": "The effective until date must be on or after the effective from date.",
+    "You do not have permission to perform this action.": "You do not have permission to perform this action.",
     "common": {
         "save": "Save",
         "processing": "Updating...",

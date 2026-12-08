@@ -6,6 +6,7 @@
     "validation.reorder_point.lead_time_invalid": "Lead time harus bilangan bulat 0 sampai 365 hari.",
     "validation.reorder_point.max_lt_min": "Max qty harus lebih besar atau sama dengan min qty.",
     "product_price.effective_range_invalid": "Tanggal berakhir berlaku harus sama dengan atau setelah tanggal mulai berlaku.",
+    "You do not have permission to perform this action.": "Anda tidak memiliki izin untuk melakukan tindakan ini.",
     "common": {
         "save": "Simpan",
         "processing": "Memperbarui...",
