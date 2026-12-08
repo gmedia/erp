@@ -190,6 +190,23 @@ describe('CRUD, nomor PRD, dan ledakan BOM', function () {
         $this->assertDatabaseHas('production_orders', ['ulid' => $response->json('data.ulid'), 'company_id' => $branch->company_id]);
     });
 
+    test('cabang baru dari POST /api/branches tanpa company_id otomatis ikut perusahaan aktif dan bisa dipakai PRD', function () {
+        productionOrderActor(['branch', 'branch.create']);
+        $bom = productionOrderBom();
+
+        $created = postJson('/api/branches', ['name' => 'Cabang Produksi Baru'])
+            ->assertCreated()
+            ->assertJsonPath('data.company_id', Company::query()->orderByDesc('is_default')->orderBy('id')->value('id'));
+
+        expect($created->json('data.company_id'))->not->toBeNull();
+
+        $branch = Branch::query()->findOrFail($created->json('data.id'));
+
+        postJson('/api/production-orders', productionOrderPayload($bom['finished'], $branch))
+            ->assertCreated()
+            ->assertJsonPath('data.status', 'draft');
+    });
+
     test('POST tanpa BOM aktif dan tanpa item manual ditolak 422', function () {
         $branch = Branch::factory()->create();
         productionOrderActor();
