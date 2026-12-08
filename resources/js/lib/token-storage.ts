@@ -46,6 +46,8 @@ export function getToken(): string | null {
 export function setToken(token: string): void {
     cachedToken = token;
     initialized = true;
+    // Login baru tidak boleh mewarisi entitas aktif pengguna sebelumnya.
+    setActiveCompanyId(null);
 
     if (isNative()) {
         void SecureStorage.set(TOKEN_KEY, token).catch((error) => {

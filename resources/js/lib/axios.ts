@@ -13,6 +13,34 @@ const axios = baseAxios.create({
     },
 });
 
+const COMPANY_HEADER = 'X-Company-Id';
+/** Endpoint autentikasi: tidak boleh terikat entitas aktif (ID basi akan memicu 403). */
+const AUTH_PATHS = new Set(['/api/me', '/api/logout']);
+/** Master perusahaan bersifat lintas-entitas (tidak bergantung pada entitas aktif). */
+const COMPANY_MASTER_PATH = '/api/companies';
+
+function requestPathname(config: { url?: string; baseURL?: string }): string {
+    try {
+        const origin =
+            typeof window === 'undefined'
+                ? 'http://localhost'
+                : window.location.origin;
+        const base = config.baseURL ? config.baseURL : origin;
+
+        return new URL(config.url ?? '', base).pathname.replace(/\/+$/, '');
+    } catch {
+        return '';
+    }
+}
+
+function shouldSkipCompanyHeader(pathname: string): boolean {
+    return (
+        AUTH_PATHS.has(pathname) ||
+        pathname === COMPANY_MASTER_PATH ||
+        pathname.startsWith(`${COMPANY_MASTER_PATH}/`)
+    );
+}
+
 axios.interceptors.request.use((config) => {
     const token = getToken();
     if (token) {
@@ -20,8 +48,13 @@ axios.interceptors.request.use((config) => {
     }
     config.headers['X-Locale'] = getStoredLocale();
     const activeCompanyId = getActiveCompanyId();
-    if (activeCompanyId && config.headers['X-Company-Id'] === undefined) {
-        config.headers['X-Company-Id'] = activeCompanyId;
+    if (
+        token &&
+        activeCompanyId &&
+        !config.headers.has(COMPANY_HEADER) &&
+        !shouldSkipCompanyHeader(requestPathname(config))
+    ) {
+        config.headers.set(COMPANY_HEADER, activeCompanyId);
     }
     return config;
 });

@@ -38,8 +38,10 @@ export function EntitySwitcher() {
         if (!multi || !companies.some((c) => String(c.id) === activeId)) {
             setActiveCompanyId(null);
             setActiveId(null);
+            // Query yang sempat gagal (403 karena ID basi) dimuat ulang tanpa header.
+            void queryClient.invalidateQueries();
         }
-    }, [isSuccess, multi, companies, activeId]);
+    }, [isSuccess, multi, companies, activeId, queryClient]);
 
     const current =
         companies.find((c) => String(c.id) === activeId) ??

@@ -28,7 +28,7 @@ import { type Company } from '@/types/company';
 import { type CompanyFormData } from '@/utils/company-schemas';
 import { type ApiError } from '@/utils/errorHandling';
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -43,8 +43,12 @@ export default function CompaniesPage() {
     const { can } = usePermissions();
     const queryClient = useQueryClient();
     const [serverError, setServerError] = useState<string | null>(null);
+    // Perusahaan aktif yang sedang dinonaktifkan/dihapus: pilihannya baru dilepas setelah mutasi sukses
+    // (bila gagal 422 pilihan tetap sinkron dengan EntitySwitcher).
+    const releaseActiveOnSuccess = useRef(false);
 
     const handleError = useCallback((error: ApiError) => {
+        releaseActiveOnSuccess.current = false;
         // 422 hierarki (siklus/induk diri sendiri) tampil sebagai banner inline di dialog.
         setServerError(
             error.details?.parent_company_id?.[0] ??
@@ -63,6 +67,13 @@ export default function CompaniesPage() {
         onError: handleError,
         // Daftar perusahaan yang dapat dipilih di switcher header ikut disegarkan.
         onMutationSuccess: () => {
+            if (releaseActiveOnSuccess.current) {
+                releaseActiveOnSuccess.current = false;
+                setActiveCompanyId(null);
+                void queryClient.invalidateQueries();
+
+                return;
+            }
             void queryClient.invalidateQueries({
                 queryKey: COMPANY_SUMMARY_QUERY_KEY,
             });
@@ -78,15 +89,12 @@ export default function CompaniesPage() {
         itemToDelete,
     } = crud;
 
-    // Menghapus entitas yang sedang aktif: lepaskan pilihannya lebih dulu agar permintaan berikutnya
-    // (muat ulang daftar) tidak membawa `X-Company-Id` perusahaan yang sudah tidak ada (403).
+    // Menghapus entitas yang sedang aktif: pilihannya dilepas setelah DELETE sukses. Endpoint master
+    // perusahaan tidak membawa `X-Company-Id` (lihat lib/axios.ts), jadi tidak ada 403 di sela itu.
     const onConfirmDelete = useCallback(() => {
-        if (
+        releaseActiveOnSuccess.current =
             itemToDelete !== null &&
-            getActiveCompanyId() === String(itemToDelete.id)
-        ) {
-            setActiveCompanyId(null);
-        }
+            getActiveCompanyId() === String(itemToDelete.id);
         handleDeleteConfirm();
     }, [itemToDelete, handleDeleteConfirm]);
 
@@ -144,9 +152,13 @@ export default function CompaniesPage() {
     const onSubmit = useCallback(
         (data: CompanyFormData) => {
             setServerError(null);
+            releaseActiveOnSuccess.current =
+                crud.selectedItem !== null &&
+                !data.is_active &&
+                getActiveCompanyId() === String(crud.selectedItem.id);
             handleFormSubmit(toCompanyPayload(data) as never);
         },
-        [handleFormSubmit],
+        [handleFormSubmit, crud.selectedItem],
     );
 
     const onFormOpenChange = useCallback(
@@ -177,6 +189,7 @@ export default function CompaniesPage() {
                         onPageSizeChange={crud.handlePageSizeChange}
                         onSearchChange={crud.handleSearchChange}
                         isLoading={crud.isLoading}
+                        onView={crud.handleView}
                         filterValue={crud.filterValue}
                         filters={
                             crud.filters as Record<

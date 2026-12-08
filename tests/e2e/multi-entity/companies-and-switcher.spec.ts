@@ -1,12 +1,19 @@
-import { expect, Locator, Page, test } from '@playwright/test';
+import {
+    APIRequestContext,
+    expect,
+    Locator,
+    Page,
+    test,
+} from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 
-import { login } from '../helpers';
+import { DEFAULT_E2E_EMAIL, DEFAULT_E2E_PASSWORD, login } from '../helpers';
 
 /**
  * T4D-PR6 (#1095): master perusahaan (/companies) dan pemilih entitas di header.
- * Setiap test mandiri: membuat data sendiri dan membersihkannya di `finally`,
- * sehingga instalasi kembali ke satu perusahaan untuk spec lain.
+ * Setiap test mandiri: membuat data sendiri; sisa perusahaan NLM* dibersihkan di `afterEach`
+ * (lewat request context + token, tetap jalan walau test timeout) sehingga instalasi kembali
+ * ke satu perusahaan untuk spec lain.
  */
 
 const SHOTS_DIR = process.env.COMPANY_SHOTS_DIR ?? '/tmp/shots-1095';
@@ -104,6 +111,34 @@ async function removeSubsidiaries(page: Page): Promise<void> {
     }
 }
 
+/** Bersihkan perusahaan NLM* lewat request context (tidak bergantung pada halaman/test yang timeout). */
+async function removeSubsidiariesViaRequest(
+    request: APIRequestContext,
+): Promise<void> {
+    const loginResponse = await request.post('/api/login', {
+        headers: { Accept: 'application/json' },
+        data: { email: DEFAULT_E2E_EMAIL, password: DEFAULT_E2E_PASSWORD },
+    });
+    if (!loginResponse.ok()) return;
+    const { token } = (await loginResponse.json()) as { token?: string };
+    if (!token) return;
+    const headers = {
+        Accept: 'application/json',
+        Authorization: `Bearer ${token}`,
+    };
+    const listed = await request.get('/api/companies?per_page=100', {
+        headers,
+    });
+    if (!listed.ok()) return;
+    const rows = ((await listed.json()) as { data: CompanyRow[] }).data;
+    for (const row of rows.filter(
+        (item) => !item.is_default && item.code.startsWith('NLM'),
+    )) {
+        await request.delete(`/api/companies/${row.ulid}`, { headers });
+    }
+    await request.post('/api/logout', { headers });
+}
+
 async function idrCurrencyId(page: Page): Promise<number> {
     const { json } = await apiCall<{ data: Array<{ id: number }> }>(
         page,
@@ -166,6 +201,10 @@ async function openRowMenu(row: Locator, item: string): Promise<void> {
 }
 
 test.describe('Perusahaan & pemilih entitas', () => {
+    test.afterEach(async ({ request }) => {
+        await removeSubsidiariesViaRequest(request);
+    });
+
     test('pemilih entitas tersembunyi pada satu perusahaan, muncul pada multi-perusahaan, dan header X-Company-Id terkirim', async ({
         page,
     }) => {
@@ -173,193 +212,182 @@ test.describe('Perusahaan & pemilih entitas', () => {
         const code = uniqueCode();
         await setupPage(page);
 
-        try {
-            await removeSubsidiaries(page);
-            const parent = await defaultCompany(page);
+        await removeSubsidiaries(page);
+        const parent = await defaultCompany(page);
 
-            // 1. Satu perusahaan: pemilih tidak dirender sama sekali.
-            await page.goto('/dashboard');
-            await expect(page.locator('header').first()).toBeVisible();
-            await expect(page.getByTestId('entity-switcher')).toHaveCount(0);
+        // 1. Satu perusahaan: pemilih tidak dirender sama sekali.
+        await page.goto('/dashboard');
+        await expect(page.locator('header').first()).toBeVisible();
+        await expect(page.getByTestId('entity-switcher')).toHaveCount(0);
 
-            // 2. Buat anak perusahaan lewat UI.
-            await page.goto('/companies');
-            await expect(
-                page.getByRole('heading', { name: 'Perusahaan', level: 1 }),
-            ).toBeVisible();
-            await expect(page.getByTestId('company-summary')).toBeVisible();
-            await expect(page.getByTestId('entity-switcher')).toHaveCount(0);
+        // 2. Buat anak perusahaan lewat UI.
+        await page.goto('/companies');
+        await expect(
+            page.getByRole('heading', { name: 'Perusahaan', level: 1 }),
+        ).toBeVisible();
+        await expect(page.getByTestId('company-summary')).toBeVisible();
+        await expect(page.getByTestId('entity-switcher')).toHaveCount(0);
 
-            await page
-                .getByRole('button', { name: /Tambah/i })
-                .first()
-                .click();
-            const dialog = page.getByRole('dialog', {
-                name: 'Tambah Perusahaan',
-            });
-            await expect(dialog).toBeVisible();
+        await page
+            .getByRole('button', { name: /Tambah/i })
+            .first()
+            .click();
+        const dialog = page.getByRole('dialog', {
+            name: 'Tambah Perusahaan',
+        });
+        await expect(dialog).toBeVisible();
 
-            await dialog.locator('input[name="code"]').fill(code);
-            await dialog.locator('input[name="name"]').fill(SUBSIDIARY_NAME);
-            await dialog
-                .locator('input[name="legal_name"]')
-                .fill(SUBSIDIARY_NAME);
-            await pickAsyncOption(
-                page,
-                dialog,
-                'Perusahaan induk',
-                parent.code,
-                new RegExp(parent.code),
-            );
-            await dialog
-                .locator('input[name="ownership_percentage"]')
-                .fill('75.50');
-            await dialog
-                .getByRole('combobox', { name: 'Metode konsolidasi' })
-                .click();
-            await page.getByRole('option', { name: 'Ekuitas' }).click();
-            await pickAsyncOption(
-                page,
-                dialog,
-                'Mata uang dasar',
-                'IDR',
-                /IDR/,
-            );
-            await dialog
-                .getByRole('textbox', { name: 'Tanggal akuisisi' })
-                .fill('15/03/2025');
-            await dialog
-                .locator('input[name="acquisition_exchange_rate"]')
-                .fill('15500');
-            await expect(
-                dialog.getByRole('button', {
-                    name: /Pilih berkas|Unggah|Pilih/i,
-                }),
-            ).toBeVisible();
+        await dialog.locator('input[name="code"]').fill(code);
+        await dialog.locator('input[name="name"]').fill(SUBSIDIARY_NAME);
+        await dialog.locator('input[name="legal_name"]').fill(SUBSIDIARY_NAME);
+        await pickAsyncOption(
+            page,
+            dialog,
+            'Perusahaan induk',
+            parent.code,
+            new RegExp(parent.code),
+        );
+        await dialog
+            .locator('input[name="ownership_percentage"]')
+            .fill('75.50');
+        await dialog
+            .getByRole('combobox', { name: 'Metode konsolidasi' })
+            .click();
+        await page.getByRole('option', { name: 'Ekuitas' }).click();
+        await pickAsyncOption(page, dialog, 'Mata uang dasar', 'IDR', /IDR/);
+        await dialog
+            .getByRole('textbox', { name: 'Tanggal akuisisi' })
+            .fill('15/03/2025');
+        await dialog
+            .locator('input[name="acquisition_exchange_rate"]')
+            .fill('15500');
+        await expect(
+            dialog.getByRole('button', {
+                name: /Pilih berkas|Unggah|Pilih/i,
+            }),
+        ).toBeVisible();
 
-            const created = page.waitForResponse(
-                (r) =>
-                    r.url().endsWith('/api/companies') &&
-                    r.request().method() === 'POST',
-            );
-            await dialog
-                .getByRole('button', { name: 'Tambah', exact: true })
-                .click();
-            const createdResponse = await created;
-            expect(createdResponse.status()).toBe(201);
-            const company = (await createdResponse.json()).data as CompanyRow;
-            await expect(dialog).toBeHidden();
+        const created = page.waitForResponse(
+            (r) =>
+                r.url().endsWith('/api/companies') &&
+                r.request().method() === 'POST',
+        );
+        await dialog
+            .getByRole('button', { name: 'Tambah', exact: true })
+            .click();
+        const createdResponse = await created;
+        expect(createdResponse.status()).toBe(201);
+        const company = (await createdResponse.json()).data as CompanyRow;
+        await expect(dialog).toBeHidden();
 
-            const row = page.locator('tbody tr').filter({ hasText: code });
-            await expect(row).toBeVisible();
-            await expect(row).toContainText('75,50%');
-            await expect(row).toContainText('Ekuitas');
-            await expect(row).toContainText('IDR');
-            await expect(row).toContainText(parent.code);
+        const row = page.locator('tbody tr').filter({ hasText: code });
+        await expect(row).toBeVisible();
+        await expect(row).toContainText('75,50%');
+        await expect(row).toContainText('Ekuitas');
+        await expect(row).toContainText('IDR');
+        await expect(row).toContainText(parent.code);
 
-            // 3. Multi-perusahaan: pemilih muncul; memilih entitas mengirim X-Company-Id.
-            const switcher = page.getByTestId('entity-switcher');
-            await expect(switcher).toBeVisible();
-            const headerRequest = page.waitForRequest(
+        // 3. Multi-perusahaan: pemilih muncul; memilih entitas mengirim X-Company-Id.
+        const switcher = page.getByTestId('entity-switcher');
+        await expect(switcher).toBeVisible();
+        await switcher.click();
+        await page.getByRole('option', { name: new RegExp(code) }).click();
+        await expect(switcher).toContainText(code);
+        expect(
+            await page.evaluate(() =>
+                localStorage.getItem('active_company_id'),
+            ),
+        ).toBe(String(company.id));
+
+        // Master perusahaan bersifat lintas-entitas (tanpa header); rute lain membawa X-Company-Id,
+        // termasuk setelah muat ulang (pilihan bertahan).
+        const scopedRequest = (): ReturnType<Page['waitForRequest']> =>
+            page.waitForRequest(
                 (request) =>
                     request.url().includes('/api/') &&
+                    !request.url().includes('/api/companies') &&
                     request.headers()['x-company-id'] === String(company.id),
             );
-            await switcher.click();
-            await page.getByRole('option', { name: new RegExp(code) }).click();
-            await headerRequest;
-            await expect(switcher).toContainText(code);
-            expect(
-                await page.evaluate(() =>
-                    localStorage.getItem('active_company_id'),
-                ),
-            ).toBe(String(company.id));
+        const dashboardRequest = scopedRequest();
+        await page.goto('/dashboard');
+        await dashboardRequest;
+        const reloadRequest = scopedRequest();
+        await page.reload();
+        await reloadRequest;
+        await expect(page.getByTestId('entity-switcher')).toContainText(code);
+        await page.goto('/companies');
+        await expect(row).toBeVisible();
 
-            // Pilihan bertahan setelah muat ulang dan header tetap terkirim.
-            const reloadRequest = page.waitForRequest(
-                (request) =>
-                    request.url().includes('/api/') &&
-                    request.headers()['x-company-id'] === String(company.id),
-            );
-            await page.reload();
-            await reloadRequest;
-            await expect(page.getByTestId('entity-switcher')).toContainText(
-                code,
-            );
+        // 4a. Siklus hierarki: induk perusahaan utama = anaknya → banner inline, bukan toast mentah.
+        const parentRow = page
+            .locator('tbody tr')
+            .filter({ hasText: parent.code })
+            .first();
+        await openRowMenu(parentRow, 'Edit');
+        const editParent = page.getByRole('dialog', {
+            name: 'Ubah Perusahaan',
+        });
+        await pickAsyncOption(
+            page,
+            editParent,
+            'Perusahaan induk',
+            code,
+            new RegExp(code),
+        );
+        await editParent
+            .getByRole('button', { name: 'Perbarui', exact: true })
+            .click();
+        await expect(editParent.getByRole('alert')).toContainText(
+            /melingkar|diri sendiri/i,
+        );
+        await editParent.getByRole('button', { name: 'Batal' }).click();
+        await expect(editParent).toBeHidden();
 
-            // 4a. Siklus hierarki: induk perusahaan utama = anaknya → banner inline, bukan toast mentah.
-            const parentRow = page
-                .locator('tbody tr')
-                .filter({ hasText: parent.code })
-                .first();
-            await openRowMenu(parentRow, 'Edit');
-            const editParent = page.getByRole('dialog', {
-                name: 'Ubah Perusahaan',
-            });
-            await pickAsyncOption(
-                page,
-                editParent,
-                'Perusahaan induk',
-                code,
-                new RegExp(code),
-            );
-            await editParent
-                .getByRole('button', { name: 'Perbarui', exact: true })
-                .click();
-            await expect(editParent.getByRole('alert')).toContainText(
-                /melingkar|diri sendiri/i,
-            );
-            await editParent.getByRole('button', { name: 'Batal' }).click();
-            await expect(editParent).toBeHidden();
+        // Perusahaan utama tidak dapat dihapus dari UI.
+        await parentRow.getByRole('button').last().click();
+        await expect(
+            page.getByRole('menuitem', { name: 'Delete' }),
+        ).toHaveCount(0);
+        await page.keyboard.press('Escape');
 
-            // Perusahaan utama tidak dapat dihapus dari UI.
-            await parentRow.getByRole('button').last().click();
-            await expect(
-                page.getByRole('menuitem', { name: 'Delete' }),
-            ).toHaveCount(0);
-            await page.keyboard.press('Escape');
+        // 4b. Ubah anak perusahaan.
+        await openRowMenu(row, 'Edit');
+        const editDialog = page.getByRole('dialog', {
+            name: 'Ubah Perusahaan',
+        });
+        await editDialog
+            .locator('input[name="ownership_percentage"]')
+            .fill('60');
+        const updated = page.waitForResponse(
+            (r) =>
+                r.url().endsWith(`/api/companies/${company.ulid}`) &&
+                r.request().method() === 'PUT',
+        );
+        await editDialog
+            .getByRole('button', { name: 'Perbarui', exact: true })
+            .click();
+        expect((await updated).status()).toBe(200);
+        await expect(row).toContainText('60,00%');
 
-            // 4b. Ubah anak perusahaan.
-            await openRowMenu(row, 'Edit');
-            const editDialog = page.getByRole('dialog', {
-                name: 'Ubah Perusahaan',
-            });
-            await editDialog
-                .locator('input[name="ownership_percentage"]')
-                .fill('60');
-            const updated = page.waitForResponse(
-                (r) =>
-                    r.url().endsWith(`/api/companies/${company.ulid}`) &&
-                    r.request().method() === 'PUT',
-            );
-            await editDialog
-                .getByRole('button', { name: 'Perbarui', exact: true })
-                .click();
-            expect((await updated).status()).toBe(200);
-            await expect(row).toContainText('60,00%');
-
-            // 4c. Hapus anak perusahaan → kembali satu perusahaan, pemilih hilang, pilihan dibersihkan.
-            await openRowMenu(row, 'Delete');
-            const deleted = page.waitForResponse(
-                (r) =>
-                    r.url().endsWith(`/api/companies/${company.ulid}`) &&
-                    r.request().method() === 'DELETE',
-            );
-            await page
-                .getByRole('alertdialog')
-                .getByRole('button', { name: 'Hapus' })
-                .click();
-            expect([200, 204]).toContain((await deleted).status());
-            await expect(row).toHaveCount(0);
-            await expect(page.getByTestId('entity-switcher')).toHaveCount(0);
-            expect(
-                await page.evaluate(() =>
-                    localStorage.getItem('active_company_id'),
-                ),
-            ).toBeNull();
-        } finally {
-            await removeSubsidiaries(page);
-        }
+        // 4c. Hapus anak perusahaan → kembali satu perusahaan, pemilih hilang, pilihan dibersihkan.
+        await openRowMenu(row, 'Delete');
+        const deleted = page.waitForResponse(
+            (r) =>
+                r.url().endsWith(`/api/companies/${company.ulid}`) &&
+                r.request().method() === 'DELETE',
+        );
+        await page
+            .getByRole('alertdialog')
+            .getByRole('button', { name: 'Hapus' })
+            .click();
+        expect([200, 204]).toContain((await deleted).status());
+        await expect(row).toHaveCount(0);
+        await expect(page.getByTestId('entity-switcher')).toHaveCount(0);
+        expect(
+            await page.evaluate(() =>
+                localStorage.getItem('active_company_id'),
+            ),
+        ).toBeNull();
 
         expect(errors).toEqual([]);
     });
@@ -371,34 +399,107 @@ test.describe('Perusahaan & pemilih entitas', () => {
         await page.setViewportSize({ width: 390, height: 844 });
         await setupPage(page);
 
-        try {
-            await removeSubsidiaries(page);
-            const subsidiary = await createSubsidiaryViaApi(page, uniqueCode());
+        await removeSubsidiaries(page);
+        const subsidiary = await createSubsidiaryViaApi(page, uniqueCode());
 
-            await page.goto('/companies');
-            const cards = page.getByTestId('mobile-card');
-            await expect(cards.first()).toBeVisible();
-            await expect(
-                cards.filter({ hasText: subsidiary.code }),
-            ).toHaveCount(1);
-            await expect(
-                page.getByText('Total Perusahaan', { exact: true }),
-            ).toBeVisible();
-            await expect(
-                page.getByText('Konsolidasi Penuh', { exact: true }),
-            ).toBeVisible();
+        await page.goto('/companies');
+        const cards = page.getByTestId('mobile-card');
+        await expect(cards.first()).toBeVisible();
+        await expect(cards.filter({ hasText: subsidiary.code })).toHaveCount(1);
+        await expect(
+            page.getByText('Total Perusahaan', { exact: true }),
+        ).toBeVisible();
+        await expect(
+            page.getByText('Konsolidasi Penuh', { exact: true }),
+        ).toBeVisible();
 
-            const overflow = await page.evaluate(
-                () =>
-                    document.documentElement.scrollWidth -
-                    document.documentElement.clientWidth,
-            );
-            expect(overflow).toBeLessThanOrEqual(0);
-        } finally {
-            await removeSubsidiaries(page);
-        }
+        const overflow = await page.evaluate(
+            () =>
+                document.documentElement.scrollWidth -
+                document.documentElement.clientWidth,
+        );
+        expect(overflow).toBeLessThanOrEqual(0);
 
         expect(errors).toEqual([]);
+    });
+
+    test('menonaktifkan perusahaan yang sedang aktif di pemilih tidak memicu 403 dan melepas pilihan', async ({
+        page,
+    }) => {
+        const errors = collectErrors(page);
+        const forbidden: string[] = [];
+        page.on('response', (response) => {
+            if (response.status() === 403) forbidden.push(response.url());
+        });
+        await setupPage(page);
+
+        await removeSubsidiaries(page);
+        const subsidiary = await createSubsidiaryViaApi(page, uniqueCode());
+        await page.evaluate(
+            (id) => localStorage.setItem('active_company_id', id),
+            String(subsidiary.id),
+        );
+
+        await page.goto('/companies');
+        await expect(page.getByTestId('entity-switcher')).toContainText(
+            subsidiary.code,
+        );
+        const row = page
+            .locator('tbody tr')
+            .filter({ hasText: subsidiary.code });
+        await expect(row).toBeVisible();
+
+        await openRowMenu(row, 'Edit');
+        const editDialog = page.getByRole('dialog', {
+            name: 'Ubah Perusahaan',
+        });
+        await editDialog
+            .getByRole('switch', { name: 'Aktif', exact: true })
+            .click();
+        const updated = page.waitForResponse(
+            (r) =>
+                r.url().endsWith(`/api/companies/${subsidiary.ulid}`) &&
+                r.request().method() === 'PUT',
+        );
+        await editDialog
+            .getByRole('button', { name: 'Perbarui', exact: true })
+            .click();
+        expect((await updated).status()).toBe(200);
+        await expect(editDialog).toBeHidden();
+
+        // Pilihan dilepas, pemilih hilang (tinggal satu perusahaan aktif), tanpa banner galat.
+        await expect(page.getByTestId('entity-switcher')).toHaveCount(0);
+        await expect
+            .poll(() =>
+                page.evaluate(() => localStorage.getItem('active_company_id')),
+            )
+            .toBeNull();
+        await expect(page.getByTestId('company-summary')).toBeVisible();
+        await expect(page.getByTestId('company-summary-error')).toHaveCount(0);
+        await expect(row).toContainText('Nonaktif');
+        expect(forbidden).toEqual([]);
+        expect(errors).toEqual([]);
+    });
+
+    test('active_company_id basi tidak memaksa logout dan dibersihkan otomatis', async ({
+        page,
+    }) => {
+        await setupPage(page);
+        await page.evaluate(() =>
+            localStorage.setItem('active_company_id', '987654'),
+        );
+
+        await page.goto('/dashboard');
+        await expect(page.locator('header').first()).toBeVisible();
+        await expect(page).not.toHaveURL(/\/login/);
+        await expect
+            .poll(() =>
+                page.evaluate(() => localStorage.getItem('active_company_id')),
+            )
+            .toBeNull();
+        expect(
+            await page.evaluate(() => localStorage.getItem('api_token')),
+        ).not.toBeNull();
     });
 
     // Bukti visual manual (PNG review host); hanya berjalan bila COMPANY_SHOTS=1, bukan di CI.
@@ -414,58 +515,49 @@ test.describe('Perusahaan & pemilih entitas', () => {
             await page.setViewportSize({ width: 1440, height: 900 });
             await setupPage(page, mode);
 
-            try {
-                await removeSubsidiaries(page);
-                const subsidiary = await createSubsidiaryViaApi(
-                    page,
-                    uniqueCode(),
-                );
-                await page.evaluate(
-                    (id) => localStorage.setItem('active_company_id', id),
-                    String(subsidiary.id),
-                );
+            await removeSubsidiaries(page);
+            const subsidiary = await createSubsidiaryViaApi(page, uniqueCode());
+            await page.evaluate(
+                (id) => localStorage.setItem('active_company_id', id),
+                String(subsidiary.id),
+            );
 
+            await page.goto('/companies');
+            await expect(
+                page.locator('tbody tr').filter({ hasText: subsidiary.code }),
+            ).toBeVisible();
+            await expect(page.getByTestId('entity-switcher')).toBeVisible();
+            await page.waitForLoadState('networkidle');
+            await page.screenshot({
+                path: `${SHOTS_DIR}/companies-index-desktop-${mode}.png`,
+            });
+
+            if (mode === 'light') {
+                await page
+                    .getByRole('button', { name: /Tambah/i })
+                    .first()
+                    .click();
+                const formDialog = page.getByRole('dialog', {
+                    name: 'Tambah Perusahaan',
+                });
+                await expect(formDialog).toBeVisible();
+                // Tunggu animasi buka dialog selesai agar PNG tidak transparan.
+                await expect(formDialog).toHaveCSS('opacity', '1');
+                await page.waitForTimeout(400);
+                await page.screenshot({
+                    path: `${SHOTS_DIR}/companies-form-dialog-light.png`,
+                });
+                await page.keyboard.press('Escape');
+
+                await page.setViewportSize({ width: 390, height: 844 });
                 await page.goto('/companies');
                 await expect(
-                    page
-                        .locator('tbody tr')
-                        .filter({ hasText: subsidiary.code }),
+                    page.getByTestId('mobile-card').first(),
                 ).toBeVisible();
-                await expect(page.getByTestId('entity-switcher')).toBeVisible();
                 await page.waitForLoadState('networkidle');
                 await page.screenshot({
-                    path: `${SHOTS_DIR}/companies-index-desktop-${mode}.png`,
+                    path: `${SHOTS_DIR}/companies-index-mobile-light.png`,
                 });
-
-                if (mode === 'light') {
-                    await page
-                        .getByRole('button', { name: /Tambah/i })
-                        .first()
-                        .click();
-                    const formDialog = page.getByRole('dialog', {
-                        name: 'Tambah Perusahaan',
-                    });
-                    await expect(formDialog).toBeVisible();
-                    // Tunggu animasi buka dialog selesai agar PNG tidak transparan.
-                    await expect(formDialog).toHaveCSS('opacity', '1');
-                    await page.waitForTimeout(400);
-                    await page.screenshot({
-                        path: `${SHOTS_DIR}/companies-form-dialog-light.png`,
-                    });
-                    await page.keyboard.press('Escape');
-
-                    await page.setViewportSize({ width: 390, height: 844 });
-                    await page.goto('/companies');
-                    await expect(
-                        page.getByTestId('mobile-card').first(),
-                    ).toBeVisible();
-                    await page.waitForLoadState('networkidle');
-                    await page.screenshot({
-                        path: `${SHOTS_DIR}/companies-index-mobile-light.png`,
-                    });
-                }
-            } finally {
-                await removeSubsidiaries(page);
             }
 
             expect(errors).toEqual([]);

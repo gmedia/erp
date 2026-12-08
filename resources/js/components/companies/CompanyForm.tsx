@@ -205,6 +205,7 @@ function CompanyFormFields({ entity }: Readonly<{ entity?: Company | null }>) {
             <SwitchField
                 name="is_active"
                 label={label('is_active', 'Active')}
+                disabled={Boolean(entity?.is_default)}
             />
             <LogoField hasExistingLogo={Boolean(entity?.logo_path)} />
         </>
