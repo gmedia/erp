@@ -7,6 +7,7 @@ import {
     type FieldDescriptor,
 } from '@/components/common/filters';
 import { LabelText } from '@/components/common/TranslatedText';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -191,7 +192,11 @@ export function MrpPlanner() {
                         <Button
                             type="button"
                             variant="outline"
-                            disabled={run === null || pendingCount === 0}
+                            disabled={
+                                run === null ||
+                                detail.isError ||
+                                pendingCount === 0
+                            }
                             onClick={() => setGenerateOpen(true)}
                         >
                             <Zap className="size-4" />
@@ -206,6 +211,30 @@ export function MrpPlanner() {
                     ) : null}
                 </div>
             </div>
+
+            {history.isError ? (
+                <Alert
+                    variant="destructive"
+                    role="alert"
+                    data-testid="mrp-history-error"
+                >
+                    <AlertDescription>
+                        {t('page.mrp.error.history')}
+                    </AlertDescription>
+                </Alert>
+            ) : null}
+
+            {detail.isError ? (
+                <Alert
+                    variant="destructive"
+                    role="alert"
+                    data-testid="mrp-detail-error"
+                >
+                    <AlertDescription>
+                        {t('page.mrp.error.detail')}
+                    </AlertDescription>
+                </Alert>
+            ) : null}
 
             {run ? (
                 <div
@@ -232,7 +261,9 @@ export function MrpPlanner() {
                 </div>
             ) : null}
 
-            <MrpSummaryCards run={run} lines={lines} />
+            {history.isError || detail.isError ? null : (
+                <MrpSummaryCards run={run} lines={lines} />
+            )}
 
             {drafts.purchaseRequests.length + drafts.productionOrders.length >
             0 ? (

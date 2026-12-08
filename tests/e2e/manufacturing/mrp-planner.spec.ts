@@ -21,6 +21,16 @@ function uniqueSuffix(): string {
     return `${Date.now().toString(36).toUpperCase()}${sequence}`;
 }
 
+/** Tanggal lokal `yyyy-MM-dd` (bukan UTC) agar sama dengan nilai bawaan pemilih tanggal di UI. */
+function localDateInput(offsetDays: number): string {
+    const date = new Date();
+    date.setDate(date.getDate() + offsetDays);
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+
+    return `${date.getFullYear()}-${month}-${day}`;
+}
+
 function bearer(token: string) {
     return { Accept: 'application/json', Authorization: `Bearer ${token}` };
 }
@@ -215,9 +225,7 @@ async function runMrpViaApi(page: Page, world: World): Promise<MrpRunRef> {
     const created = await page.request.post('/api/mrp-runs', {
         headers: bearer(world.token),
         data: {
-            horizon_date: new Date(Date.now() + 30 * 86400000)
-                .toISOString()
-                .slice(0, 10),
+            horizon_date: localDateInput(30),
             warehouse_id: world.warehouse.id,
         },
     });
@@ -417,5 +425,79 @@ test.describe('Manufacturing — Perencana MRP', () => {
         await expect(
             page.getByRole('button', { name: 'Buat Draf' }),
         ).toBeDisabled();
+    });
+
+    test.describe('tampilan mobile 390x844', () => {
+        test.use({ viewport: { width: 390, height: 844 } });
+
+        test('kartu MRP tanpa overflow horizontal dan alur hitung lalu buat draf', async ({
+            page,
+        }) => {
+            const world = await createWorld(page);
+            const run = await runMrpViaApi(page, world);
+
+            await page.goto(ROUTE);
+            await selectRun(page, run.run_number);
+
+            const cards = page.getByTestId('mobile-card-list');
+            await expect(cards).toBeVisible();
+            await expect(
+                cards.getByText(world.finished.code).first(),
+            ).toBeVisible();
+            await expect(
+                cards.getByText(world.material.code).first(),
+            ).toBeVisible();
+            await expect(page.getByTestId('mrp-summary-cards')).toBeVisible();
+
+            const overflow = await page.evaluate(
+                () =>
+                    document.documentElement.scrollWidth -
+                    document.documentElement.clientWidth,
+            );
+            expect(
+                overflow,
+                'halaman tidak boleh geser horizontal',
+            ).toBeLessThanOrEqual(0);
+
+            await page.getByRole('button', { name: 'Buat Draf' }).click();
+            const alert = page.getByRole('alertdialog', {
+                name: new RegExp(`Buat draf dari ${run.run_number}`),
+            });
+            await expect(alert).toBeVisible();
+            const generated = page.waitForResponse(
+                (response) =>
+                    response.request().method() === 'POST' &&
+                    new URL(response.url()).pathname ===
+                        `/api/mrp-runs/${run.ulid}/generate`,
+            );
+            await alert
+                .getByRole('button', { name: 'Buat Draf', exact: true })
+                .click();
+            expect((await generated).status()).toBe(200);
+            await expect(alert).toBeHidden();
+            await expect(
+                page.getByTestId('mrp-generated-drafts'),
+            ).toBeVisible();
+        });
+    });
+
+    test('galat memuat riwayat MRP menampilkan peringatan, bukan nol diam-diam', async ({
+        page,
+    }) => {
+        await page.route(/\/api\/mrp-runs(\?.*)?$/, (route) =>
+            route.fulfill({
+                status: 500,
+                contentType: 'application/json',
+                body: JSON.stringify({ message: 'Server Error' }),
+            }),
+        );
+
+        await page.goto(ROUTE);
+
+        // QueryClient bawaan mengulang 3x dengan backoff sebelum isError menjadi true.
+        const error = page.getByTestId('mrp-history-error');
+        await expect(error).toBeVisible({ timeout: 20_000 });
+        await expect(error).toContainText('Gagal memuat riwayat MRP');
+        await expect(page.getByTestId('mrp-summary-cards')).toHaveCount(0);
     });
 });

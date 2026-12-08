@@ -10,9 +10,10 @@ import { useEntityForm } from '@/hooks/useEntityForm';
 import { usePermissions } from '@/hooks/usePermissions';
 import axiosInstance from '@/lib/axios';
 import type { MrpRunItem } from '@/types/manufacturing-mrp';
+import { toDateInputValue } from '@/utils/date-format';
 import { mapFirstValidationErrors, parseApiError } from '@/utils/errorHandling';
 import { useQueryClient } from '@tanstack/react-query';
-import { addMonths, format } from 'date-fns';
+import { addMonths } from 'date-fns';
 import { memo, useState } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -31,7 +32,7 @@ const warehouseLabel = (item: { code: string; name: string }) =>
 
 function getDefaults(): MrpRunFormData {
     return {
-        horizon_date: format(addMonths(new Date(), 1), 'yyyy-MM-dd'),
+        horizon_date: toDateInputValue(addMonths(new Date(), 1)),
         branch_id: '',
         warehouse_id: '',
         notes: '',

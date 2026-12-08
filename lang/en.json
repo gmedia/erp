@@ -7982,6 +7982,8 @@
     "page.mrp.generate.description": "{count} shortage line(s) will become draft purchase requests and draft production orders. Nothing is submitted or approved automatically.",
     "page.mrp.toast.run_success": "MRP calculated",
     "page.mrp.toast.generate_success": "Draft documents generated",
+    "page.mrp.error.history": "Failed to load MRP run history. Please refresh and try again.",
+    "page.mrp.error.detail": "Failed to load the selected MRP run. Please refresh and try again.",
     "validation.mrp.date_invalid": "Enter a valid date.",
     "hr_payroll": {
         "yes": "Yes",

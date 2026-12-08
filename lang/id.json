@@ -7982,6 +7982,8 @@
     "page.mrp.generate.description": "{count} baris kekurangan akan menjadi draf permintaan pembelian dan draf perintah produksi. Tidak ada yang diajukan atau disetujui otomatis.",
     "page.mrp.toast.run_success": "MRP berhasil dihitung",
     "page.mrp.toast.generate_success": "Dokumen draf berhasil dibuat",
+    "page.mrp.error.history": "Gagal memuat riwayat MRP. Muat ulang halaman lalu coba lagi.",
+    "page.mrp.error.detail": "Gagal memuat MRP terpilih. Muat ulang halaman lalu coba lagi.",
     "validation.mrp.date_invalid": "Masukkan tanggal yang valid.",
     "hr_payroll": {
         "yes": "Ya",

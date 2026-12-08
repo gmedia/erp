@@ -2,10 +2,13 @@
 
 namespace App\Services\Assistant\Tools;
 
+use App\Domain\Company\CompanyScopeResolver;
+use App\Exceptions\ApiErrorException;
 use App\Models\BomVersion;
 use App\Models\ProductionOrder;
 use App\Models\User;
 use App\Services\Assistant\Tools\Concerns\ResolvesAssistantBranchScope;
+use App\Support\Access\BranchScopeResolver;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -18,6 +21,9 @@ use Illuminate\Support\Facades\DB;
  * pelanggan, produk, atau nomor dokumen: hanya angka agregat.
  *
  * Tiap bagian dikunci izinnya sendiri (`bom`, `production_order`, `mrp_run`); bagian tanpa izin bernilai null.
+ *
+ * Cakupan data: perusahaan aktif + cabang yang diizinkan (`BranchScopeResolver::allowedBranchIds`). User
+ * `view_all_branches` TIDAK pernah melihat perusahaan lain; cabang eksplisit di luar perusahaan aktif ditolak 403.
  */
 final class ManufacturingSummaryTool extends AbstractAssistantTool
 {
@@ -74,11 +80,20 @@ final class ManufacturingSummaryTool extends AbstractAssistantTool
         $this->assertPositiveBranchId($args);
 
         $branchId = $this->resolveStrictBranch($user, isset($args['branch_id']) ? (int) $args['branch_id'] : null);
+        $companyId = $this->activeCompanyId($user);
+        $branchResolver = app(BranchScopeResolver::class);
+
+        if ($companyId === null) {
+            throw ApiErrorException::translated(403, 'company.scope_forbidden', 'company.scope_forbidden');
+        }
+
+        $branchResolver->constrainToCompany($branchId, $companyId);
+        $scopeBranchIds = $branchId !== null ? [$branchId] : $branchResolver->allowedBranchIds($user, $companyId);
         $employee = $user->employee;
 
-        $boms = $employee?->hasPermission('bom') ? $this->boms($branchId) : null;
-        $orders = $employee?->hasPermission('production_order') ? $this->productionOrders($branchId) : null;
-        $mrp = $employee?->hasPermission('mrp_run') ? $this->latestMrp($branchId) : null;
+        $boms = $employee?->hasPermission('bom') ? $this->boms($companyId, $scopeBranchIds) : null;
+        $orders = $employee?->hasPermission('production_order') ? $this->productionOrders($companyId, $scopeBranchIds) : null;
+        $mrp = $employee?->hasPermission('mrp_run') ? $this->latestMrp($companyId, $scopeBranchIds, $branchId === null) : null;
 
         return new ToolInvocationResult(
             data: [
@@ -93,31 +108,44 @@ final class ManufacturingSummaryTool extends AbstractAssistantTool
     }
 
     /**
-     * BOM bersama (tanpa cabang) ikut dihitung untuk setiap cabang, sama dengan daftar BOM.
+     * Perusahaan aktif request (header/atribut) bila ada, selain itu perusahaan user, selain itu default.
+     */
+    private function activeCompanyId(User $user): ?int
+    {
+        $companies = app(CompanyScopeResolver::class);
+        $attribute = app()->bound('request') ? app('request')->attributes->get(CompanyScopeResolver::ATTRIBUTE) : null;
+
+        return is_int($attribute) ? $attribute : ($companies->userCompanyId($user) ?? $companies->defaultCompanyId());
+    }
+
+    /**
+     * BOM bersama (tanpa cabang) ikut dihitung untuk setiap cabang, tetapi hanya dalam perusahaan aktif.
      *
+     * @param  list<int>  $branchIds
      * @return array{active_count: int}
      */
-    private function boms(?int $branchId): array
+    private function boms(int $companyId, array $branchIds): array
     {
         $count = DB::table('bom_versions')
             ->join('bom_headers', 'bom_headers.id', '=', 'bom_versions.bom_header_id')
             ->where('bom_versions.status', BomVersion::STATUS_ACTIVE)
             ->where('bom_headers.is_active', true)
-            ->when($branchId !== null, fn (Builder $query) => $query->where(
-                fn (Builder $inner) => $inner->where('bom_headers.branch_id', $branchId)->orWhereNull('bom_headers.branch_id'),
-            ))
+            ->where('bom_headers.company_id', $companyId)
+            ->where(fn (Builder $inner) => $inner->whereIn('bom_headers.branch_id', $branchIds)->orWhereNull('bom_headers.branch_id'))
             ->count();
 
         return ['active_count' => $count];
     }
 
     /**
+     * @param  list<int>  $branchIds
      * @return array<string, mixed>
      */
-    private function productionOrders(?int $branchId): array
+    private function productionOrders(int $companyId, array $branchIds): array
     {
         $rows = DB::table('production_orders')
-            ->when($branchId !== null, fn (Builder $query) => $query->where('branch_id', $branchId))
+            ->whereIn('branch_id', $branchIds)
+            ->where(fn (Builder $inner) => $inner->where('company_id', $companyId)->orWhereNull('company_id'))
             ->select('status')
             ->selectRaw('COUNT(*) as order_count, COALESCE(SUM(material_cost), 0) as material_total')
             ->selectRaw('COALESCE(SUM(overhead_cost), 0) as overhead_total, COALESCE(SUM(variance_cost), 0) as variance_total')
@@ -155,12 +183,14 @@ final class ManufacturingSummaryTool extends AbstractAssistantTool
     /**
      * Kekurangan dari MRP Run terbaru PER CABANG dalam cakupan (run lama tidak dihitung ulang).
      *
+     * @param  list<int>  $branchIds
      * @return array{runs_considered: int, shortage_line_count: int, total_shortage_value: string}
      */
-    private function latestMrp(?int $branchId): array
+    private function latestMrp(int $companyId, array $branchIds, bool $includeCompanyWide): array
     {
         $latestRunIds = DB::table('mrp_runs')
-            ->when($branchId !== null, fn (Builder $query) => $query->where('branch_id', $branchId))
+            ->where('company_id', $companyId)
+            ->where(fn (Builder $inner) => $inner->whereIn('branch_id', $branchIds)->when($includeCompanyWide, fn (Builder $q) => $q->orWhereNull('branch_id')))
             ->selectRaw('MAX(id) as id')
             ->groupBy('branch_id')
             ->pluck('id')

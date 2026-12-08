@@ -4,6 +4,7 @@ use App\Exceptions\ApiErrorException;
 use App\Models\BomHeader;
 use App\Models\BomVersion;
 use App\Models\Branch;
+use App\Models\Company;
 use App\Models\Employee;
 use App\Models\Employment;
 use App\Models\MrpRun;
@@ -44,6 +45,7 @@ function mfstUser(array $permissions, ?Branch $branch = null): User
         Employment::factory()->create([
             'employee_id' => $employee->id,
             'branch_id' => $branch->id,
+            'company_id' => $branch->company_id,
             'is_current' => true,
             'employment_status' => 'active',
         ]);
@@ -79,6 +81,7 @@ function mfstOrder(Branch $branch, string $status, array $attributes = []): Prod
 {
     return ProductionOrder::factory()->create([
         'branch_id' => $branch->id,
+        'company_id' => $branch->company_id,
         'status' => $status,
         'material_cost' => '0',
         'overhead_cost' => '0',
@@ -89,7 +92,11 @@ function mfstOrder(Branch $branch, string $status, array $attributes = []): Prod
 
 function mfstBom(?Branch $branch, string $status = 'active', bool $active = true): BomVersion
 {
-    $header = BomHeader::factory()->create(['branch_id' => $branch?->id, 'is_active' => $active]);
+    $header = BomHeader::factory()->create([
+        'branch_id' => $branch?->id,
+        'company_id' => BomHeader::resolveCompanyId($branch?->id),
+        'is_active' => $active,
+    ]);
 
     return BomVersion::factory()->create(['bom_header_id' => $header->id, 'status' => $status]);
 }
@@ -98,6 +105,7 @@ function mfstMrpRun(Branch $branch, Warehouse $warehouse, Product $product, stri
 {
     $run = MrpRun::query()->create([
         'run_number' => 'MRP-2026-' . random_int(1000, 9999),
+        'company_id' => $branch->company_id,
         'branch_id' => $branch->id,
         'warehouse_id' => $warehouse->id,
         'horizon_date' => '2026-12-31',
@@ -301,4 +309,42 @@ test('manufacturing_summary: katalog tautan memuat BOM, perintah produksi, dan M
         ->and($catalog->buildLink($user, 'manufacturing-production-orders'))->toBe('/manufacturing/production-orders')
         ->and($catalog->buildLink($user, 'manufacturing-mrp'))->toBe('/manufacturing/mrp')
         ->and($catalog->buildLink(mfstUser([], $branch), 'manufacturing-mrp'))->toBeNull();
+});
+
+test('manufacturing_summary: view_all_branches tidak pernah melihat data perusahaan lain', function () {
+    $companyA = Company::factory()->create(['is_default' => true]);
+    $companyB = Company::factory()->create(['is_default' => false]);
+    $branchA = Branch::factory()->create(['company_id' => $companyA->id]);
+    $branchB = Branch::factory()->create(['company_id' => $companyB->id]);
+    $warehouseB = Warehouse::factory()->create(['branch_id' => $branchB->id]);
+    $product = Product::factory()->create(['cost' => '10.00']);
+
+    mfstOrder($branchA, ProductionOrder::STATUS_COMPLETED, ['material_cost' => '111.00']);
+    mfstOrder($branchB, ProductionOrder::STATUS_COMPLETED, ['material_cost' => '999.00']);
+    mfstBom($branchA);
+    mfstBom($branchB);
+    mfstMrpRun($branchB, $warehouseB, $product, '5');
+
+    $user = mfstUser([...MFST_ALL_PERMISSIONS, 'view_all_branches'], $branchA);
+    $data = mfstData($user);
+
+    expect($data['production_orders']['material_cost_total'])->toBe('111.00')
+        ->and($data['boms']['active_count'])->toBe(1)
+        ->and($data['mrp']['runs_considered'])->toBe(0);
+});
+
+test('manufacturing_summary: branch_id milik perusahaan lain ditolak 403 untuk view_all_branches', function () {
+    $companyA = Company::factory()->create(['is_default' => true]);
+    $companyB = Company::factory()->create(['is_default' => false]);
+    $branchA = Branch::factory()->create(['company_id' => $companyA->id]);
+    $branchB = Branch::factory()->create(['company_id' => $companyB->id]);
+    $user = mfstUser([...MFST_ALL_PERMISSIONS, 'view_all_branches'], $branchA);
+
+    try {
+        mfstData($user, ['branch_id' => $branchB->id]);
+        test()->fail('Diharapkan 403 untuk cabang di perusahaan lain.');
+    } catch (ApiErrorException $exception) {
+        expect($exception->getStatusCode())->toBe(403)
+            ->and($exception->errorCode)->toBe('company.scope_forbidden');
+    }
 });
