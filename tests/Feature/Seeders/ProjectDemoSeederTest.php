@@ -66,9 +66,9 @@ it('seeds every project status and billing mode with production-format numbers a
 
     $projects = Project::query()->orderBy('project_number')->get();
 
-    expect($projects)->toHaveCount(5)
-        ->and($projects->pluck('project_number')->all())->toBe(['PRJ-2026-0001', 'PRJ-2026-0002', 'PRJ-2026-0003', 'PRJ-2026-0004', 'PRJ-2026-0005'])
-        ->and($projects->pluck('status')->unique()->sort()->values()->all())->toBe(['active', 'completed', 'on_hold'])
+    expect($projects)->toHaveCount(7)
+        ->and($projects->pluck('project_number')->all())->toBe(['PRJ-2026-0001', 'PRJ-2026-0002', 'PRJ-2026-0003', 'PRJ-2026-0004', 'PRJ-2026-0005', 'PRJ-2026-0006', 'PRJ-2026-0007'])
+        ->and($projects->pluck('status')->unique()->sort()->values()->all())->toBe(['active', 'cancelled', 'completed', 'draft', 'on_hold'])
         ->and($projects->pluck('billing_type')->unique()->sort()->values()->all())->toBe(['fixed_price', 'internal', 'milestone', 'time_and_material']);
 
     expect(ProjectTimesheet::query()->pluck('status')->unique()->sort()->values()->all())->toBe(['approved', 'draft', 'rejected', 'submitted'])
@@ -118,7 +118,7 @@ it('is idempotent: seeding twice leaves identical row counts and journals', func
     seed(ProjectDemoSeeder::class);
 
     expect(projectDemoCounts())->toBe($first)
-        ->and($first['projects'])->toBe(5)
+        ->and($first['projects'])->toBe(7)
         ->and($first['journals'])->toBeGreaterThan(0);
 });
 

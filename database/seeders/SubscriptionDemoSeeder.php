@@ -12,8 +12,11 @@ use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\SubscriptionBillingRecord;
 use App\Models\SubscriptionPlan;
+use App\Models\SubscriptionRevenueSchedule;
 use App\Models\TaxGroup;
 use App\Models\Unit;
+use App\Models\User;
+use App\Services\Subscriptions\SubscriptionRevenueScheduleBuilder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
@@ -26,7 +29,11 @@ use Illuminate\Support\Facades\DB;
  * - Tanggal relatif terhadap hari ini; kunci alami TIDAK memuat tanggal sehingga seed ulang tidak menggandakan baris.
  * - Hanya menyentuh master + tabel langganan. Tidak membuat faktur/jurnal: rekonsiliasi GL-AR demo tidak berubah.
  *   Faktur dan jurnal langganan terbentuk lewat penagihan nyata (Jalankan Penagihan) pada halaman Penagihan Langganan.
- * - Mencakup tahap: draft, trial, active, paused, past_due, cancelled, expired; catatan paid, pending, overdue, failed.
+ * - Mencakup tahap: draft, trial, active, paused, past_due, cancelled, expired; catatan paid, pending, overdue, failed, cancelled.
+ * - Jadwal pendapatan ditangguhkan (#1163): tagihan tahunan SUB-2026-0003 dipecah 12 bulan (bulan lampau `recognized`,
+ *   bulan berjalan dan mendatang `pending`) dan satu tagihan SUB-2026-0009 yang dibatalkan membawa jadwal `cancelled`.
+ *   Seperti catatan penagihan, jadwal tidak tertaut faktur/jurnal sehingga GL demo tidak berubah; baris `pending`
+ *   dilewati aksi pengakuan sampai faktur terkait diposting.
  * - Tanpa brand/tenant: perusahaan dan cabang diambil dari data yang sudah ada.
  */
 class SubscriptionDemoSeeder extends Seeder
@@ -89,6 +96,7 @@ class SubscriptionDemoSeeder extends Seeder
 
             $subscription = $this->seedSubscription($row, $plans[$row['plan']], $customer, $branch, $companyId, $currencyId);
             $this->seedBillingRecords($subscription, $row, $plans[$row['plan']]);
+            $this->seedRevenueSchedules($subscription, $row);
         }
     }
 
@@ -321,6 +329,101 @@ class SubscriptionDemoSeeder extends Seeder
                 'error_message' => 'Tahun fiskal terbuka untuk tanggal penagihan belum tersedia.',
             ],
         );
+    }
+
+    /**
+     * Jadwal pengakuan pendapatan ditangguhkan, hanya untuk dua langganan demo (lihat docblock kelas).
+     *
+     * @param  array{number: string, customer: string, email: string, plan: string, status: string, quantity: string, started: int, billed: int}  $row
+     */
+    private function seedRevenueSchedules(CustomerSubscription $subscription, array $row): void
+    {
+        $recorder = User::query()->where('email', config('app.admin'))->value('id') ?? User::query()->value('id');
+
+        if ($row['number'] === 'SUB-2026-0003') {
+            $record = SubscriptionBillingRecord::query()->where('idempotency_key', "demo-sub:{$row['number']}:2")->first();
+
+            if ($record !== null) {
+                $this->writeSchedules($record, 12, $recorder, false);
+            }
+
+            return;
+        }
+
+        if ($row['number'] === 'SUB-2026-0009') {
+            $record = $this->seedCancelledRecord($subscription);
+            $this->writeSchedules($record, 3, $recorder, true);
+        }
+    }
+
+    /**
+     * Tagihan kuartal terakhir langganan kedaluwarsa yang fakturnya dibatalkan: rekaman `cancelled` tanpa faktur.
+     */
+    private function seedCancelledRecord(CustomerSubscription $subscription): SubscriptionBillingRecord
+    {
+        $plan = $subscription->subscriptionPlan;
+        $recurring = bcmul((string) $plan->price, (string) $subscription->quantity, 2);
+        $periodEnd = Carbon::parse($subscription->end_date);
+        $periodStart = $periodEnd->copy()->subMonthsNoOverflow(3)->addDay();
+
+        return SubscriptionBillingRecord::query()->updateOrCreate(
+            ['idempotency_key' => "demo-sub:{$subscription->subscription_number}:cancelled"],
+            [
+                'company_id' => $subscription->company_id,
+                'branch_id' => $subscription->branch_id,
+                'customer_subscription_id' => $subscription->id,
+                'billing_period_start' => $periodStart->toDateString(),
+                'billing_period_end' => $periodEnd->toDateString(),
+                'period_start' => $periodStart->toDateString(),
+                'period_end' => $periodEnd->toDateString(),
+                'amount' => $recurring,
+                'tax_amount' => '0.00',
+                'discount_amount' => '0.00',
+                'total' => $recurring,
+                'status' => 'cancelled',
+                'billed_at' => $periodStart->copy()->setTime(1, 0),
+                'paid_at' => null,
+                'error_message' => null,
+            ],
+        );
+    }
+
+    /**
+     * Pecah nilai bersih tagihan rata ke `$months` bulan (BCMath; sisa pembulatan di bulan terakhir).
+     * Bulan sebelum bulan berjalan berstatus `recognized`, selebihnya `pending`; `$cancelled` menandai semuanya `cancelled`.
+     */
+    private function writeSchedules(SubscriptionBillingRecord $record, int $months, ?int $recorder, bool $cancelled): void
+    {
+        $subscription = $record->customerSubscription;
+        $amounts = app(SubscriptionRevenueScheduleBuilder::class)->split((string) $record->amount, $months);
+        $first = Carbon::parse($record->period_start)->startOfMonth();
+        $currentMonth = Carbon::today()->startOfMonth();
+
+        foreach ($amounts as $index => $amount) {
+            $month = $first->copy()->addMonthsNoOverflow($index);
+            $recognized = ! $cancelled && $month->lt($currentMonth);
+            $status = match (true) {
+                $cancelled => SubscriptionRevenueSchedule::STATUS_CANCELLED,
+                $recognized => SubscriptionRevenueSchedule::STATUS_RECOGNIZED,
+                default => SubscriptionRevenueSchedule::STATUS_PENDING,
+            };
+
+            SubscriptionRevenueSchedule::query()->updateOrCreate(
+                ['subscription_billing_record_id' => $record->id, 'recognition_month' => $month->toDateString()],
+                [
+                    'company_id' => $record->company_id,
+                    'branch_id' => $record->branch_id,
+                    'customer_subscription_id' => $record->customer_subscription_id,
+                    'amount' => $amount,
+                    'currency_id' => $subscription->currency_id,
+                    'exchange_rate' => '1.000000',
+                    'status' => $status,
+                    'journal_entry_id' => null,
+                    'recognized_at' => $recognized ? $month->copy()->endOfMonth()->setTime(23, 0) : null,
+                    'recognized_by' => $recognized ? $recorder : null,
+                ],
+            );
+        }
     }
 
     private function spanMonths(SubscriptionPlan $plan): int

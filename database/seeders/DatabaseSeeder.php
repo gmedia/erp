@@ -247,6 +247,8 @@ class DatabaseSeeder extends Seeder
             SubscriptionDemoSeeder::class,
             // BOM multi-level, perintah produksi per tahap, dan MRP Run beserta draf dokumennya (#1114).
             ManufacturingDemoSeeder::class,
+            // API key terlingkup, endpoint webhook, dan riwayat pengiriman (#1163, T4E).
+            WebhooksApiDemoSeeder::class,
         ]);
 
         $this->spreadIdenticalAuditTimestamps();
@@ -298,7 +300,7 @@ class DatabaseSeeder extends Seeder
     {
         // Jurnal demo juga punya created_by (admin) dan journal_type general untuk
         // depresiasi. Kunci renumber hanya untuk jurnal yang benar-benar dibuat
-        // pengguna: selain tipe sistem/penutup dan selain jurnal demo DEPR- dan beban langsung proyek BL-PRJ- (#503, #1120).
+        // pengguna: selain tipe sistem/penutup dan selain jurnal demo DEPR-, beban langsung proyek BL-PRJ-, dan jurnal manual draf demo MNL-DRAFT- (#503, #1120, #1163).
         $hasUserJournal = DB::table('journal_entries')
             ->where('id', '<=', $journalIdBoundary)
             ->where('entry_number', 'like', 'JV-%')
@@ -308,7 +310,8 @@ class DatabaseSeeder extends Seeder
                 ->whereNull('reference')
                 ->orWhere(fn ($reference) => $reference
                     ->where('reference', 'not like', 'DEPR-%')
-                    ->where('reference', 'not like', ProjectDemoSeeder::DIRECT_COST_REFERENCE . '-%')))
+                    ->where('reference', 'not like', ProjectDemoSeeder::DIRECT_COST_REFERENCE . '-%')
+                    ->where('reference', 'not like', GlExtendedSampleDataSeeder::DRAFT_REFERENCE_PREFIX . '%')))
             ->exists();
 
         if ($hasUserJournal) {
