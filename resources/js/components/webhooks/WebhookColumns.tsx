@@ -111,6 +111,7 @@ export function webhookColumns(): ColumnDef<WebhookEndpoint>[] {
     return [
         createTextColumn<WebhookEndpoint>({
             accessorKey: 'name',
+            enableSorting: false,
             label: { key: 'column.name', fallback: 'Name' },
             primary: true,
             mobile: 'title',

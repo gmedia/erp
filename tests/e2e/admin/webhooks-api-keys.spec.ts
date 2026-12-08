@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { apiGet, sendJson } from '../business-flows/helpers';
+import { apiGet, authHeaders, sendJson } from '../business-flows/helpers';
 import { expectResponseOk, login } from '../helpers';
 import { resolveArtisanRunner } from '../php-runner';
 
@@ -20,6 +20,65 @@ interface Created {
     id: number;
     ulid: string;
 }
+
+/** ULID record yang dibuat per test (seed API maupun UI); dihapus di `afterEach`. */
+const createdKeyUlids = new Set<string>();
+const createdWebhookUlids = new Set<string>();
+
+/** Tangkap ULID dari POST create yang dikirim UI agar ikut dibersihkan. */
+function trackUiCreations(page: Page): void {
+    page.on('response', (response) => {
+        const request = response.request();
+        if (request.method() !== 'POST' || response.status() !== 201) return;
+        const path = new URL(response.url()).pathname;
+        const tracked =
+            path === '/api/api-keys'
+                ? createdKeyUlids
+                : path === '/api/webhooks'
+                  ? createdWebhookUlids
+                  : null;
+        if (tracked === null) return;
+        void response
+            .json()
+            .then((body: { data?: { ulid?: string } }) => {
+                if (body.data?.ulid) tracked.add(body.data.ulid);
+            })
+            .catch(() => undefined);
+    });
+}
+
+async function cleanupCreated(page: Page): Promise<void> {
+    const targets = [
+        ...[...createdKeyUlids].map((ulid) => `/api/api-keys/${ulid}`),
+        ...[...createdWebhookUlids].map((ulid) => `/api/webhooks/${ulid}`),
+    ];
+    createdKeyUlids.clear();
+    createdWebhookUlids.clear();
+    if (targets.length === 0) return;
+
+    const headers = await authHeaders(page);
+    for (const target of targets) {
+        const response = await page.request.fetch(target, {
+            method: 'DELETE',
+            headers,
+        });
+        // 404 = sudah dihapus oleh test itu sendiri (skenario hapus).
+        expect(
+            [200, 204, 404],
+            `DELETE ${target} -> ${response.status()}`,
+        ).toContain(response.status());
+    }
+}
+
+test.beforeEach(({ page }) => {
+    createdKeyUlids.clear();
+    createdWebhookUlids.clear();
+    trackUiCreations(page);
+});
+
+test.afterEach(async ({ page }) => {
+    await cleanupCreated(page);
+});
 
 function slug(name: string): string {
     return name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
@@ -48,6 +107,7 @@ async function seedApiKey(
     expect(result.status, JSON.stringify(result.json)).toBe(201);
     const key = result.json.data as Created;
     expect(key.ulid).toMatch(ULID);
+    createdKeyUlids.add(key.ulid);
 
     return { key, plain: String(result.json.plain_text_key) };
 }
@@ -61,6 +121,7 @@ async function seedWebhook(page: Page, name: string): Promise<Created> {
     expect(result.status, JSON.stringify(result.json)).toBe(201);
     const endpoint = result.json.data as Created;
     expect(endpoint.ulid).toMatch(ULID);
+    createdWebhookUlids.add(endpoint.ulid);
 
     return endpoint;
 }
@@ -106,6 +167,17 @@ async function searchTable(
     await expect(row).toBeVisible();
 
     return row;
+}
+
+/** Persempit daftar kartu ke record uji agar tidak bergantung pada baris lain di halaman 1. */
+async function searchMobileCards(page: Page, term: string): Promise<void> {
+    const search = page.getByPlaceholder(/^Cari /).first();
+    const response = page.waitForResponse((r) =>
+        r.url().includes('/api/webhooks'),
+    );
+    await search.fill(term);
+    await search.press('Enter');
+    await expectResponseOk(await response);
 }
 
 async function openRowMenu(
@@ -497,6 +569,7 @@ test.describe('Webhook', () => {
 
         await openId(page, '/admin/webhooks');
         await expect(page.getByTestId('mobile-card-list')).toBeVisible();
+        await searchMobileCards(page, name);
         const card = page
             .getByTestId('mobile-card')
             .filter({ hasText: name })
@@ -550,6 +623,7 @@ test.describe('Webhook', () => {
         await page.setViewportSize({ width: 390, height: 844 });
 
         await openId(page, '/admin/webhooks');
+        await searchMobileCards(page, name);
         const card = page
             .getByTestId('mobile-card')
             .filter({ hasText: name })

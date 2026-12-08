@@ -17,6 +17,7 @@ import { AdminCrudTable } from '@/components/webhooks-api/AdminCrudTable';
 import { SecretRevealDialog } from '@/components/webhooks-api/SecretRevealDialog';
 import { useCompanyNames } from '@/components/webhooks-api/useCompanyNames';
 import {
+    splitSecret,
     useApiAction,
     useSecretReveal,
     useSecretSubmit,
@@ -70,17 +71,24 @@ export default function ApiKeysPage() {
 
     const keyAction = useApiAction<{ action: KeyAction; item: ApiKey }>({
         queryKey: QUERY_KEY,
-        request: async ({ action, item }) =>
-            (await axios.post(`${ENDPOINT}/${item.ulid}/${action}`)).data,
-        successMessage: ({ action }) => t(`page.api_keys.${action}_done`),
-        errorMessage: t('page.api_keys.action_failed'),
-        onSuccess: ({ action }, data) => {
-            setPending(null);
-            const secret = (data as { plain_text_key?: string }).plain_text_key;
-            if (action === 'rotate' && typeof secret === 'string') {
+        request: async ({ action, item }) => {
+            const response = await axios.post(
+                `${ENDPOINT}/${item.ulid}/${action}`,
+            );
+            // Secret langsung ke dialog reveal; tidak ikut tersimpan di MutationCache.
+            const { secret, rest } = splitSecret(
+                response.data,
+                'plain_text_key',
+            );
+            if (action === 'rotate' && secret !== null) {
                 show(secret, 'rotated');
             }
+
+            return rest;
         },
+        successMessage: ({ action }) => t(`page.api_keys.${action}_done`),
+        errorMessage: t('page.api_keys.action_failed'),
+        onSuccess: () => setPending(null),
     });
 
     const columns = useMemo(
@@ -159,9 +167,7 @@ export default function ApiKeysPage() {
                     submit.mutate({
                         payload,
                         ulid: crud.selectedItem?.ulid ?? null,
-                        params: companyId
-                            ? { company_id: companyId }
-                            : undefined,
+                        companyId: companyId || undefined,
                     })
                 }
             />
@@ -180,7 +186,11 @@ export default function ApiKeysPage() {
                 copyFailedMessage={t('page.webhooks_api.copy_failed')}
                 closeLabel={t('page.webhooks_api.reveal_close')}
                 testIdPrefix="api-key-secret"
-                onClose={clear}
+                onClose={() => {
+                    clear();
+                    submit.reset();
+                    keyAction.reset();
+                }}
             />
 
             <ApiKeyUsageDrawer

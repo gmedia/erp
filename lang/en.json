@@ -3637,6 +3637,7 @@
             "replay": "Redeliver",
             "replay_done": "Delivery queued again.",
             "replay_failed": "Failed to queue the delivery again.",
+            "replay_inactive": "Endpoint is inactive. Re-enable it before redelivering.",
             "deliveries_title": "Delivery logs",
             "deliveries_description": "Recent deliveries to the endpoint {name}.",
             "deliveries_empty": "No deliveries yet.",

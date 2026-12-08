@@ -86,6 +86,7 @@ export function apiKeyColumns(
     return [
         createTextColumn<ApiKey>({
             accessorKey: 'name',
+            enableSorting: false,
             label: { key: 'column.name', fallback: 'Name' },
             primary: true,
             mobile: 'title',

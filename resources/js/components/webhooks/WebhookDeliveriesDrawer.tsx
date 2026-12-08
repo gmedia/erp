@@ -134,7 +134,15 @@ export function WebhookDeliveriesDrawer({
                             size="sm"
                             variant="outline"
                             className="mt-2 w-full max-md:h-11"
-                            disabled={replaying === delivery.ulid}
+                            disabled={
+                                replaying === delivery.ulid ||
+                                endpoint?.is_active === false
+                            }
+                            title={
+                                endpoint?.is_active === false
+                                    ? t('page.webhooks.replay_inactive')
+                                    : undefined
+                            }
                             onClick={() => void replay(delivery)}
                             data-testid="webhook-delivery-replay"
                         >

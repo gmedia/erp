@@ -11,17 +11,17 @@ Panduan ini memakai contoh netral (perusahaan **perusahaan.contoh**, alamat `htt
 
 ## Akses & Izin
 
-| Izin | Kegunaan |
-|---|---|
-| `api_key` | Melihat daftar kunci API dan log pemakaiannya |
-| `api_key.create` / `.edit` / `.delete` | Membuat, mengubah, dan menghapus kunci |
-| `api_key.rotate` | Merotasi (mengganti) secret kunci |
-| `api_key.revoke` | Mencabut kunci secara permanen |
-| `webhook` | Melihat endpoint webhook dan log pengirimannya |
-| `webhook.create` / `.edit` / `.delete` | Membuat, mengubah, dan menghapus endpoint |
-| `webhook.rotate` | Merotasi signing secret |
-| `webhook.test` | Mengirim ping uji |
-| `webhook.replay` | Mengirim ulang pengiriman yang gagal |
+| Izin                                   | Kegunaan                                       |
+| -------------------------------------- | ---------------------------------------------- |
+| `api_key`                              | Melihat daftar kunci API dan log pemakaiannya  |
+| `api_key.create` / `.edit` / `.delete` | Membuat, mengubah, dan menghapus kunci         |
+| `api_key.rotate`                       | Merotasi (mengganti) secret kunci              |
+| `api_key.revoke`                       | Mencabut kunci secara permanen                 |
+| `webhook`                              | Melihat endpoint webhook dan log pengirimannya |
+| `webhook.create` / `.edit` / `.delete` | Membuat, mengubah, dan menghapus endpoint      |
+| `webhook.rotate`                       | Merotasi signing secret                        |
+| `webhook.test`                         | Mengirim ping uji                              |
+| `webhook.replay`                       | Mengirim ulang pengiriman yang gagal           |
 
 Menu **Kunci API** dan **Webhook** tampil di grup **Admin** bila Anda memiliki izin dasarnya. Data selalu terbatas pada **perusahaan aktif** dan, bila akun Anda terikat satu cabang, pada cabang tersebut. Data di luar cakupan tidak ditampilkan.
 
@@ -47,14 +47,14 @@ Setelah kunci dibuat, muncul jendela **Kunci API dibuat** berisi kunci lengkap b
 
 ### Membaca tabel
 
-| Kolom | Arti |
-|---|---|
-| Nama | Nama kunci dan awalan/empat karakter akhirnya |
-| Perusahaan / Cabang | Cakupan data kunci |
-| Lingkup | Lingkup akses yang diberikan |
-| Batas laju | Permintaan per menit |
-| Kedaluwarsa | Tanggal kedaluwarsa, atau `-` bila tidak ada |
-| Status | **Aktif**, **Dicabut**, atau **Kedaluwarsa** |
+| Kolom               | Arti                                          |
+| ------------------- | --------------------------------------------- |
+| Nama                | Nama kunci dan awalan/empat karakter akhirnya |
+| Perusahaan / Cabang | Cakupan data kunci                            |
+| Lingkup             | Lingkup akses yang diberikan                  |
+| Batas laju          | Permintaan per menit                          |
+| Kedaluwarsa         | Tanggal kedaluwarsa, atau `-` bila tidak ada  |
+| Status              | **Aktif**, **Dicabut**, atau **Kedaluwarsa**  |
 
 ### Mengubah, merotasi, dan mencabut
 
@@ -83,22 +83,25 @@ curl -H "Authorization: Bearer $ERP_API_KEY" \
      "https://erp.perusahaan.contoh/api/external/v1/products?per_page=50"
 ```
 
-| Endpoint | Lingkup yang dibutuhkan |
-|---|---|
-| `GET /api/external/v1/products` dan `/products/{kode}` | `products:read` |
-| `GET /api/external/v1/sales-orders` dan `/sales-orders/{ulid}` | `sales_orders:read` |
+| Endpoint                                                                  | Lingkup yang dibutuhkan  |
+| ------------------------------------------------------------------------- | ------------------------ |
+| `GET /api/external/v1/products` dan `/products/{kode}`                    | `products:read`          |
+| `GET /api/external/v1/sales-orders` dan `/sales-orders/{ulid}`            | `sales_orders:read`      |
 | `GET /api/external/v1/customer-invoices` dan `/customer-invoices/{nomor}` | `customer_invoices:read` |
-| `GET /api/external/v1/stock-on-hand` | `stock:read` |
+| `GET /api/external/v1/stock-on-hand`                                      | `stock:read`             |
+| `GET /api/external/v1/subscriptions` dan `/subscriptions/{ulid}`          | `subscriptions:read`     |
+| `GET /api/external/v1/production-orders` dan `/production-orders/{ulid}`  | `manufacturing:read`     |
+| `GET /api/external/v1/projects` dan `/projects/{ulid}`                    | `projects:read`          |
 
 Semua endpoint bersifat baca-saja. Daftar berhalaman (`per_page` maksimal 100) mengembalikan `data` dan `meta`. Data hanya mencakup perusahaan (dan cabang) milik kunci; rekaman lain dijawab `404`.
 
 ### Kode respons
 
-| Kode | Penyebab |
-|---|---|
+| Kode  | Penyebab                                                                        |
+| ----- | ------------------------------------------------------------------------------- |
 | `401` | Kunci tidak ada, tidak valid, dicabut, kedaluwarsa, atau perusahaannya nonaktif |
-| `403` | IP di luar daftar `IP / CIDR`, atau lingkup kunci tidak mencukupi |
-| `429` | Batas laju per menit terlampaui; tunggu sebanyak header `Retry-After` (detik) |
+| `403` | IP di luar daftar `IP / CIDR`, atau lingkup kunci tidak mencukupi               |
+| `429` | Batas laju per menit terlampaui; tunggu sebanyak header `Retry-After` (detik)   |
 
 Header `X-RateLimit-Limit` dan `X-RateLimit-Remaining` menunjukkan sisa jatah pada menit berjalan.
 
@@ -119,12 +122,12 @@ Event yang tersedia: `sales_order.confirmed`, `delivery_order.dispatched`, `cust
 
 ERP mengirim `POST` berformat JSON berisi `event`, `delivery_id`, `timestamp`, `company_id`, dan `data`. Isi `data` hanya memuat field non-pribadi. Header yang menyertai:
 
-| Header | Isi |
-|---|---|
-| `X-ERP-Event` | Nama event |
+| Header              | Isi                                                          |
+| ------------------- | ------------------------------------------------------------ |
+| `X-ERP-Event`       | Nama event                                                   |
 | `X-ERP-Delivery-Id` | ULID pengiriman; pakai sebagai kunci idempotensi di penerima |
-| `X-ERP-Timestamp` | Waktu Unix pengiriman |
-| `X-ERP-Signature` | `t=<timestamp>,v1=<tanda tangan>` |
+| `X-ERP-Timestamp`   | Waktu Unix pengiriman                                        |
+| `X-ERP-Signature`   | `t=<timestamp>,v1=<tanda tangan>`                            |
 
 ### Memverifikasi tanda tangan HMAC-SHA256
 
@@ -171,11 +174,11 @@ Penerima harus menjawab kode **2xx** dalam 10 detik. Pengalihan (redirect) tidak
 
 ### Status pengiriman, percobaan ulang, dan dead letter
 
-| Status | Arti |
-|---|---|
-| **Menunggu** | Antre, belum dicoba |
-| **Terkirim** | Penerima menjawab 2xx |
-| **Gagal** | Percobaan gagal; dijadwalkan ulang otomatis |
+| Status          | Arti                                             |
+| --------------- | ------------------------------------------------ |
+| **Menunggu**    | Antre, belum dicoba                              |
+| **Terkirim**    | Penerima menjawab 2xx                            |
+| **Gagal**       | Percobaan gagal; dijadwalkan ulang otomatis      |
 | **Dead letter** | Lima percobaan gagal; tidak dicoba lagi otomatis |
 
 Jeda percobaan ulang: 1 menit, 5 menit, 15 menit, 1 jam, lalu 4 jam. Pengiriman berstatus **Gagal** atau **Dead letter** menampilkan tombol **Kirim ulang** di log pengiriman (perlu izin `webhook.replay`). Pengiriman ulang mengantrekan pengiriman yang sama dari awal; endpoint harus aktif.
@@ -202,12 +205,12 @@ Pemeriksaan diulang **tepat sebelum setiap percobaan kirim** dan IP yang lolos d
 
 ## Pemecahan Masalah
 
-| Gejala | Penyebab & tindakan |
-|---|---|
-| Integrasi menerima `401` | Kunci salah, dicabut, atau kedaluwarsa. Periksa status di tabel; rotasi atau buat kunci baru. |
-| Integrasi menerima `403` | IP penelepon tidak ada di daftar `IP / CIDR`, atau kunci tidak memiliki lingkup endpoint itu. |
-| Integrasi menerima `429` | Batas laju terlampaui. Kurangi frekuensi atau naikkan **Batas laju** (maks. 600). |
-| Endpoint webhook ditolak saat disimpan | URL melanggar aturan SSRF di atas; gunakan alamat `https` publik. |
-| Pengiriman terus **Gagal** | Periksa kolom galat di log pengiriman; pastikan penerima menjawab 2xx dalam 10 detik. |
+| Gejala                                 | Penyebab & tindakan                                                                           |
+| -------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Integrasi menerima `401`               | Kunci salah, dicabut, atau kedaluwarsa. Periksa status di tabel; rotasi atau buat kunci baru. |
+| Integrasi menerima `403`               | IP penelepon tidak ada di daftar `IP / CIDR`, atau kunci tidak memiliki lingkup endpoint itu. |
+| Integrasi menerima `429`               | Batas laju terlampaui. Kurangi frekuensi atau naikkan **Batas laju** (maks. 600).             |
+| Endpoint webhook ditolak saat disimpan | URL melanggar aturan SSRF di atas; gunakan alamat `https` publik.                             |
+| Pengiriman terus **Gagal**             | Periksa kolom galat di log pengiriman; pastikan penerima menjawab 2xx dalam 10 detik.         |
 | Endpoint berstatus **Circuit breaker** | Perbaiki penerima, lalu **Aktifkan ulang endpoint** dan kirim ulang pengiriman yang tertunda. |
-| Kunci atau secret hilang | Tidak dapat dipulihkan. Lakukan rotasi untuk mendapat yang baru. |
+| Kunci atau secret hilang               | Tidak dapat dipulihkan. Lakukan rotasi untuk mendapat yang baru.                              |

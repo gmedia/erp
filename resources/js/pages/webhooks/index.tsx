@@ -9,6 +9,7 @@ import { TreasuryCrudDeleteDialog } from '@/components/treasury/TreasuryCrudDele
 import { AdminCrudTable } from '@/components/webhooks-api/AdminCrudTable';
 import { SecretRevealDialog } from '@/components/webhooks-api/SecretRevealDialog';
 import {
+    splitSecret,
     useApiAction,
     useSecretReveal,
     useSecretSubmit,
@@ -42,11 +43,6 @@ type EndpointAction = 'rotate' | 'test' | 'reenable';
 interface PendingAction {
     action: EndpointAction;
     item: WebhookEndpoint;
-}
-
-interface RotatedResponse {
-    data?: WebhookEndpoint;
-    signing_secret?: string;
 }
 
 export default function WebhooksPage() {
@@ -95,26 +91,33 @@ export default function WebhooksPage() {
                 ).data;
             }
             const path = action === 'rotate' ? 'rotate-secret' : 'test-ping';
+            const response = await axios.post(
+                `${ENDPOINT}/${item.ulid}/${path}`,
+            );
+            if (action !== 'rotate') return response.data;
 
-            return (await axios.post(`${ENDPOINT}/${item.ulid}/${path}`)).data;
-        },
-        successMessage: ({ action }) => t(`page.webhooks.${action}_done`),
-        errorMessage: t('page.webhooks.action_failed'),
-        onSuccess: ({ action }, data) => {
-            setPending(null);
-            if (action !== 'rotate') return;
-            const body = data as RotatedResponse;
-            if (typeof body.signing_secret === 'string') {
+            // Secret langsung ke dialog reveal; tidak ikut tersimpan di MutationCache.
+            const { secret, rest } = splitSecret(
+                response.data,
+                'signing_secret',
+            );
+            if (secret !== null) {
+                const endpoint = rest.data as WebhookEndpoint | undefined;
                 setGraceUntil(
-                    body.data?.rotation_grace_active
+                    endpoint?.rotation_grace_active
                         ? formatDateTimeByRegionalSettings(
-                              body.data.previous_secret_expires_at,
+                              endpoint.previous_secret_expires_at,
                           )
                         : null,
                 );
-                show(body.signing_secret, 'rotated');
+                show(secret, 'rotated');
             }
+
+            return rest;
         },
+        successMessage: ({ action }) => t(`page.webhooks.${action}_done`),
+        errorMessage: t('page.webhooks.action_failed'),
+        onSuccess: () => setPending(null),
     });
 
     const columns = useMemo(() => webhookColumns(), []);
@@ -192,9 +195,7 @@ export default function WebhooksPage() {
                     submit.mutate({
                         payload,
                         ulid: crud.selectedItem?.ulid ?? null,
-                        params: companyId
-                            ? { company_id: companyId }
-                            : undefined,
+                        companyId: companyId || undefined,
                     })
                 }
             />
@@ -223,6 +224,8 @@ export default function WebhooksPage() {
                 onClose={() => {
                     setGraceUntil(null);
                     clear();
+                    submit.reset();
+                    endpointAction.reset();
                 }}
             />
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { useOptionalTranslation } from '@/contexts/i18n-context';
+import { getActiveCompanyId, setActiveCompanyId } from '@/lib/active-company';
 import axios from '@/lib/axios';
 import { handleApiError } from '@/utils/errorHandling';
 import { translateOr } from '@/utils/i18nFallback';
@@ -27,12 +28,25 @@ export function useSecretReveal() {
     return { reveal, show, clear };
 }
 
+/** Pisahkan plaintext secret dari body respons agar sisanya aman disimpan di cache query. */
+export function splitSecret(
+    body: unknown,
+    secretKey: string,
+): { secret: string | null; rest: Record<string, unknown> } {
+    const { [secretKey]: secret, ...rest } = (body ?? {}) as Record<
+        string,
+        unknown
+    >;
+
+    return { secret: typeof secret === 'string' ? secret : null, rest };
+}
+
 interface SubmitVariables<TPayload> {
     payload: TPayload;
     /** ULID record yang diubah; null = buat baru. */
     ulid: string | null;
-    /** Query string tambahan (mis. `company_id`) hanya untuk create. */
-    params?: Record<string, string>;
+    /** Perusahaan tujuan create; dikirim sebagai `X-Company-Id` (header menang atas `?company_id=`). */
+    companyId?: string;
 }
 
 interface UseSecretSubmitOptions {
@@ -62,17 +76,38 @@ export function useSecretSubmit<TPayload extends object>({
         mutationFn: async ({
             payload,
             ulid,
-            params,
+            companyId,
         }: SubmitVariables<TPayload>) => {
             const response = ulid
                 ? await axios.put(`${endpoint}/${ulid}`, payload)
-                : await axios.post(endpoint, payload, { params });
+                : await axios.post(endpoint, payload, {
+                      headers: companyId
+                          ? { 'X-Company-Id': companyId }
+                          : undefined,
+                  });
+            const { secret, rest } = splitSecret(response.data, secretKey);
 
-            return response.data as Record<string, unknown>;
+            // Plaintext secret hanya diteruskan ke dialog reveal; tidak boleh tersimpan di
+            // `MutationCache` TanStack Query (`mutation.data`).
+            if (!ulid && secret !== null) {
+                onReveal(secret, 'created');
+            }
+
+            return rest;
         },
-        onSuccess: (data, variables) => {
-            void queryClient.invalidateQueries({ queryKey });
+        onSuccess: (_data, variables) => {
             const created = variables.ulid === null;
+            // Create untuk perusahaan lain: jadikan aktif agar tabel/switcher menampilkan record baru.
+            if (
+                created &&
+                variables.companyId &&
+                variables.companyId !== getActiveCompanyId()
+            ) {
+                setActiveCompanyId(variables.companyId);
+                void queryClient.invalidateQueries();
+            } else {
+                void queryClient.invalidateQueries({ queryKey });
+            }
             toast.success(
                 created
                     ? translateOr(
@@ -89,10 +124,6 @@ export function useSecretSubmit<TPayload extends object>({
                       ),
             );
             onSaved();
-            const secret = data[secretKey];
-            if (created && typeof secret === 'string') {
-                onReveal(secret, 'created');
-            }
         },
         onError: (error, variables) => {
             handleApiError(

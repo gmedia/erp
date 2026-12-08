@@ -30,6 +30,8 @@ export interface AsyncSelectProps<T extends object = Record<string, unknown>> {
     filterItems?: (item: T) => boolean;
     disabled?: boolean;
     leadingOption?: { value: string; label: string };
+    /** Header request tambahan (mis. `X-Company-Id` eksplisit); gunakan objek yang stabil. */
+    requestHeaders?: Record<string, string>;
 }
 
 export function AsyncSelect<T extends object = Record<string, unknown>>({
@@ -48,6 +50,7 @@ export function AsyncSelect<T extends object = Record<string, unknown>>({
     filterItems,
     disabled = false,
     leadingOption,
+    requestHeaders,
 }: Readonly<AsyncSelectProps<T>>) {
     const [open, setOpen] = React.useState(false);
     const [search, setSearch] = React.useState('');
@@ -102,6 +105,7 @@ export function AsyncSelect<T extends object = Record<string, unknown>>({
             try {
                 const response = await axios.get(url, {
                     params: { search: query, per_page: 50 },
+                    headers: requestHeaders,
                 });
                 // Handle Laravel Resource Collection structure: { data: [...] }
                 const data = response.data.data
@@ -116,7 +120,7 @@ export function AsyncSelect<T extends object = Record<string, unknown>>({
                 setLoading(false);
             }
         },
-        [url, filterItems],
+        [url, filterItems, requestHeaders],
     );
 
     // Initial fetch to get label if value is provided and initialLabel is not present
@@ -134,7 +138,9 @@ export function AsyncSelect<T extends object = Record<string, unknown>>({
                 try {
                     // Try to fetch specific item by ID
                     const [baseUrl] = url.split('?');
-                    const response = await axios.get(`${baseUrl}/${value}`);
+                    const response = await axios.get(`${baseUrl}/${value}`, {
+                        headers: requestHeaders,
+                    });
                     const data = response.data.data || response.data;
                     if (data) {
                         setSelectedLabel(labelFn(data));
@@ -160,6 +166,7 @@ export function AsyncSelect<T extends object = Record<string, unknown>>({
         labelFn,
         initialLabel,
         leadingOption,
+        requestHeaders,
     ]);
 
     // Fetch items on open or search

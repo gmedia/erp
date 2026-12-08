@@ -79,6 +79,7 @@ function ApiKeyFormFields({
             <CompanyBranchFields
                 isEdit={isEdit}
                 branchName={entity?.branch?.name}
+                entityCompanyId={entity?.company_id}
                 i18nPrefix="api_keys"
             />
             <MultiCheckboxField

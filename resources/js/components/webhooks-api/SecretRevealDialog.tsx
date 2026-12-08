@@ -9,8 +9,8 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { useClipboard } from '@/hooks/use-clipboard';
 import { Check, Copy, TriangleAlert } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
 interface SecretRevealDialogProps {
@@ -43,15 +43,21 @@ export function SecretRevealDialog({
     testIdPrefix,
     onClose,
 }: Readonly<SecretRevealDialogProps>) {
-    const [copiedText, copy] = useClipboard();
-    const copied = secret !== null && copiedText === secret;
+    // Hanya flag boolean: plaintext secret tidak pernah disalin ke state hook lain.
+    const [copied, setCopied] = useState(false);
+
+    useEffect(() => {
+        if (secret === null) setCopied(false);
+    }, [secret]);
 
     const handleCopy = async () => {
         if (secret === null) return;
-        const ok = await copy(secret);
-        if (ok) {
+        try {
+            await navigator.clipboard.writeText(secret);
+            setCopied(true);
             toast.success(copiedMessage);
-        } else {
+        } catch {
+            setCopied(false);
             toast.error(copyFailedMessage);
         }
     };

@@ -3637,6 +3637,7 @@
             "replay": "Kirim ulang",
             "replay_done": "Pengiriman diantrekan kembali.",
             "replay_failed": "Gagal mengantrekan pengiriman kembali.",
+            "replay_inactive": "Endpoint nonaktif. Aktifkan kembali sebelum mengirim ulang.",
             "deliveries_title": "Log pengiriman",
             "deliveries_description": "Pengiriman terbaru ke endpoint {name}.",
             "deliveries_empty": "Belum ada pengiriman.",
