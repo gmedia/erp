@@ -30,6 +30,6 @@ final class WebhookEndpointAccess
             return false;
         }
 
-        return $branchId === null || (int) $endpoint->branch_id === $branchId;
+        return $branchId === null || ($endpoint->branch_id !== null && (int) $endpoint->branch_id === $branchId);
     }
 }

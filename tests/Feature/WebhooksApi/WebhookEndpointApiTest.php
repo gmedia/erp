@@ -306,6 +306,18 @@ describe('izin, perusahaan & cabang', function () {
         getJson('/api/webhooks')->assertForbidden();
     });
 
+    it('replay terhadap delivery in-flight (pending) ditolak 422 dan tidak mengubah baris', function () {
+        Queue::fake();
+        WebhookTestSupport::actAsAdmin();
+        $endpoint = whEndpoint();
+        $delivery = WebhookDelivery::factory()->create(['webhook_endpoint_id' => $endpoint->id, 'status' => 'pending', 'attempts' => 2]);
+
+        postJson("/api/webhooks/{$endpoint->ulid}/deliveries/{$delivery->ulid}/replay")->assertUnprocessable();
+
+        expect($delivery->refresh()->status)->toBe('pending')->and($delivery->attempts)->toBe(2);
+        Queue::assertNothingPushed();
+    });
+
     it('endpoint perusahaan lain: 404 seragam untuk semua aksi (tidak ada oracle 422)', function () {
         WebhookTestSupport::actAsAdmin();
         $foreign = whEndpoint(['company_id' => whOtherCompany()->id]);
@@ -339,6 +351,14 @@ describe('izin, perusahaan & cabang', function () {
         getJson("/api/webhooks/{$global->ulid}")->assertNotFound();
         putJson("/api/webhooks/{$other->ulid}", ['name' => 'x'])->assertNotFound();
         postJson("/api/webhooks/{$other->ulid}/test-ping")->assertNotFound();
+
+        // Endpoint company-wide (branch_id null) di luar cakupan operator ber-cabang: 404 seragam untuk semua aksi.
+        $globalDelivery = WebhookDelivery::factory()->create(['webhook_endpoint_id' => $global->id, 'status' => 'dead_letter']);
+        putJson("/api/webhooks/{$global->ulid}", ['name' => 'x'])->assertNotFound();
+        deleteJson("/api/webhooks/{$global->ulid}")->assertNotFound();
+        postJson("/api/webhooks/{$global->ulid}/rotate-secret")->assertNotFound();
+        postJson("/api/webhooks/{$global->ulid}/deliveries/{$globalDelivery->ulid}/replay")->assertNotFound();
+        expect($global->refresh()->name)->not->toBe('x')->and($globalDelivery->refresh()->status)->toBe('dead_letter');
 
         $created = postJson('/api/webhooks', whPayload(['branch_id' => $branchB->id]))->assertCreated();
         expect($created->json('data.branch_id'))->toBe($branchA->id);

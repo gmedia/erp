@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Exceptions\ApiErrorException;
 use App\Models\WebhookDelivery;
 use App\Models\WebhookEndpoint;
+use App\Services\Webhooks\BoundedWebhookResponseStream;
 use App\Services\Webhooks\ValidatedWebhookTarget;
 use App\Services\Webhooks\WebhookPayloadSerializer;
 use App\Services\Webhooks\WebhookSigner;
@@ -17,6 +18,7 @@ use Illuminate\Http\Client\Response;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Throwable;
 
@@ -55,31 +57,13 @@ class DispatchWebhookDeliveryJob implements ShouldQueue
 
     public function handle(WebhookUrlValidator $validator, WebhookPayloadSerializer $serializer, WebhookSigner $signer): void
     {
-        $delivery = WebhookDelivery::query()->with('endpoint')->find($this->deliveryId);
+        $delivery = $this->claim();
 
-        if ($delivery === null
-            || in_array($delivery->status, [WebhookDelivery::STATUS_DELIVERED, WebhookDelivery::STATUS_DEAD_LETTER], true)) {
-            return;
-        }
-
-        if ($this->expectedRetryAt !== null
-            && ($delivery->status !== WebhookDelivery::STATUS_FAILED
-                || $delivery->next_retry_at?->getTimestamp() !== $this->expectedRetryAt)) {
+        if ($delivery === null) {
             return;
         }
 
         $endpoint = $delivery->endpoint;
-
-        if (! $endpoint->is_active) {
-            // Endpoint dinonaktifkan (manual / circuit breaker): tidak dikirim, dapat di-replay setelah diaktifkan.
-            $delivery->update([
-                'status' => WebhookDelivery::STATUS_FAILED,
-                'error_message' => 'endpoint_inactive',
-                'next_retry_at' => null,
-            ]);
-
-            return;
-        }
 
         try {
             $target = $validator->validate($endpoint->url);
@@ -99,8 +83,10 @@ class DispatchWebhookDeliveryJob implements ShouldQueue
             $timestamp,
         ));
 
+        $sink = new BoundedWebhookResponseStream;
+
         try {
-            $response = $this->send($target, $signer->headers($endpoint, $delivery->event, $delivery->ulid, $timestamp, $body), $body);
+            $response = $this->send($target, $signer->headers($endpoint, $delivery->event, $delivery->ulid, $timestamp, $body), $body, $sink);
         } catch (ConnectionException $exception) {
             $this->recordFailure($delivery, $endpoint, null, null, 'connection_error: ' . $exception->getMessage());
 
@@ -112,7 +98,7 @@ class DispatchWebhookDeliveryJob implements ShouldQueue
         }
 
         $status = $response->status();
-        $responseBody = $this->readBoundedBody($response);
+        $responseBody = $this->readBoundedBody($response, $sink);
 
         if ($response->successful()) {
             $this->recordSuccess($delivery, $endpoint, $status, $responseBody);
@@ -126,7 +112,7 @@ class DispatchWebhookDeliveryJob implements ShouldQueue
     /**
      * @param  array<string, string>  $headers
      */
-    private function send(ValidatedWebhookTarget $target, array $headers, string $body): Response
+    private function send(ValidatedWebhookTarget $target, array $headers, string $body, BoundedWebhookResponseStream $sink): Response
     {
         $timeout = min(10, max(1, (int) config('webhooks.timeout_seconds', 10)));
 
@@ -148,7 +134,7 @@ class DispatchWebhookDeliveryJob implements ShouldQueue
             ->connectTimeout(min(5, $timeout))
             ->withOptions([
                 'allow_redirects' => false,
-                'stream' => true,
+                'sink' => $sink,
                 'decode_content' => false,
                 'curl' => $curlOptions,
             ])
@@ -156,20 +142,82 @@ class DispatchWebhookDeliveryJob implements ShouldQueue
     }
 
     /**
-     * Baca paling banyak batas tersimpan (+ margin pemotongan UTF-8) dari stream: body respons tak berbatas
-     * tidak pernah dimuat penuh ke memori.
+     * Ambil paling banyak batas tersimpan (+ margin pemotongan UTF-8). Produksi (cURL) menulis ke `$sink`;
+     * respons `Http::fake()` tidak menyentuh sink sehingga dibaca dari stream respons dengan loop berbatas.
      */
-    private function readBoundedBody(Response $response): string
+    private function readBoundedBody(Response $response, BoundedWebhookResponseStream $sink): string
     {
-        $stream = $response->toPsrResponse()->getBody();
+        $limit = BoundedWebhookResponseStream::keepLimit();
+        $raw = (string) $sink;
 
-        try {
-            $raw = $stream->read(WebhookDelivery::RESPONSE_BODY_LIMIT + 4);
-        } finally {
-            $stream->close();
+        if ($raw === '') {
+            $stream = $response->toPsrResponse()->getBody();
+
+            try {
+                if ($stream->isSeekable()) {
+                    $stream->rewind();
+                }
+
+                while (! $stream->eof() && strlen($raw) < $limit) {
+                    $chunk = $stream->read($limit - strlen($raw));
+
+                    if ($chunk === '') {
+                        break;
+                    }
+
+                    $raw .= $chunk;
+                }
+            } finally {
+                $stream->close();
+            }
         }
 
         return $this->truncate($raw);
+    }
+
+    /**
+     * Klaim percobaan secara atomik (kunci baris) SEBELUM HTTP: replay/job basi/redelivery menjadi no-op.
+     */
+    private function claim(): ?WebhookDelivery
+    {
+        return DB::transaction(function (): ?WebhookDelivery {
+            $delivery = WebhookDelivery::query()->whereKey($this->deliveryId)->lockForUpdate()->first();
+
+            if ($delivery === null) {
+                return null;
+            }
+
+            if ($this->expectedRetryAt === null) {
+                if ($delivery->status !== WebhookDelivery::STATUS_PENDING) {
+                    return null;
+                }
+            } elseif ($delivery->status !== WebhookDelivery::STATUS_FAILED
+                || $delivery->next_retry_at === null
+                || $delivery->next_retry_at->getTimestamp() !== $this->expectedRetryAt) {
+                return null;
+            }
+
+            $endpoint = WebhookEndpoint::query()->find($delivery->webhook_endpoint_id);
+
+            if ($endpoint === null || ! $endpoint->is_active) {
+                // Endpoint dinonaktifkan (manual / circuit breaker): tidak dikirim, dapat di-replay setelah diaktifkan.
+                $delivery->update([
+                    'status' => WebhookDelivery::STATUS_FAILED,
+                    'error_message' => 'endpoint_inactive',
+                    'next_retry_at' => null,
+                ]);
+
+                return null;
+            }
+
+            $delivery->update([
+                'status' => WebhookDelivery::STATUS_PENDING,
+                'next_retry_at' => null,
+            ]);
+            $delivery->setRelation('endpoint', $endpoint);
+
+            return $delivery;
+        });
     }
 
     private function recordSuccess(WebhookDelivery $delivery, WebhookEndpoint $endpoint, int $status, string $responseBody): void
@@ -211,16 +259,18 @@ class DispatchWebhookDeliveryJob implements ShouldQueue
 
         $tripped = $this->tripCircuitBreaker($endpoint);
 
-        if ($tripped && ! $deadLetter) {
-            // Endpoint baru dinonaktifkan: tidak ada retry tertunda; error asli (mis. http_500) tetap tercatat.
+        if ($deadLetter) {
+            return;
+        }
+
+        if ($tripped || ! WebhookEndpoint::query()->whereKey($endpoint->id)->value('is_active')) {
+            // Endpoint dinonaktifkan (trip ini atau worker lain): tidak ada retry tertunda; error asli tetap tercatat.
             $delivery->update(['next_retry_at' => null]);
 
             return;
         }
 
-        if (! $deadLetter) {
-            static::dispatch($delivery->id, $retryAt->getTimestamp())->delay($retryAt);
-        }
+        static::dispatch($delivery->id, $retryAt->getTimestamp())->delay($retryAt);
     }
 
     /**

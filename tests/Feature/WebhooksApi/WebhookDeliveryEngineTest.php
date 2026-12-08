@@ -6,6 +6,7 @@ use App\Models\Company;
 use App\Models\SalesOrder;
 use App\Models\WebhookDelivery;
 use App\Models\WebhookEndpoint;
+use App\Services\Webhooks\BoundedWebhookResponseStream;
 use App\Services\Webhooks\WebhookDispatcher;
 use App\Services\Webhooks\WebhookPayloadSerializer;
 use App\Services\Webhooks\WebhookSigner;
@@ -48,7 +49,10 @@ function whPending(array $endpointAttributes = [], array $deliveryAttributes = [
 function whRun(WebhookDelivery $delivery): void
 {
     // Job dijalankan sinkron dengan container; dispatch ulang (retry) ditangkap Queue::fake pada tes terkait.
-    (new DispatchWebhookDeliveryJob($delivery->id))->handle(
+    $delivery->refresh();
+    $expectedRetryAt = $delivery->status === WebhookDelivery::STATUS_FAILED ? $delivery->next_retry_at?->getTimestamp() : null;
+
+    (new DispatchWebhookDeliveryJob($delivery->id, $expectedRetryAt))->handle(
         app(WebhookUrlValidator::class),
         app(WebhookPayloadSerializer::class),
         app(WebhookSigner::class),
@@ -165,7 +169,7 @@ describe('SSRF, DNS rebinding, pin IP & redirect', function () {
         'https://93.184.216.34/hook',
     ]);
 
-    it('opsi klien: protokol dikunci ke HTTPS, maxredirs 0, connect timeout <= 5, stream tanpa dekode', function () {
+    it('opsi klien: protokol dikunci ke HTTPS, maxredirs 0, connect timeout <= 5, sink berbatas (bukan stream) tanpa dekode', function () {
         $captured = [];
         Http::fake(function (Request $request, array $options) use (&$captured) {
             $captured = $options;
@@ -179,7 +183,8 @@ describe('SSRF, DNS rebinding, pin IP & redirect', function () {
         expect($captured['curl'][CURLOPT_PROTOCOLS] ?? null)->toBe(CURLPROTO_HTTPS)
             ->and($captured['curl'][CURLOPT_MAXREDIRS] ?? null)->toBe(0)
             ->and($captured['connect_timeout'] ?? 99)->toBeLessThanOrEqual(5)
-            ->and($captured['stream'] ?? null)->toBeTrue()
+            ->and($captured)->not->toHaveKey('stream')
+            ->and($captured['sink'] ?? null)->toBeInstanceOf(BoundedWebhookResponseStream::class)
             ->and($captured['decode_content'] ?? null)->toBeFalse();
     });
 
@@ -269,6 +274,19 @@ describe('crypto fail-closed & body respons terbatas', function () {
             ->toThrow(RuntimeException::class, 'webhook_signing_secret_unavailable');
     });
 
+    it('signer menolak secret kosong atau hanya spasi', function (string $secret) {
+        expect(fn () => app(WebhookSigner::class)->sign($secret, 1, '{}'))
+            ->toThrow(RuntimeException::class, 'webhook_signing_secret_unavailable');
+    })->with(['kosong' => [''], 'spasi' => ['   ']]);
+
+    it('signatureHeader menolak signing_secret hanya spasi', function () {
+        [$endpoint] = whPending();
+        $endpoint->signing_secret = '   ';
+
+        expect(fn () => app(WebhookSigner::class)->signatureHeader($endpoint, 1, '{}'))
+            ->toThrow(RuntimeException::class, 'webhook_signing_secret_unavailable');
+    });
+
     it('body respons sangat besar hanya dibaca sebatas batas dan tersimpan terpotong aman', function () {
         $big = str_repeat('é', 3_000_000);
         Http::fake(['*' => Http::response($big, 200)]);
@@ -281,6 +299,65 @@ describe('crypto fail-closed & body respons terbatas', function () {
             ->and(strlen($stored))->toBeLessThanOrEqual(WebhookDelivery::RESPONSE_BODY_LIMIT)
             ->and(mb_check_encoding($stored, 'UTF-8'))->toBeTrue()
             ->and($stored)->toStartWith('éé');
+    });
+});
+
+describe('BoundedWebhookResponseStream', function () {
+    it('body 10 KB tidak abort, hanya menyimpan <= RESPONSE_BODY_LIMIT + 4 byte', function () {
+        $sink = new BoundedWebhookResponseStream;
+        $chunk = str_repeat('a', 1000);
+        $written = 0;
+
+        for ($i = 0; $i < 10; $i++) {
+            $written += $sink->write($chunk);
+        }
+
+        expect($written)->toBe(10_000)
+            ->and(strlen((string) $sink))->toBe(WebhookDelivery::RESPONSE_BODY_LIMIT + 4)
+            ->and($sink->getSize())->toBe(2052);
+    });
+
+    it('melewati 1 MiB write() mengembalikan 0 (abort) tanpa menambah memori', function () {
+        $sink = new BoundedWebhookResponseStream;
+        $chunk = str_repeat('b', 65_536);
+        $aborted = false;
+
+        for ($i = 0; $i < 20; $i++) {
+            if ($sink->write($chunk) === 0) {
+                $aborted = true;
+                break;
+            }
+        }
+
+        expect($aborted)->toBeTrue()
+            ->and(strlen((string) $sink))->toBe(2052);
+    });
+
+    it('mendukung read/rewind/eof/getContents dengan bersih', function () {
+        $sink = new BoundedWebhookResponseStream;
+        $sink->write('halo dunia');
+
+        expect($sink->isReadable())->toBeTrue()
+            ->and($sink->isWritable())->toBeTrue()
+            ->and($sink->isSeekable())->toBeTrue()
+            ->and($sink->read(4))->toBe('halo')
+            ->and($sink->tell())->toBe(4)
+            ->and($sink->eof())->toBeFalse()
+            ->and($sink->getContents())->toBe(' dunia')
+            ->and($sink->eof())->toBeTrue();
+
+        $sink->rewind();
+        expect($sink->getContents())->toBe('halo dunia');
+    });
+
+    it('respons 200 dengan body 10 KB tetap delivered dan tersimpan terpotong', function () {
+        Http::fake(['*' => Http::response(str_repeat('x', 10_240), 200)]);
+        [, $delivery] = whPending();
+
+        whRun($delivery);
+
+        expect($delivery->refresh()->status)->toBe('delivered')
+            ->and(strlen($delivery->response_body))->toBe(WebhookDelivery::RESPONSE_BODY_LIMIT);
     });
 });
 
@@ -370,7 +447,7 @@ describe('retry, dead letter & circuit breaker', function () {
     it('percobaan ke-5 yang gagal -> dead_letter tanpa jadwal ulang', function () {
         Http::fake(['*' => Http::response('', 503)]);
         Queue::fake();
-        [, $delivery] = whPending([], ['status' => 'failed', 'attempts' => 4]);
+        [, $delivery] = whPending([], ['status' => 'failed', 'attempts' => 4, 'next_retry_at' => now()->addMinute()]);
 
         whRun($delivery);
 
@@ -425,6 +502,40 @@ describe('retry, dead letter & circuit breaker', function () {
         Http::assertSentCount(2);
         expect($delivery->refresh()->attempts)->toBe(2);
         expect($endpoint->refresh()->is_active)->toBeTrue();
+    });
+
+    it('redelivery job awal (expectedRetryAt null) pada delivery berstatus failed adalah no-op', function () {
+        Http::fake();
+        [, $delivery] = whPending([], ['status' => 'failed', 'attempts' => 1, 'next_retry_at' => now()->addMinute()]);
+
+        (new DispatchWebhookDeliveryJob($delivery->id))->handle(
+            app(WebhookUrlValidator::class),
+            app(WebhookPayloadSerializer::class),
+            app(WebhookSigner::class),
+        );
+
+        Http::assertNothingSent();
+        expect($delivery->refresh()->status)->toBe('failed')->and($delivery->attempts)->toBe(1);
+    });
+
+    it('kegagalan pada endpoint yang sudah dinonaktifkan circuit breaker tidak menjadwalkan retry tertunda', function () {
+        Queue::fake();
+        [$endpoint, $delivery] = whPending(['consecutive_failures' => 5]);
+
+        // Worker lain men-trip breaker setelah klaim kita tetapi sebelum kegagalan dicatat.
+        Http::fake(function () use ($endpoint) {
+            WebhookEndpoint::query()->whereKey($endpoint->id)->update(['is_active' => false, 'disabled_at' => now()]);
+
+            return Http::response('', 500);
+        });
+
+        whRun($delivery);
+
+        $delivery->refresh();
+        expect($delivery->status)->toBe('failed')
+            ->and($delivery->error_message)->toBe('http_500')
+            ->and($delivery->next_retry_at)->toBeNull();
+        Queue::assertNothingPushed();
     });
 
     it('job retry tertunda membawa expectedRetryAt yang sama dengan next_retry_at', function () {

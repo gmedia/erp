@@ -208,7 +208,7 @@ class WebhookEndpointController extends Controller
                 throw ApiErrorException::translated(422, 'webhook.delivery_not_replayable', 'webhook.delivery_not_replayable');
             }
 
-            if (! $webhookEndpoint->is_active) {
+            if (! WebhookEndpoint::query()->whereKey($webhookEndpoint->id)->value('is_active')) {
                 throw ApiErrorException::translated(422, 'webhook.endpoint_inactive', 'webhook.endpoint_inactive');
             }
 

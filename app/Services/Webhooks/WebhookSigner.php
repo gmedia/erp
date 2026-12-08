@@ -16,6 +16,10 @@ class WebhookSigner
 {
     public function sign(string $secret, int $timestamp, string $body): string
     {
+        if (trim($secret) === '') {
+            throw new RuntimeException('webhook_signing_secret_unavailable');
+        }
+
         return hash_hmac('sha256', $timestamp . '.' . $body, $secret);
     }
 
@@ -24,7 +28,7 @@ class WebhookSigner
         $secret = $endpoint->signing_secret;
 
         // Fail closed: ciphertext rusak (decrypt gagal) tidak boleh menghasilkan tanda tangan berkunci "".
-        if (! is_string($secret) || $secret === '') {
+        if (! is_string($secret) || trim($secret) === '') {
             throw new RuntimeException('webhook_signing_secret_unavailable');
         }
 
@@ -33,7 +37,7 @@ class WebhookSigner
         if ($endpoint->hasActivePreviousSecret()) {
             $previous = $endpoint->previous_secret;
 
-            if (! is_string($previous) || $previous === '') {
+            if (! is_string($previous) || trim($previous) === '') {
                 throw new RuntimeException('webhook_signing_secret_unavailable');
             }
 
