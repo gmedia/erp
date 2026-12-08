@@ -7738,6 +7738,8 @@
     "intercompany.reversal_date_before_transaction": "The reversal date cannot be earlier than the transaction date.",
     "intercompany.elimination_rule_duplicate": "An elimination rule with the same source account, target account, and rule type already exists.",
     "intercompany.in_use": "This record is referenced by intercompany transactions and cannot be deleted.",
+    "intercompany.counterpart_account_is_control": "The :side counterpart account must not be an intercompany control account (receivable/payable).",
+    "intercompany.converted_amount_invalid": "The converted amount must be greater than zero. Check the exchange rate.",
     "manufacturing.bom_cycle_detected": "A BOM cannot contain itself directly or indirectly (circular reference).",
     "manufacturing.bom_depth_exceeded": "The BOM structure is deeper than the :max level limit.",
     "manufacturing.bom_no_active_version": "This BOM has no active version to explode.",

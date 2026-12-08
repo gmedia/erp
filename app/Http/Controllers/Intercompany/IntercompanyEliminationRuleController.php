@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Intercompany;
 
+use App\Domain\Company\CompanyScopeResolver;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Intercompany\SaveIntercompanyEliminationRuleRequest;
@@ -13,7 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 /**
- * Aturan eliminasi antar perusahaan (T4D-PR4, #1093). Konfigurasi global (tanpa cakupan perusahaan).
+ * Aturan eliminasi antar perusahaan (T4D-PR4, #1093). Konfigurasi global (tanpa cakupan perusahaan): tulis hanya untuk `view_all_companies`.
  * Duplikat (source_account_code, target_account_code, rule_type) ditolak 422, baik lewat pra-cek
  * maupun lewat UniqueConstraintViolationException bila kalah balapan.
  */
@@ -49,6 +50,8 @@ class IntercompanyEliminationRuleController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        $this->ensureGlobalConfigurationAllowed($request);
+
         $validated = $request->validate(SaveIntercompanyEliminationRuleRequest::rulesFor(true));
         $this->assertNotDuplicate($validated, null);
 
@@ -62,6 +65,8 @@ class IntercompanyEliminationRuleController extends Controller
 
     public function update(Request $request, IntercompanyEliminationRule $intercompanyEliminationRule): JsonResponse
     {
+        $this->ensureGlobalConfigurationAllowed($request);
+
         $validated = $request->validate(SaveIntercompanyEliminationRuleRequest::rulesFor(false));
         $this->assertNotDuplicate([...$intercompanyEliminationRule->only(['source_account_code', 'target_account_code', 'rule_type']), ...$validated], $intercompanyEliminationRule->id);
 
@@ -74,9 +79,22 @@ class IntercompanyEliminationRuleController extends Controller
         return (new IntercompanyEliminationRuleResource($rule->refresh()))->response();
     }
 
-    public function destroy(IntercompanyEliminationRule $intercompanyEliminationRule): JsonResponse
+    public function destroy(Request $request, IntercompanyEliminationRule $intercompanyEliminationRule): JsonResponse
     {
+        $this->ensureGlobalConfigurationAllowed($request);
+
         return $this->destroyModel($intercompanyEliminationRule);
+    }
+
+    /**
+     * Aturan eliminasi bersifat GLOBAL (memengaruhi konsolidasi semua perusahaan): hanya pengguna dengan
+     * `view_all_companies` boleh mengubahnya; pengguna satu perusahaan ditolak 403 sebelum validasi (anti-oracle).
+     */
+    private function ensureGlobalConfigurationAllowed(Request $request): void
+    {
+        if (! app(CompanyScopeResolver::class)->userCanViewAllCompanies($request->user())) {
+            throw ApiErrorException::translated(403, 'company.scope_forbidden', 'company.scope_forbidden');
+        }
     }
 
     /**

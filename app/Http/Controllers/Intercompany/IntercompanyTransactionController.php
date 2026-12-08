@@ -21,6 +21,8 @@ use App\Support\Access\BranchScopeResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 /**
  * Transaksi antar perusahaan (T4D-PR4, #1093). Route key `ulid` (Rule 10).
@@ -45,7 +47,7 @@ class IntercompanyTransactionController extends Controller
 
         $transactions = IntercompanyTransaction::query()
             ->with(IntercompanyTransaction::RESOURCE_RELATIONS)
-            ->when($scopeCompanyId !== null, fn (Builder $query) => $query->involvingCompany($scopeCompanyId))
+            ->when($scopeCompanyId !== null, fn (Builder $query) => $this->constrainToScope($query, $request, $scopeCompanyId))
             ->when($this->stringFilter($request, 'status') !== null, fn (Builder $query) => $query->where('status', $this->stringFilter($request, 'status')))
             ->when($this->stringFilter($request, 'transaction_type') !== null, fn (Builder $query) => $query->where('transaction_type', $this->stringFilter($request, 'transaction_type')))
             ->when($this->intFilter($request, 'source_company_id') !== null, fn (Builder $query) => $query->where('source_company_id', $this->intFilter($request, 'source_company_id')))
@@ -96,11 +98,17 @@ class IntercompanyTransactionController extends Controller
     {
         $this->ensureInScope($request, $intercompanyTransaction);
 
-        if ($intercompanyTransaction->status !== IntercompanyTransaction::STATUS_DRAFT) {
-            throw ApiErrorException::translated(422, 'intercompany.not_draft', 'intercompany.not_draft');
-        }
+        return DB::transaction(function () use ($intercompanyTransaction): JsonResponse {
+            // Status dicek ulang di bawah kunci baris agar tidak balapan dengan submit/approve/post.
+            /** @var IntercompanyTransaction $locked */
+            $locked = IntercompanyTransaction::query()->lockForUpdate()->findOrFail($intercompanyTransaction->id);
 
-        return $this->destroyModel($intercompanyTransaction);
+            if ($locked->status !== IntercompanyTransaction::STATUS_DRAFT) {
+                throw ApiErrorException::translated(422, 'intercompany.not_draft', 'intercompany.not_draft');
+            }
+
+            return $this->destroyModel($locked);
+        });
     }
 
     public function submit(Request $request, IntercompanyTransaction $intercompanyTransaction, SubmitIntercompanyTransactionAction $action): JsonResponse
@@ -150,11 +158,27 @@ class IntercompanyTransactionController extends Controller
     {
         $scopeCompanyId = $this->scopeCompanyId($request);
 
+        // Pengguna terbatas tidak mendapat `exists:companies` (oracle keberadaan perusahaan lain): id asing
+        // cukup menghasilkan hasil kosong karena query sudah dibatasi ke perusahaan aktif.
+        $companyRule = ['bail', 'nullable', 'integer', 'min:1', 'max:999999999999999999'];
+        if ($scopeCompanyId === null) {
+            $companyRule[] = 'exists:companies,id';
+        }
+
         $validated = $request->validate([
             'as_of_date' => ['nullable', 'date_format:Y-m-d'],
-            'date_from' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:as_of_date'],
-            'source_company_id' => ['bail', 'nullable', 'integer', 'exists:companies,id'],
-            'target_company_id' => ['bail', 'nullable', 'integer', 'exists:companies,id'],
+            'date_from' => [
+                'bail',
+                'nullable',
+                'date_format:Y-m-d',
+                Rule::when(
+                    $request->filled('as_of_date'),
+                    ['before_or_equal:as_of_date'],
+                    ['before_or_equal:' . now()->toDateString()],
+                ),
+            ],
+            'source_company_id' => $companyRule,
+            'target_company_id' => $companyRule,
         ]);
 
         return response()->json([
@@ -181,28 +205,10 @@ class IntercompanyTransactionController extends Controller
     }
 
     /**
-     * Dokumen di luar pasangan perusahaan aktif berstatus 404 (tidak membocorkan keberadaan).
+     * Dokumen di luar pasangan perusahaan aktif, atau milik cabang di luar cakupan cabang pengguna pada sisi
+     * perusahaan aktifnya, berstatus 404 (tidak membocorkan keberadaan). Sisi tanpa cabang = tingkat perusahaan.
      */
     private function ensureInScope(Request $request, IntercompanyTransaction $transaction): void
-    {
-        $scopeCompanyId = $this->scopeCompanyId($request);
-
-        if (
-            $scopeCompanyId !== null
-            && (int) $transaction->source_company_id !== $scopeCompanyId
-            && (int) $transaction->target_company_id !== $scopeCompanyId
-        ) {
-            abort(404);
-        }
-    }
-
-    /**
-     * Pengguna terbatas hanya boleh menulis dokumen yang melibatkan perusahaan aktifnya, dan cabang di
-     * sisi perusahaan aktif itu wajib termasuk cabang yang diizinkan baginya (BranchScopeResolver).
-     * Dijalankan pada input mentah sebelum validasi; nilai non-ID polos dilewati agar validasi yang menolaknya.
-     * PUT parsial memakai nilai dokumen saat ini untuk atribut yang tidak dikirim.
-     */
-    private function ensurePayloadInScope(Request $request, ?IntercompanyTransaction $current): void
     {
         $scopeCompanyId = $this->scopeCompanyId($request);
 
@@ -210,11 +216,86 @@ class IntercompanyTransactionController extends Controller
             return;
         }
 
-        // Nilai yang dikirim tetapi bukan ID polos (array/bool/notasi) ditolak validasi (422); jangan ditebak di sini.
-        foreach (['source_company_id', 'target_company_id', 'source_branch_id', 'target_branch_id'] as $key) {
-            if ($request->has($key) && $request->input($key) !== null && $this->plainId($request->input($key)) === null) {
-                return;
+        $isSource = (int) $transaction->source_company_id === $scopeCompanyId;
+        $isTarget = (int) $transaction->target_company_id === $scopeCompanyId;
+
+        if (! $isSource && ! $isTarget) {
+            abort(404);
+        }
+
+        $allowed = $this->allowedBranchIds($request, $scopeCompanyId);
+
+        foreach ([[$isSource, $transaction->source_branch_id], [$isTarget, $transaction->target_branch_id]] as [$involved, $branchId]) {
+            if ($involved && $branchId !== null && ! in_array((int) $branchId, $allowed, true)) {
+                abort(404);
             }
+        }
+    }
+
+    /**
+     * Daftar: perusahaan aktif sebagai sumber/target, dengan cabang sisi itu null atau diizinkan.
+     *
+     * @param  Builder<IntercompanyTransaction>  $query
+     * @return Builder<IntercompanyTransaction>
+     */
+    private function constrainToScope(Builder $query, Request $request, int $scopeCompanyId): Builder
+    {
+        $allowed = $this->allowedBranchIds($request, $scopeCompanyId);
+
+        return $query->where(function (Builder $outer) use ($scopeCompanyId, $allowed): void {
+            $outer->where(function (Builder $side) use ($scopeCompanyId, $allowed): void {
+                $side->where('source_company_id', $scopeCompanyId)
+                    ->where(fn (Builder $branch) => $branch->whereNull('source_branch_id')->orWhereIn('source_branch_id', $allowed));
+            })->orWhere(function (Builder $side) use ($scopeCompanyId, $allowed): void {
+                $side->where('target_company_id', $scopeCompanyId)
+                    ->where(fn (Builder $branch) => $branch->whereNull('target_branch_id')->orWhereIn('target_branch_id', $allowed));
+            });
+        });
+    }
+
+    /**
+     * Cabang yang diizinkan bagi pengguna di perusahaan $companyId, termasuk cabang legacy tanpa `company_id`
+     * bila $companyId adalah perusahaan default (selaras SaveIntercompanyTransactionAction::assertBranchBelongsTo).
+     *
+     * @return list<int>
+     */
+    private function allowedBranchIds(Request $request, int $companyId): array
+    {
+        $resolver = app(BranchScopeResolver::class);
+        $user = $request->user();
+        $allowed = $resolver->allowedBranchIds($user, $companyId);
+
+        if ($user !== null && $companyId === app(CompanyScopeResolver::class)->defaultCompanyId()) {
+            $legacy = Branch::query()->whereNull('company_id');
+
+            if (! $resolver->userCanViewAllBranches($user)) {
+                $ownBranchId = $resolver->resolveUserBranchId($user);
+
+                if ($ownBranchId !== null) {
+                    $legacy->whereKey($ownBranchId);
+                }
+            }
+
+            $allowed = array_values(array_unique([...$allowed, ...$legacy->pluck('id')->map(fn ($id): int => (int) $id)->all()]));
+        }
+
+        return $allowed;
+    }
+
+    /**
+     * Pengguna terbatas hanya boleh menulis dokumen yang melibatkan perusahaan aktifnya, dan cabang milik
+     * perusahaan aktif itu wajib termasuk cabang yang diizinkan baginya (BranchScopeResolver).
+     * Dijalankan pada input mentah sebelum validasi. Setiap field dinilai MANDIRI: nilai non-ID polos pada satu
+     * field tidak membatalkan pemeriksaan field lain (mencegah bypass 403 menjadi oracle 422). Nilai cacat
+     * dianggap tidak diketahui (dilewati untuk field itu saja; validasi yang menolaknya). PUT parsial memakai
+     * nilai dokumen saat ini untuk perusahaan yang tidak dikirim.
+     */
+    private function ensurePayloadInScope(Request $request, ?IntercompanyTransaction $current): void
+    {
+        $scopeCompanyId = $this->scopeCompanyId($request);
+
+        if ($scopeCompanyId === null) {
+            return;
         }
 
         $sourceCompanyId = $this->plainId($request->input('source_company_id')) ?? $current?->source_company_id;
@@ -228,18 +309,22 @@ class IntercompanyTransactionController extends Controller
             throw ApiErrorException::translated(403, 'company.scope_forbidden', 'company.scope_forbidden');
         }
 
-        $allowedBranchIds = app(BranchScopeResolver::class)->allowedBranchIds($request->user(), $scopeCompanyId);
+        $allowedBranchIds = $this->allowedBranchIds($request, $scopeCompanyId);
+        $defaultCompanyId = app(CompanyScopeResolver::class)->defaultCompanyId();
 
         foreach (['source_branch_id', 'target_branch_id'] as $key) {
             $branchId = $this->plainId($request->input($key));
 
-            // Cabang milik perusahaan aktif tetapi di luar cakupan cabang pengguna -> 403. Cabang milik perusahaan
-            // lain diputuskan aksi (422 branch_company_mismatch).
-            if (
-                $branchId !== null
-                && ! in_array($branchId, $allowedBranchIds, true)
-                && Branch::query()->whereKey($branchId)->where('company_id', $scopeCompanyId)->exists()
-            ) {
+            if ($branchId === null || in_array($branchId, $allowedBranchIds, true)) {
+                continue;
+            }
+
+            // Cabang milik perusahaan aktif (termasuk legacy tanpa company_id = default) tetapi di luar cakupan
+            // cabang pengguna -> 403. Cabang perusahaan lain diputuskan aksi (422 branch_company_mismatch).
+            $branch = Branch::query()->whereKey($branchId)->first(['id', 'company_id']);
+            $branchCompanyId = $branch === null ? null : ($branch->company_id !== null ? (int) $branch->company_id : $defaultCompanyId);
+
+            if ($branchCompanyId === $scopeCompanyId) {
                 throw ApiErrorException::translated(403, 'company.scope_forbidden', 'company.scope_forbidden');
             }
         }

@@ -2,6 +2,7 @@
 
 namespace App\Actions\Intercompany;
 
+use App\Actions\Approvals\TriggerApprovalAction;
 use App\Exceptions\ApiErrorException;
 use App\Models\ApprovalRequest;
 use App\Models\IntercompanyTransaction;
@@ -12,11 +13,15 @@ use Illuminate\Support\Facades\DB;
  * Persetujuan langsung (tanpa ApprovalFlow) transaksi antar perusahaan (T4D-PR4, #1093).
  *
  * Hanya untuk dokumen `pending_approval` yang TIDAK sedang berada dalam alur persetujuan aktif;
- * bila ada alur aktif, selesaikan lewat Kotak Persetujuan. SoD `EnforcesApprovalSoD` ditegakkan:
+ * bila ada alur aktif atau alur yang berlaku, selesaikan lewat Kotak Persetujuan. SoD `EnforcesApprovalSoD` ditegakkan:
  * pengaju dan pembuat dokumen ditolak 403.
  */
 class ApproveIntercompanyTransactionAction
 {
+    public function __construct(
+        private readonly TriggerApprovalAction $approvals,
+    ) {}
+
     public function execute(IntercompanyTransaction $transaction): IntercompanyTransaction
     {
         return DB::transaction(function () use ($transaction): IntercompanyTransaction {
@@ -39,7 +44,8 @@ class ApproveIntercompanyTransactionAction
                 ->whereIn('status', ['pending', 'in_progress'])
                 ->exists();
 
-            if ($flowActive) {
+            // Alur yang diaktifkan belakangan (setelah submit) tidak boleh dilewati lewat approve langsung.
+            if ($flowActive || $this->approvals->hasApplicableFlow($locked)) {
                 throw ApiErrorException::translated(422, 'intercompany.approval_flow_active', 'intercompany.approval_flow_active');
             }
 

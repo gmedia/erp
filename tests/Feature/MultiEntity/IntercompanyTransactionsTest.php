@@ -309,7 +309,7 @@ describe('CRUD, validasi domain, dan isolasi perusahaan', function () {
         $world = icWorld();
         Sanctum::actingAs(icUser($world['a']));
 
-        postJson('/api/intercompany-transactions', icPayload($world, ['source_company_id' => [1], 'currency_id' => ['x']]))
+        postJson('/api/intercompany-transactions', icPayload($world, ['source_company_id' => [1], 'target_company_id' => $world['a']->id, 'currency_id' => ['x']]))
             ->assertStatus(422)
             ->assertJsonValidationErrors(['source_company_id', 'currency_id']);
     });
@@ -412,7 +412,7 @@ describe('CRUD, validasi domain, dan isolasi perusahaan', function () {
 
         foreach ([[1], true, '1e3', '-1', ['x' => 1]] as $bad) {
             postJson('/api/intercompany-transactions', icPayload($world, ['source_branch_id' => $bad]))->assertStatus(422);
-            postJson('/api/intercompany-transactions', icPayload($world, ['source_company_id' => $bad]))->assertStatus(422);
+            postJson('/api/intercompany-transactions', icPayload($world, ['source_company_id' => $bad, 'target_company_id' => $world['a']->id]))->assertStatus(422);
         }
     });
 
@@ -893,7 +893,7 @@ describe('Rekonsiliasi', function () {
 describe('Aturan eliminasi', function () {
     it('CRUD via ULID', function () {
         $world = icWorld();
-        Sanctum::actingAs(icUser($world['a']));
+        Sanctum::actingAs(icUser($world['a'], [...IC_ALL_PERMISSIONS, 'view_all_companies']));
 
         $ulid = postJson('/api/intercompany-elimination-rules', eliminationPayload())->assertCreated()->assertJsonPath('data.is_active', true)->json('data.ulid');
         getJson("/api/intercompany-elimination-rules/{$ulid}")->assertOk()->assertJsonPath('data.source_account_code', '11900');
@@ -904,7 +904,7 @@ describe('Aturan eliminasi', function () {
 
     it('menolak duplikat kunci komposit (create dan update) dengan 422', function () {
         $world = icWorld();
-        Sanctum::actingAs(icUser($world['a']));
+        Sanctum::actingAs(icUser($world['a'], [...IC_ALL_PERMISSIONS, 'view_all_companies']));
 
         postJson('/api/intercompany-elimination-rules', eliminationPayload())->assertCreated();
         postJson('/api/intercompany-elimination-rules', eliminationPayload(['name' => 'Duplikat']))
@@ -918,7 +918,7 @@ describe('Aturan eliminasi', function () {
 
     it('menolak tipe aturan tidak valid dan kode akun berformat salah', function () {
         $world = icWorld();
-        Sanctum::actingAs(icUser($world['a']));
+        Sanctum::actingAs(icUser($world['a'], [...IC_ALL_PERMISSIONS, 'view_all_companies']));
 
         postJson('/api/intercompany-elimination-rules', eliminationPayload(['rule_type' => 'lainnya']))->assertStatus(422)->assertJsonValidationErrors('rule_type');
         postJson('/api/intercompany-elimination-rules', eliminationPayload(['source_account_code' => '11 900;']))->assertStatus(422)->assertJsonValidationErrors('source_account_code');
@@ -934,6 +934,177 @@ describe('Aturan eliminasi', function () {
         postJson('/api/intercompany-elimination-rules', eliminationPayload(['source_account_code' => '1']))->assertForbidden();
         putJson("/api/intercompany-elimination-rules/{$rule->ulid}", ['name' => 'x'])->assertForbidden();
         deleteJson("/api/intercompany-elimination-rules/{$rule->ulid}")->assertForbidden();
+    });
+});
+
+describe('Perbaikan review PR #1144', function () {
+    it('memposting transaksi bertanggal tahun fiskal sebelumnya setelah rollover versi COA (tanpa line_account_outside_coa)', function () {
+        $world = icWorld();
+        Sanctum::actingAs(icUser($world['a']));
+
+        $previousYear = FiscalYear::factory()->create(['name' => 'FY-2025-ic', 'start_date' => '2025-01-01', 'end_date' => '2025-12-31', 'status' => 'open']);
+        $previousCoa = CoaVersion::factory()->create(['fiscal_year_id' => $previousYear->id, 'status' => 'active']);
+        icAccount($previousCoa, '11900', 'asset', 'debit', 'Piutang Antar Perusahaan');
+        icAccount($previousCoa, '21900', 'liability', 'credit', 'Utang Antar Perusahaan');
+        icAccount($previousCoa, '41950', 'revenue', 'credit', 'Pendapatan Antar Perusahaan');
+        icAccount($previousCoa, '51950', 'expense', 'debit', 'Beban Antar Perusahaan');
+
+        $tx = icApproved($world, ['transaction_date' => '2025-06-15']);
+
+        postJson("/api/intercompany-transactions/{$tx->ulid}/post")->assertOk()->assertJsonPath('data.status', 'posted');
+        $tx->refresh();
+
+        $source = JournalEntry::query()->with('lines.account')->findOrFail($tx->source_journal_entry_id);
+        expect($source->lines->pluck('account.coa_version_id')->unique()->all())->toBe([$previousCoa->id]);
+    });
+
+    it('menolak akun lawan yang sama dengan akun kontrol antar perusahaan (self-offsetting)', function () {
+        $world = icWorld();
+        Sanctum::actingAs(icUser($world['a']));
+        $tx = icApproved($world, ['transaction_type' => 'recharge', 'source_counterpart_account_id' => $world['receivable']->id, 'target_counterpart_account_id' => $world['expense']->id]);
+
+        postJson("/api/intercompany-transactions/{$tx->ulid}/post")->assertStatus(422)->assertJsonPath('error_code', 'intercompany.counterpart_account_is_control');
+        expect(JournalEntry::query()->where('source_type', IntercompanyTransaction::class)->count())->toBe(0);
+    });
+
+    it('menolak id perusahaan cacat yang dipasangkan dengan perusahaan asing dengan 403 (tanpa oracle exists)', function () {
+        $world = icWorld();
+        Sanctum::actingAs(icUser($world['a']));
+
+        postJson('/api/intercompany-transactions', icPayload($world, ['source_company_id' => [1], 'target_company_id' => $world['c']->id]))
+            ->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+    });
+
+    it('menolak payload perusahaan asing + cabang cacat dengan 403, bukan oracle 422', function (mixed $badBranch) {
+        $world = icWorld();
+        Sanctum::actingAs(icUser($world['a']));
+
+        postJson('/api/intercompany-transactions', icPayload($world, [
+            'source_company_id' => $world['b']->id,
+            'target_company_id' => $world['c']->id,
+            'source_branch_id' => $badBranch,
+        ]))->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+
+        $own = icTransaction($world);
+        putJson("/api/intercompany-transactions/{$own->ulid}", ['source_company_id' => $world['b']->id, 'target_company_id' => $world['c']->id, 'target_branch_id' => $badBranch])
+            ->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+    })->with(['x', ['1'], true, '1e3']);
+
+    it('mengevaluasi tiap field cabang secara mandiri: cabang cacat di satu sisi tidak melewatkan cabang terlarang di sisi lain', function () {
+        $world = icWorld();
+        $otherBranchA = Branch::factory()->create(['company_id' => $world['a']->id]);
+        Sanctum::actingAs(icUser($world['a'], IC_ALL_PERMISSIONS, $world['branchA']));
+
+        postJson('/api/intercompany-transactions', icPayload($world, ['source_branch_id' => 'x', 'target_branch_id' => 'y']))->assertStatus(422);
+
+        $own = icTransaction($world, 'draft', ['source_branch_id' => $world['branchA']->id]);
+        putJson("/api/intercompany-transactions/{$own->ulid}", ['target_branch_id' => 'x', 'source_branch_id' => $otherBranchA->id])
+            ->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+    });
+
+    it('pengguna terbatas Cabang 1 tidak dapat melihat atau memproses transaksi Cabang 2 perusahaan yang sama', function () {
+        $world = icWorld();
+        $branchA2 = Branch::factory()->create(['company_id' => $world['a']->id]);
+        $foreignBranchTx = icTransaction($world, 'draft', ['source_branch_id' => $branchA2->id]);
+        $ownBranchTx = icTransaction($world, 'draft', ['source_branch_id' => $world['branchA']->id]);
+        $companyLevelTx = icTransaction($world);
+        Sanctum::actingAs(icUser($world['a'], IC_ALL_PERMISSIONS, $world['branchA']));
+
+        $ulid = $foreignBranchTx->ulid;
+        getJson("/api/intercompany-transactions/{$ulid}")->assertNotFound();
+        putJson("/api/intercompany-transactions/{$ulid}", ['amount' => '1.00'])->assertNotFound();
+        deleteJson("/api/intercompany-transactions/{$ulid}")->assertNotFound();
+        foreach (['submit', 'approve', 'post', 'cancel'] as $action) {
+            postJson("/api/intercompany-transactions/{$ulid}/{$action}")->assertNotFound();
+        }
+        postJson("/api/intercompany-transactions/{$ulid}/reverse", ['reversal_date' => '2026-06-20', 'reason' => 'x'])->assertNotFound();
+
+        $ids = collect(getJson('/api/intercompany-transactions')->assertOk()->json('data'))->pluck('id')->all();
+        expect($ids)->toContain($ownBranchTx->id)->toContain($companyLevelTx->id)->not->toContain($foreignBranchTx->id);
+        getJson("/api/intercompany-transactions/{$ownBranchTx->ulid}")->assertOk();
+        expect($foreignBranchTx->fresh()->status)->toBe('draft')->and((string) $foreignBranchTx->fresh()->amount)->toBe('1500000.00');
+    });
+
+    it('destroy memeriksa ulang status draft di bawah kunci baris', function () {
+        $world = icWorld();
+        Sanctum::actingAs(icUser($world['a']));
+        $tx = icTransaction($world);
+        // Status berubah antara pemuatan route-model dan penghapusan: DB sudah non-draft.
+        IntercompanyTransaction::query()->whereKey($tx->id)->update(['status' => 'pending_approval']);
+
+        deleteJson("/api/intercompany-transactions/{$tx->ulid}")->assertStatus(422)->assertJsonPath('error_code', 'intercompany.not_draft');
+        expect(IntercompanyTransaction::query()->whereKey($tx->id)->exists())->toBeTrue();
+    });
+
+    it('rekonsiliasi dengan date_from tanpa as_of_date sukses 200', function () {
+        $world = icWorld();
+        Sanctum::actingAs(icUser($world['a']));
+
+        getJson('/api/intercompany-transactions/reconciliation?date_from=' . now()->subDays(30)->toDateString())->assertOk();
+        getJson('/api/intercompany-transactions/reconciliation?date_from=' . now()->addDays(2)->toDateString())->assertStatus(422)->assertJsonValidationErrors('date_from');
+    });
+
+    it('rekonsiliasi tidak menjadi oracle keberadaan perusahaan bagi pengguna terbatas', function () {
+        $world = icWorld();
+        Sanctum::actingAs(icUser($world['a']));
+
+        getJson('/api/intercompany-transactions/reconciliation?as_of_date=2026-06-30&source_company_id=987654')->assertOk()->assertJsonPath('data.pairs', []);
+
+        Sanctum::actingAs(icUser($world['a'], [...IC_ALL_PERMISSIONS, 'view_all_companies']));
+        getJson('/api/intercompany-transactions/reconciliation?as_of_date=2026-06-30&source_company_id=987654')->assertStatus(422);
+    });
+
+    it('rekonsiliasi memuat transaksi diposting sebelum date_from yang dibalik dalam rentang periode', function () {
+        $world = icWorld();
+        Sanctum::actingAs(icUser($world['a']));
+        $tx = icPosted($world);
+        postJson("/api/intercompany-transactions/{$tx->ulid}/reverse", ['reversal_date' => '2026-07-10', 'reason' => 'Koreksi'])->assertOk();
+
+        $pairs = getJson('/api/intercompany-transactions/reconciliation?date_from=2026-07-01&as_of_date=2026-07-31')->assertOk()->json('data.pairs');
+
+        expect($pairs)->toHaveCount(1)
+            ->and($pairs[0]['receivable_payable']['receivable_balance'])->toBe('-1500000.00')
+            ->and($pairs[0]['receivable_payable']['payable_balance'])->toBe('-1500000.00')
+            ->and($pairs[0]['status'])->toBe('matched');
+
+        // Rentang yang tidak memuat jurnal apa pun tidak membentuk pasangan.
+        expect(getJson('/api/intercompany-transactions/reconciliation?date_from=2026-08-01&as_of_date=2026-08-31')->json('data.pairs'))->toBe([]);
+    });
+
+    it('menolak approve langsung bila ApprovalFlow berlaku dibuat setelah submit', function () {
+        $world = icWorld();
+        $submitter = icUser($world['a']);
+        Sanctum::actingAs($submitter);
+        $tx = icTransaction($world, 'pending_approval', ['submitted_by' => $submitter->id, 'created_by' => $submitter->id]);
+        $flow = ApprovalFlow::factory()->create(['approvable_type' => IntercompanyTransaction::class, 'is_active' => true]);
+        ApprovalFlowStep::factory()->create(['approval_flow_id' => $flow->id]);
+
+        Sanctum::actingAs(icUser($world['a']));
+        postJson("/api/intercompany-transactions/{$tx->ulid}/approve")->assertStatus(422)->assertJsonPath('error_code', 'intercompany.approval_flow_active');
+    });
+
+    it('menolak ubah/hapus aturan eliminasi global tanpa view_all_companies (403 company.scope_forbidden)', function () {
+        $world = icWorld();
+        $rule = IntercompanyEliminationRule::query()->create(eliminationPayload());
+        Sanctum::actingAs(icUser($world['a']));
+
+        postJson('/api/intercompany-elimination-rules', eliminationPayload(['source_account_code' => '1']))->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+        putJson("/api/intercompany-elimination-rules/{$rule->ulid}", ['name' => 'x'])->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+        deleteJson("/api/intercompany-elimination-rules/{$rule->ulid}")->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+
+        expect(IntercompanyEliminationRule::query()->whereKey($rule->id)->value('name'))->toBe($rule->name);
+        getJson('/api/intercompany-elimination-rules')->assertOk();
+    });
+
+    it('menyertakan jurnal pembalik pada resource setelah reverse', function () {
+        $world = icWorld();
+        Sanctum::actingAs(icUser($world['a']));
+        $tx = icPosted($world);
+
+        $response = postJson("/api/intercompany-transactions/{$tx->ulid}/reverse", ['reversal_date' => '2026-06-20', 'reason' => 'Koreksi'])->assertOk();
+
+        expect($response->json('data.source_reversal_journal_entry.id'))->toBe($tx->fresh()->source_reversal_journal_entry_id)
+            ->and($response->json('data.target_reversal_journal_entry.id'))->toBe($tx->fresh()->target_reversal_journal_entry_id);
     });
 });
 

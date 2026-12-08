@@ -21,12 +21,12 @@ class SaveIntercompanyEliminationRuleRequest extends AuthorizedFormRequest
         $required = $isCreate ? 'required' : 'sometimes';
 
         return [
-            'name' => [$required, 'string', 'max:120'],
+            'name' => ['bail', $required, 'string', 'max:120'],
             'rule_type' => ['bail', $required, 'string', Rule::in(IntercompanyEliminationRule::RULE_TYPES)],
-            'source_account_code' => [$required, 'string', 'max:30', 'regex:/\A[A-Za-z0-9.\-]+\z/'],
-            'target_account_code' => [$required, 'string', 'max:30', 'regex:/\A[A-Za-z0-9.\-]+\z/'],
+            'source_account_code' => ['bail', $required, 'string', 'max:30', 'regex:/\A[A-Za-z0-9.\-]+\z/'],
+            'target_account_code' => ['bail', $required, 'string', 'max:30', 'regex:/\A[A-Za-z0-9.\-]+\z/'],
             'is_active' => ['sometimes', 'boolean'],
-            'notes' => ['nullable', 'string', 'max:2000'],
+            'notes' => ['bail', 'nullable', 'string', 'max:2000'],
         ];
     }
 

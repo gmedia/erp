@@ -34,7 +34,15 @@ class BuildIntercompanyReconciliationAction
         $transactions = IntercompanyTransaction::query()
             ->whereIn('status', [IntercompanyTransaction::STATUS_POSTED, IntercompanyTransaction::STATUS_REVERSED])
             ->where('transaction_date', '<=', $asOfDate)
-            ->when($dateFrom !== null, fn (Builder $query) => $query->where('transaction_date', '>=', $dateFrom))
+            // Transaksi sebelum $dateFrom tetap relevan bila jurnal pembaliknya jatuh dalam rentang; saldo per
+            // jurnal sudah disaring `entry_date` pada netByJournalAndCode(), pasangan bersaldo nol dibuang di bawah.
+            ->when($dateFrom !== null, fn (Builder $query) => $query->where(function (Builder $range) use ($dateFrom, $asOfDate): void {
+                $range->where('transaction_date', '>=', $dateFrom)
+                    ->orWhere(function (Builder $reversed) use ($dateFrom, $asOfDate): void {
+                        $reversed->where('status', IntercompanyTransaction::STATUS_REVERSED)
+                            ->whereIn('source_reversal_journal_entry_id', DB::table('journal_entries')->select('id')->whereBetween('entry_date', [$dateFrom, $asOfDate]));
+                    });
+            }))
             ->when($scopeCompanyId !== null, fn (Builder $query) => $query->involvingCompany($scopeCompanyId))
             ->when($sourceCompanyId !== null, fn (Builder $query) => $query->where('source_company_id', $sourceCompanyId))
             ->when($targetCompanyId !== null, fn (Builder $query) => $query->where('target_company_id', $targetCompanyId))
@@ -62,6 +70,11 @@ class BuildIntercompanyReconciliationAction
 
         $pairs = [];
         foreach ($transactions as $tx) {
+            // Dokumen tanpa satu pun jurnal dalam rentang (saldo in-range nol) tidak membentuk pasangan.
+            if (! $this->hasJournalInRange($tx, $net)) {
+                continue;
+            }
+
             $key = $tx->source_company_id . ':' . $tx->target_company_id;
             $pairs[$key] ??= [
                 'source_company_id' => (int) $tx->source_company_id,
@@ -74,12 +87,12 @@ class BuildIntercompanyReconciliationAction
             ];
             $pairs[$key]['transactions_count']++;
 
-            foreach ([$tx->source_journal_entry_id, $tx->source_reversal_journal_entry_id] as $journalId) {
+            foreach (array_filter([$tx->source_journal_entry_id, $tx->source_reversal_journal_entry_id]) as $journalId) {
                 $pairs[$key]['receivable'] = $this->add($pairs[$key]['receivable'], $net[$journalId][$codes['receivable']] ?? '0.00');
                 $pairs[$key]['revenue'] = $this->add($pairs[$key]['revenue'], $this->negate($net[$journalId][$codes['revenue']] ?? '0.00'));
             }
 
-            foreach ([$tx->target_journal_entry_id, $tx->target_reversal_journal_entry_id] as $journalId) {
+            foreach (array_filter([$tx->target_journal_entry_id, $tx->target_reversal_journal_entry_id]) as $journalId) {
                 $pairs[$key]['payable'] = $this->add($pairs[$key]['payable'], $this->negate($net[$journalId][$codes['payable']] ?? '0.00'));
                 $pairs[$key]['expense'] = $this->add($pairs[$key]['expense'], $net[$journalId][$codes['expense']] ?? '0.00');
             }
@@ -96,6 +109,25 @@ class BuildIntercompanyReconciliationAction
                 'mismatch_count' => count(array_filter($presented, fn (array $pair): bool => $pair['status'] === 'mismatch')),
             ],
         ];
+    }
+
+    /**
+     * @param  array<int, array<string, string>>  $net
+     */
+    private function hasJournalInRange(IntercompanyTransaction $tx, array $net): bool
+    {
+        foreach ([
+            $tx->source_journal_entry_id,
+            $tx->target_journal_entry_id,
+            $tx->source_reversal_journal_entry_id,
+            $tx->target_reversal_journal_entry_id,
+        ] as $journalId) {
+            if ($journalId !== null && isset($net[(int) $journalId])) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

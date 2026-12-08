@@ -36,6 +36,10 @@ class ReverseIntercompanyTransactionAction
                 throw ApiErrorException::translated(422, 'intercompany.reversal_date_before_transaction', 'intercompany.reversal_date_before_transaction');
             }
 
+            if ($locked->source_journal_entry_id === null || $locked->target_journal_entry_id === null) {
+                throw ApiErrorException::translated(422, 'intercompany.not_posted', 'intercompany.not_posted');
+            }
+
             IntercompanyPeriodGuard::assertBothOpen($this->periodGuard, $locked, $reversalDate);
 
             $source = $this->reverseJournal->execute(
@@ -53,10 +57,14 @@ class ReverseIntercompanyTransactionAction
                 journalEntryId: (int) $locked->target_journal_entry_id,
             );
 
+            if ($source === null || $target === null) {
+                throw ApiErrorException::translated(422, 'intercompany.not_posted', 'intercompany.not_posted');
+            }
+
             $locked->update([
                 'status' => IntercompanyTransaction::STATUS_REVERSED,
-                'source_reversal_journal_entry_id' => $source?->id,
-                'target_reversal_journal_entry_id' => $target?->id,
+                'source_reversal_journal_entry_id' => $source->id,
+                'target_reversal_journal_entry_id' => $target->id,
                 'reversed_by' => Auth::id(),
                 'reversed_at' => now(),
                 'reversal_reason' => $reason,

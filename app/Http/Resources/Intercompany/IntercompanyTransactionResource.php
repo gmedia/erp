@@ -54,6 +54,8 @@ class IntercompanyTransactionResource extends JsonResource
             'target_reversal_journal_entry_id' => $tx->target_reversal_journal_entry_id,
             'source_journal_entry' => $tx->sourceJournalEntry?->only(['id', 'entry_number']),
             'target_journal_entry' => $tx->targetJournalEntry?->only(['id', 'entry_number']),
+            'source_reversal_journal_entry' => $tx->sourceReversalJournalEntry?->only(['id', 'entry_number']),
+            'target_reversal_journal_entry' => $tx->targetReversalJournalEntry?->only(['id', 'entry_number']),
             'submitted_by' => $tx->submitted_by,
             'submitted_at' => $tx->submitted_at?->toIso8601String(),
             'approved_by' => $tx->approved_by,

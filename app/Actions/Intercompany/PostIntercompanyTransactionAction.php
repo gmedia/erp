@@ -51,17 +51,27 @@ class PostIntercompanyTransactionAction
 
             IntercompanyPeriodGuard::assertBothOpen($this->periodGuard, $locked, $date);
 
-            $sourceLines = $this->sourceLines($locked, $date);
-            $targetLines = $this->targetLines($locked, $date);
+            // Resolusi COA mengikuti TANGGAL TRANSAKSI (bukan hari ini) agar dokumen periode/tahun fiskal lalu
+            // tetap terposting setelah rollover versi COA.
+            $coaVersionId = (int) $this->controlAccounts->resolveVersion($date)->id;
+            $receivable = $this->controlAccounts->resolveSettingAccount('intercompany_receivable_account_id', '11900', $coaVersionId);
+            $payable = $this->controlAccounts->resolveSettingAccount('intercompany_payable_account_id', '21900', $coaVersionId);
+            $controls = [$receivable, $payable];
 
-            $sourceJournal = $this->createMirror($locked, $locked->sourceCompany, $locked->source_branch_id, $sourceLines, $date, $locked->targetCompany);
-            $targetJournal = $this->createMirror($locked, $locked->targetCompany, $locked->target_branch_id, $targetLines, $date, $locked->sourceCompany);
+            $sourceLines = $this->sourceLines($locked, $coaVersionId, $receivable, $controls);
+            $targetLines = $this->targetLines($locked, $coaVersionId, $payable, $controls);
+
+            $sourceRate = $this->rateFor($locked, $locked->sourceCompany, $date, $locked->source_branch_id);
+            $targetRate = $this->rateFor($locked, $locked->targetCompany, $date, $locked->target_branch_id);
+
+            $sourceJournal = $this->createMirror($locked, $locked->sourceCompany, $locked->source_branch_id, $sourceLines, $date, $locked->targetCompany, $sourceRate);
+            $targetJournal = $this->createMirror($locked, $locked->targetCompany, $locked->target_branch_id, $targetLines, $date, $locked->sourceCompany, $targetRate);
 
             $locked->update([
                 'status' => IntercompanyTransaction::STATUS_POSTED,
                 'source_journal_entry_id' => $sourceJournal->id,
                 'target_journal_entry_id' => $targetJournal->id,
-                'exchange_rate' => $this->rateFor($locked, $locked->sourceCompany, $date),
+                'exchange_rate' => $sourceRate,
                 'posted_by' => Auth::id(),
                 'posted_at' => now(),
             ]);
@@ -73,29 +83,27 @@ class PostIntercompanyTransactionAction
     /**
      * Baris entitas sumber (nominal dalam mata uang dokumen; dikonversi saat jurnal dibuat).
      *
+     * @param  list<Account>  $controls
      * @return list<array{account: Account, side: string}>
      */
-    private function sourceLines(IntercompanyTransaction $tx, string $date): array
+    private function sourceLines(IntercompanyTransaction $tx, int $coaVersionId, Account $receivable, array $controls): array
     {
-        $receivable = $this->controlAccounts->resolveSettingAccount('intercompany_receivable_account_id', '11900');
-
         $credit = $this->isCounterpartLegRequired($tx)
-            ? $this->counterpartAccount($tx->source_counterpart_account_id, $date, 'source')
-            : $this->overrideOrSetting($tx->source_counterpart_account_id, 'intercompany_revenue_account_id', '41950', $date, 'source');
+            ? $this->counterpartAccount($tx->source_counterpart_account_id, $coaVersionId, 'source', $controls)
+            : $this->overrideOrSetting($tx->source_counterpart_account_id, 'intercompany_revenue_account_id', '41950', $coaVersionId, 'source', $controls);
 
         return [['account' => $receivable, 'side' => 'debit'], ['account' => $credit, 'side' => 'credit']];
     }
 
     /**
+     * @param  list<Account>  $controls
      * @return list<array{account: Account, side: string}>
      */
-    private function targetLines(IntercompanyTransaction $tx, string $date): array
+    private function targetLines(IntercompanyTransaction $tx, int $coaVersionId, Account $payable, array $controls): array
     {
-        $payable = $this->controlAccounts->resolveSettingAccount('intercompany_payable_account_id', '21900');
-
         $debit = $this->isCounterpartLegRequired($tx)
-            ? $this->counterpartAccount($tx->target_counterpart_account_id, $date, 'target')
-            : $this->overrideOrSetting($tx->target_counterpart_account_id, 'intercompany_expense_account_id', '51950', $date, 'target');
+            ? $this->counterpartAccount($tx->target_counterpart_account_id, $coaVersionId, 'target', $controls)
+            : $this->overrideOrSetting($tx->target_counterpart_account_id, 'intercompany_expense_account_id', '51950', $coaVersionId, 'target', $controls);
 
         return [['account' => $debit, 'side' => 'debit'], ['account' => $payable, 'side' => 'credit']];
     }
@@ -105,22 +113,26 @@ class PostIntercompanyTransactionAction
         return in_array($tx->transaction_type, IntercompanyTransaction::COUNTERPART_REQUIRED_TYPES, true);
     }
 
-    private function overrideOrSetting(?int $overrideId, string $settingKey, string $fallbackCode, string $date, string $side): Account
+    /**
+     * @param  list<Account>  $controls
+     */
+    private function overrideOrSetting(?int $overrideId, string $settingKey, string $fallbackCode, int $coaVersionId, string $side, array $controls): Account
     {
         if ($overrideId === null) {
-            return $this->controlAccounts->resolveSettingAccount($settingKey, $fallbackCode);
+            return $this->controlAccounts->resolveSettingAccount($settingKey, $fallbackCode, $coaVersionId);
         }
 
-        return $this->counterpartAccount($overrideId, $date, $side);
+        return $this->counterpartAccount($overrideId, $coaVersionId, $side, $controls);
     }
 
     /**
-     * Akun lawan eksplisit harus aktif, daun (bukan induk), dan berada di COA yang berlaku pada tanggal jurnal.
+     * Akun lawan eksplisit harus aktif, daun (bukan induk), berada di COA yang berlaku pada tanggal jurnal,
+     * dan bukan akun kontrol antar perusahaan (11900/21900) agar jurnal tidak saling meniadakan.
+     *
+     * @param  list<Account>  $controls
      */
-    private function counterpartAccount(?int $accountId, string $date, string $side): Account
+    private function counterpartAccount(?int $accountId, int $coaVersionId, string $side, array $controls): Account
     {
-        $coaVersionId = $this->controlAccounts->resolveVersion($date)->id;
-
         $account = $accountId !== null
             ? Account::query()->whereKey($accountId)->withCount('children')->first()
             : null;
@@ -128,10 +140,16 @@ class PostIntercompanyTransactionAction
         if (
             $account === null
             || ! $account->is_active
-            || (int) $account->coa_version_id !== (int) $coaVersionId
+            || (int) $account->coa_version_id !== $coaVersionId
             || $account->children_count > 0
         ) {
             throw ApiErrorException::translated(422, 'intercompany.counterpart_account_invalid', 'intercompany.counterpart_account_invalid', ['side' => $side]);
+        }
+
+        foreach ($controls as $control) {
+            if ((int) $control->id === (int) $account->id || $control->code === $account->code) {
+                throw ApiErrorException::translated(422, 'intercompany.counterpart_account_is_control', 'intercompany.counterpart_account_is_control', ['side' => $side]);
+            }
         }
 
         return $account;
@@ -147,8 +165,14 @@ class PostIntercompanyTransactionAction
         array $legs,
         string $date,
         Company $counterparty,
+        string $rate,
     ): JournalEntry {
-        $amount = $this->toFunctional($tx, $company, $date);
+        $amount = $this->toFunctional($tx, $rate);
+
+        if (bccomp($amount, '0', self::SCALE) <= 0) {
+            throw ApiErrorException::translated(422, 'intercompany.converted_amount_invalid', 'intercompany.converted_amount_invalid');
+        }
+
         $memo = $tx->transaction_number . ' / ' . ($counterparty->code ?? $counterparty->name);
 
         $lines = array_map(fn (array $leg): array => [
@@ -175,25 +199,23 @@ class PostIntercompanyTransactionAction
     }
 
     /**
-     * Nominal dokumen dalam mata uang fungsional $company (BCMath; 1:1 bila mata uangnya sama).
+     * Nominal dokumen dalam mata uang fungsional entitas (BCMath; 1:1 bila kurs 1).
      */
-    private function toFunctional(IntercompanyTransaction $tx, Company $company, string $date): string
+    private function toFunctional(IntercompanyTransaction $tx, string $rate): string
     {
-        $rate = $this->rateFor($tx, $company, $date);
-
         return bccomp($rate, '1', 6) === 0
             ? bcadd((string) $tx->amount, '0', self::SCALE)
             : $this->fx->toBaseAmount((string) $tx->amount, $rate);
     }
 
-    private function rateFor(IntercompanyTransaction $tx, Company $company, string $date): string
+    private function rateFor(IntercompanyTransaction $tx, Company $company, string $date, ?int $branchId): string
     {
         $functional = $company->baseCurrency?->code;
 
         return $this->fx->resolveCommercialRate(
             (string) $tx->currency->code,
             $date,
-            null,
+            $branchId,
             (int) $company->id,
             null,
             $functional,
