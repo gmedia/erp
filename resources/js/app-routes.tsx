@@ -28,6 +28,7 @@ const Dashboard = lazy(() => import('./pages/dashboard'));
 
 // Master Data
 const Branches = lazy(() => import('./pages/branches/index'));
+const Companies = lazy(() => import('./pages/companies/index'));
 const Departments = lazy(() => import('./pages/departments/index'));
 const Positions = lazy(() => import('./pages/positions/index'));
 const Employees = lazy(() => import('./pages/employees/index'));
@@ -374,6 +375,14 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <Branches />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/companies"
+                    element={
+                        <P>
+                            <Companies />
                         </P>
                     }
                 />

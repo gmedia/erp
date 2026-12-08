@@ -12,6 +12,7 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/customers': 'customer',
     '/suppliers': 'supplier',
     '/branches': 'master-data',
+    '/companies': 'master-data',
     '/departments': 'master-data',
     '/positions': 'master-data',
     '/customer-categories': 'master-data',
