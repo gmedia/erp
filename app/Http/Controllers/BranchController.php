@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\Branches\ExportBranchesAction;
 use App\Actions\Branches\IndexBranchesAction;
+use App\Domain\Company\CompanyScopeResolver;
 use App\Http\Requests\Branches\ExportBranchRequest;
 use App\Http\Requests\Branches\IndexBranchRequest;
 use App\Http\Requests\Branches\StoreBranchRequest;
@@ -37,7 +38,11 @@ class BranchController extends Controller
      */
     public function store(StoreBranchRequest $request): JsonResponse
     {
-        $branch = Branch::create($request->validated());
+        // Cabang baru mengikuti perusahaan aktif request; bila tidak ada, hook AssignsCompanyId memakai default.
+        $branch = Branch::create([
+            ...$request->validated(),
+            'company_id' => app(CompanyScopeResolver::class)->resolve($request),
+        ]);
 
         return (new BranchResource($branch))
             ->response()
