@@ -70,7 +70,7 @@ class CreateJournalEntryAction
             }
         }
 
-        $companyId = $this->resolveJournalCompanyId($data['lines'], $data['branch_id'] ?? null, $data['company_id'] ?? null);
+        $companyId = $this->resolveJournalCompanyId($data['lines'], $data['branch_id'] ?? null, $ownerCompanyId ?? $data['company_id'] ?? null);
 
         // T4C-PR3a (#1105): tag proyek per baris (opsional); lintas proyek/perusahaan -> 422.
         ProjectCostTagGuard::assertLines($data['lines'], $companyId, 'lines', $projectBranchId, $allowClosedProjects);
