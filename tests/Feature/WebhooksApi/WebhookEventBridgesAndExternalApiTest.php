@@ -31,6 +31,7 @@ use Database\Seeders\CoaSeeder;
 use Database\Seeders\CurrencySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Laravel\Sanctum\Sanctum;
@@ -573,6 +574,16 @@ describe('API eksternal v1: subscriptions, production-orders, projects', functio
         expect($completed->json('meta.total'))->toBe(1)
             ->and($completed->json('data.0.status'))->toBe('completed')
             ->and(getJson('/api/external/v1/production-orders?per_page=5000', $headers)->json('meta.per_page'))->toBe(100);
+    });
+
+    it('tidak 500 untuk perintah produksi legacy tanpa satuan', function () {
+        $t = wbTenants();
+        [, $headers] = wbKey($t['a'], ['manufacturing:read']);
+        $order = wbProductionOrder($t['a'], $t['branchA']);
+        DB::table('production_orders')->where('id', $order->id)->update(['unit_id' => null]);
+
+        getJson("/api/external/v1/production-orders/{$order->ulid}", $headers)
+            ->assertOk()->assertJsonPath('data.unit_name', null);
     });
 
     it('tidak memakai throttle:api (hanya limiter per-key) dan membuat key dengan scope baru valid', function () {

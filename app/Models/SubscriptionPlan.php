@@ -104,9 +104,6 @@ class SubscriptionPlan extends Model
     /**
      * @return BelongsTo<Currency, $this>
      */
-    /**
-     * @return BelongsTo<Currency, $this>
-     */
     public function currency(): BelongsTo
     {
         return $this->belongsTo(Currency::class);

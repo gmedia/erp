@@ -160,7 +160,7 @@ class ExternalOperationsApiController extends Controller
             'status' => $order->status,
             'product_code' => $order->product->code,
             'product_name' => $order->product->name,
-            'unit_name' => $order->unit->name,
+            'unit_name' => $order->unit?->name,
             'quantity' => $order->quantity,
             'quantity_completed' => $order->quantity_completed,
             'quantity_scrapped' => $order->quantity_scrapped,
