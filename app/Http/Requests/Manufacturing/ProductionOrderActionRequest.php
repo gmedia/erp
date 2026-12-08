@@ -35,7 +35,7 @@ class ProductionOrderActionRequest
             'items.*' => ['bail', 'array'],
             'items.*.id' => ['bail', 'required', 'integer', 'distinct'],
             'items.*.quantity_used' => ['bail', 'sometimes', 'required', 'string', self::QUANTITY_REGEX, 'numeric', 'gte:0'],
-            'items.*.product_lot_id' => ['bail', 'sometimes', 'nullable', 'integer', 'exists:product_lots,id'],
+            'items.*.product_lot_id' => ['bail', 'sometimes', 'nullable', 'integer', 'min:1'],
         ]);
 
         $validator->after(function (Validator $validator) use ($order): void {
@@ -103,12 +103,17 @@ class ProductionOrderActionRequest
                 continue;
             }
 
+            // Satu galat seragam untuk lot yang tidak ada / bukan milik produk, gudang efektif, cabang, atau
+            // perusahaan order (tanpa oracle `exists:` yang tidak ter-scope; pesan sama untuk semua sebab).
             $lot = ProductLot::query()->find((int) $override['product_lot_id']);
+            $effectiveWarehouseId = $item->warehouse_id ?? $order->source_warehouse_id;
 
-            if ($lot === null || (int) $lot->product_id !== (int) $item->product_id) {
+            if ($lot === null
+                || (int) $lot->product_id !== (int) $item->product_id
+                || ($effectiveWarehouseId !== null && (int) $lot->warehouse_id !== (int) $effectiveWarehouseId)
+                || ($order->branch_id !== null && (int) $lot->branch_id !== (int) $order->branch_id)
+                || ($order->company_id !== null && $lot->company_id !== null && (int) $lot->company_id !== (int) $order->company_id)) {
                 $validator->errors()->add("items.{$index}.product_lot_id", __('validation.manufacturing.production_order_lot_product_mismatch'));
-            } elseif ($order->branch_id !== null && (int) $lot->branch_id !== (int) $order->branch_id) {
-                $validator->errors()->add("items.{$index}.product_lot_id", __('validation.manufacturing.production_order_branch_mismatch'));
             }
         }
     }

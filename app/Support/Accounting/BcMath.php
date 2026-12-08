@@ -12,7 +12,7 @@ final class BcMath
     {
         $half = '0.' . str_repeat('0', $scale) . '5';
 
-        return bccomp($value, '0', $scale + 2) < 0
+        return str_starts_with(ltrim($value), '-')
             ? bcsub($value, $half, $scale)
             : bcadd($value, $half, $scale);
     }

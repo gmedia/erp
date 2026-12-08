@@ -7,6 +7,7 @@ use App\Actions\Manufacturing\ProductionOrderGuard;
 use App\Models\JournalEntry;
 use App\Models\ProductionOrder;
 use App\Models\StockMovement;
+use App\Support\Accounting\BcMath;
 use App\Support\Accounting\DepartmentPostingRule;
 
 /**
@@ -45,12 +46,12 @@ class PostProductionCompletionJournalAction
      */
     public function execute(ProductionOrder $order, string $completionDate, StockMovement $outputMovement): ?JournalEntry
     {
-        $this->guard->assertPostingDateOpen($completionDate);
+        $this->guard->assertPostingDateOpen($completionDate, $order->company_id, $order->branch_id);
 
         $materialCost = bcadd((string) $order->material_cost, '0', 2);
         $overheadCost = bcadd((string) $order->overhead_cost, '0', 2);
         $totalCost = bcadd($materialCost, $overheadCost, 2);
-        $finishedValue = bcmul((string) $outputMovement->quantity_in, (string) $outputMovement->unit_cost, 2);
+        $finishedValue = BcMath::round(bcmul((string) $outputMovement->quantity_in, (string) $outputMovement->unit_cost, 6), 2);
         $variance = bcsub($totalCost, $finishedValue, 2);
 
         if (bccomp($totalCost, '0', 2) === 0 && bccomp($finishedValue, '0', 2) === 0) {
@@ -69,9 +70,11 @@ class PostProductionCompletionJournalAction
         $departmentId = $order->department_id !== null ? (int) $order->department_id : null;
         $zero = '0.00';
 
-        $lines = [
-            ['account_id' => $inventory->id, 'debit' => $finishedValue, 'credit' => $zero, 'memo' => $memo],
-        ];
+        $lines = [];
+
+        if (bccomp($finishedValue, '0', 2) > 0) {
+            $lines[] = ['account_id' => $inventory->id, 'debit' => $finishedValue, 'credit' => $zero, 'memo' => $memo];
+        }
 
         if (bccomp($materialCost, '0', 2) > 0) {
             $lines[] = ['account_id' => $wip->id, 'debit' => $zero, 'credit' => $materialCost, 'memo' => $memo];
@@ -106,6 +109,7 @@ class PostProductionCompletionJournalAction
             'journal_type' => 'system',
             'source_type' => ProductionOrder::class,
             'source_id' => $order->id,
+            'company_id' => $order->company_id,
             'branch_id' => $order->branch_id,
             'lines' => $lines,
         ]);

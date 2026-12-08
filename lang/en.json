@@ -7539,5 +7539,7 @@
     "manufacturing.production_order_no_target_warehouse": "Set a target warehouse on the production order before completing it.",
     "manufacturing.production_order_no_source_warehouse": "A material line has no warehouse and the production order has no source warehouse.",
     "manufacturing.production_order_nothing_to_consume": "There is no material quantity to issue for this production order.",
+    "manufacturing.production_order_cost_overflow": "Cost value is too large to be posted for this production order.",
+    "manufacturing.production_order_warehouse_mismatch": "Warehouse must belong to the branch and company of the production order.",
     "validation.manufacturing.production_order_item_mismatch": "The material line does not belong to this production order."
 }

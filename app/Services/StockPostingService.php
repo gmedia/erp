@@ -57,6 +57,16 @@ class StockPostingService
      */
     private const LANDED_COST_VALUE_TYPES = ['landed_cost_adjustment', 'landed_cost_reversal'];
 
+    /**
+     * Pembalik output produksi (T4B-PR3b, #1094): keluar pada biaya output asli, bukan rata-rata berjalan.
+     */
+    private const PRODUCTION_OUTPUT_REVERSAL = 'production_output_reversal';
+
+    /**
+     * Batas atas kolom decimal(15,2): nilai di atas ini ditolak 422, bukan 500 dari basis data.
+     */
+    private const MAX_DECIMAL_15_2 = '9999999999999.99';
+
     private readonly AllocateStockLotsService $lotAllocator;
 
     /**
@@ -103,65 +113,63 @@ class StockPostingService
             ->groupBy(fn (StockMovement $movement): string => $movement->product_id . ':' . $movement->warehouse_id);
 
         foreach ($grouped as $movements) {
-            $balance = 0.0;
-            $averageCost = 0.0;
+            // BCMath murni: kuantitas skala 2, rata-rata biaya dibawa skala 8 dan dibulatkan ke 2 saat disimpan.
+            $balance = '0.00';
+            $averageCost = '0.00000000';
 
             foreach ($movements as $movement) {
-                $quantityIn = (float) $movement->quantity_in;
-                $quantityOut = (float) $movement->quantity_out;
+                $quantityIn = bcadd((string) $movement->quantity_in, '0', 2);
+                $quantityOut = bcadd((string) $movement->quantity_out, '0', 2);
 
                 // Issue #495: rata-rata tertimbang bergerak per produk+gudang.
                 // Masuk: avg baru = (saldo_positif × avg_lama + qty_masuk × biaya_masuk)
                 //        / (saldo_positif + qty_masuk).
                 // Keluar: dinilai dengan avg berjalan (unit_cost = avg) dan avg tidak berubah.
-                $positiveBalance = max($balance, 0.0);
+                $positiveBalance = bccomp($balance, '0', 2) > 0 ? $balance : '0.00';
 
                 // T2B-PR7 (#1015): landed cost mengubah nilai, bukan kuantitas. Saldo kuantitas tidak
                 // berubah; hanya rata-rata biaya yang naik (adjustment) atau turun (reversal).
                 if (in_array($movement->movement_type, self::LANDED_COST_VALUE_TYPES, true)) {
-                    $valueDelta = (float) $movement->unit_cost;
+                    $valueDelta = bcadd((string) $movement->unit_cost, '0', 2);
 
-                    if ($positiveBalance > 0 && $valueDelta > 0) {
-                        $averageCost = $movement->movement_type === 'landed_cost_adjustment'
-                            ? (($positiveBalance * $averageCost) + $valueDelta) / $positiveBalance
-                            : max(0.0, (($positiveBalance * $averageCost) - $valueDelta) / $positiveBalance);
+                    if (bccomp($positiveBalance, '0', 2) > 0 && bccomp($valueDelta, '0', 2) > 0) {
+                        $poolValue = bcmul($positiveBalance, $averageCost, 8);
+                        $newPool = $movement->movement_type === 'landed_cost_adjustment'
+                            ? bcadd($poolValue, $valueDelta, 8)
+                            : bcsub($poolValue, $valueDelta, 8);
+                        $averageCost = bccomp($newPool, '0', 8) < 0
+                            ? '0.00000000'
+                            : bcdiv($newPool, $positiveBalance, 8);
                     }
 
-                    $averageCostRounded = round($averageCost, 2);
-
-                    if ((float) $movement->balance_after !== $balance
-                        || (float) $movement->average_cost_after !== $averageCostRounded) {
-                        $movement->forceFill([
-                            'balance_after' => $balance,
-                            'average_cost_after' => $averageCostRounded,
-                        ])->saveQuietly();
-                    }
+                    $this->persistBalanceChain($movement, $balance, $averageCost);
 
                     continue;
                 }
 
-                if ($quantityIn > 0) {
-                    $unitCostIn = (float) $movement->unit_cost;
-                    $averageCost = $positiveBalance + $quantityIn > 0
-                        ? (($positiveBalance * $averageCost) + ($quantityIn * $unitCostIn))
-                            / ($positiveBalance + $quantityIn)
-                        : $unitCostIn;
-                } elseif ($quantityOut > 0) {
-                    $movement->unit_cost = round($averageCost, 2);
+                if (bccomp($quantityIn, '0', 2) > 0) {
+                    $unitCostIn = bcadd((string) $movement->unit_cost, '0', 2);
+                    $totalQuantity = bcadd($positiveBalance, $quantityIn, 2);
+                    $averageCost = bccomp($totalQuantity, '0', 2) > 0
+                        ? bcdiv(
+                            bcadd(bcmul($positiveBalance, $averageCost, 8), bcmul($quantityIn, $unitCostIn, 8), 8),
+                            $totalQuantity,
+                            8,
+                        )
+                        : bcadd($unitCostIn, '0', 8);
+                } elseif (bccomp($quantityOut, '0', 2) > 0) {
+                    if ($movement->movement_type === self::PRODUCTION_OUTPUT_REVERSAL) {
+                        // Pembalik output produksi mempertahankan biaya aslinya dan mengeluarkan nilai itu
+                        // dari pool rata-rata, sehingga valuasi stok selalu sama dengan jurnal 11300.
+                        $averageCost = $this->averageAfterOutputReversal($positiveBalance, $averageCost, $quantityOut, (string) $movement->unit_cost);
+                    } else {
+                        $movement->unit_cost = BcMath::round($averageCost, 2);
+                    }
                 }
 
-                $balance += $quantityIn - $quantityOut;
+                $balance = bcsub(bcadd($balance, $quantityIn, 2), $quantityOut, 2);
 
-                $averageCostRounded = round($averageCost, 2);
-
-                if ((float) $movement->balance_after !== $balance
-                    || (float) $movement->average_cost_after !== $averageCostRounded
-                    || $movement->isDirty('unit_cost')) {
-                    $movement->forceFill([
-                        'balance_after' => $balance,
-                        'average_cost_after' => $averageCostRounded,
-                    ])->saveQuietly();
-                }
+                $this->persistBalanceChain($movement, $balance, $averageCost);
             }
         }
     }
@@ -534,8 +542,13 @@ class StockPostingService
         $this->assertFiscalYearOpen($movedAt);
 
         $lines = $this->productionConsumeLines($order, $itemQuantities);
+
+        foreach ($lines as $line) {
+            $this->assertProductionWarehouseOwned($order, $line['warehouse_id']);
+        }
+
         $outflows = array_map(
-            static fn (array $line): array => [(int) $line['item']->product_id, $line['warehouse_id'], (float) $line['quantity']],
+            static fn (array $line): array => [(int) $line['item']->product_id, $line['warehouse_id'], $line['quantity']],
             $lines,
         );
 
@@ -582,7 +595,11 @@ class StockPostingService
             $movements[$index]->refresh();
 
             $unitCost = bcadd((string) $movements[$index]->unit_cost, '0', 2);
-            $cost = bcmul($line['quantity'], $unitCost, 2);
+            $cost = BcMath::round(bcmul($line['quantity'], $unitCost, 6), 2);
+
+            if (bccomp($cost, self::MAX_DECIMAL_15_2, 2) > 0) {
+                throw ApiErrorException::translated(422, 'manufacturing.production_order_cost_overflow', 'manufacturing.production_order_cost_overflow');
+            }
 
             $item->forceFill([
                 'warehouse_id' => $line['warehouse_id'],
@@ -593,6 +610,10 @@ class StockPostingService
             ])->save();
 
             $materialCost = bcadd($materialCost, $cost, 2);
+
+            if (bccomp($materialCost, self::MAX_DECIMAL_15_2, 2) > 0) {
+                throw ApiErrorException::translated(422, 'manufacturing.production_order_cost_overflow', 'manufacturing.production_order_cost_overflow');
+            }
         }
 
         $order->forceFill(['material_cost' => $materialCost])->save();
@@ -628,13 +649,25 @@ class StockPostingService
             throw ApiErrorException::translated(422, 'manufacturing.production_order_no_target_warehouse', 'manufacturing.production_order_no_target_warehouse');
         }
 
+        $this->assertProductionWarehouseOwned($order, (int) $order->target_warehouse_id);
+
         $order->loadMissing('product');
 
         $movedAt = Carbon::parse($completionDate)->startOfDay();
         $this->assertFiscalYearOpen($movedAt);
 
-        $actualUnitCost = bcdiv(bcadd((string) $order->material_cost, $overheadCost, 4), $qtyCompleted, 4);
+        $totalCost = bcadd((string) $order->material_cost, $overheadCost, 4);
+        $actualUnitCost = bcdiv($totalCost, $qtyCompleted, 4);
         $unitCost = BcMath::round($actualUnitCost, 2);
+
+        // Fail-closed: nilai di atas kapasitas decimal(15,2) ditolak 422 sebelum ada baris yang ditulis.
+        $finishedValue = BcMath::round(bcmul($qtyCompleted, $unitCost, 6), 2);
+
+        if (bccomp($totalCost, self::MAX_DECIMAL_15_2, 2) > 0
+            || bccomp($unitCost, self::MAX_DECIMAL_15_2, 2) > 0
+            || bccomp($finishedValue, self::MAX_DECIMAL_15_2, 2) > 0) {
+            throw ApiErrorException::translated(422, 'manufacturing.production_order_cost_overflow', 'manufacturing.production_order_cost_overflow');
+        }
 
         $movement = $this->record([
             'movement_type' => 'production_output',
@@ -687,19 +720,22 @@ class StockPostingService
             $reversals = [];
             $scopes = [];
 
+            // Kunci saldo FG (lockForUpdate) dan tolak 422 SEBELUM pembalik output ditulis, agar penjualan
+            // FG konkuren tidak pernah mendorong stok menjadi negatif.
+            $outputOutflows = [];
+
+            foreach ($originals as $original) {
+                if ($original->movement_type === 'production_output' && ! $this->productionMovementReversed($order, $original)) {
+                    $outputOutflows[] = [(int) $original->product_id, (int) $original->warehouse_id, bcadd((string) $original->quantity_in, '0', 2)];
+                }
+            }
+
+            $this->assertNoNegativeStock($outputOutflows);
+
             foreach ($originals as $original) {
                 $reversalType = $original->movement_type . '_reversal';
 
-                $alreadyReversed = StockMovement::query()
-                    ->where('movement_type', $reversalType)
-                    ->where('reference_type', ProductionOrder::class)
-                    ->where('reference_id', $order->id)
-                    ->where('source_line_id', $original->source_line_id)
-                    ->where('warehouse_id', $original->warehouse_id)
-                    ->where('product_id', $original->product_id)
-                    ->exists();
-
-                if ($alreadyReversed) {
+                if ($this->productionMovementReversed($order, $original)) {
                     continue;
                 }
 
@@ -964,35 +1000,46 @@ class StockPostingService
      * Menolak pengeluaran yang membuat stok negatif (Issue #356, baris 6).
      *
      * Dipanggil di dalam transaksi. Baris saldo diambil dengan lockForUpdate
-     * agar dua dokumen keluar bersamaan tidak sama-sama lolos.
+     * agar dua dokumen keluar bersamaan tidak sama-sama lolos. Akumulasi dan
+     * perbandingan memakai BCMath (tanpa float) dan scope dikunci berurutan
+     * (ksort) agar tidak terjadi deadlock antar transaksi.
      *
-     * @param  array<int, array{0:int,1:int,2:float}>  $outflows  [product_id, warehouse_id, quantity]
+     * @param  array<int, array{0:int,1:int,2:float|string}>  $outflows  [product_id, warehouse_id, quantity]
      */
     public function assertNoNegativeStock(array $outflows): void
     {
         $required = [];
 
         foreach ($outflows as [$productId, $warehouseId, $quantity]) {
-            if ($quantity <= 0) {
+            $quantity = $this->decimalString($quantity);
+
+            if (bccomp($quantity, '0', 4) <= 0) {
                 continue;
             }
 
             $key = $productId . ':' . $warehouseId;
-            $required[$key] = ($required[$key] ?? 0.0) + $quantity;
+            $required[$key] = bcadd($required[$key] ?? '0', $quantity, 4);
         }
+
+        uksort($required, static function (string $a, string $b): int {
+            [$productA, $warehouseA] = array_map('intval', explode(':', $a));
+            [$productB, $warehouseB] = array_map('intval', explode(':', $b));
+
+            return [$productA, $warehouseA] <=> [$productB, $warehouseB];
+        });
 
         foreach ($required as $key => $quantity) {
             [$productId, $warehouseId] = array_map('intval', explode(':', $key));
 
-            $available = (float) StockMovement::query()
+            $available = bcadd((string) (StockMovement::query()
                 ->where('product_id', $productId)
                 ->where('warehouse_id', $warehouseId)
                 ->lockForUpdate()
                 ->orderByDesc('moved_at')
                 ->orderByDesc('id')
-                ->value('balance_after');
+                ->value('balance_after') ?? '0'), '0', 4);
 
-            if ($available < $quantity) {
+            if (bccomp($available, $quantity, 4) < 0) {
                 // Issue #360 baris 5: pesan memakai nama, bukan id mentah (i18n en/id).
                 $productName = Product::query()->whereKey($productId)->value('name');
                 $warehouseName = Warehouse::query()->whereKey($warehouseId)->value('name');
@@ -1013,12 +1060,12 @@ class StockPostingService
      * Review #444 butir 2: pengeluaran bertanggal $from. Setiap scope (product+warehouse)
      * pengeluaran diperiksa saldo berjalannya sejak $from, bukan hanya saldo akhir.
      *
-     * @param  array<int, array{0:int,1:int,2:float}>  $outflows  [product_id, warehouse_id, quantity]
+     * @param  array<int, array{0:int,1:int,2:float|string}>  $outflows  [product_id, warehouse_id, quantity]
      */
     public function assertNoNegativeStockFrom(array $outflows, CarbonInterface $from): void
     {
         foreach ($outflows as [$productId, $warehouseId, $quantity]) {
-            if ($quantity > 0) {
+            if (bccomp($this->decimalString($quantity), '0', 4) > 0) {
                 $this->assertNoNegativeRunningBalanceFrom((int) $productId, (int) $warehouseId, $from);
             }
         }
@@ -1050,6 +1097,77 @@ class StockPostingService
                 'transfer_out_reversal',
             );
         });
+    }
+
+    /**
+     * Rata-rata biaya setelah pembalik output produksi: (saldo x avg - qty x biaya_balik) / (saldo - qty);
+     * saldo tersisa <= 0 menghasilkan 0; hasil tidak pernah negatif (pembulatan).
+     */
+    private function averageAfterOutputReversal(string $positiveBalance, string $averageCost, string $quantityOut, string $reversalUnitCost): string
+    {
+        $remaining = bcsub($positiveBalance, $quantityOut, 2);
+
+        if (bccomp($remaining, '0', 2) <= 0) {
+            return '0.00000000';
+        }
+
+        $removed = BcMath::round(bcmul($quantityOut, bcadd($reversalUnitCost, '0', 2), 6), 2);
+        $pool = bcsub(bcmul($positiveBalance, $averageCost, 8), $removed, 8);
+
+        return bccomp($pool, '0', 8) < 0 ? '0.00000000' : bcdiv($pool, $remaining, 8);
+    }
+
+    private function persistBalanceChain(StockMovement $movement, string $balance, string $averageCost): void
+    {
+        $averageCostRounded = BcMath::round($averageCost, 2);
+
+        if (bccomp((string) ($movement->balance_after ?? '0'), $balance, 2) !== 0
+            || $movement->average_cost_after === null
+            || bccomp((string) $movement->average_cost_after, $averageCostRounded, 2) !== 0
+            || $movement->isDirty('unit_cost')) {
+            $movement->forceFill([
+                'balance_after' => $balance,
+                'average_cost_after' => $averageCostRounded,
+            ])->saveQuietly();
+        }
+    }
+
+    private function decimalString(float|string $value): string
+    {
+        return is_string($value) ? $value : sprintf('%.4F', $value);
+    }
+
+    private function productionMovementReversed(ProductionOrder $order, StockMovement $original): bool
+    {
+        return StockMovement::query()
+            ->where('movement_type', $original->movement_type . '_reversal')
+            ->where('reference_type', ProductionOrder::class)
+            ->where('reference_id', $order->id)
+            ->where('source_line_id', $original->source_line_id)
+            ->where('warehouse_id', $original->warehouse_id)
+            ->where('product_id', $original->product_id)
+            ->exists();
+    }
+
+    /**
+     * Gudang sumber/tujuan harus milik cabang dan perusahaan order (fail-closed 422).
+     */
+    private function assertProductionWarehouseOwned(ProductionOrder $order, int $warehouseId): void
+    {
+        $warehouse = Warehouse::query()->find($warehouseId, ['id', 'branch_id', 'company_id']);
+        $owned = $warehouse !== null;
+
+        if ($owned && $order->branch_id !== null) {
+            $owned = $warehouse->branch_id !== null && (int) $warehouse->branch_id === (int) $order->branch_id;
+        }
+
+        if ($owned && $order->company_id !== null) {
+            $owned = StockMovement::companyIdFromWarehouse($warehouseId) === (int) $order->company_id;
+        }
+
+        if (! $owned) {
+            throw ApiErrorException::translated(422, 'manufacturing.production_order_warehouse_mismatch', 'manufacturing.production_order_warehouse_mismatch');
+        }
     }
 
     /**
@@ -1232,6 +1350,8 @@ class StockPostingService
                 'transfer_in_reversal',
                 'sales_reversal',
                 'sales_return_reversal',
+                'production_consume_reversal',
+                'production_output_reversal',
             ])
             ->with('product')
             ->get();
@@ -1476,7 +1596,7 @@ class StockPostingService
      * Guard penguncian periode (#434): memakai AssertPeriodOpenForPostingAction yang sama
      * dengan jurnal (#423). Tanggal di luar tahun fiskal mana pun tidak dikunci di sini.
      */
-    private function assertPeriodOpenForMovement(CarbonInterface $date): void
+    private function assertPeriodOpenForMovement(CarbonInterface $date, ?int $companyId = null): void
     {
         $fiscalYear = FiscalYear::query()
             ->where('start_date', '<=', $date->toDateString())
@@ -1487,7 +1607,7 @@ class StockPostingService
             return;
         }
 
-        app(AssertPeriodOpenForPostingAction::class)->execute($fiscalYear->id, $date->toDateString());
+        app(AssertPeriodOpenForPostingAction::class)->execute($fiscalYear->id, $date->toDateString(), $companyId);
     }
 
     /**
@@ -1636,11 +1756,11 @@ class StockPostingService
      */
     private function record(array $attributes, ?Model $product = null): StockMovement
     {
-        $this->assertPeriodOpenForMovement($attributes['moved_at']);
-
         // T4D-PR2 (#1077): gudang -> cabang gudang -> perusahaan default; tidak pernah null.
         $attributes['company_id'] ??= StockMovement::companyIdFromWarehouse($attributes['warehouse_id'])
             ?? StockMovement::defaultCompanyId();
+
+        $this->assertPeriodOpenForMovement($attributes['moved_at'], $attributes['company_id']);
 
         $movement = StockMovement::query()->updateOrCreate(
             [

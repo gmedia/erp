@@ -7539,5 +7539,7 @@
     "manufacturing.production_order_no_target_warehouse": "Isi gudang tujuan pada perintah produksi sebelum menyelesaikannya.",
     "manufacturing.production_order_no_source_warehouse": "Ada baris material tanpa gudang dan perintah produksi tidak memiliki gudang sumber.",
     "manufacturing.production_order_nothing_to_consume": "Tidak ada kuantitas material yang dapat dikeluarkan untuk perintah produksi ini.",
+    "manufacturing.production_order_cost_overflow": "Nilai biaya terlalu besar untuk diposting pada perintah produksi ini.",
+    "manufacturing.production_order_warehouse_mismatch": "Gudang harus milik cabang dan perusahaan perintah produksi.",
     "validation.manufacturing.production_order_item_mismatch": "Baris material bukan milik perintah produksi ini."
 }

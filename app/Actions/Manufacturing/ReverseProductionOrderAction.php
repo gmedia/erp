@@ -37,7 +37,7 @@ class ReverseProductionOrderAction
                 $locked->actual_end_date?->toDateString() ?? '',
             );
             $this->guard->assertNotBefore($reversalDate, $notBefore === '' ? null : $notBefore, 'manufacturing.production_order_date_before_start');
-            $this->guard->assertPostingDateOpen($reversalDate);
+            $this->guard->assertPostingDateOpen($reversalDate, $locked->company_id, $locked->branch_id);
 
             $this->stock->reverseProductionOrder($locked, $reversalDate);
 

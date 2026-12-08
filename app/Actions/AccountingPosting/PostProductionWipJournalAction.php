@@ -31,7 +31,7 @@ class PostProductionWipJournalAction
 
     public function execute(ProductionOrder $order, string $issueDate): ?JournalEntry
     {
-        $this->guard->assertPostingDateOpen($issueDate);
+        $this->guard->assertPostingDateOpen($issueDate, $order->company_id, $order->branch_id);
 
         $materialCost = bcadd((string) $order->material_cost, '0', 2);
 
@@ -53,6 +53,7 @@ class PostProductionWipJournalAction
             'journal_type' => 'system',
             'source_type' => ProductionOrder::class,
             'source_id' => $order->id,
+            'company_id' => $order->company_id,
             'branch_id' => $order->branch_id,
             'lines' => [
                 ['account_id' => $wip->id, 'debit' => $materialCost, 'credit' => '0.00', 'memo' => $memo],

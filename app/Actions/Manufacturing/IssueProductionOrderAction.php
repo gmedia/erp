@@ -33,7 +33,7 @@ class IssueProductionOrderAction
             /** @var ProductionOrder $locked */
             $locked = ProductionOrder::query()->lockForUpdate()->findOrFail($order->id);
             $this->guard->assertStatus($locked, ProductionOrder::STATUS_RELEASED, 'manufacturing.production_order_not_released');
-            $this->guard->assertPostingDateOpen($issueDate);
+            $this->guard->assertPostingDateOpen($issueDate, $locked->company_id, $locked->branch_id);
 
             $quantities = [];
 

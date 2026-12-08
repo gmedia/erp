@@ -39,15 +39,16 @@ class CompleteProductionOrderAction
             $locked = ProductionOrder::query()->lockForUpdate()->findOrFail($order->id);
             $this->guard->assertStatus($locked, ProductionOrder::STATUS_IN_PROGRESS, 'manufacturing.production_order_not_in_progress');
             $this->guard->assertNotBefore($completionDate, $locked->actual_start_date?->toDateString(), 'manufacturing.production_order_date_before_start');
-            $this->guard->assertPostingDateOpen($completionDate);
+            $this->guard->assertPostingDateOpen($completionDate, $locked->company_id, $locked->branch_id);
 
             $scrapped = $quantityScrapped ?? '0.0000';
             $overhead = $overheadCost ?? $this->standardOverhead($locked);
 
             $output = $this->stock->postProductionOutput($locked, $completionDate, $quantityCompleted, $scrapped, $overhead, $inboundLot);
 
+            // Kuantitas selesai mengikuti skala ledger stok (decimal 15,2), bukan input mentah 4 desimal.
             $locked->forceFill([
-                'quantity_completed' => $quantityCompleted,
+                'quantity_completed' => $output->quantity_in,
                 'quantity_scrapped' => $scrapped,
                 'overhead_cost' => $overhead,
             ])->save();

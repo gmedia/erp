@@ -62,7 +62,7 @@ class ProductionOrderGuard
      * Tanggal posting (stok + jurnal) harus berada di tahun fiskal terbuka dan periode yang tidak terkunci.
      * Dicek di awal agar penolakan terjadi sebelum movement/jurnal apa pun ditulis (fail-closed).
      */
-    public function assertPostingDateOpen(string $date): void
+    public function assertPostingDateOpen(string $date, ?int $companyId = null, ?int $branchId = null): void
     {
         $fiscalYear = FiscalYear::query()
             ->where('start_date', '<=', $date)
@@ -77,7 +77,7 @@ class ProductionOrderGuard
             throw ValidationException::withMessages(['entry_date' => __('journal_entry.fiscal_year_closed')]);
         }
 
-        $this->assertPeriodOpen->execute($fiscalYear->id, $date);
+        $this->assertPeriodOpen->execute($fiscalYear->id, $date, $companyId, $branchId);
     }
 
     /**
