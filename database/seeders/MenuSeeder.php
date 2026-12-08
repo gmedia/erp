@@ -959,6 +959,7 @@ class MenuSeeder extends Seeder
                     'stock_adjustment_report',
                     'project_profitability_report',
                     'asset',
+                    'consolidation_report',
                 ],
                 'icon' => 'PieChart',
                 'url' => null,
@@ -1031,6 +1032,16 @@ class MenuSeeder extends Seeder
                         ],
                         'icon' => 'Scale',
                         'url' => 'reports/trial-balance',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'consolidated_reports',
+                        'display_name' => 'Consolidated Financial Statements',
+                        'permissions' => [
+                            'consolidation_report',
+                        ],
+                        'icon' => 'Layers',
+                        'url' => 'reports/consolidation',
                         'child' => [],
                     ],
                     [

@@ -223,6 +223,9 @@ const ProfitLossByDepartment = lazy(
     () => import('./pages/reports/profit-loss-by-department/index'),
 );
 const TrialBalance = lazy(() => import('./pages/reports/trial-balance/index'));
+const ConsolidationReport = lazy(
+    () => import('./pages/reports/consolidation/index'),
+);
 const GeneralLedger = lazy(
     () => import('./pages/reports/general-ledger/index'),
 );
@@ -1383,6 +1386,14 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <TrialBalance />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/reports/consolidation"
+                    element={
+                        <P>
+                            <ConsolidationReport />
                         </P>
                     }
                 />

@@ -1,0 +1,175 @@
+import axios from '@/lib/axios';
+import type {
+    ConsolidationRunDetail,
+    ConsolidationRunSummary,
+} from '@/types/consolidation';
+import { useToastTranslator } from '@/utils/i18nFallback';
+import {
+    useMutation,
+    useQuery,
+    useQueryClient,
+    type QueryClient,
+} from '@tanstack/react-query';
+import { isAxiosError } from 'axios';
+import { toast } from 'sonner';
+
+const RUNS_KEY = ['consolidation-runs'] as const;
+const runKey = (ulid: string | null) => ['consolidation-run', ulid] as const;
+
+export interface ConsolidationRunPayload {
+    parent_company_id: number;
+    fiscal_year_id: number;
+    as_of_date: string;
+    reporting_currency_id: number;
+    notes?: string;
+}
+
+export interface ConsolidationEliminationPayload {
+    elimination_type: string;
+    debit_account_code: string;
+    credit_account_code: string;
+    amount: string;
+    source_company_id?: number;
+    target_company_id?: number;
+    description?: string;
+}
+
+export interface MutationResult<T> {
+    data?: T;
+    errors?: Record<string, string[]>;
+    message?: string;
+}
+
+async function runMutation<T>(
+    action: () => Promise<T>,
+    onError: (message: string) => void,
+): Promise<MutationResult<T>> {
+    try {
+        return { data: await action() };
+    } catch (error) {
+        if (isAxiosError(error)) {
+            const body = error.response?.data as
+                | { message?: string; errors?: Record<string, string[]> }
+                | undefined;
+
+            if (body?.errors) {
+                return { errors: body.errors, message: body.message };
+            }
+
+            onError(body?.message ?? error.message);
+
+            return { message: body?.message ?? error.message };
+        }
+
+        onError(String(error));
+
+        return { message: String(error) };
+    }
+}
+
+function refreshRun(
+    queryClient: QueryClient,
+    ulid: string,
+    detail: ConsolidationRunDetail,
+) {
+    queryClient.setQueryData(runKey(ulid), detail);
+    void queryClient.invalidateQueries({ queryKey: RUNS_KEY });
+}
+
+export function useConsolidationRuns(enabled = true) {
+    return useQuery<ConsolidationRunSummary[]>({
+        queryKey: RUNS_KEY,
+        enabled,
+        queryFn: async () => {
+            const response = await axios.get('/api/consolidation-runs', {
+                params: { per_page: 15 },
+            });
+
+            return response.data.data;
+        },
+    });
+}
+
+export function useConsolidationRun(ulid: string | null, enabled = true) {
+    return useQuery<ConsolidationRunDetail>({
+        queryKey: runKey(ulid),
+        enabled: enabled && ulid !== null,
+        queryFn: async () => {
+            const response = await axios.get(`/api/consolidation-runs/${ulid}`);
+
+            return response.data.data;
+        },
+    });
+}
+
+function requireRunUlid(ulid: string | null): string {
+    if (!ulid) {
+        throw new Error('Missing consolidation run.');
+    }
+
+    return ulid;
+}
+
+/** Mutasi yang mengembalikan detail run terbaru: simpan ke cache lalu tampilkan toast sukses. */
+function useRunDetailMutation<TVariables>(
+    request: (variables: TVariables) => Promise<ConsolidationRunDetail>,
+    successMessage: () => string,
+) {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: (variables: TVariables) =>
+            runMutation(
+                () => request(variables),
+                (message) => toast.error(message),
+            ),
+        onSuccess: (result) => {
+            if (result.data) {
+                refreshRun(queryClient, result.data.ulid, result.data);
+                toast.success(successMessage());
+            }
+        },
+    });
+}
+
+export function useConsolidationActions(ulid: string | null) {
+    const tToast = useToastTranslator('consolidation_toast');
+    const runUrl = () => `/api/consolidation-runs/${requireRunUlid(ulid)}`;
+
+    const createRun = useRunDetailMutation(
+        async (payload: ConsolidationRunPayload) =>
+            (await axios.post('/api/consolidation-runs', payload)).data.data,
+        () => tToast('run_created', 'Consolidation run created.'),
+    );
+
+    const addElimination = useRunDetailMutation(
+        async (payload: ConsolidationEliminationPayload) =>
+            (await axios.post(`${runUrl()}/eliminations`, payload)).data.data,
+        () => tToast('elimination_added', 'Manual elimination added.'),
+    );
+
+    const removeElimination = useRunDetailMutation(
+        async (eliminationUlid: string) =>
+            (await axios.delete(`${runUrl()}/eliminations/${eliminationUlid}`))
+                .data.data,
+        () => tToast('elimination_removed', 'Manual elimination removed.'),
+    );
+
+    const lockRun = useRunDetailMutation<void>(
+        async () => (await axios.post(`${runUrl()}/lock`)).data.data,
+        () => tToast('run_locked', 'Consolidation run locked.'),
+    );
+
+    const recomputeRun = useRunDetailMutation<void>(
+        async () => (await axios.post(`${runUrl()}/recompute`)).data.data,
+        () => tToast('run_recomputed', 'Consolidation run recomputed.'),
+    );
+
+    return {
+        createRun,
+        addElimination,
+        removeElimination,
+        lockRun,
+        recomputeRun,
+    };
+}
