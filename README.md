@@ -10,6 +10,29 @@
 
 This Enterprise Resource Planning (ERP) system is a comprehensive business management platform designed to streamline and integrate core business operations across multiple departments. Built with modern web technologies, the system provides a unified solution for managing financial records, assets, customers, suppliers, products, employees, and organizational branches.
 
+## Cakupan Modul (`v1.8.0`)
+
+Seluruh roadmap Phase 1–4 telah selesai dan ter-merge (`92/92` PR atomik: Phase 1 `16/16`, Phase 2 `23/23`, Phase 3 `19/19`, Phase 4 `34/34`). Status per modul: [docs/database/IMPLEMENTATION_STATUS.md](docs/database/IMPLEMENTATION_STATUS.md); peta jalan: [docs/roadmap/module-priority-roadmap.md](docs/roadmap/module-priority-roadmap.md); indeks dokumentasi: [docs/README.md](docs/README.md).
+
+Baseline empiris `v1.8.0`: `113` berkas route API, `158` entri menu, `74` panduan pengguna, `187` model, `241` migrasi, `67` seeder.
+
+- [x] Master data: produk, kategori, satuan, pelanggan, pemasok, karyawan, cabang, perusahaan (multi-entitas), gudang.
+- [x] Akuntansi & keuangan: bagan akun berversi, jurnal umum/posting/berulang, tahun fiskal & penutupan periode, kliring antar cabang, rekonsiliasi bank, anggaran, utang usaha (AP), piutang usaha (AR), laporan keuangan, dasbor keuangan & umur piutang/utang.
+- [x] Pajak Indonesia & Coretax (Phase 1A): mesin pajak data-driven, Faktur Pajak, Bukti Potong PPh, ekspor Coretax.
+- [x] Order-to-Cash & penomoran dokumen (Phase 1B): penawaran, pesanan penjualan, surat jalan, faktur, retur & nota kredit, harga produk V2, `document_sequences`.
+- [x] Multi-Currency FX (Phase 2A): mata uang, kurs pajak & komersial, revaluasi kurs.
+- [x] Treasury & beban (Phase 3B): kas kecil, uang muka, klaim beban, proyeksi arus kas.
+- [x] Pembelian & persediaan: permintaan/pesanan pembelian, penerimaan & retur pemasok, mutasi/penyesuaian/transfer/opname stok.
+- [x] WMS lanjutan (Phase 2B): lot/serial, FIFO/FEFO, biaya tambahan (*landed cost*), titik pemesanan ulang, barcode.
+- [x] SDM, penggajian & ESS (Phase 3A): absensi, cuti, lembur, penggajian (PPh 21 TER, BPJS), portal karyawan.
+- [x] CRM (Phase 2C): prospek, peluang, aktivitas.
+- [x] Langganan & penagihan berulang (Phase 4A).
+- [x] Manufaktur & MRP (Phase 4B): BOM berversi, perintah produksi, perencana MRP.
+- [x] Akuntansi proyek & PSA (Phase 4C): tugas, timesheet, penagihan, pengakuan pendapatan.
+- [x] Konsolidasi multi-entitas (Phase 4D): transaksi antar perusahaan, eliminasi, laporan konsolidasi.
+- [x] Webhook & kunci API terlingkup (Phase 4E).
+- [x] Aset, kendaraan, persetujuan (approval), pipeline, notifikasi, Asisten AI, aplikasi mobile Android (Capacitor), kesehatan sistem, audit & log keamanan.
+
 ---
 
 ## Local development setup

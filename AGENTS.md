@@ -305,13 +305,13 @@ ERP ini dipasang di banyak perusahaan berbeda (on premise). Kode, UI, dan dokume
 
 # PROJECT KNOWLEDGE BASE
 
-**Generated:** 2026-11-28
-**Commit:** 4dba28a1
+**Generated:** 2026-12-08 (baseline `v1.8.0`)
+**Commit:** `main @ b32f40ad` (counts: see `docs/database/IMPLEMENTATION_STATUS.md`)
 **Branch:** main
 
 ## OVERVIEW
 
-ERP system (gmedia) — Laravel 12 JSON API backend + React 19 full SPA frontend. Manages finance, assets, inventory, purchasing, approvals, and pipelines across 60+ modules.
+ERP system — Laravel 12 JSON API backend + React 19 full SPA frontend. Manages finance, assets, inventory, purchasing, approvals, and pipelines across 60+ modules.
 
 ## STRUCTURE
 
@@ -319,10 +319,10 @@ ERP system (gmedia) — Laravel 12 JSON API backend + React 19 full SPA frontend
 erp/
 ├── app/                # Backend: Actions, Domain, DTOs, Exports, Http, Models, Services
 ├── resources/js/       # Frontend SPA: React + TypeScript + Shadcn UI + TanStack Query
-├── routes/api/         # 71 modular route files (auto-included by routes/api.php)
-├── database/           # Migrations (143), Factories (96), Seeders (37)
-├── tests/              # Pest (Feature/Unit) + Playwright E2E (194 specs)
-├── docs/               # Design docs, module registry, 41 user guides
+├── routes/api/         # 113 modular route files (explicitly require'd in routes/api.php)
+├── database/           # Migrations (241), Factories (153), Seeders (67)
+├── tests/              # Pest (Feature/Unit) + Playwright E2E (CI auto-discovers dirs; see .github/ci/e2e-excluded.txt)
+├── docs/               # Design docs, module registry, 74 user guides
 ├── .claude/            # Agent skills, commands, subagents (OpenCode + Claude CLI)
 ├── .github/            # CI workflows, issue templates
 ├── .gitlab/            # GitLab CI deploy include (.gitlab-ci.yml)
@@ -338,22 +338,22 @@ erp/
 | Add new module (backend) | `app/Actions/{Module}/`, `app/Http/Controllers/`, `routes/api/` | Follow `docs/development-patterns.md` |
 | Add new module (frontend) | `resources/js/pages/{slug}/`, `resources/js/components/{slug}/` | Use `createEntityCrudPage` pattern; ikuti `docs/ui-design-rules.md` |
 | Register route (frontend) | `resources/js/app-routes.tsx` | Lazy-loaded `<Route>` |
-| Register route (backend) | `routes/api/{module-slug}.php` | Auto-included |
+| Register route (backend) | `routes/api/{module-slug}.php` | Explicitly require in routes/api.php |
 | Add export | `app/Exports/` | Declarative `columns()` pattern |
 | Add report | `app/Actions/Reports/`, `resources/js/pages/reports/` | `ReportDataTablePage` shell |
 | Shared UI components | `resources/js/components/common/`, `resources/js/components/ui/` | Shadcn + custom |
 | Shared backend traits | `app/Actions/Concerns/`, `app/Http/Controllers/Concerns/` | `InteractsWithExportFilters`, `LoadsResourceRelations` |
 | Entity configs | `resources/js/utils/entityConfigs.ts` | Simple vs Complex config |
 | Form schemas | `resources/js/utils/schemas.ts` (or per-module) | Zod validation |
-| Type definitions | `resources/js/types/` | 47 type files |
-| Hooks | `resources/js/hooks/` | 34 hooks; `useEntityForm`, `useCrudQuery`, `useCrudMutations` |
-| User guide content | `docs/user-guide-*.md` | 41 guides served via `/api/user-guide` |
+| Type definitions | `resources/js/types/` | Shared & per-module TypeScript types |
+| Hooks | `resources/js/hooks/` | `useEntityForm`, `useCrudQuery`, `useCrudMutations`, … |
+| User guide content | `docs/user-guide-*.md` | 74 guides served via `/api/user-guide` |
 | User guide page | `resources/js/pages/user-guide/index.tsx` | Renders markdown from API |
 | Module metadata | `docs/module-registry.md` | Full E2E + Pest registry |
 | Dev patterns | `docs/development-patterns.md` | Canonical implementation guide |
 | UI design rules | `docs/ui-design-rules.md` | Aturan pembuatan + review/koreksi UI konsisten antar modul |
-| Migrations/factories/seeders | `database/` | 143 / 96 / 37 — see `database/AGENTS.md` |
-| Backend route files | `routes/api/` | 71 files, 475 routes — see `routes/AGENTS.md` |
+| Migrations/factories/seeders | `database/` | 241 / 153 / 67 — see `database/AGENTS.md` |
+| Backend route files | `routes/api/` | 113 files — see `routes/AGENTS.md` |
 | CI pipelines | `.github/workflows/`, `.gitlab/ci/` | Pest + Playwright + deploy |
 | Mobile build & APK | `docs/mobile-multi-company-build.md` | Build per perusahaan, distribusi APK privat |
 | Session handoff | `gmedia/erp/issues` | Active claim + checkpoint (`task.md` deprecated) |
@@ -365,9 +365,9 @@ erp/
 
 Reference counts = files referencing the symbol (rg; no LSP server installed). High counts = central abstractions — change these carefully.
 
-| Symbol | Type | Location | Refs | Role |
+| Symbol | Type | Location | Refs (indicative) | Role |
 |--------|------|----------|------|------|
-| `createEntityCrudPage` | factory fn | `resources/js/components/common/EntityCrudPage.tsx` | 45 | Builds 43 CRUD pages |
+| `createEntityCrudPage` | factory fn | `resources/js/components/common/EntityCrudPage.tsx` | 45 | Builds CRUD pages |
 | `destroyModel` | controller helper | `app/Http/Controllers/Controller.php` | 33 | Shared `destroy()` response |
 | `ApprovalFlow` | model | `app/Models/ApprovalFlow.php` | 32 | Approval definitions |
 | `ReportDataTablePage` | React component | `resources/js/components/common/ReportDataTablePage.tsx` | 24 | Report page shell |
@@ -393,7 +393,7 @@ Reference counts = files referencing the symbol (rg; no LSP server installed). H
 - **Form prop** — always `entity` (never module-specific name).
 - **Test groups** — `->group('{module-slug}')` kebab-case, single group only.
 - **react-helmet-async** — aliased to local shim (`resources/js/lib/`), never re-add upstream dep.
-- **Routing** — backend: new file `routes/api/{module-slug}.php` (auto-included); frontend: lazy `<Route path="/{module}" element={<P><Component /></P>} />` in `resources/js/app-routes.tsx`.
+- **Routing** — backend: new file `routes/api/{module-slug}.php` (add `require __DIR__ . '/api/{module-slug}.php';` in `routes/api.php`); frontend: lazy `<Route path="/{module}" element={<P><Component /></P>} />` in `resources/js/app-routes.tsx`.
 - **UI consistency** — read `docs/ui-design-rules.md` before creating/reviewing UI (page shell, toolbar, table, status colors, form, modal).
 - **Sidebar icons** — every menu in `database/seeders/MenuSeeder.php` uses a Lucide icon registered in `resources/js/lib/icon-map.ts`; `npm run check:menu-icons` must report `0 missing` (fallback `CircleHelp` is not a substitute).
 - **Theme colors** — no raw Tailwind palette classes (`text-red-500`, `bg-emerald-100`) in `resources/js`; use tokens (`text-success`, `bg-warning-soft`, `text-destructive-foreground`). `npm run check:raw-colors` runs in CI; exceptions only via its allowlist.
@@ -451,12 +451,12 @@ sail artisan ide-helper:models -RW    # Model PHPDoc
 
 ## NOTES
 
-- **3,695 files** in tracked source (2,459 PHP, 532 TSX, 370 TS) — large codebase.
-- **71 API route files** / **475 API routes** (`sail artisan route:list --path=api`) — auto-included by `routes/api.php`.
-- **100 models**, **143 migrations**, **96 factories**, **37 seeders** — near 1:1 model/factory ratio.
-- **67 backend action modules**, **48 domain filter modules**, **24 DTO modules**.
-- **67 frontend page dirs** (108 files), **61 component dirs**, **194 Playwright specs** in 104 dirs (CI excludes `visual-audit`).
-- **158 Pest test groups** (`->group('...')`); 80 Feature dirs, 13 Unit dirs.
+- **Large codebase** — lihat `docs/database/IMPLEMENTATION_STATUS.md` untuk baseline `v1.8.0` (`main @ b32f40ad`).
+- **113 API route files** (`sail artisan route:list --path=api`) — explicitly require'd in `routes/api.php`.
+- **187 models**, **241 migrations**, **153 factories**, **67 seeders**, **158 menu entries**, **24 AI tools**.
+- **Backend** terstruktur per modul: `app/Actions/{Module}/`, filter domain di `app/Domain/`, dan DTO di `app/DTOs/`.
+- **Frontend** terstruktur per modul: `resources/js/pages/{slug}/` dan `resources/js/components/{slug}/`.
+- **Pest** (Feature/Unit) memakai `->group('{module-slug}')`; **Playwright E2E** ditemukan otomatis oleh CI per direktori `tests/e2e/*`, dengan pengecualian di `.github/ci/e2e-excluded.txt` (tanpa angka direktori/spec tetap).
 - **SonarCloud** integrated — quality gate, duplication, coverage tracked.
 - **Sentry** for error monitoring.
 - **Octane** for performance (production).
