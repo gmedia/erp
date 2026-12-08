@@ -26,16 +26,114 @@ function openDialog(page: Page): Locator {
     return page.locator(OPEN_DIALOG);
 }
 
-async function pickFirstAsyncOption(
+/** Pilih opsi AsyncSelect dengan mengetik pencarian, sehingga tidak bergantung pada urutan/jumlah data seed. */
+async function pickAsyncOption(
     page: Page,
     comboboxIndex: number,
-): Promise<string> {
+    searchText: string,
+): Promise<void> {
     await openDialog(page).getByRole('combobox').nth(comboboxIndex).click();
-    const option = page.locator(OPEN_POPOVER).locator('li button').first();
-    await expect(option).toBeVisible();
-    const label = (await option.innerText()).trim();
+    const popover = page.locator(OPEN_POPOVER);
+    await popover.getByPlaceholder('Search...').fill(searchText);
+    const option = popover
+        .locator('ul[aria-busy="false"] button:visible')
+        .filter({ hasText: searchText })
+        .first();
+    await expect(option).toBeVisible({ timeout: 10000 });
     await option.click();
-    return label;
+}
+
+const bearer = (token: string) => ({
+    Accept: 'application/json',
+    Authorization: `Bearer ${token}`,
+});
+
+interface ProductFixture {
+    id: number;
+    code: string;
+    name: string;
+}
+
+async function firstRefId(
+    page: Page,
+    token: string,
+    path: string,
+): Promise<number> {
+    const response = await page.request.get(`${path}?per_page=1`, {
+        headers: bearer(token),
+    });
+    expect(response.ok(), await response.text()).toBeTruthy();
+    const row = ((await response.json()) as { data: { id: number }[] }).data[0];
+    expect(row, `${path} harus punya data seed`).toBeTruthy();
+    return row.id;
+}
+
+/** Produk unik per test (tanpa harga) supaya baris harga baru dapat difilter di tabel yang sudah berisi data demo. */
+async function createProductFixture(
+    page: Page,
+    token: string,
+): Promise<ProductFixture> {
+    const suffix = uniqueToken();
+    const response = await page.request.post('/api/products', {
+        headers: bearer(token),
+        data: {
+            code: `E2E-PP-${suffix}`.toUpperCase(),
+            name: `Produk Harga E2E ${suffix}`,
+            type: 'finished_good',
+            product_category_id: await firstRefId(
+                page,
+                token,
+                '/api/product-categories',
+            ),
+            unit_id: await firstRefId(page, token, '/api/units'),
+            cost: '0',
+            selling_price: '0',
+            billing_model: 'one_time',
+            status: 'active',
+        },
+    });
+    expect(response.status(), await response.text()).toBe(201);
+    return ((await response.json()) as { data: ProductFixture }).data;
+}
+
+/** Hapus harga milik produk fixture lalu produknya sendiri agar tidak mencemari test lain. */
+async function cleanupProductFixture(
+    page: Page,
+    token: string,
+    product: ProductFixture,
+): Promise<void> {
+    const prices = await page.request.get(
+        `/api/product-prices?product_id=${product.id}&per_page=100`,
+        { headers: bearer(token) },
+    );
+    if (prices.ok()) {
+        const rows = ((await prices.json()) as { data: { id: number }[] }).data;
+        for (const row of rows) {
+            await page.request.delete(`/api/product-prices/${row.id}`, {
+                headers: bearer(token),
+            });
+        }
+    }
+    await page.request.delete(`/api/products/${product.id}`, {
+        headers: bearer(token),
+    });
+}
+
+async function adminToken(page: Page): Promise<string> {
+    const token = await page.evaluate(() => localStorage.getItem('api_token'));
+    expect(token, 'api_token admin harus ada di localStorage').toBeTruthy();
+    return token as string;
+}
+
+async function gotoFilteredPrices(page: Page, product: ProductFixture) {
+    const listResponse = page.waitForResponse(
+        (r) =>
+            r.request().method() === 'GET' &&
+            new URL(r.url()).pathname === '/api/product-prices',
+        { timeout: 30000 },
+    );
+    await page.goto(`/product-prices?search=${product.code}`);
+    await expectResponseOk(await listResponse);
 }
 
 async function rowContaining(page: Page, text: string): Promise<Locator> {
@@ -50,33 +148,43 @@ async function openRowActions(page: Page, text: string) {
 }
 
 test.describe('Product Prices E2E', () => {
+    let token: string;
+    let product: ProductFixture;
+
+    test.beforeEach(async ({ page }) => {
+        await gotoListPage(page, '/product-prices', '/api/product-prices');
+        token = await adminToken(page);
+        product = await createProductFixture(page, token);
+    });
+
+    test.afterEach(async ({ page }) => {
+        await cleanupProductFixture(page, token, product);
+    });
+
     test('can add a product price through the dialog and see it in the list', async ({
         page,
     }) => {
-        await gotoListPage(page, '/product-prices', '/api/product-prices');
-
         await page.getByRole('button', { name: /Add/i }).click();
         const dialog = openDialog(page);
         await expect(dialog).toBeVisible();
 
-        const productLabel = await pickFirstAsyncOption(page, 0);
+        await pickAsyncOption(page, 0, product.name);
         await dialog.locator('input[name="price"]').fill('150000');
         await dialog.getByRole('button', { name: SUBMIT_BUTTON }).click();
 
         await expect(dialog).toBeHidden({ timeout: 10000 });
-        await expect(await rowContaining(page, productLabel)).toBeVisible();
+        await gotoFilteredPrices(page, product);
+        await expect(await rowContaining(page, product.name)).toBeVisible();
     });
 
     test('shows a validation message when the price is empty', async ({
         page,
     }) => {
-        await gotoListPage(page, '/product-prices', '/api/product-prices');
-
         await page.getByRole('button', { name: /Add/i }).click();
         const dialog = openDialog(page);
         await expect(dialog).toBeVisible();
 
-        await pickFirstAsyncOption(page, 0);
+        await pickAsyncOption(page, 0, product.name);
         await dialog.locator('input[name="price"]').fill('');
         await dialog.getByRole('button', { name: SUBMIT_BUTTON }).click();
 
@@ -85,16 +193,15 @@ test.describe('Product Prices E2E', () => {
     });
 
     test('can edit and then delete a product price', async ({ page }) => {
-        await gotoListPage(page, '/product-prices', '/api/product-prices');
-
         await page.getByRole('button', { name: /Add/i }).click();
         const createDialog = openDialog(page);
-        const productLabel = await pickFirstAsyncOption(page, 0);
+        await pickAsyncOption(page, 0, product.name);
         await createDialog.locator('input[name="price"]').fill('200000');
         await createDialog.getByRole('button', { name: SUBMIT_BUTTON }).click();
         await expect(createDialog).toBeHidden({ timeout: 10000 });
 
-        await openRowActions(page, productLabel);
+        await gotoFilteredPrices(page, product);
+        await openRowActions(page, product.name);
         await page.getByRole('menuitem', { name: 'Edit' }).click();
         const editDialog = openDialog(page);
         await expect(editDialog).toBeVisible();
@@ -102,16 +209,12 @@ test.describe('Product Prices E2E', () => {
         await editDialog.getByRole('button', { name: SUBMIT_BUTTON }).click();
         await expect(editDialog).toBeHidden({ timeout: 10000 });
 
-        const rowsBefore = await page
-            .locator('tbody tr')
-            .filter({ hasText: productLabel })
-            .count();
-        await openRowActions(page, productLabel);
+        await openRowActions(page, product.name);
         await page.getByRole('menuitem', { name: 'Delete' }).click();
         await page.getByRole('button', { name: 'Delete' }).click();
         await expect(
-            page.locator('tbody tr').filter({ hasText: productLabel }),
-        ).toHaveCount(rowsBefore - 1, { timeout: 10000 });
+            page.locator('tbody tr').filter({ hasText: product.name }),
+        ).toHaveCount(0, { timeout: 10000 });
     });
 });
 

@@ -72,6 +72,18 @@ export async function adminToken(
     return token as string;
 }
 
+async function firstRef(
+    page: Page,
+    headers: ReturnType<typeof bearer>,
+    path: string,
+): Promise<{ id: number }> {
+    const response = await page.request.get(`${path}?per_page=1`, { headers });
+    expect(response.ok(), await response.text()).toBeTruthy();
+    const row = ((await response.json()) as { data: { id: number }[] }).data[0];
+    expect(row, `${path} harus punya data seed`).toBeTruthy();
+    return row;
+}
+
 export async function loadFixtures(
     page: Page,
     path = '/subscriptions',
@@ -79,14 +91,31 @@ export async function loadFixtures(
     const token = await adminToken(page, path);
     const headers = bearer(token);
 
-    const products = await page.request.get('/api/products?per_page=1', {
+    // Produk khusus per pemanggilan tanpa `ProductPrice`: resolver harga langganan memprioritaskan daftar harga
+    // produk di atas `price` paket, sehingga produk seed (yang bisa berisi harga demo) membuat nominal tidak deterministik.
+    const suffix = uniqueSuffix();
+    const category = await firstRef(page, headers, '/api/product-categories');
+    const unit = await firstRef(page, headers, '/api/units');
+    const created = await page.request.post('/api/products', {
         headers,
+        data: {
+            code: `E2E-SUB-${suffix}`,
+            name: `Produk Langganan E2E ${suffix}`,
+            type: 'service',
+            product_category_id: category.id,
+            unit_id: unit.id,
+            cost: '0',
+            selling_price: '0',
+            billing_model: 'subscription',
+            status: 'active',
+        },
     });
-    expect(products.ok()).toBeTruthy();
+    expect(created.status(), await created.text()).toBe(201);
     const product = (
-        (await products.json()) as { data: { id: number; name: string }[] }
-    ).data[0];
-    expect(product, 'produk seed harus ada').toBeTruthy();
+        (await created.json()) as {
+            data: { id: number; name: string };
+        }
+    ).data;
 
     // Resource pelanggan tidak mengekspos cabang: telusuri cabang, pakai filter `branch_id` backend.
     const branches = await page.request.get('/api/branches?per_page=100', {
