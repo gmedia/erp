@@ -148,6 +148,27 @@ class IntercompanyTransaction extends Model implements EnforcesApprovalSoD
     ];
 
     /**
+     * Apakah ada dokumen antar perusahaan yang merujuk entitas master (perusahaan, cabang, atau akun lawan).
+     * Dipakai guard hapus 422 karena FK bersifat restrictOnDelete.
+     *
+     * @param  'company'|'branch'|'account'  $kind
+     */
+    public static function referencesMaster(string $kind, int $id): bool
+    {
+        $columns = match ($kind) {
+            'company' => ['source_company_id', 'target_company_id'],
+            'branch' => ['source_branch_id', 'target_branch_id'],
+            'account' => ['source_counterpart_account_id', 'target_counterpart_account_id'],
+        };
+
+        return static::query()->where(function (Builder $inner) use ($columns, $id): void {
+            foreach ($columns as $column) {
+                $inner->orWhere($column, $id);
+            }
+        })->exists();
+    }
+
+    /**
      * @return BelongsTo<Company, $this>
      */
     public function sourceCompany(): BelongsTo

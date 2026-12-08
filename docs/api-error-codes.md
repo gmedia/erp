@@ -318,6 +318,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `intercompany.not_cancellable` | 422 | `POST /api/intercompany-transactions/{intercompany_transaction}/cancel` | Only draft, pending, or approved intercompany transactions can be cancelled. |
 | `intercompany.approval_flow_active` | 422 | `POST /api/intercompany-transactions/{intercompany_transaction}/approve` | This transaction is still in an approval flow. Complete the flow instead. |
 | `intercompany.reversal_date_before_transaction` | 422 | `POST /api/intercompany-transactions/{intercompany_transaction}/reverse` | The reversal date cannot be earlier than the transaction date. |
+| `intercompany.in_use` | 422 | `DELETE /api/companies/{company}`, `DELETE /api/branches/{branch}`, `DELETE /api/accounts/{account}` | This record is referenced by intercompany transactions and cannot be deleted. |
 | `intercompany.elimination_rule_duplicate` | 422 | `POST /api/intercompany-elimination-rules`, `PUT /api/intercompany-elimination-rules/{intercompany_elimination_rule}` | An elimination rule with the same source account, target account, and rule type already exists. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.

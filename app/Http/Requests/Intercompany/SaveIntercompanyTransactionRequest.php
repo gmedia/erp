@@ -26,19 +26,31 @@ class SaveIntercompanyTransactionRequest extends AuthorizedFormRequest
         $required = $isCreate ? 'required' : 'sometimes';
 
         return [
-            'source_company_id' => ['bail', $required, 'integer', 'exists:companies,id'],
-            'target_company_id' => ['bail', $required, 'integer', 'exists:companies,id'],
-            'source_branch_id' => ['bail', 'nullable', 'integer', 'exists:branches,id'],
-            'target_branch_id' => ['bail', 'nullable', 'integer', 'exists:branches,id'],
+            'source_company_id' => ['bail', $required, self::plainId(), 'integer', 'exists:companies,id'],
+            'target_company_id' => ['bail', $required, self::plainId(), 'integer', 'exists:companies,id'],
+            'source_branch_id' => ['bail', 'nullable', self::plainId(), 'integer', 'exists:branches,id'],
+            'target_branch_id' => ['bail', 'nullable', self::plainId(), 'integer', 'exists:branches,id'],
             'transaction_type' => ['bail', $required, 'string', Rule::in(IntercompanyTransaction::TYPES)],
             'transaction_date' => [$required, 'date_format:Y-m-d'],
-            'currency_id' => ['bail', $required, 'integer', 'exists:currencies,id'],
+            'currency_id' => ['bail', $required, self::plainId(), 'integer', 'exists:currencies,id'],
             'amount' => ['bail', $required, self::MONEY_REGEX, self::positiveAmount()],
-            'source_counterpart_account_id' => ['bail', 'nullable', 'integer', 'exists:accounts,id'],
-            'target_counterpart_account_id' => ['bail', 'nullable', 'integer', 'exists:accounts,id'],
+            'source_counterpart_account_id' => ['bail', 'nullable', self::plainId(), 'integer', 'exists:accounts,id'],
+            'target_counterpart_account_id' => ['bail', 'nullable', self::plainId(), 'integer', 'exists:accounts,id'],
             'description' => ['nullable', 'string', 'max:2000'],
             'reference' => ['nullable', 'string', 'max:120'],
         ];
+    }
+
+    /**
+     * Tolak bool/array/notasi non-ID sebelum aturan DB (rule `integer` menerima `true` sebagai 1).
+     */
+    private static function plainId(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            if (is_bool($value) || (! is_int($value) && ! (is_string($value) && preg_match('/\A[1-9]\d{0,17}\z/', $value) === 1)) || (is_int($value) && $value < 1)) {
+                $fail(__('company.invalid_id', ['attribute' => $attribute]));
+            }
+        };
     }
 
     private static function positiveAmount(): Closure

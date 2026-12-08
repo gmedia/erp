@@ -9,8 +9,8 @@ use Illuminate\Support\Facades\Schema;
  *
  * `intercompany_transactions` menyimpan satu dokumen yang diposting sebagai DUA jurnal (cermin)
  * di dua perusahaan berbeda. `intercompany_elimination_rules` adalah konfigurasi akun eliminasi
- * untuk laporan konsolidasi. Seluruh FK ke tabel master memakai restrictOnDelete; FK ke jurnal dan
- * pengguna nullOnDelete agar riwayat dokumen tidak ikut hilang.
+ * untuk laporan konsolidasi. Seluruh FK finansial/tenant (perusahaan, cabang, mata uang, akun, jurnal) memakai
+ * restrictOnDelete agar riwayat dokumen tidak hilang; hanya FK audit ke pengguna yang nullOnDelete.
  */
 return new class extends Migration
 {
@@ -23,20 +23,20 @@ return new class extends Migration
                 $table->string('transaction_number', 50)->unique();
                 $table->foreignId('source_company_id')->constrained('companies')->restrictOnDelete();
                 $table->foreignId('target_company_id')->constrained('companies')->restrictOnDelete();
-                $table->foreignId('source_branch_id')->nullable()->constrained('branches')->nullOnDelete();
-                $table->foreignId('target_branch_id')->nullable()->constrained('branches')->nullOnDelete();
+                $table->foreignId('source_branch_id')->nullable()->constrained('branches')->restrictOnDelete();
+                $table->foreignId('target_branch_id')->nullable()->constrained('branches')->restrictOnDelete();
                 $table->enum('transaction_type', ['sale', 'recharge', 'loan', 'transfer']);
                 $table->date('transaction_date');
                 $table->foreignId('currency_id')->constrained('currencies')->restrictOnDelete();
                 $table->decimal('exchange_rate', 18, 6)->default(1);
                 $table->decimal('amount', 15, 2);
-                $table->foreignId('source_counterpart_account_id')->nullable()->constrained('accounts', 'id', 'ic_tx_src_cp_account_fk')->nullOnDelete();
-                $table->foreignId('target_counterpart_account_id')->nullable()->constrained('accounts', 'id', 'ic_tx_tgt_cp_account_fk')->nullOnDelete();
+                $table->foreignId('source_counterpart_account_id')->nullable()->constrained('accounts', 'id', 'ic_tx_src_cp_account_fk')->restrictOnDelete();
+                $table->foreignId('target_counterpart_account_id')->nullable()->constrained('accounts', 'id', 'ic_tx_tgt_cp_account_fk')->restrictOnDelete();
                 $table->enum('status', ['draft', 'pending_approval', 'approved', 'posted', 'reversed', 'cancelled'])->default('draft');
-                $table->foreignId('source_journal_entry_id')->nullable()->constrained('journal_entries', 'id', 'ic_tx_src_je_fk')->nullOnDelete();
-                $table->foreignId('target_journal_entry_id')->nullable()->constrained('journal_entries', 'id', 'ic_tx_tgt_je_fk')->nullOnDelete();
-                $table->foreignId('source_reversal_journal_entry_id')->nullable()->constrained('journal_entries', 'id', 'ic_tx_src_rev_je_fk')->nullOnDelete();
-                $table->foreignId('target_reversal_journal_entry_id')->nullable()->constrained('journal_entries', 'id', 'ic_tx_tgt_rev_je_fk')->nullOnDelete();
+                $table->foreignId('source_journal_entry_id')->nullable()->constrained('journal_entries', 'id', 'ic_tx_src_je_fk')->restrictOnDelete();
+                $table->foreignId('target_journal_entry_id')->nullable()->constrained('journal_entries', 'id', 'ic_tx_tgt_je_fk')->restrictOnDelete();
+                $table->foreignId('source_reversal_journal_entry_id')->nullable()->constrained('journal_entries', 'id', 'ic_tx_src_rev_je_fk')->restrictOnDelete();
+                $table->foreignId('target_reversal_journal_entry_id')->nullable()->constrained('journal_entries', 'id', 'ic_tx_tgt_rev_je_fk')->restrictOnDelete();
                 $table->text('description')->nullable();
                 $table->string('reference', 120)->nullable();
                 $table->foreignId('submitted_by')->nullable()->constrained('users', 'id', 'ic_tx_submitted_by_fk')->nullOnDelete();

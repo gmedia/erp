@@ -9,6 +9,7 @@ use App\Http\Requests\Companies\StoreCompanyRequest;
 use App\Http\Requests\Companies\UpdateCompanyRequest;
 use App\Http\Resources\Companies\CompanyResource;
 use App\Models\Company;
+use App\Models\IntercompanyTransaction;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
@@ -169,6 +170,10 @@ class CompanyController extends Controller
 
         if ($company->subsidiaries()->exists()) {
             throw ApiErrorException::translated(422, 'company.has_subsidiaries', 'company.cannot_delete_has_subsidiaries');
+        }
+
+        if (IntercompanyTransaction::referencesMaster('company', (int) $company->id)) {
+            throw ApiErrorException::translated(422, 'intercompany.in_use', 'intercompany.in_use');
         }
 
         // FK employments.company_id bersifat CASCADE: tanpa guard ini data kepegawaian ikut terhapus diam-diam.

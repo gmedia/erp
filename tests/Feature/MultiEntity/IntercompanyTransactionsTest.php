@@ -382,6 +382,61 @@ describe('CRUD, validasi domain, dan isolasi perusahaan', function () {
             ->assertForbidden()
             ->assertJsonPath('error_code', 'company.scope_forbidden');
     });
+
+    it('menegakkan cakupan perusahaan SEBELUM validasi: payload tidak valid tetap 403, bukan 422', function () {
+        $world = icWorld();
+        Sanctum::actingAs(icUser($world['a']));
+
+        postJson('/api/intercompany-transactions', icPayload($world, [
+            'source_company_id' => $world['b']->id,
+            'target_company_id' => $world['c']->id,
+            'amount' => '-5',
+            'currency_id' => 999999,
+        ]))->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+
+        $own = icTransaction($world);
+        putJson("/api/intercompany-transactions/{$own->ulid}", ['source_company_id' => $world['b']->id, 'target_company_id' => $world['c']->id, 'amount' => 'abc'])
+            ->assertForbidden()
+            ->assertJsonPath('error_code', 'company.scope_forbidden');
+    });
+
+    it('membatasi pengguna ber-cabang ke cabangnya sendiri dan menolak id non-polos tanpa 500', function () {
+        $world = icWorld();
+        $otherBranchA = Branch::factory()->create(['company_id' => $world['a']->id]);
+        Sanctum::actingAs(icUser($world['a'], IC_ALL_PERMISSIONS, $world['branchA']));
+
+        postJson('/api/intercompany-transactions', icPayload($world, ['source_branch_id' => $otherBranchA->id]))
+            ->assertForbidden()
+            ->assertJsonPath('error_code', 'company.scope_forbidden');
+        postJson('/api/intercompany-transactions', icPayload($world, ['source_branch_id' => $world['branchA']->id]))->assertCreated();
+
+        foreach ([[1], true, '1e3', '-1', ['x' => 1]] as $bad) {
+            postJson('/api/intercompany-transactions', icPayload($world, ['source_branch_id' => $bad]))->assertStatus(422);
+            postJson('/api/intercompany-transactions', icPayload($world, ['source_company_id' => $bad]))->assertStatus(422);
+        }
+    });
+
+    it('menolak hapus perusahaan, cabang, dan akun yang dirujuk transaksi antar perusahaan (422 in-use)', function () {
+        $world = icWorld();
+        icTransaction($world, 'draft', [
+            'source_branch_id' => $world['branchA']->id,
+            'target_branch_id' => $world['branchB']->id,
+            'source_counterpart_account_id' => $world['cashA']->id,
+            'target_counterpart_account_id' => $world['cashB']->id,
+        ]);
+        Sanctum::actingAs(icUser($world['a'], [...IC_ALL_PERMISSIONS, 'company', 'company.delete', 'branch', 'branch.delete', 'account', 'account.delete', 'view_all_companies']));
+
+        deleteJson("/api/branches/{$world['branchA']->id}")->assertStatus(422)->assertJsonPath('error_code', 'intercompany.in_use');
+        deleteJson("/api/accounts/{$world['cashA']->id}")->assertStatus(422)->assertJsonPath('error_code', 'intercompany.in_use');
+
+        icTransaction($world, 'draft', ['target_company_id' => $world['c']->id]);
+        deleteJson("/api/companies/{$world['c']->ulid}")->assertStatus(422)->assertJsonPath('error_code', 'intercompany.in_use');
+
+        expect(Branch::query()->whereKey($world['branchA']->id)->exists())->toBeTrue()
+            ->and(Account::query()->whereKey($world['cashA']->id)->exists())->toBeTrue();
+        expect(IntercompanyTransaction::referencesMaster('company', $world['a']->id))->toBeTrue()
+            ->and(IntercompanyTransaction::referencesMaster('company', 987654))->toBeFalse();
+    });
 });
 
 describe('ApprovalFlow, 5 registri, dan SoD', function () {

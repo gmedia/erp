@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\Branches\ExportBranchesAction;
 use App\Actions\Branches\IndexBranchesAction;
 use App\Domain\Company\CompanyScopeResolver;
+use App\Exceptions\ApiErrorException;
 use App\Http\Requests\Branches\ExportBranchRequest;
 use App\Http\Requests\Branches\IndexBranchRequest;
 use App\Http\Requests\Branches\StoreBranchRequest;
@@ -13,6 +14,7 @@ use App\Http\Resources\Branches\BranchCollection;
 use App\Http\Resources\Branches\BranchResource;
 use App\Models\Branch;
 use App\Models\Company;
+use App\Models\IntercompanyTransaction;
 use Illuminate\Http\JsonResponse;
 
 /**
@@ -74,6 +76,10 @@ class BranchController extends Controller
      */
     public function destroy(Branch $branch): JsonResponse
     {
+        if (IntercompanyTransaction::referencesMaster('branch', (int) $branch->id)) {
+            throw ApiErrorException::translated(422, 'intercompany.in_use', 'intercompany.in_use');
+        }
+
         return $this->destroyModel($branch);
     }
 
