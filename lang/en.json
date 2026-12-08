@@ -7645,5 +7645,6 @@
     "api_key.field_not_allowed": "The field :field is not allowed for the resource :resource.",
     "api_key.invalid_ip_entry": "The value :value is not a valid IP address or CIDR range.",
     "api_key.expires_in_past": "The expiry date must be in the future.",
-    "api_key.branch_not_in_company": "The selected branch does not belong to the active company."
+    "api_key.branch_not_in_company": "The selected branch does not belong to the active company.",
+    "You do not have permission to perform this action.": "You do not have permission to perform this action."
 }

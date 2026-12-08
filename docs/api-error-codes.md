@@ -253,6 +253,21 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `subscription_billing.tax_inclusive_unsupported` | 422 | `POST /api/subscription-billing-runs/execute`, `POST /api/subscription-billing-records/{billingRecord}/retry` | Tax-inclusive VAT rules are not supported for subscription plans. |
 | `subscription.branch_required` | 422 | `POST /api/subscription-billing-runs/execute`, `POST /api/subscription-billing-records/{billingRecord}/retry` (langganan tanpa cabang) | The branch is required. |
 | `concurrency.conflict` | 409 | `POST /api/subscription-billing-runs/execute`, `POST /api/subscription-billing-records/{billingRecord}/retry` (penagihan periode yang sama sedang diproses) | The data is being processed by another user. Reload the page and try again. |
+| `assistant.no_employee` | 403 | `POST /api/assistant/*` (asisten AI, user tanpa data karyawan) | User has no associated employee record. |
+| `assistant.no_active_employment` | 403 | `POST /api/assistant/*` (asisten AI, user tanpa penempatan aktif) | User has no active employment. |
+| `assistant.branch_forbidden` | 403 | `POST /api/assistant/*` (asisten AI, cabang di luar cakupan akses) | You do not have access to the requested branch. |
+| `project_timesheet.overlaps_approved_leave` | 422 | `POST`/`PUT /api/project-timesheets` (jam dicatat pada tanggal cuti disetujui) | Hours cannot be logged on :date: the employee has approved leave on that date. |
+| `project_timesheet.not_editable` | 422 | `PUT /api/project-timesheets/{project_timesheet}` | Only draft or rejected timesheets can be changed. |
+| `project_timesheet.no_entries` | 422 | `POST /api/project-timesheets/{project_timesheet}/submit` | The timesheet has no entries to submit. |
+| `project_timesheet.not_draft` | 422 | `DELETE /api/project-timesheets/{project_timesheet}` | Only draft timesheets can be deleted. |
+| `project_timesheet.not_submitted` | 422 | `POST /api/project-timesheets/{project_timesheet}/approve`, `.../reject` | Only submitted timesheets can be approved or rejected. |
+| `project_timesheet.approval_flow_active` | 422 | `POST /api/project-timesheets/{project_timesheet}/approve`, `.../reject` (alur persetujuan aktif) | An approval flow is running for this timesheet; decide it through the approval inbox. |
+| `hr.payroll_no_payable_amount` | 422 | `POST /api/payroll-runs/{payroll_run}/pay` | This payroll run has no positive net pay to disburse. |
+| `hr.payroll_bank_account_invalid` | 422 | `POST /api/payroll-runs/{payroll_run}/pay` | The selected bank account must be an active, postable cash or bank account. |
+| `hr.payroll_reversal_date_before_original` | 422 | `POST /api/payroll-runs/{payroll_run}/reverse` | The reversal date cannot be earlier than the date of the original journal entry. |
+| `sales_return.item_not_in_delivery_order` | 422 | `POST /api/sales-returns/{sales_return}/confirm` | The returned item does not belong to this delivery order. |
+| `sales_return.cancel_forbidden` | 403 | `POST /api/sales-returns/{sales_return}/cancel` | You do not have permission to cancel a sales return with this status. |
+| `vehicle_loan.access_denied` | 403 | `/api/vehicle-loans/{vehicle_loan}` (pemohon/cabang di luar cakupan) | You do not have access to this vehicle loan. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 
@@ -260,4 +275,4 @@ Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pes
 
 1. Pakai `ApiErrorException::translated($status, '<modul>.<alasan>', '<modul>_api.<key>')`.
 2. Tambah baris ke tabel di atas.
-3. Test `tests/Feature/Locale/ApiErrorCodesDocsTest.php` memastikan setiap kode di tabel muncul di kode sumber.
+3. Test `tests/Feature/Architecture/ZeroReworkGuardsTest.php` memastikan setiap kode literal di `app/` terdaftar di tabel ini dan terjemahannya ada di `lang/en.json` + `lang/id.json`.

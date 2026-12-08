@@ -7645,5 +7645,6 @@
     "api_key.field_not_allowed": "Field :field tidak diizinkan untuk resource :resource.",
     "api_key.invalid_ip_entry": "Nilai :value bukan alamat IP atau rentang CIDR yang valid.",
     "api_key.expires_in_past": "Tanggal kedaluwarsa harus di masa depan.",
-    "api_key.branch_not_in_company": "Cabang yang dipilih bukan milik perusahaan aktif."
+    "api_key.branch_not_in_company": "Cabang yang dipilih bukan milik perusahaan aktif.",
+    "You do not have permission to perform this action.": "Anda tidak memiliki izin untuk melakukan tindakan ini."
 }
