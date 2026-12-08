@@ -96,7 +96,7 @@ final class ProjectCostTagGuard
                 self::fail("{$attribute}.{$index}.project_id", 'project_cost.project_invalid');
             }
 
-            $projectCompany = $project->company_id ?? $project->branch->company_id ?? ($defaultCompanyId ??= JournalEntry::defaultCompanyId());
+            $projectCompany = $project->company_id ?? $project->branch?->company_id ?? ($defaultCompanyId ??= JournalEntry::defaultCompanyId());
 
             $invalid = ($expectedCompanyId !== null && (int) $projectCompany !== $expectedCompanyId)
                 || ($allowedBranchId !== null && (int) $project->branch_id !== $allowedBranchId)

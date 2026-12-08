@@ -18,7 +18,7 @@ class SyncSupplierBillItemsAction
     {
         // T4C-PR3a (#1105): tag proyek per item (opsional), satu perusahaan dengan tagihan.
         $supplierBill->loadMissing('branch:id,company_id');
-        $billCompanyId = $supplierBill->branch->company_id ?? $supplierBill->company_id;
+        $billCompanyId = $supplierBill->branch?->company_id ?? $supplierBill->company_id;
         ProjectCostTagGuard::assertLines(
             $items,
             $billCompanyId !== null ? (int) $billCompanyId : null,

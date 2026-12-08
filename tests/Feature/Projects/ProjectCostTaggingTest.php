@@ -947,6 +947,8 @@ test('jurnal manual: input cacat (bukan array, debit array, account_id array) 42
         ['lines' => [['account_id' => pcAccount('52000')->id, 'debit' => [1], 'credit' => '0'], $good]],
         ['lines' => [['account_id' => [1], 'debit' => '1000', 'credit' => '0'], $good]],
         ['lines' => [['account_id' => pcAccount('52000')->id, 'debit' => '1e5', 'credit' => '0'], $good]],
+        ['lines' => [['account_id' => pcAccount('52000')->id, 'debit' => '1e20', 'credit' => '0'], $good]],
+        ['lines' => [['account_id' => pcAccount('52000')->id, 'debit' => '1e20', 'credit' => '0'], ['account_id' => pcAccount('11110')->id, 'debit' => '0', 'credit' => '1e20']]],
         ['lines' => [['account_id' => pcAccount('52000')->id, 'debit' => true, 'credit' => '0'], $good]],
     ] as $body) {
         expect(postJson('/api/journal-entries', [...$base, ...$body])->status())->toBe(422);

@@ -42,8 +42,8 @@ abstract class AbstractJournalEntryRequest extends AuthorizedFormRequest
             // Eksistensi + cakupan proyek/tugas diperiksa seragam di ProjectCostTagGuard (tanpa oracle 422 berbeda).
             'lines.*.project_id' => ['bail', 'nullable', 'integer', 'min:1'],
             'lines.*.project_task_id' => ['bail', 'nullable', 'integer', 'min:1'],
-            'lines.*.debit' => ['required', 'numeric', 'min:0'],
-            'lines.*.credit' => ['required', 'numeric', 'min:0'],
+            'lines.*.debit' => ['required', 'numeric', 'min:0', 'max:9999999999999.99'],
+            'lines.*.credit' => ['required', 'numeric', 'min:0', 'max:9999999999999.99'],
             'lines.*.memo' => ['nullable', 'string', 'max:255'],
         ];
     }
@@ -74,6 +74,8 @@ abstract class AbstractJournalEntryRequest extends AuthorizedFormRequest
                 $credit = self::decimalString($line['credit'] ?? 0);
 
                 if ($debit === null || $credit === null) {
+                    $validator->errors()->add('lines', __('journal_entry.line_amount_required'));
+
                     return;
                 }
 
