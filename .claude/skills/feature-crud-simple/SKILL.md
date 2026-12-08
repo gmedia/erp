@@ -310,7 +310,7 @@ class {Feature}Controller extends Controller
 
 ### Routes (`routes/api/{feature}.php`)
 
-> **Note:** File ini ada di `routes/api/`, bukan `routes/`. Frontend routing ditangani oleh `react-router-dom` di `app-routes.tsx`.
+> **Note:** File ini ada di `routes/api/`, bukan `routes/`. `routes/api.php` hanya loader (auth publik + `require` tiap modul di grup `auth:sanctum`); jangan menulis route modul langsung di sana. Frontend routing ditangani oleh `react-router-dom` di `app-routes.tsx`.
 
 ```php
 <?php
@@ -318,7 +318,7 @@ class {Feature}Controller extends Controller
 use App\Http\Controllers\{Feature}Controller;
 use Illuminate\Support\Facades\Route;
 
-// API routes (sudah di-prefix /api oleh RouteServiceProvider)
+// API routes (prefix /api dipasang oleh bootstrap/app.php; file modul di-require dari routes/api.php)
 Route::middleware('permission:{feature},true')->group(function () {
     Route::get('{features}', [{Feature}Controller::class, 'index']);
     Route::get('{features}/{{feature}}', [{Feature}Controller::class, 'show']);
@@ -610,7 +610,7 @@ export const {feature}Config = createSimpleEntityConfig({
 5. **Export** - Buat Export class
 6. **Actions** - Buat Index dan Export actions
 7. **Controller** - Buat Controller dengan 6 methods
-8. **Routes** - Buat file `routes/api/{features}.php` (otomatis di-include oleh `routes/api.php`)
+8. **Routes** - Buat file `routes/api/{features}.php` (satu `require` di grup `auth:sanctum` pada `routes/api.php`; `routes/api.php` hanya loader auth publik + registrasi, jangan menulis route modul di sana)
 
 ### Phase 3: Frontend
 1. Tambah config di `resources/js/utils/entityConfigs.ts`

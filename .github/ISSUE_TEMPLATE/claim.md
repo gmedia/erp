@@ -40,4 +40,4 @@ ETA: <estimasi>
 
 Melepas klaim: komentar alasan, hapus label `status:claimed`, hapus assignee, kembalikan ke `status:available`. Kalau server mati >24 jam tanpa update, opencode lain boleh mengambil alih setelah komentar `unclaim`.
 
-<!-- ⚠️ Jangan tulis status kerja di task.md repo — file itu lokal per server. Pakai komentar issue ini sebagai handoff lintas server. -->
+<!-- ⚠️ task.md sudah deprecated (arsip) — jangan tulis status kerja di sana. Pakai komentar issue ini (<!-- claim --> / <!-- checkpoint -->) sebagai sumber kebenaran handoff lintas server. -->

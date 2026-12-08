@@ -3,7 +3,7 @@
 use App\Http\Controllers\{{Feature}}Controller;
 use Illuminate\Support\Facades\Route;
 
-// API routes (file ini di routes/api/, sudah di-prefix /api oleh RouteServiceProvider)
+// API routes (file ini di routes/api/, prefix /api dipasang oleh bootstrap/app.php; di-require dari routes/api.php)
 // Frontend routing ditangani oleh react-router-dom di app-routes.tsx
 Route::middleware('permission:{{feature}},true')->group(function () {
     Route::get('{{features}}', [{{Feature}}Controller::class, 'index']);

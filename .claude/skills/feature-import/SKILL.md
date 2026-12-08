@@ -55,7 +55,7 @@ Memvalidasi file upload.
    }
    ```
    Gunakan import di header file. Jangan tulis FQCN seperti `\App\Actions\...` atau `\Illuminate\...` langsung di body method.
-2. Buka `routes/api/{module}.php`. Tambahkan route `POST`:
+2. Buka `routes/api/{module}.php` (bukan `routes/api.php`, yang hanya loader). Tambahkan route `POST`:
    ```php
    Route::post('{slug}/import', [Controller::class, 'import'])
        ->name('{slug}.import')

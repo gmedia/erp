@@ -76,7 +76,7 @@ Sebelum menutup sesi, jalankan `/checkpoint-progress`. Ringkasan ditulis sebagai
 5. `Open risks/blockers`
 6. `Recommended next step`
 
-Jangan tulis ke `task.md` — file itu deprecated dan bersama antar server.
+Jangan tulis ke `task.md` — file itu deprecated (arsip). GitHub Issues + `<!-- checkpoint -->` adalah satu-satunya sumber kebenaran.
 
 ## 8. Output Final ke User
 

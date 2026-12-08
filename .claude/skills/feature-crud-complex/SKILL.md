@@ -154,7 +154,7 @@ baca resources/js/components/employees/EmployeeColumns.tsx (baris 1–220)
 baca resources/js/utils/entityConfigs.ts (baris 1–260)  # Lihat employeeConfig
 
 # Test Examples
-baca tests/Feature/EmployeeControllerTest.php (baris 1–240)
+baca tests/Feature/Employees/EmployeeControllerTest.php (baris 1–240)
 ```
 
 ---
@@ -847,7 +847,7 @@ class {Feature}Controller extends Controller
 
 ```php
 // routes/api/{feature}.php
-// File ini di routes/api/, sudah di-prefix /api oleh RouteServiceProvider
+// File modul ini di routes/api/ dan di-require dari routes/api.php (hanya loader); prefix /api dipasang oleh bootstrap/app.php
 // Frontend routing ditangani oleh react-router-dom di app-routes.tsx
 use App\Http\Controllers\{Feature}Controller;
 
