@@ -1,10 +1,10 @@
-import { PageBanner } from '@/components/common/PageBanner';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ConsolidationEliminationDialog } from '@/components/consolidation/ConsolidationEliminationDialog';
 import { ConsolidationLockDialog } from '@/components/consolidation/ConsolidationLockDialog';
 import { ConsolidationRunDialog } from '@/components/consolidation/ConsolidationRunDialog';
 import { ConsolidationRunSelector } from '@/components/consolidation/ConsolidationRunSelector';
 import { ConsolidationRunToolbar } from '@/components/consolidation/ConsolidationRunToolbar';
+import { ConsolidationStatusBanners } from '@/components/consolidation/ConsolidationStatusBanners';
 import { ConsolidationWorkspaceContent } from '@/components/consolidation/ConsolidationWorkspaceContent';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/contexts/i18n-context';
@@ -17,10 +17,20 @@ import { useExport } from '@/hooks/useExport';
 import { usePermissions } from '@/hooks/usePermissions';
 import AppLayout from '@/layouts/app-layout';
 import type { ConsolidationStatementKey } from '@/types/consolidation';
-import { Layers, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { useSearchParams } from 'react-router-dom';
+
+function resolveConsolidationPermissions(can: (name: string) => boolean) {
+    const canView = can('view_all_companies') && can('consolidation_report');
+    const canRun = canView && can('consolidation_report.run');
+    // Dialog Run memuat lookup perusahaan, tahun fiskal, dan mata uang: tanpa izin itu hasilnya 403 diam-diam.
+    const canCreateRun =
+        canRun && can('company') && can('fiscal_year') && can('currency');
+
+    return { canView, canRun, canCreateRun };
+}
 
 export default function ConsolidationReportPage() {
     const { t } = useTranslation();
@@ -36,11 +46,8 @@ export default function ConsolidationReportPage() {
     const p = (key: string) => t(`page.consolidation_reports.${key}`);
     // Backend: seluruh rute butuh `view_all_companies` + `consolidation_report`; aksi tulis butuh
     // `consolidation_report.run`. Tanpa izin, tidak ada query yang dijalankan (tanpa 403 / toast).
-    const canView = can('view_all_companies') && can('consolidation_report');
-    const canRun = canView && can('consolidation_report.run');
-    // Dialog Run memuat lookup perusahaan, tahun fiskal, dan mata uang: tanpa izin itu hasilnya 403 diam-diam.
-    const canCreateRun =
-        canRun && can('company') && can('fiscal_year') && can('currency');
+    const { canView, canRun, canCreateRun } =
+        resolveConsolidationPermissions(can);
 
     const runsQuery = useConsolidationRuns(canView);
     const runs = runsQuery.data ?? [];
@@ -59,6 +66,7 @@ export default function ConsolidationReportPage() {
     });
 
     const isLocked = run?.status === 'locked';
+    const canManage = canRun && !isLocked;
     const manualEliminations = (run?.eliminations ?? []).filter(
         (elimination) => !elimination.is_automatic,
     );
@@ -98,7 +106,7 @@ export default function ConsolidationReportPage() {
                     title={title}
                     description={p('description')}
                     actions={
-                        canCreateRun ? (
+                        canCreateRun && (
                             <Button
                                 size="sm"
                                 onClick={() => setRunDialogOpen(true)}
@@ -106,20 +114,9 @@ export default function ConsolidationReportPage() {
                                 <Plus className="mr-2 h-4 w-4" />
                                 {p('new_run')}
                             </Button>
-                        ) : null
+                        )
                     }
                 />
-
-                {canView ? null : (
-                    <div data-testid="consolidation-forbidden">
-                        <PageBanner
-                            tone="destructive"
-                            title={p('forbidden_title')}
-                        >
-                            {p('forbidden_description')}
-                        </PageBanner>
-                    </div>
-                )}
 
                 {canView && (
                     <ConsolidationRunSelector
@@ -131,7 +128,7 @@ export default function ConsolidationReportPage() {
                         {run && (
                             <ConsolidationRunToolbar
                                 run={run}
-                                canManage={canRun && !isLocked}
+                                canManage={canManage}
                                 busy={busy}
                                 exporting={exporting}
                                 onManualEliminations={() =>
@@ -149,31 +146,13 @@ export default function ConsolidationReportPage() {
                     </ConsolidationRunSelector>
                 )}
 
-                {runsQuery.isLoading || (activeUlid && runQuery.isLoading) ? (
-                    <div className="flex items-center justify-center p-8 text-muted-foreground">
-                        {t('reports.financial.loading')}
-                    </div>
-                ) : null}
-
-                {canView && (runsQuery.isError || runQuery.isError) ? (
-                    <PageBanner tone="destructive" title={p('load_error')} />
-                ) : null}
-
-                {canView &&
-                !runsQuery.isLoading &&
-                !runsQuery.isError &&
-                !runQuery.isError &&
-                runs.length === 0 ? (
-                    <div data-testid="consolidation-empty">
-                        <PageBanner
-                            tone="info"
-                            icon={Layers}
-                            title={p('empty_title')}
-                        >
-                            {p('empty_description')}
-                        </PageBanner>
-                    </div>
-                ) : null}
+                <ConsolidationStatusBanners
+                    canView={canView}
+                    activeUlid={activeUlid}
+                    runsQuery={runsQuery}
+                    runQuery={runQuery}
+                    runCount={runs.length}
+                />
 
                 {run && (
                     <ConsolidationWorkspaceContent
@@ -184,14 +163,14 @@ export default function ConsolidationReportPage() {
                 )}
             </div>
 
-            {canCreateRun ? (
+            {canCreateRun && (
                 <ConsolidationRunDialog
                     open={runDialogOpen}
                     onOpenChange={setRunDialogOpen}
                     loading={actions.createRun.isPending}
                     onSubmit={handleCreate}
                 />
-            ) : null}
+            )}
             <ConsolidationLockDialog
                 open={lockConfirmOpen}
                 onOpenChange={setLockConfirmOpen}
@@ -200,7 +179,7 @@ export default function ConsolidationReportPage() {
             <ConsolidationEliminationDialog
                 open={eliminationDialogOpen && !isLocked}
                 onOpenChange={setEliminationDialogOpen}
-                canManage={canRun && !isLocked}
+                canManage={canManage}
                 loading={busy}
                 manualEliminations={manualEliminations}
                 onSubmit={actions.addElimination.mutateAsync}

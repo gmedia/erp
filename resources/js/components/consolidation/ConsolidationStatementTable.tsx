@@ -43,6 +43,51 @@ const EMPHASIS_CLASS: Record<NonNullable<StatementRow['emphasis']>, string> = {
     nci: 'text-warning',
 };
 
+interface StatementAmountCellsProps {
+    row: StatementRow;
+    entities: ConsolidationReport['entities'];
+    formatAmount: (value: bigint) => string;
+}
+
+function StatementAmountCells({
+    row,
+    entities,
+    formatAmount,
+}: Readonly<StatementAmountCellsProps>) {
+    if (row.kind === 'section') {
+        return <TableCell colSpan={entities.length + 2} className="p-0" />;
+    }
+
+    const emphasisClass = row.emphasis && EMPHASIS_CLASS[row.emphasis];
+
+    return (
+        <>
+            {row.cells.map((cell, index) => (
+                <TableCell
+                    key={entities[index]?.company_id ?? index}
+                    className={cn(AMOUNT_CLASS, NUMERIC_CLASS)}
+                >
+                    {formatAmount(cell)}
+                </TableCell>
+            ))}
+            <TableCell className={cn(AMOUNT_CLASS, NUMERIC_CLASS)}>
+                {formatAmount(row.elimination)}
+            </TableCell>
+            <TableCell
+                className={cn(
+                    AMOUNT_CLASS,
+                    NUMERIC_CLASS,
+                    'font-semibold',
+                    emphasisClass,
+                )}
+                data-testid={`consolidation-total-${row.code ?? row.key}`}
+            >
+                {formatAmount(row.total)}
+            </TableCell>
+        </>
+    );
+}
+
 interface ConsolidationStatementTableProps {
     report: ConsolidationReport;
     statement: ConsolidationStatementKey;
@@ -217,51 +262,11 @@ export function ConsolidationStatementTable({
                                 >
                                     {label(row)}
                                 </TableCell>
-                                {row.kind === 'section' ? (
-                                    <TableCell
-                                        colSpan={report.entities.length + 2}
-                                        className="p-0"
-                                    />
-                                ) : (
-                                    <>
-                                        {row.cells.map((cell, index) => (
-                                            <TableCell
-                                                key={
-                                                    report.entities[index]
-                                                        ?.company_id ?? index
-                                                }
-                                                className={cn(
-                                                    AMOUNT_CLASS,
-                                                    NUMERIC_CLASS,
-                                                )}
-                                            >
-                                                {formatAmount(cell)}
-                                            </TableCell>
-                                        ))}
-                                        <TableCell
-                                            className={cn(
-                                                AMOUNT_CLASS,
-                                                NUMERIC_CLASS,
-                                            )}
-                                        >
-                                            {formatAmount(row.elimination)}
-                                        </TableCell>
-                                        <TableCell
-                                            className={cn(
-                                                AMOUNT_CLASS,
-                                                NUMERIC_CLASS,
-                                                'font-semibold',
-                                                row.emphasis &&
-                                                    EMPHASIS_CLASS[
-                                                        row.emphasis
-                                                    ],
-                                            )}
-                                            data-testid={`consolidation-total-${row.code ?? row.key}`}
-                                        >
-                                            {formatAmount(row.total)}
-                                        </TableCell>
-                                    </>
-                                )}
+                                <StatementAmountCells
+                                    row={row}
+                                    entities={report.entities}
+                                    formatAmount={formatAmount}
+                                />
                             </TableRow>
                         );
                     })}
