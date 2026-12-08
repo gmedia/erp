@@ -758,7 +758,7 @@ describe('Isolasi perusahaan (view_all_branches tanpa view_all_companies)', func
     });
 
     test('ringkasan KPI hanya menghitung order perusahaan aktif dan POST ke cabang perusahaan lain 403', function () {
-        $world = postingWorld([...POSTING_PERMISSIONS, 'view_all_branches']);
+        $world = postingWorld([...POSTING_PERMISSIONS, 'production_order.create', 'view_all_branches']);
         $foreign = postingForeignWorld($world);
         $material = postingMaterial();
         postingOrder($world, [[$material, '1']], ['status' => 'draft']);
@@ -775,7 +775,8 @@ describe('Isolasi perusahaan (view_all_branches tanpa view_all_companies)', func
             ->assertJsonPath('summary.completed', 0);
 
         $this->postJson('/api/production-orders', ['branch_id' => $foreign['branch']->id])
-            ->assertForbidden();
+            ->assertForbidden()
+            ->assertJsonPath('error_code', 'company.scope_forbidden');
     });
 });
 

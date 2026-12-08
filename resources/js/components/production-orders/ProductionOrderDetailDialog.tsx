@@ -197,6 +197,22 @@ function WorkflowActions({
     );
 }
 
+function DetailErrorAlert({ error }: Readonly<{ error: string }>) {
+    const { t } = useTranslation();
+
+    return (
+        <Alert
+            variant="destructive"
+            role="alert"
+            data-testid="production-order-detail-error"
+        >
+            <AlertDescription>
+                {t('page.production_orders.error.detail')} {error}
+            </AlertDescription>
+        </Alert>
+    );
+}
+
 /** Detail perintah produksi: alur kerja, bahan baku, biaya & selisih, dan tautan jurnal. */
 export function ProductionOrderDetailDialog({
     open,
@@ -221,15 +237,7 @@ export function ProductionOrderDetailDialog({
                 description={t('page.production_orders.detail.description')}
             >
                 {error ? (
-                    <Alert
-                        variant="destructive"
-                        role="alert"
-                        data-testid="production-order-detail-error"
-                    >
-                        <AlertDescription>
-                            {t('page.production_orders.error.detail')} {error}
-                        </AlertDescription>
-                    </Alert>
+                    <DetailErrorAlert error={error} />
                 ) : (
                     <p className="text-sm text-muted-foreground">
                         {t('page.production_orders.detail.loading')}
@@ -260,6 +268,7 @@ export function ProductionOrderDetailDialog({
             }
         >
             <div className="space-y-4" data-testid="production-order-detail">
+                {error ? <DetailErrorAlert error={error} /> : null}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                     <ProductionOrderStatusBadge status={order.status} />
                     <WorkflowActions order={order} {...rest} />

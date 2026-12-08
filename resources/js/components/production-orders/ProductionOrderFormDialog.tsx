@@ -215,7 +215,7 @@ function BomVersionPicker({
                             </AlertDescription>
                         </Alert>
                     ) : null}
-                    {boms !== undefined && versions.length === 0 ? (
+                    {!isError && boms !== undefined && versions.length === 0 ? (
                         <Alert>
                             <AlertDescription>
                                 {t('page.production_orders.form.no_active_bom')}

@@ -58,7 +58,7 @@ function useProductionOrderDetail(
     return {
         order: ulid === null ? null : (query.data ?? null),
         error:
-            ulid !== null && query.isError && !query.data
+            ulid !== null && query.isError
                 ? parseApiError(query.error).message
                 : null,
     };
