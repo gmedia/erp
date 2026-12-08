@@ -1,3 +1,4 @@
+import { setActiveCompanyId } from '@/lib/active-company';
 import { SecureStorage } from '@aparajita/capacitor-secure-storage';
 import { Capacitor } from '@capacitor/core';
 
@@ -60,6 +61,9 @@ export function setToken(token: string): void {
 export function clearToken(): void {
     cachedToken = null;
     initialized = true;
+    // Entitas aktif milik sesi sebelumnya tidak boleh terbawa ke pengguna berikutnya
+    // (header `X-Company-Id` basi membuat pengguna single-company ditolak 403).
+    setActiveCompanyId(null);
 
     if (isNative()) {
         void SecureStorage.remove(TOKEN_KEY).catch((error) => {
