@@ -105,6 +105,16 @@ class Project extends Model
         return $this->belongsTo(Employee::class, 'project_manager_id');
     }
 
+    /**
+     * Perusahaan efektif proyek: kolom `company_id` (nullable pada data lama) lalu perusahaan cabangnya.
+     */
+    public function resolvedCompanyId(): ?int
+    {
+        $companyId = $this->company_id ?? Branch::query()->whereKey($this->branch_id)->value('company_id');
+
+        return $companyId !== null ? (int) $companyId : null;
+    }
+
     public function currency(): BelongsTo
     {
         return $this->belongsTo(Currency::class);

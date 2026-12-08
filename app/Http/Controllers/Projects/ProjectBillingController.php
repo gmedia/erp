@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Projects;
 
 use App\Actions\Projects\BillProjectAction;
-use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Concerns\ScopesProjectChildren;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Projects\BillProjectRequest;
@@ -16,12 +15,11 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * Penagihan proyek T&M / milestone (T4C-PR3b, #1113). Cakupan cabang (404) dan perusahaan (403) diperiksa
- * SEBELUM validasi body, sehingga tidak ada oracle lintas cabang/perusahaan. Rute memakai ULID.
+ * Penagihan proyek T&M / milestone (T4C-PR3b, #1113). Cakupan cabang di perusahaan aktif diperiksa SEBELUM
+ * validasi body dan seragam 404 (tanpa oracle lintas cabang/perusahaan). Rute memakai ULID.
  */
 class ProjectBillingController extends Controller
 {
-    use ResolvesCompanyScope;
     use ScopesProjectChildren;
 
     public function __construct(
@@ -31,9 +29,9 @@ class ProjectBillingController extends Controller
 
     public function bill(Request $request, Project $project): JsonResponse
     {
-        $this->authorizeProjectScope($request, $project);
+        $this->ensureBranchInCompanyScope($request, $project->branch_id);
 
-        $validated = $request->validate(BillProjectRequest::rulesFor());
+        $validated = $request->validate(BillProjectRequest::rulesFor($project->resolvedCompanyId()));
         ProjectRuleSet::assertOrdered($validated['date_from'] ?? null, $validated['date_to'] ?? null, 'date_to');
 
         $invoice = $this->bill->execute($project, $validated, $request->user()?->id);
@@ -43,7 +41,7 @@ class ProjectBillingController extends Controller
 
     public function position(Request $request, Project $project): JsonResponse
     {
-        $this->authorizeProjectScope($request, $project);
+        $this->ensureBranchInCompanyScope($request, $project->branch_id);
 
         $billed = $this->positions->cumulativeBilled((int) $project->id);
         $recognized = $this->positions->cumulativeRecognized((int) $project->id);
@@ -58,15 +56,6 @@ class ProjectBillingController extends Controller
             'unbilled_revenue' => $balances['unbilled'],
             'deferred_revenue' => $balances['deferred'],
         ]]);
-    }
-
-    /**
-     * Cabang (404) lalu perusahaan (403), keduanya sebelum validasi.
-     */
-    private function authorizeProjectScope(Request $request, Project $project): void
-    {
-        $this->authorizeProject($project);
-        $this->abortUnlessCompanyInScope($request, $project->company_id !== null ? (int) $project->company_id : null);
     }
 
     /**

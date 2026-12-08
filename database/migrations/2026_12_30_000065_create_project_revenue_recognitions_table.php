@@ -22,8 +22,8 @@ return new class extends Migration
         Schema::create('project_revenue_recognitions', function (Blueprint $table): void {
             $table->id();
             $table->char('ulid', 26)->unique();
-            $table->foreignId('company_id')->constrained('companies');
-            $table->foreignId('branch_id')->constrained('branches');
+            $table->foreignId('company_id')->constrained('companies')->restrictOnDelete();
+            $table->foreignId('branch_id')->constrained('branches')->restrictOnDelete();
             $table->foreignId('project_id')->constrained('projects')->restrictOnDelete();
             $table->smallInteger('period_year');
             $table->tinyInteger('period_month');

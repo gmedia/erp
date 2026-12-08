@@ -26,6 +26,9 @@ use Illuminate\Support\Carbon;
  * sisanya menjadi aset kontrak 11410, lawannya selalu 41300:
  *   Dr 21310 Deferred Revenue (maks. saldo)   Dr 11410 Unbilled Project Revenue (sisa)   Cr 41300 Revenue
  *
+ * Faktur penagihan `draft` memblokir pengakuan (422): Dr 21310 atas tagihan yang belum memposting Cr 21310 merusak
+ * paritas GL. Proyek `completed` tetap dapat diakui final (`allowClosedProjects`); `cancelled` ditolak lebih dulu.
+ *
  * Atomik: proyek dikunci (`lockForUpdate`) di dalam TransactionRetrier, periode tutup diperiksa untuk
  * perusahaan + cabang proyek, dan unik (proyek, tahun, bulan) mencegah pengakuan ganda. BCMath murni.
  */
@@ -50,10 +53,16 @@ class RecognizeProjectRevenueAction
             $locked = Project::query()->whereKey($project->id)->lockForUpdate()->firstOrFail();
 
             $this->assertRecognizable($locked);
+            $this->positions->assertBaseCurrency($locked);
+
+            if ($this->positions->hasDraftInvoices((int) $locked->id)) {
+                throw ApiErrorException::translated(422, 'project_revenue.draft_invoice_pending', 'project_revenue.draft_invoice_pending');
+            }
 
             $date = Carbon::parse($recognitionDate);
             $this->assertPeriodOpen($locked, $date);
 
+            $companyId = $locked->resolvedCompanyId();
             $estimate = $estimatedTotalCost ?? (string) $locked->budget_amount;
 
             if (bccomp($estimate, '0', self::SCALE) <= 0) {
@@ -81,7 +90,7 @@ class RecognizeProjectRevenueAction
             $unbilled = bcsub($period, $drain, self::SCALE);
 
             $recognition = ProjectRevenueRecognition::query()->create([
-                'company_id' => $locked->company_id,
+                'company_id' => $companyId,
                 'branch_id' => $locked->branch_id,
                 'project_id' => $locked->id,
                 'period_year' => $date->year,
@@ -108,16 +117,16 @@ class RecognizeProjectRevenueAction
                 'source_type' => ProjectRevenueRecognition::class,
                 'source_id' => $recognition->id,
                 'branch_id' => $locked->branch_id,
-                'company_id' => $recognition->company_id,
+                'company_id' => $companyId,
                 'lines' => $this->journalLines($locked, $date->toDateString(), $period, $drain, $unbilled),
-            ]);
+            ], allowClosedProjects: true);
 
             $recognition->forceFill([
                 'journal_entry_id' => $journal->id,
                 'status' => ProjectRevenueRecognition::STATUS_POSTED,
             ])->save();
 
-            return $recognition->refresh()->load(['project', 'journalEntry']);
+            return $recognition->refresh()->load('project');
         }, 'concurrency.conflict');
     }
 
@@ -131,6 +140,7 @@ class RecognizeProjectRevenueAction
     private function assertPeriodOpen(Project $project, Carbon $date): void
     {
         $fiscalYearId = FiscalYear::query()
+            ->open()
             ->where('start_date', '<=', $date->toDateString())
             ->where('end_date', '>=', $date->toDateString())
             ->value('id');
@@ -139,7 +149,7 @@ class RecognizeProjectRevenueAction
             throw ApiErrorException::translated(422, 'projects.fiscal_year_missing', 'projects.fiscal_year_missing');
         }
 
-        $this->periodGuard->execute((int) $fiscalYearId, $date->toDateString(), $project->company_id, $project->branch_id);
+        $this->periodGuard->execute((int) $fiscalYearId, $date->toDateString(), $project->resolvedCompanyId(), $project->branch_id);
     }
 
     /**

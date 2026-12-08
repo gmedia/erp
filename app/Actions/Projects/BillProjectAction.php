@@ -15,12 +15,14 @@ use App\Models\Project;
 use App\Models\ProjectMilestone;
 use App\Models\ProjectTimesheet;
 use App\Models\ProjectTimesheetEntry;
+use App\Models\TaxDocumentLine;
 use App\Models\TaxGroup;
 use App\Models\TaxRule;
 use App\Services\Projects\ProjectContractPositionService;
 use App\Services\Sales\CustomerInvoiceNumberGenerator;
 use App\Services\Tax\TaxRuleLookupService;
 use App\Support\Database\TransactionRetrier;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -37,8 +39,11 @@ use Illuminate\Support\Collection;
  * pengakuan berikutnya menguras 21310. Baris faktur dipecah per akun sehingga jurnal AR standar
  * (PostCustomerInvoiceJournalAction) menghasilkan `Dr 11200 / Cr 11410 / Cr 21310 / Cr PPN` tanpa ubahan.
  *
- * Paritas pajak: `tax_percent` baris dan `line_total` diisi dari aturan PPN keluaran aktif SEBELUM
- * SyncDocumentTaxLinesAction, sehingga total baris dan document_tax_lines identik. BCMath murni.
+ * Paritas pajak: baris faktur memakai basis komersial persis sama dengan nilai tagih (qty x harga = nilai; bila
+ * pembulatan per entri membuat qty x harga menyimpang, baris dinormalkan ke qty 1 x nilai). Setelah
+ * SyncDocumentTaxLinesAction (sumber tunggal pajak), `line_total` tiap baris direkonsiliasi dari
+ * document_tax_lines tersimpan sehingga subtotal + pajak = grand_total = jumlah line_total. Hanya mata uang
+ * dasar IDR yang didukung (proyek valuta asing 422); snapshot `base_*` diisi. BCMath murni.
  */
 class BillProjectAction
 {
@@ -66,6 +71,7 @@ class BillProjectAction
             $locked = Project::query()->whereKey($project->id)->lockForUpdate()->firstOrFail();
 
             $this->assertBillable($locked);
+            $this->positions->assertBaseCurrency($locked);
 
             $invoiceDate = Carbon::parse($options['invoice_date'] ?? Carbon::now()->toDateString());
             $fiscalYear = $this->resolveFiscalYear($locked, $invoiceDate);
@@ -79,10 +85,11 @@ class BillProjectAction
                 throw ApiErrorException::translated(422, 'projects.nothing_to_bill', 'projects.nothing_to_bill');
             }
 
-            $rules = $this->resolveVatRules($locked, $options['tax_group_id'] ?? null, $invoiceDate);
+            $companyId = $locked->resolvedCompanyId();
+            $rules = $this->resolveVatRules($companyId, $options['tax_group_id'] ?? null, $invoiceDate);
             $items = $this->allocateToContractAccounts($locked, $lines, $invoiceDate->toDateString());
 
-            $invoice = $this->createDraft($locked, $invoiceDate, $fiscalYear, $options['notes'] ?? null, $createdBy);
+            $invoice = $this->createDraft($locked, $companyId, $invoiceDate, $fiscalYear, $options['notes'] ?? null, $createdBy);
             $subtotal = $this->createItems($invoice, $items, $rules['rules']);
 
             $invoice->forceFill([
@@ -95,6 +102,7 @@ class BillProjectAction
                 $this->syncTaxLines->execute($invoice, $rules['group_id'], $invoiceDate->toDateString());
             }
 
+            $this->reconcileTotals($invoice->refresh());
             $this->markBilled($sources, (int) $invoice->id);
 
             return $invoice->refresh()->load('items');
@@ -124,7 +132,7 @@ class BillProjectAction
             throw ApiErrorException::translated(422, 'projects.fiscal_year_missing', 'projects.fiscal_year_missing');
         }
 
-        $this->periodGuard->execute($fiscalYear->id, $invoiceDate->toDateString(), $project->company_id, $project->branch_id);
+        $this->periodGuard->execute($fiscalYear->id, $invoiceDate->toDateString(), $project->resolvedCompanyId(), $project->branch_id);
 
         return $fiscalYear;
     }
@@ -170,6 +178,15 @@ class BillProjectAction
             $groups[$key]['amount'] = bcadd($groups[$key]['amount'], (string) $entry->billable_amount, self::SCALE);
         }
 
+        // Pembulatan per entri dapat membuat qty x harga != nilai tagih: normalkan ke qty 1 x nilai agar basis
+        // komersial pajak (qty x harga) persis sama dengan nilai tagih.
+        foreach ($groups as $key => $group) {
+            if (bcmul($group['quantity'], $group['unit_price'], self::SCALE) !== $group['amount']) {
+                $groups[$key]['quantity'] = '1.00';
+                $groups[$key]['unit_price'] = $group['amount'];
+            }
+        }
+
         return [['entries' => $entries->pluck('id')->map(fn ($id): int => (int) $id)->all(), 'milestones' => []], array_values($groups)];
     }
 
@@ -204,31 +221,39 @@ class BillProjectAction
 
     /**
      * Aturan PPN keluaran aktif (non-withholding, bukan ppn_input, eksklusif). Grup pajak eksplisit diutamakan;
-     * tanpa grup, dipilih grup aktif perusahaan proyek yang memiliki aturan `ppn_output` berlaku. Tanpa aturan = tanpa PPN.
+     * tanpa grup, dipilih grup aktif perusahaan proyek yang memiliki aturan `ppn_output` berlaku. Filter aktif +
+     * perusahaan SELALU berlaku, juga untuk grup eksplisit (grup asing/nonaktif tidak pernah dipakai). Tanpa aturan = tanpa PPN.
      *
      * @return array{group_id: int|null, rules: Collection<int, TaxRule>}
      */
-    private function resolveVatRules(Project $project, ?int $explicitGroupId, Carbon $date): array
+    private function resolveVatRules(?int $companyId, ?int $explicitGroupId, Carbon $date): array
     {
-        $groupIds = $explicitGroupId !== null
-            ? [$explicitGroupId]
-            : TaxGroup::query()
-                ->active()
-                ->where(fn ($query) => $query->whereNull('company_id')->orWhere('company_id', $project->company_id))
-                ->orderBy('id')
-                ->pluck('id')
-                ->map(fn ($id): int => (int) $id)
-                ->all();
+        $groupIds = TaxGroup::query()
+            ->active()
+            ->where(fn ($query) => $query->whereNull('company_id')->orWhere('company_id', $companyId))
+            ->when($explicitGroupId !== null, fn ($query) => $query->whereKey($explicitGroupId))
+            ->orderBy('id')
+            ->pluck('id')
+            ->map(fn ($id): int => (int) $id)
+            ->all();
 
         foreach ($groupIds as $groupId) {
-            $rules = $this->taxRules->activeRulesFor($groupId, $date)
-                ->reject(fn (TaxRule $rule): bool => $rule->is_withholding || $rule->is_inclusive || $rule->tax_type === 'ppn_input')
-                ->sortBy(fn (TaxRule $rule): int => $rule->tax_type === 'ppn_output' ? 0 : 1)
-                ->values();
+            $rules = $this->taxRules->activeRulesFor($groupId, $date)->sortBy(fn (TaxRule $rule): int => $rule->tax_type === 'ppn_output' ? 0 : 1)->values();
 
-            if ($rules->contains(fn (TaxRule $rule): bool => $rule->tax_type === 'ppn_output')) {
-                return ['group_id' => $groupId, 'rules' => $rules];
+            if (! $rules->contains(fn (TaxRule $rule): bool => $rule->tax_type === 'ppn_output')) {
+                continue;
             }
+
+            // Pemotongan/inklusif/PPN masukan tidak didukung pada faktur proyek: grup eksplisit -> 422, otomatis -> dilewati.
+            if ($rules->contains(fn (TaxRule $rule): bool => $rule->is_withholding || $rule->is_inclusive || $rule->tax_type === 'ppn_input')) {
+                if ($explicitGroupId !== null) {
+                    throw ApiErrorException::translated(422, 'projects.tax_group_unsupported', 'projects.tax_group_unsupported');
+                }
+
+                continue;
+            }
+
+            return ['group_id' => $groupId, 'rules' => $rules];
         }
 
         return ['group_id' => null, 'rules' => new Collection];
@@ -245,7 +270,8 @@ class BillProjectAction
         $coaVersionId = $this->controlAccounts->resolveVersion($date)->id;
         $unbilledAccount = $this->controlAccounts->resolveSettingAccount('project_unbilled_revenue_account_id', '11410', $coaVersionId);
         $deferredAccount = $this->controlAccounts->resolveSettingAccount('subscription_deferred_revenue_account_id', '21310', $coaVersionId);
-        $remainingUnbilled = $this->positions->balances((int) $project->id)['unbilled'];
+        // Draft ikut dihitung agar dua draft berurutan tidak menutup saldo aset kontrak yang sama dua kali.
+        $remainingUnbilled = $this->positions->balances((int) $project->id, true)['unbilled'];
         $items = [];
 
         foreach ($lines as $line) {
@@ -283,20 +309,21 @@ class BillProjectAction
         ];
     }
 
-    private function createDraft(Project $project, Carbon $invoiceDate, FiscalYear $fiscalYear, ?string $notes, ?int $createdBy): CustomerInvoice
+    private function createDraft(Project $project, ?int $companyId, Carbon $invoiceDate, FiscalYear $fiscalYear, ?string $notes, ?int $createdBy): CustomerInvoice
     {
         $paymentDays = (int) (Customer::query()->whereKey($project->customer_id)->value('payment_terms_days') ?: self::DEFAULT_PAYMENT_TERMS_DAYS);
 
         return CustomerInvoice::query()->create([
-            'invoice_number' => app(CustomerInvoiceNumberGenerator::class)->next($project->company_id !== null ? (int) $project->company_id : null, $invoiceDate),
+            'invoice_number' => app(CustomerInvoiceNumberGenerator::class)->next($companyId, $invoiceDate),
             'customer_id' => $project->customer_id,
             'branch_id' => $project->branch_id,
-            'company_id' => $project->company_id,
+            'company_id' => $companyId,
             'department_id' => $project->department_id,
             'fiscal_year_id' => $fiscalYear->id,
             'invoice_date' => $invoiceDate->toDateString(),
             'due_date' => $invoiceDate->copy()->addDays($paymentDays)->toDateString(),
             'currency' => 'IDR',
+            'exchange_rate' => '1.000000',
             'subtotal' => '0.00',
             'tax_amount' => '0.00',
             'discount_amount' => '0.00',
@@ -311,6 +338,9 @@ class BillProjectAction
     }
 
     /**
+     * `line_total` awal = nilai tagih; `tax_percent` diisi dari tarif aturan agar SyncDocumentTaxLinesAction
+     * membentuk baris pajaknya. `line_total` final direkonsiliasi di reconcileTotals().
+     *
      * @param  list<array{description: string, quantity: string, unit_price: string, amount: string, account_id: int}>  $items
      * @param  Collection<int, TaxRule>  $rules
      * @return string subtotal (DPP) faktur
@@ -321,8 +351,6 @@ class BillProjectAction
         $taxPercent = $rules->isEmpty() ? '0' : (string) $rules->first()->rate_percent;
 
         foreach ($items as $item) {
-            $tax = $this->lineTax($item['amount'], $rules);
-
             CustomerInvoiceItem::query()->create([
                 'customer_invoice_id' => $invoice->id,
                 'account_id' => $item['account_id'],
@@ -330,9 +358,8 @@ class BillProjectAction
                 'quantity' => $item['quantity'],
                 'unit_price' => $item['unit_price'],
                 'discount_percent' => '0.00',
-                // Diisi dari tarif aturan SEBELUM sinkron pajak agar SyncDocumentTaxLinesAction membentuk baris pajaknya.
                 'tax_percent' => bcadd($taxPercent, '0', self::SCALE),
-                'line_total' => bcadd($item['amount'], $tax, self::SCALE),
+                'line_total' => $item['amount'],
             ]);
 
             $subtotal = bcadd($subtotal, $item['amount'], self::SCALE);
@@ -342,25 +369,53 @@ class BillProjectAction
     }
 
     /**
-     * PPN per baris: DPP = round2(base x pengali), pajak = round2(DPP x tarif / 100); setengah naik seperti kalkulator pajak.
-     *
-     * @param  Collection<int, TaxRule>  $rules
+     * Rekonsiliasi pasca-sinkron pajak: `line_total` = DPP baris + pajak non-withholding baris tersebut (dari
+     * document_tax_lines tersimpan), lalu header subtotal + pajak = grand_total = jumlah line_total. Snapshot
+     * `base_*` (kurs 1, IDR) diisi. Selisih yang tak dapat direkonsiliasi -> 422 (fail closed).
      */
-    private function lineTax(string $base, Collection $rules): string
+    private function reconcileTotals(CustomerInvoice $invoice): void
     {
-        $tax = '0.00';
+        $invoice->load('items');
+        /** @var EloquentCollection<int, TaxDocumentLine> $taxLines */
+        $taxLines = $invoice->taxDocumentLines()->get();
+        $taxByItem = [];
 
-        foreach ($rules as $rule) {
-            $dpp = $this->roundHalfUp(bcmul($base, (string) $rule->dpp_multiplier, 8));
-            $tax = bcadd($tax, $this->roundHalfUp(bcdiv(bcmul($dpp, (string) $rule->rate_percent, 8), '100', 8)), self::SCALE);
+        foreach ($taxLines as $line) {
+            if ($line->is_withholding) {
+                throw ApiErrorException::translated(422, 'projects.tax_group_unsupported', 'projects.tax_group_unsupported');
+            }
+
+            $taxByItem[(int) $line->taxable_item_id] = bcadd($taxByItem[(int) $line->taxable_item_id] ?? '0.00', (string) $line->tax_amount, self::SCALE);
         }
 
-        return $tax;
-    }
+        $subtotal = '0.00';
+        $lineTotalSum = '0.00';
 
-    private function roundHalfUp(string $value): string
-    {
-        return bcadd(bcadd($value, '0.005', 3), '0', self::SCALE);
+        foreach ($invoice->items as $item) {
+            $base = bcmul((string) $item->quantity, (string) $item->unit_price, self::SCALE);
+            $lineTotal = bcadd($base, $taxByItem[(int) $item->id] ?? '0.00', self::SCALE);
+            $item->forceFill(['line_total' => $lineTotal])->save();
+            $subtotal = bcadd($subtotal, $base, self::SCALE);
+            $lineTotalSum = bcadd($lineTotalSum, $lineTotal, self::SCALE);
+        }
+
+        $tax = bcadd((string) $invoice->tax_amount, '0', self::SCALE);
+        $grand = bcadd($subtotal, $tax, self::SCALE);
+
+        if (bccomp($subtotal, bcadd((string) $invoice->subtotal, '0', self::SCALE), self::SCALE) !== 0 || bccomp($lineTotalSum, $grand, self::SCALE) !== 0) {
+            throw ApiErrorException::translated(422, 'projects.tax_group_unsupported', 'projects.tax_group_unsupported');
+        }
+
+        $invoice->forceFill([
+            'subtotal' => $subtotal,
+            'tax_amount' => $tax,
+            'grand_total' => $grand,
+            'amount_due' => bcsub(bcsub($grand, (string) $invoice->amount_received, self::SCALE), (string) $invoice->credit_note_amount, self::SCALE),
+            'exchange_rate' => '1.000000',
+            'base_subtotal' => $subtotal,
+            'base_tax_amount' => $tax,
+            'base_grand_total' => $grand,
+        ])->save();
     }
 
     /**

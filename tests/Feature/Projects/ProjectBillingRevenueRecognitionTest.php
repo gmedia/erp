@@ -6,6 +6,7 @@ use App\Models\Account;
 use App\Models\Branch;
 use App\Models\CoaVersion;
 use App\Models\Company;
+use App\Models\Currency;
 use App\Models\Customer;
 use App\Models\CustomerInvoice;
 use App\Models\Employment;
@@ -142,6 +143,14 @@ function pbPostCost(Project $project, string $amount, string $date = '2026-03-10
             ['account_id' => pbAccount('11110')->id, 'debit' => '0.00', 'credit' => $amount],
         ],
     ]);
+}
+
+/**
+ * Memposting faktur penagihan (status `sent`) agar dihitung sebagai penagihan kumulatif PSAK 72.
+ */
+function pbPostInvoice(int $invoiceId): void
+{
+    CustomerInvoice::query()->whereKey($invoiceId)->update(['status' => 'sent']);
 }
 
 function pbLine(JournalEntry $journal, string $code): ?object
@@ -407,6 +416,8 @@ test('penagihan melebihi pengakuan menjadi 21310 lalu pengakuan berikutnya mengu
     expect($invoice->items)->toHaveCount(1)
         ->and($invoice->items->first()->account_id)->toBe(pbAccount('21310')->id);
 
+    pbPostInvoice($invoiceId);
+
     getJson("/api/projects/{$this->project->ulid}/contract-position")->assertOk()
         ->assertJsonPath('data.cumulative_billed', '30000000.00')
         ->assertJsonPath('data.deferred_revenue', '30000000.00')
@@ -475,11 +486,14 @@ test('tagihan setelah pengakuan menutup aset kontrak 11410 lalu jurnal AR standa
         ->assertJsonPath('data.deferred_revenue', '20000000.00');
 });
 
-test('penagihan dibatalkan tidak dihitung sebagai penagihan kumulatif', function () {
+test('faktur draft dan dibatalkan tidak dihitung sebagai penagihan kumulatif', function () {
     Sanctum::actingAs(pbUser($this->branch, ['project', 'project.bill']), ['*']);
     pbTimesheet($this->project, [['hours' => '10.00', 'rate' => '100000.00']]);
     $id = postJson("/api/projects/{$this->project->ulid}/bill", ['invoice_date' => '2026-03-15'])->assertCreated()->json('data.id');
 
+    getJson("/api/projects/{$this->project->ulid}/contract-position")->assertJsonPath('data.cumulative_billed', '0.00');
+
+    pbPostInvoice($id);
     getJson("/api/projects/{$this->project->ulid}/contract-position")->assertJsonPath('data.cumulative_billed', '1000000.00');
 
     CustomerInvoice::query()->whereKey($id)->update(['status' => 'cancelled']);
@@ -523,21 +537,40 @@ test('proyek cabang lain 404 SEBELUM validasi body (tanpa oracle) untuk bill dan
     getJson("/api/projects/{$foreign->ulid}/contract-position")->assertNotFound();
 });
 
-test('proyek perusahaan lain 403 company.scope_forbidden SEBELUM validasi body', function () {
+test('proyek perusahaan lain seragam 404 SEBELUM validasi body untuk bill, recognize, position, index, show', function () {
     Sanctum::actingAs(pbUser($this->branch, ['project', 'project.bill', 'project.recognize_revenue', 'view_all_branches']), ['*']);
     $otherCompany = Company::factory()->create();
     $foreign = Project::factory()->create([
         'branch_id' => Branch::factory()->create(['company_id' => $otherCompany->id])->id,
         'customer_id' => $this->customer->id,
     ]);
+    $recognition = ProjectRevenueRecognition::factory()->create(['project_id' => $foreign->id]);
 
-    postJson("/api/projects/{$foreign->ulid}/bill", ['invoice_date' => 'bukan-tanggal'])
-        ->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
-    postJson("/api/projects/{$foreign->ulid}/revenue-recognitions", ['recognition_date' => 'bukan-tanggal'])
-        ->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
-    getJson("/api/projects/{$foreign->ulid}/contract-position")->assertForbidden();
+    postJson("/api/projects/{$foreign->ulid}/bill", ['invoice_date' => 'bukan-tanggal', 'tax_group_id' => 999999])->assertNotFound();
+    postJson("/api/projects/{$foreign->ulid}/revenue-recognitions", ['recognition_date' => 'bukan-tanggal'])->assertNotFound();
+    getJson("/api/projects/{$foreign->ulid}/contract-position")->assertNotFound();
+    getJson("/api/projects/{$foreign->ulid}/revenue-recognitions")->assertNotFound();
+    getJson("/api/projects/{$foreign->ulid}/revenue-recognitions/{$recognition->ulid}")->assertNotFound();
 
     expect(CustomerInvoice::query()->count())->toBe(0);
+});
+
+test('proyek dengan company_id null tidak fail-open: cabang asing tetap 404 dan perusahaan diturunkan dari cabang', function () {
+    Sanctum::actingAs(pbUser($this->branch, ['project', 'project.bill']), ['*']);
+    $otherCompany = Company::factory()->create();
+    $foreign = Project::factory()->create([
+        'branch_id' => Branch::factory()->create(['company_id' => $otherCompany->id])->id,
+        'customer_id' => $this->customer->id,
+    ]);
+    Project::query()->whereKey($foreign->id)->update(['company_id' => null]);
+
+    postJson("/api/projects/{$foreign->ulid}/bill", ['invoice_date' => '2026-03-15'])->assertNotFound();
+
+    Project::query()->whereKey($this->project->id)->update(['company_id' => null]);
+    pbTimesheet($this->project, [['hours' => '1.00', 'rate' => '100000.00']]);
+    $id = postJson("/api/projects/{$this->project->ulid}/bill", ['invoice_date' => '2026-03-15'])->assertCreated()->json('data.id');
+
+    expect(CustomerInvoice::query()->findOrFail($id)->company_id)->toBe($this->branch->company_id);
 });
 
 test('pengakuan milik proyek lain pada URL proyek berbeda 404', function () {
@@ -584,4 +617,149 @@ test('proyek internal atau dibatalkan tidak dapat ditagih maupun diakui', functi
         ->assertUnprocessable()->assertJsonPath('error_code', 'projects.not_billable');
     postJson("/api/projects/{$this->project->ulid}/revenue-recognitions", ['recognition_date' => '2026-03-31', 'estimated_total_cost' => '1000'])
         ->assertUnprocessable()->assertJsonPath('error_code', 'project_revenue.not_recognizable');
+});
+
+// --- Review PR #1138: tax_group_id, PSAK 72 draft/completed, pembulatan, FX ---------------
+test('tax_group_id lintas perusahaan atau nonaktif ditolak 422 seragam (tanpa oracle) dan tidak menagih', function () {
+    Sanctum::actingAs(pbUser($this->branch, ['project', 'project.bill']), ['*']);
+    pbTimesheet($this->project, [['hours' => '2.00', 'rate' => '100000.00']]);
+    $url = "/api/projects/{$this->project->ulid}/bill";
+
+    $foreignCompany = Company::factory()->create();
+    $foreignBranch = Branch::factory()->create(['company_id' => $foreignCompany->id]);
+    $foreignRule = pbVatRule($foreignBranch);
+    $inactiveRule = pbVatRule($this->branch);
+    TaxGroup::query()->whereKey($inactiveRule->tax_group_id)->update(['is_active' => false]);
+
+    postJson($url, ['invoice_date' => '2026-03-15', 'tax_group_id' => $foreignRule->tax_group_id])
+        ->assertUnprocessable()->assertJsonValidationErrors(['tax_group_id']);
+    postJson($url, ['invoice_date' => '2026-03-15', 'tax_group_id' => $inactiveRule->tax_group_id])
+        ->assertUnprocessable()->assertJsonValidationErrors(['tax_group_id']);
+    postJson($url, ['invoice_date' => '2026-03-15', 'tax_group_id' => 999999])
+        ->assertUnprocessable()->assertJsonValidationErrors(['tax_group_id']);
+
+    expect(CustomerInvoice::query()->count())->toBe(0);
+});
+
+test('entry_ids dan milestone_ids kosong ditolak 422 dan tidak menagih seluruh item', function () {
+    Sanctum::actingAs(pbUser($this->branch, ['project', 'project.bill']), ['*']);
+    pbTimesheet($this->project, [['hours' => '2.00', 'rate' => '100000.00']]);
+
+    postJson("/api/projects/{$this->project->ulid}/bill", ['entry_ids' => []])->assertUnprocessable()->assertJsonValidationErrors(['entry_ids']);
+    postJson("/api/projects/{$this->project->ulid}/bill", ['milestone_ids' => []])->assertUnprocessable()->assertJsonValidationErrors(['milestone_ids']);
+
+    expect(CustomerInvoice::query()->count())->toBe(0);
+});
+
+test('faktur draft belum diposting memblokir pengakuan 422, setelah diposting pengakuan menguras 21310', function () {
+    Sanctum::actingAs(pbUser($this->branch, ['project', 'project.bill', 'project.recognize_revenue']), ['*']);
+    $this->project->forceFill(['billing_type' => 'milestone'])->save();
+    ProjectMilestone::factory()->create(['project_id' => $this->project->id, 'sequence' => 1, 'status' => 'achieved', 'amount' => '30000000.00']);
+    $invoiceId = postJson("/api/projects/{$this->project->ulid}/bill", ['invoice_date' => '2026-03-05'])->assertCreated()->json('data.id');
+    pbPostCost($this->project, '16000000.00', '2026-03-10');
+    $recognize = ['recognition_date' => '2026-03-31', 'estimated_total_cost' => '80000000.00'];
+
+    postJson("/api/projects/{$this->project->ulid}/revenue-recognitions", $recognize)
+        ->assertUnprocessable()->assertJsonPath('error_code', 'project_revenue.draft_invoice_pending');
+    expect(ProjectRevenueRecognition::query()->count())->toBe(0)
+        ->and(JournalEntry::query()->where('source_type', ProjectRevenueRecognition::class)->count())->toBe(0);
+
+    pbPostInvoice($invoiceId);
+    postJson("/api/projects/{$this->project->ulid}/revenue-recognitions", $recognize)->assertCreated()
+        ->assertJsonPath('data.deferred_revenue_delta', '-20000000.00');
+});
+
+test('dua draft berurutan tidak mengalokasikan saldo aset kontrak 11410 yang sama dua kali', function () {
+    Sanctum::actingAs(pbUser($this->branch, ['project', 'project.bill', 'project.recognize_revenue']), ['*']);
+    $this->project->forceFill(['billing_type' => 'milestone'])->save();
+    pbPostCost($this->project, '24000000.00', '2026-03-10');
+    postJson("/api/projects/{$this->project->ulid}/revenue-recognitions", ['recognition_date' => '2026-03-31', 'estimated_total_cost' => '80000000.00'])
+        ->assertCreated()->assertJsonPath('data.unbilled_revenue_delta', '30000000.00');
+    ProjectMilestone::factory()->create(['project_id' => $this->project->id, 'sequence' => 1, 'status' => 'achieved', 'amount' => '30000000.00']);
+    ProjectMilestone::factory()->create(['project_id' => $this->project->id, 'sequence' => 2, 'status' => 'achieved', 'amount' => '10000000.00']);
+
+    $first = postJson("/api/projects/{$this->project->ulid}/bill", ['invoice_date' => '2026-04-05', 'milestone_ids' => [ProjectMilestone::query()->where('sequence', 1)->value('id')]])
+        ->assertCreated()->json('data.id');
+    $second = postJson("/api/projects/{$this->project->ulid}/bill", ['invoice_date' => '2026-04-05'])->assertCreated()->json('data.id');
+
+    expect(CustomerInvoice::query()->with('items')->findOrFail($first)->items->pluck('account_id')->all())->toBe([pbAccount('11410')->id])
+        ->and(CustomerInvoice::query()->with('items')->findOrFail($second)->items->pluck('account_id')->all())->toBe([pbAccount('21310')->id]);
+});
+
+test('pengakuan akhir pada proyek completed berhasil dan proyek cancelled ditolak', function () {
+    Sanctum::actingAs(pbUser($this->branch, ['project', 'project.recognize_revenue']), ['*']);
+    pbPostCost($this->project, '80000000.00', '2026-03-10');
+    $this->project->forceFill(['status' => 'completed'])->save();
+
+    $response = postJson("/api/projects/{$this->project->ulid}/revenue-recognitions", ['recognition_date' => '2026-03-31', 'estimated_total_cost' => '80000000.00'])
+        ->assertCreated()->assertJsonPath('data.cumulative_recognized_revenue', '100000000.00');
+
+    expect(JournalEntry::query()->findOrFail($response->json('data.journal_entry_id'))->status)->toBe('posted');
+
+    $this->project->forceFill(['status' => 'cancelled'])->save();
+    postJson("/api/projects/{$this->project->ulid}/revenue-recognitions", ['recognition_date' => '2026-04-30', 'estimated_total_cost' => '80000000.00'])
+        ->assertUnprocessable()->assertJsonPath('error_code', 'project_revenue.not_recognizable');
+});
+
+test('paritas pembulatan T&M: 3 x 1.33 jam @ 100.01 menghasilkan subtotal + pajak = grand_total = jumlah line_total', function () {
+    Sanctum::actingAs(pbUser($this->branch, ['project', 'project.bill']), ['*']);
+    $rule = pbVatRule($this->branch, '11.0000');
+    pbTimesheet($this->project, [
+        ['hours' => '1.33', 'rate' => '100.01'],
+        ['hours' => '1.33', 'rate' => '100.01'],
+        ['hours' => '1.33', 'rate' => '100.01'],
+    ]);
+
+    $id = postJson("/api/projects/{$this->project->ulid}/bill", ['invoice_date' => '2026-03-15', 'tax_group_id' => $rule->tax_group_id])
+        ->assertCreated()->json('data.id');
+
+    $invoice = CustomerInvoice::query()->with(['items', 'taxDocumentLines'])->findOrFail($id);
+    $itemSum = '0.00';
+    $base = '0.00';
+    foreach ($invoice->items as $item) {
+        $itemSum = bcadd($itemSum, (string) $item->line_total, 2);
+        $base = bcadd($base, bcmul((string) $item->quantity, (string) $item->unit_price, 2), 2);
+    }
+    $taxSum = '0.00';
+    foreach ($invoice->taxDocumentLines as $line) {
+        $taxSum = bcadd($taxSum, (string) $line->tax_amount, 2);
+    }
+
+    expect((string) $invoice->subtotal)->toBe($base)
+        ->and($taxSum)->toBe((string) $invoice->tax_amount)
+        ->and(bcadd((string) $invoice->subtotal, (string) $invoice->tax_amount, 2))->toBe((string) $invoice->grand_total)
+        ->and($itemSum)->toBe((string) $invoice->grand_total)
+        ->and((string) $invoice->amount_due)->toBe('0.00');
+});
+
+test('faktur proyek menyimpan snapshot FX IDR (kurs 1 dan base_* terisi)', function () {
+    Sanctum::actingAs(pbUser($this->branch, ['project', 'project.bill']), ['*']);
+    $rule = pbVatRule($this->branch, '11.0000');
+    pbTimesheet($this->project, [['hours' => '2.00', 'rate' => '100000.00']]);
+
+    $id = postJson("/api/projects/{$this->project->ulid}/bill", ['invoice_date' => '2026-03-15', 'tax_group_id' => $rule->tax_group_id])
+        ->assertCreated()->json('data.id');
+    $invoice = CustomerInvoice::query()->findOrFail($id);
+
+    expect($invoice->currency)->toBe('IDR')
+        ->and((string) $invoice->exchange_rate)->toBe('1.000000')
+        ->and((string) $invoice->base_subtotal)->toBe('200000.00')
+        ->and((string) $invoice->base_tax_amount)->toBe('22000.00')
+        ->and((string) $invoice->base_grand_total)->toBe('222000.00');
+});
+
+test('proyek valuta asing ditolak 422 untuk penagihan dan pengakuan (fail closed)', function () {
+    Sanctum::actingAs(pbUser($this->branch, ['project', 'project.bill', 'project.recognize_revenue']), ['*']);
+    $usd = Currency::query()->where('code', '!=', 'IDR')->firstOrFail();
+    $this->project->forceFill(['currency_id' => $usd->id])->save();
+    pbTimesheet($this->project, [['hours' => '2.00', 'rate' => '100000.00']]);
+    pbPostCost($this->project, '20000000.00', '2026-03-10');
+
+    postJson("/api/projects/{$this->project->ulid}/bill", ['invoice_date' => '2026-03-15'])
+        ->assertUnprocessable()->assertJsonPath('error_code', 'projects.currency_not_supported');
+    postJson("/api/projects/{$this->project->ulid}/revenue-recognitions", ['recognition_date' => '2026-03-31', 'estimated_total_cost' => '80000000.00'])
+        ->assertUnprocessable()->assertJsonPath('error_code', 'projects.currency_not_supported');
+
+    expect(CustomerInvoice::query()->count())->toBe(0)
+        ->and(ProjectRevenueRecognition::query()->count())->toBe(0);
 });

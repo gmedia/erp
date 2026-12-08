@@ -225,6 +225,8 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `projects.customer_required` | 422 | `POST /api/projects/{project}/bill` | The project has no customer, so it cannot be billed. |
 | `projects.not_billable` | 422 | `POST /api/projects/{project}/bill` | This project cannot be billed (cancelled or internal). |
 | `projects.fiscal_year_missing` | 422 | `POST /api/projects/{project}/bill`, `POST /api/projects/{project}/revenue-recognitions` | No open fiscal year covers the selected date. |
+| `projects.currency_not_supported` | 422 | `POST /api/projects/{project}/bill`, `POST /api/projects/{project}/revenue-recognitions` | Only projects in the base currency (IDR) can be billed or recognized. |
+| `projects.tax_group_unsupported` | 422 | `POST /api/projects/{project}/bill` | The selected tax group cannot be applied to a project invoice (withholding or inconsistent tax lines). |
 | `project_labor.not_approved` | 422 | `POST /api/project-timesheets/{projectTimesheet}/absorb-labor` | Only approved timesheets can be absorbed into project cost. |
 | `project_labor.invalid_accounts` | 422 | `POST /api/project-timesheets/{projectTimesheet}/absorb-labor` | The project direct cost account must be an expense account different from the labor absorption account. |
 | `project_labor.already_absorbed` | 422 | `POST /api/project-timesheets/{projectTimesheet}/absorb-labor` | Labor cost for this timesheet has already been absorbed into project cost. |
@@ -234,6 +236,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `project_revenue.invalid_estimate` | 422 | `POST /api/projects/{project}/revenue-recognitions` | The estimated total cost must be greater than zero. |
 | `project_revenue.period_already_recognized` | 422 | `POST /api/projects/{project}/revenue-recognitions` | Revenue for this period (or a later one) has already been recognized. |
 | `project_revenue.nothing_to_recognize` | 422 | `POST /api/projects/{project}/revenue-recognitions` | There is no additional revenue to recognize for this period. |
+| `project_revenue.draft_invoice_pending` | 422 | `POST /api/projects/{project}/revenue-recognitions` | Revenue cannot be recognized while the project has draft invoices that are not yet posted. |
 | `manufacturing.bom_cycle_detected` | 422 | `POST /api/boms`, `PUT /api/boms/{bom}`, `POST /api/boms/{bom}/versions/{version}/activate`, `POST /api/boms/{bom}/versions/{version}/clone`, `GET /api/boms/{bom}/explode` | A BOM cannot contain itself directly or indirectly (circular reference). |
 | `manufacturing.bom_depth_exceeded` | 422 | `POST /api/boms`, `PUT /api/boms/{bom}`, `POST /api/boms/{bom}/versions/{version}/activate`, `POST /api/boms/{bom}/versions/{version}/clone`, `GET /api/boms/{bom}/explode` | The BOM structure is deeper than the 10 level limit. |
 | `manufacturing.bom_no_active_version` | 422 | `GET /api/boms/{bom}/explode` | This BOM has no active version to explode. |
