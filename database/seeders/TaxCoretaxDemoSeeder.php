@@ -58,9 +58,6 @@ class TaxCoretaxDemoSeeder extends Seeder
     private const OUTPUT_PLAN = [
         ['key' => 'out-draft', 'status' => TaxInvoice::STATUS_DRAFT, 'prefix' => '010.000', 'serial' => 10001],
         ['key' => 'out-ready', 'status' => TaxInvoice::STATUS_READY_TO_EXPORT, 'prefix' => '010.000', 'serial' => 10002],
-        ['key' => 'out-exported', 'status' => TaxInvoice::STATUS_EXPORTED, 'prefix' => '010.000', 'serial' => 10003],
-        ['key' => 'out-cancelled', 'status' => TaxInvoice::STATUS_CANCELLED, 'prefix' => '010.000', 'serial' => 10004],
-        ['key' => 'out-reported', 'status' => TaxInvoice::STATUS_REPORTED, 'prefix' => '010.000', 'serial' => 10005],
         [
             'key' => 'out-replaced',
             'status' => TaxInvoice::STATUS_REPLACED,
@@ -68,6 +65,9 @@ class TaxCoretaxDemoSeeder extends Seeder
             'serial' => 10006,
             'replacement' => ['key' => 'out-replacement', 'status' => TaxInvoice::STATUS_READY_TO_EXPORT, 'prefix' => '011.000', 'serial' => 10006],
         ],
+        ['key' => 'out-exported', 'status' => TaxInvoice::STATUS_EXPORTED, 'prefix' => '010.000', 'serial' => 10003],
+        ['key' => 'out-cancelled', 'status' => TaxInvoice::STATUS_CANCELLED, 'prefix' => '010.000', 'serial' => 10004],
+        ['key' => 'out-reported', 'status' => TaxInvoice::STATUS_REPORTED, 'prefix' => '010.000', 'serial' => 10005],
     ];
 
     /** @var list<array<string, mixed>> */

@@ -1,8 +1,8 @@
 # Implementation Status — Database Modules
 
-> **Last updated:** 2026-12-05
+> **Last updated:** 2026-12-08
 >
-> **Empirical repo baseline:** `HEAD a57cc6bc` — `74` API route files (`routes/api/*.php`), `107` menu entries (`MenuSeeder`), `62` user guides (`docs/user-guide-*.md`), `109` top-level models (`app/Models/*.php`), `157` migrations (`database/migrations/*.php`).
+> **Empirical repo baseline:** `v1.8.0` (`main @ b32f40ad`, Phase 1–4 selesai `92/92` PR) — `113` API route files (`routes/api/*.php`), `158` menu entries (`MenuSeeder`), `74` user guides (`docs/user-guide-*.md`), `187` top-level models (`app/Models/*.php`), `241` migrations (`database/migrations/*.php`), `67` top-level seeders (`database/seeders/*.php`). Baseline sebelumnya: `v1.4.0` (`HEAD a57cc6bc`: `74` route, `107` menu, `62` panduan, `109` model, `157` migrasi).
 >
 > **Purpose:** Referensi cepat untuk AI agent dan developer tentang status implementasi setiap modul database. Dokumen ini adalah satu-satunya sumber kebenaran untuk status implementasi — jangan duplikasi informasi ini di file desain individual.
 >
@@ -26,7 +26,7 @@
 | # | Module | Design Doc | Status | Catatan |
 |---|--------|-----------|--------|---------|
 | 00A | Products / Categories / Units | `00_products_design.md` | ✅ Implemented | CRUD `Product`, `ProductCategory`, `Unit`, factory, Pest & E2E lengkap |
-| 00B | Products V2 Stubs (Pricing / BOM / Production / Subscriptions) | `00_products_design.md` | 🔨 Partial | DB Schema & Model V2 Only — 0 Controller/Route/UI (`ProductPrice`, `BillOfMaterial`, `ProductionOrder`, `SubscriptionPlan`, `CustomerSubscription`); lihat [module-priority-roadmap.md](../roadmap/module-priority-roadmap.md) & [phase-1b-o2c-pricing-blueprint.md](../roadmap/phase-1b-o2c-pricing-blueprint.md) |
+| 00B | Products V2 (Pricing / BOM / Production / Subscriptions) | `00_products_design.md` | ✅ Implemented | `ProductPrice` (Phase 1B, `routes/api/product-prices.php`), `BillOfMaterial` + `ProductionOrder` (Phase 4B, `routes/api/manufacturing.php`), `SubscriptionPlan` + `CustomerSubscription` (Phase 4A, `routes/api/subscriptions.php`) — masing-masing punya Controller, Route, UI, Factory & Pest/E2E; lihat modul 39–50 di bawah |
 | 01 | Chart of Accounts & Journal | `01_chart_of_accounts_design.md` | ✅ Implemented | |
 | 10 | Pipeline (State Machine) | `10_pipeline_design.md` | ✅ Implemented | |
 | 11 | Approval System | `11_approval_design.md` | ✅ Implemented | |
@@ -48,15 +48,27 @@
 | 27 | Audit Logs | — | ✅ Implemented | Read-only + export (`AuditLogController`); recording perubahan entitas |
 | 28 | Notifications | — | ✅ Implemented | In-app + push FCM; device token API |
 | 29 | Device Tokens | — | ✅ Implemented | Registrasi/penghapusan token perangkat (push notification) |
-| 30 | User Guide | — | ✅ Implemented | API `/api/user-guide` untuk halaman Panduan Pengguna (62 user guide) |
+| 30 | User Guide | — | ✅ Implemented | API `/api/user-guide` untuk halaman Panduan Pengguna (74 user guide) |
 | 31 | Social Login | `docs/social-login-design.md` | ✅ Implemented | OAuth state, policy, 2FA, ticket cleanup |
 | 32 | Backup | — | ✅ Implemented | Scheduler `backup:run`/`clean`, hanya database (lihat `routes/console.php`, #694) |
-| 33 | Asisten AI (F0 + F1) | `docs/ai-assistant-design.md` | ✅ Implemented | `routes/api/assistant.php`, 55 files di `app/Services/Assistant/`, 11 read-only F1 tools, local `KnowledgeSearch`; user chat (`AssistantChatPanel`), guide-only O2, & admin usage statistics (`AssistantUsagePanel`, gated `assistant.admin`) di `pages/assistant/`; admin connection & chat test UI (`AssistantSettingsSection` / `AssistantConnectionTestPanel`) di `pages/admin-settings/` |
+| 33 | Asisten AI (F0 + F1 + F2) | `docs/ai-assistant-design.md` | ✅ Implemented | `routes/api/assistant.php`, 72 files di `app/Services/Assistant/`, 24 tools (20 read-only F1 + 4 draft actions F2), SSE streaming (`AssistantSseStreamResponder`), local `KnowledgeSearch`; user chat (`AssistantChatPanel`), guide-only O2, & admin usage statistics (`AssistantUsagePanel`, gated `assistant.admin`) di `pages/assistant/`; admin connection & chat test UI (`AssistantSettingsSection` / `AssistantConnectionTestPanel`) di `pages/admin-settings/` |
 | 34 | Inter-Branch Clearing (`1999-IBC`) | `docs/user-guide-inter-branch-clearing.md` | ✅ Implemented | Per-line `branch_id` pada jurnal; auto-insert baris balancing Due From (asset) / Due To (liability) via akun `1999-IBC` |
-| 35 | Currency Policy (IDR-Only Enforcement) | `docs/user-guide-multi-currency.md` | ✅ Implemented (IDR-Only) | Enforced IDR-only pada PO, Supplier Bill, Customer Invoice, AP Payment, AR Receipt, dan Asset (form manual & Excel import); full multi-currency FX deferred ke H3-Wave2 / [module-priority-roadmap.md](../roadmap/module-priority-roadmap.md) |
+| 35 | Currency Policy (IDR-Only → Multi-Currency FX) | `docs/user-guide-multi-currency.md` | ✅ Implemented | Kebijakan IDR-only (`v1.4.0`) telah digantikan Multi-Currency FX Phase 2A (lihat modul 41); IDR tetap mata uang fungsional default |
 | 36 | Chunked Uploads | — | ✅ Implemented | `routes/api/uploads.php`, `app/Models/ChunkedUpload.php` (#813) |
 | 37 | Mobile App (Capacitor Android Multi-Company Build) | `docs/mobile-multi-company-build.md`, `docs/capacitor-mobile-implementation-plan.md` | ✅ Implemented | Capacitor v8 Android-first plan (v3.6) & build guide multi-company netral (`<MOBILE_APP_ID_PREFIX>.app_<company_slug>`, template `com.example.erp`) |
-| 38 | Company (Single-Company Multi-Branch Stub) | — | 🔨 Partial | `app/Models/Company.php` (`id, name, created_at, updated_at`); `0` direct controller/route/UI imports; hanya direferensikan oleh `Branch`, `Employment`, `VehicleLoan`, `EmployeeImport`. Multi-Company deferred ke Phase 4 ([module-priority-roadmap.md](../roadmap/module-priority-roadmap.md)) |
+| 38 | Company (Multi-Entity Master) | `docs/roadmap/module-priority-roadmap.md` | ✅ Implemented | `CompanyController` + `routes/api/companies.php` (ULID route key, T4D-PR1 #1069), `pages/companies/`; dipakai konsolidasi multi-entitas (modul 50) |
+| 39 | Tax Engine & Coretax (Phase 1A) | `docs/roadmap/phase-1a-tax-coretax-blueprint.md`, `docs/user-guide-tax-coretax.md` | ✅ Implemented | `routes/api/tax-master.php`, `tax-invoices.php`, `coretax-exports.php`; model `TaxRule`, `TaxGroup`, `TaxInvoice`, `TaxDocumentLine`, `WithholdingTaxSlip`, `CoretaxExportBatch`, `CoretaxExportTemplate`; Pest `tests/Feature/Tax/` |
+| 40 | Sales O2C & Document Sequences (Phase 1B) | `docs/roadmap/phase-1b-o2c-pricing-blueprint.md`, `docs/user-guide-sales-o2c.md` | ✅ Implemented | `SalesQuotation` → `SalesOrder` → `DeliveryOrder` → `CustomerInvoice` → `SalesReturn`/`CreditNote`, `ProductPrice` V2, `DocumentSequence` (`routes/api/sales-*.php`, `delivery-orders.php`, `product-prices.php`, `document-sequences.php`); E2E `sales-quotations`, `sales-orders`, `delivery-orders`, `sales-returns`, `product-prices` |
+| 41 | Multi-Currency FX (Phase 2A, H3-Wave2) | `docs/user-guide-multi-currency.md` | ✅ Implemented | `Currency`, `ExchangeRate`, `FxRevaluation`/`FxRevaluationLine` (`routes/api/currencies.php`, `exchange-rates.php`, `fx-revaluations.php`); Pest `tests/Feature/Currency/`; E2E `multi-currency` |
+| 42 | Treasury & Expense Management (Phase 3B) | `docs/user-guide-treasury-expense.md` | ✅ Implemented | Petty cash, cash advance, expense claim & kategori, cash flow forecast (`routes/api/petty-cash.php`, `treasury-expenses.php`, `cash-flow-forecast.php`); Pest `tests/Feature/Treasury/`; E2E `petty-cash`, `treasury-advances-claims`, `cash-flow-forecast` |
+| 43 | Advanced WMS: Lot/Serial, Landed Cost, Reorder Point (Phase 2B) | `docs/user-guide-wms-advanced.md` | ✅ Implemented | `ProductLot`, `ProductSerial`, `LandedCost`, `WarehouseReorderPoint`, FIFO/FEFO alokasi, barcode lookup (`routes/api/product-lots.php`, `product-serials.php`, `landed-costs.php`, `warehouse-reorder-points.php`, `wms-barcode.php`); Pest `tests/Feature/Wms/`; E2E `lot-serial`, `landed-costs`, `reorder-points` |
+| 44 | HRM, Payroll Indonesia & ESS (Phase 3A) | `docs/user-guide-hrm-payroll.md` | ✅ Implemented | Profil HR, absensi, cuti, lembur, penggajian (PPh 21 TER, BPJS), ESS (`routes/api/hr-*.php`, `payroll-rules.php`); Pest `tests/Feature/Hr/`; E2E `hr-attendance`, `hr-leaves`, `hr-overtime`, `hr-payroll`, `hr-ess` |
+| 45 | CRM (Phase 2C) | `docs/user-guide-crm.md` | ✅ Implemented | `CrmLead`, `CrmOpportunity`, `CrmActivity` di atas mesin `Pipeline` (`routes/api/crm-*.php`); Pest `tests/Feature/Crm/`; E2E `crm` |
+| 46 | Subscriptions & Recurring Billing (Phase 4A) | `docs/user-guide-subscriptions.md` | ✅ Implemented | `SubscriptionPlan`, `CustomerSubscription`, `SubscriptionBillingRecord`, `SubscriptionRevenueSchedule` (`routes/api/subscriptions.php`); Pest `tests/Feature/Subscriptions/`; E2E `subscriptions` |
+| 47 | Manufacturing & MRP (Phase 4B) | `docs/user-guide-manufacturing-mrp.md` | ✅ Implemented | `BillOfMaterial`, `BomHeader`, `BomVersion`, `ProductionOrder`, `MrpRun` (`routes/api/manufacturing.php`); Pest `tests/Feature/Manufacturing/`; E2E `manufacturing` |
+| 48 | Project Accounting & PSA (Phase 4C) | `docs/user-guide-projects-psa.md` | ✅ Implemented | `Project`, `ProjectTask`, `ProjectMilestone`, `ProjectTimesheet`, `ProjectRevenueRecognition` (`routes/api/projects.php`); Pest `tests/Feature/Projects/`; E2E `projects` |
+| 49 | Webhooks & Scoped API Keys (Phase 4E) | `docs/user-guide-webhooks-api-keys.md` | ✅ Implemented | `WebhookEndpoint`, `WebhookDelivery`, `ApiKey`, `ApiKeyUsageLog` (`routes/api/webhooks.php`, `api-keys.php`, `external-v1.php`); Pest `tests/Feature/WebhooksApi/` |
+| 50 | Multi-Entity Consolidation (Phase 4D) | `docs/user-guide-multi-entity-consolidation.md` | ✅ Implemented | `Company`, `IntercompanyTransaction`, `IntercompanyEliminationRule`, `ConsolidationRun`, `ConsolidationElimination` (`routes/api/companies.php`, `intercompany.php`, `consolidation.php`); E2E `multi-entity` |
 
 ---
 
@@ -81,32 +93,53 @@
 
 ---
 
-### 🔨 Products V2 Stubs: Pricing, BOM, Production Orders & Subscriptions (DB Schema & Model V2 Only)
+### ✅ Products V2: Pricing, BOM, Production Orders & Subscriptions (Implemented)
 
 **Design doc:** `00_products_design.md`
 **Roadmap & Blueprint:** [module-priority-roadmap.md](../roadmap/module-priority-roadmap.md) & [phase-1b-o2c-pricing-blueprint.md](../roadmap/phase-1b-o2c-pricing-blueprint.md)
 
-Kelima entitas berikut saat ini berstatus **`🔨 Partial` (DB Schema & Model V2 Only — 0 Controller/Route/UI)** pada `HEAD a57cc6bc` (`ProductPrice` V2 diaktifkan pada Phase 1 Track 1B; `BillOfMaterial`, `ProductionOrder`, `SubscriptionPlan`, dan `CustomerSubscription` tetap pasif hingga Phase 4):
+Kelima entitas yang pada baseline `v1.4.0` (`HEAD a57cc6bc`) masih berstatus `🔨 Partial` (DB schema & model saja, `0` Controller/Route/UI) kini seluruhnya **`✅ Implemented`** pada `v1.8.0`:
 
-| Model | Model & Migration Files | Verified Columns (`actual_columns`) | Controller / Route / UI Hits |
-|-------|---------------------------|-------------------------------------|------------------------------|
-| `ProductPrice` | `app/Models/ProductPrice.php`<br>`2026_01_29_114414_create_product_prices_table.php`<br>`2026_05_02_000001_align_products_core_to_v2.php` | `id`, `product_id`, `customer_category_id`, `price`, `effective_from`, `effective_until`, `created_at`, `updated_at` | `0` |
-| `BillOfMaterial` | `app/Models/BillOfMaterial.php`<br>`2026_01_29_114416_create_bill_of_materials_table.php`<br>`2026_05_02_000001_align_products_core_to_v2.php` | `id`, `finished_product_id`, `raw_material_id`, `quantity`, `waste_percentage`, `unit_id`, `notes`, `created_at`, `updated_at` | `0` |
-| `ProductionOrder` | `app/Models/ProductionOrder.php`<br>`2026_01_29_114417_create_production_orders_table.php`<br>`2026_05_02_000001_align_products_core_to_v2.php` | `id`, `order_number`, `product_id`, `branch_id`, `quantity`, `unit_id`, `planned_start_date`, `planned_end_date`, `actual_start_date`, `actual_end_date`, `status`, `total_cost`, `notes`, `created_by`, `created_at`, `updated_at` | `0` |
-| `SubscriptionPlan` | `app/Models/SubscriptionPlan.php`<br>`2026_01_29_114420_create_subscription_plans_table.php`<br>`2026_05_02_000002_align_subscription_tables_to_v2.php` | `id`, `product_id`, `name`, `billing_interval`, `price`, `setup_fee`, `trial_period_days`, `is_active`, `created_at`, `updated_at` | `0` |
-| `CustomerSubscription` | `app/Models/CustomerSubscription.php`<br>`2026_01_29_114421_create_customer_subscriptions_table.php`<br>`2026_05_02_000002_align_subscription_tables_to_v2.php` | `id`, `customer_id`, `subscription_plan_id`, `start_date`, `end_date`, `next_billing_date`, `status`, `notes`, `created_at`, `updated_at` | `0` |
+| Model | Fase / Track | Controller | Route API | UI (`resources/js/pages/`) |
+|-------|--------------|------------|-----------|----------------------------|
+| `ProductPrice` | Phase 1 Track 1B | `ProductPriceController` | `routes/api/product-prices.php` | `product-prices/` |
+| `BillOfMaterial` (+ `BomHeader`, `BomVersion`) | Phase 4B | `Manufacturing/BillOfMaterialController` | `routes/api/manufacturing.php` | `boms/` |
+| `ProductionOrder` | Phase 4B | `Manufacturing/ProductionOrderController` | `routes/api/manufacturing.php` | `production-orders/` |
+| `SubscriptionPlan` | Phase 4A | `Subscriptions/SubscriptionPlanController` | `routes/api/subscriptions.php` | `subscriptions/plans/` |
+| `CustomerSubscription` | Phase 4A | `Subscriptions/CustomerSubscriptionController` | `routes/api/subscriptions.php` | `subscriptions/` |
 
 ---
 
-### 🔨 Company (Single-Company Multi-Branch Stub)
+### ✅ Company (Multi-Entity Master)
 
-**Roadmap:** [module-priority-roadmap.md](../roadmap/module-priority-roadmap.md) (Multi-Company deferred to Phase 4)
+**Roadmap:** [module-priority-roadmap.md](../roadmap/module-priority-roadmap.md) (Phase 4D — Multi-Entity Consolidation)
 
 | Layer | Status | Details |
 |-------|--------|---------|
-| Migration | ✅ | `database/migrations/2026_07_10_000000_create_companies_table.php` (`id`, `name`, `created_at`, `updated_at`) |
-| Model | 🔨 Stub | `app/Models/Company.php` — direferensikan hanya oleh `Branch`, `Employment`, `VehicleLoan`, dan `EmployeeImport` |
-| Controller / Route / UI | — | `0` direct controller/route/UI imports (referensi di `AdminSettingController.php`, `auth-context.tsx`, `admin-settings/index.tsx`, `entityConfigs.ts` berupa metadata/setting company, bukan CRUD `Company` multi-tenant) |
+| Migration | ✅ | `database/migrations/2026_07_10_000000_create_companies_table.php` + ekstensi Phase 4D |
+| Model | ✅ | `app/Models/Company.php` (ULID route key), dipakai oleh `Branch`, `Employment`, `VehicleLoan`, `EmployeeImport`, serta modul konsolidasi |
+| Controller / Route / UI | ✅ | `CompanyController`, `routes/api/companies.php`, `pages/companies/`; konsolidasi di `Consolidation/`, `Intercompany/` |
+
+---
+
+### ✅ Modul Phase 1–4 (`v1.8.0`)
+
+Rincian ringkas modul 39–50 pada tabel *Status Ringkas*. Seluruh `92/92` PR atomik Phase 1–4 sudah ter-merge ke `main`.
+
+| Phase | Modul | Status |
+|-------|-------|--------|
+| 1A | Tax Engine & Coretax (`16/16` PR Phase 1 bersama 1B) | ✅ Implemented |
+| 1B | Sales O2C & Document Sequences | ✅ Implemented |
+| 2A | Multi-Currency FX (`23/23` PR Phase 2 bersama 2B–2D) | ✅ Implemented |
+| 2B | Advanced WMS (Lot/Serial, Landed Cost, Reorder Point) | ✅ Implemented |
+| 2C | CRM | ✅ Implemented |
+| 3A | HRM, Payroll & ESS (`19/19` PR Phase 3 bersama 3B) | ✅ Implemented |
+| 3B | Treasury & Expense Management | ✅ Implemented |
+| 4A | Subscriptions & Recurring Billing (`34/34` PR Phase 4 bersama 4B–4E) | ✅ Implemented |
+| 4B | Manufacturing & MRP | ✅ Implemented |
+| 4C | Project Accounting & PSA | ✅ Implemented |
+| 4D | Multi-Entity Consolidation | ✅ Implemented |
+| 4E | Webhooks & Scoped API Keys | ✅ Implemented |
 
 ---
 
@@ -198,7 +231,7 @@ Kelima entitas berikut saat ini berstatus **`🔨 Partial` (DB Schema & Model V2
 | Seeder | ✅ | `PurchasingSampleDataSeeder` |
 
 **Known gaps vs design:**
-- `document_sequences` table: **⏳ Open** (`0` migrasi/model di `database/migrations/` & `app/Models/`; diteruskan ke [phase-1b-o2c-pricing-blueprint.md](../roadmap/phase-1b-o2c-pricing-blueprint.md)).
+- `document_sequences` table: **✅ Resolved** (`2026_12_10_000010_create_document_sequences_table.php`, model `DocumentSequence`, `routes/api/document-sequences.php`; Phase 1B — lihat [phase-1b-o2c-pricing-blueprint.md](../roadmap/phase-1b-o2c-pricing-blueprint.md)).
 - Integrasi akuntansi (`journal_entry_id` di GR/SR): **✅ Resolved** (nullable FK `nullOnDelete()` hadir di `goods_receipts` & `supplier_returns` via `2026_05_23_131914` serta model `GoodsReceipt` & `SupplierReturn`).
 
 ---
@@ -241,7 +274,7 @@ Kelima entitas berikut saat ini berstatus **`🔨 Partial` (DB Schema & Model V2
 **Dependencies:** COA (✅), Purchasing (✅), Suppliers (✅)
 
 **Known gaps vs design:**
-- Journal auto-posting: **✅ Resolved** (`PostSupplierBillJournalAction`, `PostApPaymentJournalAction`); memposting `line_total` (termasuk `tax_percent`) ke akun item / GR-IR + `51000` price variance terhadap kontrol AP `21100`. Pemisahan baris jurnal PPN/PPh terpisah direncanakan di Phase 1 Track 1A ([module-priority-roadmap.md](../roadmap/module-priority-roadmap.md) & [phase-1a-tax-coretax-blueprint.md](../roadmap/phase-1a-tax-coretax-blueprint.md)).
+- Journal auto-posting: **✅ Resolved** (`PostSupplierBillJournalAction`, `PostApPaymentJournalAction`); memposting `line_total` (termasuk `tax_percent`) ke akun item / GR-IR + `51000` price variance terhadap kontrol AP `21100`. Pemisahan baris jurnal PPN/PPh (dual-mode) sudah diimplementasikan di Phase 1 Track 1A ([module-priority-roadmap.md](../roadmap/module-priority-roadmap.md) & [phase-1a-tax-coretax-blueprint.md](../roadmap/phase-1a-tax-coretax-blueprint.md)).
 - Three-way matching (PO ↔ GR ↔ Bill) belum diimplementasi (opsional per design doc)
 - Overdue detection menggunakan computed on-the-fly (bukan scheduler)
 
@@ -265,7 +298,7 @@ Kelima entitas berikut saat ini berstatus **`🔨 Partial` (DB Schema & Model V2
 **Dependencies:** COA (✅), Customers (✅), Products (✅)
 
 **Known gaps vs design:**
-- Journal auto-posting: **✅ Resolved** (`PostCustomerInvoiceJournalAction`, `PostArReceiptJournalAction`, `PostCreditNoteJournalAction`); memposting `line_total` (termasuk `tax_percent`) terhadap kontrol AR `11200`. Pemisahan baris jurnal PPN/PPh terpisah direncanakan di Phase 1 Track 1A ([module-priority-roadmap.md](../roadmap/module-priority-roadmap.md) & [phase-1a-tax-coretax-blueprint.md](../roadmap/phase-1a-tax-coretax-blueprint.md)).
+- Journal auto-posting: **✅ Resolved** (`PostCustomerInvoiceJournalAction`, `PostArReceiptJournalAction`, `PostCreditNoteJournalAction`); memposting `line_total` (termasuk `tax_percent`) terhadap kontrol AR `11200`. Pemisahan baris jurnal PPN/PPh (dual-mode) sudah diimplementasikan di Phase 1 Track 1A ([module-priority-roadmap.md](../roadmap/module-priority-roadmap.md) & [phase-1a-tax-coretax-blueprint.md](../roadmap/phase-1a-tax-coretax-blueprint.md)).
 - Overdue detection menggunakan computed on-the-fly (bukan scheduler)
 
 ---
@@ -316,13 +349,13 @@ Kelima entitas berikut saat ini berstatus **`🔨 Partial` (DB Schema & Model V2
 
 ---
 
-### ✅ Asisten AI (F0 + F1) & Modul Baru sejak 2026-11-28
+### ✅ Asisten AI (F0 + F1 + F2) & Modul Baru sejak 2026-11-28
 
 | Module | Design / Guide Doc | Key Artifacts | Status |
 |--------|--------------------|---------------|--------|
-| Asisten AI (F0 + F1) | `docs/ai-assistant-design.md` | `routes/api/assistant.php`, 55 files di `app/Services/Assistant/` (Orchestrator, StreamBuffer, Guard `TurnLock`/`UsageTracker`, Knowledge `GuideParser`/`KnowledgeSearch`, LLM `OpenAiCompatibleClient`/`FakeLlmClient`/`AssistantUrlGuard`, Evaluation `GoldenSetEvaluator`, `PersonPseudonymizer`, 11 read-only F1 tools), `app/Http/Controllers/Assistant/`, `resources/js/pages/assistant/` (user chat `AssistantChatPanel`, guide-only O2, & admin usage statistics `AssistantUsagePanel` gated `assistant.admin`), serta `resources/js/pages/admin-settings/` via `AssistantSettingsSection` & `AssistantConnectionTestPanel` (admin connection & chat test UI via `POST admin-settings/test-assistant` & `POST admin-settings/test-assistant-chat` di `routes/api/admin-settings.php` & `AdminSettingController`) | ✅ Implemented |
+| Asisten AI (F0 + F1 + F2) | `docs/ai-assistant-design.md` | `routes/api/assistant.php`, 72 files di `app/Services/Assistant/` (Orchestrator, StreamBuffer, Guard `TurnLock`/`UsageTracker`, Knowledge `GuideParser`/`KnowledgeSearch`, LLM `OpenAiCompatibleClient`/`FakeLlmClient`/`AssistantUrlGuard`, Evaluation `GoldenSetEvaluator`, `PersonPseudonymizer`, 24 tools: 20 read-only F1 + 4 draft actions F2 `DraftVehicleLoanTool`/`DraftPurchaseRequestTool`/`DraftSalesQuotationTool`/`DraftSalesOrderTool`, SSE streaming via `AssistantSseStreamResponder`), `app/Http/Controllers/Assistant/`, `resources/js/pages/assistant/` (user chat `AssistantChatPanel`, guide-only O2, & admin usage statistics `AssistantUsagePanel` gated `assistant.admin`), serta `resources/js/pages/admin-settings/` via `AssistantSettingsSection` & `AssistantConnectionTestPanel` (admin connection & chat test UI via `POST admin-settings/test-assistant` & `POST admin-settings/test-assistant-chat` di `routes/api/admin-settings.php` & `AdminSettingController`) | ✅ Implemented |
 | Inter-Branch Clearing (`1999-IBC`) | `docs/user-guide-inter-branch-clearing.md` | Per-line `branch_id` pada baris jurnal; multi-branch journal entry otomatis menyisipkan baris balancing Due From (asset) / Due To (liability) via akun kliring `1999-IBC` | ✅ Implemented |
-| Currency Policy (IDR-Only Enforcement) | `docs/user-guide-multi-currency.md` | Enforced IDR-only across PO, Supplier Bill, Customer Invoice, AP Payment, AR Receipt, dan Asset (form manual & Excel import); full multi-currency FX deferred ke H3-Wave2 / [module-priority-roadmap.md](../roadmap/module-priority-roadmap.md) | ✅ Implemented (IDR-Only) |
+| Currency Policy (IDR-Only Enforcement) | `docs/user-guide-multi-currency.md` | Baseline `v1.4.0`: IDR-only pada PO, Supplier Bill, Customer Invoice, AP Payment, AR Receipt, dan Asset. Digantikan Multi-Currency FX Phase 2A (`H3-Wave2`; modul 41) pada `v1.8.0` | ✅ Implemented (superseded oleh FX) |
 | Chunked Uploads | — | `routes/api/uploads.php`, `app/Models/ChunkedUpload.php` (#813; `POST /`, `GET {upload}`, `PUT {upload}/chunks/{index}`, `POST {upload}/complete`; status `uploading`/`completed`/`used`) | ✅ Implemented |
 | Mobile App (Capacitor Android Multi-Company Build) | `docs/mobile-multi-company-build.md`, `docs/capacitor-mobile-implementation-plan.md` | Capacitor v8 Android-first plan (v3.6) & panduan build multi-company netral (`<MOBILE_APP_ID_PREFIX>.app_<company_slug>`, Firebase/FCM build-time injection, default template `com.example.erp`) | ✅ Implemented |
 
@@ -330,12 +363,12 @@ Kelima entitas berikut saat ini berstatus **`🔨 Partial` (DB Schema & Model V2
 
 ## Supporting Modules (Tidak Ada Design Doc Terpisah)
 
-Modul-modul berikut sudah diimplementasi sebagai master data pendukung (kecuali `Company` yang masih berstatus single-company multi-branch stub):
+Modul-modul berikut sudah diimplementasi sebagai master data pendukung:
 
 | Module | Migration | Model | Controller | Frontend | Tests |
 |--------|-----------|-------|------------|----------|-------|
 | Branches | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Company (Stub) | ✅ | 🔨 Stub (`id, name`) | — (`0` direct hits) | — (`0` direct hits) | — |
+| Company | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Departments | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Positions | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Employees | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -356,7 +389,7 @@ Modul-modul berikut sudah diimplementasi sebagai master data pendukung (kecuali 
 Roadmap fase historis (`Fase 1–4` untuk AP, AR, GL Extended, Financial Reports, dan gap integrasi awal) telah **retired** karena seluruh modul inti tersebut beserta auto-posting jurnalnya telah selesai diimplementasikan.
 
 Lihat roadmap kanonis terbaru dan prioritas pengembangan berikutnya di:
-- **[module-priority-roadmap.md](../roadmap/module-priority-roadmap.md)** — Roadmap prioritas modul kompetitif (Phase 1–4: Track 1A Tax Split PPN/PPh, Track 1B O2C / `ProductPrice` V2 / `document_sequences`, Phase 2 Multi-Currency FX `H3-Wave2`, serta Phase 4 Manufacturing/MRP, Subscriptions `SubscriptionPlan` & `CustomerSubscription`, dan Multi-Company Consolidation).
+- **[module-priority-roadmap.md](../roadmap/module-priority-roadmap.md)** — Roadmap prioritas modul kompetitif (Phase 1–4: Track 1A Tax Split PPN/PPh, Track 1B O2C / `ProductPrice` V2 / `document_sequences`, Phase 2 Multi-Currency FX `H3-Wave2`, serta Phase 4 Manufacturing/MRP, Subscriptions `SubscriptionPlan` & `CustomerSubscription`, dan Multi-Company Consolidation) — seluruh Phase 1–4 (`92/92` PR) selesai pada `v1.8.0`.
 - **[phase-1a-tax-coretax-blueprint.md](../roadmap/phase-1a-tax-coretax-blueprint.md)** — Blueprint teknis Track 1A untuk Tax Engine data-driven, dual-mode jurnal `v1.4.0`, Faktur Pajak/Bukti Potong, & ekspor Coretax DJP (`T1A-PR1`–`T1A-PR8`).
 - **[phase-1b-o2c-pricing-blueprint.md](../roadmap/phase-1b-o2c-pricing-blueprint.md)** — Blueprint teknis Track 1B untuk O2C, Pricing (`ProductPrice` V2), dan `document_sequences` (`T1B-PR1`–`T1B-PR8`).
 - **[phase-1-rollout-and-operations.md](../roadmap/phase-1-rollout-and-operations.md)** — Panduan rollout on-premise (`U4`), IT Ops & Laravel Octane (`U5`), Audit/Sign-off Pajak (`U6`), & tata kelola UU PDP/UU KUP.
@@ -370,9 +403,9 @@ Lihat roadmap kanonis terbaru dan prioritas pengembangan berikutnya di:
 |---|----------|---------|-------------------|--------|
 | 1 | `product_stocks.branch_id -> warehouse_id` | `14_inventory_design.md` Section 8 | `2026_05_24_000929_drop_product_stocks_table.php` men-drop `product_stocks`; `stock_movements` (`App\Models\StockMovement`) melacak `warehouse_id`, `balance_after`, `average_cost_after` pada 15 `movement_type` enum (`goods_receipt`, `supplier_return`, `transfer_out`, `transfer_in`, `adjustment_in`, `adjustment_out`, `production_consume`, `production_output`, `sales`, `sales_return`, `goods_receipt_reversal`, `supplier_return_reversal`, `adjustment_reversal`, `transfer_out_reversal`, `transfer_in_reversal`). | ✅ Resolved / Superseded |
 | 2 | `journal_entry_id` pada GR, SR, Stock Adjustments & Stock Transfers | `13_purchasing_design.md` Section 6 & `14_inventory_design.md` Section 7 | Nullable FK `foreignId('journal_entry_id')->constrained('journal_entries')->nullOnDelete()` hadir di keempat tabel & model (`GoodsReceipt`, `SupplierReturn`, `StockAdjustment`, `StockTransfer` via `2026_05_23_131914`, `2026_02_27_050000`, `2026_11_23_110000`). | ✅ Resolved |
-| 3 | AR/AP journal auto-posting | `15_accounts_payable_design.md`, `16_accounts_receivable_design.md`, `17_general_ledger_design.md` | `PostCustomerInvoiceJournalAction`, `PostArReceiptJournalAction`, `PostCreditNoteJournalAction`, `PostSupplierBillJournalAction`, `PostApPaymentJournalAction` (via `ResolveControlAccountAction`, `AccountMapping`; diuji di `ArJournalPostingTest` & `ApJournalPostingTest`). Memposting `line_total` (inklusif `tax_percent`) terhadap kontrol AR `11200` / AP `21100`; pemisahan baris jurnal PPN/PPh terpisah direncanakan di Phase 1 Track 1A ([module-priority-roadmap.md](../roadmap/module-priority-roadmap.md) & [phase-1a-tax-coretax-blueprint.md](../roadmap/phase-1a-tax-coretax-blueprint.md)). | ✅ Resolved |
-| 4 | ~~Products V1→V2 migration timing~~ | `archive/migration_plan_v1_to_v2.md` | Migrasi V2 core selesai; 5 tabel/model non-core dicatat sebagai stub `🔨 Partial` di atas. | ✅ Resolved |
-| 5 | `document_sequences` table | `13_purchasing_design.md` | `0` migrasi di `database/migrations/` dan `0` model di `app/Models/`; diteruskan ke [phase-1b-o2c-pricing-blueprint.md](../roadmap/phase-1b-o2c-pricing-blueprint.md). | ⏳ Open |
+| 3 | AR/AP journal auto-posting | `15_accounts_payable_design.md`, `16_accounts_receivable_design.md`, `17_general_ledger_design.md` | `PostCustomerInvoiceJournalAction`, `PostArReceiptJournalAction`, `PostCreditNoteJournalAction`, `PostSupplierBillJournalAction`, `PostApPaymentJournalAction` (via `ResolveControlAccountAction`, `AccountMapping`; diuji di `ArJournalPostingTest` & `ApJournalPostingTest`). Memposting `line_total` (inklusif `tax_percent`) terhadap kontrol AR `11200` / AP `21100` untuk dokumen lama; pemisahan baris jurnal PPN/PPh (dual-mode) sudah tersedia via Phase 1 Track 1A ([module-priority-roadmap.md](../roadmap/module-priority-roadmap.md) & [phase-1a-tax-coretax-blueprint.md](../roadmap/phase-1a-tax-coretax-blueprint.md)). | ✅ Resolved |
+| 4 | ~~Products V1→V2 migration timing~~ | `archive/migration_plan_v1_to_v2.md` | Migrasi V2 core selesai; 5 tabel/model non-core yang semula stub kini `✅ Implemented` (Phase 1B/4A/4B). | ✅ Resolved |
+| 5 | `document_sequences` table | `13_purchasing_design.md` | Diimplementasikan di Phase 1B (`DocumentSequence`, `2026_12_10_000010_create_document_sequences_table.php`; lihat [phase-1b-o2c-pricing-blueprint.md](../roadmap/phase-1b-o2c-pricing-blueprint.md)). | ✅ Resolved |
 
 ---
 
@@ -402,6 +435,7 @@ Lihat roadmap kanonis terbaru dan prioritas pengembangan berikutnya di:
 
 | Date | Milestone |
 |------|-----------|
+| 2026-12-08 | Reconcile `IMPLEMENTATION_STATUS.md` ke baseline `v1.8.0` (113 route files, 158 menu entries, 74 user guides, 187 models, 241 migrations, 67 seeders); 5 stub V2 + `Company` → `✅ Implemented`; tambah modul Phase 1–4 (Tax/CoreTax, Sales O2C, Multi-Currency FX, Treasury, Advanced WMS, HRM/Payroll/ESS, CRM, Subscriptions, Manufacturing/MRP, Projects/PSA, Multi-Entity Consolidation, Webhooks & API Keys) — #1156 |
 | 2026-12-05 | Reconcile `IMPLEMENTATION_STATUS.md` dengan baseline `HEAD a57cc6bc` (74 API route files, 107 menu entries, 62 user guides, 109 top-level models, 157 migrations); tambah Asisten AI F0+F1, Inter-Branch Clearing (`1999-IBC`), IDR-Only Currency Policy, Chunked Uploads, Capacitor Mobile Multi-Company Build; audit jujur 5 model stub V2 + `Company` stub; rekonsiliasi Pending Decisions #1–#3 & retire legacy `Fase 1–4` ke `docs/roadmap/module-priority-roadmap.md` |
 | 2026-11-28 | Status modul baru: vehicle-loans, system-health, security-logs, audit-logs, notifications, device-tokens, user-guide, social-login, backup |
 | 2026-08-05 | Budget variance report E2E on PR #75 (`tests/e2e/budget-variance-report/`) |

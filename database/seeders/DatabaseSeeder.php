@@ -253,6 +253,8 @@ class DatabaseSeeder extends Seeder
             // Faktur Pajak, Bukti Potong PPh 23, dan batch ekspor Coretax di semua tahap; hanya membaca
             // dokumen AR/AP yang sudah ada, tanpa jurnal atau mutasi stok (#1159).
             TaxCoretaxDemoSeeder::class,
+            // Order-to-Cash: daftar harga, penawaran, pesanan, surat jalan, retur, dan reservasi di semua tahap (#1160).
+            SalesO2cDemoSeeder::class,
         ]);
 
         $this->spreadIdenticalAuditTimestamps();

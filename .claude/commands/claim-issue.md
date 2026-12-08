@@ -4,7 +4,7 @@ description: "Use when: sesi agent baru (OpenCode/Claude CLI) di server mana pun
 
 # Workflow: Claim Issue (multi-server)
 
-Pakai prompt ini di **setiap sesi agent (OpenCode/Claude CLI)** sebelum mengerjakan task. Issue = satu klaim = satu branch = satu PR. `task.md` adalah handoff **lokal per server**, jangan dipakai sebagai koordinasi lintas server.
+Pakai prompt ini di **setiap sesi agent (OpenCode/Claude CLI)** sebelum mengerjakan task. Issue = satu klaim = satu branch = satu PR. **GitHub Issues (komentar `<!-- claim -->` / `<!-- checkpoint -->`) adalah satu-satunya sumber kebenaran koordinasi**; `task.md` deprecated (arsip, jangan ditulis).
 
 ## 1. Cek MR/PR terbuka lebih dulu (aturan AGENTS.md)
 
@@ -81,6 +81,6 @@ gh pr create --repo gmedia/erp --title "feat: ... (#N)" --body "Refs #N\n\n## Wh
 
 - ❌ Kerjakan issue yang masih `status:available` tanpa klaim
 - ❌ Satu branch berisi dua issue
-- ❌ Tulis status kerja lintas server ke `task.md` repo (lokal saja)
+- ❌ Tulis status kerja baru ke `task.md` (deprecated; pakai komentar issue + `<!-- checkpoint -->`)
 - ❌ Commit `.env`, `e2e/`, atau artifact hasil deploy
 - ❌ Tunggu CI (AGENTS.md: push & move on)

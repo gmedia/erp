@@ -314,8 +314,8 @@ A: Ya. Gunakan fitur tangkapan layar atau ekspor untuk mendokumentasikan kondisi
 
 ## Terkait
 
-- [Panduan Pengguna: Penerimaan Piutang](user-guide-ar-receipts.md)
-- [Panduan Pengguna: Pembayaran Utang](user-guide-ap-payments.md)
-- [Panduan Pengguna: Faktur Pelanggan](user-guide-customer-invoices.md)
-- [Panduan Pengguna: Tagihan Pemasok](user-guide-supplier-bills.md)
+- [Panduan Pengguna: Penerimaan Piutang](user-guide-accounts-receivable.md#penerimaan-piutang)
+- [Panduan Pengguna: Pembayaran Utang](user-guide-accounts-payable.md#pembayaran-utang)
+- [Panduan Pengguna: Faktur Pelanggan](user-guide-accounts-receivable.md#faktur-pelanggan)
+- [Panduan Pengguna: Tagihan Pemasok](user-guide-accounts-payable.md#tagihan-pemasok)
 - [Panduan Pengguna: Dasbor Keuangan](user-guide-financial-dashboard.md)

@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Route;
 /**
  * Non-CRUD API Routes Template
  * 
- * File ini di routes/api/, sudah di-prefix /api oleh RouteServiceProvider.
+ * File ini di routes/api/, prefix /api dipasang oleh bootstrap/app.php; di-require dari routes/api.php (loader).
  * Frontend routing ditangani oleh react-router-dom di app-routes.tsx.
  */
 

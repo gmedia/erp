@@ -85,6 +85,40 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/reports/project-profitability':
         'projects-psa#laporan-profitabilitas-proyek',
     '/projects/timesheets': 'projects-psa#timesheet',
+    '/assistant': 'ai-assistant',
+    '/coretax-exports': 'tax-coretax#ekspor-coretax-dan-gerbang-u6',
+    '/tax-invoices': 'tax-coretax#faktur-pajak',
+    '/tax-rules': 'tax-coretax#master-pajak-taxgroup-dan-taxrule',
+    '/withholding-tax-slips': 'tax-coretax#bukti-potong-pph',
+    '/reports/tax-reconciliation': 'tax-coretax#laporan-rekonsiliasi-spt',
+    '/sales-orders':
+        'sales-o2c#pesanan-penjualan-dan-milestone-billing-sales-order',
+    '/sales-quotations': 'sales-o2c#penawaran-penjualan-sales-quotation',
+    '/sales-returns':
+        'sales-o2c#retur-penjualan-nota-kredit-dan-nota-retur-sales-return',
+    '/delivery-orders': 'sales-o2c#surat-jalan-delivery-order',
+    '/product-prices': 'sales-o2c#harga-produk-product-price',
+    '/document-sequences': 'sales-o2c#nomor-dokumen-document-sequence',
+    '/crm-leads': 'crm#mengelola-prospek',
+    '/crm-opportunities': 'crm#mengelola-peluang',
+    '/hr/attendance': 'hrm-payroll#absensi-jadwal-shift-hari-libur',
+    '/hr/leaves': 'hrm-payroll#pengajuan-cuti-lembur-pp-35-2021-approvalflow',
+    '/hr/overtime': 'hrm-payroll#pengajuan-cuti-lembur-pp-35-2021-approvalflow',
+    '/hr/payroll-runs': 'hrm-payroll#pengaturan-proses-penggajian',
+    '/hr/payroll-settings': 'hrm-payroll#pengaturan-proses-penggajian',
+    '/exchange-rates':
+        'multi-currency#kurs-komersial-psak-10-vs-kurs-pajak-kmk',
+    '/fx-revaluations':
+        'multi-currency#revaluasi-kurs-akhir-periode-jurnal-pembalik-otomatis',
+    '/expense-categories': 'treasury-expense#kategori-beban',
+    '/petty-cash': 'treasury-expense#kas-kecil-imprest',
+    '/landed-costs': 'wms-advanced#biaya-tambahan-landed-cost',
+    '/product-lots': 'wms-advanced#pelacakan-lot-kedaluwarsa-dan-nomor-seri',
+    '/product-serials': 'wms-advanced#pelacakan-lot-kedaluwarsa-dan-nomor-seri',
+    '/reorder-points':
+        'wms-advanced#titik-pemesanan-ulang-stok-rendah-atp-draf-pr-1-klik',
+    '/reports/profit-loss-by-department':
+        'financial-reports#laporan-laba-rugi-per-departemen',
 };
 
 const PREFIX_HELP_SLUGS: Array<[string, string]> = [

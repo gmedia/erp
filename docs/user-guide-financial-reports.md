@@ -93,7 +93,7 @@ Lencana **Laba** muncul bila laba bersih nol atau positif; **Rugi** muncul bila 
 perbandingan aktif, ringkasan juga menampilkan **Laba Bersih (Pembanding)** dan **Perubahan Laba
 Bersih** beserta persentasenya.
 
-## 2a. Laporan Laba Rugi per Departemen
+## Laporan Laba Rugi per Departemen
 
 Menampilkan pendapatan dan beban per departemen dalam satu tahun fiskal. Setiap departemen menjadi
 satu kolom, sehingga Anda dapat membandingkan kinerja antar departemen pada akun yang sama.
