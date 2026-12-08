@@ -90,10 +90,11 @@ class ProjectProfitabilityController extends Controller
         $user = $request->user();
         $companyId = $this->resolveActiveCompanyId($request);
         $resolver = app(BranchScopeResolver::class);
-        $branchIdRaw = $request->query('branch_id');
+        // input(): query (GET) maupun body JSON (POST ekspor); nilai tidak valid dianggap tidak ada (sudah ditolak FormRequest).
+        $branchIdRaw = $request->input('branch_id');
         $scopedBranchId = $resolver->resolve(
             $user,
-            is_string($branchIdRaw) && preg_match('/\A[1-9]\d{0,17}\z/', $branchIdRaw) === 1 ? (int) $branchIdRaw : null,
+            (is_int($branchIdRaw) || is_string($branchIdRaw)) && preg_match('/\A[1-9]\d{0,17}\z/', (string) $branchIdRaw) === 1 ? (int) $branchIdRaw : null,
             companyId: $companyId,
         );
 

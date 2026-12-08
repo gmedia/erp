@@ -22,7 +22,7 @@ class ProjectProfitabilityReportRequest extends AuthorizedFormRequest
         return [
             'search' => ['bail', 'nullable', 'string', 'max:255'],
             'status' => ['bail', 'nullable', 'string', Rule::in(Project::STATUSES)],
-            'customer_id' => ['bail', 'nullable', 'integer:strict', 'min:1'],
+            'customer_id' => ['bail', 'nullable', 'integer', 'min:1'],
             'branch_id' => ['bail', 'nullable', 'integer', 'min:1'],
             'date_from' => ProjectRuleSet::date(),
             'date_to' => ProjectRuleSet::date(),

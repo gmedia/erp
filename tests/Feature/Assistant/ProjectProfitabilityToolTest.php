@@ -201,7 +201,7 @@ test('isolasi perusahaan: user view_all_branches tidak melihat proyek perusahaan
         ->and(fn () => projectToolData($user, ['branch_id' => $foreign->id]))->toThrow(ApiErrorException::class);
 });
 
-test('perusahaan aktif request membatasi agregat: view_all_companies hanya melihat perusahaan aktif, tanpa izin itu fail-closed', function (): void {
+test('perusahaan aktif dihitung dari user: atribut request basi tidak bisa mengubah cakupan (anti singleton poisoning)', function (): void {
     $own = Branch::factory()->create();
     $foreign = Branch::factory()->create(['company_id' => Company::factory()->create()->id]);
     Project::factory()->create(['branch_id' => $own->id, 'company_id' => $own->company_id, 'contract_value' => '1000000.00']);
@@ -213,13 +213,21 @@ test('perusahaan aktif request membatasi agregat: view_all_companies hanya melih
     request()->attributes->set(CompanyScopeResolver::ATTRIBUTE, (int) $foreign->company_id);
 
     try {
-        expect(projectToolData($superUser)['totals']['contract_value'])->toBe('9000000.00')
-            ->and(projectToolData($plainUser)['totals']['project_count'])->toBe(0);
+        expect(projectToolData($superUser)['totals']['contract_value'])->toBe('1000000.00')
+            ->and(projectToolData($plainUser)['totals']['contract_value'])->toBe('1000000.00');
     } finally {
         request()->attributes->remove(CompanyScopeResolver::ATTRIBUTE);
     }
+});
 
-    expect(projectToolData($superUser)['totals']['contract_value'])->toBe('1000000.00');
+test('panggilan hanya-date_to tanpa date_from berhasil', function (): void {
+    $branch = Branch::factory()->create();
+    Project::factory()->create(['branch_id' => $branch->id, 'company_id' => $branch->company_id, 'contract_value' => '5000000.00']);
+
+    $data = projectToolData(projectToolUser(['project_profitability_report'], $branch), ['date_to' => '2026-03-31']);
+
+    expect($data['filters'])->toBe(['status' => null, 'date_from' => null, 'date_to' => '2026-03-31'])
+        ->and($data['totals']['contract_value'])->toBe('5000000.00');
 });
 
 test('RBAC: tanpa izin project_profitability_report atau tanpa employee ditolak, izin project saja tidak cukup', function (): void {

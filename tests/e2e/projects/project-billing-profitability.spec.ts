@@ -66,6 +66,8 @@ test.describe('Penagihan Proyek', () => {
         await expect(dialog.getByTestId('billing-wizard-mode')).toHaveText(
             'Waktu & Bahan',
         );
+        // User project.bill tanpa tax_master tidak memicu 403 /api/tax-groups: tidak ada banner galat.
+        await expect(dialog.getByRole('alert')).toHaveCount(0);
         await expect(
             dialog.getByRole('checkbox', { name: /2026-02-02|02\/02\/2026/ }),
         ).toBeChecked();
@@ -231,7 +233,15 @@ test.describe('Pengakuan Pendapatan PSAK 72', () => {
         );
         expect(data.actual_cost_to_date).toBe(BILLING_EXPECTED.actualCost);
 
-        await expect(drawer.getByTestId('recognition-result')).toBeVisible();
+        const result = drawer.getByTestId('recognition-result');
+        await expect(result).toBeVisible();
+        // Nomor jurnal tampil di banner konfirmasi (bukan "-"): respons POST memuat relasi journalEntry.
+        const resultLink = result.getByTestId('recognition-journal-link');
+        await expect(resultLink).toHaveText(/^[A-Z]{2,}-\d{4}-\d+$/);
+        await expect(resultLink).toHaveAttribute(
+            'href',
+            /^\/journal-entries\?search=[A-Z]{2,}-/,
+        );
         await expect(
             drawer.getByTestId('recognition-completion'),
         ).toContainText('20,00');

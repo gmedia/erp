@@ -54,7 +54,6 @@ export function createBillingFixture(
     const lower = token.toLowerCase();
     const userEmail = `penagihan-${lower}@perusahaan.contoh`;
     const projectName = `Proyek Penagihan ${token}`;
-    const customerName = `Pelanggan Penagihan ${token}`;
     const permissions = [
         'project',
         'project.bill',
@@ -72,7 +71,8 @@ export function createBillingFixture(
         `\\App\\Models\\Employment::factory()->withBranch($branch->id)->create(['employee_id' => $employee->id, 'is_current' => true, 'company_id' => $branch->company_id]);`,
         `$ids = collect(${JSON.stringify(permissions).replace(/"/g, "'")})->map(fn ($p) => \\App\\Models\\Permission::firstOrCreate(['name' => $p], ['display_name' => $p])->id)->all();`,
         `$employee->permissions()->sync($ids);`,
-        `$customer = \\App\\Models\\Customer::factory()->create(['name' => '${customerName}']);`,
+        // Pakai ulang pelanggan aktif yang sudah ada (jangan menambah pelanggan baru per test: menggeser data halaman 1 /customers).
+        `$customer = \\App\\Models\\Customer::query()->where('status', 'active')->orderBy('id')->first() ?? \\App\\Models\\Customer::factory()->active()->create();`,
         `$project = \\App\\Models\\Project::factory()->create(['branch_id' => $branch->id, 'customer_id' => $customer->id, 'name' => '${projectName}', 'status' => 'draft', 'billing_type' => '${billingType}', 'contract_value' => '${BILLING_EXPECTED.contractValue}', 'budget_amount' => '${BILLING_EXPECTED.budgetAmount}']);`,
         `$task = \\App\\Models\\ProjectTask::factory()->create(['project_id' => $project->id, 'code' => '1', 'name' => 'Implementasi ${token}']);`,
         // Timesheet disetujui: 8 jam x Rp250.000 = Rp2.000.000 dapat ditagih (mode T&M).
@@ -84,7 +84,7 @@ export function createBillingFixture(
         `$coa = \\App\\Models\\CoaVersion::query()->where('name', 'COA 2026 Enhanced')->firstOrFail();`,
         `$acc = fn (string $code) => \\App\\Models\\Account::query()->where('coa_version_id', $coa->id)->where('code', $code)->firstOrFail()->id;`,
         `app(\\App\\Actions\\JournalEntries\\CreateJournalEntryAction::class)->execute(['entry_date' => '2026-02-10', 'description' => 'Biaya instalasi proyek ${token}', 'status' => 'posted', 'branch_id' => $branch->id, 'lines' => [['account_id' => $acc('52000'), 'project_id' => $project->id, 'debit' => '${BILLING_EXPECTED.actualCost}', 'credit' => '0.00'], ['account_id' => $acc('11110'), 'debit' => '0.00', 'credit' => '${BILLING_EXPECTED.actualCost}']]]);`,
-        `echo json_encode(['ulid' => $project->ulid, 'number' => $project->project_number]) . PHP_EOL;`,
+        `echo json_encode(['ulid' => $project->ulid, 'number' => $project->project_number, 'customer' => $customer->name]) . PHP_EOL;`,
     ].join('\n');
 
     const line = runTinker(php)
@@ -93,7 +93,11 @@ export function createBillingFixture(
         .filter((l) => l.startsWith('{'))
         .pop();
     if (!line) throw new Error('Fixture penagihan tidak mencetak JSON.');
-    const parsed = JSON.parse(line) as { ulid: string; number: string };
+    const parsed = JSON.parse(line) as {
+        ulid: string;
+        number: string;
+        customer: string;
+    };
 
     return {
         token,
@@ -101,6 +105,6 @@ export function createBillingFixture(
         projectNumber: parsed.number,
         projectName,
         userEmail,
-        customerName,
+        customerName: parsed.customer,
     };
 }

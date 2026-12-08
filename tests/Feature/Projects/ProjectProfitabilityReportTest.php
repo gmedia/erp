@@ -4,6 +4,7 @@ use App\Actions\JournalEntries\CreateJournalEntryAction;
 use App\Models\Account;
 use App\Models\Branch;
 use App\Models\CoaVersion;
+use App\Models\Company;
 use App\Models\Customer;
 use App\Models\Employment;
 use App\Models\Project;
@@ -171,6 +172,37 @@ test('ekspor csv memuat baris proyek dengan nominal identik dan hanya cabang sen
     expect($csv)->toContain('PRJ-2026-7101')
         ->and($csv)->not->toContain('PRJ-2026-7102')
         ->and($csv)->toContain('900,000.00');
+});
+
+test('ekspor menerima customer_id string numerik dari body JSON dan memfilter pelanggan', function () {
+    $customer = Customer::factory()->create();
+    Project::factory()->create(['branch_id' => $this->branch->id, 'customer_id' => $customer->id, 'project_number' => 'PRJ-2026-7201']);
+    Project::factory()->create(['branch_id' => $this->branch->id, 'customer_id' => Customer::factory()->create()->id, 'project_number' => 'PRJ-2026-7202']);
+
+    Sanctum::actingAs(prUser($this->branch, ['project_profitability_report']), ['*']);
+
+    $filename = postJson('/api/reports/project-profitability/export', ['format' => 'csv', 'customer_id' => (string) $customer->id])
+        ->assertOk()->json('filename');
+    $csv = (string) ExportStorage::disk()->get('exports/' . $filename);
+
+    expect($csv)->toContain('PRJ-2026-7201')->and($csv)->not->toContain('PRJ-2026-7202');
+});
+
+test('ekspor menerapkan branch_id dari body POST dan menolak cabang perusahaan lain dengan 403', function () {
+    $second = Branch::factory()->create(['company_id' => $this->branch->company_id]);
+    $foreign = Branch::factory()->create(['company_id' => Company::factory()->create()->id]);
+    Project::factory()->create(['branch_id' => $this->branch->id, 'company_id' => $this->branch->company_id, 'project_number' => 'PRJ-2026-7301']);
+    Project::factory()->create(['branch_id' => $second->id, 'company_id' => $second->company_id, 'project_number' => 'PRJ-2026-7302']);
+
+    Sanctum::actingAs(prUser($this->branch, ['project_profitability_report', 'view_all_branches']), ['*']);
+
+    $filename = postJson('/api/reports/project-profitability/export', ['format' => 'csv', 'branch_id' => $second->id])
+        ->assertOk()->json('filename');
+    $csv = (string) ExportStorage::disk()->get('exports/' . $filename);
+
+    expect($csv)->toContain('PRJ-2026-7302')->and($csv)->not->toContain('PRJ-2026-7301');
+
+    postJson('/api/reports/project-profitability/export', ['format' => 'csv', 'branch_id' => $foreign->id])->assertForbidden();
 });
 
 test('ekspor menolak filter tidak valid tanpa HTTP 500', function (array $payload) {

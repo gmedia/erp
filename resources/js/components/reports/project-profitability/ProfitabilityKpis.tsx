@@ -106,7 +106,7 @@ export function ProfitabilityKpis({
                     icon={item.icon}
                     formattedValue={item.value}
                     iconColor={item.iconColor}
-                    valueClassName="max-md:text-sm"
+                    valueClassName="max-md:text-sm max-md:leading-tight max-md:break-words"
                 />
             ))}
         </div>

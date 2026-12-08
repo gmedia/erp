@@ -23,6 +23,7 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useTranslation } from '@/contexts/i18n-context';
+import { usePermissions } from '@/hooks/usePermissions';
 import axios from '@/lib/axios';
 import { formatDate } from '@/lib/utils';
 import { toDateInputValue } from '@/utils/date-format';
@@ -76,7 +77,9 @@ export function ProjectBillingWizard({
     const { t } = useTranslation();
     const queryClient = useQueryClient();
     const items = useBillableItems(projectUlid, open);
-    const taxGroups = useTaxGroups(open);
+    // GET /api/tax-groups wajib izin tax_master; tanpa itu hanya opsi "otomatis" (tidak memicu 403 + banner galat).
+    const { can } = usePermissions();
+    const taxGroups = useTaxGroups(open && can('tax_master'));
     const [selected, setSelected] = useState<Set<number>>(new Set());
     const [invoiceDate, setInvoiceDate] = useState(TODAY());
     const [taxGroupId, setTaxGroupId] = useState(NO_TAX_GROUP);

@@ -2,12 +2,14 @@
 
 namespace App\Services\Assistant\Tools;
 
+use App\Actions\Projects\IndexProjectProfitabilityReportAction;
 use App\Domain\Company\CompanyScopeResolver;
 use App\Models\Project;
 use App\Models\User;
 use App\Services\Assistant\Tools\Concerns\ResolvesAssistantBranchScope;
 use App\Services\Projects\ProjectProfitabilityService;
 use App\Support\Access\BranchScopeResolver;
+use App\Support\Projects\ProjectRuleSet;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -24,7 +26,10 @@ final class ProjectProfitabilityTool extends AbstractAssistantTool
 {
     use ResolvesAssistantBranchScope;
 
-    public function __construct(private readonly ProjectProfitabilityService $profitability) {}
+    public function __construct(
+        private readonly ProjectProfitabilityService $profitability,
+        private readonly IndexProjectProfitabilityReportAction $report,
+    ) {}
 
     public function name(): string
     {
@@ -77,8 +82,7 @@ final class ProjectProfitabilityTool extends AbstractAssistantTool
     {
         $this->validateArguments($args);
 
-        // Fail-closed lintas perusahaan: hanya cabang di perusahaan aktif request (X-Company-Id, sudah divalidasi
-        // middleware), lalu perusahaan user, lalu default. allowedBranchIds() tetap menolak perusahaan di luar akses user.
+        // Fail-closed lintas perusahaan: hanya cabang di perusahaan user (lalu default). allowedBranchIds() tetap menolak perusahaan di luar akses user.
         $companyId = $this->activeCompanyId($user);
         $branchId = app(BranchScopeResolver::class)->resolve(
             $user,
@@ -91,19 +95,18 @@ final class ProjectProfitabilityTool extends AbstractAssistantTool
         $from = isset($args['date_from']) ? (string) $args['date_from'] : null;
         $to = isset($args['date_to']) ? (string) $args['date_to'] : null;
 
-        $projects = Project::query()
-            ->whereIn('branch_id', $branchId !== null ? [$branchId] : $allowedBranchIds)
-            ->when($status !== null, fn ($query) => $query->where('status', $status))
-            ->orderBy('id')
-            ->get();
-
-        $metrics = $this->profitability->summarize($projects, $from, $to);
-
         $byStatus = [];
+        $metrics = (function () use (&$byStatus, $status, $branchId, $allowedBranchIds, $from, $to): iterable {
+            $filters = $status !== null ? ['status' => $status] : [];
 
-        foreach ($projects as $project) {
-            $byStatus[$project->status] = ($byStatus[$project->status] ?? 0) + 1;
-        }
+            foreach ($this->report->allMetrics($filters, $branchId !== null ? [$branchId] : $allowedBranchIds, $from, $to) as $row) {
+                $key = (string) $row['status'];
+                $byStatus[$key] = ($byStatus[$key] ?? 0) + 1;
+
+                yield $row;
+            }
+        })();
+        $totals = $this->profitability->totals($metrics);
 
         ksort($byStatus);
 
@@ -114,7 +117,7 @@ final class ProjectProfitabilityTool extends AbstractAssistantTool
                 fn (string $key): array => ['status' => $key, 'project_count' => $byStatus[$key]],
                 array_keys($byStatus),
             ),
-            'totals' => $this->profitability->totals($metrics),
+            'totals' => $totals,
         ];
 
         return new ToolInvocationResult(
@@ -126,10 +129,10 @@ final class ProjectProfitabilityTool extends AbstractAssistantTool
 
     private function activeCompanyId(User $user): ?int
     {
+        // Murni dari $user (tanpa request() global): tool juga berjalan di queue worker yang singleton request-nya bisa tercemar.
         $resolver = app(CompanyScopeResolver::class);
-        $active = app()->bound('request') ? app('request')->attributes->get(CompanyScopeResolver::ATTRIBUTE) : null;
 
-        return is_int($active) ? $active : ($resolver->userCompanyId($user) ?? $resolver->defaultCompanyId());
+        return $resolver->userCompanyId($user) ?? $resolver->defaultCompanyId();
     }
 
     /**
@@ -146,11 +149,13 @@ final class ProjectProfitabilityTool extends AbstractAssistantTool
         $validator = Validator::make($args, [
             'status' => ['bail', 'sometimes', 'nullable', 'string', Rule::in(Project::STATUSES)],
             'date_from' => ['bail', 'sometimes', 'nullable', 'date_format:Y-m-d'],
-            'date_to' => ['bail', 'sometimes', 'nullable', 'date_format:Y-m-d', 'after_or_equal:date_from'],
+            'date_to' => ['bail', 'sometimes', 'nullable', 'date_format:Y-m-d'],
         ]);
 
         if ($validator->fails()) {
             throw new ValidationException($validator);
         }
+
+        ProjectRuleSet::assertOrdered($args['date_from'] ?? null, $args['date_to'] ?? null, 'date_to');
     }
 }
