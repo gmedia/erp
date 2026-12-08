@@ -17,10 +17,9 @@ perusahaan Anda (**Pengaturan Admin**), bukan dari panduan ini. Sesuaikan semua 
 perusahaan Anda.
 
 > **Status ketersediaan fitur.** Profil HR, absensi, cuti, lembur, aturan penggajian, proses
-> payroll run (hitung, ajukan, setujui, batalkan), slip gaji, berkas CSV transfer bank, dan Portal
-> ESS sudah dapat dipakai. Posting jurnal payroll ke Buku Besar, pencatatan pembayaran, dan ekspor
-> Coretax payroll mengikuti rilis berikutnya. Aturan bisnis, izin, dan tata cara yang berlaku sudah
-> ditetapkan dan dijelaskan di sini agar prosedur dapat disiapkan lebih awal.
+> payroll run (hitung, ajukan, setujui, batalkan), slip gaji, berkas CSV transfer bank, posting
+> jurnal payroll ke Buku Besar, pencatatan pembayaran, pembalikan, ekspor Coretax payroll, dan
+> Portal ESS seluruhnya sudah dapat dipakai.
 
 ## Akses & Izin
 
@@ -50,8 +49,12 @@ menyetujuinya. Berikan `hr_payroll.submit` dan persetujuan kepada peran yang ber
 
 | Menu | URL | Keterangan |
 |---|---|---|
+| Attendance | `/hr/attendance` | Absensi, jadwal shift, dan hari libur (grup **HR & Payroll**) |
 | Leave Management | `/hr/leaves` | Pengajuan, saldo, dan jenis cuti (grup **HR & Payroll**) |
+| Overtime | `/hr/overtime` | Pengajuan dan persetujuan lembur (grup **HR & Payroll**) |
 | Employee Self-Service | `/ess` | Portal karyawan: absensi, cuti, lembur, slip gaji (grup **HR & Payroll**) |
+| Payroll Runs | `/hr/payroll-runs` | Proses, persetujuan, posting, dan pembayaran penggajian (grup **HR & Payroll**) |
+| Payroll Settings | `/hr/payroll-settings` | Komponen gaji, tarif lembur, dan pengaturan penggajian (grup **HR & Payroll**) |
 | Employee | `/employees` | Data karyawan; profil HR dibuka dari data karyawan |
 
 ## 1. Profil HR Karyawan & Kepatuhan UU PDP
@@ -189,9 +192,9 @@ Begitu run **dihitung**, absensi, cuti, dan lembur yang menjadi sumbernya **diku
 
 ### 4.5 Jurnal GL, pembayaran, dan ekspor pajak
 
-Bagian ini menjelaskan aturan yang berlaku; layar dan tindakannya mengikuti rilis berikutnya.
+Setelah payroll run **Disetujui**, tindakan berikut tersedia dari halaman payroll run (menu **Payroll Runs**, `/hr/payroll-runs`) bagi pengguna yang memegang izin terkait.
 
-- **Jurnal GL.** Posting payroll membentuk satu jurnal: debit beban gaji, beban tunjangan, beban
+- **Jurnal GL.** Tindakan **Posting** (`hr_payroll.post`) membentuk satu jurnal: debit beban gaji, beban tunjangan, beban
   BPJS pemberi kerja, dan beban THR; kredit utang gaji, utang PPh 21, utang BPJS Kesehatan, dan
   utang BPJS Ketenagakerjaan. Akun-akun ini dipetakan di **Pengaturan Admin** (`payroll_*_account_id`)
   dan dipilih dari COA tahun fiskal aktif. Bila karyawan ditempatkan pada beberapa cabang sehingga

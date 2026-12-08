@@ -26,9 +26,9 @@ masing-masing (`supplier_bill` / `ap_payment`), bukan izin akses terpisah.
 |------|-----|--------|
 | Tagihan Pemasok | `/supplier-bills` | Kelola tagihan dari pemasok |
 | Pembayaran Utang | `/ap-payments` | Kelola pembayaran ke pemasok |
-| Laporan Umur Utang | `/reports/ap-aging-report` | Laporan umur utang |
-| Laporan Utang Belum Lunas | `/reports/ap-outstanding-report` | Daftar tagihan belum lunas |
-| Riwayat Pembayaran Utang | `/reports/ap-payment-history-report` | Riwayat pembayaran |
+| Laporan Umur Utang | `/reports/ap-aging` | Laporan umur utang |
+| Laporan Utang Belum Lunas | `/reports/ap-outstanding` | Daftar tagihan belum lunas |
+| Riwayat Pembayaran Utang | `/reports/ap-payment-history` | Riwayat pembayaran |
 
 ---
 
