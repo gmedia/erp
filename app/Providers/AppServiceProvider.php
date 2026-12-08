@@ -14,6 +14,8 @@ use App\Services\Push\GoogleServiceAccountTokenProvider;
 use App\Services\Push\LogPushSender;
 use App\Services\SocialAuth\Providers\GoogleProvider;
 use App\Services\SocialAuth\Providers\MicrosoftProvider;
+use App\Services\Webhooks\SystemWebhookDnsResolver;
+use App\Services\Webhooks\WebhookDnsResolver;
 use App\Support\DocumentNumberResolver;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -36,6 +38,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(FcmAccessTokenProvider::class, GoogleServiceAccountTokenProvider::class);
 
         $this->app->scoped(DocumentNumberResolver::class);
+
+        $this->app->bind(WebhookDnsResolver::class, SystemWebhookDnsResolver::class);
 
         $this->app->singleton(LlmClient::class, function ($app): LlmClient {
             if ($app->environment('testing') || config('assistant.driver') === 'fake') {

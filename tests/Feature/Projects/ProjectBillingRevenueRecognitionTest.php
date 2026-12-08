@@ -730,7 +730,47 @@ test('paritas pembulatan T&M: 3 x 1.33 jam @ 100.01 menghasilkan subtotal + paja
         ->and(bcadd((string) $invoice->subtotal, (string) $invoice->tax_amount, 2))->toBe((string) $invoice->grand_total)
         ->and($itemSum)->toBe((string) $invoice->grand_total)
         ->and((string) $invoice->amount_due)->toBe('0.00');
+
+    $taxLine = $invoice->taxDocumentLines->first();
+    expect($invoice->items)->toHaveCount(1)
+        ->and((string) $invoice->items->first()->quantity)->toBe('1.00')
+        ->and((string) $taxLine->base_amount)->toBe((string) $invoice->subtotal);
+
+    $invoice->forceFill(['status' => 'sent'])->save();
+    $journal = app(PostCustomerInvoiceJournalAction::class)->execute($invoice->refresh())->load('lines');
+
+    expect((string) pbLine($journal, '11200')->debit)->toBe((string) $invoice->grand_total)
+        ->and((string) pbLine($journal, '21310')->credit)->toBe((string) $invoice->subtotal)
+        ->and((string) pbLine($journal, '21250')->credit)->toBe((string) $invoice->tax_amount)
+        ->and(bccomp((string) $journal->lines->sum('debit'), (string) $journal->lines->sum('credit'), 2))->toBe(0);
 });
+
+test('tax_group_id eksplisit yang tidak mendukung PPN keluaran ditolak 422 tanpa membuat faktur 0%', function (string $taxType, bool $withholding) {
+    Sanctum::actingAs(pbUser($this->branch, ['project', 'project.bill']), ['*']);
+    $group = TaxGroup::factory()->create(['company_id' => $this->branch->company_id, 'tax_category' => 'vat', 'is_active' => true]);
+    TaxRule::factory()->create([
+        'company_id' => $this->branch->company_id,
+        'tax_group_id' => $group->id,
+        'tax_type' => $taxType,
+        'rate_percent' => '2.0000',
+        'dpp_multiplier' => 1,
+        'is_inclusive' => false,
+        'is_withholding' => $withholding,
+        'account_id' => pbAccount('21250')->id,
+        'effective_from' => '2026-01-01',
+        'effective_to' => null,
+    ]);
+    pbTimesheet($this->project, [['hours' => '2.00', 'rate' => '100000.00']]);
+
+    postJson("/api/projects/{$this->project->ulid}/bill", ['invoice_date' => '2026-03-15', 'tax_group_id' => $group->id])
+        ->assertUnprocessable()->assertJsonPath('error_code', 'projects.tax_group_unsupported');
+
+    expect(CustomerInvoice::query()->count())->toBe(0)
+        ->and(ProjectTimesheetEntry::query()->whereNotNull('customer_invoice_id')->count())->toBe(0);
+})->with([
+    'pph23 withholding' => ['pph23', true],
+    'ppn_input' => ['ppn_input', false],
+]);
 
 test('faktur proyek menyimpan snapshot FX IDR (kurs 1 dan base_* terisi)', function () {
     Sanctum::actingAs(pbUser($this->branch, ['project', 'project.bill']), ['*']);

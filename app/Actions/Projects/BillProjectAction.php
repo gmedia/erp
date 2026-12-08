@@ -181,7 +181,7 @@ class BillProjectAction
         // Pembulatan per entri dapat membuat qty x harga != nilai tagih: normalkan ke qty 1 x nilai agar basis
         // komersial pajak (qty x harga) persis sama dengan nilai tagih.
         foreach ($groups as $key => $group) {
-            if (bcmul($group['quantity'], $group['unit_price'], self::SCALE) !== $group['amount']) {
+            if (bccomp(bcmul($group['quantity'], $group['unit_price'], 6), $group['amount'], 6) !== 0) {
                 $groups[$key]['quantity'] = '1.00';
                 $groups[$key]['unit_price'] = $group['amount'];
             }
@@ -254,6 +254,11 @@ class BillProjectAction
             }
 
             return ['group_id' => $groupId, 'rules' => $rules];
+        }
+
+        // Grup eksplisit yang tidak menghasilkan aturan PPN keluaran valid TIDAK boleh jatuh ke faktur tanpa pajak.
+        if ($explicitGroupId !== null) {
+            throw ApiErrorException::translated(422, 'projects.tax_group_unsupported', 'projects.tax_group_unsupported');
         }
 
         return ['group_id' => null, 'rules' => new Collection];
@@ -379,9 +384,17 @@ class BillProjectAction
         /** @var EloquentCollection<int, TaxDocumentLine> $taxLines */
         $taxLines = $invoice->taxDocumentLines()->get();
         $taxByItem = [];
+        $baseByItem = [];
+
+        foreach ($invoice->items as $item) {
+            $baseByItem[(int) $item->id] = bcmul((string) $item->quantity, (string) $item->unit_price, self::SCALE);
+        }
 
         foreach ($taxLines as $line) {
-            if ($line->is_withholding) {
+            // DPP baris pajak harus persis sama dengan DPP item (GL, subledger, dan TaxDocumentLine tidak boleh selisih 1 sen).
+            if ($line->is_withholding
+                || ! isset($baseByItem[(int) $line->taxable_item_id])
+                || bccomp((string) $line->base_amount, $baseByItem[(int) $line->taxable_item_id], self::SCALE) !== 0) {
                 throw ApiErrorException::translated(422, 'projects.tax_group_unsupported', 'projects.tax_group_unsupported');
             }
 
@@ -392,7 +405,7 @@ class BillProjectAction
         $lineTotalSum = '0.00';
 
         foreach ($invoice->items as $item) {
-            $base = bcmul((string) $item->quantity, (string) $item->unit_price, self::SCALE);
+            $base = $baseByItem[(int) $item->id];
             $lineTotal = bcadd($base, $taxByItem[(int) $item->id] ?? '0.00', self::SCALE);
             $item->forceFill(['line_total' => $lineTotal])->save();
             $subtotal = bcadd($subtotal, $base, self::SCALE);
@@ -402,7 +415,9 @@ class BillProjectAction
         $tax = bcadd((string) $invoice->tax_amount, '0', self::SCALE);
         $grand = bcadd($subtotal, $tax, self::SCALE);
 
-        if (bccomp($subtotal, bcadd((string) $invoice->subtotal, '0', self::SCALE), self::SCALE) !== 0 || bccomp($lineTotalSum, $grand, self::SCALE) !== 0) {
+        if (bccomp($subtotal, bcadd((string) $invoice->subtotal, '0', self::SCALE), self::SCALE) !== 0
+            || bccomp($lineTotalSum, $grand, self::SCALE) !== 0
+            || ($taxLines->isNotEmpty() && bccomp(bcadd((string) $invoice->grand_total, '0', self::SCALE), $grand, self::SCALE) !== 0)) {
             throw ApiErrorException::translated(422, 'projects.tax_group_unsupported', 'projects.tax_group_unsupported');
         }
 
