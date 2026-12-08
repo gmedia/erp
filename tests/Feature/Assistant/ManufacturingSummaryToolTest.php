@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Company\CompanyScopeResolver;
 use App\Exceptions\ApiErrorException;
 use App\Models\BomHeader;
 use App\Models\BomVersion;
@@ -19,6 +20,7 @@ use App\Services\Assistant\Tools\ManufacturingSummaryTool;
 use App\Services\Assistant\Tools\ReportLinkCatalog;
 use App\Services\Assistant\Tools\ToolRegistry;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
 uses(RefreshDatabase::class)->group('assistant');
@@ -347,4 +349,41 @@ test('manufacturing_summary: branch_id milik perusahaan lain ditolak 403 untuk v
         expect($exception->getStatusCode())->toBe(403)
             ->and($exception->errorCode)->toBe('company.scope_forbidden');
     }
+});
+
+test('manufacturing_summary: pemanggilan berurutan Company A lalu B dalam satu proses tidak saling meracuni', function () {
+    $companyA = Company::factory()->create(['is_default' => true]);
+    $companyB = Company::factory()->create(['is_default' => false]);
+    $branchA = Branch::factory()->create(['company_id' => $companyA->id]);
+    $branchB = Branch::factory()->create(['company_id' => $companyB->id]);
+
+    mfstOrder($branchA, ProductionOrder::STATUS_COMPLETED, ['material_cost' => '111.00']);
+    mfstOrder($branchB, ProductionOrder::STATUS_COMPLETED, ['material_cost' => '999.00']);
+
+    $userA = mfstUser(MFST_ALL_PERMISSIONS, $branchA);
+    $userB = mfstUser(MFST_ALL_PERMISSIONS, $branchB);
+
+    // Simulasi singleton `request` yang tercemar perusahaan lain (queue worker / Octane).
+    $poisoned = Request::create('/api/poison');
+    $poisoned->attributes->set(CompanyScopeResolver::ATTRIBUTE, $companyB->id);
+    app()->instance('request', $poisoned);
+
+    $first = mfstData($userA);
+
+    $poisoned->attributes->set(CompanyScopeResolver::ATTRIBUTE, $companyA->id);
+
+    $second = mfstData($userB);
+    $third = mfstData($userA);
+
+    expect($first['production_orders']['material_cost_total'])->toBe('111.00')
+        ->and($second['production_orders']['material_cost_total'])->toBe('999.00')
+        ->and($third['production_orders']['material_cost_total'])->toBe('111.00');
+});
+
+test('manufacturing_summary: tool tidak membaca global request()', function () {
+    $source = (string) file_get_contents(app_path('Services/Assistant/Tools/ManufacturingSummaryTool.php'));
+
+    expect($source)->not->toContain('request()')
+        ->and($source)->not->toContain("app('request')")
+        ->and($source)->not->toContain('ATTRIBUTE');
 });

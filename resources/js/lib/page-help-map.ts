@@ -71,6 +71,10 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/reports/ar-outstanding': 'ap-ar-reports#laporan-piutang-belum-lunas',
     '/reports/customer-statement': 'ap-ar-reports#laporan-mutasi-pelanggan',
     '/reports/budget-variance': 'budgets',
+    '/manufacturing/boms':
+        'manufacturing-mrp#bill-of-materials-bom-bertingkat',
+    '/manufacturing/production-orders': 'manufacturing-mrp#perintah-produksi',
+    '/manufacturing/mrp': 'manufacturing-mrp#perencana-mrp',
 };
 
 const PREFIX_HELP_SLUGS: Array<[string, string]> = [

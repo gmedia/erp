@@ -108,14 +108,14 @@ final class ManufacturingSummaryTool extends AbstractAssistantTool
     }
 
     /**
-     * Perusahaan aktif request (header/atribut) bila ada, selain itu perusahaan user, selain itu default.
+     * Perusahaan murni dari user (employment aktif), selain itu perusahaan default. TIDAK membaca request global:
+     * tool berjalan juga di queue worker/Octane, tempat singleton `request` bisa membawa perusahaan tenant lain.
      */
     private function activeCompanyId(User $user): ?int
     {
         $companies = app(CompanyScopeResolver::class);
-        $attribute = app()->bound('request') ? app('request')->attributes->get(CompanyScopeResolver::ATTRIBUTE) : null;
 
-        return is_int($attribute) ? $attribute : ($companies->userCompanyId($user) ?? $companies->defaultCompanyId());
+        return $companies->userCompanyId($user) ?? $companies->defaultCompanyId();
     }
 
     /**
