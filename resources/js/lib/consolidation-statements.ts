@@ -145,6 +145,15 @@ function collectAccounts(
         ),
     );
 
+    // CTA pengendali dapat non-nol pada entitas walau totalnya 0 setelah konsolidasi.
+    if (
+        report.entities.some(
+            (entity) => toCents(entity.split.controlling_cta) !== 0n,
+        )
+    ) {
+        remember(CTA_CODE, CTA_CODE, 'equity');
+    }
+
     report.eliminations.forEach((elimination) => {
         remember(
             elimination.debit_account_code,
@@ -314,23 +323,36 @@ function buildTrialBalance(context: BuildContext): StatementMatrix {
     const nciRow = report.trial_balance.rows.find(
         (row) => row.code === NCI_CODE,
     );
-    rows.push({
-        key: `account-${NCI_CODE}`,
-        kind: 'account',
-        code: NCI_CODE,
-        name:
-            nciRow?.name ?? report.balance_sheet.non_controlling_interest.name,
-        cells: report.entities.map(
-            (entity) =>
-                -(
-                    toCents(entity.split.nci_equity) -
-                    toCents(entity.split.nci_net_income)
-                ),
-        ),
-        elimination: -(context.effects.get(NCI_CODE) ?? 0n),
-        total: nciRow ? toCents(nciRow.debit) - toCents(nciRow.credit) : 0n,
-        emphasis: 'nci',
-    });
+    const nciCells = report.entities.map(
+        (entity) =>
+            -(
+                toCents(entity.split.nci_equity) -
+                toCents(entity.split.nci_net_income)
+            ),
+    );
+    const nciElimination = -(context.effects.get(NCI_CODE) ?? 0n);
+    const nciTotal = nciRow
+        ? toCents(nciRow.debit) - toCents(nciRow.credit)
+        : 0n;
+    const hasNci =
+        nciElimination !== 0n ||
+        nciTotal !== 0n ||
+        nciCells.some((cell) => cell !== 0n);
+
+    if (hasNci) {
+        rows.push({
+            key: `account-${NCI_CODE}`,
+            kind: 'account',
+            code: NCI_CODE,
+            name:
+                nciRow?.name ??
+                report.balance_sheet.non_controlling_interest.name,
+            cells: nciCells,
+            elimination: nciElimination,
+            total: nciTotal,
+            emphasis: 'nci',
+        });
+    }
     rows.sort((left, right) =>
         (left.code ?? '').localeCompare(right.code ?? ''),
     );

@@ -51,7 +51,9 @@ function extractJson<T>(raw: string): T {
     return JSON.parse(line) as T;
 }
 
-export function createConsolidationFixture(token: string): ConsolidationFixture {
+export function createConsolidationFixture(
+    token: string,
+): ConsolidationFixture {
     const php = [
         `$idr = \\App\\Models\\Currency::where('code', 'IDR')->firstOrFail();`,
         `$usd = \\App\\Models\\Currency::where('code', 'USD')->firstOrFail();`,
@@ -100,14 +102,23 @@ export function createConsolidationFixture(token: string): ConsolidationFixture 
     return extractJson<ConsolidationFixture>(runTinker(php));
 }
 
-export function destroyConsolidationFixture(f: ConsolidationFixture): void {
+/**
+ * Membersihkan dunia fixture langsung dari DB berdasarkan token, sehingga tetap bekerja walau
+ * `beforeAll` gagal di tengah jalan (fixture belum sempat dikembalikan). Idempoten.
+ */
+export function destroyConsolidationFixture(token: string): void {
     const php = [
-        `\\App\\Models\\ConsolidationRun::where('parent_company_id', ${f.parentId})->get()->each->delete();`,
-        `\\App\\Models\\JournalEntryLine::whereIn('journal_entry_id', [${f.journalIds.join(',')}])->delete();`,
-        `\\App\\Models\\JournalEntry::whereIn('id', [${f.journalIds.join(',')}])->forceDelete();`,
-        `\\App\\Models\\ExchangeRate::whereIn('id', [${f.exchangeRateIds.join(',')}])->delete();`,
-        `\\App\\Models\\Company::where('id', ${f.subId})->delete();`,
-        `\\App\\Models\\Company::where('id', ${f.parentId})->delete();`,
+        `$ids = \\App\\Models\\Company::whereIn('code', ['EC-P-${token}', 'EC-S-${token}'])->pluck('id')->all();`,
+        `if ($ids === []) { return; }`,
+        `\\App\\Models\\ConsolidationRun::whereIn('parent_company_id', $ids)->get()->each->delete();`,
+        `\\App\\Models\\ConsolidationElimination::whereIn('source_company_id', $ids)->orWhereIn('target_company_id', $ids)->delete();`,
+        `$journalIds = \\App\\Models\\JournalEntry::withTrashed()->whereIn('company_id', $ids)->pluck('id')->all();`,
+        `\\App\\Models\\JournalEntryLine::whereIn('journal_entry_id', $journalIds)->delete();`,
+        `\\App\\Models\\JournalEntry::withTrashed()->whereIn('id', $journalIds)->forceDelete();`,
+        `\\App\\Models\\ExchangeRate::whereIn('company_id', $ids)->delete();`,
+        `\\App\\Models\\DocumentSequence::whereIn('company_id', $ids)->delete();`,
+        `\\App\\Models\\Company::whereIn('id', $ids)->whereNotNull('parent_company_id')->delete();`,
+        `\\App\\Models\\Company::whereIn('id', $ids)->delete();`,
     ].join('\n');
 
     runTinker(php);

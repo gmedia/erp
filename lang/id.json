@@ -2232,6 +2232,13 @@
             "select_run_placeholder": "Pilih run konsolidasi",
             "manual_eliminations": "Eliminasi Manual",
             "lock_run": "Kunci Run",
+            "recompute_run": "Hitung Ulang",
+            "lock_confirm_title": "Kunci run konsolidasi ini?",
+            "lock_confirm_description": "Setelah dikunci, run tidak dapat dihitung ulang dan eliminasi tidak dapat ditambah atau dihapus. Tindakan ini tidak dapat dibatalkan.",
+            "lock_confirm_action": "Kunci Run",
+            "tb_total_debit": "Total debit",
+            "tb_total_credit": "Total kredit",
+            "tb_balance_difference": "Selisih",
             "export_excel": "Ekspor Excel",
             "export_pdf": "Ekspor PDF",
             "load_error": "Gagal memuat data konsolidasi.",
@@ -3863,7 +3870,7 @@
             "credit_account": "Akun kredit",
             "account_placeholder": "Pilih akun",
             "amount": "Nominal",
-            "amount_placeholder": "0,00",
+            "amount_placeholder": "0.00",
             "description": "Keterangan",
             "description_placeholder": "Alasan eliminasi",
             "add_submit": "Tambah Eliminasi",
@@ -6114,7 +6121,8 @@
         "run_created": "Run konsolidasi dibuat.",
         "elimination_added": "Eliminasi manual ditambahkan.",
         "elimination_removed": "Eliminasi manual dihapus.",
-        "run_locked": "Run konsolidasi dikunci."
+        "run_locked": "Run konsolidasi dikunci.",
+        "run_recomputed": "Run konsolidasi dihitung ulang."
     },
     "asset_depreciation_runs_toast": {
         "calculate_failed": "Gagal menghitung penyusutan",

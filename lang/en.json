@@ -2232,6 +2232,13 @@
             "select_run_placeholder": "Select a consolidation run",
             "manual_eliminations": "Manual Eliminations",
             "lock_run": "Lock Run",
+            "recompute_run": "Recompute",
+            "lock_confirm_title": "Lock this consolidation run?",
+            "lock_confirm_description": "Once locked, the run can no longer be recomputed and eliminations cannot be added or removed. This cannot be undone.",
+            "lock_confirm_action": "Lock Run",
+            "tb_total_debit": "Total debit",
+            "tb_total_credit": "Total credit",
+            "tb_balance_difference": "Balance difference",
             "export_excel": "Export Excel",
             "export_pdf": "Export PDF",
             "load_error": "Failed to load the consolidation data.",
@@ -6114,7 +6121,8 @@
         "run_created": "Consolidation run created.",
         "elimination_added": "Manual elimination added.",
         "elimination_removed": "Manual elimination removed.",
-        "run_locked": "Consolidation run locked."
+        "run_locked": "Consolidation run locked.",
+        "run_recomputed": "Consolidation run recomputed."
     },
     "asset_depreciation_runs_toast": {
         "calculate_failed": "Failed to calculate depreciation",

@@ -18,6 +18,7 @@ import type {
     ConsolidationEliminationPayload,
     MutationResult,
 } from '@/hooks/useConsolidationRuns';
+import { usePermissions } from '@/hooks/usePermissions';
 import { formatMoney } from '@/lib/consolidation-statements';
 import {
     MANUAL_ELIMINATION_TYPES,
@@ -80,6 +81,8 @@ interface ConsolidationEliminationDialogProps {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     loading: boolean;
+    /** Izin tulis (`consolidation_report.run`) pada run yang belum terkunci. */
+    canManage: boolean;
     manualEliminations: ConsolidationElimination[];
     onSubmit: (
         payload: ConsolidationEliminationPayload,
@@ -94,11 +97,15 @@ export function ConsolidationEliminationDialog({
     open,
     onOpenChange,
     loading,
+    canManage,
     manualEliminations,
     onSubmit,
     onRemove,
 }: Readonly<ConsolidationEliminationDialogProps>) {
     const { t } = useTranslation();
+    const { can } = usePermissions();
+    // Form memuat lookup `/api/accounts` (izin `account`); tanpa izin itu form tidak dirender.
+    const canAdd = canManage && can('account');
     const p = (key: string) =>
         t(`form_fields.consolidation_eliminations.${key}`);
     const form = useForm<EliminationFormValues>({
@@ -152,65 +159,67 @@ export function ConsolidationEliminationDialog({
                         {p('add_description')}
                     </DialogDescription>
                 </DialogHeader>
-                <Form {...form}>
-                    <form
-                        onSubmit={form.handleSubmit(handleSubmit)}
-                        className="grid gap-4 py-2"
-                    >
-                        <SelectField
-                            name="elimination_type"
-                            label={p('elimination_type')}
-                            placeholder={p('elimination_type_placeholder')}
-                            options={typeOptions}
-                        />
-                        <div className="grid gap-4 sm:grid-cols-2">
-                            <AsyncSelectField<AccountOption>
-                                name="debit_account_code"
-                                label={p('debit_account')}
-                                placeholder={p('account_placeholder')}
-                                url="/api/accounts?is_active=1&has_children=0"
-                                labelFn={accountLabel}
-                                valueFn={(item) => item.code}
+                {canAdd ? (
+                    <Form {...form}>
+                        <form
+                            onSubmit={form.handleSubmit(handleSubmit)}
+                            className="grid gap-4 py-2"
+                        >
+                            <SelectField
+                                name="elimination_type"
+                                label={p('elimination_type')}
+                                placeholder={p('elimination_type_placeholder')}
+                                options={typeOptions}
                             />
-                            <AsyncSelectField<AccountOption>
-                                name="credit_account_code"
-                                label={p('credit_account')}
-                                placeholder={p('account_placeholder')}
-                                url="/api/accounts?is_active=1&has_children=0"
-                                labelFn={accountLabel}
-                                valueFn={(item) => item.code}
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <AsyncSelectField<AccountOption>
+                                    name="debit_account_code"
+                                    label={p('debit_account')}
+                                    placeholder={p('account_placeholder')}
+                                    url="/api/accounts?is_active=1&has_children=0"
+                                    labelFn={accountLabel}
+                                    valueFn={(item) => item.code}
+                                />
+                                <AsyncSelectField<AccountOption>
+                                    name="credit_account_code"
+                                    label={p('credit_account')}
+                                    placeholder={p('account_placeholder')}
+                                    url="/api/accounts?is_active=1&has_children=0"
+                                    labelFn={accountLabel}
+                                    valueFn={(item) => item.code}
+                                />
+                            </div>
+                            <InputField
+                                name="amount"
+                                label={p('amount')}
+                                placeholder={p('amount_placeholder')}
+                                inputMode="decimal"
                             />
-                        </div>
-                        <InputField
-                            name="amount"
-                            label={p('amount')}
-                            placeholder={p('amount_placeholder')}
-                            inputMode="decimal"
-                        />
-                        <TextareaField
-                            name="description"
-                            label={p('description')}
-                            placeholder={p('description_placeholder')}
-                            rows={2}
-                        />
-                        <DialogFooter>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                disabled={loading}
-                                onClick={() => onOpenChange(false)}
-                            >
-                                {t('common.close')}
-                            </Button>
-                            <Button type="submit" disabled={loading}>
-                                {loading && (
-                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                )}
-                                {p('add_submit')}
-                            </Button>
-                        </DialogFooter>
-                    </form>
-                </Form>
+                            <TextareaField
+                                name="description"
+                                label={p('description')}
+                                placeholder={p('description_placeholder')}
+                                rows={2}
+                            />
+                            <DialogFooter>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    disabled={loading}
+                                    onClick={() => onOpenChange(false)}
+                                >
+                                    {t('common.close')}
+                                </Button>
+                                <Button type="submit" disabled={loading}>
+                                    {loading && (
+                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                    )}
+                                    {p('add_submit')}
+                                </Button>
+                            </DialogFooter>
+                        </form>
+                    </Form>
+                ) : null}
 
                 <div
                     className="grid gap-2 border-t pt-3"
@@ -245,19 +254,21 @@ export function ConsolidationEliminationDialog({
                                         {formatMoney(elimination.amount)}
                                     </div>
                                 </div>
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    disabled={loading || !elimination.ulid}
-                                    aria-label={p('remove')}
-                                    onClick={() =>
-                                        elimination.ulid &&
-                                        onRemove(elimination.ulid)
-                                    }
-                                >
-                                    <Trash2 className="h-4 w-4" />
-                                </Button>
+                                {canManage ? (
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        disabled={loading || !elimination.ulid}
+                                        aria-label={p('remove')}
+                                        onClick={() =>
+                                            elimination.ulid &&
+                                            onRemove(elimination.ulid)
+                                        }
+                                    >
+                                        <Trash2 className="h-4 w-4" />
+                                    </Button>
+                                ) : null}
                             </div>
                         ))
                     )}

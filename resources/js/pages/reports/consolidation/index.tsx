@@ -5,6 +5,16 @@ import { ConsolidationEquityBreakdown } from '@/components/consolidation/Consoli
 import { ConsolidationRateSnapshots } from '@/components/consolidation/ConsolidationRateSnapshots';
 import { ConsolidationRunDialog } from '@/components/consolidation/ConsolidationRunDialog';
 import { ConsolidationStatementTable } from '@/components/consolidation/ConsolidationStatementTable';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -38,6 +48,7 @@ import {
     Loader2,
     Lock,
     Plus,
+    RefreshCw,
     Scale,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -62,19 +73,24 @@ export default function ConsolidationReportPage() {
         useState<ConsolidationStatementKey>('trial_balance');
     const [runDialogOpen, setRunDialogOpen] = useState(false);
     const [eliminationDialogOpen, setEliminationDialogOpen] = useState(false);
+    const [lockConfirmOpen, setLockConfirmOpen] = useState(false);
 
     const p = (key: string) => t(`page.consolidation_reports.${key}`);
     // Backend: seluruh rute butuh `view_all_companies` + `consolidation_report`; aksi tulis butuh
     // `consolidation_report.run`. Tanpa izin, tidak ada query yang dijalankan (tanpa 403 / toast).
     const canView = can('view_all_companies') && can('consolidation_report');
     const canRun = canView && can('consolidation_report.run');
+    // Dialog Run memuat lookup perusahaan, tahun fiskal, dan mata uang: tanpa izin itu hasilnya 403 diam-diam.
+    const canCreateRun =
+        canRun && can('company') && can('fiscal_year') && can('currency');
 
     const runsQuery = useConsolidationRuns(canView);
     const runs = runsQuery.data ?? [];
     const activeUlid = selectedUlid ?? runs[0]?.ulid ?? null;
-    const activeRun = runs.find((item) => item.ulid === activeUlid);
     const runQuery = useConsolidationRun(activeUlid, canView);
     const run = runQuery.data;
+    // Deep-link `?run=` di luar halaman pertama daftar tetap tampil di dropdown.
+    const activeRun = runs.find((item) => item.ulid === activeUlid) ?? run;
     const actions = useConsolidationActions(activeUlid);
 
     const { exporting, exportData } = useExport({
@@ -91,7 +107,8 @@ export default function ConsolidationReportPage() {
     const busy =
         actions.addElimination.isPending ||
         actions.removeElimination.isPending ||
-        actions.lockRun.isPending;
+        actions.lockRun.isPending ||
+        actions.recomputeRun.isPending;
 
     const selectRun = (ulid: string) => setSearchParams({ run: ulid });
 
@@ -123,7 +140,7 @@ export default function ConsolidationReportPage() {
                     title={title}
                     description={p('description')}
                     actions={
-                        canRun ? (
+                        canCreateRun ? (
                             <Button
                                 size="sm"
                                 onClick={() => setRunDialogOpen(true)}
@@ -217,7 +234,18 @@ export default function ConsolidationReportPage() {
                                                 size="sm"
                                                 disabled={busy}
                                                 onClick={() =>
-                                                    actions.lockRun.mutate()
+                                                    actions.recomputeRun.mutate()
+                                                }
+                                            >
+                                                <RefreshCw className="mr-2 h-4 w-4" />
+                                                {p('recompute_run')}
+                                            </Button>
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                disabled={busy}
+                                                onClick={() =>
+                                                    setLockConfirmOpen(true)
                                                 }
                                             >
                                                 <Lock className="mr-2 h-4 w-4" />
@@ -276,6 +304,7 @@ export default function ConsolidationReportPage() {
                 {canView &&
                 !runsQuery.isLoading &&
                 !runsQuery.isError &&
+                !runQuery.isError &&
                 runs.length === 0 ? (
                     <div data-testid="consolidation-empty">
                         <PageBanner
@@ -333,15 +362,43 @@ export default function ConsolidationReportPage() {
                 ) : null}
             </div>
 
-            <ConsolidationRunDialog
-                open={runDialogOpen}
-                onOpenChange={setRunDialogOpen}
-                loading={actions.createRun.isPending}
-                onSubmit={handleCreate}
-            />
+            {canCreateRun ? (
+                <ConsolidationRunDialog
+                    open={runDialogOpen}
+                    onOpenChange={setRunDialogOpen}
+                    loading={actions.createRun.isPending}
+                    onSubmit={handleCreate}
+                />
+            ) : null}
+            <AlertDialog
+                open={lockConfirmOpen}
+                onOpenChange={setLockConfirmOpen}
+            >
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>
+                            {p('lock_confirm_title')}
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                            {p('lock_confirm_description')}
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>
+                            {t('common.cancel')}
+                        </AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={() => actions.lockRun.mutate()}
+                        >
+                            {p('lock_confirm_action')}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
             <ConsolidationEliminationDialog
-                open={eliminationDialogOpen}
+                open={eliminationDialogOpen && !isLocked}
                 onOpenChange={setEliminationDialogOpen}
+                canManage={canRun && !isLocked}
                 loading={busy}
                 manualEliminations={manualEliminations}
                 onSubmit={actions.addElimination.mutateAsync}

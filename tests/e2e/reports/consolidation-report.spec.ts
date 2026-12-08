@@ -18,9 +18,7 @@ test.beforeAll(() => {
 });
 
 test.afterAll(() => {
-    if (fixture) {
-        destroyConsolidationFixture(fixture);
-    }
+    destroyConsolidationFixture(TOKEN);
 });
 
 async function openRun(page: Page, ulid: string): Promise<void> {
@@ -75,20 +73,24 @@ test.describe('Laporan Keuangan Konsolidasi', () => {
     }) => {
         await openRun(page, fixture.readRunUlid);
 
-        await expect(page.getByTestId('consolidation-run-status')).toBeVisible();
+        await expect(
+            page.getByTestId('consolidation-run-status'),
+        ).toBeVisible();
 
-        const snapshots = page.getByTestId('consolidation-rate-snapshots-table');
+        const snapshots = page.getByTestId(
+            'consolidation-rate-snapshots-table',
+        );
         await expect(snapshots).toBeVisible();
         await expect(snapshots.locator('tbody tr')).toHaveCount(2);
         const subRow = snapshots.locator('tbody tr', {
             hasText: fixture.subCode,
         });
-        await expect(subRow.getByTestId('snapshot-functional-currency')).toHaveText(
-            'USD',
-        );
-        await expect(subRow.getByTestId('snapshot-reporting-currency')).toHaveText(
-            'IDR',
-        );
+        await expect(
+            subRow.getByTestId('snapshot-functional-currency'),
+        ).toHaveText('USD');
+        await expect(
+            subRow.getByTestId('snapshot-reporting-currency'),
+        ).toHaveText('IDR');
         await expect(subRow).toContainText(/16\D?000/);
         await expect(subRow).toContainText(/15\D?500/);
         await expect(subRow).toContainText(/14\D?000/);
@@ -110,7 +112,9 @@ test.describe('Laporan Keuangan Konsolidasi', () => {
     }) => {
         await openRun(page, fixture.readRunUlid);
 
-        const trialBalance = page.getByTestId('consolidation-trial_balance-table');
+        const trialBalance = page.getByTestId(
+            'consolidation-trial_balance-table',
+        );
         await expect(trialBalance).toBeVisible();
         await expect(
             trialBalance.getByTestId('consolidation-entity-column'),
@@ -121,9 +125,26 @@ test.describe('Laporan Keuangan Konsolidasi', () => {
         await expect(
             trialBalance.getByRole('columnheader', { name: 'Konsolidasi' }),
         ).toBeVisible();
-        await expect(trialBalance.getByTestId('consolidation-row-33000')).toBeVisible();
-        await expect(trialBalance.getByTestId('consolidation-row-34000')).toBeVisible();
-        await expect(trialBalance.getByTestId('consolidation-row-total')).toBeVisible();
+        await expect(
+            trialBalance.getByTestId('consolidation-row-33000'),
+        ).toBeVisible();
+        await expect(
+            trialBalance.getByTestId('consolidation-row-34000'),
+        ).toBeVisible();
+        await expect(
+            trialBalance.getByTestId('consolidation-row-total'),
+        ).toBeVisible();
+        const totals = page.getByTestId('consolidation-tb-totals');
+        await expect(totals).toBeVisible();
+        await expect(
+            totals.getByTestId('consolidation-tb-total-debit'),
+        ).not.toHaveText('-');
+        await expect(
+            totals.getByTestId('consolidation-tb-total-credit'),
+        ).not.toHaveText('-');
+        await expect(
+            totals.getByTestId('consolidation-tb-balance-difference'),
+        ).toHaveText('0,00');
 
         await page.getByRole('tab', { name: 'Laba Rugi', exact: true }).click();
         const income = page.getByTestId('consolidation-income_statement-table');
@@ -141,8 +162,12 @@ test.describe('Laporan Keuangan Konsolidasi', () => {
         await page.getByRole('tab', { name: 'Neraca', exact: true }).click();
         const sheet = page.getByTestId('consolidation-balance_sheet-table');
         await expect(sheet).toBeVisible();
-        await expect(sheet.getByTestId('consolidation-row-33000')).toBeVisible();
-        await expect(sheet.getByTestId('consolidation-row-34000')).toBeVisible();
+        await expect(
+            sheet.getByTestId('consolidation-row-33000'),
+        ).toBeVisible();
+        await expect(
+            sheet.getByTestId('consolidation-row-34000'),
+        ).toBeVisible();
         await expect(
             sheet.getByTestId('consolidation-row-liabilities-and-equity'),
         ).toBeVisible();
@@ -163,7 +188,12 @@ test.describe('Laporan Keuangan Konsolidasi', () => {
         const dialog = page.getByRole('dialog', { name: dialogName });
         await expect(dialog).toBeVisible();
 
-        await pickAsyncOption(page, dialogName, 'Perusahaan induk', fixture.parentCode);
+        await pickAsyncOption(
+            page,
+            dialogName,
+            'Perusahaan induk',
+            fixture.parentCode,
+        );
         await pickAsyncOption(
             page,
             dialogName,
@@ -181,7 +211,9 @@ test.describe('Laporan Keuangan Konsolidasi', () => {
                 r.request().method() === 'POST',
             { timeout: 30000 },
         );
-        await dialog.getByRole('button', { name: 'Jalankan Konsolidasi' }).click();
+        await dialog
+            .getByRole('button', { name: 'Jalankan Konsolidasi' })
+            .click();
         const response = await created;
         await expectResponseOk(response);
         expect(response.status()).toBe(201);
@@ -218,9 +250,11 @@ test.describe('Laporan Keuangan Konsolidasi', () => {
 
         const added = page.waitForResponse(
             (r) =>
-                r.url().endsWith(
-                    `/api/consolidation-runs/${fixture.eliminationRunUlid}/eliminations`,
-                ) && r.request().method() === 'POST',
+                r
+                    .url()
+                    .endsWith(
+                        `/api/consolidation-runs/${fixture.eliminationRunUlid}/eliminations`,
+                    ) && r.request().method() === 'POST',
             { timeout: 30000 },
         );
         await dialog.getByRole('button', { name: 'Tambah Eliminasi' }).click();
@@ -234,9 +268,11 @@ test.describe('Laporan Keuangan Konsolidasi', () => {
 
         const removed = page.waitForResponse(
             (r) =>
-                r.url().includes(
-                    `/api/consolidation-runs/${fixture.eliminationRunUlid}/eliminations/`,
-                ) && r.request().method() === 'DELETE',
+                r
+                    .url()
+                    .includes(
+                        `/api/consolidation-runs/${fixture.eliminationRunUlid}/eliminations/`,
+                    ) && r.request().method() === 'DELETE',
             { timeout: 30000 },
         );
         await dialog.getByRole('button', { name: 'Hapus eliminasi' }).click();
@@ -253,6 +289,32 @@ test.describe('Laporan Keuangan Konsolidasi', () => {
         await expect(dialog.getByLabel('Nominal')).toHaveValue('');
     });
 
+    test('tombol Hitung Ulang memuat ulang run yang belum terkunci', async ({
+        page,
+    }) => {
+        await openRun(page, fixture.eliminationRunUlid);
+
+        const recomputed = page.waitForResponse(
+            (r) =>
+                r
+                    .url()
+                    .endsWith(
+                        `/api/consolidation-runs/${fixture.eliminationRunUlid}/recompute`,
+                    ) && r.request().method() === 'POST',
+            { timeout: 30000 },
+        );
+        await page
+            .getByRole('button', { name: 'Hitung Ulang', exact: true })
+            .click();
+        await expectResponseOk(await recomputed);
+        await expect(
+            page.getByTestId('consolidation-run-status'),
+        ).toBeVisible();
+        await expect(
+            page.getByRole('button', { name: 'Hitung Ulang', exact: true }),
+        ).toBeEnabled();
+    });
+
     test('tombol ekspor Excel dan PDF memanggil endpoint ekspor run', async ({
         page,
     }) => {
@@ -261,9 +323,11 @@ test.describe('Laporan Keuangan Konsolidasi', () => {
 
         const excel = page.waitForResponse(
             (r) =>
-                r.url().includes(
-                    `/api/consolidation-runs/${fixture.readRunUlid}/export`,
-                ) &&
+                r
+                    .url()
+                    .includes(
+                        `/api/consolidation-runs/${fixture.readRunUlid}/export`,
+                    ) &&
                 r.url().includes('format=xlsx') &&
                 r.request().method() === 'GET',
             { timeout: 30000 },
@@ -282,9 +346,11 @@ test.describe('Laporan Keuangan Konsolidasi', () => {
         await page.getByRole('tab', { name: 'Neraca', exact: true }).click();
         const pdf = page.waitForResponse(
             (r) =>
-                r.url().includes(
-                    `/api/consolidation-runs/${fixture.readRunUlid}/export`,
-                ) &&
+                r
+                    .url()
+                    .includes(
+                        `/api/consolidation-runs/${fixture.readRunUlid}/export`,
+                    ) &&
                 r.url().includes('format=pdf') &&
                 r.request().method() === 'GET',
             { timeout: 30000 },
@@ -293,7 +359,9 @@ test.describe('Laporan Keuangan Konsolidasi', () => {
         const pdfResponse = await pdf;
         await expectResponseOk(pdfResponse);
         const pdfBody = (await pdfResponse.json()) as { filename: string };
-        expect(pdfBody.filename).toMatch(/^consolidation_balance_sheet_.*\.pdf$/);
+        expect(pdfBody.filename).toMatch(
+            /^consolidation_balance_sheet_.*\.pdf$/,
+        );
     });
 
     test('di ponsel laporan tetap tabel dengan scroll horizontal tanpa meluap halaman', async ({

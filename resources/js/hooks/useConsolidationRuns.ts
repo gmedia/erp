@@ -133,6 +133,10 @@ export function useConsolidationActions(ulid: string | null) {
         mutationFn: (payload: ConsolidationEliminationPayload) =>
             runMutation(
                 async () => {
+                    if (!ulid) {
+                        throw new Error('Missing consolidation run.');
+                    }
+
                     const response = await axios.post(
                         `/api/consolidation-runs/${ulid}/eliminations`,
                         payload,
@@ -143,8 +147,8 @@ export function useConsolidationActions(ulid: string | null) {
                 (message) => toast.error(message),
             ),
         onSuccess: (result) => {
-            if (result.data && ulid) {
-                refreshRun(queryClient, ulid, result.data);
+            if (result.data) {
+                refreshRun(queryClient, result.data.ulid, result.data);
                 toast.success(
                     tToast('elimination_added', 'Manual elimination added.'),
                 );
@@ -156,6 +160,10 @@ export function useConsolidationActions(ulid: string | null) {
         mutationFn: (eliminationUlid: string) =>
             runMutation(
                 async () => {
+                    if (!ulid) {
+                        throw new Error('Missing consolidation run.');
+                    }
+
                     const response = await axios.delete(
                         `/api/consolidation-runs/${ulid}/eliminations/${eliminationUlid}`,
                     );
@@ -165,8 +173,8 @@ export function useConsolidationActions(ulid: string | null) {
                 (message) => toast.error(message),
             ),
         onSuccess: (result) => {
-            if (result.data && ulid) {
-                refreshRun(queryClient, ulid, result.data);
+            if (result.data) {
+                refreshRun(queryClient, result.data.ulid, result.data);
                 toast.success(
                     tToast(
                         'elimination_removed',
@@ -181,6 +189,10 @@ export function useConsolidationActions(ulid: string | null) {
         mutationFn: () =>
             runMutation(
                 async () => {
+                    if (!ulid) {
+                        throw new Error('Missing consolidation run.');
+                    }
+
                     const response = await axios.post(
                         `/api/consolidation-runs/${ulid}/lock`,
                     );
@@ -190,8 +202,8 @@ export function useConsolidationActions(ulid: string | null) {
                 (message) => toast.error(message),
             ),
         onSuccess: (result) => {
-            if (result.data && ulid) {
-                refreshRun(queryClient, ulid, result.data);
+            if (result.data) {
+                refreshRun(queryClient, result.data.ulid, result.data);
                 toast.success(
                     tToast('run_locked', 'Consolidation run locked.'),
                 );
@@ -199,5 +211,37 @@ export function useConsolidationActions(ulid: string | null) {
         },
     });
 
-    return { createRun, addElimination, removeElimination, lockRun };
+    const recomputeRun = useMutation({
+        mutationFn: () =>
+            runMutation(
+                async () => {
+                    if (!ulid) {
+                        throw new Error('Missing consolidation run.');
+                    }
+
+                    const response = await axios.post(
+                        `/api/consolidation-runs/${ulid}/recompute`,
+                    );
+
+                    return response.data.data as ConsolidationRunDetail;
+                },
+                (message) => toast.error(message),
+            ),
+        onSuccess: (result) => {
+            if (result.data) {
+                refreshRun(queryClient, result.data.ulid, result.data);
+                toast.success(
+                    tToast('run_recomputed', 'Consolidation run recomputed.'),
+                );
+            }
+        },
+    });
+
+    return {
+        createRun,
+        addElimination,
+        removeElimination,
+        lockRun,
+        recomputeRun,
+    };
 }

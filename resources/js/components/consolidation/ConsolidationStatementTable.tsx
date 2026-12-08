@@ -10,6 +10,8 @@ import { useTranslation } from '@/contexts/i18n-context';
 import {
     buildStatementMatrix,
     formatCents,
+    formatMoneyStrict,
+    fromCents,
     type StatementRow,
 } from '@/lib/consolidation-statements';
 import { cn } from '@/lib/utils';
@@ -60,6 +62,28 @@ export function ConsolidationStatementTable({
             ? t(`page.consolidation_reports.row_${row.labelKey}`)
             : row.name;
 
+    const tbTotals =
+        statement === 'trial_balance' ? matrix.trialBalanceTotals : undefined;
+    const totals = tbTotals
+        ? [
+              {
+                  key: 'total_debit',
+                  testId: 'consolidation-tb-total-debit',
+                  value: fromCents(tbTotals.debit),
+              },
+              {
+                  key: 'total_credit',
+                  testId: 'consolidation-tb-total-credit',
+                  value: fromCents(tbTotals.credit),
+              },
+              {
+                  key: 'balance_difference',
+                  testId: 'consolidation-tb-balance-difference',
+                  value: fromCents(tbTotals.debit - tbTotals.credit),
+              },
+          ]
+        : null;
+
     const note =
         statement === 'trial_balance'
             ? t('page.consolidation_reports.tb_sign_note')
@@ -74,6 +98,26 @@ export function ConsolidationStatementTable({
                 >
                     {note}
                 </p>
+            ) : null}
+            {totals ? (
+                <dl
+                    className="grid gap-2 sm:grid-cols-3"
+                    data-testid="consolidation-tb-totals"
+                >
+                    {totals.map(({ key, testId, value }) => (
+                        <div key={key} className="rounded-lg border px-3 py-2">
+                            <dt className="text-xs text-muted-foreground">
+                                {t(`page.consolidation_reports.tb_${key}`)}
+                            </dt>
+                            <dd
+                                className="text-sm font-semibold tabular-nums"
+                                data-testid={testId}
+                            >
+                                {formatMoneyStrict(value)}
+                            </dd>
+                        </div>
+                    ))}
+                </dl>
             ) : null}
             <Table
                 edgeFadeOnPhone
