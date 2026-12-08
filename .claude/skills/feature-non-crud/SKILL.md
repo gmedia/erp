@@ -1263,7 +1263,7 @@ Gunakan `./vendor/bin/sail artisan route:list --path=api/{slug}` untuk verify ro
 - [ ] Frontend route registered
 - [ ] API routes registered dengan nested pattern
 - [ ] Permission middleware configured
-- [ ] Routes verified dengan `list-routes`
+- [ ] Routes verified dengan `./vendor/bin/sail artisan route:list --path=api/{slug}`
 
 ---
 

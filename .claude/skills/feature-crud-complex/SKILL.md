@@ -7,8 +7,7 @@ description: Workflow untuk membuat fitur CRUD kompleks dengan relasi foreign ke
 
 Gunakan skill ini untuk fitur CRUD kompleks dengan relasi antar tabel, filter advanced, dan komponen React modular.
 
-> **📚 Referensi:** Ikuti pola dari modul Employee, Supplier, Customer  
-> **📄 Analisis lengkap:** `@/brain/.../complex_crud_analysis.md`
+> **📚 Referensi:** Ikuti pola dari modul Employee, Supplier, Customer
 
 ---
 

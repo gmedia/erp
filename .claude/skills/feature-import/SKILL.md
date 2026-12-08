@@ -16,7 +16,7 @@ Sebelum membuat file, pelajari modul target:
 
 ## 2. Struktur Backend
 
-> **Berkas import wajib chunk upload (#813/#812).** Jangan memakai `'file'`/`mimes:`/`max:` multipart di `Import{Module}Request`. Frontend memakai `ChunkedFileInput` (hasil berkas = `upload_id`), lalu endpoint import menerima token dengan `new UploadTokenRule('{module}-import')` dan memakai `PromoteChunkedUploadAction` bila berkas perlu disimpan permanen. Purpose `{module}-import` didaftarkan di `config/uploads.php` (`extensions` xlsx/csv, `mimes` sesuai isi berkas, `max_kb`). Detail: `docs/development-patterns.md` → **Unggah berkas**.
+> **Berkas import wajib chunk upload (#813/#812/#847).** Jangan memakai `'file'`/`mimes:`/`max:` multipart dan jangan memakai `$request->file('file')`. Semua modul import memakai satu purpose bersama `import_spreadsheet` (sudah terdaftar di `config/uploads.php`: ekstensi xlsx/xls/csv, maks 10 MB) — tidak perlu purpose baru per modul. Frontend memakai `useChunkedUpload` + `ChunkedFileInput` (via `components/common/ImportDialog.tsx`) dan form hanya mengirim `upload_id`. Backend memvalidasi token dengan `UploadTokenRule` (`App\Support\Uploads\UploadTokenRule`) dan mengonsumsinya lewat `ConsumeImportSpreadsheetAction` (yang memanggil `PromoteChunkedUploadAction` di dalam transaksi). Detail: `docs/development-patterns.md` → **Unggah berkas**.
 
 Fitur import membutuhkan 4 komponen utama di backend:
 
@@ -31,30 +31,46 @@ Gunakan library `Maatwebsite\Excel`.
 ### B. Action Class (`app/Actions/{Modules}/Import{Modules}Action.php`)
 
 Class logika yang meng-orkestrasikan proses import.
-- Menerima `UploadedFile`.
+- Menerima `UploadedFile` sementara (dari `ConsumeImportSpreadsheetAction`, bukan dari multipart request).
 - Menjalankan `Excel::import(new {Module}Import, $file)`.
 - Mengembalikan array associative summary (`imported`, `skipped`, `errors`) yang diambil dari class Importer.
 
 ### C. Form Request (`app/Http/Requests/{Modules}/Import{Module}Request.php`)
 
-Memvalidasi file upload.
-- Rules standar: `'file' => 'required|file|mimes:xlsx,xls,csv,txt|max:10240'` (Max 10MB).
+Memvalidasi token unggah. Cukup extend base class yang sudah ada (rule `'upload_id' => ['required', 'string', new UploadTokenRule('import_spreadsheet')]` sudah ada di sana):
+
+```php
+use App\Http\Requests\ImportSpreadsheetUploadRequest;
+
+class Import{Module}Request extends ImportSpreadsheetUploadRequest
+{
+    // Intentionally empty. Behavior is inherited from the base class.
+}
+```
+
+Referensi: `app/Http/Requests/Suppliers/ImportSupplierRequest.php`, `app/Http/Requests/ImportSpreadsheetUploadRequest.php`.
 
 ### D. Controller & Route
 
-1. Buka `{Module}Controller.php`. Tambahkan method:
+1. Buka `{Module}Controller.php`. Tambahkan method (referensi: `SupplierController::import`):
    ```php
    use App\Actions\{Modules}\Import{Modules}Action;
+   use App\Actions\Uploads\ConsumeImportSpreadsheetAction;
    use App\Http\Requests\{Modules}\Import{Module}Request;
    use Illuminate\Http\JsonResponse;
+   use Illuminate\Http\UploadedFile;
 
-   public function import(Import{Module}Request $request): JsonResponse
+   public function import(Import{Module}Request $request, ConsumeImportSpreadsheetAction $consume): JsonResponse
    {
-      $summary = (new Import{Modules}Action())->execute($request->file('file'));
+       $summary = $consume->executeFromRequest(
+           $request,
+           fn (UploadedFile $file): array => (new Import{Modules}Action)->execute($file),
+       );
+
        return response()->json($summary);
    }
    ```
-   Gunakan import di header file. Jangan tulis FQCN seperti `\App\Actions\...` atau `\Illuminate\...` langsung di body method.
+   Gunakan import di header file. Jangan tulis FQCN seperti `\App\Actions\...` atau `\Illuminate\...` langsung di body method. Untuk modul multi-perusahaan, teruskan `$this->activeCompanyId($request)` ke Action seperti `SupplierController`.
 2. Buka `routes/api/{module}.php` (bukan `routes/api.php`, yang hanya loader). Tambahkan route `POST`:
    ```php
    Route::post('{slug}/import', [Controller::class, 'import'])
@@ -64,8 +80,8 @@ Memvalidasi file upload.
 
 ## 3. Struktur Frontend
 
-1. **Komponen Dialog:** Buat `Import{Module}Dialog.tsx` (atau re-use generic `ImportDialog.tsx` jika ada).
-   - Dialog harus memiliki area _drag n drop_ atau _file input_.
+1. **Komponen Dialog:** Re-use generic `resources/js/components/common/ImportDialog.tsx` (sudah memakai `useChunkedUpload` + `ChunkedFileInput` dengan purpose `import_spreadsheet`); buat `Import{Module}Dialog.tsx` hanya bila perlu perilaku khusus, dan tetap memakai kedua primitive tersebut.
+   - Input berkas wajib `ChunkedFileInput` (bukan `<input type=file>` polos); payload ke `/api/{slug}/import` hanya `{ upload_id }`.
    - Harus terdapat tombol **Download Template**. Template ini bisa sekadar file excel statis `.xlsx` kosong yang hanya berisi _Heading_ sesuai format _Import_, diletakkan pada folder `/public/templates/` (misal `/templates/import_{module}.xlsx`), atau di-generate *on the fly* di backend/frontend (jika diminta spesifik).
    - Tampilkan _progress state_ (loading) selama request.
    - Punya komponen untuk merender hasil (Success count, Skipped count, dan tabel/list Error).
@@ -80,7 +96,7 @@ Memvalidasi file upload.
 - Test missing/invalid fields (mengembalikan validation error custom di array _summary_ baris).
 - Test foreign key tidak valid (mengembalikan error _not found_ di baris).
 - Test duplicate / Upsert logic.
-- Test endpoint mereturn `422` jika bukan file valid.
+- Test endpoint mereturn `422` jika `upload_id` hilang/tidak valid (dan multipart `file` langsung ditolak).
 - Test token unggah: `upload_id` milik pengguna lain, purpose salah, sudah dipakai, dan kedaluwarsa ditolak (#813).
 - Import `Sanctum`, `Storage`, `Excel`, `Carbon`, dan model terkait di header file. Hindari FQCN seperti `\Laravel\Sanctum\Sanctum::actingAs(...)` atau `\Illuminate\Support\Facades\Storage::fake(...)` di body test.
 

@@ -651,7 +651,7 @@ npx playwright test tests/e2e/{features}/
 
 ### Backend
 - [ ] Model dengan `$fillable = ['name']`
-- [ ] URL publik ULID: kolom `ulid` (unique), `getRouteKeyName(): 'ulid'`, Resource mengekspos `ulid`; URL frontend pakai `item.ulid` (root #10, `docs/development-patterns.md` → **Kunci URL publik (ULID)**)
+- [ ] URL publik ULID: kolom `ulid` (char 26, unique) + trait `App\Models\Concerns\HasPublicUlid` (sudah mencakup `HasUlids`, `uniqueIds()`, dan `getRouteKeyName(): 'ulid'`; jangan menulis ulang manual, contoh: `app/Models/Asset.php`), Resource mengekspos `ulid`; URL frontend pakai `item.ulid` (root #10, `docs/development-patterns.md` → **Kunci URL publik (ULID)**)
 - [ ] Model dengan PHPDoc annotations lengkap
 - [ ] FilterService menggunakan `BaseFilterService` trait
 - [ ] Semua Requests extend base class yang tepat
