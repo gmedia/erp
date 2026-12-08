@@ -7,6 +7,7 @@ use App\Actions\Subscriptions\RecognizeDeferredSubscriptionRevenueAction;
 use App\Actions\Subscriptions\RunSubscriptionBillingAction;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Subscriptions\ListSubscriptionBillingRecordsRequest;
 use App\Http\Requests\Subscriptions\ListSubscriptionRevenueSchedulesRequest;
@@ -18,6 +19,8 @@ use App\Jobs\Subscriptions\RunSubscriptionBillingBatchJob;
 use App\Models\CustomerSubscription;
 use App\Models\SubscriptionBillingRecord;
 use App\Models\SubscriptionRevenueSchedule;
+use App\Services\Subscriptions\SubscriptionMrrCalculator;
+use App\Support\Access\BranchScopeResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
@@ -30,7 +33,7 @@ use Throwable;
  */
 class SubscriptionBillingRunController extends Controller
 {
-    use ResolvesBranchScope;
+    use ResolvesBranchScope, ResolvesCompanyScope;
 
     public function indexRecords(ListSubscriptionBillingRecordsRequest $request): JsonResponse
     {
@@ -42,7 +45,7 @@ class SubscriptionBillingRunController extends Controller
         $records = SubscriptionBillingRecord::query()
             ->with(['customerSubscription:id,ulid,subscription_number,customer_id', 'customerSubscription.customer:id,name', 'customerInvoice:id,invoice_number,status,journal_entry_id'])
             ->when($branchId !== null, fn (Builder $query) => $query->where('branch_id', $branchId))
-            ->when(! empty($validated['status']), fn (Builder $query) => $query->where('status', $validated['status']))
+            ->when(! empty($validated['status']), fn (Builder $query) => $this->applyStatusFilter($query, (string) $validated['status']))
             ->when(! empty($validated['customer_subscription_id']), fn (Builder $query) => $query->where('customer_subscription_id', (int) $validated['customer_subscription_id']))
             ->when(($validated['billing_type'] ?? null) === 'prorated', fn (Builder $query) => $query->whereNotNull('prorated_amount'))
             ->when(($validated['billing_type'] ?? null) === 'recurring', fn (Builder $query) => $query->whereNull('prorated_amount'))
@@ -57,6 +60,22 @@ class SubscriptionBillingRunController extends Controller
             ->paginate((int) ($validated['per_page'] ?? 15));
 
         return SubscriptionBillingRecordResource::collection($records)->response();
+    }
+
+    /**
+     * Ringkasan analitik: MRR/ARR per mata uang, jumlah per status, churn, dan tagihan bermasalah (BCMath murni).
+     */
+    public function summary(SubscriptionBillingRunRequest $request, SubscriptionMrrCalculator $calculator): JsonResponse
+    {
+        $validated = $request->validated();
+        $companyId = $this->activeCompanyId($request);
+        $branchId = app(BranchScopeResolver::class)->resolve(
+            Auth::user(),
+            isset($validated['branch_id']) ? (int) $validated['branch_id'] : null,
+            companyId: $companyId,
+        );
+
+        return response()->json(['data' => $calculator->summarize($this->asOf($validated), $branchId, $companyId)]);
     }
 
     public function preview(SubscriptionBillingRunRequest $request, RunSubscriptionBillingAction $action): JsonResponse
@@ -139,6 +158,22 @@ class SubscriptionBillingRunController extends Controller
         $branchId = $this->resolveBranchScope(isset($validated['branch_id']) ? (int) $validated['branch_id'] : null);
 
         return response()->json(['data' => $action->execute($this->asOf($validated), $branchId, Auth::id())]);
+    }
+
+    /**
+     * `failed` turunan dari `pending` tanpa faktur + pesan galat; `pending` murni mengecualikan yang gagal.
+     *
+     * @param  Builder<SubscriptionBillingRecord>  $query
+     * @return Builder<SubscriptionBillingRecord>
+     */
+    private function applyStatusFilter(Builder $query, string $status): Builder
+    {
+        return match ($status) {
+            'failed' => $query->where('status', 'pending')->whereNull('customer_invoice_id')->whereNotNull('error_message'),
+            'pending' => $query->where('status', 'pending')->where(fn (Builder $inner) => $inner
+                ->whereNotNull('customer_invoice_id')->orWhereNull('error_message')),
+            default => $query->where('status', $status),
+        };
     }
 
     /**

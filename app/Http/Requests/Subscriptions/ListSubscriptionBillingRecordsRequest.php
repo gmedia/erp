@@ -10,7 +10,8 @@ use Illuminate\Validation\Rule;
  */
 class ListSubscriptionBillingRecordsRequest extends AuthorizedFormRequest
 {
-    public const STATUSES = ['pending', 'paid', 'overdue', 'cancelled'];
+    /** `failed` = turunan: `pending` tanpa faktur yang menyimpan pesan galat penagihan. */
+    public const STATUSES = ['pending', 'failed', 'paid', 'overdue', 'cancelled'];
 
     public const BILLING_TYPES = ['recurring', 'prorated'];
 

@@ -21,6 +21,7 @@ use App\Services\Assistant\Tools\ReportLinkTool;
 use App\Services\Assistant\Tools\SalesOrderStatusTool;
 use App\Services\Assistant\Tools\SearchUserGuideTool;
 use App\Services\Assistant\Tools\StockOnHandTool;
+use App\Services\Assistant\Tools\SubscriptionMrrSummaryTool;
 use App\Services\Assistant\Tools\SupplierOutstandingTool;
 use App\Services\Assistant\Tools\TaxComplianceSummaryTool;
 use App\Services\Assistant\Tools\ToolRegistry;
@@ -51,6 +52,7 @@ class AssistantServiceProvider extends ServiceProvider
         CrmPipelineSummaryTool::class,
         CashFlowForecastTool::class,
         PayrollSummaryTool::class,
+        SubscriptionMrrSummaryTool::class,
     ];
 
     /**

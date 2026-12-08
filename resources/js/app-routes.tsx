@@ -137,6 +137,9 @@ const CustomerSubscriptions = lazy(() => import('./pages/subscriptions/index'));
 const SubscriptionPlans = lazy(
     () => import('./pages/subscriptions/plans/index'),
 );
+const SubscriptionBillingRuns = lazy(
+    () => import('./pages/subscriptions/billing-runs/index'),
+);
 
 // AR Module (Accounts Receivable)
 const CustomerInvoices = lazy(() => import('./pages/customer-invoices/index'));
@@ -913,6 +916,14 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <SubscriptionPlans />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/subscriptions/billing-runs"
+                    element={
+                        <P>
+                            <SubscriptionBillingRuns />
                         </P>
                     }
                 />

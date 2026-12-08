@@ -24,6 +24,7 @@ export type SubscriptionStatus = (typeof SUBSCRIPTION_STATUSES)[number];
 
 export const SUBSCRIPTION_BILLING_RECORD_STATUSES = [
     'pending',
+    'failed',
     'paid',
     'overdue',
     'cancelled',
@@ -143,12 +144,83 @@ export interface SubscriptionBillingRecord {
     total: string;
     prorated_amount: string | null;
     status: string;
+    is_failed?: boolean;
+    branch_id?: number | null;
     error_message: string | null;
     billed_at: string | null;
     paid_at: string | null;
+    subscription?: {
+        id: number;
+        ulid: string;
+        subscription_number: string;
+        customer_name: string | null;
+    } | null;
     invoice: {
         id: number;
         invoice_number: string;
         status: string;
     } | null;
+}
+
+export interface SubscriptionMrrCurrencyTotal {
+    currency: string;
+    mrr: string;
+    arr: string;
+    subscribers: number;
+}
+
+export interface SubscriptionBillingProblemTotal {
+    currency: string;
+    status: 'failed' | 'pending' | 'overdue';
+    record_count: number;
+    total: string;
+}
+
+export interface SubscriptionMrrSummary {
+    as_of_date: string;
+    branch_id: number | null;
+    counts: Record<SubscriptionStatus, number>;
+    revenue_subscribers: number;
+    recurring: SubscriptionMrrCurrencyTotal[];
+    churn: {
+        window_days: number;
+        cancelled_in_window: number;
+        base: number;
+        rate_percent: string;
+    };
+    billing: SubscriptionBillingProblemTotal[];
+}
+
+export interface SubscriptionBillingPreviewItem {
+    customer_subscription_id: number;
+    ulid: string;
+    subscription_number: string;
+    customer_name: string;
+    next_billing_date: string;
+    billing_type: 'recurring' | 'prorated' | null;
+    period_start: string | null;
+    period_end: string | null;
+    net_amount: string | null;
+    tax_amount: string | null;
+    total: string | null;
+    error: string | null;
+}
+
+export interface SubscriptionBillingPreview {
+    as_of_date: string;
+    count: number;
+    estimated_net: string;
+    estimated_tax: string;
+    estimated_total: string;
+    items: SubscriptionBillingPreviewItem[];
+}
+
+export interface SubscriptionBillingExecution {
+    queued: boolean;
+    as_of_date: string;
+    processed?: number;
+    created?: number;
+    existing?: number;
+    failed?: number;
+    overdue_records?: number;
 }
