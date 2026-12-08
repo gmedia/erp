@@ -282,6 +282,7 @@ class MultiEntityDemoSeeder extends Seeder
                     'status' => 'posted',
                     'journal_type' => 'general',
                     'branch_id' => $branch->id,
+                    'company_id' => $company->id,
                     'lines' => array_map(fn (array $line): array => [
                         'account_id' => $accounts[$line[0]]->id,
                         'branch_id' => $branch->id,
@@ -289,7 +290,7 @@ class MultiEntityDemoSeeder extends Seeder
                         'credit' => $line[1] === 'C' ? $line[2] : '0.00',
                         'memo' => $description,
                     ], $lines),
-                ], ownerCompanyId: $company->id);
+                ]);
             }
         }
     }
