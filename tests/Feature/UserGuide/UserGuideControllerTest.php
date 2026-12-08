@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\UserGuideController;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
@@ -180,8 +181,8 @@ test('page-help-map anchors have no numeric prefix and match a level-2 headingSl
 
     expect($matches)->not->toBeEmpty();
 
-    $controller = new ReflectionMethod(App\Http\Controllers\UserGuideController::class, 'headingSlug');
-    $instance = app(App\Http\Controllers\UserGuideController::class);
+    $controller = new ReflectionMethod(UserGuideController::class, 'headingSlug');
+    $instance = app(UserGuideController::class);
     $mismatches = [];
 
     foreach ($matches as $match) {
