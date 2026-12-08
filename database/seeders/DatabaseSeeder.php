@@ -247,6 +247,8 @@ class DatabaseSeeder extends Seeder
             SubscriptionDemoSeeder::class,
             // BOM multi-level, perintah produksi per tahap, dan MRP Run beserta draf dokumennya (#1114).
             ManufacturingDemoSeeder::class,
+            // Order-to-Cash: daftar harga, penawaran, pesanan, surat jalan, retur, dan reservasi di semua tahap (#1160).
+            SalesO2cDemoSeeder::class,
         ]);
 
         $this->spreadIdenticalAuditTimestamps();
