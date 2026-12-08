@@ -321,7 +321,7 @@ erp/
 ├── resources/js/       # Frontend SPA: React + TypeScript + Shadcn UI + TanStack Query
 ├── routes/api/         # 113 modular route files (explicitly require'd in routes/api.php)
 ├── database/           # Migrations (241), Factories (153), Seeders (67)
-├── tests/              # Pest (Feature/Unit) + Playwright E2E (194 specs)
+├── tests/              # Pest (Feature/Unit) + Playwright E2E (CI auto-discovers dirs; see .github/ci/e2e-excluded.txt)
 ├── docs/               # Design docs, module registry, 74 user guides
 ├── .claude/            # Agent skills, commands, subagents (OpenCode + Claude CLI)
 ├── .github/            # CI workflows, issue templates
@@ -345,8 +345,8 @@ erp/
 | Shared backend traits | `app/Actions/Concerns/`, `app/Http/Controllers/Concerns/` | `InteractsWithExportFilters`, `LoadsResourceRelations` |
 | Entity configs | `resources/js/utils/entityConfigs.ts` | Simple vs Complex config |
 | Form schemas | `resources/js/utils/schemas.ts` (or per-module) | Zod validation |
-| Type definitions | `resources/js/types/` | 47 type files |
-| Hooks | `resources/js/hooks/` | 34 hooks; `useEntityForm`, `useCrudQuery`, `useCrudMutations` |
+| Type definitions | `resources/js/types/` | Shared & per-module TypeScript types |
+| Hooks | `resources/js/hooks/` | `useEntityForm`, `useCrudQuery`, `useCrudMutations`, … |
 | User guide content | `docs/user-guide-*.md` | 74 guides served via `/api/user-guide` |
 | User guide page | `resources/js/pages/user-guide/index.tsx` | Renders markdown from API |
 | Module metadata | `docs/module-registry.md` | Full E2E + Pest registry |
@@ -365,9 +365,9 @@ erp/
 
 Reference counts = files referencing the symbol (rg; no LSP server installed). High counts = central abstractions — change these carefully.
 
-| Symbol | Type | Location | Refs | Role |
+| Symbol | Type | Location | Refs (indicative) | Role |
 |--------|------|----------|------|------|
-| `createEntityCrudPage` | factory fn | `resources/js/components/common/EntityCrudPage.tsx` | 45 | Builds 43 CRUD pages |
+| `createEntityCrudPage` | factory fn | `resources/js/components/common/EntityCrudPage.tsx` | 45 | Builds CRUD pages |
 | `destroyModel` | controller helper | `app/Http/Controllers/Controller.php` | 33 | Shared `destroy()` response |
 | `ApprovalFlow` | model | `app/Models/ApprovalFlow.php` | 32 | Approval definitions |
 | `ReportDataTablePage` | React component | `resources/js/components/common/ReportDataTablePage.tsx` | 24 | Report page shell |
@@ -454,9 +454,9 @@ sail artisan ide-helper:models -RW    # Model PHPDoc
 - **Large codebase** — lihat `docs/database/IMPLEMENTATION_STATUS.md` untuk baseline `v1.8.0` (`main @ b32f40ad`).
 - **113 API route files** (`sail artisan route:list --path=api`) — explicitly require'd in `routes/api.php`.
 - **187 models**, **241 migrations**, **153 factories**, **67 seeders**, **158 menu entries**, **24 AI tools**.
-- **67 backend action modules**, **48 domain filter modules**, **24 DTO modules**.
-- **67 frontend page dirs** (108 files), **61 component dirs**, **194 Playwright specs** in 104 dirs (CI excludes `visual-audit`).
-- **158 Pest test groups** (`->group('...')`); 80 Feature dirs, 13 Unit dirs.
+- **Backend** terstruktur per modul: `app/Actions/{Module}/`, filter domain di `app/Domain/`, dan DTO di `app/DTOs/`.
+- **Frontend** terstruktur per modul: `resources/js/pages/{slug}/` dan `resources/js/components/{slug}/`.
+- **Pest** (Feature/Unit) memakai `->group('{module-slug}')`; **Playwright E2E** ditemukan otomatis oleh CI per direktori `tests/e2e/*`, dengan pengecualian di `.github/ci/e2e-excluded.txt` (tanpa angka direktori/spec tetap).
 - **SonarCloud** integrated — quality gate, duplication, coverage tracked.
 - **Sentry** for error monitoring.
 - **Octane** for performance (production).
