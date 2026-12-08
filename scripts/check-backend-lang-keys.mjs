@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -27,8 +27,36 @@ function walk(dir) {
     });
 }
 
+function readJson(path) {
+    return JSON.parse(readFileSync(path, 'utf8'));
+}
+
+function isPlainObject(value) {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+// Sama dengan array_replace_recursive: objek digabung, nilai lain ditimpa.
+function deepMerge(target, source) {
+    for (const [key, value] of Object.entries(source)) {
+        target[key] =
+            isPlainObject(value) && isPlainObject(target[key]) ? deepMerge(target[key], value) : value;
+    }
+    return target;
+}
+
+// lang/{locale}.json lalu setiap lang/{locale}/*.json (alfabetis), seperti LocaleCatalog.
 function loadJson(locale) {
-    return JSON.parse(readFileSync(resolve(root, 'lang', `${locale}.json`), 'utf8'));
+    const moduleDir = resolve(root, 'lang', locale);
+    const moduleFiles = existsSync(moduleDir)
+        ? readdirSync(moduleDir)
+              .filter((file) => file.endsWith('.json'))
+              .sort()
+        : [];
+
+    return moduleFiles.reduce(
+        (catalog, file) => deepMerge(catalog, readJson(join(moduleDir, file))),
+        readJson(resolve(root, 'lang', `${locale}.json`)),
+    );
 }
 
 const translations = Object.fromEntries(locales.map((locale) => [locale, loadJson(locale)]));

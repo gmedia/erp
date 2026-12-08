@@ -2,8 +2,8 @@
 
 namespace App\Support;
 
+use App\Support\I18n\LocaleCatalog;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\File;
 
 /**
  * Menerjemahkan kunci bersarang dari `lang/{locale}.json` untuk pesan yang dibuat di server
@@ -50,10 +50,7 @@ final class LocaleJsonTranslator
         $safe = preg_match('/^[a-z]{2}(?:[-_][A-Za-z]{2,4})?$/', $locale) === 1 ? $locale : 'en';
 
         if (! array_key_exists($safe, self::$cache)) {
-            $path = lang_path("{$safe}.json");
-            $decoded = File::exists($path) ? json_decode((string) File::get($path), true) : null;
-
-            self::$cache[$safe] = is_array($decoded) ? $decoded : [];
+            self::$cache[$safe] = LocaleCatalog::load($safe);
         }
 
         return self::$cache[$safe];

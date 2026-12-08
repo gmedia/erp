@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\I18n\LocaleCatalog;
 use Illuminate\Support\Facades\File;
 
 uses()->group('locale');
@@ -9,7 +10,10 @@ uses()->group('locale');
  */
 function seededMenuDisplayNames(): array
 {
-    $source = File::get(base_path('database/seeders/MenuSeeder.php'));
+    $sources = [base_path('database/seeders/MenuSeeder.php')];
+    $moduleFiles = glob(base_path('database/seeders/menus/*.php')) ?: [];
+    sort($moduleFiles);
+    $source = collect([...$sources, ...$moduleFiles])->map(fn (string $file) => File::get($file))->implode("\n");
 
     preg_match_all(
         "/'name'\\s*=>\\s*'([^']+)',\\s*'display_name'\\s*=>\\s*'([^']+)'/",
@@ -31,7 +35,7 @@ function seededMenuDisplayNames(): array
  */
 function localeMenuTranslations(string $file): array
 {
-    $decoded = json_decode(File::get(lang_path($file)), true, 512, JSON_THROW_ON_ERROR);
+    $decoded = LocaleCatalog::load(basename($file, '.json'));
 
     return $decoded['menu'] ?? [];
 }

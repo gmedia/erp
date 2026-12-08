@@ -15,6 +15,7 @@ use App\Services\Push\LogPushSender;
 use App\Services\SocialAuth\Providers\GoogleProvider;
 use App\Services\SocialAuth\Providers\MicrosoftProvider;
 use App\Support\DocumentNumberResolver;
+use App\Support\I18n\ModularFileLoader;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -22,7 +23,10 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Translation\FileLoader;
+use Illuminate\Translation\TranslationServiceProvider;
 use Laravel\Socialite\Facades\Socialite;
+use ReflectionClass;
 use SocialiteProviders\Manager\Config;
 use Throwable;
 
@@ -36,6 +40,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(FcmAccessTokenProvider::class, GoogleServiceAccountTokenProvider::class);
 
         $this->app->scoped(DocumentNumberResolver::class);
+
+        $this->registerModularTranslationLoader();
 
         $this->app->singleton(LlmClient::class, function ($app): LlmClient {
             if ($app->environment('testing') || config('assistant.driver') === 'fake') {
@@ -89,6 +95,20 @@ class AppServiceProvider extends ServiceProvider
         $this->bootMailSettings();
         $this->enforceProductionDebugMode();
         $this->bootPasswordResetUrl();
+    }
+
+    /**
+     * Additive: also reads `lang/{locale}/*.json` module files. The root
+     * `lang/{locale}.json` keeps working exactly as before. Extending (not
+     * rebinding) survives the framework's deferred TranslationServiceProvider.
+     */
+    protected function registerModularTranslationLoader(): void
+    {
+        $this->app->extend('translation.loader', function (FileLoader $loader, $app): FileLoader {
+            $frameworkLang = dirname((string) (new ReflectionClass(TranslationServiceProvider::class))->getFileName()) . '/lang';
+
+            return new ModularFileLoader($app['files'], [$frameworkLang, $app['path.lang']]);
+        });
     }
 
     /**

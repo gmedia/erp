@@ -3,10 +3,13 @@
 namespace Database\Seeders;
 
 use App\Models\Permission;
+use Database\Seeders\Concerns\LoadsModularDefinitions;
 use Illuminate\Database\Seeder;
 
 class PermissionSeeder extends Seeder
 {
+    use LoadsModularDefinitions;
+
     public function run(): void
     {
         $permissions = [
@@ -1798,7 +1801,13 @@ class PermissionSeeder extends Seeder
             ],
         ];
 
-        $this->createPermissions($permissions);
+        // Drop-in permissions: database/seeders/permissions/*.php (same structure as above).
+        $this->createPermissions([...$permissions, ...$this->modularDefinitions($this->modularPermissionsPath())]);
+    }
+
+    protected function modularPermissionsPath(): string
+    {
+        return __DIR__ . '/permissions';
     }
 
     private function createPermissions(array $items, ?Permission $parent = null): array
