@@ -2,6 +2,7 @@
 
 use App\Exceptions\ApiErrorException;
 use App\Models\Branch;
+use App\Models\Company;
 use App\Models\Currency;
 use App\Models\Customer;
 use App\Models\CustomerInvoice;
@@ -303,4 +304,43 @@ test('ReportLinkCatalog menautkan billing runs dan langganan hanya untuk izin su
     expect($catalog->buildLink($allowed, 'subscription-billing-runs'))->toBe('/subscriptions/billing-runs')
         ->and($catalog->buildLink($allowed, 'subscriptions', ['status' => 'active', 'foo' => 'bar']))->toBe('/subscriptions?status=active')
         ->and($catalog->buildLink($denied, 'subscription-billing-runs'))->toBeNull();
+});
+
+test('subscription_mrr_summary: view_all_branches tanpa view_all_companies tetap terkunci pada perusahaannya', function () {
+    $branchA = Branch::factory()->create();
+    $branchB = Branch::factory()->create(['company_id' => Company::factory()->create()->id]);
+    smtSubscription($branchA, 'active', '5555501.00');
+    smtSubscription($branchB, 'active', '5555502.00');
+
+    $user = smtUser(['subscription', 'view_all_branches'], $branchA);
+    $json = (string) json_encode(smtRegistry()->invoke('subscription_mrr_summary', $user, ['as_of_date' => '2026-01-31'])->data);
+
+    expect($json)->toContain('5555501.00')->and($json)->not->toContain('5555502.00');
+
+    try {
+        smtRegistry()->invoke('subscription_mrr_summary', $user, ['branch_id' => $branchB->id]);
+        test()->fail('Diharapkan 403 company.scope_forbidden.');
+    } catch (ApiErrorException $exception) {
+        expect($exception->getStatusCode())->toBe(403);
+    }
+});
+
+test('subscription_mrr_summary: panggilan berurutan lintas perusahaan dalam satu proses tidak saling mencemari', function () {
+    $branchA = Branch::factory()->create();
+    $branchB = Branch::factory()->create(['company_id' => Company::factory()->create()->id]);
+    smtSubscription($branchA, 'active', '6666601.00');
+    smtSubscription($branchB, 'active', '6666602.00');
+
+    $userA = smtUser(['subscription', 'view_all_branches'], $branchA);
+    $userB = smtUser(['subscription', 'view_all_branches'], $branchB);
+    $invoke = fn (User $user): string => (string) json_encode(smtRegistry()->invoke('subscription_mrr_summary', $user, ['as_of_date' => '2026-01-31'])->data);
+
+    $first = $invoke($userA);
+    $second = $invoke($userB);
+    $third = $invoke($userA);
+
+    expect($first)->toContain('6666601.00')->and($first)->not->toContain('6666602.00')
+        ->and($second)->toContain('6666602.00')->and($second)->not->toContain('6666601.00')
+        ->and($third)->toContain('6666601.00')->and($third)->not->toContain('6666602.00')
+        ->and(app('request')->attributes->has('active_company_id'))->toBeFalse();
 });

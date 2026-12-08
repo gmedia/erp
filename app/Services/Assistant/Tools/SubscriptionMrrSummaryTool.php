@@ -64,15 +64,17 @@ final class SubscriptionMrrSummaryTool extends AbstractAssistantTool
     {
         $this->validateArguments($args);
 
-        // Perusahaan aktif di-resolve dari user (fail-closed lintas perusahaan); cabang wajib milik perusahaan itu.
-        $companyId = app(CompanyScopeResolver::class)->resolve(request(), $user, includeQuery: false);
+        // Perusahaan dikunci ke perusahaan milik user, tanpa menyentuh singleton global `request()` (aman untuk
+        // queue worker / Octane: tidak ada pencemaran lintas tenant). Cabang wajib milik perusahaan itu (403 bila tidak).
+        $companies = app(CompanyScopeResolver::class);
+        $companyId = $companies->userCompanyId($user) ?? $companies->defaultCompanyId();
         $branchId = app(BranchScopeResolver::class)->resolve(
             $user,
             isset($args['branch_id']) ? (int) $args['branch_id'] : null,
             strict: true,
             companyId: $companyId,
         );
-        $asOf = isset($args['as_of_date']) ? (string) $args['as_of_date'] : now()->toDateString();
+        $asOf = filled($args['as_of_date'] ?? null) ? (string) $args['as_of_date'] : now()->toDateString();
 
         $data = $this->calculator->summarize($asOf, $branchId, $companyId);
 

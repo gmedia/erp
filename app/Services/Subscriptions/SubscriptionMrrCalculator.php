@@ -165,7 +165,7 @@ class SubscriptionMrrCalculator
     private function monthlyAmount(object $row): string
     {
         $unitPrice = $row->unit_price ?? $row->plan_price;
-        $recurring = bcmul(bcadd((string) $unitPrice, '0', self::SCALE), bcadd((string) $row->quantity, '0', self::SCALE), self::SCALE);
+        $recurring = bcmul(bcadd((string) $unitPrice, '0', self::SCALE), bcadd((string) $row->quantity, '0', self::SCALE), self::WORK_SCALE);
         [$unit, $perInterval] = self::INTERVAL_UNITS[$row->billing_interval] ?? ['month', 1];
         $span = (string) ($perInterval * max(1, (int) $row->billing_interval_count));
 

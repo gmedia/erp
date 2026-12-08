@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Customer;
 use App\Models\CustomerSubscription;
 use App\Models\SubscriptionBillingRecord;
 use App\Models\SubscriptionPlan;
@@ -103,4 +104,16 @@ it('tidak membuat faktur atau jurnal dan menghasilkan MRR bulat yang konsisten',
         ->and($summary['recurring'][0]['arr'])->toBe('183000000.00')
         ->and($summary['revenue_subscribers'])->toBe(4)
         ->and($summary['counts']['trial'])->toBe(2);
+});
+
+it('memakai ulang pelanggan aktif yang sudah ada tanpa membengkakkan daftar pelanggan', function () {
+    seedSubscriptionDemoPrerequisites();
+    $existing = Customer::factory()->count(3)->create(['status' => 'active']);
+    $before = Customer::query()->count();
+
+    seed(SubscriptionDemoSeeder::class);
+
+    expect(Customer::query()->count())->toBe($before)
+        ->and(CustomerSubscription::query()->count())->toBe(10)
+        ->and(CustomerSubscription::query()->pluck('customer_id')->unique()->diff($existing->pluck('id'))->isEmpty())->toBeTrue();
 });

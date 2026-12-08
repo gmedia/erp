@@ -34,6 +34,13 @@ export interface Fixtures {
     branchName: string;
 }
 
+/** Tanggal lokal `YYYY-MM-DD` (bukan UTC): sama dengan default tanggal UI. */
+export function localDateString(date: Date = new Date()): string {
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${date.getFullYear()}-${month}-${day}`;
+}
+
 export function bearer(token: string) {
     return { Accept: 'application/json', Authorization: `Bearer ${token}` };
 }
@@ -137,7 +144,7 @@ export async function createSubscription(
     page: Page,
     fx: Fixtures,
     plan: PlanItem,
-    startDate: string = new Date().toISOString().slice(0, 10),
+    startDate: string = localDateString(),
 ): Promise<SubscriptionItem> {
     const response = await page.request.post('/api/subscriptions', {
         headers: bearer(fx.token),

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Subscriptions;
 
+use App\Domain\Company\CompanyScopeResolver;
 use App\Http\Requests\AuthorizedFormRequest;
 use App\Models\SubscriptionBillingRecord;
 use App\Support\Access\BranchScopeResolver;
@@ -10,7 +11,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Aksi atas satu catatan penagihan (retry). `authorize()` berjalan sebelum validasi: catatan di luar cabang
- * pengguna ber-scope dijawab 404 polos (anti-oracle lintas cabang).
+ * atau perusahaan aktif pengguna dijawab 404 polos (anti-oracle lintas cabang/perusahaan).
  */
 class SubscriptionBillingRecordActionRequest extends AuthorizedFormRequest
 {
@@ -19,9 +20,11 @@ class SubscriptionBillingRecordActionRequest extends AuthorizedFormRequest
         $record = $this->route('billingRecord');
 
         if ($record instanceof SubscriptionBillingRecord) {
-            $scopedBranchId = app(BranchScopeResolver::class)->resolve(Auth::user(), null);
+            $user = Auth::user();
+            $companyId = app(CompanyScopeResolver::class)->resolve($this, $user);
+            $allowed = $companyId === null ? null : app(BranchScopeResolver::class)->allowedBranchIds($user, $companyId);
 
-            if ($scopedBranchId !== null && (int) $record->branch_id !== $scopedBranchId) {
+            if ($allowed !== null && ! in_array((int) $record->branch_id, $allowed, true)) {
                 throw new NotFoundHttpException;
             }
         }

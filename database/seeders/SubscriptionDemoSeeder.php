@@ -14,6 +14,7 @@ use App\Models\SubscriptionBillingRecord;
 use App\Models\SubscriptionPlan;
 use App\Models\TaxGroup;
 use App\Models\Unit;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -67,7 +68,7 @@ class SubscriptionDemoSeeder extends Seeder
             return;
         }
 
-        $companyId = Company::query()->orderBy('id')->value('id');
+        $companyId = $branch->company_id ?? Company::query()->orderBy('id')->value('id');
         $currencyId = Currency::query()->where('code', Currency::BASE_IDR)->value('id');
         $product = $this->seedProduct();
 
@@ -79,24 +80,51 @@ class SubscriptionDemoSeeder extends Seeder
 
         $this->purgeLegacy();
         $plans = $this->seedPlans($product, $companyId, $currencyId, $taxGroupId);
-        $categoryId = CustomerCategory::query()->orderBy('id')->value('id');
+        $pool = $this->activeCustomerPool();
 
-        foreach (self::SUBSCRIPTIONS as $row) {
-            $customer = Customer::query()->updateOrCreate(
-                ['email' => $row['email']],
-                [
-                    'name' => $row['customer'],
-                    'phone' => '021' . str_pad((string) (5000000 + crc32($row['email']) % 4000000), 7, '0', STR_PAD_LEFT),
-                    'address' => 'Jl. Jenderal Sudirman Kav. ' . (10 + crc32($row['email']) % 80) . ', Jakarta Selatan',
-                    'branch_id' => $branch->id,
-                    'category_id' => $categoryId,
-                    'status' => 'active',
-                ],
-            );
+        foreach (self::SUBSCRIPTIONS as $index => $row) {
+            $customer = $pool->isNotEmpty()
+                ? $pool[$index % $pool->count()]
+                : $this->fallbackCustomer($row, $branch);
 
             $subscription = $this->seedSubscription($row, $plans[$row['plan']], $customer, $branch, $companyId, $currencyId);
             $this->seedBillingRecords($subscription, $row, $plans[$row['plan']]);
         }
+    }
+
+    /**
+     * Pelanggan aktif yang SUDAH ada (mis. dari ArSampleDataSeeder) dipakai ulang agar daftar /customers tidak
+     * membengkak dan data demo modul lain (mis. pelanggan nonaktif di halaman 1) tidak bergeser.
+     *
+     * @return Collection<int, Customer>
+     */
+    private function activeCustomerPool(): Collection
+    {
+        return Customer::query()
+            ->where('status', 'active')
+            ->whereNotIn('email', array_column(self::SUBSCRIPTIONS, 'email'))
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * Cadangan hanya bila DB belum punya pelanggan aktif sama sekali.
+     *
+     * @param  array{number: string, customer: string, email: string, plan: string, status: string, quantity: string, started: int, billed: int}  $row
+     */
+    private function fallbackCustomer(array $row, Branch $branch): Customer
+    {
+        return Customer::query()->firstOrCreate(
+            ['email' => $row['email']],
+            [
+                'name' => $row['customer'],
+                'phone' => '021' . str_pad((string) (5000000 + crc32($row['email']) % 4000000), 7, '0', STR_PAD_LEFT),
+                'address' => 'Jl. Jenderal Sudirman Kav. ' . (10 + crc32($row['email']) % 80) . ', Jakarta Selatan',
+                'branch_id' => $branch->id,
+                'category_id' => CustomerCategory::query()->orderBy('id')->value('id'),
+                'status' => 'active',
+            ],
+        );
     }
 
     private function seedProduct(): ?Product

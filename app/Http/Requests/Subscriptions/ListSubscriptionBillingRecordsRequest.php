@@ -26,8 +26,8 @@ class ListSubscriptionBillingRecordsRequest extends AuthorizedFormRequest
             'billing_type' => ['bail', 'nullable', 'string', Rule::in(self::BILLING_TYPES)],
             'customer_subscription_id' => ['bail', 'nullable', 'integer', 'min:1'],
             'branch_id' => ['bail', 'nullable', 'integer', 'min:1'],
-            'date_from' => ['bail', 'nullable', 'date_format:Y-m-d'],
-            'date_to' => ['bail', 'nullable', 'date_format:Y-m-d', 'after_or_equal:date_from'],
+            'date_from' => ['bail', 'nullable', 'string', 'date_format:Y-m-d'],
+            'date_to' => ['bail', 'nullable', 'string', 'date_format:Y-m-d', 'after_or_equal:date_from'],
             'per_page' => ['bail', 'nullable', 'integer', 'min:1', 'max:100'],
             'page' => ['bail', 'nullable', 'integer', 'min:1'],
         ];

@@ -2,6 +2,7 @@
 
 namespace App\Actions\Subscriptions;
 
+use App\Models\Branch;
 use App\Models\CustomerSubscription;
 use App\Services\Subscriptions\SubscriptionBillingCalculator;
 use Illuminate\Database\Eloquent\Builder;
@@ -29,13 +30,14 @@ class RunSubscriptionBillingAction
      *
      * @return Builder<CustomerSubscription>
      */
-    public function dueQuery(string $asOfDate, ?int $branchId = null): Builder
+    public function dueQuery(string $asOfDate, ?int $branchId = null, ?int $companyId = null): Builder
     {
         return CustomerSubscription::query()
             ->whereIn('status', ['active', 'trial'])
             ->whereDate('next_billing_date', '<=', $asOfDate)
             ->where(fn (Builder $query) => $query->whereNull('end_date')->orWhereColumn('end_date', '>=', 'next_billing_date'))
             ->when($branchId !== null, fn (Builder $query) => $query->where('branch_id', $branchId))
+            ->when($companyId !== null, fn (Builder $query) => $query->whereIn('branch_id', Branch::query()->where('company_id', $companyId)->select('id')))
             ->orderBy('next_billing_date')
             ->orderBy('id');
     }
@@ -43,14 +45,14 @@ class RunSubscriptionBillingAction
     /**
      * @return array{as_of_date: string, count: int, estimated_net: string, estimated_tax: string, estimated_total: string, items: list<array<string, mixed>>}
      */
-    public function preview(string $asOfDate, ?int $branchId = null): array
+    public function preview(string $asOfDate, ?int $branchId = null, ?int $companyId = null): array
     {
         $asOf = Carbon::parse($asOfDate)->toDateString();
         $items = [];
         $net = '0.00';
         $tax = '0.00';
 
-        foreach ($this->dueQuery($asOf, $branchId)->with(['subscriptionPlan', 'customer:id,name'])->get() as $subscription) {
+        foreach ($this->dueQuery($asOf, $branchId, $companyId)->with(['subscriptionPlan', 'customer:id,name'])->get() as $subscription) {
             try {
                 $quote = $this->calculator->quote($subscription);
             } catch (Throwable $exception) {
@@ -81,12 +83,12 @@ class RunSubscriptionBillingAction
     /**
      * @return array{as_of_date: string, processed: int, created: int, existing: int, failed: int, overdue_records: int, results: list<array<string, mixed>>}
      */
-    public function execute(string $asOfDate, ?int $branchId = null, ?int $userId = null, bool $syncOverdue = true): array
+    public function execute(string $asOfDate, ?int $branchId = null, ?int $userId = null, bool $syncOverdue = true, ?int $companyId = null): array
     {
         $asOf = Carbon::parse($asOfDate)->toDateString();
         $summary = ['as_of_date' => $asOf, 'processed' => 0, 'created' => 0, 'existing' => 0, 'failed' => 0, 'overdue_records' => 0, 'results' => []];
 
-        foreach ($this->dueQuery($asOf, $branchId)->pluck('id') as $id) {
+        foreach ($this->dueQuery($asOf, $branchId, $companyId)->pluck('id') as $id) {
             $subscription = CustomerSubscription::query()->find($id);
 
             if ($subscription === null) {
@@ -98,7 +100,7 @@ class RunSubscriptionBillingAction
         }
 
         if ($syncOverdue) {
-            $summary['overdue_records'] = $this->syncOverdue->execute($asOf, $branchId)['records'];
+            $summary['overdue_records'] = $this->syncOverdue->execute($asOf, $branchId, $companyId)['records'];
         }
 
         return $summary;

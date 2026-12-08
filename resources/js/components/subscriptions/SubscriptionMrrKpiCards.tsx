@@ -78,7 +78,7 @@ export function SubscriptionMrrKpiCards({
 
     if (isError) {
         return (
-            <p className="text-sm text-destructive-foreground">
+            <p role="alert" className="text-sm text-destructive-foreground">
                 {t('page.subscriptions.runs.kpi.load_failed')}
             </p>
         );

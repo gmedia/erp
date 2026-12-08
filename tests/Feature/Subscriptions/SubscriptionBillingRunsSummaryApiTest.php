@@ -8,11 +8,13 @@ use App\Models\CustomerSubscription;
 use App\Models\Employment;
 use App\Models\SubscriptionBillingRecord;
 use App\Models\SubscriptionPlan;
+use App\Models\SubscriptionRevenueSchedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Laravel\Sanctum\Sanctum;
 
 use function Pest\Laravel\getJson;
+use function Pest\Laravel\postJson;
 
 uses(RefreshDatabase::class)->group('subscriptions');
 
@@ -124,4 +126,86 @@ it('summary view_all_branches tidak melintasi batas perusahaan aktif', function 
         ->assertJsonCount(1, 'data.recurring')
         ->assertJsonPath('data.recurring.0.mrr', '1111111.00')
         ->assertJsonPath('data.revenue_subscribers', 1);
+});
+
+/**
+ * Dua perusahaan, masing-masing satu cabang dengan langganan jatuh tempo + catatan + jadwal pendapatan.
+ * Pengguna view_all_branches (tanpa view_all_companies) berada di perusahaan A.
+ *
+ * @return array{a: Branch, b: Branch, subA: CustomerSubscription, subB: CustomerSubscription}
+ */
+function twoCompanyRunsFixture(): array
+{
+    $branchA = Branch::factory()->create();
+    $branchB = Branch::factory()->create(['company_id' => Company::factory()->create()->id]);
+    $subA = runsFixture($branchA, '1111111.00');
+    $subB = runsFixture($branchB, '2222222.00');
+
+    foreach ([$subA, $subB] as $subscription) {
+        SubscriptionRevenueSchedule::factory()->create([
+            'branch_id' => $subscription->branch_id,
+            'subscription_billing_record_id' => SubscriptionBillingRecord::query()->where('customer_subscription_id', $subscription->id)->orderBy('id')->value('id'),
+        ]);
+    }
+
+    $user = createTestUserWithPermissions(['subscription', 'subscription.run_billing', 'view_all_branches']);
+    Employment::factory()->create(['employee_id' => $user->employee->id, 'company_id' => $branchA->company_id, 'branch_id' => $branchA->id, 'is_current' => true]);
+    Sanctum::actingAs($user, ['*']);
+
+    return ['a' => $branchA, 'b' => $branchB, 'subA' => $subA, 'subB' => $subB];
+}
+
+it('multi-company: daftar catatan & jadwal tidak membocorkan perusahaan lain dan branch_id perusahaan lain 403', function () {
+    $f = twoCompanyRunsFixture();
+
+    getJson('/api/subscription-billing-records')->assertOk()->assertJsonCount(2, 'data');
+    getJson("/api/subscription-billing-records?branch_id={$f['b']->id}")->assertForbidden();
+    getJson("/api/subscription-billing-records?branch_id={$f['a']->id}")->assertOk()->assertJsonCount(2, 'data');
+
+    getJson('/api/subscription-revenue-schedules')->assertOk()->assertJsonCount(1, 'data');
+    getJson("/api/subscription-revenue-schedules?branch_id={$f['b']->id}")->assertForbidden();
+});
+
+it('multi-company: preview dan execute hanya menyentuh langganan perusahaan aktif', function () {
+    $f = twoCompanyRunsFixture();
+    $recordsB = SubscriptionBillingRecord::query()->where('customer_subscription_id', $f['subB']->id)->count();
+
+    postJson('/api/subscription-billing-runs/preview', ['as_of_date' => '2026-02-28'])
+        ->assertOk()
+        ->assertJsonPath('data.count', 1)
+        ->assertJsonPath('data.items.0.customer_subscription_id', $f['subA']->id);
+    postJson('/api/subscription-billing-runs/preview', ['as_of_date' => '2026-02-28', 'branch_id' => $f['b']->id])->assertForbidden();
+
+    postJson('/api/subscription-billing-runs/execute', ['as_of_date' => '2026-02-28'])
+        ->assertOk()
+        ->assertJsonPath('data.processed', 1);
+    postJson('/api/subscription-billing-runs/execute', ['as_of_date' => '2026-02-28', 'branch_id' => $f['b']->id])->assertForbidden();
+
+    expect(SubscriptionBillingRecord::query()->where('customer_subscription_id', $f['subB']->id)->count())->toBe($recordsB)
+        ->and($f['subB']->fresh()->next_billing_date->toDateString())->toBe('2026-02-01');
+});
+
+it('multi-company: retry catatan perusahaan lain dijawab 404 polos sebelum validasi', function () {
+    $f = twoCompanyRunsFixture();
+    $foreign = SubscriptionBillingRecord::query()->where('customer_subscription_id', $f['subB']->id)->whereNull('customer_invoice_id')->firstOrFail();
+
+    postJson("/api/subscription-billing-records/{$foreign->ulid}/retry")->assertNotFound();
+
+    $own = SubscriptionBillingRecord::query()->where('customer_subscription_id', $f['subA']->id)->whereNull('customer_invoice_id')->firstOrFail();
+
+    // Milik sendiri lolos otorisasi (422 karena periode bukan jatuh tempo berikutnya, bukan 404).
+    postJson("/api/subscription-billing-records/{$own->ulid}/retry")->assertStatus(422);
+});
+
+it('multi-company: recognize hanya memproses jadwal perusahaan aktif', function () {
+    $f = twoCompanyRunsFixture();
+    $scheduleB = SubscriptionRevenueSchedule::query()->where('branch_id', $f['b']->id)->firstOrFail();
+
+    $payload = postJson('/api/subscription-revenue-schedules/recognize', ['as_of_date' => '2099-12-31'])->assertOk()->json('data');
+
+    expect($payload['recognized'] + $payload['skipped'] + count($payload['failed']))->toBe(1)
+        ->and(array_column($payload['failed'], 'schedule_id'))->not->toContain($scheduleB->id)
+        ->and($scheduleB->fresh()->status)->toBe(SubscriptionRevenueSchedule::STATUS_PENDING);
+
+    postJson('/api/subscription-revenue-schedules/recognize', ['as_of_date' => '2099-12-31', 'branch_id' => $f['b']->id])->assertForbidden();
 });

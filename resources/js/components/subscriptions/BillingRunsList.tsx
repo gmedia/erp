@@ -15,8 +15,11 @@ import { usePermissions } from '@/hooks/usePermissions';
 import type { SubscriptionBillingRecord } from '@/types/subscription';
 import { useQueryClient } from '@tanstack/react-query';
 import { Play } from 'lucide-react';
-import { useMemo, useState } from 'react';
-import { createBillingRunColumns } from './BillingRunColumns';
+import { useCallback, useMemo, useState } from 'react';
+import {
+    createBillingRunColumns,
+    createBillingRunExtraActionItems,
+} from './BillingRunColumns';
 import {
     BILLING_RECORD_STATUS_OPTIONS,
     SUBSCRIPTION_BILLING_RECORD_API,
@@ -73,9 +76,10 @@ export function BillingRunsList() {
         });
     });
 
-    const columns = useMemo(
-        () =>
-            createBillingRunColumns({
+    const columns = useMemo(() => createBillingRunColumns(), []);
+    const getExtraActionItems = useCallback(
+        (record: SubscriptionBillingRecord) =>
+            createBillingRunExtraActionItems(record, {
                 canRetry: canRunBilling,
                 onRetry: retry.request,
             }),
@@ -105,6 +109,7 @@ export function BillingRunsList() {
                     'page.subscriptions.runs.search_placeholder',
                 )}
                 entityName={t('page.subscriptions.runs.entity_name')}
+                getExtraActionItems={getExtraActionItems}
             />
 
             <SubscriptionRunBillingDialog

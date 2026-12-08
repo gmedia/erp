@@ -1,6 +1,5 @@
 'use client';
 
-import { GenericActions } from '@/components/common/ActionsDropdown';
 import { LabelText } from '@/components/common/TranslatedText';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import type { SubscriptionBillingRecord } from '@/types/subscription';
@@ -8,6 +7,7 @@ import { formatDateByRegionalSettings } from '@/utils/date-format';
 import { createMetaColumn } from '@/utils/meta-column';
 import { formatCurrencyByRegionalSettings } from '@/utils/number-format';
 import type { ColumnDef } from '@tanstack/react-table';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { BillingRecordStatusBadge } from './SubscriptionBadges';
 import { customerInvoiceSearchUrl } from './subscription-helpers';
@@ -22,9 +22,7 @@ export function displayStatus(record: SubscriptionBillingRecord): string {
     return record.is_failed ? 'failed' : record.status;
 }
 
-export function createBillingRunColumns(
-    actions: BillingRunColumnActions,
-): ColumnDef<SubscriptionBillingRecord>[] {
+export function createBillingRunColumns(): ColumnDef<SubscriptionBillingRecord>[] {
     return [
         createMetaColumn<SubscriptionBillingRecord>({
             id: 'period',
@@ -136,29 +134,27 @@ export function createBillingRunColumns(
                 </div>
             ),
         }),
-        {
-            id: 'actions',
-            enableHiding: false,
-            size: 56,
-            cell: ({ row }) =>
-                actions.canRetry && row.original.is_failed ? (
-                    <GenericActions
-                        item={row.original}
-                        extraItems={[
-                            <DropdownMenuItem
-                                key="retry"
-                                onSelect={() => actions.onRetry(row.original)}
-                            >
-                                <LabelText
-                                    label={{
-                                        key: 'page.subscriptions.runs.retry.action',
-                                        fallback: 'Retry Failed Record',
-                                    }}
-                                />
-                            </DropdownMenuItem>,
-                        ]}
-                    />
-                ) : null,
-        },
+        { id: 'actions', enableHiding: false, size: 56 },
+    ];
+}
+
+/** Item aksi per baris (Retry hanya untuk catatan gagal + izin): 1:1 desktop & kartu mobile. */
+export function createBillingRunExtraActionItems(
+    record: SubscriptionBillingRecord,
+    actions: BillingRunColumnActions,
+): ReactNode[] {
+    if (!actions.canRetry || !record.is_failed) {
+        return [];
+    }
+
+    return [
+        <DropdownMenuItem key="retry" onSelect={() => actions.onRetry(record)}>
+            <LabelText
+                label={{
+                    key: 'page.subscriptions.runs.retry.action',
+                    fallback: 'Retry Failed Record',
+                }}
+            />
+        </DropdownMenuItem>,
     ];
 }

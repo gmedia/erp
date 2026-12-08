@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
+import { expectResponseOk, login } from '../helpers';
 import {
     bearer,
     createPlan,
@@ -315,5 +317,118 @@ test.describe('Penagihan Langganan', () => {
         expect(after).toHaveLength(1);
         expect(after[0].is_failed).toBe(true);
         expect(after[0].customer_invoice_id).toBeNull();
+    });
+});
+
+/** Satu langganan gagal (tanpa tahun fiskal) + satu langganan berhasil ditagih; mengembalikan keduanya. */
+async function seedFailedAndBilled(page: Page, fx: Fixtures) {
+    const failedSub = await activeSubscription(
+        page,
+        fx,
+        '641000.00',
+        NO_FISCAL_YEAR_DATE,
+    );
+    const billedSub = await activeSubscription(page, fx, '642000.00');
+    const run = await page.request.post(
+        '/api/subscription-billing-runs/execute',
+        { headers: bearer(fx.token), data: {} },
+    );
+    expect(run.ok(), await run.text()).toBeTruthy();
+
+    const failed = (await listRecords(page, fx, failedSub.id))[0];
+    expect(failed.is_failed).toBe(true);
+    return { failedSub, billedSub, failed };
+}
+
+test.describe('Penagihan Langganan - kartu mobile 390x844', () => {
+    test.use({
+        viewport: { width: 390, height: 844 },
+        hasTouch: true,
+        colorScheme: 'light',
+    });
+
+    test('menu ... kartu memuat aksi Coba Ulang pada catatan gagal dan tidak dirender pada catatan lain', async ({
+        page,
+    }) => {
+        const fx = await loadFixtures(page, PAGE_PATH);
+        const { failedSub, billedSub } = await seedFailedAndBilled(page, fx);
+
+        await page.goto(`${PAGE_PATH}?search=${failedSub.subscription_number}`);
+        const failedCard = page
+            .getByTestId('mobile-card')
+            .filter({ hasText: failedSub.subscription_number });
+        await expect(failedCard).toBeVisible();
+        await failedCard.getByRole('button', { name: 'Aksi' }).click();
+        await expect(
+            page.getByRole('menuitem', {
+                name: 'Coba Ulang Catatan Gagal',
+                exact: true,
+            }),
+        ).toBeVisible();
+        await page.keyboard.press('Escape');
+
+        await page.goto(`${PAGE_PATH}?search=${billedSub.subscription_number}`);
+        const billedCard = page
+            .getByTestId('mobile-card')
+            .filter({ hasText: billedSub.subscription_number });
+        await expect(billedCard).toBeVisible();
+        await expect(
+            billedCard.getByRole('button', { name: 'Aksi' }),
+        ).toHaveCount(0);
+    });
+});
+
+const VIEWER_EMAIL = 'subscription-billing-viewer@example.com';
+const VIEWER_PASSWORD = 'password';
+
+const VIEWER_FIXTURE_PHP = [
+    `$user = \\App\\Models\\User::updateOrCreate(['email' => '${VIEWER_EMAIL}'], [`,
+    `    'name' => 'Subscription Billing Viewer',`,
+    `    'password' => \\Illuminate\\Support\\Facades\\Hash::make('${VIEWER_PASSWORD}'),`,
+    `    'email_verified_at' => now(),`,
+    `]);`,
+    `$emp = \\App\\Models\\Employee::updateOrCreate(['user_id' => $user->id], [`,
+    `    'employee_id' => 'EMP-' . strtoupper(substr(md5('${VIEWER_EMAIL}'), 0, 8)),`,
+    `    'name' => 'Subscription Billing Viewer', 'email' => '${VIEWER_EMAIL}',`,
+    `]);`,
+    `$emp->permissions()->sync(\\App\\Models\\Permission::where('name', 'subscription')->pluck('id')->all());`,
+].join('\n');
+
+test.describe('Penagihan Langganan - izin', () => {
+    test('pengguna hanya berizin subscription tidak melihat Jalankan Penagihan maupun Coba Ulang', async ({
+        page,
+    }) => {
+        execFileSync(
+            './vendor/bin/sail',
+            ['artisan', 'tinker', `--execute=${VIEWER_FIXTURE_PHP}`],
+            { stdio: 'inherit' },
+        );
+
+        const fx = await loadFixtures(page, PAGE_PATH);
+        const { failedSub } = await seedFailedAndBilled(page, fx);
+
+        await login(page, VIEWER_EMAIL, VIEWER_PASSWORD, {
+            requireDashboard: false,
+        });
+        const listResponse = page.waitForResponse(
+            (response) =>
+                response.url().includes('/api/subscription-billing-records') &&
+                response.request().method() === 'GET',
+        );
+        await page.goto(`${PAGE_PATH}?search=${failedSub.subscription_number}`);
+        await expectResponseOk(await listResponse);
+
+        const row = page
+            .getByRole('row')
+            .filter({ hasText: failedSub.subscription_number });
+        await expect(row).toBeVisible();
+        await expect(row.getByText('Gagal', { exact: true })).toBeVisible();
+        await expect(
+            page.getByRole('button', {
+                name: 'Jalankan Penagihan',
+                exact: true,
+            }),
+        ).toHaveCount(0);
+        await expect(row.getByRole('button', { name: 'Aksi' })).toHaveCount(0);
     });
 });
