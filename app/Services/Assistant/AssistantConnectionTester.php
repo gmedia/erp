@@ -154,7 +154,37 @@ class AssistantConnectionTester
 
     private function sameEndpoint(string $candidate, string $stored): bool
     {
+        // Parser URL berbeda (PHP vs cURL) menafsirkan userinfo/backslash/query/fragment secara berbeda;
+        // URL ambigu tidak pernah dianggap endpoint yang sama dengan yang tersimpan (CWE-200).
+        if ($this->isAmbiguousUrl($candidate) || $this->isAmbiguousUrl($stored)) {
+            return false;
+        }
+
         return $this->normalizeEndpoint($candidate) === $this->normalizeEndpoint($stored);
+    }
+
+    private function isAmbiguousUrl(string $url): bool
+    {
+        $url = trim($url);
+
+        if (str_contains($url, '\\')) {
+            return true;
+        }
+
+        $parts = parse_url($url);
+
+        if ($parts === false) {
+            return true;
+        }
+
+        foreach (['user', 'pass', 'query', 'fragment'] as $key) {
+            if (isset($parts[$key])) {
+                return true;
+            }
+        }
+
+        // Penanda `?`/`#`/`@` kosong tidak muncul di parse_url; tolak tetap.
+        return preg_match('/[?#@]/', $url) === 1;
     }
 
     private function normalizeEndpoint(string $url): string

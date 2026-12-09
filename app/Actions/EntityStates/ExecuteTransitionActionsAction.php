@@ -90,12 +90,18 @@ class ExecuteTransitionActionsAction
             throw new InvalidArgumentException('Field is not updatable by a pipeline action: ' . (is_string($field) ? $field : gettype($field)));
         }
 
-        if (
-            $field === 'status'
-            && is_scalar($value)
-            && in_array((string) $value, EvaluateGuardAction::approvalOutcomeStatuses($entity), true)
-        ) {
-            throw new InvalidArgumentException(__('approval.status_manual_forbidden'));
+        if ($field === 'status') {
+            // Non-scalar ditolak; perbandingan case/whitespace-insensitive menutup bypass 'APPROVED'/'confirmed '
+            // pada collation MariaDB case-insensitive (CWE-840).
+            if (! is_scalar($value)) {
+                throw new InvalidArgumentException(__('approval.status_manual_forbidden'));
+            }
+
+            $normalized = strtolower(trim((string) $value));
+
+            if (in_array($normalized, array_map('strtolower', EvaluateGuardAction::approvalOutcomeStatuses($entity)), true)) {
+                throw new InvalidArgumentException(__('approval.status_manual_forbidden'));
+            }
         }
 
         $entity->$field = $value;

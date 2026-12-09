@@ -33,6 +33,8 @@ use App\Services\Assistant\Llm\LlmClientException;
 use App\Services\Assistant\Llm\OpenAiCompatibleClient;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Support\Facades\Http;
 use Laravel\Sanctum\Sanctum;
 
 use function Pest\Laravel\getJson;
@@ -265,7 +267,42 @@ it('b: update_field ke kolom sensitif ditolak 422 saat pembuatan transisi', func
         'action_type' => 'update_field',
         'config' => ['field' => $field, 'value' => 1],
     ]))->assertUnprocessable()->assertJsonValidationErrors(['actions.0.config.field']);
-})->with(['company_id', 'is_admin', 'approved_by', 'grand_total']);
+})->with(['company_id', 'is_admin', 'approved_by', 'grand_total', 'tax_amount', 'purchase_cost', 'book_value', 'rejection_reason']);
+
+it('b: update_field status dengan nilai hasil approval (case/whitespace/non-scalar) ditolak 422 saat pembuatan transisi', function (mixed $value) {
+    [, , $from, $to] = sec1180PipelineFixture();
+    $pipeline = Pipeline::factory()->create(['entity_type' => PurchaseOrder::class]);
+    $poFrom = PipelineState::factory()->create(['pipeline_id' => $pipeline->id, 'code' => 'po_from']);
+    $poTo = PipelineState::factory()->create(['pipeline_id' => $pipeline->id, 'code' => 'po_to']);
+
+    postJson("/api/pipelines/{$pipeline->id}/transitions", sec1180TransitionPayload($poFrom, $poTo, [
+        'action_type' => 'update_field',
+        'config' => ['field' => 'status', 'value' => $value],
+    ]))->assertUnprocessable()->assertJsonValidationErrors(['actions.0.config.value']);
+})->with(['CONFIRMED', 'confirmed ', ' Confirmed', [['confirmed']]]);
+
+it('b: runtime update_field menolak status hasil approval berbeda case/whitespace dan kolom finansial', function (string $field, string $value) {
+    $po = PurchaseOrder::factory()->create(['status' => 'draft', 'grand_total' => 100]);
+    $transition = PipelineTransition::factory()->create();
+    $def = PipelineTransitionAction::factory()->create([
+        'pipeline_transition_id' => $transition->id,
+        'action_type' => 'update_field',
+        'config' => ['field' => $field, 'value' => $value],
+        'on_failure' => 'continue',
+    ]);
+
+    $results = app(ExecuteTransitionActionsAction::class)->execute($transition, $po);
+
+    expect($results[$def->id]['status'])->toBe('failed')
+        ->and($po->fresh()->status)->toBe('draft')
+        ->and((float) $po->fresh()->grand_total)->toBe(100.0);
+})->with([
+    ['status', 'CONFIRMED'],
+    ['status', 'confirmed '],
+    ['status', ' Confirmed'],
+    ['grand_total', '1'],
+    ['tax_amount', '0'],
+]);
 
 it('b: runtime fail-closed untuk custom action, custom_rule, dan update_field berbahaya', function () {
     $asset = Asset::factory()->create(['status' => 'draft']);
@@ -323,6 +360,14 @@ it('b: EntityStateController menolak entityType di luar allowlist pipeline', fun
     getJson("/api/entity-states/{$type}/{$user->id}/timeline")->assertNotFound();
 })->with(['user', 'api_key', 'webhook_endpoint', 'setting']);
 
+it('b: runtime update_field menolak nilai status non-scalar', function () {
+    $po = PurchaseOrder::factory()->create(['status' => 'draft']);
+    $action = new ReflectionMethod(ExecuteTransitionActionsAction::class, 'handleUpdateField');
+
+    expect(fn () => $action->invoke(app(ExecuteTransitionActionsAction::class), $po, ['field' => 'status', 'value' => ['confirmed']]))
+        ->toThrow(InvalidArgumentException::class);
+});
+
 /* ------------------------------------------------------------------ */
 /* (c) SoD Leave & Overtime */
 /* ------------------------------------------------------------------ */
@@ -367,6 +412,98 @@ it('c: LeaveRequest & OvertimeRequest memblokir self-approval (EnforcesApprovalS
             ->and(app(ResolveApprovalStepActorAction::class)->execute($request, $forbidden->id))->toBeNull();
     }
 })->with(['LeaveRequest', 'OvertimeRequest']);
+
+function sec1180PendingStepFor(User $approver, User $submitter, string $approvableType, int $approvableId): ApprovalRequest
+{
+    $request = ApprovalRequest::factory()->create([
+        'approvable_type' => $approvableType,
+        'approvable_id' => $approvableId,
+        'status' => 'pending',
+        'current_step_order' => 1,
+        'submitted_by' => $submitter->id,
+    ]);
+    $flowStep = ApprovalFlowStep::factory()->create([
+        'step_order' => 1,
+        'approver_type' => 'user',
+        'approver_user_id' => $approver->id,
+    ]);
+    ApprovalRequestStep::factory()->create([
+        'approval_request_id' => $request->id,
+        'approval_flow_step_id' => $flowStep->id,
+        'step_order' => 1,
+        'status' => 'pending',
+    ]);
+
+    return $request;
+}
+
+/**
+ * @return list<int>
+ */
+function sec1180PendingRequestIds(User $user): array
+{
+    Sanctum::actingAs($user, ['*']);
+
+    return collect(getJson('/api/my-approvals')->assertOk()->json('pending'))
+        ->pluck('approval_request_id')
+        ->map(fn ($id) => (int) $id)
+        ->all();
+}
+
+it('c: inbox /api/my-approvals menyembunyikan cuti & lembur milik sendiri (SoD)', function (string $model) {
+    $modelClass = 'App\\Models\\' . $model;
+    $branch = Branch::factory()->create();
+    $applicant = sec1180User($branch);
+    $creator = sec1180User($branch);
+    $bystander = sec1180User($branch);
+
+    $document = $modelClass::factory()->create([
+        'employee_id' => $applicant->employee->id,
+        'branch_id' => $branch->id,
+        'created_by' => $creator->id,
+    ]);
+
+    $forApplicant = sec1180PendingStepFor($applicant, $bystander, $modelClass, $document->id);
+    $forCreator = sec1180PendingStepFor($creator, $bystander, $modelClass, $document->id);
+    $forBystander = sec1180PendingStepFor($bystander, $bystander, $modelClass, $document->id);
+
+    expect(sec1180PendingRequestIds($applicant))->not->toContain($forApplicant->id)
+        ->and(sec1180PendingRequestIds($creator))->not->toContain($forCreator->id);
+
+    // Pengaju sendiri yang menjadi approver juga disembunyikan.
+    expect(sec1180PendingRequestIds($bystander))->not->toContain($forBystander->id);
+
+    // Pembanding: approver lain yang tidak terkait dokumen tetap melihat step-nya.
+    $independent = sec1180User($branch);
+    $submitter = sec1180User($branch);
+    $visible = sec1180PendingStepFor($independent, $submitter, $modelClass, $document->id);
+
+    expect(sec1180PendingRequestIds($independent))->toContain($visible->id);
+})->with(['LeaveRequest', 'OvertimeRequest']);
+
+it('c: inbox /api/my-approvals tidak membocorkan approval perusahaan lain lewat delegasi lintas perusahaan', function () {
+    $branch = Branch::factory()->create();
+    $approver = sec1180User($branch);
+    $submitter = sec1180User($branch);
+    $foreignDelegate = sec1180User(sec1180OtherCompanyBranch());
+    $localDelegate = sec1180User($branch);
+
+    $request = sec1180PendingStepFor($approver, $submitter, Asset::class, Asset::factory()->create()->id);
+
+    foreach ([$foreignDelegate, $localDelegate] as $delegate) {
+        ApprovalDelegation::factory()->create([
+            'delegator_user_id' => $approver->id,
+            'delegate_user_id' => $delegate->id,
+            'approvable_type' => null,
+            'start_date' => now()->subDay()->toDateString(),
+            'end_date' => now()->addDay()->toDateString(),
+            'is_active' => true,
+        ]);
+    }
+
+    expect(sec1180PendingRequestIds($foreignDelegate))->not->toContain($request->id)
+        ->and(sec1180PendingRequestIds($localDelegate))->toContain($request->id);
+});
 
 /* ------------------------------------------------------------------ */
 /* (d) ESS cancel */
@@ -500,6 +637,96 @@ it('f: AssistantUrlGuard selalu menolak metadata & link-local walau allow_cloud 
     ['http://[::ffff:169.254.169.254]/v1', true],
     ['http://2852039166/v1', false],
 ])->throws(LlmClientException::class);
+
+it('f: sameEndpoint menolak userinfo, query, fragment, dan backslash sehingga api_key tersimpan tidak terbawa', function (string $override) {
+    sec1180SeedAssistant();
+
+    $tester = new AssistantConnectionTester(app(LlmClient::class));
+
+    expect($tester->resolveConnection(['base_url' => $override])['api_key'])->toBe('');
+})->with([
+    'userinfo' => 'http://u@llm.internal:8000/v1',
+    'userinfo+pass' => 'http://u:p@llm.internal:8000/v1',
+    'query' => 'http://llm.internal:8000/v1?x=1',
+    'fragment' => 'http://llm.internal:8000/v1#x',
+    'backslash' => 'http://llm.internal:8000\\@evil.example/v1',
+]);
+
+it('f: AssistantUrlGuard menolak zone-id IPv6, metadata, IPv4 non-kanonik, userinfo, dan backslash', function (string $url) {
+    (new AssistantUrlGuard)->assertAllowed($url, true);
+})->with([
+    'ipv6 zone' => 'http://[fe80::1%25eth0]/v1',
+    'metadata alias' => 'http://metadata/computeMetadata/v1',
+    'oktal' => 'https://0251.0376.0251.0376/v1',
+    'hex dotted' => 'https://0xa9.0xfe.0xa9.0xfe/v1',
+    'short dotted' => 'https://169.254.43518/v1',
+    'userinfo' => 'http://user@llm/v1',
+    'backslash' => 'http://llm\\@evil/v1',
+])->throws(LlmClientException::class);
+
+it('f: AssistantUrlGuard menolak hostname yang ter-resolve ke link-local (DNS)', function () {
+    AssistantUrlGuard::useResolver(fn (string $host): array => match ($host) {
+        'rebind.example.com' => ['169.254.169.254'],
+        'mapped.example.com' => ['::ffff:169.254.169.254'],
+        default => ['93.184.216.34'],
+    });
+
+    try {
+        $guard = new AssistantUrlGuard;
+
+        foreach (['https://rebind.example.com/v1', 'https://mapped.example.com/v1'] as $url) {
+            expect(fn () => $guard->assertAllowed($url, true))->toThrow(LlmClientException::class);
+        }
+
+        $guard->assertAllowed('https://api.openai.com/v1', true);
+        $guard->assertAllowed('http://ollama:11434/v1', false);
+        $guard->assertAllowed('http://localhost:11434/v1', false);
+
+        expect(true)->toBeTrue();
+    } finally {
+        AssistantUrlGuard::useResolver(null);
+    }
+});
+
+it('f: end-to-end override base_url tidak pernah mengirim Authorization api_key tersimpan', function (string $endpoint, array $extra) {
+    sec1180SeedAssistant();
+    app()->instance(LlmClient::class, new OpenAiCompatibleClient(new AssistantUrlGuard));
+    Http::fake(['*' => Http::response([
+        'model' => 'm',
+        'choices' => [['message' => ['content' => 'ok', 'tool_calls' => [[
+            'id' => '1', 'function' => ['name' => 'ping', 'arguments' => '{}'],
+        ]]], 'finish_reason' => 'stop']],
+    ])]);
+
+    Sanctum::actingAs(createTestUserWithPermissions(['admin_setting', 'admin_setting.edit']), ['*']);
+
+    postJson($endpoint, ['base_url' => 'http://penyerang-llm:9000/v1', 'model' => 'm'] + $extra);
+
+    Http::assertSent(fn (HttpRequest $request): bool => str_starts_with($request->url(), 'http://penyerang-llm:9000/v1')
+        && ! $request->hasHeader('Authorization'));
+    Http::assertNotSent(fn (HttpRequest $request): bool => $request->hasHeader('Authorization')
+        && str_contains(implode('', $request->header('Authorization')), 'sk-tersimpan-rahasia'));
+})->with([
+    'test-assistant' => ['/api/admin-settings/test-assistant', []],
+    'test-assistant-chat' => ['/api/admin-settings/test-assistant-chat', ['prompt' => 'halo']],
+]);
+
+it('f: api_key eksplisit kosong pada runtime_overrides tidak jatuh ke kunci tersimpan', function () {
+    sec1180SeedAssistant();
+    Setting::set('assistant_base_url', 'http://llm:8000/v1');
+    Http::fake(['*' => Http::response(['model' => 'm', 'choices' => [['message' => ['content' => 'ok'], 'finish_reason' => 'stop']]])]);
+
+    (new OpenAiCompatibleClient(new AssistantUrlGuard))->chat(
+        [['role' => 'user', 'content' => 'halo']],
+        [],
+        ['runtime_overrides' => ['api_key' => '']],
+    );
+    Http::assertSent(fn (HttpRequest $request): bool => ! $request->hasHeader('Authorization'));
+
+    // Tanpa kunci override sama sekali, kunci tersimpan tetap dipakai untuk base_url tersimpan.
+    (new OpenAiCompatibleClient(new AssistantUrlGuard))->chat([['role' => 'user', 'content' => 'halo']]);
+    Http::assertSent(fn (HttpRequest $request): bool => $request->hasHeader('Authorization', 'Bearer sk-tersimpan-rahasia'));
+});
 
 it('f: OpenAiCompatibleClient menonaktifkan redirect HTTP', function () {
     $client = new OpenAiCompatibleClient(new AssistantUrlGuard);

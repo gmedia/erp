@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Pipelines;
 
+use App\Actions\EntityStates\EvaluateGuardAction;
 use App\Http\Requests\AuthorizedFormRequest;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\Rule;
@@ -88,12 +89,33 @@ abstract class AbstractPipelineTransitionRequest extends AuthorizedFormRequest
 
                 if ($type === 'update_field' && ! $this->isUpdatableField($config['field'] ?? null, $entityClass)) {
                     $validator->errors()->add("actions.{$index}.config.field", __('entity_state_api.update_field_not_allowed'));
+                } elseif ($type === 'update_field' && ($config['field'] ?? null) === 'status' && $this->isForbiddenStatusValue($config['value'] ?? null, $entityClass)) {
+                    $validator->errors()->add("actions.{$index}.config.value", __('approval.status_manual_forbidden'));
                 }
             }
         }];
     }
 
     abstract protected function validateActionId(): bool;
+
+    private function isForbiddenStatusValue(mixed $value, mixed $entityClass): bool
+    {
+        if ($value === null) {
+            return false;
+        }
+
+        if (! is_scalar($value)) {
+            return true;
+        }
+
+        if (! is_string($entityClass) || ! is_subclass_of($entityClass, Model::class)) {
+            return false;
+        }
+
+        $outcomes = array_map('strtolower', EvaluateGuardAction::approvalOutcomeStatuses(new $entityClass));
+
+        return in_array(strtolower(trim((string) $value)), $outcomes, true);
+    }
 
     private function isUpdatableField(mixed $field, mixed $entityClass): bool
     {

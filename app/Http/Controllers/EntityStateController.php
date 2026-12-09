@@ -163,7 +163,7 @@ class EntityStateController extends Controller
     protected function resolveEntity(string $entityType, int|string $entityId)
     {
         // Allowlist eksplisit model pipeline; tidak ada resolusi dinamis dari input URL (CWE-470).
-        $modelClass = config('pipelines.entity_types.' . $entityType);
+        $modelClass = ((array) config('pipelines.entity_types', []))[$entityType] ?? null;
 
         if (! is_string($modelClass) || ! class_exists($modelClass)) {
             abort(404, "Unknown entity type: {$entityType}");
