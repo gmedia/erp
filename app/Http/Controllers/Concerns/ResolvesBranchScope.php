@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Concerns;
 
 use App\Domain\Company\CompanyScopeResolver;
+use App\Models\Branch;
 use App\Models\User;
 use App\Support\Access\BranchScopeResolver;
 use Illuminate\Database\Eloquent\Builder;
@@ -160,6 +161,19 @@ trait ResolvesBranchScope
 
         if ($scopedBranchId !== null && $recordBranchId !== $scopedBranchId) {
             abort(404);
+        }
+
+        // Defense-in-depth: cabang record harus milik perusahaan aktif (view_all_branches tanpa
+        // view_all_companies tidak melintasi perusahaan). Cabang legacy tanpa company_id lolos.
+        $user = Auth::user();
+        $companyId = $user !== null ? $this->branchScopeCompanyId($user) : null;
+
+        if ($companyId !== null && $recordBranchId !== null) {
+            $branchCompanyId = Branch::query()->whereKey($recordBranchId)->value('company_id');
+
+            if ($branchCompanyId !== null && (int) $branchCompanyId !== $companyId) {
+                abort(404);
+            }
         }
     }
 

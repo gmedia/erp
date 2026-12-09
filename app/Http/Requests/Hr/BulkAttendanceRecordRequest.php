@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Hr;
 
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
+use App\Http\Controllers\Concerns\EnforcesEmployeeScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Http\FormRequest;
@@ -11,6 +12,7 @@ use Illuminate\Validation\Rule;
 class BulkAttendanceRecordRequest extends FormRequest
 {
     use EnforcesBranchRecordScope;
+    use EnforcesEmployeeScope;
     use ResolvesBranchScope;
 
     /**
@@ -19,11 +21,6 @@ class BulkAttendanceRecordRequest extends FormRequest
     public function authorize(): bool
     {
         $allowedBranchId = $this->resolveBranchScope(null);
-
-        if ($allowedBranchId === null) {
-            return true;
-        }
-
         $records = $this->input('records');
 
         if (! is_array($records)) {
@@ -34,8 +31,15 @@ class BulkAttendanceRecordRequest extends FormRequest
             $branchId = is_array($row) ? ($row['branch_id'] ?? null) : null;
 
             // Array/objek dibiarkan ke rules (422); skalar yang bukan cabang scope -> 403.
-            if (is_scalar($branchId) && (! is_numeric($branchId) || (int) $branchId !== $allowedBranchId)) {
+            if ($allowedBranchId !== null && is_scalar($branchId) && (! is_numeric($branchId) || (int) $branchId !== $allowedBranchId)) {
                 throw new AuthorizationException;
+            }
+
+            // Karyawan & cabang baris harus berada di perusahaan aktif (404 sebelum rules), juga untuk
+            // `view_all_branches`: cegah oracle 422 lintas perusahaan.
+            if (is_array($row)) {
+                $this->abortUnlessEmployeeInTenantScope($this, $row['employee_id'] ?? null, withBranch: false);
+                $this->abortUnlessPayloadBranchInTenantCompany($this, $branchId);
             }
         }
 

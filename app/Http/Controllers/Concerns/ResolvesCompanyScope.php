@@ -127,7 +127,7 @@ trait ResolvesCompanyScope
     }
 
     /**
-     * Cabang/gudang pada payload tulis yang milik perusahaan lain ditolak 403 `company.scope_forbidden`
+     * `company_id`, cabang, dan gudang pada payload tulis yang milik perusahaan lain ditolak 403 `company.scope_forbidden`
      * (fail-closed). Cabang/gudang tanpa `company_id` (data legacy) dianggap milik perusahaan aktif.
      * Dipanggil middleware controller untuk semua request non-baca sebelum validasi.
      *
@@ -135,6 +135,13 @@ trait ResolvesCompanyScope
      */
     private function ensurePayloadInCompanyScope(Request $request, array $validated): void
     {
+        // `company_id` eksplisit pada payload tulis tidak boleh menunjuk perusahaan lain (anti tamper lintas
+        // tenant). Hanya skalar numerik yang diperiksa; boolean/array dibiarkan ke rules validasi (422).
+        $payloadCompanyId = $validated['company_id'] ?? null;
+        if (is_int($payloadCompanyId) || (is_string($payloadCompanyId) && ctype_digit($payloadCompanyId))) {
+            $this->abortUnlessCompanyInScope($request, (int) $payloadCompanyId);
+        }
+
         foreach (['branch_id', 'from_branch_id'] as $key) {
             if (! empty($validated[$key]) && is_numeric($validated[$key])) {
                 $this->abortUnlessCompanyInScope($request, $this->branchCompanyId((int) $validated[$key]));

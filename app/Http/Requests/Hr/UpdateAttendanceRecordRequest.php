@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Hr;
 
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
+use App\Http\Controllers\Concerns\EnforcesEmployeeScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Models\AttendanceRecord;
 use App\Models\Employee;
@@ -13,6 +14,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 class UpdateAttendanceRecordRequest extends FormRequest
 {
     use EnforcesBranchRecordScope;
+    use EnforcesEmployeeScope;
     use ResolvesBranchScope;
 
     /**
@@ -35,6 +37,10 @@ class UpdateAttendanceRecordRequest extends FormRequest
         if ($allowedBranchId !== null && $this->has('branch_id')) {
             $this->ensureTargetBranchAllowed(is_numeric($targetBranchId) ? (int) $targetBranchId : null, $allowedBranchId);
         }
+
+        // Karyawan pada payload harus berada di perusahaan aktif (404 sebelum rules/after), juga untuk
+        // `view_all_branches`: tanpa ini duplicate attendance_date (422) menjadi oracle lintas perusahaan.
+        $this->abortUnlessEmployeeInTenantScope($this, $this->input('employee_id'), withBranch: false);
 
         // Karyawan pada payload harus berada di cabang yang diizinkan (404 sebelum rules/after).
         $rawEmployeeId = $this->input('employee_id');

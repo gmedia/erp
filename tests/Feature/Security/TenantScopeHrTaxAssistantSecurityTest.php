@@ -1,13 +1,17 @@
 <?php
 
 use App\Exceptions\ApiErrorException;
+use App\Models\AttendanceRecord;
 use App\Models\Branch;
 use App\Models\Company;
 use App\Models\CoretaxExportBatch;
+use App\Models\CustomerInvoice;
 use App\Models\Employee;
+use App\Models\EmployeeLeaveBalance;
 use App\Models\EmployeeSalaryComponent;
 use App\Models\Employment;
 use App\Models\LeaveRequest;
+use App\Models\LeaveType;
 use App\Models\OvertimeRequest;
 use App\Models\PayrollRun;
 use App\Models\Product;
@@ -186,6 +190,184 @@ describe('Cuti & lembur', function () {
         getJson("/api/overtime-requests?branch_id={$w['branchB']->id}")->assertForbidden();
         postJson('/api/leave-requests', ['employee_id' => $employeeB->id, 'leave_type_id' => 1, 'start_date' => '2026-06-08', 'reason' => 'x'])->assertNotFound();
         postJson('/api/overtime-requests', ['employee_id' => $employeeB->id, 'branch_id' => $w['branchB']->id])->assertForbidden();
+    });
+});
+
+/**
+ * Karyawan perusahaan asing (penempatan aktif di cabang B).
+ */
+function tenantForeignEmployee(Branch $branch): Employee
+{
+    $employee = Employee::factory()->create();
+    Employment::factory()->withBranch($branch->id)->create(['employee_id' => $employee->id, 'is_current' => true]);
+
+    return $employee;
+}
+
+describe('Absensi lintas perusahaan', function () {
+    it('menolak tamper company_id dan mengisolasi seluruh endpoint absensi untuk view_all_branches', function () {
+        $w = tenantWorld();
+        $own = tenantForeignEmployee($w['branchA']);
+        $foreign = tenantForeignEmployee($w['branchB']);
+        $ownRecord = AttendanceRecord::factory()->create(['employee_id' => $own->id, 'branch_id' => $w['branchA']->id, 'attendance_date' => '2026-05-04']);
+        $foreignRecord = AttendanceRecord::factory()->create(['employee_id' => $foreign->id, 'branch_id' => $w['branchB']->id, 'attendance_date' => '2026-05-04']);
+
+        tenantActor(['hr_attendance', 'hr_attendance.create', 'hr_attendance.edit', 'hr_attendance.delete'], $w['branchA']);
+
+        // Baca
+        expect(collect(getJson('/api/attendance-records')->assertOk()->json('data'))->pluck('id'))
+            ->toContain($ownRecord->id)->not->toContain($foreignRecord->id);
+        getJson("/api/attendance-records/{$ownRecord->ulid}")->assertOk();
+        getJson("/api/attendance-records/{$foreignRecord->ulid}")->assertNotFound();
+        $summary = collect(getJson('/api/attendance-records/monthly-summary?year=2026&month=5')->assertOk()->json('data'))->pluck('employee_id');
+        expect($summary)->toContain($own->id)->not->toContain($foreign->id);
+
+        // Tulis pada record asing
+        putJson("/api/attendance-records/{$foreignRecord->ulid}", ['notes' => 'x'])->assertNotFound();
+        deleteJson("/api/attendance-records/{$foreignRecord->ulid}")->assertNotFound();
+
+        // Tamper company_id pada record sendiri -> 403, company_id tidak berubah.
+        putJson("/api/attendance-records/{$ownRecord->ulid}", ['company_id' => $w['b']->id, 'notes' => 'tamper'])->assertForbidden();
+        putJson("/api/attendance-records/{$ownRecord->ulid}", ['company_id' => (string) $w['b']->id])->assertForbidden();
+        expect($ownRecord->fresh()->company_id)->toBe($w['a']->id);
+
+        // company_id sendiri diizinkan tetapi tetap perusahaan aktif.
+        putJson("/api/attendance-records/{$ownRecord->ulid}", ['company_id' => $w['a']->id, 'notes' => 'ok'])->assertOk();
+        expect($ownRecord->fresh()->company_id)->toBe($w['a']->id);
+
+        // Store/bulk dengan company_id asing -> 403.
+        postJson('/api/attendance-records', [
+            'employee_id' => $own->id,
+            'branch_id' => $w['branchA']->id,
+            'company_id' => $w['b']->id,
+            'attendance_date' => '2026-05-05',
+        ])->assertForbidden();
+
+        expect(AttendanceRecord::query()->whereKey($foreignRecord->id)->exists())->toBeTrue();
+    });
+
+    it('menjawab 404 (bukan 422 duplicate date) untuk employee_id asing pada store/update/bulk', function () {
+        $w = tenantWorld();
+        $own = tenantForeignEmployee($w['branchA']);
+        $foreign = tenantForeignEmployee($w['branchB']);
+        $ownRecord = AttendanceRecord::factory()->create(['employee_id' => $own->id, 'branch_id' => $w['branchA']->id, 'attendance_date' => '2026-05-04']);
+        AttendanceRecord::factory()->create(['employee_id' => $foreign->id, 'branch_id' => $w['branchB']->id, 'attendance_date' => '2026-05-11']);
+
+        tenantActor(['hr_attendance', 'hr_attendance.create', 'hr_attendance.edit'], $w['branchA']);
+
+        // Tanggal bentrok dengan absensi karyawan asing: harus 404, bukan 422 attendance_date.
+        postJson('/api/attendance-records', [
+            'employee_id' => $foreign->id,
+            'branch_id' => $w['branchA']->id,
+            'attendance_date' => '2026-05-11',
+        ])->assertNotFound();
+
+        putJson("/api/attendance-records/{$ownRecord->ulid}", [
+            'employee_id' => $foreign->id,
+            'attendance_date' => '2026-05-11',
+        ])->assertNotFound();
+
+        postJson('/api/attendance-records/bulk', ['records' => [[
+            'employee_id' => $foreign->id,
+            'branch_id' => $w['branchA']->id,
+            'attendance_date' => '2026-05-11',
+        ]]])->assertNotFound();
+
+        // Cabang asing pada baris bulk dengan karyawan sendiri -> 404 sebelum validasi.
+        postJson('/api/attendance-records/bulk', ['records' => [[
+            'employee_id' => $own->id,
+            'branch_id' => $w['branchB']->id,
+            'attendance_date' => 'bukan-tanggal',
+        ]]])->assertNotFound();
+
+        // ID karyawan tak ada seragam dengan karyawan asing.
+        postJson('/api/attendance-records', [
+            'employee_id' => 9999999,
+            'branch_id' => $w['branchA']->id,
+            'attendance_date' => '2026-05-11',
+        ])->assertNotFound();
+
+        // Baris sendiri tetap tervalidasi normal (422 duplikat).
+        postJson('/api/attendance-records', [
+            'employee_id' => $own->id,
+            'branch_id' => $w['branchA']->id,
+            'attendance_date' => '2026-05-04',
+        ])->assertUnprocessable();
+
+        // Bulk valid untuk karyawan sendiri tetap berhasil.
+        postJson('/api/attendance-records/bulk', ['records' => [[
+            'employee_id' => $own->id,
+            'branch_id' => $w['branchA']->id,
+            'attendance_date' => '2026-05-12',
+        ]]])->assertCreated();
+        expect(AttendanceRecord::query()->where('employee_id', $own->id)->where('attendance_date', '2026-05-12')->value('company_id'))->toBe($w['a']->id);
+    });
+});
+
+describe('Saldo cuti lintas perusahaan', function () {
+    it('mengisolasi saldo cuti perusahaan lain untuk view_all_branches', function () {
+        $w = tenantWorld();
+        $own = tenantForeignEmployee($w['branchA']);
+        $foreign = tenantForeignEmployee($w['branchB']);
+        $type = LeaveType::factory()->create();
+        $ownBalance = EmployeeLeaveBalance::factory()->create(['employee_id' => $own->id, 'leave_type_id' => $type->id, 'year' => 2026]);
+        $foreignBalance = EmployeeLeaveBalance::factory()->create(['employee_id' => $foreign->id, 'leave_type_id' => $type->id, 'year' => 2026]);
+
+        tenantActor(['hr_leave', 'hr_leave.create', 'hr_leave.edit', 'hr_leave.delete'], $w['branchA']);
+
+        getJson("/api/employee-leave-balances/{$ownBalance->ulid}")->assertOk();
+        getJson("/api/employee-leave-balances/{$foreignBalance->ulid}")->assertNotFound();
+        putJson("/api/employee-leave-balances/{$foreignBalance->ulid}", ['entitled_days' => '99.00'])->assertNotFound();
+        deleteJson("/api/employee-leave-balances/{$foreignBalance->ulid}")->assertNotFound();
+        postJson('/api/employee-leave-balances', [
+            'employee_id' => $foreign->id,
+            'leave_type_id' => $type->id,
+            'year' => 2027,
+            'entitled_days' => '12.00',
+        ])->assertNotFound();
+
+        expect(collect(getJson('/api/employee-leave-balances')->assertOk()->json('data'))->pluck('id'))
+            ->toContain($ownBalance->id)->not->toContain($foreignBalance->id);
+        expect($foreignBalance->fresh()->entitled_days)->toBe($foreignBalance->entitled_days);
+    });
+});
+
+describe('Anti-oracle 422 lintas perusahaan', function () {
+    beforeEach(fn () => payrollRunSeedReferenceData());
+
+    it('komponen gaji: payload tidak valid untuk employee_id asing tetap 404', function () {
+        $w = tenantWorld();
+        $foreign = payrollRunEmployee($w['branchB']);
+        $foreignComponent = EmployeeSalaryComponent::query()->where('employee_id', $foreign['employee']->id)->firstOrFail();
+
+        tenantActor(['hr_payroll', 'hr_payroll.edit'], $w['branchA']);
+
+        postJson('/api/employee-salary-components', [
+            'employee_id' => $foreign['employee']->id,
+            'payroll_component_id' => $foreignComponent->payroll_component_id,
+            'amount' => -1,
+            'effective_from' => 'bukan-tanggal',
+        ])->assertNotFound();
+        putJson("/api/employee-salary-components/{$foreignComponent->ulid}", ['amount' => -1])->assertNotFound();
+    });
+
+    it('faktur pajak: nomor bertabrakan milik perusahaan lain tidak menjadi oracle 422', function () {
+        $w = tenantWorld();
+        $foreignInvoice = CustomerInvoice::factory()->create(['branch_id' => $w['branchB']->id]);
+        TaxInvoice::factory()->create([
+            'branch_id' => $w['branchB']->id,
+            'company_id' => $w['b']->id,
+            'tax_invoice_number' => '010-26.77777777',
+        ]);
+
+        tenantActor(['tax_report', 'tax_report.create'], $w['branchA']);
+
+        postJson('/api/tax-invoices', [
+            'source_type' => CustomerInvoice::class,
+            'source_id' => $foreignInvoice->id,
+            'tax_invoice_number' => '010-26.77777777',
+            'tax_date' => '2026-03-15',
+        ])->assertNotFound();
     });
 });
 

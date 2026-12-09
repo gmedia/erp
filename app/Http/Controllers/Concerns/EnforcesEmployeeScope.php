@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Concerns;
 
 use App\Domain\Company\CompanyScopeResolver;
+use App\Models\Branch;
+use App\Models\Employee;
 use App\Models\Employment;
 use App\Support\Access\BranchScopeResolver;
 use Illuminate\Database\Eloquent\Builder;
@@ -42,7 +44,22 @@ trait EnforcesEmployeeScope
         $employees->where(function (Builder $scope) use ($companyId, $branchId): void {
             $scope->whereHas('currentEmployment', function (Builder $employment) use ($companyId, $branchId): void {
                 if ($companyId !== null) {
-                    $employment->where('employments.company_id', $companyId);
+                    $defaultCompanyId = app(CompanyScopeResolver::class)->defaultCompanyId();
+
+                    // Baris employment legacy tanpa company_id: turunkan dari cabangnya, lalu perusahaan default.
+                    $employment->where(function (Builder $companyScope) use ($companyId, $defaultCompanyId): void {
+                        $companyScope->where('employments.company_id', $companyId)
+                            ->orWhere(function (Builder $legacy) use ($companyId, $defaultCompanyId): void {
+                                $legacy->whereNull('employments.company_id')
+                                    ->where(function (Builder $viaBranch) use ($companyId, $defaultCompanyId): void {
+                                        $viaBranch->whereHas('branch', fn (Builder $branch) => $branch->where('branches.company_id', $companyId));
+
+                                        if ($companyId === $defaultCompanyId) {
+                                            $viaBranch->orWhereDoesntHave('branch', fn (Builder $branch) => $branch->whereNotNull('branches.company_id'));
+                                        }
+                                    });
+                            });
+                    });
                 }
 
                 if ($branchId !== null) {
@@ -74,15 +91,25 @@ trait EnforcesEmployeeScope
         $companyId = app(CompanyScopeResolver::class)->resolve($request, $user);
 
         $employment = Employment::query()
+            ->with('branch:id,company_id')
             ->where('employee_id', $id)
             ->where('is_current', true)
             ->orderBy('id')
             ->first(['id', 'employee_id', 'company_id', 'branch_id']);
 
+        $defaultCompanyId = app(CompanyScopeResolver::class)->defaultCompanyId();
+
+        // ID karyawan tak ada = 404 seragam dengan karyawan lintas perusahaan (tanpa oracle keberadaan).
+        if ($employment === null && ! Employee::query()->whereKey($id)->exists()) {
+            throw new NotFoundHttpException;
+        }
+
         // Karyawan tanpa penempatan aktif (legacy) = perusahaan default tanpa cabang: user ber-scope cabang ditolak.
+        // Penempatan legacy tanpa company_id mengikuti cabangnya, lalu perusahaan default.
         $employmentCompanyId = $employment === null
-            ? app(CompanyScopeResolver::class)->defaultCompanyId()
-            : (int) $employment->company_id;
+            ? $defaultCompanyId
+            : ($employment->getAttribute('company_id') ?? data_get($employment, 'branch.company_id') ?? $defaultCompanyId);
+        $employmentCompanyId = $employmentCompanyId !== null ? (int) $employmentCompanyId : null;
 
         if ($companyId !== null && $employmentCompanyId !== null && $employmentCompanyId !== $companyId) {
             throw new NotFoundHttpException;
@@ -95,6 +122,43 @@ trait EnforcesEmployeeScope
         $allowedBranchId = app(BranchScopeResolver::class)->resolve($user, null, companyId: $companyId);
 
         if ($allowedBranchId !== null && ($employment?->branch_id === null ? null : (int) $employment->branch_id) !== $allowedBranchId) {
+            throw new NotFoundHttpException;
+        }
+    }
+
+    /**
+     * Cabang pada payload (mis. `records.*.branch_id`) milik perusahaan lain -> 404 seragam (anti-oracle).
+     * Cabang tak ada / nilai non-integer dilewati agar rules validasi yang menjawab. Cabang legacy tanpa
+     * `company_id` dianggap milik perusahaan default.
+     */
+    protected function abortUnlessPayloadBranchInTenantCompany(Request $request, mixed $branchId): void
+    {
+        if (! is_scalar($branchId) || is_bool($branchId)) {
+            return;
+        }
+
+        $id = filter_var($branchId, FILTER_VALIDATE_INT);
+
+        if ($id === false || $id < 1) {
+            return;
+        }
+
+        $resolver = app(CompanyScopeResolver::class);
+        $companyId = $resolver->resolve($request, $request->user());
+
+        if ($companyId === null) {
+            return;
+        }
+
+        $branch = Branch::query()->whereKey($id)->first(['id', 'company_id']);
+
+        if ($branch === null) {
+            return;
+        }
+
+        $branchCompanyId = $branch->company_id !== null ? (int) $branch->company_id : $resolver->defaultCompanyId();
+
+        if ($branchCompanyId !== null && $branchCompanyId !== $companyId) {
             throw new NotFoundHttpException;
         }
     }

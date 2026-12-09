@@ -100,6 +100,8 @@ class AttendanceRecordController extends Controller
         $this->abortIfLockedByPayroll($attendanceRecord);
 
         $validated = $request->validated();
+        // Perusahaan record tidak pernah dipindah lewat payload: selalu perusahaan aktif.
+        $this->stampActiveCompany($request, $validated);
         if (array_key_exists('employee_id', $validated)) {
             $this->ensureEmployeeInAllowedBranch((int) $validated['employee_id'], $allowedBranchId);
             $this->abortUnlessEmployeeInTenantScope($request, $validated['employee_id'], withBranch: false);

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Company\CompanyScopeResolver;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\EnforcesEmployeeScope;
 use App\Http\Requests\HrProfiles\UpdateEmployeeHrProfileRequest;
@@ -87,7 +88,10 @@ class HrProfileController extends Controller
 
         if (! $profile->exists) {
             $currentEmployment = $employee->currentEmployment;
-            $profile->company_id = $currentEmployment !== null ? $currentEmployment->company_id : 1;
+            $companyResolver = app(CompanyScopeResolver::class);
+            $profile->company_id = $currentEmployment?->getAttribute('company_id')
+                ?? $companyResolver->resolve($request)
+                ?? $companyResolver->defaultCompanyId();
         }
 
         $profile->save();

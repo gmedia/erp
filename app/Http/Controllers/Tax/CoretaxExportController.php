@@ -121,7 +121,7 @@ class CoretaxExportController extends Controller
 
         $batch = DB::transaction(fn (): CoretaxExportBatch => CoretaxExportBatch::query()->create([
             'branch_id' => $branch->id,
-            'company_id' => $branch->company_id ?? 1,
+            'company_id' => $branch->company_id ?? $this->activeCompanyId($request),
             'batch_number' => $this->batchNumber($payload['tax_period_year'], $payload['tax_period_month']),
             'export_type' => $payload['export_type'],
             'coretax_export_template_id' => $template->id,
