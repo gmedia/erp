@@ -1596,6 +1596,15 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'payment_gateway_config',
+                'display_name' => 'Konfigurasi Payment Gateway',
+                'child' => [
+                    ['name' => 'payment_gateway_config.create', 'display_name' => 'Buat Konfigurasi Payment Gateway', 'child' => []],
+                    ['name' => 'payment_gateway_config.edit', 'display_name' => 'Ubah Konfigurasi Payment Gateway', 'child' => []],
+                    ['name' => 'payment_gateway_config.delete', 'display_name' => 'Hapus Konfigurasi Payment Gateway', 'child' => []],
+                ],
+            ],
+            [
                 'name' => 'crm_lead',
                 'display_name' => 'CRM Lead',
                 'child' => [
