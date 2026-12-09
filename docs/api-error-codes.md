@@ -291,6 +291,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `manufacturing.production_order_cost_overflow` | 422 | `POST /api/production-orders/{productionOrder}/{issue,complete}` | Cost value is too large to be posted for this production order. |
 | `manufacturing.production_order_warehouse_mismatch` | 422 | `POST /api/production-orders/{productionOrder}/{issue,complete}` | Warehouse must belong to the branch and company of the production order. |
 | `approval.self_approval_forbidden` | 403 | `POST /api/my-approvals/{approvalRequest}/approve` | You cannot approve a document you submitted or that is restricted for your account. |
+| `approval_delegation_api.delegator_forbidden` | 403 | `POST /api/approval-delegations`, `PUT /api/approval-delegations/{approval_delegation}` | You may only manage approval delegations where you are the delegator. |
 | `subscription.not_editable` | 422 | `PUT /api/subscriptions/{subscription}` | Only draft subscriptions can be edited. |
 | `subscription.not_deletable` | 422 | `DELETE /api/subscriptions/{subscription}` | Only draft subscriptions can be deleted. |
 | `subscription.has_billing_records` | 422 | `DELETE /api/subscriptions/{subscription}` | This subscription already has billing records and cannot be deleted. |
