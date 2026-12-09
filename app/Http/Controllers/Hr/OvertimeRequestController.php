@@ -45,7 +45,7 @@ class OvertimeRequestController extends Controller
         $perPage = min(max($this->scalarInt($request->query('per_page')) ?? 15, 1), 100);
 
         $items = OvertimeRequest::query()
-            ->with(['employee:id,name', 'branch:id,name'])
+            ->with(['employee' => fn ($employee) => $employee->select(['id', 'name'])->withMin('employments', 'hire_date'), 'branch:id,name'])
             ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
             ->when(
                 is_string($status) && $status !== '',

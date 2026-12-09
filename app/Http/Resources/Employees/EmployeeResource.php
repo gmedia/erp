@@ -23,7 +23,7 @@ class EmployeeResource extends JsonResource
     public function toArray($request): array
     {
         $currentEmployment = $this->whenLoaded('currentEmployment');
-        $employments = $this->whenLoaded('employments');
+        $employmentsLoaded = $this->resource->relationLoaded('employments');
 
         return [
             'id' => $this->id,
@@ -36,7 +36,7 @@ class EmployeeResource extends JsonResource
             'current_employment' => $currentEmployment
                 ? new EmploymentResource($this->currentEmployment)
                 : null,
-            'employments' => $employments
+            'employments' => $employmentsLoaded
                 ? EmploymentResource::collection($this->employments)
                 : [],
             'user' => $this->whenLoaded('user', fn () => new UserResource($this->user)),

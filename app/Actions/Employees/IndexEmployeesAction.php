@@ -25,7 +25,7 @@ class IndexEmployeesAction
             'currentEmployment.department',
             'currentEmployment.position',
             'currentEmployment.branch',
-        ]);
+        ])->withMin('employments', 'hire_date');
 
         return $this->handleSearchOrPrimaryIndexRequest(
             $request,
