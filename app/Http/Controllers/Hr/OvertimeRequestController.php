@@ -262,10 +262,11 @@ class OvertimeRequestController extends Controller
      */
     private function scalarInt(mixed $value): ?int
     {
-        if (! is_scalar($value) || is_bool($value)) {
+        if (! is_scalar($value)) {
             return null;
         }
 
+        // Paritas dengan rule `integer` Laravel (`true` -> 1) agar tidak ada parser differential.
         $parsed = filter_var($value, FILTER_VALIDATE_INT);
 
         return $parsed === false ? null : $parsed;

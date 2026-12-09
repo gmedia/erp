@@ -4,6 +4,7 @@ namespace App\Http\Requests\Hr;
 
 use App\Http\Controllers\Concerns\EnforcesEmployeeScope;
 use App\Http\Requests\AuthorizedFormRequest;
+use App\Http\Requests\Hr\Concerns\StrictIntegerRule;
 use App\Http\Requests\Hr\Concerns\ValidatesEffectiveRange;
 use App\Models\EmployeeSalaryComponent;
 use Illuminate\Validation\Validator;
@@ -45,7 +46,7 @@ class EmployeeSalaryComponentRequest extends AuthorizedFormRequest
         $required = $this->isMethod('post') ? 'required' : 'sometimes';
 
         return [
-            'employee_id' => [$required, 'integer', 'exists:employees,id'],
+            'employee_id' => [$required, 'bail', StrictIntegerRule::positive(), 'exists:employees,id'],
             'payroll_component_id' => [$required, 'integer', 'exists:payroll_components,id'],
             'amount' => [$required, 'numeric', 'min:0', 'regex:/^\d{1,13}(\.\d{1,2})?$/'],
             'effective_from' => [$required, 'date_format:Y-m-d'],

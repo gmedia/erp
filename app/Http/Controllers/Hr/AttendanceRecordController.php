@@ -160,6 +160,7 @@ class AttendanceRecordController extends Controller
                 if ($existing !== null) {
                     // Cegah hijack record cabang lain lewat upsert: cek cabang record SEBELUM kunci payroll.
                     $this->ensureRecordInAllowedBranch($existing->branch_id, $allowedBranchId);
+                    $this->abortUnlessBranchInActiveCompany($request, $existing->branch_id);
                     $this->abortIfLockedByPayroll($existing);
                 }
 

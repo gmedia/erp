@@ -77,7 +77,7 @@ trait EnforcesEmployeeScope
 
     protected function abortUnlessEmployeeInTenantScope(Request $request, mixed $employeeId, bool $withBranch = true): void
     {
-        if (! is_scalar($employeeId) || is_bool($employeeId)) {
+        if (! is_scalar($employeeId)) {
             return;
         }
 
@@ -133,7 +133,7 @@ trait EnforcesEmployeeScope
      */
     protected function abortUnlessPayloadBranchInTenantCompany(Request $request, mixed $branchId): void
     {
-        if (! is_scalar($branchId) || is_bool($branchId)) {
+        if (! is_scalar($branchId)) {
             return;
         }
 
@@ -153,7 +153,8 @@ trait EnforcesEmployeeScope
         $branch = Branch::query()->whereKey($id)->first(['id', 'company_id']);
 
         if ($branch === null) {
-            return;
+            // Cabang tak ada = 404 seragam dengan cabang lintas perusahaan (tanpa oracle keberadaan).
+            throw new NotFoundHttpException;
         }
 
         $branchCompanyId = $branch->company_id !== null ? (int) $branch->company_id : $resolver->defaultCompanyId();

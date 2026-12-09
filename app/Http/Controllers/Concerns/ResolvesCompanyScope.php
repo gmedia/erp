@@ -136,23 +136,44 @@ trait ResolvesCompanyScope
     private function ensurePayloadInCompanyScope(Request $request, array $validated): void
     {
         // `company_id` eksplisit pada payload tulis tidak boleh menunjuk perusahaan lain (anti tamper lintas
-        // tenant). Hanya skalar numerik yang diperiksa; boolean/array dibiarkan ke rules validasi (422).
-        $payloadCompanyId = $validated['company_id'] ?? null;
-        if (is_int($payloadCompanyId) || (is_string($payloadCompanyId) && ctype_digit($payloadCompanyId))) {
-            $this->abortUnlessCompanyInScope($request, (int) $payloadCompanyId);
+        // tenant). Parsing integer disatukan dengan rule `integer` Laravel (`true` -> 1, "+1", 2.0) agar tidak
+        // ada parser differential; non-skalar/array dibiarkan ke rules validasi (422).
+        $payloadCompanyId = $this->parsePayloadInt($validated['company_id'] ?? null);
+        if ($payloadCompanyId !== null) {
+            $this->abortUnlessCompanyInScope($request, $payloadCompanyId);
         }
 
         foreach (['branch_id', 'from_branch_id'] as $key) {
-            if (! empty($validated[$key]) && is_numeric($validated[$key])) {
-                $this->abortUnlessCompanyInScope($request, $this->branchCompanyId((int) $validated[$key]));
+            $id = $this->parsePayloadInt($validated[$key] ?? null, positive: true);
+            if ($id !== null) {
+                $this->abortUnlessCompanyInScope($request, $this->branchCompanyId($id));
             }
         }
 
         foreach (['warehouse_id', 'from_warehouse_id', 'to_warehouse_id'] as $key) {
-            if (! empty($validated[$key]) && is_numeric($validated[$key])) {
-                $this->abortUnlessCompanyInScope($request, $this->warehouseCompanyId((int) $validated[$key]));
+            $id = $this->parsePayloadInt($validated[$key] ?? null, positive: true);
+            if ($id !== null) {
+                $this->abortUnlessCompanyInScope($request, $this->warehouseCompanyId($id));
             }
         }
+    }
+
+    /**
+     * Parse integer identik dengan rule `integer` Laravel (`filter_var(FILTER_VALIDATE_INT)`); null bila bukan integer.
+     */
+    private function parsePayloadInt(mixed $value, bool $positive = false): ?int
+    {
+        if (! is_scalar($value)) {
+            return null;
+        }
+
+        $id = filter_var($value, FILTER_VALIDATE_INT);
+
+        if ($id === false || ($positive && $id < 1)) {
+            return null;
+        }
+
+        return $id;
     }
 
     /**

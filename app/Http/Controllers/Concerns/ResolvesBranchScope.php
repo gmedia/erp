@@ -164,15 +164,20 @@ trait ResolvesBranchScope
         }
 
         // Defense-in-depth: cabang record harus milik perusahaan aktif (view_all_branches tanpa
-        // view_all_companies tidak melintasi perusahaan). Cabang legacy tanpa company_id lolos.
+        // view_all_companies tidak melintasi perusahaan). Cabang legacy tanpa company_id = perusahaan default.
         $user = Auth::user();
         $companyId = $user !== null ? $this->branchScopeCompanyId($user) : null;
 
         if ($companyId !== null && $recordBranchId !== null) {
-            $branchCompanyId = Branch::query()->whereKey($recordBranchId)->value('company_id');
+            $branch = Branch::query()->whereKey($recordBranchId)->first(['id', 'company_id']);
 
-            if ($branchCompanyId !== null && (int) $branchCompanyId !== $companyId) {
-                abort(404);
+            // Cabang legacy tanpa company_id = perusahaan default (konsisten dengan CompanyQueryScope).
+            if ($branch !== null) {
+                $branchCompanyId = $branch->company_id ?? app(CompanyScopeResolver::class)->defaultCompanyId();
+
+                if ($branchCompanyId !== null && (int) $branchCompanyId !== $companyId) {
+                    abort(404);
+                }
             }
         }
     }

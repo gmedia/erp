@@ -492,3 +492,206 @@ describe('Tool Asisten AI', function () {
             ->and((string) json_encode($foreign))->not->toContain('SEC-GLOBAL-B');
     });
 });
+
+/**
+ * Dunia dengan ID kecil deterministik agar `true` (parsed `1` oleh rule `integer`) menunjuk Perusahaan/Cabang/Karyawan #1.
+ * Perusahaan A (id 1, default) memiliki Cabang #1 & Karyawan #1; Perusahaan B (id 2) = perusahaan user.
+ *
+ * @return array{a: Company, b: Company, branchA: Branch, branchB: Branch, employeeA: Employee, employeeB: Employee}
+ */
+function tenantParserWorld(): array
+{
+    // Perusahaan default (id 1) berasal dari migrasi; perusahaan B dibuat baru sebagai perusahaan user.
+    $companyA = Company::query()->findOrFail(1);
+    $companyB = Company::factory()->create();
+    $branchA = Branch::factory()->create(['id' => 1, 'company_id' => $companyA->id]);
+    $branchB = Branch::factory()->create(['company_id' => $companyB->id]);
+    $employeeA = Employee::factory()->create(['id' => 1]);
+    $employeeB = Employee::factory()->create();
+    Employment::factory()->withBranch($branchA->id)->create(['employee_id' => $employeeA->id, 'company_id' => $companyA->id, 'is_current' => true]);
+    Employment::factory()->withBranch($branchB->id)->create(['employee_id' => $employeeB->id, 'company_id' => $companyB->id, 'is_current' => true]);
+
+    return ['a' => $companyA, 'b' => $companyB, 'branchA' => $branchA, 'branchB' => $branchB, 'employeeA' => $employeeA, 'employeeB' => $employeeB];
+}
+
+describe('Parser differential integer (#1189)', function () {
+    it('menolak company_id "+id", "id.0", dan true menuju perusahaan lain pada absensi dan lembur', function () {
+        $w = tenantParserWorld();
+        tenantActor(['hr_attendance', 'hr_attendance.create', 'hr_attendance.edit', 'hr_overtime', 'hr_overtime.create', 'hr_payroll', 'hr_payroll.edit'], $w['branchB']);
+        $ownRecord = AttendanceRecord::factory()->create(['employee_id' => $w['employeeB']->id, 'branch_id' => $w['branchB']->id, 'attendance_date' => '2026-05-04']);
+
+        // Perusahaan A = id 1: `true` -> 1, "+1" -> 1, 1.0 -> 1 semuanya menunjuk perusahaan A.
+        foreach (['+' . $w['a']->id, (float) $w['a']->id, true] as $tamper) {
+            postJson('/api/attendance-records', [
+                'employee_id' => $w['employeeB']->id,
+                'branch_id' => $w['branchB']->id,
+                'company_id' => $tamper,
+                'attendance_date' => '2026-05-05',
+            ])->assertForbidden();
+
+            putJson("/api/attendance-records/{$ownRecord->ulid}", ['company_id' => $tamper])->assertForbidden();
+
+            postJson('/api/overtime-requests', [
+                'employee_id' => $w['employeeB']->id,
+                'branch_id' => $w['branchB']->id,
+                'company_id' => $tamper,
+            ])->assertForbidden();
+        }
+
+        expect($ownRecord->fresh()->company_id)->toBe($w['b']->id);
+        expect(AttendanceRecord::query()->where('attendance_date', '2026-05-05')->exists())->toBeFalse();
+    });
+
+    it('menolak branch_id true menuju Cabang #1 perusahaan lain', function () {
+        $w = tenantParserWorld();
+        tenantActor(['hr_attendance', 'hr_attendance.create', 'hr_attendance.edit', 'hr_overtime', 'hr_overtime.create'], $w['branchB']);
+        $ownRecord = AttendanceRecord::factory()->create(['employee_id' => $w['employeeB']->id, 'branch_id' => $w['branchB']->id, 'attendance_date' => '2026-05-04']);
+
+        postJson('/api/attendance-records', [
+            'employee_id' => $w['employeeB']->id,
+            'branch_id' => true,
+            'attendance_date' => '2026-05-05',
+        ])->assertForbidden();
+
+        putJson("/api/attendance-records/{$ownRecord->ulid}", ['branch_id' => true])->assertForbidden();
+
+        postJson('/api/attendance-records/bulk', ['records' => [[
+            'employee_id' => $w['employeeB']->id,
+            'branch_id' => true,
+            'attendance_date' => '2026-05-06',
+        ]]])->assertNotFound();
+
+        postJson('/api/overtime-requests', [
+            'employee_id' => $w['employeeB']->id,
+            'branch_id' => true,
+        ])->assertForbidden();
+
+        expect($ownRecord->fresh()->branch_id)->toBe($w['branchB']->id);
+        expect(AttendanceRecord::query()->whereIn('attendance_date', ['2026-05-05', '2026-05-06'])->exists())->toBeFalse();
+    });
+
+    it('menjawab 404 untuk employee_id true menuju Karyawan #1 perusahaan lain pada absensi, komponen gaji, dan lembur', function () {
+        $w = tenantParserWorld();
+        tenantActor(['hr_attendance', 'hr_attendance.create', 'hr_attendance.edit', 'hr_overtime', 'hr_overtime.create', 'hr_payroll', 'hr_payroll.edit'], $w['branchB']);
+        $ownRecord = AttendanceRecord::factory()->create(['employee_id' => $w['employeeB']->id, 'branch_id' => $w['branchB']->id, 'attendance_date' => '2026-05-04']);
+        AttendanceRecord::factory()->create(['employee_id' => $w['employeeA']->id, 'branch_id' => $w['branchA']->id, 'attendance_date' => '2026-05-11']);
+
+        postJson('/api/attendance-records', [
+            'employee_id' => true,
+            'branch_id' => $w['branchB']->id,
+            'attendance_date' => '2026-05-11',
+        ])->assertNotFound();
+
+        putJson("/api/attendance-records/{$ownRecord->ulid}", ['employee_id' => true, 'attendance_date' => '2026-05-11'])->assertNotFound();
+
+        postJson('/api/attendance-records/bulk', ['records' => [[
+            'employee_id' => true,
+            'branch_id' => $w['branchB']->id,
+            'attendance_date' => '2026-05-11',
+        ]]])->assertNotFound();
+
+        postJson('/api/employee-salary-components', [
+            'employee_id' => true,
+            'payroll_component_id' => 1,
+            'amount' => '1000.00',
+            'effective_from' => '2030-01-01',
+        ])->assertNotFound();
+
+        postJson('/api/overtime-requests', [
+            'employee_id' => true,
+            'branch_id' => $w['branchB']->id,
+        ])->assertNotFound();
+
+        expect(AttendanceRecord::query()->where('employee_id', $w['employeeA']->id)->count())->toBe(1);
+    });
+
+    it('menolak "+id", "id.0", dan "0id" pada employee_id sebagai 422 (StrictIntegerRule) tanpa 500', function () {
+        $w = tenantParserWorld();
+        tenantActor(['hr_attendance', 'hr_attendance.create', 'hr_overtime', 'hr_overtime.create', 'hr_payroll', 'hr_payroll.edit'], $w['branchB']);
+
+        // Float dengan pecahan nol dikirim sebagai string karena json_encode(2.0) menjadi `2` (integer valid).
+        foreach (['+' . $w['employeeB']->id, '0' . $w['employeeB']->id, $w['employeeB']->id . '.0'] as $value) {
+            postJson('/api/attendance-records', [
+                'employee_id' => $value,
+                'branch_id' => $w['branchB']->id,
+                'attendance_date' => '2026-05-05',
+            ])->assertUnprocessable()->assertJsonValidationErrors('employee_id');
+
+            postJson('/api/overtime-requests', [
+                'employee_id' => $value,
+                'branch_id' => $w['branchB']->id,
+            ])->assertUnprocessable();
+        }
+
+        // `"+<id>"`/float yang menunjuk karyawan asing tetap tidak lolos: 404 (scope) atau 422 (rule), tidak pernah 2xx/500.
+        foreach (['+' . $w['employeeA']->id, $w['employeeA']->id . '.0'] as $value) {
+            expect(postJson('/api/attendance-records', [
+                'employee_id' => $value,
+                'branch_id' => $w['branchB']->id,
+                'attendance_date' => '2026-05-05',
+            ])->status())->toBeIn([404, 422]);
+        }
+
+        expect(AttendanceRecord::query()->count())->toBe(0);
+    });
+
+    it('memperlakukan cabang legacy company_id null sebagai perusahaan default (404 untuk perusahaan lain)', function () {
+        $w = tenantParserWorld();
+        // Cabang legacy tanpa company_id = perusahaan default (A); employments.company_id NOT NULL sehingga
+        // penempatan legacy mengikuti cabangnya.
+        $legacyBranch = Branch::factory()->create(['company_id' => null]);
+        $legacyEmployee = Employee::factory()->create();
+        Employment::factory()->withBranch($legacyBranch->id)->create(['employee_id' => $legacyEmployee->id, 'company_id' => $w['a']->id, 'is_current' => true]);
+        $legacyRecord = AttendanceRecord::factory()->create(['employee_id' => $legacyEmployee->id, 'branch_id' => $legacyBranch->id, 'company_id' => null, 'attendance_date' => '2026-05-04']);
+
+        tenantActor(['hr_attendance', 'hr_attendance.create', 'hr_attendance.edit', 'hr_overtime', 'hr_overtime.create'], $w['branchB']);
+
+        getJson("/api/attendance-records/{$legacyRecord->ulid}")->assertNotFound();
+        putJson("/api/attendance-records/{$legacyRecord->ulid}", ['notes' => 'x'])->assertNotFound();
+
+        postJson('/api/attendance-records', [
+            'employee_id' => $legacyEmployee->id,
+            'branch_id' => $w['branchB']->id,
+            'attendance_date' => '2026-05-04',
+        ])->assertNotFound();
+
+        postJson('/api/attendance-records/bulk', ['records' => [[
+            'employee_id' => $w['employeeB']->id,
+            'branch_id' => $legacyBranch->id,
+            'attendance_date' => '2026-05-12',
+        ]]])->assertStatus(404);
+
+        postJson('/api/overtime-requests', [
+            'employee_id' => $legacyEmployee->id,
+            'branch_id' => $w['branchB']->id,
+        ])->assertNotFound();
+
+        expect($legacyRecord->fresh()->notes)->toBe($legacyRecord->notes);
+    });
+
+    it('menjawab 404 seragam untuk cabang bulk yang tidak ada (tanpa oracle keberadaan cabang)', function () {
+        $w = tenantParserWorld();
+        tenantActor(['hr_attendance', 'hr_attendance.create'], $w['branchB']);
+
+        postJson('/api/attendance-records/bulk', ['records' => [[
+            'employee_id' => $w['employeeB']->id,
+            'branch_id' => 9999999,
+            'attendance_date' => '2026-05-12',
+        ]]])->assertNotFound();
+    });
+
+    it('bulk upsert tidak membajak record absensi perusahaan lain', function () {
+        $w = tenantParserWorld();
+        $foreignRecord = AttendanceRecord::factory()->create(['employee_id' => $w['employeeA']->id, 'branch_id' => $w['branchA']->id, 'attendance_date' => '2026-05-11']);
+
+        tenantActor(['hr_attendance', 'hr_attendance.create', 'hr_attendance.edit'], $w['branchB']);
+
+        postJson('/api/attendance-records/bulk', ['records' => [[
+            'employee_id' => $w['employeeA']->id,
+            'branch_id' => $w['branchB']->id,
+            'attendance_date' => '2026-05-11',
+        ]]])->assertNotFound();
+
+        expect($foreignRecord->fresh()->branch_id)->toBe($w['branchA']->id);
+    });
+});
