@@ -140,10 +140,8 @@ it('keeps the posted ledger balanced across the whole window', function () {
 });
 
 it('keeps the monthly AR and AP demo seeders idempotent', function () {
-    // Semantik asli dipertahankan: baseline = replay pertama, dibandingkan dengan replay kedua.
-    // Keduanya berjalan di dalam transaksi test (di-rollback), bukan di seed awal trait.
-    seed(DatabaseSeeder::class);
-
+    // Dataset awal sudah di-seed sekali oleh RefreshDatabaseSeededOnce (Run 1); seed di bawah
+    // dijalankan di dalam transaksi test (di-rollback) sebagai replay (Run 2) untuk uji idempotensi.
     $tables = [
         'customer_invoices', 'ar_receipts', 'supplier_bills', 'ap_payments', 'journal_entries',
         'purchase_orders', 'goods_receipts', 'supplier_returns', 'stock_movements',
