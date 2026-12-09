@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Hr;
 
 use App\Actions\Hr\CreateLeaveRequestAction;
 use App\Actions\Hr\LeaveRequestWorkflowAction;
+use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Hr\Concerns\ParsesStrictPositiveInt;
 use App\Http\Requests\Hr\SaveLeaveRequestRequest;
@@ -89,6 +90,16 @@ class EssLeaveController extends Controller
     public function cancel(Request $request, LeaveRequest $leaveRequest): JsonResponse
     {
         $this->ensureOwnedBy($request, $leaveRequest);
+
+        if ($leaveRequest->is_locked_by_payroll) {
+            throw ApiErrorException::translated(422, 'hr.leave_locked_by_payroll', 'hr.leave_locked_by_payroll');
+        }
+
+        // ESS hanya boleh membatalkan pengajuan yang belum disetujui (#1180). Pembatalan cuti yang sudah
+        // disetujui (mengembalikan saldo) hanya lewat HR (`LeaveRequestController::cancel`).
+        if (! in_array($leaveRequest->status, [LeaveRequest::STATUS_DRAFT, LeaveRequest::STATUS_PENDING_APPROVAL], true)) {
+            throw ApiErrorException::translated(422, 'hr.leave_not_cancellable', 'hr.leave_not_cancellable');
+        }
 
         return $this->present($this->workflow->cancel($leaveRequest));
     }

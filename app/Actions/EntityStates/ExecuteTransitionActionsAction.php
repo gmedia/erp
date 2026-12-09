@@ -86,9 +86,33 @@ class ExecuteTransitionActionsAction
         $field = $params['field'];
         $value = $params['value'];
 
+        if (! is_string($field) || ! $this->isUpdatableField($entity, $field)) {
+            throw new InvalidArgumentException('Field is not updatable by a pipeline action: ' . (is_string($field) ? $field : gettype($field)));
+        }
+
+        if (
+            $field === 'status'
+            && is_scalar($value)
+            && in_array((string) $value, EvaluateGuardAction::approvalOutcomeStatuses($entity), true)
+        ) {
+            throw new InvalidArgumentException(__('approval.status_manual_forbidden'));
+        }
+
         $entity->$field = $value;
 
         return $entity->save(); // Saves the model with the updated field
+    }
+
+    /**
+     * Hanya kolom mass-assignable yang tidak masuk denylist sensitif.
+     */
+    private function isUpdatableField(Model $entity, string $field): bool
+    {
+        if (in_array($field, (array) config('pipelines.denied_update_fields', []), true)) {
+            return false;
+        }
+
+        return in_array($field, $entity->getFillable(), true);
     }
 
     private function handleCreateRecord(Model $entity, array $params): bool
@@ -127,6 +151,14 @@ class ExecuteTransitionActionsAction
 
         $class = $params['class'];
         $method = $params['method'];
+
+        if (
+            ! is_string($class)
+            || ! is_string($method)
+            || ! in_array($class, (array) config('pipelines.allowed_custom_actions', []), true)
+        ) {
+            throw new Exception('Custom action class is not allowlisted.');
+        }
 
         if (! class_exists($class)) {
             throw new Exception("Custom action class not found: {$class}");

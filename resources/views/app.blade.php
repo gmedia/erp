@@ -61,7 +61,7 @@
 
     <script>
         // Set company name in window before React loads
-        window.__APP_COMPANY_NAME__ = '{{ $appCompanyName }}';
+        window.__APP_COMPANY_NAME__ = @js($appCompanyName);
     </script>
 
     @if ($customFaviconUrl)

@@ -229,6 +229,7 @@ class OpenAiCompatibleClient implements LlmClient
     {
         $request = Http::acceptJson()
             ->asJson()
+            ->withoutRedirecting()
             ->connectTimeout($runtime['timeout_connect'])
             ->timeout($runtime['timeout_total']);
 

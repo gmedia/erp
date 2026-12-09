@@ -248,7 +248,8 @@ test('mata uang selain IDR ditolak', function () {
 test('transisi draft ke sent berjalan dan transisi tidak sah ditolak', function () {
     sqDefinition();
     $branch = Branch::factory()->create();
-    Sanctum::actingAs(sqUser($branch, ['sales_quotation.edit']));
+    // draft -> sent melewati persetujuan, jadi memerlukan izin approve (#1180).
+    Sanctum::actingAs(sqUser($branch, ['sales_quotation.edit', 'sales_quotation.approve']));
 
     $quotation = SalesQuotation::factory()->create(['branch_id' => $branch->id, 'customer_id' => Customer::factory()->create(['branch_id' => $branch->id])->id]);
 

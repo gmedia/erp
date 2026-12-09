@@ -3,7 +3,9 @@
 namespace App\Http\Requests\Pipelines;
 
 use App\Http\Requests\AuthorizedFormRequest;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 abstract class AbstractPipelineTransitionRequest extends AuthorizedFormRequest
 {
@@ -56,7 +58,60 @@ abstract class AbstractPipelineTransitionRequest extends AuthorizedFormRequest
         return $rules;
     }
 
+    /**
+     * Allowlist class/field pipeline (#1180): custom action, custom_rule, dan update_field ditolak 422
+     * saat definisi dibuat (runtime tetap fail-closed di ExecuteTransitionActionsAction/EvaluateGuardAction).
+     *
+     * @return array<int, callable(Validator): void>
+     */
+    public function after(): array
+    {
+        return [function (Validator $validator): void {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
+            $customRule = $this->input('guard_conditions.custom_rule');
+            if ($customRule !== null && (! is_string($customRule) || ! in_array($customRule, (array) config('pipelines.allowed_custom_guards', []), true))) {
+                $validator->errors()->add('guard_conditions.custom_rule', __('entity_state_api.custom_class_not_allowed'));
+            }
+
+            $entityClass = $this->route('pipeline')?->entity_type;
+
+            foreach ((array) $this->input('actions', []) as $index => $action) {
+                $type = $action['action_type'] ?? null;
+                $config = is_array($action['config'] ?? null) ? $action['config'] : [];
+
+                if ($type === 'custom' && (! is_string($config['class'] ?? null) || ! in_array($config['class'], (array) config('pipelines.allowed_custom_actions', []), true))) {
+                    $validator->errors()->add("actions.{$index}.config.class", __('entity_state_api.custom_class_not_allowed'));
+                }
+
+                if ($type === 'update_field' && ! $this->isUpdatableField($config['field'] ?? null, $entityClass)) {
+                    $validator->errors()->add("actions.{$index}.config.field", __('entity_state_api.update_field_not_allowed'));
+                }
+            }
+        }];
+    }
+
     abstract protected function validateActionId(): bool;
+
+    private function isUpdatableField(mixed $field, mixed $entityClass): bool
+    {
+        if ($field === null) {
+            // Config tidak lengkap tetap diperbolehkan disimpan (perilaku lama); runtime menolak.
+            return true;
+        }
+
+        if (! is_string($field) || in_array($field, (array) config('pipelines.denied_update_fields', []), true)) {
+            return false;
+        }
+
+        if (is_string($entityClass) && is_subclass_of($entityClass, Model::class)) {
+            return in_array($field, (new $entityClass)->getFillable(), true);
+        }
+
+        return true;
+    }
 
     private function fromStateUniqueRule(): object
     {

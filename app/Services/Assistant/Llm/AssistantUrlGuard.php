@@ -31,6 +31,20 @@ class AssistantUrlGuard
 
         $host = strtolower(trim($parts['host'], '[]'));
 
+        // Host numerik/hex tanpa titik (mis. `2852039166`, `0xa9fea9fe`) di-resolve curl sebagai IPv4:
+        // bukan nama layanan Docker, tolak agar tidak melewati blokir link-local.
+        if (preg_match('/^(0x[0-9a-f]+|\d+)$/i', $host) === 1) {
+            throw new LlmClientException(LlmClientException::INVALID_URL, 'Base URL asisten tidak valid.');
+        }
+
+        // Metadata cloud & link-local (169.254.0.0/16, fe80::/10) selalu diblokir, apa pun allow_cloud (#1180).
+        if (filter_var($host, FILTER_VALIDATE_IP) !== false && $this->isLinkLocal($host)) {
+            throw new LlmClientException(
+                LlmClientException::CLOUD_DISABLED,
+                'Host asisten link-local/metadata tidak diizinkan.',
+            );
+        }
+
         if ($this->isPrivateOrLocal($host)) {
             return;
         }
@@ -43,6 +57,28 @@ class AssistantUrlGuard
             LlmClientException::CLOUD_DISABLED,
             'Host asisten bukan host lokal/privat dan layanan cloud dinonaktifkan.',
         );
+    }
+
+    private function isLinkLocal(string $ip): bool
+    {
+        $packed = inet_pton($ip);
+
+        if ($packed === false) {
+            return false;
+        }
+
+        if (strlen($packed) === 16) {
+            // IPv4-mapped (::ffff:a.b.c.d): periksa alamat IPv4 di dalamnya.
+            if (str_starts_with($packed, str_repeat("\0", 10) . "\xff\xff")) {
+                return ord($packed[12]) === 169 && ord($packed[13]) === 254;
+            }
+
+            // fe80::/10
+            return ord($packed[0]) === 0xFE && (ord($packed[1]) & 0xC0) === 0x80;
+        }
+
+        // 169.254.0.0/16
+        return ord($packed[0]) === 169 && ord($packed[1]) === 254;
     }
 
     private function isPrivateOrLocal(string $host): bool
