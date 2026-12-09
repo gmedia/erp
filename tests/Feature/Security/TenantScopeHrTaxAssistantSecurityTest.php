@@ -26,6 +26,7 @@ use App\Services\Assistant\Tools\TaxComplianceSummaryTool;
 use App\Services\Assistant\Tools\ToolRegistry;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
 
 use function Pest\Laravel\deleteJson;
@@ -514,6 +515,25 @@ function tenantParserWorld(): array
     return ['a' => $companyA, 'b' => $companyB, 'branchA' => $branchA, 'branchB' => $branchB, 'employeeA' => $employeeA, 'employeeB' => $employeeB];
 }
 
+/**
+ * Kirim JSON mentah dengan `JSON_PRESERVE_ZERO_FRACTION` sehingga `(float) 1` benar-benar terkirim sebagai `1.0` di wire
+ * (bukan `1`), dan PHP menerima `float` nyata pada payload.
+ *
+ * @param  array<string, mixed>  $payload
+ */
+function tenantRawJson(string $method, string $uri, array $payload): TestResponse
+{
+    return test()->call(
+        $method,
+        $uri,
+        [],
+        [],
+        [],
+        ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'],
+        json_encode($payload, JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR),
+    );
+}
+
 describe('Parser differential integer (#1189)', function () {
     it('menolak company_id "+id", "id.0", dan true menuju perusahaan lain pada absensi dan lembur', function () {
         $w = tenantParserWorld();
@@ -522,16 +542,16 @@ describe('Parser differential integer (#1189)', function () {
 
         // Perusahaan A = id 1: `true` -> 1, "+1" -> 1, 1.0 -> 1 semuanya menunjuk perusahaan A.
         foreach (['+' . $w['a']->id, (float) $w['a']->id, true] as $tamper) {
-            postJson('/api/attendance-records', [
+            tenantRawJson('POST', '/api/attendance-records', [
                 'employee_id' => $w['employeeB']->id,
                 'branch_id' => $w['branchB']->id,
                 'company_id' => $tamper,
                 'attendance_date' => '2026-05-05',
             ])->assertForbidden();
 
-            putJson("/api/attendance-records/{$ownRecord->ulid}", ['company_id' => $tamper])->assertForbidden();
+            tenantRawJson('PUT', "/api/attendance-records/{$ownRecord->ulid}", ['company_id' => $tamper])->assertForbidden();
 
-            postJson('/api/overtime-requests', [
+            tenantRawJson('POST', '/api/overtime-requests', [
                 'employee_id' => $w['employeeB']->id,
                 'branch_id' => $w['branchB']->id,
                 'company_id' => $tamper,
@@ -609,7 +629,7 @@ describe('Parser differential integer (#1189)', function () {
         $w = tenantParserWorld();
         tenantActor(['hr_attendance', 'hr_attendance.create', 'hr_overtime', 'hr_overtime.create', 'hr_payroll', 'hr_payroll.edit'], $w['branchB']);
 
-        // Float dengan pecahan nol dikirim sebagai string karena json_encode(2.0) menjadi `2` (integer valid).
+        // Varian string; float nyata (`2.0`) diuji terpisah lewat JSON mentah di bawah.
         foreach (['+' . $w['employeeB']->id, '0' . $w['employeeB']->id, $w['employeeB']->id . '.0'] as $value) {
             postJson('/api/attendance-records', [
                 'employee_id' => $value,
@@ -620,17 +640,42 @@ describe('Parser differential integer (#1189)', function () {
             postJson('/api/overtime-requests', [
                 'employee_id' => $value,
                 'branch_id' => $w['branchB']->id,
-            ])->assertUnprocessable();
+            ])->assertUnprocessable()->assertJsonValidationErrors('employee_id');
         }
 
-        // `"+<id>"`/float yang menunjuk karyawan asing tetap tidak lolos: 404 (scope) atau 422 (rule), tidak pernah 2xx/500.
-        foreach (['+' . $w['employeeA']->id, $w['employeeA']->id . '.0'] as $value) {
-            expect(postJson('/api/attendance-records', [
-                'employee_id' => $value,
-                'branch_id' => $w['branchB']->id,
-                'attendance_date' => '2026-05-05',
-            ])->status())->toBeIn([404, 422]);
-        }
+        // Float JSON nyata (`2.0`) pada karyawan sendiri: ditolak StrictIntegerRule sebagai 422, bukan diterima/500.
+        tenantRawJson('POST', '/api/attendance-records', [
+            'employee_id' => (float) $w['employeeB']->id,
+            'branch_id' => $w['branchB']->id,
+            'attendance_date' => '2026-05-05',
+        ])->assertUnprocessable()->assertJsonValidationErrors('employee_id');
+
+        // `"+<id>"` yang menunjuk karyawan asing: 404 seragam dari EnforcesEmployeeScope (tanpa oracle).
+        postJson('/api/attendance-records', [
+            'employee_id' => '+' . $w['employeeA']->id,
+            'branch_id' => $w['branchB']->id,
+            'attendance_date' => '2026-05-05',
+        ])->assertNotFound();
+
+        // `"<id>.0"` (string) menuju karyawan asing ditolak rule sebagai 422.
+        postJson('/api/attendance-records', [
+            'employee_id' => $w['employeeA']->id . '.0',
+            'branch_id' => $w['branchB']->id,
+            'attendance_date' => '2026-05-05',
+        ])->assertUnprocessable()->assertJsonValidationErrors('employee_id');
+
+        // Float JSON nyata `1.0` menuju Karyawan #1 perusahaan lain: 404 seragam; `branch_id: 1.0` menuju Cabang #1 asing: 403/404.
+        tenantRawJson('POST', '/api/attendance-records', [
+            'employee_id' => (float) $w['employeeA']->id,
+            'branch_id' => $w['branchB']->id,
+            'attendance_date' => '2026-05-05',
+        ])->assertNotFound();
+
+        expect(tenantRawJson('POST', '/api/attendance-records', [
+            'employee_id' => $w['employeeB']->id,
+            'branch_id' => (float) $w['branchA']->id,
+            'attendance_date' => '2026-05-05',
+        ])->status())->toBeIn([403, 404]);
 
         expect(AttendanceRecord::query()->count())->toBe(0);
     });
@@ -654,6 +699,12 @@ describe('Parser differential integer (#1189)', function () {
             'branch_id' => $w['branchB']->id,
             'attendance_date' => '2026-05-04',
         ])->assertNotFound();
+
+        postJson('/api/attendance-records', [
+            'employee_id' => $w['employeeB']->id,
+            'branch_id' => $legacyBranch->id,
+            'attendance_date' => '2026-05-12',
+        ])->assertForbidden();
 
         postJson('/api/attendance-records/bulk', ['records' => [[
             'employee_id' => $w['employeeB']->id,
@@ -693,5 +744,22 @@ describe('Parser differential integer (#1189)', function () {
         ]]])->assertNotFound();
 
         expect($foreignRecord->fresh()->branch_id)->toBe($w['branchA']->id);
+    });
+
+    it('bulk upsert menjawab 404 untuk record existing karyawan sendiri di cabang perusahaan lain (guard bulkStore)', function () {
+        $w = tenantParserWorld();
+        // Karyawan B (perusahaan user) punya record existing di Cabang A (perusahaan lain) pada tanggal yang sama.
+        $existing = AttendanceRecord::factory()->create(['employee_id' => $w['employeeB']->id, 'branch_id' => $w['branchA']->id, 'attendance_date' => '2026-05-11']);
+
+        tenantActor(['hr_attendance', 'hr_attendance.create', 'hr_attendance.edit'], $w['branchB']);
+
+        // Payload lolos authorize() (karyawan & cabang payload milik perusahaan user) sehingga guard existing-record di bulkStore() dieksekusi.
+        postJson('/api/attendance-records/bulk', ['records' => [[
+            'employee_id' => $w['employeeB']->id,
+            'branch_id' => $w['branchB']->id,
+            'attendance_date' => '2026-05-11',
+        ]]])->assertNotFound();
+
+        expect($existing->fresh()->branch_id)->toBe($w['branchA']->id);
     });
 });
