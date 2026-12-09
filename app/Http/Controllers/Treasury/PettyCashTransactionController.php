@@ -9,11 +9,13 @@ use App\Actions\PettyCash\UpdatePettyCashTransactionAction;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Treasury\SavePettyCashTransactionRequest;
 use App\Http\Resources\Treasury\PettyCashTransactionResource;
 use App\Models\PettyCashFund;
 use App\Models\PettyCashTransaction;
+use App\Support\Company\CompanyQueryScope;
 use App\Support\Uploads\UploadTokenRule;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -28,6 +30,7 @@ class PettyCashTransactionController extends Controller
 {
     use EnforcesBranchRecordScope;
     use ResolvesBranchScope;
+    use ResolvesCompanyScope;
 
     public function index(Request $request): JsonResponse
     {
@@ -36,8 +39,11 @@ class PettyCashTransactionController extends Controller
         $search = is_string($request->input('search')) ? trim((string) $request->input('search')) : '';
         $term = '%' . addcslashes($search, '%_\\') . '%';
 
+        $companyId = $this->activeCompanyId($request);
+
         $transactions = PettyCashTransaction::query()
             ->with(PettyCashTransaction::RESOURCE_RELATIONS)
+            ->tap(fn ($query) => CompanyQueryScope::apply($query, $companyId))
             ->when($scopedBranchId !== null, fn ($query) => $query->where('branch_id', $scopedBranchId))
             ->when($search !== '', fn ($query) => $query->where(fn ($sub) => $sub
                 ->where('transaction_number', 'like', $term)
@@ -65,6 +71,7 @@ class PettyCashTransactionController extends Controller
         $fund = is_numeric($fundId) ? PettyCashFund::query()->whereKey((int) $fundId)->first() : null;
 
         if ($fund !== null) {
+            $this->abortUnlessCompanyInScope($request, $fund->company_id !== null ? (int) $fund->company_id : null);
             $this->ensureRecordInAllowedBranch($fund->branch_id, $this->resolveBranchScope(null));
         }
 

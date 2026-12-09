@@ -9,6 +9,22 @@ use Illuminate\Support\Facades\DB;
 
 trait InteractsWithStockSnapshotQuery
 {
+    /**
+     * Allowlist kolom urut snapshot stok (selaras FormRequest `product_name,...,moved_at`).
+     *
+     * @var list<string>
+     */
+    private const STOCK_SNAPSHOT_SORTABLE = [
+        'product_name',
+        'warehouse_name',
+        'branch_name',
+        'category_name',
+        'quantity_on_hand',
+        'average_cost',
+        'stock_value',
+        'moved_at',
+    ];
+
     protected function stockSnapshotValueExpression(): string
     {
         return 'stock_movements.balance_after * COALESCE(stock_movements.average_cost_after, products.cost)';
@@ -113,11 +129,17 @@ trait InteractsWithStockSnapshotQuery
         string $stockValueExpr,
         string $defaultSortBy
     ): void {
+        // Defense-in-depth (#1181): kolom urut selalu dicocokkan ke allowlist eksplisit di sini, tidak hanya
+        // bergantung pada FormRequest pemanggil; arah dinormalisasi ketat.
         $sortBy = $request->string('sort_by', $defaultSortBy)->toString();
-        $sortDirection = $request->string('sort_direction', 'desc')->toString();
+        $sortDirection = strtolower($request->string('sort_direction', 'desc')->toString()) === 'desc' ? 'desc' : 'asc';
 
         if ($sortBy === 'product_category_name') {
             $sortBy = 'category_name';
+        }
+
+        if (! in_array($sortBy, self::STOCK_SNAPSHOT_SORTABLE, true)) {
+            $sortBy = $defaultSortBy;
         }
 
         if ($sortBy === 'product_name') {
@@ -162,7 +184,7 @@ trait InteractsWithStockSnapshotQuery
             return;
         }
 
-        $query->orderBy('stock_movements.' . $sortBy, $sortDirection);
+        $query->orderBy('stock_movements.moved_at', $sortDirection);
     }
 
     /**

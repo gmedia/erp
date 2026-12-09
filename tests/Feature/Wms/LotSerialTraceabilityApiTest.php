@@ -215,7 +215,9 @@ test('lot create takes company_id from the branch, not from a hardcoded company 
     $branch = Branch::factory()->create(['company_id' => $company->id]);
     $branchWithoutCompany = Branch::factory()->create(['company_id' => null]);
     $warehouse = lotSerialWarehouse($branch);
+    // Produk wajib milik perusahaan aktif (#1181); perusahaan aktif user mengikuti cabangnya (2001).
     $product = lotSerialProduct();
+    $product->forceFill(['company_id' => $company->id])->save();
 
     Sanctum::actingAs(lotSerialUser($branch, ['product_lot.create']));
 

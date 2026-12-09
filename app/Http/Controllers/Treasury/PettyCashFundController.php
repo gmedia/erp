@@ -6,11 +6,13 @@ use App\Actions\PettyCash\PettyCashReplenishmentSummaryAction;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Treasury\SavePettyCashFundRequest;
 use App\Http\Resources\Treasury\PettyCashFundResource;
 use App\Models\Branch;
 use App\Models\PettyCashFund;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -21,6 +23,7 @@ class PettyCashFundController extends Controller
 {
     use EnforcesBranchRecordScope;
     use ResolvesBranchScope;
+    use ResolvesCompanyScope;
 
     public function index(Request $request): JsonResponse
     {
@@ -29,8 +32,11 @@ class PettyCashFundController extends Controller
         $search = is_string($request->input('search')) ? trim((string) $request->input('search')) : '';
         $term = '%' . addcslashes($search, '%_\\') . '%';
 
+        $companyId = $this->activeCompanyId($request);
+
         $funds = PettyCashFund::query()
             ->with(PettyCashFund::RESOURCE_RELATIONS)
+            ->tap(fn ($query) => CompanyQueryScope::apply($query, $companyId))
             ->when($scopedBranchId !== null, fn ($query) => $query->where('branch_id', $scopedBranchId))
             ->when($search !== '', fn ($query) => $query->where(fn ($sub) => $sub
                 ->where('code', 'like', $term)

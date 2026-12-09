@@ -8,11 +8,13 @@ use App\Actions\DeliveryOrders\SaveDeliveryOrderDraftAction;
 use App\Http\Controllers\Concerns\DeletesOnlyDraftDocuments;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\DeliveryOrders\SaveDeliveryOrderRequest;
 use App\Http\Resources\DeliveryOrderResource;
 use App\Models\DeliveryOrder;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -30,14 +32,18 @@ class DeliveryOrderController extends Controller
     use DeletesOnlyDraftDocuments;
     use EnforcesBranchRecordScope;
     use ResolvesBranchScope;
+    use ResolvesCompanyScope;
 
     public function index(Request $request): JsonResponse
     {
         $perPage = min(max((int) $request->integer('per_page', 15), 1), 100);
         $scopedBranchId = $this->resolveBranchScope($request->integer('branch_id') ?: null);
 
+        $companyId = $this->activeCompanyId($request);
+
         $deliveries = DeliveryOrder::query()
             ->with(['salesOrder', 'customer', 'branch', 'warehouse', 'company', 'journalEntry', 'items.product', 'items.unit'])
+            ->tap(fn ($q) => CompanyQueryScope::apply($q, $companyId))
             ->when($scopedBranchId !== null, fn ($q) => $q->where('branch_id', $scopedBranchId))
             ->when(is_string($request->input('status')) && $request->input('status') !== '', fn ($q) => $q->where('status', (string) $request->input('status')))
             ->when($request->integer('sales_order_id'), fn ($q, $id) => $q->where('sales_order_id', $id))
@@ -70,6 +76,8 @@ class DeliveryOrderController extends Controller
         if ($salesOrder === null) {
             abort(404);
         }
+
+        $this->abortUnlessCompanyInScope($request, $salesOrder->company_id !== null ? (int) $salesOrder->company_id : null);
 
         $validated = $this->validatedPayload($request);
         $items = $validated['items'];
@@ -114,12 +122,14 @@ class DeliveryOrderController extends Controller
     public function salesOrderOptions(Request $request): JsonResponse
     {
         $scopedBranchId = $this->resolveBranchScope($request->integer('branch_id') ?: null);
+        $companyId = $this->activeCompanyId($request);
 
         $search = is_string($request->input('search')) ? trim((string) $request->input('search')) : '';
         $term = '%' . addcslashes($search, '%_\\') . '%';
 
         $orders = SalesOrder::query()
             ->with('customer:id,name')
+            ->tap(fn ($q) => CompanyQueryScope::apply($q, $companyId))
             ->whereIn('status', [SalesOrder::STATUS_CONFIRMED, SalesOrder::STATUS_PARTIALLY_DELIVERED])
             ->when($scopedBranchId !== null, fn ($q) => $q->where('branch_id', $scopedBranchId))
             ->when($search !== '', fn ($q) => $q->where(fn ($sub) => $sub

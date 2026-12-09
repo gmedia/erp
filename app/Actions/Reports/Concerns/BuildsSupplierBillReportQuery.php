@@ -121,13 +121,16 @@ trait BuildsSupplierBillReportQuery
             'due_date' => 'sb.due_date',
             'grand_total' => 'sb.grand_total',
             'amount_due' => 'sb.amount_due',
+            'status' => 'sb.status',
         ];
 
         $sortMap = array_merge($baseSortMap, $extraSortMap);
 
+        // Defense-in-depth (#1181): kolom urut hanya dari allowlist eksplisit; nilai asing jatuh ke default.
+        // `sort_by` yang lolos FormRequest tetapi tidak dipetakan (mis. alias hitung) diurutkan lewat default.
         $sortBy = $request->string('sort_by', $defaultSort)->toString();
-        $sortDirection = $request->string('sort_direction', $defaultDirection)->toString();
-        $resolvedSort = $sortMap[$sortBy] ?? $sortBy;
+        $resolvedSort = $sortMap[$sortBy] ?? $sortMap[$defaultSort] ?? 'sb.due_date';
+        $sortDirection = strtolower($request->string('sort_direction', $defaultDirection)->toString()) === 'desc' ? 'desc' : 'asc';
         $query->orderBy($resolvedSort, $sortDirection);
     }
 }

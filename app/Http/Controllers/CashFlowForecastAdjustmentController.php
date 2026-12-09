@@ -10,6 +10,7 @@ use App\Http\Requests\CashFlowForecast\UpdateCashFlowForecastAdjustmentRequest;
 use App\Http\Resources\CashFlowForecast\CashFlowForecastAdjustmentResource;
 use App\Models\Branch;
 use App\Models\CashFlowForecastAdjustment;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -38,9 +39,12 @@ class CashFlowForecastAdjustmentController extends Controller
         ]);
 
         $scopedBranchId = $this->resolveBranchScope(null);
+        $companyId = $this->activeCompanyId($request);
 
+        // Batas perusahaan (#1181): penyesuaian company-wide (branch null) milik perusahaan lain tidak boleh bocor.
         $items = CashFlowForecastAdjustment::query()
             ->with(['branch', 'creator'])
+            ->tap(fn (Builder $query) => CompanyQueryScope::apply($query, $companyId))
             ->when($scopedBranchId !== null, fn (Builder $query) => $query->where(fn (Builder $inner) => $inner
                 ->where('branch_id', $scopedBranchId)
                 ->orWhereNull('branch_id')))

@@ -10,6 +10,7 @@ use App\Actions\Currency\PreviewFxRevaluationAction;
 use App\Actions\Currency\ReverseFxRevaluationAction;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Currency\ReverseFxRevaluationRequest;
 use App\Http\Requests\Currency\SaveFxRevaluationRequest;
@@ -26,6 +27,7 @@ use Illuminate\Http\Response;
 class FxRevaluationController extends Controller
 {
     use ResolvesBranchScope;
+    use ResolvesCompanyScope;
 
     public function index(Request $request, IndexFxRevaluationsAction $action): AnonymousResourceCollection
     {
@@ -40,7 +42,7 @@ class FxRevaluationController extends Controller
             'per_page' => $this->intQuery($request, 'per_page') ?? 15,
         ];
 
-        return FxRevaluationResource::collection($action->execute($filters, $branchScope));
+        return FxRevaluationResource::collection($action->execute($filters, $branchScope, $this->activeCompanyId($request)));
     }
 
     public function preview(SaveFxRevaluationRequest $request, PreviewFxRevaluationAction $action): JsonResponse

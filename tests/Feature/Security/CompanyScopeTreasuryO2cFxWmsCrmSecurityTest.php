@@ -1,0 +1,444 @@
+<?php
+
+use App\Models\Account;
+use App\Models\Branch;
+use App\Models\CashAdvance;
+use App\Models\CashFlowForecastAdjustment;
+use App\Models\Company;
+use App\Models\CrmActivity;
+use App\Models\CrmLead;
+use App\Models\CrmOpportunity;
+use App\Models\Customer;
+use App\Models\CustomerInvoice;
+use App\Models\DeliveryOrder;
+use App\Models\Employee;
+use App\Models\Employment;
+use App\Models\ExchangeRate;
+use App\Models\ExpenseClaim;
+use App\Models\FiscalYear;
+use App\Models\FxRevaluation;
+use App\Models\LandedCost;
+use App\Models\Permission;
+use App\Models\PettyCashFund;
+use App\Models\PettyCashTransaction;
+use App\Models\Product;
+use App\Models\ProductLot;
+use App\Models\ProductSerial;
+use App\Models\SalesOrder;
+use App\Models\SalesQuotation;
+use App\Models\SalesReturn;
+use App\Models\User;
+use App\Models\Warehouse;
+use Database\Factories\CashAdvanceFactory;
+use Database\Seeders\CoaSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
+
+use function Pest\Laravel\deleteJson;
+use function Pest\Laravel\getJson;
+use function Pest\Laravel\postJson;
+use function Pest\Laravel\putJson;
+
+uses(RefreshDatabase::class)->group('company-scope-security');
+
+beforeEach(function () {
+    // Dana kas kecil membutuhkan akun GL kas (11120) dari COA aktif; setiap test mandiri.
+    $this->seed(CoaSeeder::class);
+});
+
+/**
+ * Akun kas kecil (11120) dari COA aktif.
+ */
+function cssCashAccountId(): int
+{
+    return (int) Account::query()
+        ->whereHas('coaVersion', fn ($query) => $query->where('name', 'COA 2026 Enhanced'))
+        ->where('code', '11120')
+        ->value('id');
+}
+
+/**
+ * Perusahaan default (A, dipakai fallback resolver) dan perusahaan kedua (B).
+ *
+ * @return array{0: Company, 1: Company}
+ */
+function cssCompanies(): array
+{
+    $a = Company::query()->orderByDesc('is_default')->orderBy('id')->firstOrFail();
+
+    return [$a, Company::factory()->create()];
+}
+
+/**
+ * Pengguna ber-employment di $company. $branch null = tanpa cabang (cocok untuk view_all_branches);
+ * $branch terisi = user satu cabang.
+ *
+ * @param  array<int, string>  $permissions
+ */
+function cssUser(Company $company, array $permissions, ?Branch $branch = null): User
+{
+    $user = User::factory()->create();
+    $employee = Employee::factory()->create(['user_id' => $user->id]);
+    Employment::factory()->create([
+        'employee_id' => $employee->id,
+        'company_id' => $company->id,
+        'branch_id' => $branch?->id,
+        'department_id' => null,
+        'position_id' => null,
+        'is_current' => true,
+    ]);
+
+    $ids = [];
+    foreach ($permissions as $name) {
+        $ids[] = Permission::firstOrCreate(
+            ['name' => $name],
+            ['display_name' => ucwords(str_replace(['.', '-', '_'], ' ', $name))],
+        )->id;
+    }
+    $employee->permissions()->sync($ids);
+
+    return $user;
+}
+
+/**
+ * Daftar izin dasar + turunannya (lihat/ubah/hapus/buat) + view_all_branches (TANPA view_all_companies).
+ *
+ * @return array<int, string>
+ */
+function cssPermissions(string $permission): array
+{
+    return [$permission, "{$permission}.create", "{$permission}.edit", "{$permission}.delete", 'view_all_branches'];
+}
+
+/**
+ * Kunci publik (ulid, fallback id) setiap baris daftar.
+ *
+ * @return array<int, string>
+ */
+function cssKeys(string $url, array $headers = []): array
+{
+    return collect(getJson($url, $headers)->assertOk()->json('data'))
+        ->map(fn (array $row): string => (string) ($row['ulid'] ?? $row['id']))
+        ->all();
+}
+
+function cssWarehouse(Branch $branch): Warehouse
+{
+    return Warehouse::factory()->create(['branch_id' => $branch->id, 'company_id' => $branch->company_id]);
+}
+
+function cssSalesOrder(Company $company, Branch $branch): SalesOrder
+{
+    return SalesOrder::factory()->create([
+        'company_id' => $company->id,
+        'branch_id' => $branch->id,
+        'customer_id' => Customer::factory()->create(['branch_id' => $branch->id])->id,
+    ]);
+}
+
+function cssDeliveryOrder(Company $company, Branch $branch): DeliveryOrder
+{
+    $order = cssSalesOrder($company, $branch);
+
+    return DeliveryOrder::query()->create([
+        'delivery_number' => 'DO-CSS-' . strtoupper(substr(md5((string) microtime(true) . $branch->id), 0, 8)),
+        'sales_order_id' => $order->id,
+        'customer_id' => $order->customer_id,
+        'branch_id' => $branch->id,
+        'warehouse_id' => cssWarehouse($branch)->id,
+        'company_id' => $company->id,
+        'fiscal_year_id' => FiscalYear::factory()->create()->id,
+        'delivery_date' => now()->toDateString(),
+        'status' => DeliveryOrder::STATUS_DRAFT,
+    ]);
+}
+
+describe('Treasury, O2C, FX, WMS, CRM: user view_all_branches tanpa view_all_companies terkunci pada perusahaannya', function () {
+    it('index hanya memuat perusahaan aktif; show/destroy record perusahaan lain 403 tanpa mutasi', function (string $permission, string $path, Closure $make) {
+        [$companyA, $companyB] = cssCompanies();
+        $branchA = Branch::factory()->create(['company_id' => $companyA->id]);
+        $branchB = Branch::factory()->create(['company_id' => $companyB->id]);
+
+        $recordA = $make($companyA, $branchA);
+        $recordB = $make($companyB, $branchB);
+        expect((int) $recordA->company_id)->toBe($companyA->id)
+            ->and((int) $recordB->company_id)->toBe($companyB->id);
+
+        Sanctum::actingAs(cssUser($companyA, cssPermissions($permission)));
+
+        $keys = cssKeys("/api/{$path}?per_page=100");
+        expect($keys)->toContain((string) $recordA->getRouteKey())
+            ->not->toContain((string) $recordB->getRouteKey());
+
+        getJson("/api/{$path}/{$recordA->getRouteKey()}")->assertOk();
+        getJson("/api/{$path}/{$recordB->getRouteKey()}")
+            ->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+        deleteJson("/api/{$path}/{$recordB->getRouteKey()}")
+            ->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+        expect($recordB::query()->whereKey($recordB->getKey())->exists())->toBeTrue();
+
+        // Header perusahaan lain tanpa view_all_companies ditolak seragam.
+        getJson("/api/{$path}", ['X-Company-Id' => (string) $companyB->id])
+            ->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+
+        // Kontrol positif: view_all_companies + X-Company-Id memperlihatkan hanya milik B.
+        Sanctum::actingAs(cssUser($companyA, [...cssPermissions($permission), 'view_all_companies']));
+        $keysB = cssKeys("/api/{$path}?per_page=100", ['X-Company-Id' => (string) $companyB->id]);
+        expect($keysB)->toContain((string) $recordB->getRouteKey())
+            ->not->toContain((string) $recordA->getRouteKey());
+    })->with([
+        'CashAdvance' => ['cash_advance', 'cash-advances', fn (Company $c, Branch $b) => CashAdvance::factory()->create([
+            'employee_id' => CashAdvanceFactory::employeeWithBranch($b)->id,
+            'branch_id' => $b->id,
+            'company_id' => $c->id,
+        ])],
+        'ExpenseClaim' => ['expense_claim', 'expense-claims', fn (Company $c, Branch $b) => ExpenseClaim::factory()->create([
+            'employee_id' => CashAdvanceFactory::employeeWithBranch($b)->id,
+            'branch_id' => $b->id,
+            'company_id' => $c->id,
+        ])],
+        'PettyCashFund' => ['petty_cash', 'petty-cash-funds', fn (Company $c, Branch $b) => PettyCashFund::factory()->create([
+            'branch_id' => $b->id,
+            'company_id' => $c->id,
+            'gl_account_id' => cssCashAccountId(),
+        ])],
+        'SalesOrder' => ['sales_order', 'sales-orders', fn (Company $c, Branch $b) => cssSalesOrder($c, $b)],
+        'DeliveryOrder' => ['delivery_order', 'delivery-orders', fn (Company $c, Branch $b) => cssDeliveryOrder($c, $b)],
+        'SalesReturn' => ['sales_return', 'sales-returns', fn (Company $c, Branch $b) => SalesReturn::factory()->create([
+            'company_id' => $c->id,
+            'branch_id' => $b->id,
+            'customer_id' => Customer::factory()->create(['branch_id' => $b->id])->id,
+            'warehouse_id' => cssWarehouse($b)->id,
+        ])],
+        'SalesQuotation' => ['sales_quotation', 'sales-quotations', fn (Company $c, Branch $b) => SalesQuotation::factory()->create([
+            'company_id' => $c->id,
+            'branch_id' => $b->id,
+            'customer_id' => Customer::factory()->create(['branch_id' => $b->id])->id,
+        ])],
+        'FxRevaluation' => ['fx_revaluation', 'fx-revaluations', fn (Company $c, Branch $b) => FxRevaluation::query()->create([
+            'revaluation_number' => 'FXR-CSS-' . strtoupper(substr(md5((string) microtime(true) . $b->id), 0, 8)),
+            'company_id' => $c->id,
+            'branch_id' => $b->id,
+            'revaluation_date' => now()->toDateString(),
+            'status' => FxRevaluation::STATUS_DRAFT,
+        ])],
+        'ExchangeRate' => ['exchange_rate', 'exchange-rates', fn (Company $c, Branch $b) => ExchangeRate::factory()->create([
+            'company_id' => $c->id,
+            'branch_id' => $b->id,
+        ])],
+        'LandedCost' => ['landed_cost', 'landed-costs', fn (Company $c, Branch $b) => LandedCost::factory()->create([
+            'company_id' => $c->id,
+            'branch_id' => $b->id,
+        ])],
+        'CrmLead' => ['crm_lead', 'crm-leads', fn (Company $c, Branch $b) => CrmLead::factory()->create([
+            'company_id' => $c->id,
+            'branch_id' => $b->id,
+        ])],
+        'CrmOpportunity' => ['crm_opportunity', 'crm-opportunities', fn (Company $c, Branch $b) => CrmOpportunity::factory()->create([
+            'company_id' => $c->id,
+            'branch_id' => $b->id,
+        ])],
+        'CrmActivity' => ['crm_activity', 'crm-activities', fn (Company $c, Branch $b) => CrmActivity::factory()
+            ->forLead(CrmLead::factory()->create(['company_id' => $c->id, 'branch_id' => $b->id]))
+            ->create(['company_id' => $c->id])],
+    ]);
+
+    it('PettyCashTransaction, ProductLot, dan ProductSerial: index, show, dan ubah lintas perusahaan ditolak', function (string $permission, string $path, Closure $make) {
+        [$companyA, $companyB] = cssCompanies();
+        $branchA = Branch::factory()->create(['company_id' => $companyA->id]);
+        $branchB = Branch::factory()->create(['company_id' => $companyB->id]);
+
+        $recordA = $make($companyA, $branchA);
+        $recordB = $make($companyB, $branchB);
+
+        Sanctum::actingAs(cssUser($companyA, cssPermissions($permission)));
+
+        $keys = cssKeys("/api/{$path}?per_page=100");
+        expect($keys)->toContain((string) $recordA->getRouteKey())
+            ->not->toContain((string) $recordB->getRouteKey());
+
+        getJson("/api/{$path}/{$recordA->getRouteKey()}")->assertOk();
+        getJson("/api/{$path}/{$recordB->getRouteKey()}")
+            ->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+        putJson("/api/{$path}/{$recordB->getRouteKey()}", ['notes' => 'Diubah lintas perusahaan'])
+            ->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+    })->with([
+        'PettyCashTransaction' => ['petty_cash', 'petty-cash-transactions', fn (Company $c, Branch $b) => PettyCashTransaction::factory()->create([
+            'petty_cash_fund_id' => PettyCashFund::factory()->create(['branch_id' => $b->id, 'company_id' => $c->id, 'gl_account_id' => cssCashAccountId()])->id,
+            'branch_id' => $b->id,
+            'company_id' => $c->id,
+        ])],
+        'ProductLot' => ['product_lot', 'product-lots', fn (Company $c, Branch $b) => ProductLot::factory()->create([
+            'branch_id' => $b->id,
+            'company_id' => $c->id,
+            'warehouse_id' => cssWarehouse($b)->id,
+        ])],
+        'ProductSerial' => ['product_serial', 'product-serials', fn (Company $c, Branch $b) => ProductSerial::factory()->create([
+            'branch_id' => $b->id,
+            'company_id' => $c->id,
+            'warehouse_id' => cssWarehouse($b)->id,
+        ])],
+    ]);
+
+    it('payload tulis yang merujuk record perusahaan lain ditolak 403 tanpa membuat data', function () {
+        [$companyA, $companyB] = cssCompanies();
+        $branchB = Branch::factory()->create(['company_id' => $companyB->id]);
+        $fundB = PettyCashFund::factory()->create(['branch_id' => $branchB->id, 'company_id' => $companyB->id, 'gl_account_id' => cssCashAccountId()]);
+        $employeeB = CashAdvanceFactory::employeeWithBranch($branchB);
+
+        Sanctum::actingAs(cssUser($companyA, [
+            ...cssPermissions('petty_cash'),
+            ...cssPermissions('cash_advance'),
+            ...cssPermissions('sales_return'),
+        ]));
+
+        postJson('/api/petty-cash-transactions', ['petty_cash_fund_id' => $fundB->id, 'amount' => '1000.00'])
+            ->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+        postJson('/api/cash-advances', ['employee_id' => $employeeB->id, 'amount' => '1000.00'])
+            ->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+        postJson('/api/petty-cash-funds', ['branch_id' => $branchB->id, 'code' => 'KK-LINTAS', 'name' => 'Lintas'])
+            ->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+
+        $deliveryB = cssDeliveryOrder($companyB, $branchB);
+        postJson('/api/sales-returns', ['delivery_order_id' => $deliveryB->ulid])
+            ->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+        expect(PettyCashTransaction::query()->where('petty_cash_fund_id', $fundB->id)->count())->toBe(0)
+            ->and(SalesReturn::query()->count())->toBe(0);
+    });
+});
+
+describe('Cash Flow Forecast & Adjustment: batas perusahaan', function () {
+    it('adjustment branch_id NULL milik perusahaan lain tidak bocor ke view_all_branches maupun user satu cabang', function () {
+        [$companyA, $companyB] = cssCompanies();
+        $branchA = Branch::factory()->create(['company_id' => $companyA->id]);
+
+        $payload = fn (Company $company, string $description): array => [
+            'branch_id' => null,
+            'company_id' => $company->id,
+            'scenario' => 'base',
+            'direction' => 'inflow',
+            'category' => 'other',
+            'expected_date' => now()->addDays(5)->toDateString(),
+            'currency' => 'IDR',
+            'amount' => '777000.00',
+            'description' => $description,
+            'is_active' => true,
+        ];
+        $globalA = CashFlowForecastAdjustment::query()->create($payload($companyA, 'Penyesuaian global A'));
+        $globalB = CashFlowForecastAdjustment::query()->create($payload($companyB, 'Penyesuaian global B'));
+
+        foreach ([cssUser($companyA, cssPermissions('cash_flow_forecast_report')), cssUser($companyA, ['cash_flow_forecast_report'], $branchA)] as $user) {
+            Sanctum::actingAs($user);
+
+            $keys = cssKeys('/api/cash-flow-forecast-adjustments?per_page=100');
+            expect($keys)->toContain((string) $globalA->ulid)->not->toContain((string) $globalB->ulid);
+
+            getJson("/api/cash-flow-forecast-adjustments/{$globalB->ulid}")
+                ->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+
+            $forecast = getJson('/api/reports/cash-flow-forecast?scenario=base&horizon_days=30')->assertOk()->json('data.drilldown_items');
+            $labels = collect($forecast)->pluck('label')->all();
+            expect($labels)->toContain('Penyesuaian global A')->not->toContain('Penyesuaian global B');
+        }
+
+        Sanctum::actingAs(cssUser($companyA, [...cssPermissions('cash_flow_forecast_report')]));
+        deleteJson("/api/cash-flow-forecast-adjustments/{$globalB->ulid}")
+            ->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+        expect(CashFlowForecastAdjustment::query()->whereKey($globalB->id)->exists())->toBeTrue();
+
+        getJson('/api/reports/cash-flow-forecast', ['X-Company-Id' => (string) $companyB->id])
+            ->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+    });
+});
+
+describe('Aging Dashboard: batas perusahaan', function () {
+    it('piutang perusahaan lain tidak ikut dihitung dan daftar cabang hanya milik perusahaan aktif', function () {
+        [$companyA, $companyB] = cssCompanies();
+        $branchA = Branch::factory()->create(['company_id' => $companyA->id]);
+        $branchB = Branch::factory()->create(['company_id' => $companyB->id]);
+
+        CustomerInvoice::factory()->create([
+            'branch_id' => $branchB->id,
+            'company_id' => $companyB->id,
+            'customer_id' => Customer::factory()->create(['branch_id' => $branchB->id])->id,
+            'invoice_date' => now()->subDays(40)->toDateString(),
+            'due_date' => now()->subDays(10)->toDateString(),
+            'status' => 'overdue',
+            'currency' => 'IDR',
+            'grand_total' => '9000000.00',
+            'amount_received' => '0.00',
+            'amount_due' => '9000000.00',
+        ]);
+
+        Sanctum::actingAs(cssUser($companyA, cssPermissions('aging_dashboard')));
+        $data = getJson('/api/aging-dashboard')->assertOk()->json();
+        expect($data['ar_summary']['invoice_count'])->toBe(0)
+            ->and((float) $data['ar_summary']['total_outstanding'])->toBe(0.0)
+            ->and(collect($data['branches'])->pluck('id')->all())->toContain($branchA->id)->not->toContain($branchB->id);
+
+        getJson('/api/aging-dashboard', ['X-Company-Id' => (string) $companyB->id])
+            ->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+
+        // Kontrol positif: pengguna dengan view_all_companies melihat piutang B.
+        Sanctum::actingAs(cssUser($companyA, [...cssPermissions('aging_dashboard'), 'view_all_companies']));
+        $dataB = getJson('/api/aging-dashboard', ['X-Company-Id' => (string) $companyB->id])->assertOk()->json();
+        expect($dataB['ar_summary']['invoice_count'])->toBe(1);
+    });
+});
+
+describe('WMS Barcode Lookup: batas perusahaan', function () {
+    it('produk, lot, dan serial perusahaan lain (termasuk produk branch_id NULL) tidak ditemukan', function () {
+        [$companyA, $companyB] = cssCompanies();
+        $branchA = Branch::factory()->create(['company_id' => $companyA->id]);
+        $branchB = Branch::factory()->create(['company_id' => $companyB->id]);
+
+        $productB = Product::factory()->create(['branch_id' => null, 'company_id' => $companyB->id, 'code' => 'BRC-PRD-B']);
+        $productA = Product::factory()->create(['branch_id' => null, 'company_id' => $companyA->id, 'code' => 'BRC-PRD-A']);
+        ProductLot::factory()->create([
+            'branch_id' => $branchB->id,
+            'company_id' => $companyB->id,
+            'warehouse_id' => cssWarehouse($branchB)->id,
+            'lot_number' => 'LOT-CSS-B',
+        ]);
+        ProductSerial::factory()->create([
+            'branch_id' => $branchB->id,
+            'company_id' => $companyB->id,
+            'warehouse_id' => cssWarehouse($branchB)->id,
+            'serial_number' => 'SN-CSS-B',
+        ]);
+
+        foreach ([
+            'view_all_branches' => cssUser($companyA, ['product_lot', 'view_all_branches']),
+            'single branch' => cssUser($companyA, ['product_lot'], $branchA),
+        ] as $label => $user) {
+            Sanctum::actingAs($user);
+
+            foreach (['BRC-PRD-B', 'LOT-CSS-B', 'SN-CSS-B'] as $code) {
+                getJson('/api/wms/barcode-lookup?code=' . $code)
+                    ->assertNotFound("{$label}: {$code} bocor lintas perusahaan");
+            }
+
+            getJson('/api/wms/barcode-lookup?code=BRC-PRD-A')
+                ->assertOk()
+                ->assertJsonPath('data.match_type', 'product')
+                ->assertJsonPath('data.product.id', $productA->id);
+        }
+
+        expect($productB->company_id)->toBe($companyB->id);
+    });
+});
+
+describe('Kurs & revaluasi: batas perusahaan pada preview/store', function () {
+    it('kurs perusahaan lain tidak terlihat oleh user perusahaan A', function () {
+        [$companyA, $companyB] = cssCompanies();
+        $rateB = ExchangeRate::factory()->create(['company_id' => $companyB->id, 'branch_id' => null]);
+        $rateA = ExchangeRate::factory()->create(['company_id' => $companyA->id, 'branch_id' => null]);
+
+        Sanctum::actingAs(cssUser($companyA, cssPermissions('exchange_rate')));
+
+        $keys = cssKeys('/api/exchange-rates?per_page=100');
+        expect($keys)->toContain((string) $rateA->ulid)->not->toContain((string) $rateB->ulid);
+        putJson("/api/exchange-rates/{$rateB->ulid}", ['notes' => 'Diubah lintas perusahaan'])
+            ->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+    });
+});

@@ -4,6 +4,7 @@ namespace App\Actions\AgingDashboard;
 
 use App\Actions\Concerns\AssertsSingleCurrency;
 use App\Actions\Reports\Concerns\AgingReportBoundaries;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -74,7 +75,7 @@ class GetAgingDashboardDataAction
      *     }>
      * }
      */
-    public function execute(string $asOfDate, ?int $branchId = null, string $currencyMode = 'original'): array
+    public function execute(string $asOfDate, ?int $branchId = null, string $currencyMode = 'original', ?int $companyId = null): array
     {
         $asOf = Carbon::parse($asOfDate)->startOfDay();
         $asOfStr = $asOf->toDateString();
@@ -94,12 +95,14 @@ class GetAgingDashboardDataAction
                 self::AR_OUTSTANDING_STATUSES,
                 $branchId,
                 'aging-dashboard:ar',
+                $companyId,
             );
             $this->guardHomogeneousCurrency(
                 'supplier_bills',
                 self::AP_OUTSTANDING_STATUSES,
                 $branchId,
                 'aging-dashboard:ap',
+                $companyId,
             );
         }
 
@@ -117,6 +120,7 @@ class GetAgingDashboardDataAction
             $isBase
                 ? $this->historicalArDueBaseSql('ci', $asOfStr)
                 : $this->historicalArDueSql('ci', $asOfStr),
+            $companyId,
         );
 
         $apRow = $this->aggregateBuckets(
@@ -133,6 +137,7 @@ class GetAgingDashboardDataAction
             $isBase
                 ? $this->historicalApDueBaseSql('sb', $asOfStr)
                 : $this->historicalApDueSql('sb', $asOfStr),
+            $companyId,
         );
 
         $arSummary = $this->buildSummary($arRow);
@@ -143,8 +148,8 @@ class GetAgingDashboardDataAction
             'ap_summary' => $apSummary,
             'ar_buckets' => $this->buildBuckets($arSummary),
             'ap_buckets' => $this->buildBuckets($apSummary),
-            'top_overdue_customers' => $this->topOverdueCustomers($branchId, $asOf, $isBase),
-            'top_overdue_suppliers' => $this->topOverdueSuppliers($branchId, $asOf, $isBase),
+            'top_overdue_customers' => $this->topOverdueCustomers($branchId, $asOf, $isBase, $companyId),
+            'top_overdue_suppliers' => $this->topOverdueSuppliers($branchId, $asOf, $isBase, $companyId),
         ];
     }
 
@@ -164,6 +169,7 @@ class GetAgingDashboardDataAction
         string $d61,
         string $d90,
         string $dueSql,
+        ?int $companyId = null,
     ) {
         $alias = $table === 'customer_invoices' ? 'ci' : 'sb';
         $dateColumn = $table === 'customer_invoices' ? 'invoice_date' : 'bill_date';
@@ -177,6 +183,8 @@ class GetAgingDashboardDataAction
         if ($branchId !== null) {
             $query->where("{$alias}.branch_id", $branchId);
         }
+
+        CompanyQueryScope::applyColumn($query, "{$alias}.company_id", $companyId);
 
         $due = $dueSql;
         $dueCol = "{$alias}.due_date";
@@ -287,9 +295,9 @@ class GetAgingDashboardDataAction
      *     max_days_overdue: int,
      * }>
      */
-    private function topOverdueCustomers(?int $branchId, Carbon $asOf, bool $isBase = false): array
+    private function topOverdueCustomers(?int $branchId, Carbon $asOf, bool $isBase = false, ?int $companyId = null): array
     {
-        return $this->topOverduePartners('customer', $branchId, $asOf, $isBase);
+        return $this->topOverduePartners('customer', $branchId, $asOf, $isBase, $companyId);
     }
 
     /**
@@ -303,16 +311,16 @@ class GetAgingDashboardDataAction
      *     max_days_overdue: int,
      * }>
      */
-    private function topOverdueSuppliers(?int $branchId, Carbon $asOf, bool $isBase = false): array
+    private function topOverdueSuppliers(?int $branchId, Carbon $asOf, bool $isBase = false, ?int $companyId = null): array
     {
-        return $this->topOverduePartners('supplier', $branchId, $asOf, $isBase);
+        return $this->topOverduePartners('supplier', $branchId, $asOf, $isBase, $companyId);
     }
 
     /**
      * @param  'customer'|'supplier'  $type
      * @return array<int, array<string, mixed>>
      */
-    private function topOverduePartners(string $type, ?int $branchId, Carbon $asOf, bool $isBase = false): array
+    private function topOverduePartners(string $type, ?int $branchId, Carbon $asOf, bool $isBase = false, ?int $companyId = null): array
     {
         $asOfStr = $asOf->toDateString();
 
@@ -363,6 +371,8 @@ class GetAgingDashboardDataAction
             $documents->where("{$tableAlias}.branch_id", $branchId);
         }
 
+        CompanyQueryScope::applyColumn($documents, "{$tableAlias}.company_id", $companyId);
+
         $overdueCase = 'CASE WHEN d.due_date < ? THEN d.due_amount ELSE 0 END';
 
         $rows = DB::query()
@@ -409,12 +419,15 @@ class GetAgingDashboardDataAction
         array $statuses,
         ?int $branchId,
         string $context,
+        ?int $companyId = null,
     ): void {
         $query = DB::table($table)->whereIn('status', $statuses);
 
         if ($branchId !== null) {
             $query->where('branch_id', $branchId);
         }
+
+        CompanyQueryScope::applyColumn($query, "{$table}.company_id", $companyId);
 
         $this->assertSingleCurrency($query, $context);
     }

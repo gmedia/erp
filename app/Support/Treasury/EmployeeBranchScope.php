@@ -73,6 +73,39 @@ final class EmployeeBranchScope
     }
 
     /**
+     * Perusahaan penempatan karyawan saat ini (employment is_current; fallback perusahaan cabang).
+     * Null bila input bukan angka atau karyawan tidak punya penempatan; caller memperlakukan null sebagai "tidak terbukti milik perusahaan lain".
+     */
+    public static function currentCompanyIdOf(mixed $employeeId): ?int
+    {
+        if (! self::isIntLike($employeeId)) {
+            return null;
+        }
+
+        $employment = Employment::query()
+            ->with('branch')
+            ->where('employee_id', (int) $employeeId)
+            ->where('is_current', true)
+            ->first();
+
+        return $employment !== null ? self::companyIdOf($employment) : null;
+    }
+
+    /**
+     * Perusahaan pemilik uang muka yang dirujuk payload; null bila id tidak valid / tidak ditemukan.
+     */
+    public static function cashAdvanceCompanyIdOf(mixed $cashAdvanceId): ?int
+    {
+        if (! self::isIntLike($cashAdvanceId)) {
+            return null;
+        }
+
+        $companyId = CashAdvance::query()->whereKey((int) $cashAdvanceId)->value('company_id');
+
+        return $companyId !== null ? (int) $companyId : null;
+    }
+
+    /**
      * Karyawan target harus berada di cabang yang diizinkan sebelum validasi (anti-oracle).
      * Dipakai bersama oleh CashAdvanceController dan ExpenseClaimController (refactor CPD).
      *

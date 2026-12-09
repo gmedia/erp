@@ -10,11 +10,13 @@ use App\Actions\ExpenseClaims\SubmitExpenseClaimAction;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Treasury\SaveExpenseClaimRequest;
 use App\Http\Resources\Treasury\ExpenseClaimResource;
 use App\Models\ExpenseClaim;
 use App\Support\Accounting\PostableAccountRule;
+use App\Support\Company\CompanyQueryScope;
 use App\Support\Treasury\EmployeeBranchScope;
 use App\Support\Treasury\TreasuryListFilters;
 use Illuminate\Http\JsonResponse;
@@ -27,6 +29,7 @@ class ExpenseClaimController extends Controller
 {
     use EnforcesBranchRecordScope;
     use ResolvesBranchScope;
+    use ResolvesCompanyScope;
 
     public function index(Request $request): JsonResponse
     {
@@ -36,8 +39,11 @@ class ExpenseClaimController extends Controller
         $term = TreasuryListFilters::likeTerm($search);
         $statuses = TreasuryListFilters::statuses($request);
 
+        $companyId = $this->activeCompanyId($request);
+
         $claims = ExpenseClaim::query()
             ->with(ExpenseClaim::RESOURCE_RELATIONS)
+            ->tap(fn ($query) => CompanyQueryScope::apply($query, $companyId))
             ->when($scopedBranchId !== null, fn ($query) => $query->where('branch_id', $scopedBranchId))
             ->when($search !== '', fn ($query) => $query->where(fn ($sub) => $sub
                 ->where('claim_number', 'like', $term)
@@ -62,6 +68,8 @@ class ExpenseClaimController extends Controller
     {
         $employeeId = $request->input('employee_id');
         $this->ensureEmployeeInAllowedBranch($employeeId);
+        $this->abortUnlessCompanyInScope($request, EmployeeBranchScope::currentCompanyIdOf($employeeId));
+        $this->abortUnlessCompanyInScope($request, EmployeeBranchScope::cashAdvanceCompanyIdOf($request->input('cash_advance_id')));
 
         // B8: uang muka harus milik karyawan & cabang yang dipilih, dicek sebelum validasi (404).
         EmployeeBranchScope::ensureCashAdvanceOwnedOrFail(

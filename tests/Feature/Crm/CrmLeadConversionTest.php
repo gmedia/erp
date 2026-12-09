@@ -25,11 +25,15 @@ uses(RefreshDatabase::class)->group('crm');
 /**
  * User lintas-cabang penuh untuk CRUD dasar (tanpa batas cabang).
  */
-function crmFullAccessUser(): User
+/**
+ * @param  array<int, string>  $extraPermissions
+ */
+function crmFullAccessUser(array $extraPermissions = []): User
 {
     return createTestUserWithPermissions([
         'crm_lead', 'crm_lead.create', 'crm_lead.edit', 'crm_lead.delete', 'crm_lead.convert',
         'crm_activity', 'crm_activity.create', 'crm_activity.edit', 'crm_activity.delete',
+        ...$extraPermissions,
     ]);
 }
 
@@ -102,9 +106,10 @@ describe('CRUD prospek CRM', function () {
     it('membuat lead walau companies.id = 1 tidak ada dan company_id mengikuti cabang', function () {
         $company = Company::factory()->create();
         $branch = Branch::factory()->create(['company_id' => $company->id]);
-        Sanctum::actingAs(crmFullAccessUser());
+        // Konteks perusahaan aktif = perusahaan cabang (#1181): view_all_companies + X-Company-Id.
+        Sanctum::actingAs(crmFullAccessUser(['view_all_companies']));
 
-        postJson('/api/crm-leads', crmLeadPayload($branch->id))
+        postJson('/api/crm-leads', crmLeadPayload($branch->id), ['X-Company-Id' => (string) $company->id])
             ->assertCreated();
 
         expect(CrmLead::query()->where('branch_id', $branch->id)->value('company_id'))->toBe($company->id);

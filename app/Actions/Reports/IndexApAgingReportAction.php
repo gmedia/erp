@@ -24,7 +24,13 @@ class IndexApAgingReportAction
 
         $query = $this->buildFilteredQuery($request);
 
-        $this->applySupplierBillSorting($request, $query);
+        $this->applySupplierBillSorting($request, $query, extraSortMap: [
+            'current_amount' => 'current_amount',
+            'days_1_30' => 'days_1_30',
+            'days_31_60' => 'days_31_60',
+            'days_61_90' => 'days_61_90',
+            'days_over_90' => 'days_over_90',
+        ]);
 
         return $this->exportOrPaginate($request, $query);
     }

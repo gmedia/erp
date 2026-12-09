@@ -7,6 +7,7 @@ use App\Actions\DocumentSequences\GenerateDefaultDocumentNumberAction;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Concerns\ValidatesCrmPayload;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Crm\ConvertCrmLeadRequest;
@@ -14,6 +15,7 @@ use App\Http\Requests\Crm\SaveCrmLeadRequest;
 use App\Http\Resources\Crm\CrmLeadResource;
 use App\Models\Branch;
 use App\Models\CrmLead;
+use App\Support\Company\CompanyQueryScope;
 use App\Support\Database\TransactionRetrier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -30,6 +32,7 @@ class CrmLeadController extends Controller
 {
     use EnforcesBranchRecordScope;
     use ResolvesBranchScope;
+    use ResolvesCompanyScope;
     use ValidatesCrmPayload;
 
     private const LEAD_DOCUMENT_TYPE = 'crm_lead';
@@ -44,8 +47,11 @@ class CrmLeadController extends Controller
         $search = is_string($request->input('search')) ? trim((string) $request->input('search')) : '';
         $term = '%' . addcslashes($search, '%_\\') . '%';
 
+        $companyId = $this->activeCompanyId($request);
+
         $leads = CrmLead::query()
             ->with(CrmLead::RESOURCE_RELATIONS)
+            ->tap(fn ($q) => CompanyQueryScope::apply($q, $companyId))
             ->when($scopedBranchId !== null, fn ($q) => $q->where('branch_id', $scopedBranchId))
             ->when(is_string($request->input('status')) && $request->input('status') !== '', fn ($q) => $q->where('status', (string) $request->input('status')))
             ->when(is_string($request->input('source')) && $request->input('source') !== '', fn ($q) => $q->where('source', (string) $request->input('source')))

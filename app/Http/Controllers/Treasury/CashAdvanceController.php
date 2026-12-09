@@ -10,12 +10,14 @@ use App\Actions\CashAdvances\SubmitCashAdvanceAction;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Treasury\SaveCashAdvanceRequest;
 use App\Http\Resources\Treasury\CashAdvanceResource;
 use App\Models\CashAdvance;
 use App\Services\Currency\DocumentFxCalculator;
 use App\Support\Accounting\PostableAccountRule;
+use App\Support\Company\CompanyQueryScope;
 use App\Support\Treasury\EmployeeBranchScope;
 use App\Support\Treasury\TreasuryListFilters;
 use Illuminate\Http\JsonResponse;
@@ -32,6 +34,7 @@ class CashAdvanceController extends Controller
 {
     use EnforcesBranchRecordScope;
     use ResolvesBranchScope;
+    use ResolvesCompanyScope;
 
     public function index(Request $request): JsonResponse
     {
@@ -42,8 +45,11 @@ class CashAdvanceController extends Controller
         $statuses = TreasuryListFilters::statuses($request);
         $employeeId = TreasuryListFilters::positiveId($request, 'employee_id');
 
+        $companyId = $this->activeCompanyId($request);
+
         $advances = CashAdvance::query()
             ->with(CashAdvance::RESOURCE_RELATIONS)
+            ->tap(fn ($query) => CompanyQueryScope::apply($query, $companyId))
             ->when($scopedBranchId !== null, fn ($query) => $query->where('branch_id', $scopedBranchId))
             ->when($search !== '', fn ($query) => $query->where(fn ($sub) => $sub
                 ->where('advance_number', 'like', $term)
@@ -68,6 +74,7 @@ class CashAdvanceController extends Controller
     public function store(Request $request, CreateCashAdvanceAction $action): JsonResponse
     {
         $this->ensureEmployeeInAllowedBranch($request->input('employee_id'));
+        $this->abortUnlessCompanyInScope($request, EmployeeBranchScope::currentCompanyIdOf($request->input('employee_id')));
 
         $validated = $request->validate(SaveCashAdvanceRequest::rulesFor(isCreate: true));
 

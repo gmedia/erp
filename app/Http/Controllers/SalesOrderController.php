@@ -9,12 +9,14 @@ use App\Actions\SalesOrders\StoreSalesOrderAction;
 use App\Http\Controllers\Concerns\DeletesOnlyDraftDocuments;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\SalesOrders\StoreSalesOrderRequest;
 use App\Http\Requests\SalesOrders\UpdateSalesOrderRequest;
 use App\Http\Resources\SalesOrderResource;
 use App\Models\DeliveryOrder;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderBillingMilestone;
+use App\Support\Company\CompanyQueryScope;
 use App\Support\Database\TransactionRetrier;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
@@ -37,6 +39,7 @@ class SalesOrderController extends Controller
     use DeletesOnlyDraftDocuments;
     use EnforcesBranchRecordScope;
     use ResolvesBranchScope;
+    use ResolvesCompanyScope;
 
     /** Kolom NOT NULL: tidak boleh dikosongkan lewat PUT (nilai null dibuang, bukan ditimpa). */
     private const NON_NULLABLE_COLUMNS = [
@@ -58,8 +61,11 @@ class SalesOrderController extends Controller
         $status = $request->query('status');
         $search = $request->query('search');
 
+        $companyId = $this->activeCompanyId($request);
+
         $orders = SalesOrder::query()
             ->with(SalesOrderResource::RELATIONS)
+            ->tap(fn ($q) => CompanyQueryScope::apply($q, $companyId))
             ->when($scopedBranchId !== null, fn ($q) => $q->where('branch_id', $scopedBranchId))
             ->when(is_string($status) && $status !== '', fn ($q) => $q->where('status', $status))
             ->when($customerId !== null, fn ($q) => $q->where('customer_id', $customerId))
@@ -82,6 +88,7 @@ class SalesOrderController extends Controller
         $items = $validated['items'];
         $milestones = $validated['milestones'] ?? [];
         unset($validated['items'], $validated['milestones']);
+        $this->stampActiveCompany($request, $validated);
 
         $attributes = array_filter($validated, static fn ($value) => $value !== null);
         $attributes['branch_id'] = (int) $validated['branch_id'];
@@ -113,6 +120,10 @@ class SalesOrderController extends Controller
         $items = $validated['items'] ?? null;
         $milestones = $validated['milestones'] ?? [];
         unset($validated['items'], $validated['milestones']);
+
+        if (! empty($validated['company_id'])) {
+            $this->abortUnlessCompanyInScope($request, (int) $validated['company_id']);
+        }
 
         if (array_key_exists('branch_id', $validated)) {
             $this->ensureTargetBranchAllowed((int) $validated['branch_id'], $this->resolveBranchScope(null));
@@ -298,6 +309,8 @@ class SalesOrderController extends Controller
         if ($deliveryOrder === null || $deliveryOrder->sales_order_id !== $salesOrder->id) {
             abort(404);
         }
+
+        $this->abortUnlessCompanyInScope($request, $deliveryOrder->company_id !== null ? (int) $deliveryOrder->company_id : null);
 
         $this->ensureRecordInAllowedBranch($deliveryOrder->branch_id, $this->resolveBranchScope(null));
 

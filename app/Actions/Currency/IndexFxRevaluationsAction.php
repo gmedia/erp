@@ -3,6 +3,7 @@
 namespace App\Actions\Currency;
 
 use App\Models\FxRevaluation;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -14,14 +15,17 @@ class IndexFxRevaluationsAction
     /**
      * @param  array{search?: string, status?: string|null, date_from?: string|null, date_to?: string|null, per_page?: int}  $filters
      * @param  int|null  $branchScope  null = tanpa batasan cabang (pengguna view_all_branches)
+     * @param  int|null  $companyId  perusahaan aktif; null = tanpa batasan perusahaan
      */
-    public function execute(array $filters, ?int $branchScope): LengthAwarePaginator
+    public function execute(array $filters, ?int $branchScope, ?int $companyId = null): LengthAwarePaginator
     {
         $query = FxRevaluation::query()->with(['branch:id,name'])->latest('revaluation_date')->latest('id');
 
         if ($branchScope !== null) {
             $query->where('branch_id', $branchScope);
         }
+
+        CompanyQueryScope::apply($query, $companyId);
 
         $this->applyFilters($query, $filters);
 

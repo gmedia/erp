@@ -3,6 +3,7 @@
 namespace App\Services\Assistant\Tools;
 
 use App\Actions\AgingDashboard\GetAgingDashboardDataAction;
+use App\Domain\Company\CompanyScopeResolver;
 use App\Exceptions\Currency\MixedCurrencyException;
 use App\Models\User;
 use App\Services\Assistant\Tools\Concerns\ResolvesAssistantBranchScope;
@@ -55,7 +56,7 @@ abstract class AbstractAgingSummaryTool extends AbstractAssistantTool
         $asOf = $this->resolveAsOfDate($args['as_of_date'] ?? null);
 
         try {
-            $data = app(GetAgingDashboardDataAction::class)->execute($asOf, $branchId);
+            $data = app(GetAgingDashboardDataAction::class)->execute($asOf, $branchId, 'original', $this->companyIdFor($user));
         } catch (MixedCurrencyException $e) {
             return $this->mixedCurrencyResult($args, $asOf, $branchId, $e);
         }
@@ -84,6 +85,16 @@ abstract class AbstractAgingSummaryTool extends AbstractAssistantTool
 
     /** 'customer' | 'supplier' */
     abstract protected function partnerKey(): string;
+
+    /**
+     * Murni dari $user (tanpa request() global): tool juga berjalan di queue worker.
+     */
+    private function companyIdFor(User $user): ?int
+    {
+        $resolver = app(CompanyScopeResolver::class);
+
+        return $resolver->userCompanyId($user) ?? $resolver->defaultCompanyId();
+    }
 
     private function mixedCurrencyResult(array $args, string $asOf, ?int $branchId, MixedCurrencyException $e): ToolInvocationResult
     {

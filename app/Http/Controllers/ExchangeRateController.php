@@ -5,12 +5,14 @@ namespace App\Http\Controllers;
 use App\Actions\Currency\ResolveExchangeRateAction;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\Concerns\ValidatesExchangeRatePayload;
 use App\Http\Requests\ExchangeRates\StoreExchangeRateRequest;
 use App\Http\Requests\ExchangeRates\UpdateExchangeRateRequest;
 use App\Http\Resources\ExchangeRates\ExchangeRateResource;
 use App\Models\Currency;
 use App\Models\ExchangeRate;
+use App\Support\Company\CompanyQueryScope;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
@@ -28,6 +30,7 @@ use Illuminate\Validation\Rule;
 class ExchangeRateController extends Controller
 {
     use ResolvesBranchScope;
+    use ResolvesCompanyScope;
     use ValidatesExchangeRatePayload;
 
     private const SORTABLE = ['effective_from', 'from_currency', 'rate_type', 'rate', 'created_at'];
@@ -39,8 +42,12 @@ class ExchangeRateController extends Controller
         // Filter admin `?branch_id=X` hanya mengembalikan kurs cabang X (tanpa mencampur kurs global).
         $scopedBranchId = $this->resolveBranchScope(null);
 
+        $companyId = $this->activeCompanyId($request);
+
+        // Kurs milik perusahaan aktif; baris legacy tanpa company_id = perusahaan default (selaras middleware controller).
         $rates = ExchangeRate::query()
             ->with(['branch', 'creator'])
+            ->tap(fn (Builder $scope) => CompanyQueryScope::apply($scope, $companyId))
             ->when(
                 $scopedBranchId !== null,
                 fn (Builder $query) => $query->where(fn (Builder $inner) => $inner
@@ -82,6 +89,8 @@ class ExchangeRateController extends Controller
     public function store(StoreExchangeRateRequest $request): JsonResponse
     {
         $validated = $request->validated();
+        // Tetapkan perusahaan aktif request lebih dulu agar kurs global memakai perusahaan aktif, bukan default.
+        $this->activeCompanyId($request);
         $branchId = $this->parsePositiveBranchId($validated['branch_id'] ?? null);
         $this->assertWriteScope($branchId);
 
@@ -111,6 +120,7 @@ class ExchangeRateController extends Controller
     public function update(UpdateExchangeRateRequest $request, ExchangeRate $exchangeRate): JsonResponse
     {
         $validated = $request->validated();
+        $this->activeCompanyId($request);
         $this->assertWriteScope($exchangeRate->branch_id);
 
         if (array_key_exists('branch_id', $validated)) {
@@ -141,6 +151,7 @@ class ExchangeRateController extends Controller
      */
     public function resolve(Request $request, ResolveExchangeRateAction $action): JsonResponse
     {
+        $this->activeCompanyId($request);
         $allowedBranchId = $this->resolveBranchScope(null);
 
         if ($allowedBranchId !== null && $request->input('branch_id') !== null && $request->input('branch_id') !== '') {

@@ -8,11 +8,13 @@ use App\Actions\SalesQuotations\TransitionSalesQuotationStatusAction;
 use App\Http\Controllers\Concerns\DeletesOnlyDraftDocuments;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\SalesQuotations\StoreSalesQuotationRequest;
 use App\Http\Requests\SalesQuotations\UpdateSalesQuotationRequest;
 use App\Http\Resources\SalesOrderResource;
 use App\Http\Resources\SalesQuotationResource;
 use App\Models\SalesQuotation;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -32,13 +34,17 @@ class SalesQuotationController extends Controller
     use DeletesOnlyDraftDocuments;
     use EnforcesBranchRecordScope;
     use ResolvesBranchScope;
+    use ResolvesCompanyScope;
 
     public function index(Request $request): JsonResponse
     {
         $perPage = min(max((int) $request->integer('per_page', 15), 1), 100);
         $scopedBranchId = $this->resolveBranchScope($request->integer('branch_id') ?: null);
 
+        $companyId = $this->activeCompanyId($request);
+
         $quotations = SalesQuotation::query()
+            ->tap(fn ($q) => CompanyQueryScope::apply($q, $companyId))
             ->with(['customer', 'branch', 'department', 'items.product', 'items.unit', 'items.account', 'items.taxGroup'])
             ->when($scopedBranchId !== null, fn ($q) => $q->where('branch_id', $scopedBranchId))
             ->when($request->filled('status'), fn ($q) => $q->where('status', (string) $request->input('status')))
@@ -61,6 +67,7 @@ class SalesQuotationController extends Controller
         $validated = $request->validated();
         $items = $validated['items'];
         unset($validated['items']);
+        $this->stampActiveCompany($request, $validated);
 
         // Payload ke cabang lain untuk user ber-scope -> 403 (bukan diam-diam dipindah).
         $requestedBranchId = (int) $validated['branch_id'];
@@ -99,6 +106,10 @@ class SalesQuotationController extends Controller
         $validated = $request->validated();
         $items = $validated['items'] ?? null;
         unset($validated['items']);
+
+        if (! empty($validated['company_id'])) {
+            $this->abortUnlessCompanyInScope($request, (int) $validated['company_id']);
+        }
 
         if (array_key_exists('branch_id', $validated)) {
             $this->ensureTargetBranchAllowed((int) $validated['branch_id'], $this->resolveBranchScope(null));
