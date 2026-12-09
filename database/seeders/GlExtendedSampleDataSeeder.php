@@ -6,6 +6,7 @@ use App\Models\Account;
 use App\Models\AccountBalance;
 use App\Models\BankReconciliation;
 use App\Models\FiscalYear;
+use App\Models\JournalEntry;
 use App\Models\PeriodClosing;
 use App\Models\RecurringJournal;
 use App\Models\User;
@@ -16,6 +17,9 @@ use Illuminate\Support\Facades\DB;
 
 class GlExtendedSampleDataSeeder extends Seeder
 {
+    /** Awalan referensi jurnal manual draf demo; dikecualikan dari kunci renumber jurnal pengguna di DatabaseSeeder. */
+    public const DRAFT_REFERENCE_PREFIX = 'MNL-DRAFT-';
+
     public function run(): void
     {
         $user = User::query()->first() ?? User::factory()->create();
@@ -32,6 +36,7 @@ class GlExtendedSampleDataSeeder extends Seeder
             $this->seedBankReconciliations($fiscalYear, $accounts, $user);
             $this->seedPeriodClosings($fiscalYear, $accounts, $user);
             $this->seedAccountBalances($fiscalYear, $accounts);
+            $this->seedDraftManualJournal($fiscalYear, $accounts, $user);
         });
     }
 
@@ -256,6 +261,66 @@ class GlExtendedSampleDataSeeder extends Seeder
                 'created_by' => $user->id,
             ],
         );
+    }
+
+    /**
+     * Satu jurnal manual `draft` (seimbang) di tahun fiskal berjalan agar halaman Jurnal Umum dan Posting Jurnal punya
+     * contoh dokumen yang belum diposting (#1163). Berstatus draf, sehingga tidak masuk saldo terposting, neraca saldo,
+     * maupun ringkasan keuangan. Tanggal = awal bulan berjalan (di dalam tahun fiskal terbuka). Idempoten lewat
+     * (referensi, tahun fiskal); isi barisnya dibuat ulang hanya bila jurnal baru dibuat.
+     *
+     * @param  Collection<int, Account>  $accounts
+     */
+    private function seedDraftManualJournal(FiscalYear $fiscalYear, Collection $accounts, User $user): void
+    {
+        $reference = self::DRAFT_REFERENCE_PREFIX . $fiscalYear->name . '-001';
+
+        if (JournalEntry::query()->where('fiscal_year_id', $fiscalYear->id)->where('reference', $reference)->exists()) {
+            return;
+        }
+
+        $coaVersionId = DemoCalendar::currentCoaVersionId();
+        $codes = ['52000', '11110'];
+        $resolved = $coaVersionId === null
+            ? collect()
+            : Account::query()->where('coa_version_id', $coaVersionId)->whereIn('code', $codes)->where('is_active', true)->get()->keyBy('code');
+
+        $expense = $resolved->get('52000') ?? $accounts->first();
+        $bank = $resolved->get('11110') ?? $accounts->get(1) ?? $accounts->first();
+        $amount = '3250000.00';
+        $entryDate = now()->startOfMonth()->toDateString();
+
+        $entry = JournalEntry::query()->create([
+            'fiscal_year_id' => $fiscalYear->id,
+            'entry_number' => 'JV-' . $fiscalYear->name . '-' . $this->nextDraftSequence($fiscalYear),
+            'entry_date' => $entryDate,
+            'reference' => $reference,
+            'description' => 'Penyesuaian beban perjalanan dinas menunggu verifikasi',
+            'status' => 'draft',
+            'journal_type' => 'general',
+            'created_by' => $user->id,
+        ]);
+
+        $entry->lines()->createMany([
+            ['account_id' => $expense->id, 'debit' => $amount, 'credit' => '0.00', 'memo' => 'Beban perjalanan dinas'],
+            ['account_id' => $bank->id, 'debit' => '0.00', 'credit' => $amount, 'memo' => 'Pengeluaran kas untuk perjalanan dinas'],
+        ]);
+    }
+
+    /**
+     * Nomor urut JV berikutnya pada tahun fiskal (lima digit), sama dengan aturan CreateJournalEntryAction.
+     */
+    private function nextDraftSequence(FiscalYear $fiscalYear): string
+    {
+        $last = JournalEntry::query()
+            ->where('fiscal_year_id', $fiscalYear->id)
+            ->where('entry_number', 'like', 'JV-' . $fiscalYear->name . '-%')
+            ->orderByDesc('entry_number')
+            ->value('entry_number');
+
+        $sequence = $last === null ? 1 : ((int) substr((string) $last, -5)) + 1;
+
+        return str_pad((string) $sequence, 5, '0', STR_PAD_LEFT);
     }
 
     private function seedAccountBalances(FiscalYear $fiscalYear, Collection $accounts): void

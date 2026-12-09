@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Actions\Consolidation\RecomputeConsolidationAction;
 use App\Actions\Consolidation\RunConsolidationAction;
 use App\Actions\Intercompany\PostIntercompanyTransactionAction;
+use App\Actions\Intercompany\ReverseIntercompanyTransactionAction;
 use App\Actions\Intercompany\SaveIntercompanyTransactionAction;
 use App\Actions\JournalEntries\CreateJournalEntryAction;
 use App\Models\Account;
@@ -19,7 +20,9 @@ use App\Models\FiscalYear;
 use App\Models\IntercompanyEliminationRule;
 use App\Models\IntercompanyTransaction;
 use App\Models\JournalEntry;
+use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -34,10 +37,16 @@ use Illuminate\Support\Facades\DB;
  * - NLM  PT Nusantara Logistik Mandiri       anak 80%, IDR
  * - NTP  Nusantara Trading Pte. Ltd.         anak 100%, mata uang fungsional SGD
  *
- * Isi: cabang, kurs komersial PSAK 10 (SGD ke IDR), jurnal operasional per entitas, enam
- * transaksi antar perusahaan (empat diposting sebagai jurnal cermin, satu draf, satu menunggu
- * persetujuan), aturan eliminasi, satu eliminasi manual, dan satu run konsolidasi 30 Jun 2026
- * dengan snapshot kurs yang dibekukan (persamaan neraca seimbang, termasuk NCI 34000).
+ * Isi: cabang, kurs komersial PSAK 10 (SGD ke IDR), jurnal operasional per entitas, sembilan
+ * transaksi antar perusahaan (empat diposting sebagai jurnal cermin, sisanya draf, menunggu
+ * persetujuan, disetujui, dibalik, dan dibatalkan), aturan eliminasi, satu eliminasi manual, dan tiga
+ * run konsolidasi (31 Mar `locked`, 31 Mei `draft`, 30 Jun `completed`) dengan snapshot kurs yang
+ * dibekukan (run 30 Jun: persamaan neraca seimbang, termasuk NCI 34000).
+ *
+ * Kelengkapan tahap (#1163): sembilan transaksi antar perusahaan mencakup draft, pending_approval, approved, posted,
+ * reversed, dan cancelled (transaksi approved/reversed/cancelled bertanggal Juli 2026, setelah tanggal as-of run
+ * Juni, sehingga rekonsiliasi dan angka konsolidasi Juni tidak berubah); tiga run konsolidasi: Q1 `locked`
+ * (31 Mar), Mei `draft` (31 Mei), dan Juni `completed` (30 Jun, run terbaru dan satu-satunya yang punya eliminasi manual).
  *
  * Idempoten: setiap objek dikunci pada kunci alami (kode perusahaan, referensi dokumen/jurnal,
  * kombinasi kurs, nomor run), sehingga seed ulang tidak menggandakan data maupun menghabiskan
@@ -49,6 +58,11 @@ class MultiEntityDemoSeeder extends Seeder
     public const DEMO_YEAR = 2026;
 
     private const AS_OF_DATE = '2026-06-30';
+
+    /** Run pelengkap tahap: as_of lebih awal dari run Juni agar run Juni tetap yang terbaru. */
+    private const LOCKED_AS_OF_DATE = '2026-03-31';
+
+    private const DRAFT_AS_OF_DATE = '2026-05-31';
 
     private const REQUIRED_ACCOUNTS = ['11110', '11200', '11300', '12100', '21100', '31000', '41000', '51000', '52000', '11900', '21900', '41950', '51950'];
 
@@ -62,6 +76,7 @@ class MultiEntityDemoSeeder extends Seeder
         private readonly CreateJournalEntryAction $journals,
         private readonly SaveIntercompanyTransactionAction $saveTransaction,
         private readonly PostIntercompanyTransactionAction $postTransaction,
+        private readonly ReverseIntercompanyTransactionAction $reverseTransaction,
         private readonly RunConsolidationAction $runConsolidation,
         private readonly RecomputeConsolidationAction $recompute,
     ) {}
@@ -88,7 +103,12 @@ class MultiEntityDemoSeeder extends Seeder
         $this->seedIntercompanyTransactions($currencies);
         $this->seedEliminationRules();
 
-        $run = $this->seedConsolidationRun($fiscalYear, $currencies['IDR']);
+        // Urutan kronologis: ConsolidationController::index mengurutkan created_at DESC, id DESC, sehingga
+        // run Juni (completed) dibuat paling akhir agar menjadi run default yang terbuka di UI.
+        $this->seedConsolidationRun($fiscalYear, $currencies['IDR'], self::LOCKED_AS_OF_DATE, 'Konsolidasi grup triwulan I 2026', ConsolidationRun::STATUS_LOCKED);
+        $this->seedConsolidationRun($fiscalYear, $currencies['IDR'], self::DRAFT_AS_OF_DATE, 'Simulasi konsolidasi grup posisi akhir Mei 2026', ConsolidationRun::STATUS_DRAFT);
+
+        $run = $this->seedConsolidationRun($fiscalYear, $currencies['IDR'], self::AS_OF_DATE, 'Konsolidasi grup semester I 2026');
         $this->seedManualElimination($run);
     }
 
@@ -317,6 +337,9 @@ class MultiEntityDemoSeeder extends Seeder
             ['ref' => 'ICT-NTP-NDS-001', 'from' => 'NTP', 'to' => 'NDS', 'type' => 'recharge', 'date' => '2026-06-12', 'currency' => 'SGD', 'amount' => '8000.00', 'status' => 'posted', 'description' => 'Penagihan ulang biaya pemasaran regional'],
             ['ref' => 'ICT-NDS-NLM-002', 'from' => 'NDS', 'to' => 'NLM', 'type' => 'sale', 'date' => '2026-07-08', 'currency' => 'IDR', 'amount' => '120000000.00', 'status' => 'draft', 'description' => 'Penjualan suku cadang armada'],
             ['ref' => 'ICT-NDS-NTP-002', 'from' => 'NDS', 'to' => 'NTP', 'type' => 'sale', 'date' => '2026-07-15', 'currency' => 'SGD', 'amount' => '30000.00', 'status' => 'pending_approval', 'description' => 'Penjualan lanjutan barang dagang triwulan III'],
+            ['ref' => 'ICT-NDS-NLM-003', 'from' => 'NDS', 'to' => 'NLM', 'type' => 'sale', 'date' => '2026-07-27', 'currency' => 'IDR', 'amount' => '90000000.00', 'status' => 'approved', 'description' => 'Penjualan persediaan suku cadang tambahan'],
+            ['ref' => 'ICT-NDS-NLM-004', 'from' => 'NDS', 'to' => 'NLM', 'type' => 'sale', 'date' => '2026-07-20', 'reversal_date' => '2026-07-28', 'currency' => 'IDR', 'amount' => '40000000.00', 'status' => 'reversed', 'description' => 'Penjualan barang dagang dengan nominal penagihan keliru'],
+            ['ref' => 'ICT-NLM-NDS-002', 'from' => 'NLM', 'to' => 'NDS', 'type' => 'recharge', 'date' => '2026-07-22', 'currency' => 'IDR', 'amount' => '15000000.00', 'status' => 'cancelled', 'description' => 'Penagihan ulang biaya sewa gudang bersama'],
         ];
 
         foreach ($transactions as $definition) {
@@ -349,21 +372,36 @@ class MultiEntityDemoSeeder extends Seeder
             'reference' => $definition['ref'],
         ]);
 
-        if ($definition['status'] === 'pending_approval') {
-            $transaction->update([
+        match ($definition['status']) {
+            'pending_approval' => $transaction->update([
                 'status' => IntercompanyTransaction::STATUS_PENDING_APPROVAL,
+                // Pengaju/pembuat dikosongkan: dokumen demo ini milik sistem, sehingga admin tetap dapat
+                // menyetujuinya tanpa terkena SoD (approval.self_approval_forbidden) saat seeder berjalan in-process.
+                'created_by' => null,
+                'submitted_by' => null,
                 'submitted_at' => now(),
-            ]);
-        }
+            ]),
+            'cancelled' => $transaction->update(['status' => IntercompanyTransaction::STATUS_CANCELLED]),
+            'approved' => $this->approve($transaction),
+            'posted' => $this->postTransaction->execute($this->approve($transaction)),
+            'reversed' => $this->reverseTransaction->execute(
+                $this->postTransaction->execute($this->approve($transaction)),
+                $definition['reversal_date'] ?? $definition['date'],
+                'Nominal penagihan keliru, dibalik lalu diterbitkan ulang',
+            ),
+            default => null,
+        };
+    }
 
-        if ($definition['status'] === 'posted') {
-            $transaction->update([
-                'status' => IntercompanyTransaction::STATUS_APPROVED,
-                'approved_at' => now(),
-            ]);
+    private function approve(IntercompanyTransaction $transaction): IntercompanyTransaction
+    {
+        $transaction->update([
+            'status' => IntercompanyTransaction::STATUS_APPROVED,
+            'approved_by' => User::query()->where('email', config('app.admin'))->value('id'),
+            'approved_at' => now(),
+        ]);
 
-            $this->postTransaction->execute($transaction);
-        }
+        return $transaction;
     }
 
     private function seedEliminationRules(): void
@@ -381,14 +419,14 @@ class MultiEntityDemoSeeder extends Seeder
         }
     }
 
-    private function seedConsolidationRun(FiscalYear $fiscalYear, Currency $reporting): ConsolidationRun
+    private function seedConsolidationRun(FiscalYear $fiscalYear, Currency $reporting, string $asOfDate, string $notes, string $finalStatus = ConsolidationRun::STATUS_COMPLETED): ConsolidationRun
     {
         $parent = $this->companies['NDS'];
 
         $existing = ConsolidationRun::query()
             ->where('parent_company_id', $parent->id)
             ->where('fiscal_year_id', $fiscalYear->id)
-            ->whereDate('as_of_date', self::AS_OF_DATE)
+            ->whereDate('as_of_date', $asOfDate)
             ->where('reporting_currency_id', $reporting->id)
             ->first();
 
@@ -396,13 +434,34 @@ class MultiEntityDemoSeeder extends Seeder
             return $existing;
         }
 
-        return $this->runConsolidation->execute([
+        $run = $this->runConsolidation->execute([
             'parent_company_id' => $parent->id,
             'fiscal_year_id' => $fiscalYear->id,
-            'as_of_date' => self::AS_OF_DATE,
+            'as_of_date' => $asOfDate,
             'reporting_currency_id' => $reporting->id,
-            'notes' => 'Konsolidasi grup semester I 2026',
+            'notes' => $notes,
         ]);
+
+        return $this->applyFinalStatus($run, $finalStatus);
+    }
+
+    /**
+     * Run baru selalu `completed` (setelah dihitung); `draft` dan `locked` dipasang sesudahnya, sama seperti
+     * penguncian lewat controller (pengunci + waktu kunci).
+     */
+    private function applyFinalStatus(ConsolidationRun $run, string $status): ConsolidationRun
+    {
+        if ($status === ConsolidationRun::STATUS_COMPLETED) {
+            return $run;
+        }
+
+        $run->update([
+            'status' => $status,
+            'locked_by' => $status === ConsolidationRun::STATUS_LOCKED ? User::query()->where('email', config('app.admin'))->value('id') : null,
+            'locked_at' => $status === ConsolidationRun::STATUS_LOCKED ? Carbon::parse($run->as_of_date)->addDays(10)->setTime(9, 0) : null,
+        ]);
+
+        return $run->refresh();
     }
 
     /**

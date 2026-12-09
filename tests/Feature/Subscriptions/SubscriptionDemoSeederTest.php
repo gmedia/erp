@@ -58,7 +58,7 @@ it('mengisi paket, langganan di semua tahap siklus hidup, dan catatan penagihan'
 
     $recordStatuses = SubscriptionBillingRecord::query()->pluck('status')->unique()->sort()->values()->all();
 
-    expect($recordStatuses)->toBe(['overdue', 'paid', 'pending'])
+    expect($recordStatuses)->toBe(['cancelled', 'overdue', 'paid', 'pending'])
         ->and(SubscriptionBillingRecord::query()->where('status', 'pending')->whereNull('customer_invoice_id')->whereNotNull('error_message')->count())->toBe(1);
 });
 
