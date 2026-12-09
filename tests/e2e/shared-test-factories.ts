@@ -8,7 +8,7 @@
 import { expect, Locator, Page, Response, test } from '@playwright/test';
 import ExcelJS from 'exceljs';
 import * as fs from 'node:fs';
-import { expectResponseOk, login } from './helpers';
+import { expectResponseOk, login, selectAsyncOption } from './helpers';
 
 // ==================== INTERFACES ====================
 
@@ -393,17 +393,11 @@ export function generateModuleTests(config: ModuleTestConfig) {
                     filterTest.filterType === 'select'
                 ) {
                     const combobox = container.getByRole('combobox').first();
-                    await combobox.click();
-                    const option = page
-                        .locator(
-                            '[role="option"]:visible, ul[aria-busy]:visible button:visible',
-                        )
-                        .filter({
-                            hasText: new RegExp(filterTest.filterValue, 'i'),
-                        })
-                        .first();
-                    await expect(option).toBeVisible();
-                    await option.click({ force: true });
+                    await selectAsyncOption(
+                        page,
+                        combobox,
+                        filterTest.filterValue,
+                    );
                     await expect(combobox).toContainText(
                         new RegExp(filterTest.filterValue, 'i'),
                     );
