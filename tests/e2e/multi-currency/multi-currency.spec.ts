@@ -2,7 +2,7 @@ import { expect, Page, test } from '@playwright/test';
 
 import { expectResponseOk, login } from '../helpers';
 
-// Cabang 1 tidak memiliki kurs seed terbuka; kurs seed 2020 ada di cabang 4.
+// Cabang 1 (Kantor Pusat) hanya memiliki kurs seed SGD/EUR/JPY; kurs USD seed ada di cabang lain, jadi kurs USD 2026 spec ini tidak bentrok.
 const FX_BRANCH_ID = 1;
 
 function uniqueSuffix(): string {
