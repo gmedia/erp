@@ -1,9 +1,11 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
     bearer,
+    cleanupSubscriptionData,
     createPlan,
     createSubscription,
     loadFixtures,
+    trackPlanCode,
     uniqueSuffix,
     type Fixtures,
     type PlanItem,
@@ -72,6 +74,12 @@ test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('app_locale', 'id'));
 });
 
+// Hapus paket, langganan, faktur, dan turunannya yang dibuat test ini (juga saat test gagal)
+// supaya database demo tidak tercemar data `Paket E2E ...`.
+test.afterEach(() => {
+    cleanupSubscriptionData();
+});
+
 test.describe('Paket Langganan', () => {
     test('tambah, ubah (tombol Perbarui + pratinjau harga), lalu hapus paket', async ({
         page,
@@ -80,6 +88,7 @@ test.describe('Paket Langganan', () => {
         const suffix = uniqueSuffix();
         const code = `UI-${suffix}`;
         const name = `Paket UI ${suffix}`;
+        trackPlanCode(code);
 
         await page.goto(`/subscriptions/plans?search=${code}`);
         await page.getByTestId('add-button').click();

@@ -42,7 +42,10 @@ export function createBomColumns(
             label: label('page.boms.column.code', 'BOM Code'),
             mobile: 'title',
             primary: true,
-            description: (row) => row.name,
+            // Nama BOM hanya tampil bila berbeda dari produk jadi; kalau tidak, kartu ponsel
+            // menampilkan nama produk dua kali (judul + subjudul).
+            description: (row) =>
+                row.name === row.finished_product?.name ? null : row.name,
         }),
         withMobileCardMeta(
             {
@@ -160,7 +163,7 @@ export function createBomColumns(
             enableHiding: false,
             size: 56,
             // Daftar kartu ponsel memakai meta ini (View/Edit/Delete); klon, aktifkan, dan arsipkan
-            // tersedia di dialog ledakan yang dibuka lewat View.
+            // tersedia di dialog penguraian komponen yang dibuka lewat View.
             meta: {
                 onView: actions.onView,
                 onEdit: actions.canEdit ? actions.onEdit : undefined,

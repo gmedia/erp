@@ -62,29 +62,15 @@ class WmsLotSerialSampleDataSeeder extends Seeder
             $companyId = $mainWarehouse->branch?->company_id;
 
             $this->seedLots($lotProduct, $mainWarehouse, $companyId);
-
-            ProductSerial::updateOrCreate(
-                [
-                    'product_id' => $serialProduct->id,
-                    'serial_number' => 'LP-2026-000123',
-                ],
-                [
-                    'company_id' => $companyId,
-                    'branch_id' => $mainWarehouse->branch_id,
-                    'warehouse_id' => $mainWarehouse->id,
-                    'product_lot_id' => null,
-                    'status' => ProductSerial::STATUS_IN_STOCK,
-                    'warranty_end_date' => now()->addYears(2)->toDateString(),
-                    'notes' => 'Unit baru dari pemasok, garansi pabrikan',
-                ]);
+            $this->seedSerials($serialProduct, $mainWarehouse, $companyId);
         }
 
         $this->command->info('WMS lot & serial sample data created successfully!');
     }
 
     /**
-     * Lot realistis: satu lot aktif yang kedaluwarsanya dekat (tab Segera Kedaluwarsa)
-     * dan satu lot karantina. Idempoten lewat kunci (warehouse_id, product_id, lot_number).
+     * Lot realistis untuk seluruh stage: aktif yang kedaluwarsanya dekat (tab Segera Kedaluwarsa),
+     * karantina, kedaluwarsa, dan habis terpakai. Idempoten lewat kunci (warehouse_id, product_id, lot_number).
      */
     private function seedLots(Product $product, Warehouse $warehouse, ?int $companyId): void
     {
@@ -109,6 +95,26 @@ class WmsLotSerialSampleDataSeeder extends Seeder
                 'status' => ProductLot::STATUS_QUARANTINE,
                 'notes' => 'Menunggu hasil uji mutu sebelum dilepas ke stok tersedia',
             ],
+            [
+                'lot_number' => 'LOT-2025-0007',
+                'manufacture_date' => now()->subMonths(15)->toDateString(),
+                'expiry_date' => now()->subDays(25)->toDateString(),
+                'qty_on_hand' => 18,
+                'qty_reserved' => 0,
+                'unit_cost' => 182000,
+                'status' => ProductLot::STATUS_EXPIRED,
+                'notes' => 'Melewati tanggal kedaluwarsa, ditahan untuk pemusnahan dan berita acara',
+            ],
+            [
+                'lot_number' => 'LOT-2026-0003',
+                'manufacture_date' => now()->subMonths(8)->toDateString(),
+                'expiry_date' => now()->addMonths(4)->toDateString(),
+                'qty_on_hand' => 0,
+                'qty_reserved' => 0,
+                'unit_cost' => 186000,
+                'status' => ProductLot::STATUS_DEPLETED,
+                'notes' => 'Seluruh stok lot sudah dikeluarkan ke pelanggan',
+            ],
         ];
 
         foreach ($lots as $lot) {
@@ -122,6 +128,39 @@ class WmsLotSerialSampleDataSeeder extends Seeder
                     'branch_id' => $warehouse->branch_id,
                     'company_id' => $companyId,
                     ...$lot,
+                ]);
+        }
+    }
+
+    /**
+     * Nomor seri untuk seluruh stage: tersedia, dipesan, dikirim, dikembalikan, dan dihapusbukukan.
+     * Idempoten lewat kunci (product_id, serial_number). Unit yang sudah dikirim tidak lagi
+     * berada di gudang.
+     */
+    private function seedSerials(Product $product, Warehouse $warehouse, ?int $companyId): void
+    {
+        $serials = [
+            ['LP-2026-000123', ProductSerial::STATUS_IN_STOCK, 2, 'Unit baru dari pemasok, garansi pabrikan', true],
+            ['LP-2026-000124', ProductSerial::STATUS_RESERVED, 2, 'Dipesan untuk pesanan penjualan pelanggan, menunggu pengiriman', true],
+            ['LP-2026-000125', ProductSerial::STATUS_DISPATCHED, 2, 'Sudah dikirim ke pelanggan melalui surat jalan', false],
+            ['LP-2026-000126', ProductSerial::STATUS_RETURNED, 1, 'Dikembalikan pelanggan karena salah spesifikasi, menunggu pemeriksaan', true],
+            ['LP-2026-000127', ProductSerial::STATUS_SCRAPPED, 0, 'Rusak berat saat pengiriman, dihapusbukukan dari persediaan', true],
+        ];
+
+        foreach ($serials as [$number, $status, $warrantyYears, $notes, $inWarehouse]) {
+            ProductSerial::updateOrCreate(
+                [
+                    'product_id' => $product->id,
+                    'serial_number' => $number,
+                ],
+                [
+                    'company_id' => $companyId,
+                    'branch_id' => $warehouse->branch_id,
+                    'warehouse_id' => $inWarehouse ? $warehouse->id : null,
+                    'product_lot_id' => null,
+                    'status' => $status,
+                    'warranty_end_date' => $warrantyYears > 0 ? now()->addYears($warrantyYears)->toDateString() : null,
+                    'notes' => $notes,
                 ]);
         }
     }

@@ -200,6 +200,9 @@ class DatabaseSeeder extends Seeder
             Pph21TerSeeder::class,
             BpjsRateSeeder::class,
             PayrollComponentSeeder::class,
+            // Master pajak (grup + aturan PPN/PPh 23) dan templat ekspor Coretax; idempoten (#1159).
+            TaxRuleSeeder::class,
+            CoretaxExportTemplateSeeder::class,
             SettingSampleDataSeeder::class,
             PipelineSampleDataSeeder::class,
             CrmPipelineSeeder::class,
@@ -241,6 +244,12 @@ class DatabaseSeeder extends Seeder
             // Halaman Unduh Aplikasi pada demo (#653); dilewati saat APP_ENV=production.
             MobileAppReleaseDemoSeeder::class,
             WmsLotSerialSampleDataSeeder::class,
+            // Kurs, revaluasi FX, uang muka, klaim biaya, kas kecil, dan landed cost di semua stage (#1161).
+            ExchangeRateDemoSeeder::class,
+            FxRevaluationDemoSeeder::class,
+            CashAdvanceExpenseClaimDemoSeeder::class,
+            PettyCashTransactionDemoSeeder::class,
+            LandedCostDemoSeeder::class,
             // Proyek, WBS, timesheet, penagihan, dan pengakuan pendapatan PSAK 72 (T4C-PR6, #1120).
             ProjectDemoSeeder::class,
             // Langganan berulang: paket, siklus hidup, dan catatan penagihan (T4A-PR4, #1112).
@@ -249,6 +258,11 @@ class DatabaseSeeder extends Seeder
             ManufacturingDemoSeeder::class,
             // API key terlingkup, endpoint webhook, dan riwayat pengiriman (#1163, T4E).
             WebhooksApiDemoSeeder::class,
+            // Faktur Pajak, Bukti Potong PPh 23, dan batch ekspor Coretax di semua tahap; hanya membaca
+            // dokumen AR/AP yang sudah ada, tanpa jurnal atau mutasi stok (#1159).
+            TaxCoretaxDemoSeeder::class,
+            // Order-to-Cash: daftar harga, penawaran, pesanan, surat jalan, retur, dan reservasi di semua tahap (#1160).
+            SalesO2cDemoSeeder::class,
         ]);
 
         $this->spreadIdenticalAuditTimestamps();

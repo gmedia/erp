@@ -401,13 +401,24 @@ test.describe('Multi-Currency FX (T2A-PR6)', () => {
             await createDialog
                 .getByRole('button', { name: 'Simpan Draf' })
                 .click();
-            await expectResponseOk(await saveResponse);
+            const savedResponse = await saveResponse;
+            await expectResponseOk(savedResponse);
+            const savedBody = (await savedResponse.json()) as {
+                data?: { revaluation_number?: string };
+                revaluation_number?: string;
+            };
+            const createdRevalNumber = (
+                savedBody.data?.revaluation_number ??
+                savedBody.revaluation_number ??
+                ''
+            ).trim();
+            expect(createdRevalNumber).not.toBe('');
 
             const draftRow = page
                 .getByRole('row')
-                .filter({ hasText: 'Draf' })
-                .first();
+                .filter({ hasText: createdRevalNumber });
             await expect(draftRow).toBeVisible();
+            await expect(draftRow).toContainText('Draf');
 
             const postResponse = page.waitForResponse(
                 (r) =>
@@ -428,12 +439,10 @@ test.describe('Multi-Currency FX (T2A-PR6)', () => {
 
             const postedRow = page
                 .getByRole('row')
-                .filter({ hasText: 'Diposting' })
-                .first();
+                .filter({ hasText: createdRevalNumber });
             await expect(postedRow).toBeVisible();
-            const revalNumber = (
-                await postedRow.getByRole('cell').first().innerText()
-            ).trim();
+            await expect(postedRow).toContainText('Diposting');
+            const revalNumber = createdRevalNumber;
 
             await postedRow.getByRole('button', { name: 'Aksi' }).click();
             await page
@@ -458,8 +467,7 @@ test.describe('Multi-Currency FX (T2A-PR6)', () => {
             );
             await page
                 .getByRole('row')
-                .filter({ hasText: 'Diposting' })
-                .first()
+                .filter({ hasText: createdRevalNumber })
                 .getByRole('button', { name: 'Aksi' })
                 .click();
             await page
@@ -474,7 +482,10 @@ test.describe('Multi-Currency FX (T2A-PR6)', () => {
                 .click();
             await expectResponseOk(await reverseResponse);
             await expect(
-                page.getByRole('row').filter({ hasText: 'Dibalik' }).first(),
+                page
+                    .getByRole('row')
+                    .filter({ hasText: createdRevalNumber })
+                    .filter({ hasText: 'Dibalik' }),
             ).toBeVisible();
 
             expect(errors, errors.join('\n')).toEqual([]);
