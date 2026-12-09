@@ -114,6 +114,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `sales_return.tax_invoice_locked` | 422 | `POST /api/sales-returns/{sales_return}/cancel` | The related tax invoice has been exported or reported and the sales return cannot be cancelled. |
 | `sales_return.item_not_in_delivery_order` | 422 | `POST /api/sales-returns/{sales_return}/confirm` | The returned item does not belong to this delivery order. |
 | `sales_return.cancel_forbidden` | 403 | `POST /api/sales-returns/{sales_return}/cancel` | You do not have permission to cancel a sales return with this status. |
+| `sales_quotation.approval_required` | 403 | `POST /api/sales-quotations/{sales_quotation}/transition` | A draft quotation must be approved before it can be sent. |
 | `wms.lot_allocation_required` | 422 | posting GR/DO/retur/transfer/adjustment untuk produk `tracking_mode` lot atau serial (`StockPostingService`) | Lot or serial allocation is required for this tracked product. |
 | `wms.lot_insufficient` | 422 | posting pengeluaran/pembalik untuk produk lot (`StockPostingService`) | Insufficient lot quantity available for this movement. |
 | `wms.lot_expired` | 422 | posting pengeluaran lot kedaluwarsa tanpa `overrideExpired` (`StockPostingService`) | The selected lot has expired. |
