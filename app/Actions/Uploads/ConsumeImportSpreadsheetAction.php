@@ -205,7 +205,7 @@ class ConsumeImportSpreadsheetAction
             for ($index = 0; $index < $entries; $index++) {
                 $stat = $zip->statIndex($index);
 
-                if ($stat === false) {
+                if ($stat === false || (int) $stat['size'] < 0 || (int) $stat['comp_size'] < 0) {
                     throw $this->unsafeArchive();
                 }
 

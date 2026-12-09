@@ -26,6 +26,10 @@ final class SafeSvgValidator
 
     private const URL_ATTRIBUTES = ['href', 'xlink:href', 'src', 'action', 'formaction'];
 
+    private const PRESENTATION_URL_ATTRIBUTES = [
+        'fill', 'stroke', 'filter', 'mask', 'cursor', 'clip-path', 'marker-start', 'marker-mid', 'marker-end',
+    ];
+
     /**
      * Namespace elemen yang diizinkan: SVG, XLink, tanpa namespace, serta metadata editor vektor
      * yang tidak dirender (Inkscape/Sodipodi/RDF/Dublin Core/CC). Selain itu (XSLT, XHTML, XBL,
@@ -58,6 +62,12 @@ final class SafeSvgValidator
             return 'empty';
         }
 
+        // Logo/favicon wajib UTF-8 murni: UTF-16/NUL menyembunyikan DOCTYPE/ENTITY dari pra-pemeriksaan regex
+        // tetapi tetap di-decode oleh libxml.
+        if (str_contains($contents, "\0") || ! mb_check_encoding($contents, 'UTF-8')) {
+            return 'malformed';
+        }
+
         // Pra-pemeriksaan mentah: DTD/ENTITY/instruksi PHP tidak pernah dibutuhkan logo.
         if (preg_match('/<!DOCTYPE|<!ENTITY|<\?php/i', $contents) === 1) {
             return 'doctype';
@@ -67,6 +77,10 @@ final class SafeSvgValidator
 
         if ($document === null || ! $document->documentElement instanceof DOMElement) {
             return 'malformed';
+        }
+
+        if ($document->doctype !== null) {
+            return 'doctype';
         }
 
         if (strtolower($document->documentElement->localName ?? '') !== 'svg') {
@@ -153,15 +167,13 @@ final class SafeSvgValidator
      */
     private static function cssViolation(string $css): bool
     {
-        if (str_contains($css, '\\')) {
+        // Komentar CSS ditolak mentah: string-quoted `"/*"` dapat menipu penghapus komentar sehingga
+        // `url(` di antara dua komentar palsu ikut terhapus dari hasil normalisasi.
+        if (str_contains($css, '\\') || str_contains($css, '/*')) {
             return true;
         }
 
-        $normalized = strtolower((string) preg_replace(
-            '/[\x00-\x20\x7f]+/',
-            '',
-            (string) preg_replace('#/\*.*?\*/#s', '', $css),
-        ));
+        $normalized = strtolower((string) preg_replace('/[\x00-\x20\x7f]+/', '', $css));
 
         return preg_match(self::CSS_FORBIDDEN_PATTERN, $normalized) === 1;
     }
@@ -184,6 +196,11 @@ final class SafeSvgValidator
         // cssViolation menolak backslash (escape CSS `\75 rl(`) dan konstruk aktif pada style inline.
         if (($local === 'style' || $name === 'style') && self::cssViolation($attribute->value)) {
             return 'style';
+        }
+
+        // Escape backslash CSS (`fill="\75 rl(...)"`) pada atribut presentasi yang menerima url().
+        if (in_array($local, self::PRESENTATION_URL_ATTRIBUTES, true) && str_contains($attribute->value, '\\')) {
+            return 'attribute:' . $name;
         }
 
         if (in_array($name, self::URL_ATTRIBUTES, true) || in_array($local, self::URL_ATTRIBUTES, true)) {

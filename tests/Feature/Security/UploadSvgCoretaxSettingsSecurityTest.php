@@ -183,6 +183,34 @@ describe('SafeSvgValidator dan penerapannya (CWE-79)', function (): void {
         expect(SafeSvgValidator::isSafe(secCleanSvg()))->toBeTrue();
     });
 
+    it('menolak SVG UTF-16BE dengan DOCTYPE/ENTITY internal (Stored XSS)', function (): void {
+        $svg = '<!DOCTYPE svg [<!ENTITY x "<script>alert(1)</script>">]><svg ' . SEC_SVG_NS . '>&x;</svg>';
+        $utf16 = "\xFE\xFF" . mb_convert_encoding($svg, 'UTF-16BE', 'UTF-8');
+
+        expect(SafeSvgValidator::isSafe($utf16))->toBeFalse()
+            ->and(SafeSvgValidator::violation($utf16))->toBe('malformed');
+    });
+
+    it('menolak SVG dengan NUL byte atau non-UTF-8', function (string $contents): void {
+        expect(SafeSvgValidator::isSafe($contents))->toBeFalse();
+    })->with([
+        'nul byte' => ['<svg ' . SEC_SVG_NS . "><rect/>\0</svg>"],
+        'invalid utf-8' => ['<svg ' . SEC_SVG_NS . "><rect id=\"\xFF\"/></svg>"],
+    ]);
+
+    it('menolak bypass penghapus komentar CSS via string "/*"', function (): void {
+        $svg = '<svg ' . SEC_SVG_NS . '><style>.a{content:"/*"} rect{fill:url(https://example.com/x)} .b{content:"*/"}</style>'
+            . '<rect class="a" width="1" height="1"/></svg>';
+
+        expect(SafeSvgValidator::isSafe($svg))->toBeFalse();
+    });
+
+    it('menolak escape backslash CSS pada atribut presentasi', function (string $attribute): void {
+        $svg = '<svg ' . SEC_SVG_NS . '><rect ' . $attribute . '="\\75 rl(https://example.com/x)" width="1" height="1"/></svg>';
+
+        expect(SafeSvgValidator::isSafe($svg))->toBeFalse();
+    })->with(['fill', 'filter', 'mask', 'cursor', 'clip-path', 'marker-start', 'marker-mid', 'marker-end']);
+
     it('menerima SVG bersih dengan deklarasi XML dan style lokal', function (): void {
         $svg = '<?xml version="1.0" encoding="UTF-8"?><svg ' . SEC_SVG_NS . ' xmlns:xlink="http://www.w3.org/1999/xlink">'
             . '<style>.a { fill: #f97316; }</style><rect class="a" width="10" height="10"/></svg>';
