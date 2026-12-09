@@ -94,16 +94,16 @@ describe('MultiEntityDemoSeeder opt-in', function () {
         $this->seed(MultiEntityDemoSeeder::class);
         $first = meSeederCounts();
         $firstNumbers = IntercompanyTransaction::query()->orderBy('id')->pluck('transaction_number')->all();
-        $firstRun = ConsolidationRun::query()->firstOrFail()->only(['run_number', 'ulid', 'summary_json']);
+        $firstRun = ConsolidationRun::query()->whereDate('as_of_date', '2026-06-30')->firstOrFail()->only(['run_number', 'ulid', 'summary_json']);
 
         $this->seed(MultiEntityDemoSeeder::class);
         $second = meSeederCounts();
 
         expect($second)->toBe($first)
-            ->and($first['intercompany_transactions'])->toBe(6)
-            ->and($first['consolidation_runs'])->toBe(1)
+            ->and($first['intercompany_transactions'])->toBe(9)
+            ->and($first['consolidation_runs'])->toBe(3)
             ->and(IntercompanyTransaction::query()->orderBy('id')->pluck('transaction_number')->all())->toBe($firstNumbers)
-            ->and(ConsolidationRun::query()->firstOrFail()->only(['run_number', 'ulid', 'summary_json']))->toBe($firstRun);
+            ->and(ConsolidationRun::query()->whereDate('as_of_date', '2026-06-30')->firstOrFail()->only(['run_number', 'ulid', 'summary_json']))->toBe($firstRun);
     });
 
     it('transaksi antar perusahaan berpasangan: jurnal cermin posted seimbang per entitas', function () {
@@ -114,8 +114,11 @@ describe('MultiEntityDemoSeeder opt-in', function () {
 
         expect($transactions->pluck('transaction_number')->all())->toBe([
             'IC-2026-000001', 'IC-2026-000002', 'IC-2026-000003', 'IC-2026-000004', 'IC-2026-000005', 'IC-2026-000006',
+            'IC-2026-000007', 'IC-2026-000008', 'IC-2026-000009',
         ])
-            ->and($transactions->countBy('status')->all())->toBe(['posted' => 4, 'draft' => 1, 'pending_approval' => 1]);
+            ->and($transactions->countBy('status')->all())->toBe([
+                'posted' => 4, 'draft' => 1, 'pending_approval' => 1, 'approved' => 1, 'reversed' => 1, 'cancelled' => 1,
+            ]);
 
         foreach ($transactions->where('status', 'posted') as $transaction) {
             expect($transaction->source_journal_entry_id)->not->toBeNull()
@@ -124,11 +127,15 @@ describe('MultiEntityDemoSeeder opt-in', function () {
 
             foreach ([$transaction->source_journal_entry_id, $transaction->target_journal_entry_id] as $journalId) {
                 $lines = DB::table('journal_entry_lines')->where('journal_entry_id', $journalId)->get();
-                expect(bcsub((string) $lines->sum('debit'), (string) $lines->sum('credit'), 2))->toBe('0.00');
+                $debit = $lines->reduce(fn (string $carry, object $line): string => bcadd($carry, (string) $line->debit, 2), '0.00');
+                $credit = $lines->reduce(fn (string $carry, object $line): string => bcadd($carry, (string) $line->credit, 2), '0.00');
+
+                expect(bcsub($debit, $credit, 2))->toBe('0.00');
             }
         }
 
-        foreach ($transactions->where('status', '!=', 'posted') as $transaction) {
+        // Jurnal hanya ada pada transaksi yang pernah diposting (posted dan reversed); sisanya belum/tidak berjurnal.
+        foreach ($transactions->whereNotIn('status', ['posted', 'reversed']) as $transaction) {
             expect($transaction->source_journal_entry_id)->toBeNull();
         }
     });
@@ -140,7 +147,7 @@ describe('MultiEntityDemoSeeder opt-in', function () {
         expect(IntercompanyEliminationRule::query()->where('is_active', true)->pluck('rule_type')->sort()->values()->all())
             ->toBe(['receivable_payable', 'revenue_expense']);
 
-        $run = ConsolidationRun::query()->firstOrFail();
+        $run = ConsolidationRun::query()->whereDate('as_of_date', '2026-06-30')->firstOrFail();
         $manual = $run->eliminations()->where('is_automatic', false)->get();
         $automatic = $run->eliminations()->where('is_automatic', true)->get();
 
@@ -153,7 +160,7 @@ describe('MultiEntityDemoSeeder opt-in', function () {
         meSeedBaseline();
         $this->seed(MultiEntityDemoSeeder::class);
 
-        $run = ConsolidationRun::query()->firstOrFail();
+        $run = ConsolidationRun::query()->whereDate('as_of_date', '2026-06-30')->firstOrFail();
         $snapshots = collect($run->rate_snapshots)->keyBy('company_code');
 
         expect($run->run_number)->toStartWith('CNS-2026-')
@@ -209,6 +216,6 @@ describe('MultiEntityDemoSeeder opt-in', function () {
 
         expect(Company::query()->whereIn('code', ['NDS', 'NLM', 'NTP'])->count())->toBe(3)
             ->and(Account::query()->whereIn('code', ['11900', '21900', '33000', '34000', '41950', '51950'])->count())->toBeGreaterThanOrEqual(6)
-            ->and(ConsolidationRun::query()->count())->toBe(1);
+            ->and(ConsolidationRun::query()->count())->toBe(3);
     });
 });

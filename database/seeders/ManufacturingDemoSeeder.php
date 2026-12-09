@@ -21,8 +21,8 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 
 /**
- * Data demo manufaktur (T4B-PR7, #1114): BOM multi-level berversi, perintah produksi di setiap tahap,
- * dan satu MRP Run berikut draf PR/Perintah Produksi hasilnya.
+ * Data demo manufaktur (T4B-PR7, #1114): BOM multi-level berversi (draf, aktif, diarsipkan), perintah produksi di
+ * setiap tahap, dan dua MRP Run: satu menghasilkan draf PR/Perintah Produksi, satu selesai dihitung (#1163).
  *
  * Idempoten: semua baris dikunci pada kunci alami (kode BOM, nomor dokumen, produk/gudang) sehingga
  * menjalankan ulang tidak menggandakan data. Nomor memakai format produksi `BOM-2026-0001`,
@@ -36,9 +36,6 @@ class ManufacturingDemoSeeder extends Seeder
 {
     /** Kode produk demo manufaktur; dikecualikan dari seeder pembelian agar seed ulang tidak mengubah isi PO demo. */
     public const PRODUCT_CODES = ['RM-WOOD-101', 'RM-WOOD-102', 'RM-HW-101', 'RM-HW-102', 'SA-FURN-101', 'FG-FURN-101'];
-
-    /** Tahun dokumen demo; tetap agar nomor stabil lintas hari. */
-    private const YEAR = '2026';
 
     public function run(): void
     {
@@ -105,6 +102,9 @@ class ManufacturingDemoSeeder extends Seeder
     }
 
     /**
+     * Setiap resep punya riwayat versi: rangka (v1 diarsipkan, v2 aktif) dan kursi (v1 aktif, v2 draf revisi).
+     * Hanya SATU versi aktif per header; versi aktiflah yang dipakai perintah produksi dan MRP.
+     *
      * @param  array<string, Product>  $products
      * @return array<string, BomVersion> versi aktif per produk jadi/sub-rakitan
      */
@@ -112,18 +112,24 @@ class ManufacturingDemoSeeder extends Seeder
     {
         $recipes = [
             'frame' => [
-                'BOM-2026-0001', 'Rangka Kursi Kayu Rakitan', '15000.00',
-                [['plywood', '0.5000', '5.00'], ['bolt', '1.0000', '0.00']],
+                'BOM-2026-0001', 'Rangka Kursi Kayu Rakitan',
+                [
+                    [1, BomVersion::STATUS_ARCHIVED, '15000.00', '2026-01-01', '2026-03-31', 'Versi awal, digantikan versi hemat limbah', [['plywood', '0.5000', '5.00'], ['bolt', '1.0000', '0.00']]],
+                    [2, BomVersion::STATUS_ACTIVE, '14000.00', '2026-04-01', null, null, [['plywood', '0.4500', '4.00'], ['bolt', '1.0000', '0.00']]],
+                ],
             ],
             'chair' => [
-                'BOM-2026-0002', 'Kursi Kerja Ergonomis', '28000.00',
-                [['frame', '1.0000', '0.00'], ['foam', '2.0000', '3.00'], ['wheel', '1.0000', '0.00']],
+                'BOM-2026-0002', 'Kursi Kerja Ergonomis',
+                [
+                    [1, BomVersion::STATUS_ACTIVE, '28000.00', '2026-01-01', null, null, [['frame', '1.0000', '0.00'], ['foam', '2.0000', '3.00'], ['wheel', '1.0000', '0.00']]],
+                    [2, BomVersion::STATUS_DRAFT, '26500.00', null, null, 'Usulan revisi: tambah baut penguat dudukan', [['frame', '1.0000', '0.00'], ['foam', '2.0000', '3.00'], ['wheel', '1.0000', '0.00'], ['bolt', '0.2000', '0.00']]],
+                ],
             ],
         ];
 
         $versions = [];
 
-        foreach ($recipes as $key => [$code, $name, $overhead, $lines]) {
+        foreach ($recipes as $key => [$code, $name, $definitions]) {
             $product = $products[$key];
             $header = BomHeader::query()->updateOrCreate(['finished_product_id' => $product->id], [
                 'company_id' => $companyId,
@@ -133,33 +139,52 @@ class ManufacturingDemoSeeder extends Seeder
                 'is_active' => true,
             ]);
 
-            $version = BomVersion::query()->updateOrCreate(['bom_header_id' => $header->id, 'version_number' => 1], [
-                'status' => BomVersion::STATUS_ACTIVE,
-                'standard_batch_size' => '1.0000',
-                'standard_overhead_cost' => $overhead,
-                'effective_from' => Carbon::create((int) self::YEAR, 1, 1)->toDateString(),
-            ]);
+            foreach ($definitions as $definition) {
+                $version = $this->seedVersion($header, $product, $products, $definition, $companyId);
 
-            foreach ($lines as $index => [$materialKey, $quantity, $waste]) {
-                $material = $products[$materialKey];
-
-                BillOfMaterial::query()->updateOrCreate([
-                    'bom_version_id' => $version->id,
-                    'finished_product_id' => $product->id,
-                    'raw_material_id' => $material->id,
-                ], [
-                    'company_id' => $companyId,
-                    'sequence' => $index + 1,
-                    'quantity' => $quantity,
-                    'waste_percentage' => $waste,
-                    'unit_id' => $material->unit_id,
-                ]);
+                if ($version->status === BomVersion::STATUS_ACTIVE) {
+                    $versions[$key] = $version;
+                }
             }
-
-            $versions[$key] = $version;
         }
 
         return $versions;
+    }
+
+    /**
+     * @param  array<string, Product>  $products
+     * @param  array{0: int, 1: string, 2: string, 3: string|null, 4: string|null, 5: string|null, 6: list<array{0: string, 1: string, 2: string}>}  $definition
+     */
+    private function seedVersion(BomHeader $header, Product $product, array $products, array $definition, ?int $companyId): BomVersion
+    {
+        [$number, $status, $overhead, $from, $to, $notes, $lines] = $definition;
+
+        $version = BomVersion::query()->updateOrCreate(['bom_header_id' => $header->id, 'version_number' => $number], [
+            'status' => $status,
+            'standard_batch_size' => '1.0000',
+            'standard_overhead_cost' => $overhead,
+            'effective_from' => $from,
+            'effective_to' => $to,
+            'notes' => $notes,
+        ]);
+
+        foreach ($lines as $index => [$materialKey, $quantity, $waste]) {
+            $material = $products[$materialKey];
+
+            BillOfMaterial::query()->updateOrCreate([
+                'bom_version_id' => $version->id,
+                'finished_product_id' => $product->id,
+                'raw_material_id' => $material->id,
+            ], [
+                'company_id' => $companyId,
+                'sequence' => $index + 1,
+                'quantity' => $quantity,
+                'waste_percentage' => $waste,
+                'unit_id' => $material->unit_id,
+            ]);
+        }
+
+        return $version;
     }
 
     /**
@@ -248,6 +273,38 @@ class ManufacturingDemoSeeder extends Seeder
      */
     private function mrp(array $products, array $versions, Branch $branch, Warehouse $warehouse, ?int $companyId): void
     {
+        $rows = $this->mrpRows();
+
+        $request = $this->draftPurchaseRequest($products['plywood'], $branch, $rows['plywood']['shortage']);
+        $order = $this->draftProductionOrder($products['frame'], $versions['frame'], $branch, $warehouse, $companyId, $rows['frame']['shortage']);
+
+        $this->persistMrpRun('MRP-2026-0001', MrpRun::STATUS_RECOMMENDATIONS_GENERATED, $rows, $products, $versions, $branch, $warehouse, $companyId, [
+            'generated_pr_count' => 1,
+            'generated_mo_count' => 1,
+            'horizon' => Carbon::now()->addMonth(),
+            'notes' => 'Perencanaan kebutuhan material produksi kursi bulan depan',
+            'purchase_request_id' => $request->id,
+            'production_order_id' => $order->id,
+        ]);
+
+        // Run selesai dihitung tetapi belum menghasilkan draf PR/Perintah Produksi (tombol Buat Draf masih tersedia).
+        $this->persistMrpRun('MRP-2026-0002', MrpRun::STATUS_COMPLETED, $rows, $products, $versions, $branch, $warehouse, $companyId, [
+            'generated_pr_count' => 0,
+            'generated_mo_count' => 0,
+            'horizon' => Carbon::now()->addMonths(2),
+            'notes' => 'Simulasi kebutuhan material dua bulan ke depan',
+            'purchase_request_id' => null,
+            'production_order_id' => null,
+        ]);
+    }
+
+    /**
+     * Baris MRP: kekurangan dihitung dengan rumus mesin MRP (BCMath).
+     *
+     * @return array<string, array<string, string>>
+     */
+    private function mrpRows(): array
+    {
         // [produk, kebutuhan kotor, tersedia, dicadangkan, PO masuk, MO masuk, minimum, aksi jika kurang]
         $inputs = [
             ['plywood', '120.0000', '70.0000', '10.0000', '15.0000', '0.0000', '20.0000', MrpRunLine::ACTION_PURCHASE_REQUEST],
@@ -274,20 +331,28 @@ class ManufacturingDemoSeeder extends Seeder
             ];
         }
 
-        $request = $this->draftPurchaseRequest($products['plywood'], $branch, $rows['plywood']['shortage']);
-        $order = $this->draftProductionOrder($products['frame'], $versions['frame'], $branch, $warehouse, $companyId, $rows['frame']['shortage']);
+        return $rows;
+    }
 
-        $run = MrpRun::query()->updateOrCreate(['run_number' => 'MRP-2026-0001'], [
+    /**
+     * @param  array<string, array<string, string>>  $rows
+     * @param  array<string, Product>  $products
+     * @param  array<string, BomVersion>  $versions
+     * @param  array{generated_pr_count: int, generated_mo_count: int, horizon: Carbon, notes: string, purchase_request_id: int|null, production_order_id: int|null}  $options
+     */
+    private function persistMrpRun(string $number, string $status, array $rows, array $products, array $versions, Branch $branch, Warehouse $warehouse, ?int $companyId, array $options): void
+    {
+        $run = MrpRun::query()->updateOrCreate(['run_number' => $number], [
             'company_id' => $companyId,
             'branch_id' => $branch->id,
             'warehouse_id' => $warehouse->id,
-            'horizon_date' => Carbon::now()->addMonth()->toDateString(),
-            'status' => MrpRun::STATUS_RECOMMENDATIONS_GENERATED,
+            'horizon_date' => $options['horizon']->toDateString(),
+            'status' => $status,
             'total_items_analyzed' => count($rows),
             'shortage_items_count' => count(array_filter($rows, fn (array $row): bool => $row['action'] !== MrpRunLine::ACTION_NONE)),
-            'generated_pr_count' => 1,
-            'generated_mo_count' => 1,
-            'notes' => 'Perencanaan kebutuhan material produksi kursi bulan depan',
+            'generated_pr_count' => $options['generated_pr_count'],
+            'generated_mo_count' => $options['generated_mo_count'],
+            'notes' => $options['notes'],
         ]);
 
         foreach ($rows as $key => $row) {
@@ -308,8 +373,8 @@ class ManufacturingDemoSeeder extends Seeder
                 'net_shortage_qty' => $row['shortage'],
                 'recommended_action' => $row['action'],
                 'bom_version_id' => $row['action'] === MrpRunLine::ACTION_PRODUCTION_ORDER ? $versions[$key]->id : null,
-                'generated_purchase_request_id' => $row['action'] === MrpRunLine::ACTION_PURCHASE_REQUEST ? $request->id : null,
-                'generated_production_order_id' => $row['action'] === MrpRunLine::ACTION_PRODUCTION_ORDER ? $order->id : null,
+                'generated_purchase_request_id' => $row['action'] === MrpRunLine::ACTION_PURCHASE_REQUEST ? $options['purchase_request_id'] : null,
+                'generated_production_order_id' => $row['action'] === MrpRunLine::ACTION_PRODUCTION_ORDER ? $options['production_order_id'] : null,
             ]);
         }
     }

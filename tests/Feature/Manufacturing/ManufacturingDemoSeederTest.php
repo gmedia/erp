@@ -58,8 +58,9 @@ test('seeder manufaktur idempoten: dijalankan dua kali tidak menggandakan data',
 
     expect($first['bom_headers'])->toBe(2)
         ->and($first['orders'])->toBe(6)
-        ->and($first['mrp_runs'])->toBe(1)
-        ->and($first['mrp_lines'])->toBe(3)
+        ->and($first['bom_versions'])->toBe(4)
+        ->and($first['mrp_runs'])->toBe(2)
+        ->and($first['mrp_lines'])->toBe(6)
         ->and(manufacturingDemoCounts())->toBe($first);
 });
 
@@ -75,8 +76,11 @@ test('seeder manufaktur memakai nomor format produksi dan mencakup setiap tahap'
             'PRD-2026-0005' => 'cancelled',
             'PRD-2026-0006' => 'draft',
         ])
-        ->and(MrpRun::query()->value('run_number'))->toBe('MRP-2026-0001')
-        ->and(MrpRun::query()->value('status'))->toBe(MrpRun::STATUS_RECOMMENDATIONS_GENERATED);
+        ->and(MrpRun::query()->orderBy('run_number')->pluck('status', 'run_number')->all())->toBe([
+            'MRP-2026-0001' => MrpRun::STATUS_RECOMMENDATIONS_GENERATED,
+            'MRP-2026-0002' => MrpRun::STATUS_COMPLETED,
+        ])
+        ->and(BomVersion::query()->pluck('status')->unique()->sort()->values()->all())->toBe([BomVersion::STATUS_ACTIVE, BomVersion::STATUS_ARCHIVED, BomVersion::STATUS_DRAFT]);
 });
 
 test('seeder manufaktur membangun BOM multi-level dengan sub-rakitan sebagai komponen', function () {
@@ -94,7 +98,9 @@ test('seeder manufaktur membangun BOM multi-level dengan sub-rakitan sebagai kom
 test('baris MRP konsisten dengan rumus kekurangan dan draf dokumen menempel pada baris', function () {
     seedManufacturingDemo();
 
+    // Rumus kekurangan berlaku untuk setiap run; draf dokumen hanya menempel pada run yang sudah membuatnya.
     $lines = MrpRunLine::query()->get();
+    $generatedLines = MrpRunLine::query()->whereHas('run', fn ($query) => $query->where('run_number', 'MRP-2026-0001'))->get();
 
     foreach ($lines as $line) {
         $net = bcsub(bcadd(bcadd(bcsub((string) $line->on_hand_qty, (string) $line->reserved_qty, 4), (string) $line->inbound_po_qty, 4), (string) $line->inbound_mo_qty, 4), (string) $line->min_qty, 4);
@@ -104,16 +110,22 @@ test('baris MRP konsisten dengan rumus kekurangan dan draf dokumen menempel pada
             ->and((string) $line->net_shortage_qty)->toBe($expected);
     }
 
-    expect($lines->where('recommended_action', MrpRunLine::ACTION_PURCHASE_REQUEST)->whereNotNull('generated_purchase_request_id'))->toHaveCount(1)
-        ->and($lines->where('recommended_action', MrpRunLine::ACTION_PRODUCTION_ORDER)->whereNotNull('generated_production_order_id'))->toHaveCount(1)
-        ->and($lines->where('recommended_action', MrpRunLine::ACTION_NONE)->whereNull('generated_purchase_request_id'))->toHaveCount(1)
+    expect($generatedLines->where('recommended_action', MrpRunLine::ACTION_PURCHASE_REQUEST)->whereNotNull('generated_purchase_request_id'))->toHaveCount(1)
+        ->and($generatedLines->where('recommended_action', MrpRunLine::ACTION_PRODUCTION_ORDER)->whereNotNull('generated_production_order_id'))->toHaveCount(1)
+        ->and($generatedLines->where('recommended_action', MrpRunLine::ACTION_NONE)->whereNull('generated_purchase_request_id'))->toHaveCount(1)
+        // Run selesai belum membuat draf apa pun: tombol Buat Draf masih tersedia.
+        ->and($lines->diff($generatedLines)->whereNotNull('generated_purchase_request_id')->count())->toBe(0)
+        ->and($lines->diff($generatedLines)->whereNotNull('generated_production_order_id')->count())->toBe(0)
         ->and(PurchaseRequest::query()->where('pr_number', 'PR-2026-0301')->value('status'))->toBe(PurchaseRequest::STATUS_DRAFT);
 });
 
 test('baris MRP sub-rakitan menaut ke draf Perintah Produksi yang cocok produk, versi BOM, dan kuantitasnya', function () {
     seedManufacturingDemo();
 
-    $line = MrpRunLine::query()->whereHas('product', fn ($query) => $query->where('code', 'SA-FURN-101'))->firstOrFail();
+    $line = MrpRunLine::query()
+        ->whereHas('run', fn ($query) => $query->where('run_number', 'MRP-2026-0001'))
+        ->whereHas('product', fn ($query) => $query->where('code', 'SA-FURN-101'))
+        ->firstOrFail();
     $order = $line->generatedProductionOrder;
 
     expect((string) $line->net_shortage_qty)->toBe('28.0000')

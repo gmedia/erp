@@ -1007,6 +1007,8 @@ class AssetSampleDataSeeder extends Seeder
             }
         }
 
+        $this->seedPendingStocktakes($headOffice, $adminUser, $laptopAsset, $printerAsset, $itRoom, $office);
+
         // Depreciation accounts: assign the dedicated contra-asset and expense
         // accounts so depreciation runs post to the right GL accounts (W7-05).
         // The actual depreciation run is created by
@@ -1020,6 +1022,45 @@ class AssetSampleDataSeeder extends Seeder
                 'depreciation_expense_account_id' => $expenseAcc->id,
                 'accumulated_depr_account_id' => $accumAcc->id,
             ]);
+        }
+    }
+
+    /**
+     * Inventarisasi aset yang belum selesai (#1163): satu `draft` tanpa item dan satu `in_progress` dengan sebagian aset
+     * sudah dicek (hasil `found`, sehingga tidak muncul di laporan selisih). Kunci alami (cabang, referensi); jadwal
+     * relatif terhadap hari ini.
+     */
+    private function seedPendingStocktakes(Branch $branch, ?User $user, ?Asset $laptop, ?Asset $printer, ?AssetLocation $itRoom, ?AssetLocation $office): void
+    {
+        $year = date('Y');
+
+        AssetStocktake::updateOrCreate(
+            ['branch_id' => $branch->id, 'reference' => "STO-{$year}-000002"],
+            ['planned_at' => now()->addDays(7)->startOfDay()->addHours(9), 'performed_at' => null, 'status' => 'draft', 'created_by' => $user?->id],
+        );
+
+        $active = AssetStocktake::updateOrCreate(
+            ['branch_id' => $branch->id, 'reference' => "STO-{$year}-000003"],
+            ['planned_at' => now()->startOfDay()->addHours(8), 'performed_at' => null, 'status' => 'in_progress', 'created_by' => $user?->id],
+        );
+
+        foreach ([[$laptop, $itRoom], [$printer, $office]] as [$asset, $location]) {
+            if ($asset === null) {
+                continue;
+            }
+
+            AssetStocktakeItem::updateOrCreate(
+                ['asset_stocktake_id' => $active->id, 'asset_id' => $asset->id],
+                [
+                    'expected_branch_id' => $branch->id,
+                    'expected_location_id' => $location?->id,
+                    'found_branch_id' => $branch->id,
+                    'found_location_id' => $location?->id,
+                    'result' => 'found',
+                    'checked_at' => now(),
+                    'checked_by' => $user?->id,
+                ],
+            );
         }
     }
 

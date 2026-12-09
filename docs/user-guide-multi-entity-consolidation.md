@@ -218,10 +218,12 @@ Seeder menyiapkan mata uang dan COA bila belum ada.
 Isi data demo:
 
 - Cabang untuk tiap perusahaan, kurs komersial SGD ke IDR sepanjang 2026, dan jurnal operasional per entitas.
-- Enam transaksi antar perusahaan bernomor `IC-2026-000001` sampai `IC-2026-000006`: empat **Diposting**
-  (jurnal cermin terbentuk), satu **Draf**, dan satu **Menunggu Persetujuan**.
+- Sembilan transaksi antar perusahaan bernomor `IC-2026-000001` sampai `IC-2026-000009`: empat **Diposting**
+  (jurnal cermin terbentuk), satu **Draf**, satu **Menunggu Persetujuan**, satu **Disetujui** (siap diposting),
+  satu **Dibalik** (jurnal pembalik terbentuk), dan satu **Dibatalkan**.
 - Dua aturan eliminasi aktif dan satu eliminasi manual.
-- Satu run konsolidasi posisi **30 Juni 2026** dengan snapshot kurs dan persamaan neraca seimbang, termasuk NCI `34000`.
+- Tiga run konsolidasi: **30 Juni 2026** (Selesai, run terbaru, dengan snapshot kurs, persamaan neraca seimbang
+  termasuk NCI `34000`, dan eliminasi manual), **31 Mei 2026** (Draf), dan **31 Maret 2026** (Terkunci).
 
 Seeder **idempoten**: menjalankannya berulang tidak menggandakan perusahaan, transaksi, jurnal, maupun run.
 Seeder tidak memberi izin kepada siapa pun; berikan `view_all_companies` dan `consolidation_report`

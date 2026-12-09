@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Actions\AccountingPosting\ResolveControlAccountAction;
 use App\Actions\JournalEntries\CreateJournalEntryAction;
+use App\Actions\Projects\BillProjectAction;
 use App\Actions\Projects\PostProjectLaborAbsorptionAction;
 use App\Actions\Projects\RecognizeProjectRevenueAction;
 use App\Exceptions\ApiErrorException;
@@ -33,6 +34,10 @@ use Illuminate\Validation\ValidationException;
  * memperbarui baris yang sama. Jurnal dibuat lewat action aplikasi dan dilewati bila sudah ada
  * (serapan tenaga kerja bertanda per timesheet, pengakuan unik per proyek-periode, beban langsung bertanda
  * referensi tetap). Semua nominal BCMath. Dilewati bila data master (cabang, pelanggan, karyawan, COA) belum ada.
+ *
+ * Kelengkapan tahap (#1163): proyek `draft` dan `cancelled`; milestone `billed` (tertaut faktur draf lewat BillProjectAction,
+ * tanpa jurnal); pengakuan pendapatan `draft` dan `reversed` pada periode lampau tanpa jurnal sehingga GL dan posisi kontrak
+ * (hanya pengakuan `posted` yang dihitung) tidak berubah.
  */
 class ProjectDemoSeeder extends Seeder
 {
@@ -91,6 +96,26 @@ class ProjectDemoSeeder extends Seeder
             'start' => '2026-03-02',
             'end' => '2026-10-30',
         ],
+        [
+            'number' => 'PRJ-2026-0006',
+            'name' => 'Penataan Ulang Gudang Distribusi Regional',
+            'billing_type' => 'fixed_price',
+            'status' => 'draft',
+            'contract_value' => '40000000.00',
+            'budget_amount' => '26000000.00',
+            'start' => '2026-12-14',
+            'end' => '2027-02-26',
+        ],
+        [
+            'number' => 'PRJ-2026-0007',
+            'name' => 'Pengadaan Sistem Pemantauan Armada',
+            'billing_type' => 'milestone',
+            'status' => 'cancelled',
+            'contract_value' => '28000000.00',
+            'budget_amount' => '18000000.00',
+            'start' => '2026-03-16',
+            'end' => '2026-07-31',
+        ],
     ];
 
     /**
@@ -104,6 +129,7 @@ class ProjectDemoSeeder extends Seeder
         'PRJ-2026-0003' => [[0, 'Pengawas Proyek', '140000.00', '0.00'], [2, 'Koordinator Lapangan', '85000.00', '0.00']],
         'PRJ-2026-0004' => [[1, 'Analis Data', '115000.00', '0.00']],
         'PRJ-2026-0005' => [[2, 'Pengembang Perangkat Lunak', '100000.00', '0.00']],
+        'PRJ-2026-0006' => [[0, 'Manajer Proyek', '140000.00', '0.00']],
     ];
 
     /**
@@ -117,6 +143,8 @@ class ProjectDemoSeeder extends Seeder
         'PRJ-2026-0003' => [['1', 'Desain interior dan perizinan', 'completed', '90.00', '7000000.00'], ['2', 'Pekerjaan sipil dan finishing', 'in_progress', '400.00', '33000000.00'], ['3', 'Instalasi pencahayaan dan display', 'todo', '120.00', '9000000.00']],
         'PRJ-2026-0004' => [['1', 'Pemetaan akun dan pembersihan data', 'completed', '70.00', '2500000.00'], ['2', 'Migrasi dan rekonsiliasi saldo', 'completed', '90.00', '3000000.00']],
         'PRJ-2026-0005' => [['1', 'Perancangan antarmuka portal', 'in_progress', '150.00', '4000000.00']],
+        'PRJ-2026-0006' => [['1', 'Penyusunan lingkup dan rencana kerja', 'todo', '40.00', '1500000.00']],
+        'PRJ-2026-0007' => [['1', 'Survei kebutuhan awal', 'completed', '24.00', '900000.00'], ['2', 'Penyusunan proposal teknis', 'cancelled', '60.00', '2100000.00']],
     ];
 
     /**
@@ -128,6 +156,19 @@ class ProjectDemoSeeder extends Seeder
         'PRJ-2026-0003' => [[1, 'Uang muka dan desain disetujui', '2026-02-13', '22500000.00', 'achieved'], [2, 'Pekerjaan sipil selesai 60 persen', '2026-06-26', '30000000.00', 'pending'], [3, 'Serah terima akhir', '2026-11-27', '22500000.00', 'pending']],
         'PRJ-2026-0002' => [[1, 'Desain topologi disetujui', '2026-03-13', '9600000.00', 'achieved'], [2, 'Instalasi selesai dan uji koneksi', '2026-08-28', '22400000.00', 'pending']],
         'PRJ-2026-0004' => [[1, 'Migrasi saldo awal selesai', '2026-01-30', '9000000.00', 'achieved'], [2, 'Rekonsiliasi dan serah terima', '2026-02-27', '6000000.00', 'achieved']],
+        'PRJ-2026-0006' => [[1, 'Uang muka dan pengesahan lingkup', '2026-12-18', '10000000.00', 'pending']],
+        'PRJ-2026-0007' => [[1, 'Uang muka pengadaan perangkat', '2026-04-10', '8400000.00', 'cancelled']],
+    ];
+
+    /**
+     * Pengakuan pendapatan tanpa jurnal pada periode lampau: [proyek, status, tahun-bulan, estimasi biaya, biaya aktual, catatan].
+     * Hanya pengakuan `posted` yang dihitung posisi kontrak, dan periode lampau tidak dapat diakui ulang lewat aksi.
+     *
+     * @var list<array{0: string, 1: string, 2: string, 3: string, 4: string, 5: string}>
+     */
+    private const STAGE_RECOGNITIONS = [
+        ['PRJ-2026-0002', ProjectRevenueRecognition::STATUS_DRAFT, '2026-02', '21000000.00', '1050000.00', 'Draf perhitungan awal menunggu verifikasi biaya aktual.'],
+        ['PRJ-2026-0001', ProjectRevenueRecognition::STATUS_REVERSED, '2026-02', '30000000.00', '1500000.00', 'Dibatalkan karena estimasi total biaya direvisi.'],
     ];
 
     /**
@@ -188,6 +229,8 @@ class ProjectDemoSeeder extends Seeder
         $this->absorbApprovedLabor();
         $this->seedDirectCosts($projects);
         $this->seedRecognitions($projects, (int) $userId);
+        $this->seedStageRecognitions($projects, (int) $userId);
+        $this->billAchievedMilestone($projects['PRJ-2026-0004'], (int) $userId);
         $this->closeCompletedProjects($projects);
     }
 
@@ -423,6 +466,64 @@ class ProjectDemoSeeder extends Seeder
             } catch (ValidationException|ApiErrorException) {
                 // Periode tertutup atau akun belum tersedia: lewati beban langsung demo ini.
             }
+        }
+    }
+
+    /**
+     * Pengakuan berstatus draf/dibatalkan: baris saja, tanpa jurnal. Kunci alami (proyek, tahun, bulan).
+     *
+     * @param  array<string, Project>  $projects
+     */
+    private function seedStageRecognitions(array $projects, int $userId): void
+    {
+        foreach (self::STAGE_RECOGNITIONS as [$number, $status, $month, $estimate, $actual, $notes]) {
+            $project = $projects[$number];
+            $period = Carbon::createFromFormat('Y-m-d', $month . '-01')->endOfMonth();
+            $progress = bcdiv($actual, $estimate, 4);
+            $cumulative = bcmul((string) $project->contract_value, $progress, 2);
+
+            ProjectRevenueRecognition::query()->updateOrCreate(
+                ['project_id' => $project->id, 'period_year' => $period->year, 'period_month' => $period->month],
+                [
+                    'company_id' => $project->company_id,
+                    'branch_id' => $project->branch_id,
+                    'recognition_date' => $period->toDateString(),
+                    'estimated_total_cost' => $estimate,
+                    'actual_cost_to_date' => $actual,
+                    'completion_percentage' => bcmul($progress, '100', 4),
+                    'cumulative_recognized_revenue' => $cumulative,
+                    'period_recognized_revenue' => $cumulative,
+                    'unbilled_revenue_delta' => $cumulative,
+                    'deferred_revenue_delta' => '0.00',
+                    'journal_entry_id' => null,
+                    'status' => $status,
+                    'notes' => $notes,
+                    'created_by' => $userId,
+                ],
+            );
+        }
+    }
+
+    /**
+     * Termin kedua proyek selesai ditagih lewat action aplikasi: faktur draf bertanggal hari ini (tahun fiskal terbuka),
+     * milestone menjadi `billed` dan tertaut faktur. Dilewati bila sudah tertagih.
+     */
+    private function billAchievedMilestone(Project $project, int $userId): void
+    {
+        $milestone = ProjectMilestone::query()->where('project_id', $project->id)->where('sequence', 2)->first();
+
+        if ($milestone === null || $milestone->isBilled() || $milestone->status !== 'achieved') {
+            return;
+        }
+
+        try {
+            app(BillProjectAction::class)->execute($project, [
+                'invoice_date' => Carbon::today()->toDateString(),
+                'milestone_ids' => [(int) $milestone->id],
+                'notes' => 'Penagihan termin serah terima ' . $project->project_number,
+            ], $userId);
+        } catch (ValidationException|ApiErrorException) {
+            // Tahun fiskal/periode terbuka belum tersedia: termin dibiarkan `achieved`.
         }
     }
 
