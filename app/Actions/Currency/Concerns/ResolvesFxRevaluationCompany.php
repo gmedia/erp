@@ -18,7 +18,8 @@ trait ResolvesFxRevaluationCompany
             return app(CompanyScopeResolver::class)->activeOrDefaultCompanyId();
         }
 
-        return Branch::query()->whereKey($branchId)->value('company_id');
+        return Branch::query()->whereKey($branchId)->value('company_id')
+            ?? app(CompanyScopeResolver::class)->activeOrDefaultCompanyId();
     }
 
     protected function fiscalYearIdForDate(string $date): ?int

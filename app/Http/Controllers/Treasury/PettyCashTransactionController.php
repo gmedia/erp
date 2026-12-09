@@ -17,6 +17,7 @@ use App\Models\PettyCashFund;
 use App\Models\PettyCashTransaction;
 use App\Support\Company\CompanyQueryScope;
 use App\Support\Uploads\UploadTokenRule;
+use App\Support\Validation\StrictPositiveInt;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -68,7 +69,9 @@ class PettyCashTransactionController extends Controller
     {
         // Cakupan cabang dana diperiksa lebih dulu agar keberadaan dana cabang lain tidak bocor lewat 422 (B5).
         $fundId = $request->input('petty_cash_fund_id');
-        $fund = is_numeric($fundId) ? PettyCashFund::query()->whereKey((int) $fundId)->first() : null;
+        // Bentuk yang dipaksa DB (`true`, `1.0`, `"+1"`) tetap dipetakan ke id; validasi menolaknya sesudah cek cakupan.
+        $coercedFundId = StrictPositiveInt::coerce($fundId);
+        $fund = $coercedFundId !== null ? PettyCashFund::query()->whereKey($coercedFundId)->first() : null;
 
         if ($fund !== null) {
             $this->abortUnlessCompanyInScope($request, $fund->company_id !== null ? (int) $fund->company_id : $this->companyScopeResolver()->defaultCompanyId());

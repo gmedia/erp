@@ -27,7 +27,7 @@ class UpdateSalesOrderRequest extends StoreSalesOrderRequest
         foreach (['customer_id', 'branch_id', 'order_date', 'items'] as $key) {
             $rules[$key] = ['sometimes', ...array_filter(
                 (array) $rules[$key],
-                static fn (string $rule): bool => $rule !== 'required',
+                static fn (mixed $rule): bool => $rule !== 'required',
             )];
         }
 

@@ -311,6 +311,30 @@ describe('Treasury, O2C, FX, WMS, CRM: user view_all_branches tanpa view_all_com
         expect(PettyCashTransaction::query()->where('petty_cash_fund_id', $fundB->id)->count())->toBe(0)
             ->and(SalesReturn::query()->count())->toBe(0);
     });
+
+    it('petty_cash_fund_id bentuk koersif (true, 1.0, "+id") dari user perusahaan B ditolak tanpa membuat data', function () {
+        [$companyA, $companyB] = cssCompanies();
+        $branchA = Branch::factory()->create(['company_id' => $companyA->id]);
+        // id 1 eksplisit: boolean `true` dipaksa DB menjadi 1, jadi dana #1 milik perusahaan A harus ada.
+        $fundA = PettyCashFund::factory()->create(['id' => 1, 'branch_id' => $branchA->id, 'company_id' => $companyA->id, 'gl_account_id' => cssCashAccountId()]);
+
+        Sanctum::actingAs(cssUser($companyB, cssPermissions('petty_cash')));
+
+        $forms = ['true' => true, 'float' => (float) $fundA->id, 'signed' => "+{$fundA->id}"];
+
+        foreach ($forms as $label => $value) {
+            postJson('/api/petty-cash-transactions', [
+                'petty_cash_fund_id' => $value,
+                'type' => PettyCashTransaction::TYPE_DISBURSEMENT,
+                'transaction_date' => '2026-03-01',
+                'amount' => '1000.00',
+                'description' => 'Pembelian alat tulis',
+            ])->assertForbidden("petty_cash_fund_id {$label} lolos")
+                ->assertJsonPath('error_code', 'company.scope_forbidden');
+        }
+
+        expect(PettyCashTransaction::query()->where('petty_cash_fund_id', $fundA->id)->count())->toBe(0);
+    });
 });
 
 describe('Cash Flow Forecast & Adjustment: batas perusahaan', function () {
@@ -677,6 +701,7 @@ describe('Sales order: payload lintas perusahaan ditolak', function () {
         ]);
         $warehouseA = cssWarehouse($branchA);
         $warehouseB = cssWarehouse($branchB);
+        $productB = Product::factory()->create(['company_id' => $companyB->id]);
 
         $payload = fn (array $overrides = [], array $itemOverrides = []): array => array_replace([
             'customer_id' => $customerA->id,
@@ -705,6 +730,45 @@ describe('Sales order: payload lintas perusahaan ditolak', function () {
                 ->assertForbidden("POST {$label} lintas perusahaan lolos")
                 ->assertJsonPath('error_code', 'company.scope_forbidden');
         }
+
+        // Parser differential: bentuk koersif ("+id", 2.0, true) tidak boleh lolos sebagai id perusahaan B.
+        $coerced = fn (int $id): array => ['signed' => "+{$id}", 'float' => (float) $id];
+        $coercedCases = [];
+        foreach ($coerced($customerB->id) as $form => $value) {
+            $coercedCases["customer_id {$form}"] = $payload(['customer_id' => $value]);
+        }
+        foreach ($coerced($quotationB->id) as $form => $value) {
+            $coercedCases["sales_quotation_id {$form}"] = $payload(['sales_quotation_id' => $value]);
+        }
+        foreach ($coerced($warehouseB->id) as $form => $value) {
+            $coercedCases["default_warehouse_id {$form}"] = $payload(['default_warehouse_id' => $value]);
+            $coercedCases["items.*.warehouse_id {$form}"] = $payload([], ['warehouse_id' => $value]);
+        }
+        foreach ($coerced($productB->id) as $form => $value) {
+            $coercedCases["items.*.product_id {$form}"] = $payload([], ['product_id' => $value]);
+        }
+        $coercedCases['items.*.product_id plain'] = $payload([], ['product_id' => $productB->id]);
+
+        foreach ($coercedCases as $label => $body) {
+            postJson('/api/sales-orders', $body)
+                ->assertForbidden("POST {$label} lolos")
+                ->assertJsonPath('error_code', 'company.scope_forbidden');
+        }
+
+        // Boolean `true` (dipaksa DB menjadi id 1) tidak boleh lolos: 403 bila id 1 milik perusahaan B,
+        // selain itu 422 dari validasi (sebelum `exists`). Tidak pernah 2xx/500, tergantung auto-increment.
+        $booleanCases = [
+            'customer_id' => $payload(['customer_id' => true]),
+            'default_warehouse_id' => $payload(['default_warehouse_id' => true]),
+            'sales_quotation_id' => $payload(['sales_quotation_id' => true]),
+            'items.*.product_id' => $payload([], ['product_id' => true]),
+            'items.*.warehouse_id' => $payload([], ['warehouse_id' => true]),
+        ];
+
+        foreach ($booleanCases as $label => $body) {
+            $status = postJson('/api/sales-orders', $body)->status();
+            expect($status)->toBeIn([403, 422], "POST {$label}=true menghasilkan {$status}");
+        }
         expect(SalesOrder::query()->where('customer_id', $customerB->id)->count())->toBe(0);
 
         // Kontrol positif: semua rujukan milik perusahaan A.
@@ -718,12 +782,24 @@ describe('Sales order: payload lintas perusahaan ditolak', function () {
             'items.*.warehouse_id' => $payload([], ['warehouse_id' => $warehouseB->id]),
         ];
 
+        $updates['customer_id signed'] = ['customer_id' => "+{$customerB->id}"];
+        $updates['customer_id float'] = ['customer_id' => (float) $customerB->id];
+        $updates['sales_quotation_id signed'] = ['sales_quotation_id' => "+{$quotationB->id}"];
+        $updates['default_warehouse_id float'] = ['default_warehouse_id' => (float) $warehouseB->id];
+        $updates['items.*.warehouse_id signed'] = $payload([], ['warehouse_id' => "+{$warehouseB->id}"]);
+        $updates['items.*.product_id float'] = $payload([], ['product_id' => (float) $productB->id]);
+        $updates['items.*.product_id plain'] = $payload([], ['product_id' => $productB->id]);
+
         foreach ($updates as $label => $body) {
             putJson("/api/sales-orders/{$key}", $body)
                 ->assertForbidden("PUT {$label} lintas perusahaan lolos")
                 ->assertJsonPath('error_code', 'company.scope_forbidden');
         }
 
+        foreach (['customer_id', 'default_warehouse_id', 'sales_quotation_id'] as $field) {
+            $status = putJson("/api/sales-orders/{$key}", [$field => true])->status();
+            expect($status)->toBeIn([403, 422], "PUT {$field}=true menghasilkan {$status}");
+        }
         putJson("/api/sales-orders/{$key}", ['default_warehouse_id' => $warehouseA->id])->assertOk();
     });
 });
