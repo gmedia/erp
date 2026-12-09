@@ -65,7 +65,10 @@ it('menyemai profil, gaji, alur persetujuan, dan satu run terhitung secara idemp
 
     seed(PayrollSampleDataSeeder::class);
 
-    $run = PayrollRun::query()->where('branch_id', $branch->id)->firstOrFail();
+    $run = PayrollRun::query()
+        ->where('branch_id', $branch->id)
+        ->where('period_month', 11)
+        ->firstOrFail();
 
     // Run di Jakarta Selatan berisi 2 staf cabang; profil/gaji juga disemai untuk Rina & Hendra (Kantor Pusat).
     expect($run->status)->toBe(PayrollRun::STATUS_CALCULATED)
@@ -77,7 +80,11 @@ it('menyemai profil, gaji, alur persetujuan, dan satu run terhitung secara idemp
 
     seed(PayrollSampleDataSeeder::class);
 
-    expect(PayrollRun::query()->count())->toBe(1)
+    expect(PayrollRun::query()->count())->toBe(8)
+        ->and(PayrollRun::query()->pluck('status')->sort()->values()->all())->toBe([
+            'approved', 'calculated', 'cancelled', 'draft', 'paid', 'pending_approval', 'posted', 'rejected',
+        ])
+        ->and(PayrollRun::query()->whereNotNull('journal_entry_id')->count())->toBe(0)
         ->and(EmployeeHrProfile::query()->count())->toBe(4)
         ->and(EmployeeSalaryComponent::query()->count())->toBe(12)
         ->and(ApprovalFlow::query()->where('code', 'persetujuan_payroll')->count())->toBe(1);
@@ -103,7 +110,10 @@ it('run demo dapat diajukan dan disetujui manager.hr tanpa terhalang SoD', funct
 
     seed(PayrollSampleDataSeeder::class);
 
-    $run = PayrollRun::query()->where('branch_id', $branch->id)->firstOrFail();
+    $run = PayrollRun::query()
+        ->where('branch_id', $branch->id)
+        ->where('period_month', 11)
+        ->firstOrFail();
 
     // Approver bukan penerima gaji pada run demo (karyawan aktifnya ada di cabang lain).
     expect($run->forbidsSelfApprovalUserIds())->not->toContain($approver->id);

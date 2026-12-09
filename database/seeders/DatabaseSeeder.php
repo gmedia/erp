@@ -200,6 +200,7 @@ class DatabaseSeeder extends Seeder
             Pph21TerSeeder::class,
             BpjsRateSeeder::class,
             PayrollComponentSeeder::class,
+            LeaveTypeSeeder::class,
             // Master pajak (grup + aturan PPN/PPh 23) dan templat ekspor Coretax; idempoten (#1159).
             TaxRuleSeeder::class,
             CoretaxExportTemplateSeeder::class,
@@ -207,6 +208,8 @@ class DatabaseSeeder extends Seeder
             PipelineSampleDataSeeder::class,
             CrmPipelineSeeder::class,
             ApprovalFlowSampleDataSeeder::class,
+            // Cuti & lembur di semua tahap (draft, pending, approved, rejected, cancelled) tahun fiskal berjalan (#1162).
+            HrmLeaveOvertimeDemoSeeder::class,
             VehicleLoanApprovalFlowSeeder::class,
             ApprovalDelegationSampleDataSeeder::class,
             ProductSampleDataSeeder::class,
