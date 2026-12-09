@@ -310,7 +310,7 @@ class SalesOrderController extends Controller
             abort(404);
         }
 
-        $this->abortUnlessCompanyInScope($request, $deliveryOrder->company_id !== null ? (int) $deliveryOrder->company_id : null);
+        $this->abortUnlessCompanyInScope($request, $deliveryOrder->company_id !== null ? (int) $deliveryOrder->company_id : $this->companyScopeResolver()->defaultCompanyId());
 
         $this->ensureRecordInAllowedBranch($deliveryOrder->branch_id, $this->resolveBranchScope(null));
 

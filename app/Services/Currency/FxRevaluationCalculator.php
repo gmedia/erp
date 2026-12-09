@@ -6,6 +6,7 @@ use App\Exceptions\ApiErrorException;
 use App\Models\CustomerInvoice;
 use App\Models\FxRevaluationLine;
 use App\Models\SupplierBill;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 
@@ -59,8 +60,8 @@ class FxRevaluationCalculator
         $loss = '0.00';
 
         $documents = [
-            [$this->openArInvoices($date, $branchId), FxRevaluationLine::SOURCE_AR_INVOICE],
-            [$this->openApBills($date, $branchId), FxRevaluationLine::SOURCE_AP_BILL],
+            [$this->openArInvoices($date, $branchId, $companyId), FxRevaluationLine::SOURCE_AR_INVOICE],
+            [$this->openApBills($date, $branchId, $companyId), FxRevaluationLine::SOURCE_AP_BILL],
         ];
 
         foreach ($documents as [$items, $sourceType]) {
@@ -189,10 +190,10 @@ class FxRevaluationCalculator
     /**
      * @return iterable<CustomerInvoice>
      */
-    private function openArInvoices(string $date, ?int $branchId): iterable
+    private function openArInvoices(string $date, ?int $branchId, ?int $companyId): iterable
     {
         return $this->openItems(
-            CustomerInvoice::query()->with('customer:id,name'),
+            CustomerInvoice::query()->with('customer:id,name')->tap(fn (Builder $scope) => CompanyQueryScope::apply($scope, $companyId)),
             self::INVOICE_STATUSES,
             'invoice_date',
             $date,
@@ -203,10 +204,10 @@ class FxRevaluationCalculator
     /**
      * @return iterable<SupplierBill>
      */
-    private function openApBills(string $date, ?int $branchId): iterable
+    private function openApBills(string $date, ?int $branchId, ?int $companyId): iterable
     {
         return $this->openItems(
-            SupplierBill::query()->with('supplier:id,name'),
+            SupplierBill::query()->with('supplier:id,name')->tap(fn (Builder $scope) => CompanyQueryScope::apply($scope, $companyId)),
             self::BILL_STATUSES,
             'bill_date',
             $date,
@@ -215,7 +216,7 @@ class FxRevaluationCalculator
     }
 
     /**
-     * Item valas terbuka, dibaca per chunk berurutan id (lazyById) agar memori rendah dan urutan stabil.
+     * Item valas terbuka (query sudah dibatasi perusahaan aktif oleh pemanggil: run global tidak boleh lintas perusahaan, #1181), dibaca per chunk berurutan id (lazyById) agar memori rendah dan urutan stabil.
      *
      * @param  Builder<CustomerInvoice>|Builder<SupplierBill>  $query
      * @param  list<string>  $statuses

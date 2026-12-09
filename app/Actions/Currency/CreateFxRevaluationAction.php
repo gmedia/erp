@@ -7,6 +7,7 @@ use App\Actions\DocumentSequences\GenerateDefaultDocumentNumberAction;
 use App\Exceptions\ApiErrorException;
 use App\Models\FxRevaluation;
 use App\Services\Currency\FxRevaluationCalculator;
+use App\Support\Company\CompanyQueryScope;
 use App\Support\Database\TransactionRetrier;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -37,7 +38,7 @@ class CreateFxRevaluationAction
         $companyId = $this->companyIdForRevaluation($branchId);
 
         return TransactionRetrier::run(function () use ($data, $branchId, $revaluationDate, $companyId): FxRevaluation {
-            $this->assertNoOpenRevaluation($branchId, $revaluationDate);
+            $this->assertNoOpenRevaluation($branchId, $revaluationDate, $companyId);
 
             $result = $this->calculator->calculate($revaluationDate, $branchId, $companyId);
 
@@ -84,9 +85,10 @@ class CreateFxRevaluationAction
      *
      * `where` (bukan whereDate) agar indeks ['branch_id', 'revaluation_date'] tetap terpakai.
      */
-    private function assertNoOpenRevaluation(?int $branchId, string $revaluationDate): void
+    private function assertNoOpenRevaluation(?int $branchId, string $revaluationDate, ?int $companyId): void
     {
         $exists = FxRevaluation::query()
+            ->tap(fn ($query) => CompanyQueryScope::apply($query, $companyId))
             ->where('revaluation_date', $revaluationDate)
             ->whereIn('status', [FxRevaluation::STATUS_DRAFT, FxRevaluation::STATUS_POSTED])
             ->when(

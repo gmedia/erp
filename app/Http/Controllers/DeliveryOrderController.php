@@ -77,7 +77,7 @@ class DeliveryOrderController extends Controller
             abort(404);
         }
 
-        $this->abortUnlessCompanyInScope($request, $salesOrder->company_id !== null ? (int) $salesOrder->company_id : null);
+        $this->abortUnlessCompanyInScope($request, $salesOrder->company_id !== null ? (int) $salesOrder->company_id : $this->companyScopeResolver()->defaultCompanyId());
 
         $validated = $this->validatedPayload($request);
         $items = $validated['items'];

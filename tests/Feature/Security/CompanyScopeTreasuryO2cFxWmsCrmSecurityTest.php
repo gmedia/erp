@@ -4,10 +4,12 @@ use App\Models\Account;
 use App\Models\Branch;
 use App\Models\CashAdvance;
 use App\Models\CashFlowForecastAdjustment;
+use App\Models\CoaVersion;
 use App\Models\Company;
 use App\Models\CrmActivity;
 use App\Models\CrmLead;
 use App\Models\CrmOpportunity;
+use App\Models\Currency;
 use App\Models\Customer;
 use App\Models\CustomerInvoice;
 use App\Models\DeliveryOrder;
@@ -17,6 +19,8 @@ use App\Models\ExchangeRate;
 use App\Models\ExpenseClaim;
 use App\Models\FiscalYear;
 use App\Models\FxRevaluation;
+use App\Models\GoodsReceipt;
+use App\Models\GoodsReceiptItem;
 use App\Models\LandedCost;
 use App\Models\Permission;
 use App\Models\PettyCashFund;
@@ -27,6 +31,8 @@ use App\Models\ProductSerial;
 use App\Models\SalesOrder;
 use App\Models\SalesQuotation;
 use App\Models\SalesReturn;
+use App\Models\Supplier;
+use App\Models\SupplierBill;
 use App\Models\User;
 use App\Models\Warehouse;
 use Database\Factories\CashAdvanceFactory;
@@ -440,5 +446,284 @@ describe('Kurs & revaluasi: batas perusahaan pada preview/store', function () {
         expect($keys)->toContain((string) $rateA->ulid)->not->toContain((string) $rateB->ulid);
         putJson("/api/exchange-rates/{$rateB->ulid}", ['notes' => 'Diubah lintas perusahaan'])
             ->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+    });
+});
+
+/**
+ * Kurs penutup global USD (company_id null) agar berlaku bagi kedua perusahaan.
+ */
+function cssUsdRate(string $rate, string $date): void
+{
+    Currency::query()->firstOrCreate(
+        ['code' => 'USD'],
+        ['name' => 'US Dollar', 'symbol' => '$', 'is_active' => true],
+    );
+
+    ExchangeRate::query()->create([
+        'company_id' => null,
+        'branch_id' => null,
+        'from_currency' => 'USD',
+        'to_currency' => 'IDR',
+        'rate' => $rate,
+        'rate_type' => ExchangeRate::TYPE_COMMERCIAL_PSAK10,
+        'effective_from' => $date,
+        'effective_to' => null,
+        'is_active' => true,
+    ]);
+}
+
+/**
+ * Faktur AR + tagihan AP valas terbuka di cabang/perusahaan tertentu.
+ *
+ * @return array{invoice: CustomerInvoice, bill: SupplierBill}
+ */
+function cssOpenFxDocuments(Company $company, Branch $branch): array
+{
+    $fiscalYear = FiscalYear::query()->first() ?? FiscalYear::factory()->create([
+        'start_date' => '2026-01-01',
+        'end_date' => '2026-12-31',
+        'status' => 'open',
+    ]);
+
+    $invoice = CustomerInvoice::factory()->sent()->create([
+        'fiscal_year_id' => $fiscalYear->id,
+        'branch_id' => $branch->id,
+        'company_id' => $company->id,
+        'customer_id' => Customer::factory()->create(['branch_id' => $branch->id, 'company_id' => $company->id])->id,
+        'currency' => 'USD',
+        'exchange_rate' => '15000',
+        'invoice_date' => '2026-03-01',
+        'grand_total' => '100.00',
+        'amount_due' => '100.00',
+    ]);
+
+    $bill = SupplierBill::factory()->create([
+        'fiscal_year_id' => $fiscalYear->id,
+        'branch_id' => $branch->id,
+        'company_id' => $company->id,
+        'supplier_id' => Supplier::factory()->create(['branch_id' => $branch->id])->id,
+        'currency' => 'USD',
+        'exchange_rate' => '15000',
+        'bill_date' => '2026-03-01',
+        'grand_total' => '50.00',
+        'amount_due' => '50.00',
+        'status' => 'confirmed',
+    ]);
+
+    return ['invoice' => $invoice, 'bill' => $bill];
+}
+
+describe('FX revaluation global: kalkulator & duplikat terkunci pada perusahaan aktif', function () {
+    it('preview/store branch_id null tidak memuat faktur & tagihan perusahaan B dan revaluasi B tidak memblokir A', function () {
+        [$companyA, $companyB] = cssCompanies();
+        $branchA = Branch::factory()->create(['company_id' => $companyA->id]);
+        $branchB = Branch::factory()->create(['company_id' => $companyB->id]);
+        cssUsdRate('16000', '2026-03-01');
+
+        $docsA = cssOpenFxDocuments($companyA, $branchA);
+        $docsB = cssOpenFxDocuments($companyB, $branchB);
+        $permissions = [...cssPermissions('fx_revaluation'), 'fx_revaluation.post', 'fx_revaluation.reverse'];
+        $payload = ['revaluation_date' => '2026-03-31', 'branch_id' => null];
+
+        // Revaluasi global perusahaan B lebih dulu: tidak boleh memblokir perusahaan A.
+        Sanctum::actingAs(cssUser($companyB, $permissions));
+        postJson('/api/fx-revaluations', $payload)->assertCreated();
+
+        Sanctum::actingAs(cssUser($companyA, $permissions));
+
+        $expectedIds = ['ar_invoice:' . $docsA['invoice']->id, 'ap_bill:' . $docsA['bill']->id];
+        $foreignIds = ['ar_invoice:' . $docsB['invoice']->id, 'ap_bill:' . $docsB['bill']->id];
+
+        $preview = postJson('/api/fx-revaluations/preview', $payload)->assertOk();
+        $previewIds = collect($preview->json('data.lines'))->map(fn (array $line): string => $line['source_type'] . ':' . $line['source_id'])->all();
+        expect($previewIds)->toEqualCanonicalizing($expectedIds)
+            ->and(array_intersect($previewIds, $foreignIds))->toBe([]);
+
+        $store = postJson('/api/fx-revaluations', $payload)->assertCreated();
+        $storedIds = collect($store->json('data.lines'))->map(fn (array $line): string => $line['source_type'] . ':' . $line['source_id'])->all();
+        expect($storedIds)->toEqualCanonicalizing($expectedIds)
+            ->and(array_intersect($storedIds, $foreignIds))->toBe([]);
+
+        // Duplikat dalam perusahaan yang sama tetap ditolak.
+        postJson('/api/fx-revaluations', $payload)
+            ->assertStatus(422)->assertJsonPath('error_code', 'fx.revaluation_duplicate_open');
+
+        expect(FxRevaluation::query()->where('company_id', $companyA->id)->count())->toBe(1)
+            ->and(FxRevaluation::query()->where('company_id', $companyB->id)->count())->toBe(1);
+    });
+});
+
+describe('Kurs resolve: branch_id perusahaan lain ditolak', function () {
+    it('GET /api/exchange-rates/resolve dengan cabang B -> 403 bagi user view_all_branches perusahaan A', function () {
+        [$companyA, $companyB] = cssCompanies();
+        $branchA = Branch::factory()->create(['company_id' => $companyA->id]);
+        $branchB = Branch::factory()->create(['company_id' => $companyB->id]);
+        cssUsdRate('16000', '2026-03-01');
+        ExchangeRate::query()->create([
+            'company_id' => $companyB->id,
+            'branch_id' => $branchB->id,
+            'from_currency' => 'USD',
+            'to_currency' => 'IDR',
+            'rate' => '17777',
+            'rate_type' => ExchangeRate::TYPE_COMMERCIAL_PSAK10,
+            'effective_from' => '2026-03-01',
+            'effective_to' => null,
+            'is_active' => true,
+        ]);
+
+        Sanctum::actingAs(cssUser($companyA, cssPermissions('exchange_rate')));
+
+        $query = '?from_currency=USD&rate_type=commercial_psak10&date=2026-03-15&branch_id=';
+
+        getJson('/api/exchange-rates/resolve' . $query . $branchB->id)
+            ->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+        // Respons seragam walau parameter lain tidak valid (tanpa oracle validasi).
+        getJson('/api/exchange-rates/resolve?from_currency=XX&rate_type=bogus&date=bad&branch_id=' . $branchB->id)
+            ->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+
+        $own = getJson('/api/exchange-rates/resolve' . $query . $branchA->id)->assertOk();
+        expect((string) $own->json('data.rate'))->not->toContain('17777');
+    });
+});
+
+describe('Landed cost: payload lintas perusahaan ditolak', function () {
+    it('POST/PUT menolak goods_receipt_id dan supplier_bill_id milik perusahaan B', function () {
+        [$companyA, $companyB] = cssCompanies();
+        $branchA = Branch::factory()->create(['company_id' => $companyA->id]);
+        $branchB = Branch::factory()->create(['company_id' => $companyB->id]);
+
+        $fiscalYear = FiscalYear::factory()->create([
+            'start_date' => '2026-01-01',
+            'end_date' => '2026-12-31',
+            'status' => 'open',
+        ]);
+        $coa = CoaVersion::factory()->create(['fiscal_year_id' => $fiscalYear->id, 'status' => 'active']);
+        $credit = Account::factory()->create([
+            'coa_version_id' => $coa->id,
+            'code' => '21100',
+            'type' => 'liability',
+            'normal_balance' => 'credit',
+            'is_active' => true,
+        ]);
+
+        $makeReceipt = function (Company $company, Branch $branch): GoodsReceipt {
+            $warehouse = cssWarehouse($branch);
+            $receipt = GoodsReceipt::factory()->create([
+                'warehouse_id' => $warehouse->id,
+                'company_id' => $company->id,
+                'status' => 'confirmed',
+                'receipt_date' => '2026-01-10',
+                'confirmed_at' => now(),
+            ]);
+            GoodsReceiptItem::factory()->create([
+                'goods_receipt_id' => $receipt->id,
+                'quantity_accepted' => '10',
+                'unit_price' => '1000',
+            ]);
+
+            return $receipt;
+        };
+
+        $receiptA = $makeReceipt($companyA, $branchA);
+        $receiptB = $makeReceipt($companyB, $branchB);
+        $billA = SupplierBill::factory()->create(['branch_id' => $branchA->id, 'company_id' => $companyA->id]);
+        $billB = SupplierBill::factory()->create(['branch_id' => $branchB->id, 'company_id' => $companyB->id]);
+
+        $payload = fn (GoodsReceipt $receipt, ?SupplierBill $bill = null): array => [
+            'branch_id' => $branchA->id,
+            'goods_receipt_id' => $receipt->id,
+            'cost_date' => '2026-01-15',
+            'allocation_method' => LandedCost::METHOD_VALUE,
+            'currency' => 'IDR',
+            'lines' => [[
+                'cost_type' => 'freight',
+                'description' => 'Biaya angkut pembelian',
+                'credit_account_id' => $credit->id,
+                'amount' => '1000.00',
+                ...($bill !== null ? ['supplier_bill_id' => $bill->id] : []),
+            ]],
+        ];
+
+        Sanctum::actingAs(cssUser($companyA, [...cssPermissions('landed_cost'), 'landed_cost.post']));
+
+        postJson('/api/landed-costs', $payload($receiptB))
+            ->assertStatus(422)->assertJsonValidationErrors(['goods_receipt_id']);
+        postJson('/api/landed-costs', $payload($receiptA, $billB))
+            ->assertStatus(422)->assertJsonValidationErrors(['lines.0.supplier_bill_id']);
+        expect(LandedCost::query()->count())->toBe(0);
+
+        // Kontrol positif: GR dan tagihan perusahaan A diterima.
+        $created = postJson('/api/landed-costs', $payload($receiptA, $billA))->assertCreated();
+        $key = $created->json('data.ulid') ?? $created->json('data.id');
+
+        putJson("/api/landed-costs/{$key}", ['lines' => $payload($receiptA, $billB)['lines']])
+            ->assertStatus(422)->assertJsonValidationErrors(['lines.0.supplier_bill_id']);
+        putJson("/api/landed-costs/{$key}", ['lines' => $payload($receiptA, $billA)['lines']])->assertOk();
+    });
+});
+
+describe('Sales order: payload lintas perusahaan ditolak', function () {
+    it('POST/PUT menolak customer, penawaran, gudang default, dan gudang baris milik perusahaan B', function () {
+        [$companyA, $companyB] = cssCompanies();
+        $branchA = Branch::factory()->create(['company_id' => $companyA->id]);
+        $branchB = Branch::factory()->create(['company_id' => $companyB->id]);
+
+        $customerA = Customer::factory()->create(['branch_id' => $branchA->id, 'company_id' => $companyA->id]);
+        $customerB = Customer::factory()->create(['branch_id' => $branchB->id, 'company_id' => $companyB->id]);
+        $quotationB = SalesQuotation::factory()->create([
+            'branch_id' => $branchB->id,
+            'company_id' => $companyB->id,
+            'customer_id' => $customerB->id,
+        ]);
+        $warehouseA = cssWarehouse($branchA);
+        $warehouseB = cssWarehouse($branchB);
+
+        $payload = fn (array $overrides = [], array $itemOverrides = []): array => array_replace([
+            'customer_id' => $customerA->id,
+            'branch_id' => $branchA->id,
+            'order_date' => '2026-03-01',
+            'items' => [[
+                'item_type' => 'non_stock',
+                'description' => 'Jasa instalasi',
+                'quantity' => '1',
+                'unit_price' => '1000.00',
+                ...$itemOverrides,
+            ]],
+        ], $overrides);
+
+        Sanctum::actingAs(cssUser($companyA, cssPermissions('sales_order')));
+
+        $cases = [
+            'customer_id' => $payload(['customer_id' => $customerB->id]),
+            'sales_quotation_id' => $payload(['sales_quotation_id' => $quotationB->id]),
+            'default_warehouse_id' => $payload(['default_warehouse_id' => $warehouseB->id]),
+            'items.*.warehouse_id' => $payload([], ['warehouse_id' => $warehouseB->id]),
+        ];
+
+        foreach ($cases as $label => $body) {
+            postJson('/api/sales-orders', $body)
+                ->assertForbidden("POST {$label} lintas perusahaan lolos")
+                ->assertJsonPath('error_code', 'company.scope_forbidden');
+        }
+        expect(SalesOrder::query()->where('customer_id', $customerB->id)->count())->toBe(0);
+
+        // Kontrol positif: semua rujukan milik perusahaan A.
+        $created = postJson('/api/sales-orders', $payload(['default_warehouse_id' => $warehouseA->id]))->assertCreated();
+        $key = $created->json('data.ulid') ?? $created->json('data.id');
+
+        $updates = [
+            'customer_id' => ['customer_id' => $customerB->id],
+            'sales_quotation_id' => ['sales_quotation_id' => $quotationB->id],
+            'default_warehouse_id' => ['default_warehouse_id' => $warehouseB->id],
+            'items.*.warehouse_id' => $payload([], ['warehouse_id' => $warehouseB->id]),
+        ];
+
+        foreach ($updates as $label => $body) {
+            putJson("/api/sales-orders/{$key}", $body)
+                ->assertForbidden("PUT {$label} lintas perusahaan lolos")
+                ->assertJsonPath('error_code', 'company.scope_forbidden');
+        }
+
+        putJson("/api/sales-orders/{$key}", ['default_warehouse_id' => $warehouseA->id])->assertOk();
     });
 });

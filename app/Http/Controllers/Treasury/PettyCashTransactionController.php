@@ -71,7 +71,7 @@ class PettyCashTransactionController extends Controller
         $fund = is_numeric($fundId) ? PettyCashFund::query()->whereKey((int) $fundId)->first() : null;
 
         if ($fund !== null) {
-            $this->abortUnlessCompanyInScope($request, $fund->company_id !== null ? (int) $fund->company_id : null);
+            $this->abortUnlessCompanyInScope($request, $fund->company_id !== null ? (int) $fund->company_id : $this->companyScopeResolver()->defaultCompanyId());
             $this->ensureRecordInAllowedBranch($fund->branch_id, $this->resolveBranchScope(null));
         }
 

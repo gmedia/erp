@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\SalesOrders;
 
+use App\Domain\Company\CompanyScopeResolver;
+use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Requests\AuthorizedFormRequest;
 use App\Http\Requests\Concerns\HasSupportedCurrencyRules;
@@ -9,6 +11,7 @@ use App\Models\Customer;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
 use App\Models\SalesQuotation;
+use App\Models\Warehouse;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
@@ -46,6 +49,10 @@ class StoreSalesOrderRequest extends AuthorizedFormRequest
      */
     public function authorize(): bool
     {
+        // Batas perusahaan berlaku untuk SEMUA user (termasuk view_all_branches tanpa view_all_companies),
+        // diperiksa SEBELUM validasi `exists` agar tidak menjadi oracle lintas perusahaan (#1181).
+        $this->assertPayloadReferencesInActiveCompany();
+
         $allowed = $this->resolveBranchScope(null);
 
         if ($allowed === null) {
@@ -129,6 +136,75 @@ class StoreSalesOrderRequest extends AuthorizedFormRequest
         $validator->after(function (Validator $validator): void {
             $this->assertRecordsInAllowedBranch($validator);
         });
+    }
+
+    /**
+     * Customer, penawaran, gudang default, dan gudang baris milik perusahaan lain -> 403 `company.scope_forbidden`.
+     * Baris tanpa `company_id` (legacy) dianggap milik perusahaan default; id yang tidak ada dibiarkan
+     * ke aturan `exists`.
+     */
+    private function assertPayloadReferencesInActiveCompany(): void
+    {
+        $resolver = app(CompanyScopeResolver::class);
+        $activeCompanyId = $resolver->resolve($this);
+
+        if ($activeCompanyId === null) {
+            return;
+        }
+
+        $defaultCompanyId = $resolver->defaultCompanyId();
+        $foreign = static fn (mixed $companyId): bool => ($companyId !== null ? (int) $companyId : $defaultCompanyId) !== $activeCompanyId;
+
+        $customerId = $this->positiveId($this->input('customer_id'));
+        if ($customerId !== null) {
+            $customer = Customer::query()->whereKey($customerId)->first(['id', 'company_id']);
+            $this->denyIf($customer !== null && $foreign($customer->company_id));
+        }
+
+        $quotationId = $this->positiveId($this->input('sales_quotation_id'));
+        if ($quotationId !== null) {
+            $quotation = SalesQuotation::query()->whereKey($quotationId)->first(['id', 'company_id']);
+            $this->denyIf($quotation !== null && $foreign($quotation->company_id));
+        }
+
+        $warehouseIds = [$this->positiveId($this->input('default_warehouse_id'))];
+        $items = $this->input('items');
+
+        foreach (is_array($items) ? $items : [] as $item) {
+            $warehouseIds[] = is_array($item) ? $this->positiveId($item['warehouse_id'] ?? null) : null;
+        }
+
+        $warehouseIds = array_values(array_unique(array_filter($warehouseIds)));
+
+        if ($warehouseIds === []) {
+            return;
+        }
+
+        $warehouses = Warehouse::query()->with('branch:id,company_id')->whereIn('id', $warehouseIds)->get(['id', 'branch_id', 'company_id']);
+
+        foreach ($warehouses as $warehouse) {
+            $this->denyIf($foreign($warehouse->company_id ?? $warehouse->branch?->company_id));
+        }
+    }
+
+    private function denyIf(bool $condition): void
+    {
+        if ($condition) {
+            throw ApiErrorException::translated(403, 'company.scope_forbidden', 'company.scope_forbidden');
+        }
+    }
+
+    private function positiveId(mixed $value): ?int
+    {
+        if (is_int($value) && $value > 0) {
+            return $value;
+        }
+
+        if (is_string($value) && preg_match('/\A[1-9]\d{0,17}\z/', $value) === 1) {
+            return (int) $value;
+        }
+
+        return null;
     }
 
     /**

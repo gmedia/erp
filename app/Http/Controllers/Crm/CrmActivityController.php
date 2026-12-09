@@ -77,7 +77,10 @@ class CrmActivityController extends Controller
     {
         $subject = $this->resolveSubject($request);
         // Subjek milik perusahaan lain -> 404 seragam (#1181).
-        if ($subject->company_id !== null && (int) $subject->company_id !== $this->activeCompanyId($request)) {
+        // Parent legacy tanpa company_id = perusahaan default (selaras CompanyQueryScope).
+        $subjectCompanyId = $subject->company_id !== null ? (int) $subject->company_id : $this->companyScopeResolver()->defaultCompanyId();
+
+        if ($subjectCompanyId !== null && $subjectCompanyId !== $this->activeCompanyId($request)) {
             abort(404);
         }
         $this->ensureRecordInAllowedBranch($subject->branch_id, $this->resolveBranchScope(null));

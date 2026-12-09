@@ -47,6 +47,7 @@ class FxRevaluationController extends Controller
 
     public function preview(SaveFxRevaluationRequest $request, PreviewFxRevaluationAction $action): JsonResponse
     {
+        $this->activeCompanyId($request);
         $branchId = $this->resolveWritableBranch($request);
 
         return response()->json(['data' => $action->execute($request->string('revaluation_date')->toString(), $branchId)]);
@@ -54,6 +55,7 @@ class FxRevaluationController extends Controller
 
     public function store(SaveFxRevaluationRequest $request, CreateFxRevaluationAction $action): JsonResponse
     {
+        $this->activeCompanyId($request);
         $branchId = $this->resolveWritableBranch($request);
 
         $revaluation = $action->execute([

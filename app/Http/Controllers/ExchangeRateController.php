@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Currency\ResolveExchangeRateAction;
+use App\Domain\Company\CompanyScopeResolver;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
@@ -10,6 +11,7 @@ use App\Http\Requests\Concerns\ValidatesExchangeRatePayload;
 use App\Http\Requests\ExchangeRates\StoreExchangeRateRequest;
 use App\Http\Requests\ExchangeRates\UpdateExchangeRateRequest;
 use App\Http\Resources\ExchangeRates\ExchangeRateResource;
+use App\Models\Branch;
 use App\Models\Currency;
 use App\Models\ExchangeRate;
 use App\Support\Company\CompanyQueryScope;
@@ -151,7 +153,8 @@ class ExchangeRateController extends Controller
      */
     public function resolve(Request $request, ResolveExchangeRateAction $action): JsonResponse
     {
-        $this->activeCompanyId($request);
+        $companyId = $this->activeCompanyId($request);
+        $this->abortUnlessRequestedBranchInCompany($request);
         $allowedBranchId = $this->resolveBranchScope(null);
 
         if ($allowedBranchId !== null && $request->input('branch_id') !== null && $request->input('branch_id') !== '') {
@@ -178,8 +181,8 @@ class ExchangeRateController extends Controller
         $to = strtoupper(trim((string) ($validated['to_currency'] ?? Currency::BASE_IDR)));
         $requestedBranchId = $this->parsePositiveBranchId($validated['branch_id'] ?? null);
         $branchId = $this->resolveBranchScope($requestedBranchId);
-        $companyId = $this->resolveExchangeRateCompanyId($branchId);
 
+        // Perusahaan aktif request (bukan perusahaan cabang yang diminta) agar kurs perusahaan lain tidak bocor (#1181).
         ['rate' => $rate, 'record' => $record] = $action->resolveWithRecord(
             $from,
             $to,
@@ -201,6 +204,31 @@ class ExchangeRateController extends Controller
             'effective_to' => $record?->effective_to?->format('Y-m-d'),
             'source' => $record?->source,
         ]]);
+    }
+
+    /**
+     * `branch_id` query milik perusahaan lain -> 403 seragam SEBELUM validasi (anti-oracle lintas perusahaan).
+     * Cabang tanpa `company_id` (legacy) dianggap milik perusahaan default.
+     */
+    private function abortUnlessRequestedBranchInCompany(Request $request): void
+    {
+        $branchId = $this->parsePositiveBranchId($request->input('branch_id'));
+
+        if ($branchId === null) {
+            return;
+        }
+
+        $branch = Branch::query()->whereKey($branchId)->first(['id', 'company_id']);
+
+        if ($branch === null) {
+            return;
+        }
+
+        $branchCompanyId = $branch->company_id !== null
+            ? (int) $branch->company_id
+            : app(CompanyScopeResolver::class)->defaultCompanyId();
+
+        $this->abortUnlessCompanyInScope($request, $branchCompanyId);
     }
 
     /**

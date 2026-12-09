@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Wms\Concerns;
 
+use App\Domain\Company\CompanyScopeResolver;
 use App\Http\Requests\Concerns\HasSometimesArrayRules;
 use App\Http\Requests\Concerns\HasSupportedCurrencyRules;
 use App\Models\GoodsReceipt;
@@ -9,6 +10,7 @@ use App\Models\LandedCost;
 use App\Models\LandedCostLine;
 use App\Models\SupplierBill;
 use App\Support\Access\BranchScopeResolver;
+use App\Support\Company\CompanyQueryScope;
 use Closure;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
@@ -91,7 +93,9 @@ trait ValidatesLandedCostPayload
         return function (string $attribute, mixed $value, Closure $fail): void {
             $allowedBranchId = app(BranchScopeResolver::class)->resolve(Auth::user(), null);
 
+            // Batas perusahaan aktif berlaku juga untuk view_all_branches (allowedBranchId null) (#1181).
             $query = SupplierBill::query()->whereKey($value);
+            CompanyQueryScope::apply($query, $this->landedCostActiveCompanyId());
 
             if ($allowedBranchId !== null) {
                 $query->where('branch_id', $allowedBranchId);
@@ -139,7 +143,9 @@ trait ValidatesLandedCostPayload
         }
 
         $allowedBranchId = app(BranchScopeResolver::class)->resolve(Auth::user(), null);
-        $receipt = GoodsReceipt::query()->with('warehouse:id,branch_id')->find((int) $goodsReceiptId);
+        $receiptQuery = GoodsReceipt::query()->with('warehouse:id,branch_id');
+        CompanyQueryScope::apply($receiptQuery, $this->landedCostActiveCompanyId());
+        $receipt = $receiptQuery->find((int) $goodsReceiptId);
 
         $visible = $receipt !== null
             && ($allowedBranchId === null || (int) $receipt->warehouse->branch_id === $allowedBranchId);
@@ -226,6 +232,14 @@ trait ValidatesLandedCostPayload
         if ($exceedsTotal || $exceedsBase) {
             $validator->errors()->add('lines', __('wms.landed_cost_total_exceeds_limit'));
         }
+    }
+
+    /**
+     * Perusahaan aktif request (user view_all_branches tanpa view_all_companies tetap terkunci pada perusahaannya).
+     */
+    private function landedCostActiveCompanyId(): ?int
+    {
+        return app(CompanyScopeResolver::class)->resolve($this);
     }
 
     /**
