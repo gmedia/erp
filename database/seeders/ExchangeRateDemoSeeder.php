@@ -10,12 +10,15 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 
 /**
- * Kurs bulanan USD, SGD, dan EUR terhadap IDR untuk perusahaan pertama (#1161).
+ * Kurs bulanan USD, SGD, EUR, dan JPY terhadap IDR untuk perusahaan pertama (#1161).
  *
  * Dua jenis dipisah ketat: `commercial_psak10` (Kurs Tengah BI) dan `tax_kmk` (Kurs Pajak KMK).
  * Satu kurs per bulan jendela demo, berlaku sampai akhir bulannya; bulan berjalan terbuka (tanpa
- * tanggal akhir). Kurs ditempatkan pada cabang kedua (cabang pertama dibiarkan bebas kurs agar
- * alur input kurs manual tetap bersih). Idempoten: kunci unik periode kurs.
+ * tanggal akhir). Kurs USD/SGD/EUR ditempatkan pada cabang kedua. Kantor Pusat (cabang pertama)
+ * memperoleh kurs SGD, EUR, dan JPY agar user non-admin di Kantor Pusat melihat kurs komersial dan
+ * KMK aktif. USD sengaja tidak diisi di Kantor Pusat: spec E2E multi-currency membuat kurs USD
+ * bertanggal 2026 di cabang tersebut dan akan bentrok dengan cek tumpang tindih. Idempoten:
+ * kunci unik periode kurs.
  */
 class ExchangeRateDemoSeeder extends Seeder
 {
@@ -28,6 +31,12 @@ class ExchangeRateDemoSeeder extends Seeder
         'EUR' => ['17120.000000', '17240.000000', '17390.000000', '17310.000000', '17480.000000', '17590.000000', '17520.000000', '17680.000000', '17750.000000', '17660.000000', '17570.000000', '17730.000000', '17840.000000'],
     ];
 
+    /** @var array<string, list<string>> Kurs komersial JPY (IDR per 1 JPY) khusus Kantor Pusat, indeks sama dengan DemoCalendar. */
+    public const HEAD_OFFICE_JPY_RATES = ['JPY' => ['105.420000', '106.180000', '107.050000', '106.730000', '107.610000', '108.240000', '107.880000', '108.730000', '109.150000', '108.640000', '108.020000', '108.960000', '109.540000']];
+
+    /** @var list<string> Mata uang yang dipasang di Kantor Pusat. */
+    private const HEAD_OFFICE_CURRENCIES = ['SGD', 'EUR'];
+
     private const COMMERCIAL_SOURCE = 'Kurs Tengah Bank Indonesia';
 
     private const TAX_SOURCE = 'Keputusan Menteri Keuangan tentang Kurs Pajak';
@@ -37,6 +46,7 @@ class ExchangeRateDemoSeeder extends Seeder
         'USD' => '-35.000000',
         'SGD' => '-18.000000',
         'EUR' => '-42.000000',
+        'JPY' => '-0.350000',
     ];
 
     public function run(): void
@@ -52,11 +62,35 @@ class ExchangeRateDemoSeeder extends Seeder
         $months = DemoCalendar::months();
         $lastIndex = count($months) - 1;
 
-        foreach (self::COMMERCIAL_RATES as $currency => $rates) {
+        $this->seedBranchRates(self::COMMERCIAL_RATES, $months, $lastIndex, $companyId, $branch->id, $createdBy);
+
+        $headOffice = $this->headOfficeBranch();
+
+        if ($headOffice !== null && $headOffice->id !== $branch->id) {
+            $headOfficeRates = [
+                ...array_intersect_key(self::COMMERCIAL_RATES, array_flip(self::HEAD_OFFICE_CURRENCIES)),
+                ...self::HEAD_OFFICE_JPY_RATES,
+            ];
+            $this->seedBranchRates($headOfficeRates, $months, $lastIndex, $companyId, $headOffice->id, $createdBy);
+        }
+    }
+
+    /**
+     * @param  array<string, list<string>>  $ratesByCurrency
+     * @param  list<Carbon>  $months
+     */
+    private function seedBranchRates(array $ratesByCurrency, array $months, int $lastIndex, int $companyId, int $branchId, ?int $createdBy): void
+    {
+        foreach ($ratesByCurrency as $currency => $rates) {
             foreach ($months as $index => $month) {
-                $this->seedMonth($currency, $rates[$index], $month, $index === $lastIndex, $companyId, $branch->id, $createdBy);
+                $this->seedMonth($currency, $rates[$index], $month, $index === $lastIndex, $companyId, $branchId, $createdBy);
             }
         }
+    }
+
+    private function headOfficeBranch(): ?Branch
+    {
+        return Branch::query()->orderBy('id')->first();
     }
 
     private function rateBranch(): ?Branch

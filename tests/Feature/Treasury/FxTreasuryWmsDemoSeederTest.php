@@ -178,6 +178,32 @@ it('mengisi kurs komersial dan pajak KMK untuk USD, SGD, dan EUR terhadap IDR', 
     expect($commercial)->not->toBe($tax);
 });
 
+it('memberi Kantor Pusat kurs komersial dan KMK aktif tanpa menyentuh USD yang dipakai E2E', function () {
+    $headOfficeId = (int) DB::table('branches')->orderBy('id')->value('id');
+    $today = now()->toDateString();
+
+    foreach (['SGD', 'EUR', 'JPY'] as $currency) {
+        foreach ([ExchangeRate::TYPE_COMMERCIAL_PSAK10, ExchangeRate::TYPE_TAX_KMK] as $type) {
+            $active = ExchangeRate::query()
+                ->where('branch_id', $headOfficeId)
+                ->where('from_currency', $currency)
+                ->where('rate_type', $type)
+                ->whereDate('effective_from', '<=', $today)
+                ->where(fn ($query) => $query->whereNull('effective_to')->orWhereDate('effective_to', '>=', $today))
+                ->get();
+
+            expect($active)->toHaveCount(1, "{$currency} {$type} harus aktif di Kantor Pusat");
+            expect(bccomp((string) $active->first()->rate, '0', 6))->toBe(1);
+        }
+    }
+
+    expect(ExchangeRate::query()->where('branch_id', $headOfficeId)->where('from_currency', 'USD')->exists())->toBeFalse();
+
+    $before = ExchangeRate::query()->count();
+    (new ExchangeRateDemoSeeder)->run();
+    expect(ExchangeRate::query()->count())->toBe($before);
+});
+
 it('mengisi seluruh stage revaluasi FX beserta baris rinciannya', function () {
     expect(fxTreasuryStatuses(FxRevaluation::class))->toBe(['draft', 'posted', 'reversed']);
 
