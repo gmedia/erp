@@ -21,7 +21,8 @@ Index for agents and developers. Prefer these paths over inventing new status do
 | Dokumen | Peran |
 |---------|-------|
 | [database/IMPLEMENTATION_STATUS.md](./database/IMPLEMENTATION_STATUS.md) | Sumber kebenaran status implementasi aktual repositori (`v1.8.0`, Phase 1–4 selesai `92/92` PR: baseline empiris & status seluruh modul) |
-| [roadmap/erp-competitive-analysis.md](./roadmap/erp-competitive-analysis.md) | Analisis kompetitif 11 domain terhadap 5 ERP pembanding serta kesiapan regulasi Indonesia |
+| [roadmap/erp-competitive-analysis.md](./roadmap/erp-competitive-analysis.md) | Analisis kompetitif edisi `v1.8.0` (`main @ 6c6c7993`): metrik empiris `v1.4.0` → `v1.8.0`, matriks 12 domain vs 5 ERP pembanding, skor 8 dimensi, kepatuhan 7 pilar regulasi Indonesia, serta keunggulan & celah pasca-`v1.8.0` |
+| [roadmap/v1.9-v2.0-roadmap.md](./roadmap/v1.9-v2.0-roadmap.md) | Peta jalan strategis pasca-`v1.8.0`: rilis `v1.9.0` (migrasi ULID 52 model, portal & payment gateway/bank H2H, WMS bin/wave, mobile offline/iOS, HA) dan `v2.0.0` (custom field & BI, manufaktur lanjutan, CRM omnichannel/POS, HRM talent & biometrik), skor prioritas berbobot & DAG |
 | [roadmap/module-priority-roadmap.md](./roadmap/module-priority-roadmap.md) | Peta jalan kanonis Fase 1–4 (**selesai `92/92` PR pada `v1.8.0`**), matriks skor prioritas berbobot, graf DAG, kontrak `company_id`, & Non-Goals |
 | [roadmap/platform-differentiation-strategy.md](./roadmap/platform-differentiation-strategy.md) | Strategi diferensiasi on-premise Fase 2–4: Asisten AI (optimasi token/SSE/F2), Mobile Barcode/Offline, & Hub Fase 4 |
 | [roadmap/phase-1a-tax-coretax-blueprint.md](./roadmap/phase-1a-tax-coretax-blueprint.md) | Cetak biru teknis Track 1A: Tax Engine data-driven, dual-mode jurnal `v1.4.0`, Faktur Pajak/Bupot, & ekspor Coretax DJP (`T1A-PR1`–`T1A-PR8`) |
