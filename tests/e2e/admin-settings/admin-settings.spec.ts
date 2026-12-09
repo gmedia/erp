@@ -593,14 +593,19 @@ test.describe('Company favicon', () => {
     }) => {
         await page.goto('/admin-settings');
 
-        const rejectedComplete = waitForChunkedUploadComplete(page);
+        // Ekstensi di luar allowlist purpose ditolak sejak init (CWE-434).
+        const rejectedInit = page.waitForResponse(
+            (response) =>
+                new URL(response.url()).pathname === '/api/uploads' &&
+                response.request().method() === 'POST',
+        );
         await page.locator('#company_favicon').setInputFiles({
             name: 'favicon.txt',
             mimeType: 'text/plain',
             buffer: Buffer.from('not an image'),
         });
 
-        expect((await rejectedComplete).status()).toBe(422);
+        expect((await rejectedInit).status()).toBe(422);
         await expect(page.getByTestId('upload-company-favicon')).toBeDisabled();
         await expect(
             page.getByTestId('company-favicon-preview'),

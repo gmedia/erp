@@ -85,7 +85,7 @@ interface SettingsData {
         mail_host?: string;
         mail_port?: string;
         mail_username?: string;
-        mail_password?: string;
+        mail_password?: { is_set: boolean; last4: string | null };
         mail_encryption?: string;
         mail_from_address?: string;
         mail_from_name?: string;
@@ -828,8 +828,16 @@ function RegionalSettings({
 
 function SmtpSettings({
     settings,
-}: Readonly<{ settings: SettingsData['smtp'] }>) {
+    onSaved,
+}: Readonly<{
+    settings: SettingsData['smtp'];
+    onSaved?: () => Promise<void> | void;
+}>) {
     const { can } = usePermissions();
+    const [clearMailPassword, setClearMailPassword] = useState(false);
+    const mailPasswordRef = useRef<HTMLInputElement>(null);
+    const mailPasswordSet = Boolean(settings?.mail_password?.is_set);
+    const mailPasswordLast4 = settings?.mail_password?.last4;
     const canEdit = can('admin_setting.edit');
     const [processing, setProcessing] = useState(false);
     const [recentlySuccessful, setRecentlySuccessful] = useState(false);
@@ -890,6 +898,14 @@ function SmtpSettings({
                             setProcessing,
                             setErrors,
                             setRecentlySuccessful,
+                            async () => {
+                                setClearMailPassword(false);
+                                // Input uncontrolled: kosongkan agar password yang diketik tidak tertinggal di DOM.
+                                if (mailPasswordRef.current) {
+                                    mailPasswordRef.current.value = '';
+                                }
+                                await onSaved?.();
+                            },
                         )
                     }
                     data-testid="smtp-settings-form"
@@ -939,12 +955,50 @@ function SmtpSettings({
                         description="Password or app token for the account above."
                         error={errors.mail_password}
                     >
+                        <div className="flex flex-wrap items-center gap-2">
+                            <span
+                                className="text-sm text-muted-foreground"
+                                data-testid="mail-password-status"
+                            >
+                                {clearMailPassword
+                                    ? 'Will be removed on save'
+                                    : mailPasswordSet
+                                      ? `Saved${mailPasswordLast4 ? ` (••••${mailPasswordLast4})` : ''}`
+                                      : 'Not set'}
+                            </span>
+                            {mailPasswordSet && (
+                                <Button
+                                    type="button"
+                                    variant={
+                                        clearMailPassword
+                                            ? 'secondary'
+                                            : 'destructive-soft'
+                                    }
+                                    size="sm"
+                                    disabled={!canEdit}
+                                    onClick={() =>
+                                        setClearMailPassword(!clearMailPassword)
+                                    }
+                                >
+                                    {clearMailPassword
+                                        ? 'Cancel removal'
+                                        : 'Remove password'}
+                                </Button>
+                            )}
+                        </div>
                         <Input
                             id="mail_password"
+                            ref={mailPasswordRef}
                             name="mail_password"
                             type="password"
-                            defaultValue={settings?.mail_password ?? ''}
-                            placeholder="e.g. secret123"
+                            autoComplete="new-password"
+                            disabled={clearMailPassword}
+                            placeholder="Leave empty to keep the current password"
+                        />
+                        <input
+                            type="hidden"
+                            name="mail_password_clear"
+                            value={clearMailPassword ? '1' : '0'}
                         />
                     </SettingsRow>
                     <SettingsRow
@@ -1743,7 +1797,10 @@ export default function AdminSettings() {
                     <RegionalSettings settings={data?.settings?.regional} />
                 )}
                 {currentGroup === 'smtp' && (
-                    <SmtpSettings settings={data?.settings?.smtp} />
+                    <SmtpSettings
+                        settings={data?.settings?.smtp}
+                        onSaved={handleGeneralSettingsSaved}
+                    />
                 )}
                 {currentGroup === 'authentication' && (
                     <AuthenticationSettings

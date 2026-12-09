@@ -8,7 +8,10 @@ use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
+use Throwable;
+use ZipArchive;
 
 /**
  * Mengonsumsi token spreadsheet import (#847): mempromosikan berkas temp ke
@@ -21,6 +24,13 @@ use RuntimeException;
  */
 class ConsumeImportSpreadsheetAction
 {
+    /** Batas pengaman dekompresi XLSX (ZIP bomb, CWE-409). */
+    private const ZIP_MAX_ENTRIES = 200;
+
+    private const ZIP_MAX_UNCOMPRESSED_BYTES = 100 * 1024 * 1024;
+
+    private const ZIP_MAX_COMPRESSION_RATIO = 100;
+
     public function __construct(private readonly PromoteChunkedUploadAction $promote) {}
 
     /**
@@ -137,22 +147,102 @@ class ConsumeImportSpreadsheetAction
         }
 
         try {
-            $target = fopen($local, 'wb');
-
-            if ($target === false) {
-                throw new RuntimeException('Unable to write the temporary import file.');
-            }
-
             try {
-                stream_copy_to_stream($stream, $target);
+                $target = fopen($local, 'wb');
+
+                if ($target === false) {
+                    throw new RuntimeException('Unable to write the temporary import file.');
+                }
+
+                try {
+                    stream_copy_to_stream($stream, $target);
+                } finally {
+                    fclose($target);
+                }
             } finally {
-                fclose($target);
+                fclose($stream);
             }
-        } finally {
-            fclose($stream);
+
+            $this->assertSafeArchive($local, $originalName);
+        } catch (Throwable $exception) {
+            @unlink($local);
+
+            throw $exception;
         }
 
         return new UploadedFile($local, $originalName, null, null, true);
+    }
+
+    /**
+     * Berkas XLSX adalah ZIP: tolak sebelum Excel::import() bila jumlah entry, total ukuran
+     * terdekompresi, atau rasio kompresi melewati batas (ZIP decompression bomb).
+     *
+     * @throws ValidationException
+     */
+    private function assertSafeArchive(string $path, string $originalName): void
+    {
+        $zip = new ZipArchive;
+
+        // Jangan bergantung pada byte ke-0: ZIP dengan preamble (padding sebelum header) tetap
+        // dibuka ZipArchive/PhpSpreadsheet, sehingga wajib melalui pemeriksaan batas yang sama.
+        if ($zip->open($path, ZipArchive::RDONLY) !== true) {
+            if (strtolower(pathinfo($originalName, PATHINFO_EXTENSION)) === 'xlsx' || $this->hasZipSignature($path)) {
+                throw $this->unsafeArchive();
+            }
+
+            return;
+        }
+
+        try {
+            $entries = $zip->numFiles;
+            $uncompressed = 0;
+            $compressed = 0;
+
+            if ($entries > self::ZIP_MAX_ENTRIES) {
+                throw $this->unsafeArchive();
+            }
+
+            for ($index = 0; $index < $entries; $index++) {
+                $stat = $zip->statIndex($index);
+
+                if ($stat === false || (int) $stat['size'] < 0 || (int) $stat['comp_size'] < 0) {
+                    throw $this->unsafeArchive();
+                }
+
+                $uncompressed += (int) $stat['size'];
+                $compressed += (int) $stat['comp_size'];
+
+                if ($uncompressed > self::ZIP_MAX_UNCOMPRESSED_BYTES) {
+                    throw $this->unsafeArchive();
+                }
+            }
+
+            if ($uncompressed > 0 && ($compressed <= 0 || $uncompressed / $compressed > self::ZIP_MAX_COMPRESSION_RATIO)) {
+                throw $this->unsafeArchive();
+            }
+        } finally {
+            $zip->close();
+        }
+    }
+
+    private function hasZipSignature(string $path): bool
+    {
+        $handle = fopen($path, 'rb');
+
+        if ($handle === false) {
+            return false;
+        }
+
+        try {
+            return str_starts_with((string) fread($handle, 4), "PK\x03\x04");
+        } finally {
+            fclose($handle);
+        }
+    }
+
+    private function unsafeArchive(): ValidationException
+    {
+        return ValidationException::withMessages(['upload_id' => [__('upload.archive_unsafe')]]);
     }
 
     private function deletePromoted(string $promotedPath): void

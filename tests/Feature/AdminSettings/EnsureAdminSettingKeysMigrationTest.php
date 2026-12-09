@@ -29,7 +29,7 @@ function persistedAdminSettingKeys(): array
     // Grup assistant punya migrasi sendiri (2026_12_05_000100) dan diuji terpisah.
     $skip = [
         'company_logo', 'company_logo_svg', 'logo_upload_id', 'test_email',
-        AssistantSettings::API_KEY_CLEAR,
+        AssistantSettings::API_KEY_CLEAR, 'mail_password_clear',
         ...AssistantSettings::keys(),
     ];
 

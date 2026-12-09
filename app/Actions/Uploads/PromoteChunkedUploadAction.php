@@ -4,6 +4,7 @@ namespace App\Actions\Uploads;
 
 use App\Models\ChunkedUpload;
 use App\Support\ExportStorage;
+use App\Support\Uploads\UploadPurposePolicy;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -59,8 +60,7 @@ class PromoteChunkedUploadAction
         }
 
         $folder = (string) config('uploads.purposes.' . $purpose . '.folder');
-        $extension = pathinfo($upload->original_name, PATHINFO_EXTENSION);
-        $target = trim($folder, '/') . '/' . Str::ulid() . ($extension !== '' ? '.' . strtolower($extension) : '');
+        $target = trim($folder, '/') . '/' . Str::ulid() . '.' . $this->safeExtension($upload, $purpose);
 
         $sourceName = (string) config('uploads.disk');
         $targetName = self::diskFor($purpose);
@@ -85,6 +85,17 @@ class PromoteChunkedUploadAction
         ]);
 
         return $target;
+    }
+
+    /**
+     * Ekstensi target hanya berasal dari allowlist purpose (bukan nama asli mentah);
+     * bila tidak cocok, jatuh ke `bin` agar berkas tidak pernah dilayani sebagai tipe aktif.
+     */
+    private function safeExtension(ChunkedUpload $upload, string $purpose): string
+    {
+        $extension = UploadPurposePolicy::extensionOf((string) $upload->original_name);
+
+        return in_array($extension, UploadPurposePolicy::allowedExtensions($purpose), true) ? $extension : 'bin';
     }
 
     /**

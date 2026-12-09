@@ -234,12 +234,11 @@ export default function AssetProfile() {
         if (!printWindow) return;
 
         const qrSvg = document.querySelector('.qr-code-svg');
-        const qrSvgHtml = qrSvg ? qrSvg.outerHTML : '';
         const deepLinkSvg = document.querySelector('.qr-code-deeplink-svg');
-        const deepLinkSvgHtml = deepLinkSvg ? deepLinkSvg.outerHTML : '';
         const printDocument = printWindow.document;
 
-        printDocument.title = t('assets.profile.print_qr_title', {
+        const title = printDocument.createElement('title');
+        title.textContent = t('assets.profile.print_qr_title', {
             code: item.asset_code,
         });
 
@@ -298,26 +297,57 @@ export default function AssetProfile() {
             }
         `;
 
-        printDocument.head.innerHTML = '';
-        printDocument.head.append(style);
-        printDocument.body.innerHTML = `
-            <div class="container">
-                <div class="qr-pair">
-                    <div class="qr-item">
-                        <div class="qr-wrapper">${qrSvgHtml}</div>
-                        <div class="qr-label">${t('assets.profile.qr_web_label')}</div>
-                    </div>
-                    <div class="qr-item">
-                        <div class="qr-wrapper">${deepLinkSvgHtml}</div>
-                        <div class="qr-label">${t('assets.profile.qr_deeplink_label')}</div>
-                    </div>
-                </div>
-                <div class="info">
-                    <div class="code">${item.asset_code}</div>
-                    <div class="name">${item.name}</div>
-                </div>
-            </div>
-        `;
+        printDocument.head.replaceChildren(title, style);
+        // DOM dibangun dengan createElement + textContent (bukan innerHTML) agar kode/nama
+        // aset tidak pernah diparse sebagai HTML di jendela cetak (anti stored DOM XSS).
+        const createElement = (
+            tag: string,
+            className?: string,
+            text?: string,
+        ): HTMLElement => {
+            const element = printDocument.createElement(tag);
+            if (className) element.className = className;
+            if (text !== undefined) element.textContent = text;
+            return element;
+        };
+
+        const createQrItem = (
+            source: Element | null,
+            label: string,
+        ): HTMLElement => {
+            const wrapper = createElement('div', 'qr-wrapper');
+            if (source) {
+                wrapper.append(printDocument.importNode(source, true));
+            }
+            const itemElement = createElement('div', 'qr-item');
+            itemElement.append(
+                wrapper,
+                createElement('div', 'qr-label', label),
+            );
+            return itemElement;
+        };
+
+        const pair = createElement('div', 'qr-pair');
+        pair.append(createQrItem(qrSvg, t('assets.profile.qr_web_label')));
+        if (deepLinkSvg !== null) {
+            pair.append(
+                createQrItem(
+                    deepLinkSvg,
+                    t('assets.profile.qr_deeplink_label'),
+                ),
+            );
+        }
+
+        const info = createElement('div', 'info');
+        info.append(
+            createElement('div', 'code', String(item.asset_code ?? '')),
+            createElement('div', 'name', String(item.name ?? '')),
+        );
+
+        const container = createElement('div', 'container');
+        container.append(pair, info);
+
+        printDocument.body.replaceChildren(container);
 
         setTimeout(() => {
             printWindow.print();

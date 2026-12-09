@@ -32,11 +32,11 @@ export function evaluateCoretaxBatchGate(
  */
 export function canDownloadCoretaxBatch(batch: {
     status: string;
-    storage_path: string | null;
+    has_file: boolean;
     is_simulation: boolean;
     consultant_signoff_ref: string | null;
 }): boolean {
-    if (batch.status !== 'completed' || !batch.storage_path) {
+    if (batch.status !== 'completed' || !batch.has_file) {
         return false;
     }
 
