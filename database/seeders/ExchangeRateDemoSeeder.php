@@ -10,7 +10,7 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 
 /**
- * Kurs bulanan USD, SGD, dan EUR terhadap IDR untuk perusahaan pertama (#1161).
+ * Kurs bulanan USD, SGD, EUR, dan JPY terhadap IDR untuk perusahaan pertama (#1161).
  *
  * Dua jenis dipisah ketat: `commercial_psak10` (Kurs Tengah BI) dan `tax_kmk` (Kurs Pajak KMK).
  * Satu kurs per bulan jendela demo, berlaku sampai akhir bulannya; bulan berjalan terbuka (tanpa

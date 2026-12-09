@@ -23,7 +23,7 @@ Kapabilitas enterprise Fase 1–4:
 - **Subscription Billing & Deferred Revenue**: penagihan berulang, pengakuan pendapatan ditangguhkan, serta metrik MRR/ARR.
 - **Manufaktur**: BOM berversi, Production Order, dan MRP.
 - **Proyek/PSA**: WBS, timesheet, dan profitabilitas proyek.
-- **Outbound Webhooks** (tanda tangan HMAC-SHA256 + penjaga SSRF) dan **API Key ber-scope** (`/api/v1`).
+- **Outbound Webhooks** (tanda tangan HMAC-SHA256 + penjaga SSRF) dan **API Key ber-scope** (`/api/external/v1`).
 - **Pajak & CoreTax**: ekspor XML/CSV CoreTax, PPh 21/23/4(2), dan PPN.
 - **Sales Order-to-Cash**: SO, DO, faktur, retur, dan credit note dengan penomoran dokumen.
 - **Multi-Currency & Revaluasi FX**: kurs komersial (PSAK 10) dan kurs pajak (KMK) bertanggal efektif.
@@ -78,19 +78,31 @@ Prosedur backup dan rollback lengkap: [docs/roadmap/phase-1-rollout-and-operatio
    ```bash
    php artisan migrate --force
    ```
-4. **Seeder master produksi** (semuanya idempoten, aman diulang; **jangan** menjalankan `db:seed` penuh atau
-   `migrate:fresh` di produksi karena itu memuat data demo):
+4. **Seeder master produksi** (hanya seeder master/statutori yang idempoten dan aman diulang; **jangan** menjalankan
+   `db:seed` penuh atau `migrate:fresh` di produksi karena itu memuat data demo). `PermissionSeeder` wajib dijalankan
+   **sebelum** `MenuSeeder` (sesuai `DatabaseSeeder`) agar menu baru Fase 1–4 tersinkronisasi dengan izinnya dan
+   tidak terbuka ke pengguna tanpa izin. Jalankan hanya seeder untuk modul yang diaktifkan:
    ```bash
-   php artisan db:seed --class=MenuSeeder --force
    php artisan db:seed --class=PermissionSeeder --force
-   php artisan db:seed --class=CoaSeeder --force
+   php artisan db:seed --class=MenuSeeder --force
+   php artisan db:seed --class=CurrencySeeder --force
    php artisan db:seed --class=TaxRuleSeeder --force
    php artisan db:seed --class=CoretaxExportTemplateSeeder --force
    php artisan db:seed --class=LeaveTypeSeeder --force
+   php artisan db:seed --class=OvertimeRateConfigSeeder --force
+   php artisan db:seed --class=Pph21TerSeeder --force
+   php artisan db:seed --class=BpjsRateSeeder --force
+   php artisan db:seed --class=PayrollComponentSeeder --force
    php artisan db:seed --class=ExpenseCategorySeeder --force
+   php artisan db:seed --class=CrmPipelineSeeder --force
    ```
+   **Jangan menjalankan `CoaSeeder` di produksi**: seeder tersebut membuat tahun fiskal dan COA demo, memposting jurnal
+   modal awal demo, dan menimpa setting akun. Akun GL baru Fase 1–4 dikonfigurasi administrator melalui
+   **Pengaturan Admin > Akuntansi** (lihat
+   [docs/upgrade-asset-disposal-journal.md](./docs/upgrade-asset-disposal-journal.md) dan
+   [docs/upgrade-inventory-average-cost-in-transit.md](./docs/upgrade-inventory-average-cost-in-transit.md)).
 5. **Bersihkan cache**: `php artisan optimize:clear` (lalu restart worker queue dan Octane agar memuat kode baru).
-6. **Verifikasi**: `php artisan health:check`, lalu buka `/system-health` dan pastikan semua pemeriksaan hijau.
+6. **Verifikasi**: `php artisan system-health:run` (wrapper terjadwal aplikasi yang juga mengirim notifikasi transisi status), lalu buka `/system-health` dan pastikan semua pemeriksaan hijau.
 7. **Catatan penyimpanan berkas**:
    - Batch ekspor CoreTax menyimpan nama disk pada kolom `storage_disk`; unduhan selalu membaca disk milik batch,
      sehingga batch lama tetap terunduh. Bila memindahkan ekspor ke disk privat, salin berkas ke disk tujuan lalu
