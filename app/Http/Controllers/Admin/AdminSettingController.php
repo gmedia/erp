@@ -30,6 +30,10 @@ use Throwable;
  */
 class AdminSettingController extends Controller
 {
+    private const MAIL_PASSWORD = 'mail_password';
+
+    private const MAIL_PASSWORD_CLEAR = 'mail_password_clear';
+
     public function __construct(private readonly PromoteChunkedUploadAction $promote) {}
 
     /**
@@ -41,6 +45,7 @@ class AdminSettingController extends Controller
         $settings[AssistantSettings::GROUP][AssistantSettings::API_KEY] = $this->maskedSecret(
             Setting::get(AssistantSettings::API_KEY),
         );
+        $settings['smtp']['mail_password'] = $this->maskedSecret(Setting::get(self::MAIL_PASSWORD));
         $settings['general']['company_logo_url'] = $this->getCompanyLogoUrl();
         $settings['general']['company_favicon_url'] = $this->getCompanyFaviconUrl();
         $settings['general']['branding_limits'] = $this->brandingLimits();
@@ -125,6 +130,10 @@ class AdminSettingController extends Controller
         $clearApiKey = (bool) ($validated[AssistantSettings::API_KEY_CLEAR] ?? false);
         unset($validated[AssistantSettings::API_KEY_CLEAR]);
         $this->resolveApiKeyInput($validated, $clearApiKey);
+
+        $clearMailPassword = (bool) ($validated[self::MAIL_PASSWORD_CLEAR] ?? false);
+        unset($validated[self::MAIL_PASSWORD_CLEAR]);
+        $this->resolveSecretInput($validated, self::MAIL_PASSWORD, $clearMailPassword);
 
         $previousLogoPath = Setting::get('company_logo_path');
         $newLogoPath = null;
@@ -352,20 +361,31 @@ class AdminSettingController extends Controller
      */
     protected function resolveApiKeyInput(array &$validated, bool $clearApiKey): void
     {
-        if ($clearApiKey) {
-            $validated[AssistantSettings::API_KEY] = null;
+        $this->resolveSecretInput($validated, AssistantSettings::API_KEY, $clearApiKey);
+    }
+
+    /**
+     * Pola preserve-unless-changed untuk rahasia (API key, password SMTP): clear eksplisit
+     * mengosongkan nilai; kosong/null berarti "tidak diubah" dan dibuang dari payload simpan.
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    protected function resolveSecretInput(array &$validated, string $key, bool $clear): void
+    {
+        if ($clear) {
+            $validated[$key] = null;
 
             return;
         }
 
-        if (! array_key_exists(AssistantSettings::API_KEY, $validated)) {
+        if (! array_key_exists($key, $validated)) {
             return;
         }
 
-        $value = $validated[AssistantSettings::API_KEY];
+        $value = $validated[$key];
 
         if ($value === null || $value === '') {
-            unset($validated[AssistantSettings::API_KEY]);
+            unset($validated[$key]);
         }
     }
 

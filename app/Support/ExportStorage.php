@@ -27,6 +27,18 @@ final class ExportStorage
         return (string) config('filesystems.export_disk', 'public');
     }
 
+    /**
+     * Disk privat untuk berkas sensitif (mis. ekspor Coretax). Bila disk ekspor adalah `public`
+     * (dapat diakses lewat /storage tanpa autentikasi), pakai disk `local` (storage/app/private);
+     * selain itu pakai disk ekspor yang dikonfigurasi (mis. object storage privat).
+     */
+    public static function privateDiskName(): string
+    {
+        $name = self::diskName();
+
+        return $name === 'public' ? 'local' : $name;
+    }
+
     public static function disk(): FilesystemAdapter
     {
         return Storage::disk(self::diskName());

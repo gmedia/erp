@@ -274,7 +274,7 @@ export interface CoretaxExportBatch extends BaseEntity {
     total_dpp_idr: string | null;
     total_tax_idr: string | null;
     status: CoretaxExportBatchStatus;
-    storage_path: string | null;
+    has_file: boolean;
     checksum_sha256: string | null;
     consultant_signoff_ref: string | null;
     error_message: string | null;

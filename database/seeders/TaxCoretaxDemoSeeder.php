@@ -399,7 +399,7 @@ class TaxCoretaxDemoSeeder extends Seeder
             'total_dpp_idr' => $totals['dpp'],
             'total_tax_idr' => $totals['tax'],
             'status' => $plan['status'],
-            'storage_disk' => ExportStorage::diskName(),
+            'storage_disk' => ExportStorage::privateDiskName(),
             'error_message' => $plan['status'] === CoretaxExportBatch::STATUS_FAILED ? self::U6_ERROR : null,
             'requested_by' => $userId,
             'storage_path' => null,
