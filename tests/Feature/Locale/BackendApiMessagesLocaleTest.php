@@ -58,11 +58,11 @@ test('vehicle loan update error is indonesian with X-Locale id', function () {
 });
 
 test('approval delegation created message is indonesian with X-Locale id', function () {
-    $delegator = User::factory()->create();
+    // Non-admin hanya boleh mendelegasikan haknya sendiri (#1180) ke user di perusahaan yang sama.
     $delegate = User::factory()->create();
 
     postJson('/api/approval-delegations', [
-        'delegator_user_id' => $delegator->id,
+        'delegator_user_id' => $this->user->id,
         'delegate_user_id' => $delegate->id,
         'start_date' => '2026-03-01',
         'end_date' => '2026-03-10',

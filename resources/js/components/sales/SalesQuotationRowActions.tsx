@@ -77,7 +77,8 @@ export function SalesQuotationRowActions(
 
     if (
         can('sales_quotation.edit') &&
-        (status === 'draft' || status === 'approved')
+        (status === 'approved' ||
+            (status === 'draft' && can('sales_quotation.approve')))
     ) {
         actions.push({
             action: 'send',

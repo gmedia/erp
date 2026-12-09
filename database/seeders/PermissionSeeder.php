@@ -1308,6 +1308,11 @@ class PermissionSeeder extends Seeder
                         'display_name' => 'Export Approval Delegation',
                         'child' => [],
                     ],
+                    [
+                        'name' => 'approval_delegation.manage_all',
+                        'display_name' => 'Kelola Semua Delegasi Persetujuan (Perusahaan Aktif)',
+                        'child' => [],
+                    ],
                 ],
             ],
             [

@@ -3,11 +3,13 @@
 namespace App\Actions\Approvals;
 
 use App\Contracts\EnforcesApprovalSoD;
+use App\Domain\ApprovalDelegations\ApprovalDelegationAccess;
 use App\Exceptions\ConcurrentApprovalStepException;
 use App\Models\ApprovalDelegation;
 use App\Models\ApprovalRequest;
 use App\Models\ApprovalRequestStep;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 /**
  * Decides whether a user may act on the current pending step of a request.
@@ -124,11 +126,32 @@ class ResolveApprovalStepActorAction
      */
     private function delegatorIdsFor(int $userId, ApprovalRequest $approvalRequest): array
     {
+        $access = app(ApprovalDelegationAccess::class);
+        $approvableCompanyId = $this->approvableCompanyId($approvalRequest);
+
         return ApprovalDelegation::query()
             ->activeForDelegate($userId)
             ->coveringApprovable($approvalRequest->approvable_type)
+            ->get()
+            ->filter(fn (ApprovalDelegation $delegation): bool => $access->isEffective($delegation, $approvableCompanyId))
             ->pluck('delegator_user_id')
             ->map(fn ($id) => (int) $id)
             ->all();
+    }
+
+    /**
+     * Perusahaan dokumen yang disetujui (null bila tidak diketahui; delegasi tetap wajib satu perusahaan).
+     */
+    private function approvableCompanyId(ApprovalRequest $approvalRequest): ?int
+    {
+        $approvable = $approvalRequest->approvable;
+
+        if (! $approvable instanceof Model) {
+            return null;
+        }
+
+        $companyId = $approvable->getAttribute('company_id');
+
+        return $companyId !== null ? (int) $companyId : null;
     }
 }

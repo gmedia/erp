@@ -87,6 +87,17 @@ class EssOvertimeRequestController extends Controller
     {
         $this->ownedByCurrentEmployee($request, $overtimeRequest);
 
+        $this->workflow->assertNotLockedByPayroll($overtimeRequest);
+
+        // ESS hanya boleh membatalkan pengajuan yang belum disetujui (#1180); yang sudah disetujui lewat HR.
+        if (! in_array($overtimeRequest->status, [OvertimeRequest::STATUS_DRAFT, OvertimeRequest::STATUS_PENDING_APPROVAL], true)) {
+            throw ApiErrorException::translated(
+                422,
+                'hr.overtime_invalid_status_transition',
+                'hr.overtime_invalid_status_transition',
+            );
+        }
+
         return response()->json(['data' => $this->workflow->cancel($overtimeRequest)]);
     }
 
