@@ -2,6 +2,8 @@
 
 use App\DTOs\BusinessHealthCheck\BhcMetricSnapshot;
 use App\Models\Account;
+use App\Models\ArReceipt;
+use App\Models\ArReceiptAllocation;
 use App\Models\BankReconciliation;
 use App\Models\Branch;
 use App\Models\BusinessHealthCheck;
@@ -49,13 +51,13 @@ function bhcWorld(): array
     ]];
 }
 
-function bhcJournal(array $w, Company $company, ?Branch $branch, string $date, Account $debit, Account $credit, string $amount, string $status = 'posted'): void
+function bhcJournal(array $w, Company $company, ?Branch $branch, string $date, Account $debit, Account $credit, string $amount, string $status = 'posted', ?string $reference = null): void
 {
     static $n = 0;
     $id = DB::table('journal_entries')->insertGetId([
         'company_id' => $company->id, 'branch_id' => $branch?->id, 'fiscal_year_id' => $w['fy']->id,
         'entry_number' => 'JV-BHC-' . (++$n), 'entry_date' => $date, 'description' => 'Jurnal umum',
-        'status' => $status, 'journal_type' => 'general', 'created_at' => now(), 'updated_at' => now(),
+        'status' => $status, 'journal_type' => 'general', 'reference' => $reference, 'created_at' => now(), 'updated_at' => now(),
     ]);
     DB::table('journal_entry_lines')->insert([
         ['journal_entry_id' => $id, 'account_id' => $debit->id, 'branch_id' => $branch?->id, 'debit' => $amount, 'credit' => 0, 'created_at' => now(), 'updated_at' => now()],
@@ -109,7 +111,7 @@ it('menghitung metrik cabang dengan BCMath dan mengabaikan jurnal draft serta ca
 
     DB::enableQueryLog();
     $s = bhcBuild($w, $w['b1']);
-    $ledgerQueries = collect(DB::getQueryLog())->filter(fn (array $q): bool => str_contains($q['query'], 'journal_entry_lines'));
+    $ledgerQueries = collect(DB::getQueryLog())->filter(fn (array $q): bool => preg_match('/from\s+[`"]?journal_entry_lines[`"]?\s+as\s+[`"]?jel/i', $q['query']) === 1);
     DB::disableQueryLog();
 
     expect($ledgerQueries)->toHaveCount(1)
@@ -130,7 +132,7 @@ it('menghitung metrik cabang dengan BCMath dan mengabaikan jurnal draft serta ca
         ->and($s->comparisonNetIncome)->toBe('1200.00')
         ->and($s->comparisonNetCashFlow)->toBe('1200.00')
         ->and($s->cashOutflow90Days)->toBe('3400.00')
-        ->and($s->averageDailyCashOutflow)->toBe('37.77');
+        ->and($s->averageDailyCashOutflow)->toBe('37.78');
 });
 
 it('mengagregasi seluruh cabang perusahaan saat branch null dan menghitung ekuitas', function (): void {
@@ -154,7 +156,8 @@ it('mengisolasi data perusahaan lain pada subledger, SDM, penutupan, dan rekonsi
 
     $invoice = fn (Company $c, Branch $b, string $status, string $due, string $due_amount): CustomerInvoice => CustomerInvoice::factory()->create([
         'company_id' => $c->id, 'branch_id' => $b->id, 'status' => $status, 'invoice_date' => '2026-02-01',
-        'due_date' => $due, 'amount_due' => $due_amount, 'exchange_rate' => '1.000000',
+        'due_date' => $due, 'grand_total' => $due_amount, 'base_grand_total' => $due_amount,
+        'amount_due' => $due_amount, 'exchange_rate' => '1.000000',
     ]);
     $invoice($w['a'], $w['b1'], 'sent', '2026-02-10', '1000.00');
     $invoice($w['a'], $w['b1'], 'overdue', '2026-03-25', '500.00');
@@ -208,4 +211,99 @@ it('mengembalikan nol aman untuk buku besar kosong', function (): void {
         ->and($s->averageDailyCashOutflow)->toBe('0.00')
         ->and($s->receivablesTotal)->toBe('0.00')
         ->and($s->previousMonthClosed)->toBeFalse();
+});
+
+it('memfilter cabang pada baris jurnal (jel.branch_id) untuk jurnal multi-cabang tanpa branch header', function (): void {
+    $w = bhcWorld();
+    ['a' => $a, 'b1' => $b1, 'b2' => $b2, 'acc' => $c] = $w;
+    $id = DB::table('journal_entries')->insertGetId([
+        'company_id' => $a->id, 'branch_id' => null, 'fiscal_year_id' => $w['fy']->id,
+        'entry_number' => 'JV-BHC-IBC-1', 'entry_date' => '2026-03-15', 'description' => 'Jurnal lintas cabang',
+        'status' => 'posted', 'journal_type' => 'general', 'created_at' => now(), 'updated_at' => now(),
+    ]);
+    $line = fn (Account $acc, ?Branch $br, string $debit, string $credit): array => [
+        'journal_entry_id' => $id, 'account_id' => $acc->id, 'branch_id' => $br?->id,
+        'debit' => $debit, 'credit' => $credit, 'created_at' => now(), 'updated_at' => now(),
+    ];
+    DB::table('journal_entry_lines')->insert([
+        $line($c['cash'], $b1, '400.00', '0'), $line($c['rev'], $b1, '0', '400.00'),
+        $line($c['cash'], $b2, '300.00', '0'), $line($c['rev'], $b2, '0', '300.00'),
+    ]);
+
+    $one = bhcBuild($w, $b1);
+    $two = bhcBuild($w, $b2);
+    $all = bhcBuild($w, null);
+
+    expect($one->cash)->toBe('400.00')
+        ->and($one->revenue)->toBe('400.00')
+        ->and($two->cash)->toBe('300.00')
+        ->and($two->revenue)->toBe('300.00')
+        ->and($all->cash)->toBe('700.00')
+        ->and($all->revenue)->toBe('700.00');
+});
+
+it('tidak menghitung ganda jurnal carry-forward OPENING-FY-% pada saldo neraca dan arus kas', function (): void {
+    $w = bhcWorld();
+    ['a' => $a, 'b1' => $b1, 'acc' => $c] = $w;
+    bhcJournal($w, $a, $b1, '2025-12-31', $c['cash'], $c['equity'], '10000.00');
+    bhcJournal($w, $a, $b1, '2026-01-01', $c['cash'], $c['equity'], '10000.00', 'posted', 'OPENING-FY-2026');
+    bhcJournal($w, $a, $b1, '2026-01-10', $c['cash'], $c['rev'], '1500.00');
+
+    $s = app(BhcMetricContext::class)->build($a->id, null, '2026-01-01', '2026-01-31');
+
+    expect($s->cash)->toBe('11500.00')
+        ->and($s->totalAssets)->toBe('11500.00')
+        ->and($s->equity)->toBe('11500.00')
+        ->and(bcadd($s->totalLiabilities, $s->equity, 2))->toBe($s->totalAssets)
+        ->and($s->openingTotalAssets)->toBe('10000.00')
+        ->and($s->cashInflow)->toBe('1500.00')
+        ->and($s->revenue)->toBe('1500.00');
+});
+
+it('tetap menghitung faktur Maret yang baru dibayar April sebagai piutang terbuka per 2026-03-31', function (): void {
+    $w = bhcWorld();
+    $invoice = CustomerInvoice::factory()->create([
+        'company_id' => $w['a']->id, 'branch_id' => $w['b1']->id, 'status' => 'paid', 'invoice_date' => '2026-03-01',
+        'due_date' => '2026-01-20', 'grand_total' => '1000.00', 'base_grand_total' => '1000.00',
+        'amount_received' => '1000.00', 'amount_due' => '0.00', 'exchange_rate' => '1.000000',
+    ]);
+    $receipt = ArReceipt::factory()->create([
+        'status' => 'confirmed', 'receipt_date' => '2026-04-05', 'total_amount' => '1000.00',
+        'total_allocated' => '1000.00', 'total_unallocated' => '0.00', 'journal_entry_id' => null,
+    ]);
+    ArReceiptAllocation::factory()->create([
+        'ar_receipt_id' => $receipt->id, 'customer_invoice_id' => $invoice->id,
+        'allocated_amount' => '1000.00', 'discount_given' => 0,
+    ]);
+
+    $march = app(BhcMetricContext::class)->build($w['a']->id, null, '2026-03-01', '2026-03-31');
+    $april = app(BhcMetricContext::class)->build($w['a']->id, null, '2026-04-01', '2026-04-30');
+
+    expect($march->receivablesTotal)->toBe('1000.00')
+        ->and($march->receivablesOverdue30)->toBe('1000.00')
+        ->and($april->receivablesTotal)->toBe('0.00');
+});
+
+it('membatasi cakupan bank pada akun daun dan menghormati penutupan tahunan', function (): void {
+    $w = bhcWorld();
+    $parent = Account::factory()->create([
+        'coa_version_id' => $w['acc']['cash']->coa_version_id, 'code' => '11100', 'type' => 'asset',
+        'normal_balance' => 'debit', 'sub_type' => 'current_asset', 'is_cash_flow' => true, 'is_active' => true,
+    ]);
+    $w['acc']['cash']->update(['parent_id' => $parent->id]);
+    BankReconciliation::factory()->create([
+        'account_id' => $parent->id, 'branch_id' => $w['b1']->id, 'fiscal_year_id' => $w['fy']->id,
+        'period_start' => '2026-03-01', 'period_end' => '2026-03-31', 'status' => 'completed', 'difference' => '0.00',
+    ]);
+    PeriodClosing::factory()->create([
+        'company_id' => $w['a']->id, 'fiscal_year_id' => $w['fy']->id, 'period_month' => 12, 'period_year' => 2026,
+        'closing_type' => 'annual', 'status' => 'closed', 'retained_earnings_account_id' => $w['acc']['equity']->id,
+        'created_by' => User::factory()->create()->id,
+    ]);
+
+    $s = bhcBuild($w, $w['b1']);
+
+    expect($s->cashAccountsTotal)->toBe(1)
+        ->and($s->cashAccountsReconciled)->toBe(0)
+        ->and($s->previousMonthClosed)->toBeTrue();
 });

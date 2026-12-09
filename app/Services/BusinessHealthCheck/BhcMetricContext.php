@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\BusinessHealthCheck;
 
+use App\Actions\Reports\Concerns\AgingReportBoundaries;
 use App\DTOs\BusinessHealthCheck\BhcMetricSnapshot;
 use App\Support\Accounting\BcMath;
 use Carbon\CarbonImmutable;
@@ -18,6 +19,8 @@ use stdClass;
  */
 final class BhcMetricContext
 {
+    use AgingReportBoundaries;
+
     private const ZERO = '0.00';
 
     public function build(
@@ -44,8 +47,8 @@ final class BhcMetricContext
         $net = bcsub($t['rev'], $t['exp'], 2);
         $hasComparison = $comparisonStart !== null && $comparisonEnd !== null;
         $cutoff = CarbonImmutable::parse($periodEnd)->subDays(30)->toDateString();
-        $ar = $this->openItems('customer_invoices', ['sent', 'partially_paid', 'overdue'], $companyId, $branchId, $periodEnd, $cutoff);
-        $ap = $this->openItems('supplier_bills', ['confirmed', 'partially_paid', 'overdue'], $companyId, $branchId, $periodEnd, $cutoff);
+        $ar = $this->openItems('customer_invoices', ['sent', 'partially_paid', 'overdue', 'paid'], $companyId, $branchId, $periodEnd, $cutoff);
+        $ap = $this->openItems('supplier_bills', ['confirmed', 'partially_paid', 'overdue', 'paid'], $companyId, $branchId, $periodEnd, $cutoff);
         [$cashTotal, $cashReconciled] = $this->bankCoverage($companyId, $branchId, $periodStart, $periodEnd);
 
         return new BhcMetricSnapshot(
@@ -58,7 +61,7 @@ final class BhcMetricContext
             currentAssets: $t['ca'],
             totalAssets: $t['assets'],
             openingTotalAssets: $t['openAssets'],
-            averageTotalAssets: bcdiv(bcadd($t['assets'], $t['openAssets'], 2), '2', 2),
+            averageTotalAssets: BcMath::round(bcdiv(bcadd($t['assets'], $t['openAssets'], 2), '2', 4), 2),
             currentLiabilities: $t['cl'],
             totalLiabilities: $t['liab'],
             equity: $branchId === null ? bcmul(bcadd($t['eqNet'], $t['pnlNet'], 2), '-1', 2) : null,
@@ -76,7 +79,7 @@ final class BhcMetricContext
             comparisonNetIncome: bcsub($t['cRev'], $t['cExp'], 2),
             comparisonNetCashFlow: $t['cCash'],
             cashOutflow90Days: $t['out90'],
-            averageDailyCashOutflow: bcdiv($t['out90'], '90', 2),
+            averageDailyCashOutflow: BcMath::round(bcdiv($t['out90'], '90', 4), 2),
             receivablesTotal: $ar[0],
             receivablesOverdue30: $ar[1],
             payablesTotal: $ap[0],
@@ -104,7 +107,8 @@ final class BhcMetricContext
             ->join('accounts as a', 'a.id', '=', 'jel.account_id')
             ->where('je.status', 'posted')
             ->where('je.company_id', $companyId)
-            ->when($branchId !== null, fn ($q) => $q->where('je.branch_id', $branchId))
+            ->when($branchId !== null, fn ($q) => $q->where('jel.branch_id', $branchId))
+            ->where(fn ($q) => $q->whereNull('je.reference')->orWhere('je.reference', 'not like', 'OPENING-FY-%'))
             ->where('je.entry_date', '<=', $end)
             ->groupBy('a.id', 'a.code', 'a.type', 'a.sub_type', 'a.is_cash_flow', 'a.normal_balance')
             ->select(['a.id as account_id', 'a.code', 'a.type', 'a.sub_type', 'a.is_cash_flow'])
@@ -230,22 +234,29 @@ final class BhcMetricContext
     }
 
     /**
-     * Piutang/utang terbuka dalam IDR dasar (`amount_due * exchange_rate`) dan porsi lewat jatuh tempo > 30 hari.
+     * Piutang/utang terbuka per tanggal `$end` dalam IDR dasar (paritas historis dengan laporan umur AR/AP):
+     * sisa = total dokumen - credit note/pelunasan posted bertanggal <= `$end`, hanya yang sisanya > 0, sehingga
+     * dokumen yang baru dilunasi setelah `$end` tetap terhitung terbuka. Porsi lewat jatuh tempo > 30 hari terpisah.
      *
      * @param  list<string>  $statuses
      * @return array{0: string, 1: string}
      */
     private function openItems(string $table, array $statuses, int $companyId, ?int $branchId, string $end, string $cutoff): array
     {
-        $dateColumn = $table === 'customer_invoices' ? 'invoice_date' : 'bill_date';
-        $row = DB::table($table)
-            ->where('company_id', $companyId)
-            ->when($branchId !== null, fn ($q) => $q->where('branch_id', $branchId))
-            ->whereIn('status', $statuses)
-            ->where($dateColumn, '<=', $end)
+        $isAr = $table === 'customer_invoices';
+        $alias = $isAr ? 'ci' : 'sb';
+        $dateColumn = $isAr ? 'invoice_date' : 'bill_date';
+        $due = $isAr ? $this->historicalArDueBaseSql($alias, $end) : $this->historicalApDueBaseSql($alias, $end);
+
+        $row = DB::table("{$table} as {$alias}")
+            ->where("{$alias}.company_id", $companyId)
+            ->when($branchId !== null, fn ($q) => $q->where("{$alias}.branch_id", $branchId))
+            ->whereIn("{$alias}.status", $statuses)
+            ->where("{$alias}.{$dateColumn}", '<=', $end)
+            ->whereRaw("{$due} > 0")
             ->selectRaw(
-                'COALESCE(SUM(amount_due * exchange_rate), 0) AS total,
-                COALESCE(SUM(CASE WHEN due_date < ? THEN amount_due * exchange_rate ELSE 0 END), 0) AS overdue',
+                "COALESCE(SUM({$due}), 0) AS total,
+                COALESCE(SUM(CASE WHEN {$alias}.due_date < ? THEN {$due} ELSE 0 END), 0) AS overdue",
                 [$cutoff],
             )
             ->first();
@@ -268,32 +279,49 @@ final class BhcMetricContext
     {
         $previous = CarbonImmutable::parse($periodEnd)->startOfMonth()->subMonth();
 
-        return DB::table('period_closings')
-            ->where('company_id', $companyId)
-            ->where('closing_type', 'monthly')
-            ->where('status', 'closed')
-            ->where('period_year', $previous->year)
-            ->where('period_month', $previous->month)
+        return DB::table('period_closings as pc')
+            ->join('fiscal_years as fy', 'fy.id', '=', 'pc.fiscal_year_id')
+            ->where(fn ($q) => $q->where('pc.company_id', $companyId)->orWhereNull('pc.company_id'))
+            ->where('pc.status', 'closed')
+            ->where(function ($q) use ($previous): void {
+                $q->where(function ($monthly) use ($previous): void {
+                    $monthly->where('pc.closing_type', 'monthly')
+                        ->where('pc.period_year', $previous->year)
+                        ->where('pc.period_month', $previous->month);
+                })->orWhere(function ($annual) use ($previous): void {
+                    $annual->where('pc.closing_type', 'annual')
+                        ->where('fy.start_date', '<=', $previous->toDateString())
+                        ->where('fy.end_date', '>=', $previous->endOfMonth()->toDateString());
+                });
+            })
             ->exists();
     }
 
     /**
-     * @return array{0: int, 1: int} total akun kas/bank aktif (CoA aktif) dan yang sudah direkonsiliasi tuntas
+     * Akun daun kas/bank aktif pada CoA tahun fiskal yang menaungi `$end` (fallback: CoA berstatus aktif).
+     * Akun grup (yang punya anak) tidak dihitung, dan rekonsiliasi dibatasi pada himpunan akun yang sama
+     * sehingga `reconciled <= total`.
+     *
+     * @return array{0: int, 1: int} total akun kas/bank dan yang sudah direkonsiliasi tuntas
      */
     private function bankCoverage(int $companyId, ?int $branchId, string $start, string $end): array
     {
-        $total = DB::table('accounts as a')
-            ->join('coa_versions as v', 'v.id', '=', 'a.coa_version_id')
-            ->where('v.status', 'active')
+        $versionIds = $this->coaVersionIdsFor($end);
+        $leafCash = fn ($q) => $q->whereIn('a.coa_version_id', $versionIds)
             ->where('a.is_cash_flow', true)
             ->where('a.type', 'asset')
             ->where('a.is_active', true)
+            ->whereRaw('NOT EXISTS (SELECT 1 FROM accounts c WHERE c.parent_id = a.id)');
+
+        $total = DB::table('accounts as a')
+            ->tap($leafCash)
             ->distinct()
             ->count('a.code');
 
         $reconciled = DB::table('bank_reconciliations as br')
             ->join('branches as b', 'b.id', '=', 'br.branch_id')
             ->join('accounts as a', 'a.id', '=', 'br.account_id')
+            ->tap($leafCash)
             ->where('b.company_id', $companyId)
             ->when($branchId !== null, fn ($q) => $q->where('br.branch_id', $branchId))
             ->where('br.status', 'completed')
@@ -303,5 +331,24 @@ final class BhcMetricContext
             ->count('a.code');
 
         return [$total, $reconciled];
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function coaVersionIdsFor(string $end): array
+    {
+        $fiscalYearId = DB::table('fiscal_years')
+            ->where('start_date', '<=', $end)
+            ->where('end_date', '>=', $end)
+            ->orderByDesc('start_date')
+            ->value('id');
+
+        $ids = $fiscalYearId === null ? [] : DB::table('coa_versions')->where('fiscal_year_id', $fiscalYearId)->pluck('id')->all();
+        if ($ids === []) {
+            $ids = DB::table('coa_versions')->where('status', 'active')->pluck('id')->all();
+        }
+
+        return array_map('intval', $ids);
     }
 }
