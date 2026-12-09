@@ -5,12 +5,16 @@ use App\Models\FiscalYear;
 use App\Models\JournalEntry;
 use App\Support\Demo\DemoCalendar;
 use Database\Seeders\DatabaseSeeder;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
+use Tests\Concerns\RefreshDatabaseSeededOnce;
 
 use function Pest\Laravel\seed;
 
-uses(RefreshDatabase::class)->group('sample-data-seeders');
+uses(RefreshDatabaseSeededOnce::class)->group('sample-data-seeders');
+
+// Seed is shared across this file's tests; reset migration state so the next file re-migrates.
+afterAll(fn () => RefreshDatabaseState::$migrated = false);
 
 function glBalance(string $code): float
 {
@@ -43,8 +47,8 @@ function glBalance(string $code): float
 }
 
 it('keeps demo seed idempotent across repeated runs', function () {
-    seed(DatabaseSeeder::class);
-
+    // Dataset awal sudah di-seed sekali oleh RefreshDatabaseSeededOnce; seed ke-2 di bawah
+    // dijalankan di dalam transaksi test (di-rollback) sebagai uji replay idempotensi.
     $tables = [
         'suppliers', 'customers', 'products', 'assets', 'budgets',
         'purchase_orders', 'customer_invoices', 'supplier_bills',
@@ -66,8 +70,6 @@ it('keeps demo seed idempotent across repeated runs', function () {
 });
 
 it('never seeds a due date earlier than the document date', function () {
-    seed(DatabaseSeeder::class);
-
     expect(
         DB::table('supplier_bills')->whereColumn('due_date', '<', 'bill_date')->count(),
     )->toBe(0)->and(
@@ -78,8 +80,6 @@ it('never seeds a due date earlier than the document date', function () {
 it('reconciles GL balances with AR AP inventory and fixed asset subledgers', function () {
     // GL dibandingkan dengan subledger hanya melalui jurnal dokumen yang
     // terposting. Seeder tidak boleh memposting jurnal selisih (issue #357).
-    seed(DatabaseSeeder::class);
-
     $outstandingAr = (float) DB::table('customer_invoices')
         ->whereIn('status', ['sent', 'partially_paid', 'overdue'])
         ->where('amount_due', '>', 0)
@@ -110,8 +110,6 @@ it('reconciles GL balances with AR AP inventory and fixed asset subledgers', fun
 });
 
 it('posts no reconciliation plug journals that force GL to equal subledgers', function () {
-    seed(DatabaseSeeder::class);
-
     expect(
         JournalEntry::query()->where('entry_number', 'like', 'REC-%')->count(),
     )->toBe(0);
@@ -120,14 +118,10 @@ it('posts no reconciliation plug journals that force GL to equal subledgers', fu
 it('keeps the system inter-branch clearing account code available', function () {
     // 1999-IBC adalah kode sistem yang dirujuk clearing engine, bukan akun
     // bisnis biasa — sengaja dipertahankan (W5-22: not a bug).
-    seed(DatabaseSeeder::class);
-
     expect(DB::table('accounts')->where('code', '1999-IBC')->count())->toBeGreaterThan(0);
 });
 
 it('keeps every seeded journal entry balanced', function () {
-    seed(DatabaseSeeder::class);
-
     $unbalanced = DB::table('journal_entry_lines')
         ->selectRaw('journal_entry_id, SUM(debit) - SUM(credit) as diff')
         ->groupBy('journal_entry_id')
