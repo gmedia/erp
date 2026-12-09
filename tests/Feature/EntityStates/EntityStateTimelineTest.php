@@ -89,13 +89,11 @@ it('prevents unauthenticated access', function () {
     $response->assertStatus(401);
 });
 
-it('returns 400 for entity that does not support pipelines', function () {
-    // Assuming User model does not use Pipeline trait. If it does, find another model.
-    // We'll use a mocked class or another known model. Here we use 'user' route.
+it('returns 404 for entity types outside the pipeline allowlist', function () {
+    // Model tanpa pipeline (mis. User) tidak pernah di-resolve dari URL (allowlist eksplisit, #1180).
     $user = User::factory()->create();
     $response = actingAs($this->user)->getJson("/api/entity-states/user/{$user->id}");
-    $response->assertStatus(400)
-        ->assertJsonPath('message', 'Entity type user does not support pipelines.');
+    $response->assertStatus(404);
 });
 
 it('returns timeline logs for an entity with pipeline state', function () {

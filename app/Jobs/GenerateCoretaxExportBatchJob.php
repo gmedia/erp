@@ -14,6 +14,7 @@ use App\Services\Tax\CoretaxBupot21Dataset;
 use App\Services\Tax\CoretaxCsvExporter;
 use App\Services\Tax\CoretaxPayrollAccessGate;
 use App\Services\Tax\CoretaxXmlExporter;
+use App\Support\ExportStorage;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Model;
@@ -97,14 +98,17 @@ class GenerateCoretaxExportBatchJob implements ShouldQueue
             $extension,
         );
 
-        // Disk dibaca dari batch (bukan konfigurasi saat ini) agar unduhan selalu membaca lokasi yang sama.
-        Storage::disk($batch->storage_disk)->put($storagePath, $content);
+        // Berkas Coretax memuat data pajak sensitif: selalu ditulis ke disk privat (bukan `public`
+        // yang dapat dibuka via /storage tanpa autentikasi). Nama disk disimpan di batch sehingga
+        // endpoint unduhan membaca lokasi yang sama.
+        $diskName = ExportStorage::privateDiskName();
+        Storage::disk($diskName)->put($storagePath, $content);
 
         try {
-            $this->finalize($batch, $records, $storagePath, hash('sha256', $content));
+            $this->finalize($batch, $records, $storagePath, hash('sha256', $content), $diskName);
         } catch (Throwable $exception) {
             // Berkas yatim dihapus agar tidak ada unduhan tanpa catatan batch yang selesai.
-            Storage::disk($batch->storage_disk)->delete($storagePath);
+            Storage::disk($diskName)->delete($storagePath);
 
             throw $exception;
         }
@@ -192,9 +196,9 @@ class GenerateCoretaxExportBatchJob implements ShouldQueue
      *
      * @param  Collection<int, covariant Model|array<string, mixed>>  $records
      */
-    private function finalize(CoretaxExportBatch $batch, Collection $records, string $storagePath, string $checksum): void
+    private function finalize(CoretaxExportBatch $batch, Collection $records, string $storagePath, string $checksum, string $diskName): void
     {
-        DB::transaction(function () use ($batch, $records, $storagePath, $checksum): void {
+        DB::transaction(function () use ($batch, $records, $storagePath, $checksum, $diskName): void {
             $totals = $this->totals($records);
 
             $batch->forceFill([
@@ -202,6 +206,7 @@ class GenerateCoretaxExportBatchJob implements ShouldQueue
                 'record_count' => $records->count(),
                 'total_dpp_idr' => $totals['dpp'],
                 'total_tax_idr' => $totals['tax'],
+                'storage_disk' => $diskName,
                 'storage_path' => $storagePath,
                 'checksum_sha256' => $checksum,
                 'consultant_signoff_ref' => $batch->is_simulation ? null : $this->consultantSignoffRef($batch),

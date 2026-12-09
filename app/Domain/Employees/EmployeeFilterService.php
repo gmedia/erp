@@ -79,11 +79,15 @@ class EmployeeFilterService
             return;
         }
 
-        $query->select('employees.*')
-            ->leftJoin('employments', function ($join) {
-                $join->on('employees.id', '=', 'employments.employee_id')
-                    ->where('employments.is_current', true);
-            });
+        // Jangan menimpa kolom yang sudah ditambah (mis. agregat withMin); hanya set bila belum ada.
+        if ($query->getQuery()->columns === null) {
+            $query->select('employees.*');
+        }
+
+        $query->leftJoin('employments', function ($join) {
+            $join->on('employees.id', '=', 'employments.employee_id')
+                ->where('employments.is_current', true);
+        });
 
         $this->employmentJoined = true;
     }

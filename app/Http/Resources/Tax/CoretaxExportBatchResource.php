@@ -7,8 +7,9 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * JSON memuat `id` (FK numerik) dan `ulid` (kunci URL publik). Checksum & lokasi berkas ikut
- * agar klien dapat memverifikasi unduhan; isi berkas hanya lewat endpoint download.
+ * JSON memuat `id` (FK numerik) dan `ulid` (kunci URL publik). Checksum ikut agar klien dapat
+ * memverifikasi unduhan; lokasi internal berkas (`storage_path`) TIDAK diekspos, isi berkas hanya lewat
+ * endpoint download (`has_file` menandai berkas tersedia).
  *
  * @mixin CoretaxExportBatch
  */
@@ -35,7 +36,7 @@ class CoretaxExportBatchResource extends JsonResource
             'total_dpp_idr' => $this->total_dpp_idr,
             'total_tax_idr' => $this->total_tax_idr,
             'status' => $this->status,
-            'storage_path' => $this->storage_path,
+            'has_file' => $this->storage_path !== null,
             'checksum_sha256' => $this->checksum_sha256,
             'consultant_signoff_ref' => $this->consultant_signoff_ref,
             'error_message' => $this->error_message,

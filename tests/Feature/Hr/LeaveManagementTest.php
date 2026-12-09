@@ -1372,7 +1372,9 @@ function leaveApprovalFlow(User $approver, int $steps): ApprovalFlow
 it('finalises an approved leave through a single-step flow and consumes pending into used days', function () {
     $branch = leaveBranch();
     $manager = leaveManagerUser($branch, ['hr_leave', 'hr_leave.create', 'hr_leave.approve']);
-    leaveApprovalFlow($manager, 1);
+    // SoD (#1180): pengaju (manager) dan penyetuju harus berbeda.
+    $approver = leaveManagerUser($branch, ['hr_leave', 'hr_leave.approve']);
+    leaveApprovalFlow($approver, 1);
 
     $requester = leaveEmployee($branch);
     $type = leaveType(['code' => 'FLOWOK']);
@@ -1393,7 +1395,7 @@ it('finalises an approved leave through a single-step flow and consumes pending 
     // Keputusan lewat ApprovalRequest (bukan direct approve) memicu listener final.
     $step = ApprovalRequestStep::query()->where('approval_request_id', $approval->id)->where('step_order', 1)->firstOrFail();
     app(ApproveApprovalRequestAction::class)
-        ->execute($approval, $step, (int) $manager->id, 'Disetujui');
+        ->execute($approval, $step, (int) $approver->id, 'Disetujui');
 
     $leave->refresh();
     expect($leave->status)->toBe(LeaveRequest::STATUS_APPROVED)
@@ -1407,7 +1409,9 @@ it('finalises an approved leave through a single-step flow and consumes pending 
 it('moves a multi-step flow through in_progress without consuming balance until the final step', function () {
     $branch = leaveBranch();
     $manager = leaveManagerUser($branch, ['hr_leave', 'hr_leave.create', 'hr_leave.approve']);
-    leaveApprovalFlow($manager, 2);
+    // SoD (#1180): pengaju (manager) dan penyetuju harus berbeda.
+    $approver = leaveManagerUser($branch, ['hr_leave', 'hr_leave.approve']);
+    leaveApprovalFlow($approver, 2);
 
     $requester = leaveEmployee($branch);
     $type = leaveType(['code' => 'FLOWSTEP']);
@@ -1424,7 +1428,7 @@ it('moves a multi-step flow through in_progress without consuming balance until 
 
     $first = ApprovalRequestStep::query()->where('approval_request_id', $approval->id)->where('step_order', 1)->firstOrFail();
     app(ApproveApprovalRequestAction::class)
-        ->execute($approval, $first, (int) $manager->id, null);
+        ->execute($approval, $first, (int) $approver->id, null);
 
     $leave->refresh();
     expect($leave->status)->toBe(LeaveRequest::STATUS_PENDING_APPROVAL);
@@ -1468,7 +1472,9 @@ it('rejects a leave through a flow and returns pending days with the reason stor
 it('ignores approval events for a leave that is no longer pending (listener guard)', function () {
     $branch = leaveBranch();
     $manager = leaveManagerUser($branch, ['hr_leave', 'hr_leave.create', 'hr_leave.approve']);
-    leaveApprovalFlow($manager, 1);
+    // SoD (#1180): pengaju (manager) dan penyetuju harus berbeda.
+    $approver = leaveManagerUser($branch, ['hr_leave', 'hr_leave.approve']);
+    leaveApprovalFlow($approver, 1);
 
     $requester = leaveEmployee($branch);
     $type = leaveType(['code' => 'FLOWGUARD']);
@@ -1488,7 +1494,7 @@ it('ignores approval events for a leave that is no longer pending (listener guar
     $step = ApprovalRequestStep::query()->where('approval_request_id', $approval->id)->firstOrFail();
 
     app(ApproveApprovalRequestAction::class)
-        ->execute($approval, $step, (int) $manager->id, null);
+        ->execute($approval, $step, (int) $approver->id, null);
 
     $leave->refresh();
     expect($leave->status)->toBe(LeaveRequest::STATUS_CANCELLED);

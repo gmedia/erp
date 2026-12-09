@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\SalesQuotations\ConvertSalesQuotationToOrderAction;
 use App\Actions\SalesQuotations\StoreSalesQuotationAction;
 use App\Actions\SalesQuotations\TransitionSalesQuotationStatusAction;
+use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\DeletesOnlyDraftDocuments;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
@@ -39,7 +40,7 @@ class SalesQuotationController extends Controller
         $scopedBranchId = $this->resolveBranchScope($request->integer('branch_id') ?: null);
 
         $quotations = SalesQuotation::query()
-            ->with(['customer', 'branch', 'department', 'items.product', 'items.unit', 'items.account', 'items.taxGroup'])
+            ->with(['customer', 'branch', 'company', 'creator', 'department', 'items.product', 'items.unit', 'items.account', 'items.taxGroup'])
             ->when($scopedBranchId !== null, fn ($q) => $q->where('branch_id', $scopedBranchId))
             ->when($request->filled('status'), fn ($q) => $q->where('status', (string) $request->input('status')))
             ->when($request->integer('customer_id'), fn ($q, $id) => $q->where('customer_id', $id))
@@ -148,7 +149,20 @@ class SalesQuotationController extends Controller
             throw new ValidationException($validator);
         }
 
-        $action->execute($sales_quotation, (string) $validator->validated()['status']);
+        $target = (string) $validator->validated()['status'];
+
+        // Gerbang persetujuan (#1180): `sent` membuat penawaran dapat dikonversi ke SO, jadi draft -> sent
+        // (melewati `approved`) hanya untuk pemegang `sales_quotation.approve`. Penawaran yang sudah
+        // `approved` tetap bisa dikirim dengan izin edit.
+        if (
+            $sales_quotation->status === SalesQuotation::STATUS_DRAFT
+            && $target === SalesQuotation::STATUS_SENT
+            && ! ($request->user()?->employee?->hasPermission('sales_quotation.approve') ?? false)
+        ) {
+            throw ApiErrorException::translated(403, 'sales_quotation.approval_required', 'sales_quotation_api.approval_required');
+        }
+
+        $action->execute($sales_quotation, $target);
 
         return $this->present($sales_quotation->refresh());
     }

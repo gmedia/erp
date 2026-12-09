@@ -15,6 +15,18 @@ class EvaluateGuardAction
     use HandlesConditions;
 
     /**
+     * @return list<string>
+     */
+    public static function approvalOutcomeStatuses(Model $entity): array
+    {
+        return match ($entity::class) {
+            PurchaseRequest::class => PurchaseRequest::APPROVAL_OUTCOME_STATUSES,
+            PurchaseOrder::class => PurchaseOrder::APPROVAL_OUTCOME_STATUSES,
+            default => [],
+        };
+    }
+
+    /**
      * Evaluate the guard conditions for a specific transition on a given entity.
      *
      * @param  PipelineTransition  $transition  The proposed transition
@@ -76,7 +88,11 @@ class EvaluateGuardAction
         // 3. Evaluate custom_rule: "App\Rules\MyCustomRule" (must implement a specific interface or method)
         if (isset($guards['custom_rule']) && is_string($guards['custom_rule'])) {
             $ruleClass = $guards['custom_rule'];
-            if (class_exists($ruleClass)) {
+            if (! in_array($ruleClass, (array) config('pipelines.allowed_custom_guards', []), true)) {
+                // Fail-closed: class di luar allowlist tidak pernah di-instansiasi.
+                Log::warning("Pipeline custom_rule class is not allowlisted: {$ruleClass}");
+                $failures[] = "Custom rule class not allowed: {$ruleClass}";
+            } elseif (class_exists($ruleClass)) {
                 try {
                     $rule = new $ruleClass;
                     if (method_exists($rule, 'evaluate')) {
@@ -105,12 +121,6 @@ class EvaluateGuardAction
      */
     private function targetsApprovalOutcome(PipelineTransition $transition, Model $entity): bool
     {
-        $outcomes = match ($entity::class) {
-            PurchaseRequest::class => PurchaseRequest::APPROVAL_OUTCOME_STATUSES,
-            PurchaseOrder::class => PurchaseOrder::APPROVAL_OUTCOME_STATUSES,
-            default => [],
-        };
-
-        return in_array($transition->toState->code, $outcomes, true);
+        return in_array($transition->toState->code, self::approvalOutcomeStatuses($entity), true);
     }
 }

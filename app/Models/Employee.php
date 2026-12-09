@@ -85,6 +85,7 @@ class Employee extends Model
      */
     protected $hidden = [
         'salary',
+        'employments_min_hire_date',
     ];
 
     /**
@@ -143,9 +144,12 @@ class Employee extends Model
     public function getTenureAttribute(): ?Carbon
     {
         try {
-            $earliestHireDate = DB::table('employments')
-                ->where('employee_id', $this->id)
-                ->min('hire_date');
+            // Pakai agregat hasil withMin('employments', 'hire_date') bila sudah dimuat (hindari N+1).
+            $earliestHireDate = array_key_exists('employments_min_hire_date', $this->attributes)
+                ? $this->attributes['employments_min_hire_date']
+                : DB::table('employments')
+                    ->where('employee_id', $this->id)
+                    ->min('hire_date');
 
             $date = $earliestHireDate ?? $this->created_at;
 

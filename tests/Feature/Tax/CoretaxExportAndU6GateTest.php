@@ -179,13 +179,13 @@ function coretaxBatch(Branch $branch, CoretaxExportTemplate $template, bool $sim
         'tax_period_month' => 3,
         'tax_period_year' => 2026,
         'is_simulation' => $simulation,
-        'storage_disk' => ExportStorage::diskName(),
+        'storage_disk' => ExportStorage::privateDiskName(),
     ]);
 }
 
 beforeEach(function (): void {
     // Job menulis ke disk ekspor (EXPORT_DISK), bukan disk default. Yang difake harus disk yang sama.
-    Storage::fake(ExportStorage::diskName());
+    Storage::fake(ExportStorage::privateDiskName());
 });
 
 /**
@@ -334,8 +334,8 @@ test('produksi sukses: job menulis XML valid, menandai faktur exported, dan undu
         ->and($batch->record_count)->toBe(1)
         ->and($batch->checksum_sha256)->toHaveLength(64);
 
-    Storage::disk(ExportStorage::diskName())->assertExists($batch->storage_path);
-    $content = Storage::disk(ExportStorage::diskName())->get($batch->storage_path);
+    Storage::disk(ExportStorage::privateDiskName())->assertExists($batch->storage_path);
+    $content = Storage::disk(ExportStorage::privateDiskName())->get($batch->storage_path);
 
     expect(hash('sha256', $content))->toBe($batch->checksum_sha256);
 
@@ -387,7 +387,7 @@ test('simulasi diizinkan walau template dan TaxRule belum U6, dan tidak mengubah
     );
 
     expect($batch->refresh()->status)->toBe(CoretaxExportBatch::STATUS_COMPLETED);
-    Storage::disk(ExportStorage::diskName())->assertExists($batch->storage_path);
+    Storage::disk(ExportStorage::privateDiskName())->assertExists($batch->storage_path);
 
     expect($invoice->refresh()->status)->toBe(TaxInvoice::STATUS_READY_TO_EXPORT)
         ->and($invoice->coretax_export_batch_id)->toBeNull();
@@ -776,7 +776,7 @@ test('defense-in-depth: U6 dicabut saat batch antre, job gagal dan tidak menulis
     expect($batch->refresh()->status)->toBe(CoretaxExportBatch::STATUS_FAILED)
         ->and($invoice->refresh()->coretax_export_batch_id)->toBeNull()
         ->and($invoice->status)->toBe(TaxInvoice::STATUS_READY_TO_EXPORT);
-    Storage::disk(ExportStorage::diskName())->assertMissing("coretax-exports/2026/03/{$batch->batch_number}.xml");
+    Storage::disk(ExportStorage::privateDiskName())->assertMissing("coretax-exports/2026/03/{$batch->batch_number}.xml");
 });
 
 // ---------------------------------------------------------------------------
@@ -867,7 +867,7 @@ test('nota_retur_xml mengisi NomorFakturAsal dari faktur asal', function (): voi
 
     runCoretaxJob($batch);
 
-    $content = Storage::disk(ExportStorage::diskName())->get($batch->refresh()->storage_path);
+    $content = Storage::disk(ExportStorage::privateDiskName())->get($batch->refresh()->storage_path);
     $dom = new DOMDocument;
     $dom->loadXML($content);
 
@@ -890,7 +890,7 @@ test('withholding_bupot_xml mengisi JenisPajak dari aturan pajak', function (): 
 
     runCoretaxJob($batch);
 
-    $content = Storage::disk(ExportStorage::diskName())->get($batch->refresh()->storage_path);
+    $content = Storage::disk(ExportStorage::privateDiskName())->get($batch->refresh()->storage_path);
     $dom = new DOMDocument;
     $dom->loadXML($content);
 
@@ -913,7 +913,7 @@ test('withholding_bupot_csv mengisi kolom Jenis Pajak dari aturan pajak', functi
 
     runCoretaxJob($batch);
 
-    $content = Storage::disk(ExportStorage::diskName())->get($batch->refresh()->storage_path);
+    $content = Storage::disk(ExportStorage::privateDiskName())->get($batch->refresh()->storage_path);
     $rows = array_map(
         fn (string $line): array => str_getcsv($line, ',', '"', '\\'),
         array_values(array_filter(explode("\n", ltrim($content, "\xEF\xBB\xBF")))),

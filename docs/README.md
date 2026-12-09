@@ -6,6 +6,7 @@ Index for agents and developers. Prefer these paths over inventing new status do
 
 | Doc | Role |
 |-----|------|
+| [../CHANGELOG.md](../CHANGELOG.md) | Catatan rilis (`v1.8.0`), panduan upgrade on-premise `v1.5.0 → v1.8.0`, dan roadmap `v1.9.0` |
 | [development-patterns.md](./development-patterns.md) | Canonical implementation patterns (CRUD, reports, FY auto-select) |
 | [ui-design-rules.md](./ui-design-rules.md) | Aturan UI: page shell, toolbar, tabel, warna status, form, modal |
 | [api-error-codes.md](./api-error-codes.md) | Kode error API dan format respons |

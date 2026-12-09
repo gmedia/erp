@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Assistant\AssistantSettings;
 use App\Http\Requests\Concerns\HasSupportedCurrencyRules;
 use App\Models\Account;
+use App\Support\Uploads\SafeSvgRule;
 use App\Support\Uploads\UploadTokenRule;
 use App\Theme\ThemePresets;
 use Closure;
@@ -40,8 +41,8 @@ class AdminSettingRequest extends AuthorizedFormRequest
             'company_email' => ['nullable', 'string', 'email', 'max:255'],
             // Logo diunggah sebagai token chunk upload (#835, U4); berkas dipromosikan
             // ke folder permanen di dalam transaksi penyimpanan setting.
-            'logo_upload_id' => ['nullable', 'string', new UploadTokenRule('company_logo')],
-            'company_logo_svg' => ['nullable', 'string', 'max:262144'],
+            'logo_upload_id' => ['nullable', 'string', new UploadTokenRule('company_logo'), SafeSvgRule::forUploadToken()],
+            'company_logo_svg' => ['nullable', 'string', 'max:262144', SafeSvgRule::forInlineMarkup()],
             'theme_preset' => ['sometimes', 'required', 'string', Rule::in(ThemePresets::all())],
             'contextual_help_enabled' => ['nullable', 'boolean'],
             'currency' => ['nullable', ...$this->supportedCurrencyRules()],
@@ -53,6 +54,7 @@ class AdminSettingRequest extends AuthorizedFormRequest
             'mail_port' => ['nullable', 'string', 'max:10'],
             'mail_username' => ['nullable', 'string', 'max:255'],
             'mail_password' => ['nullable', 'string', 'max:255'],
+            'mail_password_clear' => ['sometimes', 'boolean'],
             'mail_encryption' => ['nullable', 'string', 'max:20'],
             'mail_from_address' => ['nullable', 'string', 'email', 'max:255'],
             'mail_from_name' => ['nullable', 'string', 'max:255'],

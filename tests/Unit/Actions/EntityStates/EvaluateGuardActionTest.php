@@ -14,6 +14,14 @@ uses(RefreshDatabase::class)->group('entity-state-actions');
 
 beforeEach(function () {
     $this->action = new EvaluateGuardAction;
+
+    // Allowlist custom guard (#1180): hanya fixture uji + satu nama kelas yang sengaja tidak ada.
+    config(['pipelines.allowed_custom_guards' => [
+        GuardAlwaysPassRule::class,
+        GuardAlwaysFailRule::class,
+        GuardThrowingRule::class,
+        'App\\NonExistent\\GuardRule',
+    ]]);
 });
 
 test('returns empty array when no guards configured', function () {

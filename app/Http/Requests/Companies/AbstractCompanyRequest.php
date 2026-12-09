@@ -4,6 +4,7 @@ namespace App\Http\Requests\Companies;
 
 use App\Http\Requests\AuthorizedFormRequest;
 use App\Models\Company;
+use App\Support\Uploads\SafeSvgRule;
 use App\Support\Uploads\UploadTokenRule;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -46,7 +47,7 @@ abstract class AbstractCompanyRequest extends AuthorizedFormRequest
             'acquisition_exchange_rate' => ['nullable', 'bail', 'regex:/\A\d{1,12}(\.\d{1,6})?\z/', 'numeric', 'gt:0'],
             'is_default' => ['sometimes', 'required', 'boolean'],
             'is_active' => ['sometimes', 'required', 'boolean'],
-            'logo_upload_id' => ['nullable', 'bail', new UploadTokenRule(self::LOGO_PURPOSE)],
+            'logo_upload_id' => ['nullable', 'bail', new UploadTokenRule(self::LOGO_PURPOSE), SafeSvgRule::forUploadToken()],
         ];
     }
 

@@ -21,6 +21,8 @@ describe('Approval Delegation API Endpoints', function () {
             'approval_delegation.create',
             'approval_delegation.edit',
             'approval_delegation.delete',
+            // Admin delegasi (#1180): boleh mengatur delegator lain di perusahaan aktif.
+            'approval_delegation.manage_all',
         ]);
         Sanctum::actingAs($user, ['*']);
     });

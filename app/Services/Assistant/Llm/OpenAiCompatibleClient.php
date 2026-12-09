@@ -125,14 +125,38 @@ class OpenAiCompatibleClient implements LlmClient
         $overrides = $this->runtimeOverrides($options);
         $config = new AssistantRuntimeConfig;
 
+        $baseUrl = rtrim($this->stringOverride($overrides, 'base_url') ?? $config->baseUrl(), '/');
+
         return [
-            'base_url' => rtrim($this->stringOverride($overrides, 'base_url') ?? $config->baseUrl(), '/'),
+            'base_url' => $baseUrl,
             'model' => $this->stringOverride($overrides, 'model') ?? $config->model(),
-            'api_key' => $this->stringOverride($overrides, 'api_key') ?? $config->apiKey(),
+            'api_key' => $this->resolveApiKey($overrides, $config, $baseUrl),
             'timeout_connect' => $this->intOverride($overrides, 'timeout_connect') ?? $config->timeoutConnect(),
             'timeout_total' => $this->intOverride($overrides, 'timeout_total') ?? $config->timeoutTotal(),
             'allow_cloud' => $config->allowCloud(),
         ];
+    }
+
+    /**
+     * Anti-eksfiltrasi (#1180, CWE-200): bila kunci `api_key` hadir di override, nilainya dipakai apa adanya
+     * (string kosong = tanpa Authorization) dan TIDAK PERNAH jatuh ke kunci tersimpan. Kunci tersimpan juga
+     * tidak dipakai bila base_url efektif berbeda dari base_url tersimpan.
+     *
+     * @param  array<string, mixed>  $overrides
+     */
+    private function resolveApiKey(array $overrides, AssistantRuntimeConfig $config, string $baseUrl): ?string
+    {
+        if (array_key_exists('api_key', $overrides)) {
+            $explicit = $overrides['api_key'];
+
+            return is_string($explicit) ? trim($explicit) : '';
+        }
+
+        if ($baseUrl !== rtrim($config->baseUrl(), '/')) {
+            return null;
+        }
+
+        return $config->apiKey();
     }
 
     /**
@@ -229,6 +253,7 @@ class OpenAiCompatibleClient implements LlmClient
     {
         $request = Http::acceptJson()
             ->asJson()
+            ->withoutRedirecting()
             ->connectTimeout($runtime['timeout_connect'])
             ->timeout($runtime['timeout_total']);
 

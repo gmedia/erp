@@ -22,8 +22,9 @@ class EmployeeResource extends JsonResource
      */
     public function toArray($request): array
     {
-        $currentEmployment = $this->whenLoaded('currentEmployment');
-        $employments = $this->whenLoaded('employments');
+        // Accessing the relation lazy-loads when not eager loaded (index endpoints eager load it).
+        $currentEmployment = $this->currentEmployment;
+        $employmentsLoaded = $this->resource->relationLoaded('employments');
 
         return [
             'id' => $this->id,
@@ -34,9 +35,9 @@ class EmployeeResource extends JsonResource
             'user_id' => $this->user_id,
             'tenure' => $this->tenure?->toDateString(),
             'current_employment' => $currentEmployment
-                ? new EmploymentResource($this->currentEmployment)
+                ? new EmploymentResource($currentEmployment)
                 : null,
-            'employments' => $employments
+            'employments' => $employmentsLoaded
                 ? EmploymentResource::collection($this->employments)
                 : [],
             'user' => $this->whenLoaded('user', fn () => new UserResource($this->user)),

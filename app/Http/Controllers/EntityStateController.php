@@ -10,7 +10,6 @@ use App\Http\Requests\EntityStates\ExecuteTransitionRequest;
 use App\Http\Resources\EntityStates\EntityStateResource;
 use App\Http\Resources\EntityStates\StateTimelineResource;
 use App\Models\PipelineTransition;
-use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\JsonResponse;
 
 class EntityStateController extends Controller
@@ -163,17 +162,11 @@ class EntityStateController extends Controller
      */
     protected function resolveEntity(string $entityType, int|string $entityId)
     {
-        $modelClass = Relation::getMorphedModel($entityType);
+        // Allowlist eksplisit model pipeline; tidak ada resolusi dinamis dari input URL (CWE-470).
+        $modelClass = ((array) config('pipelines.entity_types', []))[$entityType] ?? null;
 
-        if (! $modelClass) {
-            // Fallback: try to guess the class (e.g. 'asset' -> 'App\Models\Asset')
-            $studlyType = str($entityType)->studly();
-            $guessedClass = "App\\Models\\{$studlyType}";
-            if (class_exists($guessedClass)) {
-                $modelClass = $guessedClass;
-            } else {
-                abort(404, "Unknown entity type: {$entityType}");
-            }
+        if (! is_string($modelClass) || ! class_exists($modelClass)) {
+            abort(404, "Unknown entity type: {$entityType}");
         }
 
         $entity = app($modelClass)->resolveRouteBinding($entityId) ?? app($modelClass)->find($entityId);
