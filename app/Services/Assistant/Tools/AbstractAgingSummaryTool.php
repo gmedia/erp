@@ -55,7 +55,7 @@ abstract class AbstractAgingSummaryTool extends AbstractAssistantTool
         $asOf = $this->resolveAsOfDate($args['as_of_date'] ?? null);
 
         try {
-            $data = app(GetAgingDashboardDataAction::class)->execute($asOf, $branchId);
+            $data = app(GetAgingDashboardDataAction::class)->execute($asOf, $branchId, companyId: $this->assistantCompanyId($user));
         } catch (MixedCurrencyException $e) {
             return $this->mixedCurrencyResult($args, $asOf, $branchId, $e);
         }

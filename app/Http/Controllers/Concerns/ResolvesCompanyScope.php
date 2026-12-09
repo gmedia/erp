@@ -100,6 +100,23 @@ trait ResolvesCompanyScope
     }
 
     /**
+     * 404 bila cabang (mis. cabang dokumen sumber) milik perusahaan lain; null/cabang tak ada = lolos
+     * (validasi/lookup lain yang menjawab). Dipakai guard payload yang merujuk dokumen via id.
+     */
+    protected function abortUnlessBranchInActiveCompany(Request $request, ?int $branchId): void
+    {
+        if ($branchId === null) {
+            return;
+        }
+
+        $branchCompanyId = $this->branchCompanyId($branchId);
+
+        if ($branchCompanyId !== null && $branchCompanyId !== $this->activeCompanyId($request)) {
+            throw new NotFoundHttpException;
+        }
+    }
+
+    /**
      * Tolak 403 bila gudang query/payload milik perusahaan lain (dipakai endpoint baca yang menerima `warehouse_id`).
      */
     protected function abortUnlessWarehouseInCompanyScope(Request $request, mixed $warehouseId): void

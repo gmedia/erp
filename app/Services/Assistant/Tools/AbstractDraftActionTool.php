@@ -92,7 +92,7 @@ abstract class AbstractDraftActionTool extends AbstractAssistantTool
      *
      * @return array{status: 'found'|'missing'|'ambiguous', item: array{id: int, name: string}|null}
      */
-    protected function matchCustomer(?string $query, ?int $branchId): array
+    protected function matchCustomer(?string $query, ?int $branchId, ?User $user = null): array
     {
         $term = $this->cleanQuery($query);
 
@@ -103,6 +103,11 @@ abstract class AbstractDraftActionTool extends AbstractAssistantTool
         $base = Customer::query()
             ->select(['id', 'name'])
             ->when($branchId !== null, fn (Builder $q) => $q->where('branch_id', $branchId));
+
+        // Batas perusahaan (#1178): pelanggan perusahaan lain tidak boleh cocok walau branch_id null.
+        if ($user !== null) {
+            $this->scopeToUserCompany($base, $user, 'customers.company_id');
+        }
 
         $matches = $this->matchRows($base, 'name', $term);
 
@@ -115,7 +120,7 @@ abstract class AbstractDraftActionTool extends AbstractAssistantTool
      *
      * @return array{status: 'found'|'missing'|'ambiguous', item: array<string, mixed>|null}
      */
-    protected function matchProduct(string $query, ?int $branchId): array
+    protected function matchProduct(string $query, ?int $branchId, ?User $user = null): array
     {
         $term = $this->cleanQuery($query);
 
@@ -129,6 +134,11 @@ abstract class AbstractDraftActionTool extends AbstractAssistantTool
             ->when($branchId !== null, fn (Builder $q) => $q->where(fn (Builder $inner) => $inner
                 ->whereNull('branch_id')
                 ->orWhere('branch_id', $branchId)));
+
+        // Produk global (branch_id NULL) tetap wajib milik perusahaan user (#1178).
+        if ($user !== null) {
+            $this->scopeToUserCompany($base, $user, 'products.company_id');
+        }
 
         $matches = $this->matchRows($base, ['code', 'name'], $term);
 
@@ -238,7 +248,7 @@ abstract class AbstractDraftActionTool extends AbstractAssistantTool
      * @param  bool  $withUnitPrice  true = penawaran/pesanan (harga jual), false = permintaan pembelian (estimasi biaya)
      * @return array{0: list<array<string, mixed>>, 1: list<string>}
      */
-    protected function resolveProductItems(array $args, ?int $branchId, array &$warnings, bool $withUnitPrice): array
+    protected function resolveProductItems(array $args, ?int $branchId, array &$warnings, bool $withUnitPrice, ?User $user = null): array
     {
         $items = [];
         $summary = [];
@@ -260,7 +270,7 @@ abstract class AbstractDraftActionTool extends AbstractAssistantTool
                 continue;
             }
 
-            $product = $this->matchProduct($query, $branchId);
+            $product = $this->matchProduct($query, $branchId, $user);
 
             if ($product['status'] !== 'found') {
                 $warnings[] = $product['status'] === 'ambiguous'

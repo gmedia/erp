@@ -52,7 +52,7 @@ final class DraftVehicleLoanTool extends AbstractDraftActionTool
         $branchId = $this->effectiveBranch($user);
         $warnings = [];
 
-        $vehicle = $this->matchVehicle($this->cleanQuery($args['vehicle_query'] ?? null), $branchId);
+        $vehicle = $this->matchVehicle($this->cleanQuery($args['vehicle_query'] ?? null), $branchId, $user);
         $startDate = $this->sanitizeDate($args['start_date'] ?? null);
         $endDate = $this->sanitizeDate($args['end_date'] ?? null);
 
@@ -134,7 +134,7 @@ final class DraftVehicleLoanTool extends AbstractDraftActionTool
      *
      * @return array{status: 'found'|'missing'|'ambiguous', item: array{id: int, label: string}|null}
      */
-    private function matchVehicle(?string $query, ?int $branchId): array
+    private function matchVehicle(?string $query, ?int $branchId, User $user): array
     {
         if ($query === null) {
             return ['status' => 'missing', 'item' => null];
@@ -146,7 +146,11 @@ final class DraftVehicleLoanTool extends AbstractDraftActionTool
             ->select(['id', 'plate_number', 'asset_id'])
             ->with('asset:id,name')
             ->where('is_active', true)
-            ->whereHas('asset', fn (Builder $a) => $a->when($branchId !== null, fn (Builder $b) => $b->where('branch_id', $branchId)));
+            ->whereHas('asset', function (Builder $a) use ($branchId, $user): void {
+                $a->when($branchId !== null, fn (Builder $b) => $b->where('branch_id', $branchId));
+                // Batas perusahaan (#1178): aset kendaraan perusahaan lain tidak boleh cocok.
+                $this->scopeToUserCompany($a, $user, 'assets.company_id');
+            });
 
         // Kecocokan persis plat lebih dulu (seperti matchRows); LIKE hanya bila persis kosong.
         $matches = (clone $base)->where('plate_number', $query)->orderBy('id')->limit(2)->get();

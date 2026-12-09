@@ -81,6 +81,7 @@ final class CashFlowForecastTool extends AbstractAssistantTool
             'granularity' => 'weekly',
             'scenario' => (string) ($args['scenario'] ?? CashFlowForecastService::SCENARIO_BASE),
             'branch_id' => $branchId,
+            'company_id' => $this->assistantCompanyId($user),
         ]);
 
         $buckets = $forecast['buckets'];

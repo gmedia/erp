@@ -75,7 +75,7 @@ final class TaxComplianceSummaryTool extends AbstractAssistantTool
         $year = isset($args['period_year']) ? (int) $args['period_year'] : (int) now()->year;
         $month = isset($args['period_month']) ? (int) $args['period_month'] : null;
 
-        $vatRows = $this->applyPeriod(DB::table('tax_invoices'), 'tax_invoices', $branchId, $year, $month)
+        $vatRows = $this->applyPeriod(DB::table('tax_invoices'), 'tax_invoices', $branchId, $year, $month, $user)
             ->select(['tax_invoices.direction', 'tax_invoices.status'])
             ->selectRaw(
                 'COUNT(*) as document_count, COALESCE(SUM(tax_invoices.dpp_idr), 0) as dpp_total, '
@@ -86,7 +86,7 @@ final class TaxComplianceSummaryTool extends AbstractAssistantTool
             ->orderBy('tax_invoices.status')
             ->get();
 
-        $withholdingRows = $this->applyPeriod(DB::table('withholding_tax_slips'), 'withholding_tax_slips', $branchId, $year, $month)
+        $withholdingRows = $this->applyPeriod(DB::table('withholding_tax_slips'), 'withholding_tax_slips', $branchId, $year, $month, $user)
             ->join('tax_rules', 'tax_rules.id', '=', 'withholding_tax_slips.tax_rule_id')
             ->select(['tax_rules.tax_type', 'withholding_tax_slips.direction', 'withholding_tax_slips.status'])
             ->selectRaw(
@@ -151,8 +151,10 @@ final class TaxComplianceSummaryTool extends AbstractAssistantTool
      * Batasi ke cabang (bila ada), tahun, dan bulan (bila diminta). Kolom diqualifikasi
      * dengan nama tabel agar aman bila kelak di-join.
      */
-    private function applyPeriod(Builder $query, string $table, ?int $branchId, int $year, ?int $month): Builder
+    private function applyPeriod(Builder $query, string $table, ?int $branchId, int $year, ?int $month, User $user): Builder
     {
+        $this->scopeToUserCompany($query, $user, $table . '.company_id');
+
         return $query
             ->when($branchId !== null, fn (Builder $q) => $q->where($table . '.branch_id', $branchId))
             ->where($table . '.tax_period_year', $year)

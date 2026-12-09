@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Tax;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Tax\ApproveCoretaxExportTemplateU6Request;
 use App\Http\Requests\Tax\StoreCoretaxExportBatchRequest;
@@ -16,6 +17,7 @@ use App\Models\CoretaxExportBatch;
 use App\Models\CoretaxExportTemplate;
 use App\Services\Tax\CoretaxBatchDatasetResolver;
 use App\Services\Tax\CoretaxPayrollAccessGate;
+use App\Support\Company\CompanyQueryScope;
 use App\Support\ExportStorage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -36,6 +38,7 @@ class CoretaxExportController extends Controller
 {
     use EnforcesBranchRecordScope;
     use ResolvesBranchScope;
+    use ResolvesCompanyScope;
 
     public function __construct(
         private readonly CoretaxBatchDatasetResolver $resolver,
@@ -48,6 +51,7 @@ class CoretaxExportController extends Controller
 
         $query = CoretaxExportBatch::query()->orderByDesc('id');
         $query = $this->scoped($query, $allowedBranchId, CoretaxExportBatch::class);
+        CompanyQueryScope::apply($query, $this->activeCompanyId($request));
 
         // Batch Bukti Potong PPh 21 karyawan hanya tampil bagi pemegang izin payroll sensitif.
         if (! $this->payrollGate->canAccessPayroll($request->user())) {
@@ -89,6 +93,7 @@ class CoretaxExportController extends Controller
 
         // Cabang asing dan ID tak ada sama-sama 404 agar tidak ada oracle keberadaan cabang.
         $this->ensureRecordInAllowedBranch($payload['branch_id'], $allowedBranchId);
+        $this->abortUnlessBranchInActiveCompany($request, (int) $payload['branch_id']);
         $branch = Branch::query()->find($payload['branch_id']);
 
         if ($branch === null) {
@@ -208,6 +213,11 @@ class CoretaxExportController extends Controller
         ])->save();
 
         return (new CoretaxExportTemplateResource($coretaxExportTemplate->refresh()))->response();
+    }
+
+    protected function hidesForeignCompanyRecords(): bool
+    {
+        return true;
     }
 
     /**

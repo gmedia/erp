@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Treasury\ExportCashFlowForecastAction;
+use App\Domain\Company\CompanyScopeResolver;
 use App\Exceptions\ApiErrorException;
 use App\Services\Treasury\CashFlowForecastService;
 use App\Support\Access\BranchScopeResolver;
@@ -32,15 +33,18 @@ class CashFlowForecastController extends Controller
     }
 
     /**
-     * @return array{as_of_date: string, horizon_days: int, granularity: string, scenario: string, branch_id: int|null, min_cash_threshold: string, format: string}
+     * @return array{as_of_date: string, horizon_days: int, granularity: string, scenario: string, branch_id: int|null, company_id: int|null, min_cash_threshold: string, format: string}
      */
     private function validatedParams(Request $request): array
     {
         // Strict: cabang lain -> 403; tanpa employment aktif & tanpa `view_all_branches` -> 403 (bukan data seluruh perusahaan).
+        // Batas perusahaan (#1178): perusahaan aktif request; `view_all_branches` tidak melintasi perusahaan.
+        $companyId = app(CompanyScopeResolver::class)->resolve($request, Auth::user());
         $branchId = app(BranchScopeResolver::class)->resolve(
             Auth::user(),
             $this->requestedBranchId($request),
             strict: true,
+            companyId: $companyId,
         );
 
         $validated = $request->validate([
@@ -59,6 +63,7 @@ class CashFlowForecastController extends Controller
             'granularity' => $validated['granularity'] ?? 'weekly',
             'scenario' => $validated['scenario'] ?? CashFlowForecastService::SCENARIO_BASE,
             'branch_id' => $branchId,
+            'company_id' => $companyId,
             'min_cash_threshold' => $validated['min_cash_threshold'] ?? '0.00',
             'format' => $validated['format'] ?? 'xlsx',
         ];

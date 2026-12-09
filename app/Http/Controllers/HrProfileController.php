@@ -3,8 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\ApiErrorException;
-use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
-use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\EnforcesEmployeeScope;
 use App\Http\Requests\HrProfiles\UpdateEmployeeHrProfileRequest;
 use App\Models\Employee;
 use App\Models\EmployeeHrProfile;
@@ -22,8 +21,7 @@ use Illuminate\Support\Facades\Auth;
  */
 class HrProfileController extends Controller
 {
-    use EnforcesBranchRecordScope;
-    use ResolvesBranchScope;
+    use EnforcesEmployeeScope;
 
     /**
      * Field PII: kolom last4 untuk tampilan masked dan panjang total mask.
@@ -53,7 +51,7 @@ class HrProfileController extends Controller
 
     public function show(Request $request, Employee $employee): JsonResponse
     {
-        $this->ensureEmployeeInAllowedBranch($employee);
+        $this->ensureEmployeeInAllowedBranch($request, $employee);
 
         // Cek izin reveal sebelum profil dicek null, agar `?reveal=1` tanpa izin selalu 403
         // (tidak bisa dipakai untuk menebak keberadaan profil).
@@ -80,7 +78,7 @@ class HrProfileController extends Controller
 
     public function update(UpdateEmployeeHrProfileRequest $request, Employee $employee): JsonResponse
     {
-        $this->ensureEmployeeInAllowedBranch($employee);
+        $this->ensureEmployeeInAllowedBranch($request, $employee);
 
         $validated = $request->validated();
         $profile = EmployeeHrProfile::query()->firstOrNew(['employee_id' => $employee->id]);
@@ -186,16 +184,12 @@ class HrProfileController extends Controller
     }
 
     /**
-     * Cakupan cabang: karyawan target harus berada di cabang user, kecuali `view_all_branches`.
+     * Cakupan perusahaan + cabang: karyawan target harus berada di perusahaan aktif dan di cabang user
+     * (`view_all_branches` tidak melintasi perusahaan tanpa `view_all_companies`); selain itu 404.
      */
-    private function ensureEmployeeInAllowedBranch(Employee $employee): void
+    private function ensureEmployeeInAllowedBranch(Request $request, Employee $employee): void
     {
-        $allowedBranchId = $this->resolveBranchScope(null);
-
-        $this->ensureRecordInAllowedBranch(
-            $employee->currentEmployment?->branch_id,
-            $allowedBranchId,
-        );
+        $this->abortUnlessEmployeeInTenantScope($request, $employee->id);
     }
 
     /**

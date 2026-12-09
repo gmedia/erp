@@ -77,7 +77,7 @@ abstract class AbstractSalesDraftTool extends AbstractDraftActionTool
         $branchId = $this->effectiveBranch($user);
         $warnings = [];
 
-        $customer = $this->matchCustomer($args['customer_query'] ?? null, $branchId);
+        $customer = $this->matchCustomer($args['customer_query'] ?? null, $branchId, $user);
         $this->addMatchWarning($warnings, $customer['status'], $args['customer_query'] ?? null, 'Pelanggan', 'Pilih pelanggan di formulir.');
 
         $spec = $this->spec();
@@ -90,7 +90,7 @@ abstract class AbstractSalesDraftTool extends AbstractDraftActionTool
 
         $notes = ToolInvocationResult::truncateUntrustedText($args['notes'] ?? null, self::NOTES_MAX);
 
-        [$items, $itemSummary] = $this->resolveProductItems($args, $branchId, $warnings, withUnitPrice: true);
+        [$items, $itemSummary] = $this->resolveProductItems($args, $branchId, $warnings, withUnitPrice: true, user: $user);
 
         $prefill = [
             'branch_id' => $branchId,

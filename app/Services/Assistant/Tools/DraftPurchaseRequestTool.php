@@ -74,7 +74,7 @@ final class DraftPurchaseRequestTool extends AbstractDraftActionTool
         $priority = in_array($args['priority'] ?? null, self::PRIORITIES, true) ? (string) $args['priority'] : 'normal';
         $notes = ToolInvocationResult::truncateUntrustedText($args['notes'] ?? null, self::NOTES_MAX);
 
-        [$items, $itemSummary] = $this->resolveProductItems($args, $branchId, $warnings, withUnitPrice: false);
+        [$items, $itemSummary] = $this->resolveProductItems($args, $branchId, $warnings, withUnitPrice: false, user: $user);
 
         $prefill = [
             'branch_id' => $branchId,

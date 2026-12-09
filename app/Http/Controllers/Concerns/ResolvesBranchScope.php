@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Concerns;
 
+use App\Domain\Company\CompanyScopeResolver;
 use App\Models\User;
 use App\Support\Access\BranchScopeResolver;
 use Illuminate\Database\Eloquent\Builder;
@@ -16,6 +17,10 @@ use Illuminate\Support\Facades\Auth;
  * - User with `view_all_branches` permission → honor requested branch_id (null = all).
  * - User with employee.branch_id set → forced to own branch (ignore request).
  * - User with employee.branch_id null (no branch assigned) → unscoped (legacy admin).
+ *
+ * Batas perusahaan (#1178): cabang hasil resolusi SELALU dibatasi ke perusahaan aktif request
+ * (lihat {@see CompanyScopeResolver}); `view_all_branches` tanpa `view_all_companies` tidak pernah
+ * melintasi perusahaan, dan `?branch_id=` milik perusahaan lain ditolak 403.
  */
 trait ResolvesBranchScope
 {
@@ -46,7 +51,29 @@ trait ResolvesBranchScope
      */
     protected function resolveBranchScope(?int $requestedBranchId): ?int
     {
-        return app(BranchScopeResolver::class)->resolve(Auth::user(), $requestedBranchId);
+        $user = Auth::user();
+
+        return app(BranchScopeResolver::class)->resolve(
+            $user,
+            $requestedBranchId,
+            companyId: $this->branchScopeCompanyId($user),
+        );
+    }
+
+    /**
+     * Perusahaan aktif untuk batas cabang. Tanpa user (job/console) tidak ada batas (perilaku lama).
+     * User tanpa `view_all_companies` selalu terkunci pada perusahaannya sendiri (403 bila meminta lain).
+     */
+    protected function branchScopeCompanyId(?User $user): ?int
+    {
+        if ($user === null) {
+            return null;
+        }
+
+        // FormRequest/Request yang memakai trait ini memakai dirinya sendiri; controller memakai request aktif.
+        $request = $this instanceof Request ? $this : request();
+
+        return app(CompanyScopeResolver::class)->resolve($request, $user);
     }
 
     /**

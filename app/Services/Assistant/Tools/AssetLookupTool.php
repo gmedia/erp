@@ -39,6 +39,7 @@ final class AssetLookupTool extends AbstractBranchListTool
         $search = $this->searchTerm($args);
 
         $query = Asset::query()->with(['branch:id,name']);
+        $this->scopeToUserCompany($query, $user, 'assets.company_id');
 
         if ($branchId !== null) {
             $query->where('branch_id', $branchId);

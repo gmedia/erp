@@ -25,7 +25,7 @@ class AttendanceRecordFactory extends Factory
         return [
             'employee_id' => Employee::factory(),
             'branch_id' => Branch::factory(),
-            'company_id' => 1,
+            'company_id' => fn (array $attributes): ?int => Branch::query()->whereKey($attributes['branch_id'])->value('company_id'),
             'work_shift_id' => null,
             'attendance_date' => $this->faker->unique()->dateTimeBetween('2026-01-01', '2026-12-31')->format('Y-m-d'),
             'clock_in_at' => null,

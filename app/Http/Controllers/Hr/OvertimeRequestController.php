@@ -5,13 +5,16 @@ namespace App\Http\Controllers\Hr;
 use App\Actions\Hr\CreateOvertimeRequestAction;
 use App\Actions\Hr\OvertimeRequestWorkflowAction;
 use App\Exceptions\ApiErrorException;
+use App\Http\Controllers\Concerns\EnforcesEmployeeScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Hr\OvertimeRequestRequest;
 use App\Http\Requests\Hr\OvertimeRequestUpdateRequest;
 use App\Models\Employee;
 use App\Models\OvertimeRequest;
 use App\Services\Hr\OvertimeMultiplierCalculator;
+use App\Support\Company\CompanyQueryScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -27,7 +30,9 @@ use Illuminate\Support\Facades\Validator;
  */
 class OvertimeRequestController extends Controller
 {
+    use EnforcesEmployeeScope;
     use ResolvesBranchScope;
+    use ResolvesCompanyScope;
 
     public function __construct(
         private readonly OvertimeMultiplierCalculator $calculator,
@@ -46,6 +51,7 @@ class OvertimeRequestController extends Controller
 
         $items = OvertimeRequest::query()
             ->with(['employee:id,name', 'branch:id,name'])
+            ->tap(fn ($query) => CompanyQueryScope::apply($query, $this->activeCompanyId($request)))
             ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
             ->when(
                 is_string($status) && $status !== '',
@@ -74,6 +80,8 @@ class OvertimeRequestController extends Controller
         // Cek cabang caller dulu (sebelum validasi) agar tidak jadi oracle lintas cabang.
         $this->abortUnlessBranchInScope($this->scalarInt($request->input('branch_id')));
         $this->abortUnlessEmployeeInScope($this->scalarInt($request->input('employee_id')));
+        $this->abortUnlessEmployeeInTenantScope($request, $request->input('employee_id'));
+        $this->abortUnlessCompanyInScope($request, $this->scalarInt($request->input('company_id')));
 
         $validated = Validator::make(
             $request->all(),
@@ -94,7 +102,7 @@ class OvertimeRequestController extends Controller
         $overtime = $this->createOvertime->execute(
             employeeId: (int) $validated['employee_id'],
             branchId: (int) $validated['branch_id'],
-            companyId: isset($validated['company_id']) ? (int) $validated['company_id'] : null,
+            companyId: $this->activeCompanyId($request),
             validated: $validated,
             createdBy: Auth::id(),
         );
@@ -195,6 +203,14 @@ class OvertimeRequestController extends Controller
         $this->abortUnlessBranchInScope($overtimeRequest->branch_id);
 
         return response()->json(['data' => $this->workflow->cancel($overtimeRequest)]);
+    }
+
+    /**
+     * Record perusahaan lain disembunyikan (404), bukan 403, agar keberadaannya tidak bocor.
+     */
+    protected function hidesForeignCompanyRecords(): bool
+    {
+        return true;
     }
 
     /**

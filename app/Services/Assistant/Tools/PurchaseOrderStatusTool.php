@@ -39,13 +39,14 @@ final class PurchaseOrderStatusTool extends AbstractBranchListTool
         $limit = $this->clampLimit($args);
 
         $query = PurchaseOrder::query()->with(['supplier:id,name', 'warehouse:id,name,branch_id', 'warehouse.branch:id,name']);
+        $this->scopeToUserCompany($query, $user, 'purchase_orders.company_id');
 
         if ($branchId !== null) {
             $query->whereHas('warehouse', fn ($warehouse) => $warehouse->where('branch_id', $branchId));
         }
 
         if (isset($args['warehouse_id'])) {
-            $this->assertWarehouseInScope((int) $args['warehouse_id'], $branchId);
+            $this->assertWarehouseInScope((int) $args['warehouse_id'], $branchId, $user);
             $query->where('warehouse_id', (int) $args['warehouse_id']);
         }
 
@@ -103,15 +104,17 @@ final class PurchaseOrderStatusTool extends AbstractBranchListTool
      *
      * @throws ApiErrorException 403
      */
-    private function assertWarehouseInScope(int $warehouseId, ?int $allowedBranchId): void
+    private function assertWarehouseInScope(int $warehouseId, ?int $allowedBranchId, User $user): void
     {
-        if ($allowedBranchId === null) {
-            return;
-        }
+        $warehouse = Warehouse::query()->whereKey($warehouseId)->first(['id', 'branch_id']);
+        $companyBranchIds = $this->assistantBranchIds($user);
 
-        $warehouseBranchId = Warehouse::query()->whereKey($warehouseId)->value('branch_id');
+        // Gudang harus milik cabang yang diizinkan; tanpa cabang efektif, tetap dalam perusahaan user.
+        $outOfScope = $warehouse === null
+            || ($allowedBranchId !== null && (int) $warehouse->branch_id !== $allowedBranchId)
+            || ($companyBranchIds !== null && ! in_array((int) $warehouse->branch_id, $companyBranchIds, true));
 
-        if ($warehouseBranchId !== $allowedBranchId) {
+        if ($outOfScope) {
             throw ApiErrorException::translated(403, 'assistant.branch_forbidden', 'assistant.branch_forbidden');
         }
     }
