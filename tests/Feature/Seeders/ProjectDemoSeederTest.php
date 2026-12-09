@@ -106,7 +106,10 @@ it('absorbs approved labor, posts revenue recognition journals, and leaves unapp
 
     $journal = JournalEntry::query()->with('lines')->findOrFail($recognition->journal_entry_id);
 
-    expect(bccomp((string) $journal->lines->sum('debit'), (string) $journal->lines->sum('credit'), 2))->toBe(0);
+    $debit = $journal->lines->reduce(fn (string $carry, $line): string => bcadd($carry, (string) $line->debit, 2), '0.00');
+    $credit = $journal->lines->reduce(fn (string $carry, $line): string => bcadd($carry, (string) $line->credit, 2), '0.00');
+
+    expect(bccomp($debit, $credit, 2))->toBe(0);
 });
 
 it('is idempotent: seeding twice leaves identical row counts and journals', function () {

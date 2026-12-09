@@ -127,7 +127,10 @@ describe('MultiEntityDemoSeeder opt-in', function () {
 
             foreach ([$transaction->source_journal_entry_id, $transaction->target_journal_entry_id] as $journalId) {
                 $lines = DB::table('journal_entry_lines')->where('journal_entry_id', $journalId)->get();
-                expect(bcsub((string) $lines->sum('debit'), (string) $lines->sum('credit'), 2))->toBe('0.00');
+                $debit = $lines->reduce(fn (string $carry, object $line): string => bcadd($carry, (string) $line->debit, 2), '0.00');
+                $credit = $lines->reduce(fn (string $carry, object $line): string => bcadd($carry, (string) $line->credit, 2), '0.00');
+
+                expect(bcsub($debit, $credit, 2))->toBe('0.00');
             }
         }
 

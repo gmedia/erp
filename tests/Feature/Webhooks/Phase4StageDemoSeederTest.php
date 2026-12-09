@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\JournalEntries\PostJournalAction;
 use App\Models\ApiKey;
 use App\Models\AssetStocktake;
 use App\Models\BomVersion;
@@ -12,6 +13,7 @@ use App\Models\Project;
 use App\Models\ProjectMilestone;
 use App\Models\ProjectRevenueRecognition;
 use App\Models\SubscriptionRevenueSchedule;
+use App\Models\User;
 use App\Models\WebhookDelivery;
 use App\Models\WebhookEndpoint;
 use App\Support\Demo\DemoCalendar;
@@ -22,6 +24,7 @@ use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
+use Laravel\Sanctum\Sanctum;
 use Tests\Concerns\RefreshDatabaseSeededOnce;
 
 uses(RefreshDatabaseSeededOnce::class)->group('phase4-stage-demo-seeder');
@@ -201,6 +204,18 @@ describe('seed bawaan (DatabaseSeeder)', function () {
             ->and($draft->lines)->toHaveCount(2);
     });
 
+    it('jurnal manual draf dapat diposting tanpa error validasi', function () {
+        $draft = JournalEntry::query()->where('status', 'draft')->firstOrFail();
+
+        Sanctum::actingAs(User::query()->where('email', config('app.admin'))->firstOrFail());
+
+        $result = app(PostJournalAction::class)->execute([$draft->id], $draft->company_id);
+
+        expect($result['failures'])->toBe([])
+            ->and($result['success'])->toBe(1)
+            ->and($draft->refresh()->status)->toBe('posted');
+    });
+
     it('memberi ULID 26 karakter yang valid pada semua model publik yang di-seed', function () {
         foreach (phase4UlidModels() as $model) {
             $ulids = $model::query()->pluck('ulid');
@@ -244,11 +259,11 @@ describe('seed bawaan (DatabaseSeeder)', function () {
             ->implode(' | ');
 
         expect($visible)->not->toBeEmpty()
-            ->and($visible)->not->toMatch('/sample|dummy|\btest\b|contoh|lorem|gmedia/i');
+            ->and($visible)->not->toMatch('/sample|sampel|dummy|\btest\b|contoh|lorem|gmedia/i');
 
         // Host URL placeholder `.contoh` diwajibkan #1163 (TLD cadangan); dipastikan satu-satunya kemunculannya di data endpoint.
         foreach (WebhookEndpoint::query()->pluck('url') as $url) {
-            expect(Str::replace('integrasi.perusahaan.contoh', '', $url))->not->toMatch('/sample|dummy|\btest\b|contoh|lorem|gmedia/i');
+            expect(Str::replace('integrasi.perusahaan.contoh', '', $url))->not->toMatch('/sample|sampel|dummy|\btest\b|contoh|lorem|gmedia/i');
         }
     });
 
@@ -295,6 +310,12 @@ describe('MultiEntityDemoSeeder opt-in', function () {
             ->and(ConsolidationRun::query()->where('status', 'draft')->firstOrFail()->locked_at)->toBeNull()
             // Run Juni tetap yang terbaru dan satu-satunya dengan eliminasi manual.
             ->and(ConsolidationRun::query()->orderByDesc('as_of_date')->firstOrFail()->status)->toBe('completed');
+
+        // Urutan default UI (ConsolidationController::index: created_at DESC, id DESC) membuka run Juni.
+        $default = ConsolidationRun::query()->orderByDesc('created_at')->orderByDesc('id')->firstOrFail();
+
+        expect($default->as_of_date->toDateString())->toBe('2026-06-30')
+            ->and($default->status)->toBe('completed');
 
         foreach ([IntercompanyTransaction::class, ConsolidationRun::class] as $model) {
             expect($model::query()->pluck('ulid')->every(fn ($ulid): bool => Str::isUlid($ulid)))->toBeTrue();
@@ -349,6 +370,6 @@ describe('MultiEntityDemoSeeder opt-in', function () {
             ->filter()
             ->implode(' | ');
 
-        expect($visible)->not->toMatch('/sample|dummy|\btest\b|contoh|lorem|gmedia/i');
+        expect($visible)->not->toMatch('/sample|sampel|dummy|\btest\b|contoh|lorem|gmedia/i');
     });
 });

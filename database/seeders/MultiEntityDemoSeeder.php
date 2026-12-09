@@ -37,10 +37,11 @@ use Illuminate\Support\Facades\DB;
  * - NLM  PT Nusantara Logistik Mandiri       anak 80%, IDR
  * - NTP  Nusantara Trading Pte. Ltd.         anak 100%, mata uang fungsional SGD
  *
- * Isi: cabang, kurs komersial PSAK 10 (SGD ke IDR), jurnal operasional per entitas, enam
- * transaksi antar perusahaan (empat diposting sebagai jurnal cermin, satu draf, satu menunggu
- * persetujuan), aturan eliminasi, satu eliminasi manual, dan satu run konsolidasi 30 Jun 2026
- * dengan snapshot kurs yang dibekukan (persamaan neraca seimbang, termasuk NCI 34000).
+ * Isi: cabang, kurs komersial PSAK 10 (SGD ke IDR), jurnal operasional per entitas, sembilan
+ * transaksi antar perusahaan (empat diposting sebagai jurnal cermin, sisanya draf, menunggu
+ * persetujuan, disetujui, dibalik, dan dibatalkan), aturan eliminasi, satu eliminasi manual, dan tiga
+ * run konsolidasi (31 Mar `locked`, 31 Mei `draft`, 30 Jun `completed`) dengan snapshot kurs yang
+ * dibekukan (run 30 Jun: persamaan neraca seimbang, termasuk NCI 34000).
  *
  * Kelengkapan tahap (#1163): sembilan transaksi antar perusahaan mencakup draft, pending_approval, approved, posted,
  * reversed, dan cancelled (transaksi approved/reversed/cancelled bertanggal Juli 2026, setelah tanggal as-of run
@@ -102,11 +103,13 @@ class MultiEntityDemoSeeder extends Seeder
         $this->seedIntercompanyTransactions($currencies);
         $this->seedEliminationRules();
 
-        $run = $this->seedConsolidationRun($fiscalYear, $currencies['IDR'], self::AS_OF_DATE, 'Konsolidasi grup semester I 2026');
-        $this->seedManualElimination($run);
-
+        // Urutan kronologis: ConsolidationController::index mengurutkan created_at DESC, id DESC, sehingga
+        // run Juni (completed) dibuat paling akhir agar menjadi run default yang terbuka di UI.
         $this->seedConsolidationRun($fiscalYear, $currencies['IDR'], self::LOCKED_AS_OF_DATE, 'Konsolidasi grup triwulan I 2026', ConsolidationRun::STATUS_LOCKED);
         $this->seedConsolidationRun($fiscalYear, $currencies['IDR'], self::DRAFT_AS_OF_DATE, 'Simulasi konsolidasi grup posisi akhir Mei 2026', ConsolidationRun::STATUS_DRAFT);
+
+        $run = $this->seedConsolidationRun($fiscalYear, $currencies['IDR'], self::AS_OF_DATE, 'Konsolidasi grup semester I 2026');
+        $this->seedManualElimination($run);
     }
 
     private function ensurePrerequisites(): void
@@ -372,6 +375,10 @@ class MultiEntityDemoSeeder extends Seeder
         match ($definition['status']) {
             'pending_approval' => $transaction->update([
                 'status' => IntercompanyTransaction::STATUS_PENDING_APPROVAL,
+                // Pengaju/pembuat dikosongkan: dokumen demo ini milik sistem, sehingga admin tetap dapat
+                // menyetujuinya tanpa terkena SoD (approval.self_approval_forbidden) saat seeder berjalan in-process.
+                'created_by' => null,
+                'submitted_by' => null,
                 'submitted_at' => now(),
             ]),
             'cancelled' => $transaction->update(['status' => IntercompanyTransaction::STATUS_CANCELLED]),
