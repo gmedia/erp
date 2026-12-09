@@ -85,6 +85,7 @@ class Employee extends Model
      */
     protected $hidden = [
         'salary',
+        'employments_min_hire_date',
     ];
 
     /**
