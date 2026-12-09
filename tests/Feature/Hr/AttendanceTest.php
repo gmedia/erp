@@ -72,7 +72,7 @@ function hrAttendanceEmployeeInBranch(Branch $branch, ?Company $company = null):
     $employee = Employee::factory()->create();
     Employment::factory()->create([
         'employee_id' => $employee->id,
-        'company_id' => ($company ?? Company::factory()->create())->id,
+        'company_id' => $company?->id ?? $branch->company_id,
         'branch_id' => $branch->id,
         'is_current' => true,
     ]);
@@ -898,8 +898,9 @@ test('work shift year-2099 and scalar coercion never trigger a 500 on attendance
 });
 
 test('user with view_all_branches sees records across branches', function () {
-    hrActor([...HR_ALL, 'view_all_branches']);
-    $otherBranch = Branch::factory()->create();
+    $actor = hrActor([...HR_ALL, 'view_all_branches']);
+    // Cabang lain di perusahaan yang SAMA: view_all_branches tidak melintasi perusahaan (#1178).
+    $otherBranch = Branch::factory()->create(['company_id' => $actor['branch']->company_id]);
     $record = AttendanceRecord::factory()->create([
         'employee_id' => hrAttendanceEmployeeInBranch($otherBranch)->id,
         'branch_id' => $otherBranch->id,

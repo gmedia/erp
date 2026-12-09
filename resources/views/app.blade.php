@@ -8,7 +8,7 @@
     {{-- Inline script to detect system dark mode preference and apply it immediately --}}
     <script>
         (function() {
-            const appearance = '{{ $appearance ?? 'system' }}';
+            const appearance = @js($appearance ?? 'system');
 
             if (appearance === 'system') {
                 const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -61,7 +61,7 @@
 
     <script>
         // Set company name in window before React loads
-        window.__APP_COMPANY_NAME__ = '{{ $appCompanyName }}';
+        window.__APP_COMPANY_NAME__ = @js($appCompanyName);
     </script>
 
     @if ($customFaviconUrl)

@@ -17,6 +17,12 @@ uses(RefreshDatabase::class)->group('entity-state-actions');
 beforeEach(function () {
     CustomTransitionAction::$calls = [];
 
+    // Allowlist custom action (#1180): fixture uji + satu nama kelas yang sengaja tidak ada.
+    config(['pipelines.allowed_custom_actions' => [
+        CustomTransitionAction::class,
+        'App\\Nope\\DoesNotExist',
+    ]]);
+
     $this->triggerApproval = $this->mock(TriggerApprovalAction::class);
     $this->action = new ExecuteTransitionActionsAction($this->triggerApproval);
 

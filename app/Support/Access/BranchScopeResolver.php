@@ -60,7 +60,8 @@ class BranchScopeResolver
             return [];
         }
 
-        $query = Branch::query()->where('company_id', $companyId);
+        $query = Branch::query();
+        $this->whereBranchInCompany($query, $companyId);
 
         if (! $this->userCanViewAllBranches($user)) {
             $ownBranchId = $this->resolveUserBranchId($user);
@@ -84,7 +85,7 @@ class BranchScopeResolver
             return $branchId;
         }
 
-        $inCompany = Branch::query()->whereKey($branchId)->where('company_id', $companyId)->exists();
+        $inCompany = $this->whereBranchInCompany(Branch::query()->whereKey($branchId), $companyId)->exists();
 
         if (! $inCompany) {
             throw ApiErrorException::translated(403, 'company.scope_forbidden', 'company.scope_forbidden');
@@ -132,6 +133,21 @@ class BranchScopeResolver
         }
 
         return $query->where('branch_id', $branchId);
+    }
+
+    /**
+     * Cabang legacy tanpa `company_id` dianggap milik perusahaan default (selaras CompanyQueryScope).
+     *
+     * @param  Builder<Branch>  $query
+     * @return Builder<Branch>
+     */
+    private function whereBranchInCompany(Builder $query, int $companyId): Builder
+    {
+        if ($companyId === app(CompanyScopeResolver::class)->defaultCompanyId()) {
+            return $query->where(fn (Builder $inner) => $inner->where('company_id', $companyId)->orWhereNull('company_id'));
+        }
+
+        return $query->where('company_id', $companyId);
     }
 
     private function userMayAccessCompany(User $user, int $companyId): bool

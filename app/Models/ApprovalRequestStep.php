@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Domain\ApprovalDelegations\ApprovalDelegationAccess;
 use Database\Factories\ApprovalRequestStepFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -92,7 +93,10 @@ class ApprovalRequestStep extends Model
 
         ApprovalDelegation::query()
             ->activeForDelegate($userId)
-            ->get(['delegator_user_id', 'approvable_type'])
+            ->get(['delegator_user_id', 'delegate_user_id', 'approvable_type'])
+            // Konsisten dengan ResolveApprovalStepActorAction::delegatorIdsFor(): delegasi lintas perusahaan
+            // tidak efektif, sehingga tidak boleh membocorkan inbox perusahaan lain (CWE-200/863).
+            ->filter(fn (ApprovalDelegation $delegation): bool => app(ApprovalDelegationAccess::class)->isEffective($delegation, null))
             ->each(function (ApprovalDelegation $delegation) use (&$grouped): void {
                 $delegatorId = (int) $delegation->delegator_user_id;
 
@@ -278,6 +282,26 @@ class ApprovalRequestStep extends Model
                                 ->select('production_orders.id')
                                 ->where('production_orders.submitted_by', $userId)
                                 ->orWhere('production_orders.created_by', $userId));
+                    });
+            })
+            // SoD #1180: LeaveRequest & OvertimeRequest dilarang bagi pengaju, pembuat, dan karyawan pemohon
+            // (cocok dengan forbidsSelfApprovalUserIds() kedua model).
+            ->whereDoesntHave('request', function (Builder $requestQuery) use ($userId): void {
+                $requestQuery->whereIn('approvable_type', [LeaveRequest::class, OvertimeRequest::class])
+                    ->where(function (Builder $sodQuery) use ($userId): void {
+                        $sodQuery->where('submitted_by', $userId);
+
+                        foreach ([LeaveRequest::class => 'leave_requests', OvertimeRequest::class => 'overtime_requests'] as $modelClass => $table) {
+                            $sodQuery->orWhere(function (Builder $inner) use ($userId, $modelClass, $table): void {
+                                $inner->where('approvable_type', $modelClass)
+                                    ->whereIn('approvable_id', $modelClass::query()
+                                        ->select("{$table}.id")
+                                        ->where("{$table}.created_by", $userId)
+                                        ->orWhereIn("{$table}.employee_id", Employee::query()
+                                            ->select('id')
+                                            ->where('user_id', $userId)));
+                            });
+                        }
                     });
             })
             // SoD #1083: timesheet proyek dilarang bagi pengaju dan karyawan pemilik timesheet.

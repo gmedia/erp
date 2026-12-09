@@ -93,6 +93,7 @@ final class PayrollSummaryTool extends AbstractAssistantTool
         $runType = isset($args['run_type']) ? (string) $args['run_type'] : null;
 
         $runs = PayrollRun::query()
+            ->tap(fn (Builder $q) => $this->scopeToUserCompany($q, $user, 'payroll_runs.company_id'))
             ->when($branchId !== null, fn (Builder $q) => $q->where('branch_id', $branchId))
             ->where('period_year', $year)
             ->when($month !== null, fn (Builder $q) => $q->where('period_month', $month))

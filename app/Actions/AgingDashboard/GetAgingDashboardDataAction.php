@@ -427,7 +427,7 @@ class GetAgingDashboardDataAction
             $query->where('branch_id', $branchId);
         }
 
-        CompanyQueryScope::applyColumn($query, "{$table}.company_id", $companyId);
+        CompanyQueryScope::applyColumn($query, $table . '.company_id', $companyId);
 
         $this->assertSingleCurrency($query, $context);
     }

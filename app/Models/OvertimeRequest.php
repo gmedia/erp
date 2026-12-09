@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Contracts\EnforcesApprovalSoD;
 use App\Models\Concerns\HasPublicUlid;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -33,12 +34,13 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
  * @property int|null $approved_by
  * @property Carbon|null $approved_at
  * @property string|null $rejection_reason
+ * @property-read Employee|null $employee
  *
  * @method static \Database\Factories\OvertimeRequestFactory factory($count = null, $state = [])
  *
  * @mixin \Eloquent
  */
-class OvertimeRequest extends Model
+class OvertimeRequest extends Model implements EnforcesApprovalSoD
 {
     use HasFactory;
     use HasPublicUlid;
@@ -120,5 +122,27 @@ class OvertimeRequest extends Model
     public function approvalRequests(): MorphMany
     {
         return $this->morphMany(ApprovalRequest::class, 'approvable');
+    }
+
+    /**
+     * SoD (#1180): pembuat dan karyawan pemohon tidak boleh menyetujui pengajuannya sendiri.
+     *
+     * @return list<int>
+     */
+    public function forbidsSelfApprovalUserIds(): array
+    {
+        $ids = [];
+
+        if ($this->created_by !== null) {
+            $ids[] = (int) $this->created_by;
+        }
+
+        $employeeUserId = $this->employee?->user_id;
+
+        if ($employeeUserId !== null) {
+            $ids[] = (int) $employeeUserId;
+        }
+
+        return array_values(array_unique($ids));
     }
 }

@@ -17,11 +17,14 @@ class IndexApprovalDelegationsAction
         private readonly ApprovalDelegationFilterService $filterService
     ) {}
 
-    public function execute(FormRequest $request): LengthAwarePaginator
+    /**
+     * @param  array<string, mixed>  $scopeFilters  Filter dari server (perusahaan aktif/kepemilikan); menimpa input request.
+     */
+    public function execute(FormRequest $request, array $scopeFilters = []): LengthAwarePaginator
     {
         $query = $this->buildFilteredQuery(
             $this->filterService,
-            $request->validated(),
+            [...$request->validated(), ...$scopeFilters],
             [
                 'id',
                 'delegator_user_id',

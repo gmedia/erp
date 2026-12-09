@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Tax;
 use App\Actions\Reports\TaxReconciliationReportAction;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Tax\IndexTaxReconciliationReportRequest;
 use App\Models\Branch;
@@ -18,6 +19,7 @@ class TaxReconciliationReportController extends Controller
 {
     use EnforcesBranchRecordScope;
     use ResolvesBranchScope;
+    use ResolvesCompanyScope;
 
     public function index(IndexTaxReconciliationReportRequest $request, TaxReconciliationReportAction $action): JsonResponse
     {
@@ -39,6 +41,7 @@ class TaxReconciliationReportController extends Controller
                 $branchId,
                 (int) $request->integer('tax_period_year'),
                 (int) $request->integer('tax_period_month'),
+                $this->activeCompanyId($request),
             ),
         ]);
     }

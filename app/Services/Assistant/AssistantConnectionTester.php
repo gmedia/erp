@@ -137,11 +137,73 @@ class AssistantConnectionTester
     {
         $config = new AssistantRuntimeConfig;
 
+        $baseUrl = $this->stringOverride($overrides, 'base_url') ?? $config->baseUrl();
+        $explicitKey = $this->stringOverride($overrides, 'api_key');
+
+        // Anti-eksfiltrasi (#1180): api_key tersimpan hanya boleh dikirim ke base_url tersimpan. Bila
+        // base_url di-override ke endpoint lain (scheme/host/port/path berbeda), hanya api_key eksplisit
+        // dari request yang dipakai; tidak pernah jatuh ke kunci tersimpan.
+        $storedKey = $this->sameEndpoint($baseUrl, $config->baseUrl()) ? (string) $config->apiKey() : '';
+
         return [
-            'base_url' => $this->stringOverride($overrides, 'base_url') ?? $config->baseUrl(),
+            'base_url' => $baseUrl,
             'model' => $this->stringOverride($overrides, 'model') ?? $config->model(),
-            'api_key' => $this->stringOverride($overrides, 'api_key') ?? (string) $config->apiKey(),
+            'api_key' => $explicitKey ?? $storedKey,
         ];
+    }
+
+    private function sameEndpoint(string $candidate, string $stored): bool
+    {
+        // Parser URL berbeda (PHP vs cURL) menafsirkan userinfo/backslash/query/fragment secara berbeda;
+        // URL ambigu tidak pernah dianggap endpoint yang sama dengan yang tersimpan (CWE-200).
+        if ($this->isAmbiguousUrl($candidate) || $this->isAmbiguousUrl($stored)) {
+            return false;
+        }
+
+        return $this->normalizeEndpoint($candidate) === $this->normalizeEndpoint($stored);
+    }
+
+    private function isAmbiguousUrl(string $url): bool
+    {
+        $url = trim($url);
+
+        if (str_contains($url, '\\')) {
+            return true;
+        }
+
+        $parts = parse_url($url);
+
+        if ($parts === false) {
+            return true;
+        }
+
+        foreach (['user', 'pass', 'query', 'fragment'] as $key) {
+            if (isset($parts[$key])) {
+                return true;
+            }
+        }
+
+        // Penanda `?`/`#`/`@` kosong tidak muncul di parse_url; tolak tetap.
+        return preg_match('/[?#@]/', $url) === 1;
+    }
+
+    private function normalizeEndpoint(string $url): string
+    {
+        $parts = parse_url(trim($url));
+
+        if ($parts === false || ! isset($parts['scheme'], $parts['host'])) {
+            return 'invalid:' . trim($url);
+        }
+
+        $scheme = strtolower($parts['scheme']);
+        $port = $parts['port'] ?? ($scheme === 'https' ? 443 : 80);
+
+        return implode('|', [
+            $scheme,
+            strtolower(trim($parts['host'], '[]')),
+            $port,
+            rtrim($parts['path'] ?? '', '/'),
+        ]);
     }
 
     /**

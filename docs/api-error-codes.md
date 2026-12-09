@@ -114,6 +114,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `sales_return.tax_invoice_locked` | 422 | `POST /api/sales-returns/{sales_return}/cancel` | The related tax invoice has been exported or reported and the sales return cannot be cancelled. |
 | `sales_return.item_not_in_delivery_order` | 422 | `POST /api/sales-returns/{sales_return}/confirm` | The returned item does not belong to this delivery order. |
 | `sales_return.cancel_forbidden` | 403 | `POST /api/sales-returns/{sales_return}/cancel` | You do not have permission to cancel a sales return with this status. |
+| `sales_quotation.approval_required` | 403 | `POST /api/sales-quotations/{sales_quotation}/transition` | A draft quotation must be approved before it can be sent. |
 | `wms.lot_allocation_required` | 422 | posting GR/DO/retur/transfer/adjustment untuk produk `tracking_mode` lot atau serial (`StockPostingService`) | Lot or serial allocation is required for this tracked product. |
 | `wms.lot_insufficient` | 422 | posting pengeluaran/pembalik untuk produk lot (`StockPostingService`) | Insufficient lot quantity available for this movement. |
 | `wms.lot_expired` | 422 | posting pengeluaran lot kedaluwarsa tanpa `overrideExpired` (`StockPostingService`) | The selected lot has expired. |
@@ -290,6 +291,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `manufacturing.production_order_cost_overflow` | 422 | `POST /api/production-orders/{productionOrder}/{issue,complete}` | Cost value is too large to be posted for this production order. |
 | `manufacturing.production_order_warehouse_mismatch` | 422 | `POST /api/production-orders/{productionOrder}/{issue,complete}` | Warehouse must belong to the branch and company of the production order. |
 | `approval.self_approval_forbidden` | 403 | `POST /api/my-approvals/{approvalRequest}/approve` | You cannot approve a document you submitted or that is restricted for your account. |
+| `approval_delegation_api.delegator_forbidden` | 403 | `POST /api/approval-delegations`, `PUT /api/approval-delegations/{approval_delegation}` | You may only manage approval delegations where you are the delegator. |
 | `subscription.not_editable` | 422 | `PUT /api/subscriptions/{subscription}` | Only draft subscriptions can be edited. |
 | `subscription.not_deletable` | 422 | `DELETE /api/subscriptions/{subscription}` | Only draft subscriptions can be deleted. |
 | `subscription.has_billing_records` | 422 | `DELETE /api/subscriptions/{subscription}` | This subscription already has billing records and cannot be deleted. |

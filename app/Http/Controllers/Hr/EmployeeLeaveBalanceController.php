@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Hr;
 
 use App\Exceptions\ApiErrorException;
+use App\Http\Controllers\Concerns\EnforcesEmployeeScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Hr\Concerns\ParsesStrictPositiveInt;
@@ -22,6 +23,7 @@ use Illuminate\Support\Facades\Validator;
  */
 class EmployeeLeaveBalanceController extends Controller
 {
+    use EnforcesEmployeeScope;
     use ParsesStrictPositiveInt;
     use ResolvesBranchScope;
 
@@ -37,6 +39,7 @@ class EmployeeLeaveBalanceController extends Controller
 
         $balances = EmployeeLeaveBalance::query()
             ->with(['employee:id,name', 'leaveType:id,ulid,code,name'])
+            ->whereHas('employee', fn (Builder $e) => $this->applyEmployeeTenantScope($e, $request))
             ->when($scopedBranchId !== null, fn (Builder $q) => $q->whereHas(
                 'employee.currentEmployment',
                 fn (Builder $e) => $e->where('branch_id', $scopedBranchId),
@@ -54,8 +57,9 @@ class EmployeeLeaveBalanceController extends Controller
         return EmployeeLeaveBalanceResource::collection($balances)->response();
     }
 
-    public function show(EmployeeLeaveBalance $employeeLeaveBalance): JsonResponse
+    public function show(Request $request, EmployeeLeaveBalance $employeeLeaveBalance): JsonResponse
     {
+        $this->abortUnlessEmployeeInTenantScope($request, $employeeLeaveBalance->employee_id);
         $this->abortUnlessBranchInScope($this->branchOf($employeeLeaveBalance->employee_id));
 
         return (new EmployeeLeaveBalanceResource($this->load($employeeLeaveBalance)))->response();
@@ -67,12 +71,14 @@ class EmployeeLeaveBalanceController extends Controller
 
         if ($employeeId !== null) {
             $this->abortUnlessBranchInScope($this->branchOf($employeeId));
+            $this->abortUnlessEmployeeInTenantScope($request, $employeeId);
         }
 
         $validated = $this->validatePayload($request, SaveEmployeeLeaveBalanceRequest::rulesFor(isCreate: true));
 
         // Defense-in-depth: employee hasil resolve wajib tetap dalam cakupan cabang pengguna.
         $this->abortUnlessBranchInScope($this->branchOf((int) $validated['employee_id']));
+        $this->abortUnlessEmployeeInTenantScope($request, (int) $validated['employee_id']);
 
         $this->ensureUnique($validated['employee_id'], $validated['leave_type_id'], $validated['year']);
 
@@ -84,12 +90,14 @@ class EmployeeLeaveBalanceController extends Controller
     public function update(Request $request, EmployeeLeaveBalance $employeeLeaveBalance): JsonResponse
     {
         $this->abortUnlessBranchInScope($this->branchOf($employeeLeaveBalance->employee_id));
+        $this->abortUnlessEmployeeInTenantScope($request, $employeeLeaveBalance->employee_id);
 
         if ($request->has('employee_id')) {
             $targetEmployeeId = $this->scalarPositiveInt($request->input('employee_id'));
 
             if ($targetEmployeeId !== null) {
                 $this->abortUnlessBranchInScope($this->branchOf($targetEmployeeId));
+                $this->abortUnlessEmployeeInTenantScope($request, $targetEmployeeId);
             }
         }
 
@@ -97,6 +105,7 @@ class EmployeeLeaveBalanceController extends Controller
 
         if (isset($validated['employee_id'])) {
             $this->abortUnlessBranchInScope($this->branchOf((int) $validated['employee_id']));
+            $this->abortUnlessEmployeeInTenantScope($request, (int) $validated['employee_id']);
         }
 
         return DB::transaction(function () use ($employeeLeaveBalance, $validated): JsonResponse {
@@ -118,9 +127,10 @@ class EmployeeLeaveBalanceController extends Controller
         });
     }
 
-    public function destroy(EmployeeLeaveBalance $employeeLeaveBalance): JsonResponse
+    public function destroy(Request $request, EmployeeLeaveBalance $employeeLeaveBalance): JsonResponse
     {
         $this->abortUnlessBranchInScope($this->branchOf($employeeLeaveBalance->employee_id));
+        $this->abortUnlessEmployeeInTenantScope($request, $employeeLeaveBalance->employee_id);
 
         return DB::transaction(function () use ($employeeLeaveBalance): JsonResponse {
             /** @var EmployeeLeaveBalance $locked */

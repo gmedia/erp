@@ -10,6 +10,7 @@ use App\Actions\Tax\TransitionTaxInvoiceAction;
 use App\Actions\Tax\UpdateTaxInvoiceAction;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Tax\Concerns\AppliesTaxDocumentFilters;
 use App\Http\Requests\Tax\CreateNotaReturRequest;
@@ -21,6 +22,7 @@ use App\Models\CreditNote;
 use App\Models\CustomerInvoice;
 use App\Models\SupplierBill;
 use App\Models\TaxInvoice;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -36,6 +38,7 @@ class TaxInvoiceController extends Controller
     use AppliesTaxDocumentFilters;
     use EnforcesBranchRecordScope;
     use ResolvesBranchScope;
+    use ResolvesCompanyScope;
 
     public function index(Request $request): JsonResponse
     {
@@ -43,6 +46,7 @@ class TaxInvoiceController extends Controller
 
         $query = TaxInvoice::query()->orderByDesc('tax_date')->orderByDesc('id');
         $query = $this->scoped($query, $allowedBranchId, TaxInvoice::class);
+        CompanyQueryScope::apply($query, $this->activeCompanyId($request));
 
         $query
             ->when(is_string($request->query('direction')) && $request->query('direction') !== '', fn ($q) => $q->where('direction', $request->query('direction')))
@@ -69,6 +73,8 @@ class TaxInvoiceController extends Controller
 
         $sourceBranchId = $this->sourceBranchId($validated['source_type'], (int) $validated['source_id']);
         $this->ensureRecordInAllowedBranch($sourceBranchId, $allowedBranchId);
+        // Dokumen sumber milik perusahaan lain: 404 (anti-oracle lintas perusahaan).
+        $this->abortUnlessBranchInActiveCompany($request, $sourceBranchId);
 
         $taxInvoice = $action->execute([...$validated, 'created_by' => $request->user()?->id]);
 
@@ -113,6 +119,7 @@ class TaxInvoiceController extends Controller
         }
 
         $this->ensureRecordInAllowedBranch((int) $creditNote->branch_id, $allowedBranchId);
+        $this->abortUnlessBranchInActiveCompany($request, (int) $creditNote->branch_id);
 
         $nota = $action->execute($taxInvoice, $creditNote, [...$validated, 'created_by' => $request->user()?->id]);
 
@@ -133,6 +140,14 @@ class TaxInvoiceController extends Controller
         $action->execute($taxInvoice);
 
         return response()->json(null, 204);
+    }
+
+    /**
+     * Dokumen perusahaan lain disembunyikan (404), bukan 403, agar keberadaannya tidak bocor.
+     */
+    protected function hidesForeignCompanyRecords(): bool
+    {
+        return true;
     }
 
     /**

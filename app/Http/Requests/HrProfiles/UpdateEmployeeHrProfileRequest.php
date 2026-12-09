@@ -3,16 +3,14 @@
 namespace App\Http\Requests\HrProfiles;
 
 use App\Exceptions\ApiErrorException;
+use App\Http\Controllers\Concerns\EnforcesEmployeeScope;
 use App\Http\Requests\AuthorizedFormRequest;
 use App\Models\Employee;
 use App\Models\EmployeeHrProfile;
-use App\Support\Access\BranchScopeResolver;
 use App\Support\Privacy\PiiMasker;
 use Closure;
 use Illuminate\Contracts\Validation\Validator;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Validasi upsert profil HR (T3A-PR1, #1035).
@@ -23,6 +21,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 class UpdateEmployeeHrProfileRequest extends AuthorizedFormRequest
 {
+    use EnforcesEmployeeScope;
+
     /**
      * Field PII yang menerima input plaintext dan dicek duplikasinya.
      * Nilai = kunci terjemahan pesan duplikat (eksplisit agar terdaftar di lang/).
@@ -195,7 +195,7 @@ class UpdateEmployeeHrProfileRequest extends AuthorizedFormRequest
     }
 
     /**
-     * Anti-oracle lintas cabang: karyawan di luar cabang yang boleh diakses dijawab 404.
+     * Anti-oracle lintas cabang/perusahaan: karyawan di luar cakupan user dijawab 404.
      */
     private function ensureEmployeeInAllowedBranch(): void
     {
@@ -205,12 +205,7 @@ class UpdateEmployeeHrProfileRequest extends AuthorizedFormRequest
             return;
         }
 
-        $allowedBranchId = app(BranchScopeResolver::class)->resolve(Auth::user(), null);
-        $recordBranchId = $employee->currentEmployment?->branch_id;
-
-        if ($allowedBranchId !== null && $recordBranchId !== $allowedBranchId) {
-            throw new NotFoundHttpException;
-        }
+        $this->abortUnlessEmployeeInTenantScope($this, $employee->id);
     }
 
     private function employeeForProfile(): ?Employee

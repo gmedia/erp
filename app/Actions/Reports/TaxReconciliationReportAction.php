@@ -5,6 +5,7 @@ namespace App\Actions\Reports;
 use App\Models\TaxDocumentLine;
 use App\Models\TaxInvoice;
 use App\Models\WithholdingTaxSlip;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -35,10 +36,10 @@ class TaxReconciliationReportAction
     /**
      * @return array<string, mixed>
      */
-    public function execute(?int $branchId, int $taxPeriodYear, int $taxPeriodMonth): array
+    public function execute(?int $branchId, int $taxPeriodYear, int $taxPeriodMonth, ?int $companyId = null): array
     {
-        $outputVat = $this->vatTotals($branchId, $taxPeriodYear, $taxPeriodMonth, TaxInvoice::DIRECTION_OUTPUT);
-        $inputVat = $this->vatTotals($branchId, $taxPeriodYear, $taxPeriodMonth, TaxInvoice::DIRECTION_INPUT);
+        $outputVat = $this->vatTotals($branchId, $taxPeriodYear, $taxPeriodMonth, TaxInvoice::DIRECTION_OUTPUT, $companyId);
+        $inputVat = $this->vatTotals($branchId, $taxPeriodYear, $taxPeriodMonth, TaxInvoice::DIRECTION_INPUT, $companyId);
 
         $outputNet = $this->netOf($outputVat);
         $inputNet = $this->netOf($inputVat);
@@ -54,8 +55,8 @@ class TaxReconciliationReportAction
                 'net_ppn_payable_idr' => $netPpnPayable,
                 'position' => $this->position($netPpnPayable),
             ],
-            'withholding_summary' => $this->withholdingSummary($branchId, $taxPeriodYear, $taxPeriodMonth),
-            'gl_reconciliation' => $this->glReconciliation($branchId, $taxPeriodYear, $taxPeriodMonth),
+            'withholding_summary' => $this->withholdingSummary($branchId, $taxPeriodYear, $taxPeriodMonth, $companyId),
+            'gl_reconciliation' => $this->glReconciliation($branchId, $taxPeriodYear, $taxPeriodMonth, $companyId),
         ];
     }
 
@@ -65,13 +66,13 @@ class TaxReconciliationReportAction
      *
      * @return array{gross: array{dpp: string, ppn: string, ppnbm: string}, returns: array{dpp: string, ppn: string, ppnbm: string}, count_by_status: array<string, int>}
      */
-    private function vatTotals(?int $branchId, int $year, int $month, string $direction): array
+    private function vatTotals(?int $branchId, int $year, int $month, string $direction, ?int $companyId): array
     {
-        $invoices = $this->taxInvoiceQuery($branchId, $year, $month)
+        $invoices = $this->taxInvoiceQuery($branchId, $year, $month, $companyId)
             ->where('direction', $direction)
             ->whereIn('document_kind', self::VAT_KINDS);
 
-        $returns = $this->taxInvoiceQuery($branchId, $year, $month)
+        $returns = $this->taxInvoiceQuery($branchId, $year, $month, $companyId)
             ->where('direction', $direction)
             ->where('document_kind', TaxInvoice::KIND_NOTA_RETUR);
 
@@ -146,11 +147,12 @@ class TaxReconciliationReportAction
      *
      * @return list<array{direction: string, tax_type: string, slip_count: int, total_dpp_amount: string, total_withholding_idr: string}>
      */
-    private function withholdingSummary(?int $branchId, int $year, int $month): array
+    private function withholdingSummary(?int $branchId, int $year, int $month, ?int $companyId): array
     {
         $rows = DB::table('withholding_tax_slips')
             ->join('tax_rules', 'tax_rules.id', '=', 'withholding_tax_slips.tax_rule_id')
             ->when($branchId !== null, fn ($q) => $q->where('withholding_tax_slips.branch_id', $branchId))
+            ->tap(fn ($q) => CompanyQueryScope::applyColumn($q, 'withholding_tax_slips.company_id', $companyId))
             ->where('withholding_tax_slips.tax_period_year', $year)
             ->where('withholding_tax_slips.tax_period_month', $month)
             ->where('withholding_tax_slips.status', '!=', WithholdingTaxSlip::STATUS_VOID)
@@ -179,9 +181,10 @@ class TaxReconciliationReportAction
      *
      * @return array<string, mixed>
      */
-    private function glReconciliation(?int $branchId, int $year, int $month): array
+    private function glReconciliation(?int $branchId, int $year, int $month, ?int $companyId): array
     {
         $invoices = TaxInvoice::query()
+            ->tap(fn (Builder $q) => CompanyQueryScope::apply($q, $companyId))
             ->when($branchId !== null, fn (Builder $q): Builder => $q->where('branch_id', $branchId))
             ->where('tax_period_year', $year)
             ->where('tax_period_month', $month)
@@ -233,9 +236,10 @@ class TaxReconciliationReportAction
         return bcadd((string) ($row->total ?? '0'), '0', 2);
     }
 
-    private function taxInvoiceQuery(?int $branchId, int $year, int $month): Builder
+    private function taxInvoiceQuery(?int $branchId, int $year, int $month, ?int $companyId): Builder
     {
         return TaxInvoice::query()
+            ->tap(fn (Builder $q) => CompanyQueryScope::apply($q, $companyId))
             ->when($branchId !== null, fn (Builder $q): Builder => $q->where('branch_id', $branchId))
             ->where('tax_period_year', $year)
             ->where('tax_period_month', $month)

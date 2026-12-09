@@ -141,6 +141,7 @@ class CashFlowForecastService
         $granularity = (string) ($params['granularity'] ?? 'weekly');
         $scenario = (string) ($params['scenario'] ?? self::SCENARIO_BASE);
         $branchId = isset($params['branch_id']) ? (int) $params['branch_id'] : null;
+        // Batas perusahaan (#1178): null = tanpa batas (caller lama/command); controller & tool asisten mengisinya.
         $companyId = isset($params['company_id']) ? (int) $params['company_id'] : null;
         $threshold = $this->normalizeMoney($params['min_cash_threshold'] ?? '0.00');
 
@@ -430,7 +431,7 @@ class CashFlowForecastService
         $items = [];
 
         SalesOrder::query()
-            ->tap(fn ($q) => CompanyQueryScope::apply($q, $companyId))
+            ->tap(fn (Builder $q) => CompanyQueryScope::apply($q, $companyId))
             ->whereIn('status', SalesOrder::OPEN_EXPOSURE_STATUSES)
             ->where('billing_mode', SalesOrder::BILLING_MODE_STANDARD)
             ->when($branchId !== null, fn ($q) => $q->where('branch_id', $branchId))
@@ -478,7 +479,7 @@ class CashFlowForecastService
         $items = [];
 
         SalesOrderBillingMilestone::query()
-            ->tap(fn ($q) => CompanyQueryScope::apply($q, $companyId))
+            ->tap(fn (Builder $q) => CompanyQueryScope::apply($q, $companyId))
             ->with('salesOrder:id,order_number,branch_id,expected_delivery_date,currency,exchange_rate')
             ->where('status', SalesOrderBillingMilestone::STATUS_PENDING)
             ->whereNull('customer_invoice_id')
@@ -544,7 +545,7 @@ class CashFlowForecastService
         $items = [];
 
         $orders = PurchaseOrder::query()
-            ->tap(fn ($q) => CompanyQueryScope::apply($q, $companyId))
+            ->tap(fn (Builder $q) => CompanyQueryScope::apply($q, $companyId))
             ->with('warehouse:id,branch_id')
             ->whereIn('status', ['confirmed', 'partially_received', 'fully_received'])
             ->when($branchId !== null, fn ($q) => $q->whereHas('warehouse', fn ($w) => $w->where('branch_id', $branchId)))
@@ -619,7 +620,7 @@ class CashFlowForecastService
         $items = [];
 
         RecurringJournal::query()
-            ->tap(fn ($q) => CompanyQueryScope::apply($q, $companyId))
+            ->tap(fn (Builder $q) => CompanyQueryScope::apply($q, $companyId))
             ->where('is_active', true)
             ->with(['lines' => fn ($q) => $q->with('account:id,is_cash_flow')])
             ->get()
@@ -709,7 +710,7 @@ class CashFlowForecastService
         $items = [];
 
         CashFlowForecastAdjustment::query()
-            ->tap(fn ($q) => CompanyQueryScope::apply($q, $companyId))
+            ->tap(fn (Builder $q) => CompanyQueryScope::apply($q, $companyId))
             ->where('scenario', $scenario)
             ->where('direction', $direction)
             ->where('is_active', true)

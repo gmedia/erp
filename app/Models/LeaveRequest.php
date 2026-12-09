@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Contracts\EnforcesApprovalSoD;
 use App\Models\Concerns\HasPublicUlid;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -32,8 +33,9 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $approved_at
  * @property string|null $rejection_reason
  * @property-read LeaveType $leaveType
+ * @property-read Employee|null $employee
  */
-class LeaveRequest extends Model
+class LeaveRequest extends Model implements EnforcesApprovalSoD
 {
     use HasFactory, HasPublicUlid;
 
@@ -133,5 +135,27 @@ class LeaveRequest extends Model
     public function approvalRequests(): MorphMany
     {
         return $this->morphMany(ApprovalRequest::class, 'approvable');
+    }
+
+    /**
+     * SoD (#1180): pembuat dan karyawan pemohon tidak boleh menyetujui pengajuannya sendiri.
+     *
+     * @return list<int>
+     */
+    public function forbidsSelfApprovalUserIds(): array
+    {
+        $ids = [];
+
+        if ($this->created_by !== null) {
+            $ids[] = (int) $this->created_by;
+        }
+
+        $employeeUserId = $this->employee?->user_id;
+
+        if ($employeeUserId !== null) {
+            $ids[] = (int) $employeeUserId;
+        }
+
+        return array_values(array_unique($ids));
     }
 }

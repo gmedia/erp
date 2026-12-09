@@ -5,12 +5,14 @@ namespace App\Http\Controllers\Tax;
 use App\Actions\Tax\WithholdingTaxSlipAction;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Tax\Concerns\AppliesTaxDocumentFilters;
 use App\Http\Requests\Tax\StoreWithholdingTaxSlipRequest;
 use App\Http\Requests\Tax\UpdateWithholdingTaxSlipRequest;
 use App\Http\Resources\Tax\WithholdingTaxSlipResource;
 use App\Models\WithholdingTaxSlip;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -24,6 +26,7 @@ class WithholdingTaxSlipController extends Controller
     use AppliesTaxDocumentFilters;
     use EnforcesBranchRecordScope;
     use ResolvesBranchScope;
+    use ResolvesCompanyScope;
 
     /**
      * Relasi yang dibutuhkan WithholdingTaxSlipResource (label AsyncSelect di form edit).
@@ -38,6 +41,7 @@ class WithholdingTaxSlipController extends Controller
 
         $query = WithholdingTaxSlip::query()->with(self::RESOURCE_RELATIONS)->orderByDesc('slip_date')->orderByDesc('id');
         $query = $this->scoped($query, $allowedBranchId, WithholdingTaxSlip::class);
+        CompanyQueryScope::apply($query, $this->activeCompanyId($request));
 
         $query
             ->when(is_string($request->query('direction')) && $request->query('direction') !== '', fn ($q) => $q->where('direction', $request->query('direction')))
@@ -69,6 +73,8 @@ class WithholdingTaxSlipController extends Controller
                 'branch_id' => __('withholding_tax.slip_invalid'),
             ]);
         }
+
+        $this->abortUnlessBranchInActiveCompany($request, $branchId);
 
         $slip = $action->create($validated, $branchId, $request->user()?->id);
 
@@ -105,5 +111,13 @@ class WithholdingTaxSlipController extends Controller
         $action->delete($withholdingTaxSlip);
 
         return response()->json(null, 204);
+    }
+
+    /**
+     * Dokumen perusahaan lain disembunyikan (404), bukan 403, agar keberadaannya tidak bocor.
+     */
+    protected function hidesForeignCompanyRecords(): bool
+    {
+        return true;
     }
 }

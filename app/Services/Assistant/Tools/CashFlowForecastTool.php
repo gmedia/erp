@@ -2,7 +2,6 @@
 
 namespace App\Services\Assistant\Tools;
 
-use App\Domain\Company\CompanyScopeResolver;
 use App\Models\User;
 use App\Services\Assistant\Tools\Concerns\ResolvesAssistantBranchScope;
 use App\Services\Treasury\CashFlowForecastService;
@@ -82,8 +81,7 @@ final class CashFlowForecastTool extends AbstractAssistantTool
             'granularity' => 'weekly',
             'scenario' => (string) ($args['scenario'] ?? CashFlowForecastService::SCENARIO_BASE),
             'branch_id' => $branchId,
-            // Murni dari $user (tanpa request() global): tool juga berjalan di queue worker.
-            'company_id' => app(CompanyScopeResolver::class)->userCompanyId($user) ?? app(CompanyScopeResolver::class)->defaultCompanyId(),
+            'company_id' => $this->assistantCompanyId($user),
         ]);
 
         $buckets = $forecast['buckets'];
