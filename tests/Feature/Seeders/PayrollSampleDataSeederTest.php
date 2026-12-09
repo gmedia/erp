@@ -40,7 +40,9 @@ function seedPayrollDemoPrerequisites(): array
     $headOffice = Branch::factory()->create(['name' => 'Kantor Pusat']);
     $branch = Branch::factory()->create(['name' => 'Jakarta Selatan']);
 
-    $rina = Employee::factory()->create(['employee_id' => 'EMP-000001', 'name' => 'Rina Kartika']);
+    // Pengaju non-admin non-approver: SoD melarang pengaju dan approver run demo adalah orang yang sama.
+    $rinaUser = User::factory()->create(['email' => 'rina.kartika@example.com']);
+    $rina = Employee::factory()->create(['employee_id' => 'EMP-000001', 'name' => 'Rina Kartika', 'user_id' => $rinaUser->id]);
     $hendra = Employee::factory()->create([
         'employee_id' => 'EMP-000003',
         'name' => 'Hendra Wijaya',
@@ -65,7 +67,10 @@ it('menyemai profil, gaji, alur persetujuan, dan satu run terhitung secara idemp
 
     seed(PayrollSampleDataSeeder::class);
 
-    $run = PayrollRun::query()->where('branch_id', $branch->id)->firstOrFail();
+    $run = PayrollRun::query()
+        ->where('branch_id', $branch->id)
+        ->where('period_month', 11)
+        ->firstOrFail();
 
     // Run di Jakarta Selatan berisi 2 staf cabang; profil/gaji juga disemai untuk Rina & Hendra (Kantor Pusat).
     expect($run->status)->toBe(PayrollRun::STATUS_CALCULATED)
@@ -77,7 +82,11 @@ it('menyemai profil, gaji, alur persetujuan, dan satu run terhitung secara idemp
 
     seed(PayrollSampleDataSeeder::class);
 
-    expect(PayrollRun::query()->count())->toBe(1)
+    expect(PayrollRun::query()->count())->toBe(8)
+        ->and(PayrollRun::query()->pluck('status')->sort()->values()->all())->toBe([
+            'approved', 'calculated', 'cancelled', 'draft', 'paid', 'pending_approval', 'posted', 'rejected',
+        ])
+        ->and(PayrollRun::query()->whereNotNull('journal_entry_id')->count())->toBe(0)
         ->and(EmployeeHrProfile::query()->count())->toBe(4)
         ->and(EmployeeSalaryComponent::query()->count())->toBe(12)
         ->and(ApprovalFlow::query()->where('code', 'persetujuan_payroll')->count())->toBe(1);
@@ -103,7 +112,10 @@ it('run demo dapat diajukan dan disetujui manager.hr tanpa terhalang SoD', funct
 
     seed(PayrollSampleDataSeeder::class);
 
-    $run = PayrollRun::query()->where('branch_id', $branch->id)->firstOrFail();
+    $run = PayrollRun::query()
+        ->where('branch_id', $branch->id)
+        ->where('period_month', 11)
+        ->firstOrFail();
 
     // Approver bukan penerima gaji pada run demo (karyawan aktifnya ada di cabang lain).
     expect($run->forbidsSelfApprovalUserIds())->not->toContain($approver->id);
@@ -122,6 +134,43 @@ it('run demo dapat diajukan dan disetujui manager.hr tanpa terhalang SoD', funct
     postJson("/api/my-approvals/{$approval->id}/approve")->assertOk();
 
     expect($run->fresh()->status)->toBe(PayrollRun::STATUS_APPROVED);
+});
+
+it('manager.hr menyetujui run pending_approval demo lewat my-approvals tanpa 422/403 dan pengajunya bukan approver', function () {
+    ['approver' => $approver] = seedPayrollDemoPrerequisites();
+
+    seed(PayrollSampleDataSeeder::class);
+
+    $run = PayrollRun::query()->where('status', PayrollRun::STATUS_PENDING_APPROVAL)->firstOrFail();
+    $approval = ApprovalRequest::query()
+        ->where('approvable_type', PayrollRun::class)
+        ->where('approvable_id', $run->id)
+        ->firstOrFail();
+
+    expect($approval->submitted_by)->not->toBe($approver->id)
+        ->and($approval->submitted_by)->toBe(User::query()->where('email', 'rina.kartika@example.com')->value('id'));
+
+    Sanctum::actingAs($approver, ['*']);
+    postJson("/api/my-approvals/{$approval->id}/approve")->assertOk();
+
+    expect($run->refresh()->status)->toBe(PayrollRun::STATUS_APPROVED);
+});
+
+it('run paid memiliki approved_at < posted_at < paid_at dan persetujuan selesai dalam tahun yang sama', function () {
+    seedPayrollDemoPrerequisites();
+
+    seed(PayrollSampleDataSeeder::class);
+
+    $paid = PayrollRun::query()->where('status', PayrollRun::STATUS_PAID)->firstOrFail();
+    $approval = ApprovalRequest::query()
+        ->where('approvable_type', PayrollRun::class)
+        ->where('approvable_id', $paid->id)
+        ->firstOrFail();
+
+    expect($paid->approved_at->lt($paid->posted_at))->toBeTrue()
+        ->and($paid->posted_at->lt($paid->paid_at))->toBeTrue()
+        ->and($approval->submitted_at->lt($approval->completed_at))->toBeTrue()
+        ->and($approval->completed_at->year)->toBe($paid->paid_at->year);
 });
 
 it('tidak menaruh penanda demo atau merek pada data yang terlihat pengguna', function () {
