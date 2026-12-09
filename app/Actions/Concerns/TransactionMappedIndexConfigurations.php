@@ -261,6 +261,7 @@ final class TransactionMappedIndexConfigurations
                 'supplier',
                 'warehouse',
                 'creator',
+                'approver',
                 'items.product',
                 'items.unit',
             ],
