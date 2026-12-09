@@ -412,14 +412,18 @@ async function fillAsyncSelectSearch(
 }
 
 async function clickAsyncSelectOption(option: Locator): Promise<void> {
-    await option.scrollIntoViewIfNeeded().catch(() => null);
     try {
+        await option.scrollIntoViewIfNeeded({ timeout: 3000 });
         await option.click({ timeout: 5000 });
-    } catch {
-        // Popover taller than the viewport (e.g. inside a tall modal): a DOM
-        // click avoids "Element is outside of the viewport" without changing
-        // the app behaviour.
-        await option.evaluate((el) => (el as HTMLElement).click());
+    } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (!/outside of the viewport/i.test(message)) {
+            throw error;
+        }
+        // Popover taller than the viewport (e.g. inside a tall modal): a
+        // dispatched click avoids viewport hit-testing but still fires the
+        // React onClick handler.
+        await option.dispatchEvent('click');
     }
 }
 
@@ -438,9 +442,26 @@ async function openAsyncSelectPopover(
         if ((await combobox.getAttribute('aria-expanded')) !== 'true') {
             await combobox.click();
         }
+        await expect(combobox).toHaveAttribute('aria-expanded', 'true', {
+            timeout: 2000,
+        });
         await expect(popover).toBeVisible({ timeout: 2000 });
     }).toPass({ timeout: 15000 });
     return popover;
+}
+
+/**
+ * Pins a role-based combobox locator to its concrete DOM element. While a
+ * modal popover is open Radix marks the rest of the page aria-hidden, so the
+ * original getByRole locator stops matching and cannot be asserted against.
+ */
+async function pinCombobox(page: Page, combobox: Locator): Promise<Locator> {
+    const pinId = `e2e-select-${Math.random().toString(36).slice(2)}`;
+    await combobox.evaluate(
+        (el, id) => el.setAttribute('data-e2e-pin', id),
+        pinId,
+    );
+    return page.locator(`[data-e2e-pin="${pinId}"]`);
 }
 
 /**
@@ -452,7 +473,9 @@ export async function selectAsyncOption(
     combobox: Locator,
     value: string,
 ): Promise<void> {
-    const popover = await openAsyncSelectPopover(page, combobox);
+    await expect(combobox).toBeVisible();
+    const pinned = await pinCombobox(page, combobox);
+    const popover = await openAsyncSelectPopover(page, pinned);
 
     await fillAsyncSelectSearch(popover, value);
 
@@ -466,9 +489,10 @@ export async function selectAsyncOption(
 
     await clickAsyncSelectOption(option);
 
-    await expect(page.locator(ASYNC_SELECT_POPOVER_SELECTOR))
-        .toHaveCount(0, { timeout: 10000 })
-        .catch(() => null);
+    await expect(pinned).toHaveAttribute('aria-expanded', 'false', {
+        timeout: 10000,
+    });
+    await expect(popover).toBeHidden({ timeout: 10000 });
 }
 
 export async function createEntity(
