@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
+use Throwable;
 use ZipArchive;
 
 /**
@@ -146,24 +147,24 @@ class ConsumeImportSpreadsheetAction
         }
 
         try {
-            $target = fopen($local, 'wb');
-
-            if ($target === false) {
-                throw new RuntimeException('Unable to write the temporary import file.');
-            }
-
             try {
-                stream_copy_to_stream($stream, $target);
-            } finally {
-                fclose($target);
-            }
-        } finally {
-            fclose($stream);
-        }
+                $target = fopen($local, 'wb');
 
-        try {
-            $this->assertSafeArchive($local);
-        } catch (ValidationException $exception) {
+                if ($target === false) {
+                    throw new RuntimeException('Unable to write the temporary import file.');
+                }
+
+                try {
+                    stream_copy_to_stream($stream, $target);
+                } finally {
+                    fclose($target);
+                }
+            } finally {
+                fclose($stream);
+            }
+
+            $this->assertSafeArchive($local, $originalName);
+        } catch (Throwable $exception) {
             @unlink($local);
 
             throw $exception;
@@ -178,23 +179,18 @@ class ConsumeImportSpreadsheetAction
      *
      * @throws ValidationException
      */
-    private function assertSafeArchive(string $path): void
+    private function assertSafeArchive(string $path, string $originalName): void
     {
-        $handle = fopen($path, 'rb');
-        $magic = $handle === false ? '' : (string) fread($handle, 4);
-
-        if ($handle !== false) {
-            fclose($handle);
-        }
-
-        if (! str_starts_with($magic, "PK\x03\x04")) {
-            return;
-        }
-
         $zip = new ZipArchive;
 
+        // Jangan bergantung pada byte ke-0: ZIP dengan preamble (padding sebelum header) tetap
+        // dibuka ZipArchive/PhpSpreadsheet, sehingga wajib melalui pemeriksaan batas yang sama.
         if ($zip->open($path, ZipArchive::RDONLY) !== true) {
-            throw $this->unsafeArchive();
+            if (strtolower(pathinfo($originalName, PATHINFO_EXTENSION)) === 'xlsx' || $this->hasZipSignature($path)) {
+                throw $this->unsafeArchive();
+            }
+
+            return;
         }
 
         try {
@@ -221,11 +217,26 @@ class ConsumeImportSpreadsheetAction
                 }
             }
 
-            if ($compressed > 0 && $uncompressed / $compressed > self::ZIP_MAX_COMPRESSION_RATIO) {
+            if ($uncompressed > 0 && ($compressed <= 0 || $uncompressed / $compressed > self::ZIP_MAX_COMPRESSION_RATIO)) {
                 throw $this->unsafeArchive();
             }
         } finally {
             $zip->close();
+        }
+    }
+
+    private function hasZipSignature(string $path): bool
+    {
+        $handle = fopen($path, 'rb');
+
+        if ($handle === false) {
+            return false;
+        }
+
+        try {
+            return str_starts_with((string) fread($handle, 4), "PK\x03\x04");
+        } finally {
+            fclose($handle);
         }
     }
 

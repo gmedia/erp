@@ -69,13 +69,13 @@ class CompleteChunkedUploadAction
                 throw new InvalidArgumentException('File content type is not allowed for this upload.');
             }
 
-            $this->assertSafeSvg($upload, $mime, $tmpFile);
-
             if ($size > $purpose['max_kb'] * 1024) {
                 throw new InvalidArgumentException(__('upload.file_too_large', [
                     'mb' => (int) floor($purpose['max_kb'] / 1024),
                 ]));
             }
+
+            $this->assertSafeSvg($upload, $mime, $tmpFile);
 
             $stream = fopen($tmpFile, 'rb');
 

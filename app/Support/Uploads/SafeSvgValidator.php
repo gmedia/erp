@@ -26,6 +26,24 @@ final class SafeSvgValidator
 
     private const URL_ATTRIBUTES = ['href', 'xlink:href', 'src', 'action', 'formaction'];
 
+    /**
+     * Namespace elemen yang diizinkan: SVG, XLink, tanpa namespace, serta metadata editor vektor
+     * yang tidak dirender (Inkscape/Sodipodi/RDF/Dublin Core/CC). Selain itu (XSLT, XHTML, XBL,
+     * XML Events, ...) ditolak.
+     */
+    private const ALLOWED_NAMESPACES = [
+        '',
+        'http://www.w3.org/2000/svg',
+        'http://www.w3.org/1999/xlink',
+        'http://www.inkscape.org/namespaces/inkscape',
+        'http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd',
+        'http://www.w3.org/1999/02/22-rdf-syntax-ns#',
+        'http://purl.org/dc/elements/1.1/',
+        'http://creativecommons.org/ns#',
+    ];
+
+    private const CSS_FORBIDDEN_PATTERN = '/url\(|expression\(|@import|behavior:|-moz-binding|javascript:/';
+
     public static function isSafe(string $contents): bool
     {
         return self::violation($contents) === null;
@@ -55,7 +73,17 @@ final class SafeSvgValidator
             return 'not_svg';
         }
 
-        $nodes = (new DOMXPath($document))->query('//*');
+        $xpath = new DOMXPath($document);
+
+        // Deklarasi XML standar bukan node PI; xml-stylesheet (XSLT/CSS eksternal) dan
+        // instruksi pemrosesan lain tidak pernah dibutuhkan logo.
+        $instructions = $xpath->query('//processing-instruction()');
+
+        if ($instructions === false || $instructions->length > 0) {
+            return 'processing_instruction';
+        }
+
+        $nodes = $xpath->query('//*');
 
         if ($nodes === false) {
             return 'malformed';
@@ -99,8 +127,13 @@ final class SafeSvgValidator
             return 'element:' . $name;
         }
 
-        // Elemen <style> diizinkan (editor vektor memakainya), tetapi tanpa url()/@import/expression().
-        if ($name === 'style' && preg_match('/url\(|expression\(|@import|behavior:|-moz-binding|javascript:/i', $element->textContent) === 1) {
+        if (! in_array((string) $element->namespaceURI, self::ALLOWED_NAMESPACES, true)) {
+            return 'namespace:' . $element->namespaceURI;
+        }
+
+        // Elemen <style> diizinkan (editor vektor memakainya), tetapi tanpa url()/@import/expression()
+        // dan tanpa escape backslash CSS (`@\69 mport`, `\75 rl(`).
+        if ($name === 'style' && self::cssViolation($element->textContent)) {
             return 'style';
         }
 
@@ -113,6 +146,24 @@ final class SafeSvgValidator
         }
 
         return null;
+    }
+
+    /**
+     * Normalkan isi CSS (hapus komentar, whitespace, dan karakter kontrol) lalu cek konstruk aktif.
+     */
+    private static function cssViolation(string $css): bool
+    {
+        if (str_contains($css, '\\')) {
+            return true;
+        }
+
+        $normalized = strtolower((string) preg_replace(
+            '/[\x00-\x20\x7f]+/',
+            '',
+            (string) preg_replace('#/\*.*?\*/#s', '', $css),
+        ));
+
+        return preg_match(self::CSS_FORBIDDEN_PATTERN, $normalized) === 1;
     }
 
     private static function attributeViolation(DOMAttr $attribute): ?string
@@ -130,10 +181,9 @@ final class SafeSvgValidator
             return 'scheme:' . $name;
         }
 
-        if ($local === 'style' || $name === 'style') {
-            if (preg_match('/url\(|expression\(|@import|behavior:|-moz-binding/', $value) === 1) {
-                return 'style';
-            }
+        // cssViolation menolak backslash (escape CSS `\75 rl(`) dan konstruk aktif pada style inline.
+        if (($local === 'style' || $name === 'style') && self::cssViolation($attribute->value)) {
+            return 'style';
         }
 
         if (in_array($name, self::URL_ATTRIBUTES, true) || in_array($local, self::URL_ATTRIBUTES, true)) {

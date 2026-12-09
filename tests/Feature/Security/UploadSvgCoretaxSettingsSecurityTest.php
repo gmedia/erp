@@ -54,6 +54,17 @@ function secMaliciousSvgs(): array
         'style url' => '<svg ' . SEC_SVG_NS . '><rect style="fill:url(http://evil.example/x)" width="1" height="1"/></svg>',
         'external href' => '<svg ' . SEC_SVG_NS . '><use href="https://evil.example/x.svg#a"/></svg>',
         'malformed' => '<svg ' . SEC_SVG_NS . '><rect></svg>',
+        'xml-stylesheet xslt' => '<?xml version="1.0"?><?xml-stylesheet type="text/xsl" href="#x"?>'
+            . '<svg ' . SEC_SVG_NS . '><xsl:stylesheet id="x" version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">'
+            . '<xsl:template match="/"><script xmlns="http://www.w3.org/1999/xhtml">alert(1)</script></xsl:template>'
+            . '</xsl:stylesheet><rect width="1" height="1"/></svg>',
+        'xml-stylesheet css' => '<?xml-stylesheet type="text/css" href="https://example.com/x.css"?>'
+            . '<svg ' . SEC_SVG_NS . '><rect width="1" height="1"/></svg>',
+        'xhtml namespace element' => '<svg ' . SEC_SVG_NS . '><div xmlns="http://www.w3.org/1999/xhtml">x</div></svg>',
+        'css escaped @import' => '<svg ' . SEC_SVG_NS . '><style>@\\69 mport "https://example.com/x.css";</style><rect width="1" height="1"/></svg>',
+        'css escaped url in style element' => '<svg ' . SEC_SVG_NS . '><style>rect { fill: \\75 rl(https://example.com/x) }</style><rect width="1" height="1"/></svg>',
+        'css escaped url in style attribute' => '<svg ' . SEC_SVG_NS . '><rect style="fill:\\75 rl(https://example.com/x)" width="1" height="1"/></svg>',
+        'css comment split url' => '<svg ' . SEC_SVG_NS . '><style>rect { fill: u/**/rl(https://example.com/x) }</style><rect width="1" height="1"/></svg>',
     ];
 }
 
@@ -170,6 +181,13 @@ describe('SafeSvgValidator dan penerapannya (CWE-79)', function (): void {
 
     it('menerima SVG bersih', function (): void {
         expect(SafeSvgValidator::isSafe(secCleanSvg()))->toBeTrue();
+    });
+
+    it('menerima SVG bersih dengan deklarasi XML dan style lokal', function (): void {
+        $svg = '<?xml version="1.0" encoding="UTF-8"?><svg ' . SEC_SVG_NS . ' xmlns:xlink="http://www.w3.org/1999/xlink">'
+            . '<style>.a { fill: #f97316; }</style><rect class="a" width="10" height="10"/></svg>';
+
+        expect(SafeSvgValidator::isSafe($svg))->toBeTrue();
     });
 
     it('menolak SVG berbahaya pada company_logo_svg dan menerima yang bersih', function (string $label, string $svg): void {
@@ -317,6 +335,14 @@ describe('SMTP password masking (CWE-200/522)', function (): void {
         expect($response->getContent())->not->toContain('smtp-rahasia');
     });
 
+    it('tidak menampilkan last4 untuk password SMTP pendek (< 8 karakter)', function (): void {
+        Setting::set('mail_password', 'abc1234');
+
+        getJson('/api/admin-settings')
+            ->assertOk()
+            ->assertJsonPath('settings.smtp.mail_password', ['is_set' => true, 'last4' => null]);
+    });
+
     it('menyimpan password SMTP lama saat update setting lain atau mail_password kosong', function (): void {
         putJson('/api/admin-settings', ['company_name' => 'PT Contoh Sejahtera'])->assertOk();
         expect(Setting::get('mail_password'))->toBe('smtp-rahasia-WXYZ');
@@ -379,6 +405,26 @@ describe('XLSX ZIP bomb guard (CWE-409)', function (): void {
         }
 
         $upload = completedChunkedUpload($this->user, 'import_spreadsheet', 'karyawan.xlsx', 'application/zip', secZipBytes($entries));
+
+        postJson('/api/employees/import', ['upload_id' => $upload->id])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['upload_id']);
+    });
+
+    it('menolak XLSX bomb dengan preamble ASCII sebelum header ZIP', function (): void {
+        $bytes = str_repeat('PADDING-', 64) . secZipBytes(['xl/worksheets/sheet1.xml' => str_repeat('0', 8 * 1024 * 1024)]);
+
+        expect(str_starts_with($bytes, "PK\x03\x04"))->toBeFalse();
+
+        $upload = completedChunkedUpload($this->user, 'import_spreadsheet', 'karyawan.xlsx', 'application/zip', $bytes);
+
+        postJson('/api/employees/import', ['upload_id' => $upload->id])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['upload_id']);
+    });
+
+    it('menolak berkas .xlsx yang bukan arsip ZIP valid (fail-closed)', function (): void {
+        $upload = completedChunkedUpload($this->user, 'import_spreadsheet', 'karyawan.xlsx', 'application/zip', str_repeat('bukan-zip-', 100));
 
         postJson('/api/employees/import', ['upload_id' => $upload->id])
             ->assertUnprocessable()

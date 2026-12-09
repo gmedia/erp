@@ -835,6 +835,7 @@ function SmtpSettings({
 }>) {
     const { can } = usePermissions();
     const [clearMailPassword, setClearMailPassword] = useState(false);
+    const mailPasswordRef = useRef<HTMLInputElement>(null);
     const mailPasswordSet = Boolean(settings?.mail_password?.is_set);
     const mailPasswordLast4 = settings?.mail_password?.last4;
     const canEdit = can('admin_setting.edit');
@@ -899,6 +900,10 @@ function SmtpSettings({
                             setRecentlySuccessful,
                             async () => {
                                 setClearMailPassword(false);
+                                // Input uncontrolled: kosongkan agar password yang diketik tidak tertinggal di DOM.
+                                if (mailPasswordRef.current) {
+                                    mailPasswordRef.current.value = '';
+                                }
                                 await onSaved?.();
                             },
                         )
@@ -983,6 +988,7 @@ function SmtpSettings({
                         </div>
                         <Input
                             id="mail_password"
+                            ref={mailPasswordRef}
                             name="mail_password"
                             type="password"
                             autoComplete="new-password"

@@ -400,7 +400,8 @@ class AdminSettingController extends Controller
 
         return [
             'is_set' => $plain !== '',
-            'last4' => strlen($plain) >= 4 ? substr($plain, -4) : null,
+            // Secret pendek (< 8 karakter) tidak menampilkan 4 karakter terakhir agar tidak bocor sebagian besar.
+            'last4' => strlen($plain) >= 8 ? substr($plain, -4) : null,
         ];
     }
 

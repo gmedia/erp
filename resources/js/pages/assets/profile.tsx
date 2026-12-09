@@ -237,7 +237,8 @@ export default function AssetProfile() {
         const deepLinkSvg = document.querySelector('.qr-code-deeplink-svg');
         const printDocument = printWindow.document;
 
-        printDocument.title = t('assets.profile.print_qr_title', {
+        const title = printDocument.createElement('title');
+        title.textContent = t('assets.profile.print_qr_title', {
             code: item.asset_code,
         });
 
@@ -296,8 +297,7 @@ export default function AssetProfile() {
             }
         `;
 
-        printDocument.head.innerHTML = '';
-        printDocument.head.append(style);
+        printDocument.head.replaceChildren(title, style);
         // DOM dibangun dengan createElement + textContent (bukan innerHTML) agar kode/nama
         // aset tidak pernah diparse sebagai HTML di jendela cetak (anti stored DOM XSS).
         const createElement = (
@@ -328,10 +328,15 @@ export default function AssetProfile() {
         };
 
         const pair = createElement('div', 'qr-pair');
-        pair.append(
-            createQrItem(qrSvg, t('assets.profile.qr_web_label')),
-            createQrItem(deepLinkSvg, t('assets.profile.qr_deeplink_label')),
-        );
+        pair.append(createQrItem(qrSvg, t('assets.profile.qr_web_label')));
+        if (deepLinkSvg !== null) {
+            pair.append(
+                createQrItem(
+                    deepLinkSvg,
+                    t('assets.profile.qr_deeplink_label'),
+                ),
+            );
+        }
 
         const info = createElement('div', 'info');
         info.append(
