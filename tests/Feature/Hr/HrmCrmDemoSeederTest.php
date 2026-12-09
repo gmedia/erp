@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\ApprovalRequest;
 use App\Models\Company;
 use App\Models\CrmActivity;
 use App\Models\CrmLead;
@@ -136,7 +137,7 @@ it('idempoten: menjalankan LeaveTypeSeeder, HrmLeaveOvertimeDemoSeeder, PayrollS
 it('hanya memakai satu perusahaan dan memberi ULID 26 karakter pada seluruh model ber-ULID yang di-seed', function () {
     expect(Company::query()->count())->toBe(1);
 
-    foreach ([LeaveRequest::class, OvertimeRequest::class, PayrollRun::class, CrmLead::class, CrmOpportunity::class, CrmActivity::class] as $model) {
+    foreach ([LeaveType::class, EmployeeLeaveBalance::class, LeaveRequest::class, OvertimeRequest::class, PayrollRun::class, CrmLead::class, CrmOpportunity::class, CrmActivity::class] as $model) {
         $ulids = $model::query()->pluck('ulid');
 
         expect($ulids)->not->toBeEmpty();
@@ -183,7 +184,7 @@ it('tidak memuat kata terlarang atau merek di field yang terlihat pengguna', fun
 });
 
 it('memakai BCMath murni: tanpa cast float atau Collection::sum pada seeder HRM dan CRM', function () {
-    foreach (['CrmDemoSeeder', 'HrmLeaveOvertimeDemoSeeder', 'LeaveTypeSeeder'] as $seeder) {
+    foreach (['CrmDemoSeeder', 'HrmLeaveOvertimeDemoSeeder', 'LeaveTypeSeeder', 'PayrollSampleDataSeeder'] as $seeder) {
         $source = (string) file_get_contents(database_path("seeders/{$seeder}.php"));
 
         expect($source)->not->toContain('(float)')
@@ -221,4 +222,87 @@ it('mengajukan cuti dan lembur draf demo tanpa 422/403 (digulung balik per test)
 
     expect($leave->refresh()->status)->toBe(LeaveRequest::STATUS_PENDING_APPROVAL)
         ->and($overtime->refresh()->status)->toBe(OvertimeRequest::STATUS_PENDING_APPROVAL);
+});
+
+it('admin menyetujui cuti dan lembur pending_approval tanpa 422/403 (digulung balik per test)', function () {
+    Sanctum::actingAs(hrmCrmAdmin(), ['*']);
+
+    $leave = LeaveRequest::query()->where('status', LeaveRequest::STATUS_PENDING_APPROVAL)->orderBy('id')->firstOrFail();
+    $overtime = OvertimeRequest::query()->where('status', OvertimeRequest::STATUS_PENDING_APPROVAL)->orderBy('id')->firstOrFail();
+
+    postJson("/api/leave-requests/{$leave->ulid}/approve")->assertOk();
+    postJson("/api/overtime-requests/{$overtime->ulid}/approve")->assertOk();
+
+    expect($leave->refresh()->status)->toBe(LeaveRequest::STATUS_APPROVED)
+        ->and($overtime->refresh()->status)->toBe(OvertimeRequest::STATUS_APPROVED);
+});
+
+it('manager.hr menyetujui payroll pending_approval lewat my-approvals tanpa 422/403 (digulung balik per test)', function () {
+    $run = PayrollRun::query()->where('status', PayrollRun::STATUS_PENDING_APPROVAL)->orderBy('id')->firstOrFail();
+    $approval = ApprovalRequest::query()
+        ->where('approvable_type', $run->getMorphClass())
+        ->where('approvable_id', $run->id)
+        ->where('status', 'pending')
+        ->firstOrFail();
+
+    expect($approval->submitted_by)->not->toBe(hrmCrmAdmin()->id);
+
+    Sanctum::actingAs(User::query()->where('email', 'manager.hr@example.com')->firstOrFail(), ['*']);
+    postJson("/api/my-approvals/{$approval->id}/approve")->assertOk();
+
+    expect($run->refresh()->status)->toBe(PayrollRun::STATUS_APPROVED);
+});
+
+it('admin memperbarui peluang terbuka dengan customer_id-nya dan peluang tidak menautkan pelanggan lintas cabang', function () {
+    Sanctum::actingAs(hrmCrmAdmin(), ['*']);
+
+    $opportunities = CrmOpportunity::query()->where('status', CrmOpportunity::STATUS_OPEN)->whereNotNull('customer_id')->orderBy('id')->get();
+
+    expect($opportunities)->not->toBeEmpty();
+
+    foreach ($opportunities as $opportunity) {
+        expect($opportunity->customer->branch_id)->toBe($opportunity->branch_id);
+
+        putJson("/api/crm-opportunities/{$opportunity->ulid}", [
+            'title' => $opportunity->title,
+            'customer_id' => $opportunity->customer_id,
+        ])->assertOk();
+    }
+});
+
+it('admin mengonversi prospek qualified dan menyelesaikan aktivitas planned tanpa 422/403 (digulung balik per test)', function () {
+    Sanctum::actingAs(hrmCrmAdmin(), ['*']);
+
+    $lead = CrmLead::query()->where('status', CrmLead::STATUS_QUALIFIED)->orderBy('id')->firstOrFail();
+    $activity = CrmActivity::query()->where('status', CrmActivity::STATUS_PLANNED)->orderBy('id')->firstOrFail();
+
+    postJson("/api/crm-leads/{$lead->ulid}/convert", ['create_opportunity' => true])
+        ->assertOk()
+        ->assertJsonPath('data.status', CrmLead::STATUS_CONVERTED);
+
+    postJson("/api/crm-activities/{$activity->ulid}/complete")
+        ->assertOk()
+        ->assertJsonPath('data.status', CrmActivity::STATUS_COMPLETED);
+});
+
+it('aktivitas planned tidak dijadwalkan melewati akhir tahun berjalan', function () {
+    $yearEnd = now()->endOfYear();
+
+    foreach (CrmActivity::query()->where('status', CrmActivity::STATUS_PLANNED)->get() as $activity) {
+        expect($activity->scheduled_at->lte($yearEnd))->toBeTrue();
+    }
+});
+
+it('payroll paid memiliki urutan waktu approved < posted < paid dan jejak persetujuan di tahun yang sama', function () {
+    $paid = PayrollRun::query()->where('status', PayrollRun::STATUS_PAID)->firstOrFail();
+
+    expect($paid->approved_at->lt($paid->posted_at))->toBeTrue()
+        ->and($paid->posted_at->lt($paid->paid_at))->toBeTrue();
+
+    $approval = ApprovalRequest::query()
+        ->where('approvable_type', $paid->getMorphClass())
+        ->where('approvable_id', $paid->id)
+        ->firstOrFail();
+
+    expect($approval->completed_at->lte($paid->paid_at))->toBeTrue();
 });

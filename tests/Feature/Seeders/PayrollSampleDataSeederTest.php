@@ -40,7 +40,9 @@ function seedPayrollDemoPrerequisites(): array
     $headOffice = Branch::factory()->create(['name' => 'Kantor Pusat']);
     $branch = Branch::factory()->create(['name' => 'Jakarta Selatan']);
 
-    $rina = Employee::factory()->create(['employee_id' => 'EMP-000001', 'name' => 'Rina Kartika']);
+    // Pengaju non-admin non-approver: SoD melarang pengaju dan approver run demo adalah orang yang sama.
+    $rinaUser = User::factory()->create(['email' => 'rina.kartika@example.com']);
+    $rina = Employee::factory()->create(['employee_id' => 'EMP-000001', 'name' => 'Rina Kartika', 'user_id' => $rinaUser->id]);
     $hendra = Employee::factory()->create([
         'employee_id' => 'EMP-000003',
         'name' => 'Hendra Wijaya',
@@ -132,6 +134,43 @@ it('run demo dapat diajukan dan disetujui manager.hr tanpa terhalang SoD', funct
     postJson("/api/my-approvals/{$approval->id}/approve")->assertOk();
 
     expect($run->fresh()->status)->toBe(PayrollRun::STATUS_APPROVED);
+});
+
+it('manager.hr menyetujui run pending_approval demo lewat my-approvals tanpa 422/403 dan pengajunya bukan approver', function () {
+    ['approver' => $approver] = seedPayrollDemoPrerequisites();
+
+    seed(PayrollSampleDataSeeder::class);
+
+    $run = PayrollRun::query()->where('status', PayrollRun::STATUS_PENDING_APPROVAL)->firstOrFail();
+    $approval = ApprovalRequest::query()
+        ->where('approvable_type', PayrollRun::class)
+        ->where('approvable_id', $run->id)
+        ->firstOrFail();
+
+    expect($approval->submitted_by)->not->toBe($approver->id)
+        ->and($approval->submitted_by)->toBe(User::query()->where('email', 'rina.kartika@example.com')->value('id'));
+
+    Sanctum::actingAs($approver, ['*']);
+    postJson("/api/my-approvals/{$approval->id}/approve")->assertOk();
+
+    expect($run->refresh()->status)->toBe(PayrollRun::STATUS_APPROVED);
+});
+
+it('run paid memiliki approved_at < posted_at < paid_at dan persetujuan selesai dalam tahun yang sama', function () {
+    seedPayrollDemoPrerequisites();
+
+    seed(PayrollSampleDataSeeder::class);
+
+    $paid = PayrollRun::query()->where('status', PayrollRun::STATUS_PAID)->firstOrFail();
+    $approval = ApprovalRequest::query()
+        ->where('approvable_type', PayrollRun::class)
+        ->where('approvable_id', $paid->id)
+        ->firstOrFail();
+
+    expect($paid->approved_at->lt($paid->posted_at))->toBeTrue()
+        ->and($paid->posted_at->lt($paid->paid_at))->toBeTrue()
+        ->and($approval->submitted_at->lt($approval->completed_at))->toBeTrue()
+        ->and($approval->completed_at->year)->toBe($paid->paid_at->year);
 });
 
 it('tidak menaruh penanda demo atau merek pada data yang terlihat pengguna', function () {

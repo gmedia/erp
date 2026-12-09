@@ -5,6 +5,7 @@ namespace Database\Seeders\Concerns;
 use App\Models\ApprovalFlow;
 use App\Models\ApprovalRequest;
 use App\Models\ApprovalRequestStep;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -27,6 +28,8 @@ trait SeedsApprovalRequests
 
     /**
      * @param  string  $status  pending|approved|rejected
+     * @param  CarbonInterface|null  $submittedAt  default: 3 hari lalu
+     * @param  CarbonInterface|null  $actedAt  default: 2 hari lalu (dipakai completed_at & aksi langkah)
      */
     protected function seedApprovalRequest(
         Model $entity,
@@ -35,7 +38,11 @@ trait SeedsApprovalRequests
         int $submittedBy,
         ?int $branchId,
         ?string $comments = null,
+        ?CarbonInterface $submittedAt = null,
+        ?CarbonInterface $actedAt = null,
     ): ApprovalRequest {
+        $submittedAt ??= now()->subDays(3);
+        $actedAt ??= now()->subDays(2);
         $isFinal = $status !== 'pending';
 
         $request = ApprovalRequest::query()->updateOrCreate(
@@ -46,13 +53,13 @@ trait SeedsApprovalRequests
                 'current_step_order' => $status === 'approved' ? (int) $flow->steps->max('step_order') : 1,
                 'status' => $status,
                 'submitted_by' => $submittedBy,
-                'submitted_at' => now()->subDays(3),
-                'completed_at' => $isFinal ? now()->subDays(2) : null,
+                'submitted_at' => $submittedAt,
+                'completed_at' => $isFinal ? $actedAt : null,
             ],
         );
 
         foreach ($flow->steps->values() as $index => $step) {
-            $this->seedApprovalStep($request, $step->id, $step->step_order, $step->approver_user_id, $status, $index, $comments);
+            $this->seedApprovalStep($request, $step->id, $step->step_order, $step->approver_user_id, $status, $index, $comments, $actedAt);
         }
 
         return $request;
@@ -66,6 +73,7 @@ trait SeedsApprovalRequests
         string $status,
         int $index,
         ?string $comments,
+        CarbonInterface $actedAt,
     ): void {
         $stepStatus = match (true) {
             $status === 'approved' => 'approved',
@@ -83,7 +91,7 @@ trait SeedsApprovalRequests
                 'acted_by' => $acted ? $approverUserId : null,
                 'action' => $acted ? ($stepStatus === 'approved' ? 'approve' : 'reject') : null,
                 'comments' => $acted ? $comments : null,
-                'acted_at' => $acted ? now()->subDays(2) : null,
+                'acted_at' => $acted ? $actedAt : null,
             ],
         );
     }

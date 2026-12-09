@@ -19,10 +19,10 @@ use App\Models\PayrollRun;
 use App\Models\Position;
 use App\Models\User;
 use App\Support\Demo\DemoCalendar;
+use Carbon\CarbonImmutable;
 use Database\Factories\EmployeeHrProfileFactory;
 use Database\Seeders\Concerns\SeedsApprovalRequests;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
@@ -335,7 +335,8 @@ class PayrollSampleDataSeeder extends Seeder
     private function seedStageRuns(int $branchId, ApprovalFlow $flow): void
     {
         $year = $this->runYear();
-        $submitter = User::query()->where('email', config('app.admin'))->first();
+        $approverId = (int) $flow->steps()->value('approver_user_id');
+        $submitter = $this->resolveSubmitter($approverId);
 
         foreach (self::STAGE_MONTHS as $status => $month) {
             if ($status === PayrollRun::STATUS_DRAFT) {
@@ -350,6 +351,21 @@ class PayrollSampleDataSeeder extends Seeder
                 $this->advanceToStage($run, $status, $flow, $submitter);
             }
         }
+    }
+
+    /**
+     * Pengaju run: bukan admin dan bukan approver (SoD); utamakan staf demo, lalu pengguna lain mana pun.
+     */
+    private function resolveSubmitter(int $approverId): ?User
+    {
+        $preferred = User::query()->where('email', 'rina.kartika@example.com')->where('id', '!=', $approverId)->first();
+
+        return $preferred ?? User::query()
+            ->where('id', '!=', $approverId)
+            ->where('email', '!=', (string) config('app.admin'))
+            ->orderBy('id')
+            ->first()
+            ?? User::query()->where('id', '!=', $approverId)->orderBy('id')->first();
     }
 
     private function stageNotes(string $status, int $year, int $month): string
@@ -396,7 +412,7 @@ class PayrollSampleDataSeeder extends Seeder
         }
 
         $approverId = (int) $flow->steps()->value('approver_user_id');
-        $submitterId = (int) ($submitter?->id ?? $approverId);
+        $submitterId = $submitter === null ? $approverId : (int) $submitter->id;
         $decided = $this->decisionTime($run);
         $attributes = ['status' => $status, 'submitted_by' => $submitterId];
 
@@ -414,10 +430,10 @@ class PayrollSampleDataSeeder extends Seeder
 
         $run->update($attributes);
 
-        $this->seedRunApproval($run, $flow, $status, $submitterId);
+        $this->seedRunApproval($run, $flow, $status, $submitterId, $decided);
     }
 
-    private function seedRunApproval(PayrollRun $run, ApprovalFlow $flow, string $status, int $submitterId): void
+    private function seedRunApproval(PayrollRun $run, ApprovalFlow $flow, string $status, int $submitterId, CarbonImmutable $decided): void
     {
         $approvalStatus = match ($status) {
             PayrollRun::STATUS_PENDING_APPROVAL => 'pending',
@@ -433,11 +449,14 @@ class PayrollSampleDataSeeder extends Seeder
             $submitterId,
             $run->branch_id,
             $approvalStatus === 'rejected' ? 'Data lembur perlu dikoreksi sebelum disetujui.' : null,
+            $decided->subDay(),
+            $decided,
         );
     }
 
-    private function decisionTime(PayrollRun $run): Carbon
+    /** Immutable: addDay()/addDays() menghasilkan instans baru sehingga approved < posted < paid. */
+    private function decisionTime(PayrollRun $run): CarbonImmutable
     {
-        return Carbon::create($run->period_year, $run->period_month, 1)->endOfMonth()->startOfDay()->addHours(10);
+        return CarbonImmutable::create($run->period_year, $run->period_month, 1)->endOfMonth()->startOfDay()->addHours(10);
     }
 }

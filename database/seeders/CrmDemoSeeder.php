@@ -142,13 +142,27 @@ class CrmDemoSeeder extends Seeder
         }
 
         $owners = $this->ownerIds();
-        $customers = Customer::query()->orderBy('id')->limit(3)->get()->values();
+        $customers = $this->branchCustomers($branch);
         $creatorId = $this->creatorId();
 
         $leads = $this->seedLeads($branch, $owners, $creatorId);
         $opportunities = $this->seedOpportunities($branch, $owners, $creatorId, $leads, $customers);
         $this->convertLeads($leads, $opportunities, $customers);
         $this->seedActivities($branch, $owners, $creatorId, $leads, $opportunities);
+    }
+
+    /**
+     * Pelanggan demo untuk cabang CRM: wajib satu cabang (aturan `crm.customer_branch_mismatch`),
+     * mengutamakan yang aktif; bila tidak ada, semua pelanggan cabang tersebut.
+     *
+     * @return Collection<int, Customer>
+     */
+    private function branchCustomers(Branch $branch): Collection
+    {
+        $inBranch = Customer::query()->where('branch_id', $branch->id)->orderBy('id');
+        $active = (clone $inBranch)->where('status', 'active')->limit(3)->get();
+
+        return ($active->isNotEmpty() ? $active : $inBranch->limit(3)->get())->values();
     }
 
     private function creatorId(): ?int
@@ -248,7 +262,7 @@ class CrmDemoSeeder extends Seeder
                 'branch_id' => $branch->id,
                 'company_id' => $branch->company_id,
                 'crm_lead_id' => $leadKey === null ? null : $leads[$leadKey]->id,
-                'customer_id' => $customerIndex === null ? null : $customers->get($customerIndex)?->id,
+                'customer_id' => $customerIndex === null || $customers->isEmpty() ? null : $customers->get($customerIndex % $customers->count())?->id,
                 'owner_id' => $this->ownerAt($owners, $index),
                 'stage' => $stage,
                 'probability' => CrmOpportunity::STAGE_PROBABILITIES[$stage],
@@ -355,7 +369,7 @@ class CrmDemoSeeder extends Seeder
             $from = $previous === null ? null : $states->get($previous);
 
             if ($to !== null) {
-                PipelineStateLog::query()->create([
+                $log = PipelineStateLog::query()->create([
                     'pipeline_entity_state_id' => $entityState->id,
                     'entity_type' => $opportunity->getMorphClass(),
                     'entity_id' => $opportunity->id,
@@ -365,10 +379,20 @@ class CrmDemoSeeder extends Seeder
                     'performed_by' => $opportunity->created_by,
                     'comment' => $from === null ? 'Peluang dibuat' : ($code === CrmOpportunity::STAGE_LOST ? $opportunity->lost_reason : null),
                 ]);
+
+                $this->backdateLog($log, $created->copy()->addDays($step));
             }
 
             $previous = $code;
         }
+    }
+
+    /** Log hanya memiliki created_at; diset eksplisit agar mendahului penutupan peluang. */
+    private function backdateLog(PipelineStateLog $log, Carbon $at): void
+    {
+        $log->newQuery()->whereKey($log->getKey())->toBase()->update(['created_at' => $at]);
+        $log->setAttribute('created_at', $at);
+        $log->syncOriginal();
     }
 
     private function transitionId(Pipeline $pipeline, PipelineState $from, PipelineState $to): ?int
@@ -442,6 +466,12 @@ class CrmDemoSeeder extends Seeder
     {
         [$type, $status, $title, $description, $days] = $template;
         $scheduled = Carbon::now()->addDays($days)->setTime(13, 0);
+        $yearEnd = Carbon::now()->endOfYear();
+
+        if ($scheduled->greaterThan($yearEnd)) {
+            $scheduled = $yearEnd->copy()->setTime(13, 0);
+        }
+
         $isCompleted = $status === CrmActivity::STATUS_COMPLETED;
 
         CrmActivity::query()->updateOrCreate(

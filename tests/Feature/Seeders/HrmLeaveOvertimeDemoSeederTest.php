@@ -70,8 +70,16 @@ it('saldo cuti konsisten dengan pengajuan approved dan pending', function () {
         $requests = LeaveRequest::query()
             ->where('employee_id', $balance->employee_id)
             ->where('leave_type_id', $balance->leave_type_id);
-        $used = (string) (clone $requests)->where('status', 'approved')->sum('total_days');
-        $pending = (string) (clone $requests)->where('status', 'pending_approval')->sum('total_days');
+        $used = '0.00';
+        $pending = '0.00';
+
+        foreach ($requests->get() as $request) {
+            if ($request->status === 'approved') {
+                $used = bcadd($used, (string) $request->total_days, 2);
+            } elseif ($request->status === 'pending_approval') {
+                $pending = bcadd($pending, (string) $request->total_days, 2);
+            }
+        }
 
         expect(bccomp($used, (string) $balance->used_days, 2))->toBe(0)
             ->and(bccomp($pending, (string) $balance->pending_days, 2))->toBe(0);
