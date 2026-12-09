@@ -3,7 +3,6 @@
 namespace Database\Factories;
 
 use App\Models\Branch;
-use App\Models\Company;
 use App\Models\Employee;
 use App\Models\OvertimeRequest;
 use App\Models\User;
@@ -23,7 +22,7 @@ class OvertimeRequestFactory extends Factory
             'request_number' => 'HR-OT-' . $this->faker->unique()->numerify('########'),
             'employee_id' => Employee::factory(),
             'branch_id' => Branch::factory(),
-            'company_id' => Company::factory(),
+            'company_id' => fn (array $attributes): ?int => Branch::query()->whereKey($attributes['branch_id'])->value('company_id'),
             'overtime_date' => '2026-12-07',
             'start_time' => '17:00:00',
             'end_time' => '20:00:00',

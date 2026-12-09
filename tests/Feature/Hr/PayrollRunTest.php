@@ -65,7 +65,7 @@ it('membuat payroll run draft dengan nomor PAY dan ulid', function () {
         'notes' => 'Gaji Maret',
     ])->assertCreated()
         ->assertJsonPath('data.status', 'draft')
-        ->assertJsonPath('data.company_id', null);
+        ->assertJsonPath('data.company_id', $branch->company_id);
 
     expect($response->json('data.document_number'))->toStartWith('PAY-')
         ->and(strlen($response->json('data.ulid')))->toBe(26);
@@ -109,7 +109,7 @@ it('menolak input malformed dengan 422 (bukan 500)', function (array $override) 
     'notes array' => [['notes' => ['x']]],
 ]);
 
-it('mempertahankan company_id nullable dan menyimpannya bila diberikan', function () {
+it('selalu mencap company_id dari perusahaan aktif dan menolak company_id perusahaan lain', function () {
     payrollAdmin();
     $branch = Branch::factory()->create();
     $company = Company::factory()->create();
@@ -117,12 +117,17 @@ it('mempertahankan company_id nullable dan menyimpannya bila diberikan', functio
     postJson('/api/payroll-runs', [
         'branch_id' => $branch->id, 'period_year' => 2026, 'period_month' => 6,
         'run_type' => 'regular', 'company_id' => null,
-    ])->assertCreated()->assertJsonPath('data.company_id', null);
+    ])->assertCreated()->assertJsonPath('data.company_id', $branch->company_id);
 
     postJson('/api/payroll-runs', [
         'branch_id' => $branch->id, 'period_year' => 2026, 'period_month' => 7,
+        'run_type' => 'regular', 'company_id' => $branch->company_id,
+    ])->assertCreated()->assertJsonPath('data.company_id', $branch->company_id);
+
+    postJson('/api/payroll-runs', [
+        'branch_id' => $branch->id, 'period_year' => 2026, 'period_month' => 8,
         'run_type' => 'regular', 'company_id' => $company->id,
-    ])->assertCreated()->assertJsonPath('data.company_id', $company->id);
+    ])->assertForbidden();
 });
 
 it('menampilkan, memfilter, mengubah catatan, dan menghapus draft', function () {

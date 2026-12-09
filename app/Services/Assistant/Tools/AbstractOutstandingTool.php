@@ -68,7 +68,7 @@ abstract class AbstractOutstandingTool extends AbstractAssistantTool
 
         $partners = [];
 
-        foreach ($this->aggregateByPartner($branchId, $search, $limit) as $row) {
+        foreach ($this->aggregateByPartner($branchId, $search, $limit, $user) as $row) {
             $partners[] = [
                 'partner_id' => (int) $row->partner_id,
                 'partner_name' => ToolInvocationResult::truncateUntrustedText((string) $row->partner_name),
@@ -102,12 +102,13 @@ abstract class AbstractOutstandingTool extends AbstractAssistantTool
     /**
      * @return list<object>
      */
-    private function aggregateByPartner(?int $branchId, string $search, int $limit): array
+    private function aggregateByPartner(?int $branchId, string $search, int $limit, User $user): array
     {
         $source = $this->source();
 
         return DB::table($source['document_table'] . ' as d')
             ->join($source['partner_table'] . ' as p', 'd.' . $source['partner_key'], '=', 'p.id')
+            ->tap(fn (Builder $q) => $this->scopeToUserCompany($q, $user, 'd.company_id'))
             ->whereIn('d.status', $source['statuses'])
             ->where('d.amount_due', '>', 0)
             ->when($branchId !== null, fn (Builder $q) => $q->where('d.branch_id', $branchId))

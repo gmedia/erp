@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Tax;
 
+use App\Domain\Company\CompanyScopeResolver;
+use App\Models\Branch;
 use App\Models\CustomerInvoice;
 use App\Models\SupplierBill;
 use App\Models\TaxInvoice;
@@ -52,6 +54,19 @@ class StoreTaxInvoiceRequest extends TaxInvoiceRequest
 
         if ($branchId === null || ($allowedBranchId !== null && (int) $branchId !== $allowedBranchId)) {
             return null;
+        }
+
+        // Cabang sumber milik perusahaan lain (user view_all_branches tanpa view_all_companies) juga diperlakukan
+        // sebagai source tidak ada: uniqueness nomor tidak boleh memeriksa tax_invoices tenant lain.
+        $companyId = $this->branchScopeCompanyId($this->user());
+
+        if ($companyId !== null) {
+            $branchCompanyId = Branch::query()->whereKey((int) $branchId)->value('company_id')
+                ?? app(CompanyScopeResolver::class)->defaultCompanyId();
+
+            if ($branchCompanyId !== null && (int) $branchCompanyId !== $companyId) {
+                return null;
+            }
         }
 
         return [

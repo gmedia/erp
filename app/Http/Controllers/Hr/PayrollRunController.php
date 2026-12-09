@@ -11,6 +11,7 @@ use App\Actions\Hr\ReversePayrollRunAction;
 use App\Actions\Hr\SubmitPayrollRunAction;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Hr\Concerns\ParsesStrictPositiveInt;
 use App\Http\Controllers\Hr\Concerns\ResolvesListPerPage;
@@ -21,6 +22,7 @@ use App\Models\PayrollItem;
 use App\Models\PayrollRun;
 use App\Services\Hr\PayrollBankTransferCsv;
 use App\Services\Hr\PayslipPresenter;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -35,7 +37,7 @@ use Illuminate\Support\Facades\Validator;
  */
 class PayrollRunController extends Controller
 {
-    use ParsesStrictPositiveInt, ResolvesBranchScope, ResolvesListPerPage;
+    use ParsesStrictPositiveInt, ResolvesBranchScope, ResolvesCompanyScope, ResolvesListPerPage;
 
     public function __construct(
         private readonly CreatePayrollRunAction $createAction,
@@ -57,6 +59,7 @@ class PayrollRunController extends Controller
         $search = $this->listSearchTerm($request);
 
         $runs = PayrollRun::query()
+            ->tap(fn ($query) => CompanyQueryScope::apply($query, $this->activeCompanyId($request)))
             ->with('branch:id,name')
             ->when($search !== '', fn ($query) => $query->where('document_number', 'like', $this->likePattern($search)))
             ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
@@ -75,8 +78,10 @@ class PayrollRunController extends Controller
     public function store(Request $request): JsonResponse
     {
         $this->abortUnlessBranchInScope($this->scalarPositiveInt($request->input('branch_id')));
+        $this->abortUnlessCompanyInScope($request, $this->scalarPositiveInt($request->input('company_id')));
 
         $validated = Validator::make($request->all(), StorePayrollRunRules::rules())->validate();
+        $this->stampActiveCompany($request, $validated);
 
         return $this->runResponse($this->createAction->execute($validated), 201);
     }
@@ -236,6 +241,14 @@ class PayrollRunController extends Controller
     /**
      * Respons run dengan nama cabang (`branch:id,name`) agar dialog detail tidak menampilkan "-".
      */
+    /**
+     * Run perusahaan lain disembunyikan (404), bukan 403, agar keberadaannya tidak bocor.
+     */
+    protected function hidesForeignCompanyRecords(): bool
+    {
+        return true;
+    }
+
     private function runResponse(PayrollRun $run, int $status = 200): JsonResponse
     {
         $run->loadMissing('branch:id,name');

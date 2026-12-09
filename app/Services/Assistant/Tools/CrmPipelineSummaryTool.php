@@ -83,7 +83,7 @@ final class CrmPipelineSummaryTool extends AbstractAssistantTool
         // Awalan CRM_P: token tidak pernah cocok dengan regex P\d+ milik orkestrator (lihat PersonPseudonymizer).
         $pseudonymizer = new PersonPseudonymizer(prefix: 'CRM_P');
 
-        $byStage = $this->scopedAggregate($branchId, $args)
+        $byStage = $this->scopedAggregate($branchId, $args, $user)
             ->select('stage')
             ->selectRaw(
                 'COUNT(*) as opportunity_count, COALESCE(SUM(expected_amount), 0) as expected_total, '
@@ -101,7 +101,7 @@ final class CrmPipelineSummaryTool extends AbstractAssistantTool
             ->values()
             ->all();
 
-        $totals = $this->scopedAggregate($branchId, $args)
+        $totals = $this->scopedAggregate($branchId, $args, $user)
             ->selectRaw(
                 'COUNT(*) as opportunity_count, COALESCE(SUM(expected_amount), 0) as expected_total, '
                 . 'COALESCE(SUM(expected_amount * probability / 100), 0) as weighted_total, '
@@ -118,7 +118,7 @@ final class CrmPipelineSummaryTool extends AbstractAssistantTool
                 'open_count' => 0,
             ];
 
-        $topOpportunities = $this->scopedQuery($branchId, $args)
+        $topOpportunities = $this->scopedQuery($branchId, $args, $user)
             ->with(['owner:id,name', 'lead:id,contact_name,company_name'])
             ->where('status', CrmOpportunity::STATUS_OPEN)
             ->orderByDesc('expected_amount')
@@ -160,9 +160,9 @@ final class CrmPipelineSummaryTool extends AbstractAssistantTool
      * @param  array<string, mixed>  $args
      * @return Builder<CrmOpportunity>
      */
-    private function scopedQuery(?int $branchId, array $args): Builder
+    private function scopedQuery(?int $branchId, array $args, User $user): Builder
     {
-        return $this->applyFilters(CrmOpportunity::query(), $branchId, $args);
+        return $this->applyFilters(CrmOpportunity::query(), $branchId, $args, $user);
     }
 
     /**
@@ -170,9 +170,9 @@ final class CrmPipelineSummaryTool extends AbstractAssistantTool
      *
      * @param  array<string, mixed>  $args
      */
-    private function scopedAggregate(?int $branchId, array $args): QueryBuilder
+    private function scopedAggregate(?int $branchId, array $args, User $user): QueryBuilder
     {
-        return $this->applyFilters(DB::table('crm_opportunities'), $branchId, $args);
+        return $this->applyFilters(DB::table('crm_opportunities'), $branchId, $args, $user);
     }
 
     /**
@@ -182,8 +182,10 @@ final class CrmPipelineSummaryTool extends AbstractAssistantTool
      * @param  array<string, mixed>  $args
      * @return TBuilder
      */
-    private function applyFilters(Builder|QueryBuilder $query, ?int $branchId, array $args): Builder|QueryBuilder
+    private function applyFilters(Builder|QueryBuilder $query, ?int $branchId, array $args, User $user): Builder|QueryBuilder
     {
+        $this->scopeToUserCompany($query, $user, 'crm_opportunities.company_id');
+
         return $query
             ->when($branchId !== null, fn (Builder|QueryBuilder $q) => $q->where('branch_id', $branchId))
             ->when(isset($args['stage']) && $args['stage'] !== '', fn (Builder|QueryBuilder $q) => $q->where('stage', (string) $args['stage']))

@@ -37,6 +37,7 @@ final class SalesOrderStatusTool extends AbstractBranchListTool
         $limit = $this->clampLimit($args);
 
         $query = SalesOrder::query()->with(['customer:id,name', 'branch:id,name']);
+        $this->scopeToUserCompany($query, $user, 'sales_orders.company_id');
 
         if ($branchId !== null) {
             $query->where('branch_id', $branchId);

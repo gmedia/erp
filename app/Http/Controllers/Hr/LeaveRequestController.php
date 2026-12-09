@@ -6,13 +6,16 @@ use App\Actions\Hr\CreateLeaveRequestAction;
 use App\Actions\Hr\LeaveRequestWorkflowAction;
 use App\Actions\Uploads\PromoteChunkedUploadAction;
 use App\Exceptions\ApiErrorException;
+use App\Http\Controllers\Concerns\EnforcesEmployeeScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Hr\Concerns\ParsesStrictPositiveInt;
 use App\Http\Requests\Hr\SaveLeaveRequestRequest;
 use App\Http\Resources\Hr\LeaveRequestResource;
 use App\Models\Employee;
 use App\Models\LeaveRequest;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -27,8 +30,10 @@ use Illuminate\Support\Facades\Validator;
  */
 class LeaveRequestController extends Controller
 {
+    use EnforcesEmployeeScope;
     use ParsesStrictPositiveInt;
     use ResolvesBranchScope;
+    use ResolvesCompanyScope;
 
     /** @var list<string> */
     private const RELATIONS = ['employee:id,name', 'branch:id,name', 'leaveType:id,ulid,code,name,requires_attachment'];
@@ -51,6 +56,7 @@ class LeaveRequestController extends Controller
 
         $leaves = LeaveRequest::query()
             ->with(self::RELATIONS)
+            ->tap(fn (Builder $q) => CompanyQueryScope::apply($q, $this->activeCompanyId($request)))
             ->when($scopedBranchId !== null, fn (Builder $q) => $q->where('branch_id', $scopedBranchId))
             ->when($status !== '', fn (Builder $q) => $q->where('status', $status))
             ->when($employeeId !== null, fn (Builder $q) => $q->where('employee_id', $employeeId))
@@ -79,6 +85,7 @@ class LeaveRequestController extends Controller
 
         if ($employeeId !== null) {
             $this->abortUnlessBranchInScope($this->branchOf($employeeId));
+            $this->abortUnlessEmployeeInTenantScope($request, $employeeId);
         }
 
         $validated = $this->validatePayload($request, SaveLeaveRequestRequest::rulesFor(isCreate: true));
@@ -87,6 +94,7 @@ class LeaveRequestController extends Controller
 
         // Defense-in-depth: cabang employee hasil resolve wajib tetap dalam cakupan pengguna.
         $this->abortUnlessBranchInScope($employee->currentEmployment?->branch_id);
+        $this->abortUnlessEmployeeInTenantScope($request, $employee->id);
 
         $leave = $this->create->execute($employee, $validated, $request->user()?->id);
 
@@ -182,6 +190,14 @@ class LeaveRequestController extends Controller
         $this->ensureNotLocked($leaveRequest);
 
         return $this->present($this->workflow->cancel($leaveRequest));
+    }
+
+    /**
+     * Record perusahaan lain disembunyikan (404), bukan 403, agar keberadaannya tidak bocor.
+     */
+    protected function hidesForeignCompanyRecords(): bool
+    {
+        return true;
     }
 
     private function present(LeaveRequest $leave, int $status = 200): JsonResponse

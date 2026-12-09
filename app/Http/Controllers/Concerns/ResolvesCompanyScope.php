@@ -100,6 +100,23 @@ trait ResolvesCompanyScope
     }
 
     /**
+     * 404 bila cabang (mis. cabang dokumen sumber) milik perusahaan lain; null/cabang tak ada = lolos
+     * (validasi/lookup lain yang menjawab). Dipakai guard payload yang merujuk dokumen via id.
+     */
+    protected function abortUnlessBranchInActiveCompany(Request $request, ?int $branchId): void
+    {
+        if ($branchId === null) {
+            return;
+        }
+
+        $branchCompanyId = $this->branchCompanyId($branchId);
+
+        if ($branchCompanyId !== null && $branchCompanyId !== $this->activeCompanyId($request)) {
+            throw new NotFoundHttpException;
+        }
+    }
+
+    /**
      * Tolak 403 bila gudang query/payload milik perusahaan lain (dipakai endpoint baca yang menerima `warehouse_id`).
      */
     protected function abortUnlessWarehouseInCompanyScope(Request $request, mixed $warehouseId): void
@@ -110,7 +127,7 @@ trait ResolvesCompanyScope
     }
 
     /**
-     * Cabang/gudang pada payload tulis yang milik perusahaan lain ditolak 403 `company.scope_forbidden`
+     * `company_id`, cabang, dan gudang pada payload tulis yang milik perusahaan lain ditolak 403 `company.scope_forbidden`
      * (fail-closed). Cabang/gudang tanpa `company_id` (data legacy) dianggap milik perusahaan aktif.
      * Dipanggil middleware controller untuk semua request non-baca sebelum validasi.
      *
@@ -118,17 +135,45 @@ trait ResolvesCompanyScope
      */
     private function ensurePayloadInCompanyScope(Request $request, array $validated): void
     {
+        // `company_id` eksplisit pada payload tulis tidak boleh menunjuk perusahaan lain (anti tamper lintas
+        // tenant). Parsing integer disatukan dengan rule `integer` Laravel (`true` -> 1, "+1", 2.0) agar tidak
+        // ada parser differential; non-skalar/array dibiarkan ke rules validasi (422).
+        $payloadCompanyId = $this->parsePayloadInt($validated['company_id'] ?? null);
+        if ($payloadCompanyId !== null) {
+            $this->abortUnlessCompanyInScope($request, $payloadCompanyId);
+        }
+
         foreach (['branch_id', 'from_branch_id'] as $key) {
-            if (! empty($validated[$key]) && is_numeric($validated[$key])) {
-                $this->abortUnlessCompanyInScope($request, $this->branchCompanyId((int) $validated[$key]));
+            $id = $this->parsePayloadInt($validated[$key] ?? null, positive: true);
+            if ($id !== null) {
+                $this->abortUnlessCompanyInScope($request, $this->branchCompanyId($id));
             }
         }
 
         foreach (['warehouse_id', 'from_warehouse_id', 'to_warehouse_id'] as $key) {
-            if (! empty($validated[$key]) && is_numeric($validated[$key])) {
-                $this->abortUnlessCompanyInScope($request, $this->warehouseCompanyId((int) $validated[$key]));
+            $id = $this->parsePayloadInt($validated[$key] ?? null, positive: true);
+            if ($id !== null) {
+                $this->abortUnlessCompanyInScope($request, $this->warehouseCompanyId($id));
             }
         }
+    }
+
+    /**
+     * Parse integer identik dengan rule `integer` Laravel (`filter_var(FILTER_VALIDATE_INT)`); null bila bukan integer.
+     */
+    private function parsePayloadInt(mixed $value, bool $positive = false): ?int
+    {
+        if (! is_scalar($value)) {
+            return null;
+        }
+
+        $id = filter_var($value, FILTER_VALIDATE_INT);
+
+        if ($id === false || ($positive && $id < 1)) {
+            return null;
+        }
+
+        return $id;
     }
 
     /**

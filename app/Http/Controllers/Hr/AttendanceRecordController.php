@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Hr;
 use App\Actions\Hr\AttendanceRecordPayload;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
+use App\Http\Controllers\Concerns\EnforcesEmployeeScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Hr\BulkAttendanceRecordRequest;
 use App\Http\Requests\Hr\MonthlyAttendanceSummaryRequest;
@@ -14,6 +16,7 @@ use App\Http\Requests\Hr\UpdateAttendanceRecordRequest;
 use App\Http\Resources\Hr\AttendanceRecordResource;
 use App\Models\AttendanceRecord;
 use App\Models\Employee;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -22,7 +25,9 @@ use Illuminate\Support\Facades\DB;
 class AttendanceRecordController extends Controller
 {
     use EnforcesBranchRecordScope;
+    use EnforcesEmployeeScope;
     use ResolvesBranchScope;
+    use ResolvesCompanyScope;
 
     /** Relasi yang ditampilkan di tabel/detail (nama karyawan, cabang, shift). */
     private const LIST_RELATIONS = ['employee', 'branch', 'workShift'];
@@ -41,6 +46,7 @@ class AttendanceRecordController extends Controller
         $perPage = min(max((int) $this->scalarString($request->query('per_page', '15')), 1), 100);
 
         $query = AttendanceRecord::query()->with(self::LIST_RELATIONS)
+            ->tap(fn ($q) => CompanyQueryScope::apply($q, $this->activeCompanyId($request)))
             ->when($allowedBranchId !== null, fn ($q) => $q->where('branch_id', $allowedBranchId))
             ->when($employeeId !== null, fn ($q) => $q->where('employee_id', $employeeId))
             ->when(
@@ -75,6 +81,8 @@ class AttendanceRecordController extends Controller
         $validated = $request->validated();
         $allowedBranchId = $this->resolveBranchScope(null);
         $this->ensureEmployeeInAllowedBranch((int) $validated['employee_id'], $allowedBranchId);
+        $this->abortUnlessEmployeeInTenantScope($request, $validated['employee_id'], withBranch: false);
+        $this->stampActiveCompany($request, $validated);
 
         $attributes = $this->payloadBuilder->build($validated) + ['created_by' => $request->user()?->id];
         $record = AttendanceRecord::query()->create($attributes);
@@ -92,8 +100,11 @@ class AttendanceRecordController extends Controller
         $this->abortIfLockedByPayroll($attendanceRecord);
 
         $validated = $request->validated();
+        // Perusahaan record tidak pernah dipindah lewat payload: selalu perusahaan aktif.
+        $this->stampActiveCompany($request, $validated);
         if (array_key_exists('employee_id', $validated)) {
             $this->ensureEmployeeInAllowedBranch((int) $validated['employee_id'], $allowedBranchId);
+            $this->abortUnlessEmployeeInTenantScope($request, $validated['employee_id'], withBranch: false);
         }
 
         $merged = array_merge([
@@ -137,6 +148,9 @@ class AttendanceRecordController extends Controller
 
             foreach ($request->validated()['records'] as $row) {
                 $this->ensureEmployeeInAllowedBranch((int) $row['employee_id'], $allowedBranchId);
+                $this->abortUnlessEmployeeInTenantScope($request, $row['employee_id'], withBranch: false);
+                $this->abortUnlessBranchInActiveCompany($request, isset($row['branch_id']) ? (int) $row['branch_id'] : null);
+                $row['company_id'] = $this->activeCompanyId($request);
 
                 $existing = AttendanceRecord::query()
                     ->where('employee_id', $row['employee_id'])
@@ -146,6 +160,7 @@ class AttendanceRecordController extends Controller
                 if ($existing !== null) {
                     // Cegah hijack record cabang lain lewat upsert: cek cabang record SEBELUM kunci payroll.
                     $this->ensureRecordInAllowedBranch($existing->branch_id, $allowedBranchId);
+                    $this->abortUnlessBranchInActiveCompany($request, $existing->branch_id);
                     $this->abortIfLockedByPayroll($existing);
                 }
 
@@ -183,6 +198,7 @@ class AttendanceRecordController extends Controller
 
         $rows = DB::table('attendance_records')
             ->join('employees', 'employees.id', '=', 'attendance_records.employee_id')
+            ->tap(fn ($q) => CompanyQueryScope::applyColumn($q, 'attendance_records.company_id', $this->activeCompanyId($request)))
             ->whereBetween('attendance_date', [$period->copy()->startOfMonth(), $period->copy()->endOfMonth()])
             ->when($allowedBranchId !== null, fn ($q) => $q->where('attendance_records.branch_id', $allowedBranchId))
             ->groupBy('attendance_records.employee_id', 'employees.name')
@@ -213,6 +229,14 @@ class AttendanceRecordController extends Controller
                 'total_work_minutes' => (int) $row->total_work_minutes,
             ])->values(),
         ]);
+    }
+
+    /**
+     * Record perusahaan lain disembunyikan (404), bukan 403, agar keberadaannya tidak bocor.
+     */
+    protected function hidesForeignCompanyRecords(): bool
+    {
+        return true;
     }
 
     /**

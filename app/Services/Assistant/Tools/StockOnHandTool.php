@@ -78,8 +78,10 @@ final class StockOnHandTool extends AbstractAssistantTool
         $requestedBranchId = isset($args['branch_id']) ? (int) $args['branch_id'] : null;
         $branchId = $this->resolveStrictBranch($user, $requestedBranchId);
 
+        $companyId = $this->assistantCompanyId($user);
+
         if (isset($args['warehouse_id'])) {
-            $this->assertWarehouseInBranch((int) $args['warehouse_id'], $branchId);
+            $this->assertWarehouseInBranch((int) $args['warehouse_id'], $branchId, $this->assistantBranchIds($user));
         }
 
         $limit = min(max((int) ($args['limit'] ?? self::DEFAULT_LIMIT), 1), self::MAX_LIMIT);
@@ -94,7 +96,7 @@ final class StockOnHandTool extends AbstractAssistantTool
         /** @var IndexStockMonitorRequest $request */
         $request = $this->requests->make(IndexStockMonitorRequest::class, $requestArgs, $user);
 
-        $result = $this->action->execute($request);
+        $result = $this->action->execute($request, $companyId);
         $rows = $this->projectRows($result['stocks']);
 
         return new ToolInvocationResult(
@@ -114,13 +116,20 @@ final class StockOnHandTool extends AbstractAssistantTool
      * Warehouse yang bukan milik cabang efektif ditolak. Tanpa cabang efektif
      * (view_all_branches) gudang apa pun boleh dipakai.
      *
+     * @param  list<int>|null  $companyBranchIds  cabang yang diizinkan user di perusahaannya
+     *
      * @throws ApiErrorException 403
      */
-    private function assertWarehouseInBranch(int $warehouseId, ?int $branchId): void
+    private function assertWarehouseInBranch(int $warehouseId, ?int $branchId, ?array $companyBranchIds): void
     {
         $warehouse = Warehouse::query()->find($warehouseId, ['id', 'branch_id']);
 
         if ($warehouse === null) {
+            throw ApiErrorException::translated(403, 'assistant.branch_forbidden', 'assistant.branch_forbidden');
+        }
+
+        // Gudang cabang di luar perusahaan user (atau cabang yang diizinkan) ditolak walau view_all_branches.
+        if ($companyBranchIds !== null && ! in_array((int) $warehouse->branch_id, $companyBranchIds, true)) {
             throw ApiErrorException::translated(403, 'assistant.branch_forbidden', 'assistant.branch_forbidden');
         }
 

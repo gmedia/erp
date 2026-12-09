@@ -434,7 +434,8 @@ describe('Isolasi perusahaan (view_all_branches tanpa view_all_companies)', func
         expect($listed)->toContain($own->ulid)->toContain($ownUnscoped->ulid)
             ->not->toContain($foreign->ulid)->not->toContain($foreignUnscoped->ulid);
 
-        getJson('/api/mrp-runs?branch_id=' . $world['b']['branch']->id)->assertOk()->assertJsonCount(0, 'data');
+        // Cabang perusahaan lain pada filter ditolak 403 (bukan daftar kosong): tidak ada oracle lintas tenant (#1178).
+        getJson('/api/mrp-runs?branch_id=' . $world['b']['branch']->id)->assertForbidden();
 
         foreach ([$foreign, $foreignUnscoped] as $run) {
             getJson("/api/mrp-runs/{$run->ulid}")->assertNotFound();
