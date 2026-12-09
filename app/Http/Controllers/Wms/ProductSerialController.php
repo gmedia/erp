@@ -9,6 +9,7 @@ use App\Http\Requests\Wms\ProductSerialUpdateRequest;
 use App\Http\Resources\Wms\ProductSerialResource;
 use App\Http\Resources\Wms\StockMovementLotTraceResource;
 use App\Models\ProductSerial;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -54,7 +55,10 @@ class ProductSerialController extends Controller
         $warehouseId = $this->parsePositiveId($request->input('warehouse_id'));
         $lotId = $this->parsePositiveId($request->input('product_lot_id'));
 
+        $companyId = $this->activeCompanyId($request);
+
         $serials = ProductSerial::query()
+            ->tap(fn ($q) => CompanyQueryScope::apply($q, $companyId))
             ->with(['branch:id,name', 'product:id,code,name,tracking_mode', 'warehouse:id,code,name', 'lot:id,ulid,lot_number,expiry_date'])
             ->when($scopedBranchId !== null, fn ($q) => $q->where('branch_id', $scopedBranchId))
             ->when($filters['search'] !== '', fn ($q) => $q->where(fn ($sub) => $sub

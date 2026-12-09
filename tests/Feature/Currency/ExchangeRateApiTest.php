@@ -862,7 +862,9 @@ describe('Regresi audit FX (blocker 1-8)', function () {
         fxMakeRate(['company_id' => $secondary->id, 'effective_from' => '2026-01-01', 'effective_to' => null]);
         $target = fxMakeRate(['company_id' => $secondary->id, 'effective_from' => '2025-01-01', 'effective_to' => '2025-12-31']);
 
-        putJson("/api/exchange-rates/{$target->ulid}", ['effective_to' => null])
+        // Kurs perusahaan sekunder hanya dapat diubah dari konteks perusahaan itu (#1181): view_all_companies + X-Company-Id.
+        Sanctum::actingAs(fxUser(null, [...fxRatePermissions(), 'view_all_branches', 'view_all_companies']));
+        putJson("/api/exchange-rates/{$target->ulid}", ['effective_to' => null], ['X-Company-Id' => (string) $secondary->id])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['effective_from']);
 

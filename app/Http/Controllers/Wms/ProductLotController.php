@@ -12,6 +12,7 @@ use App\Http\Resources\Wms\ProductLotResource;
 use App\Http\Resources\Wms\StockMovementLotTraceResource;
 use App\Models\ProductLot;
 use App\Models\Warehouse;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
@@ -50,7 +51,7 @@ class ProductLotController extends Controller
         $warehouseId = $this->parsePositiveId($request->input('warehouse_id'));
         $expiringWithin = $this->boundedDays($request->input('expiring_within_days'));
 
-        $lots = $this->baseQuery()
+        $lots = $this->baseQuery($this->activeCompanyId($request))
             ->when($scopedBranchId !== null, fn ($q) => $q->where('branch_id', $scopedBranchId))
             ->when($filters['search'] !== '', fn ($q) => $q->where(fn ($sub) => $sub
                 ->where('lot_number', 'like', $filters['term'])
@@ -85,7 +86,7 @@ class ProductLotController extends Controller
         $productId = $this->parsePositiveId($request->input('product_id'));
         $warehouseId = $this->parsePositiveId($request->input('warehouse_id'));
 
-        $lots = $this->baseQuery()
+        $lots = $this->baseQuery($this->activeCompanyId($request))
             ->where('status', ProductLot::STATUS_ACTIVE)
             ->where('qty_on_hand', '>', 0)
             ->whereNotNull('expiry_date')
@@ -108,6 +109,7 @@ class ProductLotController extends Controller
     {
         $this->ensureWarehouseIdInScope($request->input('warehouse_id'));
         $this->ensureProductInScope($request->input('product_id'));
+        $this->ensureProductInCompanyScope($request, $request->input('product_id'));
 
         $storeRequest = ProductLotStoreRequest::createFrom($request);
         $validator = Validator::make($request->all(), $storeRequest->rules());
@@ -222,9 +224,10 @@ class ProductLotController extends Controller
             ->exists();
     }
 
-    private function baseQuery(): Builder
+    private function baseQuery(?int $companyId = null): Builder
     {
         return ProductLot::query()
+            ->tap(fn (Builder $query) => CompanyQueryScope::apply($query, $companyId))
             ->with(['branch:id,name', 'product:id,code,name,tracking_mode,picking_strategy', 'warehouse:id,code,name'])
             ->withCount('serials');
     }

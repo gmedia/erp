@@ -2,13 +2,18 @@
 
 namespace App\Http\Requests\SalesOrders;
 
+use App\Domain\Company\CompanyScopeResolver;
+use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Requests\AuthorizedFormRequest;
 use App\Http\Requests\Concerns\HasSupportedCurrencyRules;
 use App\Models\Customer;
+use App\Models\Product;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
 use App\Models\SalesQuotation;
+use App\Models\Warehouse;
+use App\Support\Validation\StrictPositiveInt;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
@@ -46,6 +51,10 @@ class StoreSalesOrderRequest extends AuthorizedFormRequest
      */
     public function authorize(): bool
     {
+        // Batas perusahaan berlaku untuk SEMUA user (termasuk view_all_branches tanpa view_all_companies),
+        // diperiksa SEBELUM validasi `exists` agar tidak menjadi oracle lintas perusahaan (#1181).
+        $this->assertPayloadReferencesInActiveCompany();
+
         $allowed = $this->resolveBranchScope(null);
 
         if ($allowed === null) {
@@ -77,12 +86,12 @@ class StoreSalesOrderRequest extends AuthorizedFormRequest
                 'max:64',
                 Rule::unique('sales_orders', 'order_number'),
             ],
-            'customer_id' => ['required', 'integer', 'exists:customers,id'],
-            'branch_id' => ['required', 'integer', 'exists:branches,id'],
-            'company_id' => ['sometimes', 'nullable', 'integer', 'exists:companies,id'],
+            'customer_id' => ['bail', 'required', StrictPositiveInt::rule(), 'exists:customers,id'],
+            'branch_id' => ['bail', 'required', StrictPositiveInt::rule(), 'exists:branches,id'],
+            'company_id' => ['bail', 'sometimes', 'nullable', StrictPositiveInt::rule(), 'exists:companies,id'],
             'department_id' => ['sometimes', 'nullable', 'integer', 'exists:departments,id'],
-            'sales_quotation_id' => ['sometimes', 'nullable', 'integer', 'exists:sales_quotations,id'],
-            'default_warehouse_id' => ['sometimes', 'nullable', 'integer', 'exists:warehouses,id'],
+            'sales_quotation_id' => ['bail', 'sometimes', 'nullable', StrictPositiveInt::rule(), 'exists:sales_quotations,id'],
+            'default_warehouse_id' => ['bail', 'sometimes', 'nullable', StrictPositiveInt::rule(), 'exists:warehouses,id'],
             'order_date' => ['required', 'date'],
             'expected_delivery_date' => ['sometimes', 'nullable', 'date', 'after_or_equal:order_date'],
             'billing_mode' => ['sometimes', 'string', 'in:' . implode(',', self::BILLING_MODES)],
@@ -92,8 +101,8 @@ class StoreSalesOrderRequest extends AuthorizedFormRequest
 
             'items' => ['required', 'array', 'min:1'],
             'items.*.item_type' => ['required', 'string', 'in:' . implode(',', self::ITEM_TYPES)],
-            'items.*.product_id' => ['nullable', 'integer', 'exists:products,id'],
-            'items.*.warehouse_id' => ['nullable', 'integer', 'exists:warehouses,id'],
+            'items.*.product_id' => ['bail', 'nullable', StrictPositiveInt::rule(), 'exists:products,id'],
+            'items.*.warehouse_id' => ['bail', 'nullable', StrictPositiveInt::rule(), 'exists:warehouses,id'],
             'items.*.unit_id' => ['nullable', 'integer', 'exists:units,id'],
             'items.*.account_id' => ['nullable', 'integer', 'exists:accounts,id'],
             'items.*.description' => ['required_without:items.*.product_id', 'nullable', 'string', 'max:500'],
@@ -129,6 +138,81 @@ class StoreSalesOrderRequest extends AuthorizedFormRequest
         $validator->after(function (Validator $validator): void {
             $this->assertRecordsInAllowedBranch($validator);
         });
+    }
+
+    /**
+     * Customer, penawaran, produk baris, gudang default, dan gudang baris milik perusahaan lain -> 403 `company.scope_forbidden`.
+     * Baris tanpa `company_id` (legacy) dianggap milik perusahaan default; id yang tidak ada dibiarkan
+     * ke aturan `exists`.
+     */
+    private function assertPayloadReferencesInActiveCompany(): void
+    {
+        $resolver = app(CompanyScopeResolver::class);
+        $activeCompanyId = $resolver->resolve($this);
+
+        if ($activeCompanyId === null) {
+            return;
+        }
+
+        $defaultCompanyId = $resolver->defaultCompanyId();
+        $foreign = static fn (mixed $companyId): bool => ($companyId !== null ? (int) $companyId : $defaultCompanyId) !== $activeCompanyId;
+
+        $customerId = $this->positiveId($this->input('customer_id'));
+        if ($customerId !== null) {
+            $customer = Customer::query()->whereKey($customerId)->first(['id', 'company_id']);
+            $this->denyIf($customer !== null && $foreign($customer->company_id));
+        }
+
+        $quotationId = $this->positiveId($this->input('sales_quotation_id'));
+        if ($quotationId !== null) {
+            $quotation = SalesQuotation::query()->whereKey($quotationId)->first(['id', 'company_id']);
+            $this->denyIf($quotation !== null && $foreign($quotation->company_id));
+        }
+
+        $warehouseIds = [$this->positiveId($this->input('default_warehouse_id'))];
+        $productIds = [];
+        $items = $this->input('items');
+
+        foreach (is_array($items) ? $items : [] as $item) {
+            $warehouseIds[] = is_array($item) ? $this->positiveId($item['warehouse_id'] ?? null) : null;
+            $productIds[] = is_array($item) ? $this->positiveId($item['product_id'] ?? null) : null;
+        }
+
+        $productIds = array_values(array_unique(array_filter($productIds)));
+
+        if ($productIds !== []) {
+            foreach (Product::query()->whereIn('id', $productIds)->get(['id', 'company_id']) as $product) {
+                $this->denyIf($foreign($product->company_id));
+            }
+        }
+
+        $warehouseIds = array_values(array_unique(array_filter($warehouseIds)));
+
+        if ($warehouseIds === []) {
+            return;
+        }
+
+        $warehouses = Warehouse::query()->with('branch:id,company_id')->whereIn('id', $warehouseIds)->get(['id', 'branch_id', 'company_id']);
+
+        foreach ($warehouses as $warehouse) {
+            $this->denyIf($foreign($warehouse->company_id ?? $warehouse->branch?->company_id));
+        }
+    }
+
+    private function denyIf(bool $condition): void
+    {
+        if ($condition) {
+            throw ApiErrorException::translated(403, 'company.scope_forbidden', 'company.scope_forbidden');
+        }
+    }
+
+    /**
+     * Defense-in-depth: bentuk yang bisa dipaksa DB (`"+2"`, `2.0`, `true`) tetap dipetakan ke id agar
+     * rujukan lintas perusahaan ditolak 403 sebelum validasi.
+     */
+    private function positiveId(mixed $value): ?int
+    {
+        return StrictPositiveInt::coerce($value);
     }
 
     /**

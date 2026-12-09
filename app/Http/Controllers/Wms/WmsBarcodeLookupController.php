@@ -10,6 +10,7 @@ use App\Http\Resources\Wms\ProductSerialResource;
 use App\Models\Product;
 use App\Models\ProductLot;
 use App\Models\ProductSerial;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -42,6 +43,8 @@ class WmsBarcodeLookupController extends Controller
 
         // Cabang gudang diperiksa sebelum validasi (404 seragam), hanya untuk ID positif.
         $this->ensureWarehouseIdInScope($request->input('warehouse_id'));
+        $this->abortUnlessWarehouseInCompanyScope($request, $request->input('warehouse_id'));
+        $companyId = $this->activeCompanyId($request);
 
         $validator = Validator::make($request->all(), [
             'code' => ['required', 'string', 'max:120'],
@@ -62,7 +65,7 @@ class WmsBarcodeLookupController extends Controller
         $warehouseId = $this->parsePositiveId($request->input('warehouse_id'));
         $scopedBranchId = $this->resolveBranchScope(null);
 
-        if (($serial = $this->findSerial($code, $scopedBranchId, $warehouseId)) !== null) {
+        if (($serial = $this->findSerial($code, $scopedBranchId, $warehouseId, $companyId)) !== null) {
             return response()->json(['data' => [
                 'match_type' => 'serial',
                 'code' => $code,
@@ -77,7 +80,7 @@ class WmsBarcodeLookupController extends Controller
             ]]);
         }
 
-        $lots = $this->findLots($code, $scopedBranchId, $warehouseId);
+        $lots = $this->findLots($code, $scopedBranchId, $warehouseId, $companyId);
 
         if ($lots->isNotEmpty()) {
             return response()->json(['data' => [
@@ -88,7 +91,7 @@ class WmsBarcodeLookupController extends Controller
             ]]);
         }
 
-        $product = $this->findProduct($code, $scopedBranchId);
+        $product = $this->findProduct($code, $scopedBranchId, $companyId);
 
         if ($product !== null) {
             return response()->json(['data' => [
@@ -96,7 +99,7 @@ class WmsBarcodeLookupController extends Controller
                 'code' => $code,
                 'product' => $this->productPayload($product),
                 'available_lots' => ProductLotResource::collection(
-                    $this->availableLotsFor($product, $scopedBranchId, $warehouseId),
+                    $this->availableLotsFor($product, $scopedBranchId, $warehouseId, $companyId),
                 )->toArray($request),
             ]]);
         }
@@ -120,9 +123,10 @@ class WmsBarcodeLookupController extends Controller
         throw ApiErrorException::translated(403, 'permission.denied', 'You do not have permission to perform this action.');
     }
 
-    private function findSerial(string $code, ?int $branchId, ?int $warehouseId): ?ProductSerial
+    private function findSerial(string $code, ?int $branchId, ?int $warehouseId, ?int $companyId): ?ProductSerial
     {
         return ProductSerial::query()
+            ->tap(fn ($q) => CompanyQueryScope::apply($q, $companyId))
             ->with(['branch:id,name', 'product:id,code,name,tracking_mode,picking_strategy,shelf_life_days', 'warehouse:id,code,name', 'lot:id,ulid,lot_number,expiry_date'])
             ->where('serial_number', $code)
             ->when($branchId !== null, fn ($q) => $q->where('branch_id', $branchId))
@@ -134,9 +138,10 @@ class WmsBarcodeLookupController extends Controller
     /**
      * @return Collection<int, ProductLot>
      */
-    private function findLots(string $code, ?int $branchId, ?int $warehouseId): Collection
+    private function findLots(string $code, ?int $branchId, ?int $warehouseId, ?int $companyId): Collection
     {
         return ProductLot::query()
+            ->tap(fn ($q) => CompanyQueryScope::apply($q, $companyId))
             ->with(['branch:id,name', 'product:id,code,name,tracking_mode,picking_strategy,shelf_life_days', 'warehouse:id,code,name'])
             ->withCount('serials')
             ->where('lot_number', $code)
@@ -148,11 +153,13 @@ class WmsBarcodeLookupController extends Controller
     }
 
     /**
-     * Produk global (tanpa cabang) atau milik cabang user. Produk cabang lain tidak ditemukan.
+     * Produk global (tanpa cabang) atau milik cabang user, selalu dalam perusahaan aktif (#1181):
+     * `branch_id` NULL tidak lagi membuka produk perusahaan lain. Produk cabang lain tidak ditemukan.
      */
-    private function findProduct(string $code, ?int $branchId): ?Product
+    private function findProduct(string $code, ?int $branchId, ?int $companyId): ?Product
     {
         return Product::query()
+            ->tap(fn ($q) => CompanyQueryScope::apply($q, $companyId))
             ->where('code', $code)
             ->when($branchId !== null, fn ($q) => $q->where(fn ($sub) => $sub
                 ->whereNull('branch_id')
@@ -165,9 +172,10 @@ class WmsBarcodeLookupController extends Controller
      *
      * @return Collection<int, ProductLot>
      */
-    private function availableLotsFor(Product $product, ?int $branchId, ?int $warehouseId): Collection
+    private function availableLotsFor(Product $product, ?int $branchId, ?int $warehouseId, ?int $companyId): Collection
     {
         $query = ProductLot::query()
+            ->tap(fn ($q) => CompanyQueryScope::apply($q, $companyId))
             ->with(['branch:id,name', 'product:id,code,name,tracking_mode,picking_strategy', 'warehouse:id,code,name'])
             ->withCount('serials')
             ->where('product_id', $product->id)

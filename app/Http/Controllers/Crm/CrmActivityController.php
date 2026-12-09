@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Crm;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Concerns\ValidatesCrmPayload;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Crm\SaveCrmActivityRequest;
@@ -12,6 +13,7 @@ use App\Http\Resources\Crm\CrmActivityResource;
 use App\Models\CrmActivity;
 use App\Models\CrmLead;
 use App\Models\CrmOpportunity;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -26,6 +28,7 @@ class CrmActivityController extends Controller
 {
     use EnforcesBranchRecordScope;
     use ResolvesBranchScope;
+    use ResolvesCompanyScope;
     use ValidatesCrmPayload;
 
     /**
@@ -44,8 +47,11 @@ class CrmActivityController extends Controller
         $search = is_string($request->input('search')) ? trim((string) $request->input('search')) : '';
         $term = '%' . addcslashes($search, '%_\\') . '%';
 
+        $companyId = $this->activeCompanyId($request);
+
         $activities = CrmActivity::query()
             ->with(CrmActivity::RESOURCE_RELATIONS)
+            ->tap(fn ($q) => CompanyQueryScope::apply($q, $companyId))
             ->when($scopedBranchId !== null, fn ($q) => $q->where('branch_id', $scopedBranchId))
             ->when(is_numeric($request->input('assigned_to')), fn ($q) => $q->where('assigned_to', (int) $request->input('assigned_to')))
             ->when(is_string($request->input('status')) && $request->input('status') !== '', fn ($q) => $q->where('status', (string) $request->input('status')))
@@ -70,6 +76,13 @@ class CrmActivityController extends Controller
     public function store(Request $request): JsonResponse
     {
         $subject = $this->resolveSubject($request);
+        // Subjek milik perusahaan lain -> 404 seragam (#1181).
+        // Parent legacy tanpa company_id = perusahaan default (selaras CompanyQueryScope).
+        $subjectCompanyId = $subject->company_id !== null ? (int) $subject->company_id : $this->companyScopeResolver()->defaultCompanyId();
+
+        if ($subjectCompanyId !== null && $subjectCompanyId !== $this->activeCompanyId($request)) {
+            abort(404);
+        }
         $this->ensureRecordInAllowedBranch($subject->branch_id, $this->resolveBranchScope(null));
 
         $validated = $this->validateCrmPayload($request, SaveCrmActivityRequest::rulesFor(isCreate: true));

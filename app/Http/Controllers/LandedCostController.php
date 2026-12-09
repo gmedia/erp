@@ -8,10 +8,12 @@ use App\Actions\Wms\PostLandedCostAction;
 use App\Actions\Wms\UpdateLandedCostAction;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\Wms\StoreLandedCostRequest;
 use App\Http\Requests\Wms\UpdateLandedCostRequest;
 use App\Http\Resources\Wms\LandedCostResource;
 use App\Models\LandedCost;
+use App\Support\Company\CompanyQueryScope;
 use App\Support\Database\TransactionRetrier;
 use DateTimeImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -28,6 +30,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 class LandedCostController extends Controller
 {
     use ResolvesBranchScope;
+    use ResolvesCompanyScope;
 
     public function index(Request $request): JsonResponse
     {
@@ -39,8 +42,11 @@ class LandedCostController extends Controller
         $dateFrom = $this->dateQuery($request, 'start_date');
         $dateTo = $this->dateQuery($request, 'end_date');
 
+        $companyId = $this->activeCompanyId($request);
+
         $query = LandedCost::query()
             ->with(['branch', 'goodsReceipt'])
+            ->tap(fn (Builder $q) => CompanyQueryScope::apply($q, $companyId))
             ->when($allowedBranchId !== null, fn (Builder $q) => $q->where('branch_id', $allowedBranchId))
             ->when($status !== '', fn (Builder $q) => $q->where('status', $status))
             ->when($allocationMethod !== '', fn (Builder $q) => $q->where('allocation_method', $allocationMethod))

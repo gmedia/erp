@@ -9,6 +9,7 @@ use App\Actions\EntityStates\AssignPipelineAction;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Concerns\ValidatesCrmPayload;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Crm\ConvertCrmOpportunityRequest;
@@ -18,6 +19,7 @@ use App\Models\Branch;
 use App\Models\CrmLead;
 use App\Models\CrmOpportunity;
 use App\Models\Customer;
+use App\Support\Company\CompanyQueryScope;
 use App\Support\Database\TransactionRetrier;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -37,6 +39,7 @@ class CrmOpportunityController extends Controller
 {
     use EnforcesBranchRecordScope;
     use ResolvesBranchScope;
+    use ResolvesCompanyScope;
     use ValidatesCrmPayload;
 
     private const OPPORTUNITY_DOCUMENT_TYPE = 'crm_opportunity';
@@ -63,8 +66,11 @@ class CrmOpportunityController extends Controller
         $stage = $this->stringParam($request, 'stage');
         $status = $this->stringParam($request, 'status');
 
+        $companyId = $this->activeCompanyId($request);
+
         $opportunities = CrmOpportunity::query()
             ->with(CrmOpportunity::RESOURCE_RELATIONS)
+            ->tap(fn (Builder $q) => CompanyQueryScope::apply($q, $companyId))
             ->withCount('activities')
             ->when($scopedBranchId !== null, fn (Builder $q) => $q->where('branch_id', $scopedBranchId))
             ->when($stage !== '', fn (Builder $q) => $q->where('stage', $stage))
@@ -85,7 +91,10 @@ class CrmOpportunityController extends Controller
     {
         $scopedBranchId = $this->resolveBranchFromRequest($request);
 
+        $companyId = $this->activeCompanyId($request);
+
         $opportunities = CrmOpportunity::query()
+            ->tap(fn (Builder $q) => CompanyQueryScope::apply($q, $companyId))
             ->when($scopedBranchId !== null, fn (Builder $q) => $q->where('branch_id', $scopedBranchId))
             ->get(['stage', 'status', 'expected_amount', 'probability']);
 

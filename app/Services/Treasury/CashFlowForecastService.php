@@ -118,6 +118,7 @@ class CashFlowForecastService
                 ->orWhere('je.reference', 'not like', self::OPENING_REFERENCE_PATTERN))
             ->when($branchId !== null, fn ($q) => $q->where('jel.branch_id', $branchId));
 
+        // Batas perusahaan (#1181): saldo kas hanya dari jurnal perusahaan aktif.
         CompanyQueryScope::applyColumn($query, 'je.company_id', $companyId);
 
         $total = '0.00';
@@ -299,7 +300,7 @@ class CashFlowForecastService
      *
      * @return array{amount_idr: string, rate: string, rate_source: string}
      */
-    public function convertToIdr(string $amount, string $currency, ?string $documentRate, Carbon $asOf, ?int $branchId): array
+    public function convertToIdr(string $amount, string $currency, ?string $documentRate, Carbon $asOf, ?int $branchId, ?int $companyId = null): array
     {
         $code = strtoupper($currency);
 
@@ -314,6 +315,7 @@ class CashFlowForecastService
             ExchangeRate::TYPE_COMMERCIAL_PSAK10,
             $asOf,
             $branchId,
+            $companyId,
         );
 
         $rate = null;
@@ -394,7 +396,7 @@ class CashFlowForecastService
             ->where('amount_due', '>', 0)
             ->when($branchId !== null, fn ($q) => $q->where('branch_id', $branchId))
             ->get(['id', $numberColumn, 'branch_id', 'due_date', 'currency', 'amount_due', 'exchange_rate'])
-            ->each(function (Model $document) use (&$items, $direction, $source, $numberColumn, $referencePrefix, $label, $asOf, $end): void {
+            ->each(function (Model $document) use (&$items, $direction, $source, $numberColumn, $referencePrefix, $label, $asOf, $end, $companyId): void {
                 $dueDate = Carbon::parse($document->due_date)->startOfDay();
 
                 if ($dueDate->gt($end)) {
@@ -412,6 +414,7 @@ class CashFlowForecastService
                     $document->branch_id,
                     $referencePrefix . ($document->{$numberColumn} ?? $document->id),
                     $label,
+                    $companyId,
                 );
             });
 
@@ -433,7 +436,7 @@ class CashFlowForecastService
             ->where('billing_mode', SalesOrder::BILLING_MODE_STANDARD)
             ->when($branchId !== null, fn ($q) => $q->where('branch_id', $branchId))
             ->get(['id', 'order_number', 'branch_id', 'expected_delivery_date', 'currency', 'grand_total', 'billed_amount', 'exchange_rate'])
-            ->each(function (SalesOrder $order) use (&$items, $asOf, $end): void {
+            ->each(function (SalesOrder $order) use (&$items, $asOf, $end, $companyId): void {
                 $remaining = bcsub((string) $order->grand_total, (string) $order->billed_amount, self::SCALE);
 
                 if (bccomp($remaining, '0', self::SCALE) <= 0) {
@@ -459,6 +462,7 @@ class CashFlowForecastService
                     $order->branch_id,
                     'so:' . $order->order_number,
                     'Sisa tagihan SO belum ditagihkan',
+                    $companyId,
                 );
             });
 
@@ -479,10 +483,10 @@ class CashFlowForecastService
             ->with('salesOrder:id,order_number,branch_id,expected_delivery_date,currency,exchange_rate')
             ->where('status', SalesOrderBillingMilestone::STATUS_PENDING)
             ->whereNull('customer_invoice_id')
-            ->whereHas('salesOrder', fn ($q) => $q->whereIn('status', SalesOrder::OPEN_EXPOSURE_STATUSES))
+            ->whereHas('salesOrder', fn ($q) => $q->whereIn('status', SalesOrder::OPEN_EXPOSURE_STATUSES)->tap(fn ($so) => CompanyQueryScope::apply($so, $companyId)))
             ->when($branchId !== null, fn ($q) => $q->where('branch_id', $branchId))
             ->get()
-            ->each(function (SalesOrderBillingMilestone $milestone) use (&$items, $asOf, $end): void {
+            ->each(function (SalesOrderBillingMilestone $milestone) use (&$items, $asOf, $end, $companyId): void {
                 $order = $milestone->salesOrder;
 
                 $dueDate = $order->expected_delivery_date !== null
@@ -504,6 +508,7 @@ class CashFlowForecastService
                     $milestone->branch_id,
                     'so:' . $order->order_number . '#' . $milestone->sequence,
                     'Termin milestone belum ditagihkan',
+                    $companyId,
                 );
             });
 
@@ -548,7 +553,7 @@ class CashFlowForecastService
 
         $billedByOrder = $this->billedAmountsByPurchaseOrder($orders->pluck('id')->map(fn ($id): int => (int) $id)->all());
 
-        $orders->each(function (PurchaseOrder $po) use (&$items, $asOf, $end, $billedByOrder): void {
+        $orders->each(function (PurchaseOrder $po) use (&$items, $asOf, $end, $billedByOrder, $companyId): void {
             $remaining = bcsub((string) $po->grand_total, $billedByOrder[(int) $po->id] ?? '0.00', self::SCALE);
 
             if (bccomp($remaining, '0', self::SCALE) <= 0) {
@@ -572,6 +577,7 @@ class CashFlowForecastService
                 $po->warehouse->branch_id,
                 'po:' . $po->po_number,
                 'Sisa PO belum ditagihkan',
+                $companyId,
             );
         });
 
@@ -618,7 +624,7 @@ class CashFlowForecastService
             ->where('is_active', true)
             ->with(['lines' => fn ($q) => $q->with('account:id,is_cash_flow')])
             ->get()
-            ->each(function (RecurringJournal $template) use (&$items, $asOf, $end, $branchId, $direction): void {
+            ->each(function (RecurringJournal $template) use (&$items, $asOf, $end, $branchId, $direction, $companyId): void {
                 $occurrences = $this->occurrencesBetween($template, $asOf, $end);
 
                 if ($occurrences === []) {
@@ -653,6 +659,7 @@ class CashFlowForecastService
                             $line->branch_id,
                             'rj:' . $template->id,
                             $template->name,
+                            $companyId,
                         );
                     }
                 }
@@ -712,7 +719,7 @@ class CashFlowForecastService
                 ->whereNull('branch_id')
                 ->orWhere('branch_id', $branchId)))
             ->get()
-            ->each(function (CashFlowForecastAdjustment $adjustment) use (&$items, $asOf, $direction): void {
+            ->each(function (CashFlowForecastAdjustment $adjustment) use (&$items, $asOf, $direction, $companyId): void {
                 $items[] = $this->makeItem(
                     $direction,
                     self::SOURCE_ADJUSTMENT,
@@ -724,6 +731,7 @@ class CashFlowForecastService
                     $adjustment->branch_id,
                     'adj:' . $adjustment->ulid,
                     $adjustment->description,
+                    $companyId,
                 );
             });
 
@@ -760,6 +768,7 @@ class CashFlowForecastService
                     isset($claim->branch_id) ? (int) $claim->branch_id : $branchId,
                     'claim:' . $claim->id,
                     'Klaim biaya belum dibayar',
+                    $companyId,
                 );
             }
         }
@@ -804,6 +813,7 @@ class CashFlowForecastService
                 isset($run->branch_id) ? (int) $run->branch_id : $branchId,
                 'payroll:' . $run->id,
                 'Gaji karyawan terjadwal',
+                $companyId,
             );
         }
 
@@ -842,8 +852,9 @@ class CashFlowForecastService
         ?int $branchId,
         string $reference,
         string $label,
+        ?int $companyId = null,
     ): array {
-        $converted = $this->convertToIdr($amount, $currency, $documentRate, $asOf, $branchId);
+        $converted = $this->convertToIdr($amount, $currency, $documentRate, $asOf, $branchId, $companyId);
 
         return [
             'source' => $source,

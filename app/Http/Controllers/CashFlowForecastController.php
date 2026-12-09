@@ -3,8 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Treasury\ExportCashFlowForecastAction;
-use App\Domain\Company\CompanyScopeResolver;
 use App\Exceptions\ApiErrorException;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Services\Treasury\CashFlowForecastService;
 use App\Support\Access\BranchScopeResolver;
 use Illuminate\Http\JsonResponse;
@@ -18,6 +18,8 @@ use Illuminate\Validation\Rule;
  */
 class CashFlowForecastController extends Controller
 {
+    use ResolvesCompanyScope;
+
     public function index(Request $request, CashFlowForecastService $service): JsonResponse
     {
         $params = $this->validatedParams($request);
@@ -33,13 +35,14 @@ class CashFlowForecastController extends Controller
     }
 
     /**
-     * @return array{as_of_date: string, horizon_days: int, granularity: string, scenario: string, branch_id: int|null, company_id: int|null, min_cash_threshold: string, format: string}
+     * @return array{as_of_date: string, horizon_days: int, granularity: string, scenario: string, branch_id: int|null, company_id: int, min_cash_threshold: string, format: string}
      */
     private function validatedParams(Request $request): array
     {
         // Strict: cabang lain -> 403; tanpa employment aktif & tanpa `view_all_branches` -> 403 (bukan data seluruh perusahaan).
-        // Batas perusahaan (#1178): perusahaan aktif request; `view_all_branches` tidak melintasi perusahaan.
-        $companyId = app(CompanyScopeResolver::class)->resolve($request, Auth::user());
+        // Perusahaan aktif (#1181): view_all_branches tanpa view_all_companies tetap terkunci pada perusahaannya.
+        $companyId = $this->activeCompanyId($request);
+
         $branchId = app(BranchScopeResolver::class)->resolve(
             Auth::user(),
             $this->requestedBranchId($request),

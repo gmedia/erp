@@ -354,6 +354,7 @@ it('membuat landed cost tanpa company id tetap FK-safe saat companies.id = 1 tid
     // penghapusan baris dokumen lama yang masih mereferensikannya; dilonggarkan hanya di sini.
     $other = Company::factory()->create();
     $branch->forceFill(['company_id' => $other->id])->save();
+    $receipt->forceFill(['company_id' => $other->id])->save();
     Schema::disableForeignKeyConstraints();
     Company::query()->where('id', 1)->delete();
     Schema::enableForeignKeyConstraints();

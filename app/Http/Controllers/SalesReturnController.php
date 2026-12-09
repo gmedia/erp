@@ -9,11 +9,13 @@ use App\Actions\SalesReturns\SaveSalesReturnDraftAction;
 use App\Http\Controllers\Concerns\DeletesOnlyDraftDocuments;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\SalesReturns\SaveSalesReturnRequest;
 use App\Http\Resources\SalesReturnResource;
 use App\Models\DeliveryOrder;
 use App\Models\DeliveryOrderItem;
 use App\Models\SalesReturn;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -32,6 +34,7 @@ class SalesReturnController extends Controller
     use DeletesOnlyDraftDocuments;
     use EnforcesBranchRecordScope;
     use ResolvesBranchScope;
+    use ResolvesCompanyScope;
 
     public function index(Request $request): JsonResponse
     {
@@ -41,8 +44,11 @@ class SalesReturnController extends Controller
         $search = is_string($request->input('search')) ? trim((string) $request->input('search')) : '';
         $term = '%' . addcslashes($search, '%_\\') . '%';
 
+        $companyId = $this->activeCompanyId($request);
+
         $returns = SalesReturn::query()
             ->with(SalesReturn::RESOURCE_RELATIONS)
+            ->tap(fn ($q) => CompanyQueryScope::apply($q, $companyId))
             ->when($scopedBranchId !== null, fn ($q) => $q->where('branch_id', $scopedBranchId))
             ->when(is_string($request->input('status')) && $request->input('status') !== '', fn ($q) => $q->where('status', (string) $request->input('status')))
             ->when($search !== '', fn ($q) => $q->where(fn ($sub) => $sub
@@ -115,6 +121,7 @@ class SalesReturnController extends Controller
             abort(404);
         }
 
+        $this->abortUnlessCompanyInScope($request, $deliveryOrder->company_id !== null ? (int) $deliveryOrder->company_id : $this->companyScopeResolver()->defaultCompanyId());
         $this->ensureRecordInAllowedBranch($deliveryOrder->branch_id, $this->resolveBranchScope(null));
 
         return $this->persistNewReturn($request, $deliveryOrder, $action);
@@ -151,12 +158,14 @@ class SalesReturnController extends Controller
     public function deliveryOrderOptions(Request $request): JsonResponse
     {
         $scopedBranchId = $this->resolveBranchScope($request->integer('branch_id') ?: null);
+        $companyId = $this->activeCompanyId($request);
 
         $search = is_string($request->input('search')) ? trim((string) $request->input('search')) : '';
         $term = '%' . addcslashes($search, '%_\\') . '%';
 
         $deliveries = DeliveryOrder::query()
             ->with('customer:id,name')
+            ->tap(fn ($q) => CompanyQueryScope::apply($q, $companyId))
             ->whereIn('status', [DeliveryOrder::STATUS_DISPATCHED, DeliveryOrder::STATUS_DELIVERED])
             ->when($scopedBranchId !== null, fn ($q) => $q->where('branch_id', $scopedBranchId))
             ->when($search !== '', fn ($q) => $q->where(fn ($sub) => $sub

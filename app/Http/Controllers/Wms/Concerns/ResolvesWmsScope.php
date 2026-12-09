@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Wms\Concerns;
 
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Models\Branch;
 use App\Models\Product;
 use App\Models\StockMovementLot;
 use App\Models\Warehouse;
+use App\Support\Company\CompanyQueryScope;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Database\Eloquent\Collection;
@@ -25,6 +27,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 trait ResolvesWmsScope
 {
     use ResolvesBranchScope;
+    use ResolvesCompanyScope;
 
     protected function parsePositiveId(mixed $value): ?int
     {
@@ -176,6 +179,28 @@ trait ResolvesWmsScope
         $product = Product::query()->whereKey($id)->first(['id', 'branch_id']);
 
         if ($product === null || ($product->branch_id !== null && (int) $product->branch_id !== $allowedBranchId)) {
+            throw new NotFoundHttpException;
+        }
+    }
+
+    /**
+     * Produk milik perusahaan lain -> 404 seragam (#1181). Produk yang tidak ada dibiarkan jatuh ke validasi.
+     * Produk global tanpa cabang tetap terikat `company_id` (baris legacy NULL = perusahaan default).
+     */
+    protected function ensureProductInCompanyScope(Request $request, mixed $productId): void
+    {
+        $id = $this->parsePositiveId($productId);
+
+        if ($id === null || ! Product::query()->whereKey($id)->exists()) {
+            return;
+        }
+
+        $inCompany = Product::query()
+            ->whereKey($id)
+            ->tap(fn ($query) => CompanyQueryScope::apply($query, $this->activeCompanyId($request)))
+            ->exists();
+
+        if (! $inCompany) {
             throw new NotFoundHttpException;
         }
     }

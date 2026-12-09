@@ -6,6 +6,7 @@ use App\Http\Requests\AuthorizedFormRequest;
 use App\Models\PettyCashTransaction;
 use App\Support\Accounting\PostableAccountRule;
 use App\Support\Uploads\UploadTokenRule;
+use App\Support\Validation\StrictPositiveInt;
 
 /**
  * Validasi transaksi kas kecil berstatus draft (T3B-PR1, #1036).
@@ -28,7 +29,7 @@ class SavePettyCashTransactionRequest extends AuthorizedFormRequest
         $required = $isCreate ? 'required' : 'sometimes|required';
 
         return [
-            'petty_cash_fund_id' => $isCreate ? 'required|integer|bail|exists:petty_cash_funds,id' : 'prohibited',
+            'petty_cash_fund_id' => $isCreate ? ['bail', 'required', StrictPositiveInt::rule(), 'exists:petty_cash_funds,id'] : 'prohibited',
             'type' => $required . '|string|in:' . implode(',', [
                 PettyCashTransaction::TYPE_OPENING,
                 PettyCashTransaction::TYPE_DISBURSEMENT,
