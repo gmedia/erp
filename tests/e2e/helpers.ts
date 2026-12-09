@@ -396,6 +396,81 @@ export async function openModule(
     await expectResponseOk(await responsePromise);
 }
 
+const ASYNC_SELECT_POPOVER_SELECTOR =
+    '[data-slot="popover-content"][data-state="open"], [role="listbox"]:visible';
+const ASYNC_SELECT_OPTION_SELECTOR = '[role="option"], ul[aria-busy] button';
+
+async function fillAsyncSelectSearch(
+    popover: Locator,
+    value: string,
+): Promise<void> {
+    // Locale-agnostic: the placeholder may be "Search..." or "Cari...".
+    const searchInput = popover.locator('input').first();
+    if ((await searchInput.count()) > 0) {
+        await searchInput.fill(value);
+    }
+}
+
+async function clickAsyncSelectOption(option: Locator): Promise<void> {
+    await option.scrollIntoViewIfNeeded().catch(() => null);
+    try {
+        await option.click({ timeout: 5000 });
+    } catch {
+        // Popover taller than the viewport (e.g. inside a tall modal): a DOM
+        // click avoids "Element is outside of the viewport" without changing
+        // the app behaviour.
+        await option.evaluate((el) => (el as HTMLElement).click());
+    }
+}
+
+/**
+ * Opens the combobox popover idempotently: a click that lands while the host
+ * dialog is still animating/refocusing can be swallowed, so retry only when
+ * the combobox is not already expanded (never toggles an open popover shut).
+ */
+async function openAsyncSelectPopover(
+    page: Page,
+    combobox: Locator,
+): Promise<Locator> {
+    await expect(combobox).toBeVisible();
+    const popover = page.locator(ASYNC_SELECT_POPOVER_SELECTOR).last();
+    await expect(async () => {
+        if ((await combobox.getAttribute('aria-expanded')) !== 'true') {
+            await combobox.click();
+        }
+        await expect(popover).toBeVisible({ timeout: 2000 });
+    }).toPass({ timeout: 15000 });
+    return popover;
+}
+
+/**
+ * Opens an AsyncSelect/Select combobox, searches for `value` inside the active
+ * popover only, and picks the matching option without viewport flakiness.
+ */
+export async function selectAsyncOption(
+    page: Page,
+    combobox: Locator,
+    value: string,
+): Promise<void> {
+    const popover = await openAsyncSelectPopover(page, combobox);
+
+    await fillAsyncSelectSearch(popover, value);
+
+    const option = popover
+        .locator(ASYNC_SELECT_OPTION_SELECTOR)
+        .filter({ hasText: new RegExp(value, 'i') })
+        .first();
+    await expect(option).toBeVisible();
+    // Wait until AsyncSelect finished fetching so options stop shifting.
+    await expect(popover.locator('ul[aria-busy="true"]')).toHaveCount(0);
+
+    await clickAsyncSelectOption(option);
+
+    await expect(page.locator(ASYNC_SELECT_POPOVER_SELECTOR))
+        .toHaveCount(0, { timeout: 10000 })
+        .catch(() => null);
+}
+
 export async function createEntity(
     page: Page,
     config: EntityConfig,
@@ -438,39 +513,7 @@ export async function createEntity(
                     name: new RegExp(field.selector || value, 'i'),
                 })
                 .first();
-            await expect(combobox).toBeVisible();
-            await combobox.click();
-
-            // Support both legacy listbox/option and current AsyncSelect popover list.
-            const listbox = page
-                .locator('[role="listbox"]:visible, ul[aria-busy]:visible')
-                .last();
-            await expect(listbox).toBeVisible();
-
-            // Search if input is available
-            const searchInput = page
-                .locator('input[placeholder="Search..."]:visible')
-                .last();
-            if (await searchInput.isVisible().catch(() => false)) {
-                await searchInput.fill(value);
-            }
-
-            // Click the option
-            const option = page
-                .locator(
-                    '[role="option"]:visible, ul[aria-busy]:visible button:visible',
-                )
-                .filter({ hasText: new RegExp(value, 'i') })
-                .first();
-            await expect(option).toBeVisible();
-            await option.click({ force: true });
-
-            // Wait for listbox to disappear
-            await expect(
-                page.locator('[role="listbox"]:visible, ul[aria-busy]:visible'),
-            )
-                .toHaveCount(0, { timeout: 10000 })
-                .catch(() => null);
+            await selectAsyncOption(page, combobox, value);
         } else if (field.type === 'textarea') {
             await page.fill(`textarea[name="${field.name}"]`, value);
         } else {
