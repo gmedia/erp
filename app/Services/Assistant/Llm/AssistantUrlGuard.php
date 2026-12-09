@@ -49,7 +49,12 @@ class AssistantUrlGuard
             throw new LlmClientException(LlmClientException::INVALID_URL, 'Skema base URL asisten harus http atau https.');
         }
 
-        $host = strtolower(trim($parts['host'], '[]'));
+        // Trailing dot (FQDN absolut) dinormalkan agar `metadata.google.internal.` tidak lolos daftar blokir.
+        $host = rtrim(strtolower(trim($parts['host'], '[]')), '.');
+        if ($host === '') {
+            throw new LlmClientException(LlmClientException::INVALID_URL, 'Base URL asisten tidak valid.');
+        }
+
         $isIpLiteral = filter_var($host, FILTER_VALIDATE_IP) !== false;
 
         // `%` (zone id IPv6 / percent-encoding) dan `:` di luar literal IPv6 valid ditolak.
@@ -70,6 +75,14 @@ class AssistantUrlGuard
 
         // Metadata cloud & link-local (169.254.0.0/16, fe80::/10) selalu diblokir, apa pun allow_cloud (#1180).
         if ($isIpLiteral && $this->isLinkLocal($host)) {
+            throw new LlmClientException(
+                LlmClientException::CLOUD_DISABLED,
+                'Host asisten link-local/metadata tidak diizinkan.',
+            );
+        }
+
+        // Hostname metadata cloud selalu diblokir tanpa syarat (apa pun allow_cloud maupun skema).
+        if (in_array($host, ['metadata', 'metadata.google.internal', 'metadata.goog'], true)) {
             throw new LlmClientException(
                 LlmClientException::CLOUD_DISABLED,
                 'Host asisten link-local/metadata tidak diizinkan.',
@@ -144,8 +157,16 @@ class AssistantUrlGuard
             return [];
         }
 
-        $records = @dns_get_record($host . '.', DNS_A | DNS_AAAA);
+        // FQDN dikunci dengan satu titik belakang; host satu label dibiarkan agar search domain tetap berlaku.
+        $queryHost = str_contains($host, '.') ? $host . '.' : $host;
+        $records = @dns_get_record($queryHost, DNS_A | DNS_AAAA);
         $ips = [];
+
+        // gethostbynamel mengikuti resolver sistem (termasuk /etc/hosts) seperti yang dipakai cURL.
+        $ipv4 = @gethostbynamel($host);
+        foreach (is_array($ipv4) ? $ipv4 : [] as $ip) {
+            $ips[] = $ip;
+        }
 
         foreach (is_array($records) ? $records : [] as $record) {
             $ip = $record['ip'] ?? $record['ipv6'] ?? null;

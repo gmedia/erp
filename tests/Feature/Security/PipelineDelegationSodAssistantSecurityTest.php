@@ -657,12 +657,28 @@ it('f: AssistantUrlGuard menolak zone-id IPv6, metadata, IPv4 non-kanonik, useri
 })->with([
     'ipv6 zone' => 'http://[fe80::1%25eth0]/v1',
     'metadata alias' => 'http://metadata/computeMetadata/v1',
+    'metadata alias https' => 'https://metadata/computeMetadata/v1',
+    'metadata gcp' => 'https://metadata.google.internal/v1',
+    'metadata gcp trailing dot' => 'https://metadata.google.internal./v1',
+    'metadata goog' => 'https://metadata.goog/v1',
     'oktal' => 'https://0251.0376.0251.0376/v1',
     'hex dotted' => 'https://0xa9.0xfe.0xa9.0xfe/v1',
     'short dotted' => 'https://169.254.43518/v1',
     'userinfo' => 'http://user@llm/v1',
     'backslash' => 'http://llm\\@evil/v1',
 ])->throws(LlmClientException::class);
+
+it('f: AssistantUrlGuard menolak host kosong setelah normalisasi trailing dot dengan INVALID_URL', function (string $url) {
+    try {
+        (new AssistantUrlGuard)->assertAllowed($url, true);
+        $this->fail('LlmClientException tidak dilempar.');
+    } catch (LlmClientException $e) {
+        expect($e->getMessage())->toBe('Base URL asisten tidak valid.');
+    }
+})->with([
+    'single dot' => 'http://./v1',
+    'double dot' => 'https://../v1',
+]);
 
 it('f: AssistantUrlGuard menolak hostname yang ter-resolve ke link-local (DNS)', function () {
     AssistantUrlGuard::useResolver(fn (string $host): array => match ($host) {
@@ -674,7 +690,7 @@ it('f: AssistantUrlGuard menolak hostname yang ter-resolve ke link-local (DNS)',
     try {
         $guard = new AssistantUrlGuard;
 
-        foreach (['https://rebind.example.com/v1', 'https://mapped.example.com/v1'] as $url) {
+        foreach (['https://rebind.example.com/v1', 'https://rebind.example.com./v1', 'https://mapped.example.com/v1'] as $url) {
             expect(fn () => $guard->assertAllowed($url, true))->toThrow(LlmClientException::class);
         }
 
