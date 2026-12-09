@@ -33,7 +33,7 @@ const BUPOT_NIK = '3174012345678901';
 const BUPOT_NPWP = '0123456789012345';
 
 beforeEach(function (): void {
-    Storage::fake(ExportStorage::diskName());
+    Storage::fake(ExportStorage::privateDiskName());
     // Job dijalankan manual (bupotRunJob) agar status antre/gagal dapat diperiksa.
     Queue::fake();
 });

@@ -3,6 +3,8 @@
 namespace App\Actions\Uploads;
 
 use App\Models\ChunkedUpload;
+use App\Support\Uploads\SafeSvgValidator;
+use App\Support\Uploads\UploadPurposePolicy;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
@@ -51,6 +53,18 @@ class CompleteChunkedUploadAction
             $mime = $this->detectMime($tmpFile);
             $purpose = $this->purposeConfig($upload->purpose);
 
+            // Ekstensi (dari nama asli) DAN MIME hasil finfo wajib sama-sama ada di allowlist:
+            // polyglot (header JPEG + .html/.php) gagal di salah satunya.
+            if (! in_array($upload->purpose, UploadPurposePolicy::availablePurposes(), true)) {
+                throw new InvalidArgumentException('Unknown upload purpose.');
+            }
+
+            if (! UploadPurposePolicy::isExtensionAllowed($upload->purpose, (string) $upload->original_name)) {
+                throw new InvalidArgumentException(__('upload.extension_not_allowed', [
+                    'extensions' => implode(', ', UploadPurposePolicy::allowedExtensions($upload->purpose)),
+                ]));
+            }
+
             if (! in_array($mime, $purpose['mimes'], true)) {
                 throw new InvalidArgumentException('File content type is not allowed for this upload.');
             }
@@ -60,6 +74,8 @@ class CompleteChunkedUploadAction
                     'mb' => (int) floor($purpose['max_kb'] / 1024),
                 ]));
             }
+
+            $this->assertSafeSvg($upload, $mime, $tmpFile);
 
             $stream = fopen($tmpFile, 'rb');
 
@@ -90,6 +106,25 @@ class CompleteChunkedUploadAction
             return $upload->refresh();
         } finally {
             @unlink($tmpFile);
+        }
+    }
+
+    /**
+     * SVG (ekstensi .svg atau MIME image/svg+xml) wajib lolos SafeSvgValidator (CWE-79).
+     */
+    private function assertSafeSvg(ChunkedUpload $upload, string $mime, string $path): void
+    {
+        $isSvg = UploadPurposePolicy::extensionOf((string) $upload->original_name) === 'svg'
+            || $mime === 'image/svg+xml';
+
+        if (! $isSvg) {
+            return;
+        }
+
+        $contents = file_get_contents($path);
+
+        if ($contents === false || ! SafeSvgValidator::isSafe($contents)) {
+            throw new InvalidArgumentException(__('upload.svg_unsafe'));
         }
     }
 

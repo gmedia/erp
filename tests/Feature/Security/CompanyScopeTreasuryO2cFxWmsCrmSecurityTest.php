@@ -329,8 +329,24 @@ describe('Treasury, O2C, FX, WMS, CRM: user view_all_branches tanpa view_all_com
                 'transaction_date' => '2026-03-01',
                 'amount' => '1000.00',
                 'description' => 'Pembelian alat tulis',
-            ])->assertForbidden("petty_cash_fund_id {$label} lolos")
+            ], [], JSON_PRESERVE_ZERO_FRACTION)->assertForbidden("petty_cash_fund_id {$label} lolos")
                 ->assertJsonPath('error_code', 'company.scope_forbidden');
+        }
+
+        // Kontrol same-company: bentuk koersif yang sama tetap ditolak validasi (422), bukan 403.
+        // Membuktikan 403 di atas berasal dari scope perusahaan, bukan dari tipe data saja.
+        Sanctum::actingAs(cssUser($companyA, cssPermissions('petty_cash')));
+
+        foreach ($forms as $label => $value) {
+            postJson('/api/petty-cash-transactions', [
+                'petty_cash_fund_id' => $value,
+                'type' => PettyCashTransaction::TYPE_DISBURSEMENT,
+                'transaction_date' => '2026-03-01',
+                'amount' => '1000.00',
+                'description' => 'Pembelian alat tulis',
+            ], [], JSON_PRESERVE_ZERO_FRACTION)
+                ->assertUnprocessable("petty_cash_fund_id {$label} same-company lolos")
+                ->assertJsonValidationErrors(['petty_cash_fund_id']);
         }
 
         expect(PettyCashTransaction::query()->where('petty_cash_fund_id', $fundA->id)->count())->toBe(0);
@@ -750,7 +766,7 @@ describe('Sales order: payload lintas perusahaan ditolak', function () {
         $coercedCases['items.*.product_id plain'] = $payload([], ['product_id' => $productB->id]);
 
         foreach ($coercedCases as $label => $body) {
-            postJson('/api/sales-orders', $body)
+            postJson('/api/sales-orders', $body, [], JSON_PRESERVE_ZERO_FRACTION)
                 ->assertForbidden("POST {$label} lolos")
                 ->assertJsonPath('error_code', 'company.scope_forbidden');
         }
@@ -791,10 +807,99 @@ describe('Sales order: payload lintas perusahaan ditolak', function () {
         $updates['items.*.product_id plain'] = $payload([], ['product_id' => $productB->id]);
 
         foreach ($updates as $label => $body) {
-            putJson("/api/sales-orders/{$key}", $body)
+            putJson("/api/sales-orders/{$key}", $body, [], JSON_PRESERVE_ZERO_FRACTION)
                 ->assertForbidden("PUT {$label} lintas perusahaan lolos")
                 ->assertJsonPath('error_code', 'company.scope_forbidden');
         }
+
+        // Kontrol same-company: operator koersif yang sama tidak boleh diterima validasi (422).
+        // Membuktikan 403 di atas berasal dari scope perusahaan, bukan dari tipe data saja.
+        $quotationA = SalesQuotation::factory()->create([
+            'branch_id' => $branchA->id,
+            'company_id' => $companyA->id,
+            'customer_id' => $customerA->id,
+        ]);
+        $productA = Product::factory()->create(['company_id' => $companyA->id]);
+
+        $strictIntegerFields = [
+            'customer_id' => $customerA->id,
+            'branch_id' => $branchA->id,
+            'company_id' => $companyA->id,
+            'sales_quotation_id' => $quotationA->id,
+            'default_warehouse_id' => $warehouseA->id,
+            'items.*.warehouse_id' => $warehouseA->id,
+            'items.*.product_id' => $productA->id,
+        ];
+
+        $coercionModels = [
+            'customer_id' => Customer::class,
+            'sales_quotation_id' => SalesQuotation::class,
+            'default_warehouse_id' => Warehouse::class,
+            'items.*.warehouse_id' => Warehouse::class,
+            'items.*.product_id' => Product::class,
+        ];
+
+        $sameCompanyForms = [
+            'signed' => fn (int $id) => "+{$id}",
+            'float' => fn (int $id) => (float) $id,
+            'true' => fn (int $id) => true,
+        ];
+
+        $postBody = function (string $field, mixed $value) use ($payload): array {
+            if (str_starts_with($field, 'items.*.')) {
+                return $payload([], [substr($field, strlen('items.*.')) => $value]);
+            }
+
+            return $payload([$field => $value]);
+        };
+        $putBody = function (string $field, mixed $value): array {
+            if (str_starts_with($field, 'items.*.')) {
+                return ['items' => [[
+                    'item_type' => 'non_stock',
+                    'description' => 'Jasa instalasi',
+                    'quantity' => '1',
+                    'unit_price' => '1000.00',
+                    substr($field, strlen('items.*.')) => $value,
+                ]]];
+            }
+
+            return [$field => $value];
+        };
+
+        $orderKeyColumn = preg_match('/\A[0-9A-HJKMNP-TV-Z]{26}\z/i', (string) $key) === 1 ? 'ulid' : 'id';
+        $before = SalesOrder::query()->where($orderKeyColumn, $key)->firstOrFail()->toArray();
+
+        foreach ($strictIntegerFields as $field => $id) {
+            foreach ($sameCompanyForms as $form => $encode) {
+                $value = $encode($id);
+                $label = "{$field} {$form}";
+
+                // `true` dipaksa DB menjadi id 1: bila baris #1 milik perusahaan lain, guard cakupan (yang berjalan
+                // sebelum validasi) menjawab 403; selain itu validasi ketat menjawab 422. Bentuk lain selalu 422.
+                $foreignRow = $form === 'true' && isset($coercionModels[$field])
+                    && ($row = $coercionModels[$field]::query()->find(1)) !== null
+                    && (int) ($row->company_id ?? $companyA->id) !== $companyA->id;
+
+                foreach ([
+                    'POST' => postJson('/api/sales-orders', $postBody($field, $value), [], JSON_PRESERVE_ZERO_FRACTION),
+                    'PUT' => putJson("/api/sales-orders/{$key}", $putBody($field, $value), [], JSON_PRESERVE_ZERO_FRACTION),
+                ] as $method => $response) {
+                    if ($foreignRow) {
+                        $response->assertForbidden("{$method} {$label} baris #1 lintas perusahaan lolos")
+                            ->assertJsonPath('error_code', 'company.scope_forbidden');
+
+                        continue;
+                    }
+
+                    $response->assertUnprocessable("{$method} {$label} same-company lolos")
+                        ->assertJsonValidationErrors([str_replace('items.*.', 'items.0.', $field)]);
+                }
+            }
+        }
+
+        $after = SalesOrder::query()->where($orderKeyColumn, $key)->firstOrFail()->toArray();
+        expect($after)->toBe($before)
+            ->and(SalesOrder::query()->where($orderKeyColumn, $key)->count())->toBe(1);
 
         foreach (['customer_id', 'default_warehouse_id', 'sales_quotation_id'] as $field) {
             $status = putJson("/api/sales-orders/{$key}", [$field => true])->status();

@@ -3,11 +3,9 @@
 namespace App\Http\Requests;
 
 use App\Models\ChunkedUpload;
+use App\Support\Uploads\SafeSvgValidator;
 use App\Support\Uploads\UploadTokenRule;
 use Closure;
-use DOMDocument;
-use DOMElement;
-use DOMXPath;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
@@ -99,7 +97,7 @@ class CompanyFaviconRequest extends AuthorizedFormRequest
         }
 
         if ($mimeType === 'image/svg+xml') {
-            return $this->isSafeSvg($contents) ? null : __('admin_settings.favicon_active_svg');
+            return SafeSvgValidator::isSafe($contents) ? null : __('admin_settings.favicon_active_svg');
         }
 
         $imageInfo = $this->rasterInfo($contents);
@@ -142,90 +140,5 @@ class CompanyFaviconRequest extends AuthorizedFormRequest
         } finally {
             @unlink($temp);
         }
-    }
-
-    /**
-     * Reject SVG documents that can execute script or fetch remote content.
-     */
-    private function isSafeSvg(string $contents): bool
-    {
-        if (trim($contents) === '') {
-            return false;
-        }
-
-        $patterns = [
-            '/<\s*script\b/i',
-            '/<\s*foreignObject\b/i',
-            '/<\s*iframe\b/i',
-            '/<\s*object\b/i',
-            '/<\s*embed\b/i',
-            '/<!DOCTYPE/i',
-            '/<!ENTITY/i',
-            '/<\?php/i',
-            '/\bon[a-z]+\s*=/i',
-            '/javascript\s*:/i',
-            '/data\s*:\s*text\/html/i',
-            '/(?:xlink:)?href\s*=\s*["\']\s*(?:https?:|\/\/|data:)/i',
-        ];
-
-        foreach ($patterns as $pattern) {
-            if (preg_match($pattern, $contents) === 1) {
-                return false;
-            }
-        }
-
-        $previous = libxml_use_internal_errors(true);
-        $document = new DOMDocument;
-        $loaded = $document->loadXML($contents, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
-        libxml_clear_errors();
-        libxml_use_internal_errors($previous);
-
-        if (
-            ! $loaded
-            || ! $document->documentElement instanceof DOMElement
-            || strtolower($document->documentElement->nodeName) !== 'svg'
-        ) {
-            return false;
-        }
-
-        $xpath = new DOMXPath($document);
-        $nodes = $xpath->query('//*');
-
-        if ($nodes === false) {
-            return false;
-        }
-
-        foreach ($nodes as $element) {
-            if (! $element instanceof DOMElement) {
-                continue;
-            }
-
-            $name = strtolower($element->nodeName);
-
-            if (in_array($name, ['script', 'foreignobject', 'iframe', 'object', 'embed'], true)) {
-                return false;
-            }
-
-            foreach ($element->attributes as $attribute) {
-                $attributeName = strtolower($attribute->nodeName);
-                $attributeValue = strtolower(trim((string) $attribute->nodeValue));
-
-                if (
-                    str_starts_with($attributeName, 'on')
-                    || str_contains($attributeValue, 'javascript:')
-                ) {
-                    return false;
-                }
-
-                if (
-                    in_array($attributeName, ['href', 'xlink:href', 'src'], true)
-                    && preg_match('#^(?:https?:)?//#', $attributeValue) === 1
-                ) {
-                    return false;
-                }
-            }
-        }
-
-        return true;
     }
 }

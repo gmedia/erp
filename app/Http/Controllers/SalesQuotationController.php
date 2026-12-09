@@ -45,7 +45,7 @@ class SalesQuotationController extends Controller
 
         $quotations = SalesQuotation::query()
             ->tap(fn ($q) => CompanyQueryScope::apply($q, $companyId))
-            ->with(['customer', 'branch', 'department', 'items.product', 'items.unit', 'items.account', 'items.taxGroup'])
+            ->with(['customer', 'branch', 'company', 'creator', 'department', 'items.product', 'items.unit', 'items.account', 'items.taxGroup'])
             ->when($scopedBranchId !== null, fn ($q) => $q->where('branch_id', $scopedBranchId))
             ->when($request->filled('status'), fn ($q) => $q->where('status', (string) $request->input('status')))
             ->when($request->integer('customer_id'), fn ($q, $id) => $q->where('customer_id', $id))
