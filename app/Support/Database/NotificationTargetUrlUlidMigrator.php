@@ -18,6 +18,7 @@ class NotificationTargetUrlUlidMigrator
      * @var array<string, bool>
      */
     private static array $ulidTables = [];
+
     /**
      * Prefiks path SPA => tabel entitas.
      *
