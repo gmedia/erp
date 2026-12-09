@@ -258,6 +258,8 @@ class DatabaseSeeder extends Seeder
             TaxCoretaxDemoSeeder::class,
             // Order-to-Cash: daftar harga, penawaran, pesanan, surat jalan, retur, dan reservasi di semua tahap (#1160).
             SalesO2cDemoSeeder::class,
+            // Prospek, peluang, dan aktivitas CRM di semua tahap; memakai cabang, pelanggan, dan pipeline yang sudah ada (#1162).
+            CrmDemoSeeder::class,
         ]);
 
         $this->spreadIdenticalAuditTimestamps();
