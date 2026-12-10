@@ -1336,6 +1336,7 @@
     "payment_gateway_api.intent_not_cancellable": "Instruksi pembayaran ini tidak dapat dibatalkan lagi.",
     "payment_gateway_api.intent_not_in_review": "Hanya pembayaran yang menunggu tinjauan periode yang dapat di-replay.",
     "payment_gateway_api.period_still_closed": "Periode pembukuan atau COA masih belum siap. Buka periode fiskal atau lengkapi pemetaan akun, lalu replay kembali.",
+    "business_health_check_api.fiscal_year_missing": "Tidak ada tahun fiskal yang mencakup periode yang dipilih. Buat tahun fiskal sebelum menjalankan Business Health Check.",
     "bank_statement_import.date_required": "Tanggal transaksi wajib diisi.",
     "bank_statement_import.description_required": "Deskripsi wajib diisi.",
     "bank_statement_import.invalid_date": "Format tanggal tidak valid: ':value'.",
@@ -1695,6 +1696,7 @@
         "branch": "Cabang",
         "budget": "Anggaran",
         "budget_variance_report": "Laporan Selisih Anggaran",
+        "business_health_check": "Kesehatan Bisnis",
         "cash_flow_forecast": "Proyeksi Arus Kas",
         "cash_flow_report": "Laporan Arus Kas",
         "chart_of_accounts": "Bagan Akun",
@@ -2262,6 +2264,138 @@
         "high": "Tinggi",
         "normal": "Normal",
         "low": "Rendah"
+    },
+    "business_health_check": {
+        "title": "Business Health Check",
+        "description": "Diagnosis kesehatan bisnis dari data buku besar dan sub-ledger: skor 0-100, 6 dimensi, 24 indikator, dan rekomendasi prioritas.",
+        "new_check": "Buat Diagnosis Baru",
+        "new_check_description": "Pilih periode, cakupan, dan profil tolok ukur industri. Skor dihitung secara deterministik dari data yang sudah tercatat.",
+        "create_failed": "Gagal membuat diagnosis kesehatan bisnis.",
+        "scope": {
+            "consolidated": "Konsolidasi (seluruh perusahaan)",
+            "branch": "Cabang: {branch}"
+        },
+        "filters": {
+            "scope": "Cakupan",
+            "all_scopes": "Semua cakupan",
+            "grade": "Grade",
+            "all_grades": "Semua grade",
+            "reset": "Reset filter"
+        },
+        "list": {
+            "total": "{count} diagnosis",
+            "empty": "Belum ada diagnosis kesehatan bisnis. Buat diagnosis pertama untuk periode berjalan."
+        },
+        "columns": {
+            "title": "Judul",
+            "period": "Periode",
+            "scope": "Cakupan",
+            "profile": "Profil industri",
+            "score": "Skor",
+            "grade": "Grade",
+            "delta": "Perubahan",
+            "completeness": "Kelengkapan"
+        },
+        "form": {
+            "title": "Judul diagnosis",
+            "title_placeholder": "Evaluasi Kesehatan Bisnis Konsolidasi - Kuartal IV 2026",
+            "period_start": "Tanggal mulai",
+            "period_end": "Tanggal selesai",
+            "branch": "Cakupan cabang",
+            "branch_placeholder": "Pilih cabang",
+            "profile": "Profil tolok ukur industri",
+            "enrich_with_ai": "Perkaya narasi dengan AI",
+            "enrich_with_ai_hint": "Narasi AI hanya memakai vektor agregat tanpa data pribadi. Bila model tidak tersedia, laporan tetap memakai narasi deterministik.",
+            "submit": "Jalankan diagnosis",
+            "submitting": "Menjalankan..."
+        },
+        "validation": {
+            "title_required": "Judul diagnosis wajib diisi.",
+            "title_max": "Judul diagnosis maksimal 150 karakter.",
+            "period_start_required": "Tanggal mulai wajib diisi.",
+            "period_end_required": "Tanggal selesai wajib diisi."
+        },
+        "grades": {
+            "very_healthy": "Sangat sehat",
+            "healthy": "Sehat",
+            "fair": "Cukup",
+            "watch": "Perlu diwaspadai",
+            "critical": "Kritis"
+        },
+        "profiles": {
+            "general_trading": {
+                "name": "Perdagangan umum",
+                "description": "Tolok ukur bawaan untuk usaha dagang dan distribusi."
+            },
+            "professional_services": {
+                "name": "Jasa profesional",
+                "description": "Usaha jasa dengan persediaan kecil atau tanpa persediaan dan porsi tenaga kerja lebih besar."
+            },
+            "manufacturing": {
+                "name": "Manufaktur",
+                "description": "Usaha produksi dengan persediaan bahan baku, barang dalam proses, dan barang jadi."
+            },
+            "retail": {
+                "name": "Ritel",
+                "description": "Usaha ritel dengan perputaran persediaan cepat dan margin lebih tipis."
+            }
+        },
+        "narrative_sources": {
+            "deterministic": "Deterministik",
+            "ai_enriched": "Diperkaya AI",
+            "deterministic_fallback": "Deterministik (AI tidak tersedia)"
+        },
+        "priorities": {
+            "high": "Tinggi",
+            "medium": "Sedang",
+            "low": "Rendah"
+        },
+        "detail": {
+            "loading_description": "Memuat rincian diagnosis kesehatan bisnis.",
+            "back": "Kembali ke daftar",
+            "retry": "Coba lagi",
+            "load_error": "Gagal memuat diagnosis",
+            "load_error_description": "Data diagnosis tidak dapat dimuat. Periksa koneksi lalu coba lagi.",
+            "overall_score": "Skor keseluruhan",
+            "no_previous": "Belum ada diagnosis sebelumnya sebagai pembanding.",
+            "delta_up": "Naik {delta} poin dibanding diagnosis sebelumnya",
+            "delta_down": "Turun {delta} poin dibanding diagnosis sebelumnya",
+            "delta_stable": "Stabil dibanding diagnosis sebelumnya",
+            "completeness": "Kelengkapan data",
+            "summary_meta": "Ringkasan pemeriksaan",
+            "profile": "Profil industri",
+            "narrative_source": "Sumber narasi",
+            "comparison_period": "Periode pembanding",
+            "generated_at": "Dibuat pada",
+            "executive_summary": "Ringkasan eksekutif",
+            "positive_highlights": "Hal positif",
+            "warning_highlights": "Perlu diperhatikan",
+            "none": "Tidak ada.",
+            "dimensions_title": "Rincian 6 dimensi",
+            "dimensions_description": "Setiap dimensi menampilkan bobot dasar, bobot efektif setelah redistribusi, narasi, dan indikator terukurnya.",
+            "base_weight": "Bobot dasar",
+            "effective_weight": "Bobot efektif",
+            "measurable": "{measurable} dari {total} indikator terukur",
+            "not_scored": "Dikecualikan",
+            "recommendations_title": "Rekomendasi prioritas",
+            "recommendations_description": "Tindakan yang disarankan berdasarkan indikator berstatus waspada atau kritis.",
+            "no_recommendations": "Tidak ada rekomendasi prioritas pada periode ini.",
+            "current_value": "Nilai saat ini",
+            "target_benchmark": "Target benchmark"
+        },
+        "indicators": {
+            "code": "Kode",
+            "label": "Indikator",
+            "value": "Nilai",
+            "status": "Status",
+            "score": "Skor",
+            "target": "Target benchmark"
+        },
+        "pdf": {
+            "download": "Unduh PDF Direksi",
+            "downloading": "Menyiapkan PDF...",
+            "download_failed": "Gagal mengunduh PDF. Coba lagi."
+        }
     },
     "page": {
         "consolidation_reports": {

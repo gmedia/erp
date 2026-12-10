@@ -1302,6 +1302,7 @@
     "payment_gateway_api.intent_not_cancellable": "This payment instruction can no longer be cancelled.",
     "payment_gateway_api.intent_not_in_review": "Only payments awaiting period review can be replayed.",
     "payment_gateway_api.period_still_closed": "The posting period or chart of accounts is still not ready. Open the fiscal period or complete the account mapping, then replay again.",
+    "business_health_check_api.fiscal_year_missing": "No fiscal year covers the selected period. Create the fiscal year before running a business health check.",
     "wms.reorder_point_inactive": "One or more reorder points are inactive and cannot be used to create a purchase request.",
     "wms.reorder_max_below_min": "The maximum quantity must be greater than or equal to the minimum quantity.",
     "wms.reorder_point_duplicate": "A reorder point for this product already exists in the selected warehouse.",
@@ -1695,6 +1696,7 @@
         "branch": "Branch",
         "budget": "Budgets",
         "budget_variance_report": "Budget Variance",
+        "business_health_check": "Business Health Check",
         "cash_flow_forecast": "Cash Flow Forecast",
         "cash_flow_report": "Cash Flow",
         "chart_of_accounts": "Chart of Accounts",
@@ -2262,6 +2264,138 @@
         "high": "High",
         "normal": "Normal",
         "low": "Low"
+    },
+    "business_health_check": {
+        "title": "Business Health Check",
+        "description": "Business health diagnosis from ledger and sub-ledger data: a 0-100 score, 6 dimensions, 24 indicators, and priority recommendations.",
+        "new_check": "Create New Diagnosis",
+        "new_check_description": "Choose the period, scope, and industry benchmark profile. The score is computed deterministically from recorded data.",
+        "create_failed": "Failed to create the business health diagnosis.",
+        "scope": {
+            "consolidated": "Consolidated (entire company)",
+            "branch": "Branch: {branch}"
+        },
+        "filters": {
+            "scope": "Scope",
+            "all_scopes": "All scopes",
+            "grade": "Grade",
+            "all_grades": "All grades",
+            "reset": "Reset filters"
+        },
+        "list": {
+            "total": "{count} diagnoses",
+            "empty": "No business health diagnosis yet. Create the first diagnosis for the current period."
+        },
+        "columns": {
+            "title": "Title",
+            "period": "Period",
+            "scope": "Scope",
+            "profile": "Industry profile",
+            "score": "Score",
+            "grade": "Grade",
+            "delta": "Change",
+            "completeness": "Completeness"
+        },
+        "form": {
+            "title": "Diagnosis title",
+            "title_placeholder": "Consolidated Business Health Review - Q4 2026",
+            "period_start": "Start date",
+            "period_end": "End date",
+            "branch": "Branch scope",
+            "branch_placeholder": "Select a branch",
+            "profile": "Industry benchmark profile",
+            "enrich_with_ai": "Enrich narrative with AI",
+            "enrich_with_ai_hint": "AI narratives use aggregate vectors without personal data. When the model is unavailable, the report keeps the deterministic narrative.",
+            "submit": "Run diagnosis",
+            "submitting": "Running..."
+        },
+        "validation": {
+            "title_required": "Diagnosis title is required.",
+            "title_max": "Diagnosis title must be at most 150 characters.",
+            "period_start_required": "Start date is required.",
+            "period_end_required": "End date is required."
+        },
+        "grades": {
+            "very_healthy": "Very healthy",
+            "healthy": "Healthy",
+            "fair": "Fair",
+            "watch": "Needs watching",
+            "critical": "Critical"
+        },
+        "profiles": {
+            "general_trading": {
+                "name": "General trading",
+                "description": "Default benchmarks for trading and distribution businesses."
+            },
+            "professional_services": {
+                "name": "Professional services",
+                "description": "Service businesses with little or no inventory and a higher labor share."
+            },
+            "manufacturing": {
+                "name": "Manufacturing",
+                "description": "Production businesses with raw material, work-in-process, and finished goods inventory."
+            },
+            "retail": {
+                "name": "Retail",
+                "description": "Retail businesses with fast inventory turnover and thinner margins."
+            }
+        },
+        "narrative_sources": {
+            "deterministic": "Deterministic",
+            "ai_enriched": "AI-enriched",
+            "deterministic_fallback": "Deterministic (AI unavailable)"
+        },
+        "priorities": {
+            "high": "High",
+            "medium": "Medium",
+            "low": "Low"
+        },
+        "detail": {
+            "loading_description": "Loading business health diagnosis details.",
+            "back": "Back to list",
+            "retry": "Retry",
+            "load_error": "Failed to load the diagnosis",
+            "load_error_description": "The diagnosis data could not be loaded. Check the connection and try again.",
+            "overall_score": "Overall score",
+            "no_previous": "There is no previous diagnosis to compare with yet.",
+            "delta_up": "Up {delta} points versus the previous diagnosis",
+            "delta_down": "Down {delta} points versus the previous diagnosis",
+            "delta_stable": "Stable versus the previous diagnosis",
+            "completeness": "Data completeness",
+            "summary_meta": "Assessment summary",
+            "profile": "Industry profile",
+            "narrative_source": "Narrative source",
+            "comparison_period": "Comparison period",
+            "generated_at": "Generated at",
+            "executive_summary": "Executive summary",
+            "positive_highlights": "Positive highlights",
+            "warning_highlights": "Needs attention",
+            "none": "None.",
+            "dimensions_title": "Six dimension details",
+            "dimensions_description": "Each dimension shows its base weight, effective weight after redistribution, narrative, and measurable indicators.",
+            "base_weight": "Base weight",
+            "effective_weight": "Effective weight",
+            "measurable": "{measurable} of {total} measurable indicators",
+            "not_scored": "Excluded",
+            "recommendations_title": "Priority recommendations",
+            "recommendations_description": "Suggested actions based on indicators in watch or critical status.",
+            "no_recommendations": "No priority recommendations for this period.",
+            "current_value": "Current value",
+            "target_benchmark": "Target benchmark"
+        },
+        "indicators": {
+            "code": "Code",
+            "label": "Indicator",
+            "value": "Value",
+            "status": "Status",
+            "score": "Score",
+            "target": "Target benchmark"
+        },
+        "pdf": {
+            "download": "Download Board PDF",
+            "downloading": "Preparing PDF...",
+            "download_failed": "Failed to download the PDF. Please try again."
+        }
     },
     "page": {
         "consolidation_reports": {

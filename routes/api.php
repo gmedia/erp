@@ -144,6 +144,7 @@ Route::middleware('auth:sanctum')->group(function () {
     require __DIR__ . '/api/warehouse-reorder-points.php';
     require __DIR__ . '/api/webhooks.php';
     require __DIR__ . '/api/payment-gateways.php';
+    require __DIR__ . '/api/business-health-checks.php';
     require __DIR__ . '/api/payroll-rules.php';
     require __DIR__ . '/api/supplier-categories.php';
     require __DIR__ . '/api/supplier-returns.php';

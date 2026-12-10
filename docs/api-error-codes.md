@@ -260,6 +260,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `projects.customer_required` | 422 | `POST /api/projects/{project}/bill` | The project has no customer, so it cannot be billed. |
 | `projects.not_billable` | 422 | `POST /api/projects/{project}/bill` | This project cannot be billed (cancelled or internal). |
 | `projects.fiscal_year_missing` | 422 | `POST /api/projects/{project}/bill`, `POST /api/projects/{project}/revenue-recognitions` | No open fiscal year covers the selected date. |
+| `business_health_check.fiscal_year_missing` | 422 | `POST /api/business-health-checks` | No fiscal year covers the selected period. |
 | `projects.currency_not_supported` | 422 | `POST /api/projects/{project}/bill`, `POST /api/projects/{project}/revenue-recognitions` | Only projects in the base currency (IDR) can be billed or recognized. |
 | `projects.tax_group_unsupported` | 422 | `POST /api/projects/{project}/bill` | The selected tax group cannot be applied to a project invoice (withholding or inconsistent tax lines). |
 | `project_timesheet.overlaps_approved_leave` | 422 | `POST`/`PUT /api/project-timesheets` (jam dicatat pada tanggal cuti disetujui) | Hours cannot be logged on :date: the employee has approved leave on that date. |
@@ -350,6 +351,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `consolidation.run_already_exists` | 422 | `POST /api/consolidation-runs` | A run for this parent company, fiscal year, as-of date, and reporting currency already exists. |
 | `consolidation.elimination_not_manual` | 422 | `DELETE /api/consolidation-runs/{consolidation_run}/eliminations/{elimination}` | Automatic eliminations cannot be deleted. |
 | `consolidation.run_locked` | 422 | `POST .../recompute`, `POST`/`DELETE .../eliminations`, `POST .../lock` on `/api/consolidation-runs/{consolidation_run}` | This consolidation run is locked and can no longer be changed. |
+| `business_health_check.fiscal_year_missing` | 422 | `POST /api/business-health-checks` | No fiscal year covers the selected period. Create the fiscal year before running a business health check. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 

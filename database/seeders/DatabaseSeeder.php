@@ -284,6 +284,9 @@ class DatabaseSeeder extends Seeder
         // Data demo penggajian setelah karyawan demo dan data referensi payroll tersedia (T3A-PR8, #1066).
         $this->call(PayrollSampleDataSeeder::class);
 
+        // Riwayat Business Health Check kuartalan dari data demo yang sudah terposting (BHC-PR7, #1227).
+        $this->call(DemoBusinessHealthCheckSeeder::class);
+
         // Assign all permissions to sample users for easy testing. Cari karyawan lewat
         // user_id: email karyawan bisa berbeda dari email user di data demo lama (PR432).
         $allPermissions = Permission::all();
