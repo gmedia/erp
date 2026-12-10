@@ -15,6 +15,8 @@ use App\Models\PayrollRun;
 use App\Models\PettyCashTransaction;
 use App\Models\ProductionOrder;
 use App\Models\ProjectTimesheet;
+use App\Models\PurchaseOrder;
+use App\Models\PurchaseRequest;
 use App\Models\VehicleLoan;
 use App\Notifiables\ApprovalEvent;
 use App\Services\NotificationService;
@@ -190,6 +192,22 @@ class DispatchGenericNotification
 
             if (is_string($ulid) && $ulid !== '') {
                 return "/projects/timesheets/{$ulid}";
+            }
+        }
+
+        if ($request->approvable_type === PurchaseRequest::class) {
+            $ulid = PurchaseRequest::query()->whereKey($request->approvable_id)->value('ulid');
+
+            if (is_string($ulid) && $ulid !== '') {
+                return "/purchase-requests/{$ulid}";
+            }
+        }
+
+        if ($request->approvable_type === PurchaseOrder::class) {
+            $ulid = PurchaseOrder::query()->whereKey($request->approvable_id)->value('ulid');
+
+            if (is_string($ulid) && $ulid !== '') {
+                return "/purchase-orders/{$ulid}";
             }
         }
 

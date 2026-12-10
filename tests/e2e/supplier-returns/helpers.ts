@@ -218,7 +218,7 @@ export async function editSupplierReturn(
             }
 
             const detailResponse = await fetch(
-                `/api/supplier-returns/${row.id}`,
+                `/api/supplier-returns/${row.ulid}`,
                 {
                     headers: {
                         Accept: 'application/json',
@@ -262,7 +262,7 @@ export async function editSupplierReturn(
             };
 
             const updateResponse = await fetch(
-                `/api/supplier-returns/${row.id}`,
+                `/api/supplier-returns/${row.ulid}`,
                 {
                     method: 'PUT',
                     headers: {

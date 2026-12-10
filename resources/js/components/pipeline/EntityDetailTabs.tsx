@@ -6,7 +6,7 @@ import { EntityStateTimeline } from './EntityStateTimeline';
 
 interface EntityDetailTabsProps {
     entityType: string;
-    entityId: number;
+    entityId: number | string;
     /** Berubah setelah status diganti; memaksa timeline dimuat ulang. */
     timelineKey: number;
     /** Konten tab Details (header fields dan tabel item) milik modal pemanggil. */
