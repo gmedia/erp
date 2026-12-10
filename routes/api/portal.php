@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Portal\PortalAccountController;
 use App\Http\Controllers\Portal\PortalAuthController;
+use App\Http\Controllers\Portal\Vendor\VendorPortalController;
+use App\Http\Controllers\Portal\Vendor\VendorPortalUploadController;
 use App\Http\Middleware\EnsureExternalPortalContext;
 use App\Http\Middleware\RejectRestrictedTokenOnGeneralApi;
 use App\Http\Middleware\ResolveCompanyContext;
@@ -25,6 +27,34 @@ Route::prefix('portal/v1')
             Route::get('auth/me', [PortalAuthController::class, 'me']);
             Route::post('auth/logout', [PortalAuthController::class, 'logout']);
         });
+
+        // Portal vendor (T5B-PR4, #1295): hanya token `portal:supplier` yang lolos. Parameter
+        // rute memakai ULID (Rule 10); kueri tetap dikunci `(company_id, supplier_id)` akun.
+        Route::prefix('vendor')
+            ->middleware([
+                'auth:sanctum',
+                RejectRestrictedTokenOnGeneralApi::class,
+                EnsureExternalPortalContext::class . ':supplier',
+            ])
+            ->group(function (): void {
+                Route::get('summary', [VendorPortalController::class, 'summary']);
+
+                Route::get('purchase-orders', [VendorPortalController::class, 'purchaseOrders']);
+                Route::get('purchase-orders/{purchaseOrderUlid}', [VendorPortalController::class, 'purchaseOrder']);
+                Route::post('purchase-orders/{purchaseOrderUlid}/acknowledge', [VendorPortalController::class, 'acknowledgePurchaseOrder']);
+
+                Route::get('bills', [VendorPortalController::class, 'bills']);
+                Route::post('bills', [VendorPortalController::class, 'storeBill']);
+                Route::get('bills/{billUlid}', [VendorPortalController::class, 'bill']);
+
+                Route::get('payments', [VendorPortalController::class, 'payments']);
+                Route::get('payments/{paymentUlid}', [VendorPortalController::class, 'payment']);
+
+                Route::post('uploads', [VendorPortalUploadController::class, 'store']);
+                Route::put('uploads/{upload}/chunks/{index}', [VendorPortalUploadController::class, 'storeChunk'])
+                    ->whereNumber('index');
+                Route::post('uploads/{upload}/complete', [VendorPortalUploadController::class, 'complete']);
+            });
     });
 
 // Admin back-office internal: wajib token internal (token portal/POS ditolak

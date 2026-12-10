@@ -9323,5 +9323,16 @@
     "portal.external_account_required": "This endpoint requires an external portal account.",
     "portal.type_mismatch": "The portal token does not match the required portal type.",
     "portal.token_scope_restricted": "This token is restricted to the external portal and cannot access this resource.",
-    "portal.invalid_credentials": "Invalid portal credentials."
+    "portal.invalid_credentials": "Invalid portal credentials.",
+    "portal.upload_purpose_invalid": "This upload purpose is not allowed for the vendor portal.",
+    "portal.purchase_order_not_acknowledgeable": "This purchase order can no longer be acknowledged.",
+    "portal.purchase_order_not_billable": "This purchase order is not open for vendor billing.",
+    "portal.bill_duplicate_invoice": "A bill with this supplier invoice number already exists.",
+    "portal.bill_item_duplicate": "The same purchase order line is submitted more than once.",
+    "portal.bill_item_not_in_purchase_order": "The line does not belong to the selected purchase order.",
+    "portal.bill_item_quantity_invalid": "The billed quantity must be greater than zero.",
+    "portal.bill_item_quantity_exceeded": "The billed quantity exceeds the remaining purchase order quantity.",
+    "portal.bill_item_price_exceeded": "The unit price exceeds the purchase order price.",
+    "portal.fiscal_year_not_found": "No open fiscal year covers the bill date.",
+    "portal.branch_not_found": "The purchase order warehouse has no branch."
 }
