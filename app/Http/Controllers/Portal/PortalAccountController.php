@@ -6,6 +6,7 @@ use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Portal\PortalAccountRequest;
 use App\Http\Resources\Portal\PortalAccountResource;
+use App\Models\Company;
 use App\Models\PortalAccount;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -67,7 +68,20 @@ class PortalAccountController extends Controller
             ->orderByDesc('id')
             ->paginate((int) ($data['per_page'] ?? 15));
 
-        return PortalAccountResource::collection($accounts)->response();
+        // Banner UI back-office: status gerbang portal perusahaan aktif (bukan data akun).
+        $company = Company::query()->whereKey($companyId)->first(['id', 'name', 'portal_enabled']);
+
+        return PortalAccountResource::collection($accounts)
+            ->additional([
+                'meta' => [
+                    'company' => $company === null ? null : [
+                        'id' => $company->id,
+                        'name' => $company->name,
+                        'portal_enabled' => (bool) $company->portal_enabled,
+                    ],
+                ],
+            ])
+            ->response();
     }
 
     public function store(PortalAccountRequest $request): JsonResponse

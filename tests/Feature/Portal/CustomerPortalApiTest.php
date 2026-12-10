@@ -352,6 +352,48 @@ test('ringkasan menandai gateway aktif yang driver-nya terdaftar', function () {
         ->assertJsonPath('data.payment_gateway_available', true);
 });
 
+test('kanal pembayaran portal hanya dari konfigurasi aktif perusahaan sendiri', function () {
+    $world = customerPortalWorld();
+    $token = customerPortalToken($world);
+    customerPortalGatewayConfig($world['company']);
+    customerPortalRegisterDriver();
+
+    $foreign = customerPortalWorld();
+    customerPortalGatewayConfig($foreign['company'], [
+        'supported_channels' => [
+            'virtual_account' => ['BNI' => []],
+            'qris' => [],
+        ],
+    ]);
+
+    customerPortalGatewayConfig($world['company'], [
+        'driver' => 'portal_fake_inactive',
+        'is_active' => false,
+        'supported_channels' => [
+            'virtual_account' => ['BRI' => []],
+            'qris' => [],
+        ],
+    ]);
+
+    getJson('/api/portal/v1/customer/payment-channels', customerPortalHeaders($token))
+        ->assertOk()
+        ->assertJsonPath('data.virtual_account', ['BCA'])
+        ->assertJsonPath('data.qris', ['QRIS'])
+        ->assertJsonPath('data.sandbox', true)
+        ->assertJsonPath('data.categories', ['virtual_account', 'qris']);
+});
+
+test('kanal pembayaran portal kosong saat tidak ada gateway aktif', function () {
+    $world = customerPortalWorld();
+    $token = customerPortalToken($world);
+
+    getJson('/api/portal/v1/customer/payment-channels', customerPortalHeaders($token))
+        ->assertOk()
+        ->assertJsonPath('data.virtual_account', [])
+        ->assertJsonPath('data.qris', [])
+        ->assertJsonPath('data.sandbox', false);
+});
+
 test('daftar dan detail faktur pelanggan tidak membocorkan draf maupun faktur pelanggan lain', function () {
     $world = customerPortalWorld();
     $token = customerPortalToken($world);
@@ -717,6 +759,10 @@ test('token portal vendor ditolak 403 di seluruh endpoint pelanggan', function (
         ->assertJsonPath('error_code', 'portal.type_mismatch');
 
     getJson('/api/portal/v1/customer/invoices', $headers)
+        ->assertStatus(403)
+        ->assertJsonPath('error_code', 'portal.type_mismatch');
+
+    getJson('/api/portal/v1/customer/payment-channels', $headers)
         ->assertStatus(403)
         ->assertJsonPath('error_code', 'portal.type_mismatch');
 
