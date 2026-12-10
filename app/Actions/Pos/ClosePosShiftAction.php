@@ -162,6 +162,98 @@ class ClosePosShiftAction
     }
 
     /**
+     * Persetujuan supervisor Back-Office atas shift yang tertahan di `closing_review`
+     * (T6C-POS-PR12, #1268).
+     *
+     * Nominal varians otoritatif dibaca dari baris shift yang sudah dihitung saat penutupan
+     * (bukan dihitung ulang dari data yang mungkin berubah), lalu jurnal selisih kas
+     * `52220`/`41850` diposting atomik bersama status `closed`. Aturan SoD keras:
+     * approver tidak boleh kasir shift itu sendiri (`403 pos.variance_self_approval_forbidden`).
+     * Penutupan berulang pada shift yang sudah `closed` bersifat idempoten.
+     */
+    public function approveVariance(PosTerminal $terminal, PosShift $shift, User $approver): PosShift
+    {
+        $companyId = (int) $terminal->company_id;
+
+        /** @var array{event: string, attempted_email: string, metadata: array<string, mixed>}|null $securityEvent */
+        $securityEvent = null;
+
+        try {
+            return TransactionRetrier::run(function () use ($terminal, $shift, $approver, $companyId, &$securityEvent): PosShift {
+                $locked = PosShift::query()->whereKey($shift->id)->lockForUpdate()->first();
+
+                if ($locked === null
+                    || (int) $locked->company_id !== $companyId
+                    || (int) $locked->pos_terminal_id !== (int) $terminal->id) {
+                    abort(404);
+                }
+
+                if ((int) $locked->cashier_user_id === (int) $approver->id) {
+                    $securityEvent = [
+                        'event' => self::SECURITY_EVENT_SELF_APPROVAL,
+                        'attempted_email' => (string) $approver->email,
+                        'metadata' => [
+                            'pos_shift_id' => (int) $locked->id,
+                            'pos_terminal_id' => (int) $terminal->id,
+                            'cashier_user_id' => (int) $locked->cashier_user_id,
+                            'attempted_supervisor_user_id' => (int) $approver->id,
+                            'actor_user_id' => (int) $approver->id,
+                            'source' => 'back_office',
+                        ],
+                    ];
+
+                    throw ApiErrorException::translated(403, 'pos.variance_self_approval_forbidden', 'pos.variance_self_approval_forbidden');
+                }
+
+                if ($locked->status === PosShift::STATUS_CLOSED) {
+                    return $locked;
+                }
+
+                if ($locked->status !== PosShift::STATUS_CLOSING_REVIEW) {
+                    throw ApiErrorException::translated(409, 'pos.shift_not_closing_review', 'pos.shift_not_closing_review');
+                }
+
+                $variance = bcadd((string) $locked->cash_variance_amount, '0', 2);
+                $absVariance = ltrim($variance, '-');
+                $effectivePostingDate = $this->effectivePostingDate($companyId);
+                $drawer = $this->resolvePostingAccount(
+                    Account::query()->find((int) $terminal->cash_drawer_account_id),
+                    $effectivePostingDate,
+                );
+                $closingJournalEntryId = $this->postVarianceJournal(
+                    $locked,
+                    $variance,
+                    $absVariance,
+                    $drawer,
+                    $effectivePostingDate,
+                    $companyId,
+                );
+
+                $locked->forceFill([
+                    'status' => PosShift::STATUS_CLOSED,
+                    'closed_at' => now(),
+                    'closed_by_user_id' => (int) $approver->id,
+                    'approved_variance_by_user_id' => (int) $approver->id,
+                    'closing_journal_entry_id' => $closingJournalEntryId,
+                ])->save();
+
+                return $locked->fresh();
+            });
+        } catch (Throwable $exception) {
+            if ($securityEvent !== null) {
+                $this->securityLog->execute(
+                    $securityEvent['event'],
+                    (int) $approver->id,
+                    $securityEvent['attempted_email'],
+                    $securityEvent['metadata'],
+                );
+            }
+
+            throw $exception;
+        }
+    }
+
+    /**
      * Rincian X-Report/Z-Report dalam string desimal BCMath (tanpa float).
      *
      * @return array{opening_cash_amount: string, cash_sales_amount: string, cash_refunds_amount: string, cash_in_amount: string, cash_drop_amount: string, petty_expense_amount: string, expected_cash_amount: string}

@@ -906,6 +906,43 @@ class MenuSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'pos_retail',
+                'display_name' => 'POS Retail',
+                'permissions' => [
+                    'pos',
+                    'pos.terminal.view',
+                    'pos.terminal.manage',
+                    'pos.shift.view',
+                    'pos.shift.approve_variance',
+                ],
+                'icon' => 'Store',
+                'url' => null,
+                'child' => [
+                    [
+                        'name' => 'pos_terminals',
+                        'display_name' => 'POS Terminals',
+                        'permissions' => [
+                            'pos.terminal.view',
+                            'pos.terminal.manage',
+                        ],
+                        'icon' => 'MonitorSmartphone',
+                        'url' => 'pos/terminals',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'pos_shifts',
+                        'display_name' => 'POS Shifts',
+                        'permissions' => [
+                            'pos.shift.view',
+                            'pos.shift.approve_variance',
+                        ],
+                        'icon' => 'ReceiptText',
+                        'url' => 'pos/shifts',
+                        'child' => [],
+                    ],
+                ],
+            ],
+            [
                 'name' => 'crm',
                 'display_name' => 'CRM',
                 'permissions' => ['crm_lead', 'crm_opportunity'],

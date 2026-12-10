@@ -42,6 +42,8 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/admin/api-keys': 'webhooks-api-keys#kunci-api-terlingkup',
     '/admin/webhooks': 'webhooks-api-keys#webhook-keluar',
     '/admin/payment-gateways': 'payment-gateways',
+    '/pos/terminals': 'pos-retail',
+    '/pos/shifts': 'pos-retail',
     '/reports/balance-sheet': 'financial-reports#laporan-neraca',
     '/reports/business-health-check': 'business-health-check',
     '/reports/cash-flow': 'financial-reports#laporan-arus-kas',
