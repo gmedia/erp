@@ -8,7 +8,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
- * Pembayaran atas pesanan POS (T6C-POS-PR2, #1246). Nominal uang berupa string desimal (BCMath).
+ * Pembayaran POS native (T6C-POS-PR2, #1246): tunai, QRIS dinamis/statis, EDC, dan transfer bank,
+ * termasuk status bukti bayar dua fase (`pending_upload` -> `uploaded`). Nominal uang berupa string
+ * desimal (BCMath), bukan float.
  *
  * @property int $id
  * @property string $ulid
@@ -27,6 +29,11 @@ use Illuminate\Support\Carbon;
  * @property Carbon $paid_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property-read Company $company
+ * @property-read Branch $branch
+ * @property-read PosOrder $posOrder
+ * @property-read Account $targetAccount
+ * @property-read PaymentIntent|null $paymentIntent
  *
  * @mixin \Eloquent
  */
@@ -69,26 +76,41 @@ class PosPayment extends Model
         'paid_at',
     ];
 
+    /**
+     * @return BelongsTo<Company, $this>
+     */
     public function company(): BelongsTo
     {
         return $this->belongsTo(Company::class);
     }
 
+    /**
+     * @return BelongsTo<Branch, $this>
+     */
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class);
     }
 
+    /**
+     * @return BelongsTo<PosOrder, $this>
+     */
     public function posOrder(): BelongsTo
     {
         return $this->belongsTo(PosOrder::class);
     }
 
+    /**
+     * @return BelongsTo<Account, $this>
+     */
     public function targetAccount(): BelongsTo
     {
         return $this->belongsTo(Account::class, 'target_account_id');
     }
 
+    /**
+     * @return BelongsTo<PaymentIntent, $this>
+     */
     public function paymentIntent(): BelongsTo
     {
         return $this->belongsTo(PaymentIntent::class);

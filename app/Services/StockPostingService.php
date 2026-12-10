@@ -10,6 +10,8 @@ use App\Models\DocumentLotAllocation;
 use App\Models\FiscalYear;
 use App\Models\GoodsReceipt;
 use App\Models\LandedCost;
+use App\Models\PosOrder;
+use App\Models\PosOrderItem;
 use App\Models\Product;
 use App\Models\ProductionOrder;
 use App\Models\ProductionOrderItem;
@@ -468,6 +470,132 @@ class StockPostingService
         }
 
         return $deliveryOrder->items;
+    }
+
+    /**
+     * Penjualan POS native (T6C-POS-PR7, #1256): satu movement keluar `sales` per baris pesanan dari
+     * gudang terminal, alokasi lot/serial FIFO/FEFO (`pos_order_items`), lalu biaya rata-rata bergerak
+     * setelah rebuild ditulis balik ke baris (`allocated_quantity`, `unit_cost_snapshot`) sebagai dasar
+     * jurnal HPP. Idempoten: `record()` meng-upsert per (movement_type, reference, source_line_id,
+     * warehouse, product) sehingga replay checkout tidak menggandakan stok.
+     *
+     * @return Collection<int, PosOrderItem>
+     */
+    public function postPosSale(PosOrder $order, ?CarbonInterface $movedAtOverride = null): Collection
+    {
+        $order->loadMissing('items.product', 'warehouse');
+
+        // Kronologis: movement POS tidak boleh disisipkan di belakang movement hari yang sama pada
+        // scope (product, warehouse) — sama seperti postLandedCost() — agar unit_cost historis tidak
+        // ditulis ulang oleh rebuildBalances(). Pemanggil sync offline sudah menghitung override
+        // (max now/effective/movement terakhir) yang telah diverifikasi periode terbukanya.
+        $baseMovedAt = $movedAtOverride !== null
+            ? Carbon::instance($movedAtOverride)
+            : max(now(), $order->effective_posting_date->copy()->startOfDay());
+        $this->assertFiscalYearOpen($baseMovedAt);
+
+        $outflows = [];
+
+        foreach ($order->items as $item) {
+            $quantity = $this->decimalString((string) $item->quantity);
+
+            if (bccomp($quantity, '0', 4) > 0) {
+                $outflows[] = [(int) $item->product_id, (int) $order->warehouse_id, $quantity];
+            }
+        }
+
+        $this->assertNoNegativeStock($outflows);
+
+        $scopes = [];
+
+        foreach ($order->items as $item) {
+            $quantity = $this->decimalString((string) $item->quantity);
+
+            if (bccomp($quantity, '0', 4) <= 0) {
+                continue;
+            }
+
+            $latestMovedAt = StockMovement::query()
+                ->where('product_id', (int) $item->product_id)
+                ->where('warehouse_id', (int) $order->warehouse_id)
+                ->max('moved_at');
+            $latestMovedAt = $latestMovedAt !== null ? Carbon::parse($latestMovedAt) : null;
+            $movedAt = $latestMovedAt !== null && $latestMovedAt->gt($baseMovedAt)
+                ? $latestMovedAt->copy()
+                : $baseMovedAt->copy();
+
+            $movement = $this->record([
+                'movement_type' => 'sales',
+                'reference_type' => PosOrder::class,
+                'reference_id' => $order->id,
+                'reference_number' => $order->order_number,
+                'source_line_id' => (int) $item->id,
+                'warehouse_id' => (int) $order->warehouse_id,
+                'product_id' => (int) $item->product_id,
+                'quantity_in' => 0,
+                'quantity_out' => $quantity,
+                'unit_cost' => 0,
+                'notes' => $order->notes,
+                'moved_at' => $movedAt,
+                'created_by' => $order->cashier_user_id ?? Auth::id(),
+            ], $item->product);
+
+            // Nomor seri yang dipindai kasir menjadi alokasi dokumen eksplisit agar
+            // AllocateStockLotsService::dispatchSerials() memvalidasi & mengeluarkan serial fisik
+            // tersebut (bukan auto-pick FIFO). Sync offline sudah membuat alokasi parsial lebih dulu
+            // (hanya serial yang benar-benar teralokasi); jangan menimpanya dengan daftar pindaian
+            // penuh agar alokasi parsial tidak berubah menjadi 422 serial_insufficient.
+            if ($item->product->usesSerialTracking() && ! empty($item->scanned_serial_numbers)) {
+                $hasAllocations = DocumentLotAllocation::query()
+                    ->where('document_item_type', 'pos_order_items')
+                    ->where('document_item_id', (int) $item->id)
+                    ->exists();
+
+                if (! $hasAllocations) {
+                    foreach ($item->scanned_serial_numbers as $serialNumber) {
+                        DocumentLotAllocation::query()->create([
+                            'document_item_type' => 'pos_order_items',
+                            'document_item_id' => (int) $item->id,
+                            'serial_number' => (string) $serialNumber,
+                            'quantity' => '1',
+                        ]);
+                    }
+                }
+            }
+
+            $this->allocateLots($movement, 'outbound', 'pos_order_items', (int) $item->id);
+
+            $scopes[] = [(int) $item->product_id, (int) $order->warehouse_id];
+        }
+
+        $this->rebuildBalances($scopes);
+
+        // Checkout online non-sync: kekurangan stok harus ditolak bersih, bukan meninggalkan saldo negatif.
+        $this->assertNoNegativeStockFrom($outflows, $baseMovedAt);
+
+        foreach ($order->items as $item) {
+            $quantity = $this->decimalString((string) $item->quantity);
+
+            if (bccomp($quantity, '0', 4) <= 0) {
+                continue;
+            }
+
+            $unitCost = StockMovement::query()
+                ->where('reference_type', PosOrder::class)
+                ->where('reference_id', $order->id)
+                ->where('movement_type', 'sales')
+                ->where('source_line_id', (int) $item->id)
+                ->where('warehouse_id', (int) $order->warehouse_id)
+                ->where('product_id', (int) $item->product_id)
+                ->value('unit_cost');
+
+            $item->forceFill([
+                'allocated_quantity' => $quantity,
+                'unit_cost_snapshot' => BcMath::round((string) ($unitCost ?? '0'), 2),
+            ])->save();
+        }
+
+        return $order->items;
     }
 
     /**
@@ -1134,7 +1262,13 @@ class StockPostingService
 
     private function decimalString(float|string $value): string
     {
-        return is_string($value) ? $value : sprintf('%.4F', $value);
+        if (is_string($value)) {
+            $value = trim($value);
+
+            return $value === '' ? '0' : $value;
+        }
+
+        return sprintf('%.4F', $value);
     }
 
     private function productionMovementReversed(ProductionOrder $order, StockMovement $original): bool

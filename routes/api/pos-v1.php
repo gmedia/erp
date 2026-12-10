@@ -2,6 +2,9 @@
 
 use App\Http\Controllers\Pos\V1\PosBootstrapController;
 use App\Http\Controllers\Pos\V1\PosCatalogController;
+use App\Http\Controllers\Pos\V1\PosOrderController;
+use App\Http\Controllers\Pos\V1\PosOrderSyncController;
+use App\Http\Controllers\Pos\V1\PosPaymentController;
 use App\Http\Controllers\Pos\V1\PosPkceAuthController;
 use App\Http\Controllers\Pos\V1\PosShiftController;
 use App\Http\Middleware\EnsurePosTerminalContext;
@@ -43,6 +46,22 @@ Route::prefix('pos/v1')
                 Route::post('logout', [PosPkceAuthController::class, 'logout']);
                 Route::post('logout-cashier', [PosPkceAuthController::class, 'logoutCashier']);
             });
+        });
+
+        // Pesanan & pembayaran (T6C-POS-PR7, #1256). `open-bills` didaftarkan sebelum `{posOrder}` agar
+        // tidak tertangkap sebagai ULID. Konteks tenant selalu dari terminal pada token.
+        Route::middleware(['auth:sanctum', EnsurePosTerminalContext::class, 'throttle:120,1'])->group(function () {
+            Route::get('orders', [PosOrderController::class, 'index']);
+            Route::post('orders', [PosOrderController::class, 'store']);
+            Route::post('orders/sync', [PosOrderSyncController::class, 'sync']);
+            Route::post('orders/open-bills/sync', [PosOrderSyncController::class, 'syncOpenBills']);
+            Route::get('orders/open-bills', [PosOrderController::class, 'openBills']);
+            Route::get('orders/{posOrder}', [PosOrderController::class, 'show']);
+            Route::patch('orders/{posOrder}', [PosOrderController::class, 'update']);
+            Route::get('orders/{posOrder}/receipt', [PosOrderController::class, 'receipt']);
+            Route::get('orders/{posOrder}/payment-status', [PosOrderController::class, 'paymentStatus']);
+            Route::post('orders/{posOrder}/payments', [PosPaymentController::class, 'store']);
+            Route::post('payments/{posPayment}/proof', [PosPaymentController::class, 'attachProof']);
         });
 
         // Shift kasir, mutasi kas laci, dan X-Report/Z-Report (T6C-POS-PR6, #1255). Konteks terminal
