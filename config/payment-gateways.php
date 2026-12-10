@@ -1,5 +1,6 @@
 <?php
 
+use App\Services\PaymentGateway\Drivers\DuitkuPaymentGatewayDriver;
 use App\Services\PaymentGateway\Drivers\XenditPaymentGatewayDriver;
 
 return [
@@ -18,6 +19,7 @@ return [
 
     'drivers' => [
         'xendit' => XenditPaymentGatewayDriver::class,
+        'duitku' => DuitkuPaymentGatewayDriver::class,
     ],
 
     /*
