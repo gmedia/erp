@@ -1605,6 +1605,16 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'payment_intent',
+                'display_name' => 'Pembayaran Online (Payment Intent)',
+                'child' => [
+                    ['name' => 'payment_intent.create', 'display_name' => 'Terbitkan Instruksi Pembayaran Online', 'child' => []],
+                    ['name' => 'payment_intent.cancel', 'display_name' => 'Batalkan Instruksi Pembayaran Online', 'child' => []],
+                    ['name' => 'payment_intent.inquire', 'display_name' => 'Cek Status Pembayaran Online', 'child' => []],
+                    ['name' => 'payment_intent.replay', 'display_name' => 'Replay Pelunasan Pembayaran Online', 'child' => []],
+                ],
+            ],
+            [
                 'name' => 'crm_lead',
                 'display_name' => 'CRM Lead',
                 'child' => [
