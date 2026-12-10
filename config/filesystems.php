@@ -5,15 +5,34 @@
 // dan web (pembaca daftar/unduhan) menunjuk bucket yang sama tanpa volume bersama.
 $primaryDisk = env('FILESYSTEM_DISK', 'local');
 
+// Dua kelas bucket object storage (T5D-PR3, #1200):
+//  - privat (`s3`, ekspor, backup, lampiran): AWS_PRIVATE_BUCKET, fallback ke AWS_BUCKET
+//    sehingga instalasi lama yang hanya menyetel AWS_BUCKET tetap berjalan tanpa perubahan.
+//  - publik (`public_assets`): khusus aset branding publik, AWS_PUBLIC_BUCKET.
 $objectStorage = [
     'driver' => 's3',
     'key' => env('AWS_ACCESS_KEY_ID'),
     'secret' => env('AWS_SECRET_ACCESS_KEY'),
     'region' => env('AWS_DEFAULT_REGION'),
-    'bucket' => env('AWS_BUCKET'),
+    'bucket' => env('AWS_PRIVATE_BUCKET', env('AWS_BUCKET')),
     'url' => env('AWS_URL'),
     'endpoint' => env('AWS_ENDPOINT'),
     'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
+    'visibility' => 'private',
+    'throw' => false,
+    'report' => false,
+];
+
+$publicObjectStorage = [
+    'driver' => 's3',
+    'key' => env('AWS_ACCESS_KEY_ID'),
+    'secret' => env('AWS_SECRET_ACCESS_KEY'),
+    'region' => env('AWS_DEFAULT_REGION'),
+    'bucket' => env('AWS_PUBLIC_BUCKET', env('AWS_BUCKET', 'local-public')),
+    'url' => env('AWS_PUBLIC_URL', env('AWS_URL')),
+    'endpoint' => env('AWS_ENDPOINT'),
+    'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
+    'visibility' => 'public',
     'throw' => false,
     'report' => false,
 ];
@@ -42,7 +61,8 @@ return [
     | runs several replicas with no shared volume, so a container-local disk
     | loses the file on the next deploy and 404s when a request lands on a
     | different replica. Set EXPORT_DISK=s3 there. The default stays "public"
-    | so local and test setups keep working unchanged.
+    | so local and test setups keep working unchanged. When set to "s3" the
+    | files live in the private bucket (visibility "private", signed URLs).
     |
     */
 
@@ -95,6 +115,9 @@ return [
             ],
 
         's3' => $objectStorage,
+
+        // Aset branding publik (logo). Bucket terpisah dari `s3` bila AWS_PUBLIC_BUCKET disetel.
+        'public_assets' => $publicObjectStorage,
 
     ],
 
