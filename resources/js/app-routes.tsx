@@ -127,6 +127,7 @@ const ReportConfigurations = lazy(
     () => import('./pages/report-configurations/index'),
 );
 const ApiKeys = lazy(() => import('./pages/api-keys/index'));
+const PaymentGateways = lazy(() => import('./pages/payment-gateways/index'));
 const Webhooks = lazy(() => import('./pages/webhooks/index'));
 const ExchangeRates = lazy(() => import('./pages/exchange-rates/index'));
 const FxRevaluations = lazy(() => import('./pages/fx-revaluations/index'));
@@ -1336,6 +1337,14 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <ApiKeys />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/admin/payment-gateways"
+                    element={
+                        <P>
+                            <PaymentGateways />
                         </P>
                     }
                 />
