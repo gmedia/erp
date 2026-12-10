@@ -5,18 +5,20 @@ namespace App\Actions\Reports;
 use App\Models\TaxDocumentLine;
 use App\Models\TaxInvoice;
 use App\Models\WithholdingTaxSlip;
+use App\Services\Tax\CoretaxDigunggungDataset;
 use App\Support\Company\CompanyQueryScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Laporan Rekonsiliasi SPT Masa (blueprint T1A §5.3, §6 T1A-PR6-E).
+ * Laporan Rekonsiliasi SPT Masa (blueprint T1A §5.3, §6 T1A-PR6-E; T6C-POS-PR10 §5.4 Masalah 3).
  *
  * Seluruh penjumlahan memakai bcmath skala 2 agar tidak ada kesalahan pembulatan float.
  * Faktur & Nota Retur yang sudah diganti atau dibatalkan dikecualikan.
  *
  * Nilai yang dikembalikan per bagian:
  * - vat_output / vat_input : dpp, ppn, ppnbm bersih (faktur dikurangi nota retur)
+ * - vat_output_digunggung  : agregasi PPN ritel POS (bruto, retur, netto) + selisih waktu GL vs SPT
  * - vat_summary            : net PPN masa dan posisi kurang/lebih/nihil
  * - withholding_summary    : rekap Bukti Potong per (direction, tax_type)
  * - gl_reconciliation      : selisih PPN faktur vs rincian pajak tax_document_lines
@@ -43,20 +45,65 @@ class TaxReconciliationReportAction
 
         $outputNet = $this->netOf($outputVat);
         $inputNet = $this->netOf($inputVat);
+        $digunggung = $this->digunggungSummary($branchId, $taxPeriodYear, $taxPeriodMonth, $companyId);
 
-        $netPpnPayable = bcsub($outputNet['ppn'], $inputNet['ppn'], 2);
+        // PKP ritel: PPN keluaran Digunggung wajib ikut mengurangi PPN masukan supplier,
+        // jika tidak laporan salah menyatakan lebih_bayar.
+        $netPpnPayable = bcsub(bcadd($outputNet['ppn'], $digunggung['net_vat'], 2), $inputNet['ppn'], 2);
 
         return [
             'period' => ['tax_period_year' => $taxPeriodYear, 'tax_period_month' => $taxPeriodMonth],
             'branch_id' => $branchId,
             'vat_output' => $outputNet + ['count_by_status' => $outputVat['count_by_status']],
             'vat_input' => $inputNet + ['count_by_status' => $inputVat['count_by_status']],
+            'vat_output_digunggung' => $digunggung,
             'vat_summary' => [
                 'net_ppn_payable_idr' => $netPpnPayable,
                 'position' => $this->position($netPpnPayable),
             ],
             'withholding_summary' => $this->withholdingSummary($branchId, $taxPeriodYear, $taxPeriodMonth, $companyId),
             'gl_reconciliation' => $this->glReconciliation($branchId, $taxPeriodYear, $taxPeriodMonth, $companyId),
+        ];
+    }
+
+    /**
+     * Agregasi PPN Keluaran Digunggung ritel POS untuk satu masa pajak, tanpa double-count
+     * dengan Faktur Pajak B2B (hanya `pos_orders.tax_invoice_id IS NULL` yang dihitung).
+     *
+     * @return array<string, string>
+     */
+    private function digunggungSummary(?int $branchId, int $year, int $month, ?int $companyId): array
+    {
+        $dataset = app(CoretaxDigunggungDataset::class);
+        $aggregate = $dataset->aggregate($companyId, $branchId, $year, $month, true);
+
+        $grossDpp = '0.00';
+        $grossVat = '0.00';
+        $refundDpp = '0.00';
+        $refundVat = '0.00';
+        $netDpp = '0.00';
+        $netVat = '0.00';
+        $carry = '0.00';
+
+        foreach ($aggregate['rows'] as $row) {
+            $grossDpp = bcadd($grossDpp, (string) $row['gross_dpp'], 2);
+            $grossVat = bcadd($grossVat, (string) $row['gross_vat'], 2);
+            $refundDpp = bcadd($refundDpp, (string) $row['refund_dpp'], 2);
+            $refundVat = bcadd($refundVat, (string) $row['refund_vat'], 2);
+            $netDpp = bcadd($netDpp, (string) $row['net_dpp'], 2);
+            $netVat = bcadd($netVat, (string) $row['net_vat'], 2);
+            $carry = bcadd($carry, (string) $row['carry_to_amendment_amount'], 2);
+        }
+
+        return [
+            'gross_dpp' => $grossDpp,
+            'gross_vat' => $grossVat,
+            'refund_dpp' => $refundDpp,
+            'refund_vat' => $refundVat,
+            'net_dpp' => $netDpp,
+            'net_vat' => $netVat,
+            'carry_to_amendment_amount' => $carry,
+            ...$dataset->timingDifference($companyId, $branchId, $year, $month),
         ];
     }
 

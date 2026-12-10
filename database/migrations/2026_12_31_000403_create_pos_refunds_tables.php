@@ -32,8 +32,8 @@ return new class extends Migration
             $table->decimal('dpp_amount', 18, 2)->default(0);
             $table->decimal('tax_amount', 18, 2)->default(0);
             $table->decimal('grand_total', 18, 2);
-            $table->foreignId('coretax_export_batch_id')->nullable()->constrained('coretax_export_batches')->nullOnDelete();
-            $table->foreignId('nota_retur_tax_invoice_id')->nullable()->constrained('tax_invoices')->nullOnDelete();
+            $table->foreignId('coretax_export_batch_id')->nullable()->constrained('coretax_export_batches')->restrictOnDelete();
+            $table->foreignId('nota_retur_tax_invoice_id')->nullable()->constrained('tax_invoices')->restrictOnDelete();
             $table->foreignId('journal_entry_id')->nullable()->constrained('journal_entries')->restrictOnDelete();
             $table->foreignId('created_by')->constrained('users')->restrictOnDelete();
             $table->foreignId('approved_by_user_id')->constrained('users')->restrictOnDelete();
