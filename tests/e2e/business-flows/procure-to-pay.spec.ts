@@ -293,7 +293,11 @@ async function createGoodsReceiptViaUi(
     const created = await (await createResponse).json();
     await expect(dialog).toBeHidden();
 
-    const createdData = created.data as { id: number; gr_number: string };
+    const createdData = created.data as {
+        id: number;
+        ulid: string;
+        gr_number: string;
+    };
     const grNumber = String(createdData.gr_number);
 
     const row = page.getByRole('row').filter({ hasText: grNumber }).first();
@@ -307,7 +311,9 @@ async function createGoodsReceiptViaUi(
     await page.getByRole('option', { name: 'Confirmed', exact: true }).click();
     const updateResponse = page.waitForResponse(
         (response) =>
-            response.url().includes(`/api/goods-receipts/${createdData.id}`) &&
+            response
+                .url()
+                .includes(`/api/goods-receipts/${createdData.ulid}`) &&
             response.request().method() === 'PUT',
     );
     await editDialog

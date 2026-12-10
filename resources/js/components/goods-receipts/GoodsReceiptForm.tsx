@@ -82,7 +82,11 @@ const GOODS_RECEIPT_ITEM_COLUMNS: readonly ItemTableColumn[] = [
     },
 ];
 
-type PurchaseOrderOption = { po_number: string; status?: string };
+type PurchaseOrderOption = {
+    ulid?: string;
+    po_number: string;
+    status?: string;
+};
 
 const createEmptyGoodsReceiptItem =
     (): GoodsReceiptFormData['items'][number] => ({
@@ -197,6 +201,9 @@ export const GoodsReceiptForm = memo<GoodsReceiptFormProps>(
         const [selectedPoStatus, setSelectedPoStatus] = useState<
             string | undefined
         >(activeGoodsReceipt?.purchase_order?.status ?? undefined);
+        const [selectedPoUlid, setSelectedPoUlid] = useState<
+            string | undefined
+        >(activeGoodsReceipt?.purchase_order?.ulid ?? undefined);
         const isNewlyConfirming =
             watchedStatus === 'confirmed' &&
             activeGoodsReceipt?.status !== 'confirmed';
@@ -296,9 +303,10 @@ export const GoodsReceiptForm = memo<GoodsReceiptFormProps>(
                                 'Select purchase order',
                             )}
                             labelFn={(po) => po.po_number}
-                            onItemSelect={(po) =>
-                                setSelectedPoStatus(po.status)
-                            }
+                            onItemSelect={(po) => {
+                                setSelectedPoStatus(po.status);
+                                setSelectedPoUlid(po.ulid);
+                            }}
                         />
                         {isPoNotConfirmable && (
                             <Alert variant="destructive">
@@ -420,7 +428,9 @@ export const GoodsReceiptForm = memo<GoodsReceiptFormProps>(
                     onOpenChange={handleItemDialogOpenChange}
                     item={selectedItem}
                     onSave={handleSaveItem}
-                    purchaseOrderId={watchedPurchaseOrderId}
+                    purchaseOrderUlid={
+                        watchedPurchaseOrderId ? selectedPoUlid : undefined
+                    }
                     goodsReceiptId={
                         activeGoodsReceipt?.id
                             ? String(activeGoodsReceipt.id)
