@@ -158,6 +158,16 @@ return [
             'max_kb' => 5120,
         ],
 
+        // Bukti bayar non-tunai POS (T6C-POS-PR3, #1250): foto struk EDC/transfer. Disk ekspor (privat),
+        // batas 5 MB. Dipakai kasir lewat token terbatas `pos:operate` (hanya purpose ini yang diizinkan).
+        'pos_payment_proof' => [
+            'folder' => 'pos-payment-proofs',
+            'disk' => 'export',
+            'extensions' => ['jpg', 'jpeg', 'png', 'pdf'],
+            'mimes' => ['image/jpeg', 'image/png', 'application/pdf'],
+            'max_kb' => 5120,
+        ],
+
         // Lampiran proyek (T4C-PR1, #1073): kontrak, SOW, dan dokumen pendukung. Disk ekspor, batas 10 MB.
         'project_attachment' => [
             'folder' => 'projects/attachments',
