@@ -9,7 +9,6 @@ use App\Actions\PaymentGateway\CreatePaymentIntentAction;
 use App\Actions\PaymentGateway\SettlePaymentIntentAction;
 use App\DTOs\PaymentGateway\GatewayStatusInquiryResult;
 use App\Exceptions\ApiErrorException;
-use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Models\CustomerInvoice;
@@ -35,7 +34,7 @@ use Throwable;
  */
 class PaymentIntentController extends Controller
 {
-    use ResolvesBranchScope, ResolvesCompanyScope;
+    use ResolvesCompanyScope;
 
     private const SORTABLE = ['created_at', 'expires_at', 'paid_at', 'status', 'requested_amount'];
 
@@ -212,7 +211,7 @@ class PaymentIntentController extends Controller
     private function operatorBranchId(int $companyId): ?int
     {
         try {
-            return app(BranchScopeResolver::class)->resolve(Auth::user(), null, companyId: $companyId);
+            return app(BranchScopeResolver::class)->resolve(Auth::user(), null, strict: true, companyId: $companyId);
         } catch (ApiErrorException) {
             // Cabang operator di luar perusahaan aktif: perlakukan sebagai tidak ada (404 seragam).
             throw new NotFoundHttpException;

@@ -167,10 +167,8 @@ class SettlePaymentIntentAction
             return $intent;
         }
 
-        // Mode merchant: tidak ada surcharge pelanggan, seluruh nominal bayar adalah pokok piutang.
-        $surcharge = $config->fee_bearing_mode === PaymentGatewayConfig::FEE_BEARING_CUSTOMER
-            ? (string) $intent->customer_surcharge_amount
-            : '0.00';
+        // Snapshot surcharge saat intent diterbitkan; perubahan setting admin di tengah jalan tidak boleh memengaruhinya.
+        $surcharge = bcadd((string) $intent->customer_surcharge_amount, '0', 2);
         $recognizedSurcharge = bccomp($gross, $surcharge, 2) > 0 ? $surcharge : $gross;
         $principalPaid = bccomp($gross, $surcharge, 2) > 0 ? bcsub($gross, $surcharge, 2) : '0.00';
 
@@ -181,22 +179,20 @@ class SettlePaymentIntentAction
             [$receipt, $finalStatus] = $this->bookReceipt($intent, $invoice, $accounts['clearing'], $principalPaid, $effectiveDate, $paidAtResolved);
         }
 
-        $surchargeEntry = null;
-        if (bccomp($recognizedSurcharge, '0.00', 2) > 0) {
-            $base = $this->fx->toBaseAmount($recognizedSurcharge, (string) $intent->exchange_rate);
-            $surchargeEntry = $this->postFeeJournal($intent, $effectiveDate, $accounts['clearing'], $accounts['fee'], $base, recovery: true);
-        }
+        $recoveryBase = bccomp($recognizedSurcharge, '0.00', 2) > 0
+            ? $this->fx->toBaseAmount($recognizedSurcharge, (string) $intent->exchange_rate)
+            : '0.00';
+        $feeBase = bccomp($fee, '0.00', 2) > 0
+            ? $this->fx->toBaseAmount($fee, (string) $intent->exchange_rate)
+            : '0.00';
 
-        $feeEntry = null;
-        if (bccomp($fee, '0.00', 2) > 0) {
-            $base = $this->fx->toBaseAmount($fee, (string) $intent->exchange_rate);
-            $feeEntry = $this->postFeeJournal($intent, $effectiveDate, $accounts['clearing'], $accounts['fee'], $base, recovery: false);
-        }
+        // Satu jurnal berimbang untuk pemulihan surcharge dan beban MDR penyedia.
+        $feeEntry = $this->postFeeJournal($intent, $effectiveDate, $accounts['clearing'], $accounts['fee'], $recoveryBase, $feeBase);
 
         $intent->forceFill([
             'status' => $finalStatus,
             'ar_receipt_id' => $receipt?->id,
-            'fee_journal_entry_id' => ($feeEntry ?? $surchargeEntry)?->id,
+            'fee_journal_entry_id' => $feeEntry?->id,
         ])->save();
 
         $this->markEvent($webhookEventId, $intent, PaymentWebhookEvent::STATUS_PROCESSED);
@@ -297,7 +293,12 @@ class SettlePaymentIntentAction
             $clearing = $this->resolveControlAccount->resolveLeafCounterpart(Account::query()->findOrFail($config->clearing_account_id), $effectiveDate);
             $fee = $this->resolveControlAccount->resolveLeafCounterpart(Account::query()->findOrFail($config->fee_expense_account_id), $effectiveDate);
             // Akun kontrol piutang diposting oleh PostArReceiptJournalAction; pastikan ada sebelum receipt dibuat.
-            $this->resolveControlAccount->execute(PostArReceiptJournalAction::AR_CONTROL_ACCOUNT_CODE, $effectiveDate);
+            $arAccount = $this->resolveControlAccount->execute(PostArReceiptJournalAction::AR_CONTROL_ACCOUNT_CODE, $effectiveDate);
+
+            // Akun kontrol yang masih punya anak tidak bisa diposting: karantina, bukan crash 422.
+            if ($arAccount->children()->exists()) {
+                return null;
+            }
         } catch (ValidationException) {
             return null;
         }
@@ -310,35 +311,38 @@ class SettlePaymentIntentAction
         string $effectiveDate,
         Account $clearing,
         Account $fee,
-        string $baseAmount,
-        bool $recovery,
-    ): JournalEntry {
-        $memo = ($recovery ? 'Pemulihan biaya layanan ' : 'Biaya payment gateway ') . $intent->merchant_reference;
+        string $recoveryBase,
+        string $feeBase,
+    ): ?JournalEntry {
+        $lines = [];
+
+        if (bccomp($recoveryBase, '0.00', 2) > 0) {
+            $memo = 'Pemulihan biaya layanan ' . $intent->merchant_reference;
+            $lines[] = ['account_id' => $clearing->id, 'debit' => $recoveryBase, 'credit' => 0, 'memo' => $memo];
+            $lines[] = ['account_id' => $fee->id, 'debit' => 0, 'credit' => $recoveryBase, 'memo' => $memo];
+        }
+
+        if (bccomp($feeBase, '0.00', 2) > 0) {
+            $memo = 'Biaya payment gateway ' . $intent->merchant_reference;
+            $lines[] = ['account_id' => $fee->id, 'debit' => $feeBase, 'credit' => 0, 'memo' => $memo];
+            $lines[] = ['account_id' => $clearing->id, 'debit' => 0, 'credit' => $feeBase, 'memo' => $memo];
+        }
+
+        if ($lines === []) {
+            return null;
+        }
 
         return $this->createJournalEntry->execute([
             'entry_date' => $effectiveDate,
             'reference' => $intent->merchant_reference,
-            'description' => $memo,
+            'description' => 'Biaya & pemulihan payment gateway ' . $intent->merchant_reference,
             'status' => 'posted',
             'journal_type' => 'system',
             'source_type' => PaymentIntent::class,
             'source_id' => $intent->id,
             'branch_id' => $intent->branch_id,
             'company_id' => $intent->company_id,
-            'lines' => [
-                [
-                    'account_id' => $recovery ? $clearing->id : $fee->id,
-                    'debit' => $baseAmount,
-                    'credit' => 0,
-                    'memo' => $memo,
-                ],
-                [
-                    'account_id' => $recovery ? $fee->id : $clearing->id,
-                    'debit' => 0,
-                    'credit' => $baseAmount,
-                    'memo' => $memo,
-                ],
-            ],
+            'lines' => $lines,
         ]);
     }
 

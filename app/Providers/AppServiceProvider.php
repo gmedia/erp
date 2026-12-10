@@ -270,7 +270,7 @@ class AppServiceProvider extends ServiceProvider
                 return Limit::none();
             }
 
-            return Limit::perMinute(120)->by($request->ip() . '|' . (string) $request->route('configUlid'));
+            return Limit::perMinute(120)->by($request->ip() . '|' . strtolower((string) $request->route('configUlid')));
         });
     }
 

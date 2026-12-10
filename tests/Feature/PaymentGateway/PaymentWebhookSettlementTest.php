@@ -21,12 +21,14 @@ use App\Models\PaymentGatewayConfig;
 use App\Models\PaymentIntent;
 use App\Models\PaymentWebhookEvent;
 use App\Models\PeriodClosing;
+use App\Models\Permission;
 use App\Models\SecurityLog;
 use App\Models\User;
 use App\Services\PaymentGateway\PaymentGatewayManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
 use Tests\Traits\CreatesBranchScopedUser;
@@ -464,6 +466,86 @@ describe('webhook security', function () {
         expect(ArReceipt::query()->count())->toBe(0);
     });
 
+    test('a malformed CIDR entry fails closed instead of being read as /0', function (mixed $allowed) {
+        $world = settlementWorld(['credentials_encrypted' => ['api_key' => 'x', 'allowed_cidrs' => $allowed]]);
+
+        postSettlementWebhook($world, settlementPayload($world))->assertForbidden();
+
+        expect(ArReceipt::query()->count())->toBe(0);
+    })->with([
+        'non numeric prefix' => [['203.0.113.10/abc']],
+        'prefix too long for ipv4' => [['10.0.0.0/33']],
+        'zero prefix' => [['0.0.0.0/0']],
+        'garbage entry' => [['not-an-ip']],
+        'one bad entry among valid' => [['127.0.0.1', '203.0.113.10/abc']],
+        'not an array' => ['127.0.0.1'],
+    ]);
+
+    test('a well formed CIDR allowlist containing the caller is accepted', function () {
+        $world = settlementWorld(['credentials_encrypted' => ['api_key' => 'x', 'allowed_cidrs' => ['127.0.0.1/32', '10.0.0.0/8']]]);
+
+        postSettlementWebhook($world, settlementPayload($world))->assertOk();
+
+        expect(ArReceipt::query()->count())->toBe(1);
+    });
+
+    test('a non numeric provider timestamp header fails closed', function () {
+        $world = settlementWorld();
+
+        postJson(
+            '/api/webhooks/payment-gateways/fake_va/' . $world['config']->ulid,
+            settlementPayload($world),
+            ['x-callback-token' => SETTLEMENT_WEBHOOK_SECRET, 'x-timestamp' => 'abc'],
+        )->assertUnauthorized();
+
+        expect(ArReceipt::query()->count())->toBe(0);
+    });
+
+    test('a conflicting provider intent id does not fall through to another intent', function () {
+        $world = settlementWorld();
+
+        postSettlementWebhook($world, settlementPayload($world, ['provider_intent_id' => 'prov-milik-intent-lain']))->assertOk();
+
+        expect(ArReceipt::query()->count())->toBe(0)
+            ->and($world['intent']->refresh()->status)->toBe(PaymentIntent::STATUS_AWAITING_PAYMENT)
+            ->and(PaymentWebhookEvent::query()->sole()->processing_status)->toBe(PaymentWebhookEvent::STATUS_FAILED_RETRYABLE);
+    });
+
+    test('the provider intent id is used only when the merchant reference is absent', function () {
+        $world = settlementWorld();
+
+        postSettlementWebhook($world, settlementPayload($world, [
+            'reference' => null,
+            'provider_intent_id' => $world['intent']->provider_intent_id,
+        ]))->assertOk();
+
+        expect(ArReceipt::query()->count())->toBe(1);
+    });
+
+    test('an event already being processed under the atomic lock is acknowledged without reprocessing', function () {
+        $world = settlementWorld();
+        $payload = settlementPayload($world);
+        $lock = Cache::lock("pg_wh_lock:{$world['config']->id}:{$payload['event_id']}", 60);
+        expect($lock->get())->toBeTrue();
+
+        postSettlementWebhook($world, $payload)->assertOk();
+        $lock->release();
+
+        expect(ArReceipt::query()->count())->toBe(0)
+            ->and(PaymentWebhookEvent::query()->count())->toBe(0)
+            ->and($world['intent']->refresh()->status)->toBe(PaymentIntent::STATUS_AWAITING_PAYMENT);
+    });
+
+    test('the permission migration is idempotent', function () {
+        $migration = require database_path('migrations/2026_12_31_000300_add_payment_intent_permissions.php');
+
+        $migration->up();
+        $migration->up();
+
+        expect(Permission::query()->where('name', 'like', 'payment_intent%')->count())->toBe(5)
+            ->and(Permission::query()->where('name', 'payment_intent')->count())->toBe(1);
+    });
+
     test('an unknown merchant reference is acknowledged without posting', function () {
         $world = settlementWorld();
 
@@ -541,8 +623,39 @@ describe('underpayment, overpayment, surcharge and void invoice', function () {
             ->and(settlementBalance('11130'))->toBe($intent->net_settled_amount)
             ->and(settlementBalance('52210'))->toBe('-2000.00');
 
+        // Satu jurnal berimbang 4 baris (pemulihan surcharge + MDR) yang tertaut ke fee_journal_entry_id.
         $journals = JournalEntry::query()->where('source_type', PaymentIntent::class)->where('source_id', $intent->id)->get();
-        expect($journals)->toHaveCount(2);
+        expect($journals)->toHaveCount(1)
+            ->and($intent->fee_journal_entry_id)->toBe($journals->first()->id)
+            ->and($journals->first()->lines()->count())->toBe(4);
+    });
+
+    test('the surcharge snapshot on the intent wins over a later change of the fee bearing mode', function () {
+        $world = settlementWorld(['fee_bearing_mode' => 'customer']);
+        $world['config']->update(['fee_bearing_mode' => 'merchant']);
+
+        postSettlementWebhook($world, settlementPayload($world, ['gross' => '1009000.00', 'fee' => '7000.00']))->assertOk();
+
+        $intent = $world['intent']->refresh();
+
+        expect($intent->status)->toBe(PaymentIntent::STATUS_SUCCEEDED)
+            ->and(settlementMoney(ArReceipt::query()->sole()->total_amount))->toBe('1000000.00');
+    });
+
+    test('a paid amount below the customer surcharge books only the recovery and no receipt', function () {
+        $world = settlementWorld(['fee_bearing_mode' => 'customer']);
+
+        postSettlementWebhook($world, settlementPayload($world, ['gross' => '5000.00', 'fee' => '0.00']))->assertOk();
+
+        $intent = $world['intent']->refresh();
+
+        expect($intent->status)->toBe(PaymentIntent::STATUS_PARTIALLY_PAID)
+            ->and(ArReceipt::query()->count())->toBe(0)
+            ->and($intent->fee_journal_entry_id)->not->toBeNull()
+            ->and(settlementJournalLines(JournalEntry::query()->findOrFail($intent->fee_journal_entry_id)))->toBe([
+                ['11130', '5000.00', '0.00'],
+                ['52210', '0.00', '5000.00'],
+            ]);
     });
 
     test('a payment arriving after the invoice was voided is booked unallocated and the invoice stays void', function () {
@@ -563,6 +676,25 @@ describe('underpayment, overpayment, surcharge and void invoice', function () {
                 ['11130', '1000000.00', '0.00'],
                 ['11200', '0.00', '1000000.00'],
             ]);
+    });
+
+    test('a manually paid invoice cancels the remaining active payment instruction', function () {
+        $world = settlementWorld();
+
+        $world['invoice']->update(['status' => 'paid']);
+
+        expect($world['intent']->refresh()->status)->toBe(PaymentIntent::STATUS_CANCELLED)
+            ->and($world['driver']->cancelled)->toBe([$world['intent']->provider_intent_id]);
+    });
+
+    test('a manually paid invoice leaves an already settled intent untouched', function () {
+        $world = settlementWorld();
+
+        postSettlementWebhook($world, settlementPayload($world))->assertOk();
+        $world['invoice']->refresh()->update(['status' => 'paid', 'notes' => 'dicek ulang']);
+
+        expect($world['intent']->refresh()->status)->toBe(PaymentIntent::STATUS_SUCCEEDED)
+            ->and($world['driver']->cancelled)->toBe([]);
     });
 
     test('cancelling an invoice cancels its active payment instructions at the provider', function () {

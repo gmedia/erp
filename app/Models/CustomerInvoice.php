@@ -159,10 +159,10 @@ class CustomerInvoice extends Model
             }
         });
 
-        // T5B-PG-PR5 (#1210): faktur yang dibatalkan/void membatalkan instruksi pembayaran online yang
+        // T5B-PG-PR5 (#1210): faktur yang dibatalkan/void/lunas (pelunasan manual, CreditNote penuh) membatalkan instruksi pembayaran online yang
         // masih aktif. Setelah commit agar panggilan ke penyedia tidak menahan transaksi dokumen.
         static::saved(function (CustomerInvoice $invoice): void {
-            if ($invoice->wasChanged('status') && in_array($invoice->status, ['cancelled', 'void'], true)) {
+            if ($invoice->wasChanged('status') && in_array($invoice->status, ['cancelled', 'void', 'paid'], true)) {
                 DB::afterCommit(fn (): int => app(CancelActivePaymentIntentsAction::class)->execute($invoice));
             }
         });
