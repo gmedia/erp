@@ -5,6 +5,8 @@ namespace App\Services\Wms;
 use App\Exceptions\ApiErrorException;
 use App\Models\DeliveryOrder;
 use App\Models\DocumentLotAllocation;
+use App\Models\PosOrder;
+use App\Models\PosRefund;
 use App\Models\Product;
 use App\Models\ProductLot;
 use App\Models\ProductSerial;
@@ -42,6 +44,8 @@ class AllocateStockLotsService
     private const TYPE_DELIVERY_ORDER_ITEM = 'delivery_order_items';
 
     private const MOVEMENT_SALES_RETURN = 'sales_return';
+
+    private const MOVEMENT_POS_RETURN = 'pos_return';
 
     private const MOVEMENT_TRANSFER_IN = 'transfer_in';
 
@@ -227,6 +231,9 @@ class AllocateStockLotsService
 
         $picked = [];
         $remaining = $quantity;
+        $alreadyReturned = $movement->movement_type === self::MOVEMENT_POS_RETURN
+            ? $this->previouslyReturnedLots($movement)
+            : [];
 
         foreach ($source->lotAllocations()->with(['lot', 'serial'])->orderBy('id')->get() as $row) {
             if (bccomp($remaining, self::ZERO, self::SCALE) <= 0) {
@@ -241,6 +248,21 @@ class AllocateStockLotsService
             }
 
             $take = $row->serial !== null ? self::ONE : $this->minAmount($this->amount($row->quantity), $remaining);
+
+            // Retur POS bertahap: kuantitas lot yang sudah dikembalikan refund sebelumnya tidak boleh
+            // diambil ulang, agar lot pertama tidak dipulihkan melebihi alokasi penjualan asal.
+            if ($row->serial === null && $row->product_lot_id !== null) {
+                $available = bcsub(
+                    $this->amount($row->quantity),
+                    $alreadyReturned[(int) $row->product_lot_id] ?? self::ZERO,
+                    self::SCALE,
+                );
+                $take = $this->minAmount($available, $remaining);
+
+                if (! $this->isPositive($take)) {
+                    continue;
+                }
+            }
 
             $picked[] = [
                 'lot_number' => $row->lot?->lot_number,
@@ -302,6 +324,89 @@ class AllocateStockLotsService
                 ->where('movement_type', 'transfer_out')
                 ->where('source_line_id', $movement->source_line_id)
                 ->first();
+        }
+
+        if ($movement->movement_type === self::MOVEMENT_POS_RETURN) {
+            $orderId = $this->posOrderIdForReturn($movement);
+
+            if ($orderId === null) {
+                return null;
+            }
+
+            // Movement `pos_return` menunjuk baris `pos_order_items` asal; movement `sales` POS
+            // menyimpan kunci yang sama sehingga lot/serial yang kembali deterministik.
+            return StockMovement::query()
+                ->where('reference_type', PosOrder::class)
+                ->where('reference_id', $orderId)
+                ->where('movement_type', 'sales')
+                ->where('source_line_id', $movement->source_line_id)
+                ->where('warehouse_id', $movement->warehouse_id)
+                ->first();
+        }
+
+        return null;
+    }
+
+    /**
+     * Kuantitas per lot yang sudah dipulihkan movement `pos_return` sebelumnya untuk baris pesanan
+     * yang sama (retur parsial bertahap). Serial ditangani lewat status `in_stock` di sourceRows().
+     *
+     * @return array<int, string>
+     */
+    private function previouslyReturnedLots(StockMovement $movement): array
+    {
+        $orderId = $this->posOrderIdForReturn($movement);
+
+        if ($orderId === null) {
+            return [];
+        }
+
+        $refundIds = PosRefund::query()->where('pos_order_id', $orderId)->pluck('id');
+        $movementIds = StockMovement::query()
+            ->where('movement_type', self::MOVEMENT_POS_RETURN)
+            ->where('source_line_id', $movement->source_line_id)
+            ->where('warehouse_id', $movement->warehouse_id)
+            ->where('id', '!=', $movement->id)
+            ->where(function (Builder $query) use ($orderId, $refundIds): void {
+                $query->where(function (Builder $order) use ($orderId): void {
+                    $order->where('reference_type', PosOrder::class)->where('reference_id', $orderId);
+                })->orWhere(function (Builder $refund) use ($refundIds): void {
+                    $refund->where('reference_type', PosRefund::class)->whereIn('reference_id', $refundIds);
+                });
+            })
+            ->pluck('id');
+
+        if ($movementIds->isEmpty()) {
+            return [];
+        }
+
+        $totals = [];
+
+        foreach (StockMovementLot::query()->whereIn('stock_movement_id', $movementIds)->get() as $row) {
+            if ($row->product_lot_id === null) {
+                continue;
+            }
+
+            $lotId = (int) $row->product_lot_id;
+            $totals[$lotId] = bcadd($totals[$lotId] ?? self::ZERO, $this->amount($row->quantity), self::SCALE);
+        }
+
+        return $totals;
+    }
+
+    /**
+     * Pesanan asal movement `pos_return`: void menunjuk langsung PosOrder, refund menunjuk PosRefund.
+     */
+    private function posOrderIdForReturn(StockMovement $movement): ?int
+    {
+        if ($movement->reference_type === PosOrder::class) {
+            return (int) $movement->reference_id;
+        }
+
+        if ($movement->reference_type === PosRefund::class) {
+            $orderId = PosRefund::query()->whereKey($movement->reference_id)->value('pos_order_id');
+
+            return $orderId === null ? null : (int) $orderId;
         }
 
         return null;

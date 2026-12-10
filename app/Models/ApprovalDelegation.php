@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicUlid;
 use Database\Factories\ApprovalDelegationFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -11,6 +12,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property string $ulid
  * @property int $delegator_user_id
  * @property int $delegate_user_id
  * @property string|null $approvable_type
@@ -44,6 +46,8 @@ class ApprovalDelegation extends Model
 {
     /** @use HasFactory<ApprovalDelegationFactory> */
     use HasFactory;
+
+    use HasPublicUlid;
 
     /**
      * The attributes that are mass assignable.

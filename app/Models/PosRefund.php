@@ -137,6 +137,9 @@ class PosRefund extends Model
         return $this->belongsTo(TaxInvoice::class, 'nota_retur_tax_invoice_id');
     }
 
+    /**
+     * @return HasMany<PosRefundItem, $this>
+     */
     public function items(): HasMany
     {
         return $this->hasMany(PosRefundItem::class);

@@ -257,7 +257,7 @@ describe('Approval Flow API Endpoints', function () {
             'can_reject' => true,
         ]);
 
-        $response = getJson("/api/approval-flows/{$flow->id}");
+        $response = getJson("/api/approval-flows/{$flow->ulid}");
 
         $response->assertOk()
             ->assertJsonStructure([
@@ -311,7 +311,7 @@ describe('Approval Flow API Endpoints', function () {
             ],
         ];
 
-        $response = putJson("/api/approval-flows/{$flow->id}", $payload);
+        $response = putJson("/api/approval-flows/{$flow->ulid}", $payload);
 
         $response->assertOk()
             ->assertJsonFragment([
@@ -331,7 +331,7 @@ describe('Approval Flow API Endpoints', function () {
     test('update ignores unique code validation for same flow', function () {
         $flow = ApprovalFlow::factory()->create(['code' => 'EXISTING_CODE']);
 
-        $response = putJson("/api/approval-flows/{$flow->id}", [
+        $response = putJson("/api/approval-flows/{$flow->ulid}", [
             'name' => 'Updated Name',
             'code' => 'EXISTING_CODE', // Same code should be allowed
             'approvable_type' => $flow->approvable_type,
@@ -373,7 +373,7 @@ describe('Approval Flow API Endpoints', function () {
     test('destroy removes approval flow and returns 204 status', function () {
         $flow = ApprovalFlow::factory()->create();
 
-        $response = deleteJson("/api/approval-flows/{$flow->id}");
+        $response = deleteJson("/api/approval-flows/{$flow->ulid}");
 
         $response->assertNoContent();
 

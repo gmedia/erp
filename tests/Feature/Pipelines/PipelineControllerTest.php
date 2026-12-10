@@ -50,7 +50,7 @@ it('can filter pipelines by entity_type', function () {
 it('can show a pipeline', function () {
     $pipeline = Pipeline::factory()->create();
 
-    $response = $this->actingAs($this->user)->getJson("/api/pipelines/{$pipeline->id}");
+    $response = $this->actingAs($this->user)->getJson("/api/pipelines/{$pipeline->ulid}");
 
     $response->assertStatus(200)
         ->assertJsonPath('data.id', $pipeline->id)
@@ -101,7 +101,7 @@ it('can update a pipeline', function () {
         'is_active' => false,
     ];
 
-    $response = $this->actingAs($this->user)->putJson("/api/pipelines/{$pipeline->id}", $payload);
+    $response = $this->actingAs($this->user)->putJson("/api/pipelines/{$pipeline->ulid}", $payload);
 
     $response->assertStatus(200)
         ->assertJsonPath('data.name', 'Updated Name');
@@ -123,7 +123,7 @@ it('ignores unique validation for its own code during update', function () {
         'entity_type' => 'App\\Models\\Asset',
     ];
 
-    $response = $this->actingAs($this->user)->putJson("/api/pipelines/{$pipeline->id}", $payload);
+    $response = $this->actingAs($this->user)->putJson("/api/pipelines/{$pipeline->ulid}", $payload);
 
     $response->assertStatus(200);
 });
@@ -131,7 +131,7 @@ it('ignores unique validation for its own code during update', function () {
 it('can delete a pipeline', function () {
     $pipeline = Pipeline::factory()->create();
 
-    $response = $this->actingAs($this->user)->deleteJson("/api/pipelines/{$pipeline->id}");
+    $response = $this->actingAs($this->user)->deleteJson("/api/pipelines/{$pipeline->ulid}");
 
     $response->assertStatus(204);
 

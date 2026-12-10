@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicUlid;
 use Database\Factories\ApprovalRequestFactory;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -13,6 +14,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property string $ulid
  * @property int $approval_flow_id
  * @property string $approvable_type
  * @property int $approvable_id
@@ -51,6 +53,8 @@ class ApprovalRequest extends Model
 {
     /** @use HasFactory<ApprovalRequestFactory> */
     use HasFactory;
+
+    use HasPublicUlid;
 
     /**
      * The attributes that are mass assignable.
