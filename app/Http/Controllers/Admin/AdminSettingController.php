@@ -88,6 +88,8 @@ class AdminSettingController extends Controller
             'manufacturing_wip_account_id',
             'manufacturing_overhead_applied_account_id',
             'manufacturing_variance_account_id',
+            'payment_gateway_clearing_account_id',
+            'payment_gateway_fee_expense_account_id',
         ];
 
         foreach ($accountKeys as $key) {
