@@ -371,6 +371,20 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `pos.stock_variance_already_resolved` | 409 | `POST /api/pos/stock-variances/{posStockVariance}/reconcile` | This stock variance has already been reconciled. |
 | `pos.variance_replenishment_stock_insufficient` | 422 | `POST /api/pos/stock-variances/{posStockVariance}/reconcile` | Physical stock, lots, or serials at the POS warehouse are still insufficient to reconcile this variance. |
 | `pos.stock_variance_counter_account_invalid` | 422 | `POST /api/pos/stock-variances/{posStockVariance}/reconcile` | The counter account is invalid, not postable, or the same as the POS inventory shortage clearing account. |
+| `pos.shift_already_open` | 409 | `POST /api/pos/v1/shifts` | This POS terminal still has an open shift. Close it before opening a new shift. |
+| `pos.shift_already_closed` | 409 | `PATCH /api/pos/v1/shifts/{posShift}` | This POS shift is already closed. Replay the original closing request to retry idempotently. |
+| `pos.idempotency_key_conflict` | 409 | `POST /api/pos/v1/shifts`, `POST /api/pos/v1/cash-movements` | This idempotency key is already used by a different POS shift or cash movement. |
+| `pos.amount_invalid` | 422 | `POST /api/pos/v1/shifts`, `POST /api/pos/v1/cash-movements`, `PATCH /api/pos/v1/shifts/{posShift}` | The amount must be a plain decimal greater than zero with at most 16 integer digits and 2 decimal places. |
+| `pos.account_mapping_missing` | 422 | `POST /api/pos/v1/shifts`, `POST /api/pos/v1/cash-movements`, `PATCH /api/pos/v1/shifts/{posShift}` | A POS cash account has no active leaf counterpart in the COA effective on the posting date. |
+| `pos.posting_period_unavailable` | 422 | `POST /api/pos/v1/shifts`, `POST /api/pos/v1/cash-movements`, `PATCH /api/pos/v1/shifts/{posShift}` | No open fiscal period with an active COA is available for the POS posting date. |
+| `pos.variance_self_approval_forbidden` | 403 | `PATCH /api/pos/v1/shifts/{posShift}` | A cashier cannot approve their own cash variance; a different authorized supervisor is required. |
+| `pos.variance_supervisor_unauthorized` | 403 | `PATCH /api/pos/v1/shifts/{posShift}` | The supervisor credentials, permission, or branch access are not valid for this cash variance approval. |
+| `pos.variance_supervisor_throttled` | 429 | `PATCH /api/pos/v1/shifts/{posShift}` | Too many supervisor approval attempts for this cash variance. Try again later. |
+| `pos.counter_account_equals_drawer` | 422 | `POST /api/pos/v1/shifts`, `POST /api/pos/v1/cash-movements`, `PATCH /api/pos/v1/shifts/{posShift}` | The counter account must differ from the POS cash drawer account. |
+| `pos.terminal_in_use` | 422 | `DELETE /api/pos/terminals/{posTerminal}` | This POS terminal already has shifts or orders and cannot be deleted. Deactivate it instead. |
+| `pos.shift_not_closing_review` | 409 | `POST /api/pos/shifts/{posShift}/approve-variance` | Only a POS shift awaiting variance review can be approved. |
+| `pos.terminal_has_active_shift` | 422 | `PUT /api/pos/terminals/{posTerminal}` | This POS terminal still has an open or closing-review shift. Close the shift before changing its branch, warehouse, or cash drawer account. |
+| `pos.warehouse_branch_mismatch` | 422 | `POST /api/pos/terminals`, `PUT /api/pos/terminals/{posTerminal}` | The selected warehouse does not belong to the terminal branch. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 
