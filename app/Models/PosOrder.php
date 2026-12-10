@@ -70,6 +70,8 @@ use Illuminate\Support\Carbon;
  * @property-read Collection<int, PosPayment> $payments
  * @property-read Collection<int, PosStockVariance> $stockVariances
  * @property-read Collection<int, PaymentIntent> $paymentIntents
+ *
+ * @mixin \Eloquent
  */
 class PosOrder extends Model
 {
