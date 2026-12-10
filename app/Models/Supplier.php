@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\AssignsCompanyId;
+use App\Models\Concerns\HasPublicUlid;
 use Database\Factories\SupplierFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -12,6 +13,7 @@ use Illuminate\Support\Carbon;
 /**
  * @property int $id
  * @property int|null $company_id
+ * @property string $ulid
  * @property string $name
  * @property string|null $email
  * @property string|null $phone
@@ -51,7 +53,7 @@ use Illuminate\Support\Carbon;
 class Supplier extends Model
 {
     /** @use HasFactory<SupplierFactory> */
-    use AssignsCompanyId, HasFactory;
+    use AssignsCompanyId, HasFactory, HasPublicUlid;
 
     /**
      * The attributes that are mass assignable.

@@ -108,3 +108,46 @@ test('ulid hasil backfill mengikuti urutan created_at', function () {
 
     expect($byCreated)->toBe($sortedUlids);
 });
+
+test('drop menghapus unique index dan kolom ulid', function () {
+    seedUlidProbeRows(3);
+    PublicUlidColumn::add('ulid_backfill_probes');
+
+    PublicUlidColumn::drop('ulid_backfill_probes');
+
+    expect(Schema::hasColumn('ulid_backfill_probes', 'ulid'))->toBeFalse()
+        ->and(DB::table('ulid_backfill_probes')->count())->toBe(3);
+});
+
+test('drop menghapus kolom ulid yang belum punya unique index', function () {
+    seedUlidProbeRows(2);
+    Schema::table('ulid_backfill_probes', function (Blueprint $table) {
+        $table->char('ulid', 26)->nullable()->after('id');
+    });
+
+    PublicUlidColumn::drop('ulid_backfill_probes');
+
+    expect(Schema::hasColumn('ulid_backfill_probes', 'ulid'))->toBeFalse()
+        ->and(DB::table('ulid_backfill_probes')->count())->toBe(2);
+});
+
+test('drop idempoten bila kolom ulid sudah tidak ada', function () {
+    seedUlidProbeRows(2);
+
+    PublicUlidColumn::drop('ulid_backfill_probes');
+    PublicUlidColumn::drop('ulid_backfill_probes');
+
+    expect(Schema::hasColumn('ulid_backfill_probes', 'ulid'))->toBeFalse()
+        ->and(DB::table('ulid_backfill_probes')->count())->toBe(2);
+});
+
+test('add dapat dijalankan ulang setelah drop', function () {
+    seedUlidProbeRows(3);
+    PublicUlidColumn::add('ulid_backfill_probes');
+    PublicUlidColumn::drop('ulid_backfill_probes');
+
+    PublicUlidColumn::add('ulid_backfill_probes');
+
+    expect(DB::table('ulid_backfill_probes')->pluck('ulid')->unique())->toHaveCount(3)
+        ->and(Schema::hasIndex('ulid_backfill_probes', ['ulid'], 'unique'))->toBeTrue();
+});

@@ -30,7 +30,26 @@ trait InteractsWithIndexRequest
     ): LengthAwarePaginator {
         ['perPage' => $perPage, 'page' => $page] = $this->getPaginationParams($request, $defaultPerPage);
 
+        $this->applyRequestIdFilter($request, $query);
+
         return $this->paginateIndexQuery($query, $perPage, $page);
+    }
+
+    /**
+     * Filter PK eksak opsional `?id=<int positif>` untuk resolusi label AsyncSelect tanpa
+     * memakai path `/{id}`. Dipasang pada query yang sudah dibatasi perusahaan/cabang oleh
+     * caller (`scopeToCompany`), sehingga tidak pernah melewati isolasi tersebut.
+     */
+    private function applyRequestIdFilter(Request $request, Builder $query): void
+    {
+        // Baca InputBag langsung: `query()` adalah method call yang akan ditangkap Mockery
+        // pada unit test (`Mockery::mock(Index*Request::class)`), sedangkan property `query`
+        // tidak terinisialisasi pada mock sehingga `isset()` aman dan tidak memicu `__call`.
+        $id = isset($request->query) ? $request->query->get('id') : null;
+
+        if (is_string($id) && ctype_digit($id) && (int) $id > 0) {
+            $query->whereKey((int) $id);
+        }
     }
 
     private function normalizeIndexSortDirection(?string $sortDirection): string
@@ -138,6 +157,7 @@ trait InteractsWithIndexRequest
     ): LengthAwarePaginator {
         ['perPage' => $perPage, 'page' => $page] = $this->getPaginationParams($request);
 
+        $this->applyRequestIdFilter($request, $query);
         $this->applySearchOrPrimaryFilters($request, $query, $filterService, $searchFields, $primaryFilterKeys);
 
         if ($filterKeys !== []) {
@@ -166,6 +186,7 @@ trait InteractsWithIndexRequest
     ): LengthAwarePaginator {
         ['perPage' => $perPage, 'page' => $page] = $this->getPaginationParams($request);
 
+        $this->applyRequestIdFilter($request, $query);
         $this->applyRequestSearch($request, $query, $filterService, $searchFields);
         $this->applyRequestFilters($request, $query, $filterService, $filterKeys);
         $this->applyIndexSorting($request, $query, $filterService, $defaultSortBy, $allowedSorts);
@@ -188,6 +209,7 @@ trait InteractsWithIndexRequest
     ): LengthAwarePaginator {
         ['perPage' => $perPage, 'page' => $page] = $this->getPaginationParams($request);
 
+        $this->applyRequestIdFilter($request, $query);
         $this->applyRequestFilters($request, $query, $filterService, $filterKeys);
         $this->applyIndexSorting($request, $query, $filterService, $defaultSortBy, $allowedSorts);
 
@@ -210,6 +232,7 @@ trait InteractsWithIndexRequest
         array $allowedSorts,
         string $sortDirectionField = 'sort_direction'
     ): LengthAwarePaginator|Collection {
+        $this->applyRequestIdFilter($request, $query);
         $this->applyRequestSearch($request, $query, $filterService, $searchFields);
         $this->applyRequestFilters($request, $query, $filterService, $filterKeys);
         $this->applyIndexSorting(
@@ -245,6 +268,7 @@ trait InteractsWithIndexRequest
     ): LengthAwarePaginator|Collection {
         ['page' => $page] = $this->getPaginationParams($request);
 
+        $this->applyRequestIdFilter($request, $query);
         $this->applyRequestSearch($request, $query, $filterService, $searchFields);
         $this->applyRequestFilters($request, $query, $filterService, $filterKeys);
         $this->applyIndexSorting($request, $query, $filterService, $defaultSortBy, $allowedSorts);
@@ -300,6 +324,7 @@ trait InteractsWithIndexRequest
     ): LengthAwarePaginator {
         ['perPage' => $perPage, 'page' => $page] = $this->getPaginationParams($request);
 
+        $this->applyRequestIdFilter($request, $query);
         $this->applyRequestSearch($request, $query, $filterService, $searchFields);
         $this->applyRequestFilters($request, $query, $filterService, $filterKeys);
         $this->applyMappedIndexSorting($request, $query, $filterService, $defaultSortBy, $allowedSorts, $sortMap);

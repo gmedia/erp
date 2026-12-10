@@ -24,10 +24,18 @@ class UserController extends Controller
     {
         $query = User::query();
 
+        $id = $request->query('id');
+
+        if (is_string($id) && ctype_digit($id) && (int) $id > 0) {
+            $query->whereKey((int) $id);
+        }
+
         if ($request->has('search')) {
             $search = $request->input('search');
-            $query->where('name', 'like', "%{$search}%")
-                ->orWhere('email', 'like', "%{$search}%");
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%");
+            });
         }
 
         // Return formatted for AsyncSelectField expect { id, name }
