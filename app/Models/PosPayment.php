@@ -8,31 +8,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
- * Pembayaran atas pesanan POS (T6C-POS-PR2, #1246). Nominal uang berupa string desimal (BCMath).
- *
- * @property int $id
- * @property string $ulid
- * @property int $company_id
- * @property int $branch_id
- * @property int $pos_order_id
- * @property string $payment_method
- * @property string $amount
- * @property string $mdr_fee_amount
- * @property string $net_amount
- * @property int $target_account_id
- * @property int|null $payment_intent_id
- * @property string|null $external_reference
- * @property string $proof_status
- * @property string|null $proof_upload_path
- * @property Carbon $paid_at
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
- *
- * @mixin \Eloquent
- */
-/**
  * Pembayaran POS native (T6C-POS-PR2, #1246): tunai, QRIS dinamis/statis, EDC, dan transfer bank,
- * termasuk status bukti bayar dua fase (`pending_upload` -> `uploaded`).
+ * termasuk status bukti bayar dua fase (`pending_upload` -> `uploaded`). Nominal uang berupa string
+ * desimal (BCMath), bukan float.
  *
  * @property int $id
  * @property string $ulid
@@ -56,6 +34,8 @@ use Illuminate\Support\Carbon;
  * @property-read PosOrder $posOrder
  * @property-read Account $targetAccount
  * @property-read PaymentIntent|null $paymentIntent
+ *
+ * @mixin \Eloquent
  */
 class PosPayment extends Model
 {

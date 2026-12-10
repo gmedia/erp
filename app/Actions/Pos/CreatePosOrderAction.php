@@ -11,6 +11,7 @@ use App\Models\PosOrder;
 use App\Models\PosShift;
 use App\Models\PosTerminal;
 use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -94,42 +95,58 @@ class CreatePosOrderAction
 
             $cashierId = $cashier instanceof User ? $cashier->id : $shift->cashier_user_id;
 
-            $order = PosOrder::query()->create([
-                'company_id' => $terminal->company_id,
-                'branch_id' => $terminal->branch_id,
-                'warehouse_id' => $terminal->warehouse_id,
-                'pos_terminal_id' => $terminal->id,
-                'pos_shift_id' => $shift->id,
-                'order_number' => $this->numbers->execute(
-                    'pos_order',
-                    'POS',
-                    (int) $terminal->branch_id,
-                    $transactedAt,
-                    (int) $terminal->company_id,
-                ),
-                'client_ref_id' => $data['client_ref_id'] ?? null,
-                'client_idempotency_key' => (string) $data['client_idempotency_key'],
-                'cashier_user_id' => $cashierId,
-                'customer_id' => $this->resolvePosCustomerId($terminal, $data['customer_id'] ?? null),
-                'tax_treatment' => (string) ($data['tax_treatment'] ?? PosOrder::TAX_TREATMENT_DIGUNGGUNG),
-                'counterparty_name' => $data['counterparty_name'] ?? null,
-                'counterparty_npwp_16' => $data['counterparty_npwp_16'] ?? null,
-                'counterparty_nik' => $data['counterparty_nik'] ?? null,
-                'counterparty_nitku_22' => $data['counterparty_nitku_22'] ?? null,
-                'counterparty_address' => $data['counterparty_address'] ?? null,
-                'transacted_at' => $transactedAt,
-                'effective_posting_date' => $postingDate,
-                'tax_period_year' => (int) $transactedAt->year,
-                'tax_period_month' => (int) $transactedAt->month,
-                'status' => PosOrder::STATUS_OPEN_BILL,
-                'subtotal' => $totals['subtotal'],
-                'discount_amount' => $totals['discount_amount'],
-                'dpp_amount' => $totals['dpp_amount'],
-                'tax_amount' => $totals['tax_amount'],
-                'rounding_amount' => $totals['rounding_amount'],
-                'grand_total' => $totals['grand_total'],
-                'notes' => $data['notes'] ?? null,
-            ]);
+            try {
+                $order = PosOrder::query()->create([
+                    'company_id' => $terminal->company_id,
+                    'branch_id' => $terminal->branch_id,
+                    'warehouse_id' => $terminal->warehouse_id,
+                    'pos_terminal_id' => $terminal->id,
+                    'pos_shift_id' => $shift->id,
+                    'order_number' => $this->numbers->execute(
+                        'pos_order',
+                        'POS',
+                        (int) $terminal->branch_id,
+                        $transactedAt,
+                        (int) $terminal->company_id,
+                    ),
+                    'client_ref_id' => $data['client_ref_id'] ?? null,
+                    'client_idempotency_key' => (string) $data['client_idempotency_key'],
+                    'cashier_user_id' => $cashierId,
+                    'customer_id' => $this->resolvePosCustomerId($terminal, $data['customer_id'] ?? null),
+                    'tax_treatment' => (string) ($data['tax_treatment'] ?? PosOrder::TAX_TREATMENT_DIGUNGGUNG),
+                    'counterparty_name' => $data['counterparty_name'] ?? null,
+                    'counterparty_npwp_16' => $data['counterparty_npwp_16'] ?? null,
+                    'counterparty_nik' => $data['counterparty_nik'] ?? null,
+                    'counterparty_nitku_22' => $data['counterparty_nitku_22'] ?? null,
+                    'counterparty_address' => $data['counterparty_address'] ?? null,
+                    'transacted_at' => $transactedAt,
+                    'effective_posting_date' => $postingDate,
+                    'tax_period_year' => (int) $transactedAt->year,
+                    'tax_period_month' => (int) $transactedAt->month,
+                    'status' => PosOrder::STATUS_OPEN_BILL,
+                    'subtotal' => $totals['subtotal'],
+                    'discount_amount' => $totals['discount_amount'],
+                    'dpp_amount' => $totals['dpp_amount'],
+                    'tax_amount' => $totals['tax_amount'],
+                    'rounding_amount' => $totals['rounding_amount'],
+                    'grand_total' => $totals['grand_total'],
+                    'notes' => $data['notes'] ?? null,
+                ]);
+            } catch (UniqueConstraintViolationException $exception) {
+                // Balapan dua retry dengan kunci idempoten sama: pembaca pemenang memakai locking
+                // read agar melihat baris yang baru di-commit transaksi lain.
+                $winner = PosOrder::query()
+                    ->where('company_id', $terminal->company_id)
+                    ->where('client_idempotency_key', (string) $data['client_idempotency_key'])
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($winner !== null) {
+                    return $winner->load($this->posOrderRelations());
+                }
+
+                throw $exception;
+            }
 
             $this->replacePosOrderItems($order, $totals['lines']);
 

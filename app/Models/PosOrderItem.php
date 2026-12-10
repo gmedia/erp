@@ -9,34 +9,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
- * Baris pesanan POS (T6C-POS-PR2, #1246); anak PosOrder sehingga tanpa ulid. Nominal uang berupa
- * string desimal (BCMath); pengali DPP presisi 8 desimal (mis. 11/12 = 0.91666667).
- *
- * @property int $id
- * @property int $pos_order_id
- * @property int $product_id
- * @property int $unit_id
- * @property string $quantity
- * @property string $allocated_quantity
- * @property string $shortage_quantity
- * @property string $unit_price
- * @property string $discount_amount
- * @property int|null $tax_rule_id
- * @property string|null $dpp_multiplier_snapshot
- * @property string $dpp_amount
- * @property string $tax_amount
- * @property string $line_total
- * @property string $unit_cost_snapshot
- * @property array<int, string>|null $scanned_serial_numbers
- * @property string $lot_reconciliation_status
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
- *
- * @mixin \Eloquent
- */
-/**
- * Baris pesanan POS native (T6C-POS-PR2, #1246). `dpp_multiplier_snapshot` menyimpan pengali DPP
- * (mis. 11/12 = 0.91666667) agar pajak historis tidak bergeser saat aturan berubah.
+ * Baris pesanan POS native (T6C-POS-PR2, #1246). Nominal uang berupa string desimal (BCMath);
+ * `dpp_multiplier_snapshot` menyimpan pengali DPP (mis. 11/12 = 0.91666667) agar pajak historis
+ * tidak bergeser saat aturan berubah.
  *
  * @property int $id
  * @property int $pos_order_id
@@ -62,6 +37,8 @@ use Illuminate\Support\Carbon;
  * @property-read Unit $unit
  * @property-read TaxRule|null $taxRule
  * @property-read Collection<int, PosStockVariance> $stockVariances
+ *
+ * @mixin \Eloquent
  */
 class PosOrderItem extends Model
 {

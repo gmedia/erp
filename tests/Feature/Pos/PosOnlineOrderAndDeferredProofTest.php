@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Uploads\PromoteChunkedUploadAction;
 use App\Contracts\PaymentGateway\PaymentGatewayDriver;
 use App\DTOs\PaymentGateway\CreatePaymentIntentInput;
 use App\DTOs\PaymentGateway\GatewayIntentResult;
@@ -10,6 +11,7 @@ use App\Models\Branch;
 use App\Models\CoaVersion;
 use App\Models\Company;
 use App\Models\Customer;
+use App\Models\DocumentLotAllocation;
 use App\Models\Employee;
 use App\Models\Employment;
 use App\Models\FiscalYear;
@@ -22,6 +24,7 @@ use App\Models\PosPayment;
 use App\Models\PosShift;
 use App\Models\PosTerminal;
 use App\Models\Product;
+use App\Models\ProductSerial;
 use App\Models\Setting;
 use App\Models\StockMovement;
 use App\Models\TaxGroup;
@@ -341,6 +344,27 @@ function pos7FakeQrisDriver(): PaymentGatewayDriver
     };
 }
 
+function pos7GatewayConfig(array $world): PaymentGatewayConfig
+{
+    $config = PaymentGatewayConfig::query()->create([
+        'company_id' => $world['company']->id,
+        'driver' => 'fake_pos_qris',
+        'display_label' => 'QRIS Toko',
+        'is_active' => true,
+        'credentials_encrypted' => ['api_key' => 'kredensial-uji'],
+        'webhook_secret_encrypted' => 'rahasia-webhook-uji',
+        'supported_channels' => ['qris' => ['QRIS' => []]],
+        'clearing_account_id' => $world['accounts']['11130']->id,
+        'settlement_bank_account_id' => $world['accounts']['11140']->id,
+        'fee_expense_account_id' => $world['accounts']['52210']->id,
+    ]);
+    $world['terminal']->forceFill(['payment_gateway_config_id' => $config->id])->save();
+
+    app(PaymentGatewayManager::class)->extend('fake_pos_qris', fn () => pos7FakeQrisDriver());
+
+    return $config;
+}
+
 test('open bill lalu pelunasan tunai memotong stok, menjurnal penjualan/HPP, dan struk bebas merek', function () {
     $world = pos7World(['rounding_step' => 1000, 'product_price' => '100050.00']);
     $headers = pos7Headers(pos7Token($world['user'], $world['terminal']));
@@ -461,8 +485,9 @@ test('client_idempotency_key membuat checkout idempoten: satu pesanan, satu move
 });
 
 test('split payment tunai + EDC dengan bukti upload dan MDR menjurnal kliring bersih', function () {
+    $proofDisk = PromoteChunkedUploadAction::diskFor('pos_payment_proof');
     Storage::fake('local');
-    Storage::fake('public');
+    Storage::fake($proofDisk);
 
     $world = pos7World(['require_proof' => true]);
     $headers = pos7Headers(pos7Token($world['user'], $world['terminal']));
@@ -495,7 +520,7 @@ test('split payment tunai + EDC dengan bukti upload dan MDR menjurnal kliring be
         ->and($edc['proof_status'])->toBe(PosPayment::PROOF_UPLOADED)
         ->and($edc['net_amount'])->toBe('120000.00');
 
-    Storage::disk('public')->assertExists((string) $edc['proof_upload_path']);
+    Storage::disk($proofDisk)->assertExists((string) $edc['proof_upload_path']);
 
     $order = PosOrder::query()->firstOrFail();
     pos7AssertBalanced($order->salesJournalEntry);
@@ -512,21 +537,11 @@ test('split payment tunai + EDC dengan bukti upload dan MDR menjurnal kliring be
 
 test('qris_dynamic initiate membuat PaymentIntent ber-pos_order_id tanpa menutup pesanan', function () {
     $world = pos7World();
-    $config = PaymentGatewayConfig::query()->create([
-        'company_id' => $world['company']->id,
-        'driver' => 'fake_pos_qris',
-        'display_label' => 'QRIS Toko',
-        'is_active' => true,
-        'credentials_encrypted' => ['api_key' => 'kredensial-uji'],
-        'webhook_secret_encrypted' => 'rahasia-webhook-uji',
-        'supported_channels' => ['qris' => ['QRIS' => []]],
-        'clearing_account_id' => $world['accounts']['11130']->id,
-        'settlement_bank_account_id' => $world['accounts']['11140']->id,
-        'fee_expense_account_id' => $world['accounts']['52210']->id,
-    ]);
-    $world['terminal']->forceFill(['payment_gateway_config_id' => $config->id])->save();
+    $config = pos7GatewayConfig($world);
 
-    app(PaymentGatewayManager::class)->extend('fake_pos_qris', fn () => pos7FakeQrisDriver());
+    // Akun kliring gateway harus menang atas setting global (sumber kebenaran settlement).
+    Setting::query()->where('key', 'payment_gateway_clearing_account_id')
+        ->update(['value' => (string) $world['accounts']['11140']->id]);
 
     $headers = pos7Headers(pos7Token($world['user'], $world['terminal']));
 
@@ -545,6 +560,7 @@ test('qris_dynamic initiate membuat PaymentIntent ber-pos_order_id tanpa menutup
         ->and($intent->status)->toBe(PaymentIntent::STATUS_AWAITING_PAYMENT)
         ->and($intent->presentation_payload)->toBe(['qr_string' => '00020101021226'])
         ->and(PosPayment::query()->whereNotNull('payment_intent_id')->count())->toBe(1)
+        ->and((int) PosPayment::query()->whereNotNull('payment_intent_id')->value('target_account_id'))->toBe($config->clearing_account_id)
         ->and(StockMovement::query()->where('reference_type', PosOrder::class)->count())->toBe(0)
         ->and(JournalEntry::query()->count())->toBe(0);
 
@@ -557,8 +573,9 @@ test('qris_dynamic initiate membuat PaymentIntent ber-pos_order_id tanpa menutup
 });
 
 test('deferred proof upload dua fase menyimpan bukti di disk privat', function () {
+    $proofDisk = PromoteChunkedUploadAction::diskFor('pos_payment_proof');
     Storage::fake('local');
-    Storage::fake('public');
+    Storage::fake($proofDisk);
 
     $world = pos7World(['require_proof' => true]);
     $headers = pos7Headers(pos7Token($world['user'], $world['terminal']));
@@ -588,7 +605,7 @@ test('deferred proof upload dua fase menyimpan bukti di disk privat', function (
     expect($proof->json('data.proof_status'))->toBe(PosPayment::PROOF_UPLOADED)
         ->and($path)->not->toBe('');
 
-    Storage::disk('public')->assertExists($path);
+    Storage::disk($proofDisk)->assertExists($path);
 
     expect(PosPayment::query()->where('ulid', $paymentUlid)->value('proof_status'))->toBe(PosPayment::PROOF_UPLOADED);
 });
@@ -715,4 +732,371 @@ test('checkout ditolak 409 saat terminal tidak memiliki shift terbuka', function
     ]))->assertStatus(409)->assertJsonPath('error_code', 'pos.shift_not_open');
 
     expect(PosOrder::query()->count())->toBe(0);
+});
+
+test('daftar pesanan mendukung filter status, pencarian, rentang tanggal, dan open bills', function () {
+    $world = pos7World();
+    $headers = pos7Headers(pos7Token($world['user'], $world['terminal']));
+
+    $dayA = now()->startOfMonth()->toDateString();
+    $dayB = now()->startOfMonth()->addDay()->toDateString();
+    $dayC = now()->startOfMonth()->addDays(2)->toDateString();
+
+    $openA = $this->withHeaders($headers)->postJson('/api/pos/v1/orders', [
+        'client_idempotency_key' => 'list-open-a-0001',
+        'mode' => 'open_bill',
+        'transacted_at' => $dayA . ' 09:00:00',
+        'items' => [[
+            'product_id' => $world['product']->id,
+            'quantity' => '1.00',
+            'unit_price' => '100000.00',
+        ]],
+    ])->assertCreated();
+
+    $openB = $this->withHeaders($headers)->postJson('/api/pos/v1/orders', [
+        'client_idempotency_key' => 'list-open-b-0001',
+        'mode' => 'open_bill',
+        'transacted_at' => $dayB . ' 10:00:00',
+        'items' => [[
+            'product_id' => $world['product']->id,
+            'quantity' => '1.00',
+            'unit_price' => '100000.00',
+        ]],
+    ])->assertCreated();
+
+    $completed = $this->withHeaders($headers)->postJson('/api/pos/v1/orders', pos7OrderPayload($world, [
+        'client_idempotency_key' => 'list-completed-0001',
+        'transacted_at' => $dayC . ' 11:00:00',
+    ]))->assertCreated();
+
+    $all = $this->withHeaders($headers)->getJson('/api/pos/v1/orders')->assertOk();
+
+    expect($all->json('data'))->toHaveCount(3);
+
+    $openOnly = $this->withHeaders($headers)->getJson('/api/pos/v1/orders?status=open_bill')->assertOk();
+
+    expect($openOnly->json('data'))->toHaveCount(2)
+        ->and(collect($openOnly->json('data'))->pluck('status')->unique()->values()->all())->toBe([PosOrder::STATUS_OPEN_BILL]);
+
+    $completedOnly = $this->withHeaders($headers)->getJson('/api/pos/v1/orders?status=completed')->assertOk();
+
+    expect($completedOnly->json('data'))->toHaveCount(1)
+        ->and($completedOnly->json('data.0.ulid'))->toBe($completed->json('data.ulid'));
+
+    $search = $this->withHeaders($headers)
+        ->getJson('/api/pos/v1/orders?search=' . urlencode((string) $openA->json('data.order_number')))
+        ->assertOk();
+
+    expect($search->json('data'))->toHaveCount(1)
+        ->and($search->json('data.0.ulid'))->toBe($openA->json('data.ulid'));
+
+    $dated = $this->withHeaders($headers)
+        ->getJson("/api/pos/v1/orders?date_from={$dayB}&date_to={$dayB}")
+        ->assertOk();
+
+    expect($dated->json('data'))->toHaveCount(1)
+        ->and($dated->json('data.0.ulid'))->toBe($openB->json('data.ulid'));
+
+    $openBills = $this->withHeaders($headers)->getJson('/api/pos/v1/orders/open-bills')->assertOk();
+
+    expect($openBills->json('data'))->toHaveCount(2)
+        ->and(collect($openBills->json('data'))->pluck('ulid')->all())->toContain(
+            $openA->json('data.ulid'),
+            $openB->json('data.ulid'),
+        );
+});
+
+test('qris_dynamic tanpa initiate_only ditolak 422 agar tidak melewati PaymentIntent gateway', function () {
+    $world = pos7World();
+    pos7GatewayConfig($world);
+    $headers = pos7Headers(pos7Token($world['user'], $world['terminal']));
+
+    $this->withHeaders($headers)->postJson('/api/pos/v1/orders', pos7OrderPayload($world, [
+        'client_idempotency_key' => 'qris-bypass-0001',
+        'payments' => [['method' => PosPayment::METHOD_QRIS_DYNAMIC, 'amount' => '111000.00']],
+    ]))
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'pos.qris_dynamic_initiate_single');
+
+    expect(PosOrder::query()->count())->toBe(0)
+        ->and(PosPayment::query()->count())->toBe(0)
+        ->and(PaymentIntent::query()->count())->toBe(0);
+});
+
+test('PPN inklusif PMK 131/2024 memakai pengali DPP 11/12', function () {
+    $world = pos7World([
+        'tax_inclusive' => true,
+        'tax_multiplier' => '0.91666667',
+        'product_price' => '100000.00',
+    ]);
+    $headers = pos7Headers(pos7Token($world['user'], $world['terminal']));
+
+    $response = $this->withHeaders($headers)->postJson('/api/pos/v1/orders', pos7OrderPayload($world, [
+        'client_idempotency_key' => 'ppn-inclusive-0001',
+        'payments' => [['method' => PosPayment::METHOD_CASH, 'amount' => '100000.00']],
+    ]))->assertCreated();
+
+    expect($response->json('data.items.0.dpp_multiplier_snapshot'))->toBe('0.91666667')
+        ->and($response->json('data.dpp_amount'))->toBe('90840.28')
+        ->and($response->json('data.tax_amount'))->toBe('9159.72')
+        ->and($response->json('data.grand_total'))->toBe('100000.00');
+
+    $order = PosOrder::query()->firstOrFail();
+    $lines = pos7JournalLines($order->salesJournalEntry);
+
+    expect($lines['11140']['debit'])->toBe('100000.00')
+        ->and($lines['41000']['credit'])->toBe('90840.28')
+        ->and($lines['21300']['credit'])->toBe('9159.72');
+});
+
+test('diskon pesanan dialokasikan proporsional ke basis pajak multi-baris', function () {
+    $world = pos7World();
+    $headers = pos7Headers(pos7Token($world['user'], $world['terminal']));
+
+    $response = $this->withHeaders($headers)->postJson('/api/pos/v1/orders', pos7OrderPayload($world, [
+        'client_idempotency_key' => 'discount-proportional-0001',
+        'items' => [
+            [
+                'product_id' => $world['product']->id,
+                'quantity' => '2.00',
+                'unit_price' => '100000.00',
+            ],
+            [
+                'product_id' => $world['product']->id,
+                'quantity' => '1.00',
+                'unit_price' => '50000.00',
+            ],
+        ],
+        'discount_amount' => '30000.00',
+        'payments' => [['method' => PosPayment::METHOD_CASH, 'amount' => '244200.00']],
+    ]))->assertCreated();
+
+    expect($response->json('data.subtotal'))->toBe('250000.00')
+        ->and($response->json('data.discount_amount'))->toBe('30000.00')
+        ->and($response->json('data.tax_amount'))->toBe('24200.00')
+        ->and($response->json('data.grand_total'))->toBe('244200.00')
+        ->and($response->json('data.items.0.dpp_amount'))->toBe('176000.00')
+        ->and($response->json('data.items.0.tax_amount'))->toBe('19360.00')
+        ->and($response->json('data.items.1.dpp_amount'))->toBe('44000.00')
+        ->and($response->json('data.items.1.tax_amount'))->toBe('4840.00');
+
+    $order = PosOrder::query()->firstOrFail();
+    $lines = pos7JournalLines($order->salesJournalEntry);
+
+    expect($lines['11140']['debit'])->toBe('244200.00')
+        ->and($lines['41900']['debit'])->toBe('30000.00')
+        ->and($lines['41000']['credit'])->toBe('250000.00')
+        ->and($lines['21300']['credit'])->toBe('24200.00');
+});
+
+test('pembulatan kas ke atas dikreditkan ke akun selisih lebih 41850', function () {
+    $world = pos7World(['rounding_step' => 100, 'product_price' => '100450.00']);
+    $headers = pos7Headers(pos7Token($world['user'], $world['terminal']));
+
+    $response = $this->withHeaders($headers)->postJson('/api/pos/v1/orders', pos7OrderPayload($world, [
+        'client_idempotency_key' => 'rounding-overage-0001',
+        'payments' => [['method' => PosPayment::METHOD_CASH, 'amount' => '111500.00']],
+    ]))->assertCreated();
+
+    expect($response->json('data.rounding_amount'))->toBe('0.50')
+        ->and($response->json('data.grand_total'))->toBe('111500.00')
+        ->and($response->json('data.change_amount'))->toBe('0.00');
+
+    $order = PosOrder::query()->firstOrFail();
+    $lines = pos7JournalLines($order->salesJournalEntry);
+
+    expect($lines['11140']['debit'])->toBe('111500.00')
+        ->and($lines['41000']['credit'])->toBe('100450.00')
+        ->and($lines['21300']['credit'])->toBe('11049.50')
+        ->and($lines['41850']['credit'])->toBe('0.50');
+});
+
+test('split dua tahap mempertahankan kas parsial pada expected cash shift', function () {
+    $world = pos7World();
+    $headers = pos7Headers(pos7Token($world['user'], $world['terminal']));
+
+    $partial = $this->withHeaders($headers)->postJson('/api/pos/v1/orders', pos7OrderPayload($world, [
+        'client_idempotency_key' => 'split-partial-0001',
+        'payments' => [['method' => PosPayment::METHOD_CASH, 'amount' => '70000.00']],
+    ]))->assertCreated();
+
+    expect($partial->json('data.status'))->toBe(PosOrder::STATUS_OPEN_BILL)
+        ->and($partial->json('data.paid_total'))->toBe('70000.00')
+        ->and((string) PosShift::query()->whereKey($world['shift']->id)->value('expected_cash_amount'))->toBe('0.00');
+
+    $settled = $this->withHeaders($headers)->postJson(
+        '/api/pos/v1/orders/' . $partial->json('data.ulid') . '/payments',
+        ['payments' => [['method' => PosPayment::METHOD_CARD_EDC, 'amount' => '41000.00']]],
+    )->assertOk();
+
+    expect($settled->json('data.status'))->toBe(PosOrder::STATUS_COMPLETED)
+        ->and($settled->json('data.change_amount'))->toBe('0.00')
+        ->and((string) PosShift::query()->whereKey($world['shift']->id)->value('expected_cash_amount'))->toBe('70000.00');
+
+    $order = PosOrder::query()->firstOrFail();
+    $lines = pos7JournalLines($order->salesJournalEntry);
+
+    expect($lines['11140']['debit'])->toBe('70000.00')
+        ->and($lines['11130']['debit'])->toBe('41000.00');
+});
+
+test('urutan split cash dan card_edc tidak memengaruhi validitas maupun kembalian', function () {
+    $worldA = pos7World();
+    $headersA = pos7Headers(pos7Token($worldA['user'], $worldA['terminal']));
+
+    $cashFirst = $this->withHeaders($headersA)->postJson('/api/pos/v1/orders', pos7OrderPayload($worldA, [
+        'client_idempotency_key' => 'split-order-cash-first',
+        'payments' => [
+            ['method' => PosPayment::METHOD_CASH, 'amount' => '70000.00'],
+            ['method' => PosPayment::METHOD_CARD_EDC, 'amount' => '50000.00'],
+        ],
+    ]))->assertCreated();
+
+    expect($cashFirst->json('data.status'))->toBe(PosOrder::STATUS_COMPLETED)
+        ->and($cashFirst->json('data.change_amount'))->toBe('9000.00')
+        ->and((string) PosShift::query()->whereKey($worldA['shift']->id)->value('expected_cash_amount'))->toBe('61000.00');
+
+    // Hanya satu CoaVersion aktif per tanggal yang boleh ada saat posting; arsipkan COA world A.
+    $worldA['coa']->forceFill(['status' => 'archived'])->save();
+
+    $worldB = pos7World();
+    $headersB = pos7Headers(pos7Token($worldB['user'], $worldB['terminal']));
+
+    // Guard Sanctum menyimpan user antar-request dalam satu test; reset agar token B dipakai.
+    $this->app['auth']->forgetGuards();
+
+    $cardFirst = $this->withHeaders($headersB)->postJson('/api/pos/v1/orders', pos7OrderPayload($worldB, [
+        'client_idempotency_key' => 'split-order-card-first',
+        'payments' => [
+            ['method' => PosPayment::METHOD_CARD_EDC, 'amount' => '50000.00'],
+            ['method' => PosPayment::METHOD_CASH, 'amount' => '70000.00'],
+        ],
+    ]))->assertCreated();
+
+    expect($cardFirst->json('data.status'))->toBe(PosOrder::STATUS_COMPLETED)
+        ->and($cardFirst->json('data.change_amount'))->toBe('9000.00')
+        ->and((string) PosShift::query()->whereKey($worldB['shift']->id)->value('expected_cash_amount'))->toBe('61000.00');
+});
+
+test('checkout produk serial mengeluarkan nomor seri fisik yang dipindai kasir', function () {
+    $world = pos7World();
+    $serialProduct = Product::factory()->create([
+        'branch_id' => $world['branch']->id,
+        'unit_id' => $world['unit']->id,
+        'name' => 'Mesin Kopi',
+        'selling_price' => '100000.00',
+        'cost' => '5000.00',
+        'tracking_mode' => Product::TRACKING_SERIAL,
+        'status' => 'active',
+    ]);
+
+    StockMovement::query()->create([
+        'company_id' => $world['company']->id,
+        'product_id' => $serialProduct->id,
+        'warehouse_id' => $world['warehouse']->id,
+        'movement_type' => 'goods_receipt',
+        'quantity_in' => '2.00',
+        'quantity_out' => '0.00',
+        'balance_after' => '2.00',
+        'unit_cost' => '5000.00',
+        'average_cost_after' => '5000.00',
+        'reference_number' => 'GR-POS7-SERIAL-' . $world['company']->id,
+        'moved_at' => now()->subDay(),
+        'created_by' => $world['user']->id,
+    ]);
+
+    foreach (['SN-POS-001', 'SN-POS-002'] as $serialNumber) {
+        ProductSerial::query()->create([
+            'branch_id' => $world['branch']->id,
+            'company_id' => $world['company']->id,
+            'product_id' => $serialProduct->id,
+            'warehouse_id' => $world['warehouse']->id,
+            'serial_number' => $serialNumber,
+            'status' => ProductSerial::STATUS_IN_STOCK,
+        ]);
+    }
+
+    $headers = pos7Headers(pos7Token($world['user'], $world['terminal']));
+
+    $response = $this->withHeaders($headers)->postJson('/api/pos/v1/orders', pos7OrderPayload($world, [
+        'client_idempotency_key' => 'serial-checkout-0001',
+        'items' => [[
+            'product_id' => $serialProduct->id,
+            'quantity' => '2.00',
+            'unit_price' => '100000.00',
+            'scanned_serial_numbers' => ['SN-POS-001', 'SN-POS-002'],
+        ]],
+        'payments' => [['method' => PosPayment::METHOD_CASH, 'amount' => '222000.00']],
+    ]))->assertCreated();
+
+    expect($response->json('data.status'))->toBe(PosOrder::STATUS_COMPLETED)
+        ->and($response->json('data.items.0.scanned_serial_numbers'))->toBe(['SN-POS-001', 'SN-POS-002']);
+
+    $order = PosOrder::query()->firstOrFail();
+    $item = $order->items()->firstOrFail();
+
+    expect(ProductSerial::query()->whereIn('serial_number', ['SN-POS-001', 'SN-POS-002'])
+        ->pluck('status')->unique()->values()->all())->toBe([ProductSerial::STATUS_DISPATCHED])
+        ->and(DocumentLotAllocation::query()
+            ->where('document_item_type', 'pos_order_items')
+            ->where('document_item_id', $item->id)
+            ->count())->toBe(2);
+});
+
+test('retry POST orders dengan upload_id yang sama tetap 200 idempoten', function () {
+    $proofDisk = PromoteChunkedUploadAction::diskFor('pos_payment_proof');
+    Storage::fake('local');
+    Storage::fake($proofDisk);
+
+    $world = pos7World(['require_proof' => true]);
+    $headers = pos7Headers(pos7Token($world['user'], $world['terminal']));
+    $upload = completedChunkedUpload($world['user'], 'pos_payment_proof', 'struk-retry.jpg');
+
+    $payload = pos7OrderPayload($world, [
+        'client_idempotency_key' => 'retry-order-upload-0001',
+        'payments' => [[
+            'method' => PosPayment::METHOD_CARD_EDC,
+            'amount' => '111000.00',
+            'upload_id' => $upload->id,
+        ]],
+    ]);
+
+    $first = $this->withHeaders($headers)->postJson('/api/pos/v1/orders', $payload)->assertCreated();
+    $second = $this->withHeaders($headers)->postJson('/api/pos/v1/orders', $payload)->assertOk();
+
+    expect($second->json('data.ulid'))->toBe($first->json('data.ulid'))
+        ->and(PosOrder::query()->count())->toBe(1)
+        ->and(PosPayment::query()->count())->toBe(1)
+        ->and(StockMovement::query()->where('reference_type', PosOrder::class)->count())->toBe(1)
+        ->and(JournalEntry::query()->where('source_type', PosOrder::class)->count())->toBe(2);
+
+    Storage::disk($proofDisk)->assertExists((string) $first->json('data.payments.0.proof_upload_path'));
+});
+
+test('retry POST proof dengan upload_id yang sama mengembalikan 200 tanpa menggandakan berkas', function () {
+    $proofDisk = PromoteChunkedUploadAction::diskFor('pos_payment_proof');
+    Storage::fake('local');
+    Storage::fake($proofDisk);
+
+    $world = pos7World(['require_proof' => true]);
+    $headers = pos7Headers(pos7Token($world['user'], $world['terminal']));
+
+    $checkout = $this->withHeaders($headers)->postJson('/api/pos/v1/orders', pos7OrderPayload($world, [
+        'client_idempotency_key' => 'retry-proof-deferred-0001',
+        'payments' => [[
+            'method' => PosPayment::METHOD_BANK_TRANSFER,
+            'amount' => '111000.00',
+            'defer_proof_upload' => true,
+        ]],
+    ]))->assertCreated();
+
+    $paymentUlid = (string) $checkout->json('data.payments.0.ulid');
+    $upload = completedChunkedUpload($world['user'], 'pos_payment_proof', 'struk-retry-proof.jpg');
+    $payload = ['upload_id' => $upload->id];
+
+    $first = $this->withHeaders($headers)->postJson("/api/pos/v1/payments/{$paymentUlid}/proof", $payload)->assertOk();
+    $second = $this->withHeaders($headers)->postJson("/api/pos/v1/payments/{$paymentUlid}/proof", $payload)->assertOk();
+
+    expect($second->json('data.proof_upload_path'))->toBe($first->json('data.proof_upload_path'))
+        ->and(Storage::disk($proofDisk)->allFiles('pos-payment-proofs'))->toHaveCount(1);
 });

@@ -10,35 +10,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
- * Shift kasir POS (T6C-POS-PR1, #1244). Nominal uang berupa string desimal (BCMath), bukan float.
- *
- * @property int $id
- * @property string $ulid
- * @property int $company_id
- * @property int $branch_id
- * @property int $warehouse_id
- * @property int $pos_terminal_id
- * @property string $shift_number
- * @property int $cashier_user_id
- * @property int|null $closed_by_user_id
- * @property int|null $approved_variance_by_user_id
- * @property Carbon $opened_at
- * @property Carbon|null $closed_at
- * @property string $opening_cash_amount
- * @property string $expected_cash_amount
- * @property string|null $counted_cash_amount
- * @property string $cash_variance_amount
- * @property string $status
- * @property int|null $closing_journal_entry_id
- * @property string $client_idempotency_key
- * @property string|null $notes
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
- *
- * @mixin \Eloquent
- */
-/**
  * Shift kasir POS native (T6C-POS-PR1, #1244): kas awal, kas diharapkan, dan selisih kas Z-Report.
+ * Nominal uang berupa string desimal (BCMath), bukan float.
  *
  * @property int $id
  * @property string $ulid
@@ -71,6 +44,8 @@ use Illuminate\Support\Carbon;
  * @property-read User|null $approvedVarianceBy
  * @property-read JournalEntry|null $closingJournalEntry
  * @property-read Collection<int, PosCashMovement> $cashMovements
+ *
+ * @mixin \Eloquent
  */
 class PosShift extends Model
 {

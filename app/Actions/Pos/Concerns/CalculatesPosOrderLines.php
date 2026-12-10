@@ -88,9 +88,10 @@ trait CalculatesPosOrderLines
                 ]);
             }
 
+            $sellingPrice = (string) ($product->selling_price ?? '');
             $unitPrice = isset($row['unit_price']) && $row['unit_price'] !== ''
                 ? $this->posDecimal($row['unit_price'], "items.{$index}.unit_price")
-                : BcMath::round((string) $product->selling_price, 2);
+                : BcMath::round($sellingPrice === '' ? '0' : $sellingPrice, 2);
 
             $lineDiscount = $this->posDecimal($row['discount_amount'] ?? '0', "items.{$index}.discount_amount");
             $gross = bcmul($quantity, $unitPrice, 2);
