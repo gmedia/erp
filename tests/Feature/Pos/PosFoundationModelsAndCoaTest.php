@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Requests\AdminSettingRequest;
 use App\Models\Account;
 use App\Models\Branch;
 use App\Models\CoaVersion;
@@ -21,7 +22,11 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Validator;
+use Laravel\Sanctum\Sanctum;
 
+use function Pest\Laravel\getJson;
+use function Pest\Laravel\putJson;
 use function Pest\Laravel\seed;
 
 uses(RefreshDatabase::class)->group('pos');
@@ -370,5 +375,101 @@ describe('COA, izin, dan setting GL', function () {
             ->and(Schema::hasTable('pos_auth_sessions'))->toBeTrue()
             ->and(Schema::hasTable('pos_shifts'))->toBeTrue()
             ->and(Schema::hasTable('pos_cash_movements'))->toBeTrue();
+    });
+});
+
+describe('Pengaturan GL POS (admin)', function () {
+    function posGlSettingKeys(): array
+    {
+        return [
+            'pos_cash_register_default_account_id',
+            'pos_inventory_shortage_clearing_account_id',
+            'pos_cash_overage_account_id',
+            'pos_cash_shortage_account_id',
+        ];
+    }
+
+    function posCoaAccountId(string $code): int
+    {
+        $version = CoaVersion::query()->where('name', 'COA 2026 Enhanced')->firstOrFail();
+
+        return (int) Account::query()->where('coa_version_id', $version->id)->where('code', $code)->value('id');
+    }
+
+    test('GET admin-settings mengekspos keempat akun GL POS beserta label dan ambang selisih', function () {
+        seed(CoaSeeder::class);
+        Sanctum::actingAs(createTestUserWithPermissions(['admin_setting']));
+
+        $response = getJson('/api/admin-settings')->assertOk();
+
+        foreach (posAccountExpectations() as $code => $expected) {
+            $key = $expected['setting'];
+            $labelKey = str_replace('_account_id', '_account_label', $key);
+            $account = Account::query()->findOrFail(posCoaAccountId($code));
+
+            expect($response->json("settings.accounting.{$key}"))->toBe((string) $account->id)
+                ->and($response->json("settings.accounting.{$labelKey}"))->toBe($account->name);
+        }
+
+        expect($response->json('settings.accounting.pos_shift_variance_approval_threshold'))->toBe('50000.00');
+    });
+
+    test('PUT admin-settings menerima akun daun valid dan ambang desimal valid', function () {
+        seed(CoaSeeder::class);
+        Sanctum::actingAs(createTestUserWithPermissions(['admin_setting', 'admin_setting.edit']));
+
+        $payload = [
+            'pos_cash_register_default_account_id' => posCoaAccountId('11140'),
+            'pos_inventory_shortage_clearing_account_id' => posCoaAccountId('21160'),
+            'pos_cash_overage_account_id' => posCoaAccountId('41850'),
+            'pos_cash_shortage_account_id' => posCoaAccountId('52220'),
+            'pos_shift_variance_approval_threshold' => '125000.50',
+        ];
+
+        putJson('/api/admin-settings', $payload)->assertOk();
+
+        foreach (posGlSettingKeys() as $key) {
+            expect((string) Setting::query()->where('key', $key)->value('value'))->toBe((string) $payload[$key]);
+        }
+
+        expect(Setting::get('pos_shift_variance_approval_threshold'))->toBe('125000.50');
+    });
+
+    test('PUT admin-settings menolak akun grup non-postable pada setiap kunci akun POS', function () {
+        seed(CoaSeeder::class);
+        Sanctum::actingAs(createTestUserWithPermissions(['admin_setting', 'admin_setting.edit']));
+
+        foreach (['40000', '50000'] as $groupCode) {
+            foreach (posGlSettingKeys() as $key) {
+                putJson('/api/admin-settings', [$key => posCoaAccountId($groupCode)])
+                    ->assertUnprocessable()
+                    ->assertJsonValidationErrors([$key]);
+            }
+        }
+    });
+
+    test('PUT admin-settings menolak ambang selisih yang tidak valid', function () {
+        seed(CoaSeeder::class);
+        Sanctum::actingAs(createTestUserWithPermissions(['admin_setting', 'admin_setting.edit']));
+
+        foreach (['-100', '50000.999', '1e5'] as $invalid) {
+            putJson('/api/admin-settings', ['pos_shift_variance_approval_threshold' => $invalid])
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors(['pos_shift_variance_approval_threshold']);
+        }
+
+        expect(Setting::get('pos_shift_variance_approval_threshold'))->toBe('50000.00');
+    });
+
+    test('aturan ambang selisih memakai anchor ketat sehingga newline di akhir ditolak', function () {
+        $rules = ['pos_shift_variance_approval_threshold' => (new AdminSettingRequest)->rules()['pos_shift_variance_approval_threshold']];
+
+        foreach (['50000', '50000.5', '0.00'] as $valid) {
+            expect(Validator::make(['pos_shift_variance_approval_threshold' => $valid], $rules)->passes())->toBeTrue();
+        }
+
+        foreach (["50000\n", '-100', '50000.999', '1e5'] as $invalid) {
+            expect(Validator::make(['pos_shift_variance_approval_threshold' => $invalid], $rules)->fails())->toBeTrue();
+        }
     });
 });
