@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Portal;
 
+use App\Actions\PaymentGateway\CancelActivePaymentIntentsAction;
 use App\Actions\PaymentGateway\CreatePaymentIntentAction;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Controller;
@@ -11,10 +12,13 @@ use App\Models\CustomerInvoiceItem;
 use App\Models\PaymentGatewayConfig;
 use App\Models\PaymentIntent;
 use App\Models\TaxInvoice;
+use App\Services\PaymentGateway\PaymentGatewayManager;
+use App\Support\Accounting\BcMath;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 /**
@@ -130,9 +134,31 @@ class CustomerPortalInvoiceController extends Controller
     /**
      * Memulai (atau mengembalikan) instruksi VA/QRIS idempoten untuk faktur yang belum lunas.
      */
-    public function pay(Request $request, string $invoiceUlid, CreatePaymentIntentAction $action): JsonResponse
-    {
-        $invoice = $this->resolvePortalInvoice($request, $invoiceUlid);
+    public function pay(
+        Request $request,
+        string $invoiceUlid,
+        CreatePaymentIntentAction $action,
+        CancelActivePaymentIntentsAction $cancelAction,
+    ): JsonResponse {
+        $companyId = $this->portalCompanyId($request);
+        $customerId = $this->portalCustomerId($request);
+
+        // Faktur non-visible (draf/batal/void/lunas) tetap diresolusi ketat per pemilik agar
+        // pelanggan menerima 422 yang jelas; ULID milik pihak lain tetap 404.
+        $invoice = CustomerInvoice::query()
+            ->where('company_id', $companyId)
+            ->where('customer_id', $customerId)
+            ->where('ulid', $this->normalizeUlid($invoiceUlid))
+            ->first();
+
+        if ($invoice === null) {
+            throw $this->portalNotFound();
+        }
+
+        if (in_array($invoice->status, ['draft', 'cancelled', 'void', 'paid'], true)
+            || bccomp($this->outstandingBalance($invoice), '0.00', 2) <= 0) {
+            throw ApiErrorException::translated(422, 'payment_gateway.invoice_not_payable', 'payment_gateway_api.invoice_not_payable');
+        }
 
         $validated = $request->validate([
             'channel_category' => ['bail', 'required', 'string', 'in:virtual_account,qris'],
@@ -140,37 +166,66 @@ class CustomerPortalInvoiceController extends Controller
             'idempotency_key' => ['bail', 'nullable', 'string', 'min:8', 'max:64'],
         ]);
 
-        // Idempotensi tingkat portal: instruksi aktif yang sama dikembalikan apa adanya.
-        $existing = $this->activePaymentIntents($invoice)
-            ->first(fn (PaymentIntent $intent): bool => $intent->channel_category === $validated['channel_category']
-                && $intent->channel_code === $validated['channel_code']);
+        $category = (string) $validated['channel_category'];
+        $code = (string) $validated['channel_code'];
+        $explicitKey = isset($validated['idempotency_key']) ? (string) $validated['idempotency_key'] : null;
 
-        if ($existing !== null) {
-            return response()->json([
-                'data' => $this->serializePaymentIntent($existing),
-                'reused' => true,
-            ]);
-        }
+        $config = $this->resolveGatewayConfig($companyId, $category, $code);
 
-        $config = $this->resolveGatewayConfig(
-            $this->portalCompanyId($request),
-            (string) $validated['channel_category'],
-            (string) $validated['channel_code'],
-        );
+        /** @var array{intent: PaymentIntent, reused: bool} $result */
+        $result = Cache::lock("portal-pay:{$companyId}:{$invoice->id}", 10)->block(
+            5,
+            /**
+             * @return array{intent: PaymentIntent, reused: bool}
+             */
+            function () use ($invoice, $action, $cancelAction, $config, $category, $code, $explicitKey, $companyId): array {
+                $fresh = CustomerInvoice::query()->whereKey($invoice->id)->firstOrFail();
 
-        $intent = $action->execute(
-            $invoice,
-            $config,
-            (string) $validated['channel_category'],
-            (string) $validated['channel_code'],
-            isset($validated['idempotency_key']) ? (string) $validated['idempotency_key'] : (string) Str::ulid(),
-            null,
+                // Replay eksplisit diserahkan ke aksi agar assertReplayable() membedakan replay sah
+                // dengan 422 konflik idempotency key.
+                if ($explicitKey !== null && PaymentIntent::query()
+                    ->where('company_id', $companyId)
+                    ->where('idempotency_key', $explicitKey)
+                    ->exists()) {
+                    $intent = $action->execute($fresh, $config, $category, $code, $explicitKey, null);
+
+                    return ['intent' => $intent, 'reused' => ! $intent->wasRecentlyCreated];
+                }
+
+                $payable = $this->outstandingBalance($fresh);
+
+                if (bccomp($payable, '0.00', 2) <= 0) {
+                    throw ApiErrorException::translated(422, 'payment_gateway.invoice_not_payable', 'payment_gateway_api.invoice_not_payable');
+                }
+
+                $active = $this->activePaymentIntents($fresh);
+
+                $reusable = $active->first(fn (PaymentIntent $intent): bool => $intent->channel_category === $category
+                    && $intent->channel_code === $code
+                    && bccomp(
+                        bcsub($this->decimal($intent->requested_amount), $this->decimal($intent->customer_surcharge_amount), 2),
+                        $payable,
+                        2,
+                    ) === 0);
+
+                if ($reusable !== null) {
+                    return ['intent' => $reusable, 'reused' => true];
+                }
+
+                // Pindah kanal atau nominal berubah (penerimaan/nota kredit parsial): batalkan
+                // instruksi lama agar paling banyak satu instruksi aktif per faktur.
+                $cancelAction->execute($fresh);
+
+                $intent = $action->execute($fresh, $config, $category, $code, $explicitKey ?? (string) Str::ulid(), null);
+
+                return ['intent' => $intent, 'reused' => ! $intent->wasRecentlyCreated];
+            },
         );
 
         return response()->json([
-            'data' => $this->serializePaymentIntent($intent),
-            'reused' => ! $intent->wasRecentlyCreated,
-        ], $intent->wasRecentlyCreated ? 201 : 200);
+            'data' => $this->serializePaymentIntent($result['intent']),
+            'reused' => $result['reused'],
+        ], $result['intent']->wasRecentlyCreated ? 201 : 200);
     }
 
     /**
@@ -212,6 +267,12 @@ class CustomerPortalInvoiceController extends Controller
         $lineTotal = $this->decimal($item->line_total);
         $taxPercent = $this->decimal($item->tax_percent);
 
+        // `line_total` sudah inklusif pajak (CalculatesTransactionLineTotals), jadi pajak baris
+        // dihitung ulang dari komponen dasar agar tidak terjadi pajak atas pajak.
+        $gross = bcmul($this->decimal($item->quantity), $this->decimal($item->unit_price), 6);
+        $taxable = bcdiv(bcmul($gross, bcsub('100', $this->decimal($item->discount_percent), 6), 10), '100', 6);
+        $taxAmount = BcMath::round(bcdiv(bcmul($taxable, $taxPercent, 10), '100', 6), 2);
+
         return [
             'id' => $item->id,
             'product_id' => $item->product_id,
@@ -222,7 +283,7 @@ class CustomerPortalInvoiceController extends Controller
             'unit_price' => $this->money($item->unit_price),
             'discount_percent' => $this->money($item->discount_percent),
             'tax_percent' => $this->money($taxPercent),
-            'tax_amount' => bcdiv(bcmul($lineTotal, $taxPercent, 6), '100', 2),
+            'tax_amount' => $taxAmount,
             'line_total' => $this->money($lineTotal),
             'notes' => $item->notes,
         ];
@@ -309,15 +370,19 @@ class CustomerPortalInvoiceController extends Controller
     }
 
     /**
-     * Konfigurasi gateway aktif yang mendukung kanal diminta; tanpa konfigurasi aktif = 422 bersih.
+     * Konfigurasi gateway aktif yang driver-nya terdaftar dan mendukung kanal diminta; tanpa
+     * konfigurasi yang bisa dipakai = 422 bersih.
      */
     private function resolveGatewayConfig(int $companyId, string $category, string $code): PaymentGatewayConfig
     {
+        $manager = app(PaymentGatewayManager::class);
+
         $configs = PaymentGatewayConfig::query()
             ->where('company_id', $companyId)
             ->where('is_active', true)
             ->orderBy('id')
-            ->get();
+            ->get()
+            ->filter(fn (PaymentGatewayConfig $config): bool => $manager->has((string) $config->driver));
 
         if ($configs->isEmpty()) {
             throw ApiErrorException::translated(422, 'portal.payment_gateway_unavailable', 'portal.payment_gateway_unavailable');

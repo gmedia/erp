@@ -23,6 +23,7 @@ use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
 use App\Models\Supplier;
 use App\Models\TaxInvoice;
+use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\PaymentGateway\PaymentGatewayManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -406,7 +407,7 @@ test('daftar dan detail faktur pelanggan tidak membocorkan draf maupun faktur pe
         ->assertJsonPath('data.invoice_number', $invoice->invoice_number)
         ->assertJsonPath('data.outstanding_amount', '1110000.00')
         ->assertJsonCount(1, 'data.items')
-        ->assertJsonPath('data.items.0.tax_amount', '122100.00')
+        ->assertJsonPath('data.items.0.tax_amount', '110000.00')
         ->assertJsonCount(1, 'data.tax_invoices')
         ->assertJsonPath('data.tax_invoices.0.status', TaxInvoice::STATUS_EXPORTED)
         ->assertJsonCount(0, 'data.active_payment_intents');
@@ -587,16 +588,31 @@ test('pembayaran online VA/QRIS idempoten dan tercatat atas nama pelanggan porta
         ->assertJsonPath('data.channel_category', 'qris')
         ->assertJsonPath('data.presentation_payload.qr_string', fn (string $value): bool => str_starts_with($value, '000201'));
 
-    $intents = PaymentIntent::query()->where('customer_invoice_id', $invoice->id)->get();
+    $intents = PaymentIntent::query()->where('customer_invoice_id', $invoice->id)->orderBy('id')->get();
 
     expect($intents)->toHaveCount(2)
         ->and($intents->every(fn (PaymentIntent $intent): bool => (int) $intent->company_id === $world['company']->id
             && (int) $intent->customer_id === $world['customer']->id
             && $intent->created_by === null))->toBeTrue();
 
+    $vaIntent = $intents->firstWhere('channel_category', 'virtual_account');
+    $qrisIntent = $intents->firstWhere('channel_category', 'qris');
+
+    expect($vaIntent->status)->toBe(PaymentIntent::STATUS_CANCELLED)
+        ->and($qrisIntent->status)->toBe(PaymentIntent::STATUS_AWAITING_PAYMENT);
+
     getJson('/api/portal/v1/customer/invoices/' . $invoice->ulid, $headers)
         ->assertOk()
-        ->assertJsonCount(2, 'data.active_payment_intents');
+        ->assertJsonCount(1, 'data.active_payment_intents')
+        ->assertJsonPath('data.active_payment_intents.0.channel_category', 'qris');
+
+    // Idempotency key yang sudah terikat ke kanal lain adalah konflik eksplisit (422).
+    postJson('/api/portal/v1/customer/invoices/' . $invoice->ulid . '/pay', [
+        'channel_category' => 'qris',
+        'channel_code' => 'QRIS',
+        'idempotency_key' => 'portal-va-key-0001',
+    ], $headers)->assertStatus(422)
+        ->assertJsonPath('error_code', 'payment_gateway.idempotency_key_conflict');
 });
 
 test('pembayaran online tanpa gateway aktif menjawab 422 bersih', function () {
@@ -611,13 +627,112 @@ test('pembayaran online tanpa gateway aktif menjawab 422 bersih', function () {
     ], $headers)->assertStatus(422)
         ->assertJsonPath('error_code', 'portal.payment_gateway_unavailable');
 
-    customerPortalGatewayConfig($world['company'], ['is_active' => false]);
+    $inactive = customerPortalGatewayConfig($world['company'], ['is_active' => false]);
 
     postJson('/api/portal/v1/customer/invoices/' . $invoice->ulid . '/pay', [
         'channel_category' => 'virtual_account',
         'channel_code' => 'BCA',
     ], $headers)->assertStatus(422)
         ->assertJsonPath('error_code', 'portal.payment_gateway_unavailable');
+
+    // Konfigurasi aktif dengan driver yang tidak terdaftar di manager juga tidak bisa dipakai.
+    $inactive->update(['is_active' => true]);
+
+    postJson('/api/portal/v1/customer/invoices/' . $invoice->ulid . '/pay', [
+        'channel_category' => 'virtual_account',
+        'channel_code' => 'BCA',
+    ], $headers)->assertStatus(422)
+        ->assertJsonPath('error_code', 'portal.payment_gateway_unavailable');
+});
+
+test('token staf internal ditolak 403 di endpoint pelanggan', function () {
+    $world = customerPortalWorld();
+    $staff = User::factory()->create();
+    $pat = $staff->createToken('internal', ['*']);
+
+    getJson('/api/portal/v1/customer/summary', customerPortalHeaders($pat->plainTextToken))
+        ->assertStatus(403)
+        ->assertJsonPath('error_code', 'portal.external_account_required');
+});
+
+test('faktur yang tidak bisa dibayar menjawab 422 sebelum menyentuh gateway', function () {
+    $world = customerPortalWorld();
+    $token = customerPortalToken($world);
+    $headers = customerPortalHeaders($token);
+
+    $invoices = [
+        customerPortalInvoice($world, [
+            'status' => 'paid',
+            'grand_total' => '1110000.00',
+            'amount_received' => '1110000.00',
+            'amount_due' => '0.00',
+        ]),
+        customerPortalInvoice($world, ['status' => 'draft', 'amount_due' => '0.00']),
+        customerPortalInvoice($world, ['status' => 'cancelled', 'amount_due' => '0.00']),
+        customerPortalInvoice($world, ['status' => 'void', 'amount_due' => '0.00']),
+    ];
+
+    foreach ($invoices as $invoice) {
+        postJson('/api/portal/v1/customer/invoices/' . $invoice->ulid . '/pay', [
+            'channel_category' => 'virtual_account',
+            'channel_code' => 'BCA',
+        ], $headers)->assertStatus(422)
+            ->assertJsonPath('error_code', 'payment_gateway.invoice_not_payable');
+    }
+
+    expect(PaymentIntent::query()->count())->toBe(0);
+});
+
+test('PPh 23 withholding mengurangi sisa tagihan ringkasan dan detail faktur', function () {
+    $world = customerPortalWorld();
+    $token = customerPortalToken($world);
+    $headers = customerPortalHeaders($token);
+
+    $invoice = customerPortalInvoice($world, [
+        'grand_total' => '1110000.00',
+        'withholding_tax_amount' => '20000.00',
+        'amount_due' => '1090000.00',
+    ]);
+
+    getJson('/api/portal/v1/customer/summary', $headers)
+        ->assertOk()
+        ->assertJsonPath('data.total_outstanding_amount', '1090000.00');
+
+    getJson('/api/portal/v1/customer/invoices/' . $invoice->ulid, $headers)
+        ->assertOk()
+        ->assertJsonPath('data.outstanding_amount', '1090000.00')
+        ->assertJsonPath('data.withholding_tax_amount', '20000.00');
+});
+
+test('surat jalan draf dan batal tidak bocor ke pelacakan pesanan', function () {
+    $world = customerPortalWorld();
+    $token = customerPortalToken($world);
+    $headers = customerPortalHeaders($token);
+
+    $order = customerPortalOrder($world);
+    $dispatched = customerPortalDelivery($world, $order);
+    $draftDelivery = customerPortalDelivery($world, $order, ['status' => DeliveryOrder::STATUS_DRAFT]);
+    $cancelledDelivery = customerPortalDelivery($world, $order, ['status' => DeliveryOrder::STATUS_CANCELLED]);
+
+    getJson('/api/portal/v1/customer/orders', $headers)
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonCount(1, 'data.0.deliveries')
+        ->assertJsonPath('data.0.deliveries.0.ulid', $dispatched->ulid)
+        ->assertJsonMissing(['ulid' => $draftDelivery->ulid])
+        ->assertJsonMissing(['ulid' => $cancelledDelivery->ulid]);
+
+    getJson('/api/portal/v1/customer/orders/' . $order->ulid, $headers)
+        ->assertOk()
+        ->assertJsonCount(1, 'data.deliveries')
+        ->assertJsonMissing(['ulid' => $draftDelivery->ulid])
+        ->assertJsonMissing(['ulid' => $cancelledDelivery->ulid]);
+
+    $cancelledOrder = customerPortalOrder($world, ['status' => SalesOrder::STATUS_CANCELLED]);
+
+    getJson('/api/portal/v1/customer/orders/' . $cancelledOrder->ulid, $headers)
+        ->assertOk()
+        ->assertJsonPath('data.unbilled_amount', '0.00');
 });
 
 test('anti-IDOR: ULID pelanggan lain pada perusahaan sama dan lintas perusahaan selalu 404', function () {
