@@ -31,16 +31,22 @@ class CancelActivePaymentIntentsAction
             ->whereIn('status', [PaymentIntent::STATUS_CREATED, PaymentIntent::STATUS_AWAITING_PAYMENT])
             ->get();
 
+        $cancelled = 0;
+
         foreach ($intents as $intent) {
             $this->cancelRemote($intent);
 
-            $intent->update([
-                'status' => PaymentIntent::STATUS_CANCELLED,
-                'cancelled_at' => now(),
-            ]);
+            // Kondisional: pelunasan webhook yang masuk bersamaan tidak boleh ditimpa menjadi `cancelled`.
+            $cancelled += PaymentIntent::query()
+                ->whereKey($intent->id)
+                ->whereIn('status', [PaymentIntent::STATUS_CREATED, PaymentIntent::STATUS_AWAITING_PAYMENT])
+                ->update([
+                    'status' => PaymentIntent::STATUS_CANCELLED,
+                    'cancelled_at' => now(),
+                ]);
         }
 
-        return $intents->count();
+        return $cancelled;
     }
 
     private function cancelRemote(PaymentIntent $intent): void

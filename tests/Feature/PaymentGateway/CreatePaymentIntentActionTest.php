@@ -14,6 +14,7 @@ use App\Models\CoaVersion;
 use App\Models\Company;
 use App\Models\Customer;
 use App\Models\CustomerInvoice;
+use App\Models\CustomerSubscription;
 use App\Models\PaymentGatewayConfig;
 use App\Models\PaymentIntent;
 use App\Services\PaymentGateway\PaymentGatewayManager;
@@ -39,6 +40,12 @@ function fakeVirtualAccountDriver(): PaymentGatewayDriver
 
         public bool $failOnCancel = false;
 
+        /** Dipanggil di dalam createIntent (simulasi webhook super-cepat). */
+        public ?Closure $onCreate = null;
+
+        /** Dipanggil di dalam cancelIntent (simulasi webhook pelunasan bersamaan). */
+        public ?Closure $onCancel = null;
+
         /** @var list<string> */
         public array $cancelled = [];
 
@@ -55,6 +62,10 @@ function fakeVirtualAccountDriver(): PaymentGatewayDriver
                 ->where('merchant_reference', $input->merchantReference)
                 ->value('status');
 
+            if ($this->onCreate !== null) {
+                ($this->onCreate)($input);
+            }
+
             if ($this->failOnCreate) {
                 throw new RuntimeException('connection timeout');
             }
@@ -67,6 +78,9 @@ function fakeVirtualAccountDriver(): PaymentGatewayDriver
 
         public function cancelIntent(PaymentGatewayConfig $config, PaymentIntent $intent): void
         {
+            if ($this->onCancel !== null) {
+                ($this->onCancel)($intent);
+            }
             if ($this->failOnCancel) {
                 throw new RuntimeException('provider already expired');
             }
@@ -105,7 +119,10 @@ function paymentIntentWorld(array $configOverrides = [], array $invoiceOverrides
         'is_active' => true,
         'credentials_encrypted' => ['api_key' => 'rahasia-kredensial-123'],
         'webhook_secret_encrypted' => 'rahasia-webhook-456',
-        'supported_channels' => ['virtual_account' => ['BCA' => ['flat_fee' => '4000', 'percent_fee' => '0.50']]],
+        'supported_channels' => [
+            'virtual_account' => ['BCA' => ['flat_fee' => '4000', 'percent_fee' => '0.50']],
+            'payment_link' => ['LINK' => []],
+        ],
         'clearing_account_id' => $account('CLR-1')->id,
         'settlement_bank_account_id' => $account('BNK-1')->id,
         'fee_expense_account_id' => $account('FEE-1')->id,
@@ -214,6 +231,20 @@ describe('CreatePaymentIntentAction', function () {
         expect($intent->currency)->toBe('USD')->and($intent->status)->toBe(PaymentIntent::STATUS_AWAITING_PAYMENT);
     });
 
+    test('copies the invoice exchange rate onto foreign currency payment link intents', function () {
+        $world = paymentIntentWorld(invoiceOverrides: ['currency' => 'USD', 'exchange_rate' => '15850.500000']);
+
+        $intent = createPaymentIntentFor($world, 'payment_link', 'LINK');
+
+        expect($intent->fresh()->exchange_rate)->toBe('15850.500000');
+    });
+
+    test('defaults the intent exchange rate to 1.000000 for IDR invoices', function () {
+        $world = paymentIntentWorld();
+
+        expect(createPaymentIntentFor($world)->fresh()->exchange_rate)->toBe('1.000000');
+    });
+
     test('merchant mode keeps surcharge at zero', function () {
         $world = paymentIntentWorld(['fee_bearing_mode' => 'merchant']);
 
@@ -281,6 +312,141 @@ describe('CreatePaymentIntentAction', function () {
         expectPaymentGatewayError(fn () => createPaymentIntentFor($world, key: 'idem-2'), 422, 'payment_gateway.idempotency_key_conflict');
     });
 
+    test('rejects an idempotency key replayed with a different channel, config or subscription', function () {
+        $world = paymentIntentWorld(['supported_channels' => [
+            'virtual_account' => ['BCA' => [], 'BNI' => []],
+            'payment_link' => ['LINK' => []],
+        ]]);
+        createPaymentIntentFor($world, key: 'idem-identity');
+
+        expectPaymentGatewayError(fn () => createPaymentIntentFor($world, code: 'BNI', key: 'idem-identity'), 422, 'payment_gateway.idempotency_key_conflict');
+        expectPaymentGatewayError(fn () => createPaymentIntentFor($world, 'payment_link', 'LINK', 'idem-identity'), 422, 'payment_gateway.idempotency_key_conflict');
+
+        $subscription = CustomerSubscription::factory()->create([
+            'company_id' => $world['company']->id,
+            'customer_id' => $world['invoice']->customer_id,
+        ]);
+        expectPaymentGatewayError(
+            fn () => app(CreatePaymentIntentAction::class)->execute($world['invoice'], $world['config'], 'virtual_account', 'BCA', 'idem-identity', null, $subscription->id),
+            422,
+            'payment_gateway.idempotency_key_conflict',
+        );
+
+        expect(PaymentIntent::query()->count())->toBe(1)->and($world['driver']->createCalls)->toBe(1);
+    });
+
+    test('rejects replaying an idempotency key of a dead intent and keeps the old row intact', function (string $status) {
+        $world = paymentIntentWorld();
+        $first = createPaymentIntentFor($world, key: 'idem-dead');
+        $first->update(['status' => $status]);
+
+        expectPaymentGatewayError(fn () => createPaymentIntentFor($world, key: 'idem-dead'), 422, 'payment_gateway.idempotency_key_conflict');
+
+        expect($first->fresh()->status)->toBe($status)
+            ->and(PaymentIntent::query()->count())->toBe(1)
+            ->and($world['driver']->createCalls)->toBe(1);
+
+        $retry = createPaymentIntentFor($world, key: 'idem-dead-retry');
+        expect($retry->id)->not->toBe($first->id)->and($retry->status)->toBe(PaymentIntent::STATUS_AWAITING_PAYMENT);
+    })->with([
+        PaymentIntent::STATUS_FAILED,
+        PaymentIntent::STATUS_EXPIRED,
+        PaymentIntent::STATUS_CANCELLED,
+    ]);
+
+    test('rejects replaying an awaiting_payment intent that has passed its expiry', function () {
+        $world = paymentIntentWorld();
+        $first = createPaymentIntentFor($world, key: 'idem-stale');
+        $first->update(['expires_at' => now()->subMinute()]);
+
+        expectPaymentGatewayError(fn () => createPaymentIntentFor($world, key: 'idem-stale'), 422, 'payment_gateway.idempotency_key_conflict');
+
+        expect($first->fresh()->status)->toBe(PaymentIntent::STATUS_AWAITING_PAYMENT);
+    });
+
+    test('rejects a subscription of another company or another customer', function (string $mismatch) {
+        $world = paymentIntentWorld();
+        $subscription = CustomerSubscription::factory()->create([
+            'company_id' => $mismatch === 'company' ? Company::factory()->create()->id : $world['company']->id,
+            'customer_id' => $mismatch === 'customer' ? Customer::factory()->create()->id : $world['invoice']->customer_id,
+        ]);
+
+        expectPaymentGatewayError(
+            fn () => app(CreatePaymentIntentAction::class)->execute($world['invoice'], $world['config'], 'virtual_account', 'BCA', 'sub-key', null, $subscription->id),
+            422,
+            'payment_gateway.subscription_mismatch',
+        );
+
+        expect(PaymentIntent::query()->count())->toBe(0)->and($world['driver']->createCalls)->toBe(0);
+    })->with(['company', 'customer']);
+
+    test('accepts a subscription of the same company and customer', function () {
+        $world = paymentIntentWorld();
+        $subscription = CustomerSubscription::factory()->create([
+            'company_id' => $world['company']->id,
+            'customer_id' => $world['invoice']->customer_id,
+        ]);
+
+        $intent = app(CreatePaymentIntentAction::class)->execute($world['invoice'], $world['config'], 'virtual_account', 'BCA', 'sub-ok', null, $subscription->id);
+
+        expect($intent->customer_subscription_id)->toBe($subscription->id);
+    });
+
+    test('rejects channels outside the canonical categories or supported_channels', function (string $category, string $code, array $currencyOverride) {
+        $world = paymentIntentWorld(
+            ['supported_channels' => [
+                'virtual_account' => ['BCA' => [], 'OFF' => ['is_active' => false]],
+                'ewallet' => ['listed'],
+                'VIRTUAL_ACCOUNT' => ['BCA' => []],
+            ]],
+            $currencyOverride,
+        );
+
+        expectPaymentGatewayError(fn () => createPaymentIntentFor($world, $category, $code), 422, 'payment_gateway.channel_not_supported');
+
+        expect(PaymentIntent::query()->count())->toBe(0)->and($world['driver']->createCalls)->toBe(0);
+    })->with([
+        'unlisted code' => ['virtual_account', 'MANDIRI', []],
+        'inactive channel' => ['virtual_account', 'OFF', []],
+        'unlisted category' => ['qris', 'QRIS', []],
+        'unlisted list code' => ['ewallet', 'other', []],
+        'uppercase category bypassing IDR lock' => ['VIRTUAL_ACCOUNT', 'BCA', ['currency' => 'USD']],
+    ]);
+
+    test('accepts channels declared as a plain code list', function () {
+        $world = paymentIntentWorld(['supported_channels' => ['ewallet' => ['OVO', 'DANA']]]);
+
+        $intent = createPaymentIntentFor($world, 'ewallet', 'DANA');
+
+        expect($intent->status)->toBe(PaymentIntent::STATUS_AWAITING_PAYMENT);
+    });
+
+    test('does not overwrite a status advanced by a fast webhook during createIntent', function () {
+        $world = paymentIntentWorld();
+        $world['driver']->onCreate = fn (CreatePaymentIntentInput $input) => PaymentIntent::query()
+            ->where('merchant_reference', $input->merchantReference)
+            ->update(['status' => PaymentIntent::STATUS_SUCCEEDED]);
+
+        $intent = createPaymentIntentFor($world, key: 'fast-webhook');
+
+        expect($intent->status)->toBe(PaymentIntent::STATUS_SUCCEEDED)
+            ->and($intent->fresh()->status)->toBe(PaymentIntent::STATUS_SUCCEEDED)
+            ->and($intent->provider_intent_id)->toBe('prov-' . $intent->merchant_reference)
+            ->and($intent->presentation_payload)->toBe(['va_number' => '8808123456789012']);
+    });
+
+    test('does not mark an intent failed when a webhook advanced it before the driver error', function () {
+        $world = paymentIntentWorld();
+        $world['driver']->failOnCreate = true;
+        $world['driver']->onCreate = fn (CreatePaymentIntentInput $input) => PaymentIntent::query()
+            ->where('merchant_reference', $input->merchantReference)
+            ->update(['status' => PaymentIntent::STATUS_PARTIALLY_PAID]);
+
+        expectPaymentGatewayError(fn () => createPaymentIntentFor($world, key: 'fast-webhook-fail'), 502, 'payment_gateway.provider_request_failed');
+
+        expect(PaymentIntent::query()->where('idempotency_key', 'fast-webhook-fail')->value('status'))->toBe(PaymentIntent::STATUS_PARTIALLY_PAID);
+    });
+
     test('rejects a configuration that belongs to another company', function () {
         $world = paymentIntentWorld();
         $foreignCompany = Company::factory()->create();
@@ -330,6 +496,20 @@ describe('CancelActivePaymentIntentsAction', function () {
             ->and($world['driver']->cancelled)->toBe([(string) $active->provider_intent_id])
             ->and($done->fresh()->status)->toBe(PaymentIntent::STATUS_SUCCEEDED)
             ->and($done->fresh()->cancelled_at)->toBeNull();
+    });
+
+    test('does not overwrite a payment settled by a webhook while cancelling', function () {
+        $world = paymentIntentWorld();
+        $intent = createPaymentIntentFor($world, key: 'cancel-race');
+        $world['driver']->onCancel = fn (PaymentIntent $row) => PaymentIntent::query()
+            ->whereKey($row->id)
+            ->update(['status' => PaymentIntent::STATUS_SUCCEEDED]);
+
+        $count = app(CancelActivePaymentIntentsAction::class)->execute($world['invoice']);
+
+        expect($count)->toBe(0)
+            ->and($intent->fresh()->status)->toBe(PaymentIntent::STATUS_SUCCEEDED)
+            ->and($intent->fresh()->cancelled_at)->toBeNull();
     });
 
     test('still cancels locally when the provider call fails', function () {
