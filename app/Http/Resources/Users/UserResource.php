@@ -20,10 +20,15 @@ class UserResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'ulid' => $this->ulid,
             'name' => $this->name,
             'email' => $this->email,
             'employee' => $this->whenLoaded('employee', fn () => $this->employee
-                ? ['id' => $this->employee->id, 'name' => $this->employee->name]
+                ? [
+                    'id' => $this->employee->id,
+                    'ulid' => $this->employee->ulid,
+                    'name' => $this->employee->name,
+                ]
                 : null),
             'created_at' => $this->created_at?->toISOString(),
             'updated_at' => $this->updated_at?->toISOString(),
