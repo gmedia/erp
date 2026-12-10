@@ -313,6 +313,9 @@ final class BhcDeterministicEngine
 
     private function valueLabel(BhcIndicatorResult $indicator, string $locale): string
     {
+        if (! $indicator->isApplicable()) {
+            return $this->benchmarks->text("statuses.{$indicator->status}", [], $locale);
+        }
         if ($indicator->rawValue === null) {
             return $this->nullValueLabel($indicator, $locale);
         }
