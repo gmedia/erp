@@ -250,6 +250,7 @@ async function approveRunAsManager(
         pending?: Array<{
             request?: {
                 id?: number;
+                ulid?: string;
                 approvable_id?: number;
                 approvable_type?: string;
             };
@@ -261,13 +262,13 @@ async function approveRunAsManager(
             item.request?.approvable_type === 'App\\Models\\PayrollRun',
     );
     expect(
-        step?.request?.id,
+        step?.request?.ulid,
         'persetujuan payroll menunggu manajer',
     ).toBeTruthy();
 
     const approve = await page
         .context()
-        .request.post(`/api/my-approvals/${step!.request!.id}/approve`, {
+        .request.post(`/api/my-approvals/${step!.request!.ulid}/approve`, {
             headers,
             data: { comments: 'Disetujui untuk dibayarkan' },
         });

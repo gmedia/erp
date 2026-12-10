@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicUlid;
 use Database\Factories\PipelineFactory;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -12,6 +13,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property string $ulid
  * @property string $name
  * @property string $code
  * @property string $entity_type
@@ -52,6 +54,8 @@ class Pipeline extends Model
 {
     /** @use HasFactory<PipelineFactory> */
     use HasFactory;
+
+    use HasPublicUlid;
 
     /**
      * The attributes that are mass assignable.

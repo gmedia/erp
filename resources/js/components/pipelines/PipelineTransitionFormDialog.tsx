@@ -29,7 +29,7 @@ import * as z from 'zod';
 interface PipelineTransitionFormDialogProps {
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    pipelineId: number;
+    pipelineId: number | string;
     transition: PipelineTransition | null;
     states: PipelineState[];
     onSuccess: () => void;
