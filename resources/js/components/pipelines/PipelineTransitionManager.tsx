@@ -15,7 +15,7 @@ import { useEffect, useState } from 'react';
 import { PipelineTransitionFormDialog } from './PipelineTransitionFormDialog';
 
 interface PipelineTransitionManagerProps {
-    pipelineId: number;
+    pipelineId: number | string;
 }
 
 export function PipelineTransitionManager({

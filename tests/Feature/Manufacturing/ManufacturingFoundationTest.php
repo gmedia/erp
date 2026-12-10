@@ -424,11 +424,11 @@ describe('Section HPP laporan laba rugi', function () {
 });
 
 describe('Enum movement_type produksi', function () {
-    test('daftar konstanta StockMovement berisi 21 nilai unik termasuk dua reversal produksi', function () {
-        expect(StockMovement::MOVEMENT_TYPES)->toHaveCount(21)
-            ->and(array_unique(StockMovement::MOVEMENT_TYPES))->toHaveCount(21)
+    test('daftar konstanta StockMovement berisi 22 nilai unik termasuk dua reversal produksi', function () {
+        expect(StockMovement::MOVEMENT_TYPES)->toHaveCount(22)
+            ->and(array_unique(StockMovement::MOVEMENT_TYPES))->toHaveCount(22)
             ->and(StockMovement::MOVEMENT_TYPES)->toContain('production_consume_reversal', 'production_output_reversal')
-            ->and(StockMovement::MOVEMENT_TYPES)->toContain('landed_cost_adjustment', 'landed_cost_reversal', 'goods_receipt');
+            ->and(StockMovement::MOVEMENT_TYPES)->toContain('pos_return', 'landed_cost_adjustment', 'landed_cost_reversal', 'goods_receipt');
     });
 
     test('tabel stock_movements menyimpan kedua tipe reversal produksi', function () {

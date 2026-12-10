@@ -65,7 +65,8 @@ class StockMovement extends Model
     use AssignsCompanyId, BuildsAttributeCasts, HasFactory, HasProductRelation;
 
     /**
-     * Nilai ENUM `stock_movements.movement_type` (21 nilai, sinkron dengan migrasi 2026_12_30_000042).
+     * Nilai ENUM `stock_movements.movement_type` (22 nilai, sinkron dengan migrasi
+     * 2027_01_01_000001 setelah 21 nilai pada migrasi 2026_12_30_000042).
      *
      * @var list<string>
      */
@@ -91,6 +92,7 @@ class StockMovement extends Model
         'landed_cost_reversal',
         'production_consume_reversal',
         'production_output_reversal',
+        'pos_return',
     ];
 
     /**

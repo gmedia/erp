@@ -35,10 +35,10 @@ async function readApiToken(page: Page): Promise<string> {
 async function approveViaApi(
     request: APIRequestContext,
     token: string,
-    approvalRequestId: number,
+    approvalRequestUlid: string,
 ): Promise<void> {
     const response = await request.post(
-        `/api/my-approvals/${approvalRequestId}/approve`,
+        `/api/my-approvals/${approvalRequestUlid}/approve`,
         {
             headers: {
                 Accept: 'application/json',
@@ -96,7 +96,7 @@ test.describe('Self-approval (#858)', () => {
                 r
                     .url()
                     .includes(
-                        `/api/my-approvals/${fixture.approvalRequestId}/approve`,
+                        `/api/my-approvals/${fixture.approvalRequestUlid}/approve`,
                     ) && r.request().method() === 'POST',
         );
         await dialog
@@ -115,7 +115,7 @@ test.describe('Self-approval (#858)', () => {
         request,
     }) => {
         const token = await readApiToken(page);
-        await approveViaApi(request, token, fixture.approvalRequestId);
+        await approveViaApi(request, token, fixture.approvalRequestUlid);
 
         const response = await request.get(
             `/api/entity-states/asset/${fixture.assetUlid}/approvals`,
@@ -162,7 +162,7 @@ test.describe('Self-approval (#858)', () => {
         request,
     }) => {
         const token = await readApiToken(page);
-        await approveViaApi(request, token, fixture.approvalRequestId);
+        await approveViaApi(request, token, fixture.approvalRequestUlid);
 
         await page.goto(`/assets/${fixture.assetUlid}`);
 

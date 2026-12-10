@@ -44,11 +44,17 @@ class PosRefundItem extends Model
         return $this->belongsTo(PosRefund::class, 'pos_refund_id');
     }
 
+    /**
+     * @return BelongsTo<PosOrderItem, $this>
+     */
     public function orderItem(): BelongsTo
     {
         return $this->belongsTo(PosOrderItem::class, 'pos_order_item_id');
     }
 
+    /**
+     * @return BelongsTo<Product, $this>
+     */
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);

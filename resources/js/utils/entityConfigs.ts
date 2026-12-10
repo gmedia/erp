@@ -1476,6 +1476,7 @@ export const pipelineConfig = createComplexEntityConfig<Pipeline>({
     permissionPrefix: 'pipeline',
     exportEndpoint: '/api/pipelines/export',
     queryKey: ['pipelines'],
+    identifierKey: 'ulid',
     breadcrumbs: [
         {
             title: 'Pipelines',
@@ -1512,6 +1513,7 @@ export const approvalFlowConfig = createComplexEntityConfig<ApprovalFlow>({
     permissionPrefix: 'approval_flow',
     exportEndpoint: '/api/approval-flows/export',
     queryKey: ['approval-flows'],
+    identifierKey: 'ulid',
     breadcrumbs: [
         {
             title: 'Approval Flows',
@@ -1653,6 +1655,7 @@ export const approvalDelegationConfig =
         permissionPrefix: 'approval_delegation',
         exportEndpoint: '/api/approval-delegations/export',
         queryKey: ['approval-delegations'],
+        identifierKey: 'ulid',
         breadcrumbs: [
             {
                 title: 'Approval Delegations',

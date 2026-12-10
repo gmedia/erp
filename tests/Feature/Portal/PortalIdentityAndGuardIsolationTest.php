@@ -6,7 +6,6 @@ use App\Models\Company;
 use App\Models\Customer;
 use App\Models\Employment;
 use App\Models\PortalAccount;
-use App\Models\Setting;
 use App\Models\Supplier;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -47,14 +46,14 @@ function portalWorld(string $type = PortalAccount::TYPE_CUSTOMER): array
     return ['company' => $company, 'branch' => $branch, 'party' => $party, 'account' => $account];
 }
 
-function enablePortal(): void
+function enablePortal(Company $company): void
 {
-    Setting::set('portal_enabled', true);
+    $company->update(['portal_enabled' => true]);
 }
 
-function disablePortal(): void
+function disablePortal(Company $company): void
 {
-    Setting::set('portal_enabled', false);
+    $company->update(['portal_enabled' => false]);
 }
 
 /**
@@ -114,7 +113,7 @@ describe('login portal & gerbang portal_enabled', function () {
 
     test('login aktif menerbitkan token terbatas dan mencatat last_login', function () {
         $world = portalWorld();
-        enablePortal();
+        enablePortal($world['company']);
 
         $response = postJson('/api/portal/v1/auth/login', [
             'company_code' => $world['company']->code,
@@ -140,7 +139,7 @@ describe('login portal & gerbang portal_enabled', function () {
 
     test('kredensial salah, perusahaan tak dikenal, dan akun nonaktif ditolak', function () {
         $world = portalWorld();
-        enablePortal();
+        enablePortal($world['company']);
 
         postJson('/api/portal/v1/auth/login', [
             'company_code' => $world['company']->code,
@@ -165,12 +164,12 @@ describe('login portal & gerbang portal_enabled', function () {
 
     test('menonaktifkan portal memblokir token yang sudah aktif', function () {
         $world = portalWorld();
-        enablePortal();
+        enablePortal($world['company']);
         $token = portalLogin($world);
 
         getJson('/api/portal/v1/auth/me', portalBearer($token))->assertOk();
 
-        disablePortal();
+        disablePortal($world['company']);
 
         getJson('/api/portal/v1/auth/me', portalBearer($token))
             ->assertStatus(403)->assertJsonPath('error_code', 'portal.disabled');
@@ -178,9 +177,48 @@ describe('login portal & gerbang portal_enabled', function () {
         expect(PersonalAccessToken::findToken($token))->not->toBeNull();
     });
 
+    test('mengaktifkan portal satu perusahaan tidak membuka perusahaan lain', function () {
+        $companyA = portalWorld();
+        $companyB = portalWorld();
+        enablePortal($companyA['company']);
+
+        $tokenA = portalLogin($companyA);
+
+        postJson('/api/portal/v1/auth/login', [
+            'company_code' => $companyB['company']->code,
+            'email' => $companyB['account']->email,
+            'password' => 'password',
+        ])->assertStatus(403)->assertJsonPath('error_code', 'portal.disabled');
+
+        $tokenB = $companyB['account']->createToken('portal:customer', ['portal:customer']);
+        $tokenB->accessToken->forceFill(['portal_account_id' => $companyB['account']->id])->save();
+
+        $this->app['auth']->forgetGuards();
+        getJson('/api/portal/v1/auth/me', portalBearer($tokenB->plainTextToken))
+            ->assertStatus(403)->assertJsonPath('error_code', 'portal.disabled');
+
+        $this->app['auth']->forgetGuards();
+        getJson('/api/portal/v1/auth/me', portalBearer($tokenA))->assertOk();
+    });
+
+    test('menonaktifkan perusahaan langsung memblokir token portal aktif', function () {
+        $world = portalWorld();
+        enablePortal($world['company']);
+        $token = portalLogin($world);
+
+        getJson('/api/portal/v1/auth/me', portalBearer($token))->assertOk();
+
+        $world['company']->update(['is_active' => false]);
+
+        $this->app['auth']->forgetGuards();
+
+        getJson('/api/portal/v1/auth/me', portalBearer($token))
+            ->assertStatus(403)->assertJsonPath('error_code', 'portal.disabled');
+    });
+
     test('logout mencabut token portal saat ini', function () {
         $world = portalWorld();
-        enablePortal();
+        enablePortal($world['company']);
         $token = portalLogin($world);
 
         postJson('/api/portal/v1/auth/logout', [], portalBearer($token))->assertNoContent();
@@ -192,7 +230,7 @@ describe('login portal & gerbang portal_enabled', function () {
 describe('isolasi guard & token', function () {
     test('token portal ditolak 403 di API internal dan POS', function () {
         $world = portalWorld();
-        enablePortal();
+        enablePortal($world['company']);
         $token = portalLogin($world);
         $headers = portalBearer($token);
 
@@ -209,7 +247,7 @@ describe('isolasi guard & token', function () {
 
     test('sesi staf internal dan PAT wildcard ditolak di endpoint portal', function () {
         $world = portalWorld();
-        enablePortal();
+        enablePortal($world['company']);
         $staff = portalAdmin($world['company']);
 
         Sanctum::actingAs($staff, ['*']);
@@ -229,7 +267,7 @@ describe('isolasi guard & token', function () {
 
     test('token portal wajib ber-ability eksplisit, bukan wildcard atau tipe lain', function () {
         $world = portalWorld();
-        enablePortal();
+        enablePortal($world['company']);
 
         $wildcard = $world['account']->createToken('wildcard', ['*']);
         $wildcard->accessToken->forceFill(['portal_account_id' => $world['account']->id])->save();
@@ -251,7 +289,8 @@ describe('isolasi guard & token', function () {
     test('middleware :customer/:supplier menolak token tipe lain', function () {
         $customerWorld = portalWorld(PortalAccount::TYPE_CUSTOMER);
         $supplierWorld = portalWorld(PortalAccount::TYPE_SUPPLIER);
-        enablePortal();
+        enablePortal($customerWorld['company']);
+        enablePortal($supplierWorld['company']);
 
         Route::middleware(['auth:sanctum', EnsureExternalPortalContext::class . ':customer'])
             ->get('/api/portal/v1/__probe-customer', fn () => response()->json(['ok' => true]));
@@ -283,7 +322,7 @@ describe('isolasi guard & token', function () {
     test('akun portal dengan pihak lintas perusahaan ditolak saat dipakai', function () {
         $world = portalWorld();
         $other = portalWorld();
-        enablePortal();
+        enablePortal($world['company']);
         $token = portalLogin($world);
 
         Customer::query()->whereKey($world['party']->id)->update(['company_id' => $other['company']->id]);
@@ -322,7 +361,7 @@ describe('isolasi guard & token', function () {
 describe('siklus hidup akun portal', function () {
     test('akun nonaktif memblokir token yang masih ada', function () {
         $world = portalWorld();
-        enablePortal();
+        enablePortal($world['company']);
         $token = portalLogin($world);
 
         $world['account']->update(['is_active' => false]);
@@ -339,7 +378,7 @@ describe('siklus hidup akun portal', function () {
 
     test('admin menonaktifkan akun mencabut seluruh token seketika', function () {
         $world = portalWorld();
-        enablePortal();
+        enablePortal($world['company']);
         $token = portalLogin($world);
         $second = portalLogin($world);
 
@@ -360,7 +399,7 @@ describe('siklus hidup akun portal', function () {
 
     test('reset password oleh admin mencabut token lama', function () {
         $world = portalWorld();
-        enablePortal();
+        enablePortal($world['company']);
         $token = portalLogin($world);
 
         $admin = portalAdmin($world['company']);
@@ -378,6 +417,23 @@ describe('siklus hidup akun portal', function () {
             'email' => $world['account']->email,
             'password' => 'password-baru-123',
         ])->assertOk();
+    });
+
+    test('menghapus akun portal mencabut seluruh token tersimpan', function () {
+        $world = portalWorld();
+        enablePortal($world['company']);
+        portalLogin($world);
+        portalLogin($world);
+
+        expect(PersonalAccessToken::query()->where('portal_account_id', $world['account']->id)->count())->toBe(2);
+
+        $admin = portalAdmin($world['company']);
+        Sanctum::actingAs($admin, ['*']);
+
+        deleteJson('/api/portal-accounts/' . $world['account']->ulid)->assertNoContent();
+
+        expect(PersonalAccessToken::query()->where('portal_account_id', $world['account']->id)->count())->toBe(0)
+            ->and(PortalAccount::query()->whereKey($world['account']->id)->exists())->toBeFalse();
     });
 });
 
@@ -505,5 +561,65 @@ describe('admin back-office & anti-IDOR lintas perusahaan', function () {
         deleteJson('/api/portal-accounts/' . $world['account']->ulid)->assertNoContent();
 
         expect(PortalAccount::query()->whereKey($world['account']->id)->exists())->toBeFalse();
+    });
+});
+
+describe('penjaga hapus pihak yang masih dipakai portal', function () {
+    test('menolak hapus perusahaan yang masih punya akun portal dengan 422', function () {
+        $company = Company::factory()->create();
+        $other = Company::factory()->create();
+        $branch = Branch::factory()->create(['company_id' => $other->id]);
+        $customer = Customer::factory()->create([
+            'company_id' => $company->id,
+            'branch_id' => $branch->id,
+        ]);
+
+        PortalAccount::query()->create([
+            'company_id' => $company->id,
+            'portal_type' => PortalAccount::TYPE_CUSTOMER,
+            'customer_id' => $customer->id,
+            'name' => 'Budi Santoso',
+            'email' => 'portal-company-' . uniqid() . '@example.com',
+            'password' => 'password',
+            'is_active' => true,
+        ]);
+
+        Sanctum::actingAs(createTestUserWithPermissions([
+            'company', 'company.create', 'company.edit', 'company.delete',
+        ]));
+
+        deleteJson('/api/companies/' . $company->ulid)
+            ->assertStatus(422)
+            ->assertJsonPath('error_code', 'company.has_portal_accounts');
+
+        expect(Company::query()->whereKey($company->id)->exists())->toBeTrue();
+    });
+
+    test('menolak hapus pelanggan yang masih punya akun portal dengan 422', function () {
+        $world = portalWorld();
+
+        Sanctum::actingAs(portalAdmin($world['company'], [
+            'customer', 'customer.create', 'customer.edit', 'customer.delete',
+        ]));
+
+        deleteJson('/api/customers/' . $world['party']->ulid)
+            ->assertStatus(422)
+            ->assertJsonPath('error_code', 'customer.has_portal_accounts');
+
+        expect(Customer::query()->whereKey($world['party']->id)->exists())->toBeTrue();
+    });
+
+    test('menolak hapus pemasok yang masih punya akun portal dengan 422', function () {
+        $world = portalWorld(PortalAccount::TYPE_SUPPLIER);
+
+        Sanctum::actingAs(portalAdmin($world['company'], [
+            'supplier', 'supplier.create', 'supplier.edit', 'supplier.delete',
+        ]));
+
+        deleteJson('/api/suppliers/' . $world['party']->ulid)
+            ->assertStatus(422)
+            ->assertJsonPath('error_code', 'supplier.has_portal_accounts');
+
+        expect(Supplier::query()->whereKey($world['party']->id)->exists())->toBeTrue();
     });
 });

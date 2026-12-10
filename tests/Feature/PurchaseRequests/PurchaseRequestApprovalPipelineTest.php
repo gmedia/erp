@@ -182,7 +182,7 @@ test('approving the final step marks the purchase request approved', function ()
         ->firstOrFail();
 
     Sanctum::actingAs($setup['approver'], ['*']);
-    postJson("/api/my-approvals/{$approvalRequest->id}/approve")->assertOk();
+    postJson("/api/my-approvals/{$approvalRequest->ulid}/approve")->assertOk();
 
     expect($purchaseRequest->fresh()->status)->toBe('approved')
         ->and($purchaseRequest->fresh()->approved_by)->toBe($setup['approver']->id)
@@ -217,7 +217,7 @@ test('rejecting a purchase request marks it rejected', function () {
         ->firstOrFail();
 
     Sanctum::actingAs($setup['approver'], ['*']);
-    postJson("/api/my-approvals/{$approvalRequest->id}/reject", [
+    postJson("/api/my-approvals/{$approvalRequest->ulid}/reject", [
         'comments' => 'Anggaran tidak tersedia.',
     ])->assertOk();
 
