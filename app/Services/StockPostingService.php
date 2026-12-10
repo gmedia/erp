@@ -1576,7 +1576,13 @@ class StockPostingService
 
     private function decimalString(float|string $value): string
     {
-        return is_string($value) ? $value : sprintf('%.4F', $value);
+        if (is_string($value)) {
+            $value = trim($value);
+
+            return $value === '' ? '0' : $value;
+        }
+
+        return sprintf('%.4F', $value);
     }
 
     private function productionMovementReversed(ProductionOrder $order, StockMovement $original): bool
