@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasPublicUlid;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -57,6 +58,67 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  *
  * @mixin \Eloquent
+ */
+/**
+ * Pesanan POS native (T6C-POS-PR2, #1246): checkout online, open bill, split payment, dan jurnal POS.
+ *
+ * @property int $id
+ * @property string $ulid
+ * @property int $company_id
+ * @property int $branch_id
+ * @property int $warehouse_id
+ * @property int $pos_terminal_id
+ * @property int $pos_shift_id
+ * @property string $order_number
+ * @property string|null $client_ref_id
+ * @property string $client_idempotency_key
+ * @property int $cashier_user_id
+ * @property int|null $customer_id
+ * @property string $tax_treatment
+ * @property string|null $counterparty_name
+ * @property string|null $counterparty_npwp_16
+ * @property string|null $counterparty_nik
+ * @property string|null $counterparty_nitku_22
+ * @property string|null $counterparty_address
+ * @property Carbon $transacted_at
+ * @property Carbon $effective_posting_date
+ * @property int $tax_period_year
+ * @property int $tax_period_month
+ * @property string $tax_status
+ * @property string $currency
+ * @property string $subtotal
+ * @property string $discount_amount
+ * @property string $dpp_amount
+ * @property string $tax_amount
+ * @property string $rounding_amount
+ * @property string $grand_total
+ * @property string $paid_total
+ * @property string $change_amount
+ * @property string $cogs_total
+ * @property string $status
+ * @property string $stock_reconciliation_status
+ * @property int|null $tax_invoice_id
+ * @property int|null $coretax_export_batch_id
+ * @property int|null $sales_journal_entry_id
+ * @property int|null $cogs_journal_entry_id
+ * @property int|null $voided_by_user_id
+ * @property string|null $void_reason
+ * @property string|null $notes
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ * @property-read Company $company
+ * @property-read Branch $branch
+ * @property-read Warehouse $warehouse
+ * @property-read PosTerminal $posTerminal
+ * @property-read PosShift $posShift
+ * @property-read User $cashier
+ * @property-read Customer|null $customer
+ * @property-read JournalEntry|null $salesJournalEntry
+ * @property-read JournalEntry|null $cogsJournalEntry
+ * @property-read Collection<int, PosOrderItem> $items
+ * @property-read Collection<int, PosPayment> $payments
+ * @property-read Collection<int, PosStockVariance> $stockVariances
+ * @property-read Collection<int, PaymentIntent> $paymentIntents
  */
 class PosOrder extends Model
 {
@@ -138,36 +200,57 @@ class PosOrder extends Model
         'notes',
     ];
 
+    /**
+     * @return BelongsTo<Company, $this>
+     */
     public function company(): BelongsTo
     {
         return $this->belongsTo(Company::class);
     }
 
+    /**
+     * @return BelongsTo<Branch, $this>
+     */
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class);
     }
 
+    /**
+     * @return BelongsTo<Warehouse, $this>
+     */
     public function warehouse(): BelongsTo
     {
         return $this->belongsTo(Warehouse::class);
     }
 
+    /**
+     * @return BelongsTo<PosTerminal, $this>
+     */
     public function posTerminal(): BelongsTo
     {
         return $this->belongsTo(PosTerminal::class);
     }
 
+    /**
+     * @return BelongsTo<PosShift, $this>
+     */
     public function posShift(): BelongsTo
     {
         return $this->belongsTo(PosShift::class);
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function cashier(): BelongsTo
     {
         return $this->belongsTo(User::class, 'cashier_user_id');
     }
 
+    /**
+     * @return BelongsTo<Customer, $this>
+     */
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
@@ -183,11 +266,17 @@ class PosOrder extends Model
         return $this->belongsTo(CoretaxExportBatch::class);
     }
 
+    /**
+     * @return BelongsTo<JournalEntry, $this>
+     */
     public function salesJournalEntry(): BelongsTo
     {
         return $this->belongsTo(JournalEntry::class, 'sales_journal_entry_id');
     }
 
+    /**
+     * @return BelongsTo<JournalEntry, $this>
+     */
     public function cogsJournalEntry(): BelongsTo
     {
         return $this->belongsTo(JournalEntry::class, 'cogs_journal_entry_id');
@@ -198,21 +287,33 @@ class PosOrder extends Model
         return $this->belongsTo(User::class, 'voided_by_user_id');
     }
 
+    /**
+     * @return HasMany<PosOrderItem, $this>
+     */
     public function items(): HasMany
     {
         return $this->hasMany(PosOrderItem::class);
     }
 
+    /**
+     * @return HasMany<PosPayment, $this>
+     */
     public function payments(): HasMany
     {
         return $this->hasMany(PosPayment::class);
     }
 
+    /**
+     * @return HasMany<PosStockVariance, $this>
+     */
     public function stockVariances(): HasMany
     {
         return $this->hasMany(PosStockVariance::class);
     }
 
+    /**
+     * @return HasMany<PaymentIntent, $this>
+     */
     public function paymentIntents(): HasMany
     {
         return $this->hasMany(PaymentIntent::class);
