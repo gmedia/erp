@@ -1,0 +1,308 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Actions\PaymentGateway;
+
+use App\Actions\AccountingPosting\ResolveControlAccountAction;
+use App\Actions\JournalEntries\CreateJournalEntryAction;
+use App\Exceptions\ApiErrorException;
+use App\Models\Account;
+use App\Models\BankReconciliation;
+use App\Models\BankReconciliationItem;
+use App\Models\Branch;
+use App\Models\Company;
+use App\Models\JournalEntry;
+use App\Models\JournalEntryLine;
+use App\Models\PaymentGatewayConfig;
+use App\Models\PaymentIntent;
+use App\Models\User;
+use App\Services\Currency\DocumentFxCalculator;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+
+/**
+ * Tahap 2 kliring payment gateway (T5B-PG-PR6, #1212): mencocokkan satu mutasi kredit rekening koran
+ * (pencairan batch T+1/T+2) ke sekumpulan PaymentIntent lunas yang belum dicairkan, lalu memposting jurnal
+ * BCMath 2/3 kaki: Dr Bank = pencairan bersih, Dr Beban Fee = MDR batch yang belum dipotong (opsional),
+ * Cr Kliring = total saldo kliring intent. Kaki bank ditautkan ke item rekonsiliasi (is_reconciled = true)
+ * sehingga PostBankReconciliationJournalAction melewatinya tanpa perubahan.
+ */
+class MatchGatewaySettlementBatchAction
+{
+    /** Batas wajar potongan MDR batch terhadap total kliring (persen) sebelum perlu flag eksplisit. */
+    public const MAX_FEE_VARIANCE_PERCENT = '20';
+
+    private const MONEY_SCALE = 2;
+
+    /** @var list<string> */
+    private const SETTLEABLE_STATUSES = [PaymentIntent::STATUS_SUCCEEDED, PaymentIntent::STATUS_OVERPAID_SETTLED];
+
+    public function __construct(
+        private readonly CreateJournalEntryAction $createJournalEntry,
+        private readonly ResolveControlAccountAction $resolveAccount,
+        private readonly DocumentFxCalculator $fx,
+    ) {}
+
+    /**
+     * Perusahaan pemilik rekonsiliasi: dari cabang; tanpa cabang (legacy) = perusahaan default.
+     */
+    public static function reconciliationCompanyId(BankReconciliation $reconciliation): ?int
+    {
+        if ($reconciliation->branch_id !== null) {
+            $companyId = Branch::query()->whereKey($reconciliation->branch_id)->value('company_id');
+
+            if ($companyId !== null) {
+                return (int) $companyId;
+            }
+        }
+
+        $default = Company::query()->orderByDesc('is_default')->orderBy('id')->value('id');
+
+        return $default !== null ? (int) $default : null;
+    }
+
+    /**
+     * @param  list<int>  $paymentIntentIds  Daftar eksplisit; boleh kosong bila $paidWindow diisi.
+     * @param  array{paid_from?: string|null, paid_to?: string|null}|null  $paidWindow  Filter cutoff paid_at per config.
+     * @return array{journal_entry: JournalEntry, intent_count: int, clearing_total: string, bank_payout_net: string, additional_fee: string, settlement_batch_ref: string|null}
+     */
+    public function execute(
+        BankReconciliation $reconciliation,
+        BankReconciliationItem $item,
+        PaymentGatewayConfig $config,
+        array $paymentIntentIds = [],
+        ?string $settlementBatchRef = null,
+        ?User $actor = null,
+        ?array $paidWindow = null,
+        bool $allowLargeFeeVariance = false,
+    ): array {
+        $companyId = self::reconciliationCompanyId($reconciliation);
+
+        if ($companyId === null || (int) $config->company_id !== $companyId) {
+            throw new NotFoundHttpException;
+        }
+
+        if ($actor !== null && Auth::guest()) {
+            Auth::setUser($actor);
+        }
+
+        return DB::transaction(function () use (
+            $reconciliation, $item, $config, $paymentIntentIds, $settlementBatchRef, $paidWindow, $allowLargeFeeVariance, $companyId,
+        ): array {
+            $lockedReconciliation = BankReconciliation::query()->whereKey($reconciliation->id)->lockForUpdate()->firstOrFail();
+            $lockedItem = BankReconciliationItem::query()->whereKey($item->id)->lockForUpdate()->firstOrFail();
+
+            $bankPayoutNet = $this->assertItemEligible($lockedReconciliation, $lockedItem);
+            $intents = $this->lockSettleableIntents($config, $companyId, $paymentIntentIds, $paidWindow);
+            $clearingTotal = $this->sumClearing($intents);
+
+            if (bccomp($bankPayoutNet, $clearingTotal, self::MONEY_SCALE) > 0) {
+                throw ApiErrorException::translated(422, 'payment_gateway.settlement_exceeds_clearing', 'payment_gateway.settlement_exceeds_clearing');
+            }
+
+            $additionalFee = bcsub($clearingTotal, $bankPayoutNet, self::MONEY_SCALE);
+            $this->assertFeeVariance($additionalFee, $clearingTotal, $allowLargeFeeVariance);
+
+            $entryDate = $lockedItem->transaction_date->format('Y-m-d');
+            $bankAccount = $this->resolveLeaf(Account::query()->find($lockedReconciliation->account_id), $entryDate);
+            $clearingAccount = $this->resolveLeaf(Account::query()->find($config->clearing_account_id), $entryDate);
+            $feeAccount = bccomp($additionalFee, '0', self::MONEY_SCALE) > 0
+                ? $this->resolveLeaf(Account::query()->find($config->fee_expense_account_id), $entryDate)
+                : null;
+
+            $journal = $this->postJournal(
+                $lockedReconciliation,
+                $lockedItem,
+                $companyId,
+                $entryDate,
+                $bankAccount,
+                $clearingAccount,
+                $feeAccount,
+                $bankPayoutNet,
+                $additionalFee,
+                $clearingTotal,
+                $settlementBatchRef,
+            );
+
+            /** @var JournalEntryLine $bankLine */
+            $bankLine = $journal->lines()->where('account_id', $bankAccount->id)->where('debit', '>', 0)->firstOrFail();
+
+            $lockedItem->update(['journal_entry_line_id' => $bankLine->id, 'is_reconciled' => true]);
+
+            foreach ($intents as $intent) {
+                $intent->forceFill([
+                    'settled_bank_reconciliation_item_id' => $lockedItem->id,
+                    'settlement_journal_entry_id' => $journal->id,
+                    'settlement_batch_ref' => $settlementBatchRef ?? $intent->settlement_batch_ref,
+                ])->save();
+            }
+
+            $lockedReconciliation->recalculateBalances();
+            $reconciliation->refresh();
+            $item->refresh();
+
+            return [
+                'journal_entry' => $journal,
+                'intent_count' => $intents->count(),
+                'clearing_total' => $clearingTotal,
+                'bank_payout_net' => $bankPayoutNet,
+                'additional_fee' => $additionalFee,
+                'settlement_batch_ref' => $settlementBatchRef,
+            ];
+        });
+    }
+
+    /**
+     * @return string nominal pencairan bersih (kredit mutasi bank)
+     */
+    private function assertItemEligible(BankReconciliation $reconciliation, BankReconciliationItem $item): string
+    {
+        $credit = (string) $item->credit;
+        $debit = (string) $item->debit;
+
+        $eligible = ! in_array($reconciliation->status, ['completed', 'locked', 'cancelled'], true)
+            && $item->bank_reconciliation_id === $reconciliation->id
+            && ! $item->is_reconciled
+            && $item->journal_entry_line_id === null
+            && bccomp($credit, '0', self::MONEY_SCALE) > 0
+            && bccomp($debit, '0', self::MONEY_SCALE) === 0;
+
+        if (! $eligible) {
+            throw ApiErrorException::translated(422, 'payment_gateway.settlement_item_not_eligible', 'payment_gateway.settlement_item_not_eligible');
+        }
+
+        return bcadd($credit, '0', self::MONEY_SCALE);
+    }
+
+    /**
+     * @param  list<int>  $paymentIntentIds
+     * @param  array{paid_from?: string|null, paid_to?: string|null}|null  $paidWindow
+     * @return Collection<int, PaymentIntent>
+     */
+    private function lockSettleableIntents(PaymentGatewayConfig $config, int $companyId, array $paymentIntentIds, ?array $paidWindow): Collection
+    {
+        $ids = array_values(array_unique(array_map('intval', $paymentIntentIds)));
+        $from = $paidWindow['paid_from'] ?? null;
+        $to = $paidWindow['paid_to'] ?? null;
+
+        if ($ids === [] && $from === null && $to === null) {
+            throw ApiErrorException::translated(422, 'payment_gateway.settlement_intents_invalid', 'payment_gateway.settlement_intents_invalid');
+        }
+
+        $query = PaymentIntent::query()
+            ->where('company_id', $companyId)
+            ->where('payment_gateway_config_id', $config->id)
+            ->where(fn ($paid) => $paid
+                ->whereIn('status', self::SETTLEABLE_STATUSES)
+                ->orWhereNotNull('ar_receipt_id'))
+            ->whereNull('settled_bank_reconciliation_item_id')
+            ->whereNull('settlement_journal_entry_id');
+
+        if ($ids !== []) {
+            $query->whereIn('id', $ids);
+        }
+
+        if ($from !== null) {
+            $query->where('paid_at', '>=', $from);
+        }
+
+        if ($to !== null) {
+            $query->where('paid_at', '<=', $to);
+        }
+
+        $intents = $query->orderBy('id')->lockForUpdate()->get();
+
+        // Setiap ID eksplisit wajib layak: tidak ada yang diam-diam dilewati (lintas config/perusahaan, belum lunas, sudah dicairkan).
+        if ($intents->isEmpty() || ($ids !== [] && $intents->count() !== count($ids))) {
+            throw ApiErrorException::translated(422, 'payment_gateway.settlement_intents_invalid', 'payment_gateway.settlement_intents_invalid');
+        }
+
+        return $intents;
+    }
+
+    /**
+     * Saldo kliring 11130 mengambang per intent = net_settled_amount (gross - MDR Tahap 1), dalam IDR dasar.
+     *
+     * @param  Collection<int, PaymentIntent>  $intents
+     */
+    private function sumClearing(Collection $intents): string
+    {
+        $total = '0.00';
+
+        foreach ($intents as $intent) {
+            $net = (string) $intent->net_settled_amount;
+
+            if (bccomp($net, '0', self::MONEY_SCALE) <= 0) {
+                $net = bcsub((string) $intent->paid_gross_amount, (string) $intent->gateway_fee_amount, self::MONEY_SCALE);
+            }
+
+            $total = bcadd($total, $this->fx->toBaseAmount($net, (string) $intent->exchange_rate), self::MONEY_SCALE);
+        }
+
+        if (bccomp($total, '0', self::MONEY_SCALE) <= 0) {
+            throw ApiErrorException::translated(422, 'payment_gateway.settlement_intents_invalid', 'payment_gateway.settlement_intents_invalid');
+        }
+
+        return $total;
+    }
+
+    private function assertFeeVariance(string $additionalFee, string $clearingTotal, bool $allowLargeFeeVariance): void
+    {
+        if ($allowLargeFeeVariance || bccomp($additionalFee, '0', self::MONEY_SCALE) === 0) {
+            return;
+        }
+
+        $feeScaled = bcmul($additionalFee, '100', self::MONEY_SCALE);
+        $limitScaled = bcmul($clearingTotal, self::MAX_FEE_VARIANCE_PERCENT, self::MONEY_SCALE);
+
+        if (bccomp($feeScaled, $limitScaled, self::MONEY_SCALE) > 0) {
+            throw ApiErrorException::translated(422, 'payment_gateway.settlement_fee_variance_too_large', 'payment_gateway.settlement_fee_variance_too_large');
+        }
+    }
+
+    private function resolveLeaf(?Account $account, string $entryDate): Account
+    {
+        $resolved = $account !== null ? $this->resolveAccount->resolveLeafCounterpart($account, $entryDate) : null;
+
+        return $resolved ?? throw ApiErrorException::translated(422, 'payment_gateway.settlement_account_unresolved', 'payment_gateway.settlement_account_unresolved');
+    }
+
+    private function postJournal(
+        BankReconciliation $reconciliation,
+        BankReconciliationItem $item,
+        int $companyId,
+        string $entryDate,
+        Account $bankAccount,
+        Account $clearingAccount,
+        ?Account $feeAccount,
+        string $bankPayoutNet,
+        string $additionalFee,
+        string $clearingTotal,
+        ?string $settlementBatchRef,
+    ): JournalEntry {
+        $memo = $settlementBatchRef !== null ? "Settlement {$settlementBatchRef}" : 'Payment gateway settlement';
+        $lines = [['account_id' => $bankAccount->id, 'debit' => $bankPayoutNet, 'credit' => '0.00', 'memo' => $memo]];
+
+        if ($feeAccount !== null) {
+            $lines[] = ['account_id' => $feeAccount->id, 'debit' => $additionalFee, 'credit' => '0.00', 'memo' => $memo];
+        }
+
+        $lines[] = ['account_id' => $clearingAccount->id, 'debit' => '0.00', 'credit' => $clearingTotal, 'memo' => $memo];
+
+        return $this->createJournalEntry->execute([
+            'entry_date' => $entryDate,
+            'reference' => $settlementBatchRef ?? "GWSET-{$reconciliation->id}-{$item->id}",
+            'description' => "Payment gateway settlement - {$bankAccount->code}",
+            'status' => 'posted',
+            'journal_type' => 'system',
+            'branch_id' => $reconciliation->branch_id,
+            'company_id' => $companyId,
+            'source_type' => BankReconciliation::class,
+            'source_id' => $reconciliation->id,
+            'lines' => $lines,
+        ]);
+    }
+}

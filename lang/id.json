@@ -8889,5 +8889,10 @@
     "webhook.event_not_allowed": "Event :event tidak didukung.",
     "webhook.branch_not_in_company": "Cabang yang dipilih bukan milik perusahaan aktif.",
     "webhook.endpoint_inactive": "Endpoint webhook ini tidak aktif.",
-    "webhook.delivery_not_replayable": "Hanya pengiriman gagal atau dead-letter yang dapat dikirim ulang."
+    "webhook.delivery_not_replayable": "Hanya pengiriman gagal atau dead-letter yang dapat dikirim ulang.",
+    "payment_gateway.settlement_exceeds_clearing": "Pencairan bank melebihi saldo kliring payment gateway yang belum dicairkan untuk pembayaran terpilih.",
+    "payment_gateway.settlement_item_not_eligible": "Mutasi bank ini tidak dapat dicocokkan ke pencairan payment gateway (rekonsiliasi sudah ditutup, atau mutasi bukan kredit masuk yang belum dicocokkan).",
+    "payment_gateway.settlement_intents_invalid": "Satu atau lebih pembayaran terpilih belum lunas, bukan milik konfigurasi gateway ini, atau sudah dicairkan.",
+    "payment_gateway.settlement_fee_variance_too_large": "Selisih biaya batch tidak wajar besarnya. Periksa pembayaran terpilih atau konfirmasi selisih biaya besar secara eksplisit.",
+    "payment_gateway.settlement_account_unresolved": "Akun bank, kliring, atau beban biaya tidak memiliki padanan akun daun aktif pada COA yang berlaku di tanggal mutasi."
 }

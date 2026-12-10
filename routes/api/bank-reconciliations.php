@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\BankReconciliationController;
+use App\Http\Controllers\PaymentGateway\PaymentGatewaySettlementController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth:sanctum', 'permission:bank_reconciliation,true'])->group(function () {
@@ -40,6 +41,10 @@ Route::middleware(['auth:sanctum', 'permission:bank_reconciliation,true'])->grou
         Route::post(
             'bank-reconciliations/{bank_reconciliation}/items/{item}/match',
             [BankReconciliationController::class, 'matchItem']
+        );
+        Route::post(
+            'bank-reconciliations/{bank_reconciliation}/items/{item}/match-gateway-batch',
+            [PaymentGatewaySettlementController::class, 'matchBatch']
         );
         Route::post(
             'bank-reconciliations/{bank_reconciliation}/items/{item}/unmatch',

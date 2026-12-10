@@ -8889,5 +8889,10 @@
     "webhook.event_not_allowed": "The event :event is not supported.",
     "webhook.branch_not_in_company": "The selected branch does not belong to the active company.",
     "webhook.endpoint_inactive": "This webhook endpoint is inactive.",
-    "webhook.delivery_not_replayable": "Only failed or dead-letter deliveries can be replayed."
+    "webhook.delivery_not_replayable": "Only failed or dead-letter deliveries can be replayed.",
+    "payment_gateway.settlement_exceeds_clearing": "The bank payout exceeds the unsettled payment gateway clearing balance of the selected payments.",
+    "payment_gateway.settlement_item_not_eligible": "This bank statement line cannot be matched to a gateway settlement (the reconciliation is closed, or the line is not an unmatched incoming credit).",
+    "payment_gateway.settlement_intents_invalid": "One or more selected payments are not paid, not from this gateway configuration, or were already settled.",
+    "payment_gateway.settlement_fee_variance_too_large": "The batch fee difference is unusually large. Check the selected payments or confirm the large fee variance explicitly.",
+    "payment_gateway.settlement_account_unresolved": "The bank, clearing, or fee account has no active leaf counterpart in the COA effective on the statement date."
 }
