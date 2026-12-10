@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Schema;
  * Fondasi Payment Gateway (T5B-PG-PR1, #1195): konfigurasi per perusahaan, intent pembayaran, dan
  * log event webhook. Kredensial disimpan terenkripsi; seluruh FK bisnis RESTRICT kecuali
  * `payment_intents.settled_bank_reconciliation_item_id` (SET NULL, karena rekonsiliasi bank menghapus
- * ulang `items()` saat diperbarui; blueprint dokfin §3.3-B); kolom waktu bisnis memakai DATETIME
+ * ulang `items()` saat diperbarui; blueprint §3.3-B); kolom waktu bisnis memakai DATETIME
  * (bukan TIMESTAMP, aman dari batas tahun 2038).
  */
 return new class extends Migration
