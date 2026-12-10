@@ -7,6 +7,7 @@ use App\Http\Controllers\Portal\Concerns\InteractsWithCustomerPortal;
 use App\Models\ArReceipt;
 use App\Models\ArReceiptAllocation;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -55,7 +56,16 @@ class CustomerPortalReceiptController extends Controller
     public function show(Request $request, string $receiptUlid): JsonResponse
     {
         $receipt = $this->resolvePortalReceipt($request, $receiptUlid);
-        $receipt->load(['allocations.customerInvoice:id,ulid,invoice_number']);
+        $companyId = $this->portalCompanyId($request);
+        $customerId = $this->portalCustomerId($request);
+
+        // Alokasi hanya boleh memperlihatkan faktur milik pelanggan/perusahaan portal yang sama.
+        $receipt->load([
+            'allocations.customerInvoice' => fn (BelongsTo $query) => $query
+                ->where('company_id', $companyId)
+                ->where('customer_id', $customerId)
+                ->select(['id', 'ulid', 'invoice_number', 'company_id', 'customer_id']),
+        ]);
 
         return response()->json([
             'data' => [
@@ -99,8 +109,8 @@ class CustomerPortalReceiptController extends Controller
         return [
             'id' => $allocation->id,
             'customer_invoice_id' => $allocation->customer_invoice_id,
-            'customer_invoice_ulid' => $allocation->customerInvoice->ulid,
-            'customer_invoice_number' => $allocation->customerInvoice->invoice_number,
+            'customer_invoice_ulid' => $allocation->customerInvoice?->ulid,
+            'customer_invoice_number' => $allocation->customerInvoice?->invoice_number,
             'allocated_amount' => $this->money($allocation->allocated_amount),
             'discount_given' => $this->money($allocation->discount_given),
             'withholding_amount' => $this->money($allocation->withholding_amount),

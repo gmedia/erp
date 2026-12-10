@@ -174,7 +174,10 @@ class EntityStateController extends Controller
 
         // Model ber-ULID: binding sudah menangani fallback numerik (config ulid.numeric_route_fallback);
         // jangan di-bypass dengan find() agar fallback=false menghasilkan 404.
-        $entity = in_array(HasPublicUlid::class, class_uses_recursive($modelClass), true)
+        $usesPublicUlid = in_array(HasPublicUlid::class, class_uses_recursive($modelClass), true)
+            || $modelInstance->getRouteKeyName() === 'ulid';
+
+        $entity = $usesPublicUlid
             ? $modelInstance->resolveRouteBinding($entityId)
             : ($modelInstance->resolveRouteBinding($entityId) ?? $modelInstance->find($entityId));
 

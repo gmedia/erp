@@ -94,6 +94,7 @@ class CustomerPortalOrderController extends Controller
             ->where('company_id', $companyId)
             ->where('customer_id', $customerId)
             ->whereIn('sales_order_id', $salesOrderIds)
+            ->whereIn('status', [DeliveryOrder::STATUS_DISPATCHED, DeliveryOrder::STATUS_DELIVERED])
             ->orderBy('delivery_date')
             ->orderBy('id')
             ->get() as $delivery) {
@@ -109,7 +110,9 @@ class CustomerPortalOrderController extends Controller
      */
     private function serializeOrder(SalesOrder $order, array $deliveries): array
     {
-        $unbilled = bcsub($this->decimal($order->grand_total), $this->decimal($order->billed_amount), 2);
+        $unbilled = $order->status === SalesOrder::STATUS_CANCELLED
+            ? '0.00'
+            : bcsub($this->decimal($order->grand_total), $this->decimal($order->billed_amount), 2);
 
         return [
             'id' => $order->id,

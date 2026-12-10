@@ -18,7 +18,7 @@ it('can list pipeline states for a pipeline', function () {
     // Create some for another pipeline to ensure isolation
     PipelineState::factory()->count(2)->create();
 
-    $response = $this->actingAs($this->user)->getJson("/api/pipelines/{$pipeline->id}/states");
+    $response = $this->actingAs($this->user)->getJson("/api/pipelines/{$pipeline->ulid}/states");
 
     $response->assertStatus(200)
         ->assertJsonCount(3, 'data');
@@ -37,7 +37,7 @@ it('can create a pipeline state', function () {
         'sort_order' => 10,
     ];
 
-    $response = $this->actingAs($this->user)->postJson("/api/pipelines/{$pipeline->id}/states", $payload);
+    $response = $this->actingAs($this->user)->postJson("/api/pipelines/{$pipeline->ulid}/states", $payload);
 
     $response->assertStatus(201)
         ->assertJsonPath('data.code', 'new_state')
@@ -60,7 +60,7 @@ it('validates unique code per pipeline when creating a pipeline state', function
         'type' => 'intermediate',
     ];
 
-    $response = $this->actingAs($this->user)->postJson("/api/pipelines/{$pipeline->id}/states", $payload);
+    $response = $this->actingAs($this->user)->postJson("/api/pipelines/{$pipeline->ulid}/states", $payload);
 
     $response->assertStatus(422)
         ->assertJsonValidationErrors(['code']);
@@ -80,7 +80,7 @@ it('can update a pipeline state', function () {
         'type' => 'final',
     ];
 
-    $response = $this->actingAs($this->user)->putJson("/api/pipelines/{$pipeline->id}/states/{$state->id}", $payload);
+    $response = $this->actingAs($this->user)->putJson("/api/pipelines/{$pipeline->ulid}/states/{$state->id}", $payload);
 
     $response->assertStatus(200)
         ->assertJsonPath('data.name', 'Updated Name');
@@ -106,7 +106,7 @@ it('allows keeping the same code when updating a pipeline state', function () {
         'type' => 'final',
     ];
 
-    $response = $this->actingAs($this->user)->putJson("/api/pipelines/{$pipeline->id}/states/{$state->id}", $payload);
+    $response = $this->actingAs($this->user)->putJson("/api/pipelines/{$pipeline->ulid}/states/{$state->id}", $payload);
 
     $response->assertStatus(200);
 
@@ -136,7 +136,7 @@ it('can delete a pipeline state', function () {
     $pipeline = Pipeline::factory()->create();
     $state = PipelineState::factory()->create(['pipeline_id' => $pipeline->id]);
 
-    $response = $this->actingAs($this->user)->deleteJson("/api/pipelines/{$pipeline->id}/states/{$state->id}");
+    $response = $this->actingAs($this->user)->deleteJson("/api/pipelines/{$pipeline->ulid}/states/{$state->id}");
 
     $response->assertStatus(204);
 

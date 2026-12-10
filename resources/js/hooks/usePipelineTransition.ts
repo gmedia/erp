@@ -6,7 +6,7 @@ import axios from 'axios';
 import { useCallback, useState } from 'react';
 import { toast } from 'sonner';
 
-export function usePipelineTransition(pipelineId: number) {
+export function usePipelineTransition(pipelineId: number | string) {
     const [transitions, setTransitions] = useState<PipelineTransition[]>([]);
     const [loading, setLoading] = useState(false);
     const tToast = useHookToast();

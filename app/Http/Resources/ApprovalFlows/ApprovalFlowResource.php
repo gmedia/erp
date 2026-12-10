@@ -15,6 +15,7 @@ class ApprovalFlowResource extends JsonResource
     {
         return [
             'id' => $this->resource->id,
+            'ulid' => $this->resource->ulid,
             'name' => $this->resource->name,
             'code' => $this->resource->code,
             'approvable_type' => $this->resource->approvable_type,

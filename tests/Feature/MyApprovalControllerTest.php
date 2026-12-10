@@ -170,7 +170,7 @@ it('can approve a pending request step', function () {
     ]);
 
     Sanctum::actingAs($user, ['*']);
-    postJson("/api/my-approvals/{$request->id}/approve", [
+    postJson("/api/my-approvals/{$request->ulid}/approve", [
         'comments' => 'Looks good to me',
     ])
         ->assertSuccessful();
@@ -202,7 +202,7 @@ it('can reject a pending request step', function () {
     ]);
 
     Sanctum::actingAs($user, ['*']);
-    postJson("/api/my-approvals/{$request->id}/reject", [
+    postJson("/api/my-approvals/{$request->ulid}/reject", [
         'comments' => 'Missing information',
     ])
         ->assertSuccessful();
@@ -234,7 +234,7 @@ it('forbids approving a step that is not assigned to the current user', function
 
     Sanctum::actingAs($intruder, ['*']);
 
-    postJson("/api/my-approvals/{$request->id}/approve", [
+    postJson("/api/my-approvals/{$request->ulid}/approve", [
         'comments' => 'Trying to approve another user step',
     ])->assertForbidden();
 
@@ -265,7 +265,7 @@ it('forbids rejecting a step that is not assigned to the current user', function
 
     Sanctum::actingAs($intruder, ['*']);
 
-    postJson("/api/my-approvals/{$request->id}/reject", [
+    postJson("/api/my-approvals/{$request->ulid}/reject", [
         'comments' => 'Trying to reject another user step',
     ])->assertForbidden();
 

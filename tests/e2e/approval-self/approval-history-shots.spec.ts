@@ -81,7 +81,7 @@ test.describe('Bukti visual Riwayat Persetujuan (#862)', () => {
             localStorage.getItem('api_token'),
         );
         const approve = await request.post(
-            `/api/my-approvals/${fixture.approvalRequestId}/approve`,
+            `/api/my-approvals/${fixture.approvalRequestUlid}/approve`,
             {
                 headers: {
                     Accept: 'application/json',

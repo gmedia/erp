@@ -100,11 +100,6 @@ class PortalAuthController extends Controller
         return response()->json(null, 204);
     }
 
-    private function portalEnabled(): bool
-    {
-        return filter_var(Setting::get('portal_enabled', false), FILTER_VALIDATE_BOOLEAN);
-    }
-
     /**
      * @param  array<string, mixed>  $data
      */
