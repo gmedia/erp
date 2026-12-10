@@ -481,14 +481,17 @@ class StockPostingService
      *
      * @return Collection<int, PosOrderItem>
      */
-    public function postPosSale(PosOrder $order): Collection
+    public function postPosSale(PosOrder $order, ?CarbonInterface $movedAtOverride = null): Collection
     {
         $order->loadMissing('items.product', 'warehouse');
 
         // Kronologis: movement POS tidak boleh disisipkan di belakang movement hari yang sama pada
         // scope (product, warehouse) — sama seperti postLandedCost() — agar unit_cost historis tidak
-        // ditulis ulang oleh rebuildBalances().
-        $baseMovedAt = max(now(), $order->effective_posting_date->copy()->startOfDay());
+        // ditulis ulang oleh rebuildBalances(). Pemanggil sync offline sudah menghitung override
+        // (max now/effective/movement terakhir) yang telah diverifikasi periode terbukanya.
+        $baseMovedAt = $movedAtOverride !== null
+            ? Carbon::instance($movedAtOverride)
+            : max(now(), $order->effective_posting_date->copy()->startOfDay());
         $this->assertFiscalYearOpen($baseMovedAt);
 
         $outflows = [];
@@ -539,17 +542,16 @@ class StockPostingService
 
             // Nomor seri yang dipindai kasir menjadi alokasi dokumen eksplisit agar
             // AllocateStockLotsService::dispatchSerials() memvalidasi & mengeluarkan serial fisik
-            // tersebut (bukan auto-pick FIFO).
+            // tersebut (bukan auto-pick FIFO). Sync offline sudah membuat alokasi parsial lebih dulu
+            // (hanya serial yang benar-benar teralokasi); jangan menimpanya dengan daftar pindaian
+            // penuh agar alokasi parsial tidak berubah menjadi 422 serial_insufficient.
             if ($item->product->usesSerialTracking() && ! empty($item->scanned_serial_numbers)) {
-                // Sync offline (T6C-POS-PR8) sudah membuat alokasi eksplisit hanya untuk serial
-                // `in_stock` yang benar-benar teralokasi. Jangan timpa dengan seluruh daftar pindai
-                // kasir (serial yang sudah dispatched tidak boleh ikut menjadi alokasi dokumen).
-                $hasExplicitAllocations = DocumentLotAllocation::query()
+                $hasAllocations = DocumentLotAllocation::query()
                     ->where('document_item_type', 'pos_order_items')
                     ->where('document_item_id', (int) $item->id)
                     ->exists();
 
-                if (! $hasExplicitAllocations) {
+                if (! $hasAllocations) {
                     foreach ($item->scanned_serial_numbers as $serialNumber) {
                         DocumentLotAllocation::query()->create([
                             'document_item_type' => 'pos_order_items',
@@ -1260,7 +1262,13 @@ class StockPostingService
 
     private function decimalString(float|string $value): string
     {
-        return is_string($value) ? $value : sprintf('%.4F', $value);
+        if (is_string($value)) {
+            $value = trim($value);
+
+            return $value === '' ? '0' : $value;
+        }
+
+        return sprintf('%.4F', $value);
     }
 
     private function productionMovementReversed(ProductionOrder $order, StockMovement $original): bool

@@ -16,7 +16,6 @@ Route::prefix('pos')->group(function () {
 
     Route::post('stock-variances/{posStockVariance}/reconcile', [PosStockVarianceController::class, 'reconcile'])
         ->middleware('permission:pos.stock_variance.reconcile,true');
-
     Route::get('terminals', [PosBackofficeController::class, 'terminals'])
         ->middleware('permission:pos.terminal.view,true');
 

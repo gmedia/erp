@@ -80,7 +80,6 @@ Catatan:
 - Untuk produk ber-serial pada mode pengisian ulang, nomor seri hasil pindai kasir saat offline terisi otomatis dan dapat disunting; nomor seri duplikat ditolak sebelum dikirim, dan bila dikosongkan sistem memilih serial berstatus tersedia secara otomatis.
 - Pemilih akun lawan pada mode diserap opname hanya menampilkan **akun beban daun yang aktif** sehingga akun persediaan atau akun grup tidak dapat dipilih. Pilih opsi **Pakai default 51000 HPP** untuk mengembalikan pilihan ke akun bawaan.
 - Endpoint rekonsiliasi memakai **ULID** varians (`POST /api/pos/stock-variances/{posStockVariance}/reconcile`); ID numerik tidak diterima pada URL publik.
-
 ## Catatan Integrasi
 
 - Seluruh parameter URL terminal dan shift memakai ULID, bukan ID numerik.

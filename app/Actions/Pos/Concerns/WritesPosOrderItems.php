@@ -33,7 +33,7 @@ trait WritesPosOrderItems
 
         $exists = Customer::query()
             ->whereKey((int) $candidate)
-            ->where(fn ($query) => $query->where('company_id', $terminal->company_id)->orWhereNull('company_id'))
+            ->visibleToCompany((int) $terminal->company_id)
             ->exists();
 
         if (! $exists) {

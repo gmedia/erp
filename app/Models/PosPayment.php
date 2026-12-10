@@ -34,6 +34,8 @@ use Illuminate\Support\Carbon;
  * @property-read PosOrder $posOrder
  * @property-read Account $targetAccount
  * @property-read PaymentIntent|null $paymentIntent
+ *
+ * @mixin \Eloquent
  */
 class PosPayment extends Model
 {

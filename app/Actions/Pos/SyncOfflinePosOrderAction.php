@@ -26,6 +26,7 @@ use App\Models\StockMovement;
 use App\Models\User;
 use App\Services\StockPostingService;
 use App\Support\Accounting\BcMath;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
@@ -82,8 +83,11 @@ class SyncOfflinePosOrderAction
         $results = [];
 
         foreach ($orders as $payload) {
+            // Hormati `mode` per pesanan (mis. open bill yang dikirim ke /orders/sync).
+            $payloadMode = (string) ($payload['mode'] ?? $mode);
+
             try {
-                $results[] = DB::transaction(fn (): array => $this->syncOne($terminal, $payload, $cashier, $mode));
+                $results[] = DB::transaction(fn (): array => $this->syncOne($terminal, $payload, $cashier, $payloadMode));
             } catch (QueryException $exception) {
                 $existing = $this->isDuplicateKey($exception)
                     ? PosOrder::query()
@@ -160,17 +164,30 @@ class SyncOfflinePosOrderAction
             ? $this->emptyPaymentSummary()
             : $this->preparePayments($terminal, array_values($data['payments'] ?? []), $totals['grand_total']);
 
+        // Penjaga kronologis: movement offline selalu jatuh setelah movement terakhir pada scope
+        // (produk, gudang) pesanan ini dan setelah `now()`. Tanggal final diverifikasi ulang lewat
+        // ResolveEffectivePostingDateAction agar `record()` tidak pernah melempar 422 periode terkunci.
+        $movementMovedAt = $isOpenBill
+            ? null
+            : $this->resolveMovementMovedAt($terminal, $totals['lines'], $effectiveDate);
+
         $allocations = $isOpenBill
             ? $this->emptyAllocations($totals['lines'], false)
-            : $this->planStockAllocations($terminal, $totals['lines'], $effectiveDate);
+            : $this->planStockAllocations(
+                $terminal,
+                $totals['lines'],
+                $movementMovedAt ?? Carbon::parse($effectiveDate)->startOfDay(),
+            );
 
         $late = ! $isOpenBill && (
             $postingDate === null
+            || $movementMovedAt === null
             || ! $this->postingAccountsAvailable($terminal, $effectiveDate, $totals, $paymentSummary['plans'], $allocations)
         );
 
         if ($late) {
             $allocations = $this->emptyAllocations($totals['lines'], true);
+            $totals['lines'] = $this->applyAllocationLotStatuses($totals['lines'], $allocations);
         }
 
         $hasShortage = false;
@@ -216,7 +233,7 @@ class SyncOfflinePosOrderAction
             'status' => $isOpenBill
                 ? PosOrder::STATUS_OPEN_BILL
                 : ($late ? PosOrder::STATUS_LATE_PERIOD_REVIEW : PosOrder::STATUS_COMPLETED),
-            'stock_reconciliation_status' => $hasShortage && ! $late
+            'stock_reconciliation_status' => $late || $hasShortage
                 ? PosOrder::STOCK_SHORTAGE_PENDING
                 : PosOrder::STOCK_ALLOCATED,
             'subtotal' => $totals['subtotal'],
@@ -239,7 +256,7 @@ class SyncOfflinePosOrderAction
             ];
         }
 
-        $this->persistPayments($terminal, $order, $paymentSummary['plans'], $transactedAt, $effectiveDate);
+        $this->persistPayments($terminal, $order, $paymentSummary['plans'], $transactedAt, $effectiveDate, $late);
         $this->addExpectedCash($shift, $paymentSummary['cash_net']);
 
         if ($late) {
@@ -249,7 +266,7 @@ class SyncOfflinePosOrderAction
             ];
         }
 
-        $cogsTotal = $this->postAllocatedStock($order, $allocations);
+        $cogsTotal = $this->postAllocatedStock($order, $allocations, $movementMovedAt);
         $provisionalTotal = $this->persistStockVariances($order, $allocations);
 
         $order->forceFill([
@@ -270,17 +287,26 @@ class SyncOfflinePosOrderAction
 
     private function resolveShift(PosTerminal $terminal, mixed $shiftId): ?PosShift
     {
-        if (is_numeric($shiftId) && (int) $shiftId > 0) {
-            $explicit = PosShift::query()
-                ->whereKey((int) $shiftId)
-                ->where('pos_terminal_id', $terminal->id)
-                ->where('company_id', $terminal->company_id)
-                ->lockForUpdate()
-                ->first();
+        // `pos_shift_id` eksplisit harus milik terminal & perusahaan ini; hanya nilai null yang
+        // boleh jatuh ke shift terbuka terminal (anti-IDOR lintas perusahaan/terminal).
+        if ($shiftId !== null && $shiftId !== '') {
+            $explicit = is_numeric($shiftId) && (int) $shiftId > 0
+                ? PosShift::query()
+                    ->whereKey((int) $shiftId)
+                    ->where('pos_terminal_id', $terminal->id)
+                    ->where('company_id', $terminal->company_id)
+                    ->where('branch_id', $terminal->branch_id)
+                    ->lockForUpdate()
+                    ->first()
+                : null;
 
-            if ($explicit !== null) {
-                return $explicit;
+            if ($explicit === null) {
+                throw ValidationException::withMessages([
+                    'pos_shift_id' => __('pos.shift_not_found'),
+                ]);
             }
+
+            return $explicit;
         }
 
         $open = PosShift::query()
@@ -299,6 +325,66 @@ class SyncOfflinePosOrderAction
             ->orderByDesc('id')
             ->lockForUpdate()
             ->first();
+    }
+
+    /**
+     * Tanggal movement efektif untuk seluruh scope pesanan: max(now, effectiveDate, movement terakhir
+     * pada scope produk+gudang), lalu diverifikasi/dimajukan ke periode terbuka oleh
+     * ResolveEffectivePostingDateAction. Null berarti tidak ada periode terbuka sehingga pesanan
+     * wajib dikarantina `late_period_review` (bukan 422 period_closings.posting_locked).
+     *
+     * @param  list<array<string, mixed>>  $lines
+     */
+    private function resolveMovementMovedAt(PosTerminal $terminal, array $lines, string $effectiveDate): ?Carbon
+    {
+        $productIds = array_values(array_unique(array_map(
+            static fn (array $line): int => (int) $line['product_id'],
+            $lines,
+        )));
+
+        $candidate = Carbon::parse($effectiveDate)->startOfDay();
+        $now = now();
+
+        if ($now->gt($candidate)) {
+            $candidate = $now->copy();
+        }
+
+        $latest = StockMovement::query()
+            ->whereIn('product_id', $productIds)
+            ->where('warehouse_id', (int) $terminal->warehouse_id)
+            ->max('moved_at');
+
+        if ($latest !== null) {
+            $latestAt = Carbon::parse($latest);
+
+            if ($latestAt->gt($candidate)) {
+                $candidate = $latestAt;
+            }
+        }
+
+        $resolved = $this->resolvePostingDate->execute($candidate, (int) $terminal->company_id);
+
+        if ($resolved === null) {
+            return null;
+        }
+
+        $resolvedAt = Carbon::parse($resolved)->startOfDay();
+
+        return $resolvedAt->gt($candidate) ? $resolvedAt : $candidate;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $lines
+     * @param  list<array<string, mixed>>  $allocations
+     * @return list<array<string, mixed>>
+     */
+    private function applyAllocationLotStatuses(array $lines, array $allocations): array
+    {
+        foreach ($lines as $index => $line) {
+            $lines[$index]['lot_reconciliation_status'] = (string) $allocations[$index]['lot_status'];
+        }
+
+        return $lines;
     }
 
     /**
@@ -334,8 +420,8 @@ class SyncOfflinePosOrderAction
 
         foreach ($payments as $index => $payment) {
             $method = (string) $payment['method'];
-            $amount = $this->money($payment['amount'] ?? null, "payments.{$index}.amount");
-            $mdr = $this->money($payment['mdr_fee_amount'] ?? '0', "payments.{$index}.mdr_fee_amount");
+            $amount = $this->posDecimal($payment['amount'] ?? null, "payments.{$index}.amount");
+            $mdr = $this->posDecimal($payment['mdr_fee_amount'] ?? '0', "payments.{$index}.mdr_fee_amount");
 
             if (bccomp($amount, '0.00', 2) <= 0) {
                 throw ValidationException::withMessages([
@@ -442,6 +528,11 @@ class SyncOfflinePosOrderAction
      * Rencana alokasi stok/lot/serial per baris pesanan. Semua baris produk dikunci `id ASC`
      * lebih dulu, lalu lot/serial juga `id ASC` agar dua sync paralel tidak deadlock.
      *
+     * Pool stok/lot/serial dilacak per `product_id` di dalam loop: dua baris SKU sama (atau serial
+     * yang sama dipindai di dua baris) tidak boleh sama-sama mengklaim stok fisik yang sama.
+     * Filter kedaluwarsa lot memakai tanggal movement efektif (bukan `effective_posting_date`) agar
+     * konsisten 100% dengan AllocateStockLotsService::pickingQuery().
+     *
      * @param  list<array<string, mixed>>  $lines
      * @return list<array{
      *     requested: string,
@@ -457,7 +548,7 @@ class SyncOfflinePosOrderAction
      *     }>
      * }>
      */
-    private function planStockAllocations(PosTerminal $terminal, array $lines, string $effectiveDate): array
+    private function planStockAllocations(PosTerminal $terminal, array $lines, CarbonInterface $movementMovedAt): array
     {
         $productIds = array_values(array_unique(array_map(
             static fn (array $line): int => (int) $line['product_id'],
@@ -466,12 +557,15 @@ class SyncOfflinePosOrderAction
 
         $products = Product::query()
             ->whereIn('id', $productIds)
+            ->visibleToCompany((int) $terminal->company_id)
             ->orderBy('id')
             ->lockForUpdate()
             ->get()
             ->keyBy('id');
 
         $plans = [];
+        $plannedByProduct = [];
+        $claimedSerialIds = [];
 
         foreach ($lines as $index => $line) {
             $product = $products->get((int) $line['product_id']);
@@ -482,14 +576,21 @@ class SyncOfflinePosOrderAction
                 ]);
             }
 
+            $productId = (int) $product->id;
+            $planned = $plannedByProduct[$productId] ?? '0.00';
             $requested = (string) $line['quantity'];
             $allocated = '0.00';
             $serials = [];
             $chronologicalAvailable = $this->chronologicalAvailable(
-                (int) $product->id,
+                $productId,
                 (int) $terminal->warehouse_id,
-                $effectiveDate,
+                $movementMovedAt,
             );
+            $chronologicalRemaining = bcsub($chronologicalAvailable, $planned, 2);
+
+            if (bccomp($chronologicalRemaining, '0.00', 2) < 0) {
+                $chronologicalRemaining = '0.00';
+            }
 
             if ($product->usesSerialTracking()) {
                 if (bccomp(bcmod($requested, '1', 2), '0.00', 2) !== 0) {
@@ -510,6 +611,7 @@ class SyncOfflinePosOrderAction
                         ->where('warehouse_id', $terminal->warehouse_id)
                         ->where('status', ProductSerial::STATUS_IN_STOCK)
                         ->whereIn('serial_number', $scanned)
+                        ->when($claimedSerialIds !== [], fn ($query) => $query->whereNotIn('id', array_keys($claimedSerialIds)))
                         ->orderBy('id')
                         ->lockForUpdate()
                         ->get();
@@ -517,11 +619,12 @@ class SyncOfflinePosOrderAction
                     $matchedCount = number_format($matched->count(), 2, '.', '');
                     $allocated = bccomp($requested, $matchedCount, 2) < 0 ? $requested : $matchedCount;
 
-                    if (bccomp($allocated, $chronologicalAvailable, 2) > 0) {
-                        $allocated = $chronologicalAvailable;
+                    if (bccomp($allocated, $chronologicalRemaining, 2) > 0) {
+                        $allocated = $chronologicalRemaining;
                     }
 
                     foreach ($matched->take((int) $allocated) as $serial) {
+                        $claimedSerialIds[(int) $serial->id] = true;
                         $serials[] = [
                             'serial_number' => (string) $serial->serial_number,
                             'product_serial_id' => (int) $serial->id,
@@ -539,7 +642,7 @@ class SyncOfflinePosOrderAction
                     ->whereColumn('qty_on_hand', '>', 'qty_reserved')
                     ->where(fn ($query) => $query
                         ->whereNull('expiry_date')
-                        ->orWhere('expiry_date', '>=', $effectiveDate))
+                        ->orWhere('expiry_date', '>=', $movementMovedAt->toDateString()))
                     ->orderBy('id')
                     ->lockForUpdate()
                     ->get();
@@ -550,19 +653,28 @@ class SyncOfflinePosOrderAction
                     $available = bcadd($available, $lot->availableQuantity(), 2);
                 }
 
-                if (bccomp($chronologicalAvailable, $available, 2) < 0) {
-                    $available = $chronologicalAvailable;
+                $available = bcsub($available, $planned, 2);
+
+                if (bccomp($available, $chronologicalRemaining, 2) > 0) {
+                    $available = $chronologicalRemaining;
+                }
+
+                if (bccomp($available, '0.00', 2) < 0) {
+                    $available = '0.00';
                 }
 
                 $allocated = bccomp($available, $requested, 2) < 0 ? $available : $requested;
             } else {
-                $available = $chronologicalAvailable;
-                $allocated = bccomp($available, $requested, 2) < 0 ? $available : $requested;
+                $allocated = bccomp($chronologicalRemaining, $requested, 2) < 0
+                    ? $chronologicalRemaining
+                    : $requested;
             }
 
             if (bccomp($allocated, '0.00', 2) < 0) {
                 $allocated = '0.00';
             }
+
+            $plannedByProduct[$productId] = bcadd($planned, $allocated, 2);
 
             $shortage = bcsub($requested, $allocated, 2);
             $lotStatus = ! $product->requiresTracking()
@@ -585,10 +697,10 @@ class SyncOfflinePosOrderAction
 
     /**
      * Kuantitas yang aman secara kronologis: saldo akhir dan saldo berjalan minimum sejak tanggal
-     * posting efektif. Movement offline bertanggal mundur tidak boleh membuat saldo berjalan
+     * movement efektif. Movement offline bertanggal mundur tidak boleh membuat saldo berjalan
      * negatif (mis. stok sudah terpakai transaksi online setelah tanggal transaksi kasir).
      */
-    private function chronologicalAvailable(int $productId, int $warehouseId, string $effectiveDate): string
+    private function chronologicalAvailable(int $productId, int $warehouseId, CarbonInterface $from): string
     {
         $current = bcadd((string) (StockMovement::query()
             ->where('product_id', $productId)
@@ -605,7 +717,7 @@ class SyncOfflinePosOrderAction
         $balances = StockMovement::query()
             ->where('product_id', $productId)
             ->where('warehouse_id', $warehouseId)
-            ->where('moved_at', '>=', Carbon::parse($effectiveDate)->startOfDay())
+            ->where('moved_at', '>=', $from->copy()->startOfDay())
             ->orderBy('moved_at')
             ->orderBy('id')
             ->get(['id', 'balance_after']);
@@ -760,10 +872,14 @@ class SyncOfflinePosOrderAction
         array $plans,
         Carbon $paidAt,
         string $entryDate,
+        bool $late,
     ): void {
         foreach ($plans as $plan) {
             $primary = $plan['primary_account'];
-            $resolved = $primary instanceof Account
+
+            // Saat karantina `late_period_review` (mis. >= 2 atau 0 CoaVersion aktif) resolusi akun
+            // daun bisa melempar 422 coa_ambiguous/coa_none_active; simpan akun primer apa adanya.
+            $resolved = ! $late && $primary instanceof Account
                 ? $this->resolveControlAccount->resolveLeafCounterpart($primary, $entryDate)
                 : null;
 
@@ -814,14 +930,14 @@ class SyncOfflinePosOrderAction
         }
 
         $shift->forceFill([
-            'expected_cash_amount' => bcadd((string) $shift->expected_cash_amount, $cashNet, 2),
+            'expected_cash_amount' => bcadd($this->decimalOrZero($shift->expected_cash_amount), $cashNet, 2),
         ])->save();
     }
 
     /**
      * @param  list<array<string, mixed>>  $allocations
      */
-    private function postAllocatedStock(PosOrder $order, array $allocations): string
+    private function postAllocatedStock(PosOrder $order, array $allocations, ?CarbonInterface $movedAtOverride = null): string
     {
         $order->loadMissing('items.product');
         /** @var Collection<int, PosOrderItem> $items */
@@ -853,7 +969,7 @@ class SyncOfflinePosOrderAction
         }
 
         if ($hasAllocation) {
-            $this->stock->postPosSale($order);
+            $this->stock->postPosSale($order, $movedAtOverride);
         }
 
         $order->refresh()->load('items.product');
@@ -933,10 +1049,10 @@ class SyncOfflinePosOrderAction
             ->value('average_cost_after');
 
         if ($latest !== null) {
-            return BcMath::round((string) $latest, 2);
+            return BcMath::round($this->decimalOrZero($latest), 2);
         }
 
-        return BcMath::round((string) ($product->cost ?? '0'), 2);
+        return BcMath::round($this->decimalOrZero($product->cost), 2);
     }
 
     private function postProvisionalCogsJournal(PosOrder $order, string $total, string $entryDate): void
@@ -980,21 +1096,6 @@ class SyncOfflinePosOrderAction
                     'memo' => $memo,
                 ],
             ],
-        ]);
-    }
-
-    private function money(mixed $value, string $attribute): string
-    {
-        if (is_int($value)) {
-            return bcadd((string) $value, '0', 2);
-        }
-
-        if (is_string($value) && preg_match('/\A\d{1,13}(\.\d{1,4})?\z/', trim($value)) === 1) {
-            return BcMath::round(trim($value), 2);
-        }
-
-        throw ValidationException::withMessages([
-            $attribute => __('pos.invalid_decimal_amount', ['attribute' => $attribute]),
         ]);
     }
 }
