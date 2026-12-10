@@ -3,6 +3,7 @@
 namespace App\Actions\Pos;
 
 use App\Actions\AccountingPosting\ResolveControlAccountAction;
+use App\Actions\PaymentGateway\ResolveEffectivePostingDateAction;
 use App\Actions\Uploads\PromoteChunkedUploadAction;
 use App\DTOs\PaymentGateway\CreatePaymentIntentInput;
 use App\Exceptions\ApiErrorException;
@@ -43,8 +44,16 @@ class ConfirmPosPaymentAction
         PosPayment::METHOD_BANK_TRANSFER,
     ];
 
+    /** Status PaymentIntent yang dianggap benar-benar settled (sama dengan PostPosOrderJournalAction). */
+    private const SETTLED_INTENT_STATUSES = [
+        PaymentIntent::STATUS_SUCCEEDED,
+        PaymentIntent::STATUS_PARTIALLY_PAID,
+        PaymentIntent::STATUS_OVERPAID_SETTLED,
+    ];
+
     public function __construct(
         private readonly ResolveControlAccountAction $resolveControlAccount,
+        private readonly ResolveEffectivePostingDateAction $resolvePostingDate,
         private readonly StockPostingService $stock,
         private readonly PostPosOrderJournalAction $postJournal,
         private readonly PaymentGatewayManager $gatewayManager,
@@ -71,14 +80,27 @@ class ConfirmPosPaymentAction
             $initiateOnly = (bool) ($data['initiate_only'] ?? false);
             $paidAt = isset($data['paid_at']) ? Carbon::parse((string) $data['paid_at']) : now();
 
+            // Open bill bisa dilunasi beda periode: tanggal posting di-resolve ulang dari waktu bayar
+            // terakhir (atau transacted_at bila lebih baru) sebelum akun, stok, dan jurnal diposting.
+            $effectiveDate = $this->resolvePostingDate->execute(
+                $paidAt->gt($locked->transacted_at) ? $paidAt : $locked->transacted_at,
+                (int) $terminal->company_id,
+            );
+
+            if ($effectiveDate === null) {
+                throw ApiErrorException::translated(422, 'pos.no_open_posting_period', 'pos.no_open_posting_period');
+            }
+
+            $locked->forceFill(['effective_posting_date' => $effectiveDate])->save();
+
             if ($initiateOnly) {
                 return $this->initiateQris($terminal, $locked, $payments, $actor);
             }
 
+            [$priorCash, $priorNonCash] = $this->settledTotals($locked);
             $paidBefore = (string) $locked->paid_total;
-            $remaining = bcsub((string) $locked->grand_total, $paidBefore, 2);
-            $cashTotal = '0.00';
-            $newTotal = '0.00';
+            $batchCash = '0.00';
+            $batchNonCash = '0.00';
 
             foreach ($payments as $index => $payment) {
                 $method = (string) $payment['method'];
@@ -90,24 +112,33 @@ class ConfirmPosPaymentAction
                     ]);
                 }
 
-                if ($method === PosPayment::METHOD_CASH) {
-                    $cashTotal = bcadd($cashTotal, $amount, 2);
-                    $covered = bccomp($amount, $remaining, 2) >= 0 ? $remaining : $amount;
-                    $remaining = bcsub($remaining, $covered, 2);
-                } else {
-                    if (bccomp($amount, $remaining, 2) > 0) {
-                        throw ApiErrorException::translated(422, 'pos.payment_exceeds_remaining', 'pos.payment_exceeds_remaining');
-                    }
-
-                    $remaining = bcsub($remaining, $amount, 2);
+                // QRIS dinamis hanya boleh lewat jalur initiate agar selalu punya PaymentIntent
+                // gateway; tanpa intent ia tidak boleh masuk persistPayments sebagai pembayaran lunas.
+                if ($method === PosPayment::METHOD_QRIS_DYNAMIC) {
+                    throw ApiErrorException::translated(422, 'pos.qris_dynamic_initiate_single', 'pos.qris_dynamic_initiate_single');
                 }
 
-                $newTotal = bcadd($newTotal, $amount, 2);
+                if ($method === PosPayment::METHOD_CASH) {
+                    $batchCash = bcadd($batchCash, $amount, 2);
+                } else {
+                    $batchNonCash = bcadd($batchNonCash, $amount, 2);
+                }
+            }
+
+            // Evaluasi non-tunai lebih dulu agar urutan [cash, card] dan [card, cash] setara:
+            // tunai boleh melebihi sisa (kembalian), non-tunai tidak pernah melebihi total nota.
+            $remainingBeforeBatch = bcsub((string) $locked->grand_total, $paidBefore, 2);
+
+            if (
+                bccomp(bcadd($priorNonCash, $batchNonCash, 2), (string) $locked->grand_total, 2) > 0
+                || bccomp($batchNonCash, $remainingBeforeBatch, 2) > 0
+            ) {
+                throw ApiErrorException::translated(422, 'pos.payment_exceeds_remaining', 'pos.payment_exceeds_remaining');
             }
 
             $this->persistPayments($terminal, $locked, $payments, $paidAt);
 
-            $paidTotal = bcadd($paidBefore, $newTotal, 2);
+            $paidTotal = bcadd(bcadd($paidBefore, $batchCash, 2), $batchNonCash, 2);
 
             if (bccomp($paidTotal, (string) $locked->grand_total, 2) < 0) {
                 $locked->forceFill(['paid_total' => $paidTotal])->save();
@@ -115,9 +146,10 @@ class ConfirmPosPaymentAction
                 return $locked->refresh()->load($this->relations());
             }
 
+            $totalCash = bcadd($priorCash, $batchCash, 2);
             $change = bcsub($paidTotal, (string) $locked->grand_total, 2);
 
-            if (bccomp($change, $cashTotal, 2) > 0) {
+            if (bccomp($change, $totalCash, 2) > 0) {
                 throw new LogicException('POS change amount exceeds cash received.');
             }
 
@@ -143,7 +175,7 @@ class ConfirmPosPaymentAction
                 'cogs_total' => $cogsTotal,
             ])->save();
 
-            $this->addExpectedCash($locked, bcsub($cashTotal, $change, 2));
+            $this->addExpectedCash($locked, bcsub($totalCash, $change, 2));
             $this->postJournal->execute($locked->refresh());
 
             return $locked->refresh()->load($this->relations());
@@ -331,6 +363,27 @@ class ConfirmPosPaymentAction
 
         if ($method === PosPayment::METHOD_CASH) {
             $resolved = $this->resolveControlAccount->resolveLeafCounterpart($terminal->cashDrawerAccount, $entryDate);
+        } elseif ($method === PosPayment::METHOD_QRIS_DYNAMIC) {
+            // QRIS dinamis milik gateway terminal: utamakan akun kliring konfigurasi gateway yang
+            // aktif (sumber kebenaran settlement), baru fallback ke setting global.
+            $config = $terminal->payment_gateway_config_id !== null
+                ? PaymentGatewayConfig::query()
+                    ->whereKey($terminal->payment_gateway_config_id)
+                    ->where('company_id', $terminal->company_id)
+                    ->first()
+                : null;
+
+            $clearingAccount = $config?->clearingAccount;
+
+            $resolved = $config !== null && $config->is_active && $clearingAccount instanceof Account
+                ? $this->resolveControlAccount->resolveLeafCounterpart($clearingAccount, $entryDate)
+                : null;
+
+            $resolved ??= $this->resolveControlAccount->resolveEntryDateSettingAccount(
+                'payment_gateway_clearing_account_id',
+                $entryDate,
+                'accounting.gl_setting_not_configured',
+            );
         } else {
             $resolved = $this->resolveControlAccount->resolveEntryDateSettingAccount(
                 'payment_gateway_clearing_account_id',
@@ -367,6 +420,36 @@ class ConfirmPosPaymentAction
         } catch (ValidationException $exception) {
             throw ApiErrorException::translated(422, 'pos.insufficient_online_stock', 'pos.insufficient_online_stock');
         }
+    }
+
+    /**
+     * Total pembayaran settled sebelumnya: manual (`payment_intent_id` null) atau intent gateway
+     * yang sudah settled. QRIS dinamis yang masih menunggu provider tidak dihitung.
+     *
+     * @return array{0: string, 1: string} [tunai, non-tunai]
+     */
+    private function settledTotals(PosOrder $order): array
+    {
+        $order->loadMissing('payments.paymentIntent');
+        $cash = '0.00';
+        $nonCash = '0.00';
+
+        foreach ($order->payments as $payment) {
+            if (
+                $payment->payment_intent_id !== null
+                && ! in_array($payment->paymentIntent?->status, self::SETTLED_INTENT_STATUSES, true)
+            ) {
+                continue;
+            }
+
+            if ($payment->payment_method === PosPayment::METHOD_CASH) {
+                $cash = bcadd($cash, (string) $payment->amount, 2);
+            } else {
+                $nonCash = bcadd($nonCash, (string) $payment->amount, 2);
+            }
+        }
+
+        return [$cash, $nonCash];
     }
 
     private function addExpectedCash(PosOrder $order, string $cashNet): void

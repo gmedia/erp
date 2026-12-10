@@ -35,7 +35,7 @@ trait HasPosOrderRules
         return [
             'items' => ['required', 'array', 'min:1', 'max:100'],
             'items.*.product_id' => ['required', 'integer', 'min:1'],
-            'items.*.unit_id' => ['nullable', 'integer', 'min:1'],
+            'items.*.unit_id' => ['nullable', 'integer', 'min:1', 'exists:units,id'],
             'items.*.quantity' => ['required', 'regex:/\A\d{1,13}(\.\d{1,2})?\z/'],
             'items.*.unit_price' => ['nullable', 'regex:/\A\d{1,13}(\.\d{1,2})?\z/'],
             'items.*.discount_amount' => ['nullable', 'regex:/\A\d{1,13}(\.\d{1,2})?\z/'],

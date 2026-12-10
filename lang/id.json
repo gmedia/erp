@@ -9180,7 +9180,7 @@
     "pos.resource_not_found": "Pesanan atau pembayaran POS tidak ditemukan untuk perusahaan dan cabang ini.",
     "pos.product_unavailable": "Produk yang dipilih tidak aktif.",
     "pos.cash_mdr_not_allowed": "Pembayaran tunai tidak boleh memuat biaya MDR.",
-    "pos.qris_dynamic_initiate_single": "Inisiasi QRIS dinamis memerlukan tepat satu pembayaran qris_dynamic.",
+    "pos.qris_dynamic_initiate_single": "QRIS dinamis harus diinisiasi melalui initiate_only dengan tepat satu pembayaran qris_dynamic.",
     "pos.product_not_found": "Produk yang dipilih tidak tersedia di perusahaan ini.",
     "pos.quantity_must_be_positive": "Kuantitas harus lebih besar dari nol.",
     "pos.discount_exceeds_amount": "Diskon melebihi nominal baris atau pesanan.",

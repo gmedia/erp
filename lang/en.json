@@ -9180,7 +9180,7 @@
     "pos.resource_not_found": "The POS order or payment was not found for this company and branch.",
     "pos.product_unavailable": "The selected product is not active.",
     "pos.cash_mdr_not_allowed": "Cash payments cannot carry an MDR fee.",
-    "pos.qris_dynamic_initiate_single": "Dynamic QRIS initiation requires exactly one qris_dynamic payment.",
+    "pos.qris_dynamic_initiate_single": "Dynamic QRIS must be initiated through initiate_only with exactly one qris_dynamic payment.",
     "pos.product_not_found": "The selected product is not available in this company.",
     "pos.quantity_must_be_positive": "The quantity must be greater than zero.",
     "pos.discount_exceeds_amount": "The discount exceeds the line or order amount.",
