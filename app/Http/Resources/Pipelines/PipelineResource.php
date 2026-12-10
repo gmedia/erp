@@ -15,6 +15,7 @@ class PipelineResource extends JsonResource
     {
         return [
             'id' => $this->resource->id,
+            'ulid' => $this->resource->ulid,
             'name' => $this->resource->name,
             'code' => $this->resource->code,
             'entity_type' => $this->resource->entity_type,

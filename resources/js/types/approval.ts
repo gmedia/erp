@@ -1,5 +1,6 @@
 export interface ApprovalFlow {
     id: number;
+    ulid: string;
     name: string;
     code: string;
     approvable_type: string;
@@ -30,6 +31,7 @@ export interface ApprovalFlowStep {
 
 export interface ApprovalRequest {
     id: number;
+    ulid: string;
     approval_flow_id: number;
     approvable_type: string;
     approvable_id: number;

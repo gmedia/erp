@@ -352,7 +352,7 @@ export default function MyApprovalsPage() {
         if (!actionDialog.requestStep || !actionDialog.type) return;
 
         setProcessing(true);
-        const approvalId = actionDialog.requestStep.request.id;
+        const approvalId = actionDialog.requestStep.request.ulid;
         const loanId =
             actionDialog.requestStep.request.approvable?.ulid ??
             actionDialog.requestStep.request.approvable_id;

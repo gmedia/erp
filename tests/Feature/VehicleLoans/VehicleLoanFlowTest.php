@@ -280,7 +280,7 @@ it('rejects without changing assignments even when the assignment is invalid', f
 
     Sanctum::actingAs($approver, ['*']);
 
-    postJson("/api/my-approvals/{$approval->id}/reject", [
+    postJson("/api/my-approvals/{$approval->ulid}/reject", [
         'comments' => 'Jadwal unit bentrok dengan pemesanan lain.',
     ])->assertOk();
 

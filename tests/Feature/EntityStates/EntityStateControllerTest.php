@@ -208,7 +208,7 @@ it('executes update_field transition action', function () {
 it('returns no_active_pipeline when entity type has no active pipeline', function () {
     $purchaseOrder = PurchaseOrder::factory()->create();
 
-    actingAs($this->user)->getJson("/api/entity-states/purchase_order/{$purchaseOrder->id}")
+    actingAs($this->user)->getJson("/api/entity-states/purchase_order/{$purchaseOrder->ulid}")
         ->assertStatus(404)
         ->assertJsonPath('error_code', 'entity_state.no_active_pipeline')
         ->assertJsonPath('message', 'No active pipeline configuration found for this entity type.');
@@ -253,9 +253,9 @@ it('returns transition_forbidden for document-permission user on transition with
     $purchaseOrder = PurchaseOrder::factory()->create(['status' => 'draft']);
     $user = createTestUserWithPermissions(['purchase_order']);
 
-    actingAs($user)->getJson("/api/entity-states/purchase_order/{$purchaseOrder->id}")->assertSuccessful();
+    actingAs($user)->getJson("/api/entity-states/purchase_order/{$purchaseOrder->ulid}")->assertSuccessful();
 
-    actingAs($user)->postJson("/api/entity-states/purchase_order/{$purchaseOrder->id}/transition", [
+    actingAs($user)->postJson("/api/entity-states/purchase_order/{$purchaseOrder->ulid}/transition", [
         'transition_id' => $submit->id,
     ])
         ->assertStatus(403)

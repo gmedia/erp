@@ -103,7 +103,7 @@ export async function approveApprovableAsDelegate(
     expect(inbox.ok()).toBeTruthy();
     const payload = (await inbox.json()) as {
         pending?: Array<{
-            request?: { id?: number; approvable_id?: number; approvable_type?: string };
+            request?: { id?: number; ulid?: string; approvable_id?: number; approvable_type?: string };
         }>;
     };
     const step = payload.pending?.find(
@@ -111,10 +111,10 @@ export async function approveApprovableAsDelegate(
             item.request?.approvable_id === approvableId &&
             (approvableType === undefined || item.request?.approvable_type === approvableType),
     );
-    const requestId = step?.request?.id;
-    if (!requestId) throw new Error(`No pending approval for approvable ${approvableId}`);
+    const requestUlid = step?.request?.ulid;
+    if (!requestUlid) throw new Error(`No pending approval for approvable ${approvableId}`);
 
-    const approve = await api.post(`/api/my-approvals/${requestId}/approve`, {
+    const approve = await api.post(`/api/my-approvals/${requestUlid}/approve`, {
         headers: delegateHeaders,
         data: { comments },
     });

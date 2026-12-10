@@ -12,6 +12,8 @@ Hak akses dipisahkan agar aman:
 2. `pos.terminal.manage` — menambah, mengubah, melepas ikatan perangkat, dan menghapus terminal.
 3. `pos.shift.view` — melihat daftar shift dan detail Z-Report.
 4. `pos.shift.approve_variance` — menyetujui selisih kas shift yang menunggu tinjauan.
+5. `pos.stock_variance.view` — melihat antrean dan detail selisih stok POS.
+6. `pos.stock_variance.reconcile` — merekonsiliasi selisih stok POS.
 
 ## Mengelola Terminal POS
 
@@ -54,6 +56,30 @@ Bila selisih kas melebihi ambang persetujuan yang dikonfigurasi, shift berhenti 
 
 Kasir yang bersangkutan tidak boleh menyetujui shiftnya sendiri. Tombol persetujuan dinonaktifkan untuk kasir pemilik shift, dan permintaan dari kasir tersebut ditolak oleh server. Minta supervisor lain yang berizin untuk melakukan persetujuan.
 
+## Rekonsiliasi Selisih Stok Offline
+
+Saat tablet kasir menyinkronkan transaksi offline dan stok fisik di gudang toko belum mencukupi, sistem tetap menerima pesanan (pendapatan tidak pernah ditolak) dan mencatat kekurangan sebagai baris antrean **Selisih Stok POS** berstatus **Menunggu Tinjauan**. HPP sementara atas kekurangan tersebut dibukukan ke akun kliring liabilitas `21160 POS Inventory Shortage Clearing`.
+
+1. Buka menu **POS Ritel → Selisih Stok POS**.
+2. Saring antrean memakai pencarian nomor pesanan/kode produk, filter status, atau filter cabang (pemilih cabang hanya muncul bagi pengguna dengan izin `view_all_branches`).
+3. Setiap baris menampilkan nomor pesanan, produk (kode dan nama), gudang toko, jumlah kekurangan, biaya satuan sementara, nominal HPP sementara, mode pelacakan stok, **status pajak pesanan** (mis. *Pajak siap*, *Menunggu tinjauan periode*, *Pajak terkirim*), **jumlah bukti bayar tertunda**, dan status rekonsiliasi pesanan. Lencana bukti bayar tertunda membantu supervisor menahan rekonsiliasi sebelum bukti transfer/QRIS lengkap.
+4. Klik **Rekonsiliasi** pada baris berstatus **Menunggu Tinjauan** (izin `pos.stock_variance.reconcile`). Baris yang sudah selesai tidak lagi menampilkan aksi ini.
+5. Ringkasan dialog menampilkan tanggal posting efektif, waktu transaksi, status/perlakuan pajak, bukti bayar tertunda, serta penyelesai dan nomor jurnal penyelesaian bila varians sudah pernah direkonsiliasi.
+
+### Memilih Mode Rekonsiliasi
+
+Supervisor wajib memilih salah satu dari dua kelompok mode berikut secara eksplisit:
+
+- **Mode Pengisian Ulang (Replenishment)** — pilih bila stok fisik masuk belakangan melalui penerimaan barang, transfer gudang, atau penyesuaian stok masuk. Sistem memotong stok gudang sebesar jumlah kekurangan (termasuk alokasi lot FEFO/FIFO atau nomor seri), lalu menutup akun kliring `21160` ke `11300 Persediaan` dan menyesuaikan selisih HPP ke `51000`.
+- **Mode Diserap Opname (Stocktake-Absorbed)** — pilih bila selisih fisik sudah lebih dulu diserap oleh opname fisik sehingga saldo gudang dan akun `11300` sudah benar. Sistem **tidak** memotong stok gudang untuk kedua kalinya; hanya mereklasifikasi akun kliring `21160` ke akun selisih opname (bawaan `51000`, atau akun beban lain yang dipilih).
+
+Catatan:
+
+- Kolom **Catatan** opsional (maksimal 2.000 karakter) dan tersimpan bersama hasil rekonsiliasi.
+- Untuk produk ber-lot, opsi **Izinkan lot kedaluwarsa** hanya aktif bila pengguna memiliki izin `product_lot.override_expired`.
+- Untuk produk ber-serial pada mode pengisian ulang, nomor seri hasil pindai kasir saat offline terisi otomatis dan dapat disunting; nomor seri duplikat ditolak sebelum dikirim, dan bila dikosongkan sistem memilih serial berstatus tersedia secara otomatis.
+- Pemilih akun lawan pada mode diserap opname hanya menampilkan **akun beban daun yang aktif** sehingga akun persediaan atau akun grup tidak dapat dipilih. Pilih opsi **Pakai default 51000 HPP** untuk mengembalikan pilihan ke akun bawaan.
+- Endpoint rekonsiliasi memakai **ULID** varians (`POST /api/pos/stock-variances/{posStockVariance}/reconcile`); ID numerik tidak diterima pada URL publik.
 ## Catatan Integrasi
 
 - Seluruh parameter URL terminal dan shift memakai ULID, bukan ID numerik.
