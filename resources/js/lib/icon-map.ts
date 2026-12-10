@@ -97,6 +97,7 @@ import {
     UserRoundSearch,
     Users,
     Wallet,
+    WalletCards,
     Warehouse,
     Webhook,
     Wrench,
@@ -203,6 +204,7 @@ const iconMap: Record<string, LucideIcon> = {
     Repeat,
     KeyRound,
     Webhook,
+    WalletCards,
 };
 
 export function getIcon(name: string | null): LucideIcon | undefined {
