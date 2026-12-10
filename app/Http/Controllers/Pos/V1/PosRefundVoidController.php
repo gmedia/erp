@@ -70,7 +70,7 @@ class PosRefundVoidController extends Controller
         $terminal = $this->posTerminal($request);
         $order = $this->posOrder($request, $posOrder);
         $supervisor = $order->status === PosOrder::STATUS_COMPLETED
-            ? $this->verifiedSupervisor($request, $terminal, $request->validated(), (int) $order->id)
+            ? $this->verifiedSupervisor($request, $terminal, $request->validated(), $order)
             : null;
 
         $voided = $action->execute($terminal, $order, $request->validated(), $this->actor($request), $supervisor);
@@ -99,7 +99,7 @@ class PosRefundVoidController extends Controller
     {
         $terminal = $this->posTerminal($request);
         $order = $this->posOrder($request, $posOrder);
-        $supervisor = $this->verifiedSupervisor($request, $terminal, $request->validated(), (int) $order->id);
+        $supervisor = $this->verifiedSupervisor($request, $terminal, $request->validated(), $order);
 
         $refund = $action->execute($terminal, $order, $request->validated(), $this->actor($request), $supervisor);
 
@@ -123,11 +123,13 @@ class PosRefundVoidController extends Controller
     /**
      * Verifikasi kredensial + izin supervisor (SoD). Self-approval dicek sebelum izin agar kasir
      * yang mencoba menyetujui transaksinya sendiri selalu mendapat kode self-approval yang tegas.
+     * Penyetuju juga tidak boleh kasir pemilik pesanan (celah pergantian shift tablet bersama).
      *
      * @param  array<string, mixed>  $data
      */
-    private function verifiedSupervisor(Request $request, PosTerminal $terminal, array $data, int $orderId): User
+    private function verifiedSupervisor(Request $request, PosTerminal $terminal, array $data, PosOrder $order): User
     {
+        $orderId = (int) $order->id;
         $actor = $request->user();
 
         if (! $actor instanceof User) {
@@ -178,10 +180,10 @@ class PosRefundVoidController extends Controller
             );
         }
 
-        if ((int) $supervisor->id === (int) $actor->id) {
+        if ((int) $supervisor->id === (int) $actor->id || (int) $supervisor->id === (int) $order->cashier_user_id) {
             $this->recordSecurityEvent(
                 self::SECURITY_EVENT_SELF_APPROVAL,
-                (int) $actor->id,
+                (int) $supervisor->id,
                 $email,
                 $terminal,
                 $orderId,
@@ -248,7 +250,9 @@ class PosRefundVoidController extends Controller
     private function reasons(string $settingKey, array $defaults): array
     {
         $raw = Setting::get($settingKey);
-        $decoded = is_string($raw) && $raw !== '' ? json_decode($raw, true) : null;
+        $decoded = is_array($raw)
+            ? $raw
+            : (is_string($raw) && $raw !== '' ? json_decode($raw, true) : null);
 
         if (! is_array($decoded) || $decoded === []) {
             return $defaults;

@@ -4024,6 +4024,7 @@
         "movement_production_output_reversal": "Production Output Reversal",
         "movement_sales": "Sales",
         "movement_sales_return": "Sales Return",
+        "movement_pos_return": "POS Return",
         "approval_event_submitted": "Submitted",
         "approval_event_escalated": "Escalated",
         "approval_event_delegated": "Delegated",

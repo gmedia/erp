@@ -4024,6 +4024,7 @@
         "movement_production_output_reversal": "Pembalikan Hasil Produksi",
         "movement_sales": "Penjualan",
         "movement_sales_return": "Retur Penjualan",
+        "movement_pos_return": "Retur POS",
         "approval_event_submitted": "Diajukan",
         "approval_event_escalated": "Dieskalasi",
         "approval_event_delegated": "Didelegasikan",

@@ -6,7 +6,12 @@ use App\Actions\AccountingPosting\ResolveControlAccountAction;
 use App\Actions\AccountingPosting\ReverseDocumentJournalAction;
 use App\Actions\JournalEntries\CreateJournalEntryAction;
 use App\Actions\PaymentGateway\ResolveEffectivePostingDateAction;
+use App\Actions\PeriodClosings\AssertPeriodOpenForPostingAction;
+use App\Actions\SecurityLogs\RecordSecurityLogAction;
 use App\Exceptions\ApiErrorException;
+use App\Models\FiscalYear;
+use App\Models\JournalEntry;
+use App\Models\JournalEntryLine;
 use App\Models\PosOrder;
 use App\Models\PosPayment;
 use App\Models\PosRefund;
@@ -15,6 +20,8 @@ use App\Models\PosStockVariance;
 use App\Models\PosTerminal;
 use App\Models\User;
 use App\Services\StockPostingService;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -22,16 +29,19 @@ use Illuminate\Support\Facades\DB;
  *
  * `open_bill` dibatalkan langsung oleh kasir karena belum ada stok keluar maupun jurnal GL.
  * Pesanan `completed` hanya boleh di-void oleh supervisor berbeda user (dan berbeda dari kasir
- * pesanan) yang memegang izin `pos.order.approve_void_refund`. Void membalik jurnal penjualan & HPP,
- * menutup kliring `21160` untuk varians stok yang masih `pending_review`, memulihkan stok fisik
- * teralokasi sebagai movement `pos_return`, dan menurunkan kas diharapkan shift aktif bila penjualan
- * asal tunai. Seluruh nominal dihitung BCMath (tanpa cast float).
+ * pesanan) yang memegang izin `pos.order.approve_void_refund`. Void menolak pesanan ber-Faktur
+ * Pajak/CoreTax maupun yang periode pembukuannya sudah tutup (wajib Nota Retur/refund di periode
+ * terbuka), membalik jurnal penjualan & HPP, menutup kliring `21160` untuk varians stok yang masih
+ * `pending_review`, memulihkan stok fisik teralokasi sebagai movement `pos_return`, dan menurunkan
+ * kas diharapkan shift aktif. Seluruh nominal dihitung BCMath (tanpa cast float).
  */
 class VoidPosOrderAction
 {
-    public const CLEARING_ACCOUNT_CODE = '21160';
-
     public const COGS_ACCOUNT_CODE = '51000';
+
+    private const SECURITY_EVENT_SELF_APPROVAL = 'pos_void_refund_self_approval_forbidden';
+
+    private const SECURITY_EVENT_SUPERVISOR_UNAUTHORIZED = 'pos_void_refund_supervisor_unauthorized';
 
     public function __construct(
         private readonly ResolveEffectivePostingDateAction $resolvePostingDate,
@@ -39,6 +49,8 @@ class VoidPosOrderAction
         private readonly CreateJournalEntryAction $createJournalEntry,
         private readonly ResolveControlAccountAction $resolveControlAccount,
         private readonly StockPostingService $stock,
+        private readonly AssertPeriodOpenForPostingAction $periodGuard,
+        private readonly RecordSecurityLogAction $securityLogs,
     ) {}
 
     /**
@@ -66,16 +78,39 @@ class VoidPosOrderAction
                 throw ApiErrorException::translated(409, 'pos.order_not_voidable', 'pos.order_not_voidable');
             }
 
+            $this->assertTaxAndPeriodVoidable($terminal, $locked);
+
+            $hasReconciledVariance = $locked->stockVariances()
+                ->whereNotIn('status', [PosStockVariance::STATUS_PENDING_REVIEW, PosStockVariance::STATUS_VOIDED])
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->exists();
+
+            if ($hasReconciledVariance) {
+                throw ApiErrorException::translated(409, 'pos.order_not_voidable', 'pos.order_not_voidable');
+            }
+
             if (PosRefund::query()->where('pos_order_id', $locked->id)->exists()) {
                 throw ApiErrorException::translated(409, 'pos.order_already_refunded', 'pos.order_already_refunded');
             }
 
-            $supervisor = $this->assertSupervisor($locked, $actor, $supervisor);
+            $supervisor = $this->assertSupervisor($terminal, $locked, $actor, $supervisor);
 
             $postingDate = $this->resolvePostingDate->execute(now(), (int) $terminal->company_id);
 
             if ($postingDate === null) {
                 throw ApiErrorException::translated(422, 'pos.no_open_posting_period', 'pos.no_open_posting_period');
+            }
+
+            // Urutan lock konsisten: PosOrder -> PosShift -> PosStockVariance (id ascending).
+            $shift = PosShift::query()
+                ->where('pos_terminal_id', $terminal->id)
+                ->where('status', PosShift::STATUS_OPEN)
+                ->lockForUpdate()
+                ->first();
+
+            if ($shift === null) {
+                throw ApiErrorException::translated(409, 'pos.shift_not_open', 'pos.shift_not_open');
             }
 
             $this->reverseDocumentJournal->execute(
@@ -86,17 +121,17 @@ class VoidPosOrderAction
                 journalEntryId: $locked->sales_journal_entry_id,
             );
 
-            if ($locked->cogs_journal_entry_id !== null) {
-                $this->reverseDocumentJournal->execute(
+            $cogsReversal = $locked->cogs_journal_entry_id !== null
+                ? $this->reverseDocumentJournal->execute(
                     $locked,
                     $locked->order_number,
                     "POS Void COGS {$locked->order_number}",
                     $postingDate,
                     journalEntryId: $locked->cogs_journal_entry_id,
-                );
-            }
+                )
+                : null;
 
-            $this->closePendingVariances($locked, $postingDate, (int) $supervisor->id);
+            $this->closePendingVariances($locked, $postingDate, (int) $supervisor->id, $cogsReversal);
 
             $locked->forceFill([
                 'status' => PosOrder::STATUS_VOIDED,
@@ -104,8 +139,8 @@ class VoidPosOrderAction
                 'void_reason' => $reason,
             ])->save();
 
-            $this->stock->postPosVoidReturn($locked->refresh(), (int) $supervisor->id);
-            $this->reduceExpectedCash($locked, $terminal);
+            $this->stock->postPosVoidReturn($locked->refresh(), (int) $supervisor->id, $postingDate);
+            $this->reduceExpectedCash($shift, $locked);
 
             return $locked->refresh();
         });
@@ -119,11 +154,67 @@ class VoidPosOrderAction
         }
     }
 
-    private function assertSupervisor(PosOrder $order, User $actor, ?User $supervisor): User
+    /**
+     * Pesanan yang sudah ber-Faktur Pajak / diekspor CoreTax / periode pembukuannya tutup tidak boleh
+     * di-void; gunakan Nota Retur/refund di periode terbuka agar tidak memicu 422 lintas CoaVersion.
+     */
+    private function assertTaxAndPeriodVoidable(PosTerminal $terminal, PosOrder $order): void
     {
-        if ($supervisor === null
-            || (int) $supervisor->id === (int) $actor->id
-            || (int) $supervisor->id === (int) $order->cashier_user_id) {
+        if ($order->tax_invoice_id !== null
+            || $order->coretax_export_batch_id !== null
+            || $order->tax_status === PosOrder::TAX_STATUS_EXPORTED) {
+            throw ApiErrorException::translated(409, 'pos.order_not_voidable', 'pos.order_not_voidable');
+        }
+
+        $postingDate = Carbon::parse($order->effective_posting_date);
+        $fiscalYear = FiscalYear::query()
+            ->whereHas('activeCoaVersion')
+            ->where('start_date', '<=', $postingDate->toDateString())
+            ->where('end_date', '>=', $postingDate->toDateString())
+            ->first();
+
+        if ($fiscalYear === null || $fiscalYear->status !== 'open') {
+            throw ApiErrorException::translated(409, 'pos.order_not_voidable', 'pos.order_not_voidable');
+        }
+
+        if ($this->periodGuard->isLocked((int) $fiscalYear->id, $postingDate, (int) $terminal->company_id)) {
+            throw ApiErrorException::translated(409, 'pos.order_not_voidable', 'pos.order_not_voidable');
+        }
+    }
+
+    private function assertSupervisor(PosTerminal $terminal, PosOrder $order, User $actor, ?User $supervisor): User
+    {
+        if ($supervisor === null) {
+            $this->securityLogs->execute(
+                self::SECURITY_EVENT_SUPERVISOR_UNAUTHORIZED,
+                userId: (int) $actor->id,
+                attemptedEmail: (string) $actor->email,
+                metadata: [
+                    'channel' => 'pos',
+                    'pos_terminal_id' => (int) $terminal->id,
+                    'pos_order_id' => (int) $order->id,
+                ],
+            );
+
+            throw ApiErrorException::translated(
+                403,
+                'pos.void_refund_supervisor_unauthorized',
+                'pos.void_refund_supervisor_unauthorized',
+            );
+        }
+
+        if ((int) $supervisor->id === (int) $actor->id || (int) $supervisor->id === (int) $order->cashier_user_id) {
+            $this->securityLogs->execute(
+                self::SECURITY_EVENT_SELF_APPROVAL,
+                userId: (int) $supervisor->id,
+                attemptedEmail: (string) $supervisor->email,
+                metadata: [
+                    'channel' => 'pos',
+                    'pos_terminal_id' => (int) $terminal->id,
+                    'pos_order_id' => (int) $order->id,
+                ],
+            );
+
             throw ApiErrorException::translated(
                 403,
                 'pos.void_refund_self_approval_forbidden',
@@ -136,12 +227,19 @@ class VoidPosOrderAction
 
     /**
      * Varians stok `pending_review` menahan kliring `21160`; void membalik porsi itu ke HPP agar
-     * liabilitas kliring tidak menggantung, lalu menandai varians tidak lagi pending.
+     * liabilitas kliring tidak menggantung, lalu menandai varians tidak lagi pending. Bila jurnal HPP
+     * asal juga mengkredit `21160` (provisional COGS), pembalikannya sudah men-debit kliring tersebut
+     * sehingga nominal itu dikurangkan agar `21160` tidak terbalik dua kali.
      */
-    private function closePendingVariances(PosOrder $order, string $postingDate, int $supervisorId): void
-    {
+    private function closePendingVariances(
+        PosOrder $order,
+        string $postingDate,
+        int $supervisorId,
+        ?JournalEntry $cogsReversal,
+    ): void {
         $variances = $order->stockVariances()
             ->where('status', PosStockVariance::STATUS_PENDING_REVIEW)
+            ->orderBy('id')
             ->lockForUpdate()
             ->get();
 
@@ -155,10 +253,19 @@ class VoidPosOrderAction
             $provisional = bcadd($provisional, (string) $variance->provisional_cogs_amount, 2);
         }
 
+        $clearing = $this->resolveControlAccount->resolveEntryDateSettingAccount(
+            'pos_inventory_shortage_clearing_account_id',
+            $postingDate,
+            'accounting.gl_setting_not_configured',
+        );
+
+        $alreadyReversed = $this->reversedClearingDebit($cogsReversal, $clearing->id, (string) $clearing->code);
+        $provisional = bcsub($provisional, $alreadyReversed, 2);
+        $provisional = bccomp($provisional, '0.00', 2) < 0 ? '0.00' : $provisional;
+
         $journalId = null;
 
         if (bccomp($provisional, '0.00', 2) > 0) {
-            $clearing = $this->resolveControlAccount->execute(self::CLEARING_ACCOUNT_CODE, $postingDate);
             $cogs = $this->resolveControlAccount->execute(self::COGS_ACCOUNT_CODE, $postingDate);
             $memo = "POS Void {$order->order_number}";
 
@@ -192,10 +299,12 @@ class VoidPosOrderAction
             $journalId = $journal->id;
         }
 
+        $resolutionJournalId = $journalId ?? $cogsReversal?->id;
+
         foreach ($variances as $variance) {
             $variance->forceFill([
                 'status' => PosStockVariance::STATUS_VOIDED,
-                'resolution_journal_entry_id' => $journalId,
+                'resolution_journal_entry_id' => $resolutionJournalId,
                 'resolved_by' => $supervisorId,
                 'resolved_at' => now(),
                 'notes' => 'POS order voided',
@@ -204,10 +313,36 @@ class VoidPosOrderAction
     }
 
     /**
-     * Kas fisik yang diterima kasir saat penjualan tunai (bruto tunai dikurangi kembalian) ditarik
-     * kembali dari kas diharapkan shift aktif.
+     * Nominal debit kliring pada jurnal pembalik HPP (hasil pembalikan kredit provisional `21160`).
      */
-    private function reduceExpectedCash(PosOrder $order, PosTerminal $terminal): void
+    private function reversedClearingDebit(?JournalEntry $reversal, int $clearingAccountId, string $clearingCode): string
+    {
+        if ($reversal === null) {
+            return '0.00';
+        }
+
+        $total = '0.00';
+
+        /** @var Collection<int, JournalEntryLine> $lines */
+        $lines = $reversal->lines()->with('account')->get();
+
+        foreach ($lines as $line) {
+            $isClearing = (int) $line->account_id === $clearingAccountId
+                || (string) $line->account->code === $clearingCode;
+
+            if ($isClearing) {
+                $total = bcadd($total, (string) $line->debit, 2);
+            }
+        }
+
+        return $total;
+    }
+
+    /**
+     * Kas fisik yang diterima kasir saat penjualan tunai (bruto tunai dikurangi kembalian) ditarik
+     * kembali dari kas diharapkan shift aktif yang sudah dikunci.
+     */
+    private function reduceExpectedCash(PosShift $shift, PosOrder $order): void
     {
         $cash = '0.00';
 
@@ -220,16 +355,6 @@ class VoidPosOrderAction
         $cashNet = bcsub($cash, (string) $order->change_amount, 2);
 
         if (bccomp($cashNet, '0.00', 2) <= 0) {
-            return;
-        }
-
-        $shift = PosShift::query()
-            ->where('pos_terminal_id', $terminal->id)
-            ->where('status', PosShift::STATUS_OPEN)
-            ->lockForUpdate()
-            ->first();
-
-        if ($shift === null) {
             return;
         }
 

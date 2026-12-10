@@ -367,8 +367,9 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `pos.payment_exceeds_remaining` | 422 | `POST /api/pos/v1/orders`, `POST /api/pos/v1/orders/{posOrder}/payments` | A non-cash payment exceeds the remaining amount due. |
 | `pos.insufficient_online_stock` | 422 | `POST /api/pos/v1/orders`, `POST /api/pos/v1/orders/{posOrder}/payments` | Online stock at this POS warehouse is insufficient to complete the order. |
 | `pos.no_open_posting_period` | 422 | `POST /api/pos/v1/orders`, `POST /api/pos/v1/orders/{posOrder}/payments` | No open fiscal period is available for the POS order posting date. |
+| `pos.shift_not_open` | 409 | `POST /api/pos/v1/orders`, `POST /api/pos/v1/orders/{posOrder}/cancel`, `POST /api/pos/v1/orders/{posOrder}/refunds` | There is no open cashier shift on this POS terminal. Open a shift first. |
 | `pos.resource_not_found` | 404 | `GET\|PATCH /api/pos/v1/orders/{posOrder}`, `GET /api/pos/v1/orders/{posOrder}/receipt`, `GET /api/pos/v1/orders/{posOrder}/payment-status`, `POST /api/pos/v1/payments/{posPayment}/proof` | The POS order or payment was not found for this company and branch. |
-| `pos.order_not_voidable` | 409 | `POST /api/pos/v1/orders/{posOrder}/cancel` | Only open bills or completed orders can be cancelled or voided. |
+| `pos.order_not_voidable` | 409 | `POST /api/pos/v1/orders/{posOrder}/cancel` | Only open bills or completed orders can be cancelled or voided. Completed orders with a tax invoice, CoreTax export, or a closed posting period must be refunded via Nota Retur instead. |
 | `pos.order_not_refundable` | 409 | `POST /api/pos/v1/orders/{posOrder}/refunds` | Only completed orders can be refunded. |
 | `pos.order_already_refunded` | 409 | `POST /api/pos/v1/orders/{posOrder}/cancel`, `POST /api/pos/v1/orders/{posOrder}/refunds` | This order already has a refund or has been fully refunded. |
 | `pos.refund_exceeds_order` | 422 | `POST /api/pos/v1/orders/{posOrder}/refunds` | The refund quantity or amount exceeds the original order. |

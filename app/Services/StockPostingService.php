@@ -13,6 +13,7 @@ use App\Models\LandedCost;
 use App\Models\PosOrder;
 use App\Models\PosOrderItem;
 use App\Models\PosRefund;
+use App\Models\PosRefundItem;
 use App\Models\Product;
 use App\Models\ProductionOrder;
 use App\Models\ProductionOrderItem;
@@ -20,6 +21,7 @@ use App\Models\SalesReturn;
 use App\Models\SalesReturnItem;
 use App\Models\StockAdjustment;
 use App\Models\StockMovement;
+use App\Models\StockMovementLot;
 use App\Models\StockTransfer;
 use App\Models\SupplierReturn;
 use App\Models\Warehouse;
@@ -647,24 +649,35 @@ class StockPostingService
 
     /**
      * Retur produk POS native (T6C-POS-PR9, #1260): barang yang dikembalikan pelanggan masuk kembali
-     * ke gudang terminal sebagai movement `pos_return`. Biaya per unit mengikuti `unit_cost_snapshot`
-     * baris pesanan asal sehingga jurnal pembalik HPP dan nilai persediaan selalu sama.
+     * ke gudang terminal sebagai movement `pos_return`. Hanya kuantitas fisik yang benar-benar keluar
+     * gudang (`allocated_quantity` tersisa + varians yang sudah direkonsiliasi) yang menghasilkan
+     * movement; porsi shortage diserap RefundPosOrderAction ke `pos_stock_variances` tanpa stok hantu.
      *
-     * `moved_at` dijaga `max(now(), latest_moved_at_in_scope)` agar rebuild saldo tidak pernah menulis
-     * ulang `unit_cost` movement historis. Idempoten per `(PosRefund, baris pesanan)` lewat `record()`.
+     * `moved_at` dijaga `max(now(), effective_posting_date, latest_moved_at_in_scope)` agar rebuild
+     * saldo tidak menulis ulang `unit_cost` historis dan tidak memicu `422 stock.period_closed` saat
+     * jurnal GL berada di periode terbuka berikutnya. Idempoten per `(PosRefund, baris pesanan)`.
+     *
+     * @param  array<int, string>  $physicalQuantities  pos_refund_item_id => kuantitas fisik
      */
-    public function postPosRefundReturn(PosRefund $refund): void
+    public function postPosRefundReturn(PosRefund $refund, array $physicalQuantities = []): void
     {
         $refund->loadMissing(['items.orderItem.product']);
 
         $scopes = [];
         $now = Carbon::now();
+        $postingDate = $refund->effective_posting_date->format('Y-m-d');
 
         foreach ($refund->items as $item) {
-            $quantity = $this->decimalString((string) $item->quantity);
+            $quantity = $this->decimalString($physicalQuantities[(int) $item->id] ?? '0');
 
             if (bccomp($quantity, '0', 4) <= 0) {
                 continue;
+            }
+
+            if (bccomp($quantity, (string) $item->quantity, 4) > 0) {
+                throw ValidationException::withMessages([
+                    'items' => [__('pos.refund_exceeds_order')],
+                ]);
             }
 
             $orderItem = $item->orderItem;
@@ -672,6 +685,8 @@ class StockPostingService
             if ($orderItem === null) {
                 continue;
             }
+
+            $this->persistPosRefundLotAllocations($refund, $item, $orderItem, $quantity);
 
             $movement = $this->record([
                 'movement_type' => 'pos_return',
@@ -685,7 +700,7 @@ class StockPostingService
                 'quantity_out' => 0,
                 'unit_cost' => (string) $orderItem->unit_cost_snapshot,
                 'notes' => $refund->reason,
-                'moved_at' => $this->posReturnMovedAt((int) $item->product_id, (int) $refund->warehouse_id, $now),
+                'moved_at' => $this->posReturnMovedAt((int) $item->product_id, (int) $refund->warehouse_id, $now, $postingDate),
                 'created_by' => (int) $refund->created_by,
             ], $orderItem->product);
 
@@ -700,7 +715,7 @@ class StockPostingService
      * Void pesanan POS selesai (T6C-POS-PR9, #1260): seluruh kuantitas yang sempat teralokasi
      * dikembalikan ke gudang terminal sebagai movement `pos_return` dengan biaya HPP historis.
      */
-    public function postPosVoidReturn(PosOrder $order, int $createdBy): void
+    public function postPosVoidReturn(PosOrder $order, int $createdBy, string $postingDate): void
     {
         $order->loadMissing('items.product');
 
@@ -726,11 +741,13 @@ class StockPostingService
                 'quantity_out' => 0,
                 'unit_cost' => (string) $item->unit_cost_snapshot,
                 'notes' => $order->void_reason,
-                'moved_at' => $this->posReturnMovedAt((int) $item->product_id, (int) $order->warehouse_id, $now),
+                'moved_at' => $this->posReturnMovedAt((int) $item->product_id, (int) $order->warehouse_id, $now, $postingDate),
                 'created_by' => $createdBy,
             ], $item->product);
 
-            $this->allocateLots($movement, 'inbound', 'pos_order_items', (int) $item->id);
+            // Inbound void memakai tipe dokumen sendiri: alokasi `pos_order_items` adalah alokasi
+            // OUTBOUND penjualan dan tidak boleh dibaca ulang sebagai alokasi masuk.
+            $this->allocateLots($movement, 'inbound', 'pos_void_items', (int) $item->id);
             $scopes[] = [(int) $item->product_id, (int) $order->warehouse_id];
         }
 
@@ -1314,17 +1331,209 @@ class StockPostingService
     }
 
     /**
-     * Tanggal movement retur POS: tidak boleh mendahului movement terakhir pada scope produk+gudang.
+     * Validasi `returned_lot_allocations` terhadap StockMovementLot `sales` asli (dikurangi lot/serial
+     * yang sudah pernah diretur) lalu simpan sebagai DocumentLotAllocation `pos_refund_items` agar
+     * nomor lot/serial yang benar-benar dikembalikan pelanggan yang dipulihkan.
      */
-    private function posReturnMovedAt(int $productId, int $warehouseId, CarbonInterface $now): Carbon
+    private function persistPosRefundLotAllocations(
+        PosRefund $refund,
+        PosRefundItem $refundItem,
+        PosOrderItem $orderItem,
+        string $quantity,
+    ): void {
+        $product = $orderItem->product;
+
+        if (! $product->requiresTracking()) {
+            return;
+        }
+
+        $rows = $refundItem->returned_lot_allocations;
+
+        if (! is_array($rows) || $rows === []) {
+            return;
+        }
+
+        $salesMovement = StockMovement::query()
+            ->where('reference_type', PosOrder::class)
+            ->where('reference_id', $orderItem->pos_order_id)
+            ->where('movement_type', 'sales')
+            ->where('source_line_id', $orderItem->id)
+            ->where('warehouse_id', $refund->warehouse_id)
+            ->first();
+
+        if ($salesMovement === null) {
+            $this->throwLotAllocationRequired();
+        }
+
+        $availableLots = [];
+        $availableSerials = [];
+        $lotMeta = [];
+        $serialMeta = [];
+
+        foreach ($salesMovement->lotAllocations()->with(['lot', 'serial'])->get() as $allocation) {
+            $serialNumber = $allocation->serial?->serial_number;
+            $lotNumber = $allocation->lot?->lot_number;
+
+            if ($serialNumber !== null) {
+                $availableSerials[$serialNumber] = '1.00';
+                $serialMeta[$serialNumber] = $allocation;
+
+                continue;
+            }
+
+            if ($lotNumber !== null) {
+                $availableLots[$lotNumber] = bcadd($availableLots[$lotNumber] ?? '0.00', (string) $allocation->quantity, 2);
+                $lotMeta[$lotNumber] = $allocation;
+            }
+        }
+
+        foreach ($this->previousPosReturnLots($refund, $orderItem) as $previous) {
+            $serialNumber = $previous->serial?->serial_number;
+            $lotNumber = $previous->lot?->lot_number;
+
+            if ($serialNumber !== null) {
+                $availableSerials[$serialNumber] = '0.00';
+
+                continue;
+            }
+
+            if ($lotNumber !== null && isset($availableLots[$lotNumber])) {
+                $availableLots[$lotNumber] = bcsub($availableLots[$lotNumber], (string) $previous->quantity, 2);
+            }
+        }
+
+        $prepared = [];
+        $total = '0.00';
+        $seenSerials = [];
+
+        foreach (array_values($rows) as $row) {
+            if (! is_array($row)) {
+                $this->throwLotAllocationRequired();
+            }
+
+            $rowQuantity = $this->decimalString($row['quantity'] ?? '0');
+            $serialNumber = isset($row['serial_number']) && is_string($row['serial_number']) ? trim($row['serial_number']) : null;
+            $lotNumber = isset($row['lot_number']) && is_string($row['lot_number']) ? trim($row['lot_number']) : null;
+
+            if (bccomp($rowQuantity, '0', 4) <= 0) {
+                $this->throwLotAllocationRequired();
+            }
+
+            if ($serialNumber !== null && $serialNumber !== '') {
+                if (
+                    ! isset($availableSerials[$serialNumber])
+                    || bccomp($availableSerials[$serialNumber], '1.00', 2) < 0
+                    || in_array($serialNumber, $seenSerials, true)
+                    || bccomp($rowQuantity, '1.00', 2) !== 0
+                ) {
+                    $this->throwLotAllocationRequired();
+                }
+
+                $allocation = $serialMeta[$serialNumber];
+                $prepared[] = [
+                    'product_lot_id' => $allocation->product_lot_id,
+                    'product_serial_id' => $allocation->product_serial_id,
+                    'lot_number' => $allocation->lot?->lot_number,
+                    'expiry_date' => $allocation->lot?->expiry_date,
+                    'serial_number' => $serialNumber,
+                    'quantity' => '1.00',
+                ];
+                $seenSerials[] = $serialNumber;
+            } elseif ($lotNumber !== null && $lotNumber !== '') {
+                if (! isset($availableLots[$lotNumber]) || bccomp($rowQuantity, $availableLots[$lotNumber], 2) > 0) {
+                    $this->throwLotAllocationRequired();
+                }
+
+                $allocation = $lotMeta[$lotNumber];
+                $prepared[] = [
+                    'product_lot_id' => $allocation->product_lot_id,
+                    'product_serial_id' => null,
+                    'lot_number' => $lotNumber,
+                    'expiry_date' => $allocation->lot?->expiry_date,
+                    'serial_number' => null,
+                    'quantity' => $rowQuantity,
+                ];
+                $availableLots[$lotNumber] = bcsub($availableLots[$lotNumber], $rowQuantity, 2);
+            } else {
+                $this->throwLotAllocationRequired();
+            }
+
+            $total = bcadd($total, $rowQuantity, 2);
+        }
+
+        if (bccomp($total, $quantity, 2) !== 0) {
+            $this->throwLotAllocationRequired();
+        }
+
+        DocumentLotAllocation::query()
+            ->where('document_item_type', 'pos_refund_items')
+            ->where('document_item_id', (int) $refundItem->id)
+            ->delete();
+
+        foreach ($prepared as $row) {
+            DocumentLotAllocation::query()->create([
+                'document_item_type' => 'pos_refund_items',
+                'document_item_id' => (int) $refundItem->id,
+                ...$row,
+            ]);
+        }
+    }
+
+    /**
+     * Lot/serial yang sudah dipulihkan movement `pos_return` sebelumnya untuk baris pesanan yang sama.
+     *
+     * @return Collection<int, StockMovementLot>
+     */
+    private function previousPosReturnLots(PosRefund $refund, PosOrderItem $orderItem): Collection
     {
+        $refundIds = PosRefund::query()->where('pos_order_id', $orderItem->pos_order_id)->pluck('id');
+        $movementIds = StockMovement::query()
+            ->where('movement_type', 'pos_return')
+            ->where('source_line_id', $orderItem->id)
+            ->where('warehouse_id', $refund->warehouse_id)
+            ->where(function ($query) use ($orderItem, $refundIds): void {
+                $query->where(function ($inner) use ($orderItem): void {
+                    $inner->where('reference_type', PosOrder::class)->where('reference_id', $orderItem->pos_order_id);
+                })->orWhere(function ($inner) use ($refundIds): void {
+                    $inner->where('reference_type', PosRefund::class)->whereIn('reference_id', $refundIds);
+                });
+            })
+            ->pluck('id');
+
+        if ($movementIds->isEmpty()) {
+            return new Collection;
+        }
+
+        return StockMovementLot::query()
+            ->whereIn('stock_movement_id', $movementIds)
+            ->with(['lot', 'serial'])
+            ->get();
+    }
+
+    private function throwLotAllocationRequired(): never
+    {
+        throw ApiErrorException::translated(422, 'wms.lot_allocation_required', 'wms_api.lot_allocation_required');
+    }
+
+    /**
+     * Tanggal movement retur POS: tidak boleh mendahului movement terakhir pada scope produk+gudang
+     * maupun tanggal pembukuan efektif jurnal (periode terbuka), agar stok selalu selaras periode GL.
+     */
+    private function posReturnMovedAt(int $productId, int $warehouseId, CarbonInterface $now, string $effectivePostingDate): Carbon
+    {
+        $floor = Carbon::parse($now);
+
+        if (Carbon::parse($effectivePostingDate)->startOfDay()->gt($floor)) {
+            $floor = Carbon::parse($effectivePostingDate)->startOfDay();
+        }
+
         $latest = StockMovement::query()
             ->where('product_id', $productId)
             ->where('warehouse_id', $warehouseId)
             ->max('moved_at');
         $latestAt = $latest === null ? null : Carbon::parse($latest);
 
-        return $latestAt !== null && $latestAt->gt($now) ? $latestAt : Carbon::parse($now);
+        return $latestAt !== null && $latestAt->gt($floor) ? $latestAt : $floor;
     }
 
     /**

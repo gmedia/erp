@@ -1,14 +1,18 @@
 <?php
 
+use App\Actions\Pos\VoidPosOrderAction;
+use App\Exceptions\ApiErrorException;
 use App\Models\Account;
 use App\Models\Branch;
 use App\Models\CoaVersion;
 use App\Models\Company;
 use App\Models\Customer;
+use App\Models\DocumentLotAllocation;
 use App\Models\Employee;
 use App\Models\Employment;
 use App\Models\FiscalYear;
 use App\Models\JournalEntry;
+use App\Models\PeriodClosing;
 use App\Models\Permission;
 use App\Models\PosOrder;
 use App\Models\PosPayment;
@@ -23,11 +27,13 @@ use App\Models\SecurityLog;
 use App\Models\Setting;
 use App\Models\StockMovement;
 use App\Models\TaxGroup;
+use App\Models\TaxInvoice;
 use App\Models\TaxRule;
 use App\Models\Unit;
 use App\Models\User;
 use App\Models\Warehouse;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\Hash;
 
 uses(RefreshDatabase::class)->group('pos');
@@ -140,6 +146,8 @@ function pos9World(array $options = []): array
         'end_date' => "{$year}-12-31",
         'status' => 'open',
     ]);
+    // Satu CoaVersion aktif per tanggal: dunia uji kedua menonaktifkan COA dunia sebelumnya.
+    CoaVersion::query()->where('status', 'active')->update(['status' => 'archived']);
     $coa = CoaVersion::factory()->create(['fiscal_year_id' => $fiscalYear->id, 'status' => 'active']);
 
     $accounts = pos9Accounts($coa);
@@ -156,9 +164,9 @@ function pos9World(array $options = []): array
         'tax_group_id' => $taxGroup->id,
         'code' => 'PPN-POS9-OUT-' . $company->id,
         'tax_type' => 'ppn_output',
-        'rate_percent' => '11.0000',
+        'rate_percent' => (string) ($options['tax_rate'] ?? '11.0000'),
         'dpp_basis_type' => 'full_price',
-        'dpp_multiplier' => '1.00000000',
+        'dpp_multiplier' => (string) ($options['dpp_multiplier'] ?? '1.00000000'),
         'is_inclusive' => false,
         'is_withholding' => false,
         'account_id' => $accounts['21300']->id,
@@ -198,7 +206,7 @@ function pos9World(array $options = []): array
         'cash_drawer_account_id' => $accounts['11140']->id,
         'default_walkin_customer_id' => $customer->id,
         'require_payment_proof' => false,
-        'rounding_step' => 0,
+        'rounding_step' => (int) ($options['rounding_step'] ?? 0),
         'receipt_header' => 'Jl. Contoh No. 1',
         'receipt_footer' => 'Terima kasih',
         'is_active' => true,
@@ -263,6 +271,7 @@ function pos9World(array $options = []): array
         'branch' => $branch,
         'warehouse' => $warehouse,
         'coa' => $coa,
+        'fiscalYear' => $fiscalYear,
         'accounts' => $accounts,
         'taxRule' => $taxRule,
         'customer' => $customer,
@@ -289,6 +298,9 @@ function pos9Token(User $user, PosTerminal $terminal): string
  */
 function pos9Headers(string $token): array
 {
+    // Guard Sanctum menyimpan user per aplikasi uji; reset agar request berikutnya memakai token baru.
+    app('auth')->forgetGuards();
+
     return [
         'Authorization' => 'Bearer ' . $token,
         'Accept' => 'application/json',
@@ -344,19 +356,21 @@ function pos9Checkout(array $world, array $options = []): array
     $unitPrice = (string) ($options['unit_price'] ?? '100000.00');
     $grandTotal = (string) ($options['payment_amount'] ?? bcmul($quantity, '111000.00', 2));
     $headers = pos9Headers(pos9Token($world['cashier'], $world['terminal']));
+    $payments = $options['payments'] ?? [[
+        'method' => PosPayment::METHOD_CASH,
+        'amount' => $grandTotal,
+    ]];
 
     $response = test()->withHeaders($headers)->postJson('/api/pos/v1/orders', [
         'client_idempotency_key' => 'pos9-checkout-' . str()->ulid(),
         'mode' => 'checkout',
+        'discount_amount' => (string) ($options['discount_amount'] ?? '0'),
         'items' => [[
             'product_id' => $world['product']->id,
             'quantity' => $quantity,
             'unit_price' => $unitPrice,
         ]],
-        'payments' => [[
-            'method' => PosPayment::METHOD_CASH,
-            'amount' => $grandTotal,
-        ]],
+        'payments' => $payments,
     ])->assertCreated();
 
     $order = PosOrder::query()
@@ -916,4 +930,804 @@ test('daftar alasan cancel dan refund tersedia bagi terminal POS', function () {
     test()->withHeaders($headers)->getJson('/api/pos/v1/reasons/refund')
         ->assertOk()
         ->assertJsonStructure(['data' => [['code', 'label']]]);
+});
+
+test('migrasi pos_return idempoten dan down mengembalikan enum 21 nilai', function () {
+    $migration = require database_path('migrations/2027_01_01_000001_add_pos_return_movement_type_to_stock_movements_table.php');
+
+    // ALTER TABLE ... MODIFY memicu implicit commit; pulihkan skema dan reset state migrasi.
+    try {
+        $migration->up();
+
+        StockMovement::factory()->create(['movement_type' => 'pos_return']);
+
+        $migration->down();
+
+        expect(StockMovement::query()->where('movement_type', 'pos_return')->count())->toBe(0);
+
+        $migration->up();
+
+        expect(StockMovement::factory()->create(['movement_type' => 'pos_return'])->fresh()->movement_type)
+            ->toBe('pos_return');
+    } finally {
+        $migration->up();
+        RefreshDatabaseState::$migrated = false;
+    }
+});
+
+test('alasan custom Setting JSON dipakai dan label movement pos_return tersedia di en/id', function () {
+    $world = pos9World();
+    $headers = pos9Headers(pos9Token($world['cashier'], $world['terminal']));
+
+    Setting::query()->updateOrCreate(
+        ['key' => 'pos_cancel_reasons'],
+        [
+            'group' => 'pos',
+            'value' => json_encode([['code' => 'shift_change', 'label' => 'Pergantian Shift'], 'manual_input']),
+            'type' => 'json',
+        ],
+    );
+
+    test()->withHeaders($headers)->getJson('/api/pos/v1/reasons/cancel')
+        ->assertOk()
+        ->assertJsonPath('data.0.code', 'shift_change')
+        ->assertJsonPath('data.0.label', 'Pergantian Shift')
+        ->assertJsonPath('data.1.code', 'manual_input')
+        ->assertJsonPath('data.1.label', 'Manual Input');
+
+    foreach (['en', 'id'] as $locale) {
+        $lang = json_decode(file_get_contents(base_path("lang/{$locale}.json")), true);
+
+        expect($lang['filter']['movement_pos_return'] ?? null)->toBeString()->not->toBe('');
+    }
+});
+
+test('rate limiter mengunci verifikasi supervisor setelah lima percobaan gagal', function () {
+    $world = pos9World();
+    $checkout = pos9Checkout($world);
+    $url = "/api/pos/v1/orders/{$checkout['order']->ulid}/cancel";
+
+    for ($attempt = 0; $attempt < 5; $attempt++) {
+        test()->withHeaders($checkout['headers'])
+            ->postJson($url, [
+                'reason' => 'customer_request',
+                'supervisor_email' => (string) $world['supervisor']->email,
+                'supervisor_password' => 'password-yang-salah',
+            ])
+            ->assertStatus(403)
+            ->assertJsonPath('error_code', 'pos.void_refund_supervisor_unauthorized');
+    }
+
+    test()->withHeaders($checkout['headers'])
+        ->postJson($url, [
+            'reason' => 'customer_request',
+            ...pos9SupervisorPayload($world),
+        ])
+        ->assertStatus(403)
+        ->assertJsonPath('error_code', 'pos.void_refund_supervisor_unauthorized');
+});
+
+test('supervisor terminasi, lintas cabang, dan kasir pemilik pesanan ditolak', function () {
+    $world = pos9World();
+    $checkout = pos9Checkout($world);
+    $url = "/api/pos/v1/orders/{$checkout['order']->ulid}/cancel";
+
+    // Pergantian shift tablet bersama: aktor kasir baru, penyetuju kasir pesanan asal.
+    $otherHeaders = pos9Headers(pos9Token($world['otherCashier'], $world['terminal']));
+
+    test()->withHeaders($otherHeaders)
+        ->postJson($url, [
+            'reason' => 'customer_request',
+            ...pos9SupervisorPayload($world, $world['cashier']),
+        ])
+        ->assertStatus(403)
+        ->assertJsonPath('error_code', 'pos.void_refund_self_approval_forbidden');
+
+    // Supervisor yang sudah terminasi.
+    $terminated = pos9User($world['branch'], ['pos.operate', 'pos.order.approve_void_refund']);
+    $terminated->employee->currentEmployment->forceFill(['termination_date' => now()->subDay()])->save();
+
+    test()->withHeaders($checkout['headers'])
+        ->postJson($url, [
+            'reason' => 'customer_request',
+            ...pos9SupervisorPayload($world, $terminated->fresh()),
+        ])
+        ->assertStatus(403)
+        ->assertJsonPath('error_code', 'pos.void_refund_supervisor_unauthorized');
+
+    // Supervisor dari cabang lain pada perusahaan yang sama.
+    $otherBranch = Branch::factory()->create(['company_id' => $world['company']->id, 'name' => 'Cabang Lain']);
+    $crossBranch = pos9User($otherBranch, ['pos.operate', 'pos.order.approve_void_refund']);
+
+    test()->withHeaders($checkout['headers'])
+        ->postJson($url, [
+            'reason' => 'customer_request',
+            ...pos9SupervisorPayload($world, $crossBranch),
+        ])
+        ->assertStatus(403)
+        ->assertJsonPath('error_code', 'pos.void_refund_supervisor_unauthorized');
+
+    expect($checkout['order']->fresh()->status)->toBe(PosOrder::STATUS_COMPLETED);
+});
+
+test('refund PMK 131/2024 memakai irisan line_total 11/12 DPP dan diskon proporsional', function () {
+    $world = pos9World(['tax_rate' => '12.0000', 'dpp_multiplier' => '0.91666667']);
+    $checkout = pos9Checkout($world);
+    $item = $checkout['order']->items->first();
+
+    expect((string) $item->line_total)->toBe('111000.00')
+        ->and((string) $item->dpp_amount)->toBe('91666.67')
+        ->and((string) $item->tax_amount)->toBe('11000.00');
+
+    test()->withHeaders($checkout['headers'])
+        ->postJson("/api/pos/v1/orders/{$checkout['order']->ulid}/refunds", [
+            'client_idempotency_key' => 'pos9-refund-pmk-full',
+            'refund_mode' => PosRefund::MODE_CASH,
+            'reason' => 'customer_request',
+            'items' => [['pos_order_item_id' => $item->id, 'quantity' => '1.00']],
+            ...pos9SupervisorPayload($world),
+        ])
+        ->assertCreated()
+        ->assertJsonPath('data.dpp_amount', '91666.67')
+        ->assertJsonPath('data.tax_amount', '11000.00')
+        ->assertJsonPath('data.grand_total', '111000.00');
+
+    $lines = pos9JournalLines(PosRefund::query()->firstOrFail()->journalEntry);
+
+    expect($lines['41000']['debit'])->toBe('100000.00')
+        ->and($lines['21300']['debit'])->toBe('11000.00')
+        ->and($lines['11140']['credit'])->toBe('111000.00');
+
+    // Diskon nota 10.000: pendapatan komersial tetap 100.000, diskon dibalik ke 41900.
+    $discounted = pos9World(['tax_rate' => '12.0000', 'dpp_multiplier' => '0.91666667']);
+    $discountedCheckout = pos9Checkout($discounted, ['discount_amount' => '10000.00', 'payment_amount' => '99900.00']);
+    $discountedItem = $discountedCheckout['order']->items->first();
+
+    expect((string) $discountedItem->line_total)->toBe('99900.00')
+        ->and((string) $discountedItem->dpp_amount)->toBe('82500.00')
+        ->and((string) $discountedItem->tax_amount)->toBe('9900.00');
+
+    test()->withHeaders($discountedCheckout['headers'])
+        ->postJson("/api/pos/v1/orders/{$discountedCheckout['order']->ulid}/refunds", [
+            'client_idempotency_key' => 'pos9-refund-pmk-discount',
+            'refund_mode' => PosRefund::MODE_CASH,
+            'reason' => 'customer_request',
+            'items' => [['pos_order_item_id' => $discountedItem->id, 'quantity' => '1.00']],
+            ...pos9SupervisorPayload($discounted),
+        ])
+        ->assertCreated()
+        ->assertJsonPath('data.dpp_amount', '82500.00')
+        ->assertJsonPath('data.tax_amount', '9900.00')
+        ->assertJsonPath('data.grand_total', '99900.00');
+
+    $discountedRefund = PosRefund::query()->where('client_idempotency_key', 'pos9-refund-pmk-discount')->firstOrFail();
+    $discountedLines = pos9JournalLines($discountedRefund->journalEntry);
+
+    expect($discountedLines['41000']['debit'])->toBe('100000.00')
+        ->and($discountedLines['21300']['debit'])->toBe('9900.00')
+        ->and($discountedLines['41900']['credit'])->toBe('10000.00')
+        ->and($discountedLines['11140']['credit'])->toBe('99900.00');
+});
+
+test('refund membalik pembulatan kas positif dan negatif tanpa 422 refund_exceeds_order', function () {
+    $positive = pos9World(['rounding_step' => 100]);
+    $positiveCheckout = pos9Checkout($positive, ['unit_price' => '100050.00', 'payment_amount' => '111100.00']);
+    $positiveItem = $positiveCheckout['order']->items->first();
+
+    expect((string) $positiveCheckout['order']->rounding_amount)->toBe('44.50');
+
+    test()->withHeaders($positiveCheckout['headers'])
+        ->postJson("/api/pos/v1/orders/{$positiveCheckout['order']->ulid}/refunds", [
+            'client_idempotency_key' => 'pos9-refund-rounding-up',
+            'refund_mode' => PosRefund::MODE_CASH,
+            'reason' => 'customer_request',
+            'items' => [['pos_order_item_id' => $positiveItem->id, 'quantity' => '1.00']],
+            ...pos9SupervisorPayload($positive),
+        ])
+        ->assertCreated()
+        ->assertJsonPath('data.grand_total', '111100.00');
+
+    $positiveLines = pos9JournalLines(PosRefund::query()->where('client_idempotency_key', 'pos9-refund-rounding-up')->firstOrFail()->journalEntry);
+
+    expect($positiveLines['41850']['debit'])->toBe('44.50')
+        ->and($positiveLines['41000']['debit'])->toBe('100050.00')
+        ->and($positiveLines['21300']['debit'])->toBe('11005.50')
+        ->and($positiveLines['11140']['credit'])->toBe('111100.00');
+
+    $negative = pos9World(['rounding_step' => 100]);
+    $negativeCheckout = pos9Checkout($negative, ['unit_price' => '100036.04', 'payment_amount' => '111000.00']);
+    $negativeItem = $negativeCheckout['order']->items->first();
+
+    expect((string) $negativeCheckout['order']->rounding_amount)->toBe('-40.00');
+
+    test()->withHeaders($negativeCheckout['headers'])
+        ->postJson("/api/pos/v1/orders/{$negativeCheckout['order']->ulid}/refunds", [
+            'client_idempotency_key' => 'pos9-refund-rounding-down',
+            'refund_mode' => PosRefund::MODE_CASH,
+            'reason' => 'customer_request',
+            'items' => [['pos_order_item_id' => $negativeItem->id, 'quantity' => '1.00']],
+            ...pos9SupervisorPayload($negative),
+        ])
+        ->assertCreated()
+        ->assertJsonPath('data.grand_total', '111000.00');
+
+    $negativeLines = pos9JournalLines(PosRefund::query()->where('client_idempotency_key', 'pos9-refund-rounding-down')->firstOrFail()->journalEntry);
+
+    expect($negativeLines['52220']['credit'])->toBe('40.00')
+        ->and($negativeLines['41000']['debit'])->toBe('100036.04')
+        ->and($negativeLines['21300']['debit'])->toBe('11003.96')
+        ->and($negativeLines['11140']['credit'])->toBe('111000.00');
+});
+
+test('refund split payment mengkredit kliring non-tunai lebih dulu lalu laci kas', function () {
+    $world = pos9World();
+    $checkout = pos9Checkout($world, [
+        'quantity' => '2.00',
+        'payment_amount' => '222000.00',
+        'payments' => [
+            ['method' => PosPayment::METHOD_CARD_EDC, 'amount' => '100000.00'],
+            ['method' => PosPayment::METHOD_CASH, 'amount' => '122000.00'],
+        ],
+    ]);
+    $order = $checkout['order'];
+    $item = $order->items->first();
+
+    test()->withHeaders($checkout['headers'])
+        ->postJson("/api/pos/v1/orders/{$order->ulid}/refunds", [
+            'client_idempotency_key' => 'pos9-refund-split-1',
+            'refund_mode' => PosRefund::MODE_CASH,
+            'reason' => 'customer_request',
+            'items' => [['pos_order_item_id' => $item->id, 'quantity' => '1.00']],
+            ...pos9SupervisorPayload($world),
+        ])
+        ->assertCreated();
+
+    $first = PosRefund::query()->where('client_idempotency_key', 'pos9-refund-split-1')->firstOrFail();
+    $firstLines = pos9JournalLines($first->journalEntry);
+
+    expect($firstLines['11130']['credit'])->toBe('100000.00')
+        ->and($firstLines['11140']['credit'])->toBe('11000.00')
+        ->and((string) PosShift::query()->whereKey($world['shift']->id)->value('expected_cash_amount'))->toBe('111000.00');
+
+    test()->withHeaders($checkout['headers'])
+        ->postJson("/api/pos/v1/orders/{$order->ulid}/refunds", [
+            'client_idempotency_key' => 'pos9-refund-split-2',
+            'refund_mode' => PosRefund::MODE_CASH,
+            'reason' => 'customer_request',
+            'items' => [['pos_order_item_id' => $item->id, 'quantity' => '1.00']],
+            ...pos9SupervisorPayload($world),
+        ])
+        ->assertCreated();
+
+    $second = PosRefund::query()->where('client_idempotency_key', 'pos9-refund-split-2')->firstOrFail();
+    $secondLines = pos9JournalLines($second->journalEntry);
+
+    expect(array_key_exists('11130', $secondLines))->toBeFalse()
+        ->and($secondLines['11140']['credit'])->toBe('111000.00')
+        ->and((string) PosShift::query()->whereKey($world['shift']->id)->value('expected_cash_amount'))->toBe('0.00')
+        ->and($order->fresh()->status)->toBe(PosOrder::STATUS_REFUNDED);
+});
+
+test('refund product_return memvalidasi dan memulihkan serial spesifik dari returned_lot_allocations', function () {
+    $invalidWorld = pos9World(['tracking' => Product::TRACKING_SERIAL]);
+    $invalidCheckout = pos9Checkout($invalidWorld);
+
+    test()->withHeaders($invalidCheckout['headers'])
+        ->postJson("/api/pos/v1/orders/{$invalidCheckout['order']->ulid}/refunds", [
+            'client_idempotency_key' => 'pos9-refund-serial-invalid',
+            'refund_mode' => PosRefund::MODE_PRODUCT_RETURN,
+            'reason' => 'damaged_product',
+            'items' => [[
+                'pos_order_item_id' => $invalidCheckout['order']->items->first()->id,
+                'quantity' => '1.00',
+                'returned_lot_allocations' => [['serial_number' => 'SN-TIDAK-ADA', 'quantity' => '1.00']],
+            ]],
+            ...pos9SupervisorPayload($invalidWorld),
+        ])
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'wms.lot_allocation_required');
+
+    $world = pos9World(['tracking' => Product::TRACKING_SERIAL]);
+    $checkout = pos9Checkout($world);
+    $item = $checkout['order']->items->first();
+
+    test()->withHeaders($checkout['headers'])
+        ->postJson("/api/pos/v1/orders/{$checkout['order']->ulid}/refunds", [
+            'client_idempotency_key' => 'pos9-refund-serial-explicit',
+            'refund_mode' => PosRefund::MODE_PRODUCT_RETURN,
+            'reason' => 'damaged_product',
+            'items' => [[
+                'pos_order_item_id' => $item->id,
+                'quantity' => '1.00',
+                'returned_lot_allocations' => [['serial_number' => 'SN-POS9-01', 'quantity' => '1.00']],
+            ]],
+            ...pos9SupervisorPayload($world),
+        ])
+        ->assertCreated();
+
+    $refundItem = PosRefund::query()->where('client_idempotency_key', 'pos9-refund-serial-explicit')->firstOrFail()->items()->firstOrFail();
+
+    expect(DocumentLotAllocation::query()
+        ->where('document_item_type', 'pos_refund_items')
+        ->where('document_item_id', $refundItem->id)
+        ->where('serial_number', 'SN-POS9-01')
+        ->exists())->toBeTrue()
+        ->and(ProductSerial::query()->where('company_id', $world['company']->id)->where('serial_number', 'SN-POS9-01')->value('status'))->toBe(ProductSerial::STATUS_IN_STOCK);
+});
+
+test('refund product_return menyerap shortage offline ke kliring 21160 tanpa stok hantu', function () {
+    $world = pos9World(['tracking' => Product::TRACKING_LOT]);
+    $checkout = pos9Checkout($world);
+    $order = $checkout['order'];
+    $item = $order->items->first();
+
+    // Simulasi sale offline: hanya 0.90 unit fisik keluar gudang, 0.10 unit shortage pending review.
+    $item->forceFill(['allocated_quantity' => '0.90', 'shortage_quantity' => '0.10'])->save();
+
+    PosStockVariance::query()->create([
+        'company_id' => $world['company']->id,
+        'branch_id' => $world['branch']->id,
+        'warehouse_id' => $world['warehouse']->id,
+        'pos_order_id' => $order->id,
+        'pos_order_item_id' => $item->id,
+        'product_id' => $world['product']->id,
+        'tracking_mode' => 'lot',
+        'shortage_quantity' => '0.10',
+        'provisional_unit_cost' => '5000.00',
+        'provisional_cogs_amount' => '500.00',
+        'status' => PosStockVariance::STATUS_PENDING_REVIEW,
+    ]);
+
+    expect((string) ProductLot::query()->where('lot_number', 'LOT-POS9-01')->value('qty_on_hand'))->toBe('99.00');
+
+    test()->withHeaders($checkout['headers'])
+        ->postJson("/api/pos/v1/orders/{$order->ulid}/refunds", [
+            'client_idempotency_key' => 'pos9-refund-shortage',
+            'refund_mode' => PosRefund::MODE_PRODUCT_RETURN,
+            'reason' => 'damaged_product',
+            'items' => [['pos_order_item_id' => $item->id, 'quantity' => '1.00']],
+            ...pos9SupervisorPayload($world),
+        ])
+        ->assertCreated()
+        ->assertJsonPath('data.grand_total', '111000.00');
+
+    $movement = StockMovement::query()
+        ->where('movement_type', 'pos_return')
+        ->where('reference_type', PosRefund::class)
+        ->firstOrFail();
+    $variance = PosStockVariance::query()->firstOrFail();
+    $refund = PosRefund::query()->where('client_idempotency_key', 'pos9-refund-shortage')->firstOrFail();
+    $lines = pos9JournalLines($refund->journalEntry);
+
+    expect(bccomp((string) $movement->quantity_in, '0.90', 2))->toBe(0)
+        ->and((string) ProductLot::query()->where('lot_number', 'LOT-POS9-01')->value('qty_on_hand'))->toBe('99.90')
+        ->and($variance->status)->toBe(PosStockVariance::STATUS_VOIDED)
+        ->and(bccomp((string) $variance->shortage_quantity, '0.00', 2))->toBe(0)
+        ->and(bccomp((string) $variance->provisional_cogs_amount, '0.00', 2))->toBe(0)
+        ->and($variance->resolution_journal_entry_id)->not->toBeNull()
+        ->and($lines['11300']['debit'])->toBe('4500.00')
+        ->and($lines['21160']['debit'])->toBe('500.00')
+        ->and($lines['51000']['credit'])->toBe('5000.00')
+        ->and($order->fresh()->status)->toBe(PosOrder::STATUS_REFUNDED);
+});
+
+test('void menolak pesanan ber-Faktur Pajak, ekspor CoreTax, periode tutup, dan shift tertutup', function () {
+    $world = pos9World();
+    $checkout = pos9Checkout($world);
+    $taxInvoice = TaxInvoice::factory()->create([
+        'company_id' => $world['company']->id,
+        'branch_id' => $world['branch']->id,
+    ]);
+    $checkout['order']->forceFill(['tax_invoice_id' => $taxInvoice->id])->save();
+
+    test()->withHeaders($checkout['headers'])
+        ->postJson("/api/pos/v1/orders/{$checkout['order']->ulid}/cancel", [
+            'reason' => 'void_reason',
+            ...pos9SupervisorPayload($world),
+        ])
+        ->assertStatus(409)
+        ->assertJsonPath('error_code', 'pos.order_not_voidable');
+
+    $exported = pos9World();
+    $exportedCheckout = pos9Checkout($exported);
+    $exportedCheckout['order']->forceFill(['tax_status' => PosOrder::TAX_STATUS_EXPORTED])->save();
+
+    test()->withHeaders($exportedCheckout['headers'])
+        ->postJson("/api/pos/v1/orders/{$exportedCheckout['order']->ulid}/cancel", [
+            'reason' => 'void_reason',
+            ...pos9SupervisorPayload($exported),
+        ])
+        ->assertStatus(409)
+        ->assertJsonPath('error_code', 'pos.order_not_voidable');
+
+    $closed = pos9World();
+    $closedCheckout = pos9Checkout($closed);
+    PeriodClosing::factory()->closed()->create([
+        'fiscal_year_id' => $closed['fiscalYear']->id,
+        'period_year' => (int) now()->year,
+        'period_month' => (int) now()->month,
+        'closing_type' => 'monthly',
+        'company_id' => $closed['company']->id,
+    ]);
+
+    test()->withHeaders($closedCheckout['headers'])
+        ->postJson("/api/pos/v1/orders/{$closedCheckout['order']->ulid}/cancel", [
+            'reason' => 'void_reason',
+            ...pos9SupervisorPayload($closed),
+        ])
+        ->assertStatus(409)
+        ->assertJsonPath('error_code', 'pos.order_not_voidable');
+
+    $noShift = pos9World();
+    $noShiftCheckout = pos9Checkout($noShift);
+    $noShift['shift']->forceFill(['status' => PosShift::STATUS_CLOSED, 'closed_at' => now()])->save();
+
+    test()->withHeaders($noShiftCheckout['headers'])
+        ->postJson("/api/pos/v1/orders/{$noShiftCheckout['order']->ulid}/cancel", [
+            'reason' => 'void_reason',
+            ...pos9SupervisorPayload($noShift),
+        ])
+        ->assertStatus(409)
+        ->assertJsonPath('error_code', 'pos.shift_not_open');
+
+    $reconciled = pos9World();
+    $reconciledCheckout = pos9Checkout($reconciled);
+    $reconciledItem = $reconciledCheckout['order']->items->first();
+    PosStockVariance::query()->create([
+        'company_id' => $reconciled['company']->id,
+        'branch_id' => $reconciled['branch']->id,
+        'warehouse_id' => $reconciled['warehouse']->id,
+        'pos_order_id' => $reconciledCheckout['order']->id,
+        'pos_order_item_id' => $reconciledItem->id,
+        'product_id' => $reconciled['product']->id,
+        'tracking_mode' => 'none',
+        'shortage_quantity' => '0.10',
+        'provisional_unit_cost' => '5000.00',
+        'provisional_cogs_amount' => '500.00',
+        'status' => PosStockVariance::STATUS_RESOLVED_VIA_RECEIPT,
+    ]);
+
+    test()->withHeaders($reconciledCheckout['headers'])
+        ->postJson("/api/pos/v1/orders/{$reconciledCheckout['order']->ulid}/cancel", [
+            'reason' => 'void_reason',
+            ...pos9SupervisorPayload($reconciled),
+        ])
+        ->assertStatus(409)
+        ->assertJsonPath('error_code', 'pos.order_not_voidable');
+
+    $fiscalClosed = pos9World();
+    $fiscalClosedCheckout = pos9Checkout($fiscalClosed);
+    $fiscalClosed['fiscalYear']->forceFill(['status' => 'closed'])->save();
+
+    test()->withHeaders($fiscalClosedCheckout['headers'])
+        ->postJson("/api/pos/v1/orders/{$fiscalClosedCheckout['order']->ulid}/cancel", [
+            'reason' => 'void_reason',
+            ...pos9SupervisorPayload($fiscalClosed),
+        ])
+        ->assertStatus(409)
+        ->assertJsonPath('error_code', 'pos.order_not_voidable');
+});
+
+test('void non-tunai tanpa varians tidak menyentuh kas shift dan tetap memulihkan stok', function () {
+    $world = pos9World();
+    $checkout = pos9Checkout($world, [
+        'payments' => [['method' => PosPayment::METHOD_CARD_EDC, 'amount' => '111000.00']],
+    ]);
+    $order = $checkout['order'];
+
+    // Tanpa jurnal HPP (mis. biaya nol): pembalik HPP null tidak boleh menggagalkan void.
+    $order->forceFill(['cogs_journal_entry_id' => null, 'cogs_total' => '0.00'])->save();
+
+    test()->withHeaders($checkout['headers'])
+        ->postJson("/api/pos/v1/orders/{$order->ulid}/cancel", [
+            'reason' => 'void_reason',
+            ...pos9SupervisorPayload($world),
+        ])
+        ->assertOk();
+
+    expect($order->fresh()->status)->toBe(PosOrder::STATUS_VOIDED)
+        ->and((string) PosShift::query()->whereKey($world['shift']->id)->value('expected_cash_amount'))->toBe('0.00')
+        ->and(StockMovement::query()->where('movement_type', 'pos_return')->where('reference_type', PosOrder::class)->exists())->toBeTrue();
+});
+
+test('void tidak membalik kredit 21160 dua kali saat jurnal HPP asal sudah memuat provisional clearing', function () {
+    $world = pos9World();
+    $checkout = pos9Checkout($world);
+    $order = $checkout['order'];
+    $item = $order->items->first();
+
+    PosStockVariance::query()->create([
+        'company_id' => $world['company']->id,
+        'branch_id' => $world['branch']->id,
+        'warehouse_id' => $world['warehouse']->id,
+        'pos_order_id' => $order->id,
+        'pos_order_item_id' => $item->id,
+        'product_id' => $world['product']->id,
+        'tracking_mode' => 'none',
+        'shortage_quantity' => '0.10',
+        'provisional_unit_cost' => '5000.00',
+        'provisional_cogs_amount' => '500.00',
+        'status' => PosStockVariance::STATUS_PENDING_REVIEW,
+    ]);
+
+    // Jurnal HPP asal juga mengkredit 21160 sebesar provisional 500 (Dr 51000 / Cr 21160).
+    $cogsJournal = JournalEntry::query()->findOrFail($order->cogs_journal_entry_id);
+    $cogsJournal->lines()->create([
+        'account_id' => $world['accounts']['51000']->id,
+        'branch_id' => $world['branch']->id,
+        'debit' => '500.00',
+        'credit' => '0.00',
+        'memo' => 'Provisional shortage',
+    ]);
+    $cogsJournal->lines()->create([
+        'account_id' => $world['accounts']['21160']->id,
+        'branch_id' => $world['branch']->id,
+        'debit' => '0.00',
+        'credit' => '500.00',
+        'memo' => 'Provisional shortage',
+    ]);
+
+    test()->withHeaders($checkout['headers'])
+        ->postJson("/api/pos/v1/orders/{$order->ulid}/cancel", [
+            'reason' => 'void_reason',
+            ...pos9SupervisorPayload($world),
+        ])
+        ->assertOk();
+
+    $variance = PosStockVariance::query()->firstOrFail();
+    $cogsReversal = JournalEntry::query()
+        ->where('source_type', PosOrder::class)
+        ->where('source_id', $order->id)
+        ->where('description', 'like', 'Reversal POS Void COGS %')
+        ->firstOrFail();
+
+    expect($variance->status)->toBe(PosStockVariance::STATUS_VOIDED)
+        ->and((int) $variance->resolution_journal_entry_id)->toBe((int) $cogsReversal->id)
+        ->and(JournalEntry::query()->where('description', 'like', 'POS Void Inventory Clearing %')->count())->toBe(0);
+});
+
+test('aksi void menolak supervisor null dan self-approval walau controller dilewati', function () {
+    $world = pos9World();
+    $checkout = pos9Checkout($world);
+    $action = app(VoidPosOrderAction::class);
+    $data = ['reason' => 'void_reason'];
+
+    try {
+        $action->execute($world['terminal'], $checkout['order'], $data, $world['cashier'], null);
+        $this->fail('Supervisor null seharusnya ditolak.');
+    } catch (ApiErrorException $exception) {
+        expect($exception->errorCode)->toBe('pos.void_refund_supervisor_unauthorized')
+            ->and($exception->getStatusCode())->toBe(403);
+    }
+
+    try {
+        $action->execute($world['terminal'], $checkout['order'], $data, $world['cashier'], $world['cashier']);
+        $this->fail('Self-approval seharusnya ditolak.');
+    } catch (ApiErrorException $exception) {
+        expect($exception->errorCode)->toBe('pos.void_refund_self_approval_forbidden')
+            ->and($exception->getStatusCode())->toBe(403);
+    }
+});
+
+test('refund product_return memvalidasi lot_number eksplisit dan sisa lot setelah retur sebelumnya', function () {
+    $world = pos9World(['tracking' => Product::TRACKING_LOT]);
+    $checkout = pos9Checkout($world, ['quantity' => '2.00', 'payment_amount' => '222000.00']);
+    $order = $checkout['order'];
+    $item = $order->items->first();
+
+    test()->withHeaders($checkout['headers'])
+        ->postJson("/api/pos/v1/orders/{$order->ulid}/refunds", [
+            'client_idempotency_key' => 'pos9-refund-lot-explicit-1',
+            'refund_mode' => PosRefund::MODE_PRODUCT_RETURN,
+            'reason' => 'damaged_product',
+            'items' => [[
+                'pos_order_item_id' => $item->id,
+                'quantity' => '1.00',
+                'returned_lot_allocations' => [['lot_number' => 'LOT-POS9-01', 'quantity' => '1.00']],
+            ]],
+            ...pos9SupervisorPayload($world),
+        ])
+        ->assertCreated();
+
+    $firstRefundItem = PosRefund::query()->where('client_idempotency_key', 'pos9-refund-lot-explicit-1')->firstOrFail()->items()->firstOrFail();
+
+    expect(DocumentLotAllocation::query()
+        ->where('document_item_type', 'pos_refund_items')
+        ->where('document_item_id', $firstRefundItem->id)
+        ->where('lot_number', 'LOT-POS9-01')
+        ->exists())->toBeTrue();
+
+    test()->withHeaders($checkout['headers'])
+        ->postJson("/api/pos/v1/orders/{$order->ulid}/refunds", [
+            'client_idempotency_key' => 'pos9-refund-lot-explicit-2',
+            'refund_mode' => PosRefund::MODE_PRODUCT_RETURN,
+            'reason' => 'damaged_product',
+            'items' => [[
+                'pos_order_item_id' => $item->id,
+                'quantity' => '1.00',
+                'returned_lot_allocations' => [['lot_number' => 'LOT-POS9-01', 'quantity' => '2.00']],
+            ]],
+            ...pos9SupervisorPayload($world),
+        ])
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'wms.lot_allocation_required');
+
+    test()->withHeaders($checkout['headers'])
+        ->postJson("/api/pos/v1/orders/{$order->ulid}/refunds", [
+            'client_idempotency_key' => 'pos9-refund-lot-explicit-3',
+            'refund_mode' => PosRefund::MODE_PRODUCT_RETURN,
+            'reason' => 'damaged_product',
+            'items' => [[
+                'pos_order_item_id' => $item->id,
+                'quantity' => '1.00',
+                'returned_lot_allocations' => [['lot_number' => 'LOT-POS9-01', 'quantity' => '1.00']],
+            ]],
+            ...pos9SupervisorPayload($world),
+        ])
+        ->assertCreated();
+
+    expect($order->fresh()->status)->toBe(PosOrder::STATUS_REFUNDED)
+        ->and((string) ProductLot::query()->where('lot_number', 'LOT-POS9-01')->value('qty_on_hand'))->toBe('100.00');
+});
+
+test('refund product_return yang seluruhnya shortage tidak membuat movement dan hanya membalik 21160', function () {
+    $world = pos9World(['tracking' => Product::TRACKING_LOT]);
+    $checkout = pos9Checkout($world);
+    $order = $checkout['order'];
+    $item = $order->items->first();
+
+    $item->forceFill(['allocated_quantity' => '0.00', 'shortage_quantity' => '1.00'])->save();
+    PosStockVariance::query()->create([
+        'company_id' => $world['company']->id,
+        'branch_id' => $world['branch']->id,
+        'warehouse_id' => $world['warehouse']->id,
+        'pos_order_id' => $order->id,
+        'pos_order_item_id' => $item->id,
+        'product_id' => $world['product']->id,
+        'tracking_mode' => 'lot',
+        'shortage_quantity' => '1.00',
+        'provisional_unit_cost' => '5000.00',
+        'provisional_cogs_amount' => '5000.00',
+        'status' => PosStockVariance::STATUS_PENDING_REVIEW,
+    ]);
+
+    test()->withHeaders($checkout['headers'])
+        ->postJson("/api/pos/v1/orders/{$order->ulid}/refunds", [
+            'client_idempotency_key' => 'pos9-refund-all-shortage',
+            'refund_mode' => PosRefund::MODE_PRODUCT_RETURN,
+            'reason' => 'damaged_product',
+            'items' => [['pos_order_item_id' => $item->id, 'quantity' => '1.00']],
+            ...pos9SupervisorPayload($world),
+        ])
+        ->assertCreated();
+
+    $refund = PosRefund::query()->where('client_idempotency_key', 'pos9-refund-all-shortage')->firstOrFail();
+    $lines = pos9JournalLines($refund->journalEntry);
+
+    expect(StockMovement::query()->where('movement_type', 'pos_return')->count())->toBe(0)
+        ->and((string) ProductLot::query()->where('lot_number', 'LOT-POS9-01')->value('qty_on_hand'))->toBe('99.00')
+        ->and($lines['21160']['debit'])->toBe('5000.00')
+        ->and($lines['51000']['credit'])->toBe('5000.00')
+        ->and(array_key_exists('11300', $lines))->toBeFalse()
+        ->and(PosStockVariance::query()->firstOrFail()->status)->toBe(PosStockVariance::STATUS_VOIDED);
+});
+
+test('void pesanan tanpa kuantitas teralokasi menutup varians tanpa movement stok', function () {
+    $world = pos9World();
+    $checkout = pos9Checkout($world);
+    $order = $checkout['order'];
+    $item = $order->items->first();
+
+    $item->forceFill(['allocated_quantity' => '0.00', 'shortage_quantity' => '1.00'])->save();
+    PosStockVariance::query()->create([
+        'company_id' => $world['company']->id,
+        'branch_id' => $world['branch']->id,
+        'warehouse_id' => $world['warehouse']->id,
+        'pos_order_id' => $order->id,
+        'pos_order_item_id' => $item->id,
+        'product_id' => $world['product']->id,
+        'tracking_mode' => 'none',
+        'shortage_quantity' => '1.00',
+        'provisional_unit_cost' => '5000.00',
+        'provisional_cogs_amount' => '5000.00',
+        'status' => PosStockVariance::STATUS_PENDING_REVIEW,
+    ]);
+
+    test()->withHeaders($checkout['headers'])
+        ->postJson("/api/pos/v1/orders/{$order->ulid}/cancel", [
+            'reason' => 'void_reason',
+            ...pos9SupervisorPayload($world),
+        ])
+        ->assertOk();
+
+    expect(StockMovement::query()->where('movement_type', 'pos_return')->count())->toBe(0)
+        ->and(PosStockVariance::query()->firstOrFail()->status)->toBe(PosStockVariance::STATUS_VOIDED)
+        ->and($order->fresh()->status)->toBe(PosOrder::STATUS_VOIDED);
+});
+
+test('refund product_return tanpa tracking lot tetap membalik HPP tanpa alokasi dokumen', function () {
+    $world = pos9World();
+    $checkout = pos9Checkout($world);
+    $order = $checkout['order'];
+    $item = $order->items->first();
+
+    test()->withHeaders($checkout['headers'])
+        ->postJson("/api/pos/v1/orders/{$order->ulid}/refunds", [
+            'client_idempotency_key' => 'pos9-refund-untracked-return',
+            'refund_mode' => PosRefund::MODE_PRODUCT_RETURN,
+            'reason' => 'damaged_product',
+            'items' => [['pos_order_item_id' => $item->id, 'quantity' => '1.00']],
+            ...pos9SupervisorPayload($world),
+        ])
+        ->assertCreated();
+
+    $refund = PosRefund::query()->where('client_idempotency_key', 'pos9-refund-untracked-return')->firstOrFail();
+    $lines = pos9JournalLines($refund->journalEntry);
+
+    expect($lines['11300']['debit'])->toBe('5000.00')
+        ->and($lines['51000']['credit'])->toBe('5000.00')
+        ->and(DocumentLotAllocation::query()->where('document_item_type', 'pos_refund_items')->count())->toBe(0)
+        ->and(StockMovement::query()->where('movement_type', 'pos_return')->exists())->toBeTrue();
+});
+
+test('serial yang sudah diretur tidak dapat diretur dua kali dan serial kedua tetap dapat dipulihkan', function () {
+    $world = pos9World(['tracking' => Product::TRACKING_SERIAL]);
+    ProductSerial::query()->create([
+        'branch_id' => $world['branch']->id,
+        'company_id' => $world['company']->id,
+        'product_id' => $world['product']->id,
+        'warehouse_id' => $world['warehouse']->id,
+        'serial_number' => 'SN-POS9-02',
+        'status' => ProductSerial::STATUS_IN_STOCK,
+    ]);
+
+    $checkout = pos9Checkout($world, ['quantity' => '2.00', 'payment_amount' => '222000.00']);
+    $order = $checkout['order'];
+    $item = $order->items->first();
+
+    test()->withHeaders($checkout['headers'])
+        ->postJson("/api/pos/v1/orders/{$order->ulid}/refunds", [
+            'client_idempotency_key' => 'pos9-refund-serial-first',
+            'refund_mode' => PosRefund::MODE_PRODUCT_RETURN,
+            'reason' => 'damaged_product',
+            'items' => [[
+                'pos_order_item_id' => $item->id,
+                'quantity' => '1.00',
+                'returned_lot_allocations' => [['serial_number' => 'SN-POS9-01', 'quantity' => '1.00']],
+            ]],
+            ...pos9SupervisorPayload($world),
+        ])
+        ->assertCreated();
+
+    test()->withHeaders($checkout['headers'])
+        ->postJson("/api/pos/v1/orders/{$order->ulid}/refunds", [
+            'client_idempotency_key' => 'pos9-refund-serial-again',
+            'refund_mode' => PosRefund::MODE_PRODUCT_RETURN,
+            'reason' => 'damaged_product',
+            'items' => [[
+                'pos_order_item_id' => $item->id,
+                'quantity' => '1.00',
+                'returned_lot_allocations' => [['serial_number' => 'SN-POS9-01', 'quantity' => '1.00']],
+            ]],
+            ...pos9SupervisorPayload($world),
+        ])
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'wms.lot_allocation_required');
+
+    test()->withHeaders($checkout['headers'])
+        ->postJson("/api/pos/v1/orders/{$order->ulid}/refunds", [
+            'client_idempotency_key' => 'pos9-refund-serial-second',
+            'refund_mode' => PosRefund::MODE_PRODUCT_RETURN,
+            'reason' => 'damaged_product',
+            'items' => [[
+                'pos_order_item_id' => $item->id,
+                'quantity' => '1.00',
+                'returned_lot_allocations' => [['serial_number' => 'SN-POS9-02', 'quantity' => '1.00']],
+            ]],
+            ...pos9SupervisorPayload($world),
+        ])
+        ->assertCreated();
+
+    expect($order->fresh()->status)->toBe(PosOrder::STATUS_REFUNDED)
+        ->and(ProductSerial::query()->where('company_id', $world['company']->id)->whereIn('serial_number', ['SN-POS9-01', 'SN-POS9-02'])->where('status', ProductSerial::STATUS_IN_STOCK)->count())->toBe(2);
 });
