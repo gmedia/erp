@@ -16,6 +16,7 @@ class ProductCategoryResource extends SimpleCrudResource
     public function toArray($request): array
     {
         return array_merge(parent::toArray($request), [
+            'ulid' => $this->resource->ulid,
             'description' => $this->resource->description,
         ]);
     }

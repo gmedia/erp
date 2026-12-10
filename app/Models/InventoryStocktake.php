@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicUlid;
 use Database\Factories\InventoryStocktakeFactory;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -12,6 +13,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property string $ulid
  * @property string|null $stocktake_number
  * @property int $warehouse_id
  * @property Carbon $stocktake_date
@@ -52,7 +54,7 @@ use Illuminate\Support\Carbon;
 class InventoryStocktake extends Model
 {
     /** @use HasFactory<InventoryStocktakeFactory> */
-    use HasFactory;
+    use HasFactory, HasPublicUlid;
 
     /**
      * @var list<string>

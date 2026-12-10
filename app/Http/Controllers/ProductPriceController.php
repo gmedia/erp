@@ -35,6 +35,7 @@ class ProductPriceController extends Controller
 
         $prices = ProductPrice::query()
             ->with(['product', 'customerCategory', 'branch'])
+            ->when($request->filled('id'), fn ($q) => $q->whereKey($request->integer('id')))
             ->when($request->filled('search'), function ($q) use ($request) {
                 $term = '%' . addcslashes((string) $request->string('search'), '%_\\') . '%';
 

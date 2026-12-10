@@ -43,9 +43,10 @@ async function fetchSeedContext(page: Page): Promise<SeedContext> {
         if (!gr) throw new Error('Tidak ada Goods Receipt berstatus confirmed');
 
         const warehousePayload = await getJson(
-            `/api/warehouses/${gr.warehouse.id}`,
+            `/api/warehouses?id=${gr.warehouse.id}&per_page=1`,
         );
-        const warehouse = warehousePayload.data || warehousePayload;
+        const warehouse =
+            (warehousePayload.data || warehousePayload)?.[0] ?? null;
 
         // Akun kredit harus postable (aktif, COA aktif, tanpa anak); akun 11110
         // sudah terverifikasi memenuhi syarat itu di data seed.

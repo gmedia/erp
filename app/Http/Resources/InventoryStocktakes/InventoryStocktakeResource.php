@@ -17,6 +17,7 @@ class InventoryStocktakeResource extends JsonResource
     {
         return [
             'id' => $this->resource->id,
+            'ulid' => $this->resource->ulid,
             'stocktake_number' => $this->resource->stocktake_number,
             'warehouse' => [
                 'id' => $this->resource->warehouse_id,

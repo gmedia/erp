@@ -1504,6 +1504,7 @@ class MenuSeeder extends Seeder
                     'mobile_app_release',
                     'api_key',
                     'webhook',
+                    'payment_gateway_config',
                 ],
                 'icon' => 'Shield',
                 'url' => null,
@@ -1548,6 +1549,19 @@ class MenuSeeder extends Seeder
                         ],
                         'icon' => 'Webhook',
                         'url' => 'admin/webhooks',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'payment_gateways',
+                        'display_name' => 'Payment Gateways',
+                        'permissions' => [
+                            'payment_gateway_config',
+                            'payment_gateway_config.create',
+                            'payment_gateway_config.edit',
+                            'payment_gateway_config.delete',
+                        ],
+                        'icon' => 'WalletCards',
+                        'url' => 'admin/payment-gateways',
                         'child' => [],
                     ],
                     [

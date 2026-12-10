@@ -1,6 +1,7 @@
 import { BaseEntity } from './entity';
 
 export interface Product extends BaseEntity {
+    ulid: string;
     code: string;
     name: string;
     description: string | null;

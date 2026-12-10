@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\AssignsCompanyId;
+use App\Models\Concerns\HasPublicUlid;
 use Database\Factories\WarehouseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -12,6 +13,7 @@ use Illuminate\Support\Carbon;
 /**
  * @property int $id
  * @property int|null $company_id
+ * @property string $ulid
  * @property string $name
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -35,7 +37,7 @@ use Illuminate\Support\Carbon;
 class Warehouse extends Model
 {
     /** @use HasFactory<WarehouseFactory> */
-    use AssignsCompanyId, HasFactory;
+    use AssignsCompanyId, HasFactory, HasPublicUlid;
 
     /**
      * The attributes that are mass assignable.

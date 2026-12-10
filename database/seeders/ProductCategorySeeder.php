@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Support\Database\PublicUlidColumn;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -82,8 +83,8 @@ class ProductCategorySeeder extends Seeder
                 ['name' => $category['name']],
                 fn (bool $exists) => [
                     'description' => $category['description'],
-                    // created_at hanya saat insert, agar seed ulang tidak mengubah tanggal dibuat.
-                    ...($exists ? [] : ['created_at' => now()]),
+                    // ulid + created_at hanya saat insert, agar seed ulang tidak mengubah ULID publik/tanggal dibuat.
+                    ...($exists ? [] : ['ulid' => PublicUlidColumn::generate(), 'created_at' => now()]),
                     'updated_at' => now(),
                 ],
             );

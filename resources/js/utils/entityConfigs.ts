@@ -36,6 +36,8 @@ export interface BaseEntityConfig<
     readonly initialFilters?: FilterType;
     /** Prefix permission modul (`department` -> `.create/.edit/.delete`). Kosong = tanpa gating. */
     readonly permissionPrefix?: string;
+    /** Item menu tambahan per baris; dipakai desktop dan kartu mobile. */
+    readonly getExtraActionItems?: (item: T) => React.ReactNode[];
 }
 
 // Configuration for entities with custom components and stricter typing
@@ -222,6 +224,8 @@ export interface ComplexEntityConfigOptions<T = Record<string, unknown>> {
     formType: FormComponentType;
     entityNameForSearch?: string;
     getDeleteMessage: (item: T) => string;
+    /** Item menu tambahan per baris; dipakai desktop dan kartu mobile. */
+    getExtraActionItems?: (item: T) => React.ReactNode[];
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     viewModalComponent?: React.ComponentType<any>;
     defaultColumnVisibility?: Record<string, boolean>;
@@ -325,6 +329,7 @@ function createComplexEntityConfig<T = Record<string, unknown>>(
         formType: options.formType,
         entityNameForSearch: options.entityNameForSearch,
         getDeleteMessage: options.getDeleteMessage,
+        getExtraActionItems: options.getExtraActionItems,
         viewModalComponent: options.viewModalComponent,
         defaultColumnVisibility: options.defaultColumnVisibility,
         defaultSorting: options.defaultSorting,
@@ -411,6 +416,7 @@ export const warehouseConfig = createComplexEntityConfig<Warehouse>({
     apiEndpoint: '/api/warehouses',
     exportEndpoint: '/api/warehouses/export',
     queryKey: ['warehouses'],
+    identifierKey: 'ulid',
     titleKey: 'page.warehouses.title',
     descriptionKey: 'page.warehouses.description',
     breadcrumbs: [
@@ -547,6 +553,7 @@ export const stockTransferConfig = createComplexEntityConfig<StockTransfer>({
     description:
         'Move stock between warehouses with approval and receipt tracking.',
     apiEndpoint: '/api/stock-transfers',
+    identifierKey: 'ulid',
     exportEndpoint: '/api/stock-transfers/export',
     queryKey: ['stock-transfers'],
     titleKey: 'page.stock_transfers.title',
@@ -588,6 +595,7 @@ export const inventoryStocktakeConfig =
         description:
             'Physical counts of warehouse stock with variance results.',
         apiEndpoint: '/api/inventory-stocktakes',
+        identifierKey: 'ulid',
         exportEndpoint: '/api/inventory-stocktakes/export',
         queryKey: ['inventory-stocktakes'],
         titleKey: 'page.inventory_stocktakes.title',
@@ -624,6 +632,7 @@ export const stockAdjustmentConfig = createComplexEntityConfig<StockAdjustment>(
         description:
             'Record stock corrections with approval and journal posting.',
         apiEndpoint: '/api/stock-adjustments',
+        identifierKey: 'ulid',
         exportEndpoint: '/api/stock-adjustments/export',
         queryKey: ['stock-adjustments'],
         titleKey: 'page.stock_adjustments.title',
@@ -901,6 +910,7 @@ export const productCategoryConfig = createComplexEntityConfig<ProductCategory>(
         apiEndpoint: '/api/product-categories',
         exportEndpoint: '/api/product-categories/export',
         queryKey: ['product-categories'],
+        identifierKey: 'ulid',
         breadcrumbs: [
             {
                 title: 'Product Categories',
@@ -933,6 +943,7 @@ export const unitConfig = createComplexEntityConfig<Unit>({
     apiEndpoint: '/api/units',
     exportEndpoint: '/api/units/export',
     queryKey: ['units'],
+    identifierKey: 'ulid',
     breadcrumbs: [
         { title: 'Units', titleKey: 'page.units.title', href: '/units' },
     ],
@@ -959,6 +970,7 @@ export const productPriceConfig = createComplexEntityConfig<ProductPrice>({
     apiEndpoint: '/api/product-prices',
     exportEndpoint: '',
     queryKey: ['product-prices'],
+    identifierKey: 'ulid',
     titleKey: 'page.product_prices.title',
     descriptionKey: 'page.product_prices.description',
     breadcrumbs: [
@@ -1019,6 +1031,7 @@ export const productConfig = createComplexEntityConfig({
     apiEndpoint: '/api/products',
     exportEndpoint: '/api/products/export',
     queryKey: ['products'],
+    identifierKey: 'ulid',
     titleKey: 'page.products.title',
     descriptionKey: 'page.products.description',
     breadcrumbs: [
@@ -1675,7 +1688,9 @@ import { type SalesReturn } from '@/types/sales-return';
 import { customerInvoiceColumns } from '@/components/customer-invoices/CustomerInvoiceColumns';
 import { createCustomerInvoiceFilterFields } from '@/components/customer-invoices/CustomerInvoiceFilters';
 import { CustomerInvoiceForm } from '@/components/customer-invoices/CustomerInvoiceForm';
+import { CustomerInvoicePayAction } from '@/components/customer-invoices/CustomerInvoicePayAction';
 import { CustomerInvoiceViewModal } from '@/components/customer-invoices/CustomerInvoiceViewModal';
+import { canPayInvoice } from '@/components/payments/PayInvoiceDialog';
 import { type CustomerInvoice } from '@/types/customer-invoice';
 
 import { arReceiptColumns } from '@/components/ar-receipts/ArReceiptColumns';
@@ -1730,6 +1745,17 @@ export const customerInvoiceConfig = createComplexEntityConfig<CustomerInvoice>(
         formType: 'complex',
         entityNameForSearch: 'customer invoice',
         viewModalComponent: CustomerInvoiceViewModal,
+        // Menu `...` kartu mobile 1:1 dengan desktop: aksi bayar online ikut di sini (checklist 11f).
+        // Guard `canPayInvoice` mencegah menu aksi kosong pada faktur lunas/draf/non-IDR.
+        getExtraActionItems: (item: CustomerInvoice) =>
+            canPayInvoice(item)
+                ? [
+                      React.createElement(CustomerInvoicePayAction, {
+                          key: 'pay-online',
+                          item,
+                      }),
+                  ]
+                : [],
         getDeleteMessage: (item: { invoice_number?: string | null }) =>
             `This action cannot be undone. This will permanently delete invoice ${item.invoice_number}.`,
         permissionPrefix: 'customer_invoice',
