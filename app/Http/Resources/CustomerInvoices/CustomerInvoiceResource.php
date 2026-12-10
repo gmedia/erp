@@ -59,6 +59,7 @@ class CustomerInvoiceResource extends JsonResource
 
         return [
             'id' => $this->resource->id,
+            'ulid' => $this->resource->ulid,
             'invoice_number' => $this->resource->invoice_number,
             'customer' => [
                 'id' => $this->resource->customer_id,

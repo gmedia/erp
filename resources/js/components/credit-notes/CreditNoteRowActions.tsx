@@ -24,9 +24,10 @@ export function CreditNoteRowActions(
         queryKey: 'credit-notes',
         successMessages: { cancel: 'Credit note cancelled.' },
         failedMessage: 'Failed to cancel credit note.',
-        request: (_action, id) => ({
+        routeKey: 'ulid',
+        request: (_action, ulid) => ({
             method: 'put',
-            url: `/api/credit-notes/${id}`,
+            url: `/api/credit-notes/${ulid}`,
             body: { status: 'cancelled' },
         }),
     });

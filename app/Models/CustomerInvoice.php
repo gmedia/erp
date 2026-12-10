@@ -6,6 +6,7 @@ use App\Actions\PaymentGateway\CancelActivePaymentIntentsAction;
 use App\Models\Concerns\AssignsCompanyId;
 use App\Models\Concerns\BuildsAttributeCasts;
 use App\Models\Concerns\HasCustomerRelation;
+use App\Models\Concerns\HasPublicUlid;
 use App\Models\Concerns\LogsFinancialActivity;
 use App\Observers\CustomerInvoiceSubscriptionObserver;
 use Database\Factories\CustomerInvoiceFactory;
@@ -23,6 +24,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * @property int $id
  * @property int|null $company_id
+ * @property string $ulid
  * @property string|null $invoice_number
  * @property int $customer_id
  * @property int $branch_id
@@ -107,7 +109,7 @@ use Illuminate\Support\Facades\DB;
 class CustomerInvoice extends Model
 {
     /** @use HasFactory<CustomerInvoiceFactory> */
-    use AssignsCompanyId, BuildsAttributeCasts, HasCustomerRelation, HasFactory, LogsFinancialActivity;
+    use AssignsCompanyId, BuildsAttributeCasts, HasCustomerRelation, HasFactory, HasPublicUlid, LogsFinancialActivity;
 
     /**
      * The attributes that are mass assignable.

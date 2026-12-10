@@ -1720,6 +1720,7 @@ export const customerInvoiceConfig = createComplexEntityConfig<CustomerInvoice>(
         apiEndpoint: '/api/customer-invoices',
         exportEndpoint: '/api/customer-invoices/export',
         queryKey: ['customer-invoices'],
+        identifierKey: 'ulid',
         titleKey: 'menu.customer_invoice',
         descriptionKey: 'page.customer_invoices.description',
         breadcrumbs: [
@@ -1944,6 +1945,7 @@ export const arReceiptConfig = createComplexEntityConfig<ArReceipt>({
     apiEndpoint: '/api/ar-receipts',
     exportEndpoint: '/api/ar-receipts/export',
     queryKey: ['ar-receipts'],
+    identifierKey: 'ulid',
     loadDetailOnEdit: true,
     detailLoadErrorMessage:
         'Failed to load AR receipt details. Please try again.',
@@ -1992,6 +1994,7 @@ export const creditNoteConfig = createComplexEntityConfig<CreditNote>({
     permissionPrefix: 'credit_note',
     exportEndpoint: '/api/credit-notes/export',
     queryKey: ['credit-notes'],
+    identifierKey: 'ulid',
     titleKey: 'menu.credit_note',
     descriptionKey: 'page.credit_notes.description',
     breadcrumbs: [
