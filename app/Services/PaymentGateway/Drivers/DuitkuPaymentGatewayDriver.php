@@ -14,11 +14,16 @@ use App\Models\Company;
 use App\Models\PaymentGatewayConfig;
 use App\Models\PaymentIntent;
 use App\Models\Setting;
+use App\Support\Accounting\BcMath;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use InvalidArgumentException;
+use RuntimeException;
+use Throwable;
 
 /**
  * Adapter opsional Duitku (Merchant API v2) di balik kontrak PaymentGatewayDriver.
@@ -44,6 +49,10 @@ class DuitkuPaymentGatewayDriver implements PaymentGatewayDriver
     private const DISPLAY_NAME_MAX_LENGTH = 20;
 
     private const FALLBACK_CUSTOMER_EMAIL = 'noreply@example.com';
+
+    private const REDACTED = '[REDACTED]';
+
+    private const MAX_INTEGER_DIGITS = 16;
 
     public function driverKey(): string
     {
@@ -75,25 +84,31 @@ class DuitkuPaymentGatewayDriver implements PaymentGatewayDriver
             'signature' => md5($merchantCode . $input->merchantReference . $amount . $apiKey),
         ], static fn (mixed $value): bool => $value !== null && $value !== '');
 
-        $response = $this->client($config)->post(self::INQUIRY_PATH, $payload)->throw();
+        $client = $this->client($config);
 
-        /** @var array<string, mixed> $body */
-        $body = (array) $response->json();
+        try {
+            $response = $client->post(self::INQUIRY_PATH, $payload)->throw();
 
-        if (($body['statusCode'] ?? null) !== '00') {
-            throw new InvalidArgumentException('Duitku inquiry was rejected: ' . $this->stringValue($body['statusMessage'] ?? null));
+            /** @var array<string, mixed> $body */
+            $body = (array) $response->json();
+
+            if (($body['statusCode'] ?? null) !== '00') {
+                throw new InvalidArgumentException('Duitku inquiry was rejected: ' . $this->stringValue($body['statusMessage'] ?? null));
+            }
+
+            $reference = $this->nullableString($body['reference'] ?? null);
+            if ($reference === null) {
+                throw new InvalidArgumentException('Duitku response does not contain a reference.');
+            }
+
+            return new GatewayIntentResult(
+                providerIntentId: $reference,
+                presentation: $this->extractPresentation($body),
+                expiresAt: $input->expiresAt,
+            );
+        } catch (RequestException|ConnectionException|InvalidArgumentException $e) {
+            throw $this->sanitizedException($e, $config);
         }
-
-        $reference = $this->nullableString($body['reference'] ?? null);
-        if ($reference === null) {
-            throw new InvalidArgumentException('Duitku response does not contain a reference.');
-        }
-
-        return new GatewayIntentResult(
-            providerIntentId: $reference,
-            presentation: $this->extractPresentation($body),
-            expiresAt: $input->expiresAt,
-        );
     }
 
     public function cancelIntent(PaymentGatewayConfig $config, PaymentIntent $intent): void
@@ -112,28 +127,34 @@ class DuitkuPaymentGatewayDriver implements PaymentGatewayDriver
 
         [$merchantCode, $apiKey] = $this->credentials($config);
 
-        $response = $this->client($config)->post(self::STATUS_PATH, [
-            'merchantCode' => $merchantCode,
-            'merchantOrderId' => $merchantOrderId,
-            'signature' => md5($merchantCode . $merchantOrderId . $apiKey),
-        ])->throw();
+        $client = $this->client($config);
 
-        /** @var array<string, mixed> $body */
-        $body = (array) $response->json();
-        $status = match ($this->stringValue($body['statusCode'] ?? null)) {
-            '00' => GatewayStatusInquiryResult::STATUS_PAID,
-            '02' => GatewayStatusInquiryResult::STATUS_EXPIRED,
-            default => GatewayStatusInquiryResult::STATUS_PENDING,
-        };
-        $isPaid = $status === GatewayStatusInquiryResult::STATUS_PAID;
+        try {
+            $response = $client->post(self::STATUS_PATH, [
+                'merchantCode' => $merchantCode,
+                'merchantOrderId' => $merchantOrderId,
+                'signature' => md5($merchantCode . $merchantOrderId . $apiKey),
+            ])->throw();
 
-        return new GatewayStatusInquiryResult(
-            status: $status,
-            paidGrossAmount: $isPaid ? $this->decimal($body['amount'] ?? null) : '0.00',
-            gatewayFeeAmount: $isPaid ? $this->decimal($body['fee'] ?? null) : '0.00',
-            providerTransactionId: $this->nullableString($body['reference'] ?? null),
-            paidAt: $isPaid ? Carbon::now() : null,
-        );
+            /** @var array<string, mixed> $body */
+            $body = (array) $response->json();
+            $status = match ($this->stringValue($body['statusCode'] ?? null)) {
+                '00' => GatewayStatusInquiryResult::STATUS_PAID,
+                '02' => GatewayStatusInquiryResult::STATUS_EXPIRED,
+                default => GatewayStatusInquiryResult::STATUS_PENDING,
+            };
+            $isPaid = $status === GatewayStatusInquiryResult::STATUS_PAID;
+
+            return new GatewayStatusInquiryResult(
+                status: $status,
+                paidGrossAmount: $isPaid ? $this->decimal($body['amount'] ?? null) : '0.00',
+                gatewayFeeAmount: $isPaid ? $this->decimal($body['fee'] ?? null) : '0.00',
+                providerTransactionId: $this->nullableString($body['reference'] ?? null),
+                paidAt: $isPaid ? Carbon::now() : null,
+            );
+        } catch (RequestException|ConnectionException|InvalidArgumentException $e) {
+            throw $this->sanitizedException($e, $config);
+        }
     }
 
     public function verifyAndParseWebhook(PaymentGatewayConfig $config, Request $request): VerifiedWebhookPayload
@@ -161,11 +182,15 @@ class DuitkuPaymentGatewayDriver implements PaymentGatewayDriver
             throw WebhookSignatureException::invalid('Duitku callback merchant code mismatch.');
         }
 
+        if (! preg_match('/^\d+(\.\d+)?$/', $amount)) {
+            throw WebhookSignatureException::invalid('Duitku callback amount is not a plain decimal.');
+        }
+
         $callbackKey = (string) $config->webhook_secret_encrypted;
-        if ($callbackKey === '') {
+        if (trim($callbackKey) === '') {
             $callbackKey = $this->stringValue($config->credentials_encrypted['api_key'] ?? null);
         }
-        if ($callbackKey === '') {
+        if (trim($callbackKey) === '') {
             throw WebhookSignatureException::invalid('Duitku callback key is not configured.');
         }
 
@@ -184,15 +209,17 @@ class DuitkuPaymentGatewayDriver implements PaymentGatewayDriver
         $isPaid = $status === GatewayStatusInquiryResult::STATUS_PAID;
 
         $providerIntentId = $this->nullableString($payload['reference'] ?? null);
+        $providerTransactionId = $this->nullableString($payload['publisherOrderId'] ?? null);
+        $normalizedAmount = $this->decimal($amount);
 
         return new VerifiedWebhookPayload(
-            providerEventId: hash('sha256', "duitku:{$merchantOrderId}:{$providerIntentId}:{$resultCode}:{$amount}"),
+            providerEventId: hash('sha256', "duitku:{$merchantOrderId}:{$providerIntentId}:" . ($providerTransactionId ?? '') . ":{$resultCode}:{$normalizedAmount}"),
             merchantReference: $merchantOrderId,
             providerIntentId: $providerIntentId,
             status: $status,
-            paidGrossAmount: $isPaid ? $this->decimal($amount) : '0.00',
+            paidGrossAmount: $isPaid ? $normalizedAmount : '0.00',
             gatewayFeeAmount: $isPaid ? $this->decimal($payload['fee'] ?? null) : '0.00',
-            providerTransactionId: $this->nullableString($payload['publisherOrderId'] ?? null) ?? $providerIntentId,
+            providerTransactionId: $providerTransactionId ?? $providerIntentId,
             paidAt: $isPaid ? Carbon::now() : null,
             rawPayload: $payload,
         );
@@ -205,11 +232,68 @@ class DuitkuPaymentGatewayDriver implements PaymentGatewayDriver
         $key = $config->is_sandbox ? 'sandbox_base_url' : 'production_base_url';
         $default = $config->is_sandbox ? self::DEFAULT_SANDBOX_BASE_URL : self::DEFAULT_PRODUCTION_BASE_URL;
         $configured = $credentials[$key] ?? null;
+        if (! is_string($configured) || trim($configured) === '') {
+            $configured = $credentials['base_url'] ?? null;
+        }
 
-        return Http::baseUrl(rtrim(is_string($configured) && $configured !== '' ? $configured : $default, '/'))
+        $baseUrl = $this->assertSafeBaseUrl(is_string($configured) && trim($configured) !== '' ? trim($configured) : $default);
+
+        return Http::baseUrl($baseUrl)
             ->timeout(15)
             ->acceptJson()
             ->asJson();
+    }
+
+    /**
+     * Base URL wajib https, host non-kosong, tanpa userinfo/query/fragment (anti SSRF & kebocoran kredensial).
+     * Pesan error sengaja tidak memuat URL agar userinfo tidak ikut bocor.
+     */
+    private function assertSafeBaseUrl(string $url): string
+    {
+        $parts = preg_match('/[\s\\\\\x00-\x1F\x7F]/', $url) === 1 ? false : parse_url($url);
+
+        if (
+            ! is_array($parts)
+            || strtolower((string) ($parts['scheme'] ?? '')) !== 'https'
+            || trim((string) ($parts['host'] ?? '')) === ''
+            || array_key_exists('user', $parts)
+            || array_key_exists('pass', $parts)
+            || array_key_exists('query', $parts)
+            || array_key_exists('fragment', $parts)
+            || str_contains($url, '@')
+            || str_contains($url, '?')
+            || str_contains($url, '#')
+        ) {
+            throw new InvalidArgumentException('Duitku base url must be an https url without credentials, query, or fragment.');
+        }
+
+        return rtrim($url, '/');
+    }
+
+    /**
+     * Membangun exception baru yang bebas api_key/webhook_secret. Exception sumber hanya
+     * dilampirkan sebagai $previous bila pesannya bersih dan bukan RequestException
+     * (yang membawa body respons mentah).
+     */
+    private function sanitizedException(Throwable $e, PaymentGatewayConfig $config): Throwable
+    {
+        $secrets = array_filter([
+            $this->stringValue($config->credentials_encrypted['api_key'] ?? null),
+            (string) $config->webhook_secret_encrypted,
+        ], static fn (string $secret): bool => $secret !== '');
+        usort($secrets, static fn (string $a, string $b): int => strlen($b) <=> strlen($a));
+
+        $original = $e->getMessage();
+        $message = $secrets === [] ? $original : str_replace($secrets, self::REDACTED, $original);
+        $clean = $message === $original;
+
+        if ($e instanceof InvalidArgumentException) {
+            return new InvalidArgumentException($message, 0, $clean ? $e : null);
+        }
+
+        $prefix = $e instanceof ConnectionException ? 'Duitku connection failed: ' : 'Duitku request failed: ';
+
+        return new RuntimeException($prefix . $message, 0, $clean && ! $e instanceof RequestException ? $e : null);
     }
 
     /**
@@ -250,7 +334,22 @@ class DuitkuPaymentGatewayDriver implements PaymentGatewayDriver
             throw new InvalidArgumentException('Payment amount must be a plain decimal string.');
         }
 
-        return (string) (int) bcadd($amount, '0', 0);
+        if (bccomp($amount, '0.00', 2) <= 0) {
+            throw new InvalidArgumentException('Payment amount must be greater than zero.');
+        }
+
+        $integer = bcadd($amount, '0', 0);
+        if (strlen(ltrim($integer, '0')) > self::MAX_INTEGER_DIGITS) {
+            throw new InvalidArgumentException('Payment amount exceeds the supported size.');
+        }
+
+        // IDR di Duitku bilangan bulat: sen pecahan akan terpotong dan berselisih dengan requested_amount.
+        $fraction = str_contains($amount, '.') ? substr($amount, strpos($amount, '.') + 1) : '';
+        if (bccomp($amount, $integer, max(6, strlen($fraction))) !== 0) {
+            throw new InvalidArgumentException('Duitku IDR payment amount must not contain fractional cents.');
+        }
+
+        return (string) (int) $integer;
     }
 
     private function expiryMinutes(CreatePaymentIntentInput $input): int
@@ -292,7 +391,7 @@ class DuitkuPaymentGatewayDriver implements PaymentGatewayDriver
     {
         $value = match (true) {
             is_int($raw) => (string) $raw,
-            is_float($raw) => number_format($raw, 2, '.', ''),
+            is_float($raw) => number_format($raw, 6, '.', ''),
             is_string($raw) => $raw,
             default => '0',
         };
@@ -301,7 +400,7 @@ class DuitkuPaymentGatewayDriver implements PaymentGatewayDriver
             return '0.00';
         }
 
-        return bcadd($value, '0.00', 2);
+        return BcMath::round($value, 2);
     }
 
     private function stringValue(mixed $raw): string
