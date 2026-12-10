@@ -52,6 +52,14 @@ class CoretaxExportTemplate extends Model
 
     public const TYPE_NOTA_RETUR_XML = 'nota_retur_xml';
 
+    /**
+     * Faktur Pajak Digunggung ritel (T6C-POS-PR10, #1262): agregasi pesanan POS konsumen akhir,
+     * bukan faktur individual. Nilai tetap mengikuti pola sufiks `_xml`/`_csv` milik eksportir.
+     */
+    public const TYPE_VAT_DIGUNGGUNG_XML = 'vat_digunggung_xml';
+
+    public const TYPE_VAT_DIGUNGGUNG_CSV = 'vat_digunggung_csv';
+
     public const TYPE_WITHHOLDING_BUPOT_XML = 'withholding_bupot_xml';
 
     public const TYPE_WITHHOLDING_BUPOT_CSV = 'withholding_bupot_csv';
@@ -71,6 +79,18 @@ class CoretaxExportTemplate extends Model
         self::TYPE_BUPOT21_MONTHLY_XML,
         self::TYPE_BUPOT21_MONTHLY_CSV,
         self::TYPE_BUPOT21_A1_XML,
+    ];
+
+    /**
+     * Jenis ekspor PPN Digunggung ritel POS. Didaftarkan terpisah dari `EXPORT_TYPES` karena batch
+     * digunggung dibangkitkan oleh `CoretaxDigunggungDataset` (agregasi `pos_orders`), bukan oleh
+     * daftar `TaxInvoice` individual, sehingga validasi API faktur tidak boleh memakainya.
+     *
+     * @var list<string>
+     */
+    public const DIGUNGGUNG_TYPES = [
+        self::TYPE_VAT_DIGUNGGUNG_XML,
+        self::TYPE_VAT_DIGUNGGUNG_CSV,
     ];
 
     /**
