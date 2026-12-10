@@ -23,6 +23,7 @@ use App\Support\I18n\ModularFileLoader;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Translation\Loader;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
@@ -71,6 +72,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        $this->configureTrustedProxies();
         $this->bootRateLimiters();
         $this->bootSocialite();
         $this->bootPosTerminalTokenCleanup();
@@ -103,6 +105,20 @@ class AppServiceProvider extends ServiceProvider
         $this->bootMailSettings();
         $this->enforceProductionDebugMode();
         $this->bootPasswordResetUrl();
+    }
+
+    /**
+     * HA multi-node (#1283): percayai header X-Forwarded-* hanya dari proxy/LB terkonfigurasi.
+     * Dipasang di boot (setelah config termuat) agar tetap benar saat `config:cache` aktif.
+     */
+    protected function configureTrustedProxies(): void
+    {
+        $raw = config('app.trusted_proxies');
+        $trustedProxies = is_string($raw) ? trim($raw) : '';
+
+        if ($trustedProxies !== '') {
+            TrustProxies::at($trustedProxies);
+        }
     }
 
     /**
