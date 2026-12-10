@@ -397,6 +397,12 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `pos.shift_not_closing_review` | 409 | `POST /api/pos/shifts/{posShift}/approve-variance` | Only a POS shift awaiting variance review can be approved. |
 | `pos.terminal_has_active_shift` | 422 | `PUT /api/pos/terminals/{posTerminal}` | This POS terminal still has an open or closing-review shift. Close the shift before changing its branch, warehouse, or cash drawer account. |
 | `pos.warehouse_branch_mismatch` | 422 | `POST /api/pos/terminals`, `PUT /api/pos/terminals/{posTerminal}` | The selected warehouse does not belong to the terminal branch. |
+| `portal.disabled` | 403 | `POST /api/portal/v1/auth/login`, seluruh `/api/portal/v1/*` | Portal access is disabled for this installation. |
+| `portal.invalid_credentials` | 401 | `POST /api/portal/v1/auth/login` | Invalid portal credentials. |
+| `portal.account_inactive` | 403 | `POST /api/portal/v1/auth/login`, seluruh `/api/portal/v1/*` | This portal account is inactive. |
+| `portal.external_account_required` | 403 | seluruh `/api/portal/v1/*` | This endpoint requires an external portal account. |
+| `portal.type_mismatch` | 403 | seluruh `/api/portal/v1/*` | The portal token does not match the required portal type. |
+| `portal.token_scope_restricted` | 403 | Seluruh `/api/*` internal dan `/api/pos/v1/*` bila dipanggil dengan token portal | This token is restricted to the external portal and cannot access this resource. |
 | `pos.stock_variance_order_not_reconcilable` | 409 | `POST /api/pos/stock-variances/{posStockVariance}/reconcile` | A voided or cancelled POS order cannot be reconciled. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.

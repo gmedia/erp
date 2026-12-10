@@ -1,8 +1,10 @@
 import { LoaderCircle } from 'lucide-react';
 import { lazy, Suspense } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import GuestRoute from './components/guest-route';
+import { PortalRoute } from './components/portal/PortalRoute';
 import ProtectedRoute from './components/protected-route';
+import { PortalAuthProvider } from './contexts/portal-auth-context';
 import { renderModuleRoutes } from './route-modules/module-routes';
 
 // Loading fallback for lazy-loaded pages
@@ -22,6 +24,12 @@ const TwoFactorChallenge = lazy(
     () => import('./pages/auth/two-factor-challenge'),
 );
 const SocialCallback = lazy(() => import('./pages/auth/social-callback'));
+
+// --- External portal (token portal terpisah dari sesi staf; T5B-PR3 #1294, T5B-PR5 #1296) ---
+const PortalLogin = lazy(() => import('./pages/portal/login'));
+const PortalCustomer = lazy(() => import('./pages/portal/customer/index'));
+const PortalVendor = lazy(() => import('./pages/portal/vendor'));
+const PortalAccounts = lazy(() => import('./pages/portal-accounts/index'));
 
 // --- Main pages ---
 const Dashboard = lazy(() => import('./pages/dashboard'));
@@ -375,6 +383,38 @@ export default function AppRoutes() {
                         </GuestRoute>
                     }
                 />
+
+                {/* Portal eksternal: token portal terpisah; provider + guard di layout rute. */}
+                <Route
+                    path="/portal"
+                    element={
+                        <PortalAuthProvider>
+                            <Outlet />
+                        </PortalAuthProvider>
+                    }
+                >
+                    <Route
+                        index
+                        element={<Navigate to="/portal/login" replace />}
+                    />
+                    <Route path="login" element={<PortalLogin />} />
+                    <Route
+                        path="customer"
+                        element={
+                            <PortalRoute portalType="customer">
+                                <PortalCustomer />
+                            </PortalRoute>
+                        }
+                    />
+                    <Route
+                        path="vendor"
+                        element={
+                            <PortalRoute portalType="supplier">
+                                <PortalVendor />
+                            </PortalRoute>
+                        }
+                    />
+                </Route>
 
                 {/* Dashboard */}
                 <Route
@@ -1374,6 +1414,14 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <PaymentGateways />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/portal-accounts"
+                    element={
+                        <P>
+                            <PortalAccounts />
                         </P>
                     }
                 />

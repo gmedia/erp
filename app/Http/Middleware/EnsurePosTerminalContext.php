@@ -5,10 +5,12 @@ namespace App\Http\Middleware;
 use App\Domain\Company\CompanyScopeResolver;
 use App\Exceptions\ApiErrorException;
 use App\Models\Company;
+use App\Models\PortalAccount;
 use App\Models\PosTerminal;
 use App\Models\User;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Laravel\Sanctum\PersonalAccessToken;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -79,7 +81,13 @@ class EnsurePosTerminalContext
      */
     public function handle(Request $request, Closure $next): Response
     {
-        $user = $request->user();
+        $user = Auth::guard('sanctum')->user();
+
+        // Akun portal eksternal (T5B-PR1, #1292) tidak pernah boleh memakai endpoint terminal POS.
+        if ($user instanceof PortalAccount) {
+            throw ApiErrorException::translated(403, 'pos.token_scope_restricted', 'pos.token_scope_restricted');
+        }
+
         $accessToken = $user instanceof User ? $user->currentAccessToken() : null;
 
         if (
