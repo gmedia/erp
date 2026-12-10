@@ -9187,6 +9187,7 @@
     "pos.quantity_must_be_positive": "Kuantitas harus lebih besar dari nol.",
     "pos.discount_exceeds_amount": "Diskon melebihi nominal baris atau pesanan.",
     "pos.scanned_serials_invalid": "Nomor seri hasil pindai harus berupa daftar.",
+    "pos.serial_quantity_must_be_integer": "Kuantitas serial harus berupa bilangan bulat.",
     "pos.invalid_decimal_amount": ":attribute harus berupa angka desimal tanpa notasi ilmiah.",
     "pos.customer_not_found": "Pelanggan yang dipilih tidak tersedia di perusahaan ini.",
     "pos.payment_amount_must_be_positive": "Nominal pembayaran harus lebih besar dari nol.",
