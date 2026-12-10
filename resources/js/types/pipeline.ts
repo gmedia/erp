@@ -1,6 +1,7 @@
 import { BaseEntity } from './entity';
 
 export interface Pipeline extends BaseEntity {
+    ulid: string;
     name: string;
     code: string;
     entity_type: string;

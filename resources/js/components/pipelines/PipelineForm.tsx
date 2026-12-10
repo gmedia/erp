@@ -188,11 +188,11 @@ export const PipelineForm = memo<PipelineFormProps>(function PipelineForm({
                     </TabsContent>
 
                     <TabsContent value="states" className="space-y-4">
-                        <PipelineStateManager pipelineId={entity.id} />
+                        <PipelineStateManager pipelineId={entity.ulid} />
                     </TabsContent>
 
                     <TabsContent value="transitions" className="space-y-4">
-                        <PipelineTransitionManager pipelineId={entity.id} />
+                        <PipelineTransitionManager pipelineId={entity.ulid} />
                     </TabsContent>
                 </Tabs>
             ) : (
