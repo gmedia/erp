@@ -90,6 +90,10 @@ class AdminSettingController extends Controller
             'manufacturing_variance_account_id',
             'payment_gateway_clearing_account_id',
             'payment_gateway_fee_expense_account_id',
+            'pos_cash_register_default_account_id',
+            'pos_inventory_shortage_clearing_account_id',
+            'pos_cash_overage_account_id',
+            'pos_cash_shortage_account_id',
         ];
 
         foreach ($accountKeys as $key) {

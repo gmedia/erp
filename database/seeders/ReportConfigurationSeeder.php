@@ -174,7 +174,7 @@ class ReportConfigurationSeeder extends Seeder
         $sections = [
             ['revenue_header', 'PENDAPATAN', ReportSection::TYPE_HEADER, null, null, null, null, null],
             ['operating_revenue', 'Pendapatan Operasional', ReportSection::TYPE_DETAIL, 'revenue', null, null, null, ['41000', '41200', '41900', '41950', '41300']],
-            ['non_operating_revenue', 'Pendapatan Lain-lain', ReportSection::TYPE_DETAIL, 'revenue', null, null, null, ['41800']],
+            ['non_operating_revenue', 'Pendapatan Lain-lain', ReportSection::TYPE_DETAIL, 'revenue', null, null, null, ['41800', '41850']],
             ['total_revenue', 'TOTAL PENDAPATAN', ReportSection::TYPE_SUBTOTAL, 'revenue', null, null, null, null],
 
             ['cogs_header', 'HARGA POKOK PENJUALAN', ReportSection::TYPE_HEADER, null, null, null, null, null],
@@ -187,7 +187,7 @@ class ReportConfigurationSeeder extends Seeder
             ['operating_income', 'LABA OPERASIONAL', ReportSection::TYPE_SUBTOTAL, null, null, null, '{gross_profit} - {operating_expense} - {depreciation_expense}', null],
 
             ['non_operating_expense_header', 'BEBAN LAIN-LAIN', ReportSection::TYPE_HEADER, null, null, null, null, null],
-            ['non_operating_expense', 'Beban Lain-lain', ReportSection::TYPE_DETAIL, 'expense', null, null, null, ['53100']],
+            ['non_operating_expense', 'Beban Lain-lain', ReportSection::TYPE_DETAIL, 'expense', null, null, null, ['53100', '52220']],
             ['income_before_tax', 'LABA SEBELUM PAJAK', ReportSection::TYPE_SUBTOTAL, null, null, null, '{operating_income} - {non_operating_expense}', null],
 
             ['tax_expense', 'Beban Pajak', ReportSection::TYPE_DETAIL, null, null, null, null, null],
