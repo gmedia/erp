@@ -223,6 +223,7 @@ it('menjaga dimensi solvabilitas tetap aktif pada laporan cabang dengan SOL-01 s
     $sol01 = Arr::first($d4['indicators'], fn (array $i): bool => $i['code'] === 'SOL-01');
 
     expect($sol01['status'])->toBe('not_applicable')
+        ->and($sol01['value_label'])->toBe(trans('business_health_check.statuses.not_applicable', [], 'id'))
         ->and($sol01['metadata']['reason'])->toBe('branch_equity_not_recorded')
         ->and($d4['included_in_overall'])->toBeTrue()
         ->and($d4['measurable_indicators'])->toBe(3)
@@ -487,6 +488,7 @@ it('menormalisasi seluruh indikator menjadi not_applicable dan memakai narasi no
                 expect($i['status'])->toBe('not_applicable')
                     ->and($i['score'])->toBeNull()
                     ->and($i['raw_value'])->toBeNull()
+                    ->and($i['value_label'])->toBe(trans('business_health_check.statuses.not_applicable', [], $locale))
                     ->and($i['metadata']['reason'])->toBe('no_ledger_data');
             }
         }
