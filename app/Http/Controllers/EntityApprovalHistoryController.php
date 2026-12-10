@@ -6,6 +6,7 @@ use App\Exceptions\ApiErrorException;
 use App\Models\ApprovalRequest;
 use App\Models\Asset;
 use App\Models\CashAdvance;
+use App\Models\Concerns\HasPublicUlid;
 use App\Models\ExpenseClaim;
 use App\Models\IntercompanyTransaction;
 use App\Models\LeaveRequest;
@@ -16,7 +17,6 @@ use App\Models\ProductionOrder;
 use App\Models\ProjectTimesheet;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseRequest;
-use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Http\JsonResponse;
 
 class EntityApprovalHistoryController extends Controller
@@ -51,17 +51,25 @@ class EntityApprovalHistoryController extends Controller
         }
 
         $modelClass = $entityMap[$entityType];
-        $resolvedId = $entityId;
+        $modelInstance = app($modelClass);
 
-        // If the model uses ULID and the provided ID is not numeric, resolve it
-        if (
-            ! is_numeric($entityId)
-            && in_array(HasUlids::class, class_uses_recursive($modelClass))
-        ) {
-            $instance = $modelClass::where('ulid', $entityId)->first();
-            if ($instance) {
-                $resolvedId = $instance->id;
-            }
+        // Resolusi route binding yang sadar ULID: fallback id numerik hanya
+        // berlaku bila config('ulid.numeric_route_fallback') aktif. Segmen URL
+        // mentah tidak boleh diteruskan ke query — MariaDB meng-coerce '01...'
+        // menjadi id 1 sehingga riwayat entity lain bocor (IDOR).
+        $usesPublicUlid = in_array(HasPublicUlid::class, class_uses_recursive($modelClass), true)
+            || $modelInstance->getRouteKeyName() === 'ulid';
+
+        $instance = $usesPublicUlid
+            ? $modelInstance->resolveRouteBinding($entityId)
+            : ($modelInstance->resolveRouteBinding($entityId) ?? $modelInstance->find($entityId));
+
+        if (! $instance) {
+            throw ApiErrorException::translated(
+                404,
+                'entity_state.entity_not_found',
+                'entity_state_api.entity_not_found',
+            );
         }
 
         $history = ApprovalRequest::with([
@@ -75,7 +83,7 @@ class EntityApprovalHistoryController extends Controller
             'steps.flowStep', // Include the configuration logic if needed
         ])
             ->where('approvable_type', $modelClass)
-            ->where('approvable_id', $resolvedId)
+            ->where('approvable_id', $instance->getKey())
             ->orderBy('created_at', 'desc')
             ->get();
 
