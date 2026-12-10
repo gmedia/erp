@@ -340,6 +340,10 @@ describe('Migrasi 000402', function () {
         $migration = require database_path('migrations/2026_12_31_000402_create_pos_orders_and_variances_tables.php');
         $tables = ['pos_orders', 'pos_order_items', 'pos_payments', 'pos_stock_variances'];
 
+        // Tabel refund (000403) merujuk pos_orders/pos_order_items, jadi harus dibongkar lebih dulu.
+        $refunds = require database_path('migrations/2026_12_31_000403_create_pos_refunds_tables.php');
+        Schema::withoutForeignKeyConstraints(fn () => $refunds->down());
+
         // Aman saat 000403 (pos_refunds/pos_refund_items) sudah ada di main: drop tabel induk tanpa cek FK.
         Schema::withoutForeignKeyConstraints(fn () => $migration->down());
 
@@ -349,6 +353,7 @@ describe('Migrasi 000402', function () {
         }
 
         $migration->up();
+        $refunds->up();
 
         expect(Schema::hasColumn('payment_intents', 'pos_order_id'))->toBeTrue();
         foreach ($tables as $table) {
