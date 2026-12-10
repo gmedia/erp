@@ -42,7 +42,7 @@ it('accepts a 19 MB pickup selfie token (the 20 MB limit applies at chunk init)'
     $loan = createApprovedLoanForPickupPhotoLimit($this->user);
     $upload = completedChunkedUpload($this->user, 'vehicle_loan_selfie', 'selfie.jpg', 'image/jpeg', str_repeat('x', 19 * 1024 * 1024));
 
-    $response = postJson("/api/vehicle-loans/{$loan->id}/pickups", [
+    $response = postJson("/api/vehicle-loans/{$loan->ulid}/pickups", [
         'photo_mode' => 'with_driver',
         'selfie_upload_id' => $upload->id,
     ]);
