@@ -1,6 +1,5 @@
 'use client';
 
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
     Card,
@@ -13,73 +12,105 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/contexts/i18n-context';
 import {
-    PortalNotVendorError,
+    PortalAuthProvider,
     usePortalAuth,
 } from '@/contexts/portal-auth-context';
-import { extractPortalErrorMessage } from '@/lib/portal-vendor';
+import { usePublicBranding } from '@/hooks/usePortalQueries';
+import { resolveApiAssetUrl } from '@/lib/api-assets';
+import type { PortalAccount } from '@/types/portal';
 import { Building2, LoaderCircle } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
-export default function PortalLoginPage() {
+function errorMessageKey(error: unknown): string {
+    const code = (
+        error as {
+            response?: { data?: { error_code?: string } };
+        }
+    )?.response?.data?.error_code;
+
+    if (code === 'portal.disabled') {
+        return 'portal_ui.login.disabled';
+    }
+
+    if (code === 'portal.account_inactive') {
+        return 'portal_ui.login.inactive';
+    }
+
+    return 'portal_ui.login.failed';
+}
+
+function PortalLoginForm() {
     const { t } = useTranslation();
     const { account, isLoading, login } = usePortalAuth();
+    const branding = usePublicBranding();
     const navigate = useNavigate();
-
     const [companyCode, setCompanyCode] = useState('');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
+    const [errorKey, setErrorKey] = useState<string | null>(null);
     const [processing, setProcessing] = useState(false);
-    const [error, setError] = useState<string | null>(null);
+    const companyName =
+        branding.data?.companyName ?? t('portal_ui.brand_fallback');
+    const logoUrl = resolveApiAssetUrl(branding.data?.companyLogoUrl);
+
+    const routeAfterLogin = useCallback(
+        (next: PortalAccount): void => {
+            void navigate(
+                next.portal_type === 'supplier'
+                    ? '/portal/vendor'
+                    : '/portal/customer',
+                { replace: true },
+            );
+        },
+        [navigate],
+    );
 
     useEffect(() => {
-        if (!isLoading && account) {
-            void navigate('/portal/vendor', { replace: true });
+        if (!isLoading && account !== null) {
+            routeAfterLogin(account);
         }
-    }, [account, isLoading, navigate]);
+    }, [account, isLoading, routeAfterLogin]);
 
-    const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    const submit = async (event: React.SubmitEvent<HTMLFormElement>) => {
         event.preventDefault();
+        setErrorKey(null);
         setProcessing(true);
-        setError(null);
 
         try {
-            await login({ companyCode, email, password });
-            void navigate('/portal/vendor', { replace: true });
-        } catch (caught) {
-            setError(
-                caught instanceof PortalNotVendorError
-                    ? t('portal_vendor.not_vendor_description')
-                    : extractPortalErrorMessage(caught),
-            );
+            await login(companyCode.trim(), email.trim(), password);
+        } catch (error) {
+            setErrorKey(errorMessageKey(error));
         } finally {
             setProcessing(false);
         }
     };
 
-    if (isLoading) {
-        return (
-            <div className="flex min-h-screen items-center justify-center bg-background">
-                <LoaderCircle
-                    className="size-6 animate-spin text-muted-foreground"
-                    aria-hidden="true"
-                />
-            </div>
-        );
-    }
-
     return (
-        <div className="flex min-h-screen items-center justify-center bg-background px-4 py-8">
-            <Helmet>
-                <title>{t('portal_vendor.login_title')}</title>
-            </Helmet>
-
-            <Card className="w-full max-w-md">
-                <CardHeader className="items-center text-center">
-                    <div className="mb-2 flex size-11 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-                        <Building2 className="size-5" aria-hidden="true" />
+        <div className="flex min-h-svh flex-col items-center justify-center gap-6 bg-background p-6">
+            <div className="flex w-full max-w-sm flex-col items-center gap-4">
+                {logoUrl ? (
+                    <img
+                        src={logoUrl}
+                        alt={companyName}
+                        className="size-10 rounded-md object-contain"
+                    />
+                ) : (
+                    <div className="flex size-10 items-center justify-center rounded-md bg-secondary">
+                        <Building2 className="size-5 text-muted-foreground" />
                     </div>
+                )}
+                <div className="space-y-1 text-center">
+                    <h1 className="text-xl font-semibold">{companyName}</h1>
+                    <p className="text-sm text-muted-foreground">
+                        {t('portal_vendor.login_title')}
+                    </p>
+                </div>
+            </div>
+
+            <Card className="w-full max-w-sm">
+                <CardHeader>
                     <CardTitle>{t('portal_vendor.login_title')}</CardTitle>
                     <CardDescription>
                         {t('portal_vendor.login_description')}
@@ -87,83 +118,108 @@ export default function PortalLoginPage() {
                 </CardHeader>
                 <CardContent>
                     <form
-                        className="space-y-3"
-                        onSubmit={(event) => void handleSubmit(event)}
+                        className="space-y-4"
+                        onSubmit={submit}
+                        data-testid="portal-login-form"
                     >
-                        {error ? (
-                            <Alert variant="destructive">
-                                <AlertTitle>
-                                    {t('portal_vendor.login_failed')}
-                                </AlertTitle>
-                                <AlertDescription>{error}</AlertDescription>
-                            </Alert>
-                        ) : null}
-
                         <div className="space-y-1.5">
                             <Label htmlFor="portal-company-code">
-                                {t('portal_vendor.company_code')}
+                                {t('portal_ui.login.company_code')}
                             </Label>
                             <Input
                                 id="portal-company-code"
-                                value={companyCode}
+                                name="company_code"
                                 autoComplete="organization"
                                 required
+                                value={companyCode}
                                 onChange={(event) =>
                                     setCompanyCode(event.target.value)
                                 }
+                                placeholder={t(
+                                    'portal_ui.login.company_code_placeholder',
+                                )}
                             />
                         </div>
-
                         <div className="space-y-1.5">
                             <Label htmlFor="portal-email">
-                                {t('portal_vendor.email')}
+                                {t('portal_ui.login.email')}
                             </Label>
                             <Input
                                 id="portal-email"
+                                name="email"
                                 type="email"
-                                value={email}
                                 autoComplete="email"
                                 required
+                                value={email}
                                 onChange={(event) =>
                                     setEmail(event.target.value)
                                 }
                             />
                         </div>
-
                         <div className="space-y-1.5">
                             <Label htmlFor="portal-password">
-                                {t('portal_vendor.password')}
+                                {t('portal_ui.login.password')}
                             </Label>
                             <Input
                                 id="portal-password"
+                                name="password"
                                 type="password"
-                                value={password}
                                 autoComplete="current-password"
                                 required
+                                value={password}
                                 onChange={(event) =>
                                     setPassword(event.target.value)
                                 }
                             />
                         </div>
 
+                        {errorKey ? (
+                            <p
+                                className="text-sm text-destructive-foreground"
+                                data-testid="portal-login-error"
+                            >
+                                {t(errorKey)}
+                            </p>
+                        ) : null}
+
                         <Button
                             type="submit"
                             className="w-full"
                             disabled={processing}
+                            data-testid="portal-login-submit"
                         >
                             {processing ? (
-                                <LoaderCircle
-                                    className="size-3.5 animate-spin"
-                                    aria-hidden="true"
-                                />
+                                <LoaderCircle className="mr-2 size-4 animate-spin" />
                             ) : null}
                             {processing
-                                ? t('portal_vendor.signing_in')
-                                : t('portal_vendor.sign_in')}
+                                ? t('portal_ui.login.submitting')
+                                : t('portal_ui.login.submit')}
                         </Button>
                     </form>
                 </CardContent>
             </Card>
+
+            <Link
+                to="/login"
+                className="text-sm text-muted-foreground underline-offset-4 hover:underline"
+            >
+                {t('portal_ui.back_to_app')}
+            </Link>
         </div>
+    );
+}
+
+export default function PortalLoginPage() {
+    const { t } = useTranslation();
+
+    return (
+        <>
+            <Helmet>
+                <title>{t('portal_vendor.login_title')}</title>
+            </Helmet>
+            <PortalAuthProvider>
+                <PortalLoginForm />
+            </PortalAuthProvider>
+        </>
     );
 }

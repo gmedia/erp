@@ -1,5 +1,10 @@
 <?php
 
+use App\Http\Controllers\Portal\CustomerPortalInvoiceController;
+use App\Http\Controllers\Portal\CustomerPortalOrderController;
+use App\Http\Controllers\Portal\CustomerPortalPaymentChannelController;
+use App\Http\Controllers\Portal\CustomerPortalReceiptController;
+use App\Http\Controllers\Portal\CustomerPortalSummaryController;
 use App\Http\Controllers\Portal\PortalAccountController;
 use App\Http\Controllers\Portal\PortalAuthController;
 use App\Http\Controllers\Portal\Vendor\VendorPortalController;
@@ -22,10 +27,29 @@ Route::prefix('portal/v1')
         Route::middleware([
             'auth:sanctum',
             RejectRestrictedTokenOnGeneralApi::class,
-            EnsureExternalPortalContext::class,
         ])->group(function (): void {
-            Route::get('auth/me', [PortalAuthController::class, 'me']);
-            Route::post('auth/logout', [PortalAuthController::class, 'logout']);
+            Route::middleware(EnsureExternalPortalContext::class)->group(function (): void {
+                Route::get('auth/me', [PortalAuthController::class, 'me']);
+                Route::post('auth/logout', [PortalAuthController::class, 'logout']);
+            });
+
+            // Portal pelanggan (T5B-PR2, #1293). Parameter rute ULID; scope `(company_id, customer_id)`
+            // selalu berasal dari akun portal di EnsureExternalPortalContext, bukan dari URL/payload.
+            Route::middleware(EnsureExternalPortalContext::class . ':customer')->group(function (): void {
+                Route::get('customer/summary', CustomerPortalSummaryController::class);
+                Route::get('customer/payment-channels', CustomerPortalPaymentChannelController::class);
+
+                Route::get('customer/invoices', [CustomerPortalInvoiceController::class, 'index']);
+                Route::get('customer/invoices/{invoiceUlid}', [CustomerPortalInvoiceController::class, 'show']);
+                Route::get('customer/invoices/{invoiceUlid}/tax-invoice', [CustomerPortalInvoiceController::class, 'taxInvoice']);
+                Route::post('customer/invoices/{invoiceUlid}/pay', [CustomerPortalInvoiceController::class, 'pay']);
+
+                Route::get('customer/orders', [CustomerPortalOrderController::class, 'index']);
+                Route::get('customer/orders/{salesOrderUlid}', [CustomerPortalOrderController::class, 'show']);
+
+                Route::get('customer/receipts', [CustomerPortalReceiptController::class, 'index']);
+                Route::get('customer/receipts/{receiptUlid}', [CustomerPortalReceiptController::class, 'show']);
+            });
         });
 
         // Portal vendor (T5B-PR4, #1295): hanya token `portal:supplier` yang lolos. Parameter
