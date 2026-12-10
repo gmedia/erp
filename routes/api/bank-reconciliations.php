@@ -1,11 +1,22 @@
 <?php
 
+use App\Http\Controllers\Banking\BankReconciliationRuleController;
 use App\Http\Controllers\Banking\BankStatementImportController;
+use App\Http\Controllers\Banking\BankStatementLineMatchController;
 use App\Http\Controllers\BankReconciliationController;
 use App\Http\Controllers\PaymentGateway\PaymentGatewaySettlementController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth:sanctum', 'permission:bank_reconciliation,true'])->group(function () {
+    Route::get('bank-reconciliation-rules', [BankReconciliationRuleController::class, 'index']);
+    Route::get('bank-reconciliation-rules/{bank_reconciliation_rule}', [BankReconciliationRuleController::class, 'show']);
+    Route::post('bank-reconciliation-rules', [BankReconciliationRuleController::class, 'store'])
+        ->middleware('permission:bank_reconciliation.create,true');
+    Route::put('bank-reconciliation-rules/{bank_reconciliation_rule}', [BankReconciliationRuleController::class, 'update'])
+        ->middleware('permission:bank_reconciliation.edit,true');
+    Route::delete('bank-reconciliation-rules/{bank_reconciliation_rule}', [BankReconciliationRuleController::class, 'destroy'])
+        ->middleware('permission:bank_reconciliation.delete,true');
+
     Route::get('bank-reconciliations', [BankReconciliationController::class, 'index']);
     Route::get('bank-reconciliations/{bank_reconciliation}', [BankReconciliationController::class, 'show']);
     Route::get(
@@ -46,6 +57,14 @@ Route::middleware(['auth:sanctum', 'permission:bank_reconciliation,true'])->grou
         Route::post(
             'bank-reconciliations/{bank_reconciliation}/auto-match',
             [BankReconciliationController::class, 'autoMatch']
+        );
+        Route::post(
+            'bank-reconciliations/{bank_reconciliation}/statement-lines/{line}/confirm-match',
+            [BankStatementLineMatchController::class, 'confirm']
+        );
+        Route::post(
+            'bank-reconciliations/{bank_reconciliation}/statement-lines/{line}/unmatch',
+            [BankStatementLineMatchController::class, 'unmatch']
         );
         Route::post(
             'bank-reconciliations/{bank_reconciliation}/items/{item}/match',

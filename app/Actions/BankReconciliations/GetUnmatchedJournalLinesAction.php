@@ -4,6 +4,7 @@ namespace App\Actions\BankReconciliations;
 
 use App\Models\BankReconciliation;
 use App\Models\BankReconciliationItem;
+use App\Models\BankStatementLine;
 use App\Models\JournalEntryLine;
 use Illuminate\Support\Collection;
 
@@ -15,7 +16,10 @@ class GetUnmatchedJournalLinesAction
     public function execute(BankReconciliation $bankReconciliation, ?string $search = null): Collection
     {
         $matchedLineIds = BankReconciliationItem::whereNotNull('journal_entry_line_id')
-            ->pluck('journal_entry_line_id');
+            ->pluck('journal_entry_line_id')
+            ->merge(BankStatementLine::query()->whereNotNull('matched_journal_entry_line_id')->pluck('matched_journal_entry_line_id'))
+            ->unique()
+            ->values();
 
         $query = JournalEntryLine::query()
             ->where('journal_entry_lines.account_id', $bankReconciliation->account_id)
