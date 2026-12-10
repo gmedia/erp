@@ -10,6 +10,8 @@ Route::middleware('permission:warehouse_pick_wave,true')->group(function (): voi
     Route::post('warehouse-pick-waves', [WarehousePickWaveController::class, 'store'])
         ->middleware('permission:warehouse_pick_wave.create,true')
         ->name('warehouse-pick-waves.store');
+    Route::get('warehouse-pick-waves/eligible-delivery-orders', [WarehousePickWaveController::class, 'eligibleDeliveryOrders'])
+        ->name('warehouse-pick-waves.eligible-delivery-orders');
     Route::get('warehouse-pick-waves/{warehousePickWave}/pick-list', [WarehousePickWaveController::class, 'pickList'])
         ->name('warehouse-pick-waves.pick-list');
     Route::get('warehouse-pick-waves/{warehousePickWave}', [WarehousePickWaveController::class, 'show'])

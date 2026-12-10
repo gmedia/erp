@@ -252,6 +252,28 @@ it('mengembalikan 404 untuk wave milik perusahaan lain dan tugas dari wave berbe
     ])->assertNotFound();
 });
 
+it('menampilkan surat jalan draft yang belum masuk wave aktif', function () {
+    [$company, $branch, $user, $warehouse, $binA] = wmsPickFixture();
+    $product = wmsPickProduct();
+    $lot = wmsPickLot($product, $warehouse, 'LOT-ELIGIBLE', '10.00');
+    wmsPickInbound($warehouse, $binA, $product, $lot, '10.00');
+
+    [$orderA] = wmsPickDeliveryOrder($company, $branch, $warehouse, [$product->id => '2.00']);
+    [$orderB] = wmsPickDeliveryOrder($company, $branch, $warehouse, [$product->id => '3.00']);
+    Sanctum::actingAs($user, ['*']);
+
+    postJson('/api/warehouse-pick-waves', [
+        'warehouse_id' => $warehouse->id,
+        'delivery_order_ids' => [$orderA->id],
+    ])->assertCreated();
+
+    getJson('/api/warehouse-pick-waves/eligible-delivery-orders?warehouse_id=' . $warehouse->id)
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.id', $orderB->id)
+        ->assertJsonPath('data.0.item_count', 1);
+});
+
 it('menolak pembuatan wave tanpa izin aksi create', function () {
     [$company, $branch, , $warehouse] = wmsPickFixture();
     $product = wmsPickProduct();
