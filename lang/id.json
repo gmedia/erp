@@ -9386,7 +9386,6 @@
     "pos.refund_exceeds_order": "Kuantitas atau nilai refund melebihi pesanan asal.",
     "pos.refund_item_not_found": "Item refund bukan milik pesanan ini.",
     "pos.refund_mode_invalid": "Mode refund harus cash atau product_return.",
-    "pos.idempotency_key_conflict": "Kunci idempotensi ini sudah dipakai untuk pesanan POS lain.",
     "pos.void_refund_self_approval_forbidden": "Anda tidak boleh menyetujui void atau refund atas transaksi Anda sendiri. Diperlukan supervisor lain.",
     "pos.void_refund_supervisor_unauthorized": "Kredensial supervisor tidak valid atau supervisor tidak memiliki akses persetujuan void/refund untuk terminal ini.",
     "pos.cancel_reason_customer_request": "Pelanggan meminta pembatalan",
