@@ -9323,5 +9323,8 @@
     "portal.external_account_required": "This endpoint requires an external portal account.",
     "portal.type_mismatch": "The portal token does not match the required portal type.",
     "portal.token_scope_restricted": "This token is restricted to the external portal and cannot access this resource.",
-    "portal.invalid_credentials": "Invalid portal credentials."
+    "portal.invalid_credentials": "Invalid portal credentials.",
+    "portal.resource_not_found": "The requested portal record was not found.",
+    "portal.payment_gateway_unavailable": "Online payment is not available for this company.",
+    "portal.tax_invoice_not_available": "A tax invoice is not yet available for this invoice."
 }

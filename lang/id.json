@@ -9323,5 +9323,8 @@
     "portal.external_account_required": "Endpoint ini memerlukan akun portal eksternal.",
     "portal.type_mismatch": "Token portal tidak cocok dengan tipe portal yang diwajibkan.",
     "portal.token_scope_restricted": "Token ini dibatasi untuk portal eksternal dan tidak dapat mengakses sumber daya ini.",
-    "portal.invalid_credentials": "Kredensial portal tidak valid."
+    "portal.invalid_credentials": "Kredensial portal tidak valid.",
+    "portal.resource_not_found": "Data portal yang diminta tidak ditemukan.",
+    "portal.payment_gateway_unavailable": "Pembayaran online belum tersedia untuk perusahaan ini.",
+    "portal.tax_invoice_not_available": "Faktur pajak untuk tagihan ini belum tersedia."
 }
