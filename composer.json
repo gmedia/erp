@@ -11,6 +11,7 @@
     "require": {
         "php": "^8.2",
         "dedoc/scramble": "^0.13.10",
+        "dompdf/dompdf": "^3.1",
         "google/auth": "^1.55",
         "laravel/fortify": "^1.30",
         "laravel/framework": "^12.0",

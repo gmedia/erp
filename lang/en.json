@@ -1302,6 +1302,7 @@
     "payment_gateway_api.intent_not_cancellable": "This payment instruction can no longer be cancelled.",
     "payment_gateway_api.intent_not_in_review": "Only payments awaiting period review can be replayed.",
     "payment_gateway_api.period_still_closed": "The posting period or chart of accounts is still not ready. Open the fiscal period or complete the account mapping, then replay again.",
+    "business_health_check_api.fiscal_year_missing": "No fiscal year covers the selected period. Create the fiscal year before running a business health check.",
     "wms.reorder_point_inactive": "One or more reorder points are inactive and cannot be used to create a purchase request.",
     "wms.reorder_max_below_min": "The maximum quantity must be greater than or equal to the minimum quantity.",
     "wms.reorder_point_duplicate": "A reorder point for this product already exists in the selected warehouse.",
