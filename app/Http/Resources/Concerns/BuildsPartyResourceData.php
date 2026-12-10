@@ -11,6 +11,7 @@ trait BuildsPartyResourceData
     {
         $data = [
             'id' => $this->resource->id,
+            'ulid' => $this->resource->ulid,
             'name' => $this->resource->name,
             'email' => $this->resource->email,
             'phone' => $this->resource->phone,

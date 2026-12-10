@@ -5,6 +5,7 @@ import type {
 } from './tax-identity';
 
 export interface Supplier extends BaseEntity, PartyTaxIdentity {
+    ulid: string;
     name: string;
     email: string;
     phone: string | null;

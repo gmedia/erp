@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicUlid;
 use Database\Factories\SupplierCategoryFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -27,7 +28,7 @@ use Illuminate\Support\Carbon;
 class SupplierCategory extends Model
 {
     /** @use HasFactory<SupplierCategoryFactory> */
-    use HasFactory;
+    use HasFactory, HasPublicUlid;
 
     /**
      * The attributes that are mass assignable.
