@@ -5,6 +5,7 @@ use App\Models\Branch;
 use App\Models\ChunkedUpload;
 use App\Models\CoaVersion;
 use App\Models\Company;
+use App\Models\JournalEntry;
 use App\Models\PosOrder;
 use App\Models\PosOrderItem;
 use App\Models\PosRefund;
@@ -82,7 +83,16 @@ function posRefundWorld(): array
         'line_total' => '30000',
     ]);
 
-    return compact('company', 'branch', 'warehouse', 'cashier', 'supervisor', 'shift', 'order', 'item');
+    return [
+        'company' => $company,
+        'branch' => $branch,
+        'warehouse' => $warehouse,
+        'cashier' => $cashier,
+        'supervisor' => $supervisor,
+        'shift' => $shift,
+        'order' => $order,
+        'item' => $item,
+    ];
 }
 
 /**
@@ -162,6 +172,28 @@ describe('PosRefund & PosRefundItem', function () {
 
         expect(fn () => makePosRefund($world, ['refund_number' => $first->refund_number]))->toThrow(QueryException::class);
         expect(fn () => makePosRefund($world, ['client_idempotency_key' => $first->client_idempotency_key]))->toThrow(QueryException::class);
+    });
+
+    test('refund_number dan client_idempotency_key yang sama diizinkan pada perusahaan berbeda', function () {
+        $first = makePosRefund(posRefundWorld());
+        $other = makePosRefund(posRefundWorld(), [
+            'refund_number' => $first->refund_number,
+            'client_idempotency_key' => $first->client_idempotency_key,
+        ]);
+
+        expect($other->company_id)->not->toBe($first->company_id)
+            ->and($other->refund_number)->toBe($first->refund_number)
+            ->and($other->client_idempotency_key)->toBe($first->client_idempotency_key);
+    });
+
+    test('menghapus jurnal yang dirujuk refund ditolak FK RESTRICT', function () {
+        $world = posRefundWorld();
+        $journal = JournalEntry::factory()->create();
+        $refund = makePosRefund($world, ['journal_entry_id' => $journal->id]);
+
+        expect(fn () => $journal->delete())->toThrow(QueryException::class)
+            ->and(JournalEntry::query()->whereKey($journal->id)->exists())->toBeTrue()
+            ->and($refund->fresh()->journal_entry_id)->toBe($journal->id);
     });
 
     test('approved_by_user_id wajib terisi (NOT NULL)', function () {

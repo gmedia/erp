@@ -6,8 +6,9 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Refund POS native ber-SoD (T6C-POS-PR3, #1250). `approved_by_user_id` NOT NULL: penyetuju wajib
- * berbeda dari pembuat (divalidasi di lapisan aksi). FK bisnis RESTRICT; referensi opsional
- * jurnal/nota retur/batch CoreTax SET NULL. Waktu domain memakai DATETIME (aman dari batas tahun 2038).
+ * berbeda dari pembuat (divalidasi di lapisan aksi). Semua FK RESTRICT, termasuk referensi opsional
+ * jurnal/nota retur/batch CoreTax agar jejak fiskal/GL tidak bisa dihapus. Waktu domain memakai
+ * DATETIME (aman dari batas tahun 2038).
  */
 return new class extends Migration
 {
@@ -31,9 +32,9 @@ return new class extends Migration
             $table->decimal('dpp_amount', 18, 2)->default(0);
             $table->decimal('tax_amount', 18, 2)->default(0);
             $table->decimal('grand_total', 18, 2);
-            $table->foreignId('coretax_export_batch_id')->nullable()->constrained('coretax_export_batches')->nullOnDelete();
-            $table->foreignId('nota_retur_tax_invoice_id')->nullable()->constrained('tax_invoices')->nullOnDelete();
-            $table->foreignId('journal_entry_id')->nullable()->constrained('journal_entries')->nullOnDelete();
+            $table->foreignId('coretax_export_batch_id')->nullable()->constrained('coretax_export_batches')->restrictOnDelete();
+            $table->foreignId('nota_retur_tax_invoice_id')->nullable()->constrained('tax_invoices')->restrictOnDelete();
+            $table->foreignId('journal_entry_id')->nullable()->constrained('journal_entries')->restrictOnDelete();
             $table->foreignId('created_by')->constrained('users')->restrictOnDelete();
             $table->foreignId('approved_by_user_id')->constrained('users')->restrictOnDelete();
             $table->string('reason', 255);
