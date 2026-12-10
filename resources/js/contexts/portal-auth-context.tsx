@@ -10,7 +10,9 @@ import {
     setPortalToken,
 } from '@/lib/portal-token-storage';
 import { isVendorPortalAccount } from '@/lib/portal-vendor';
+import { clearPortalQueryCache } from '@/lib/portal/query-cache';
 import type { PortalAccount, PortalLoginResponse } from '@/types/portal';
+import { useQueryClient } from '@tanstack/react-query';
 import {
     createContext,
     useCallback,
@@ -48,9 +50,22 @@ interface PortalAuthContextValue {
 
 const PortalAuthContext = createContext<PortalAuthContextValue | null>(null);
 
+/**
+ * Sesi portal eksternal terisolasi (T5B-PR3 #1294 pelanggan, T5B-PR5 #1296 vendor).
+ *
+ * Provider ini membungkus rute `/portal/*`; token staf internal tidak pernah dibaca dan
+ * token portal tidak pernah dipakai oleh instance axios internal. `isVendor` menandai akun
+ * bertipe `supplier`; `login` menerima kredensial berbentuk objek maupun argumen posisional.
+ *
+ * QueryClient dipakai bersama oleh aplikasi internal dan portal, jadi setiap
+ * login/logout/refresh gagal/expired membersihkan seluruh query ber-prefix `portal`
+ * (#1294, #1296): data party sebelumnya tidak boleh tampil ke party berikutnya saat
+ * berganti akun tanpa reload browser.
+ */
 export function PortalAuthProvider({
     children,
 }: Readonly<{ children: React.ReactNode }>) {
+    const queryClient = useQueryClient();
     const [account, setAccount] = useState<PortalAccount | null>(() =>
         getPortalToken() === null ? null : getCachedPortalAccount(),
     );
@@ -60,6 +75,7 @@ export function PortalAuthProvider({
 
     const refresh = useCallback(async (): Promise<void> => {
         if (getPortalToken() === null) {
+            clearPortalQueryCache(queryClient);
             setAccount(null);
             setIsLoading(false);
 
@@ -74,12 +90,13 @@ export function PortalAuthProvider({
             cachePortalAccount(next);
             setAccount(next);
         } catch {
+            clearPortalQueryCache(queryClient);
             clearPortalSession();
             setAccount(null);
         } finally {
             setIsLoading(false);
         }
-    }, []);
+    }, [queryClient]);
 
     useEffect(() => {
         void refresh();
@@ -87,6 +104,7 @@ export function PortalAuthProvider({
 
     useEffect(() => {
         const handleExpired = (): void => {
+            clearPortalQueryCache(queryClient);
             clearPortalSession();
             setAccount(null);
             setIsLoading(false);
@@ -103,7 +121,7 @@ export function PortalAuthProvider({
                 handleExpired,
             );
         };
-    }, []);
+    }, [queryClient]);
 
     const login = useCallback(
         async (
@@ -130,13 +148,16 @@ export function PortalAuthProvider({
             );
             const payload = response.data;
 
+            // Buang cache portal milik akun sebelumnya sebelum menyimpan sesi baru.
+            clearPortalQueryCache(queryClient);
+
             setPortalToken(payload.access_token, payload.account);
             setAccount(payload.account);
             setIsLoading(false);
 
             return payload.account;
         },
-        [],
+        [queryClient],
     );
 
     const logout = useCallback(async (): Promise<void> => {
@@ -147,10 +168,11 @@ export function PortalAuthProvider({
         } catch {
             // Token mungkin sudah kedaluwarsa; sesi lokal tetap dibersihkan.
         } finally {
+            clearPortalQueryCache(queryClient);
             clearPortalSession();
             setAccount(null);
         }
-    }, []);
+    }, [queryClient]);
 
     const value = useMemo<PortalAuthContextValue>(
         () => ({
