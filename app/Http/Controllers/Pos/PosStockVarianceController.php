@@ -50,6 +50,7 @@ class PosStockVarianceController extends Controller
         $branchId = $this->operatorBranchId($companyId, $requestedBranchId);
 
         $validated = $request->validate([
+            'search' => ['bail', 'nullable', 'string', 'max:120'],
             'status' => ['bail', 'nullable', 'string', 'max:40'],
             'branch_id' => ['bail', 'nullable', 'integer', 'min:1'],
             'warehouse_id' => ['bail', 'nullable', 'integer', 'min:1'],
@@ -58,10 +59,16 @@ class PosStockVarianceController extends Controller
         ]);
 
         $perPage = isset($validated['per_page']) ? (int) $validated['per_page'] : 15;
+        $search = isset($validated['search']) ? trim((string) $validated['search']) : '';
 
         $variances = PosStockVariance::query()
             ->where('company_id', $companyId)
             ->when($branchId !== null, fn (Builder $query) => $query->where('branch_id', $branchId))
+            ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $term) => $term
+                ->whereHas('posOrder', fn (Builder $order) => $order->where('order_number', 'like', "%{$search}%"))
+                ->orWhereHas('product', fn (Builder $product) => $product
+                    ->where('name', 'like', "%{$search}%")
+                    ->orWhere('code', 'like', "%{$search}%"))))
             ->when(isset($validated['status']), fn (Builder $query) => $query->where('status', (string) $validated['status']))
             ->when(isset($validated['branch_id']), fn (Builder $query) => $query->where('branch_id', (int) $validated['branch_id']))
             ->when(isset($validated['warehouse_id']), fn (Builder $query) => $query->where('warehouse_id', (int) $validated['warehouse_id']))
@@ -77,6 +84,14 @@ class PosStockVarianceController extends Controller
                 ->map(fn (PosStockVariance $variance): array => $this->serialize($variance))
                 ->values()
                 ->all(),
+            'meta' => [
+                'current_page' => $variances->currentPage(),
+                'last_page' => $variances->lastPage(),
+                'per_page' => $variances->perPage(),
+                'total' => $variances->total(),
+                'from' => $variances->firstItem() ?? 0,
+                'to' => $variances->lastItem() ?? 0,
+            ],
         ]);
     }
 
@@ -220,6 +235,7 @@ class PosStockVarianceController extends Controller
             ],
             'product' => $product === null ? null : [
                 'id' => $product->id,
+                'code' => $product->code,
                 'name' => $product->name,
             ],
             'warehouse' => $warehouse === null ? null : [
