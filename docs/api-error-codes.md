@@ -359,6 +359,19 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `pos.pkce_invalid` | 401 | `POST /api/pos/v1/auth/authorize`, `POST /api/pos/v1/auth/exchange` | The POS sign-in session is invalid, expired, or already used. |
 | `pos.unsynced_logout_requires_supervisor` | 403 | `POST /api/pos/v1/auth/logout` | Unsynced transactions are pending. A different supervisor must authorize this sign-out. |
 | `pos.device_already_bound` | 409 | `POST /api/pos/v1/device-info` | This terminal is already bound to a different device, or this device is already bound to another terminal. |
+| `pos.shift_not_open` | 409 | `POST /api/pos/v1/orders` | There is no open cashier shift on this POS terminal. Open a shift first. |
+| `pos.order_not_open_bill` | 409 | `PATCH /api/pos/v1/orders/{posOrder}`, `POST /api/pos/v1/orders/{posOrder}/payments` | Only open bills without recorded payments can be changed. |
+| `pos.payment_proof_required` | 422 | `POST /api/pos/v1/orders`, `POST /api/pos/v1/orders/{posOrder}/payments` | This POS terminal requires a payment proof for non-cash payments. Upload it or defer the upload. |
+| `pos.payment_gateway_not_configured` | 422 | `POST /api/pos/v1/orders`, `POST /api/pos/v1/orders/{posOrder}/payments` | This POS terminal has no active payment gateway configuration. |
+| `pos.qris_dynamic_initiate_single` | 422 | `POST /api/pos/v1/orders`, `POST /api/pos/v1/orders/{posOrder}/payments` | Dynamic QRIS must be initiated through `initiate_only` with exactly one `qris_dynamic` payment. |
+| `pos.customer_required_for_qris` | 422 | `POST /api/pos/v1/orders/{posOrder}/payments` | A customer is required to create a dynamic QRIS payment instruction. |
+| `pos.payment_exceeds_remaining` | 422 | `POST /api/pos/v1/orders`, `POST /api/pos/v1/orders/{posOrder}/payments` | A non-cash payment exceeds the remaining amount due. |
+| `pos.insufficient_online_stock` | 422 | `POST /api/pos/v1/orders`, `POST /api/pos/v1/orders/{posOrder}/payments` | Online stock at this POS warehouse is insufficient to complete the order. |
+| `pos.no_open_posting_period` | 422 | `POST /api/pos/v1/orders`, `POST /api/pos/v1/orders/{posOrder}/payments` | No open fiscal period is available for the POS order posting date. |
+| `pos.resource_not_found` | 404 | `GET\|PATCH /api/pos/v1/orders/{posOrder}`, `GET /api/pos/v1/orders/{posOrder}/receipt`, `GET /api/pos/v1/orders/{posOrder}/payment-status`, `POST /api/pos/v1/payments/{posPayment}/proof` | The POS order or payment was not found for this company and branch. |
+| `pos.stock_variance_already_resolved` | 409 | `POST /api/pos/stock-variances/{posStockVariance}/reconcile` | This stock variance has already been reconciled. |
+| `pos.variance_replenishment_stock_insufficient` | 422 | `POST /api/pos/stock-variances/{posStockVariance}/reconcile` | Physical stock, lots, or serials at the POS warehouse are still insufficient to reconcile this variance. |
+| `pos.stock_variance_counter_account_invalid` | 422 | `POST /api/pos/stock-variances/{posStockVariance}/reconcile` | The counter account is invalid, not postable, or the same as the POS inventory shortage clearing account. |
 | `pos.shift_already_open` | 409 | `POST /api/pos/v1/shifts` | This POS terminal still has an open shift. Close it before opening a new shift. |
 | `pos.shift_already_closed` | 409 | `PATCH /api/pos/v1/shifts/{posShift}` | This POS shift is already closed. Replay the original closing request to retry idempotently. |
 | `pos.idempotency_key_conflict` | 409 | `POST /api/pos/v1/shifts`, `POST /api/pos/v1/cash-movements` | This idempotency key is already used by a different POS shift or cash movement. |

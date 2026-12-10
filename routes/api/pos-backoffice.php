@@ -4,10 +4,10 @@ use App\Http\Controllers\Pos\PosBackofficeController;
 use App\Http\Controllers\Pos\PosStockVarianceController;
 use Illuminate\Support\Facades\Route;
 
-// Back-office POS (T6C-POS-PR11, #1265). Wajib berada di dalam grup `auth:sanctum` +
-// `RejectRestrictedTokenOnGeneralApi` pada routes/api.php agar token kasir `pos:operate` ditolak 403.
-// Back-Office POS native (T6C-POS-PR12, #1268): master terminal kasir + audit Z-Report shift.
-// Semua parameter rute memakai ULID (route key `ulid`).
+// Back-office POS (T6C-POS-PR11 #1265, T6C-POS-PR12 #1268): antrean rekonsiliasi selisih stok,
+// master terminal kasir, dan audit Z-Report shift. Semua parameter rute memakai ULID (route key
+// `ulid`); token kasir `pos:operate` ditolak middleware `RejectRestrictedTokenOnGeneralApi` di
+// grup induk `routes/api.php`.
 Route::prefix('pos')->group(function () {
     Route::middleware('permission:pos.stock_variance.view,true')->group(function () {
         Route::get('stock-variances', [PosStockVarianceController::class, 'index']);
