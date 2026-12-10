@@ -41,6 +41,7 @@ class StockAdjustmentResource extends JsonResource
 
         return [
             'id' => $this->resource->id,
+            'ulid' => $this->resource->ulid,
             'adjustment_number' => $this->resource->adjustment_number,
             'warehouse' => [
                 'id' => $this->resource->warehouse_id,
