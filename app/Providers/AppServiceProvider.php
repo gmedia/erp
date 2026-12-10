@@ -256,6 +256,22 @@ class AppServiceProvider extends ServiceProvider
         $this->registerRateLimiter('api', 60, $isTesting);
         $this->registerRateLimiter('assistant', 6, $isTesting);
         $this->registerRateLimiter('assistant-stream', 120, $isTesting);
+        $this->registerPaymentWebhookRateLimiter($isTesting);
+    }
+
+    /**
+     * Webhook payment gateway (T5B-PG-PR5): 120/menit per kombinasi IP + ULID konfigurasi, terpisah dari
+     * `throttle:api` agar badai retry penyedia tidak menghabiskan kuota pengguna internal.
+     */
+    protected function registerPaymentWebhookRateLimiter(bool $isTesting): void
+    {
+        RateLimiter::for('payment-webhooks', function (Request $request) use ($isTesting) {
+            if ($isTesting) {
+                return Limit::none();
+            }
+
+            return Limit::perMinute(120)->by($request->ip() . '|' . strtolower((string) $request->route('configUlid')));
+        });
     }
 
     /**

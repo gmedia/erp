@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\SocialAuthController;
+use App\Http\Controllers\PaymentGateway\PaymentGatewayWebhookController;
 use App\Http\Middleware\ResolveCompanyContext;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Route;
@@ -34,6 +35,13 @@ Route::prefix('external/v1')
     ->group(function () {
         require __DIR__ . '/api/external-v1.php';
     });
+
+// === WEBHOOK PAYMENT GATEWAY (publik, T5B-PG-PR5 #1210) ===
+// Tanpa sesi/auth: `company_id` hanya diturunkan dari PaymentGatewayConfig ber-ULID. Dibatasi limiter
+// `payment-webhooks` (120/menit per IP + ULID), bukan `throttle:api`; tanpa ResolveCompanyContext.
+Route::post('webhooks/payment-gateways/{driver}/{configUlid}', PaymentGatewayWebhookController::class)
+    ->withoutMiddleware([ThrottleRequests::class . ':api', ResolveCompanyContext::class])
+    ->middleware('throttle:payment-webhooks');
 
 // === PROTECTED ===
 Route::middleware('auth:sanctum')->group(function () {
@@ -135,6 +143,7 @@ Route::middleware('auth:sanctum')->group(function () {
     require __DIR__ . '/api/user-guide.php';
     require __DIR__ . '/api/warehouse-reorder-points.php';
     require __DIR__ . '/api/webhooks.php';
+    require __DIR__ . '/api/payment-gateways.php';
     require __DIR__ . '/api/payroll-rules.php';
     require __DIR__ . '/api/supplier-categories.php';
     require __DIR__ . '/api/supplier-returns.php';

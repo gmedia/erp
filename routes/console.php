@@ -2,6 +2,7 @@
 
 use App\Actions\Approvals\RepairMissingApprovalStepsAction;
 use App\Actions\AuditLog\PruneAuditLogAction;
+use App\Actions\PaymentGateway\PrunePaymentWebhookEventsAction;
 use App\Actions\RecurringJournals\ExecuteRecurringJournalAction;
 use App\Actions\SecurityLogs\PruneSecurityLogsAction;
 use App\Actions\Uploads\CleanupChunkedUploadsAction;
@@ -91,6 +92,18 @@ Artisan::command('audit-logs:prune', function () {
 Schedule::command('audit-logs:prune')
     ->daily()
     ->name('prune-audit-logs');
+
+Artisan::command('payment-webhook-events:prune', function () {
+    $deleted = app(PrunePaymentWebhookEventsAction::class)->execute();
+
+    $this->info("Payment webhook events pruned: {$deleted}");
+
+    return Command::SUCCESS;
+})->purpose('Delete operational payment webhook events (duplicate / rejected signature) older than 365 days');
+
+Schedule::command('payment-webhook-events:prune')
+    ->daily()
+    ->name('prune-payment-webhook-events');
 
 Schedule::command(PruneStaleDeviceTokens::class)
     ->daily()

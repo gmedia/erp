@@ -49,6 +49,8 @@ class SecurityLog extends Model
 
     public const EVENT_BACKUP_DOWNLOADED = 'backup_downloaded';
 
+    public const EVENT_PAYMENT_WEBHOOK_REJECTED = 'payment_webhook_rejected';
+
     /**
      * @var list<string>
      */
