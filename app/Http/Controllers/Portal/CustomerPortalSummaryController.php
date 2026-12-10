@@ -34,7 +34,7 @@ class CustomerPortalSummaryController extends Controller
             ->where('company_id', $companyId)
             ->where('customer_id', $customerId)
             ->whereIn('status', self::OPEN_INVOICE_STATUSES)
-            ->get(['id', 'status', 'grand_total', 'amount_received', 'credit_note_amount', 'amount_due', 'due_date']);
+            ->get(['id', 'status', 'grand_total', 'amount_received', 'credit_note_amount', 'withholding_tax_amount', 'amount_due', 'due_date']);
 
         $totalOutstanding = '0.00';
         $overdueAmount = '0.00';

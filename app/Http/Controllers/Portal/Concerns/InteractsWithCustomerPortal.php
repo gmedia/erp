@@ -159,13 +159,22 @@ trait InteractsWithCustomerPortal
     }
 
     /**
-     * Sisa tagihan = grand_total - amount_received - credit_note_amount (BCMath, minimum nol).
+     * Sisa tagihan = grand_total - amount_received - credit_note_amount - withholding_tax_amount
+     * (BCMath, minimum nol). Faktur yang tidak lagi menagih (draf/batal/void/lunas) selalu nol.
      */
     protected function outstandingBalance(CustomerInvoice $invoice): string
     {
+        if (in_array($invoice->status, ['draft', 'cancelled', 'void', 'paid'], true)) {
+            return '0.00';
+        }
+
         $balance = bcsub(
-            bcsub($this->decimal($invoice->grand_total), $this->decimal($invoice->amount_received), 2),
-            $this->decimal($invoice->credit_note_amount),
+            bcsub(
+                bcsub($this->decimal($invoice->grand_total), $this->decimal($invoice->amount_received), 2),
+                $this->decimal($invoice->credit_note_amount),
+                2,
+            ),
+            $this->decimal($invoice->withholding_tax_amount),
             2,
         );
 

@@ -11,6 +11,7 @@ export type SelfApprovalFixture = {
     assetUlid: string;
     assetName: string;
     approvalRequestId: number;
+    approvalRequestUlid: string;
     approvalFlowId: number;
     adminId: number;
 };
@@ -71,7 +72,7 @@ export function createSelfApprovalFixture(
         `if ($request === null) { throw new \\RuntimeException('TriggerApprovalAction returned null'); }`,
         `echo json_encode([`,
         `    'assetId' => $asset->id, 'assetUlid' => $asset->ulid, 'assetName' => $asset->name,`,
-        `    'approvalRequestId' => $request->id, 'approvalFlowId' => $flow->id, 'adminId' => $admin->id,`,
+        `    'approvalRequestId' => $request->id, 'approvalRequestUlid' => $request->ulid, 'approvalFlowId' => $flow->id, 'adminId' => $admin->id,`,
         `]) . PHP_EOL;`,
     ].join('\n');
 

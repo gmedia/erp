@@ -135,6 +135,7 @@ const ApiKeys = lazy(() => import('./pages/api-keys/index'));
 const PaymentGateways = lazy(() => import('./pages/payment-gateways/index'));
 const PosTerminals = lazy(() => import('./pages/pos/terminals/index'));
 const PosShifts = lazy(() => import('./pages/pos/shifts/index'));
+const PosStockVariances = lazy(() => import('./pages/pos/variances/index'));
 const Webhooks = lazy(() => import('./pages/webhooks/index'));
 const ExchangeRates = lazy(() => import('./pages/exchange-rates/index'));
 const FxRevaluations = lazy(() => import('./pages/fx-revaluations/index'));
@@ -1058,6 +1059,14 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <PosShifts />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/pos/variances"
+                    element={
+                        <P>
+                            <PosStockVariances />
                         </P>
                     }
                 />

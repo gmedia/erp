@@ -31,7 +31,7 @@ it('can list pipeline transitions', function () {
         'to_state_id' => $this->state3->id,
     ]);
 
-    $response = $this->getJson("/api/pipelines/{$this->pipeline->id}/transitions");
+    $response = $this->getJson("/api/pipelines/{$this->pipeline->ulid}/transitions");
 
     $response->assertOk()
         ->assertJsonCount(2, 'data');
@@ -54,7 +54,7 @@ it('can create a pipeline transition with actions', function () {
         ],
     ];
 
-    $response = $this->postJson("/api/pipelines/{$this->pipeline->id}/transitions", $data);
+    $response = $this->postJson("/api/pipelines/{$this->pipeline->ulid}/transitions", $data);
 
     $response->assertCreated()
         ->assertJsonPath('data.name', 'Move to Next')
@@ -104,7 +104,7 @@ it('can update a pipeline transition and sync actions', function () {
         ],
     ];
 
-    $response = $this->putJson("/api/pipelines/{$this->pipeline->id}/transitions/{$transition->id}", $data);
+    $response = $this->putJson("/api/pipelines/{$this->pipeline->ulid}/transitions/{$transition->id}", $data);
 
     $response->assertOk()
         ->assertJsonPath('data.name', 'Updated Name')
@@ -128,7 +128,7 @@ it('can delete a pipeline transition along with its actions', function () {
         'on_failure' => 'abort',
     ]);
 
-    $response = $this->deleteJson("/api/pipelines/{$this->pipeline->id}/transitions/{$transition->id}");
+    $response = $this->deleteJson("/api/pipelines/{$this->pipeline->ulid}/transitions/{$transition->id}");
 
     $response->assertNoContent();
 

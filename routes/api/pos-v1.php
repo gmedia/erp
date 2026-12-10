@@ -6,6 +6,7 @@ use App\Http\Controllers\Pos\V1\PosOrderController;
 use App\Http\Controllers\Pos\V1\PosOrderSyncController;
 use App\Http\Controllers\Pos\V1\PosPaymentController;
 use App\Http\Controllers\Pos\V1\PosPkceAuthController;
+use App\Http\Controllers\Pos\V1\PosRefundVoidController;
 use App\Http\Controllers\Pos\V1\PosShiftController;
 use App\Http\Middleware\EnsurePosTerminalContext;
 use App\Http\Middleware\ResolveCompanyContext;
@@ -62,6 +63,13 @@ Route::prefix('pos/v1')
             Route::get('orders/{posOrder}/payment-status', [PosOrderController::class, 'paymentStatus']);
             Route::post('orders/{posOrder}/payments', [PosPaymentController::class, 'store']);
             Route::post('payments/{posPayment}/proof', [PosPaymentController::class, 'attachProof']);
+            // Void & refund ber-SoD supervisor (T6C-POS-PR9, #1260). Master alasan data-driven per
+            // perusahaan; seluruh aksi memakai ULID pesanan dan konteks terminal pada token.
+            Route::get('reasons/cancel', [PosRefundVoidController::class, 'cancelReasons']);
+            Route::get('reasons/refund', [PosRefundVoidController::class, 'refundReasons']);
+            Route::post('orders/{posOrder}/cancel', [PosRefundVoidController::class, 'cancel']);
+            Route::get('orders/{posOrder}/refunds', [PosRefundVoidController::class, 'index']);
+            Route::post('orders/{posOrder}/refunds', [PosRefundVoidController::class, 'store']);
         });
 
         // Shift kasir, mutasi kas laci, dan X-Report/Z-Report (T6C-POS-PR6, #1255). Konteks terminal

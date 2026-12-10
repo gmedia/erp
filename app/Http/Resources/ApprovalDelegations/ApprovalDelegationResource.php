@@ -24,6 +24,7 @@ class ApprovalDelegationResource extends JsonResource
     {
         return [
             'id' => $this->resource->id,
+            'ulid' => $this->resource->ulid,
             'delegator' => [
                 'id' => $this->resource->delegator_user_id,
                 'name' => $this->resource->delegator?->name,
