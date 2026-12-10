@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\BankReconciliations\AddBankReconciliationItemAction;
 use App\Actions\BankReconciliations\AssignBankReconciliationItemAccountAction;
 use App\Actions\BankReconciliations\AutoMatchBankReconciliationAction;
+use App\Actions\BankReconciliations\AutoMatchBankStatementLinesAction;
 use App\Actions\BankReconciliations\CompleteBankReconciliationAction;
 use App\Actions\BankReconciliations\DestroyBankReconciliationAction;
 use App\Actions\BankReconciliations\ExportBankReconciliationsAction;
@@ -35,6 +36,7 @@ use App\Models\BankReconciliationItem;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Validation\ValidationException;
 
 class BankReconciliationController extends Controller
 {
@@ -157,9 +159,27 @@ class BankReconciliationController extends Controller
 
     public function autoMatch(
         BankReconciliation $bankReconciliation,
-        AutoMatchBankReconciliationAction $action,
+        AutoMatchBankReconciliationAction $reconciliationItems,
+        AutoMatchBankStatementLinesAction $statementLines,
     ): JsonResponse {
-        return response()->json($action->execute($bankReconciliation));
+        if (in_array($bankReconciliation->status, ['completed', 'cancelled'], true)) {
+            throw ValidationException::withMessages([
+                'status' => 'Bank reconciliation is already ' . $bankReconciliation->status . '.',
+            ]);
+        }
+
+        $itemsResult = $reconciliationItems->execute($bankReconciliation);
+        $statementResult = $statementLines->execute($bankReconciliation);
+
+        return response()->json([
+            'matched' => $itemsResult['matched'] + $statementResult['matched'],
+            'unmatched' => $itemsResult['unmatched'] + $statementResult['unmatched'],
+            'proposed' => $statementResult['proposed'],
+            'rules_applied' => $statementResult['rules_applied'],
+            'used_fallback' => $statementResult['used_fallback'],
+            'reconciliation_items' => $itemsResult,
+            'statement_lines' => $statementResult,
+        ]);
     }
 
     public function matchItem(

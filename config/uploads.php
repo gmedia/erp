@@ -228,6 +228,22 @@ return [
             'max_kb' => 10240,
         ],
 
+        // Impor mutasi bank (T5B-PR8, #1300). Berkas statement disimpan privat di
+        // `banking/statements` sebagai bukti impor; hanya CSV/TXT yang diterima.
+        // `application/octet-stream` sengaja tidak diizinkan agar biner tak dikenal ditolak.
+        'bank_statement_import' => [
+            'folder' => 'banking/statements',
+            'extensions' => ['csv', 'txt'],
+            'mimes' => [
+                'text/csv',
+                'text/plain',
+                'text/x-csv',
+                'application/csv',
+                'application/vnd.ms-excel',
+            ],
+            'max_kb' => 10240,
+        ],
+
         // Lampiran Bill of Materials (T4B-PR1, #1071): gambar kerja, spesifikasi, DXF, dan daftar material.
         // finfo mendeteksi .xlsx sebagai kontainer ZIP, serta .dxf (ASCII) dan .csv sebagai teks biasa.
         // `application/octet-stream` sengaja TIDAK diizinkan agar biner tak dikenal ditolak.
