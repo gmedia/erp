@@ -3,6 +3,7 @@ import { login } from '../helpers';
 
 interface MockRun {
     id: number;
+    ulid: string;
     fiscal_year_id: number;
     fiscal_year: { id: number; name: string };
     period_start: string;
@@ -21,6 +22,7 @@ interface MockRun {
 const MOCK_RUNS: MockRun[] = [
     {
         id: 701,
+        ulid: '01j2m3n4p5q6r7s8t9v0w1x2y5',
         fiscal_year_id: 1,
         fiscal_year: { id: 1, name: 'FY 2024' },
         period_start: '2024-01-01',
@@ -37,6 +39,7 @@ const MOCK_RUNS: MockRun[] = [
     },
     {
         id: 702,
+        ulid: '01j2m3n4p5q6r7s8t9v0w1x2y6',
         fiscal_year_id: 2,
         fiscal_year: { id: 2, name: 'FY 2025' },
         period_start: '2025-02-01',

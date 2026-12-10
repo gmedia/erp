@@ -31,6 +31,7 @@ class AssetMovementResource extends JsonResource
 
         return [
             'id' => $this->id,
+            'ulid' => $this->ulid,
             'asset_id' => $this->asset_id,
             'asset' => $assetPayload,
             'movement_type' => $this->movement_type,

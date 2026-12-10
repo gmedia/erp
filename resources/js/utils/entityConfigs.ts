@@ -886,6 +886,7 @@ export const assetCategoryConfig = createComplexEntityConfig<AssetCategory>({
     apiEndpoint: '/api/asset-categories',
     exportEndpoint: '/api/asset-categories/export',
     queryKey: ['asset-categories'],
+    identifierKey: 'ulid',
     breadcrumbs: [
         {
             title: 'Asset Categories',
@@ -1238,6 +1239,7 @@ export const assetModelConfig = createComplexEntityConfig<AssetModel>({
     apiEndpoint: '/api/asset-models',
     exportEndpoint: '/api/asset-models/export',
     queryKey: ['asset-models'],
+    identifierKey: 'ulid',
     breadcrumbs: [
         {
             title: 'Asset Models',
@@ -1273,6 +1275,7 @@ export const assetLocationConfig = createComplexEntityConfig<AssetLocation>({
     apiEndpoint: '/api/asset-locations',
     exportEndpoint: '/api/asset-locations/export',
     queryKey: ['asset-locations'],
+    identifierKey: 'ulid',
     breadcrumbs: [
         {
             title: 'Asset Locations',
@@ -1343,6 +1346,7 @@ export const assetMovementConfig = createComplexEntityConfig({
     apiEndpoint: '/api/asset-movements',
     exportEndpoint: '/api/asset-movements/export',
     queryKey: ['asset-movements'],
+    identifierKey: 'ulid',
     breadcrumbs: [
         {
             title: 'Asset Movements',
@@ -1377,6 +1381,7 @@ export const assetMaintenanceConfig =
         apiEndpoint: '/api/asset-maintenances',
         exportEndpoint: '/api/asset-maintenances/export',
         queryKey: ['asset-maintenances'],
+        identifierKey: 'ulid',
         breadcrumbs: [
             {
                 title: 'Asset Maintenances',

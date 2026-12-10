@@ -12,6 +12,7 @@ import { ColumnDef } from '@tanstack/react-table';
 
 export interface AssetMovement {
     id: number;
+    ulid: string;
     movement_type: string;
     moved_at: string;
     asset: {

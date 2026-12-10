@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\BuildsAttributeCasts;
 use App\Models\Concerns\HasAssetAndCreatorRelations;
+use App\Models\Concerns\HasPublicUlid;
 use App\Models\Concerns\HasSupplierRelation;
 use Database\Factories\AssetMaintenanceFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -12,6 +13,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property string $ulid
  * @property int $asset_id
  * @property string $maintenance_type
  * @property string $status
@@ -49,7 +51,7 @@ use Illuminate\Support\Carbon;
 class AssetMaintenance extends Model
 {
     /** @use HasFactory<AssetMaintenanceFactory> */
-    use BuildsAttributeCasts, HasAssetAndCreatorRelations, HasFactory, HasSupplierRelation;
+    use BuildsAttributeCasts, HasAssetAndCreatorRelations, HasFactory, HasPublicUlid, HasSupplierRelation;
 
     /**
      * The attributes that are mass assignable.

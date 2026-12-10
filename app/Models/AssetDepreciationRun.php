@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicUlid;
 use Database\Factories\AssetDepreciationRunFactory;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -12,6 +13,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property string $ulid
  * @property int $fiscal_year_id
  * @property Carbon $period_start
  * @property Carbon $period_end
@@ -50,7 +52,7 @@ use Illuminate\Support\Carbon;
 class AssetDepreciationRun extends Model
 {
     /** @use HasFactory<AssetDepreciationRunFactory> */
-    use HasFactory;
+    use HasFactory, HasPublicUlid;
 
     /**
      * The attributes that are mass assignable.

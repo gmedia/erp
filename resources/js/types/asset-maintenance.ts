@@ -1,6 +1,7 @@
 import { EntityWithId } from './entity';
 
 export interface AssetMaintenance extends EntityWithId {
+    ulid: string;
     asset_id: number;
     asset?: {
         id: number;
