@@ -127,6 +127,11 @@ final class BusinessHealthSummaryTool extends AbstractAssistantTool
      */
     private function resolvePeriod(array $args): array
     {
+        // Argumen tool LLM tidak melewati middleware HTTP `ConvertEmptyStringsToNull`, jadi string kosong atau
+        // berisi spasi harus dinormalisasi di sini agar tidak lolos ke kolom DATE MariaDB strict-mode.
+        $args['period_start'] = $this->normalizePeriod($args['period_start'] ?? null);
+        $args['period_end'] = $this->normalizePeriod($args['period_end'] ?? null);
+
         $validator = Validator::make($args, [
             'period_start' => ['bail', 'nullable', 'required_with:period_end', 'string', 'date_format:Y-m-d'],
             'period_end' => ['bail', 'nullable', 'required_with:period_start', 'string', 'date_format:Y-m-d', 'after_or_equal:period_start'],
@@ -140,6 +145,20 @@ final class BusinessHealthSummaryTool extends AbstractAssistantTool
         $end = $args['period_end'] ?? null;
 
         return [is_string($start) ? $start : null, is_string($end) ? $end : null];
+    }
+
+    /**
+     * String kosong/spasi menjadi null; nilai non-string dibiarkan agar aturan `string` tetap menolaknya.
+     */
+    private function normalizePeriod(mixed $value): mixed
+    {
+        if (! is_string($value)) {
+            return $value;
+        }
+
+        $trimmed = trim($value);
+
+        return $trimmed === '' ? null : $trimmed;
     }
 
     /**
