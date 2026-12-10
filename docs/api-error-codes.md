@@ -353,6 +353,11 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `consolidation.elimination_not_manual` | 422 | `DELETE /api/consolidation-runs/{consolidation_run}/eliminations/{elimination}` | Automatic eliminations cannot be deleted. |
 | `consolidation.run_locked` | 422 | `POST .../recompute`, `POST`/`DELETE .../eliminations`, `POST .../lock` on `/api/consolidation-runs/{consolidation_run}` | This consolidation run is locked and can no longer be changed. |
 | `business_health_check.fiscal_year_missing` | 422 | `POST /api/business-health-checks` | No fiscal year covers the selected period. Create the fiscal year before running a business health check. |
+| `pos.token_scope_restricted` | 403 | Seluruh `/api/*` umum bila dipanggil dengan token aplikasi kasir (`pos:operate` / `pos_terminal_id`), kecuali `/api/pos/v1/*` dan `/api/uploads*` ber-purpose `pos_payment_proof` | This token is restricted to the POS cashier app and cannot access this resource. |
+| `pos.terminal_inactive` | 403 | `/api/pos/v1/*`, `POST /api/pos/v1/auth/authorize` | This POS terminal is inactive. |
+| `pos.terminal_access_denied` | 403 | `/api/pos/v1/*`, `POST /api/pos/v1/auth/authorize`, `POST /api/pos/v1/auth/exchange` | You do not have access to operate this POS terminal. |
+| `pos.pkce_invalid` | 401 | `POST /api/pos/v1/auth/authorize`, `POST /api/pos/v1/auth/exchange` | The POS sign-in session is invalid, expired, or already used. |
+| `pos.unsynced_logout_requires_supervisor` | 403 | `POST /api/pos/v1/auth/logout` | Unsynced transactions are pending. A different supervisor must authorize this sign-out. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 

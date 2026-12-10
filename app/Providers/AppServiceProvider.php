@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Contracts\FcmAccessTokenProvider;
 use App\Contracts\PushSender;
+use App\Models\PosTerminal;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\Assistant\Llm\FakeLlmClient;
@@ -28,6 +29,7 @@ use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Translation\FileLoader;
 use Illuminate\Translation\TranslationServiceProvider;
+use Laravel\Sanctum\PersonalAccessToken;
 use Laravel\Socialite\Facades\Socialite;
 use ReflectionClass;
 use SocialiteProviders\Manager\Config;
@@ -71,6 +73,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->bootRateLimiters();
         $this->bootSocialite();
+        $this->bootPosTerminalTokenCleanup();
 
         View::composer('app', function ($view) {
             try {
@@ -245,6 +248,17 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
+     * Token Sanctum terikat terminal ikut dihapus saat terminal POS dihapus (T6C-POS-PR4, #1248);
+     * setara `ON DELETE CASCADE` tanpa FK fisik agar rollback migrasi fondasi tetap mungkin.
+     */
+    protected function bootPosTerminalTokenCleanup(): void
+    {
+        PosTerminal::deleting(function (PosTerminal $terminal): void {
+            PersonalAccessToken::query()->where('pos_terminal_id', $terminal->id)->delete();
+        });
+    }
+
+    /**
      * Register rate limiters for imports and exports.
      */
     protected function bootRateLimiters(): void
@@ -256,6 +270,7 @@ class AppServiceProvider extends ServiceProvider
         $this->registerRateLimiter('api', 60, $isTesting);
         $this->registerRateLimiter('assistant', 6, $isTesting);
         $this->registerRateLimiter('assistant-stream', 120, $isTesting);
+        $this->registerRateLimiter('pos-auth', 20, $isTesting);
         $this->registerPaymentWebhookRateLimiter($isTesting);
     }
 
