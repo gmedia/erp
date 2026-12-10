@@ -37,7 +37,7 @@ test.describe('Credit Note apply via UI', () => {
         const dialog = page.getByRole('dialog');
         await expect(dialog).toBeVisible();
 
-        const creditNoteList = await page.evaluate(async (search: string): Promise<{ data: { id: number }[] }> => {
+        const creditNoteList = await page.evaluate(async (search: string): Promise<{ data: { id: number; ulid: string }[] }> => {
             const apiToken = localStorage.getItem('api_token') || '';
             const response = await fetch(`/api/credit-notes?search=${encodeURIComponent(search)}&per_page=1`, {
                 headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', Authorization: `Bearer ${apiToken}` },
@@ -45,6 +45,7 @@ test.describe('Credit Note apply via UI', () => {
             return response.json();
         }, creditNoteNumber);
         const creditNoteId = creditNoteList.data[0].id;
+        const creditNoteUlid = creditNoteList.data[0].ulid;
         const before = await fetchJson(page, `/api/credit-notes/${creditNoteId}`);
         const invoiceId = before.data.customer_invoice.id;
         const invoiceBefore = await fetchJson(page, `/api/customer-invoices/${invoiceId}`);
@@ -55,7 +56,7 @@ test.describe('Credit Note apply via UI', () => {
         await page.getByRole('option', { name: 'Applied' }).click();
 
         const saveResponse = page.waitForResponse(
-            (r) => r.url().includes(`/api/credit-notes/${creditNoteId}`) && r.request().method() === 'PUT',
+            (r) => r.url().includes(`/api/credit-notes/${creditNoteUlid}`) && r.request().method() === 'PUT',
         );
         await dialog.getByRole('button', { name: 'Update', exact: true }).click();
         await expectResponseOk(await saveResponse);

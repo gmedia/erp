@@ -47,6 +47,7 @@ class NotificationTargetUrlUlidMigrator
         '/users' => 'users',
         '/customer-invoices' => 'customer_invoices',
         '/ar-receipts' => 'ar_receipts',
+        '/credit-notes' => 'credit_notes',
         '/supplier-bills' => 'supplier_bills',
         '/ap-payments' => 'ap_payments',
         '/purchase-orders' => 'purchase_orders',

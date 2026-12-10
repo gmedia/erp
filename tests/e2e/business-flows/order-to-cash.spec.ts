@@ -215,7 +215,11 @@ async function createInvoiceViaUi(
     const created = await (await createResponse).json();
     await expect(dialog).toBeHidden();
 
-    const createdData = created.data as { id: number; invoice_number: string };
+    const createdData = created.data as {
+        id: number;
+        ulid: string;
+        invoice_number: string;
+    };
     const invoiceId = Number(createdData.id);
     expect(
         invoiceId,
@@ -237,7 +241,7 @@ async function createInvoiceViaUi(
     await page.getByRole('option', { name: 'Sent', exact: true }).click();
     const updateResponse = page.waitForResponse(
         (response) =>
-            response.url().includes(`/api/customer-invoices/${invoiceId}`) &&
+            response.url().includes(`/api/customer-invoices/${createdData.ulid}`) &&
             response.request().method() === 'PUT',
     );
     await editDialog

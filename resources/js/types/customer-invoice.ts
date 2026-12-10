@@ -27,6 +27,7 @@ export interface CustomerInvoiceItem {
 }
 
 export interface CustomerInvoice extends BaseEntity {
+    ulid: string;
     invoice_number: string | null;
     customer: SimpleEntity | null;
     branch: SimpleEntity | null;

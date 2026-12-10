@@ -25,6 +25,7 @@ export interface ArReceiptAllocation {
 }
 
 export interface ArReceipt extends BaseEntity {
+    ulid: string;
     receipt_number: string | null;
     customer: SimpleEntity | null;
     branch: SimpleEntity | null;

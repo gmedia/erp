@@ -59,6 +59,7 @@ class CreditNoteResource extends JsonResource
 
         return [
             'id' => $this->resource->id,
+            'ulid' => $this->resource->ulid,
             'credit_note_number' => $this->resource->credit_note_number,
             'customer' => [
                 'id' => $this->resource->customer_id,
