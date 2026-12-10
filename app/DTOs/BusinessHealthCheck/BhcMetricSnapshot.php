@@ -60,6 +60,10 @@ final readonly class BhcMetricSnapshot
         public string $fixedAssetsNetBookValue = '0.00',
         /** null bila tidak ada Budget aktif (approved/locked) pada periode, atau pada laporan cabang. */
         public ?string $budgetRevenueTarget = null,
+        // Tambahan BHC-PR3 (aditif): metrik operasional D3, SDM D5, dan kepatuhan D6.
+        public BhcOperationalMetrics $operations = new BhcOperationalMetrics,
+        public BhcWorkforceMetrics $workforce = new BhcWorkforceMetrics,
+        public BhcComplianceMetrics $compliance = new BhcComplianceMetrics,
     ) {}
 
     public function operatingIncome(): string

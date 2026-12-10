@@ -9,6 +9,7 @@ use App\DTOs\BusinessHealthCheck\BhcMetricSnapshot;
 use App\Models\Asset;
 use App\Models\JournalEntry;
 use App\Support\Accounting\BcMath;
+use App\Support\Company\CompanyQueryScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use stdClass;
@@ -25,6 +26,12 @@ final class BhcMetricContext
 
     private const ZERO = '0.00';
 
+    public function __construct(
+        private readonly BhcOperationalMetricsQuery $operations = new BhcOperationalMetricsQuery,
+        private readonly BhcWorkforceMetricsQuery $workforce = new BhcWorkforceMetricsQuery,
+        private readonly BhcComplianceMetricsQuery $compliance = new BhcComplianceMetricsQuery,
+    ) {}
+
     public function build(
         int $companyId,
         ?int $branchId,
@@ -37,10 +44,12 @@ final class BhcMetricContext
         $remap = $this->comparisonRemap($rows);
         $t = array_fill_keys([
             'cash', 'ca', 'assets', 'openAssets', 'cl', 'liab', 'eqNet', 'pnlNet', 'rev', 'cogs', 'exp', 'dep', 'pay',
-            'cashIn', 'cashOut', 'cRev', 'cCogs', 'cExp', 'cCash', 'out90',
+            'cashIn', 'cashOut', 'cRev', 'cCogs', 'cExp', 'cCash', 'out90', 'pv',
         ], self::ZERO);
 
+        $tbDifference = self::ZERO;
         foreach ($rows as $r) {
+            $tbDifference = bcadd($tbDifference, (string) $r->end_net, 2);
             $this->classifyBalances($t, $r);
             $this->classifyPeriod($t, $r);
             $this->classifyComparison($t, $r, $remap[(int) $r->account_id] ?? null);
@@ -94,6 +103,9 @@ final class BhcMetricContext
             fixedAssetsGrossCost: $fixedGross,
             fixedAssetsNetBookValue: $fixedNet,
             budgetRevenueTarget: $branchId === null ? $this->budgetRevenueTarget($companyId, $periodStart, $periodEnd) : null,
+            operations: $this->operations->build($companyId, $branchId, $periodStart, $periodEnd, $t['pv']),
+            workforce: $this->workforce->build($companyId, $branchId, $periodStart, $periodEnd),
+            compliance: $this->compliance->build($companyId, $branchId, $periodStart, $periodEnd, $branchId === null ? $tbDifference : null),
         );
     }
 
@@ -281,6 +293,7 @@ final class BhcMetricContext
                 'cogs' => str_starts_with($code, '51') ? $amount : '0',
                 'dep' => $code === '53000' ? $amount : '0',
                 'pay' => ($code >= '52100' && $code <= '52130') ? $amount : '0',
+                'pv' => $code === '51200' ? $amount : '0',
             ]);
         }
     }
@@ -365,9 +378,12 @@ final class BhcMetricContext
     {
         $previous = CarbonImmutable::parse($periodEnd)->startOfMonth()->subMonth();
 
-        return DB::table('period_closings as pc')
-            ->join('fiscal_years as fy', 'fy.id', '=', 'pc.fiscal_year_id')
-            ->where(fn ($q) => $q->where('pc.company_id', $companyId)->orWhereNull('pc.company_id'))
+        $query = DB::table('period_closings as pc')
+            ->join('fiscal_years as fy', 'fy.id', '=', 'pc.fiscal_year_id');
+        // Baris legacy company_id NULL hanya berlaku untuk perusahaan default (tidak bocor ke perusahaan lain).
+        CompanyQueryScope::applyColumn($query, 'pc.company_id', $companyId);
+
+        return $query
             ->where('pc.status', 'closed')
             ->where(function ($q) use ($previous): void {
                 $q->where(function ($monthly) use ($previous): void {
