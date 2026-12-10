@@ -42,6 +42,7 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/admin/api-keys': 'webhooks-api-keys#kunci-api-terlingkup',
     '/admin/webhooks': 'webhooks-api-keys#webhook-keluar',
     '/reports/balance-sheet': 'financial-reports#laporan-neraca',
+    '/reports/business-health-check': 'business-health-check',
     '/reports/cash-flow': 'financial-reports#laporan-arus-kas',
     '/reports/cash-flow-forecast': 'treasury-expense#proyeksi-arus-kas',
     '/reports/comparative': 'financial-reports#laporan-perbandingan',
@@ -122,6 +123,7 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
 };
 
 const PREFIX_HELP_SLUGS: Array<[string, string]> = [
+    ['/reports/business-health-check', 'business-health-check'],
     ['/vehicle-loans', 'vehicle-loans'],
     ['/cash-advances', 'treasury-expense#uang-muka-karyawan-klaim-beban'],
     ['/expense-claims', 'treasury-expense#uang-muka-karyawan-klaim-beban'],
