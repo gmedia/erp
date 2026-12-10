@@ -10,6 +10,8 @@ use App\Models\DocumentLotAllocation;
 use App\Models\FiscalYear;
 use App\Models\GoodsReceipt;
 use App\Models\LandedCost;
+use App\Models\PosOrder;
+use App\Models\PosOrderItem;
 use App\Models\Product;
 use App\Models\ProductionOrder;
 use App\Models\ProductionOrderItem;
@@ -468,6 +470,94 @@ class StockPostingService
         }
 
         return $deliveryOrder->items;
+    }
+
+    /**
+     * Penjualan POS native (T6C-POS-PR7, #1256): satu movement keluar `sales` per baris pesanan dari
+     * gudang terminal, alokasi lot/serial FIFO/FEFO (`pos_order_items`), lalu biaya rata-rata bergerak
+     * setelah rebuild ditulis balik ke baris (`allocated_quantity`, `unit_cost_snapshot`) sebagai dasar
+     * jurnal HPP. Idempoten: `record()` meng-upsert per (movement_type, reference, source_line_id,
+     * warehouse, product) sehingga replay checkout tidak menggandakan stok.
+     *
+     * @return Collection<int, PosOrderItem>
+     */
+    public function postPosSale(PosOrder $order): Collection
+    {
+        $order->loadMissing('items.product', 'warehouse');
+
+        $movedAt = $order->effective_posting_date->copy()->startOfDay();
+        $this->assertFiscalYearOpen($movedAt);
+
+        $outflows = [];
+
+        foreach ($order->items as $item) {
+            $quantity = $this->decimalString((string) $item->quantity);
+
+            if (bccomp($quantity, '0', 4) > 0) {
+                $outflows[] = [(int) $item->product_id, (int) $order->warehouse_id, $quantity];
+            }
+        }
+
+        $this->assertNoNegativeStock($outflows);
+
+        $scopes = [];
+
+        foreach ($order->items as $item) {
+            $quantity = $this->decimalString((string) $item->quantity);
+
+            if (bccomp($quantity, '0', 4) <= 0) {
+                continue;
+            }
+
+            $movement = $this->record([
+                'movement_type' => 'sales',
+                'reference_type' => PosOrder::class,
+                'reference_id' => $order->id,
+                'reference_number' => $order->order_number,
+                'source_line_id' => (int) $item->id,
+                'warehouse_id' => (int) $order->warehouse_id,
+                'product_id' => (int) $item->product_id,
+                'quantity_in' => 0,
+                'quantity_out' => $quantity,
+                'unit_cost' => 0,
+                'notes' => $order->notes,
+                'moved_at' => $movedAt,
+                'created_by' => $order->cashier_user_id ?? Auth::id(),
+            ], $item->product);
+
+            $this->allocateLots($movement, 'outbound', 'pos_order_items', (int) $item->id);
+
+            $scopes[] = [(int) $item->product_id, (int) $order->warehouse_id];
+        }
+
+        $this->rebuildBalances($scopes);
+
+        // Checkout online non-sync: kekurangan stok harus ditolak bersih, bukan meninggalkan saldo negatif.
+        $this->assertNoNegativeStockFrom($outflows, $movedAt);
+
+        foreach ($order->items as $item) {
+            $quantity = $this->decimalString((string) $item->quantity);
+
+            if (bccomp($quantity, '0', 4) <= 0) {
+                continue;
+            }
+
+            $unitCost = StockMovement::query()
+                ->where('reference_type', PosOrder::class)
+                ->where('reference_id', $order->id)
+                ->where('movement_type', 'sales')
+                ->where('source_line_id', (int) $item->id)
+                ->where('warehouse_id', (int) $order->warehouse_id)
+                ->where('product_id', (int) $item->product_id)
+                ->value('unit_cost');
+
+            $item->forceFill([
+                'allocated_quantity' => $quantity,
+                'unit_cost_snapshot' => BcMath::round((string) ($unitCost ?? '0'), 2),
+            ])->save();
+        }
+
+        return $order->items;
     }
 
     /**
