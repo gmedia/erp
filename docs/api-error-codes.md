@@ -358,6 +358,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `pos.terminal_access_denied` | 403 | `/api/pos/v1/*`, `POST /api/pos/v1/auth/authorize`, `POST /api/pos/v1/auth/exchange` | You do not have access to operate this POS terminal. |
 | `pos.pkce_invalid` | 401 | `POST /api/pos/v1/auth/authorize`, `POST /api/pos/v1/auth/exchange` | The POS sign-in session is invalid, expired, or already used. |
 | `pos.unsynced_logout_requires_supervisor` | 403 | `POST /api/pos/v1/auth/logout` | Unsynced transactions are pending. A different supervisor must authorize this sign-out. |
+| `pos.device_already_bound` | 409 | `POST /api/pos/v1/device-info` | This terminal is already bound to a different device, or this device is already bound to another terminal. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 

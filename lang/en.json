@@ -1359,6 +1359,8 @@
     "stock.period_closed": "The accounting period for :date is closed. Stock movements cannot be changed in it.",
     "stock_transfer.already_dispatched": "A dispatched transfer cannot return to :status.",
     "auth.failed": "These credentials do not match our records.",
+    "auth.throttle": "Too many login attempts. Please try again in :seconds seconds.",
+    "validation.url": "The :attribute field must be a valid URL.",
     "supplier_return.already_cancelled": "This supplier return is already cancelled.",
     "supplier_return.delete_not_draft": "Only a draft supplier return can be deleted. Cancel a confirmed return instead.",
     "supplier_return.invalid_transition": "This status change is not allowed for the supplier return.",
@@ -9169,6 +9171,7 @@
     "pos.terminal_access_denied": "You do not have access to operate this POS terminal.",
     "pos.pkce_invalid": "The POS sign-in session is invalid, expired, or already used.",
     "pos.unsynced_logout_requires_supervisor": "Unsynced transactions are pending. A different supervisor must authorize this sign-out.",
+    "pos.device_already_bound": "This terminal is already bound to a different device, or this device is already bound to another terminal.",
     "pos.redirect_uri_invalid": "The redirect URI is not allowed.",
     "pos.too_many_attempts": "Too many sign-in attempts. Please try again later."
 }

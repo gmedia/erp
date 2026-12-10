@@ -1359,6 +1359,8 @@
     "stock.period_closed": "Periode akuntansi untuk :date sudah ditutup. Pergerakan stok di dalamnya tidak dapat diubah.",
     "stock_transfer.already_dispatched": "Transfer yang sudah dikirim tidak bisa kembali ke status :status.",
     "auth.failed": "Kredensial ini tidak cocok dengan data kami.",
+    "auth.throttle": "Terlalu banyak percobaan masuk. Silakan coba lagi dalam :seconds detik.",
+    "validation.url": "Kolom :attribute harus berupa URL yang valid.",
     "supplier_return.already_cancelled": "Retur supplier ini sudah dibatalkan.",
     "supplier_return.delete_not_draft": "Hanya retur supplier draft yang bisa dihapus. Batalkan retur yang sudah confirmed.",
     "supplier_return.invalid_transition": "Perubahan status ini tidak diizinkan untuk retur supplier.",
@@ -9169,6 +9171,7 @@
     "pos.terminal_access_denied": "Anda tidak memiliki akses untuk mengoperasikan terminal POS ini.",
     "pos.pkce_invalid": "Sesi masuk POS tidak valid, kedaluwarsa, atau sudah digunakan.",
     "pos.unsynced_logout_requires_supervisor": "Masih ada transaksi yang belum tersinkron. Supervisor lain harus mengotorisasi keluar ini.",
+    "pos.device_already_bound": "Terminal ini sudah terikat ke perangkat lain, atau perangkat ini sudah terikat ke terminal lain.",
     "pos.redirect_uri_invalid": "URI pengalihan tidak diizinkan.",
     "pos.too_many_attempts": "Terlalu banyak percobaan masuk. Silakan coba lagi nanti."
 }
