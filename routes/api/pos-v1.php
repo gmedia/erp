@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Pos\V1\PosOrderController;
+use App\Http\Controllers\Pos\V1\PosOrderSyncController;
 use App\Http\Controllers\Pos\V1\PosPaymentController;
 use App\Http\Controllers\Pos\V1\PosPkceAuthController;
 use App\Http\Middleware\EnsurePosTerminalContext;
@@ -30,6 +31,8 @@ Route::prefix('pos/v1')
         Route::middleware(['auth:sanctum', EnsurePosTerminalContext::class, 'throttle:120,1'])->group(function () {
             Route::get('orders', [PosOrderController::class, 'index']);
             Route::post('orders', [PosOrderController::class, 'store']);
+            Route::post('orders/sync', [PosOrderSyncController::class, 'sync']);
+            Route::post('orders/open-bills/sync', [PosOrderSyncController::class, 'syncOpenBills']);
             Route::get('orders/open-bills', [PosOrderController::class, 'openBills']);
             Route::get('orders/{posOrder}', [PosOrderController::class, 'show']);
             Route::patch('orders/{posOrder}', [PosOrderController::class, 'update']);

@@ -258,7 +258,7 @@ class PosPkceAuthController extends Controller
         $throttleKey = 'pos-authorize:' . ($email ?? 'session') . '|' . $request->ip();
 
         if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
-            throw ValidationException::withMessages(['password' => __('pos.too_many_attempts')]);
+            throw ValidationException::withMessages(['password' => __('pos.auth_throttle', ['seconds' => RateLimiter::availableIn($throttleKey), 'minutes' => ceil(RateLimiter::availableIn($throttleKey) / 60)])]);
         }
 
         $user = $email !== null

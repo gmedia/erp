@@ -9169,6 +9169,7 @@
     "pos.terminal_access_denied": "Anda tidak memiliki akses untuk mengoperasikan terminal POS ini.",
     "pos.pkce_invalid": "Sesi masuk POS tidak valid, kedaluwarsa, atau sudah digunakan.",
     "pos.unsynced_logout_requires_supervisor": "Masih ada transaksi yang belum tersinkron. Supervisor lain harus mengotorisasi keluar ini.",
+    "pos.too_many_attempts": "Terlalu banyak percobaan masuk. Silakan coba lagi nanti.",
     "pos.shift_not_open": "Tidak ada shift kasir yang terbuka pada terminal POS ini. Buka shift terlebih dahulu.",
     "pos.order_not_open_bill": "Hanya open bill tanpa pembayaran tercatat yang dapat diubah.",
     "pos.payment_proof_required": "Terminal POS ini mewajibkan bukti bayar untuk pembayaran non-tunai. Unggah bukti atau tunda unggahannya.",
@@ -9185,6 +9186,7 @@
     "pos.quantity_must_be_positive": "Kuantitas harus lebih besar dari nol.",
     "pos.discount_exceeds_amount": "Diskon melebihi nominal baris atau pesanan.",
     "pos.scanned_serials_invalid": "Nomor seri hasil pindai harus berupa daftar.",
+    "pos.serial_quantity_must_be_integer": "Kuantitas serial harus berupa bilangan bulat.",
     "pos.invalid_decimal_amount": ":attribute harus berupa angka desimal tanpa notasi ilmiah.",
     "pos.customer_not_found": "Pelanggan yang dipilih tidak tersedia di perusahaan ini.",
     "pos.payment_amount_must_be_positive": "Nominal pembayaran harus lebih besar dari nol.",
@@ -9192,6 +9194,5 @@
     "pos.payments_not_allowed_for_open_bill": "Open bill tidak boleh memuat pembayaran. Gunakan endpoint pembayaran saat pelunasan.",
     "pos.payments_required_for_checkout": "Checkout memerlukan minimal satu pembayaran.",
     "pos.redirect_uri_invalid": "URI pengalihan tidak diizinkan.",
-    "pos.auth_throttle": "Terlalu banyak percobaan masuk. Coba lagi dalam :seconds detik.",
-    "pos.too_many_attempts": "Terlalu banyak percobaan masuk. Silakan coba lagi nanti."
+    "pos.auth_throttle": "Terlalu banyak percobaan masuk. Coba lagi dalam :seconds detik."
 }
