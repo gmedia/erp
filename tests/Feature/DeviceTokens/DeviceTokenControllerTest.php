@@ -61,7 +61,7 @@ test('user can delete their own device token', function () {
 
     Sanctum::actingAs($user, ['*']);
 
-    $this->deleteJson("/api/device-tokens/{$token->id}")->assertNoContent();
+    $this->deleteJson("/api/device-tokens/{$token->ulid}")->assertNoContent();
 
     $this->assertDatabaseMissing('device_tokens', ['id' => $token->id]);
 });
@@ -73,7 +73,7 @@ test('user cannot delete another users device token', function () {
 
     Sanctum::actingAs($user, ['*']);
 
-    $this->deleteJson("/api/device-tokens/{$token->id}")->assertForbidden();
+    $this->deleteJson("/api/device-tokens/{$token->ulid}")->assertForbidden();
 
     $this->assertDatabaseHas('device_tokens', ['id' => $token->id]);
 });

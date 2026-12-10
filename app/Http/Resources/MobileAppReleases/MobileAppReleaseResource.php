@@ -15,6 +15,7 @@ class MobileAppReleaseResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'ulid' => $this->ulid,
             'version_name' => $this->version_name,
             'version_code' => $this->version_code,
             'min_supported_version_code' => $this->min_supported_version_code,

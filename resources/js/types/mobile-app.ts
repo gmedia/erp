@@ -1,5 +1,6 @@
 export interface MobileAppRelease {
     id: number;
+    ulid: string;
     version_name: string;
     version_code: number;
     min_supported_version_code: number;
