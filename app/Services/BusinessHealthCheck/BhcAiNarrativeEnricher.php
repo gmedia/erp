@@ -154,6 +154,10 @@ final class BhcAiNarrativeEnricher
      */
     private function buildVector(array $payload, string $locale, ?string $periodStart, ?string $periodEnd, ?string $comparisonStart, ?string $comparisonEnd): array
     {
+        $profile = is_string($payload['industry_benchmark_profile'] ?? null)
+            ? $this->benchmarks->normalize($payload['industry_benchmark_profile'])
+            : BhcBenchmarkRegistry::DEFAULT_PROFILE;
+
         $dimensions = [];
         foreach ($this->listOfArrays($payload['dimensions_payload'] ?? null) as $dimension) {
             $key = $this->enum($dimension['key'] ?? null, self::DIMENSIONS);
@@ -173,7 +177,9 @@ final class BhcAiNarrativeEnricher
                     'score' => $this->numeric($indicator['score'] ?? null),
                     'raw_value' => $this->numeric($indicator['raw_value'] ?? null),
                     'unit' => $this->enum($indicator['unit'] ?? null, self::UNITS),
-                    'target_benchmark' => $this->shortText($indicator['target_benchmark'] ?? null, 160),
+                    // Teks target selalu diambil dari registry agar selaras dengan profil dan locale aktif,
+                    // bukan dari string bebas di payload.
+                    'target_benchmark' => $this->shortText($this->benchmarks->targetBenchmark($code, $profile, $locale), 160),
                 ];
             }
 

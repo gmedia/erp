@@ -9,6 +9,7 @@ use App\Models\Company;
 use App\Models\Setting;
 use App\Services\BusinessHealthCheck\BhcBenchmarkRegistry;
 use App\Support\BrandingStorage;
+use DOMDocument;
 use Dompdf\Dompdf;
 use Dompdf\Options;
 use Throwable;
@@ -157,6 +158,13 @@ final class ExportBusinessHealthCheckPdfAction
             return null;
         }
 
+        // Well-formedness: SVG rusak/terpotong tidak boleh dipaksa masuk Dompdf; jatuh ke monogram.
+        $dom = new DOMDocument;
+        $loaded = $dom->loadXML($bytes, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        if (! $loaded || strtolower((string) $dom->documentElement?->localName) !== 'svg') {
+            return null;
+        }
+
         return 'data:image/svg+xml;base64,' . base64_encode($bytes);
     }
 
@@ -174,9 +182,13 @@ final class ExportBusinessHealthCheckPdfAction
         imagealphablending($image, false);
         imagesavealpha($image, true);
 
+        $written = false;
         ob_start();
-        $written = imagepng($image);
-        $png = (string) ob_get_clean();
+        try {
+            $written = @imagepng($image);
+        } finally {
+            $png = (string) ob_get_clean();
+        }
         imagedestroy($image);
 
         return $written && $png !== '' ? 'data:image/png;base64,' . base64_encode($png) : null;

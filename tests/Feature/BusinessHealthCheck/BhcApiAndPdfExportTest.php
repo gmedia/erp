@@ -194,6 +194,29 @@ test('user cabang tunggal ditolak 403 untuk konsolidasi (store, show, pdf) dan i
     $this->getJson('/api/business-health-checks?branch_id=' . $world['a2']->id)->assertForbidden();
 });
 
+test('user tanpa penempatan cabang aktif ditolak 403 pada store, index, show, dan pdf', function () {
+    $world = bhcApiWorld();
+    $author = bhcApiUser([...BHC_API_PERMISSIONS, 'view_all_branches'], $world['a1']);
+    $check = bhcApiSnapshot($world['a'], $world['a1'], $author, '22.22');
+
+    // Punya izin API BHC dan employment aktif di perusahaan A, tetapi tanpa cabang (branch: null)
+    // dan tanpa view_all_branches: strict resolver wajib fail-closed 403, bukan membuka semua cabang.
+    $unassigned = bhcApiUser(BHC_API_PERMISSIONS);
+    Employment::factory()->create([
+        'employee_id' => $unassigned->employee->id,
+        'company_id' => $world['a']->id,
+        'branch_id' => null,
+        'is_current' => true,
+        'employment_status' => 'active',
+    ]);
+    Sanctum::actingAs($unassigned->refresh());
+
+    $this->postJson('/api/business-health-checks', bhcApiPayload(['branch_id' => $world['a1']->id]))->assertForbidden();
+    $this->getJson('/api/business-health-checks')->assertForbidden();
+    $this->getJson("/api/business-health-checks/{$check->ulid}")->assertForbidden();
+    $this->get("/api/business-health-checks/{$check->ulid}/pdf")->assertForbidden();
+});
+
 test('index memfilter branch_id dan health_grade; konsolidasi eksplisit untuk view_all_branches', function () {
     $world = bhcApiWorld();
     $user = bhcApiUser([...BHC_API_PERMISSIONS, 'view_all_branches'], $world['a1']);
@@ -297,6 +320,11 @@ test('logo svg, webp, korup, dan tanpa logo semuanya menghasilkan PDF 200 tanpa 
             $disk->put('branding/logo2.png', 'corrupt-bytes');
             $world['a']->forceFill(['logo_path' => 'branding/logo.webp'])->save();
             break;
+        case 'corrupt-svg':
+            // Bukan XML well-formed: root <svg> ada tetapi tag <rect> tidak ditutup dengan benar.
+            $disk->put('branding/logo.svg', '<svg xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40"></svg>');
+            $world['a']->forceFill(['logo_path' => 'branding/logo.svg'])->save();
+            break;
         case 'setting-corrupt':
             $disk->put('branding/logo2.png', 'corrupt-bytes');
             Setting::set('company_logo_path', 'branding/logo2.png');
@@ -309,7 +337,7 @@ test('logo svg, webp, korup, dan tanpa logo semuanya menghasilkan PDF 200 tanpa 
     $response = $this->get("/api/business-health-checks/{$check->ulid}/pdf");
     $response->assertOk();
     expect(substr($response->getContent(), 0, 5))->toBe('%PDF-');
-})->with(['svg', 'webp', 'corrupt', 'setting-corrupt', 'none']);
+})->with(['svg', 'webp', 'corrupt', 'corrupt-svg', 'setting-corrupt', 'none']);
 
 test('migrasi izin business_health_check.* idempoten dan selaras dengan seeder', function () {
     $migration = require database_path('migrations/2026_12_31_000301_add_business_health_check_create_export_permissions.php');

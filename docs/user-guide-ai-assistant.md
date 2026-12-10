@@ -24,7 +24,7 @@ memerlukan data yang tidak boleh Anda lihat, asisten menolak menjawab dengan dat
 
 ## Jenis Pertanyaan yang Dapat Dijawab
 
-Asisten memiliki **24 alat (tool)**: 20 alat baca data dan 4 alat pembuat draf (lihat bagian
+Asisten memiliki **25 alat (tool)**: 21 alat baca data dan 4 alat pembuat draf (lihat bagian
 **Draf Dokumen**). Setiap alat hanya aktif bila Anda memegang izin yang disebut pada kolom
 **Izin yang dibutuhkan**; data juga dibatasi sesuai cabang dan perusahaan aktif Anda.
 

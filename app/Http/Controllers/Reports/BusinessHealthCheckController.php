@@ -65,9 +65,10 @@ class BusinessHealthCheckController extends Controller
             $branchId = $this->branchResolver->resolve($user, (int) $filters['branch_id'], strict: true, companyId: $companyId);
             $query->where('branch_id', $branchId);
         } elseif (! $canViewAll) {
-            // Tanpa hak view_all_branches: tidak pernah baris konsolidasi, hanya cabang yang diizinkan.
-            $query->whereNotNull('branch_id')
-                ->whereIn('branch_id', $this->branchResolver->allowedBranchIds($user, $companyId));
+            // Tanpa hak view_all_branches: tidak pernah baris konsolidasi, hanya cabang user. Resolusi
+            // strict fail-closed: user tanpa penempatan cabang aktif mendapat 403, bukan seluruh cabang.
+            $branchId = $this->branchResolver->resolve($user, null, strict: true, companyId: $companyId);
+            $query->where('branch_id', $branchId);
         }
 
         if (isset($filters['health_grade'])) {
@@ -180,9 +181,8 @@ class BusinessHealthCheckController extends Controller
             return;
         }
 
-        if (! in_array((int) $check->branch_id, $this->branchResolver->allowedBranchIds($user, $companyId), true)) {
-            throw $this->branchForbidden();
-        }
+        // Strict: user tanpa penempatan cabang aktif atau cabang di luar izin = 403 (fail-closed).
+        $this->branchResolver->resolve($user, (int) $check->branch_id, strict: true, companyId: $companyId);
     }
 
     private function currentUser(): User

@@ -19,10 +19,12 @@ use App\Services\Assistant\Llm\OpenAiCompatibleClient;
 use App\Services\Assistant\Tools\BusinessHealthSummaryTool;
 use App\Services\Assistant\Tools\ToolRegistry;
 use App\Services\BusinessHealthCheck\BhcAiNarrativeEnricher;
+use App\Services\BusinessHealthCheck\BhcBenchmarkRegistry;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Validation\ValidationException;
 
 uses(RefreshDatabase::class)->group('business-health-check');
 
@@ -180,7 +182,13 @@ test('prompt LLM tidak memuat title snapshot, nama pihak, NPWP, maupun teks beba
         ->and($userMessage['period'])->toBe(['start' => '2026-01-01', 'end' => '2026-06-30'])
         ->and($userMessage['overall_score'])->toBe('58.50')
         ->and($userMessage['dimensions'][0]['indicators'][0])->toBe([
-            'code' => 'KES-02', 'status' => 'critical', 'score' => '20.00', 'raw_value' => '0.80', 'unit' => 'ratio', 'target_benchmark' => 'Target >= 1,5x',
+            'code' => 'KES-02',
+            'status' => 'critical',
+            'score' => '20.00',
+            'raw_value' => '0.80',
+            'unit' => 'ratio',
+            // Target diambil dari registry sesuai profil + locale, bukan dari string bebas payload.
+            'target_benchmark' => app(BhcBenchmarkRegistry::class)->targetBenchmark('KES-02', 'general_trading', 'id'),
         ])
         ->and($decoded['messages'][0]['role'])->toBe('system')
         ->and($employee->exists)->toBeTrue();
@@ -486,4 +494,42 @@ test('tanpa snapshot: skor dihitung sinkron on-the-fly, bukan error', function (
         ->and($data['period_start'])->toBe('2026-01-01')
         ->and($data['narrative_source'])->toBe(BusinessHealthCheck::NARRATIVE_DETERMINISTIC)
         ->and($data['dimensions'])->toHaveCount(6);
+});
+
+test('periode kosong atau berisi spasi dinormalisasi ke null tanpa SQL error', function (array $period, string $expectedSource) {
+    $company = Company::factory()->create(['is_default' => true]);
+    $branch = Branch::factory()->create(['company_id' => $company->id]);
+    $user = bhcSecUser(['business_health_check.view'], $branch);
+
+    if ($expectedSource === 'snapshot') {
+        bhcSecSnapshot($company, $branch, '77.77', $user);
+    }
+
+    $data = bhcSecInvoke($user, ['branch_id' => $branch->id] + $period);
+
+    expect($data['available'])->toBeTrue()
+        ->and($data['source'])->toBe($expectedSource);
+
+    if ($expectedSource === 'snapshot') {
+        expect($data['overall_score'])->toBe('77.77')
+            ->and($data['period_start'])->toBe('2026-01-01')
+            ->and($data['period_end'])->toBe('2026-06-30');
+    } else {
+        // Rentang YTD default: awal tahun berjalan s/d hari ini (argumen kosong tidak boleh menjadi DATE '').
+        expect($data['period_start'])->toBe(now()->startOfYear()->toDateString())
+            ->and($data['period_end'])->toBe(now()->toDateString());
+    }
+})->with([
+    'string kosong dengan snapshot terakhir' => [['period_start' => '', 'period_end' => ''], 'snapshot'],
+    'spasi dengan snapshot terakhir' => [['period_start' => '   ', 'period_end' => '   '], 'snapshot'],
+    'string kosong tanpa snapshot (YTD)' => [['period_start' => '', 'period_end' => ''], 'on_the_fly'],
+]);
+
+test('periode mulai kosong dengan periode akhir terisi ditolak ValidationException', function () {
+    $company = Company::factory()->create(['is_default' => true]);
+    $branch = Branch::factory()->create(['company_id' => $company->id]);
+    $user = bhcSecUser(['business_health_check.view'], $branch);
+
+    expect(fn () => bhcSecInvoke($user, ['branch_id' => $branch->id, 'period_start' => '', 'period_end' => '2026-03-31']))
+        ->toThrow(ValidationException::class);
 });

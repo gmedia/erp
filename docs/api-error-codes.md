@@ -351,6 +351,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `consolidation.run_already_exists` | 422 | `POST /api/consolidation-runs` | A run for this parent company, fiscal year, as-of date, and reporting currency already exists. |
 | `consolidation.elimination_not_manual` | 422 | `DELETE /api/consolidation-runs/{consolidation_run}/eliminations/{elimination}` | Automatic eliminations cannot be deleted. |
 | `consolidation.run_locked` | 422 | `POST .../recompute`, `POST`/`DELETE .../eliminations`, `POST .../lock` on `/api/consolidation-runs/{consolidation_run}` | This consolidation run is locked and can no longer be changed. |
+| `business_health_check.fiscal_year_missing` | 422 | `POST /api/business-health-checks` | No fiscal year covers the selected period. Create the fiscal year before running a business health check. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 
