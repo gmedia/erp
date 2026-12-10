@@ -44,11 +44,14 @@ class UpdatePosOrderAction
                 'customer_id' => array_key_exists('customer_id', $data)
                     ? $this->resolvePosCustomerId($terminal, $data['customer_id'])
                     : $locked->customer_id,
-                'counterparty_name' => $data['counterparty_name'] ?? $locked->counterparty_name,
-                'counterparty_npwp_16' => $data['counterparty_npwp_16'] ?? $locked->counterparty_npwp_16,
-                'counterparty_nik' => $data['counterparty_nik'] ?? $locked->counterparty_nik,
-                'counterparty_nitku_22' => $data['counterparty_nitku_22'] ?? $locked->counterparty_nitku_22,
-                'counterparty_address' => $data['counterparty_address'] ?? $locked->counterparty_address,
+                'tax_treatment' => array_key_exists('tax_treatment', $data) && $data['tax_treatment'] !== null
+                    ? (string) $data['tax_treatment']
+                    : $locked->tax_treatment,
+                'counterparty_name' => array_key_exists('counterparty_name', $data) ? $data['counterparty_name'] : $locked->counterparty_name,
+                'counterparty_npwp_16' => array_key_exists('counterparty_npwp_16', $data) ? $data['counterparty_npwp_16'] : $locked->counterparty_npwp_16,
+                'counterparty_nik' => array_key_exists('counterparty_nik', $data) ? $data['counterparty_nik'] : $locked->counterparty_nik,
+                'counterparty_nitku_22' => array_key_exists('counterparty_nitku_22', $data) ? $data['counterparty_nitku_22'] : $locked->counterparty_nitku_22,
+                'counterparty_address' => array_key_exists('counterparty_address', $data) ? $data['counterparty_address'] : $locked->counterparty_address,
                 'subtotal' => $totals['subtotal'],
                 'discount_amount' => $totals['discount_amount'],
                 'dpp_amount' => $totals['dpp_amount'],

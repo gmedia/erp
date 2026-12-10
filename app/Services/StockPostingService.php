@@ -485,8 +485,11 @@ class StockPostingService
     {
         $order->loadMissing('items.product', 'warehouse');
 
-        $movedAt = $order->effective_posting_date->copy()->startOfDay();
-        $this->assertFiscalYearOpen($movedAt);
+        // Kronologis: movement POS tidak boleh disisipkan di belakang movement hari yang sama pada
+        // scope (product, warehouse) — sama seperti postLandedCost() — agar unit_cost historis tidak
+        // ditulis ulang oleh rebuildBalances().
+        $baseMovedAt = max(now(), $order->effective_posting_date->copy()->startOfDay());
+        $this->assertFiscalYearOpen($baseMovedAt);
 
         $outflows = [];
 
@@ -509,6 +512,15 @@ class StockPostingService
                 continue;
             }
 
+            $latestMovedAt = StockMovement::query()
+                ->where('product_id', (int) $item->product_id)
+                ->where('warehouse_id', (int) $order->warehouse_id)
+                ->max('moved_at');
+            $latestMovedAt = $latestMovedAt !== null ? Carbon::parse($latestMovedAt) : null;
+            $movedAt = $latestMovedAt !== null && $latestMovedAt->gt($baseMovedAt)
+                ? $latestMovedAt->copy()
+                : $baseMovedAt->copy();
+
             $movement = $this->record([
                 'movement_type' => 'sales',
                 'reference_type' => PosOrder::class,
@@ -525,6 +537,25 @@ class StockPostingService
                 'created_by' => $order->cashier_user_id ?? Auth::id(),
             ], $item->product);
 
+            // Nomor seri yang dipindai kasir menjadi alokasi dokumen eksplisit agar
+            // AllocateStockLotsService::dispatchSerials() memvalidasi & mengeluarkan serial fisik
+            // tersebut (bukan auto-pick FIFO).
+            if ($item->product->usesSerialTracking() && ! empty($item->scanned_serial_numbers)) {
+                DocumentLotAllocation::query()
+                    ->where('document_item_type', 'pos_order_items')
+                    ->where('document_item_id', (int) $item->id)
+                    ->delete();
+
+                foreach ($item->scanned_serial_numbers as $serialNumber) {
+                    DocumentLotAllocation::query()->create([
+                        'document_item_type' => 'pos_order_items',
+                        'document_item_id' => (int) $item->id,
+                        'serial_number' => (string) $serialNumber,
+                        'quantity' => '1',
+                    ]);
+                }
+            }
+
             $this->allocateLots($movement, 'outbound', 'pos_order_items', (int) $item->id);
 
             $scopes[] = [(int) $item->product_id, (int) $order->warehouse_id];
@@ -533,7 +564,7 @@ class StockPostingService
         $this->rebuildBalances($scopes);
 
         // Checkout online non-sync: kekurangan stok harus ditolak bersih, bukan meninggalkan saldo negatif.
-        $this->assertNoNegativeStockFrom($outflows, $movedAt);
+        $this->assertNoNegativeStockFrom($outflows, $baseMovedAt);
 
         foreach ($order->items as $item) {
             $quantity = $this->decimalString((string) $item->quantity);

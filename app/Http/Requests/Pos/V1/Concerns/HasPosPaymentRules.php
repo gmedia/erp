@@ -28,7 +28,7 @@ trait HasPosPaymentRules
     /**
      * @return array<string, mixed>
      */
-    private function posPaymentRules(bool $required = true): array
+    private function posPaymentRules(bool $required = true, bool $validateUploadTokens = true): array
     {
         return [
             'payments' => $required
@@ -40,7 +40,9 @@ trait HasPosPaymentRules
             'payments.*.channel_code' => ['nullable', 'string', 'max:32'],
             'payments.*.external_reference' => ['nullable', 'string', 'max:191'],
             'payments.*.defer_proof_upload' => ['nullable', 'boolean'],
-            'payments.*.upload_id' => ['bail', 'nullable', 'string', 'max:64', new UploadTokenRule('pos_payment_proof')],
+            'payments.*.upload_id' => $validateUploadTokens
+                ? ['bail', 'nullable', 'string', 'max:64', 'distinct', new UploadTokenRule('pos_payment_proof')]
+                : ['bail', 'nullable', 'string', 'max:64', 'distinct'],
         ];
     }
 }
