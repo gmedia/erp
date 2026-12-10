@@ -10,7 +10,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
- * Pesanan POS native (T6C-POS-PR2, #1246). Nominal uang berupa string desimal (BCMath), bukan float.
+ * Pesanan POS native (T6C-POS-PR2, #1246): checkout online, open bill, split payment, dan jurnal POS.
+ * Nominal uang berupa string desimal (BCMath), bukan float.
  *
  * @property int $id
  * @property string $ulid
@@ -56,6 +57,19 @@ use Illuminate\Support\Carbon;
  * @property string|null $notes
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property-read Company $company
+ * @property-read Branch $branch
+ * @property-read Warehouse $warehouse
+ * @property-read PosTerminal $posTerminal
+ * @property-read PosShift $posShift
+ * @property-read User $cashier
+ * @property-read Customer|null $customer
+ * @property-read JournalEntry|null $salesJournalEntry
+ * @property-read JournalEntry|null $cogsJournalEntry
+ * @property-read Collection<int, PosOrderItem> $items
+ * @property-read Collection<int, PosPayment> $payments
+ * @property-read Collection<int, PosStockVariance> $stockVariances
+ * @property-read Collection<int, PaymentIntent> $paymentIntents
  *
  * @mixin \Eloquent
  */

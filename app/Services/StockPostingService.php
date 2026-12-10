@@ -481,12 +481,18 @@ class StockPostingService
      *
      * @return Collection<int, PosOrderItem>
      */
-    public function postPosSale(PosOrder $order): Collection
+    public function postPosSale(PosOrder $order, ?CarbonInterface $movedAtOverride = null): Collection
     {
         $order->loadMissing('items.product', 'warehouse');
 
-        $movedAt = $order->effective_posting_date->copy()->startOfDay();
-        $this->assertFiscalYearOpen($movedAt);
+        // Kronologis: movement POS tidak boleh disisipkan di belakang movement hari yang sama pada
+        // scope (product, warehouse) — sama seperti postLandedCost() — agar unit_cost historis tidak
+        // ditulis ulang oleh rebuildBalances(). Pemanggil sync offline sudah menghitung override
+        // (max now/effective/movement terakhir) yang telah diverifikasi periode terbukanya.
+        $baseMovedAt = $movedAtOverride !== null
+            ? Carbon::instance($movedAtOverride)
+            : max(now(), $order->effective_posting_date->copy()->startOfDay());
+        $this->assertFiscalYearOpen($baseMovedAt);
 
         $outflows = [];
 
@@ -509,6 +515,15 @@ class StockPostingService
                 continue;
             }
 
+            $latestMovedAt = StockMovement::query()
+                ->where('product_id', (int) $item->product_id)
+                ->where('warehouse_id', (int) $order->warehouse_id)
+                ->max('moved_at');
+            $latestMovedAt = $latestMovedAt !== null ? Carbon::parse($latestMovedAt) : null;
+            $movedAt = $latestMovedAt !== null && $latestMovedAt->gt($baseMovedAt)
+                ? $latestMovedAt->copy()
+                : $baseMovedAt->copy();
+
             $movement = $this->record([
                 'movement_type' => 'sales',
                 'reference_type' => PosOrder::class,
@@ -525,6 +540,29 @@ class StockPostingService
                 'created_by' => $order->cashier_user_id ?? Auth::id(),
             ], $item->product);
 
+            // Nomor seri yang dipindai kasir menjadi alokasi dokumen eksplisit agar
+            // AllocateStockLotsService::dispatchSerials() memvalidasi & mengeluarkan serial fisik
+            // tersebut (bukan auto-pick FIFO). Sync offline sudah membuat alokasi parsial lebih dulu
+            // (hanya serial yang benar-benar teralokasi); jangan menimpanya dengan daftar pindaian
+            // penuh agar alokasi parsial tidak berubah menjadi 422 serial_insufficient.
+            if ($item->product->usesSerialTracking() && ! empty($item->scanned_serial_numbers)) {
+                $hasAllocations = DocumentLotAllocation::query()
+                    ->where('document_item_type', 'pos_order_items')
+                    ->where('document_item_id', (int) $item->id)
+                    ->exists();
+
+                if (! $hasAllocations) {
+                    foreach ($item->scanned_serial_numbers as $serialNumber) {
+                        DocumentLotAllocation::query()->create([
+                            'document_item_type' => 'pos_order_items',
+                            'document_item_id' => (int) $item->id,
+                            'serial_number' => (string) $serialNumber,
+                            'quantity' => '1',
+                        ]);
+                    }
+                }
+            }
+
             $this->allocateLots($movement, 'outbound', 'pos_order_items', (int) $item->id);
 
             $scopes[] = [(int) $item->product_id, (int) $order->warehouse_id];
@@ -533,7 +571,7 @@ class StockPostingService
         $this->rebuildBalances($scopes);
 
         // Checkout online non-sync: kekurangan stok harus ditolak bersih, bukan meninggalkan saldo negatif.
-        $this->assertNoNegativeStockFrom($outflows, $movedAt);
+        $this->assertNoNegativeStockFrom($outflows, $baseMovedAt);
 
         foreach ($order->items as $item) {
             $quantity = $this->decimalString((string) $item->quantity);
@@ -1224,7 +1262,13 @@ class StockPostingService
 
     private function decimalString(float|string $value): string
     {
-        return is_string($value) ? $value : sprintf('%.4F', $value);
+        if (is_string($value)) {
+            $value = trim($value);
+
+            return $value === '' ? '0' : $value;
+        }
+
+        return sprintf('%.4F', $value);
     }
 
     private function productionMovementReversed(ProductionOrder $order, StockMovement $original): bool

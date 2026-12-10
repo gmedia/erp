@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\AssignsCompanyId;
 use App\Models\Concerns\HasPublicUlid;
+use App\Models\Concerns\ScopesByCompanyOrGlobalBranch;
 use Database\Factories\CustomerFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -58,7 +59,7 @@ use Illuminate\Support\Carbon;
 class Customer extends Model
 {
     /** @use HasFactory<CustomerFactory> */
-    use AssignsCompanyId, HasFactory, HasPublicUlid;
+    use AssignsCompanyId, HasFactory, HasPublicUlid, ScopesByCompanyOrGlobalBranch;
 
     /**
      * The attributes that are mass assignable.

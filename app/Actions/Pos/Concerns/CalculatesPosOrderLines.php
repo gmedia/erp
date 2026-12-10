@@ -54,7 +54,7 @@ trait CalculatesPosOrderLines
 
         $products = Product::query()
             ->whereIn('id', $productIds)
-            ->where(fn ($query) => $query->where('company_id', $companyId)->orWhereNull('company_id'))
+            ->visibleToCompany($companyId)
             ->get()
             ->keyBy('id');
 
@@ -88,9 +88,21 @@ trait CalculatesPosOrderLines
                 ]);
             }
 
+            // Anti-IDOR/anti-500: satuan eksplisit wajib sama dengan satuan produk (FK aman, 422 bersih).
+            $unitId = isset($row['unit_id']) && $row['unit_id'] !== ''
+                ? (int) $row['unit_id']
+                : (int) $product->unit_id;
+
+            if ($unitId !== (int) $product->unit_id) {
+                throw ValidationException::withMessages([
+                    "items.{$index}.unit_id" => __('pos.unit_mismatch'),
+                ]);
+            }
+
+            $sellingPrice = (string) ($product->selling_price ?? '');
             $unitPrice = isset($row['unit_price']) && $row['unit_price'] !== ''
                 ? $this->posDecimal($row['unit_price'], "items.{$index}.unit_price")
-                : BcMath::round((string) $product->selling_price, 2);
+                : BcMath::round($sellingPrice === '' ? '0' : $sellingPrice, 2);
 
             $lineDiscount = $this->posDecimal($row['discount_amount'] ?? '0', "items.{$index}.discount_amount");
             $gross = bcmul($quantity, $unitPrice, 2);
@@ -106,7 +118,7 @@ trait CalculatesPosOrderLines
             $prepared[] = [
                 'product' => $product,
                 'product_id' => (int) $product->id,
-                'unit_id' => (int) ($row['unit_id'] ?? $product->unit_id),
+                'unit_id' => $unitId,
                 'quantity' => $quantity,
                 'unit_price' => $unitPrice,
                 'discount_amount' => $lineDiscount,
@@ -233,8 +245,8 @@ trait CalculatesPosOrderLines
             return [$base, '0.00', $base];
         }
 
-        $ratePercent = (string) $rule->rate_percent;
-        $multiplier = (string) $rule->dpp_multiplier;
+        $ratePercent = $this->decimalOrZero($rule->rate_percent);
+        $multiplier = $this->decimalOrZero($rule->dpp_multiplier);
 
         if ((bool) $rule->is_inclusive) {
             $effectiveRate = bcmul($ratePercent, $multiplier, 8);
@@ -302,6 +314,17 @@ trait CalculatesPosOrderLines
         throw ValidationException::withMessages([
             $attribute => __('pos.invalid_decimal_amount', ['attribute' => $attribute]),
         ]);
+    }
+
+    /**
+     * Nilai desimal aman untuk BCMath: string kosong/null menjadi `0` (PHP 8.4 melempar ValueError
+     * bila fungsi BCMath menerima string kosong).
+     */
+    private function decimalOrZero(mixed $value): string
+    {
+        $string = trim((string) ($value ?? ''));
+
+        return $string === '' ? '0' : $string;
     }
 
     /**

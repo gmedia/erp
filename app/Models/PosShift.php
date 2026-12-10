@@ -10,7 +10,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
- * Shift kasir POS (T6C-POS-PR1, #1244). Nominal uang berupa string desimal (BCMath), bukan float.
+ * Shift kasir POS native (T6C-POS-PR1, #1244): kas awal, kas diharapkan, dan selisih kas Z-Report.
+ * Nominal uang berupa string desimal (BCMath), bukan float.
  *
  * @property int $id
  * @property string $ulid
@@ -35,6 +36,15 @@ use Illuminate\Support\Carbon;
  * @property string|null $notes
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property-read Company $company
+ * @property-read Branch $branch
+ * @property-read Warehouse $warehouse
+ * @property-read PosTerminal $posTerminal
+ * @property-read User $cashier
+ * @property-read User|null $closedBy
+ * @property-read User|null $approvedVarianceBy
+ * @property-read JournalEntry|null $closingJournalEntry
+ * @property-read Collection<int, PosCashMovement> $cashMovements
  *
  * @mixin \Eloquent
  */

@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
- * Terminal kasir POS per cabang/gudang (T6C-POS-PR1, #1244).
+ * Terminal POS native (T6C-POS-PR1, #1244): konteks perusahaan/cabang/gudang dikunci dari baris ini.
  *
  * @property int $id
  * @property string $ulid
@@ -31,6 +31,13 @@ use Illuminate\Support\Carbon;
  * @property bool $is_active
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property-read Company $company
+ * @property-read Branch $branch
+ * @property-read Warehouse $warehouse
+ * @property-read Account $cashDrawerAccount
+ * @property-read Customer|null $defaultWalkinCustomer
+ * @property-read PaymentGatewayConfig|null $paymentGatewayConfig
+ * @property-read Collection<int, PosShift> $shifts
  *
  * @mixin \Eloquent
  */
