@@ -3,6 +3,7 @@
 namespace App\Actions\Uploads;
 
 use App\Models\ChunkedUpload;
+use App\Support\BrandingStorage;
 use App\Support\ExportStorage;
 use App\Support\Uploads\UploadPurposePolicy;
 use Illuminate\Contracts\Filesystem\Filesystem;
@@ -28,9 +29,11 @@ class PromoteChunkedUploadAction
      */
     public static function diskFor(string $purpose): string
     {
-        return config('uploads.purposes.' . $purpose . '.disk') === 'export'
-            ? ExportStorage::diskName()
-            : (string) config('uploads.disk');
+        return match (config('uploads.purposes.' . $purpose . '.disk')) {
+            'export' => ExportStorage::diskName(),
+            'branding' => BrandingStorage::diskName(),
+            default => (string) config('uploads.disk'),
+        };
     }
 
     /**
