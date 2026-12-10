@@ -9040,5 +9040,10 @@
     "payment_gateway.settlement_item_not_eligible": "This bank statement line cannot be matched to a gateway settlement (the reconciliation is closed, or the line is not an unmatched incoming credit).",
     "payment_gateway.settlement_intents_invalid": "One or more selected payments are not paid, not from this gateway configuration, or were already settled.",
     "payment_gateway.settlement_fee_variance_too_large": "The batch fee difference is unusually large. Check the selected payments or confirm the large fee variance explicitly.",
-    "payment_gateway.settlement_account_unresolved": "The bank, clearing, or fee account has no active leaf counterpart in the COA effective on the statement date."
+    "payment_gateway.settlement_account_unresolved": "The bank, clearing, or fee account has no active leaf counterpart in the COA effective on the statement date.",
+    "pos.token_scope_restricted": "This token is restricted to the POS cashier app and cannot access this resource.",
+    "pos.terminal_inactive": "This POS terminal is inactive.",
+    "pos.terminal_access_denied": "You do not have access to operate this POS terminal.",
+    "pos.pkce_invalid": "The POS sign-in session is invalid, expired, or already used.",
+    "pos.unsynced_logout_requires_supervisor": "Unsynced transactions are pending. A different supervisor must authorize this sign-out."
 }
