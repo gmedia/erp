@@ -130,7 +130,7 @@ class PortalAccountController extends Controller
 
     public function destroy(PortalAccount $portalAccount): JsonResponse
     {
-        return $this->destroyModel($portalAccount);
+        return DB::transaction(fn (): JsonResponse => $this->destroyModel($portalAccount));
     }
 
     /**
