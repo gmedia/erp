@@ -95,12 +95,12 @@ export function useSetMobileAppReleaseActive() {
     return useMutation<
         MobileAppRelease,
         Error,
-        { id: number; active: boolean }
+        { ulid: string; active: boolean }
     >({
-        mutationFn: async ({ id, active }) => {
+        mutationFn: async ({ ulid, active }) => {
             const action = active ? 'activate' : 'deactivate';
             const response = await axios.patch(
-                `/api/mobile-app-releases/${id}/${action}`,
+                `/api/mobile-app-releases/${ulid}/${action}`,
             );
 
             return response.data as MobileAppRelease;
