@@ -45,6 +45,7 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/admin/payment-gateways': 'payment-gateways',
     '/pos/terminals': 'pos-retail#mengelola-terminal-pos',
     '/pos/shifts': 'pos-retail#audit-shift-dan-z-report',
+    '/pos/variances': 'pos-retail#rekonsiliasi-selisih-stok-offline',
     '/reports/balance-sheet': 'financial-reports#laporan-neraca',
     '/reports/business-health-check': 'business-health-check',
     '/reports/cash-flow': 'financial-reports#laporan-arus-kas',

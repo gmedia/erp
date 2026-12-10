@@ -61,6 +61,7 @@ class VendorPortalBillResource extends JsonResource
             'discount_amount' => (string) $this->resource->discount_amount,
             'grand_total' => (string) $this->resource->grand_total,
             'amount_paid' => (string) $this->resource->amount_paid,
+            'withholding_tax_amount' => (string) $this->resource->withholding_tax_amount,
             'amount_due' => (string) $this->resource->amount_due,
             'status' => $this->resource->status,
             'notes' => $this->resource->notes,

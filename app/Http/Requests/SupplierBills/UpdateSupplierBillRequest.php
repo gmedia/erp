@@ -23,6 +23,8 @@ class UpdateSupplierBillRequest extends AbstractSupplierBillRequest
             $this->validatePostedDocumentLock($validator, $document);
             // B5: PUT tanpa currency memakai mata uang tersimpan (IDR tidak boleh kurs selain 1).
             $this->validateDocumentExchangeRate($validator, $document?->currency);
+            // Tautan baris PO tidak boleh lintas dokumen (anti tagih ganda, #1295).
+            $this->validatePurchaseOrderItemOwnership($validator);
         });
     }
 

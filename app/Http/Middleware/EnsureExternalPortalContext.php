@@ -4,9 +4,9 @@ namespace App\Http\Middleware;
 
 use App\Domain\Company\CompanyScopeResolver;
 use App\Exceptions\ApiErrorException;
+use App\Models\Company;
 use App\Models\Customer;
 use App\Models\PortalAccount;
-use App\Models\Setting;
 use App\Models\Supplier;
 use Closure;
 use Illuminate\Http\Request;
@@ -19,7 +19,8 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * Fail-closed berlapis:
  * 1. Hanya `PortalAccount` dengan token Sanctum asli (bukan sesi web / `TransientToken`).
- * 2. Setting `portal_enabled` harus aktif (bawaan `false`) dan akun harus `is_active`.
+ * 2. Perusahaan akun wajib `is_active` **dan** `portal_enabled` (gerbang per tenant, bawaan
+ *    `false`; setting global tidak dipakai karena tidak ber-`company_id`), akun harus `is_active`.
  * 3. Token wajib ber-ability persis `portal:{portal_type}` — wildcard `*` dan tipe lain ditolak.
  * 4. Parameter middleware opsional `:customer` / `:supplier` wajib cocok dengan tipe akun.
  * 5. `Customer`/`Supplier` tertaut wajib berasal dari `company_id` akun (anti-IDOR lintas tenant).
@@ -47,7 +48,7 @@ class EnsureExternalPortalContext
             throw ApiErrorException::translated(403, 'portal.external_account_required', 'portal.external_account_required');
         }
 
-        if (! $this->portalEnabled()) {
+        if (! $this->companyPortalEnabled((int) $user->company_id)) {
             throw ApiErrorException::translated(403, 'portal.disabled', 'portal.disabled');
         }
 
@@ -97,9 +98,16 @@ class EnsureExternalPortalContext
         return $next($request);
     }
 
-    private function portalEnabled(): bool
+    /**
+     * Gerbang portal per perusahaan: perusahaan harus aktif dan portal-nya diaktifkan admin.
+     */
+    private function companyPortalEnabled(int $companyId): bool
     {
-        return filter_var(Setting::get('portal_enabled', false), FILTER_VALIDATE_BOOLEAN);
+        return Company::query()
+            ->whereKey($companyId)
+            ->where('is_active', true)
+            ->where('portal_enabled', true)
+            ->exists();
     }
 
     /**

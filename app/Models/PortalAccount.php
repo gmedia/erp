@@ -88,6 +88,11 @@ class PortalAccount extends Authenticatable
         static::saving(function (self $account): void {
             $account->assertPartyInvariant();
         });
+
+        // Hapus akun harus mencabut seluruh token portalnya, bukan hanya mengandalkan FK DB.
+        static::deleting(function (self $account): void {
+            $account->tokens()->delete();
+        });
     }
 
     public function company(): BelongsTo

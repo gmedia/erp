@@ -149,6 +149,7 @@ async function approveAsAdmin(
         pending?: Array<{
             request?: {
                 id?: number;
+                ulid?: string;
                 approvable_id?: number;
                 approvable_type?: string;
             };
@@ -160,13 +161,13 @@ async function approveAsAdmin(
             item.request?.approvable_type === type,
     );
     expect(
-        step?.request?.id,
+        step?.request?.ulid,
         `persetujuan tertunda untuk ${type} #${approvableId}`,
     ).toBeTruthy();
     const approved = await sendJson(
         page,
         'POST',
-        `/api/my-approvals/${step?.request?.id}/approve`,
+        `/api/my-approvals/${step?.request?.ulid}/approve`,
         {
             comments: 'Disetujui keuangan',
         },

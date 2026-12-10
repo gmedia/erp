@@ -9,12 +9,12 @@ use App\Models\ChunkedUpload;
 use App\Models\CoaVersion;
 use App\Models\Company;
 use App\Models\Customer;
+use App\Models\Employment;
 use App\Models\FiscalYear;
 use App\Models\JournalEntry;
 use App\Models\PortalAccount;
 use App\Models\Product;
 use App\Models\PurchaseOrder;
-use App\Models\Setting;
 use App\Models\Supplier;
 use App\Models\SupplierBill;
 use App\Models\User;
@@ -27,6 +27,7 @@ use Laravel\Sanctum\Sanctum;
 
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\postJson;
+use function Pest\Laravel\putJson;
 
 uses(RefreshDatabase::class)->group('portal');
 
@@ -48,7 +49,7 @@ function vendorPortalCoa(): array
 
     if ($fiscalYear === null) {
         $fiscalYear = FiscalYear::query()->create([
-            'name' => 'FY-'.now()->format('Y'),
+            'name' => 'FY-' . now()->format('Y'),
             'start_date' => now()->startOfYear()->toDateString(),
             'end_date' => now()->endOfYear()->toDateString(),
             'status' => 'open',
@@ -62,7 +63,7 @@ function vendorPortalCoa(): array
 
     if ($coaVersion === null) {
         $coaVersion = CoaVersion::query()->create([
-            'name' => 'COA Portal '.now()->format('Y'),
+            'name' => 'COA Portal ' . now()->format('Y'),
             'fiscal_year_id' => $fiscalYear->id,
             'status' => 'active',
         ]);
@@ -119,7 +120,9 @@ function vendorPortalCoa(): array
  */
 function vendorPortalWorld(string $label = 'A', ?Company $company = null, ?Branch $branch = null): array
 {
-    $company ??= Company::factory()->create();
+    // T5B-PR1 (#1292): gerbang portal kini per perusahaan (`companies.portal_enabled`),
+    // bukan setting global tanpa `company_id`.
+    $company ??= Company::factory()->create(['portal_enabled' => true]);
     $branch ??= Branch::factory()->create(['company_id' => $company->id]);
 
     $supplier = Supplier::factory()->create([
@@ -131,16 +134,16 @@ function vendorPortalWorld(string $label = 'A', ?Company $company = null, ?Branc
         'company_id' => $company->id,
         'portal_type' => PortalAccount::TYPE_SUPPLIER,
         'supplier_id' => $supplier->id,
-        'name' => 'Vendor '.$label,
-        'email' => 'vendor-'.$label.'-'.uniqid().'@example.com',
+        'name' => 'Vendor ' . $label,
+        'email' => 'vendor-' . $label . '-' . uniqid() . '@example.com',
         'password' => 'password',
         'is_active' => true,
     ]);
 
     $warehouse = Warehouse::query()->create([
         'branch_id' => $branch->id,
-        'code' => 'WH-'.$label.'-'.uniqid(),
-        'name' => 'Gudang '.$label,
+        'code' => 'WH-' . $label . '-' . uniqid(),
+        'name' => 'Gudang ' . $label,
     ]);
 
     $product = Product::factory()->create();
@@ -154,11 +157,6 @@ function vendorPortalWorld(string $label = 'A', ?Company $company = null, ?Branc
         'product' => $product,
         'coa' => vendorPortalCoa(),
     ];
-}
-
-function vendorPortalEnable(): void
-{
-    Setting::set('portal_enabled', true);
 }
 
 /**
@@ -178,7 +176,7 @@ function vendorPortalLogin(array $world): string
  */
 function vendorPortalHeaders(string $token): array
 {
-    return ['Authorization' => 'Bearer '.$token];
+    return ['Authorization' => 'Bearer ' . $token];
 }
 
 /**
@@ -231,7 +229,7 @@ function vendorPortalBill(array $world, array $overrides = []): SupplierBill
         'supplier_id' => $world['supplier']->id,
         'branch_id' => $world['branch']->id,
         'fiscal_year_id' => $world['coa']['fiscal_year']->id,
-        'supplier_invoice_number' => 'INV-'.uniqid(),
+        'supplier_invoice_number' => 'INV-' . uniqid(),
         'bill_date' => now()->toDateString(),
         'due_date' => now()->addDays(30)->toDateString(),
         'payment_terms' => 'Net 30',
@@ -267,7 +265,7 @@ function vendorPortalPayment(array $world, array $overrides = []): ApPayment
         'base_amount' => '500.00',
         'total_allocated' => '500.00',
         'total_unallocated' => '0.00',
-        'reference' => 'TRF-'.uniqid(),
+        'reference' => 'TRF-' . uniqid(),
         'status' => 'confirmed',
         'created_by' => null,
         ...$overrides,
@@ -279,7 +277,7 @@ function vendorPortalPayment(array $world, array $overrides = []): ApPayment
  */
 function vendorPortalUpload(string $token, ?string $content = null, string $fileName = 'tagihan-vendor.pdf'): string
 {
-    $content ??= '%PDF-1.4'.str_repeat('0', (1024 * 1024) - 8);
+    $content ??= '%PDF-1.4' . str_repeat('0', (1024 * 1024) - 8);
 
     $uploadId = postJson('/api/portal/v1/vendor/uploads', [
         'purpose' => SubmitVendorBillAction::ATTACHMENT_PURPOSE,
@@ -296,7 +294,7 @@ function vendorPortalUpload(string $token, ?string $content = null, string $file
             [],
             [],
             ['chunk' => UploadedFile::fake()->createWithContent('chunk', $chunk)],
-            ['HTTP_AUTHORIZATION' => 'Bearer '.$token, 'HTTP_ACCEPT' => 'application/json'],
+            ['HTTP_AUTHORIZATION' => 'Bearer ' . $token, 'HTTP_ACCEPT' => 'application/json'],
         )->assertOk();
     }
 
@@ -315,7 +313,7 @@ function vendorPortalBillPayload(PurchaseOrder $purchaseOrder, string $uploadId,
 
     return [
         'purchase_order_id' => $purchaseOrder->id,
-        'supplier_invoice_number' => 'VINV-'.uniqid(),
+        'supplier_invoice_number' => 'VINV-' . uniqid(),
         'supplier_invoice_date' => now()->toDateString(),
         'bill_date' => now()->toDateString(),
         'due_date' => now()->addDays(30)->toDateString(),
@@ -340,8 +338,6 @@ beforeEach(function (): void {
     config()->set('uploads.disk', 'local');
     config()->set('uploads.chunks_disk', 'local');
     Storage::fake('local');
-
-    vendorPortalEnable();
 });
 
 test('ringkasan portal vendor memakai BCMath dan hanya menghitung dokumen yang terlihat', function (): void {
@@ -446,6 +442,7 @@ test('alur chunk upload 1 MB lalu pengajuan tagihan draft tanpa jurnal GL', func
         vendorPortalHeaders($token),
     )->assertCreated()
         ->assertJsonPath('data.status', 'draft')
+        ->assertJsonPath('data.bill_number', fn ($value): bool => is_string($value) && preg_match('/^BILL-\d{4}-\d{6}$/', $value) === 1)
         ->assertJsonPath('data.purchase_order.ulid', $purchaseOrder->ulid)
         ->assertJsonPath('data.submitted_via_portal', true)
         ->assertJsonPath('data.subtotal', '10000.00')
@@ -456,6 +453,12 @@ test('alur chunk upload 1 MB lalu pengajuan tagihan draft tanpa jurnal GL', func
     $bill = SupplierBill::query()->where('ulid', $response->json('data.ulid'))->firstOrFail();
 
     expect($bill->status)->toBe('draft')
+        ->and($bill->bill_number)->toMatch('/^BILL-\d{4}-\d{6}$/')
+        // PSAK 10: snapshot kurs & base_* wajib terisi pada `bill_date` (bukan null).
+        ->and((string) $bill->exchange_rate)->toBe('1.000000')
+        ->and((string) $bill->base_subtotal)->toBe('10000.00')
+        ->and((string) $bill->base_tax_amount)->toBe('1100.00')
+        ->and((string) $bill->base_grand_total)->toBe('11100.00')
         ->and($bill->journal_entry_id)->toBeNull()
         ->and($bill->portal_account_id)->toBe($world['account']->id)
         ->and($bill->purchase_order_id)->toBe($purchaseOrder->id)
@@ -534,7 +537,7 @@ test('nomor faktur pemasok duplikat ditolak', function (): void {
     $token = vendorPortalLogin($world);
     $purchaseOrder = vendorPortalPurchaseOrder($world);
 
-    $invoiceNumber = 'VINV-DUPLICATE-'.uniqid();
+    $invoiceNumber = 'VINV-DUPLICATE-' . uniqid();
 
     postJson(
         '/api/portal/v1/vendor/bills',
@@ -630,7 +633,7 @@ test('anti-IDOR satu perusahaan: resource dan token unggah supplier lain tidak d
         [],
         [],
         ['chunk' => UploadedFile::fake()->createWithContent('chunk', 'x')],
-        ['HTTP_AUTHORIZATION' => 'Bearer '.$tokenB, 'HTTP_ACCEPT' => 'application/json'],
+        ['HTTP_AUTHORIZATION' => 'Bearer ' . $tokenB, 'HTTP_ACCEPT' => 'application/json'],
     );
 
     $hijackChunk->assertNotFound();
@@ -692,7 +695,7 @@ test('token customer dan staf internal ditolak 403 di endpoint vendor', function
         'portal_type' => PortalAccount::TYPE_CUSTOMER,
         'customer_id' => $customer->id,
         'name' => 'Pelanggan Portal',
-        'email' => 'customer-'.uniqid().'@example.com',
+        'email' => 'customer-' . uniqid() . '@example.com',
         'password' => 'password',
         'is_active' => true,
     ]);
@@ -738,4 +741,154 @@ test('purpose unggahan selain lampiran tagihan vendor ditolak', function (): voi
         'file_name' => 'tagihan.exe',
         'file_size' => 100,
     ], vendorPortalHeaders($token))->assertStatus(422)->assertJsonValidationErrors('file_name');
+});
+
+test('staf AP yang menyunting dan mengonfirmasi tagihan vendor mempertahankan tautan baris PO', function (): void {
+    $world = vendorPortalWorld();
+    $token = vendorPortalLogin($world);
+    $purchaseOrder = vendorPortalPurchaseOrder($world);
+    $purchaseOrderItem = $purchaseOrder->items()->firstOrFail();
+
+    $response = postJson(
+        '/api/portal/v1/vendor/bills',
+        vendorPortalBillPayload($purchaseOrder, vendorPortalUpload($token)),
+        vendorPortalHeaders($token),
+    )->assertCreated();
+
+    $bill = SupplierBill::query()->where('ulid', $response->json('data.ulid'))->firstOrFail();
+    $billItem = $bill->items()->firstOrFail();
+
+    // Akun kontrol AP untuk posting jurnal saat konfirmasi.
+    Account::query()->create([
+        'coa_version_id' => $world['coa']['coa_version']->id,
+        'code' => '21100',
+        'name' => 'Accounts Payable',
+        'type' => 'liability',
+        'sub_type' => 'current_liability',
+        'normal_balance' => 'credit',
+        'level' => 1,
+        'is_active' => true,
+        'is_cash_flow' => false,
+    ]);
+
+    $staff = createTestUserWithPermissions(['supplier_bill', 'supplier_bill.edit']);
+
+    // Perusahaan aktif staf = perusahaan tagihan (bukan perusahaan default hasil migrasi).
+    Employment::factory()->create([
+        'employee_id' => $staff->employee->id,
+        'company_id' => $world['company']->id,
+        'branch_id' => $world['branch']->id,
+        'is_current' => true,
+    ]);
+
+    $this->app['auth']->forgetGuards();
+    Sanctum::actingAs($staff, ['*']);
+
+    $itemPayload = [
+        'product_id' => $billItem->product_id,
+        'account_id' => $billItem->account_id,
+        'description' => $billItem->description,
+        'quantity' => (string) $billItem->quantity,
+        'unit_price' => (string) $billItem->unit_price,
+        'discount_percent' => (string) $billItem->discount_percent,
+        'tax_percent' => (string) $billItem->tax_percent,
+    ];
+
+    // Baris PO dari PO lain ditolak: tautan tidak boleh lintas dokumen.
+    $otherPurchaseOrder = vendorPortalPurchaseOrder($world);
+
+    putJson("/api/supplier-bills/{$bill->ulid}", [
+        'items' => [[
+            ...$itemPayload,
+            'purchase_order_item_id' => $otherPurchaseOrder->items()->firstOrFail()->id,
+        ]],
+    ])->assertStatus(422)->assertJsonValidationErrors('items.0.purchase_order_item_id');
+
+    // Staf AP menyunting items: tautan baris PO wajib ikut tersimpan (bukan null).
+    putJson("/api/supplier-bills/{$bill->ulid}", [
+        'items' => [[
+            ...$itemPayload,
+            'purchase_order_item_id' => $purchaseOrderItem->id,
+        ]],
+    ])->assertOk()->assertJsonPath('data.items.0.purchase_order_item_id', $purchaseOrderItem->id);
+
+    putJson("/api/supplier-bills/{$bill->ulid}", ['status' => 'confirmed'])
+        ->assertOk()
+        ->assertJsonPath('data.status', 'confirmed');
+
+    expect($bill->refresh()->items()->firstOrFail()->purchase_order_item_id)->toBe($purchaseOrderItem->id);
+
+    // Kembali ke sesi vendor: sisa kuantitas PO tetap terpakai, tagih ganda ditolak.
+    $this->app['auth']->forgetGuards();
+
+    $secondBill = vendorPortalBillPayload($purchaseOrder, vendorPortalUpload($token));
+    $secondBill['items'][0]['quantity'] = '1.00';
+
+    postJson('/api/portal/v1/vendor/bills', $secondBill, vendorPortalHeaders($token))
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('items.0.quantity');
+});
+
+test('PO closed tidak dapat ditagih dan pembayaran belum diposting tidak pernah terlihat', function (): void {
+    $world = vendorPortalWorld();
+    $token = vendorPortalLogin($world);
+
+    $closedPurchaseOrder = vendorPortalPurchaseOrder($world, ['status' => 'closed']);
+
+    postJson(
+        '/api/portal/v1/vendor/bills',
+        vendorPortalBillPayload($closedPurchaseOrder, vendorPortalUpload($token)),
+        vendorPortalHeaders($token),
+    )->assertStatus(422)->assertJsonValidationErrors('purchase_order_id');
+
+    $pendingPayment = vendorPortalPayment($world, ['status' => 'pending_approval']);
+    $cancelledPayment = vendorPortalPayment($world, ['status' => 'cancelled']);
+
+    getJson('/api/portal/v1/vendor/payments', vendorPortalHeaders($token))
+        ->assertOk()
+        ->assertJsonCount(0, 'data');
+
+    getJson("/api/portal/v1/vendor/payments/{$pendingPayment->ulid}", vendorPortalHeaders($token))->assertNotFound();
+    getJson("/api/portal/v1/vendor/payments/{$cancelledPayment->ulid}", vendorPortalHeaders($token))->assertNotFound();
+});
+
+test('unggahan chunk milik staf internal tidak dapat dipakai akun portal vendor', function (): void {
+    $world = vendorPortalWorld();
+    $token = vendorPortalLogin($world);
+    $purchaseOrder = vendorPortalPurchaseOrder($world);
+
+    $staff = User::factory()->create();
+    $content = '%PDF-1.4' . str_repeat('0', 1024);
+
+    $staffUpload = ChunkedUpload::query()->create([
+        'user_id' => $staff->id,
+        'portal_account_id' => null,
+        'company_id' => null,
+        'purpose' => SubmitVendorBillAction::ATTACHMENT_PURPOSE,
+        'original_name' => 'internal.pdf',
+        'total_size' => strlen($content),
+        'total_chunks' => 1,
+        'received_chunks' => 1,
+        'status' => ChunkedUpload::STATUS_COMPLETED,
+        'stored_path' => 'chunks/internal.pdf',
+        'expires_at' => now()->addHours(24),
+    ]);
+
+    test()->call(
+        'PUT',
+        "/api/portal/v1/vendor/uploads/{$staffUpload->id}/chunks/0",
+        [],
+        [],
+        ['chunk' => UploadedFile::fake()->createWithContent('chunk', $content)],
+        ['HTTP_AUTHORIZATION' => 'Bearer ' . $token, 'HTTP_ACCEPT' => 'application/json'],
+    )->assertNotFound();
+
+    postJson("/api/portal/v1/vendor/uploads/{$staffUpload->id}/complete", [], vendorPortalHeaders($token))
+        ->assertNotFound();
+
+    postJson(
+        '/api/portal/v1/vendor/bills',
+        vendorPortalBillPayload($purchaseOrder, $staffUpload->id),
+        vendorPortalHeaders($token),
+    )->assertStatus(422)->assertJsonValidationErrors('attachment_upload_id');
 });
