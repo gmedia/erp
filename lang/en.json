@@ -1359,8 +1359,6 @@
     "stock.period_closed": "The accounting period for :date is closed. Stock movements cannot be changed in it.",
     "stock_transfer.already_dispatched": "A dispatched transfer cannot return to :status.",
     "auth.failed": "These credentials do not match our records.",
-    "auth.throttle": "Too many login attempts. Please try again in :seconds seconds.",
-    "validation.url": "The :attribute field must be a valid URL.",
     "supplier_return.already_cancelled": "This supplier return is already cancelled.",
     "supplier_return.delete_not_draft": "Only a draft supplier return can be deleted. Cancel a confirmed return instead.",
     "supplier_return.invalid_transition": "This status change is not allowed for the supplier return.",
