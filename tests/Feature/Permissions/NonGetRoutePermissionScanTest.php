@@ -43,6 +43,8 @@ function nonGetPermissionExemptions(): array
         'POST api/vehicle-loans/{vehicle_loan}/review-assignment' => $approver,
         'POST api/entity-states/{entityType}/{entityId}/transition' => 'Endpoint entity-states; '
             . 'izin dicek middleware entity-state-permission.',
+        'POST api/webhooks/payment-gateways/{driver}/{configUlid}' => 'Callback penyedia pembayaran tanpa sesi; '
+            . 'diautentikasi kriptografis per konfigurasi (hash_equals) dan dibatasi limiter payment-webhooks.',
         'POST api/uploads' => $ownUpload,
         'POST api/uploads/{upload}/complete' => $ownUpload,
         'PUT api/uploads/{upload}/chunks/{index}' => $ownUpload,
