@@ -221,7 +221,7 @@ export const InventoryStocktakeForm = memo<InventoryStocktakeFormProps>(
 
                 try {
                     const response = await axios.get(
-                        `/api/inventory-stocktakes/${activeStocktake.id}`,
+                        `/api/inventory-stocktakes/${activeStocktake.ulid}`,
                     );
                     const data = response.data?.data ?? response.data;
                     form.reset(getInventoryStocktakeFormDefaults(data));
@@ -232,7 +232,13 @@ export const InventoryStocktakeForm = memo<InventoryStocktakeFormProps>(
             };
 
             void loadDetail();
-        }, [open, activeStocktake?.id, activeStocktake?.items, form]);
+        }, [
+            open,
+            activeStocktake?.id,
+            activeStocktake?.ulid,
+            activeStocktake?.items,
+            form,
+        ]);
 
         return (
             <EntityForm<InventoryStocktakeFormInput, InventoryStocktakeFormData>

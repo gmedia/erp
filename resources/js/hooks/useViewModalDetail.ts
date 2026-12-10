@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 
 interface ViewModalDetailItem {
     id?: number | string | null;
+    ulid?: string | null;
     items?: unknown[] | null;
 }
 
@@ -33,7 +34,9 @@ export function useViewModalDetail<TItem extends ViewModalDetailItem>({
             setDetail(item);
 
             try {
-                const response = await axios.get(`${endpoint}/${item.id}`);
+                const response = await axios.get(
+                    `${endpoint}/${item.ulid ?? item.id}`,
+                );
                 const data = response.data?.data ?? response.data;
                 setDetail(data as TItem);
             } catch {

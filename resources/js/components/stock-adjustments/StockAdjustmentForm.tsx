@@ -248,7 +248,7 @@ export const StockAdjustmentForm = memo<StockAdjustmentFormProps>(
 
                 try {
                     const response = await axios.get(
-                        `/api/stock-adjustments/${activeStockAdjustment.id}`,
+                        `/api/stock-adjustments/${activeStockAdjustment.ulid}`,
                     );
                     const data = response.data?.data ?? response.data;
                     form.reset(getStockAdjustmentFormDefaults(data));
@@ -262,6 +262,7 @@ export const StockAdjustmentForm = memo<StockAdjustmentFormProps>(
         }, [
             open,
             activeStockAdjustment?.id,
+            activeStockAdjustment?.ulid,
             activeStockAdjustment?.items,
             form,
         ]);

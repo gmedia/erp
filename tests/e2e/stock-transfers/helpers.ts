@@ -429,7 +429,7 @@ export async function editStockTransfer(
 
     // Wait for the GET detail request
     const detailResponse = page.waitForResponse(
-        (r) => !!r.url().match(/\/api\/stock-transfers\/\d+$/) && r.request().method() === 'GET',
+        (r) => !!r.url().match(/\/api\/stock-transfers\/[0-9a-z]{26}$/i) && r.request().method() === 'GET',
         { timeout: 15000 }
     );
 

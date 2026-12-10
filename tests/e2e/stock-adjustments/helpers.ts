@@ -452,7 +452,7 @@ export async function editStockAdjustment(
     // Wait for the GET detail request to complete before editing
     const detailResponse = page.waitForResponse(
         (r) =>
-            !!r.url().match(/\/api\/stock-adjustments\/\d+$/) &&
+            !!r.url().match(/\/api\/stock-adjustments\/[0-9a-z]{26}$/i) &&
             r.request().method() === 'GET',
         { timeout: 15000 },
     );
