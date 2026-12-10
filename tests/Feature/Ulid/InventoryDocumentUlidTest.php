@@ -174,6 +174,18 @@ foreach (['stock-adjustments' => [StockAdjustment::class, 'stock_adjustment'], '
         expect($model::query()->whereKey($foreign->id)->value('notes'))->toBeNull();
     });
 
+    test("sub-route items {$path} milik perusahaan lain ditolak 403 untuk get dan sync", function () use ($model, $path, $permission) {
+        inventoryDocumentUlidActor($permission);
+        $foreign = $model::factory()->create([
+            'status' => 'draft',
+            'notes' => null,
+            'company_id' => Company::factory()->create()->id,
+        ]);
+
+        getJson("/api/{$path}/{$foreign->ulid}/items")->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+        postJson("/api/{$path}/{$foreign->ulid}/items", ['items' => []])->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+    });
+
     test("lookup koleksi {$path}?id= tidak membocorkan id milik perusahaan lain", function () use ($model, $path, $permission) {
         config(['ulid.numeric_route_fallback' => false]);
         inventoryDocumentUlidActor($permission);

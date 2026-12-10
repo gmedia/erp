@@ -21,31 +21,49 @@ export function useViewModalDetail<TItem extends ViewModalDetailItem>({
     const [detail, setDetail] = useState<TItem | null>(null);
 
     useEffect(() => {
-        const load = async () => {
-            if (!open || !item?.id) {
-                return;
-            }
+        if (!open || !item?.id) {
+            setDetail(null);
+            return;
+        }
 
-            if (item.items && item.items.length > 0) {
-                setDetail(item);
-                return;
-            }
-
+        if (item.items && item.items.length > 0) {
             setDetail(item);
+            return;
+        }
 
+        let cancelled = false;
+        setDetail(item);
+
+        const load = async () => {
             try {
                 const response = await axios.get(
                     `${endpoint}/${item.ulid ?? item.id}`,
                 );
                 const data = response.data?.data ?? response.data;
-                setDetail(data as TItem);
+                if (!cancelled) {
+                    setDetail(data as TItem);
+                }
             } catch {
-                setDetail(item);
+                if (!cancelled) {
+                    setDetail(item);
+                }
             }
         };
 
         void load();
+
+        return () => {
+            cancelled = true;
+        };
     }, [endpoint, open, item]);
 
-    return detail ?? item;
+    if (!open || !item) {
+        return null;
+    }
+
+    if (detail && (detail.ulid ?? detail.id) === (item.ulid ?? item.id)) {
+        return detail;
+    }
+
+    return item;
 }

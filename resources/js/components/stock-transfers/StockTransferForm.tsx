@@ -236,8 +236,10 @@ export const StockTransferForm = memo<StockTransferFormProps>(
 
         useEffect(() => {
             const loadDetail = async () => {
-                if (!open) return;
-                if (!activeStockTransfer?.id) return;
+                if (!open || !activeStockTransfer?.id) {
+                    loadedIdRef.current = null;
+                    return;
+                }
                 if (loadedIdRef.current === activeStockTransfer.id) return;
                 if (
                     activeStockTransfer.items &&

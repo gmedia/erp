@@ -447,8 +447,6 @@ export async function editStockAdjustment(
     const firstRow = page.locator('tbody tr').first();
     await firstRow.getByRole('button').last().click();
 
-    await page.getByRole('menuitem', { name: 'Edit' }).click();
-
     // Wait for the GET detail request to complete before editing
     const detailResponse = page.waitForResponse(
         (r) =>
@@ -456,6 +454,8 @@ export async function editStockAdjustment(
             r.request().method() === 'GET',
         { timeout: 15000 },
     );
+
+    await page.getByRole('menuitem', { name: 'Edit' }).click();
 
     const dialog = page.getByRole('dialog', { name: /Edit Stock Adjustment/i });
     await expect(dialog).toBeVisible();

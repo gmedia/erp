@@ -211,8 +211,10 @@ export const InventoryStocktakeForm = memo<InventoryStocktakeFormProps>(
 
         useEffect(() => {
             const loadDetail = async () => {
-                if (!open) return;
-                if (!activeStocktake?.id) return;
+                if (!open || !activeStocktake?.id) {
+                    loadedIdRef.current = null;
+                    return;
+                }
                 if (loadedIdRef.current === activeStocktake.id) return;
                 if (activeStocktake.items && activeStocktake.items.length > 0) {
                     loadedIdRef.current = activeStocktake.id;

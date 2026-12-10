@@ -235,8 +235,10 @@ export const StockAdjustmentForm = memo<StockAdjustmentFormProps>(
 
         useEffect(() => {
             const loadDetail = async () => {
-                if (!open) return;
-                if (!activeStockAdjustment?.id) return;
+                if (!open || !activeStockAdjustment?.id) {
+                    loadedIdRef.current = null;
+                    return;
+                }
                 if (loadedIdRef.current === activeStockAdjustment.id) return;
                 if (
                     activeStockAdjustment.items &&
