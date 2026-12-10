@@ -9045,5 +9045,7 @@
     "pos.terminal_inactive": "Terminal POS ini tidak aktif.",
     "pos.terminal_access_denied": "Anda tidak memiliki akses untuk mengoperasikan terminal POS ini.",
     "pos.pkce_invalid": "Sesi masuk POS tidak valid, kedaluwarsa, atau sudah digunakan.",
-    "pos.unsynced_logout_requires_supervisor": "Masih ada transaksi yang belum tersinkron. Supervisor lain harus mengotorisasi keluar ini."
+    "pos.unsynced_logout_requires_supervisor": "Masih ada transaksi yang belum tersinkron. Supervisor lain harus mengotorisasi keluar ini.",
+    "pos.redirect_uri_invalid": "URI pengalihan tidak diizinkan.",
+    "pos.too_many_attempts": "Terlalu banyak percobaan masuk. Silakan coba lagi nanti."
 }
