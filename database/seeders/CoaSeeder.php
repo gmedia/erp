@@ -112,6 +112,9 @@ class CoaSeeder extends Seeder
         // Akun Payment Gateway: kliring (11130) dan beban biaya merchant (52210) (T5B-PG-PR1, #1195).
         $this->ensurePaymentGatewayAccounts($coaVersion2026->id);
 
+        // Akun POS native: kas laci (11140), kliring selisih stok (21160), selisih lebih (41850) dan kurang (52220) kas (T6C-POS-PR1, #1244).
+        $this->ensurePosAccounts($coaVersion2026->id);
+
         // Fetch account maps from database for reliability
         $accountMap2025 = Account::where('coa_version_id', $coaVersion2025->id)
             ->pluck('id', 'code')
@@ -436,6 +439,30 @@ class CoaSeeder extends Seeder
         ];
 
         $this->ensureAccountsWithSettings($coaVersionId, $accounts);
+    }
+
+    /**
+     * Akun POS native (T6C-POS-PR1, #1244): kas laci (11140) di bawah Current Assets (11000), kliring
+     * selisih stok (21160) di bawah Current Liabilities (21000), selisih lebih kas (41850) di bawah grup
+     * pendapatan (40000), dan selisih kurang kas (52220) di bawah grup beban (50000) — BUKAN di bawah
+     * daun aktif 41000/52000. Idempoten; setting GL hanya diisi bila masih kosong, dan ambang persetujuan
+     * selisih shift hanya dibuat bila belum ada.
+     */
+    private function ensurePosAccounts(int $coaVersionId): void
+    {
+        $accounts = [
+            'pos_cash_register_default_account_id' => ['11000', ['code' => '11140', 'name' => 'Cash on Hand - POS Register', 'type' => 'asset', 'sub_type' => 'current_asset', 'normal_balance' => 'debit', 'level' => 3, 'is_cash_flow' => true]],
+            'pos_inventory_shortage_clearing_account_id' => ['21000', ['code' => '21160', 'name' => 'POS Inventory Shortage Clearing', 'type' => 'liability', 'sub_type' => 'current_liability', 'normal_balance' => 'credit', 'level' => 3, 'is_cash_flow' => false]],
+            'pos_cash_overage_account_id' => ['40000', ['code' => '41850', 'name' => 'POS Cash Overage & Rounding Gain', 'type' => 'revenue', 'normal_balance' => 'credit', 'level' => 2, 'is_cash_flow' => false]],
+            'pos_cash_shortage_account_id' => ['50000', ['code' => '52220', 'name' => 'POS Cash Shortage & Rounding Loss', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2, 'is_cash_flow' => false]],
+        ];
+
+        $this->ensureAccountsWithSettings($coaVersionId, $accounts);
+
+        Setting::query()->firstOrCreate(
+            ['key' => 'pos_shift_variance_approval_threshold'],
+            ['group' => 'accounting', 'value' => '50000.00', 'type' => 'string'],
+        );
     }
 
     /**

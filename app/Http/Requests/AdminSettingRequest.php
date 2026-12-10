@@ -134,6 +134,13 @@ class AdminSettingRequest extends AuthorizedFormRequest
             'payment_gateway_clearing_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
             'payment_gateway_fee_expense_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
 
+            // Default akun GL POS native (T6C-POS-PR1, #1244): akun daun aktif di COA aktif + ambang persetujuan selisih kas.
+            'pos_cash_register_default_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
+            'pos_inventory_shortage_clearing_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
+            'pos_cash_overage_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
+            'pos_cash_shortage_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
+            'pos_shift_variance_approval_threshold' => ['bail', 'nullable', 'string', 'regex:/^\\d{1,16}(\\.\\d{1,2})?$/'],
+
             // Kesehatan sistem: ambang pemeriksaan (grup system_health) dan alamat admin notifikasi.
             'system_health_disk_warning_percent' => ['nullable', 'integer', 'min:1', 'max:100'],
             'system_health_disk_failed_percent' => ['nullable', 'integer', 'min:1', 'max:100'],
