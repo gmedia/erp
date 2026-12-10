@@ -63,6 +63,7 @@ Seluruh `75` panduan disajikan lewat `/api/user-guide` (halaman Panduan Pengguna
 | [user-guide-mobile-install.md](./user-guide-mobile-install.md) | Pasang Aplikasi Android |
 | [user-guide-mobile-app.md](./user-guide-mobile-app.md) | Rilis & Unduh Aplikasi Mobile |
 | [user-guide-webhooks-api-keys.md](./user-guide-webhooks-api-keys.md) | Kunci API Terlingkup & Webhook |
+| [user-guide-payment-gateways.md](./user-guide-payment-gateways.md) | Payment Gateway (Pembayaran Online) |
 
 ### Persetujuan & Pipeline
 

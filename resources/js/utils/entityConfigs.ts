@@ -36,6 +36,8 @@ export interface BaseEntityConfig<
     readonly initialFilters?: FilterType;
     /** Prefix permission modul (`department` -> `.create/.edit/.delete`). Kosong = tanpa gating. */
     readonly permissionPrefix?: string;
+    /** Item menu tambahan per baris; dipakai desktop dan kartu mobile. */
+    readonly getExtraActionItems?: (item: T) => React.ReactNode[];
 }
 
 // Configuration for entities with custom components and stricter typing
@@ -222,6 +224,8 @@ export interface ComplexEntityConfigOptions<T = Record<string, unknown>> {
     formType: FormComponentType;
     entityNameForSearch?: string;
     getDeleteMessage: (item: T) => string;
+    /** Item menu tambahan per baris; dipakai desktop dan kartu mobile. */
+    getExtraActionItems?: (item: T) => React.ReactNode[];
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     viewModalComponent?: React.ComponentType<any>;
     defaultColumnVisibility?: Record<string, boolean>;
@@ -325,6 +329,7 @@ function createComplexEntityConfig<T = Record<string, unknown>>(
         formType: options.formType,
         entityNameForSearch: options.entityNameForSearch,
         getDeleteMessage: options.getDeleteMessage,
+        getExtraActionItems: options.getExtraActionItems,
         viewModalComponent: options.viewModalComponent,
         defaultColumnVisibility: options.defaultColumnVisibility,
         defaultSorting: options.defaultSorting,
@@ -1680,7 +1685,9 @@ import { type SalesReturn } from '@/types/sales-return';
 import { customerInvoiceColumns } from '@/components/customer-invoices/CustomerInvoiceColumns';
 import { createCustomerInvoiceFilterFields } from '@/components/customer-invoices/CustomerInvoiceFilters';
 import { CustomerInvoiceForm } from '@/components/customer-invoices/CustomerInvoiceForm';
+import { CustomerInvoicePayAction } from '@/components/customer-invoices/CustomerInvoicePayAction';
 import { CustomerInvoiceViewModal } from '@/components/customer-invoices/CustomerInvoiceViewModal';
+import { canPayInvoice } from '@/components/payments/PayInvoiceDialog';
 import { type CustomerInvoice } from '@/types/customer-invoice';
 
 import { arReceiptColumns } from '@/components/ar-receipts/ArReceiptColumns';
@@ -1735,6 +1742,17 @@ export const customerInvoiceConfig = createComplexEntityConfig<CustomerInvoice>(
         formType: 'complex',
         entityNameForSearch: 'customer invoice',
         viewModalComponent: CustomerInvoiceViewModal,
+        // Menu `...` kartu mobile 1:1 dengan desktop: aksi bayar online ikut di sini (checklist 11f).
+        // Guard `canPayInvoice` mencegah menu aksi kosong pada faktur lunas/draf/non-IDR.
+        getExtraActionItems: (item: CustomerInvoice) =>
+            canPayInvoice(item)
+                ? [
+                      React.createElement(CustomerInvoicePayAction, {
+                          key: 'pay-online',
+                          item,
+                      }),
+                  ]
+                : [],
         getDeleteMessage: (item: { invoice_number?: string | null }) =>
             `This action cannot be undone. This will permanently delete invoice ${item.invoice_number}.`,
         permissionPrefix: 'customer_invoice',
