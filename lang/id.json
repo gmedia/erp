@@ -9193,5 +9193,22 @@
     "pos.payments_required_for_checkout": "Checkout memerlukan minimal satu pembayaran.",
     "pos.redirect_uri_invalid": "URI pengalihan tidak diizinkan.",
     "pos.auth_throttle": "Terlalu banyak percobaan masuk. Coba lagi dalam :seconds detik.",
-    "pos.too_many_attempts": "Terlalu banyak percobaan masuk. Silakan coba lagi nanti."
+    "pos.too_many_attempts": "Terlalu banyak percobaan masuk. Silakan coba lagi nanti.",
+    "pos.order_not_voidable": "Hanya open bill atau pesanan selesai yang dapat dibatalkan atau di-void.",
+    "pos.order_not_refundable": "Hanya pesanan selesai yang dapat direfund.",
+    "pos.order_already_refunded": "Pesanan ini sudah memiliki refund atau telah direfund penuh.",
+    "pos.refund_exceeds_order": "Kuantitas atau nilai refund melebihi pesanan asal.",
+    "pos.refund_item_not_found": "Item refund bukan milik pesanan ini.",
+    "pos.refund_mode_invalid": "Mode refund harus cash atau product_return.",
+    "pos.idempotency_key_conflict": "Kunci idempotensi ini sudah dipakai untuk pesanan POS lain.",
+    "pos.void_refund_self_approval_forbidden": "Anda tidak boleh menyetujui void atau refund atas transaksi Anda sendiri. Diperlukan supervisor lain.",
+    "pos.void_refund_supervisor_unauthorized": "Kredensial supervisor tidak valid atau supervisor tidak memiliki akses persetujuan void/refund untuk terminal ini.",
+    "pos.cancel_reason_customer_request": "Pelanggan meminta pembatalan",
+    "pos.cancel_reason_wrong_order": "Pesanan salah input",
+    "pos.cancel_reason_payment_failed": "Pembayaran gagal",
+    "pos.cancel_reason_other": "Alasan lain",
+    "pos.refund_reason_damaged_product": "Produk rusak",
+    "pos.refund_reason_wrong_product": "Produk yang diserahkan salah",
+    "pos.refund_reason_customer_dissatisfied": "Pelanggan tidak puas",
+    "pos.refund_reason_other": "Alasan lain"
 }

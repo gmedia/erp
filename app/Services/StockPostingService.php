@@ -12,6 +12,7 @@ use App\Models\GoodsReceipt;
 use App\Models\LandedCost;
 use App\Models\PosOrder;
 use App\Models\PosOrderItem;
+use App\Models\PosRefund;
 use App\Models\Product;
 use App\Models\ProductionOrder;
 use App\Models\ProductionOrderItem;
@@ -614,6 +615,98 @@ class StockPostingService
     }
 
     /**
+     * Retur produk POS native (T6C-POS-PR9, #1260): barang yang dikembalikan pelanggan masuk kembali
+     * ke gudang terminal sebagai movement `pos_return`. Biaya per unit mengikuti `unit_cost_snapshot`
+     * baris pesanan asal sehingga jurnal pembalik HPP dan nilai persediaan selalu sama.
+     *
+     * `moved_at` dijaga `max(now(), latest_moved_at_in_scope)` agar rebuild saldo tidak pernah menulis
+     * ulang `unit_cost` movement historis. Idempoten per `(PosRefund, baris pesanan)` lewat `record()`.
+     */
+    public function postPosRefundReturn(PosRefund $refund): void
+    {
+        $refund->loadMissing(['items.orderItem.product']);
+
+        $scopes = [];
+        $now = Carbon::now();
+
+        foreach ($refund->items as $item) {
+            $quantity = $this->decimalString((string) $item->quantity);
+
+            if (bccomp($quantity, '0', 4) <= 0) {
+                continue;
+            }
+
+            $orderItem = $item->orderItem;
+
+            if ($orderItem === null) {
+                continue;
+            }
+
+            $movement = $this->record([
+                'movement_type' => 'pos_return',
+                'reference_type' => PosRefund::class,
+                'reference_id' => $refund->id,
+                'reference_number' => $refund->refund_number,
+                'source_line_id' => (int) $orderItem->id,
+                'warehouse_id' => (int) $refund->warehouse_id,
+                'product_id' => (int) $item->product_id,
+                'quantity_in' => $quantity,
+                'quantity_out' => 0,
+                'unit_cost' => (string) $orderItem->unit_cost_snapshot,
+                'notes' => $refund->reason,
+                'moved_at' => $this->posReturnMovedAt((int) $item->product_id, (int) $refund->warehouse_id, $now),
+                'created_by' => (int) $refund->created_by,
+            ], $orderItem->product);
+
+            $this->allocateLots($movement, 'inbound', 'pos_refund_items', (int) $item->id);
+            $scopes[] = [(int) $item->product_id, (int) $refund->warehouse_id];
+        }
+
+        $this->rebuildBalances($scopes);
+    }
+
+    /**
+     * Void pesanan POS selesai (T6C-POS-PR9, #1260): seluruh kuantitas yang sempat teralokasi
+     * dikembalikan ke gudang terminal sebagai movement `pos_return` dengan biaya HPP historis.
+     */
+    public function postPosVoidReturn(PosOrder $order, int $createdBy): void
+    {
+        $order->loadMissing('items.product');
+
+        $scopes = [];
+        $now = Carbon::now();
+
+        foreach ($order->items as $item) {
+            $quantity = $this->decimalString((string) $item->allocated_quantity);
+
+            if (bccomp($quantity, '0', 4) <= 0) {
+                continue;
+            }
+
+            $movement = $this->record([
+                'movement_type' => 'pos_return',
+                'reference_type' => PosOrder::class,
+                'reference_id' => $order->id,
+                'reference_number' => $order->order_number,
+                'source_line_id' => (int) $item->id,
+                'warehouse_id' => (int) $order->warehouse_id,
+                'product_id' => (int) $item->product_id,
+                'quantity_in' => $quantity,
+                'quantity_out' => 0,
+                'unit_cost' => (string) $item->unit_cost_snapshot,
+                'notes' => $order->void_reason,
+                'moved_at' => $this->posReturnMovedAt((int) $item->product_id, (int) $order->warehouse_id, $now),
+                'created_by' => $createdBy,
+            ], $item->product);
+
+            $this->allocateLots($movement, 'inbound', 'pos_order_items', (int) $item->id);
+            $scopes[] = [(int) $item->product_id, (int) $order->warehouse_id];
+        }
+
+        $this->rebuildBalances($scopes);
+    }
+
+    /**
      * Konsumsi material produksi (T4B-PR3b, #1094): satu movement keluar `production_consume` per baris
      * material yang kuantitasnya > 0, dari gudang baris (atau gudang sumber order). Lot dipilih lewat alokasi
      * dokumen `production_order_items` (manual bila `product_lot_id` terisi, selain itu FIFO/FEFO otomatis).
@@ -1187,6 +1280,20 @@ class StockPostingService
                 'transfer_out_reversal',
             );
         });
+    }
+
+    /**
+     * Tanggal movement retur POS: tidak boleh mendahului movement terakhir pada scope produk+gudang.
+     */
+    private function posReturnMovedAt(int $productId, int $warehouseId, CarbonInterface $now): Carbon
+    {
+        $latest = StockMovement::query()
+            ->where('product_id', $productId)
+            ->where('warehouse_id', $warehouseId)
+            ->max('moved_at');
+        $latestAt = $latest === null ? null : Carbon::parse($latest);
+
+        return $latestAt !== null && $latestAt->gt($now) ? $latestAt : Carbon::parse($now);
     }
 
     /**

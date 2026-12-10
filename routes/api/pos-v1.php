@@ -3,6 +3,7 @@
 use App\Http\Controllers\Pos\V1\PosOrderController;
 use App\Http\Controllers\Pos\V1\PosPaymentController;
 use App\Http\Controllers\Pos\V1\PosPkceAuthController;
+use App\Http\Controllers\Pos\V1\PosRefundVoidController;
 use App\Http\Middleware\EnsurePosTerminalContext;
 use App\Http\Middleware\ResolveCompanyContext;
 use Illuminate\Support\Facades\Route;
@@ -24,19 +25,26 @@ Route::prefix('pos/v1')
                 Route::post('logout-cashier', [PosPkceAuthController::class, 'logoutCashier']);
             });
         });
-    });
 
-    // Pesanan & pembayaran (T6C-POS-PR7, #1256). `open-bills` didaftarkan sebelum `{posOrder}` agar
-    // tidak tertangkap sebagai ULID. Konteks tenant selalu dari terminal pada token.
-    Route::middleware(['auth:sanctum', EnsurePosTerminalContext::class, 'throttle:120,1'])->group(function () {
-        Route::get('orders', [PosOrderController::class, 'index']);
-        Route::post('orders', [PosOrderController::class, 'store']);
-        Route::get('orders/open-bills', [PosOrderController::class, 'openBills']);
-        Route::get('orders/{posOrder}', [PosOrderController::class, 'show']);
-        Route::patch('orders/{posOrder}', [PosOrderController::class, 'update']);
-        Route::get('orders/{posOrder}/receipt', [PosOrderController::class, 'receipt']);
-        Route::get('orders/{posOrder}/payment-status', [PosOrderController::class, 'paymentStatus']);
-        Route::post('orders/{posOrder}/payments', [PosPaymentController::class, 'store']);
-        Route::post('payments/{posPayment}/proof', [PosPaymentController::class, 'attachProof']);
+        // Pesanan & pembayaran (T6C-POS-PR7, #1256). `open-bills` didaftarkan sebelum `{posOrder}` agar
+        // tidak tertangkap sebagai ULID. Konteks tenant selalu dari terminal pada token.
+        Route::middleware(['auth:sanctum', EnsurePosTerminalContext::class, 'throttle:120,1'])->group(function () {
+            Route::get('orders', [PosOrderController::class, 'index']);
+            Route::post('orders', [PosOrderController::class, 'store']);
+            Route::get('orders/open-bills', [PosOrderController::class, 'openBills']);
+            Route::get('orders/{posOrder}', [PosOrderController::class, 'show']);
+            Route::patch('orders/{posOrder}', [PosOrderController::class, 'update']);
+            Route::get('orders/{posOrder}/receipt', [PosOrderController::class, 'receipt']);
+            Route::get('orders/{posOrder}/payment-status', [PosOrderController::class, 'paymentStatus']);
+            Route::post('orders/{posOrder}/payments', [PosPaymentController::class, 'store']);
+            Route::post('payments/{posPayment}/proof', [PosPaymentController::class, 'attachProof']);
+
+            // Void & refund ber-SoD supervisor (T6C-POS-PR9, #1260). Master alasan data-driven per
+            // perusahaan; seluruh aksi memakai ULID pesanan dan konteks terminal pada token.
+            Route::get('reasons/cancel', [PosRefundVoidController::class, 'cancelReasons']);
+            Route::get('reasons/refund', [PosRefundVoidController::class, 'refundReasons']);
+            Route::post('orders/{posOrder}/cancel', [PosRefundVoidController::class, 'cancel']);
+            Route::get('orders/{posOrder}/refunds', [PosRefundVoidController::class, 'index']);
+            Route::post('orders/{posOrder}/refunds', [PosRefundVoidController::class, 'store']);
+        });
     });
-});
