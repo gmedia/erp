@@ -21,7 +21,6 @@ use App\Models\PaymentIntent;
 use App\Models\PortalAccount;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
-use App\Models\Setting;
 use App\Models\Supplier;
 use App\Models\TaxInvoice;
 use App\Models\Warehouse;
@@ -105,7 +104,7 @@ function customerPortalWorld(): array
         'is_active' => true,
     ]);
 
-    Setting::set('portal_enabled', true);
+    $company->update(['portal_enabled' => true]);
 
     return [
         'company' => $company,
