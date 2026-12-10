@@ -3,6 +3,7 @@
 use App\Http\Controllers\Pos\V1\PosOrderController;
 use App\Http\Controllers\Pos\V1\PosPaymentController;
 use App\Http\Controllers\Pos\V1\PosPkceAuthController;
+use App\Http\Controllers\Pos\V1\PosShiftController;
 use App\Http\Middleware\EnsurePosTerminalContext;
 use App\Http\Middleware\ResolveCompanyContext;
 use Illuminate\Support\Facades\Route;
@@ -37,5 +38,17 @@ Route::prefix('pos/v1')
             Route::get('orders/{posOrder}/payment-status', [PosOrderController::class, 'paymentStatus']);
             Route::post('orders/{posOrder}/payments', [PosPaymentController::class, 'store']);
             Route::post('payments/{posPayment}/proof', [PosPaymentController::class, 'attachProof']);
+        });
+
+        // Shift kasir, mutasi kas laci, dan X-Report/Z-Report (T6C-POS-PR6, #1255). Konteks terminal
+        // dikunci dari token; shift/mutasi milik perusahaan atau terminal lain dijawab uniform 404.
+        Route::middleware(['auth:sanctum', EnsurePosTerminalContext::class])->group(function () {
+            Route::get('shifts', [PosShiftController::class, 'index']);
+            Route::post('shifts', [PosShiftController::class, 'store']);
+            Route::get('shifts/{posShift}', [PosShiftController::class, 'show']);
+            Route::patch('shifts/{posShift}', [PosShiftController::class, 'update']);
+            Route::get('shifts/{posShift}/summary', [PosShiftController::class, 'summary']);
+            Route::get('cash-movements', [PosShiftController::class, 'cashMovements']);
+            Route::post('cash-movements', [PosShiftController::class, 'storeCashMovement']);
         });
     });
