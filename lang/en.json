@@ -9837,5 +9837,12 @@
     "bank_reconciliation.select_journal_line_hint": "Choose the posted journal entry line that corresponds to this statement line.",
     "bank_reconciliation.search_journal_lines": "Search journal entry lines...",
     "bank_reconciliation.no_journal_lines": "No unmatched journal entry lines found.",
-    "bank_reconciliation.ignored": "Ignored"
+    "bank_reconciliation.ignored": "Ignored",
+    "banking.h2h_self_approval_forbidden": "The preparer cannot approve their own H2H disbursement batch.",
+    "banking.h2h_batch_not_draft": "Only draft H2H disbursement batches can be approved.",
+    "banking.h2h_batch_not_approved": "Only approved H2H disbursement batches can be exported.",
+    "banking.h2h_batch_not_exported": "The H2H disbursement batch has not been exported yet.",
+    "banking.h2h_batch_not_cancellable": "Only draft or approved H2H disbursement batches can be cancelled.",
+    "banking.h2h_file_missing": "The generated bank instruction file is missing from private storage.",
+    "banking.h2h_driver_not_registered": "The bank disbursement export driver :driver is not registered."
 }

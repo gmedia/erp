@@ -58,6 +58,9 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `fx.effective_to_before_from` | 422 | `POST/PUT /api/exchange-rates` (kunci pesan validasi pada `effective_to`) | The effective end date must be on or after the effective start date. |
 | `company.cannot_delete_default` | 422 | `DELETE /api/companies/{company}` | The default company cannot be deleted. |
 | `company.has_branches` | 422 | `DELETE /api/companies/{company}` | This company still has branches and cannot be deleted. |
+| `company.has_portal_accounts` | 422 | `DELETE /api/companies/{company}` | This company still has portal accounts and cannot be deleted. |
+| `customer.has_portal_accounts` | 422 | `DELETE /api/customers/{customer}` | This customer still has a portal account and cannot be deleted. |
+| `supplier.has_portal_accounts` | 422 | `DELETE /api/suppliers/{supplier}` | This supplier still has a portal account and cannot be deleted. |
 | `company.has_subsidiaries` | 422 | `DELETE /api/companies/{company}` | This company still has subsidiaries and cannot be deleted. |
 | `company.has_employments` | 422 | `DELETE /api/companies/{company}` | The company still has employment records and cannot be deleted. |
 | `company.has_consolidation` | 422 | `DELETE /api/companies/{company}` | The company is used in consolidation runs and cannot be deleted. |
@@ -408,6 +411,9 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `pos.terminal_has_active_shift` | 422 | `PUT /api/pos/terminals/{posTerminal}` | This POS terminal still has an open or closing-review shift. Close the shift before changing its branch, warehouse, or cash drawer account. |
 | `pos.warehouse_branch_mismatch` | 422 | `POST /api/pos/terminals`, `PUT /api/pos/terminals/{posTerminal}` | The selected warehouse does not belong to the terminal branch. |
 | `portal.disabled` | 403 | `POST /api/portal/v1/auth/login`, seluruh `/api/portal/v1/*` | Portal access is disabled for this installation. |
+| `portal.resource_not_found` | 404 | Seluruh endpoint resource `/api/portal/v1/customer/*` dan `/api/portal/v1/vendor/*` | The requested portal record was not found. |
+| `portal.payment_gateway_unavailable` | 422 | `POST /api/portal/v1/customer/invoices/{invoiceUlid}/pay` | Online payment is not available for this company. |
+| `portal.tax_invoice_not_available` | 422 | `GET /api/portal/v1/customer/invoices/{invoiceUlid}/tax-invoice` | A tax invoice is not yet available for this invoice. |
 | `portal.invalid_credentials` | 401 | `POST /api/portal/v1/auth/login` | Invalid portal credentials. |
 | `portal.account_inactive` | 403 | `POST /api/portal/v1/auth/login`, seluruh `/api/portal/v1/*` | This portal account is inactive. |
 | `portal.external_account_required` | 403 | seluruh `/api/portal/v1/*` | This endpoint requires an external portal account. |

@@ -397,9 +397,9 @@ export default function AppRoutes() {
                         index
                         element={<Navigate to="/portal/login" replace />}
                     />
-                    <Route path="login" element={<PortalLogin />} />
+                    <Route path="/portal/login" element={<PortalLogin />} />
                     <Route
-                        path="customer"
+                        path="/portal/customer"
                         element={
                             <PortalRoute portalType="customer">
                                 <PortalCustomer />
@@ -407,7 +407,7 @@ export default function AppRoutes() {
                         }
                     />
                     <Route
-                        path="vendor"
+                        path="/portal/vendor"
                         element={
                             <PortalRoute portalType="supplier">
                                 <PortalVendor />

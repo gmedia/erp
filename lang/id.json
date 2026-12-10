@@ -9837,5 +9837,12 @@
     "bank_reconciliation.select_journal_line_hint": "Pilih baris jurnal posted yang sesuai dengan baris mutasi ini.",
     "bank_reconciliation.search_journal_lines": "Cari baris jurnal...",
     "bank_reconciliation.no_journal_lines": "Tidak ada baris jurnal yang belum cocok.",
-    "bank_reconciliation.ignored": "Diabaikan"
+    "bank_reconciliation.ignored": "Diabaikan",
+    "banking.h2h_self_approval_forbidden": "Pembuat batch tidak boleh menyetujui batch pembayaran H2H miliknya sendiri.",
+    "banking.h2h_batch_not_draft": "Hanya batch pembayaran H2H berstatus draft yang dapat disetujui.",
+    "banking.h2h_batch_not_approved": "Hanya batch pembayaran H2H yang sudah disetujui yang dapat diekspor.",
+    "banking.h2h_batch_not_exported": "Batch pembayaran H2H belum diekspor.",
+    "banking.h2h_batch_not_cancellable": "Hanya batch pembayaran H2H berstatus draft atau disetujui yang dapat dibatalkan.",
+    "banking.h2h_file_missing": "Berkas instruksi bank yang dihasilkan tidak ditemukan di penyimpanan privat.",
+    "banking.h2h_driver_not_registered": "Driver ekspor pembayaran bank :driver tidak terdaftar."
 }
