@@ -195,7 +195,11 @@ test('transaction dan lockForUpdate memakai koneksi tulis walau replika aktif', 
 
     [$fresh] = mariaDbReplicaConnection();
 
-    $locked = $fresh->table('migrations')->select(DB::raw('@replica_probe AS v'))->lockForUpdate();
+    $fresh->statement('CREATE TEMPORARY TABLE _replica_lock_probe (id TINYINT PRIMARY KEY) ENGINE=InnoDB');
+    $fresh->statement('INSERT INTO _replica_lock_probe VALUES (1)');
+    $fresh->forgetRecordModificationState();
+
+    $locked = $fresh->table('_replica_lock_probe')->select(DB::raw('@replica_probe AS v'))->lockForUpdate();
 
     expect($locked->useWritePdo)->toBeTrue()
         ->and((int) $locked->first()->v)->toBe(42);
@@ -207,4 +211,20 @@ test('transaction dan lockForUpdate memakai koneksi tulis walau replika aktif', 
     });
 
     expect($value)->toBe(42);
+});
+
+test('ConnectionFactory merakit PDO tulis dan baca terpisah dari config replika', function () {
+    $live = config('database.connections.mariadb');
+    $replicaConfig = loadDatabaseConfigWithEnv([
+        'DB_READ_HOST' => $live['host'],
+    ])['connections']['mariadb'];
+
+    $connection = app('db.factory')->make($replicaConfig, 'mariadb');
+
+    try {
+        expect($connection)->toBeInstanceOf(MariaDbConnection::class)
+            ->and($connection->getPdo())->not->toBe($connection->getReadPdo());
+    } finally {
+        $connection->disconnect();
+    }
 });
