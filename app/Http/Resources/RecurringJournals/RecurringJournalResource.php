@@ -13,6 +13,7 @@ class RecurringJournalResource extends JsonResource
     {
         return [
             'id' => $this->resource->id,
+            'ulid' => $this->resource->ulid,
             'name' => $this->resource->name,
             'description' => $this->resource->description,
             'description_template' => $this->resource->description,

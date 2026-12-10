@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\AssignsCompanyId;
+use App\Models\Concerns\HasPublicUlid;
 use App\Models\Concerns\LogsFinancialActivity;
 use Database\Factories\JournalEntryFactory;
 use Illuminate\Database\Eloquent\Collection;
@@ -15,6 +16,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property string $ulid
  * @property int|null $company_id
  * @property int $fiscal_year_id
  * @property string $entry_number
@@ -69,7 +71,7 @@ use Illuminate\Support\Carbon;
 class JournalEntry extends Model
 {
     /** @use HasFactory<JournalEntryFactory> */
-    use AssignsCompanyId, HasFactory;
+    use AssignsCompanyId, HasFactory, HasPublicUlid;
 
     use LogsFinancialActivity;
 

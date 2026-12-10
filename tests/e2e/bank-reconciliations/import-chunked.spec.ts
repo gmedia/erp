@@ -39,7 +39,7 @@ const IMPORT_FIXTURE_PHP = [
 
 async function createOwnReconciliation(
     page: Page,
-): Promise<{ identifier: string; id: number }> {
+): Promise<{ identifier: string; ulid: string }> {
     const suffix = `${Date.now()}${Math.floor(Math.random() * 1000)}`.slice(
         -10,
     );
@@ -85,9 +85,11 @@ async function createOwnReconciliation(
     });
     expect(created.status, 'buat rekonsiliasi').toBe(201);
 
-    const data = created.json.data as { id?: unknown } | undefined;
+    const data = created.json.data as { ulid?: unknown } | undefined;
 
-    return { identifier: `E2E-IMPOR-${suffix}`, id: toNumber(data?.id) };
+    expect(typeof data?.ulid, 'ulid rekonsiliasi').toBe('string');
+
+    return { identifier: `E2E-IMPOR-${suffix}`, ulid: String(data?.ulid) };
 }
 
 function buildStatementCsv(reference: string): string {
@@ -146,7 +148,7 @@ test.describe('Impor mutasi bank dengan chunk upload (#847)', () => {
         await expect(page.getByRole('button', { name: /Add/i })).toBeVisible({
             timeout: 15000,
         });
-        const { identifier, id: reconciliationId } =
+        const { identifier, ulid: reconciliationUlid } =
             await createOwnReconciliation(page);
         const reference = `REF-${Date.now()}`.slice(0, 20);
         const dialog = await openImportDialog(page, identifier);
@@ -198,7 +200,7 @@ test.describe('Impor mutasi bank dengan chunk upload (#847)', () => {
 
         const detail = await apiGet<{
             data?: { items?: { description?: string }[] };
-        }>(page, `/api/bank-reconciliations/${reconciliationId}`);
+        }>(page, `/api/bank-reconciliations/${reconciliationUlid}`);
         const descriptions = (detail.data?.items ?? []).map(
             (item) => item.description,
         );

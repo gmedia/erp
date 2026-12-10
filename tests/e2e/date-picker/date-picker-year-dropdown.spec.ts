@@ -15,7 +15,7 @@ const TARGET_DATE = `${TARGET_YEAR}-01-15`;
 const TARGET_DATE_TYPED = `15/01/${TARGET_YEAR}`;
 const TARGET_DATE_REPORT = `${TARGET_YEAR}-01-15`;
 const TARGET_DATE_REPORT_DROPDOWN = `${TARGET_YEAR}-01-20`;
-const createdEntryIds: number[] = [];
+const createdEntryIds: string[] = [];
 
 async function ensureFiscalYearForTargetDate(page: Page): Promise<void> {
     const token = await page.evaluate(() =>
@@ -92,11 +92,11 @@ async function pickYearAndMonth(
     await expectNoOpenDropdown(page);
 }
 
-async function deleteJournalEntry(page: Page, id: number): Promise<void> {
+async function deleteJournalEntry(page: Page, ulid: string): Promise<void> {
     const token = await page.evaluate(() =>
         localStorage.getItem('api_token'),
     );
-    const response = await page.request.delete(`/api/journal-entries/${id}`, {
+    const response = await page.request.delete(`/api/journal-entries/${ulid}`, {
         headers: {
             Accept: 'application/json',
             Authorization: `Bearer ${token}`,
@@ -109,7 +109,7 @@ async function deleteJournalEntry(page: Page, id: number): Promise<void> {
 async function submitJournalEntryEdit(
     page: Page,
     dialog: Locator,
-): Promise<{ id?: number; entry_date?: string }> {
+): Promise<{ ulid?: string; entry_date?: string }> {
     const updateRequestPromise = page.waitForRequest(
         (request) =>
             request.url().includes('/api/journal-entries/') &&
@@ -134,25 +134,25 @@ async function submitJournalEntryEdit(
 
     const payload = updateRequest.postDataJSON() as { entry_date?: string };
     const body = (await updateResponse.json()) as {
-        data?: { id?: number };
-        id?: number;
+        data?: { ulid?: string };
+        ulid?: string;
     };
 
-    const id = body.data?.id ?? body.id;
+    const ulid = body.data?.ulid ?? body.ulid;
 
-    if (id !== undefined) {
-        createdEntryIds.push(id);
+    if (ulid !== undefined) {
+        createdEntryIds.push(ulid);
     }
 
-    return { id, entry_date: payload.entry_date };
+    return { ulid, entry_date: payload.entry_date };
 }
 
 test.afterEach(async ({ page }) => {
     while (createdEntryIds.length > 0) {
-        const id = createdEntryIds.pop();
+        const ulid = createdEntryIds.pop();
 
-        if (id !== undefined) {
-            await deleteJournalEntry(page, id);
+        if (ulid !== undefined) {
+            await deleteJournalEntry(page, ulid);
         }
     }
 });
