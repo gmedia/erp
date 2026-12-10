@@ -41,6 +41,36 @@ use Illuminate\Support\Carbon;
  *
  * @mixin \Eloquent
  */
+/**
+ * Terminal POS native (T6C-POS-PR1, #1244): konteks perusahaan/cabang/gudang dikunci dari baris ini.
+ *
+ * @property int $id
+ * @property string $ulid
+ * @property int $company_id
+ * @property int $branch_id
+ * @property int $warehouse_id
+ * @property int|null $default_bin_id
+ * @property string $code
+ * @property string $name
+ * @property string|null $device_identity_hash
+ * @property int $cash_drawer_account_id
+ * @property int|null $default_walkin_customer_id
+ * @property int|null $payment_gateway_config_id
+ * @property bool $require_payment_proof
+ * @property int $rounding_step
+ * @property string|null $receipt_header
+ * @property string|null $receipt_footer
+ * @property bool $is_active
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ * @property-read Company $company
+ * @property-read Branch $branch
+ * @property-read Warehouse $warehouse
+ * @property-read Account $cashDrawerAccount
+ * @property-read Customer|null $defaultWalkinCustomer
+ * @property-read PaymentGatewayConfig|null $paymentGatewayConfig
+ * @property-read Collection<int, PosShift> $shifts
+ */
 class PosTerminal extends Model
 {
     use HasPublicUlid;

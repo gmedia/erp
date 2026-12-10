@@ -64,7 +64,7 @@ class PosStockVarianceController extends Controller
             isset($validated['branch_id']) ? (int) $validated['branch_id'] : null,
         );
         $perPage = isset($validated['per_page']) ? (int) $validated['per_page'] : 15;
-        $search = isset($validated['search']) ? trim((string) $validated['search']) : '';
+        $search = $validated['search'] ?? null;
 
         $variances = PosStockVariance::query()
             ->where('company_id', $companyId)
