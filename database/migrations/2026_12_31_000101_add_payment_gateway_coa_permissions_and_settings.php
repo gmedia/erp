@@ -5,6 +5,7 @@ use App\Models\Setting;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Izin, setting GL, dan akun Payment Gateway (T5B-PG-PR1, #1195) pada instalasi yang sudah ada:
@@ -231,11 +232,12 @@ return new class extends Migration
 
             $inUse = DB::table('journal_entry_lines')->where('account_id', $accountId)->exists()
                 || DB::table('accounts')->where('parent_id', $accountId)->exists()
-                || DB::table('payment_gateway_configs')
-                    ->where(fn ($q) => $q->where('clearing_account_id', $accountId)
-                        ->orWhere('settlement_bank_account_id', $accountId)
-                        ->orWhere('fee_expense_account_id', $accountId))
-                    ->exists();
+                || (Schema::hasTable('payment_gateway_configs')
+                    && DB::table('payment_gateway_configs')
+                        ->where(fn ($q) => $q->where('clearing_account_id', $accountId)
+                            ->orWhere('settlement_bank_account_id', $accountId)
+                            ->orWhere('fee_expense_account_id', $accountId))
+                        ->exists());
 
             if (! $inUse) {
                 DB::table('accounts')->where('id', $accountId)->delete();

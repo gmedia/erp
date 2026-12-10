@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Account;
+use App\Models\BankReconciliationItem;
 use App\Models\Branch;
 use App\Models\CoaVersion;
 use App\Models\Company;
@@ -179,6 +180,28 @@ describe('Intent', function () {
     });
 });
 
+describe('Perilaku FK saat hapus', function () {
+    test('menghapus item rekonsiliasi bank mengosongkan settled_bank_reconciliation_item_id tanpa error', function () {
+        $world = paymentGatewayWorld();
+        $item = BankReconciliationItem::factory()->create();
+        $intent = makePaymentIntent($world, ['settled_bank_reconciliation_item_id' => $item->id]);
+
+        expect($intent->fresh()->settled_bank_reconciliation_item_id)->toBe($item->id);
+
+        $item->delete();
+
+        expect($intent->fresh()->settled_bank_reconciliation_item_id)->toBeNull();
+    });
+
+    test('menghapus konfigurasi yang dirujuk intent ditolak FK RESTRICT', function () {
+        $world = paymentGatewayWorld();
+        makePaymentIntent($world);
+
+        expect(fn () => $world['config']->delete())->toThrow(QueryException::class)
+            ->and(PaymentGatewayConfig::query()->whereKey($world['config']->id)->exists())->toBeTrue();
+    });
+});
+
 describe('Pemangkasan event webhook', function () {
     test('hanya event operasional lama yang dapat dipangkas', function () {
         $world = paymentGatewayWorld();
@@ -214,9 +237,18 @@ describe('COA, izin, dan setting GL', function () {
             ->and($fee->type)->toBe('expense')
             ->and($fee->level)->toBe(2)
             ->and($fee->normal_balance)->toBe('debit')
+            ->and((bool) $clearing->is_cash_flow)->toBeTrue()
+            ->and((bool) $fee->is_cash_flow)->toBeFalse()
             ->and(Account::query()->where('parent_id', $find('52000')->id)->whereIn('code', ['11130', '52210'])->exists())->toBeFalse()
             ->and((string) Setting::query()->where('key', 'payment_gateway_clearing_account_id')->value('value'))->toBe((string) $clearing->id)
             ->and((string) Setting::query()->where('key', 'payment_gateway_fee_expense_account_id')->value('value'))->toBe((string) $fee->id);
+    });
+
+    test('CoaSeeder tidak menyisipkan 11130 maupun 52210 pada COA 2025 Standard', function () {
+        seed(CoaSeeder::class);
+        $standard = CoaVersion::query()->where('name', 'COA 2025 Standard')->firstOrFail();
+
+        expect(Account::query()->where('coa_version_id', $standard->id)->whereIn('code', ['11130', '52210'])->exists())->toBeFalse();
     });
 
     test('CoaSeeder tidak menimpa setting GL yang sudah diisi admin', function () {

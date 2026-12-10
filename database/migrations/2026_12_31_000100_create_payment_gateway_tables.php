@@ -6,8 +6,10 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Fondasi Payment Gateway (T5B-PG-PR1, #1195): konfigurasi per perusahaan, intent pembayaran, dan
- * log event webhook. Kredensial disimpan terenkripsi; seluruh FK bisnis RESTRICT; kolom waktu bisnis
- * memakai DATETIME (bukan TIMESTAMP, aman dari batas tahun 2038).
+ * log event webhook. Kredensial disimpan terenkripsi; seluruh FK bisnis RESTRICT kecuali
+ * `payment_intents.settled_bank_reconciliation_item_id` (SET NULL, karena rekonsiliasi bank menghapus
+ * ulang `items()` saat diperbarui; blueprint dokfin §3.3-B); kolom waktu bisnis memakai DATETIME
+ * (bukan TIMESTAMP, aman dari batas tahun 2038).
  */
 return new class extends Migration
 {
@@ -68,7 +70,7 @@ return new class extends Migration
             $table->timestamps();
 
             $table->foreign('settled_bank_reconciliation_item_id', 'pi_settled_bank_recon_item_fk')
-                ->references('id')->on('bank_reconciliation_items')->restrictOnDelete();
+                ->references('id')->on('bank_reconciliation_items')->nullOnDelete();
 
             $table->unique(['company_id', 'idempotency_key'], 'pi_company_idempotency_uniq');
             $table->index(['payment_gateway_config_id', 'provider_intent_id'], 'pi_config_provider_intent_idx');
@@ -96,6 +98,7 @@ return new class extends Migration
             $table->timestamps();
 
             $table->unique(['payment_gateway_config_id', 'provider_event_id'], 'pwe_config_provider_event_uniq');
+            $table->index(['processing_status', 'received_at'], 'pwe_status_received_idx');
         });
     }
 
