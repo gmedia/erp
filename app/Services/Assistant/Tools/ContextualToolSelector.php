@@ -72,6 +72,7 @@ final class ContextualToolSelector
         'subscription_mrr_summary' => ['langganan', 'subscription', 'subscriptions', 'mrr', 'arr', 'churn', 'berlangganan', 'recurring', 'berulang', 'penagihan'],
         'manufacturing_summary' => ['produksi', 'manufaktur', 'manufacturing', 'production', 'bom', 'mrp', 'resep', 'kekurangan', 'shortage', 'material', 'bahan'],
         'consolidation_summary' => ['konsolidasi', 'konsolidasian', 'consolidation', 'consolidated', 'intercompany', 'eliminasi', 'elimination', 'eliminations', 'nci', 'cta', 'entitas', 'entity', 'entities', 'subsidiary', 'subsidiaries', 'induk', 'grup'],
+        'business_health_summary' => ['kesehatan', 'health', 'skor', 'score', 'bhc', 'diagnostik', 'diagnostic', 'direksi'],
         'crm_pipeline_summary' => ['crm', 'pipeline', 'peluang', 'opportunity', 'opportunities', 'prospek', 'lead', 'leads', 'funnel', 'deal', 'deals'],
     ];
 
@@ -165,6 +166,8 @@ final class ContextualToolSelector
         'consolidation' => ['consolidation_summary'],
         'intercompany' => ['consolidation_summary'],
         'companies' => ['consolidation_summary'],
+        // Business Health Check (rute SPA didaftarkan bersama UI BHC-PR7)
+        'business-health-check' => ['business_health_summary'],
     ];
 
     /**

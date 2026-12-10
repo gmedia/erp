@@ -14,7 +14,7 @@ Index for agents and developers. Prefer these paths over inventing new status do
 | [database/IMPLEMENTATION_STATUS.md](./database/IMPLEMENTATION_STATUS.md) | Implementation status SSOT (baseline `v1.8.0`: `113` route API, `158` menu, `74` panduan, `187` model, `241` migrasi, `67` seeder) |
 | [refactor-sonar-progress.md](./refactor-sonar-progress.md) | **FROZEN** Sonar batch A–G history |
 | [prompt-recommendations.md](./prompt-recommendations.md) | Template prompt untuk agent (create/refactor/test) |
-| `user-guide-*.md` | End-user guides served via `/api/user-guide` — indeks lengkap `74` panduan per domain di bagian [Panduan pengguna](#panduan-pengguna-user-guide-md) |
+| `user-guide-*.md` | End-user guides served via `/api/user-guide` — indeks lengkap `75` panduan per domain di bagian [Panduan pengguna](#panduan-pengguna-user-guide-md) |
 
 ## Roadmap & Analisis Kompetitif
 
@@ -32,7 +32,7 @@ Index for agents and developers. Prefer these paths over inventing new status do
 
 ## Panduan pengguna (`user-guide-*.md`)
 
-Seluruh `74` panduan disajikan lewat `/api/user-guide` (halaman Panduan Pengguna) dan dikelompokkan menurut domain berikut.
+Seluruh `75` panduan disajikan lewat `/api/user-guide` (halaman Panduan Pengguna) dan dikelompokkan menurut domain berikut.
 
 ### Umum, Dasbor & Master Data
 
@@ -92,6 +92,7 @@ Seluruh `74` panduan disajikan lewat `/api/user-guide` (halaman Panduan Pengguna
 | [user-guide-budgets.md](./user-guide-budgets.md) | Anggaran |
 | [user-guide-report-configurations.md](./user-guide-report-configurations.md) | Konfigurasi Laporan |
 | [user-guide-financial-reports.md](./user-guide-financial-reports.md) | Laporan Keuangan |
+| [user-guide-business-health-check.md](./user-guide-business-health-check.md) | Business Health Check (6 Dimensi, 24 Indikator, Profil Industri, Ekspor PDF) |
 | [user-guide-financial-dashboard.md](./user-guide-financial-dashboard.md) | Dasbor Keuangan |
 | [user-guide-accounts-payable.md](./user-guide-accounts-payable.md) | Utang Usaha |
 | [user-guide-accounts-receivable.md](./user-guide-accounts-receivable.md) | Piutang Usaha |

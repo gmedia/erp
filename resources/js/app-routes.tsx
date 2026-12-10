@@ -289,6 +289,12 @@ const ReportCustomerStatement = lazy(
 const TrialBalanceDetailed = lazy(
     () => import('./pages/reports/trial-balance-detailed/index'),
 );
+const BusinessHealthCheckReport = lazy(
+    () => import('./pages/reports/business-health-check/index'),
+);
+const BusinessHealthCheckDetail = lazy(
+    () => import('./pages/reports/business-health-check/show'),
+);
 const UserGuide = lazy(() => import('./pages/user-guide/index'));
 const AssistantPage = lazy(() => import('./pages/assistant/index'));
 
@@ -1581,6 +1587,23 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <TrialBalanceDetailed />
+                        </P>
+                    }
+                />
+
+                <Route
+                    path="/reports/business-health-check"
+                    element={
+                        <P>
+                            <BusinessHealthCheckReport />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/reports/business-health-check/:ulid"
+                    element={
+                        <P>
+                            <BusinessHealthCheckDetail />
                         </P>
                     }
                 />
