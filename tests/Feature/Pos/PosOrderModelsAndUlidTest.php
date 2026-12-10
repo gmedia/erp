@@ -5,6 +5,7 @@ use App\Models\Branch;
 use App\Models\CoaVersion;
 use App\Models\Company;
 use App\Models\Customer;
+use App\Models\JournalEntry;
 use App\Models\PaymentGatewayConfig;
 use App\Models\PaymentIntent;
 use App\Models\PosOrder;
@@ -14,6 +15,7 @@ use App\Models\PosShift;
 use App\Models\PosStockVariance;
 use App\Models\PosTerminal;
 use App\Models\Product;
+use App\Models\TaxRule;
 use App\Models\Unit;
 use App\Models\User;
 use App\Models\Warehouse;
@@ -295,16 +297,41 @@ describe('Relasi', function () {
             ->and($variance->fresh()->product->is($item->product))->toBeTrue();
     });
 
-    test('menghapus pesanan membersihkan item namun intent pembayaran dilepas (SET NULL)', function () {
+    test('menghapus pesanan tanpa rujukan pembayaran, varians, atau intent meng-cascade item', function () {
         $world = posOrderWorld();
         $order = makePosOrder($world);
-        makePosOrderItem($order);
-        $intent = makePosPaymentIntent($world, ['pos_order_id' => $order->id]);
+        $item = makePosOrderItem($order);
 
         $order->delete();
 
-        expect(PosOrderItem::query()->count())->toBe(0)
-            ->and($intent->fresh()->pos_order_id)->toBeNull();
+        expect(PosOrder::query()->whereKey($order->id)->exists())->toBeFalse()
+            ->and(PosOrderItem::query()->whereKey($item->id)->exists())->toBeFalse();
+    });
+
+    test('menghapus pesanan yang masih dirujuk intent pembayaran ditolak FK RESTRICT', function () {
+        $world = posOrderWorld();
+        $order = makePosOrder($world);
+        $item = makePosOrderItem($order);
+        $intent = makePosPaymentIntent($world, ['pos_order_id' => $order->id]);
+
+        expect(fn () => $order->delete())->toThrow(QueryException::class)
+            ->and(PosOrder::query()->whereKey($order->id)->exists())->toBeTrue()
+            ->and(PosOrderItem::query()->whereKey($item->id)->exists())->toBeTrue()
+            ->and($intent->fresh()->pos_order_id)->toBe($order->id);
+    });
+
+    test('menghapus jurnal atau aturan pajak yang dirujuk pesanan dan baris POS ditolak FK RESTRICT', function () {
+        $world = posOrderWorld();
+        $journal = JournalEntry::factory()->create();
+        $taxRule = TaxRule::factory()->create();
+        $order = makePosOrder($world, ['sales_journal_entry_id' => $journal->id]);
+        makePosOrderItem($order, ['tax_rule_id' => $taxRule->id]);
+
+        expect(fn () => $journal->delete())->toThrow(QueryException::class)
+            ->and(fn () => $taxRule->delete())->toThrow(QueryException::class)
+            ->and(JournalEntry::query()->whereKey($journal->id)->exists())->toBeTrue()
+            ->and(TaxRule::query()->whereKey($taxRule->id)->exists())->toBeTrue()
+            ->and($order->fresh()->sales_journal_entry_id)->toBe($journal->id);
     });
 });
 
@@ -313,7 +340,8 @@ describe('Migrasi 000402', function () {
         $migration = require database_path('migrations/2026_12_31_000402_create_pos_orders_and_variances_tables.php');
         $tables = ['pos_orders', 'pos_order_items', 'pos_payments', 'pos_stock_variances'];
 
-        $migration->down();
+        // Aman saat 000403 (pos_refunds/pos_refund_items) sudah ada di main: drop tabel induk tanpa cek FK.
+        Schema::withoutForeignKeyConstraints(fn () => $migration->down());
 
         expect(Schema::hasColumn('payment_intents', 'pos_order_id'))->toBeFalse();
         foreach ($tables as $table) {

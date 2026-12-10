@@ -5,8 +5,9 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Pesanan, item, pembayaran, dan varians stok POS native (T6C-POS-PR2, #1246). FK bisnis RESTRICT;
- * referensi opsional jurnal/faktur pajak/batch CoreTax SET NULL. Kolom waktu domain memakai DATETIME
+ * Pesanan, item, pembayaran, dan varians stok POS native (T6C-POS-PR2, #1246). Seluruh FK bisnis,
+ * fiskal/GL, pajak, dan payment intent memakai RESTRICT agar rekaman audit 10 tahun (UU KUP) tidak
+ * ter-orphan; hanya item pesanan yang cascade dari pesanan induk. Kolom waktu domain memakai DATETIME
  * (bukan TIMESTAMP, aman dari batas tahun 2038). Pengali DPP memakai DECIMAL(12,8) agar 11/12 presisi.
  */
 return new class extends Migration
@@ -49,10 +50,10 @@ return new class extends Migration
             $table->decimal('cogs_total', 18, 2)->default(0);
             $table->string('status', 32)->default('completed');
             $table->string('stock_reconciliation_status', 32)->default('allocated');
-            $table->foreignId('tax_invoice_id')->nullable()->constrained('tax_invoices')->nullOnDelete();
-            $table->foreignId('coretax_export_batch_id')->nullable()->constrained('coretax_export_batches')->nullOnDelete();
-            $table->foreignId('sales_journal_entry_id')->nullable()->constrained('journal_entries')->nullOnDelete();
-            $table->foreignId('cogs_journal_entry_id')->nullable()->constrained('journal_entries')->nullOnDelete();
+            $table->foreignId('tax_invoice_id')->nullable()->constrained('tax_invoices')->restrictOnDelete();
+            $table->foreignId('coretax_export_batch_id')->nullable()->constrained('coretax_export_batches')->restrictOnDelete();
+            $table->foreignId('sales_journal_entry_id')->nullable()->constrained('journal_entries')->restrictOnDelete();
+            $table->foreignId('cogs_journal_entry_id')->nullable()->constrained('journal_entries')->restrictOnDelete();
             $table->foreignId('voided_by_user_id')->nullable()->constrained('users')->restrictOnDelete();
             $table->string('void_reason', 255)->nullable();
             $table->text('notes')->nullable();
@@ -74,7 +75,7 @@ return new class extends Migration
             $table->decimal('shortage_quantity', 15, 2)->default(0);
             $table->decimal('unit_price', 18, 2);
             $table->decimal('discount_amount', 18, 2)->default(0);
-            $table->foreignId('tax_rule_id')->nullable()->constrained('tax_rules')->nullOnDelete();
+            $table->foreignId('tax_rule_id')->nullable()->constrained('tax_rules')->restrictOnDelete();
             $table->decimal('dpp_multiplier_snapshot', 12, 8)->nullable();
             $table->decimal('dpp_amount', 18, 2)->default(0);
             $table->decimal('tax_amount', 18, 2)->default(0);
@@ -96,7 +97,7 @@ return new class extends Migration
             $table->decimal('mdr_fee_amount', 18, 2)->default(0);
             $table->decimal('net_amount', 18, 2);
             $table->foreignId('target_account_id')->constrained('accounts')->restrictOnDelete();
-            $table->foreignId('payment_intent_id')->nullable()->constrained('payment_intents')->nullOnDelete();
+            $table->foreignId('payment_intent_id')->nullable()->constrained('payment_intents')->restrictOnDelete();
             $table->string('external_reference', 191)->nullable();
             $table->string('proof_status', 24)->default('not_required');
             $table->string('proof_upload_path', 255)->nullable();
@@ -120,7 +121,7 @@ return new class extends Migration
             $table->decimal('provisional_unit_cost', 18, 2);
             $table->decimal('provisional_cogs_amount', 18, 2);
             $table->string('status', 40)->default('pending_review');
-            $table->foreignId('resolution_journal_entry_id')->nullable()->constrained('journal_entries')->nullOnDelete();
+            $table->foreignId('resolution_journal_entry_id')->nullable()->constrained('journal_entries')->restrictOnDelete();
             $table->foreignId('resolved_by')->nullable()->constrained('users')->restrictOnDelete();
             $table->dateTime('resolved_at')->nullable();
             $table->text('notes')->nullable();
@@ -131,7 +132,7 @@ return new class extends Migration
 
         Schema::table('payment_intents', function (Blueprint $table) {
             $table->foreignId('pos_order_id')->nullable()->after('customer_subscription_id')
-                ->constrained('pos_orders')->nullOnDelete();
+                ->constrained('pos_orders')->restrictOnDelete();
         });
     }
 

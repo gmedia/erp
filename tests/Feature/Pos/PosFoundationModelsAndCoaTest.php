@@ -354,8 +354,9 @@ describe('COA, izin, dan setting GL', function () {
             ->and(Permission::query()->where(fn ($q) => $q->where('name', 'pos')->orWhere('name', 'like', 'pos.%'))->count())->toBe(10);
 
         // Tabel pesanan (000402) merujuk pos_shifts/pos_terminals, jadi harus dibongkar lebih dulu.
+        // withoutForeignKeyConstraints menjaga siklus tetap hijau saat 000403 (pos_refunds) sudah ada.
         $orders = require database_path('migrations/2026_12_31_000402_create_pos_orders_and_variances_tables.php');
-        $orders->down();
+        Schema::withoutForeignKeyConstraints(fn () => $orders->down());
 
         $tables = require database_path('migrations/2026_12_31_000400_create_pos_foundation_tables.php');
         $tables->down();
