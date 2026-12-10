@@ -9317,5 +9317,11 @@
     "auth.throttle": "Too many attempts. Please try again in :seconds seconds.",
     "validation.url": "The :attribute field must be a valid URL.",
     "pos.redirect_uri_invalid": "The redirect URI is not allowed.",
-    "pos.too_many_attempts": "Too many sign-in attempts. Please try again later."
+    "pos.too_many_attempts": "Too many sign-in attempts. Please try again later.",
+    "portal.disabled": "Portal access is disabled for this installation.",
+    "portal.account_inactive": "This portal account is inactive.",
+    "portal.external_account_required": "This endpoint requires an external portal account.",
+    "portal.type_mismatch": "The portal token does not match the required portal type.",
+    "portal.token_scope_restricted": "This token is restricted to the external portal and cannot access this resource.",
+    "portal.invalid_credentials": "Invalid portal credentials."
 }

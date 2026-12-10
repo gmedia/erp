@@ -9317,5 +9317,11 @@
     "auth.throttle": "Terlalu banyak percobaan. Coba lagi dalam :seconds detik.",
     "validation.url": "Kolom :attribute harus berupa URL yang valid.",
     "pos.redirect_uri_invalid": "URI pengalihan tidak diizinkan.",
-    "pos.too_many_attempts": "Terlalu banyak percobaan masuk. Silakan coba lagi nanti."
+    "pos.too_many_attempts": "Terlalu banyak percobaan masuk. Silakan coba lagi nanti.",
+    "portal.disabled": "Akses portal dinonaktifkan untuk instalasi ini.",
+    "portal.account_inactive": "Akun portal ini tidak aktif.",
+    "portal.external_account_required": "Endpoint ini memerlukan akun portal eksternal.",
+    "portal.type_mismatch": "Token portal tidak cocok dengan tipe portal yang diwajibkan.",
+    "portal.token_scope_restricted": "Token ini dibatasi untuk portal eksternal dan tidak dapat mengakses sumber daya ini.",
+    "portal.invalid_credentials": "Kredensial portal tidak valid."
 }
