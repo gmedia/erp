@@ -1,6 +1,7 @@
 import { EntityWithId } from './entity';
 
 export interface AssetDepreciationRun extends EntityWithId {
+    ulid: string;
     fiscal_year_id: number;
     fiscal_year?: {
         id: number;

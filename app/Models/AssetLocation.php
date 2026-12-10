@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicUlid;
 use Database\Factories\AssetLocationFactory;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -12,6 +13,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property string $ulid
  * @property int $branch_id
  * @property int|null $parent_id
  * @property string $code
@@ -42,7 +44,7 @@ use Illuminate\Support\Carbon;
 class AssetLocation extends Model
 {
     /** @use HasFactory<AssetLocationFactory> */
-    use HasFactory;
+    use HasFactory, HasPublicUlid;
 
     /**
      * The attributes that are mass assignable.

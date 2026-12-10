@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BuildsAttributeCasts;
+use App\Models\Concerns\HasPublicUlid;
 use Database\Factories\AssetModelFactory;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -13,6 +14,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property string $ulid
  * @property int $asset_category_id
  * @property string|null $manufacturer
  * @property string $model_name
@@ -40,7 +42,7 @@ use Illuminate\Support\Carbon;
 class AssetModel extends Model
 {
     /** @use HasFactory<AssetModelFactory> */
-    use BuildsAttributeCasts, HasFactory;
+    use BuildsAttributeCasts, HasFactory, HasPublicUlid;
 
     /**
      * The attributes that are mass assignable.
