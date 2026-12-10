@@ -367,7 +367,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `pos.customer_required_for_qris` | 422 | `POST /api/pos/v1/orders/{posOrder}/payments` | A customer is required to create a dynamic QRIS payment instruction. |
 | `pos.payment_exceeds_remaining` | 422 | `POST /api/pos/v1/orders`, `POST /api/pos/v1/orders/{posOrder}/payments` | A non-cash payment exceeds the remaining amount due. |
 | `pos.insufficient_online_stock` | 422 | `POST /api/pos/v1/orders`, `POST /api/pos/v1/orders/{posOrder}/payments` | Online stock at this POS warehouse is insufficient to complete the order. |
-| `pos.no_open_posting_period` | 422 | `POST /api/pos/v1/orders`, `POST /api/pos/v1/orders/{posOrder}/payments` | No open fiscal period is available for the POS order posting date. |
+| `pos.no_open_posting_period` | 422 | `POST /api/pos/v1/orders`, `POST /api/pos/v1/orders/{posOrder}/payments`, `POST /api/pos/stock-variances/{posStockVariance}/reconcile` | No open fiscal period is available for the POS order posting date. |
 | `pos.resource_not_found` | 404 | `GET\|PATCH /api/pos/v1/orders/{posOrder}`, `GET /api/pos/v1/orders/{posOrder}/receipt`, `GET /api/pos/v1/orders/{posOrder}/payment-status`, `POST /api/pos/v1/payments/{posPayment}/proof` | The POS order or payment was not found for this company and branch. |
 | `pos.stock_variance_already_resolved` | 409 | `POST /api/pos/stock-variances/{posStockVariance}/reconcile` | This stock variance has already been reconciled. |
 | `pos.variance_replenishment_stock_insufficient` | 422 | `POST /api/pos/stock-variances/{posStockVariance}/reconcile` | Physical stock, lots, or serials at the POS warehouse are still insufficient to reconcile this variance. |
@@ -382,6 +382,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `pos.variance_supervisor_unauthorized` | 403 | `PATCH /api/pos/v1/shifts/{posShift}` | The supervisor credentials, permission, or branch access are not valid for this cash variance approval. |
 | `pos.variance_supervisor_throttled` | 429 | `PATCH /api/pos/v1/shifts/{posShift}` | Too many supervisor approval attempts for this cash variance. Try again later. |
 | `pos.counter_account_equals_drawer` | 422 | `POST /api/pos/v1/shifts`, `POST /api/pos/v1/cash-movements`, `PATCH /api/pos/v1/shifts/{posShift}` | The counter account must differ from the POS cash drawer account. |
+| `pos.shift_not_open` | 409 | `POST /api/pos/v1/cash-movements` | The POS shift is not open, so cash movements cannot be recorded. |
 | `pos.shift_not_open` | 409 | `POST /api/pos/v1/orders`, `POST /api/pos/v1/orders/{posOrder}/cancel`, `POST /api/pos/v1/orders/{posOrder}/refunds` | There is no open cashier shift on this POS terminal. Open a shift first. |
 | `pos.order_not_open_bill` | 409 | `PATCH /api/pos/v1/orders/{posOrder}`, `POST /api/pos/v1/orders/{posOrder}/payments` | Only open bills without recorded payments can be changed. |
 | `pos.payment_proof_required` | 422 | `POST /api/pos/v1/orders`, `POST /api/pos/v1/orders/{posOrder}/payments` | This POS terminal requires a payment proof for non-cash payments. Upload it or defer the upload. |

@@ -31,8 +31,8 @@ export function useAssetDepreciationRuns() {
     );
 
     const [isCalculating, setIsCalculating] = useState(false);
-    const [isPosting, setIsPosting] = useState<number | null>(null);
-    const [isVoiding, setIsVoiding] = useState<number | null>(null);
+    const [isPosting, setIsPosting] = useState<string | null>(null);
+    const [isVoiding, setIsVoiding] = useState<string | null>(null);
 
     const { data, meta, isLoading, refetch } =
         useCrudQuery<AssetDepreciationRun>({
@@ -94,11 +94,11 @@ export function useAssetDepreciationRuns() {
         }
     };
 
-    const postToJournal = async (id: number) => {
-        setIsPosting(id);
+    const postToJournal = async (ulid: string) => {
+        setIsPosting(ulid);
         try {
             const response = await axiosInstance.post(
-                `/api/asset-depreciation-runs/${id}/post`,
+                `/api/asset-depreciation-runs/${ulid}/post`,
             );
             toast.success(response.data.message);
             void queryClient.invalidateQueries({
@@ -119,11 +119,11 @@ export function useAssetDepreciationRuns() {
         }
     };
 
-    const voidRun = async (id: number) => {
-        setIsVoiding(id);
+    const voidRun = async (ulid: string) => {
+        setIsVoiding(ulid);
         try {
             const response = await axiosInstance.post(
-                `/api/asset-depreciation-runs/${id}/void`,
+                `/api/asset-depreciation-runs/${ulid}/void`,
             );
             toast.success(response.data.message);
             void queryClient.invalidateQueries({

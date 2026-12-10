@@ -22,7 +22,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 
 interface RunLinesModalProps {
-    runId: number | null;
+    runId: string | null;
     open: boolean;
     onClose: () => void;
 }

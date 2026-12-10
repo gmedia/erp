@@ -39,4 +39,5 @@ Route::prefix('pos')->group(function () {
 
     Route::post('shifts/{posShift}/approve-variance', [PosBackofficeController::class, 'approveShiftVariance'])
         ->middleware('permission:pos.shift.approve_variance,true');
+
 });

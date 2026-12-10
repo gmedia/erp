@@ -10,6 +10,7 @@ class AssetCategoryResource extends SimpleCrudResource
     {
         return [
             'id' => $this->resource->id,
+            'ulid' => $this->resource->ulid,
             'code' => $this->resource->code,
             'name' => $this->resource->name,
             'useful_life_months_default' => $this->resource->useful_life_months_default,

@@ -77,7 +77,7 @@ export default function Index() {
     } = useAssetDepreciationRuns();
 
     const [isCalcOpen, setIsCalcOpen] = useState(false);
-    const [viewRunId, setViewRunId] = useState<number | null>(null);
+    const [viewRunId, setViewRunId] = useState<string | null>(null);
     const [voidTarget, setVoidTarget] = useState<AssetDepreciationRun | null>(
         null,
     );
@@ -105,16 +105,16 @@ export default function Index() {
     const renderRunActions = (item: AssetDepreciationRun) => (
         <GenericActions
             item={item}
-            onView={() => setViewRunId(item.id)}
+            onView={() => setViewRunId(item.ulid)}
             extraItems={
                 item.status === 'calculated' && canEdit
                     ? [
                           <DropdownMenuItem
                               key="post"
-                              disabled={isPosting === item.id}
-                              onClick={() => postToJournal(item.id)}
+                              disabled={isPosting === item.ulid}
+                              onClick={() => postToJournal(item.ulid)}
                           >
-                              {isPosting === item.id ? (
+                              {isPosting === item.ulid ? (
                                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                               ) : (
                                   <CheckCircle2 className="mr-2 h-4 w-4 text-success" />
@@ -123,10 +123,10 @@ export default function Index() {
                           </DropdownMenuItem>,
                           <DropdownMenuItem
                               key="void"
-                              disabled={isVoiding === item.id}
+                              disabled={isVoiding === item.ulid}
                               onClick={() => setVoidTarget(item)}
                           >
-                              {isVoiding === item.id ? (
+                              {isVoiding === item.ulid ? (
                                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                               ) : (
                                   <Ban className="mr-2 h-4 w-4 text-destructive" />
@@ -354,7 +354,7 @@ export default function Index() {
                 processingLabel={px('voiding', 'Voiding...')}
                 onConfirm={async () => {
                     if (!voidTarget) return;
-                    const ok = await voidRun(voidTarget.id);
+                    const ok = await voidRun(voidTarget.ulid);
                     if (ok) setVoidTarget(null);
                 }}
                 onCancel={() => setVoidTarget(null)}
