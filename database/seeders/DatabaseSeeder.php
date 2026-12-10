@@ -261,6 +261,8 @@ class DatabaseSeeder extends Seeder
             ManufacturingDemoSeeder::class,
             // API key terlingkup, endpoint webhook, dan riwayat pengiriman (#1163, T4E).
             WebhooksApiDemoSeeder::class,
+            // Konfigurasi payment gateway nonaktif bawaan dan riwayat instruksi pembayaran (T5B-PG-PR7, #1223).
+            DemoPaymentGatewaySeeder::class,
             // Faktur Pajak, Bukti Potong PPh 23, dan batch ekspor Coretax di semua tahap; hanya membaca
             // dokumen AR/AP yang sudah ada, tanpa jurnal atau mutasi stok (#1159).
             TaxCoretaxDemoSeeder::class,

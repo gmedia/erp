@@ -5,6 +5,7 @@ import {
     type RowActionHandlers,
     StatusRowActions,
 } from '@/components/common/StatusRowActions';
+import { CustomerInvoicePayAction } from '@/components/customer-invoices/CustomerInvoicePayAction';
 import { useEntityStatusAction } from '@/hooks/useEntityStatusAction';
 import { usePermissions } from '@/hooks/usePermissions';
 import { type CustomerInvoice } from '@/types/customer-invoice';
@@ -49,6 +50,7 @@ export function CustomerInvoiceRowActions(
             run={run}
             processing={processing}
             processingLabel="Cancelling..."
+            extraItems={[<CustomerInvoicePayAction item={props.item} />]}
         />
     );
 }
