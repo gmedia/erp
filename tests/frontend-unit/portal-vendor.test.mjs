@@ -8,7 +8,7 @@
 
 import { build } from 'esbuild';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
@@ -18,12 +18,16 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const outDir = mkdtempSync(join(tmpdir(), 'portal-vendor-'));
 
 let mod;
+let routeMod;
+let helpMod;
 
 before(async () => {
     await build({
         absWorkingDir: root,
         entryPoints: {
             helpers: 'resources/js/lib/portal-vendor.ts',
+            'page-help-map': 'resources/js/lib/page-help-map.ts',
+            'portal-route': 'resources/js/lib/portal/route.ts',
         },
         outdir: outDir,
         bundle: true,
@@ -35,6 +39,12 @@ before(async () => {
     });
 
     mod = await import(pathToFileURL(join(outDir, 'helpers.js')).href);
+    routeMod = await import(
+        pathToFileURL(join(outDir, 'portal-route.js')).href
+    );
+    helpMod = await import(
+        pathToFileURL(join(outDir, 'page-help-map.js')).href
+    );
 });
 
 after(() => {
@@ -199,6 +209,16 @@ describe('validasi desimal dan tanggal', () => {
         assert.equal(mod.isPositivePortalDecimal('0.01'), true);
     });
 
+    it('membatasi persentase diskon/pajak pada rentang 0..100', () => {
+        for (const value of ['0', '0.00', '12.5', '100', '100.00']) {
+            assert.equal(mod.isPortalPercent(value), true);
+        }
+
+        for (const value of ['-1', '100.01', '101', '', 'abc', '1.234']) {
+            assert.equal(mod.isPortalPercent(value), false);
+        }
+    });
+
     it('jatuh tempo tidak boleh sebelum tanggal tagihan', () => {
         assert.equal(
             mod.isPortalDateRangeValid('2026-12-02', '2026-12-02'),
@@ -263,4 +283,46 @@ describe('portalStatusLabel', () => {
             'Custom State',
         );
     });
+});
+
+describe('portalHomePath', () => {
+    it('mengarahkan tiap tipe akun ke ruang kerja portal yang sesuai', () => {
+        assert.equal(routeMod.portalHomePath('customer'), '/portal/customer');
+        assert.equal(routeMod.portalHomePath('supplier'), '/portal/vendor');
+    });
+});
+
+describe('anchor bantuan halaman portal', () => {
+    const doc = readFileSync(
+        join(root, 'docs', 'user-guide-external-portals.md'),
+        'utf8',
+    );
+    const anchors = new Set(
+        [...doc.matchAll(/^#{2,6}\s+(.+)$/gm)].map(([, heading]) =>
+            heading
+                .toLowerCase()
+                .replace(/[^\p{L}\p{N}\s-]/gu, '')
+                .trim()
+                .replace(/\s+/g, '-'),
+        ),
+    );
+
+    for (const path of [
+        '/portal/login',
+        '/portal/customer',
+        '/portal/vendor',
+        '/portal-accounts',
+    ]) {
+        it(`memetakan ${path} ke anchor panduan yang valid`, () => {
+            const target = helpMod.resolvePageHelpTarget(path);
+
+            assert.equal(target.slug, 'external-portals');
+            assert.notEqual(target.section, null);
+            assert.equal(
+                anchors.has(target.section),
+                true,
+                `anchor tidak ditemukan: ${target.section}`,
+            );
+        });
+    }
 });

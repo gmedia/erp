@@ -9508,6 +9508,7 @@
         "error_due_date": "Jatuh tempo harus sama dengan atau setelah tanggal tagihan.",
         "error_items_required": "Isi kuantitas untuk minimal satu baris.",
         "error_decimal": "Kuantitas, harga, dan persentase harus berupa desimal yang valid.",
+        "error_percent_range": "Persentase diskon dan pajak harus antara 0 dan 100.",
         "error_attachment_required": "Unggah bukti faktur sebelum mengajukan.",
         "empty_bills_title": "Belum ada tagihan vendor",
         "empty_bills_description": "Tagihan yang diajukan dari portal ini dan tagihan yang dicatat pembeli akan tampil di sini.",
@@ -9576,6 +9577,8 @@
         "login": {
             "title": "Portal Pelanggan",
             "subtitle": "Masuk dengan kode perusahaan dan kredensial yang diberikan oleh penanggung jawab akun Anda.",
+            "shared_title": "Portal Eksternal",
+            "shared_description": "Masuk dengan kode perusahaan dan kredensial portal Anda untuk mengelola faktur, pesanan, tagihan, dan pembayaran.",
             "company_code": "Kode perusahaan",
             "company_code_placeholder": "mis. PERUSAHAAN-CONTOH",
             "email": "Email",
@@ -9584,8 +9587,7 @@
             "submitting": "Sedang masuk...",
             "failed": "Gagal masuk. Periksa kode perusahaan dan kredensial Anda.",
             "disabled": "Akses portal dinonaktifkan untuk perusahaan ini.",
-            "inactive": "Akun portal ini tidak aktif.",
-            "customer_only": "Portal ini hanya untuk akun pelanggan. Akun pemasok tidak dapat masuk di sini."
+            "inactive": "Akun portal ini tidak aktif."
         },
         "dashboard": {
             "greeting": "Selamat datang, {name}",

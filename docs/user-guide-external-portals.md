@@ -20,6 +20,8 @@ Akses portal bersifat **per perusahaan**. Perusahaan harus aktif dan opsi **Port
 3. Isi **Email** dan **Kata sandi** akun portal Anda.
 4. Tekan **Masuk**. Akun pelanggan diarahkan ke `/portal/customer` dan akun vendor diarahkan ke `/portal/vendor`; akun yang membuka ruang kerja tipe lain otomatis diarahkan ke portal yang sesuai.
 
+Halaman login ini dipakai bersama oleh kedua tipe akun; tidak ada halaman login terpisah untuk pelanggan dan vendor. Saat berganti akun tanpa memuat ulang peramban, cache data portal milik akun sebelumnya dibersihkan sehingga data tidak bocor antar pihak.
+
 Ketentuan keamanan:
 
 - Kredensial yang salah dan perusahaan yang tidak dikenal dijawab dengan pesan yang sama, sehingga halaman ini tidak dapat dipakai menebak akun.

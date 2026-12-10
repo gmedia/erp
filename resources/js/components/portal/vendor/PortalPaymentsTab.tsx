@@ -144,7 +144,10 @@ export function PortalPaymentsTab() {
                 open={selectedUlid !== null}
                 payment={detail.data}
                 isLoading={detail.isLoading}
+                isError={detail.isError}
+                error={detail.error}
                 onClose={() => setSelectedUlid(null)}
+                onRetry={() => void detail.refetch()}
             />
         </Card>
     );
@@ -154,14 +157,20 @@ interface PaymentDetailDialogProps {
     open: boolean;
     payment: PortalPayment | undefined;
     isLoading: boolean;
+    isError: boolean;
+    error: unknown;
     onClose: () => void;
+    onRetry: () => void;
 }
 
 function PaymentDetailDialog({
     open,
     payment,
     isLoading,
+    isError,
+    error,
     onClose,
+    onRetry,
 }: Readonly<PaymentDetailDialogProps>) {
     const { t } = useTranslation();
 
@@ -176,7 +185,31 @@ function PaymentDetailDialog({
             description={t('portal_vendor.payment_detail_description')}
             contentClassName="sm:max-w-3xl"
         >
-            {isLoading || !payment ? (
+            {isError ? (
+                <div className="space-y-3">
+                    <p className="text-sm text-destructive-foreground">
+                        {extractPortalErrorMessage(error)}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={onRetry}
+                        >
+                            {t('portal_vendor.refresh')}
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={onClose}
+                        >
+                            {t('common.close')}
+                        </Button>
+                    </div>
+                </div>
+            ) : isLoading || !payment ? (
                 <Skeleton className="h-48 w-full bg-muted" />
             ) : (
                 <div className="space-y-4">

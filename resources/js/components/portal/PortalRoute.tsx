@@ -1,14 +1,9 @@
 'use client';
 
 import { usePortalAuth } from '@/contexts/portal-auth-context';
+import { portalHomePath, type PortalType } from '@/lib/portal/route';
 import { LoaderCircle } from 'lucide-react';
 import { Navigate } from 'react-router-dom';
-
-type PortalType = 'customer' | 'supplier';
-
-function portalHome(portalType: PortalType): string {
-    return portalType === 'supplier' ? '/portal/vendor' : '/portal/customer';
-}
 
 /**
  * Guard rute portal eksternal: token portal saja, tidak memakai sesi staf internal.
@@ -37,7 +32,7 @@ export function PortalRoute({
     }
 
     if (typeMismatch) {
-        return <Navigate to={portalHome(account.portal_type)} replace />;
+        return <Navigate to={portalHomePath(account.portal_type)} replace />;
     }
 
     return <>{children}</>;

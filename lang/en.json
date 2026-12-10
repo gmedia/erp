@@ -9508,6 +9508,7 @@
         "error_due_date": "Due date must be on or after the bill date.",
         "error_items_required": "Enter a quantity for at least one line.",
         "error_decimal": "Quantities, prices, and percentages must be valid decimals.",
+        "error_percent_range": "Discount and tax percentages must be between 0 and 100.",
         "error_attachment_required": "Upload the invoice proof before submitting.",
         "empty_bills_title": "No vendor bills yet",
         "empty_bills_description": "Bills submitted from this portal and bills recorded by the buyer will appear here.",
@@ -9576,6 +9577,8 @@
         "login": {
             "title": "Customer Portal",
             "subtitle": "Sign in with the company code and credentials provided by your account manager.",
+            "shared_title": "External Portal",
+            "shared_description": "Sign in with your company code and portal credentials to manage invoices, orders, bills, and payments.",
             "company_code": "Company code",
             "company_code_placeholder": "e.g. PERUSAHAAN-CONTOH",
             "email": "Email",
@@ -9584,8 +9587,7 @@
             "submitting": "Signing in...",
             "failed": "Sign-in failed. Check the company code and your credentials.",
             "disabled": "Portal access is disabled for this company.",
-            "inactive": "This portal account is inactive.",
-            "customer_only": "This portal is for customer accounts only. Supplier accounts cannot sign in here."
+            "inactive": "This portal account is inactive."
         },
         "dashboard": {
             "greeting": "Welcome, {name}",

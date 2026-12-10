@@ -155,7 +155,10 @@ export function PortalBillsTab() {
                 open={selectedUlid !== null}
                 bill={detail.data}
                 isLoading={detail.isLoading}
+                isError={detail.isError}
+                error={detail.error}
                 onClose={() => setSelectedUlid(null)}
+                onRetry={() => void detail.refetch()}
             />
 
             <PortalSubmitBillDialog
@@ -170,14 +173,20 @@ interface BillDetailDialogProps {
     open: boolean;
     bill: PortalBill | undefined;
     isLoading: boolean;
+    isError: boolean;
+    error: unknown;
     onClose: () => void;
+    onRetry: () => void;
 }
 
 function BillDetailDialog({
     open,
     bill,
     isLoading,
+    isError,
+    error,
     onClose,
+    onRetry,
 }: Readonly<BillDetailDialogProps>) {
     const { t } = useTranslation();
 
@@ -189,7 +198,31 @@ function BillDetailDialog({
             description={t('portal_vendor.bill_detail_description')}
             contentClassName="sm:max-w-3xl"
         >
-            {isLoading || !bill ? (
+            {isError ? (
+                <div className="space-y-3">
+                    <p className="text-sm text-destructive-foreground">
+                        {extractPortalErrorMessage(error)}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={onRetry}
+                        >
+                            {t('portal_vendor.refresh')}
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={onClose}
+                        >
+                            {t('common.close')}
+                        </Button>
+                    </div>
+                </div>
+            ) : isLoading || !bill ? (
                 <Skeleton className="h-48 w-full bg-muted" />
             ) : (
                 <div className="space-y-4">

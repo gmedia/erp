@@ -183,8 +183,11 @@ export function PortalPurchaseOrdersTab() {
                 open={selectedUlid !== null}
                 purchaseOrder={detail.data}
                 isLoading={detail.isLoading}
+                isError={detail.isError}
+                error={detail.error}
                 isAcknowledging={acknowledge.isPending}
                 onClose={() => setSelectedUlid(null)}
+                onRetry={() => void detail.refetch()}
                 onAcknowledge={handleAcknowledge}
             />
         </Card>
@@ -195,8 +198,11 @@ interface PurchaseOrderDetailDialogProps {
     open: boolean;
     purchaseOrder: PortalPurchaseOrder | undefined;
     isLoading: boolean;
+    isError: boolean;
+    error: unknown;
     isAcknowledging: boolean;
     onClose: () => void;
+    onRetry: () => void;
     onAcknowledge: () => void;
 }
 
@@ -204,8 +210,11 @@ function PurchaseOrderDetailDialog({
     open,
     purchaseOrder,
     isLoading,
+    isError,
+    error,
     isAcknowledging,
     onClose,
+    onRetry,
     onAcknowledge,
 }: Readonly<PurchaseOrderDetailDialogProps>) {
     const { t } = useTranslation();
@@ -242,7 +251,31 @@ function PurchaseOrderDetailDialog({
                 ) : undefined
             }
         >
-            {isLoading || !purchaseOrder ? (
+            {isError ? (
+                <div className="space-y-3">
+                    <p className="text-sm text-destructive-foreground">
+                        {extractPortalErrorMessage(error)}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={onRetry}
+                        >
+                            {t('portal_vendor.refresh')}
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={onClose}
+                        >
+                            {t('common.close')}
+                        </Button>
+                    </div>
+                </div>
+            ) : isLoading || !purchaseOrder ? (
                 <Skeleton className="h-48 w-full bg-muted" />
             ) : (
                 <div className="space-y-4">

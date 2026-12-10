@@ -44,7 +44,7 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/admin/webhooks': 'webhooks-api-keys#webhook-keluar',
     '/admin/payment-gateways': 'payment-gateways',
     '/portal-accounts': 'external-portals#akun-portal-back-office',
-    '/portal/login': 'external-portals#login-portal-pelanggan',
+    '/portal/login': 'external-portals#login-portal',
     '/portal/customer': 'external-portals#dasbor-pelanggan',
     '/pos/terminals': 'pos-retail#mengelola-terminal-pos',
     '/pos/shifts': 'pos-retail#audit-shift-dan-z-report',

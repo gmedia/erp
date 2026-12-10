@@ -42,6 +42,7 @@ import {
     extractPortalErrorMessage,
     extractPortalFieldErrors,
     isPortalDateRangeValid,
+    isPortalPercent,
     isPositivePortalDecimal,
     isValidPortalDecimal,
     PORTAL_UPLOAD_CHUNK_SIZE,
@@ -205,6 +206,14 @@ export function PortalSubmitBillDialog({
                 !isValidPortalDecimal(line.taxPercent)
             ) {
                 errors.items = t('portal_vendor.error_decimal');
+                break;
+            }
+
+            if (
+                !isPortalPercent(line.discountPercent) ||
+                !isPortalPercent(line.taxPercent)
+            ) {
+                errors.items = t('portal_vendor.error_percent_range');
                 break;
             }
         }

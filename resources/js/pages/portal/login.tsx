@@ -11,12 +11,10 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/contexts/i18n-context';
-import {
-    PortalAuthProvider,
-    usePortalAuth,
-} from '@/contexts/portal-auth-context';
+import { usePortalAuth } from '@/contexts/portal-auth-context';
 import { usePublicBranding } from '@/hooks/usePortalQueries';
 import { resolveApiAssetUrl } from '@/lib/api-assets';
+import { portalHomePath } from '@/lib/portal/route';
 import type { PortalAccount } from '@/types/portal';
 import { Building2, LoaderCircle } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
@@ -57,12 +55,7 @@ function PortalLoginForm() {
 
     const routeAfterLogin = useCallback(
         (next: PortalAccount): void => {
-            void navigate(
-                next.portal_type === 'supplier'
-                    ? '/portal/vendor'
-                    : '/portal/customer',
-                { replace: true },
-            );
+            void navigate(portalHomePath(next.portal_type), { replace: true });
         },
         [navigate],
     );
@@ -104,16 +97,16 @@ function PortalLoginForm() {
                 <div className="space-y-1 text-center">
                     <h1 className="text-xl font-semibold">{companyName}</h1>
                     <p className="text-sm text-muted-foreground">
-                        {t('portal_vendor.login_title')}
+                        {t('portal_ui.login.shared_title')}
                     </p>
                 </div>
             </div>
 
             <Card className="w-full max-w-sm">
                 <CardHeader>
-                    <CardTitle>{t('portal_vendor.login_title')}</CardTitle>
+                    <CardTitle>{t('portal_ui.login.shared_title')}</CardTitle>
                     <CardDescription>
-                        {t('portal_vendor.login_description')}
+                        {t('portal_ui.login.shared_description')}
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -215,11 +208,9 @@ export default function PortalLoginPage() {
     return (
         <>
             <Helmet>
-                <title>{t('portal_vendor.login_title')}</title>
+                <title>{t('portal_ui.login.shared_title')}</title>
             </Helmet>
-            <PortalAuthProvider>
-                <PortalLoginForm />
-            </PortalAuthProvider>
+            <PortalLoginForm />
         </>
     );
 }

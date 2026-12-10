@@ -1,3 +1,4 @@
+import { usePortalAuth } from '@/contexts/portal-auth-context';
 import portalApi from '@/lib/portal-api';
 import type {
     PortalBill,
@@ -18,9 +19,25 @@ import {
  * Query/mutation portal vendor (T5B-PR5, #1296).
  *
  * Seluruh path memakai ULID (Rule 10); FK numerik hanya berada di body submit.
+ *
+ * Setiap key di-scope ULID akun portal aktif dan query hanya berjalan untuk akun
+ * `supplier` (#1296): cache vendor A tidak pernah dibaca oleh vendor B setelah
+ * logout/login di SPA yang sama.
  */
 
 const ROOT_KEY = ['portal-vendor'] as const;
+
+function useVendorAccountScope(): {
+    accountKey: string;
+    isSupplier: boolean;
+} {
+    const { account } = usePortalAuth();
+
+    return {
+        accountKey: account?.ulid ?? 'guest',
+        isSupplier: account !== null && account.portal_type === 'supplier',
+    };
+}
 
 function vendorPath(resource: string): string {
     return `/api/portal/v1/vendor/${resource}`;
@@ -29,8 +46,10 @@ function vendorPath(resource: string): string {
 export function useVendorSummary(
     enabled = true,
 ): UseQueryResult<PortalVendorSummary> {
+    const { accountKey, isSupplier } = useVendorAccountScope();
+
     return useQuery({
-        queryKey: [...ROOT_KEY, 'summary'],
+        queryKey: [...ROOT_KEY, accountKey, 'summary'],
         queryFn: async () => {
             const response = await portalApi.get<{
                 data: PortalVendorSummary;
@@ -38,7 +57,7 @@ export function useVendorSummary(
 
             return response.data.data;
         },
-        enabled,
+        enabled: enabled && isSupplier,
     });
 }
 
@@ -47,8 +66,10 @@ export function useVendorPurchaseOrders(
     perPage = 15,
     enabled = true,
 ): UseQueryResult<PortalPaginated<PortalPurchaseOrder>> {
+    const { accountKey, isSupplier } = useVendorAccountScope();
+
     return useQuery({
-        queryKey: [...ROOT_KEY, 'purchase-orders', page, perPage],
+        queryKey: [...ROOT_KEY, accountKey, 'purchase-orders', page, perPage],
         queryFn: async () => {
             const response = await portalApi.get<
                 PortalPaginated<PortalPurchaseOrder>
@@ -58,15 +79,17 @@ export function useVendorPurchaseOrders(
 
             return response.data;
         },
-        enabled,
+        enabled: enabled && isSupplier,
     });
 }
 
 export function useVendorPurchaseOrder(
     ulid: string | null,
 ): UseQueryResult<PortalPurchaseOrder> {
+    const { accountKey, isSupplier } = useVendorAccountScope();
+
     return useQuery({
-        queryKey: [...ROOT_KEY, 'purchase-order', ulid],
+        queryKey: [...ROOT_KEY, accountKey, 'purchase-order', ulid],
         queryFn: async () => {
             const response = await portalApi.get<{
                 data: PortalPurchaseOrder;
@@ -74,7 +97,7 @@ export function useVendorPurchaseOrder(
 
             return response.data.data;
         },
-        enabled: Boolean(ulid),
+        enabled: isSupplier && Boolean(ulid),
     });
 }
 
@@ -84,6 +107,7 @@ export function useAcknowledgePurchaseOrder(): UseMutationResult<
     string
 > {
     const queryClient = useQueryClient();
+    const { accountKey } = useVendorAccountScope();
 
     return useMutation({
         mutationFn: async (ulid: string) => {
@@ -95,10 +119,12 @@ export function useAcknowledgePurchaseOrder(): UseMutationResult<
         },
         onSuccess: (purchaseOrder) => {
             queryClient.setQueryData(
-                [...ROOT_KEY, 'purchase-order', purchaseOrder.ulid],
+                [...ROOT_KEY, accountKey, 'purchase-order', purchaseOrder.ulid],
                 purchaseOrder,
             );
-            void queryClient.invalidateQueries({ queryKey: ROOT_KEY });
+            void queryClient.invalidateQueries({
+                queryKey: [...ROOT_KEY, accountKey],
+            });
         },
     });
 }
@@ -107,8 +133,10 @@ export function useVendorBills(
     page: number,
     perPage = 15,
 ): UseQueryResult<PortalPaginated<PortalBill>> {
+    const { accountKey, isSupplier } = useVendorAccountScope();
+
     return useQuery({
-        queryKey: [...ROOT_KEY, 'bills', page, perPage],
+        queryKey: [...ROOT_KEY, accountKey, 'bills', page, perPage],
         queryFn: async () => {
             const response = await portalApi.get<PortalPaginated<PortalBill>>(
                 vendorPath('bills'),
@@ -119,12 +147,15 @@ export function useVendorBills(
 
             return response.data;
         },
+        enabled: isSupplier,
     });
 }
 
 export function useVendorBill(ulid: string | null): UseQueryResult<PortalBill> {
+    const { accountKey, isSupplier } = useVendorAccountScope();
+
     return useQuery({
-        queryKey: [...ROOT_KEY, 'bill', ulid],
+        queryKey: [...ROOT_KEY, accountKey, 'bill', ulid],
         queryFn: async () => {
             const response = await portalApi.get<{ data: PortalBill }>(
                 vendorPath(`bills/${ulid}`),
@@ -132,7 +163,7 @@ export function useVendorBill(ulid: string | null): UseQueryResult<PortalBill> {
 
             return response.data.data;
         },
-        enabled: Boolean(ulid),
+        enabled: isSupplier && Boolean(ulid),
     });
 }
 
@@ -142,6 +173,7 @@ export function useSubmitVendorBill(): UseMutationResult<
     Record<string, unknown>
 > {
     const queryClient = useQueryClient();
+    const { accountKey } = useVendorAccountScope();
 
     return useMutation({
         mutationFn: async (payload: Record<string, unknown>) => {
@@ -153,7 +185,9 @@ export function useSubmitVendorBill(): UseMutationResult<
             return response.data.data;
         },
         onSuccess: () => {
-            void queryClient.invalidateQueries({ queryKey: ROOT_KEY });
+            void queryClient.invalidateQueries({
+                queryKey: [...ROOT_KEY, accountKey],
+            });
         },
     });
 }
@@ -162,8 +196,10 @@ export function useVendorPayments(
     page: number,
     perPage = 15,
 ): UseQueryResult<PortalPaginated<PortalPayment>> {
+    const { accountKey, isSupplier } = useVendorAccountScope();
+
     return useQuery({
-        queryKey: [...ROOT_KEY, 'payments', page, perPage],
+        queryKey: [...ROOT_KEY, accountKey, 'payments', page, perPage],
         queryFn: async () => {
             const response = await portalApi.get<
                 PortalPaginated<PortalPayment>
@@ -173,14 +209,17 @@ export function useVendorPayments(
 
             return response.data;
         },
+        enabled: isSupplier,
     });
 }
 
 export function useVendorPayment(
     ulid: string | null,
 ): UseQueryResult<PortalPayment> {
+    const { accountKey, isSupplier } = useVendorAccountScope();
+
     return useQuery({
-        queryKey: [...ROOT_KEY, 'payment', ulid],
+        queryKey: [...ROOT_KEY, accountKey, 'payment', ulid],
         queryFn: async () => {
             const response = await portalApi.get<{ data: PortalPayment }>(
                 vendorPath(`payments/${ulid}`),
@@ -188,6 +227,6 @@ export function useVendorPayment(
 
             return response.data.data;
         },
-        enabled: Boolean(ulid),
+        enabled: isSupplier && Boolean(ulid),
     });
 }

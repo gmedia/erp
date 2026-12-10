@@ -75,6 +75,20 @@ export function isPositivePortalDecimal(value: string): boolean {
     return Number(value) > 0;
 }
 
+/**
+ * Persentase diskon/pajak: desimal valid dalam rentang 0..100.
+ * Sinkron dengan validasi `SubmitVendorBillRequest` (T5B-PR4).
+ */
+export function isPortalPercent(value: string): boolean {
+    if (!isValidPortalDecimal(value)) {
+        return false;
+    }
+
+    const percent = Number(value);
+
+    return percent >= 0 && percent <= 100;
+}
+
 export function isPortalDateRangeValid(
     billDate: string,
     dueDate: string,
