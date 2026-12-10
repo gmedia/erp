@@ -44,6 +44,8 @@ use Illuminate\Support\Carbon;
  * @property-read User|null $approvedVarianceBy
  * @property-read JournalEntry|null $closingJournalEntry
  * @property-read Collection<int, PosCashMovement> $cashMovements
+ *
+ * @mixin \Eloquent
  */
 class PosShift extends Model
 {

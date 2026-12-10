@@ -6,5 +6,10 @@ use App\Http\Resources\SimpleCrudCollection;
 
 class DepartmentCollection extends SimpleCrudCollection
 {
-    // Intentionally empty. Behavior is inherited from the base class.
+    /**
+     * The resource that this resource collects.
+     *
+     * @var string
+     */
+    public $collects = DepartmentResource::class;
 }

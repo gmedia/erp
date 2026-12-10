@@ -38,6 +38,8 @@ use Illuminate\Support\Carbon;
  * @property-read Customer|null $defaultWalkinCustomer
  * @property-read PaymentGatewayConfig|null $paymentGatewayConfig
  * @property-read Collection<int, PosShift> $shifts
+ *
+ * @mixin \Eloquent
  */
 class PosTerminal extends Model
 {

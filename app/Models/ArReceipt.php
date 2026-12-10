@@ -6,6 +6,7 @@ use App\Models\Concerns\AssignsCompanyId;
 use App\Models\Concerns\BuildsAttributeCasts;
 use App\Models\Concerns\HasCustomerRelation;
 use App\Models\Concerns\HasFinancialTransactionRelations;
+use App\Models\Concerns\HasPublicUlid;
 use App\Models\Concerns\LogsFinancialActivity;
 use Database\Factories\ArReceiptFactory;
 use Illuminate\Database\Eloquent\Collection;
@@ -18,6 +19,7 @@ use Illuminate\Support\Carbon;
 /**
  * @property int $id
  * @property int|null $company_id
+ * @property string $ulid
  * @property string|null $receipt_number
  * @property int $customer_id
  * @property int $branch_id
@@ -83,7 +85,7 @@ use Illuminate\Support\Carbon;
 class ArReceipt extends Model
 {
     /** @use HasFactory<ArReceiptFactory> */
-    use AssignsCompanyId, BuildsAttributeCasts, HasCustomerRelation, HasFactory, HasFinancialTransactionRelations, LogsFinancialActivity;
+    use AssignsCompanyId, BuildsAttributeCasts, HasCustomerRelation, HasFactory, HasFinancialTransactionRelations, HasPublicUlid, LogsFinancialActivity;
 
     /**
      * The attributes that are mass assignable.

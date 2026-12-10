@@ -358,6 +358,7 @@ export const departmentConfig = createSimpleEntityConfig({
     },
     permissionPrefix: 'department',
     formKey: 'departments',
+    identifierKey: 'ulid',
 });
 
 export const positionConfig = createSimpleEntityConfig({
@@ -375,6 +376,7 @@ export const positionConfig = createSimpleEntityConfig({
     permissionPrefix: 'position',
     defaultSorting: [{ id: 'created_at', desc: true }],
     formKey: 'positions',
+    identifierKey: 'ulid',
 });
 
 export const branchConfig = createComplexEntityConfig<Branch>({
@@ -406,6 +408,7 @@ export const branchConfig = createComplexEntityConfig<Branch>({
     permissionPrefix: 'branch',
     viewModalComponent: createSimpleEntityViewModal('Branch'),
     getDeleteMessage: createGenericDeleteMessage('Branch'),
+    identifierKey: 'ulid',
 });
 
 export const warehouseConfig = createComplexEntityConfig<Warehouse>({
@@ -472,6 +475,7 @@ export const employeeConfig = createComplexEntityConfig({
     viewModalComponent: EmployeeViewModal,
     getDeleteMessage: (employee: { name?: string }) =>
         `This action cannot be undone. This will permanently delete ${employee.name}'s employee record.`,
+    identifierKey: 'ulid',
 });
 
 // Configuration for complex entities (customers) - using factory for consistency
@@ -1720,6 +1724,7 @@ export const customerInvoiceConfig = createComplexEntityConfig<CustomerInvoice>(
         apiEndpoint: '/api/customer-invoices',
         exportEndpoint: '/api/customer-invoices/export',
         queryKey: ['customer-invoices'],
+        identifierKey: 'ulid',
         titleKey: 'menu.customer_invoice',
         descriptionKey: 'page.customer_invoices.description',
         breadcrumbs: [
@@ -1944,6 +1949,7 @@ export const arReceiptConfig = createComplexEntityConfig<ArReceipt>({
     apiEndpoint: '/api/ar-receipts',
     exportEndpoint: '/api/ar-receipts/export',
     queryKey: ['ar-receipts'],
+    identifierKey: 'ulid',
     loadDetailOnEdit: true,
     detailLoadErrorMessage:
         'Failed to load AR receipt details. Please try again.',
@@ -1992,6 +1998,7 @@ export const creditNoteConfig = createComplexEntityConfig<CreditNote>({
     permissionPrefix: 'credit_note',
     exportEndpoint: '/api/credit-notes/export',
     queryKey: ['credit-notes'],
+    identifierKey: 'ulid',
     titleKey: 'menu.credit_note',
     descriptionKey: 'page.credit_notes.description',
     breadcrumbs: [
