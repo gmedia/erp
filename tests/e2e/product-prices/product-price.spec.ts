@@ -50,6 +50,7 @@ const bearer = (token: string) => ({
 
 interface ProductFixture {
     id: number;
+    ulid: string;
     code: string;
     name: string;
 }
@@ -107,14 +108,16 @@ async function cleanupProductFixture(
         { headers: bearer(token) },
     );
     if (prices.ok()) {
-        const rows = ((await prices.json()) as { data: { id: number }[] }).data;
+        const rows = (
+            (await prices.json()) as { data: { id: number; ulid: string }[] }
+        ).data;
         for (const row of rows) {
-            await page.request.delete(`/api/product-prices/${row.id}`, {
+            await page.request.delete(`/api/product-prices/${row.ulid}`, {
                 headers: bearer(token),
             });
         }
     }
-    await page.request.delete(`/api/products/${product.id}`, {
+    await page.request.delete(`/api/products/${product.ulid}`, {
         headers: bearer(token),
     });
 }
