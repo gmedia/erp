@@ -204,6 +204,7 @@ test('NotificationTargetUrlUlidMigrator mengonversi target_url dokumen P2P numer
     $receipt = GoodsReceipt::factory()->create(['status' => 'draft', 'confirmed_by' => null, 'confirmed_at' => null]);
     $bill = SupplierBill::factory()->create(['status' => 'draft']);
     $payment = ApPayment::factory()->create(['status' => 'draft']);
+    $supplierReturn = SupplierReturn::factory()->create(['status' => 'draft']);
 
     $urls = [
         "/purchase-requests/{$request->id}" => "/purchase-requests/{$request->ulid}",
@@ -211,6 +212,7 @@ test('NotificationTargetUrlUlidMigrator mengonversi target_url dokumen P2P numer
         "/goods-receipts/{$receipt->id}" => "/goods-receipts/{$receipt->ulid}",
         "/supplier-bills/{$bill->id}" => "/supplier-bills/{$bill->ulid}",
         "/ap-payments/{$payment->id}" => "/ap-payments/{$payment->ulid}",
+        "/supplier-returns/{$supplierReturn->id}" => "/supplier-returns/{$supplierReturn->ulid}",
     ];
 
     foreach (array_keys($urls) as $url) {

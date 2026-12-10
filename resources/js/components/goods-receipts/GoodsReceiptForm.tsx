@@ -83,6 +83,7 @@ const GOODS_RECEIPT_ITEM_COLUMNS: readonly ItemTableColumn[] = [
 ];
 
 type PurchaseOrderOption = {
+    id: number;
     ulid?: string;
     po_number: string;
     status?: string;
@@ -198,20 +199,32 @@ export const GoodsReceiptForm = memo<GoodsReceiptFormProps>(
         const watchedItems = form.watch('items');
         const watchedPurchaseOrderId = form.watch('purchase_order_id');
         const watchedStatus = form.watch('status');
-        const [selectedPoStatus, setSelectedPoStatus] = useState<
-            string | undefined
-        >(activeGoodsReceipt?.purchase_order?.status ?? undefined);
-        const [selectedPoUlid, setSelectedPoUlid] = useState<
-            string | undefined
-        >(activeGoodsReceipt?.purchase_order?.ulid ?? undefined);
+        const [pickedPo, setPickedPo] = useState<{
+            id: string;
+            ulid?: string;
+            status?: string;
+        } | null>(null);
+        const activePo = activeGoodsReceipt?.purchase_order;
+        let effectivePoUlid: string | undefined;
+        let effectivePoStatus: string | undefined;
+        if (watchedPurchaseOrderId) {
+            const watchedPoId = String(watchedPurchaseOrderId);
+            if (pickedPo && pickedPo.id === watchedPoId) {
+                effectivePoUlid = pickedPo.ulid;
+                effectivePoStatus = pickedPo.status;
+            } else if (String(activePo?.id ?? '') === watchedPoId) {
+                effectivePoUlid = activePo?.ulid ?? undefined;
+                effectivePoStatus = activePo?.status ?? undefined;
+            }
+        }
         const isNewlyConfirming =
             watchedStatus === 'confirmed' &&
             activeGoodsReceipt?.status !== 'confirmed';
         const isPoNotConfirmable =
             isNewlyConfirming &&
             !!watchedPurchaseOrderId &&
-            !!selectedPoStatus &&
-            !CONFIRMABLE_PO_STATUSES.includes(selectedPoStatus);
+            !!effectivePoStatus &&
+            !CONFIRMABLE_PO_STATUSES.includes(effectivePoStatus);
         const purchaseOrderListUrl =
             watchedStatus === 'confirmed'
                 ? `/api/purchase-orders?${CONFIRMABLE_PO_STATUSES.map((s) => `status[]=${s}`).join('&')}`
@@ -247,8 +260,8 @@ export const GoodsReceiptForm = memo<GoodsReceiptFormProps>(
         const handleSubmit = (data: GoodsReceiptFormData) => {
             if (
                 data.status === 'confirmed' &&
-                selectedPoStatus &&
-                !CONFIRMABLE_PO_STATUSES.includes(selectedPoStatus)
+                effectivePoStatus &&
+                !CONFIRMABLE_PO_STATUSES.includes(effectivePoStatus)
             ) {
                 form.setError('purchase_order_id', {
                     type: 'validate',
@@ -303,10 +316,13 @@ export const GoodsReceiptForm = memo<GoodsReceiptFormProps>(
                                 'Select purchase order',
                             )}
                             labelFn={(po) => po.po_number}
-                            onItemSelect={(po) => {
-                                setSelectedPoStatus(po.status);
-                                setSelectedPoUlid(po.ulid);
-                            }}
+                            onItemSelect={(po) =>
+                                setPickedPo({
+                                    id: String(po.id),
+                                    ulid: po.ulid,
+                                    status: po.status,
+                                })
+                            }
                         />
                         {isPoNotConfirmable && (
                             <Alert variant="destructive">
@@ -428,9 +444,7 @@ export const GoodsReceiptForm = memo<GoodsReceiptFormProps>(
                     onOpenChange={handleItemDialogOpenChange}
                     item={selectedItem}
                     onSave={handleSaveItem}
-                    purchaseOrderUlid={
-                        watchedPurchaseOrderId ? selectedPoUlid : undefined
-                    }
+                    purchaseOrderUlid={effectivePoUlid}
                     goodsReceiptId={
                         activeGoodsReceipt?.id
                             ? String(activeGoodsReceipt.id)

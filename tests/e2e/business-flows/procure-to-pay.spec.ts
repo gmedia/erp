@@ -51,11 +51,11 @@ interface PurchaseOrder {
 
 async function readPurchaseOrder(
     page: Page,
-    poId: number,
+    poUlid: string,
 ): Promise<PurchaseOrder> {
     const body = await apiGet<{ data: PurchaseOrder }>(
         page,
-        `/api/purchase-orders/${poId}`,
+        `/api/purchase-orders/${poUlid}`,
     );
 
     return body.data;
@@ -63,11 +63,11 @@ async function readPurchaseOrder(
 
 async function readBill(
     page: Page,
-    billId: number,
+    billUlid: string,
 ): Promise<{ status: string; amount_due: number }> {
     const body = await apiGet<{ data: { status: string; amount_due: string } }>(
         page,
-        `/api/supplier-bills/${billId}`,
+        `/api/supplier-bills/${billUlid}`,
     );
 
     return {
@@ -100,7 +100,9 @@ interface P2pRun {
     balanceSheetGap: number;
 }
 
-async function createPurchaseOrderViaUi(page: Page): Promise<number> {
+async function createPurchaseOrderViaUi(
+    page: Page,
+): Promise<{ id: number; ulid: string }> {
     await page.goto('/purchase-orders');
     await page.getByRole('button', { name: /add/i }).first().click();
 
@@ -171,18 +173,20 @@ async function createPurchaseOrderViaUi(page: Page): Promise<number> {
     await expect(dialog).toBeHidden();
 
     const poId = Number((created.data as { id: number }).id);
+    const poUlid = String((created.data as { ulid: string }).ulid);
     expect(poId, 'PO created via UI must return an id').toBeGreaterThan(0);
+    expect(poUlid, 'PO created via UI must return a ulid').toHaveLength(26);
 
-    return poId;
+    return { id: poId, ulid: poUlid };
 }
 
 async function submitAndApprovePurchaseOrder(
     page: Page,
-    poId: number,
+    po: { id: number; ulid: string },
 ): Promise<void> {
     const transitions = await apiGet<{
         data: { available_transitions: Array<{ id: number; name: string }> };
-    }>(page, `/api/entity-states/purchase_order/${poId}`);
+    }>(page, `/api/entity-states/purchase_order/${po.ulid}`);
     const submit = transitions.data.available_transitions.find(
         (item) => item.name === 'Submit',
     );
@@ -191,12 +195,12 @@ async function submitAndApprovePurchaseOrder(
     const submitted = await sendJson(
         page,
         'POST',
-        `/api/entity-states/purchase_order/${poId}/transition`,
+        `/api/entity-states/purchase_order/${po.ulid}/transition`,
         { transition_id: submit?.id },
     );
     expect(submitted.status).toBeLessThan(400);
 
-    await approveApprovableAsDelegate(page, poId, 'E2E P2P', 'App\\Models\\PurchaseOrder');
+    await approveApprovableAsDelegate(page, po.id, 'E2E P2P', 'App\\Models\\PurchaseOrder');
 }
 
 async function createGoodsReceiptViaUi(
@@ -345,10 +349,11 @@ async function runProcureToPay(page: Page): Promise<P2pRun> {
 
     const stockBefore = await readStockOnHandFor(page, productId, warehouseId);
 
-    const poId = await createPurchaseOrderViaUi(page);
-    await submitAndApprovePurchaseOrder(page, poId);
+    const po = await createPurchaseOrderViaUi(page);
+    const poId = po.id;
+    await submitAndApprovePurchaseOrder(page, po);
 
-    const poLine = (await readPurchaseOrder(page, poId)).items[0];
+    const poLine = (await readPurchaseOrder(page, po.ulid)).items[0];
     expect(poLine, `PO ${poId} must have one item`).toBeTruthy();
 
     const grNumber = await createGoodsReceiptViaUi(page, {
@@ -358,7 +363,7 @@ async function runProcureToPay(page: Page): Promise<P2pRun> {
         unitId,
     });
 
-    const poReceived = await readPurchaseOrder(page, poId);
+    const poReceived = await readPurchaseOrder(page, po.ulid);
     const receivedLine = poReceived.items[0];
     const stockAfter = await readStockOnHandFor(page, productId, warehouseId);
     const grMovements = await readStockMovementFor(page, grNumber);
@@ -391,17 +396,18 @@ async function runProcureToPay(page: Page): Promise<P2pRun> {
     });
     expect(bill.status).toBeLessThan(400);
     const billId = Number((bill.json.data as { id: number }).id);
+    const billUlid = String((bill.json.data as { ulid: string }).ulid);
     const billReference = String(
         (bill.json.data as { bill_number: string }).bill_number,
     );
     const billConfirm = await sendJson(
         page,
         'PUT',
-        `/api/supplier-bills/${billId}`,
+        `/api/supplier-bills/${billUlid}`,
         { ...billHeader, status: 'confirmed', items: billItems },
     );
     expect(billConfirm.status).toBeLessThan(400);
-    const billAfterCreate = await readBill(page, billId);
+    const billAfterCreate = await readBill(page, billUlid);
     const billJournal = await readJournalByReference(page, billReference);
 
     const paymentHeader = {
@@ -422,20 +428,20 @@ async function runProcureToPay(page: Page): Promise<P2pRun> {
         status: 'draft',
     });
     expect(payment.status).toBeLessThan(400);
-    const paymentId = Number((payment.json.data as { id: number }).id);
+    const paymentUlid = String((payment.json.data as { ulid: string }).ulid);
     const paymentReference = String(
         (payment.json.data as { payment_number: string }).payment_number,
     );
     const paymentConfirm = await sendJson(
         page,
         'PUT',
-        `/api/ap-payments/${paymentId}`,
+        `/api/ap-payments/${paymentUlid}`,
         { ...paymentHeader, status: 'confirmed' },
     );
     expect(paymentConfirm.status).toBeLessThan(400);
     const paymentJournal = await readJournalByReference(page, paymentReference);
 
-    const billPaid = await readBill(page, billId);
+    const billPaid = await readBill(page, billUlid);
     const reports = await readReportTotals(page, fiscalYearId);
 
     return {
@@ -483,10 +489,11 @@ async function submitAndApprovePurchaseRequest(
     });
     expect(created.status).toBeLessThan(400);
     const prId = Number((created.json.data as { id: number }).id);
+    const prUlid = String((created.json.data as { ulid: string }).ulid);
 
     const transitions = await apiGet<{
         data: { available_transitions: Array<{ id: number; name: string }> };
-    }>(page, `/api/entity-states/purchase_request/${prId}`);
+    }>(page, `/api/entity-states/purchase_request/${prUlid}`);
     const submit = transitions.data.available_transitions.find(
         (item) => item.name === 'Submit',
     );
@@ -495,7 +502,7 @@ async function submitAndApprovePurchaseRequest(
     const submitted = await sendJson(
         page,
         'POST',
-        `/api/entity-states/purchase_request/${prId}/transition`,
+        `/api/entity-states/purchase_request/${prUlid}/transition`,
         { transition_id: submit?.id },
     );
     expect(submitted.status).toBeLessThan(400);
@@ -504,7 +511,7 @@ async function submitAndApprovePurchaseRequest(
 
     const pr = await apiGet<{ data: { status: string } }>(
         page,
-        `/api/purchase-requests/${prId}`,
+        `/api/purchase-requests/${prUlid}`,
     );
 
     return { prId, status: pr.data.status };

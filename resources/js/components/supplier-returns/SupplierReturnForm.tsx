@@ -179,10 +179,20 @@ export const SupplierReturnForm = memo<SupplierReturnFormProps>(
         const watchedItems = form.watch('items');
         const watchedPurchaseOrderId = form.watch('purchase_order_id');
         const watchedGoodsReceiptId = form.watch('goods_receipt_id');
-        const [selectedGoodsReceiptUlid, setSelectedGoodsReceiptUlid] =
-            useState<string | undefined>(
-                activeSupplierReturn?.goods_receipt?.ulid ?? undefined,
-            );
+        const [pickedGr, setPickedGr] = useState<{
+            id: string;
+            ulid?: string;
+        } | null>(null);
+        const activeGr = activeSupplierReturn?.goods_receipt;
+        let effectiveGoodsReceiptUlid: string | undefined;
+        if (watchedGoodsReceiptId) {
+            const watchedGrId = String(watchedGoodsReceiptId);
+            if (pickedGr && pickedGr.id === watchedGrId) {
+                effectiveGoodsReceiptUlid = pickedGr.ulid;
+            } else if (String(activeGr?.id ?? '') === watchedGrId) {
+                effectiveGoodsReceiptUlid = activeGr?.ulid ?? undefined;
+            }
+        }
         const headerSourceKey = `${watchedPurchaseOrderId}|${watchedGoodsReceiptId}`;
         const defaultHeaderSourceKey = `${defaultValues.purchase_order_id}|${defaultValues.goods_receipt_id}`;
         const previousHeaderSourceKeyRef = useRef(defaultHeaderSourceKey);
@@ -260,7 +270,11 @@ export const SupplierReturnForm = memo<SupplierReturnFormProps>(
                         labelFn={(po) => po.po_number}
                     />
 
-                    <AsyncSelectField<{ gr_number: string; ulid?: string }>
+                    <AsyncSelectField<{
+                        id: number;
+                        gr_number: string;
+                        ulid?: string;
+                    }>
                         name="goods_receipt_id"
                         label={fl('goods_receipt', 'Goods Receipt')}
                         url="/api/goods-receipts"
@@ -270,7 +284,7 @@ export const SupplierReturnForm = memo<SupplierReturnFormProps>(
                         )}
                         labelFn={(gr) => gr.gr_number}
                         onItemSelect={(gr) =>
-                            setSelectedGoodsReceiptUlid(gr.ulid)
+                            setPickedGr({ id: String(gr.id), ulid: gr.ulid })
                         }
                     />
 
@@ -401,11 +415,7 @@ export const SupplierReturnForm = memo<SupplierReturnFormProps>(
                     onOpenChange={handleItemDialogOpenChange}
                     item={selectedItem}
                     onSave={handleSaveItem}
-                    goodsReceiptUlid={
-                        watchedGoodsReceiptId
-                            ? selectedGoodsReceiptUlid
-                            : undefined
-                    }
+                    goodsReceiptUlid={effectiveGoodsReceiptUlid}
                     supplierReturnId={activeSupplierReturn?.id}
                 />
             </EntityForm>
