@@ -27,7 +27,10 @@ abstract class SimpleCrudIndexAction
         $query = $modelClass::query();
 
         // Filter PK eksak opsional (resolusi label AsyncSelect tanpa path /{id}).
-        $id = $request->query('id');
+        // Baca InputBag langsung: `query()` adalah method call yang akan ditangkap Mockery
+        // pada unit test (`Mockery::mock(Index*Request::class)`), sedangkan property `query`
+        // tidak terinisialisasi pada mock sehingga `isset()` aman dan tidak memicu `__call`.
+        $id = isset($request->query) ? $request->query->get('id') : null;
         if (is_string($id) && ctype_digit($id) && (int) $id > 0) {
             $query->whereKey((int) $id);
         }
