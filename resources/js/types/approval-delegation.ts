@@ -1,5 +1,6 @@
 export interface ApprovalDelegation {
     id: number;
+    ulid: string;
     delegator_user_id: number;
     delegate_user_id: number;
     delegator?: { id: number; name: string };

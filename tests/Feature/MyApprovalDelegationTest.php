@@ -48,7 +48,7 @@ it('lets the submitter approve their own request step when they are the approver
     ['request' => $request, 'step' => $step] = makeSingleStepRequest($submitter, $submitter);
 
     Sanctum::actingAs($submitter, ['*']);
-    postJson("/api/my-approvals/{$request->id}/approve", ['comments' => 'self'])
+    postJson("/api/my-approvals/{$request->ulid}/approve", ['comments' => 'self'])
         ->assertSuccessful();
 
     $step->refresh();
@@ -67,7 +67,7 @@ it('lets the submitter reject their own request step when they are the approver 
     ['request' => $request, 'step' => $step] = makeSingleStepRequest($submitter, $submitter);
 
     Sanctum::actingAs($submitter, ['*']);
-    postJson("/api/my-approvals/{$request->id}/reject", ['comments' => 'self'])
+    postJson("/api/my-approvals/{$request->ulid}/reject", ['comments' => 'self'])
         ->assertSuccessful();
 
     $step->refresh();
@@ -93,7 +93,7 @@ it('marks a step as self-approval only when the submitter acted on it (#858)', f
     ['request' => $request, 'step' => $step] = makeSingleStepRequest($submitter, $submitter);
 
     Sanctum::actingAs($submitter, ['*']);
-    postJson("/api/my-approvals/{$request->id}/approve", ['comments' => 'self'])->assertSuccessful();
+    postJson("/api/my-approvals/{$request->ulid}/approve", ['comments' => 'self'])->assertSuccessful();
 
     $step->refresh()->load('request');
     expect($step->is_self_approval)->toBeTrue();
@@ -118,7 +118,7 @@ it('flags self-approval on steps loaded via the history path without a preloaded
     ['request' => $request, 'step' => $step] = makeSingleStepRequest($submitter, $submitter);
 
     Sanctum::actingAs($submitter, ['*']);
-    postJson("/api/my-approvals/{$request->id}/approve", ['comments' => 'self'])->assertSuccessful();
+    postJson("/api/my-approvals/{$request->ulid}/approve", ['comments' => 'self'])->assertSuccessful();
 
     // Mirrors EntityApprovalHistoryController: steps eager-loaded without `request`.
     $loaded = ApprovalRequest::with('steps')->findOrFail($request->id);
@@ -135,7 +135,7 @@ it('keeps non-submitter actors out of another user\'s inbox step (#858)', functi
     ['request' => $request] = makeSingleStepRequest($approver, $submitter);
 
     Sanctum::actingAs($outsider, ['*']);
-    postJson("/api/my-approvals/{$request->id}/approve", ['comments' => 'nope'])
+    postJson("/api/my-approvals/{$request->ulid}/approve", ['comments' => 'nope'])
         ->assertStatus(403);
     expect(getJson('/api/my-approvals')->assertOk()->json('pending'))->toBeEmpty();
 });
@@ -156,7 +156,7 @@ it('lets an active delegate act on a step delegated to them within the date rang
     ]);
 
     Sanctum::actingAs($delegate, ['*']);
-    postJson("/api/my-approvals/{$request->id}/approve", ['comments' => 'via delegation'])
+    postJson("/api/my-approvals/{$request->ulid}/approve", ['comments' => 'via delegation'])
         ->assertSuccessful();
 
     $step->refresh();
@@ -202,7 +202,7 @@ it('does not let a delegate act outside the delegation date range', function () 
     ]);
 
     Sanctum::actingAs($delegate, ['*']);
-    postJson("/api/my-approvals/{$request->id}/approve", ['comments' => 'expired'])
+    postJson("/api/my-approvals/{$request->ulid}/approve", ['comments' => 'expired'])
         ->assertStatus(403);
 
     expect($step->fresh()->status)->toBe('pending');
@@ -224,7 +224,7 @@ it('does not let a delegate act when the delegation is inactive', function () {
     ]);
 
     Sanctum::actingAs($delegate, ['*']);
-    postJson("/api/my-approvals/{$request->id}/reject", ['comments' => 'inactive'])
+    postJson("/api/my-approvals/{$request->ulid}/reject", ['comments' => 'inactive'])
         ->assertStatus(403);
 
     expect($step->fresh()->status)->toBe('pending');
@@ -246,7 +246,7 @@ it('does not let a delegate act on a document type outside the delegation scope'
     ]);
 
     Sanctum::actingAs($delegate, ['*']);
-    postJson("/api/my-approvals/{$request->id}/approve", ['comments' => 'out of scope'])
+    postJson("/api/my-approvals/{$request->ulid}/approve", ['comments' => 'out of scope'])
         ->assertStatus(403);
 
     expect($step->fresh()->status)->toBe('pending');
@@ -267,7 +267,7 @@ it('lets a delegate who is also the submitter act on the delegated step (#858)',
     ]);
 
     Sanctum::actingAs($delegate, ['*']);
-    postJson("/api/my-approvals/{$request->id}/approve", ['comments' => 'self via delegate'])
+    postJson("/api/my-approvals/{$request->ulid}/approve", ['comments' => 'self via delegate'])
         ->assertSuccessful();
 
     $step->refresh();
@@ -302,7 +302,7 @@ it('does not chain delegations: a delegate of a delegate cannot act', function (
     ]);
 
     Sanctum::actingAs($secondDelegate, ['*']);
-    postJson("/api/my-approvals/{$request->id}/approve", ['comments' => 'chained'])
+    postJson("/api/my-approvals/{$request->ulid}/approve", ['comments' => 'chained'])
         ->assertStatus(403);
 
     expect($step->fresh()->status)->toBe('pending');
@@ -314,10 +314,10 @@ it('rejects a second approve on a step already acted on', function () {
     ['request' => $request, 'step' => $step] = makeSingleStepRequest($approver, $submitter);
 
     Sanctum::actingAs($approver, ['*']);
-    postJson("/api/my-approvals/{$request->id}/approve", ['comments' => 'first'])
+    postJson("/api/my-approvals/{$request->ulid}/approve", ['comments' => 'first'])
         ->assertSuccessful();
 
-    postJson("/api/my-approvals/{$request->id}/approve", ['comments' => 'second'])
+    postJson("/api/my-approvals/{$request->ulid}/approve", ['comments' => 'second'])
         ->assertStatus(403);
     // A second decision on an already-acted step is refused by the resolver before the lock
     // (step no longer pending for the current order), so it stays 403, never overwriting.
