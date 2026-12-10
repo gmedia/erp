@@ -9,6 +9,7 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/dashboard': 'dashboard',
     '/employees': 'employee',
     '/ess': 'hrm-payroll#portal-ess',
+    '/portal/vendor': 'external-portals#portal-mandiri-vendor',
     '/customers': 'customer',
     '/suppliers': 'supplier',
     '/branches': 'master-data',
