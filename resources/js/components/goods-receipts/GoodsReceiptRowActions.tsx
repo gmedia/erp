@@ -24,6 +24,7 @@ export function GoodsReceiptRowActions(
         GoodsReceiptAction
     >({
         endpoint: '/api/goods-receipts',
+        routeKey: 'ulid',
         queryKey: 'goods-receipts',
         successMessages: { cancel: 'Goods receipt cancelled.' },
         failedMessage: 'Failed to cancel goods receipt.',

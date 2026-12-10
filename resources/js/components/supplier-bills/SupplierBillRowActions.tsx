@@ -21,6 +21,7 @@ export function SupplierBillRowActions(
         SupplierBillAction
     >({
         endpoint: '/api/supplier-bills',
+        routeKey: 'ulid',
         queryKey: 'supplier-bills',
         successMessages: { cancel: 'Bill cancelled.' },
         failedMessage: 'Failed to cancel bill.',
