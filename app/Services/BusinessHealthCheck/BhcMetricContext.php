@@ -6,7 +6,10 @@ namespace App\Services\BusinessHealthCheck;
 
 use App\Actions\Reports\Concerns\AgingReportBoundaries;
 use App\DTOs\BusinessHealthCheck\BhcMetricSnapshot;
+use App\Models\Asset;
+use App\Models\JournalEntry;
 use App\Support\Accounting\BcMath;
+use App\Support\Company\CompanyQueryScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use stdClass;
@@ -23,6 +26,12 @@ final class BhcMetricContext
 
     private const ZERO = '0.00';
 
+    public function __construct(
+        private readonly BhcOperationalMetricsQuery $operations = new BhcOperationalMetricsQuery,
+        private readonly BhcWorkforceMetricsQuery $workforce = new BhcWorkforceMetricsQuery,
+        private readonly BhcComplianceMetricsQuery $compliance = new BhcComplianceMetricsQuery,
+    ) {}
+
     public function build(
         int $companyId,
         ?int $branchId,
@@ -35,10 +44,12 @@ final class BhcMetricContext
         $remap = $this->comparisonRemap($rows);
         $t = array_fill_keys([
             'cash', 'ca', 'assets', 'openAssets', 'cl', 'liab', 'eqNet', 'pnlNet', 'rev', 'cogs', 'exp', 'dep', 'pay',
-            'cashIn', 'cashOut', 'cRev', 'cCogs', 'cExp', 'cCash', 'out90',
+            'cashIn', 'cashOut', 'cRev', 'cCogs', 'cExp', 'cCash', 'out90', 'pv',
         ], self::ZERO);
 
+        $tbDifference = self::ZERO;
         foreach ($rows as $r) {
+            $tbDifference = bcadd($tbDifference, (string) $r->end_net, 2);
             $this->classifyBalances($t, $r);
             $this->classifyPeriod($t, $r);
             $this->classifyComparison($t, $r, $remap[(int) $r->account_id] ?? null);
@@ -50,6 +61,7 @@ final class BhcMetricContext
         $ar = $this->openItems('customer_invoices', ['sent', 'partially_paid', 'overdue', 'paid'], $companyId, $branchId, $periodEnd, $cutoff);
         $ap = $this->openItems('supplier_bills', ['confirmed', 'partially_paid', 'overdue', 'paid'], $companyId, $branchId, $periodEnd, $cutoff);
         [$cashTotal, $cashReconciled] = $this->bankCoverage($companyId, $branchId, $periodStart, $periodEnd);
+        [$fixedGross, $fixedNet] = $this->fixedAssets($companyId, $branchId);
 
         return new BhcMetricSnapshot(
             companyId: $companyId,
@@ -88,7 +100,93 @@ final class BhcMetricContext
             previousMonthClosed: $this->previousMonthClosed($companyId, $periodEnd),
             cashAccountsTotal: $cashTotal,
             cashAccountsReconciled: $cashReconciled,
+            fixedAssetsGrossCost: $fixedGross,
+            fixedAssetsNetBookValue: $fixedNet,
+            budgetRevenueTarget: $branchId === null ? $this->budgetRevenueTarget($companyId, $periodStart, $periodEnd) : null,
+            operations: $this->operations->build($companyId, $branchId, $periodStart, $periodEnd, $t['pv']),
+            workforce: $this->workforce->build($companyId, $branchId, $periodStart, $periodEnd),
+            compliance: $this->compliance->build($companyId, $branchId, $periodStart, $periodEnd, $branchId === null ? $tbDifference : null),
         );
+    }
+
+    /**
+     * Aset tetap in-service (paritas laporan nilai buku): perolehan bruto IDR dasar dan nilai buku bersih.
+     *
+     * @return array{0: string, 1: string}
+     */
+    private function fixedAssets(int $companyId, ?int $branchId): array
+    {
+        $row = DB::table('assets as at')
+            ->join('branches as b', 'b.id', '=', 'at.branch_id')
+            ->where('b.company_id', $companyId)
+            ->where(fn ($q) => $q->where('at.company_id', $companyId)->orWhereNull('at.company_id'))
+            ->when($branchId !== null, fn ($q) => $q->where('at.branch_id', $branchId))
+            ->whereNull('at.deleted_at')
+            ->whereIn('at.status', Asset::IN_SERVICE_STATUSES)
+            ->selectRaw(
+                'COALESCE(SUM(COALESCE(at.base_purchase_cost, at.purchase_cost * COALESCE(at.exchange_rate, 1))), 0) AS gross,
+                COALESCE(SUM(COALESCE(at.book_value, at.purchase_cost) * COALESCE(at.exchange_rate, 1)), 0) AS net',
+            )
+            ->first();
+
+        return [BcMath::round((string) $row?->gross, 2), BcMath::round((string) $row?->net, 2)];
+    }
+
+    /**
+     * Total alokasi pendapatan pada Budget aktif (approved/locked) milik perusahaan ini yang beririsan dengan periode,
+     * diprorata per irisan hari kalender (BudgetLine melewati batas periode hanya dihitung sebesar irisannya); null
+     * bila tidak ada. `budgets` tidak punya `company_id`, sehingga perusahaan diturunkan dari pembuat (`created_by`)
+     * dengan aturan yang sama dengan CompanyScopeResolver: employment aktif terawal, fallback perusahaan default.
+     * Budget tidak memiliki cakupan cabang, sehingga hanya dipakai pada laporan tingkat perusahaan.
+     */
+    private function budgetRevenueTarget(int $companyId, string $start, string $end): ?string
+    {
+        $creatorCompany = 'COALESCE(
+            (SELECT COALESCE(e.company_id, br.company_id)
+               FROM employees emp
+               JOIN employments e ON e.employee_id = emp.id AND e.is_current = 1
+               LEFT JOIN branches br ON br.id = e.branch_id
+              WHERE emp.user_id = bu.created_by
+              ORDER BY e.id ASC
+              LIMIT 1),
+            ?
+        ) = ?';
+
+        $lines = DB::table('budget_lines as bl')
+            ->join('budgets as bu', 'bu.id', '=', 'bl.budget_id')
+            ->join('accounts as a', 'a.id', '=', 'bl.account_id')
+            ->whereRaw($creatorCompany, [JournalEntry::defaultCompanyId(), $companyId])
+            ->whereIn('bu.status', ['approved', 'locked'])
+            ->whereIn('bu.budget_type', ['operational', 'revenue'])
+            ->where('a.type', 'revenue')
+            ->where('bl.period_start', '<=', $end)
+            ->where('bl.period_end', '>=', $start)
+            ->get(['bl.allocated_amount', 'bl.period_start', 'bl.period_end']);
+
+        $total = '0';
+        foreach ($lines as $line) {
+            $lineStart = CarbonImmutable::parse((string) $line->period_start)->startOfDay();
+            $lineEnd = CarbonImmutable::parse((string) $line->period_end)->startOfDay();
+            $lineDays = $this->inclusiveDays($lineStart, $lineEnd);
+            $overlapDays = $this->inclusiveDays(
+                $lineStart->max(CarbonImmutable::parse($start)->startOfDay()),
+                $lineEnd->min(CarbonImmutable::parse($end)->startOfDay()),
+            );
+            if ($lineDays < 1 || $overlapDays < 1) {
+                continue;
+            }
+
+            $total = bcadd($total, bcdiv(bcmul((string) $line->allocated_amount, (string) $overlapDays, 8), (string) $lineDays, 8), 8);
+        }
+
+        return bccomp($total, '0', 8) > 0 ? BcMath::round($total, 2) : null;
+    }
+
+    private function inclusiveDays(CarbonImmutable $from, CarbonImmutable $to): int
+    {
+        $diff = $from->toDateTimeImmutable()->diff($to->toDateTimeImmutable());
+
+        return $diff->invert === 1 ? 0 : ((int) $diff->days + 1);
     }
 
     /**
@@ -195,6 +293,7 @@ final class BhcMetricContext
                 'cogs' => str_starts_with($code, '51') ? $amount : '0',
                 'dep' => $code === '53000' ? $amount : '0',
                 'pay' => ($code >= '52100' && $code <= '52130') ? $amount : '0',
+                'pv' => $code === '51200' ? $amount : '0',
             ]);
         }
     }
@@ -279,9 +378,12 @@ final class BhcMetricContext
     {
         $previous = CarbonImmutable::parse($periodEnd)->startOfMonth()->subMonth();
 
-        return DB::table('period_closings as pc')
-            ->join('fiscal_years as fy', 'fy.id', '=', 'pc.fiscal_year_id')
-            ->where(fn ($q) => $q->where('pc.company_id', $companyId)->orWhereNull('pc.company_id'))
+        $query = DB::table('period_closings as pc')
+            ->join('fiscal_years as fy', 'fy.id', '=', 'pc.fiscal_year_id');
+        // Baris legacy company_id NULL hanya berlaku untuk perusahaan default (tidak bocor ke perusahaan lain).
+        CompanyQueryScope::applyColumn($query, 'pc.company_id', $companyId);
+
+        return $query
             ->where('pc.status', 'closed')
             ->where(function ($q) use ($previous): void {
                 $q->where(function ($monthly) use ($previous): void {

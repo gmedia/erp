@@ -2,10 +2,16 @@
 
 namespace Tests\Feature\Storage;
 
+use App\Actions\Uploads\PromoteChunkedUploadAction;
+use App\Http\Middleware\ContentSecurityPolicy;
+use App\Models\ChunkedUpload;
 use App\Models\Company;
 use App\Models\Setting;
+use App\Models\User;
+use App\Support\BrandingStorage;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Mockery;
 
@@ -219,4 +225,107 @@ it('fails when writeStream returns false on a throw=false target disk', function
         ->assertFailed();
 
     Storage::disk('isolation_private')->assertExists('branding/logos/logo-perusahaan.svg');
+});
+
+it('resolves the branding disk from uploads.disk and the BRANDING_DISK override', function (?string $uploadDisk, ?string $override, string $expected) {
+    config(['uploads.disk' => $uploadDisk, 'filesystems.branding_disk' => $override]);
+
+    expect(BrandingStorage::diskName())->toBe($expected);
+})->with([
+    'object storage uses the public bucket' => ['s3', null, 'public_assets'],
+    'local stays on the upload disk' => ['local', null, 'local'],
+    'public stays on the upload disk' => ['public', '', 'public'],
+    'explicit override wins' => ['s3', 'custom', 'custom'],
+]);
+
+it('promotes branding uploads from the temp disk to the public assets disk', function (string $purpose, string $folder) {
+    config(['uploads.disk' => 's3', 'filesystems.branding_disk' => null]);
+    Storage::fake('s3');
+    Storage::fake('public_assets');
+    $user = User::factory()->create();
+
+    $upload = ChunkedUpload::factory()->completed('image/png')->create([
+        'user_id' => $user->id,
+        'purpose' => $purpose,
+        'original_name' => 'logo.png',
+        'total_size' => 9,
+        'total_chunks' => 1,
+        'received_chunks' => 1,
+    ]);
+    $tempPath = 'tmp/uploads/' . $upload->id;
+    Storage::disk('s3')->put($tempPath, 'png-bytes');
+    $upload->update(['stored_path' => $tempPath]);
+
+    expect(PromoteChunkedUploadAction::diskFor($purpose))->toBe('public_assets');
+
+    $path = app(PromoteChunkedUploadAction::class)->execute($upload->id, $purpose);
+
+    expect($path)->toStartWith($folder . '/');
+    Storage::disk('public_assets')->assertExists($path);
+    Storage::disk('s3')->assertMissing($path);
+    Storage::disk('s3')->assertMissing($tempPath);
+})->with([
+    ['company_logo', 'branding/logos'],
+    ['company_favicon', 'branding/favicons'],
+    ['company_entity_logo', 'companies/logos'],
+]);
+
+/**
+ * Klien S3 butuh kredensial agar bisa dibangun; url() tidak pernah memanggil jaringan.
+ *
+ * @return array<string, string>
+ */
+function s3TestCredentials(): array
+{
+    $credentials = [];
+
+    foreach (['s3', 'public_assets'] as $disk) {
+        $credentials["filesystems.disks.{$disk}.key"] = 'test-key';
+        $credentials["filesystems.disks.{$disk}.secret"] = 'test-secret';
+        $credentials["filesystems.disks.{$disk}.region"] = 'us-east-1';
+        $credentials["filesystems.disks.{$disk}.bucket"] = "bucket-{$disk}";
+    }
+
+    return $credentials;
+}
+
+function cspImgSrcDirective(): string
+{
+    $response = (new ContentSecurityPolicy)->handle(Request::create('/'), fn () => response('ok'));
+
+    foreach (explode(';', (string) $response->headers->get('Content-Security-Policy')) as $directive) {
+        if (str_starts_with(trim($directive), 'img-src ')) {
+            return trim($directive);
+        }
+    }
+
+    return '';
+}
+
+it('allows both object storage origins in img-src when they differ, without duplicates or wildcards', function () {
+    config([
+        'filesystems.default' => 's3',
+        ...s3TestCredentials(),
+        'uploads.disk' => 's3',
+        'filesystems.branding_disk' => null,
+        'filesystems.disks.s3.url' => 'https://objects.perusahaan.contoh/private',
+        'filesystems.disks.public_assets.url' => 'https://assets.perusahaan.contoh/public',
+    ]);
+    Storage::forgetDisk(['s3', 'public_assets']);
+
+    expect(cspImgSrcDirective())->toBe("img-src 'self' data: https://objects.perusahaan.contoh https://assets.perusahaan.contoh");
+});
+
+it('does not duplicate the img-src origin when both disks share one origin', function () {
+    config([
+        'filesystems.default' => 's3',
+        ...s3TestCredentials(),
+        'uploads.disk' => 's3',
+        'filesystems.branding_disk' => null,
+        'filesystems.disks.s3.url' => 'https://objects.perusahaan.contoh/private',
+        'filesystems.disks.public_assets.url' => 'https://objects.perusahaan.contoh/public',
+    ]);
+    Storage::forgetDisk(['s3', 'public_assets']);
+
+    expect(cspImgSrcDirective())->toBe("img-src 'self' data: https://objects.perusahaan.contoh");
 });
