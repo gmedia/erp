@@ -37,6 +37,33 @@ use Illuminate\Support\Carbon;
  *
  * @mixin \Eloquent
  */
+/**
+ * Pembayaran POS native (T6C-POS-PR2, #1246): tunai, QRIS dinamis/statis, EDC, dan transfer bank,
+ * termasuk status bukti bayar dua fase (`pending_upload` -> `uploaded`).
+ *
+ * @property int $id
+ * @property string $ulid
+ * @property int $company_id
+ * @property int $branch_id
+ * @property int $pos_order_id
+ * @property string $payment_method
+ * @property string $amount
+ * @property string $mdr_fee_amount
+ * @property string $net_amount
+ * @property int $target_account_id
+ * @property int|null $payment_intent_id
+ * @property string|null $external_reference
+ * @property string $proof_status
+ * @property string|null $proof_upload_path
+ * @property Carbon $paid_at
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ * @property-read Company $company
+ * @property-read Branch $branch
+ * @property-read PosOrder $posOrder
+ * @property-read Account $targetAccount
+ * @property-read PaymentIntent|null $paymentIntent
+ */
 class PosPayment extends Model
 {
     use HasPublicUlid;

@@ -9294,6 +9294,7 @@
     "pos.payments_not_allowed_for_open_bill": "Open bill tidak boleh memuat pembayaran. Gunakan endpoint pembayaran saat pelunasan.",
     "pos.payments_required_for_checkout": "Checkout memerlukan minimal satu pembayaran.",
     "pos.auth_throttle": "Terlalu banyak percobaan masuk. Coba lagi dalam :seconds detik.",
+    "tax_invoices.pos_order_status_not_issuable": "Dokumen pajak tidak dapat diterbitkan untuk pesanan berstatus :status.",
     "pos.shift_already_open": "Terminal POS ini masih memiliki shift terbuka. Tutup shift tersebut sebelum membuka shift baru.",
     "pos.shift_not_open": "Shift POS tidak berstatus terbuka sehingga mutasi kas tidak dapat dicatat.",
     "pos.shift_already_closed": "Shift POS ini sudah ditutup. Ulangi request penutupan asli untuk mencoba ulang secara idempoten.",
