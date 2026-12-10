@@ -23,6 +23,10 @@ const TwoFactorChallenge = lazy(
 );
 const SocialCallback = lazy(() => import('./pages/auth/social-callback'));
 
+// --- External portal (token portal terpisah dari sesi staf) ---
+const PortalLogin = lazy(() => import('./pages/portal/login'));
+const PortalVendor = lazy(() => import('./pages/portal/vendor'));
+
 // --- Main pages ---
 const Dashboard = lazy(() => import('./pages/dashboard'));
 
@@ -374,6 +378,14 @@ export default function AppRoutes() {
                         </GuestRoute>
                     }
                 />
+
+                {/* Portal eksternal: guard sendiri (token portal), bukan sesi staf. */}
+                <Route
+                    path="/portal"
+                    element={<Navigate to="/portal/login" replace />}
+                />
+                <Route path="/portal/login" element={<PortalLogin />} />
+                <Route path="/portal/vendor" element={<PortalVendor />} />
 
                 {/* Dashboard */}
                 <Route
