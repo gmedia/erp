@@ -26,6 +26,7 @@ import type {
     PaymentIntent,
 } from '@/types/payment-gateway';
 import { handleApiError } from '@/utils/errorHandling';
+import { formatDateTime } from '@/utils/formatters';
 import { formatCurrencyByRegionalSettings } from '@/utils/number-format';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Copy, Loader2 } from 'lucide-react';
@@ -462,9 +463,13 @@ function IntentPanel({ intent }: Readonly<{ intent: PaymentIntent }>) {
     const { t } = useTranslation();
     const vaNumber = intent.presentation_payload?.va_number;
     const qrString = intent.presentation_payload?.qr_string;
-    const principal = intent.requested_amount;
+    const total = intent.requested_amount;
     const surcharge = intent.customer_surcharge_amount;
-    const total = (Number(principal) + Number(surcharge)).toFixed(2);
+    const principal = (
+        (Math.round(Number(total) * 100) -
+            Math.round(Number(surcharge) * 100)) /
+        100
+    ).toFixed(2);
 
     return (
         <div className="space-y-3" data-testid="pay-invoice-intent">
@@ -494,7 +499,7 @@ function IntentPanel({ intent }: Readonly<{ intent: PaymentIntent }>) {
                     {t('page.pay_invoice.expires_at')}
                 </span>
                 <span className="text-right">
-                    {new Date(intent.expires_at).toLocaleString()}
+                    {formatDateTime(intent.expires_at)}
                 </span>
                 <span className="text-muted-foreground">
                     {t('page.pay_invoice.status')}

@@ -6,6 +6,7 @@ import {
     StatusRowActions,
 } from '@/components/common/StatusRowActions';
 import { CustomerInvoicePayAction } from '@/components/customer-invoices/CustomerInvoicePayAction';
+import { canPayInvoice } from '@/components/payments/PayInvoiceDialog';
 import { useEntityStatusAction } from '@/hooks/useEntityStatusAction';
 import { usePermissions } from '@/hooks/usePermissions';
 import { type CustomerInvoice } from '@/types/customer-invoice';
@@ -50,7 +51,16 @@ export function CustomerInvoiceRowActions(
             run={run}
             processing={processing}
             processingLabel="Cancelling..."
-            extraItems={[<CustomerInvoicePayAction item={props.item} />]}
+            extraItems={
+                can('payment_intent.create') && canPayInvoice(props.item)
+                    ? [
+                          <CustomerInvoicePayAction
+                              key="pay-online"
+                              item={props.item}
+                          />,
+                      ]
+                    : []
+            }
         />
     );
 }

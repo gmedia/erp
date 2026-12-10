@@ -267,6 +267,42 @@ describe('Isolasi perusahaan dan validasi akun', function () {
     });
 });
 
+describe('Kunci URL publik ULID dan izin', function () {
+    test('akses dengan id numerik saat fallback nonaktif ditolak 404', function () {
+        $world = pgConfigWorld();
+        Sanctum::actingAs(pgConfigUser($world), ['*']);
+        $config = pgConfigRecord($world);
+
+        config(['ulid.numeric_route_fallback' => false]);
+
+        getJson('/api/payment-gateway-configs/' . $config->id)->assertNotFound();
+        putJson('/api/payment-gateway-configs/' . $config->id, ['display_label' => 'Diubah'])->assertNotFound();
+        deleteJson('/api/payment-gateway-configs/' . $config->id)->assertNotFound();
+    });
+
+    test('akses dengan ULID acak ditolak 404', function () {
+        $world = pgConfigWorld();
+        Sanctum::actingAs(pgConfigUser($world), ['*']);
+        pgConfigRecord($world);
+
+        getJson('/api/payment-gateway-configs/' . str()->ulid())->assertNotFound();
+        putJson('/api/payment-gateway-configs/' . str()->ulid(), ['display_label' => 'Diubah'])->assertNotFound();
+        deleteJson('/api/payment-gateway-configs/' . str()->ulid())->assertNotFound();
+    });
+
+    test('user tanpa permission konfigurasi ditolak 403', function () {
+        $world = pgConfigWorld();
+        $config = pgConfigRecord($world);
+        Sanctum::actingAs(CreatesBranchScopedUser::make($world['branch']->id, []), ['*']);
+
+        getJson('/api/payment-gateway-configs')->assertForbidden();
+        getJson('/api/payment-gateway-configs/' . $config->ulid)->assertForbidden();
+        postJson('/api/payment-gateway-configs', pgConfigPayload($world))->assertForbidden();
+        putJson('/api/payment-gateway-configs/' . $config->ulid, ['display_label' => 'Diubah'])->assertForbidden();
+        deleteJson('/api/payment-gateway-configs/' . $config->ulid)->assertForbidden();
+    });
+});
+
 describe('Katalog dan kanal aktif', function () {
     test('katalog memuat duitku dan xendit beserta field kredensial', function () {
         $world = pgConfigWorld();

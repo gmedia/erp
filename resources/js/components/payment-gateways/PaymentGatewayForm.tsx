@@ -420,7 +420,7 @@ function AccountField({
         <AsyncSelectField<AccountOption>
             name={name}
             label={label}
-            url="/api/accounts?is_active=1&postable=1"
+            url="/api/accounts?is_active=1&has_children=0"
             placeholder={t('form_fields.payment_gateways.account_placeholder')}
             labelFn={accountLabel}
             initialLabel={initialLabel}

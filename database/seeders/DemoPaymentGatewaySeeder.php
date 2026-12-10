@@ -176,7 +176,7 @@ class DemoPaymentGatewaySeeder extends Seeder
             'display_label' => $row['label'],
             'is_active' => false,
             'is_sandbox' => true,
-            'fee_bearing_mode' => PaymentGatewayConfig::FEE_BEARING_CUSTOMER,
+            'fee_bearing_mode' => PaymentGatewayConfig::FEE_BEARING_MERCHANT,
             'supported_channels' => $row['channels'],
             'clearing_account_id' => $accounts['clearing'],
             'settlement_bank_account_id' => $accounts['settlement'],
@@ -255,9 +255,12 @@ class DemoPaymentGatewaySeeder extends Seeder
             return;
         }
 
+        // Gate #3 §8.2: mode merchant — biaya gateway ditanggung merchant, bukan pelanggan.
+        // Surcharge pelanggan nol agar requested_amount & paid_gross_amount cocok 1:1 dengan
+        // grand_total/amount_due faktur dan total penerimaan AR (tanpa underpayment/selisih jurnal).
         $amount = bcadd((string) ($status === PaymentIntent::STATUS_SUCCEEDED ? $invoice->grand_total : $invoice->amount_due), '0', 2);
         $fee = bcmul($amount, '0.007', 2);
-        $surcharge = bcmul($amount, '0.007', 2);
+        $surcharge = '0.00';
         $paidAt = Carbon::now()->subDays(3)->setTime(10, 15);
 
         $intent = new PaymentIntent([

@@ -1671,6 +1671,7 @@ import { createCustomerInvoiceFilterFields } from '@/components/customer-invoice
 import { CustomerInvoiceForm } from '@/components/customer-invoices/CustomerInvoiceForm';
 import { CustomerInvoicePayAction } from '@/components/customer-invoices/CustomerInvoicePayAction';
 import { CustomerInvoiceViewModal } from '@/components/customer-invoices/CustomerInvoiceViewModal';
+import { canPayInvoice } from '@/components/payments/PayInvoiceDialog';
 import { type CustomerInvoice } from '@/types/customer-invoice';
 
 import { arReceiptColumns } from '@/components/ar-receipts/ArReceiptColumns';
@@ -1726,12 +1727,16 @@ export const customerInvoiceConfig = createComplexEntityConfig<CustomerInvoice>(
         entityNameForSearch: 'customer invoice',
         viewModalComponent: CustomerInvoiceViewModal,
         // Menu `...` kartu mobile 1:1 dengan desktop: aksi bayar online ikut di sini (checklist 11f).
-        getExtraActionItems: (item: CustomerInvoice) => [
-            React.createElement(CustomerInvoicePayAction, {
-                key: 'pay-online',
-                item,
-            }),
-        ],
+        // Guard `canPayInvoice` mencegah menu aksi kosong pada faktur lunas/draf/non-IDR.
+        getExtraActionItems: (item: CustomerInvoice) =>
+            canPayInvoice(item)
+                ? [
+                      React.createElement(CustomerInvoicePayAction, {
+                          key: 'pay-online',
+                          item,
+                      }),
+                  ]
+                : [],
         getDeleteMessage: (item: { invoice_number?: string | null }) =>
             `This action cannot be undone. This will permanently delete invoice ${item.invoice_number}.`,
         permissionPrefix: 'customer_invoice',

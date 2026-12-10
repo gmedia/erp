@@ -267,100 +267,113 @@ test.describe('Dialog bayar faktur', () => {
         );
         expect(updated.status, JSON.stringify(updated.json)).toBe(200);
 
-        const invoice = await createSentInvoice(page);
-        const merchantReference = `PI-E2E-${suffix()}`;
+        try {
+            const invoice = await createSentInvoice(page);
+            const merchantReference = `PI-E2E-${suffix()}`;
 
-        runTinker(
-            `$inv = App\\Models\\CustomerInvoice::query()->findOrFail(${invoice.id});` +
-                `$cfg = App\\Models\\PaymentGatewayConfig::query()->where('ulid', '${seeded!.ulid}')->firstOrFail();` +
-                `App\\Models\\PaymentIntent::query()->create([` +
-                `'company_id' => $inv->company_id,` +
-                `'branch_id' => $inv->branch_id,` +
-                `'payment_gateway_config_id' => $cfg->id,` +
-                `'customer_id' => $inv->customer_id,` +
-                `'customer_invoice_id' => $inv->id,` +
-                `'merchant_reference' => '${merchantReference}',` +
-                `'provider_intent_id' => 'DUITKU-E2E-1',` +
-                `'idempotency_key' => 'e2e:${merchantReference}',` +
-                `'channel_category' => 'qris',` +
-                `'channel_code' => 'qris',` +
-                `'requested_amount' => '${invoice.amountDue}',` +
-                `'presentation_payload' => ['qr_string' => '00020101021226670016COM.NOBUBANK.WWW01189360050300000102031E2EQRIS5204599953033605802ID5910PERUSAHAAN6007JAKARTA6304ABCD'],` +
-                `'status' => 'awaiting_payment',` +
-                `'expires_at' => now()->addDay(),` +
-                `]);`,
-        );
+            runTinker(
+                `$inv = App\\Models\\CustomerInvoice::query()->findOrFail(${invoice.id});` +
+                    `$cfg = App\\Models\\PaymentGatewayConfig::query()->where('ulid', '${seeded!.ulid}')->firstOrFail();` +
+                    `App\\Models\\PaymentIntent::query()->create([` +
+                    `'company_id' => $inv->company_id,` +
+                    `'branch_id' => $inv->branch_id,` +
+                    `'payment_gateway_config_id' => $cfg->id,` +
+                    `'customer_id' => $inv->customer_id,` +
+                    `'customer_invoice_id' => $inv->id,` +
+                    `'merchant_reference' => '${merchantReference}',` +
+                    `'provider_intent_id' => 'DUITKU-E2E-1',` +
+                    `'idempotency_key' => 'e2e:${merchantReference}',` +
+                    `'channel_category' => 'qris',` +
+                    `'channel_code' => 'qris',` +
+                    `'requested_amount' => '${invoice.amountDue}',` +
+                    `'presentation_payload' => ['qr_string' => '00020101021226670016COM.NOBUBANK.WWW01189360050300000102031E2EQRIS5204599953033605802ID5910PERUSAHAAN6007JAKARTA6304ABCD'],` +
+                    `'status' => 'awaiting_payment',` +
+                    `'expires_at' => now()->addDay(),` +
+                    `]);`,
+            );
 
-        await reloadAndWaitForApi(page, '/api/customer-invoices');
-        await searchAndWaitForApi(
-            page,
-            page.getByPlaceholder(
-                'Cari no. faktur, pelanggan, atau catatan...',
-            ),
-            invoice.number,
-            '/api/customer-invoices',
-        );
+            await reloadAndWaitForApi(page, '/api/customer-invoices');
+            await searchAndWaitForApi(
+                page,
+                page.getByPlaceholder(
+                    'Cari no. faktur, pelanggan, atau catatan...',
+                ),
+                invoice.number,
+                '/api/customer-invoices',
+            );
 
-        const row = page
-            .locator('tbody tr', { hasText: invoice.number })
-            .first();
-        await expect(row).toBeVisible({ timeout: 15000 });
+            const row = page
+                .locator('tbody tr', { hasText: invoice.number })
+                .first();
+            await expect(row).toBeVisible({ timeout: 15000 });
 
-        await row.getByRole('button', { name: 'Aksi' }).click();
-        await page.getByRole('menuitem', { name: 'Bayar online' }).click();
+            await row.getByRole('button', { name: 'Aksi' }).click();
+            await page.getByRole('menuitem', { name: 'Bayar online' }).click();
 
-        const dialog = page.getByTestId('pay-invoice-dialog');
-        await expect(dialog).toBeVisible();
-        const qris = dialog.locator('svg[data-testid="pay-invoice-qris"]');
-        await expect(qris).toBeVisible({ timeout: 15000 });
-        // QRIS dirender sebagai SVG inline: tidak ada <img> yang memanggil URL eksternal.
-        await expect(dialog.locator('img')).toHaveCount(0);
+            const dialog = page.getByTestId('pay-invoice-dialog');
+            await expect(dialog).toBeVisible();
+            const qris = dialog.locator('svg[data-testid="pay-invoice-qris"]');
+            await expect(qris).toBeVisible({ timeout: 15000 });
+            // QRIS dirender sebagai SVG inline: tidak ada <img> yang memanggil URL eksternal.
+            await expect(dialog.locator('img')).toHaveCount(0);
 
-        const signature = createHash('md5')
-            .update(
-                merchantCode +
-                    invoice.amountDue +
-                    merchantReference +
-                    webhookSecret,
-            )
-            .digest('hex');
+            const signature = createHash('md5')
+                .update(
+                    merchantCode +
+                        invoice.amountDue +
+                        merchantReference +
+                        webhookSecret,
+                )
+                .digest('hex');
 
-        const webhook = await page.request.post(
-            `/api/webhooks/payment-gateways/duitku/${seeded!.ulid}`,
-            {
-                data: {
-                    merchantCode,
-                    amount: invoice.amountDue,
-                    merchantOrderId: merchantReference,
-                    signature,
-                    resultCode: '00',
-                    reference: 'DUITKU-E2E-1',
-                    fee: '0.00',
+            const webhook = await page.request.post(
+                `/api/webhooks/payment-gateways/duitku/${seeded!.ulid}`,
+                {
+                    data: {
+                        merchantCode,
+                        amount: invoice.amountDue,
+                        merchantOrderId: merchantReference,
+                        signature,
+                        resultCode: '00',
+                        reference: 'DUITKU-E2E-1',
+                        fee: '0.00',
+                    },
                 },
-            },
-        );
-        expect(webhook.status()).toBe(200);
+            );
+            expect(webhook.status()).toBe(200);
 
-        const invoiceAfter = await apiGet<{ data: { status: string } }>(
-            page,
-            `/api/customer-invoices/${invoice.id}`,
-        );
-        expect(invoiceAfter.data.status).toBe('paid');
+            const invoiceAfter = await apiGet<{ data: { status: string } }>(
+                page,
+                `/api/customer-invoices/${invoice.id}`,
+            );
+            expect(invoiceAfter.data.status).toBe('paid');
 
-        await dialog.getByRole('button', { name: 'Tutup' }).click();
-        await reloadAndWaitForApi(page, '/api/customer-invoices');
-        await searchAndWaitForApi(
-            page,
-            page.getByPlaceholder(
-                'Cari no. faktur, pelanggan, atau catatan...',
-            ),
-            invoice.number,
-            '/api/customer-invoices',
-        );
+            await dialog.getByRole('button', { name: 'Tutup' }).click();
+            await reloadAndWaitForApi(page, '/api/customer-invoices');
+            await searchAndWaitForApi(
+                page,
+                page.getByPlaceholder(
+                    'Cari no. faktur, pelanggan, atau catatan...',
+                ),
+                invoice.number,
+                '/api/customer-invoices',
+            );
 
-        const paidRow = page
-            .locator('tbody tr', { hasText: invoice.number })
-            .first();
-        await expect(paidRow).toContainText('Dibayar', { timeout: 15000 });
+            const paidRow = page
+                .locator('tbody tr', { hasText: invoice.number })
+                .first();
+            await expect(paidRow).toContainText('Dibayar', {
+                timeout: 15000,
+            });
+        } finally {
+            // Kembalikan konfigurasi seed ke nonaktif agar test lain tidak memakai
+            // konektor aktif dengan kredensial uji.
+            await sendJson(
+                page,
+                'PUT',
+                `/api/payment-gateway-configs/${seeded!.ulid}`,
+                { is_active: false },
+            );
+        }
     });
 });
