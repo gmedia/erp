@@ -33,6 +33,20 @@ trait InteractsWithIndexRequest
         return $this->paginateIndexQuery($query, $perPage, $page);
     }
 
+    /**
+     * Filter PK eksak opsional `?id=<int positif>` untuk resolusi label AsyncSelect tanpa
+     * memakai path `/{id}`. Dipasang pada query yang sudah dibatasi perusahaan/cabang oleh
+     * caller (`scopeToCompany`), sehingga tidak pernah melewati isolasi tersebut.
+     */
+    private function applyRequestIdFilter(Request $request, Builder $query): void
+    {
+        $id = $request->query('id');
+
+        if (is_string($id) && ctype_digit($id) && (int) $id > 0) {
+            $query->whereKey((int) $id);
+        }
+    }
+
     private function normalizeIndexSortDirection(?string $sortDirection): string
     {
         return strtolower((string) $sortDirection) === 'asc' ? 'asc' : 'desc';
@@ -166,6 +180,7 @@ trait InteractsWithIndexRequest
     ): LengthAwarePaginator {
         ['perPage' => $perPage, 'page' => $page] = $this->getPaginationParams($request);
 
+        $this->applyRequestIdFilter($request, $query);
         $this->applyRequestSearch($request, $query, $filterService, $searchFields);
         $this->applyRequestFilters($request, $query, $filterService, $filterKeys);
         $this->applyIndexSorting($request, $query, $filterService, $defaultSortBy, $allowedSorts);

@@ -128,6 +128,16 @@ export const CustomerForm = memo<CustomerFormProps>(function CustomerForm({
                 fl={ft}
                 categoryUrl="/api/customer-categories"
                 categoryPlaceholder="Select a category"
+                branchInitialLabel={
+                    typeof entity?.branch === 'object'
+                        ? entity.branch.name
+                        : undefined
+                }
+                categoryInitialLabel={
+                    typeof entity?.category === 'object'
+                        ? entity.category.name
+                        : undefined
+                }
             />
             <SelectField
                 name="status"

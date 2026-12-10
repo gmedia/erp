@@ -10,6 +10,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property string $ulid
  * @property string $name
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at

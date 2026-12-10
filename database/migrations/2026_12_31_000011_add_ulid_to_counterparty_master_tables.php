@@ -1,8 +1,8 @@
 <?php
 
+use App\Support\Database\NotificationTargetUrlUlidMigrator;
 use App\Support\Database\PublicUlidColumn;
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
@@ -19,17 +19,14 @@ return new class extends Migration
         foreach (self::TABLES as $table) {
             PublicUlidColumn::add($table);
         }
+
+        NotificationTargetUrlUlidMigrator::migrate();
     }
 
     public function down(): void
     {
         foreach (self::TABLES as $table) {
-            if (Schema::hasColumn($table, 'ulid')) {
-                Schema::table($table, function ($blueprint): void {
-                    $blueprint->dropUnique(['ulid']);
-                    $blueprint->dropColumn('ulid');
-                });
-            }
+            PublicUlidColumn::drop($table);
         }
     }
 };

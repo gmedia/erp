@@ -44,6 +44,8 @@ interface PartyBranchCategoryFieldsProps {
     readonly fl: PartyLabelTranslator;
     readonly categoryUrl: string;
     readonly categoryPlaceholder: string;
+    readonly branchInitialLabel?: string;
+    readonly categoryInitialLabel?: string;
 }
 
 /**
@@ -53,6 +55,8 @@ export function PartyBranchCategoryFields({
     fl,
     categoryUrl,
     categoryPlaceholder,
+    branchInitialLabel,
+    categoryInitialLabel,
 }: Readonly<PartyBranchCategoryFieldsProps>) {
     return (
         <>
@@ -61,12 +65,14 @@ export function PartyBranchCategoryFields({
                 label={fl('branch', 'Branch')}
                 url="/api/branches"
                 placeholder={fl('branch_placeholder', 'Select a branch')}
+                initialLabel={branchInitialLabel}
             />
             <AsyncSelectField
                 name="category_id"
                 label={fl('category', 'Category')}
                 url={categoryUrl}
                 placeholder={fl('category_placeholder', categoryPlaceholder)}
+                initialLabel={categoryInitialLabel}
             />
         </>
     );

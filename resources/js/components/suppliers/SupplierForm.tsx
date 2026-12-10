@@ -109,6 +109,8 @@ export const SupplierForm = memo<SupplierFormProps>(function SupplierForm({
                 fl={ft}
                 categoryUrl="/api/supplier-categories"
                 categoryPlaceholder="Select a category"
+                branchInitialLabel={entity?.branch?.name}
+                categoryInitialLabel={entity?.category?.name}
             />
             <SelectField
                 name="status"

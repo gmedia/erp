@@ -26,6 +26,12 @@ abstract class SimpleCrudIndexAction
         $modelClass = $this->getModelClass();
         $query = $modelClass::query();
 
+        // Filter PK eksak opsional (resolusi label AsyncSelect tanpa path /{id}).
+        $id = $request->query('id');
+        if (is_string($id) && ctype_digit($id) && (int) $id > 0) {
+            $query->whereKey((int) $id);
+        }
+
         if ($request->filled('search')) {
             $this->applySearch($query, $request->get('search'), $this->getSearchFields());
         }

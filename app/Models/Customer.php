@@ -13,6 +13,7 @@ use Illuminate\Support\Carbon;
 /**
  * @property int $id
  * @property int|null $company_id
+ * @property string $ulid
  * @property string $name
  * @property string $email
  * @property string|null $phone

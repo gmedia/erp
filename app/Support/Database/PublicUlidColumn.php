@@ -49,6 +49,26 @@ class PublicUlidColumn
     }
 
     /**
+     * Kebalikan `add()`: idempoten, hanya menghapus unique index/kolom yang masih ada.
+     */
+    public static function drop(string $table, string $column = 'ulid'): void
+    {
+        if (! Schema::hasColumn($table, $column)) {
+            return;
+        }
+
+        $hasUnique = Schema::hasIndex($table, [$column], 'unique');
+
+        Schema::table($table, function (Blueprint $blueprint) use ($column, $hasUnique): void {
+            if ($hasUnique) {
+                $blueprint->dropUnique([$column]);
+            }
+
+            $blueprint->dropColumn($column);
+        });
+    }
+
+    /**
      * Isi ULID untuk baris yang belum punya, per chunk berdasarkan PK.
      */
     public static function backfill(string $table, string $column = 'ulid', int $chunkSize = self::CHUNK_SIZE): int
