@@ -191,7 +191,8 @@ export default function VehicleLoanRequestPage() {
     const showResumeLoading =
         isResumeMode &&
         !showResumeLoadError &&
-        (!draft || (draft.status === 'draft' && hydratedDraftId !== draft.ulid));
+        (!draft ||
+            (draft.status === 'draft' && hydratedDraftId !== draft.ulid));
     const showResumeBlocked =
         isResumeMode && draft !== undefined && draft.status !== 'draft';
     const showForm =

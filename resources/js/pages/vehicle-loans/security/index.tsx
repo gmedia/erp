@@ -46,7 +46,11 @@ interface SecurityLoan {
     end_at: string;
     is_overdue?: boolean;
     approval_requests?: Array<{ status: string }>;
-    pickup?: { id: number; ulid: string; key_handover_at: string | null } | null;
+    pickup?: {
+        id: number;
+        ulid: string;
+        key_handover_at: string | null;
+    } | null;
 }
 
 type QueueFilter = 'all' | 'ready' | 'handed';
