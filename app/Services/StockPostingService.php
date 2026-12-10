@@ -541,18 +541,23 @@ class StockPostingService
             // AllocateStockLotsService::dispatchSerials() memvalidasi & mengeluarkan serial fisik
             // tersebut (bukan auto-pick FIFO).
             if ($item->product->usesSerialTracking() && ! empty($item->scanned_serial_numbers)) {
-                DocumentLotAllocation::query()
+                // Sync offline (T6C-POS-PR8) sudah membuat alokasi eksplisit hanya untuk serial
+                // `in_stock` yang benar-benar teralokasi. Jangan timpa dengan seluruh daftar pindai
+                // kasir (serial yang sudah dispatched tidak boleh ikut menjadi alokasi dokumen).
+                $hasExplicitAllocations = DocumentLotAllocation::query()
                     ->where('document_item_type', 'pos_order_items')
                     ->where('document_item_id', (int) $item->id)
-                    ->delete();
+                    ->exists();
 
-                foreach ($item->scanned_serial_numbers as $serialNumber) {
-                    DocumentLotAllocation::query()->create([
-                        'document_item_type' => 'pos_order_items',
-                        'document_item_id' => (int) $item->id,
-                        'serial_number' => (string) $serialNumber,
-                        'quantity' => '1',
-                    ]);
+                if (! $hasExplicitAllocations) {
+                    foreach ($item->scanned_serial_numbers as $serialNumber) {
+                        DocumentLotAllocation::query()->create([
+                            'document_item_type' => 'pos_order_items',
+                            'document_item_id' => (int) $item->id,
+                            'serial_number' => (string) $serialNumber,
+                            'quantity' => '1',
+                        ]);
+                    }
                 }
             }
 

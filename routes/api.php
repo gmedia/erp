@@ -122,6 +122,7 @@ Route::middleware(['auth:sanctum', RejectRestrictedTokenOnGeneralApi::class])->g
     require __DIR__ . '/api/pipelines.php';
     require __DIR__ . '/api/positions.php';
     require __DIR__ . '/api/posting-journals.php';
+    require __DIR__ . '/api/pos-backoffice.php';
     require __DIR__ . '/api/product-categories.php';
     require __DIR__ . '/api/product-lots.php';
     require __DIR__ . '/api/product-prices.php';
