@@ -1796,6 +1796,15 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'business_health_check',
+                'display_name' => 'Business Health Check',
+                'child' => [
+                    ['name' => 'business_health_check.view', 'display_name' => 'Lihat Business Health Check', 'child' => []],
+                    ['name' => 'business_health_check.create', 'display_name' => 'Buat Business Health Check', 'child' => []],
+                    ['name' => 'business_health_check.export', 'display_name' => 'Ekspor PDF Business Health Check', 'child' => []],
+                ],
+            ],
+            [
                 'name' => 'api_key',
                 'display_name' => 'API Key',
                 'child' => [

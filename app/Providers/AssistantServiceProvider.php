@@ -6,6 +6,7 @@ use App\Services\Assistant\Tools\ApAgingSummaryTool;
 use App\Services\Assistant\Tools\ArAgingSummaryTool;
 use App\Services\Assistant\Tools\AssetLookupTool;
 use App\Services\Assistant\Tools\AssistantTool;
+use App\Services\Assistant\Tools\BusinessHealthSummaryTool;
 use App\Services\Assistant\Tools\CashFlowForecastTool;
 use App\Services\Assistant\Tools\ConsolidationSummaryTool;
 use App\Services\Assistant\Tools\CrmPipelineSummaryTool;
@@ -59,6 +60,7 @@ class AssistantServiceProvider extends ServiceProvider
         SubscriptionMrrSummaryTool::class,
         ManufacturingSummaryTool::class,
         ConsolidationSummaryTool::class,
+        BusinessHealthSummaryTool::class,
     ];
 
     /**

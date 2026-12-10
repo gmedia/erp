@@ -1336,6 +1336,7 @@
     "payment_gateway_api.intent_not_cancellable": "Instruksi pembayaran ini tidak dapat dibatalkan lagi.",
     "payment_gateway_api.intent_not_in_review": "Hanya pembayaran yang menunggu tinjauan periode yang dapat di-replay.",
     "payment_gateway_api.period_still_closed": "Periode pembukuan atau COA masih belum siap. Buka periode fiskal atau lengkapi pemetaan akun, lalu replay kembali.",
+    "business_health_check_api.fiscal_year_missing": "Tidak ada tahun fiskal yang mencakup periode yang dipilih. Buat tahun fiskal sebelum menjalankan Business Health Check.",
     "bank_statement_import.date_required": "Tanggal transaksi wajib diisi.",
     "bank_statement_import.description_required": "Deskripsi wajib diisi.",
     "bank_statement_import.invalid_date": "Format tanggal tidak valid: ':value'.",
