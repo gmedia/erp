@@ -70,7 +70,7 @@ async function loginAs(page: Page, email: string): Promise<void> {
 
 async function loanDetail(
     page: Page,
-    id: number,
+    id: string,
 ): Promise<{ status?: string; code?: string }> {
     const response = await apiRequest(page, 'get', `/api/vehicle-loans/${id}`);
     expect(response.ok(), `GET vehicle loan ${id} must succeed`).toBeTruthy();
