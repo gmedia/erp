@@ -47,6 +47,7 @@ class PosStockVariance extends Model
 
     public const STATUS_RESOLVED_VIA_STOCKTAKE = 'resolved_via_stocktake';
 
+    public const STATUS_VOIDED = 'voided';
     /**
      * @var list<string>
      */
