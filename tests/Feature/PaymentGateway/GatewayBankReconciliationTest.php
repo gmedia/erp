@@ -21,6 +21,7 @@ use App\Models\PaymentWebhookEvent;
 use App\Models\Permission;
 use App\Models\SubscriptionBillingRecord;
 use App\Models\SubscriptionPlan;
+use Carbon\Carbon;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -61,7 +62,7 @@ function gwSettleWorld(string $year = '2028'): array
     Employment::factory()->create(['employee_id' => $user->employee->id, 'company_id' => $company->id, 'branch_id' => $branch->id, 'is_current' => true]);
     Sanctum::actingAs($user, ['*']);
 
-    $reconciliation = BankReconciliation::factory()->create([
+    $reconciliation = gwSettleReconciliation([
         'account_id' => $accounts['bank']->id,
         'branch_id' => $branch->id,
         'fiscal_year_id' => $fiscalYear->id,
@@ -74,6 +75,25 @@ function gwSettleWorld(string $year = '2028'): array
         'reconciliation' => $reconciliation, 'customer' => Customer::factory()->create(['branch_id' => $branch->id]),
         ...$accounts,
     ];
+}
+
+/**
+ * Membuat rekonsiliasi dengan periode deterministik yang tidak pernah tumpang-tindih,
+ * sehingga tidak bisa bertabrakan di indeks unik (account_id, period_start, period_end).
+ *
+ * @param  array<string, mixed>  $attributes
+ */
+function gwSettleReconciliation(array $attributes = []): BankReconciliation
+{
+    static $sequence = 0;
+    $sequence++;
+    $start = Carbon::parse('2000-01-01')->addDays($sequence * 2);
+
+    return BankReconciliation::factory()->create([
+        'period_start' => $start->toDateString(),
+        'period_end' => $start->copy()->addDay()->toDateString(),
+        ...$attributes,
+    ]);
 }
 
 /**
@@ -306,7 +326,7 @@ describe('pencairan batch T+1', function () {
         $world = gwSettleWorld();
         $foreignCompany = Company::factory()->create();
         $foreignBranch = Branch::factory()->create(['company_id' => $foreignCompany->id]);
-        $foreignReconciliation = BankReconciliation::factory()->create([
+        $foreignReconciliation = gwSettleReconciliation([
             'account_id' => $world['bank']->id, 'branch_id' => $foreignBranch->id, 'fiscal_year_id' => $world['fiscalYear']->id, 'status' => 'in_progress',
         ]);
         $item = gwSettleItem($foreignReconciliation, '100000.00');
@@ -356,7 +376,7 @@ describe('pencairan batch T+1', function () {
 describe('isolasi cabang, anti-oracle {item}, dan kliring valas', function () {
     test('{item} milik rekonsiliasi lain atau rekonsiliasi tingkat perusahaan oleh user satu cabang dijawab 404 meski body tidak valid', function () {
         $world = gwSettleWorld();
-        $otherReconciliation = BankReconciliation::factory()->create([
+        $otherReconciliation = gwSettleReconciliation([
             'account_id' => $world['bank']->id, 'branch_id' => $world['branch']->id, 'fiscal_year_id' => $world['fiscalYear']->id, 'status' => 'in_progress',
         ]);
         $foreignItem = gwSettleItem($otherReconciliation, '100000.00');
@@ -366,7 +386,7 @@ describe('isolasi cabang, anti-oracle {item}, dan kliring valas', function () {
         postJson("/api/bank-reconciliations/{$world['reconciliation']->id}/items/999999999/match-gateway-batch", ['payment_intents' => 'bukan-array'])->assertNotFound();
         postJson("/api/bank-reconciliations/{$world['reconciliation']->id}/items/abc/match-gateway-batch", [])->assertNotFound();
 
-        $companyLevel = BankReconciliation::factory()->create([
+        $companyLevel = gwSettleReconciliation([
             'account_id' => $world['bank']->id, 'branch_id' => null, 'fiscal_year_id' => $world['fiscalYear']->id, 'status' => 'in_progress',
         ]);
         $companyItem = gwSettleItem($companyLevel, '100000.00');
