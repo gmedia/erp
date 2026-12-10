@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Actions\PaymentGateway\CancelActivePaymentIntentsAction;
 use App\Models\Concerns\AssignsCompanyId;
 use App\Models\Concerns\BuildsAttributeCasts;
 use App\Models\Concerns\HasCustomerRelation;
@@ -17,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * @property int $id
@@ -154,6 +156,14 @@ class CustomerInvoice extends Model
         static::saving(function (CustomerInvoice $invoice): void {
             if (in_array($invoice->status, ['draft', 'cancelled', 'void'], true)) {
                 $invoice->amount_due = '0.00';
+            }
+        });
+
+        // T5B-PG-PR5 (#1210): faktur yang dibatalkan/void membatalkan instruksi pembayaran online yang
+        // masih aktif. Setelah commit agar panggilan ke penyedia tidak menahan transaksi dokumen.
+        static::saved(function (CustomerInvoice $invoice): void {
+            if ($invoice->wasChanged('status') && in_array($invoice->status, ['cancelled', 'void'], true)) {
+                DB::afterCommit(fn (): int => app(CancelActivePaymentIntentsAction::class)->execute($invoice));
             }
         });
     }
