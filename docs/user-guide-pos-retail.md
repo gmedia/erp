@@ -12,6 +12,8 @@ Hak akses dipisahkan agar aman:
 2. `pos.terminal.manage` — menambah, mengubah, melepas ikatan perangkat, dan menghapus terminal.
 3. `pos.shift.view` — melihat daftar shift dan detail Z-Report.
 4. `pos.shift.approve_variance` — menyetujui selisih kas shift yang menunggu tinjauan.
+5. `pos.stock_variance.view` — melihat antrean dan detail selisih stok POS.
+6. `pos.stock_variance.reconcile` — merekonsiliasi selisih stok POS.
 
 ## Mengelola Terminal POS
 
@@ -60,8 +62,9 @@ Saat tablet kasir menyinkronkan transaksi offline dan stok fisik di gudang toko 
 
 1. Buka menu **POS Ritel → Selisih Stok POS**.
 2. Saring antrean memakai pencarian nomor pesanan/kode produk, filter status, atau filter cabang (pemilih cabang hanya muncul bagi pengguna dengan izin `view_all_branches`).
-3. Setiap baris menampilkan nomor pesanan, produk, gudang toko, jumlah kekurangan, biaya satuan sementara, nominal HPP sementara, mode pelacakan stok, dan status rekonsiliasi pesanan.
+3. Setiap baris menampilkan nomor pesanan, produk (kode dan nama), gudang toko, jumlah kekurangan, biaya satuan sementara, nominal HPP sementara, mode pelacakan stok, **status pajak pesanan** (mis. *Pajak siap*, *Menunggu tinjauan periode*, *Pajak terkirim*), **jumlah bukti bayar tertunda**, dan status rekonsiliasi pesanan. Lencana bukti bayar tertunda membantu supervisor menahan rekonsiliasi sebelum bukti transfer/QRIS lengkap.
 4. Klik **Rekonsiliasi** pada baris berstatus **Menunggu Tinjauan** (izin `pos.stock_variance.reconcile`). Baris yang sudah selesai tidak lagi menampilkan aksi ini.
+5. Ringkasan dialog menampilkan tanggal posting efektif, waktu transaksi, status/perlakuan pajak, bukti bayar tertunda, serta penyelesai dan nomor jurnal penyelesaian bila varians sudah pernah direkonsiliasi.
 
 ### Memilih Mode Rekonsiliasi
 
@@ -74,8 +77,9 @@ Catatan:
 
 - Kolom **Catatan** opsional (maksimal 2.000 karakter) dan tersimpan bersama hasil rekonsiliasi.
 - Untuk produk ber-lot, opsi **Izinkan lot kedaluwarsa** hanya aktif bila pengguna memiliki izin `product_lot.override_expired`.
-- Untuk produk ber-serial pada mode pengisian ulang, nomor seri dapat diisi manual (satu per baris); bila dikosongkan sistem memilih serial berstatus tersedia secara otomatis.
-- Pemilih akun lawan pada mode diserap opname hanya menampilkan akun beban sehingga akun persediaan tidak dapat dipilih.
+- Untuk produk ber-serial pada mode pengisian ulang, nomor seri hasil pindai kasir saat offline terisi otomatis dan dapat disunting; nomor seri duplikat ditolak sebelum dikirim, dan bila dikosongkan sistem memilih serial berstatus tersedia secara otomatis.
+- Pemilih akun lawan pada mode diserap opname hanya menampilkan **akun beban daun yang aktif** sehingga akun persediaan atau akun grup tidak dapat dipilih. Pilih opsi **Pakai default 51000 HPP** untuk mengembalikan pilihan ke akun bawaan.
+- Endpoint rekonsiliasi memakai **ULID** varians (`POST /api/pos/stock-variances/{posStockVariance}/reconcile`); ID numerik tidak diterima pada URL publik.
 
 ## Catatan Integrasi
 

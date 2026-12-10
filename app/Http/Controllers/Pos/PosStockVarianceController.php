@@ -92,6 +92,14 @@ class PosStockVarianceController extends Controller
                 ->map(fn (PosStockVariance $variance): array => $this->serialize($variance))
                 ->values()
                 ->all(),
+            'meta' => [
+                'current_page' => $variances->currentPage(),
+                'last_page' => $variances->lastPage(),
+                'per_page' => $variances->perPage(),
+                'total' => $variances->total(),
+                'from' => $variances->firstItem() ?? 0,
+                'to' => $variances->lastItem() ?? 0,
+            ],
         ]);
     }
 
@@ -155,7 +163,7 @@ class PosStockVarianceController extends Controller
             'posOrder:id,ulid,order_number,status,stock_reconciliation_status,effective_posting_date,tax_status,tax_treatment,transacted_at',
             'posOrder.payments:id,pos_order_id,proof_status',
             'posOrderItem:id,quantity,allocated_quantity,shortage_quantity,scanned_serial_numbers,lot_reconciliation_status',
-            'product:id,name',
+            'product:id,code,name',
             'warehouse:id,name',
             'branch:id,name',
             'resolver:id,name',
@@ -294,6 +302,7 @@ class PosStockVarianceController extends Controller
             ],
             'product' => $product === null ? null : [
                 'id' => $product->id,
+                'code' => $product->code,
                 'name' => $product->name,
             ],
             'warehouse' => $warehouse === null ? null : [

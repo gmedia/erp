@@ -1,12 +1,19 @@
-import { execFileSync } from 'node:child_process';
 import { expect, test, type Page } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
 
-import { expectResponseOk, login } from '../helpers';
+import { expectResponseOk, login, searchAndWaitForApi } from '../helpers';
+import { resolveArtisanRunner } from '../php-runner';
 
 type VarianceFixture = {
     orderNumber: string;
     productName: string;
     ulid: string;
+};
+
+type StockVarianceFixtures = {
+    suffix: string;
+    first: VarianceFixture;
+    second: VarianceFixture;
 };
 
 const FIXTURE_PREFIX = 'E2E-VAR';
@@ -16,12 +23,10 @@ const FIXTURE_PREFIX = 'E2E-VAR';
  * Spec ini mandiri: tidak bergantung pada urutan seed demo maupun data statis, dan idempoten
  * karena setiap run memakai suffix ULID baru.
  *
- * @return { first: VarianceFixture; second: VarianceFixture }
+ * Varians kedua sengaja diberi stok masuk (`StockMovement` inbound) agar dapat direkonsiliasi
+ * lewat mode replenishment (Stock Transfer) tanpa memotong stok fiktif.
  */
-function seedStockVariances(): {
-    first: VarianceFixture;
-    second: VarianceFixture;
-} {
+function seedStockVariances(): StockVarianceFixtures {
     const php = [
         `$suffix = strtoupper(substr((string) str()->ulid(), -8));`,
         `$admin = \\App\\Models\\User::query()->where('email', config('app.admin'))->firstOrFail();`,
@@ -63,7 +68,7 @@ function seedStockVariances(): {
         `    'status' => \\App\\Models\\PosShift::STATUS_OPEN,`,
         `    'client_idempotency_key' => 'shift-${FIXTURE_PREFIX}-' . $suffix,`,
         `]);`,
-        `$make = function (string $label, string $productName, string $shortage) use ($companyId, $branchId, $warehouse, $unit, $terminal, $shift, $admin): array {`,
+        `$make = function (string $label, string $productName, string $shortage, bool $withInboundStock) use ($companyId, $branchId, $warehouse, $unit, $terminal, $shift, $admin): array {`,
         `    $product = \\App\\Models\\Product::factory()->create([`,
         `        'branch_id' => $branchId,`,
         `        'unit_id' => $unit->id,`,
@@ -76,6 +81,21 @@ function seedStockVariances(): {
         `    ]);`,
         `    $quantity = bcadd($shortage, '1.00', 2);`,
         `    $unitCost = '5000.00';`,
+        `    if ($withInboundStock) {`,
+        `        \\App\\Models\\StockMovement::query()->create([`,
+        `            'product_id' => $product->id,`,
+        `            'warehouse_id' => $warehouse->id,`,
+        `            'movement_type' => 'goods_receipt',`,
+        `            'quantity_in' => '5.00',`,
+        `            'quantity_out' => '0.00',`,
+        `            'balance_after' => '5.00',`,
+        `            'unit_cost' => $unitCost,`,
+        `            'average_cost_after' => $unitCost,`,
+        `            'reference_number' => 'GR-${FIXTURE_PREFIX}-' . $label,`,
+        `            'moved_at' => now()->subMinute(),`,
+        `            'created_by' => $admin->id,`,
+        `        ]);`,
+        `    }`,
         `    $order = \\App\\Models\\PosOrder::query()->create([`,
         `        'company_id' => $companyId,`,
         `        'branch_id' => $branchId,`,
@@ -126,14 +146,15 @@ function seedStockVariances(): {
         `    ]);`,
         `    return ['orderNumber' => $order->order_number, 'productName' => $product->name, 'ulid' => $variance->ulid];`,
         `};`,
-        `$first = $make('A-' . $suffix, 'Kopi Susu ${FIXTURE_PREFIX} ' . $suffix, '2.00');`,
-        `$second = $make('B-' . $suffix, 'Teh Melati ${FIXTURE_PREFIX} ' . $suffix, '3.00');`,
-        `echo json_encode(['first' => $first, 'second' => $second]);`,
+        `$first = $make('A-' . $suffix, 'Kopi Susu ${FIXTURE_PREFIX} ' . $suffix, '2.00', false);`,
+        `$second = $make('B-' . $suffix, 'Teh Melati ${FIXTURE_PREFIX} ' . $suffix, '3.00', true);`,
+        `echo json_encode(['suffix' => $suffix, 'first' => $first, 'second' => $second]);`,
     ].join('\n');
 
+    const runner = resolveArtisanRunner();
     const output = execFileSync(
-        './vendor/bin/sail',
-        ['artisan', 'tinker', `--execute=${php}`],
+        runner.command,
+        [...runner.baseArgs, 'tinker', `--execute=${php}`],
         { encoding: 'utf8' },
     );
     const line = output
@@ -146,10 +167,31 @@ function seedStockVariances(): {
         throw new Error(`Could not create stock variance fixtures: ${output}`);
     }
 
-    return JSON.parse(line) as {
-        first: VarianceFixture;
-        second: VarianceFixture;
-    };
+    return JSON.parse(line) as StockVarianceFixtures;
+}
+
+const SEARCH_PLACEHOLDER = 'Search order number, product code, or name...';
+
+/**
+ * Membuka antrean lalu mencari suffix unik run ini agar tahan paginasi saat seeder demo
+ * menambah banyak varians lain.
+ */
+async function searchQueue(page: Page, term: string) {
+    await page.goto('/pos/variances');
+    await expect(page).toHaveTitle(/POS Stock Variances/);
+
+    await searchAndWaitForApi(
+        page,
+        page.getByPlaceholder(SEARCH_PLACEHOLDER),
+        term,
+        (url) => {
+            if (!url.includes('/api/pos/stock-variances')) {
+                return false;
+            }
+
+            return new URL(url).searchParams.get('search') === term;
+        },
+    );
 }
 
 async function openFilters(page: Page) {
@@ -162,12 +204,21 @@ async function applyStatusFilter(page: Page, label: string) {
     const dialog = await openFilters(page);
     await dialog.getByRole('combobox').first().click();
     await page.getByRole('option', { name: label, exact: true }).click();
+
+    const responsePromise = page.waitForResponse(
+        (response) =>
+            response.request().method() === 'GET' &&
+            response.url().includes('/api/pos/stock-variances') &&
+            new URL(response.url()).searchParams.has('status'),
+    );
+
     await dialog.getByRole('button', { name: 'Apply Filters' }).click();
     await expect(dialog).toBeHidden();
+    await expectResponseOk(await responsePromise);
 }
 
 test.describe.serial('POS Stock Variances', () => {
-    let fixtures!: { first: VarianceFixture; second: VarianceFixture };
+    let fixtures!: StockVarianceFixtures;
 
     test.beforeAll(() => {
         fixtures = seedStockVariances();
@@ -180,8 +231,7 @@ test.describe.serial('POS Stock Variances', () => {
     test('reconciles a pending variance in stocktake-absorbed mode', async ({
         page,
     }) => {
-        await page.goto('/pos/variances');
-        await expect(page).toHaveTitle(/POS Stock Variances/);
+        await searchQueue(page, fixtures.suffix);
 
         const firstRow = page
             .getByRole('row')
@@ -194,6 +244,7 @@ test.describe.serial('POS Stock Variances', () => {
         await expect(secondRow).toBeVisible();
         await expect(firstRow).toContainText(fixtures.first.productName);
         await expect(firstRow).toContainText('Pending Review');
+        await expect(firstRow).toContainText('Tax ready');
 
         await firstRow.getByRole('button', { name: 'Actions' }).click();
         await page.getByRole('menuitem', { name: 'Reconcile' }).click();
@@ -204,6 +255,7 @@ test.describe.serial('POS Stock Variances', () => {
         await expect(dialog).toBeVisible();
         await expect(dialog).toContainText(fixtures.first.orderNumber);
         await expect(dialog).toContainText('Stocktake-Absorbed Mode');
+        await expect(dialog).toContainText('Tax status');
 
         await dialog
             .getByLabel('Notes')
@@ -226,7 +278,7 @@ test.describe.serial('POS Stock Variances', () => {
     });
 
     test('filters the queue by reconciliation status', async ({ page }) => {
-        await page.goto('/pos/variances');
+        await searchQueue(page, fixtures.suffix);
 
         const firstRow = page
             .getByRole('row')
@@ -244,5 +296,64 @@ test.describe.serial('POS Stock Variances', () => {
         await applyStatusFilter(page, 'Resolved: Stocktake Absorbed');
         await expect(firstRow).toBeVisible();
         await expect(secondRow).toHaveCount(0);
+    });
+
+    test('reconciles via replenishment stock transfer and keeps the radio checked', async ({
+        page,
+    }) => {
+        await searchQueue(page, fixtures.suffix);
+
+        const secondRow = page
+            .getByRole('row')
+            .filter({ hasText: fixtures.second.orderNumber });
+
+        await expect(secondRow).toBeVisible();
+        await expect(secondRow).toContainText('Pending Review');
+
+        await secondRow.getByRole('button', { name: 'Actions' }).click();
+        await page.getByRole('menuitem', { name: 'Reconcile' }).click();
+
+        const dialog = page.getByRole('dialog', {
+            name: 'Reconcile Stock Variance',
+        });
+        await expect(dialog).toBeVisible();
+
+        const replenishmentRadio = dialog.locator(
+            '#pos-variance-mode-replenishment',
+        );
+        const stocktakeRadio = dialog.locator('#pos-variance-mode-stocktake');
+
+        await expect(stocktakeRadio).toHaveAttribute('aria-checked', 'true');
+
+        await replenishmentRadio.click();
+        await expect(replenishmentRadio).toHaveAttribute(
+            'aria-checked',
+            'true',
+        );
+
+        await dialog.getByRole('button', { name: 'Stock Transfer' }).click();
+        await expect(replenishmentRadio).toHaveAttribute(
+            'aria-checked',
+            'true',
+        );
+        await expect(stocktakeRadio).toHaveAttribute('aria-checked', 'false');
+
+        await dialog
+            .getByLabel('Notes')
+            .fill('Stok susulan ditransfer dari gudang pusat (E2E).');
+
+        const responsePromise = page.waitForResponse(
+            (response) =>
+                response.url().includes('/api/pos/stock-variances/') &&
+                response.url().endsWith('/reconcile') &&
+                response.request().method() === 'POST',
+        );
+        await dialog
+            .getByRole('button', { name: 'Post Reconciliation' })
+            .click();
+        await expectResponseOk(await responsePromise);
+
+        await expect(dialog).toBeHidden();
+        await expect(secondRow).toContainText('Resolved: Transfer');
     });
 });
