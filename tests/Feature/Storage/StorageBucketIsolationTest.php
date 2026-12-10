@@ -4,8 +4,10 @@ namespace Tests\Feature\Storage;
 
 use App\Models\Company;
 use App\Models\Setting;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use Mockery;
 
 uses(RefreshDatabase::class)->group('storage');
 
@@ -149,4 +151,72 @@ it('does nothing when both disks share one bucket', function () {
         ->assertSuccessful();
 
     Storage::disk('isolation_b')->assertMissing('branding/logos/logo-perusahaan.svg');
+});
+
+it('copies the company favicon in addition to the logo setting and company logos', function () {
+    fakeBucketDisks();
+    Setting::set('company_logo_path', 'branding/logos/logo-perusahaan.svg');
+    Setting::set('company_favicon_path', 'branding/favicons/favicon-perusahaan.png');
+    $company = Company::factory()->create(['logo_path' => 'companies/logos/entitas.png']);
+    Storage::disk('isolation_private')->put('branding/logos/logo-perusahaan.svg', '<svg/>');
+    Storage::disk('isolation_private')->put('branding/favicons/favicon-perusahaan.png', 'favicon-bytes');
+    Storage::disk('isolation_private')->put($company->logo_path, 'png-bytes');
+
+    $this->artisan('storage:isolate-buckets', ['--source' => 'isolation_private', '--target' => 'isolation_public'])
+        ->expectsOutputToContain('Disalin: 3')
+        ->assertSuccessful();
+
+    Storage::disk('isolation_public')->assertExists('branding/favicons/favicon-perusahaan.png');
+    expect(Storage::disk('isolation_public')->get('branding/favicons/favicon-perusahaan.png'))->toBe('favicon-bytes');
+    Storage::disk('isolation_private')->assertExists('branding/favicons/favicon-perusahaan.png');
+});
+
+it('fails when the source or target disk is not registered, even without assets', function (string $option) {
+    fakeBucketDisks();
+
+    $args = ['--source' => 'isolation_private', '--target' => 'isolation_public'];
+    $args[$option] = 'disk_tidak_terdaftar';
+
+    $this->artisan('storage:isolate-buckets', $args)
+        ->expectsOutputToContain("Disk 'disk_tidak_terdaftar' tidak terdaftar")
+        ->assertFailed();
+})->with(['--source', '--target']);
+
+it('fails without writing a 0-byte file when reading the source stream fails', function (mixed $failedRead) {
+    fakeBucketDisks();
+    Setting::set('company_logo_path', 'branding/logos/logo-perusahaan.svg');
+
+    $source = Mockery::mock(Filesystem::class);
+    $source->shouldReceive('exists')->with('branding/logos/logo-perusahaan.svg')->andReturn(true);
+    $source->shouldReceive('readStream')->with('branding/logos/logo-perusahaan.svg')->andReturn($failedRead);
+    Storage::set('isolation_private', $source);
+
+    $this->artisan('storage:isolate-buckets', ['--source' => 'isolation_private', '--target' => 'isolation_public'])
+        ->expectsOutputToContain('Gagal membaca berkas sumber')
+        ->assertFailed();
+
+    Storage::disk('isolation_public')->assertMissing('branding/logos/logo-perusahaan.svg');
+})->with([false, null]);
+
+it('fails when writeStream returns false on a throw=false target disk', function () {
+    fakeBucketDisks();
+    Setting::set('company_logo_path', 'branding/logos/logo-perusahaan.svg');
+    Storage::disk('isolation_private')->put('branding/logos/logo-perusahaan.svg', '<svg/>');
+
+    $target = Mockery::mock(Filesystem::class);
+    $target->shouldReceive('exists')->with('branding/logos/logo-perusahaan.svg')->andReturn(false);
+    $target->shouldReceive('writeStream')
+        ->once()
+        ->withArgs(fn (string $path, $stream, array $options) => $path === 'branding/logos/logo-perusahaan.svg'
+            && is_resource($stream)
+            && $options === ['visibility' => 'public', 'ContentType' => 'image/svg+xml'])
+        ->andReturn(false);
+    $target->shouldNotReceive('put');
+    Storage::set('isolation_public', $target);
+
+    $this->artisan('storage:isolate-buckets', ['--source' => 'isolation_private', '--target' => 'isolation_public'])
+        ->expectsOutputToContain('Gagal menulis berkas ke disk')
+        ->assertFailed();
+
+    Storage::disk('isolation_private')->assertExists('branding/logos/logo-perusahaan.svg');
 });

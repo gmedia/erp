@@ -74,7 +74,10 @@ if [ "$ISOLATED" -eq 1 ]; then
         echo "✗ Gagal menutup anonymous access pada bucket privat '${PRIVATE_BUCKET}'." >&2
         exit 1
     fi
-    "$SAIL" exec -T minio mc anonymous set download "myminio/${PUBLIC_BUCKET}" >/dev/null 2>&1 || true
+    if ! "$SAIL" exec -T minio mc anonymous set download "myminio/${PUBLIC_BUCKET}" >/dev/null 2>&1; then
+        echo "✗ Gagal membuka unduh publik pada bucket publik '${PUBLIC_BUCKET}'." >&2
+        exit 1
+    fi
 
     echo "✅ Bucket privat '${PRIVATE_BUCKET}' (tanpa anonymous) dan publik '${PUBLIC_BUCKET}' siap (idempoten)."
 else
