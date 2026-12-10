@@ -20,6 +20,7 @@ use Illuminate\Support\Carbon;
  * @property int $customer_id
  * @property int|null $customer_invoice_id
  * @property int|null $customer_subscription_id
+ * @property int|null $pos_order_id
  * @property string $merchant_reference
  * @property string|null $provider_intent_id
  * @property string $idempotency_key
@@ -80,6 +81,7 @@ class PaymentIntent extends Model
         'customer_id',
         'customer_invoice_id',
         'customer_subscription_id',
+        'pos_order_id',
         'merchant_reference',
         'provider_intent_id',
         'idempotency_key',
@@ -133,6 +135,11 @@ class PaymentIntent extends Model
     public function customerSubscription(): BelongsTo
     {
         return $this->belongsTo(CustomerSubscription::class);
+    }
+
+    public function posOrder(): BelongsTo
+    {
+        return $this->belongsTo(PosOrder::class);
     }
 
     /**
