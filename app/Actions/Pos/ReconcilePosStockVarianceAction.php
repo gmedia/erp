@@ -19,6 +19,7 @@ use App\Models\StockMovement;
 use App\Models\User;
 use App\Services\StockPostingService;
 use App\Services\Wms\AllocateStockLotsService;
+use App\Support\Accounting\BcMath;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -108,6 +109,14 @@ class ReconcilePosStockVarianceAction
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            if (in_array($order->status, [PosOrder::STATUS_VOIDED, PosOrder::STATUS_CANCELLED], true)) {
+                throw ApiErrorException::translated(
+                    409,
+                    'pos.stock_variance_order_not_reconcilable',
+                    'pos.stock_variance_order_not_reconcilable',
+                );
+            }
+
             $item = PosOrderItem::query()
                 ->whereKey($locked->pos_order_item_id)
                 ->lockForUpdate()
@@ -118,14 +127,16 @@ class ReconcilePosStockVarianceAction
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            $entryDate = $this->postingDate->execute(
-                $order->effective_posting_date ?? $order->transacted_at ?? now(),
-                (int) $locked->company_id,
-            );
+            $floorAt = $this->reconciliationFloorAt($locked, $order, $mode);
+            $entryDate = $this->postingDate->execute($floorAt, (int) $locked->company_id);
 
             if ($entryDate === null) {
                 throw ApiErrorException::translated(422, 'pos.no_open_posting_period', 'pos.no_open_posting_period');
             }
+
+            // Tanggal movement selalu sama dengan tanggal jurnal agar cut-off GL 11300 dan subledger
+            // lot/serial tidak pernah berbeda bulan/tahun buku.
+            $movedAt = $this->movementTimestamp($floorAt, $entryDate);
 
             $clearing = $this->accounts->resolveEntryDateSettingAccount(
                 self::CLEARING_SETTING_KEY,
@@ -143,14 +154,17 @@ class ReconcilePosStockVarianceAction
                 $this->updateOrderItem($item, $mode, '0.00');
             } else {
                 $allowExpiredLot = (bool) ($data['allow_expired_lot'] ?? false);
-                $this->assertReplenishmentStock($locked, $product, $entryDate, $allowExpiredLot, $actor);
+                $this->assertReplenishmentStock($locked, $product, $movedAt, $allowExpiredLot, $actor);
 
-                $movement = $this->postShortageMovement($locked, $order, $product, $entryDate, $allowExpiredLot, $data, $actor);
+                $movement = $this->postShortageMovement($locked, $order, $item, $product, $movedAt, $allowExpiredLot, $data, $actor);
                 $actualCogs = bcmul((string) $locked->shortage_quantity, (string) $movement->unit_cost, 2);
 
                 $journalEntry = $this->postReplenishmentJournal($locked, $order, $clearing, $entryDate, $actualCogs);
                 $this->markResolved($locked, $mode, $journalEntry, $actor, $notes);
-                $this->updateOrderItem($item, $mode, (string) $locked->shortage_quantity);
+                $this->updateOrderItem($item, $mode, (string) $locked->shortage_quantity, (string) $movement->unit_cost);
+                $order->forceFill([
+                    'cogs_total' => bcadd((string) $order->cogs_total, $actualCogs, 2),
+                ])->save();
             }
 
             $hasPending = PosStockVariance::query()
@@ -173,7 +187,7 @@ class ReconcilePosStockVarianceAction
     private function assertReplenishmentStock(
         PosStockVariance $variance,
         Product $product,
-        string $entryDate,
+        Carbon $movedAt,
         bool $allowExpiredLot,
         User $actor,
     ): void {
@@ -213,7 +227,7 @@ class ReconcilePosStockVarianceAction
             if (! $allowExpiredLot) {
                 $query->where(fn ($expiry) => $expiry
                     ->whereNull('expiry_date')
-                    ->orWhere('expiry_date', '>=', $entryDate));
+                    ->orWhere('expiry_date', '>=', $movedAt->toDateString()));
             }
 
             $lotAvailable = '0.00';
@@ -255,6 +269,47 @@ class ReconcilePosStockVarianceAction
     }
 
     /**
+     * Titik awal tanggal rekonsiliasi: tidak pernah lebih awal dari tanggal transaksi POS maupun
+     * movement historis pada scope (product, warehouse) agar tidak menyisipkan movement di belakang
+     * `rebuildBalances()`.
+     */
+    private function reconciliationFloorAt(PosStockVariance $variance, PosOrder $order, string $mode): Carbon
+    {
+        $transactionDate = Carbon::parse(
+            $order->effective_posting_date ?? $order->transacted_at ?? now(),
+        )->startOfDay();
+        $floorAt = now()->gt($transactionDate) ? now()->copy() : $transactionDate->copy();
+
+        if (! in_array($mode, self::REPLENISHMENT_MODES, true)) {
+            return $floorAt;
+        }
+
+        $latestMovedAt = StockMovement::query()
+            ->where('product_id', (int) $variance->product_id)
+            ->where('warehouse_id', (int) $variance->warehouse_id)
+            ->max('moved_at');
+
+        if ($latestMovedAt === null) {
+            return $floorAt;
+        }
+
+        $latest = Carbon::parse($latestMovedAt);
+
+        return $latest->gt($floorAt) ? $latest->copy() : $floorAt;
+    }
+
+    /**
+     * `moved_at` tidak pernah mendahului tanggal jurnal, dan tanggalnya selalu identik dengan
+     * `entry_date` agar filter kedaluwarsa lot sama persis dengan `AllocateStockLotsService`.
+     */
+    private function movementTimestamp(Carbon $floorAt, string $entryDate): Carbon
+    {
+        $startOfEntryDate = Carbon::parse($entryDate)->startOfDay();
+
+        return $floorAt->gt($startOfEntryDate) ? $floorAt->copy() : $startOfEntryDate;
+    }
+
+    /**
      * Penjaga kronologis identik `StockPostingService::postLandedCost()`/`postPosSale()`:
      * movement susulan tidak pernah disisipkan di belakang movement historis pada scope
      * (product, warehouse), sehingga `rebuildBalances()` tidak menulis ulang `unit_cost` lama.
@@ -264,23 +319,15 @@ class ReconcilePosStockVarianceAction
     private function postShortageMovement(
         PosStockVariance $variance,
         PosOrder $order,
+        PosOrderItem $item,
         Product $product,
-        string $entryDate,
+        Carbon $movedAt,
         bool $allowExpiredLot,
         array $data,
         User $actor,
     ): StockMovement {
-        $baseMovedAt = max(now(), Carbon::parse($entryDate)->startOfDay());
-        $latestMovedAt = StockMovement::query()
-            ->where('product_id', (int) $variance->product_id)
-            ->where('warehouse_id', (int) $variance->warehouse_id)
-            ->max('moved_at');
-        $latestMovedAt = $latestMovedAt !== null ? Carbon::parse($latestMovedAt) : null;
-        $movedAt = $latestMovedAt !== null && $latestMovedAt->gt($baseMovedAt)
-            ? $latestMovedAt->copy()
-            : $baseMovedAt->copy();
-
         $movement = StockMovement::query()->create([
+            'company_id' => (int) $variance->company_id,
             'movement_type' => 'sales',
             'reference_type' => PosStockVariance::class,
             'reference_id' => $variance->id,
@@ -297,7 +344,7 @@ class ReconcilePosStockVarianceAction
             'created_by' => $actor->id,
         ]);
 
-        $this->recordExplicitAllocations($variance, $product, $data);
+        $this->recordExplicitAllocations($variance, $item, $product, $data);
         $this->lots->allocateOutbound(
             $movement,
             $product,
@@ -311,10 +358,18 @@ class ReconcilePosStockVarianceAction
     }
 
     /**
+     * Alokasi eksplisit dari payload supervisor, atau (khusus serial) hasil pindai kasir offline
+     * yang kini sudah tersedia di gudang toko. `AllocateStockLotsService` tetap memvalidasi dan
+     * mengunci serial/lot yang sama seperti alur POS online.
+     *
      * @param  array<string, mixed>  $data
      */
-    private function recordExplicitAllocations(PosStockVariance $variance, Product $product, array $data): void
-    {
+    private function recordExplicitAllocations(
+        PosStockVariance $variance,
+        PosOrderItem $item,
+        Product $product,
+        array $data,
+    ): void {
         DocumentLotAllocation::query()
             ->where('document_item_type', self::DOCUMENT_ITEM_TYPE)
             ->where('document_item_id', (int) $variance->id)
@@ -335,16 +390,66 @@ class ReconcilePosStockVarianceAction
             }
         }
 
-        if ($product->usesSerialTracking() && is_array($data['serial_numbers'] ?? null)) {
-            foreach ($data['serial_numbers'] as $serialNumber) {
-                DocumentLotAllocation::query()->create([
-                    'document_item_type' => self::DOCUMENT_ITEM_TYPE,
-                    'document_item_id' => (int) $variance->id,
-                    'serial_number' => (string) $serialNumber,
-                    'quantity' => '1.00',
-                ]);
+        if (! $product->usesSerialTracking()) {
+            return;
+        }
+
+        $serialNumbers = is_array($data['serial_numbers'] ?? null)
+            ? array_values(array_filter($data['serial_numbers'], fn (mixed $serial): bool => is_string($serial) && $serial !== ''))
+            : [];
+
+        if ($serialNumbers === []) {
+            $serialNumbers = $this->scannedSerialCandidates($variance, $item);
+        }
+
+        foreach ($serialNumbers as $serialNumber) {
+            DocumentLotAllocation::query()->create([
+                'document_item_type' => self::DOCUMENT_ITEM_TYPE,
+                'document_item_id' => (int) $variance->id,
+                'serial_number' => $serialNumber,
+                'quantity' => '1.00',
+            ]);
+        }
+    }
+
+    /**
+     * Serial yang dipindai kasir saat transaksi offline, dibatasi ke serial yang benar-benar ada di
+     * gudang toko dan belum terpakai. Kosong = biarkan `AllocateStockLotsService` auto-pick.
+     *
+     * @return list<string>
+     */
+    private function scannedSerialCandidates(PosStockVariance $variance, PosOrderItem $item): array
+    {
+        $scanned = is_array($item->scanned_serial_numbers) ? $item->scanned_serial_numbers : [];
+        $limit = (int) $variance->shortage_quantity;
+
+        if ($scanned === [] || $limit <= 0) {
+            return [];
+        }
+
+        $available = ProductSerial::query()
+            ->where('product_id', (int) $variance->product_id)
+            ->where('warehouse_id', (int) $variance->warehouse_id)
+            ->where('status', ProductSerial::STATUS_IN_STOCK)
+            ->whereIn('serial_number', $scanned)
+            ->pluck('serial_number')
+            ->all();
+        $available = array_flip($available);
+        $picked = [];
+
+        foreach ($scanned as $serialNumber) {
+            if ($serialNumber === '' || ! isset($available[$serialNumber])) {
+                continue;
+            }
+
+            $picked[] = $serialNumber;
+
+            if (count($picked) >= $limit) {
+                break;
             }
         }
+
+        return $picked;
     }
 
     private function postReplenishmentJournal(
@@ -353,7 +458,7 @@ class ReconcilePosStockVarianceAction
         Account $clearing,
         string $entryDate,
         string $actualCogs,
-    ): JournalEntry {
+    ): ?JournalEntry {
         $provisional = bcadd((string) $variance->provisional_cogs_amount, '0', 2);
         $difference = bcsub($actualCogs, $provisional, 2);
         $cogs = $this->accounts->execute(self::COGS_ACCOUNT_CODE, $entryDate);
@@ -388,9 +493,14 @@ class ReconcilePosStockVarianceAction
         Account $clearing,
         string $entryDate,
         array $data,
-    ): JournalEntry {
-        $counter = $this->resolveCounterAccount($data['counter_account_id'] ?? null, $clearing, $entryDate);
+    ): ?JournalEntry {
         $provisional = bcadd((string) $variance->provisional_cogs_amount, '0', 2);
+
+        if (bccomp($provisional, '0.00', 2) === 0) {
+            return null;
+        }
+
+        $counter = $this->resolveCounterAccount($data['counter_account_id'] ?? null, $clearing, $entryDate);
 
         return $this->postJournal(
             $variance,
@@ -404,18 +514,26 @@ class ReconcilePosStockVarianceAction
         );
     }
 
+    /**
+     * Mode stocktake tidak membuat `StockMovement`, sehingga akun lawan wajib beban (leaf postable).
+     * Akun persediaan (`11300`) atau liability/revenue/equity akan memutus kesamaan GL 11300 ==
+     * subledger atau menggandakan beban laba-rugi.
+     */
     private function resolveCounterAccount(mixed $counterAccountId, Account $clearing, string $entryDate): Account
     {
         if ($counterAccountId === null || $counterAccountId === '') {
-            return $this->accounts->execute(self::COGS_ACCOUNT_CODE, $entryDate);
+            $default = $this->accounts->execute(self::COGS_ACCOUNT_CODE, $entryDate);
+            $counter = $this->accounts->resolveLeafCounterpart($default, $entryDate);
+        } else {
+            $primary = Account::query()->whereKey((int) $counterAccountId)->first();
+            $counter = $primary instanceof Account
+                ? $this->accounts->resolveLeafCounterpart($primary, $entryDate)
+                : null;
         }
 
-        $primary = Account::query()->whereKey((int) $counterAccountId)->first();
-        $counter = $primary instanceof Account
-            ? $this->accounts->resolveLeafCounterpart($primary, $entryDate)
-            : null;
-
-        if (! $counter instanceof Account || (int) $counter->id === (int) $clearing->id) {
+        if (! $counter instanceof Account
+            || (int) $counter->id === (int) $clearing->id
+            || $counter->type !== 'expense') {
             throw ApiErrorException::translated(
                 422,
                 'pos.stock_variance_counter_account_invalid',
@@ -427,6 +545,9 @@ class ReconcilePosStockVarianceAction
     }
 
     /**
+     * Baris bernilai 0.00/0.00 tidak pernah ditulis; jurnal kosong sepenuhnya dilewati agar tidak
+     * ada `JournalEntry` tanpa nilai ekonomi.
+     *
      * @param  list<array{0:Account,1:string,2:string}>  $lines
      */
     private function postJournal(
@@ -435,11 +556,15 @@ class ReconcilePosStockVarianceAction
         string $entryDate,
         array $lines,
         string $description,
-    ): JournalEntry {
+    ): ?JournalEntry {
         $branchId = (int) $variance->branch_id;
         $journalLines = [];
 
         foreach ($lines as [$account, $debit, $credit]) {
+            if (bccomp($debit, '0.00', 2) === 0 && bccomp($credit, '0.00', 2) === 0) {
+                continue;
+            }
+
             $journalLines[] = [
                 'account_id' => $account->id,
                 'branch_id' => $branchId,
@@ -447,6 +572,10 @@ class ReconcilePosStockVarianceAction
                 'credit' => $credit,
                 'memo' => $description,
             ];
+        }
+
+        if ($journalLines === []) {
+            return null;
         }
 
         return $this->journal->execute([
@@ -465,25 +594,43 @@ class ReconcilePosStockVarianceAction
     private function markResolved(
         PosStockVariance $variance,
         string $mode,
-        JournalEntry $journalEntry,
+        ?JournalEntry $journalEntry,
         User $actor,
         ?string $notes,
     ): void {
         $variance->forceFill([
             'status' => $mode,
-            'resolution_journal_entry_id' => $journalEntry->id,
+            'resolution_journal_entry_id' => $journalEntry?->id,
             'resolved_by' => $actor->id,
             'resolved_at' => now(),
             'notes' => $notes,
         ])->save();
     }
 
-    private function updateOrderItem(PosOrderItem $item, string $mode, string $shortage): void
-    {
+    private function updateOrderItem(
+        PosOrderItem $item,
+        string $mode,
+        string $shortage,
+        ?string $actualUnitCost = null,
+    ): void {
         $fill = ['shortage_quantity' => '0.00'];
 
         if (in_array($mode, self::REPLENISHMENT_MODES, true)) {
-            $fill['allocated_quantity'] = bcadd((string) $item->allocated_quantity, $shortage, 2);
+            $priorAllocated = bcadd((string) $item->allocated_quantity, '0', 2);
+            $fill['allocated_quantity'] = bcadd($priorAllocated, $shortage, 2);
+
+            if ($actualUnitCost !== null) {
+                $blendedUnits = bcadd($priorAllocated, $shortage, 2);
+
+                if (bccomp($blendedUnits, '0.00', 2) > 0) {
+                    $blendedCost = bcadd(
+                        bcmul($priorAllocated, (string) $item->unit_cost_snapshot, 2),
+                        bcmul($shortage, $actualUnitCost, 2),
+                        2,
+                    );
+                    $fill['unit_cost_snapshot'] = BcMath::round(bcdiv($blendedCost, $blendedUnits, 4), 2);
+                }
+            }
         }
 
         if ($item->lot_reconciliation_status === PosOrderItem::LOT_PENDING_ASSIGNMENT) {

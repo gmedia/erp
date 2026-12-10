@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\JournalEntries\CreateJournalEntryAction;
+use App\Actions\Pos\ReconcilePosStockVarianceAction;
 use App\Models\Account;
 use App\Models\Branch;
 use App\Models\CoaVersion;
@@ -9,9 +10,11 @@ use App\Models\Employee;
 use App\Models\Employment;
 use App\Models\FiscalYear;
 use App\Models\JournalEntry;
+use App\Models\PeriodClosing;
 use App\Models\Permission;
 use App\Models\PosOrder;
 use App\Models\PosOrderItem;
+use App\Models\PosPayment;
 use App\Models\PosShift;
 use App\Models\PosStockVariance;
 use App\Models\PosTerminal;
@@ -24,7 +27,9 @@ use App\Models\Unit;
 use App\Models\User;
 use App\Models\Warehouse;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
 
 uses(RefreshDatabase::class)->group('pos');
@@ -315,6 +320,7 @@ function pos11CreatePendingVariance(array $world, array $options = []): PosStock
         'line_total' => bcmul($quantity, '100000.00', 2),
         'unit_cost_snapshot' => $unitCost,
         'lot_reconciliation_status' => $lotStatus,
+        'scanned_serial_numbers' => $options['scanned_serials'] ?? null,
     ]);
 
     $variance = PosStockVariance::query()->create([
@@ -712,4 +718,396 @@ test('keamanan: token kasir ditolak, izin reconcile wajib, lintas cabang 404, da
     $this->postJson('/api/pos/stock-variances/' . $variance->ulid . '/reconcile', pos11ReconcilePayload())
         ->assertStatus(409)
         ->assertJsonPath('error_code', 'pos.stock_variance_already_resolved');
+});
+
+/**
+ * @param  array<string, mixed>  $world
+ */
+function pos11Replenish(array $world, string $quantity, string $unitCost): StockMovement
+{
+    return StockMovement::query()->create([
+        'product_id' => $world['product']->id,
+        'warehouse_id' => $world['warehouse']->id,
+        'movement_type' => 'goods_receipt',
+        'quantity_in' => $quantity,
+        'quantity_out' => '0.00',
+        'balance_after' => $quantity,
+        'unit_cost' => $unitCost,
+        'average_cost_after' => $unitCost,
+        'reference_number' => 'GR-POS11-' . str()->ulid(),
+        'moved_at' => now()->addMinute(),
+        'created_by' => $world['user']->id,
+    ]);
+}
+
+test('replenishment memakai lot_allocations eksplisit dan tidak menulis baris 51000 saat selisih nol', function () {
+    $world = pos11World(['tracking' => Product::TRACKING_LOT, 'stock_quantity' => '2.00']);
+    $variance = pos11CreatePendingVariance($world, ['quantity' => '2.00', 'allocated' => '0.00']);
+    $lot = $world['lots'][0];
+
+    Sanctum::actingAs($world['user']);
+
+    $response = $this->postJson('/api/pos/stock-variances/' . $variance->ulid . '/reconcile', pos11ReconcilePayload([
+        'lot_allocations' => [
+            ['product_lot_id' => $lot->id, 'quantity' => '2.00'],
+        ],
+    ]))->assertOk()
+        ->assertJsonPath('data.pos_order_item.quantity', '2.00')
+        ->assertJsonPath('data.pos_order_item.lot_reconciliation_status', PosOrderItem::LOT_RESOLVED)
+        ->assertJsonPath('data.pos_order.effective_posting_date', now()->toDateString())
+        ->assertJsonPath('data.pos_order.tax_status', PosOrder::TAX_STATUS_READY);
+
+    expect($response->json('data.resolver.id'))->toBe($world['user']->id)
+        ->and($response->json('data.resolution_journal_entry.id'))->not->toBeNull()
+        ->and((string) $lot->refresh()->qty_on_hand)->toBe('0.00');
+
+    $entry = JournalEntry::query()
+        ->where('source_type', PosStockVariance::class)
+        ->where('source_id', $variance->id)
+        ->firstOrFail();
+    $lines = pos11JournalLines($entry);
+
+    expect($lines['21160'])->toBe(['debit' => '10000.00', 'credit' => '0.00'])
+        ->and($lines['11300'])->toBe(['debit' => '0.00', 'credit' => '10000.00'])
+        ->and(array_key_exists('51000', $lines))->toBeFalse();
+});
+
+test('replenishment memakai serial_numbers eksplisit dari payload supervisor', function () {
+    $world = pos11World(['tracking' => Product::TRACKING_SERIAL, 'stock_quantity' => '2.00']);
+    $variance = pos11CreatePendingVariance($world, ['quantity' => '2.00', 'allocated' => '0.00']);
+
+    Sanctum::actingAs($world['user']);
+
+    $this->postJson('/api/pos/stock-variances/' . $variance->ulid . '/reconcile', pos11ReconcilePayload([
+        'serial_numbers' => ['SN-POS11-0002', 'SN-POS11-0001'],
+    ]))->assertOk();
+
+    expect(ProductSerial::query()->where('status', ProductSerial::STATUS_DISPATCHED)->count())->toBe(2);
+});
+
+test('replenishment mengutamakan serial hasil pindai kasir dibanding auto-pick id terendah', function () {
+    $world = pos11World(['tracking' => Product::TRACKING_SERIAL, 'stock_quantity' => '2.00']);
+    $variance = pos11CreatePendingVariance($world, [
+        'quantity' => '1.00',
+        'allocated' => '0.00',
+        'scanned_serials' => ['SN-POS11-0002'],
+    ]);
+
+    Sanctum::actingAs($world['user']);
+
+    $this->postJson('/api/pos/stock-variances/' . $variance->ulid . '/reconcile', pos11ReconcilePayload())
+        ->assertOk()
+        ->assertJsonPath('data.pos_order_item.scanned_serial_numbers', ['SN-POS11-0002']);
+
+    expect(ProductSerial::query()->where('serial_number', 'SN-POS11-0002')->value('status'))
+        ->toBe(ProductSerial::STATUS_DISPATCHED)
+        ->and(ProductSerial::query()->where('serial_number', 'SN-POS11-0001')->value('status'))
+        ->toBe(ProductSerial::STATUS_IN_STOCK);
+});
+
+test('replenishment dengan biaya aktual lebih rendah mengkredit 51000 dan memblend unit_cost_snapshot', function () {
+    $world = pos11World(['stock_quantity' => '2.00']);
+    $variance = pos11CreatePendingVariance($world);
+    pos11Replenish($world, '5.00', '3000.00');
+
+    Sanctum::actingAs($world['user']);
+
+    $this->postJson('/api/pos/stock-variances/' . $variance->ulid . '/reconcile', pos11ReconcilePayload())
+        ->assertOk();
+
+    $entry = JournalEntry::query()
+        ->where('source_type', PosStockVariance::class)
+        ->where('source_id', $variance->id)
+        ->firstOrFail();
+    $lines = pos11JournalLines($entry);
+
+    expect($lines['21160'])->toBe(['debit' => '10000.00', 'credit' => '0.00'])
+        ->and($lines['11300'])->toBe(['debit' => '0.00', 'credit' => '6666.66'])
+        ->and($lines['51000'])->toBe(['debit' => '0.00', 'credit' => '3333.34']);
+
+    $order = PosOrder::query()->findOrFail($variance->pos_order_id);
+    $item = PosOrderItem::query()->findOrFail($variance->pos_order_item_id);
+
+    expect((string) $order->cogs_total)->toBe('11666.66')
+        ->and((string) $item->unit_cost_snapshot)->toBe('3888.89');
+});
+
+test('order dengan dua item varians tetap shortage_pending sampai item terakhir direkonsiliasi', function () {
+    $world = pos11World(['stock_quantity' => '5.00']);
+    $first = pos11CreatePendingVariance($world);
+    $order = PosOrder::query()->findOrFail($first->pos_order_id);
+
+    $secondItem = PosOrderItem::query()->create([
+        'pos_order_id' => $order->id,
+        'product_id' => $world['product']->id,
+        'unit_id' => $world['unit']->id,
+        'quantity' => '2.00',
+        'allocated_quantity' => '1.00',
+        'shortage_quantity' => '1.00',
+        'unit_price' => '100000.00',
+        'line_total' => '200000.00',
+        'unit_cost_snapshot' => '5000.00',
+        'lot_reconciliation_status' => PosOrderItem::LOT_NOT_APPLICABLE,
+    ]);
+    $second = PosStockVariance::query()->create([
+        'company_id' => $world['company']->id,
+        'branch_id' => $world['branch']->id,
+        'warehouse_id' => $world['warehouse']->id,
+        'pos_order_id' => $order->id,
+        'pos_order_item_id' => $secondItem->id,
+        'product_id' => $world['product']->id,
+        'tracking_mode' => Product::TRACKING_NONE,
+        'shortage_quantity' => '1.00',
+        'provisional_unit_cost' => '5000.00',
+        'provisional_cogs_amount' => '5000.00',
+        'status' => PosStockVariance::STATUS_PENDING_REVIEW,
+    ]);
+
+    Sanctum::actingAs($world['user']);
+
+    $this->postJson('/api/pos/stock-variances/' . $first->ulid . '/reconcile', pos11ReconcilePayload())
+        ->assertOk()
+        ->assertJsonPath('data.pos_order.stock_reconciliation_status', PosOrder::STOCK_SHORTAGE_PENDING);
+
+    $this->postJson('/api/pos/stock-variances/' . $second->ulid . '/reconcile', pos11ReconcilePayload())
+        ->assertOk()
+        ->assertJsonPath('data.pos_order.stock_reconciliation_status', PosOrder::STOCK_RECONCILED);
+});
+
+test('stocktake menolak akun persediaan 11300 dan akun non-beban sebagai akun lawan', function () {
+    $world = pos11World(['stock_quantity' => '5.00']);
+    $variance = pos11CreatePendingVariance($world);
+
+    Sanctum::actingAs($world['user']);
+
+    foreach (['11300', '21160'] as $code) {
+        $this->postJson('/api/pos/stock-variances/' . $variance->ulid . '/reconcile', pos11ReconcilePayload([
+            'resolution_mode' => 'resolved_via_stocktake',
+            'counter_account_id' => $world['accounts'][$code]->id,
+        ]))->assertStatus(422)
+            ->assertJsonPath('error_code', 'pos.stock_variance_counter_account_invalid');
+    }
+
+    expect($variance->refresh()->status)->toBe(PosStockVariance::STATUS_PENDING_REVIEW);
+});
+
+test('stocktake dengan provisional nol tidak membuat jurnal kosong', function () {
+    $world = pos11World(['stock_quantity' => '5.00']);
+    $zeroStocktake = pos11CreatePendingVariance($world, ['quantity' => '1.00', 'allocated' => '1.00']);
+
+    Sanctum::actingAs($world['user']);
+
+    $this->postJson('/api/pos/stock-variances/' . $zeroStocktake->ulid . '/reconcile', pos11ReconcilePayload([
+        'resolution_mode' => 'resolved_via_stocktake',
+    ]))->assertOk()
+        ->assertJsonPath('data.resolution_journal_entry', null);
+
+    expect(JournalEntry::query()
+        ->where('source_type', PosStockVariance::class)
+        ->where('source_id', $zeroStocktake->id)
+        ->exists())->toBeFalse();
+});
+
+test('replenishment dengan biaya nol tidak membuat jurnal kosong', function () {
+    $world = pos11World(['stock_quantity' => '2.00', 'stock_cost' => '0.00']);
+    $variance = pos11CreatePendingVariance($world);
+    pos11Replenish($world, '5.00', '0.00');
+
+    Sanctum::actingAs($world['user']);
+
+    $this->postJson('/api/pos/stock-variances/' . $variance->ulid . '/reconcile', pos11ReconcilePayload())
+        ->assertOk()
+        ->assertJsonPath('data.resolution_journal_entry', null);
+});
+
+test('rekonsiliasi lintas bulan menjaga moved_at sama dengan entry_date', function () {
+    $this->travelTo(Carbon::parse('2026-03-10 09:00:00'));
+
+    $world = pos11World(['stock_quantity' => '2.00']);
+    $variance = pos11CreatePendingVariance($world);
+    pos11Replenish($world, '5.00', '5000.00');
+
+    PeriodClosing::factory()->create([
+        'company_id' => $world['company']->id,
+        'fiscal_year_id' => $world['fiscalYear']->id,
+        'period_month' => (int) now()->month,
+        'period_year' => (int) now()->year,
+        'closing_type' => 'monthly',
+        'status' => 'closed',
+    ]);
+
+    Sanctum::actingAs($world['user']);
+
+    $this->postJson('/api/pos/stock-variances/' . $variance->ulid . '/reconcile', pos11ReconcilePayload())
+        ->assertOk();
+
+    $movement = StockMovement::query()
+        ->where('reference_type', PosStockVariance::class)
+        ->where('reference_id', $variance->id)
+        ->firstOrFail();
+    $entry = JournalEntry::query()
+        ->where('source_type', PosStockVariance::class)
+        ->where('source_id', $variance->id)
+        ->firstOrFail();
+    $nextMonth = now()->startOfMonth()->addMonth()->toDateString();
+
+    expect($movement->moved_at->toDateString())->toBe($entry->entry_date->toDateString())
+        ->and($movement->moved_at->toDateString())->toBe($nextMonth)
+        ->and((int) $movement->company_id)->toBe($world['company']->id);
+});
+
+test('rekonsiliasi menolak 422 saat tidak ada periode pembukuan terbuka', function () {
+    $world = pos11World(['stock_quantity' => '2.00']);
+    $variance = pos11CreatePendingVariance($world);
+    pos11Replenish($world, '5.00', '5000.00');
+
+    PeriodClosing::factory()->annual()->closed()->create([
+        'company_id' => $world['company']->id,
+        'fiscal_year_id' => $world['fiscalYear']->id,
+        'period_year' => (int) now()->year,
+    ]);
+
+    Sanctum::actingAs($world['user']);
+
+    $this->postJson('/api/pos/stock-variances/' . $variance->ulid . '/reconcile', pos11ReconcilePayload())
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'pos.no_open_posting_period');
+});
+
+test('replenishment menolak stok tidak cukup untuk produk untracked', function () {
+    $world = pos11World(['stock_quantity' => '1.00']);
+    $variance = pos11CreatePendingVariance($world, ['quantity' => '2.00', 'allocated' => '1.00']);
+
+    Sanctum::actingAs($world['user']);
+
+    $this->postJson('/api/pos/stock-variances/' . $variance->ulid . '/reconcile', pos11ReconcilePayload())
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'pos.variance_replenishment_stock_insufficient');
+});
+
+test('replenishment menolak stok tidak cukup untuk produk serial', function () {
+    $world = pos11World(['tracking' => Product::TRACKING_SERIAL, 'stock_quantity' => '1.00']);
+    $variance = pos11CreatePendingVariance($world, ['quantity' => '2.00', 'allocated' => '0.00']);
+    StockMovement::query()->create([
+        'product_id' => $world['product']->id,
+        'warehouse_id' => $world['warehouse']->id,
+        'movement_type' => 'goods_receipt',
+        'quantity_in' => '1.00',
+        'quantity_out' => '0.00',
+        'balance_after' => '2.00',
+        'unit_cost' => '5000.00',
+        'average_cost_after' => '5000.00',
+        'reference_number' => 'GR-POS11-EXTRA',
+        'moved_at' => now()->subYear(),
+        'created_by' => $world['user']->id,
+    ]);
+
+    Sanctum::actingAs($world['user']);
+
+    $this->postJson('/api/pos/stock-variances/' . $variance->ulid . '/reconcile', pos11ReconcilePayload())
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'pos.variance_replenishment_stock_insufficient');
+});
+
+test('operator dengan kepegawaian diterminasi atau tidak aktif ditolak 404', function () {
+    $world = pos11World(['stock_quantity' => '5.00']);
+    pos11CreatePendingVariance($world);
+
+    $permissions = [
+        'pos.stock_variance.view',
+        'pos.stock_variance.reconcile',
+        'view_all_branches',
+        'view_all_companies',
+    ];
+
+    $terminated = pos11User($world['branch'], $permissions);
+    Employment::query()
+        ->where('employee_id', $terminated->employee->id)
+        ->update(['termination_date' => now()->subDay()->toDateString()]);
+
+    Sanctum::actingAs($terminated->fresh());
+    $this->getJson('/api/pos/stock-variances')->assertNotFound();
+
+    $former = pos11User($world['branch'], $permissions);
+    Employment::query()
+        ->where('employee_id', $former->employee->id)
+        ->update(['is_current' => false]);
+
+    Sanctum::actingAs($former->fresh());
+    $this->getJson('/api/pos/stock-variances')->assertNotFound();
+});
+
+test('index mendukung search aman wildcard, hitungan bukti bayar, dan branch_id kanonik', function () {
+    $world = pos11World(['stock_quantity' => '5.00']);
+    $variance = pos11CreatePendingVariance($world);
+    $order = PosOrder::query()->findOrFail($variance->pos_order_id);
+
+    PosPayment::query()->create([
+        'company_id' => $world['company']->id,
+        'branch_id' => $world['branch']->id,
+        'pos_order_id' => $order->id,
+        'payment_method' => PosPayment::METHOD_QRIS_STATIC,
+        'amount' => '300000.00',
+        'mdr_fee_amount' => '0.00',
+        'net_amount' => '300000.00',
+        'target_account_id' => $world['accounts']['11140']->id,
+        'proof_status' => PosPayment::PROOF_PENDING_UPLOAD,
+        'paid_at' => now(),
+    ]);
+
+    Sanctum::actingAs($world['user']);
+
+    $this->getJson('/api/pos/stock-variances?search=' . urlencode('%'))
+        ->assertOk()
+        ->assertJsonCount(0, 'data');
+
+    $this->getJson('/api/pos/stock-variances?search=' . urlencode(substr($order->order_number, 0, 10)) . '&warehouse_id=' . $world['warehouse']->id)
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.pos_order.pending_payment_proofs_count', 1)
+        ->assertJsonPath('data.0.pos_order_item.quantity', '3.00');
+
+    $this->getJson('/api/pos/stock-variances?search=' . urlencode('Kopi Susu'))
+        ->assertOk()
+        ->assertJsonCount(1, 'data');
+
+    $otherBranch = Branch::factory()->create(['company_id' => $world['company']->id]);
+    $branchUser = pos11User($otherBranch, ['pos.stock_variance.view', 'pos.stock_variance.reconcile']);
+    Sanctum::actingAs($branchUser);
+
+    $this->getJson('/api/pos/stock-variances?branch_id=+' . $world['branch']->id)->assertNotFound();
+});
+
+test('action menolak resolution_mode tak dikenal dan shortage nol pada replenishment', function () {
+    $world = pos11World(['stock_quantity' => '5.00']);
+    $variance = pos11CreatePendingVariance($world);
+
+    expect(fn () => app(ReconcilePosStockVarianceAction::class)->execute(
+        $variance,
+        ['resolution_mode' => 'bogus'],
+        $world['user'],
+    ))->toThrow(ValidationException::class);
+
+    $zero = pos11CreatePendingVariance($world, ['quantity' => '1.00', 'allocated' => '1.00']);
+
+    Sanctum::actingAs($world['user']);
+
+    $this->postJson('/api/pos/stock-variances/' . $zero->ulid . '/reconcile', pos11ReconcilePayload())
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'pos.variance_replenishment_stock_insufficient');
+});
+
+test('replenishment menolak order void dan cancelled', function () {
+    $world = pos11World(['stock_quantity' => '5.00']);
+
+    Sanctum::actingAs($world['user']);
+
+    foreach ([PosOrder::STATUS_VOIDED, PosOrder::STATUS_CANCELLED] as $status) {
+        $variance = pos11CreatePendingVariance($world);
+        PosOrder::query()->whereKey($variance->pos_order_id)->update(['status' => $status]);
+
+        $this->postJson('/api/pos/stock-variances/' . $variance->ulid . '/reconcile', pos11ReconcilePayload())
+            ->assertStatus(409)
+            ->assertJsonPath('error_code', 'pos.stock_variance_order_not_reconcilable');
+    }
 });
