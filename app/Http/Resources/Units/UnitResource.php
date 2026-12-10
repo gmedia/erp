@@ -16,6 +16,7 @@ class UnitResource extends SimpleCrudResource
     public function toArray($request): array
     {
         return array_merge(parent::toArray($request), [
+            'ulid' => $this->resource->ulid,
             'symbol' => $this->resource->symbol,
         ]);
     }

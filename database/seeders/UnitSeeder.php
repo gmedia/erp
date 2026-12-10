@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Support\Database\PublicUlidColumn;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -62,8 +63,8 @@ class UnitSeeder extends Seeder
                 ['name' => $unit['name']],
                 fn (bool $exists) => [
                     'symbol' => $unit['symbol'],
-                    // created_at hanya saat insert, agar seed ulang tidak mengubah tanggal dibuat.
-                    ...($exists ? [] : ['created_at' => now()]),
+                    // ulid + created_at hanya saat insert, agar seed ulang tidak mengubah ULID publik/tanggal dibuat.
+                    ...($exists ? [] : ['ulid' => PublicUlidColumn::generate(), 'created_at' => now()]),
                     'updated_at' => now(),
                 ],
             );

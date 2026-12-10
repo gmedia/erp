@@ -9,6 +9,7 @@ class WarehouseResource extends SimpleCrudResource
     public function toArray($request): array
     {
         return array_merge(parent::toArray($request), [
+            'ulid' => $this->resource->ulid,
             'branch_id' => $this->resource->branch_id,
             'branch' => [
                 'id' => $this->resource->branch_id,

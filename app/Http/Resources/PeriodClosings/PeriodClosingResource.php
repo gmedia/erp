@@ -13,6 +13,7 @@ class PeriodClosingResource extends JsonResource
     {
         return [
             'id' => $this->resource->id,
+            'ulid' => $this->resource->ulid,
             'period_month' => $this->resource->period_month,
             'period_year' => $this->resource->period_year,
             'closing_type' => $this->resource->closing_type,

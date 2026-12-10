@@ -13,6 +13,7 @@ use App\Models\PettyCashFund;
 use App\Models\PettyCashTransaction;
 use App\Models\Setting;
 use App\Models\User;
+use App\Support\Database\PublicUlidColumn;
 use Database\Seeders\CoaSeeder;
 use Database\Seeders\ExpenseCategorySeeder;
 use Database\Seeders\PettyCashSeeder;
@@ -495,6 +496,7 @@ test('posting into a closed period is rejected and leaves balance untouched', fu
     $ulid = draftTransaction(['transaction_date' => '2026-03-02']);
 
     DB::table('period_closings')->insert([
+        'ulid' => PublicUlidColumn::generate(),
         'fiscal_year_id' => FiscalYear::query()->where('name', '2026')->value('id'),
         'closing_type' => 'monthly',
         'period_year' => 2026,

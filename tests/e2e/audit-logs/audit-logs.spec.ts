@@ -104,13 +104,15 @@ test.describe('Audit Log', () => {
         });
         expect(createResponse.status(), await createResponse.text()).toBe(201);
         const created = (await createResponse.json()) as {
-            data?: { id?: number };
+            data?: { id?: number; ulid?: string };
         };
         const journalId = created.data?.id;
+        const journalUlid = created.data?.ulid;
         expect(journalId).toBeTruthy();
+        expect(journalUlid).toBeTruthy();
 
         const updateResponse = await api.put(
-            `/api/journal-entries/${journalId}`,
+            `/api/journal-entries/${journalUlid}`,
             {
                 headers,
                 data: {
