@@ -13,6 +13,7 @@ use App\Console\Commands\PruneApiKeyUsageLogsCommand;
 use App\Console\Commands\PruneStaleDeviceTokens;
 use App\Console\Commands\RunSubscriptionBillingCommand;
 use App\Console\Commands\RunSystemHealthChecks;
+use App\Models\PosAuthSession;
 use App\Models\RecurringJournal;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -104,6 +105,11 @@ Artisan::command('payment-webhook-events:prune', function () {
 Schedule::command('payment-webhook-events:prune')
     ->daily()
     ->name('prune-payment-webhook-events');
+
+// Sesi handshake PKCE POS yang kedaluwarsa > 24 jam (T6C-POS-PR1, #1244).
+Schedule::command('model:prune', ['--model' => [PosAuthSession::class]])
+    ->daily()
+    ->name('prune-pos-auth-sessions');
 
 Schedule::command(PruneStaleDeviceTokens::class)
     ->daily()
